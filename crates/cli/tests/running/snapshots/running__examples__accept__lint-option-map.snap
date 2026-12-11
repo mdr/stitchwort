@@ -2,26 +2,26 @@
 source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
-[L-OPTION-MAP] Hint: this `match` on an `Option` is `.map`
+[L-OPTION-MAP] Hint: this `match` on an `Option` is `found.map (n => (n + 1))`
     ╭─[ accept/lint-option-map.sw:9:45 ]
     │
   9 │ ╭─▶ def bump (found: Option Nat): Option Nat := match found with
     ┆ ┆   
  11 │ ├─▶   | Some n => Some (n + 1)
     │ │                                
-    │ ╰──────────────────────────────── write `.map (x => e)` for `None => None` and `Some x => Some e`
+    │ ╰──────────────────────────────── write `found.map (n => (n + 1))`
     │     
     │     Note: `Option.map` is defined by exactly these two alternatives, so the result is the same term up to unfolding; the quick fix "Write `.map` or `.flatMap`" does it
 ────╯
 try: write `.map` or `.flatMap`
-[L-OPTION-MAP] Hint: this `match` on an `Option` is `.flatMap`
+[L-OPTION-MAP] Hint: this `match` on an `Option` is `found.flatMap (n => if n % 2 == 0 then Some (n / 2) else None)`
     ╭─[ accept/lint-option-map.sw:13:45 ]
     │
  13 │ ╭─▶ def half (found: Option Nat): Option Nat := match found with
     ┆ ┆   
  15 │ ├─▶   | None => None
     │ │                      
-    │ ╰────────────────────── write `.flatMap (x => e)` for `None => None` and `Some x => e`, with `e` an `Option`
+    │ ╰────────────────────── write `found.flatMap (n => if n % 2 == 0 then Some (n / 2) else None)`
     │     
     │     Note: `Option.flatMap` is defined by exactly these two alternatives, so the result is the same term up to unfolding; the quick fix "Write `.map` or `.flatMap`" does it
 ────╯

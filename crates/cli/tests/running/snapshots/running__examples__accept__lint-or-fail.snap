@@ -2,62 +2,62 @@
 source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
-[L-OR-FAIL] Hint: this `match` on an `Option` is `.orFail`
+[L-OR-FAIL] Hint: this `match` on an `Option` is `xs |> .find (n => n > 9) |> .orFail "no big number"`
     ╭─[ accept/lint-or-fail.sw:9:44 ]
     │
   9 │ ╭─▶ def firstBig (xs: List Nat): {Fail} Nat := match xs |> .find (n => n > 9) with
     ┆ ┆   
  11 │ ├─▶   | None => Fail.fail "no big number"
     │ │                                           
-    │ ╰─────────────────────────────────────────── write `.orFail msg` for `Some x => x` and `None => Fail.fail msg`
+    │ ╰─────────────────────────────────────────── write `xs |> .find (n => n > 9) |> .orFail "no big number"`
     │     
     │     Note: `Option.orFail` is defined by exactly these two alternatives, so the result is the same term up to unfolding; the quick fix "Write `.orFail`" does it
 ────╯
 try: write `.orFail`
-[L-OR-FAIL] Hint: this `match` on an `Option` is `.orFail`
+[L-OR-FAIL] Hint: this `match` on an `Option` is `o.orFail "missing ${name}"`
     ╭─[ accept/lint-or-fail.sw:13:55 ]
     │
  13 │ ╭─▶ def named (o: Option Nat) (name: Text): {Fail} Nat := match o with
     ┆ ┆   
  15 │ ├─▶   | Some n => n
     │ │                     
-    │ ╰───────────────────── write `.orFail msg` for `Some x => x` and `None => Fail.fail msg`
+    │ ╰───────────────────── write `o.orFail "missing ${name}"`
     │     
     │     Note: `Option.orFail` is defined by exactly these two alternatives, so the result is the same term up to unfolding; the quick fix "Write `.orFail`" does it
 ────╯
 try: write `.orFail`
-[L-OR-FAIL] Hint: this `match` on an `Option` is `.orFail`
+[L-OR-FAIL] Hint: this `match` on an `Option` is `xs.head.orFail ("empty " ++ "list")`
     ╭─[ accept/lint-or-fail.sw:17:40 ]
     │
  17 │ ╭─▶ def head (xs: List Nat): {Fail} Nat := match xs.head with
     ┆ ┆   
  19 │ ├─▶   | None => Fail.fail ("empty " ++ "list")
     │ │                                                
-    │ ╰──────────────────────────────────────────────── write `.orFail msg` for `Some x => x` and `None => Fail.fail msg`
+    │ ╰──────────────────────────────────────────────── write `xs.head.orFail ("empty " ++ "list")`
     │     
     │     Note: `Option.orFail` is defined by exactly these two alternatives, so the result is the same term up to unfolding; the quick fix "Write `.orFail`" does it
 ────╯
 try: write `.orFail`
-[L-OR-FAIL] Hint: this `match` on a `Result` is `.orFail`
+[L-OR-FAIL] Hint: this `match` on a `Result` is `r.orFail`
     ╭─[ accept/lint-or-fail.sw:21:48 ]
     │
  21 │ ╭─▶ def passOn (r: Result Nat Text): {Fail} Nat := match r with
     ┆ ┆   
  23 │ ├─▶   | Err e => Fail.fail e
     │ │                              
-    │ ╰────────────────────────────── write `.orFail` for `Ok x => x` and `Err e => Fail.fail e`
+    │ ╰────────────────────────────── write `r.orFail`
     │     
     │     Note: `Result.orFail` is defined by exactly these two alternatives, so the result is the same term up to unfolding; the quick fix "Write `.orFail`" does it
 ────╯
 try: write `.orFail`
-[L-OR-FAIL] Hint: this `match` on a `Result` is `.orFail`
+[L-OR-FAIL] Hint: this `match` on a `Result` is `r.orFail`
     ╭─[ accept/lint-or-fail.sw:25:49 ]
     │
  25 │ ╭─▶ def flipped (r: Result Nat Text): {Fail} Nat := match r with
     ┆ ┆   
  27 │ ├─▶   | Ok n => n
     │ │                   
-    │ ╰─────────────────── write `.orFail` for `Ok x => x` and `Err e => Fail.fail e`
+    │ ╰─────────────────── write `r.orFail`
     │     
     │     Note: `Result.orFail` is defined by exactly these two alternatives, so the result is the same term up to unfolding; the quick fix "Write `.orFail`" does it
 ────╯

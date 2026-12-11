@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+[L-RANGE] Hint: write `List.range 0 n` as the range `0 ..< n`
     ╭─[ reject/rfl-long-computed.sw:11:12 ]
     │
  11 │   let m := List.range 0 n |> .sumBy (i => Nat.pow 10 (k * i))
     │            ───────┬──────  
-    │                   ╰──────── write `a ..< b`
+    │                   ╰──────── write `0 ..< n`
     │ 
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯

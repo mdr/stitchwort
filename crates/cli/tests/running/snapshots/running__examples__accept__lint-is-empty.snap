@@ -11,21 +11,21 @@ expression: warnings
    │ 
    │ Note: proved equal by `List.lengthEqZeroIsEmpty`; `List.isEmpty` looks at the first constructor only; the quick fix "Write `.isEmpty`" does it, and the result is worth checking
 ───╯
-[L-IS-EMPTY] Warning: `xs.length == 0` walks the whole list: write `xs.isEmpty`
+[L-IS-EMPTY] Warning: `0 == List.length xs` walks the whole list: write `List.isEmpty xs`
    ╭─[ accept/lint-is-empty.sw:9:41 ]
    │
  9 │ def nothingLeft (xs: List Nat): Bool := 0 == List.length xs
    │                                         ─────────┬─────────  
-   │                                                  ╰─────────── write `xs.isEmpty`
+   │                                                  ╰─────────── write `List.isEmpty xs`
    │ 
    │ Note: proved equal by `List.lengthEqZeroIsEmpty`; `List.isEmpty` looks at the first constructor only; the quick fix "Write `.isEmpty`" does it, and the result is worth checking
 ───╯
-[L-IS-EMPTY] Warning: `xs.length == 0` walks the whole list: write `xs.isEmpty`
+[L-IS-EMPTY] Warning: `(xs ++ xs).length == 0` walks the whole list: write `(xs ++ xs).isEmpty`
     ╭─[ accept/lint-is-empty.sw:11:38 ]
     │
  11 │ def noPairs (xs: List Nat): Bool := (xs ++ xs).length == 0
     │                                      ──────────┬──────────  
-    │                                                ╰──────────── write `xs.isEmpty`
+    │                                                ╰──────────── write `(xs ++ xs).isEmpty`
     │ 
     │ Note: proved equal by `List.lengthEqZeroIsEmpty`; `List.isEmpty` looks at the first constructor only; the quick fix "Write `.isEmpty`" does it, and the result is worth checking
 ────╯

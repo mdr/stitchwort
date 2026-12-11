@@ -2,22 +2,22 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+[L-RANGE] Hint: write `List.range 0 20` as the range `0 ..< 20`
     ╭─[ reject/cases-step-budget.sw:24:3 ]
     │
  24 │   List.range 0 20 |> .map (row => List.range 0 66 |> .map (column => cellAt map { row, column }))
     │   ───────┬───────  
-    │          ╰───────── write `a ..< b`
+    │          ╰───────── write `0 ..< 20`
     │ 
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯
 try: write a range
-[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+[L-RANGE] Hint: write `List.range 0 66` as the range `0 ..< 66`
     ╭─[ reject/cases-step-budget.sw:24:35 ]
     │
  24 │   List.range 0 20 |> .map (row => List.range 0 66 |> .map (column => cellAt map { row, column }))
     │                                   ───────┬───────  
-    │                                          ╰───────── write `a ..< b`
+    │                                          ╰───────── write `0 ..< 66`
     │ 
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯

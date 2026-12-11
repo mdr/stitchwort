@@ -1,5 +1,6 @@
-//! The hints that show a rewrite (`L-COMPREHENSION`, `L-ARROW-LIST`),
-//! made to quote the program's own names and expressions. The elaborator
+//! The hints that show a rewrite (`L-COMPREHENSION`, `L-ARROW-LIST`,
+//! `L-TO-SET`, `L-IS-EMPTY`, `L-OPTION-MAP`, `L-OR-FAIL`, `L-BOOL-COMPARE`
+//! and `L-RANGE`), made to quote the program's own names and expressions. The elaborator
 //! reports them with template pieces (`[for p in xs, q in ys => e]`) since
 //! it never sees source text; the driver, which has it, replaces the
 //! template with the rewrite of the written code. Where a piece can't be
@@ -7,18 +8,33 @@
 //! a `let` between the arrows, a pattern that isn't a name) the template
 //! stays.
 
-use stitchwort_elab::lint::{ARROW_LIST, COMPREHENSION};
+use stitchwort_elab::lint::{
+    ARROW_LIST, BOOL_COMPARE, COMPREHENSION, IS_EMPTY, OPTION_MAP, OR_FAIL, RANGE, TO_SET,
+};
 use stitchwort_elab::lint_comprehension::layout_free;
 use stitchwort_syntax::ast::{BIND, Expr};
 use stitchwort_syntax::{Diagnostic, FileId, Span};
 
-use crate::fixes::{bracket_range, comprehension_text, generator_source, on_one_line};
+use crate::fixes::{
+    bracket_range, comprehension_text, generator_source, lint_new_text, on_one_line,
+};
 
 /// Rewrites the template in each `L-COMPREHENSION` and `L-ARROW-LIST` hint
 /// among `diagnostics`; `text` is the text of a file.
 pub fn quote_hints<'a>(diagnostics: &mut [Diagnostic], text: impl Fn(FileId) -> Option<&'a str>) {
     for d in diagnostics.iter_mut() {
-        if d.code != COMPREHENSION && d.code != ARROW_LIST {
+        if ![
+            COMPREHENSION,
+            ARROW_LIST,
+            TO_SET,
+            IS_EMPTY,
+            OPTION_MAP,
+            OR_FAIL,
+            BOOL_COMPARE,
+            RANGE,
+        ]
+        .contains(&d.code)
+        {
             continue;
         }
         let Some(span) = d.labels.first().map(|l| l.span) else {
@@ -28,6 +44,10 @@ pub fn quote_hints<'a>(diagnostics: &mut [Diagnostic], text: impl Fn(FileId) -> 
             continue;
         };
         let (from, to) = (span.start as usize, span.end as usize);
+        if d.code != COMPREHENSION && d.code != ARROW_LIST {
+            quote_rewrite(d, file, from, to);
+            continue;
+        }
         let written = if d.code == COMPREHENSION {
             comprehension_text(file, from, to)
         } else {
@@ -47,6 +67,44 @@ pub fn quote_hints<'a>(diagnostics: &mut [Diagnostic], text: impl Fn(FileId) -> 
             d.labels[0].message = format!("could be `{written}`");
         }
     }
+}
+
+/// Words a hint whose fix rewrites the code at `from..to` with the code as
+/// written and its rewrite; the template stays if either is not on one
+/// line, or the fix can't be made.
+fn quote_rewrite(d: &mut Diagnostic, file: &str, from: usize, to: usize) {
+    let Some(new) = lint_new_text(file, d.code, from, to) else {
+        return;
+    };
+    let Some((a, b)) = bracket_range(file, from, to) else {
+        return;
+    };
+    let old = file[a..b].trim();
+    // The matches' messages don't repeat the whole `match`.
+    let quotes_old = !matches!(d.code, OPTION_MAP | OR_FAIL);
+    if new.contains('\n') || quotes_old && old.contains('\n') {
+        return;
+    }
+    let label = format!("write `{new}`");
+    d.message = match d.code {
+        TO_SET => format!("write `{new}` for `{old}`"),
+        IS_EMPTY => format!("`{old}` walks the whole list: write `{new}`"),
+        OPTION_MAP => format!("this `match` on an `Option` is `{new}`"),
+        OR_FAIL => {
+            let ty = if d.message.contains("`Result`") {
+                "a `Result`"
+            } else {
+                "an `Option`"
+            };
+            format!("this `match` on {ty} is `{new}`")
+        }
+        BOOL_COMPARE if old.starts_with("if") => {
+            format!("`{old}` gives the two `Bool` literals: write `{new}`")
+        }
+        BOOL_COMPARE => format!("`{old}` compares a `Bool` with a literal: write `{new}`"),
+        _ => format!("write `{old}` as the range `{new}`"),
+    };
+    d.labels[0].message = label;
 }
 
 /// The comprehension the block of `<-` lines at `from..to` is: each arrow a
@@ -149,6 +207,97 @@ mod tests {
             quoted(spread, "x <-").as_deref(),
             Some("[for x in xs => ..List.replicate x x]")
         );
+    }
+
+    /// The hint `code` made for the code at `needle` in `text`, after
+    /// quoting: its message and its label's.
+    fn hint(code: &'static str, text: &str, needle: &str, template: &str) -> (String, String) {
+        let from = text.find(needle).unwrap();
+        let span = Span {
+            file: FileId::SCRATCH,
+            start: from as u32,
+            end: (from + needle.len()) as u32,
+        };
+        let mut d = Diagnostic::hint(code, template.to_string()).with_label(span, "template");
+        quote_hints(std::slice::from_mut(&mut d), |_| Some(text));
+        (d.message, d.labels[0].message.clone())
+    }
+
+    #[test]
+    fn to_set_and_is_empty_quote_the_code() {
+        let (m, l) = hint(
+            TO_SET,
+            "def a := Set.fromList (f x)\n",
+            "Set.fromList (f x)",
+            "t",
+        );
+        assert_eq!(m, "write `(f x).toSet` for `Set.fromList (f x)`");
+        assert_eq!(l, "write `(f x).toSet`");
+        let (m, l) = hint(IS_EMPTY, "def a := ys.length == 0\n", "ys.length == 0", "t");
+        assert_eq!(
+            m,
+            "`ys.length == 0` walks the whole list: write `ys.isEmpty`"
+        );
+        assert_eq!(l, "write `ys.isEmpty`");
+    }
+
+    #[test]
+    fn bool_compare_and_range_quote_the_code() {
+        let (m, l) = hint(BOOL_COMPARE, "def a := ok == False\n", "ok == False", "t");
+        assert_eq!(
+            m,
+            "`ok == False` compares a `Bool` with a literal: write `!ok`"
+        );
+        assert_eq!(l, "write `!ok`");
+        let text = "def a := if c then True else False\n";
+        let (m, _) = hint(BOOL_COMPARE, text, "if c then True else False", "t");
+        assert_eq!(
+            m,
+            "`if c then True else False` gives the two `Bool` literals: write `c`"
+        );
+        let (m, l) = hint(
+            RANGE,
+            "def a := List.range 1 (n + 1)\n",
+            "List.range 1 (n + 1)",
+            "t",
+        );
+        assert_eq!(m, "write `List.range 1 (n + 1)` as the range `1 ..= n`");
+        assert_eq!(l, "write `1 ..= n`");
+    }
+
+    #[test]
+    fn matches_quote_their_rewrite() {
+        let option = "def a (o: Option Nat) :=\n  match o with\n  | None => None\n  | Some x => Some (x + 1)\n";
+        let from = option.find("match").unwrap();
+        let needle = &option[from..option.len() - 1];
+        let (m, l) = hint(
+            OPTION_MAP,
+            option,
+            needle,
+            "this `match` on an `Option` is `.map`",
+        );
+        assert_eq!(m, "this `match` on an `Option` is `o.map (x => (x + 1))`");
+        assert_eq!(l, "write `o.map (x => (x + 1))`");
+        let result = "def a (r: Result Nat Text) :=\n  match r with\n  | Ok x => x\n  | Err e => Fail.fail e\n";
+        let from = result.find("match").unwrap();
+        let (m, _) = hint(
+            OR_FAIL,
+            result,
+            &result[from..result.len() - 1],
+            "this `match` on a `Result` is `.orFail`",
+        );
+        assert_eq!(m, "this `match` on a `Result` is `r.orFail`");
+    }
+
+    #[test]
+    fn a_hint_the_fix_cannot_rewrite_keeps_its_template() {
+        let (m, l) = hint(
+            IS_EMPTY,
+            "def a := ys.length == 1\n",
+            "ys.length == 1",
+            "template",
+        );
+        assert_eq!((m.as_str(), l.as_str()), ("template", "template"));
     }
 
     #[test]
