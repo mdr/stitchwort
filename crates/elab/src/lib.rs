@@ -121,6 +121,7 @@ pub use walk::{
 };
 mod ring;
 mod rows;
+mod run_lets;
 mod saturate;
 mod scope;
 pub mod search;
@@ -4813,6 +4814,7 @@ impl Elaborator {
     /// and an export's validators.
     fn after_definition(&mut self, signature: &Decl, id: DefId) -> Result<()> {
         self.set_run_bodies()?;
+        self.route_run_twins(id)?;
         let Decl::Signature {
             export, instance, ..
         } = signature

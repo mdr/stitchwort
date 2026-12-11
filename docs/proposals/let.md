@@ -1044,5 +1044,6 @@ adversarial nested `let`s (20 deep, each the previous one twice) check in
 about 5 s in a release build, mostly comparing two copies of a 2^20-node
 value (no sharing in neutral spines), and the false claim's error message is
 about 5 MB; a lifted local definition recomputes a re-created `let`'s value
-at each call; pattern `let`s in proofs and on other single-constructor types
+at each call (when running, no longer where the `let` is in scope: SW-6607's
+run twins, `crates/elab/src/run_lets.rs`); pattern `let`s in proofs and on other single-constructor types
 stay `match`es.

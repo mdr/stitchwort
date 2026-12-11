@@ -1084,6 +1084,31 @@ fn machine_profile_counts_calls() {
     );
 }
 
+/// SW-6607: a local definition that uses a `let` of its owner's body runs
+/// with the value the owner computed. Each of the example's four
+/// definitions run builds its 200-element table once, so `List.map` is
+/// called 4 × 202 times; computing the `let` again in each call was 181,800.
+#[test]
+fn machine_profile_counts_a_let_once() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/accept/local-def-let-once.sw"
+    );
+    let output = common::cli_plain("run")
+        .args(["--cache-dir", CACHE, "--machine", "--profile"])
+        .arg(path)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let err = stderr(&output);
+    assert!(output.status.success(), "{err}");
+    assert_eq!(stdout(&output), "2646700 20100 79600 29800\n");
+    assert!(
+        err.lines().any(|line| line.ends_with(" 808  Std.List.map")),
+        "no row of 808 calls for Std.List.map:\n{err}"
+    );
+}
+
 /// Without samply, `run --profile` says so and profiles on the machine.
 #[test]
 fn profile_without_samply_falls_back_to_the_machine() {
