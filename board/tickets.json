@@ -53681,7 +53681,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-6601 (11 Dec 2026), finding 1: silently turns O(n) into O(n²); made the solver prototypes' set-up 12x slower.\n\nLane started 23:00 11 Dec on Opus. Expected: 45 min.",
+      "body": "From SW-6601 (11 Dec 2026), finding 1: silently turns O(n) into O(n²); made the solver prototypes' set-up 12x slower.\n\nLane started 23:00 11 Dec on Opus. Expected: 45 min.\n\nFirst pass (23:07): cause lift.rs passable_lets refuses local defs on purpose (let.md §6.1 rule 4: helper knows table := v), so the let is rebuilt per call (machine n=3000: List.map 9,006,000 calls; native/JS grow n²). Options: A visible parameter (changes signatures, checker/runtime disagree), B opaque capture (reverses let.md rule 4), C runtime-only twin owner.f%run, proofs/hashes unchanged. Orchestrator's call: C (D3447, runtime cost only). Resumed, est. 90 min. Sweep: 25 local defs repo-wide, one (2026 Day04 butterflies) affected.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
