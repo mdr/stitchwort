@@ -242,6 +242,7 @@ status line now says the wrong thing; the details are in
 | [maps.md](maps.md) | Maps and sets for practical use | built | SW-356 |
 | [nat-map.md](nat-map.md) | A map keyed by `Nat` (Haskell's `IntMap`)? | proposed: D2595-D2601 | SW-1603, SW-1824-SW-1827 |
 | [arrays.md](arrays.md) | A persistent array in std | built: `crates/elab/src/std/Array/Array.sw` | SW-1473, SW-1637-SW-1639; open SW-1671, SW-1678 |
+| [array-solver.md](array-solver.md) | `Aoc.Common`'s constraint solver over arrays, with an undo trail for search | proposed: D4053, D4054 | SW-6614 |
 | [non-empty-lists.md](non-empty-lists.md) | `NonEmptyList a`, with `reduce` | built: `crates/elab/src/std/NonEmptyList/` | SW-1337, SW-1343-SW-1346 |
 | [microtypes.md](microtypes.md) | `UserId`, `Email` as distinct types over `Text` | built, stages 1-3 | SW-380 |
 | [variant-fields.md](variant-fields.md) | Named fields on variants: patterns, shared access, update | built: `crates/elab/src/update_lemmas.rs`; D603, D604 open | SW-340, SW-381, SW-382, SW-581 |
