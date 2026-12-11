@@ -2127,7 +2127,11 @@ impl Elaborator {
         // replaces alone.
         let mut chained = stitchwort_core::collections::HashSet::default();
         while let Some(expr) = stack.pop() {
+            let from = found.len();
             self.membership_at(expr, seen, &mut found);
+            if site.theorem {
+                drop_membership_list(&mut found, from);
+            }
             found.extend(self.bounded_forall_at(expr));
             if let Expr::Pi { cod, span, .. } = expr
                 && matches!(&**cod, Expr::Pi { span: inner, .. } if inner == span)
@@ -2883,7 +2887,11 @@ impl Elaborator {
                     seen_members.insert(&**cond as *const Expr);
                 }
             }
+            let from = found.len();
             self.membership_at(expr, &mut seen_members, &mut found);
+            if site.theorem || proof_terms.contains(&(expr as *const Expr)) {
+                drop_membership_list(&mut found, from);
+            }
             found.extend(self.bounded_forall_at(expr));
             if let Expr::Pi { cod, span, .. } = expr
                 && matches!(&**cod, Expr::Pi { span: inner, .. } if inner == span)
@@ -4438,6 +4446,18 @@ fn composition_diagnostic(expr: &Expr) -> Option<Diagnostic> {
              (docs/syntax.md, \"Composition\"); the quick fix \"Write a composition\" does it",
         ),
     )
+}
+
+/// Drops the `L-MEMBERSHIP-LIST` hints from `found[from..]`. In a proof the
+/// test is a copy of a program's term, which `x ∈ xs` (only convertible with
+/// it) would no longer match, and its fix is never applied to a theorem's
+/// statement, so the hint would sit there unanswerable.
+fn drop_membership_list(found: &mut Vec<Diagnostic>, from: usize) {
+    let mut at = 0;
+    found.retain(|d| {
+        at += 1;
+        at <= from || d.code != MEMBERSHIP_LIST
+    });
 }
 
 fn method_section_diagnostic(expr: &Expr) -> Option<Diagnostic> {

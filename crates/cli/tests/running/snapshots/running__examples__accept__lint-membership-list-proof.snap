@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MEMBERSHIP-LIST] Hint: write `!c.contains x` as `x ∉ c`
+   ╭─[ accept/lint-membership-list-proof.sw:8:65 ]
+   │
+ 8 │ def keep (settled xs: List Nat): List Nat := xs.filter (item => !settled.contains item)
+   │                                                                 ───────────┬──────────  
+   │                                                                            ╰──────────── `x ∉ c` says this shorter
+   │ 
+   │ Note: `x ∈ xs` on a list is `List.Mem x xs`, which a `Bool` test decides by `List.decMem`, whose test is `xs.contains x`: the same value, not the same term; the quick fix "Write ∈" does it
+───╯
+try: write ∈
