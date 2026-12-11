@@ -51490,7 +51490,7 @@
     {
       "id": 6488,
       "title": "env_metrics COPIED counter is process-wide, so SW-6471's search_match test relies on nextest's process per test; make it thread-local so cargo test can't mix counts (SW-6471 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6490",
       "labels": [
@@ -51498,10 +51498,13 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "values_copied() reads a thread-local COPIED_HERE; process-wide COPIED and report unchanged; new env_metrics test for threads. Arrows test same counts. Model result: Sonnet, worked (with SW-6490)",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
-      "commits": []
+      "updated": "2026-12-11",
+      "commits": [
+        "e890fd79e",
+        "80b579f9c"
+      ]
     },
     {
       "id": 6489,
@@ -51522,7 +51525,7 @@
     {
       "id": 6490,
       "title": "check_cache::shadow:: tests failed from 18:41 (SW-1662) unseen by SW-1662's verifier and Overmind's quick tier: check whether the quick tier's filter includes binary(projects) check_cache::shadow::, and add the shadow tests to the verifier's guard list for elab merges (SW-6454's step 4) if cheap (SW-6476 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6490",
       "labels": [
@@ -51530,10 +51533,13 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Also: SW-6319's verifier missed 8 cost_audit:: tests (binary(proofs)); elab merges touching name resolution should run cost_audit:: too (30 s).\n\nAlso: core recursion::self_recursion_is_guarded_or_stated (0.1 s) catches new unguarded recursion in any crate; add it to the verifier's guard list for every code merge.\n\n10 Dec 23:55: overnight Sonnet lane with SW-6488 (est. 30 min).",
+      "body": "Also: SW-6319's verifier missed 8 cost_audit:: tests (binary(proofs)); elab merges touching name resolution should run cost_audit:: too (30 s).\n\nAlso: core recursion::self_recursion_is_guarded_or_stated (0.1 s) catches new unguarded recursion in any crate; add it to the verifier's guard list for every code merge.\n\n10 Dec 23:55: overnight Sonnet lane with SW-6488 (est. 30 min).\n\ntask test:guards (62 tests, ~90 s at 2 threads): elab guards, proofs eta_hold/decision_search/cost_audit, projects check_cache::shadow::, core self_recursion; docs/workflow.md verifier step 4: after every code merge. Quick tier lacks shadow::, cost_audit::, eta_hold::, decision_search:: (for D4034). Verifier: test:guards 62/62. Model result: Sonnet, worked, 30 min (est. 30, with SW-6488)",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
-      "commits": []
+      "updated": "2026-12-11",
+      "commits": [
+        "2f0d43eb5",
+        "80b579f9c"
+      ]
     },
     {
       "id": 6491,
