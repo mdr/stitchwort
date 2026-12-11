@@ -1120,10 +1120,9 @@ def bodyAfter (value: Expr) (assign: Word) (around: Around) (semi: Bool): (Doc, 
     (below, Choice ([Flatten (Doc.concat [Doc.text " ", doc])] ++ oneLineBelow ++ onLine ++ [below]))
 
 --| The parts of a `match` value, for its first line to stay on the `:=`'s.
-@[allow "match-some"] -- the `match some` form's lifted `match` joins the recursive `bodyAfter`/`matchParts`/`armLines` group, and the fix's trial doesn't open a recursive call, so it can't show the new term convertible
-def Expr.matchedParts (value: Expr) (inside: Around): Option Matched := match value with
-  | Match keyword scrutinees withKeyword arms => Some (matchParts keyword scrutinees withKeyword arms inside)
-  | _ => None
+def Expr.matchedParts (value: Expr) (inside: Around): Option Matched :=
+  value
+    |> match some | Match keyword scrutinees withKeyword arms => matchParts keyword scrutinees withKeyword arms inside
 
 --| The value's document, from its `match` parts if it is one.
 def bodyDoc (value: Expr) (matched: Option Matched) (around: Around) (semi: Bool): Doc := match matched with
