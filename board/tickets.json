@@ -53227,7 +53227,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 20:50 11 Dec on Sonnet with SW-6576/6577/6581 (one worktree SW-6577). Expected: 35 min for the three.",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 20:50 11 Dec on Sonnet with SW-6576/6577/6581 (one worktree SW-6577). Expected: 35 min for the three.\n\nOvermind 20:51: rewind::a_check_cancelled_part_way_rewinds 3.56 GB, repeated_edits_of_an_early_namespace_rewind_exactly 3.02 GB, rewinding_changes_nothing_for_the_aoc_project 1.23 GB stopped D4039's last part; 1,656 tests still unrun (list: Overmind's all/notrun3.txt), to run once these are in all-heavy.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
