@@ -1,5 +1,5 @@
 {
-  "next": 6520,
+  "next": 6521,
   "tickets": [
     {
       "id": 47,
@@ -52099,6 +52099,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-6440 (11 Dec 2026).\n\nLane started 11:16 11 Dec on Sonnet. Expected: 25 min.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6520,
+      "title": "Regression from SW-6501 (a59aad78f): lints::arithmetic_redundant_fixes_drop_the_items_and_check_again finds 2 of its 4 L-ARITHMETIC-REDUNDANT hints in examples/accept/lint-arithmetic-redundant.sw (passes at fa51f02ff, fails at a59aad78f)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by the SW-6516 verifier, 11 Dec 2026; bisected by the orchestrator. SW-6501's verifier ran only lints::if_name tests. The example has an if h: in a decreasing def (countDown) whose h is listed in arithmetic [h], and namedIf's arithmetic [h].",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
