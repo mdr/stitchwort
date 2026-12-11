@@ -1,5 +1,5 @@
 {
-  "next": 6553,
+  "next": 6554,
   "tickets": [
     {
       "id": 47,
@@ -32704,7 +32704,7 @@
     {
       "id": 5329,
       "title": "Sweep: lint --fix=unused-pattern across std (~175 program firings in 7 of 39 namespaces) and aoc/ (~2 a day; not Year2018's days unless a general sweep is agreed) and games/rogue; run through the trial",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5329",
       "labels": [
@@ -32712,10 +32712,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5283. After SW-5283 merges. DeepSeek or Sonnet.\n\nLane started 17:59 11 Dec on Sonnet. Expected: 40 min.",
+      "body": "From SW-5283. After SW-5283 merges. DeepSeek or Sonnet.\n\nLane started 17:59 11 Dec on Sonnet. Expected: 40 min.\n\nMerged 11 Dec: 58 pattern names to _ in 36 files (std 4 files, AoC 2020/2021/2024/2025, rogue Tests); 3 fixes refused as not convertible (2020 Day14 Spec:38 StartsWithMask, 2025 Day07 Proofs/Part1:38 reach, 2026 Day04 Periodicity/Search:151 searchFrom); Year2018 skipped (likely 0). No theorem statement touched. Model result: Sonnet, worked, 19 min (est. 40).",
       "created": "2026-11-30",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "786c930e6",
+        "f2b9643ef",
+        "76837c32a",
+        "0c41698f2",
+        "bd0d4f1ce",
+        "36c19313e"
+      ]
     },
     {
       "id": 5330,
@@ -52719,6 +52726,22 @@
       "commits": [
         "ce3a4e84f"
       ]
+    },
+    {
+      "id": 6553,
+      "title": "lint --fix=unused-pattern refused as 'not convertible' at three AoC sites (2020 Day14 Spec/Spec.sw:38 StartsWithMask, 2025 Day07 Proofs/Part1.sw:38 reach, 2026 Day04 Periodicity/Search.sw:151 searchFrom): find why renaming an unused pattern to _ changes the term there; fix the hint or the trial",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5329 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
     }
   ]
 }
