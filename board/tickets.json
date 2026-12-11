@@ -52525,7 +52525,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026).\n\nLane started 17:48 11 Dec on Opus (termination checking: core). Expected: 45 min.\n\nOrchestrator's call, 18:02 11 Dec: option (a) (elaborator beta-reduces a lambda applied to a variable when its body calls the group, before the group goes to the kernel; kernel unchanged); accepted the 5 moved hashes of examples/accept/match-if-and.sw viaLambda* (exact beta-reduct, D2303). Opus review of the kernel-term change before merge (D2364).",
+      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026).\n\nLane started 17:48 11 Dec on Opus (termination checking: core). Expected: 45 min.\n\nOrchestrator's call, 18:02 11 Dec: option (a) (elaborator beta-reduces a lambda applied to a variable when its body calls the group, before the group goes to the kernel; kernel unchanged); accepted the 5 moved hashes of examples/accept/match-if-and.sw viaLambda* (exact beta-reduct, D2303). Opus review of the kernel-term change before merge (D2364).\n\nOpus review 18:16: merge with fixes (docs/reviews/SW-6541-beta-members-review.md): must add a shift-under-binders soundness example; should add a let-bound bigger-value one and reword the syntax.md bullet. Sent to the lane.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
