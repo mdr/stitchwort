@@ -52524,7 +52524,7 @@
     {
       "id": 6541,
       "title": "L-MATCHES / L-MATCH-SOME fixes on mutually recursive definitions are refused because termination can no longer be shown (tools/fmt groupWithin*, FieldsPattern.within* in Slice2-6a, Rules.sw Expr.matchedParts: 10 allows); either the termination checker sees through matches/match some, or the lints skip such groups",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6541",
       "labels": [
@@ -52532,10 +52532,15 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026).\n\nLane started 17:48 11 Dec on Opus (termination checking: core). Expected: 45 min.\n\nOrchestrator's call, 18:02 11 Dec: option (a) (elaborator beta-reduces a lambda applied to a variable when its body calls the group, before the group goes to the kernel; kernel unchanged); accepted the 5 moved hashes of examples/accept/match-if-and.sw viaLambda* (exact beta-reduct, D2303). Opus review of the kernel-term change before merge (D2364).\n\nOpus review 18:16: merge with fixes (docs/reviews/SW-6541-beta-members-review.md): must add a shift-under-binders soundness example; should add a let-bound bigger-value one and reword the syntax.md bullet. Sent to the lane.",
+      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026).\n\nLane started 17:48 11 Dec on Opus (termination checking: core). Expected: 45 min.\n\nOrchestrator's call, 18:02 11 Dec: option (a) (elaborator beta-reduces a lambda applied to a variable when its body calls the group, before the group goes to the kernel; kernel unchanged); accepted the 5 moved hashes of examples/accept/match-if-and.sw viaLambda* (exact beta-reduct, D2303). Opus review of the kernel-term change before merge (D2364).\n\nOpus review 18:16: merge with fixes (docs/reviews/SW-6541-beta-members-review.md): must add a shift-under-binders soundness example; should add a let-bound bigger-value one and reword the syntax.md bullet. Sent to the lane.\n\nMerged 11 Dec: crates/elab/src/beta_members.rs reduces (y => body) x (x a variable, body calls the group) in a group's bodies before define_group; kernel unchanged and checks the reduct. Opus review: merge with fixes, all three done (soundness: under-arm, under-arm-outer, let-bigger, plus rebuilt; all E-TERMINATION). The 9 tools/fmt allows stay, reworded: convertibility is the remaining obstacle (SW-6550). Model result: Opus, worked, ~30 min (est. 45).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "828765d45",
+        "0c5687481",
+        "30e4be8df",
+        "c143dbeb8"
+      ]
     },
     {
       "id": 6542,
