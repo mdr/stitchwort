@@ -78,7 +78,7 @@ type Expr =
   --| A token alone: a name, a number, a text, `_`, `?`, `Type`.
   | Atom (kind: Tok) (word: Word)
   | Paren (open: Word) (inner: Expr) (close: Word)
-  | Unit (open: Word) (close: Word)
+  | UnitExpr (open: Word) (close: Word)
   --| `Type 1`
   | Universe (keyword: Word) (level: Word)
   | Include (keyword: Word) (path: Word)
@@ -303,7 +303,7 @@ def Expr.lines (expr: Expr) (depth: Nat): List Text :=
   match expr with
     | Atom _ word => word.line depth
     | Paren open inner close => node depth "Paren" (open.line d ++ inner.lines d ++ close.line d)
-    | Unit open close => node depth "Unit" (open.line d ++ close.line d)
+    | UnitExpr open close => node depth "Unit" (open.line d ++ close.line d)
     | Universe keyword level => node depth "Universe" (keyword.line d ++ level.line d)
     | Include keyword path => node depth "Include" (keyword.line d ++ path.line d)
     | Tuple open items trailingComma close =>

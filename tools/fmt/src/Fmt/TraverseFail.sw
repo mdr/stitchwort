@@ -47,7 +47,7 @@ theorem exprBlanks ∀ (on: Steps)
     (deaf: Blanks on) (input: Expr):
     runExpr on (input.walk blankPure) = (runExpr on input).map (x => x.walk blankPure) :=
   match input with
-    | Atom _ _ | Unit _ _ | Universe _ _ | Include _ _ => deaf.expr input
+    | Atom _ _ | UnitExpr _ _ | Universe _ _ | Include _ _ => deaf.expr input
     | Paren _ a _ | Spread _ a | RecordField _ _ a | NamedArg _ _ _ a _ | Section a | Prefix _ a | Facts _ _ a =>
       rebuilds1 deaf.expr (exprBlanks on deaf a) (v1 => byComputing)
     | Tuple _ a _ _ | ListOf _ a _ _ => rebuilds1 deaf.expr (exprsBlanks on deaf a) (v1 => byComputing)

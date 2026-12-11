@@ -2310,7 +2310,7 @@ theorem doc1Passes ∀ (kinds: Text → Tok) (decl: Decl) (doc: Doc)
     (within: decl.within1 = True)
     (joins: DeclJoins kinds decl)
     (shows: decl.doc1 = Some doc):
-    Joins (Follows kinds) doc (Plain None) (after => Std.Unit) :=
+    Joins (Follows kinds) doc (Plain None) (after => Unit) :=
   match decl, joins with
     | Definition [] header (Assigned colonEq value), (keywordJoins, nameJoins, colonJoins, resultJoins, assignJoins,
         valueJoins) =>
@@ -2330,7 +2330,7 @@ theorem doc1Passes ∀ (kinds: Text → Tok) (decl: Decl) (doc: Doc)
           } =>
           rewrite <- Option.someInjective shows, plainDefIs keyword name colon result colonEq value then
             plainDefPasses kinds keyword name colon result colonEq value
-              (after => Std.Unit)
+              (after => Unit)
               (Bool.andRight (Bool.andLeft within))
               (Bool.andRight within)
               keywordJoins
@@ -2341,7 +2341,7 @@ theorem doc1Passes ∀ (kinds: Text → Tok) (decl: Decl) (doc: Doc)
               valueJoins
               (edge ended => ())
               (Plain None)
-              (after => Std.Unit)
+              (after => Unit)
               byComputing
               (after holds => holds)
 

@@ -590,7 +590,7 @@ theorem followsParenRest ∀ [self selfTwin: Goal → {Parse Item} Expr]
 theorem alikeUnit ∀ (open openTwin: Word)
     (opens: WordsAlike open openTwin) (close closeTwin: Word)
     (closes: WordsAlike close closeTwin):
-    ExprsAlike (Expr.Unit open close) (Expr.Unit openTwin closeTwin) :=
+    ExprsAlike (Expr.UnitExpr open close) (Expr.UnitExpr openTwin closeTwin) :=
   rewrite repeatedly [opens, closes]
 
 theorem followsParenOther ∀ [self selfTwin: Goal → {Parse Item} Expr] (modes: Modes)

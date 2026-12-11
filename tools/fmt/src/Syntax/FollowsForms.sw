@@ -351,7 +351,7 @@ theorem alikeCall ∀ (target targetTwin: Expr)
     (targets: ExprsAlike target targetTwin) (open openTwin: Word)
     (opens: WordsAlike open openTwin) (close closeTwin: Word)
     (closes: WordsAlike close closeTwin):
-    ExprsAlike (App target [Expr.Unit open close]) (App targetTwin [Expr.Unit openTwin closeTwin]) :=
+    ExprsAlike (App target [Expr.UnitExpr open close]) (App targetTwin [Expr.UnitExpr openTwin closeTwin]) :=
   alikeApp target targetTwin targets _ _ (Both (alikeUnit open openTwin opens close closeTwin closes) Trivial)
 
 theorem followsSuffixCalledOn ∀ (target targetTwin: Expr)
@@ -366,8 +366,8 @@ theorem followsSuffixCalledOn ∀ (target targetTwin: Expr)
     match unitCall others && (callable || paren && callableParen targetTwin) with
       | True => Parse.followsThen followsBump (open openTwin opens =>
         Parse.followsMap
-          (close => App target [Expr.Unit open close])
-          (close => App targetTwin [Expr.Unit openTwin close])
+          (close => App target [Expr.UnitExpr open close])
+          (close => App targetTwin [Expr.UnitExpr openTwin close])
           followsBump
           (close closeTwin closes => alikeCall target targetTwin targets open openTwin opens close closeTwin closes))
       | False => Parse.followsDone targets

@@ -172,7 +172,7 @@ def Expr.negativeNumeral: Expr → Bool := matches
 def Expr.atomic: Expr → Bool := matches
   | Atom _ _ |
     Paren _ _ _ |
-    Unit _ _ |
+    UnitExpr _ _ |
     Universe _ _ |
     Include _ _ |
     Tuple _ _ _ _ |

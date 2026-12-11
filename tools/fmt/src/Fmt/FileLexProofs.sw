@@ -63,7 +63,7 @@ theorem leavesOfPieces ∀ (decl: Decl): decl.leaves = (decl.pieces.foldLeft Lai
 --| they are the printed text.
 theorem printedPiecesOk ∀ (doc: Doc) (width: Nat) (kinds: Text → Tok)
     (uniform: Uniform doc)
-    (joins: Joins (Follows kinds) doc (Plain None) (after => Std.Unit))
+    (joins: Joins (Follows kinds) doc (Plain None) (after => Unit))
     (all: Every (Printable kinds) doc.words):
     AllPlain (pieceFold kinds (printedPieces doc width))
       ∧ AllSpelled (pieceFold kinds (printedPieces doc width))
