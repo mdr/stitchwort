@@ -1,5 +1,5 @@
 {
-  "next": 6544,
+  "next": 6545,
   "tickets": [
     {
       "id": 47,
@@ -52457,7 +52457,7 @@
     {
       "id": 6538,
       "title": "lint --fix writes edits that stitchwort fmt then changes (an import list left on several lines that now fits one, a blank line where an import was), so the pre-commit hook refuses the fixer's output: format the touched declarations (or files) as part of --fix",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6538",
       "labels": [
@@ -52465,10 +52465,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5858 (11 Dec 2026). Matt asked for lint --fix ergonomics (D4036).\n\nLane started 16:35 11 Dec on Sonnet. Expected: 40 min.",
+      "body": "From SW-5858 (11 Dec 2026). Matt asked for lint --fix ergonomics (D4036).\n\nLane started 16:35 11 Dec on Sonnet. Expected: 40 min.\n\nMerged 11 Dec: --fix already formatted touched declarations; now also the namespace/import header when a fix touched it and it was formatted before (else prints 'not formatted: FILE: its imports weren't formatted before the fix'). Sample: 17-name multi-line import -> 'import Std (List)'. Model result: Sonnet, worked, 15 min (est. 40).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "20557a852"
+      ]
     },
     {
       "id": 6539,
@@ -52546,6 +52548,22 @@
       ],
       "epic": "syntax-language",
       "body": "D4037 (Matt, 11 Dec 2026): not now, backlog idea. From SW-6121.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6544,
+      "title": "lint --fix formats every declaration a fix touches even if it was unformatted before, mixing unrelated formatting into the fix's diff; apply SW-6538's 'only if formatted before' rule to declarations too",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6538 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
