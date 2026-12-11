@@ -175,16 +175,15 @@ theorem Mod.sumPowRootApart ∀ [n: Nat]
   let below := Nat.modLess k 2 (Nat.succNotZero 1)
   match parity: k % 2 with
     | Succ Zero =>
-      let odd: k = 2 * q + 1 := arithmetic [split, parity]
+      let odd: k = 2 * q + 1 := arithmetic
       rewrite odd then Mod.sumPowRootOdd w m q half
     | Zero =>
-      let even: k = 2 * q := arithmetic [split, parity]
+      let even: k = 2 * q := arithmetic
       match m with
         | Zero =>
           Void.impossible
             (Bool.falseNotTrue
-              (Eq.trans apart.flipped
-                (Iff.backward (Nat.dividesIff (Nat.pow 2 (0 + 1)) k) (Witness q (arithmetic [even])))))
+              (Eq.trans apart.flipped (Iff.backward (Nat.dividesIff (Nat.pow 2 (0 + 1)) k) (Witness q (arithmetic)))))
         | Succ m =>
           let apartHalf: Nat.divides (Nat.pow 2 (m + 1)) q = False := match d: Nat.divides (Nat.pow 2 (m + 1)) q with
             | False => byComputing

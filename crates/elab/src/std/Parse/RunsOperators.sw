@@ -19,7 +19,7 @@ theorem Parse.runsNext ∀ (passes: t → Bool) (item: t) (rest: List t)
       (state.advance rest 1).at
       (Both
         (rewrite Parse.runFromNextThere state passes item rest _ starts holds)
-        (Both byComputing (Both (arithmetic [honest, lengths]) byComputing)))
+        (Both byComputing (Both (arithmetic) byComputing)))
 
 --| `next` on input that starts with an item that passes: it stops after it
 --| and gives `Some` of it.
@@ -129,8 +129,8 @@ theorem Parse.runsOperatorsStep ∀ (more depth: Nat) (what: Text) (levels: List
             (Parse.runsNext (item => True) item (rightRead ++ (after ++ rest)) byComputing)
             runsRight))
         (middle atRest honest1 offset => runsMore middle)
-    let aboveHolds: (lowest <= level) = True := arithmetic [above]
-    let belowHolds: (level <= highest) = True := arithmetic [below]
+    let aboveHolds: (lowest <= level) = True := arithmetic
+    let belowHolds: (level <= highest) = True := arithmetic
     match core starts honest with
       | Witness m (Both ran others) => Witness m (Both (rewrite starts, found, aboveHolds, belowHolds then ran) others)
 
@@ -164,7 +164,7 @@ theorem Parse.runsOperandsFrom ∀ (inner: Nat) (what: Text) (levels: List (Pars
       byComputing
       runsFirst
       (middle atRest honest offset =>
-        let holds: (lowest < count) = True := arithmetic [within]
+        let holds: (lowest < count) = True := arithmetic
         let lengths: middle.at.rest.length = tailRead.length + rest.length :=
           rewrite atRest then List.lengthAppend tailRead rest
         rewrite holds then
@@ -173,7 +173,7 @@ theorem Parse.runsOperandsFrom ∀ (inner: Nat) (what: Text) (levels: List (Pars
             tailRead
             rest
             value
-            (runsTail (middle.at.left + 1) (arithmetic [honest, lengths]) middle))
+            (runsTail (middle.at.left + 1) (arithmetic) middle))
 
 --| `operandsFrom` past the tightest level is `operand` alone.
 theorem Parse.runsOperandsFromAlone ∀ (depth: Nat) (what: Text) (levels: List (Parse.Level t a)) (count: Nat)
@@ -181,7 +181,7 @@ theorem Parse.runsOperandsFromAlone ∀ (depth: Nat) (what: Text) (levels: List 
     (past: count <= lowest)
     (runsOperand: Parse.Runs operand read rest value):
     Parse.Runs (() => Parse.operandsFrom depth what levels count operand lowest) read rest value :=
-  let fails: (lowest < count) = False := arithmetic [past]
+  let fails: (lowest < count) = False := arithmetic
   let after: Parse.Runs (() => Parse.operandsAfter depth what levels count operand lowest value) [] rest value :=
     match depth with
       | Zero => Parse.runsPure value rest
@@ -283,7 +283,7 @@ theorem Parse.operatorAheadLooser ∀ (levels: List (Parse.Level t a)) (low high
     | [item, ..later] =>
       match found: Parse.operatorFrom item 0 levels with
         | None => byComputing
-        | Some (level, associativity, combine) => arithmetic [stops, looser]
+        | Some (level, associativity, combine) => arithmetic
 
 --| The tree's bound is at or past every level its outermost operator is.
 theorem Parse.OperatorTree.boundAtLeast ∀ (count lowest: Nat) (tree: Parse.OperatorTree t a)
@@ -293,7 +293,7 @@ theorem Parse.OperatorTree.boundAtLeast ∀ (count lowest: Nat) (tree: Parse.Ope
     | Operand read value => loose
     | Joined item level associativity combine left right =>
       match associativity with
-        | LeftAssociative => arithmetic [loose]
+        | LeftAssociative => arithmetic
         | RightAssociative => loose
 
 --| An operator the tree would not have taken is no tighter than the tree's
@@ -303,10 +303,10 @@ theorem Parse.OperatorTree.topFromBound ∀ (count level: Nat) (tree: Parse.Oper
     (small: level < count):
     level <= tree.top count ∧ level <= tree.highest count :=
   match tree with
-    | Operand read value => Both (arithmetic [small]) (arithmetic [small])
+    | Operand read value => Both (arithmetic) (arithmetic)
     | Joined item own associativity combine left right =>
       match associativity with
-        | LeftAssociative | RightAssociative => Both (arithmetic [under]) (arithmetic [under])
+        | LeftAssociative | RightAssociative => Both (arithmetic) (arithmetic)
 
 --| A formed tree whose operators are all past the last level is an operand.
 theorem Parse.OperatorTree.operandIfPast ∀ (levels: List (Parse.Level t a)) (count lowest: Nat)
@@ -319,7 +319,7 @@ theorem Parse.OperatorTree.operandIfPast ∀ (levels: List (Parse.Level t a)) (c
     | Operand read value => runsEach
     | Joined item level associativity combine left right =>
       match formed with
-        | Both found (Both small others) => Void.impossible (arithmetic [small, loose, past])
+        | Both found (Both small others) => Void.impossible (arithmetic)
 
 --| [`Parse.runsOperandsTree`], given [`Parse.runsOperandsPrefix`] for this
 --| tree with nothing after it: apart from it so that the prefix lemma can use
@@ -341,13 +341,12 @@ theorem Parse.runsOperandsWhole ∀ (what: Text) (levels: List (Parse.Level t a)
     Parse.Runs (() => Parse.operandsFrom depth what levels count operand lowest) tree.reads rest tree.value :=
   if within: lowest < count then
     match depth with
-      | Succ inner => prefix inner (arithmetic [deep]) within (fuel =>
+      | Succ inner => prefix inner (arithmetic) within (fuel =>
         Parse.runsOperatorsEnd fuel inner what levels count operand lowest (tree.highest count) tree.value rest stops)
   else
     Parse.runsOperandsFromAlone depth what levels count operand lowest tree.reads rest tree.value
-      (arithmetic [within])
-      (Parse.OperatorTree.operandIfPast levels count lowest operand tree rest formed runsEach loose
-        (arithmetic [within]))
+      (arithmetic)
+      (Parse.OperatorTree.operandIfPast levels count lowest operand tree rest formed runsEach loose (arithmetic))
 
 --| `operandsFrom` reads a formed tree as the start of a longer chain: after
 --| the tree's items it is in `operatorsFrom`'s loop with the tree's value on
@@ -395,7 +394,7 @@ theorem Parse.runsOperandsPrefix ∀ (what: Text) (levels: List (Parse.Level t a
               runsRight
               rightOk
               stops
-              (arithmetic [deep, lengths])
+              (arithmetic)
               (deeper deepEnough inside ends =>
                 rewrite <- List.appendNil right.reads then
                   Parse.runsOperandsPrefix what levels count operand right
@@ -423,10 +422,10 @@ theorem Parse.runsOperandsPrefix ∀ (what: Text) (levels: List (Parse.Level t a
               value
               formedLeft
               (rewrite List.appendAssoc right.reads more rest then runsLeft)
-              (arithmetic [loose, tops.left])
+              (arithmetic [tops.left])
               within
-              (rewrite found then arithmetic [leftOk])
-              (arithmetic [deep, lengths])
+              (rewrite found then arithmetic)
+              (arithmetic)
               (fuel enough =>
                 match fuel with
                   | Succ less =>
@@ -446,7 +445,7 @@ theorem Parse.runsOperandsPrefix ∀ (what: Text) (levels: List (Parse.Level t a
                       loose
                       tops.right
                       wholeRight
-                      (continues less (arithmetic [enough, List.lengthAppend right.reads more])))
+                      (continues less (arithmetic [List.lengthAppend right.reads more])))
 
 --| `operandsFrom` for levels from `lowest` reads a formed tree whose
 --| outermost operator is of such a level, where no operator of such a level
@@ -498,7 +497,7 @@ theorem Parse.runsOperators ∀ (what: Text) (levels: List (Parse.Level t a)) (o
         runsEach
         (arithmetic [])
         ends
-        (arithmetic [honest, lengths])
+        (arithmetic)
         state)
       starts
       honest

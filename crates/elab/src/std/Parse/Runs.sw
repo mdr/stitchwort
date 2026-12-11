@@ -90,12 +90,12 @@ theorem Parse.runsFromIff ∀ (state: Parse.State t) (parser: () → {Parse t} a
         match runs starts honest with
           | Witness m (Both ran (Both mrest (Both mleft moff))) =>
             Witness m
-              (Both ran (Both mrest (Both mleft (rewrite List.lengthAppend read rest at moff then arithmetic [moff])))),
+              (Both ran (Both mrest (Both mleft (rewrite List.lengthAppend read rest at moff then arithmetic)))),
     backward = runs =>
       starts honest =>
         match runs starts honest with
           | Witness m (Both ran (Both mrest (Both mleft moff))) =>
-            Witness m (Both ran (Both mrest (Both mleft (rewrite List.lengthAppend read rest then arithmetic [moff]))))
+            Witness m (Both ran (Both mrest (Both mleft (rewrite List.lengthAppend read rest then arithmetic))))
   }
 
 --| `Runs` in its earlier form, quantified over states.
@@ -676,8 +676,7 @@ theorem Parse.runsFromBindAt ∀ (state: Parse.State t) (p: () → {Parse t} a) 
       | Witness m (Both ran (Both mrest (Both mleft moff))) =>
         let middle: Parse.State t := { state | at = m }
         let honest1: middle.at.left = middle.at.rest.length := rewrite mrest then mleft
-        let moffFirst: m.offset = state.at.offset + first.length :=
-          arithmetic [moff, List.lengthAppend first (next ++ rest)]
+        let moffFirst: m.offset = state.at.offset + first.length := arithmetic [List.lengthAppend first (next ++ rest)]
         match runsNext middle mrest honest1 moffFirst mrest honest1 with
           | Witness m2 (Both ran2 (Both m2rest (Both m2left m2off))) =>
             let tree := Effect.Always.tree (x => Unit) (p ()) (Effect.alwaysUnit (p ()))
@@ -688,8 +687,6 @@ theorem Parse.runsFromBindAt ∀ (state: Parse.State t) (p: () → {Parse t} a) 
                   (Both m2left
                     (rewrite joined then
                       arithmetic [
-                        moffFirst,
-                        m2off,
                         List.lengthAppend next rest,
                         List.lengthAppend first next,
                         List.lengthAppend (first ++ next) rest
@@ -741,7 +738,7 @@ theorem Parse.runsSpan ∀ (passes: t → Bool) (taken rest: List t)
       (state.advance rest taken.length).at
       (Both
         (rewrite Parse.runFromSpanThere state passes taken rest (found => (found, Parse.mark())) starts all stops)
-        (Both byComputing (Both (arithmetic [honest, lengths]) (arithmetic [List.lengthAppend taken rest]))))
+        (Both byComputing (Both (arithmetic) (arithmetic [List.lengthAppend taken rest]))))
 
 --| `satisfy` where the next item passes: it reads it.
 theorem Parse.runsSatisfy ∀ (what: Text) (passes: t → Bool) (char: t) (rest: List t)
@@ -753,7 +750,7 @@ theorem Parse.runsSatisfy ∀ (what: Text) (passes: t → Bool) (char: t) (rest:
       (state.advance rest 1).at
       (Both
         (rewrite Parse.runFromNextThere state passes char rest _ starts holds)
-        (Both byComputing (Both (arithmetic [honest, lengths]) (arithmetic [List.lengthAppend [char] rest]))))
+        (Both byComputing (Both (arithmetic) (arithmetic [List.lengthAppend [char] rest]))))
 
 --| What `one` does with what `select` gave for the item it read: the value
 --| if there is one, else "expected `what`". Stated apart from `one` so that
@@ -984,7 +981,7 @@ theorem Parse.runsOnThen ∀ [p: () → {Parse t} a] [j: a → {Parse t} b] [inp
             Witness m2
               (Both
                 (Parse.runFromThenBack2 p tree state j (x => (x, Parse.mark())) v middle _ ran ran2)
-                (Both m2rest (Both m2left (arithmetic [moff, m2off]))))
+                (Both m2rest (Both m2left (arithmetic))))
 
 --| A pure function of a value, as a run: it stops where `p` did.
 theorem Parse.runsOnMap ∀ [p: () → {Parse t} a] (f: a → b) [input rest: List t] [v: a]
@@ -1042,7 +1039,7 @@ theorem Parse.runsFromManyRound ∀ (before: Parse.Mark t) (more: Nat) (p: () �
     (advanced: before.offset < middle.at.offset)
     (runsNext: Parse.RunsFrom middle (() => Parse.manyFrom more p [v, ..found] middle.at) read rest value):
     Parse.RunsFrom middle (() => Parse.manyRound more p found before (Some v)) read rest value :=
-  let holds: (middle.at.offset > before.offset) = True := arithmetic [advanced]
+  let holds: (middle.at.offset > before.offset) = True := arithmetic
   rewrite holds then runsNext
 
 --| `mark()` gives the state's own mark, which `k` may use.
@@ -1085,7 +1082,7 @@ theorem Parse.manyStepsShort ∀ (p: () → {Parse t} a) (steps: List (List t, a
         | [] => (nonEmpty byComputing).impossible
         | [char, ..more] =>
           let shorter := Parse.manyStepsShort p steps rest later
-          arithmetic [shorter, List.lengthAppend more (Parse.joinReads steps)]
+          arithmetic [List.lengthAppend more (Parse.joinReads steps)]
 
 --| `manyFrom` from a state that is at its `before` mark, with enough fuel
 --| (more than the rounds), after `found` (newest first): it gives them all.
@@ -1097,7 +1094,7 @@ theorem Parse.runsManyFrom ∀ (p: () → {Parse t} a):
         (Parse.joinReads steps)
         rest
         (found.reverse ++ Parse.stepValues steps)
-  | steps, rest, Zero, found, enough, manyRuns, state, starts, honest => Void.impossible (arithmetic [enough])
+  | steps, rest, Zero, found, enough, manyRuns, state, starts, honest => Void.impossible (arithmetic)
   | [], rest, Succ more, found, enough, declines, state, starts, honest =>
     rewrite List.appendNil found.reverse then
       (Parse.runsFromBindAt state
@@ -1113,7 +1110,7 @@ theorem Parse.runsManyFrom ∀ (p: () → {Parse t} a):
             (Parse.declinesRuns p rest declines state)
             (middle atRest honest2 offset => Parse.runsPure found.reverse rest middle)) starts honest
   | [(read, v), ..steps], rest, Succ more, found, enough, Both nonEmpty (Both runsP later), state, starts, honest =>
-    let short: steps.length < more := arithmetic [enough]
+    let short: steps.length < more := arithmetic
     let value: found.reverse ++ [v, ..Parse.stepValues steps] = [v, ..found].reverse ++ Parse.stepValues steps :=
       rewrite List.reverseCons v found, List.appendAssoc found.reverse [v] (Parse.stepValues steps)
     rewrite value then
@@ -1131,7 +1128,7 @@ theorem Parse.runsManyFrom ∀ (p: () → {Parse t} a):
             (middle atRest honest2 offset =>
               let advanced: state.at.offset < middle.at.offset := match read with
                 | [] => (nonEmpty byComputing).impossible
-                | [char, ..others] => arithmetic [offset]
+                | [char, ..others] => arithmetic
               Parse.runsFromManyRound state.at more p found v middle
                 (Parse.joinReads steps)
                 rest
@@ -1150,7 +1147,7 @@ theorem Parse.runsMany ∀ (p: () → {Parse t} a) (steps: List (List t, a)) (re
     let short := Parse.manyStepsShort p steps rest manyRuns
     let lengths: state.at.rest.length = (Parse.joinReads steps).length + rest.length :=
       rewrite starts then List.lengthAppend (Parse.joinReads steps) rest
-    let enough: steps.length < state.at.left + 1 := arithmetic [short, lengths, honest]
+    let enough: steps.length < state.at.left + 1 := arithmetic
     Parse.runsFromMark state
       (at => Parse.manyFrom (at.left + 1) p [] at)
       (Parse.joinReads steps)
@@ -1191,7 +1188,7 @@ theorem Parse.loopStepsShort ∀ (step: () → {Parse t} Option a) (stopRead: Li
         | [] => (nonEmpty byComputing).impossible
         | [char, ..more] =>
           let shorter := Parse.loopStepsShort step stopRead steps rest later
-          arithmetic [shorter, List.lengthAppend more (Parse.loopReads stopRead steps)]
+          arithmetic [List.lengthAppend more (Parse.loopReads stopRead steps)]
 
 --| A round of `loopFrom` whose step gave `Some v` and moved on: the rest of
 --| `loopFrom` is what goes on from the state it stopped in.
@@ -1200,7 +1197,7 @@ theorem Parse.runsFromLoopRound ∀ (before: Parse.Mark t) (more: Nat) (step: ()
     (advanced: before.offset < middle.at.offset)
     (runsNext: Parse.RunsFrom middle (() => Parse.loopFrom more step [v, ..found] middle.at) read rest value):
     Parse.RunsFrom middle (() => Parse.loopRound more step found before (Some v)) read rest value :=
-  let holds: (middle.at.offset > before.offset) = True := arithmetic [advanced]
+  let holds: (middle.at.offset > before.offset) = True := arithmetic
   rewrite holds then runsNext
 
 --| A round that goes on without having read anything stops the whole parse:
@@ -1215,7 +1212,7 @@ theorem Parse.loopRoundStuck ∀ (state: Parse.State t) (before: Parse.Mark t) (
         expected = [],
         width = 0
       } :=
-  let holds: (state.at.offset > before.offset) = False := arithmetic [stuck]
+  let holds: (state.at.offset > before.offset) = False := arithmetic
   rewrite Parse.runFromMark state (after =>
         if after.offset > before.offset then Parse.loopFrom more step [v, ..found] after
         else Empty.absurd (Parse.fatal "`loop`: the step went on without reading anything")),
@@ -1235,7 +1232,7 @@ theorem Parse.runsLoopFrom ∀ (step: () → {Parse t} Option a) (stopRead: List
         (Parse.loopReads stopRead steps)
         rest
         (found.reverse ++ Parse.stepValues steps)
-  | steps, rest, Zero, found, enough, loopRuns, state, starts, honest => Void.impossible (arithmetic [enough])
+  | steps, rest, Zero, found, enough, loopRuns, state, starts, honest => Void.impossible (arithmetic)
   | [], rest, Succ more, found, enough, stops, state, starts, honest =>
     rewrite List.appendNil found.reverse then
       (Parse.runsFromBindAt state step
@@ -1250,7 +1247,7 @@ theorem Parse.runsLoopFrom ∀ (step: () → {Parse t} Option a) (stopRead: List
             (stops state)
             (middle atRest honest2 offset => Parse.runsPure found.reverse rest middle)) starts honest
   | [(read, v), ..steps], rest, Succ more, found, enough, Both nonEmpty (Both runsStep later), state, starts, honest =>
-    let short: steps.length < more := arithmetic [enough]
+    let short: steps.length < more := arithmetic
     let value: found.reverse ++ [v, ..Parse.stepValues steps] = [v, ..found].reverse ++ Parse.stepValues steps :=
       rewrite List.reverseCons v found, List.appendAssoc found.reverse [v] (Parse.stepValues steps)
     rewrite value then
@@ -1267,7 +1264,7 @@ theorem Parse.runsLoopFrom ∀ (step: () → {Parse t} Option a) (stopRead: List
             (middle atRest honest2 offset =>
               let advanced: state.at.offset < middle.at.offset := match read with
                 | [] => (nonEmpty byComputing).impossible
-                | [char, ..others] => arithmetic [offset]
+                | [char, ..others] => arithmetic
               Parse.runsFromLoopRound state.at more step found v middle
                 (Parse.loopReads stopRead steps)
                 rest
@@ -1285,7 +1282,7 @@ theorem Parse.runsLoop ∀ (step: () → {Parse t} Option a) (stopRead: List t) 
     let short := Parse.loopStepsShort step stopRead steps rest loopRuns
     let lengths: state.at.rest.length = (Parse.loopReads stopRead steps).length + rest.length :=
       rewrite starts then List.lengthAppend (Parse.loopReads stopRead steps) rest
-    let enough: steps.length < state.at.left + 1 := arithmetic [short, lengths, honest]
+    let enough: steps.length < state.at.left + 1 := arithmetic
     Parse.runsFromMark state
       (at => Parse.loopFrom (at.left + 1) step [] at)
       (Parse.loopReads stopRead steps)
@@ -1500,7 +1497,7 @@ theorem Parse.runsLiteral ∀ (literal: Parse.Literal t)
       (state.advance rest literal.items.length).at
       (Both
         (rewrite Parse.runFromLiteralThere state literal rest (hit => (hit, Parse.mark())) reflexive starts)
-        (Both byComputing (Both (arithmetic [honest, lengths]) (arithmetic [List.lengthAppend literal.items rest]))))
+        (Both byComputing (Both (arithmetic) (arithmetic [List.lengthAppend literal.items rest]))))
 
 --| If `optionalFrom s0 q` backs up from `s`, so does `optionalFrom start q`,
 --| to `start`: `q` stops on its own, wherever the optional took its mark.
@@ -1697,7 +1694,7 @@ theorem Parse.runsRecursiveFuel ∀ (body: (() → {Parse t} a) → {Parse t} a)
         v
         holds
         (nestedRead nestedRest w nestedHolds shorter =>
-          Parse.runsRecursiveFuel body good step more nestedRead nestedRest w nestedHolds (arithmetic [small, shorter]))
+          Parse.runsRecursiveFuel body good step more nestedRead nestedRest w nestedHolds (arithmetic))
         state
         starts
         honest
@@ -1717,7 +1714,7 @@ theorem Parse.runsRecursive ∀ (body: (() → {Parse t} a) → {Parse t} a) (go
     Parse.Runs (() => Parse.recursive body) read rest v :=
   state starts honest =>
     let lengths: state.at.rest.length = read.length + rest.length := rewrite starts then List.lengthAppend read rest
-    let small: read.length < state.at.left + 1 := arithmetic [lengths, honest]
+    let small: read.length < state.at.left + 1 := arithmetic
     Parse.runsFromMark state
       (at => Parse.recursiveFuel (at.left + 1) body)
       read
@@ -1748,7 +1745,7 @@ theorem Parse.runsRecursiveWithFuel ∀ (body: (b → {Parse t} a) → b → {Pa
         holds
         (nestedArgument nestedRead nestedRest w nestedHolds shorter =>
           Parse.runsRecursiveWithFuel body good step more nestedArgument nestedRead nestedRest w nestedHolds
-            (arithmetic [small, shorter]))
+            (arithmetic))
         state
         starts
         honest
@@ -1767,7 +1764,7 @@ theorem Parse.runsRecursiveWith ∀ (body: (b → {Parse t} a) → b → {Parse 
     Parse.Runs (() => Parse.recursiveWith body argument) read rest v :=
   state starts honest =>
     let lengths: state.at.rest.length = read.length + rest.length := rewrite starts then List.lengthAppend read rest
-    let small: read.length < state.at.left + 1 := arithmetic [lengths, honest]
+    let small: read.length < state.at.left + 1 := arithmetic
     Parse.runsFromMark state
       (at => Parse.recursiveWithFuel (at.left + 1) body argument)
       read
@@ -1815,9 +1812,7 @@ theorem Parse.recursiveWithFuelEnough ∀ (body: (b → {Parse t} a) → b → {
         state
         honest
         (inner later laterHonest fewer =>
-          Parse.recursiveWithFuelEnough body reads more1 more2 inner later laterHonest
-            (arithmetic [enough, fewer])
-            (arithmetic [atLeast]))
+          Parse.recursiveWithFuelEnough body reads more1 more2 inner later laterHonest (arithmetic) (arithmetic))
 
 --| `recursiveWith` itself, whose fuel is the items left and one more, gives
 --| what any larger fuel gives, for a body that reads before each call.
@@ -1858,9 +1853,8 @@ theorem Parse.readsBeforeCallsNext ∀ (passes: t → Bool) (nested: t → b →
       | [item, ..after] =>
         match holds: passes item with
           | True =>
-            let advancedHonest: (state.advance after 1).at.left = (state.advance after 1).at.rest.length :=
-              arithmetic [honest]
-            let fewer: (state.advance after 1).at.left < state.at.left := arithmetic [honest]
+            let advancedHonest: (state.advance after 1).at.left = (state.advance after 1).at.rest.length := arithmetic
+            let fewer: (state.advance after 1).at.left < state.at.left := arithmetic
             agree (nested item argument) (state.advance after 1) advancedHonest fewer
           | False => byComputing
 
@@ -1901,7 +1895,7 @@ theorem Parse.readsBeforeCallsThen ∀ (reader: b → {Parse t} c) (finish: (b �
         match moves argument state value after honest ran with
           | Both afterHonest fewer =>
             calls self1 self2 argument value after afterHonest (inner later laterHonest atMost =>
-              agree inner later laterHonest (arithmetic [fewer, atMost])))
+              agree inner later laterHonest (arithmetic)))
 
 --| A reader that [`Parse.Reads`] something non-empty on every success
 --| moves: from an honest state it ends at an honest state with fewer items
@@ -1927,8 +1921,7 @@ theorem Parse.movesOfReads ∀ (reader: b → {Parse t} c) (spec: b → List t �
         rewrite starts then List.lengthAppend read after.at.rest
       match read with
         | [] => (nonEmpty argument [] value holds byComputing).impossible
-        | [char, ..more] =>
-          Both afterHonest.left (arithmetic [lengths, honest, afterHonest.left, List.lengthAppend more after.at.rest])
+        | [char, ..more] => Both afterHonest.left (arithmetic [afterHonest.left, List.lengthAppend more after.at.rest])
 
 --| More fuel gives `loopFrom` the same result: for a `step` that
 --| [`Parse.Reads`] something (which keeps the marks honest, so that a round
@@ -1972,15 +1965,14 @@ theorem Parse.loopFromEnough ∀ [spec: List t → Option a → Prop] (step: () 
                   match isMore: after.at.offset > state.at.offset with
                     | True =>
                       let fewer: after.at.left < state.at.left := match read with
-                        | [] => Void.impossible (arithmetic [isMore, moved])
-                        | [char, ..others] =>
-                          arithmetic [lengths, honest, afterHonest.left, List.lengthAppend others after.at.rest]
+                        | [] => Void.impossible (arithmetic)
+                        | [char, ..others] => arithmetic [afterHonest.left, List.lengthAppend others after.at.rest]
                       Parse.loopFromEnough step reads more1 more2
                         [x, ..found]
                         after
                         afterHonest.left
-                        (arithmetic [enough, fewer])
-                        (arithmetic [atLeast])
+                        (arithmetic)
+                        (arithmetic)
                     | False => byComputing)
 
 --| `loop` itself, whose fuel is the items left and one more, gives what any
@@ -2020,7 +2012,7 @@ theorem Parse.runsRecursiveWithFactFuel ∀ (body: (b → {Parse t} a) → b →
     (small: read.length < fuel):
     Parse.Runs (() => Parse.recursiveWithFuel fuel body argument) read rest v :=
   match fuel, small with
-    | Succ Zero, small => Void.impossible (arithmetic [small, reads argument read rest v holds])
+    | Succ Zero, small => Void.impossible (arithmetic [reads argument read rest v holds])
     | Succ (Succ more), small => state starts honest =>
       step
         (inner => Parse.recursiveWithFuel (Succ more) body inner)
@@ -2038,7 +2030,7 @@ theorem Parse.runsRecursiveWithFactFuel ∀ (body: (b → {Parse t} a) → b →
             nestedRest
             w
             nestedHolds
-            (arithmetic [small, shorter]))
+            (arithmetic))
         state
         starts
         honest
@@ -2062,7 +2054,7 @@ theorem Parse.runsRecursiveWithFact ∀ (body: (b → {Parse t} a) → b → {Pa
     Parse.Runs (() => Parse.recursiveWith body argument) read rest v :=
   state starts honest =>
     let lengths: state.at.rest.length = read.length + rest.length := rewrite starts then List.lengthAppend read rest
-    let small: read.length < state.at.left + 1 := arithmetic [lengths, honest]
+    let small: read.length < state.at.left + 1 := arithmetic
     Parse.runsFromMark state
       (at => Parse.recursiveWithFuel (at.left + 1) body argument)
       read
@@ -2101,8 +2093,8 @@ theorem Parse.lastReadAfter ∀ (start finish: Parse.Mark t) (first: t) (others 
     (from: start.rest = [first, ..others] ++ rest)
     (moved: finish.offset = start.offset + others.length + 1):
     Parse.lastRead start finish = [first, ..others].last :=
-  let later: (finish.offset > start.offset) = True := arithmetic [moved]
-  let back: finish.offset - start.offset - 1 = others.length := arithmetic [moved]
+  let later: (finish.offset > start.offset) = True := arithmetic
+  let back: finish.offset - start.offset - 1 = others.length := arithmetic
   rewrite later, back, from then Parse.lastReadDrop first others rest
 
 --| `end` where nothing is left.
@@ -2540,10 +2532,8 @@ theorem Parse.runsRepeatFrom ∀ (p: () → {Parse t} a) (extra: Nat) (rest: Lis
               ([v, ..found].reverse ++ (Parse.stepValues steps ++ Parse.stepValues optional))
               (List.appendAssoc read (Parse.joinReads steps) (Parse.joinReads optional))
               (rewrite List.appendAssoc (Parse.joinReads steps) (Parse.joinReads optional) rest then runsP)
-              (Parse.runsRepeatFrom p extra rest optional optionalRuns more steps
-                [v, ..found]
-                (arithmetic [counted])
-                later)) state starts honest
+              (Parse.runsRepeatFrom p extra rest optional optionalRuns more steps [v, ..found] (arithmetic) later))
+            state starts honest
 
 --| `repeat atLeast atMost p` on `atLeast` rounds that succeed ([`Parse.StepsRun`])
 --| and then up to `atMost - atLeast` more ([`Parse.RepeatRuns`]): it reads them
@@ -2672,7 +2662,7 @@ theorem Parse.runsAttempt ∀ (p: () → {Parse t} a) (read rest: List t) (v: a)
         let tree := Effect.Always.tree (x => Unit) (p ()) (Effect.alwaysUnit (p ()))
         let progressed: ((m.offset > state.at.offset): Bool) = ((0 < read.length): Bool) :=
           match c: ((0 < read.length): Bool) with
-            | True | False => arithmetic [moff, c, List.lengthAppend read rest]
+            | True | False => arithmetic [List.lengthAppend read rest]
         Witness m
           (Both
             (rewrite <- progressed then

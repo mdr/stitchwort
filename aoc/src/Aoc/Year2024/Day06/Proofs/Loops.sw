@@ -47,7 +47,7 @@ theorem loopsFromSound ∀ (lab: Lab) (sightlines: Sightlines)
           lab.stateCount
           now
           (rewrite reached then Option.someNotNone guard)
-          (arithmetic [enough]))
+          (arithmetic))
         steps
         gone
     | Succ budget => anySteps gone =>
@@ -73,7 +73,7 @@ theorem loopsFromSound ∀ (lab: Lab) (sightlines: Sightlines)
                     (seen.insert next)
                     (now + steps)
                     later
-                    (arithmetic [both.left, enough])
+                    (arithmetic [both.left])
                     seenByNext
                     rest) anySteps gone)
 

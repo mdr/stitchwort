@@ -57,7 +57,7 @@ theorem completesSquareAtMost ∀ (forest: Forest) (topLeft topRight: Location):
       (_ => Set.contains.time forest.trees (topRight + down) Ord.compare.cost + 2)
       (_ => 0)
       (13 * (3 * log2 (forest.trees.size + 1) + 3) + 9)
-      (arithmetic [second])
+      (arithmetic)
       (arithmetic)
   arithmetic [
     completesSquareTimeIs forest topLeft topRight,
@@ -88,8 +88,7 @@ theorem countSquaresAtMost ∀ (forest: Forest) (canBeTopRight: Location → Loc
     = List.pairs.time trees + List.count.time trees.pairs pred pTime + 2
     → (∀ (pair: (Location, Location)) => pTime pair ≤ each)
     → t ≤ (each + 4) * trees.pairs.length + (trees.length + 1) * (trees.length + 1) + 4 :=
-    pred pTime t eq most =>
-      arithmetic [eq, List.countTimeAtMost trees.pairs pred pTime each most, List.pairsTimeIs trees]
+    pred pTime t eq most => arithmetic [List.countTimeAtMost trees.pairs pred pTime each most, List.pairsTimeIs trees]
   finish _ _ (Forest.countSquares.time forest canBeTopRight canBeTopRightTime) byComputing (pair =>
     let found := completesSquareAtMost forest pair.fst pair.snd
     let rest :=
@@ -102,7 +101,7 @@ theorem countSquaresAtMost ∀ (forest: Forest) (canBeTopRight: Location → Loc
         (26 * (3 * log2 (forest.trees.size + 1) + 3) + 121)
         found
         (arithmetic)
-    arithmetic [cheap pair.fst pair.snd, rest])
+    arithmetic [cheap pair.fst pair.snd])
 
 --| The sum behind [`countFromTreesAtMost`], over plain numbers: `build` is
 --| the set's cost and `count` the counting's, with `log` standing for
@@ -124,29 +123,15 @@ theorem squareLogTotal ∀ (n log listLevels setLevels pairs testCost build coun
   let each := 26 * (3 * setLevels + 3) + testCost + 128
   let square: n * n * 1 ≤ whole := Cost.mulLe (n * n) 1 log logPositive
   let line: n * log ≤ whole := Nat.leMulRight n (n * n) log (Cost.leSquare n)
-  let building := Nat.leMulRight (46 * (3 * listLevels + 3) + 8) (284 * log) n (arithmetic [listLow, logPositive])
+  let building := Nat.leMulRight (46 * (3 * listLevels + 3) + 8) (284 * log) n (arithmetic)
   let buildingIs: 284 * log * n = 284 * (n * log) := algebra
   let overPairs := Cost.mulLe each pairs (n * n) fewPairs
-  let counting := Nat.leMulRight each (284 * log + testCost) (n * n) (arithmetic [setLow, logPositive])
+  let counting := Nat.leMulRight each (284 * log + testCost) (n * n) (arithmetic)
   let countingIs: (284 * log + testCost) * (n * n) = 284 * whole + testCost * (n * n * 1) := algebra
   let tests := Cost.mulLe testCost (n * n * 1) whole square
   let listing: (n + 1) * (n + 1) = n * n * 1 + 2 * n + 1 := algebra
   let total: (571 + testCost) * whole = 571 * whole + testCost * whole := algebra
-  arithmetic [
-    square,
-    line,
-    building,
-    buildingIs,
-    overPairs,
-    counting,
-    countingIs,
-    tests,
-    listing,
-    total,
-    Cost.leSquare n,
-    built,
-    counted
-  ]
+  arithmetic [Cost.leSquare n]
 
 --| Building the forest is building its set: O(n log n).
 theorem fromTreesAtMost ∀ (trees: List Location):
@@ -168,7 +153,7 @@ theorem countFromTreesAtMost ∀ (trees: List Location) (canBeTopRight: Location
     Forest.fromTrees.time trees + Forest.countSquares.time (Forest.fromTrees trees) canBeTopRight canBeTopRightTime
       ≤ (571 + testCost) * (trees.length * trees.length * (trees.length.log2 + 1)) + 14 :=
   let n := trees.length
-  let succLe: ∀ (m k: Nat) => m ≤ k → m + 1 ≤ k + 1 := m k h => arithmetic [h]
+  let succLe: ∀ (m k: Nat) => m ≤ k → m + 1 ≤ k + 1 := m k h => arithmetic
   let setLevels := Nat.log2Mono (trees.toSet.size + 1) (n + 1) (succLe trees.toSet.size n (Set.sizeFromList trees))
   squareLogTotal n
     (n.log2 + 1)
@@ -180,7 +165,7 @@ theorem countFromTreesAtMost ∀ (trees: List Location) (canBeTopRight: Location
     (Forest.countSquares.time (Forest.fromTrees trees) canBeTopRight canBeTopRightTime)
     (arithmetic)
     (Nat.log2Succ n)
-    (arithmetic [setLevels, Nat.log2Succ n])
+    (arithmetic [Nat.log2Succ n])
     (List.lengthPairsLe trees)
     (fromTreesAtMost trees)
     (countSquaresAtMost (Forest.fromTrees trees) canBeTopRight canBeTopRightTime testCost cheap)
@@ -194,7 +179,7 @@ theorem part1AtMost ∀ (trees: List Location):
     byComputing
   let counted := countFromTreesAtMost trees sameRow sameRowTime 4 (topLeft candidate =>
     arithmetic [Int.decEqTimeAtMost candidate.y topLeft.y])
-  arithmetic [shape, counted]
+  arithmetic
 
 theorem part2AtMost ∀ (trees: List Location):
     solvePart2.time trees ≤ 575 * (trees.length * trees.length * (trees.length.log2 + 1)) + 15 :=
@@ -205,7 +190,7 @@ theorem part2AtMost ∀ (trees: List Location):
     byComputing
   let counted := countFromTreesAtMost trees toTheRight toTheRightTime 4 (topLeft candidate =>
     arithmetic [Int.lessTimeAtMost topLeft.x candidate.x])
-  arithmetic [shape, counted]
+  arithmetic
 
 theorem part1Bound: solvePart1.time ∈ O (n * n * log2 n) where n := trees.length :=
   Cost.squareLogOfSucc _ _ (Cost.ofLe _ _ 575 15 (trees => part1AtMost trees))

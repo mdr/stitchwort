@@ -116,7 +116,7 @@ theorem Doc.Proofs.chooseSteps ∀ (printer: Printer) (total indent: Nat) (rest:
     | [] | [_] => arithmetic
     | [option, next, ..others] =>
       let later := chooseSteps printer total indent rest [next, ..others]
-      ifStepsBound _ option (printer.choose total indent rest [next, ..others]) _ (arithmetic) (arithmetic [later])
+      ifStepsBound _ option (printer.choose total indent rest [next, ..others]) _ (arithmetic) (arithmetic)
 
 --| A bound on the cost of both results of an `if` bounds the `if`'s result.
 theorem Doc.Proofs.ifPairBound ∀ (condition: Bool) (yes no: (Printer, List Cmd)) (bound: Nat)
@@ -585,7 +585,7 @@ theorem Doc.Proofs.chooseWeight ∀ (printer: Printer) (total indent: Nat) (rest
     | [] | [_] => arithmetic
     | [option, next, ..others] =>
       let later := chooseWeight printer total indent rest [next, ..others]
-      ifBothBound _ option (printer.choose total indent rest [next, ..others]) _ (arithmetic) (arithmetic [later])
+      ifBothBound _ option (printer.choose total indent rest [next, ..others]) _ (arithmetic) (arithmetic)
 
 --| A bound on the weight of both results of an `if` bounds the `if`'s result.
 theorem Doc.Proofs.ifPairWeight ∀ (condition: Bool) (yes no: (Printer, List Cmd)) (bound: Nat)

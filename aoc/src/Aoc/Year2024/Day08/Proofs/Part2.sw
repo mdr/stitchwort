@@ -27,10 +27,7 @@ theorem divideByFacts ∀ (difference: Offset) (goal: Prop) (rowTimes columnTime
   match divisor with
     | Zero =>
       Void.impossible
-        (nonzero
-          (Both
-            (Int.natAbsZero difference.rows (arithmetic [rows]))
-            (Int.natAbsZero difference.columns (arithmetic [columns]))))
+        (nonzero (Both (Int.natAbsZero difference.rows (arithmetic)) (Int.natAbsZero difference.columns (arithmetic))))
     | Succ below =>
       let scale := (Succ below).toInt
       let step := divideBy difference (Succ below)
@@ -210,18 +207,14 @@ theorem harmonicsCorrect ∀ (city: City) (first second: Position)
               arithmetic [rewrite rowStill, z, Int.mulZero s, Int.mulZero t at bezout then bezout]
             let below :=
               stepsBound first.column point.column step.columns steps city.width
-                (arithmetic [firstColumnOn])
-                (arithmetic [pointColumnOn])
+                (arithmetic)
+                (arithmetic)
                 both.right
                 columnMoves
             arithmetic
           | False =>
             let below :=
-              stepsBound first.row point.row step.rows steps city.height
-                (arithmetic [firstRowOn])
-                (arithmetic [pointRowOn])
-                both.left
-                still.read
+              stepsBound first.row point.row step.rows steps city.height (arithmetic) (arithmetic) both.left still.read
             arithmetic
         harmonicsOfSteps city first second point steps both.left both.right bound
     })

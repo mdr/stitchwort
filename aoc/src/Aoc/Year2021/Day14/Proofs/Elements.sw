@@ -53,7 +53,7 @@ theorem elementCountWeight ∀ (first: Char) (counts: PairCounts) (c: Char):
       (entry => if entry.fst.second == c then entry.snd else 0)
       (entry => entry.snd * Bool.toNat (entry.fst.second == c))
       (entry => cases)
-  arithmetic [each]
+  arithmetic
 
 --| ...so it is the element's count in the polymer the counts stand for.
 theorem elementCountQuantity ∀ (first: Char) (tail: List Char) (counts: PairCounts)

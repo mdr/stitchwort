@@ -14,7 +14,7 @@ theorem List.anyTimeLe ∀ (xs: List a) (p: a → Bool) (pTime: a → Nat):
       let ih := List.anyTimeLe rest p pTime
       match found: p x with
         | True => arithmetic [List.sumByCons rest x pTime, Nat.leAddRight (pTime x) (rest.sumBy pTime)]
-        | False => arithmetic [ih, List.sumByCons rest x pTime]
+        | False => arithmetic [List.sumByCons rest x pTime]
 
 --| `List.any` with a test that costs at most `k` a call: `k + 1` calls per
 --| element, and one for `[]`.
@@ -27,8 +27,8 @@ theorem List.anyTimeAtMost ∀ (xs: List a) (p: a → Bool) (pTime: a → Nat) (
       let ih := List.anyTimeAtMost rest p pTime k most
       let spread: (k + 1) * (rest.length + 1) = (k + 1) * rest.length + k + 1 := algebra
       match found: p x with
-        | True => arithmetic [most x, spread]
-        | False => arithmetic [ih, most x, spread]
+        | True => arithmetic [most x]
+        | False => arithmetic [most x]
 
 --| `List.any` is linear in the list's length plus what its test costs in all.
 theorem List.anyTimeBound: List.any.time ∈ Cost.O (xs.sumBy pTime + n) where n := xs.length :=

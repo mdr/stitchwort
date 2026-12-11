@@ -14,10 +14,10 @@ theorem tableCorrect ∀ (patterns: List Pattern):
       → ∀ (count: Nat) => stripes.length - index ≤ count
         → (waysForSuffixes patterns stripes).getOr index 0 = matching patterns count (stripes.drop index)
   | [], Zero, inside, count, enough => (matchingEmpty patterns count).flipped
-  | [], Succ index, inside, count, enough => Void.impossible (arithmetic [inside])
+  | [], Succ index, inside, count, enough => Void.impossible (arithmetic)
   | [first, ..rest], Succ index, inside, count, enough =>
-    tableCorrect patterns rest index (arithmetic [inside]) count (arithmetic [enough])
-  | [first, ..rest], Zero, inside, Zero, enough => Void.impossible (arithmetic [enough])
+    tableCorrect patterns rest index (arithmetic) count (arithmetic)
+  | [first, ..rest], Zero, inside, Zero, enough => Void.impossible (arithmetic)
   | [first, ..rest], Zero, inside, Succ count, enough =>
     rewrite matchingSucc patterns count [first, ..rest] then
       List.sumByCongMem patterns
@@ -35,7 +35,7 @@ theorem tableCorrect ∀ (patterns: List Pattern):
               tableCorrect patterns rest pattern.stripes.tail.length
                 (arithmetic [List.startsWithLength [first, ..rest] pattern.stripes.toList starts])
                 count
-                (arithmetic [enough])
+                (arithmetic)
             | False => byComputing)
 
 --| The table's first entry is its entry 0.

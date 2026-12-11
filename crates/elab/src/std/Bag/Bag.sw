@@ -214,7 +214,7 @@ theorem Bag.getToMap ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (n: Nat):
       match g: bag.toMap.get x with
         | None =>
           let zero: bag.count x = 0 := Map.getOrNone bag.counts x 0 g
-          Void.impossible (arithmetic [positive, counted, zero])
+          Void.impossible (arithmetic)
         | Some m => Eq.cong Some (Eq.trans (Bag.countSome bag x m g).flipped counted)
   }
 
@@ -227,7 +227,7 @@ theorem Bag.getToMapNone ∀ [auto ord: Ord k] (bag: Bag k) (x: k): bag.toMap.ge
       | Some m =>
         let positive := Bag.toMapPositive bag x m g
         let counted := Bag.countSome bag x m g
-        Void.impossible (arithmetic [positive, counted, zero])
+        Void.impossible (arithmetic)
 }
 
 --| `toMap`'s entries are the bag's `entries`.
@@ -369,7 +369,7 @@ theorem Bag.memEntries ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (n: Nat):
         | None =>
           let zero: bag.count x = 0 := Map.getOrNone bag.counts x 0 g
           let isZero: n = 0 := Eq.trans counted.flipped zero
-          Void.impossible (arithmetic [positive, isZero])
+          Void.impossible (arithmetic)
         | Some m =>
           let same: m = n := Eq.trans (Bag.countSome bag x m g).flipped counted
           (Map.memToList bag.counts x n).backward (rewrite same at g then g)
@@ -398,7 +398,7 @@ theorem Bag.toSetPositive ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (member: x �
     List.memMapElim Pair.fst x bag.entries ((Bag.memEntriesItems bag x).backward member)
   let (positive, counted) := (Bag.memEntries bag key n).forward listed
   let same: key = x := sameKey
-  rewrite <- same then arithmetic [positive, counted]
+  rewrite <- same then arithmetic
 
 --| The counts in `entries` add up to `size`.
 theorem Bag.sumEntries ∀ (bag: Bag k [ord := o]): bag.entries.sumBy Pair.snd = bag.size := byComputing

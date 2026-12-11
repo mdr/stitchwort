@@ -587,7 +587,7 @@ theorem walkOfSteps ∀ (bareLast: Bool) (leaf: Leaf) (behind after: List Leaf) 
     (moved: stepsBack bareLast leaf behind after 0 = Succ fewer):
     walkPlain (Succ fewer) leaf behind = True :=
   let (passed, walked, plain) := stepsPlain bareLast leaf behind after 0
-  let same: passed = Succ fewer := arithmetic [walked, moved]
+  let same: passed = Succ fewer := arithmetic
   match plain with
     | Inl zero => (Nat.succNotZero fewer (Eq.trans same.flipped zero)).impossible
     | Inr walk => rewrite <- same then walk

@@ -134,7 +134,7 @@ theorem Mod.memNonzeros ∀ [n: Nat] (x: Mod n): x ∈ Mod.nonzeros ↔ x ≠ Mo
       _ = (Mod.ofNat y: Mod n).value := Eq.cong (.value) same.flipped
       _ = y % Mod.size n := Mod.valueOfNat y
       _ = y := Nat.modSmall y (Mod.size n) high
-    arithmetic [value, Eq.cong (.value) zero, low],
+    arithmetic [Eq.cong (.value) zero],
   backward = nonzero =>
     let inRange: x.value ∈ List.range 1 (Mod.size n) :=
       (List.memRange x.value 1 (Mod.size n)).backward (arithmetic [Mod.valueNeZero x nonzero], x.isLt)

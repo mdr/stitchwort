@@ -23,8 +23,8 @@ theorem Text.endLineTimeLe ∀ (line: List Char): Text.endLine.time line ≤ lin
   | [char, ..chars] =>
     let cr := Char.isCarriageReturnCodeTime (Char.toNat char)
     match ending: Char.isCarriageReturnCode (Char.toNat char) with
-      | True => arithmetic [cr, List.reverseOntoTimeIs chars []]
-      | False => arithmetic [cr, List.reverseOntoTimeIs [char, ..chars] []]
+      | True => arithmetic [List.reverseOntoTimeIs chars []]
+      | False => arithmetic [List.reverseOntoTimeIs [char, ..chars] []]
 
 --| The last line adds at most one line.
 theorem Text.lengthLastLine ∀ (line: List Char) (acc: List Text): (Text.lastLine line acc).length ≤ acc.length + 1 :=
@@ -58,8 +58,8 @@ theorem Text.linesFromTimeLe ∀ (chars line: List Char) (acc: List Text):
     | [char, ..rest] =>
       let lf := Char.isLineFeedCodeTime (Char.toNat char)
       match feed: Char.isLineFeedCode (Char.toNat char) with
-        | True => arithmetic [lf, Text.endLineTimeLe line, Text.linesFromTimeLe rest [] [Text.endLine line, ..acc]]
-        | False => arithmetic [lf, Text.linesFromTimeLe rest [char, ..line] acc]
+        | True => arithmetic [Text.endLineTimeLe line, Text.linesFromTimeLe rest [] [Text.endLine line, ..acc]]
+        | False => arithmetic [Text.linesFromTimeLe rest [char, ..line] acc]
 
 --| `Text.lines` is linear in the text's length.
 theorem Text.linesTimeBound: Text.lines.time ∈ Cost.O n where n := text.length :=
@@ -101,11 +101,11 @@ theorem Char.isWhitespaceCodeTimeLe ∀ (code: Nat): Char.isWhitespaceCode.time 
     | True =>
       match inside: Nat.leq code 8202 with
         | True => byComputing
-        | False => arithmetic [high]
+        | False => arithmetic
     | False =>
       match small: Nat.leq code 32 with
-        | True => arithmetic [ascii]
-        | False => arithmetic [low]
+        | True => arithmetic
+        | False => arithmetic
 
 --| Testing a character for whitespace takes at most 12 calls.
 theorem Char.isWhitespaceTimeLe ∀ (char: Char): Char.isWhitespace.time char ≤ 12 :=
@@ -119,8 +119,8 @@ theorem Text.dropSpacesTimeLe ∀ (chars: List Char): Text.dropSpaces.time chars
     | [char, ..rest] =>
       let tested := Char.isWhitespaceTimeLe char
       match space: Char.isWhitespace char with
-        | True => arithmetic [tested, Text.dropSpacesTimeLe rest]
-        | False => arithmetic [tested]
+        | True => arithmetic [Text.dropSpacesTimeLe rest]
+        | False => arithmetic
 
 --| `Text.trim` drops the whitespace at each end, with two reversals: linear
 --| in the text's length.
@@ -137,7 +137,7 @@ theorem Text.trimTimeLe ∀ (text: Text): Text.trim.time text ≤ 64 * text.leng
   let second := Text.dropSpacesTimeLe (List.reverseOnto (Text.dropSpaces chars) [])
   let secondSize := Text.lengthDropSpaces (List.reverseOnto (Text.dropSpaces chars) [])
   let last := List.reverseOntoTimeIs (Text.dropSpaces (List.reverseOnto (Text.dropSpaces chars) [])) []
-  arithmetic [first, firstSize, back, backSize, second, secondSize, last]
+  arithmetic
 
 --| `Text.trim` is linear in the text's length.
 theorem Text.trimTimeBound: Text.trim.time ∈ Cost.O n where n := text.length :=
@@ -163,8 +163,8 @@ theorem Text.readDigitsTimeAtMost ∀ (acc: Nat) (chars: List Char):
     | [char, ..rest] =>
       let digit := Char.digitValueTimeAtMost char
       match value: char.digitValue with
-        | None => arithmetic [digit]
-        | Some d => arithmetic [digit, Text.readDigitsTimeAtMost (acc * 10 + d) rest]
+        | None => arithmetic
+        | Some d => arithmetic [Text.readDigitsTimeAtMost (acc * 10 + d) rest]
 
 --| `Text.toNat` is linear in the text's length.
 theorem Text.toNatTimeAtMost ∀ (text: Text): Text.toNat.time text ≤ 11 * text.length + 2 := match text with

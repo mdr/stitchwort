@@ -300,7 +300,7 @@ theorem part1Unique ∀ (manual: Manual) (side otherSide: Nat) (layout otherLayo
                 (middle otherSide)
                 ((BiMap.getKeyOf otherLayout (middle otherSide) otherFound).forward otherAtMiddle))
           oneLong wiring.vertices.toList found otherFound
-            (arithmetic [Set.sizeToList wiring.vertices, single])
+            (arithmetic [Set.sizeToList wiring.vertices])
             ((Set.memToList wiring.vertices found).backward isVertex)
             ((Set.memToList wiring.vertices otherFound).backward otherIsVertex)
       Both sameSide (rewrite atMiddle, otherAtMiddle, sameLight)))

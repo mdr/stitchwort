@@ -206,7 +206,7 @@ theorem seqSplit ∀ (docs: List Doc) (spacings: List (List Spacing)) (keep: Nat
           (Gapped True)
           post
           (never => cases)
-          (arithmetic [short])
+          (arithmetic)
           differs
           rest
       ((first, kept), dropped, filled)

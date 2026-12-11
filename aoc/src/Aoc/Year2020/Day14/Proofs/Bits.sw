@@ -31,7 +31,7 @@ theorem applyToMasked ∀ (mask: Mask) (value: Nat): mask.applyTo value = Spec.m
     rewrite List.lengthMap mask.bits MaskBit.isOn at Nat.fromBitsBelow (mask.bits.map MaskBit.isOn)
   let kept := Nat.and value mask.floating
   let below: mask.applyTo value < Nat.pow 2 width :=
-    Nat.orBelow width kept mask.ones (arithmetic [Nat.andLeRight value mask.floating, floatingBelow]) onesBelow
+    Nat.orBelow width kept mask.ones (arithmetic [Nat.andLeRight value mask.floating]) onesBelow
   let bits: Nat.toBits width (mask.applyTo value) = List.zipWith mask.bits (Nat.toBits width value) Spec.overwrite :=
     rewrite Nat.toBitsOr width kept mask.ones, Nat.toBitsAnd width value mask.floating, floatingBits, onesBits then
       maskedBits mask.bits (Nat.toBits width value) (Nat.toBitsLength width value)

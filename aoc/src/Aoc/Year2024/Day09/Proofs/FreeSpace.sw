@@ -141,7 +141,7 @@ theorem leftmostFitSome ∀ (free: FreeSpace) (length before: Nat) (span: Span)
           (rewrite sameLength then enough)
           (Both early (other held fits =>
             let (Witness start (Both member below)) := fitMember free length other held fits
-            arithmetic [least _ member, below])))
+            arithmetic [least _ member])))
 
 theorem leftmostFitNone ∀ (free: FreeSpace) (length before: Nat)
     (none: free.leftmostFit length before = None) (other: Span)

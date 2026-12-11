@@ -43,7 +43,7 @@ theorem sourceBelow ∀ (seedLength position: Nat)
   let before := partsBefore offset
   let fit := partsBeforeFit offset
   let three := Nat.threeMulLeSquareAddTwo before
-  let below: 2 * before - (offset - before * (before + 1) / 2) < position := arithmetic [fit, three, long, outside]
+  let below: 2 * before - (offset - before * (before + 1) / 2) < position := arithmetic
   below
 
 def Seed.letterAt (seed: Seed) (position: Nat): Char

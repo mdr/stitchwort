@@ -173,8 +173,8 @@ theorem Rat.eqOfCross ∀ (x y: Rat) (cross: x.num * y.den.toInt = y.num * x.den
     | Witness k ek, Witness j ej =>
       let up := Int.leOfEqMul x.den.toInt y.den.toInt k positiveX positiveY ek
       let down := Int.leOfEqMul y.den.toInt x.den.toInt j positiveY positiveX ej
-      let sameDen: x.den.toInt = y.den.toInt := arithmetic [up, down]
-      let nonzero: x.den.toInt ≠ 0 := arithmetic [positiveX]
+      let sameDen: x.den.toInt = y.den.toInt := arithmetic
+      let nonzero: x.den.toInt ≠ 0 := arithmetic
       let sameNum := Int.mulCancelLeft x.den.toInt x.num y.num nonzero (algebra [cross, x.num * sameDen])
       Rat.ext x y sameNum (Int.ofNatInjective x.den y.den sameDen)
 
@@ -185,7 +185,7 @@ theorem Rat.fractionOf ∀ (n: Int) (d: Nat)
     Rat.fraction n d [positive := positive] = r :=
   let m := Rat.fraction n d [positive := positive]
   let self := Rat.fractionCrossSelf n d positive
-  let nonzero: d.toInt ≠ 0 := arithmetic [positive]
+  let nonzero: d.toInt ≠ 0 := arithmetic
   Rat.eqOfCross m r
     (Int.mulCancelLeft d.toInt
       (m.num * r.den.toInt)
@@ -201,7 +201,7 @@ theorem Rat.fractionCross ∀ (n n': Int) (d d': Nat)
     Rat.fraction n d [positive := positive] = Rat.fraction n' d' [positive := positive'] :=
   let m' := Rat.fraction n' d' [positive := positive']
   let self := Rat.fractionCrossSelf n' d' positive'
-  let nonzero: d'.toInt ≠ 0 := arithmetic [positive']
+  let nonzero: d'.toInt ≠ 0 := arithmetic
   Rat.fractionOf n d positive m'
     (Int.mulCancelLeft d'.toInt
       (m'.num * d.toInt)
@@ -550,12 +550,7 @@ theorem Rat.compareTrans ∀ (x y z: Rat)
   Int.compareOfLess
     (x.num * z.den.toInt)
     (z.num * x.den.toInt)
-    (Int.ltOfMulLtMul
-      (x.num * z.den.toInt)
-      (z.num * x.den.toInt)
-      y.den.toInt
-      positiveY
-      (arithmetic [gapQ, gapP, expand]))
+    (Int.ltOfMulLtMul (x.num * z.den.toInt) (z.num * x.den.toInt) y.den.toInt positiveY (arithmetic))
 
 --| Rationals in order of value, so they go in `Set`s and `Map`s.
 instance Rat.instOrd: Ord Rat := Ord.fromCompare Rat.compare Rat.compareEqual Rat.compareFlip Rat.compareTrans

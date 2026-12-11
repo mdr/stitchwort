@@ -26,7 +26,7 @@ theorem productOfFirstThreeAtMost ∀ (ranked: List (ContainerId, Nat)):
           (match
             | (id, n) => byComputing)
       match tie: rest.any (.snd == count) with
-        | True | False => arithmetic [any]
+        | True | False => arithmetic
 
 --| Comparing two IDs, through `new Nat`'s `Ord`, takes at most 6 calls.
 theorem idCompareAtMost ∀ (a b: ContainerId):
@@ -44,15 +44,15 @@ theorem idCountsAtMost ∀ (ids: List ContainerId): idCounts.time ids ≤ 275 * 
   let fromList := Bag.fromListTimeAtMost ids cmpT 6 idCompareAtMost
   let entries := Bag.entriesTimeIs ids.toBag
   let few := Bag.lengthEntriesFromList ids
-  let logs := Nat.log2Mono (d + 1) (n + 1) (arithmetic [few])
-  let levels: 3 * Nat.log2 (d + 1) + 3 ≤ 6 * (n.log2 + 1) := arithmetic [logs, Nat.log2Succ n]
+  let logs := Nat.log2Mono (d + 1) (n + 1) (arithmetic)
+  let levels: 3 * Nat.log2 (d + 1) + 3 ≤ 6 * (n.log2 + 1) := arithmetic [Nat.log2Succ n]
   let perItem := Nat.leMulRight (3 * Nat.log2 (d + 1) + 3) (6 * (n.log2 + 1)) 42 levels
-  let all := Nat.leMulRight ((3 * Nat.log2 (d + 1) + 3) * 42 + 11) (6 * (n.log2 + 1) * 42 + 11) n (arithmetic [perItem])
+  let all := Nat.leMulRight ((3 * Nat.log2 (d + 1) + 3) * 42 + 11) (6 * (n.log2 + 1) * 42 + 11) n (arithmetic)
   let regroup: (6 * (n.log2 + 1) * 42 + 11) * n = 252 * (n * (n.log2 + 1)) + 11 * n := algebra
   let linear: n * 1 ≤ n * (n.log2 + 1) := Cost.mulLe n 1 (n.log2 + 1) (arithmetic)
   calc idCounts.time ids
     _ = 1 + (1 + Bag.fromList.time ids cmpT + Bag.entries.time ids.toBag) := byComputing
-    _ ≤ 275 * (n * (n.log2 + 1)) + 15 := arithmetic [fromList, entries, few, all, regroup, linear]
+    _ ≤ 275 * (n * (n.log2 + 1)) + 15 := arithmetic
 
 --| Proof idea: counting ([`idCountsAtMost`]), then sorting the `d ≤ n`
 --| counts with a key and a comparison of constant cost, which is O(d log d)
@@ -81,7 +81,7 @@ theorem part1AtMost ∀ (ids: List ContainerId): solvePart1.time ids ≤ 343 * (
         + (idCounts.time ids
           + List.sortOnDescending.time counts Pair.snd (r => Pair.snd.time r) (a b => Nat.compare.time a b)
           + productOfFirstThree.time (counts.sortOnDescending Pair.snd)) := byComputing
-    _ ≤ 343 * (n * (n.log2 + 1)) + 41 := arithmetic [idCountsAtMost ids, sorted, regroup, smaller, same, pick, linear]
+    _ ≤ 343 * (n * (n.log2 + 1)) + 41 := arithmetic [idCountsAtMost ids]
 
 --| The same bound as `part1AtMost`: only the sort's direction differs.
 theorem part2AtMost ∀ (ids: List ContainerId): solvePart2.time ids ≤ 343 * (ids.length * (ids.length.log2 + 1)) + 41 :=
@@ -107,7 +107,7 @@ theorem part2AtMost ∀ (ids: List ContainerId): solvePart2.time ids ≤ 343 * (
         + (idCounts.time ids
           + List.sortOn.time counts Pair.snd (r => Pair.snd.time r) (a b => Nat.compare.time a b)
           + productOfFirstThree.time (counts.sortOn Pair.snd)) := byComputing
-    _ ≤ 343 * (n * (n.log2 + 1)) + 41 := arithmetic [idCountsAtMost ids, sorted, regroup, smaller, same, pick, linear]
+    _ ≤ 343 * (n * (n.log2 + 1)) + 41 := arithmetic [idCountsAtMost ids]
 
 theorem idCountsBound: idCounts.time ∈ O (n * log2 n) where n := ids.length :=
   Cost.ofLe _ _ 550 290 (ids => arithmetic [idCountsAtMost ids, Nat.mulLog2SuccLe ids.length])
@@ -136,19 +136,19 @@ theorem parseIdsAtMost ∀ (input: Text): parseIds.time input ≤ 73 * input.len
   let total: ∀ (m: Nat) => parseIds.time input = 1 + (Text.lines.time input + m)
     → m ≤ 12 * lines.sumBy Text.length + 51 * lines.length + 1
     → parseIds.time input ≤ 73 * input.length + 66 :=
-    m eq most => arithmetic [eq, most, linesTime, chars, count]
+    m eq most => arithmetic
   let mapped: ∀ (lineTime: Text → Nat) (m: Nat) => m ≤ lines.sumBy lineTime + lines.length + 1
     → (∀ (line: Text) => lineTime line ≤ 12 * line.length + 50)
     → m ≤ 12 * lines.sumBy Text.length + 51 * lines.length + 1 :=
-    lineTime m most each => arithmetic [most, List.sumByLinearAtMost lines lineTime Text.length 12 50 each]
+    lineTime m most each => arithmetic [List.sumByLinearAtMost lines lineTime Text.length 12 50 each]
   total _ byComputing
     (mapped _ _ (List.mapFailTimeLe lines _ _) (line =>
       let read := Text.toNatTimeAtMost line
       let quoted := List.appendTimeIs (Text.toText line).toList ['\'']
       let same: (Text.toText line).toList.length = line.toList.length := byComputing
       match parsed: line.toNat with
-        | None => arithmetic [read, quoted, same]
-        | Some v => arithmetic [read, quoted, same]))
+        | None => arithmetic
+        | Some v => arithmetic))
 
 --| The day's work without its printing (`main` reads and prints, so it has no
 --| time function): parse the IDs, then both parts.
@@ -187,7 +187,7 @@ theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (inpu
           grows
           most
           (List.lengthMapFail lines _ 0)
-      arithmetic [eq, parsed, solved, up, succ, linear]
+      arithmetic
   finish _ (solve.time input) (parseIds.time input) byComputing (parseIdsAtMost input) (ids =>
     let second :=
       Effect.foldCompStopAtMost
@@ -195,7 +195,7 @@ theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (inpu
         (343 * (ids.length * (ids.length.log2 + 1)) + 41)
         (solvePart1 ids)
         (x => part2AtMost ids)
-    arithmetic [part1AtMost ids, second])
+    arithmetic [part1AtMost ids])
 
 theorem parseIdsLinear: parseIds.time ∈ O (m) where m := input.length :=
   Cost.ofLe _ _ 73 66 (input => parseIdsAtMost input)

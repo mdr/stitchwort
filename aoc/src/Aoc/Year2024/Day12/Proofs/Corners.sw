@@ -80,14 +80,14 @@ theorem telescope ∀ (n: Nat) (b: Nat → Bool) (first: Bool):
           (i => rewrite previousShift b first i)
       rewrite <- shifted, previousShift b first n at rest then
         match atZero: b 0, atOne: b 1, before: first with
-          | True | False, True | False, True | False => arithmetic [rest]
+          | True | False, True | False, True | False => arithmetic
 
 --| As many runs start as end, on a line with nothing at `n`.
 theorem startsEqualEnds ∀ (n: Nat) (b: Nat → Bool)
     (stop: b n = False):
     total n (i => Bool.toNat (b i ∧ ¬(previous False b i))) = total n (i => Bool.toNat (b i ∧ ¬(b (Succ i)))) :=
   let both := telescope n b False
-  rewrite stop, Bool.andFalse (previous False b n) at both then arithmetic [both]
+  rewrite stop, Bool.andFalse (previous False b n) at both then arithmetic
 
 --| The grid around a plot.
 def above (inside: Nat → Nat → Bool) (row column: Nat): Bool := match row with
@@ -597,4 +597,4 @@ theorem cornersEqualSides ∀ (inside: Nat → Nat → Bool) (last: Nat)
         (column =>
           totalAdd size (row => Bool.toNat (startLeft inside row column)) (row =>
             Bool.toNat (startRight inside row column))))
-  arithmetic [byRows, byColumns, startsSplit, sidesSwapped]
+  arithmetic

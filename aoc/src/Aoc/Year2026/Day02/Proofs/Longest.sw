@@ -27,7 +27,7 @@ theorem movesAtMostLaps ∀ (here: Color) (program: Program):
     | [] => arithmetic
     | [next, ..rest] =>
       let later := movesAtMostLaps next rest
-      rewrite List.sumByCons then arithmetic [moveAtMostLap here next, later]
+      rewrite List.sumByCons then arithmetic [moveAtMostLap here next]
 
 --| Moving through a colour falls short of full laps by at least how much
 --| further back from red it is than the start.
@@ -39,8 +39,8 @@ theorem reachShortfall ∀ (here: Color) (program: Program) (color: Color)
     | [next, ..rest] =>
       let first := moveShortfall here next
       match reached with
-        | Inl same => rewrite List.sumByCons, <- same then arithmetic [first, movesAtMostLaps next rest]
-        | Inr later => rewrite List.sumByCons then arithmetic [first, reachShortfall next rest color later]
+        | Inl same => rewrite List.sumByCons, <- same then arithmetic [movesAtMostLaps next rest]
+        | Inr later => rewrite List.sumByCons then arithmetic [reachShortfall next rest color later]
 
 --| In order of `backFromRed`, none of them before `here`, the moves fall
 --| short of full laps by no more than how much further back than `here`
@@ -57,19 +57,12 @@ theorem sortedShortfall ∀ (here: Color) (arranged: Program) (furthest: Nat)
     | [next, ..rest] =>
       let (_, restSorted) := sorted
       let after: ∀ (other ∈ rest) => next.backFromRed ≤ other.backFromRed := other later =>
-        List.sortedHeadLe
-          (x y => x.backFromRed <= y.backFromRed)
-          (x y z a b => arithmetic [a, b])
-          next
-          other
-          rest
-          sorted
-          later
+        List.sortedHeadLe (x y => x.backFromRed <= y.backFromRed) (x y z a b => arithmetic) next other rest sorted later
       let nextBehind := behind next (Inl byComputing)
       let nextWithin := within next (Inl byComputing)
       let later :=
         sortedShortfall next rest furthest restSorted after (other inRest => within other (Inr inRest)) nextWithin
-      rewrite List.sumByCons then arithmetic [distanceBackFromRed here next nextBehind, later, nextBehind, nextWithin]
+      rewrite List.sumByCons then arithmetic [distanceBackFromRed here next nextBehind]
 
 theorem furthestBound ∀ (program: Program) (color: Color)
     (member: color ∈ program):
@@ -110,11 +103,11 @@ theorem part2Formula ∀ (program: Program):
       (_ _ => arithmetic)
       (color member => furthestBound program color (List.memPerm _ _ perm color member))
       arithmetic
-  arithmetic [unfolded, atLeast, atMost, List.permLength _ _ perm]
+  arithmetic [List.permLength _ _ perm]
 
 theorem part2Longest ∀ (program arranged: Program)
     (same: List.Perm arranged program):
     simulateRobot (position := 0) arranged ≤ solvePart2 program :=
   let unfolded: solvePart1 arranged = [Red, ..arranged].zipWithNext.sumBy distanceTo.uncurry := byComputing
   let short := orderShortfall program arranged (color member => List.memPerm _ _ (List.permSym _ _ same) color member)
-  arithmetic [part1Correct arranged, part2Formula program, unfolded, short, List.permLength _ _ same]
+  arithmetic [part1Correct arranged, part2Formula program, List.permLength _ _ same]

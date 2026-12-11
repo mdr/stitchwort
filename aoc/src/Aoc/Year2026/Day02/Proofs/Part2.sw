@@ -30,21 +30,14 @@ theorem sortedFurthest ∀ (position: Nat) (arranged: Program)
     | [next, ..rest] =>
       let (_, restSorted) := sorted
       let after: ∀ (other ∈ rest) => next.backFromRed ≤ other.backFromRed := other later =>
-        List.sortedHeadLe
-          (x y => x.backFromRed <= y.backFromRed)
-          (x y z a b => arithmetic [a, b])
-          next
-          other
-          rest
-          sorted
-          later
+        List.sortedHeadLe (x y => x.backFromRed <= y.backFromRed) (x y z a b => arithmetic) next other rest sorted later
       let nextBehind := behind next (Inl byComputing)
       let (movedNext, landed) := moveFrom position next
       let farthest: ∀ (other ∈ rest) => nextOf position other ≤ nextOf position next := other later =>
         let (movedOther, _) := moveFrom position other
         rewrite movedOther,
             movedNext,
-            distanceBackFromRed (colorAt position) other (arithmetic [nextBehind, after other later]),
+            distanceBackFromRed (colorAt position) other (arithmetic [after other later]),
             distanceBackFromRed (colorAt position) next nextBehind then
           arithmetic [after other later]
       (farthest, sortedFurthest (nextOf position next) rest restSorted (rewrite landed then after))
@@ -86,7 +79,7 @@ theorem furthestUnique ∀ (position: Nat) (a b: Program)
         match List.memPerm _ _ (List.permSym _ _ same) y (Inl byComputing) with
           | Inl first => rewrite first then arithmetic
           | Inr later => xFar y later
-      let sameStop: nextOf position x = nextOf position y := arithmetic [xNear, yNear]
+      let sameStop: nextOf position x = nextOf position y := arithmetic
       let heads: x = y := calc x
         _ = colorAt (nextOf position x) := (moveFrom position x).right.flipped
         _ = colorAt (nextOf position y) := rewrite sameStop

@@ -479,12 +479,7 @@ theorem runsCommaListFrom ∀ (modes: Modes) (ends: Nat → {Parse Item} Bool) (
           | Succ more, None, noComma => Parse.runsPure ([current, ..found].reverse, False) rest)
     | [(comma, read, value), ..later], Succ more, enough, (open, isComma, goesOn, element, others) =>
       let inside :=
-        runsCommaListFrom modes ends next later rest more
-          (count + 1)
-          value
-          [current, ..found]
-          (arithmetic [enough])
-          others
+        runsCommaListFrom modes ends next later rest more (count + 1) value [current, ..found] (arithmetic) others
       runsLook
         (() => modes.peek) _
         (Some comma.kind)
@@ -743,7 +738,7 @@ theorem runsListEmpty ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (ope
 theorem listFuelEnough ∀ (close: Item) (rest: List Item) (steps: List (Item, List Item, Expr)):
     steps.length < ((commaReads steps ++ [close]) ++ rest).length + 1 :=
   let long := commaReadsLength steps
-  arithmetic [List.lengthAppend (commaReads steps ++ [close]) rest, List.lengthAppend (commaReads steps) [close], long]
+  arithmetic [List.lengthAppend (commaReads steps ++ [close]) rest, List.lengthAppend (commaReads steps) [close]]
 
 --| `[a, b, …]`: the opener, the first element, the others by `commaListFrom`, and `]`.
 --|

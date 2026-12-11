@@ -384,7 +384,7 @@ theorem Constraint.allDifferentLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] 
                               let sameKey: u = variable := apart u variable given inU inVariables aU got
                               Void.impossible
                                 (Option.someNotNone given (Eq.trans gotU.flipped (rewrite sameKey then gv)))
-                            | False => Void.impossible (arithmetic [counted, positive]))))))
+                            | False => Void.impossible (arithmetic))))))
     | Inr none => Void.impossible none
 
 --| A constraint holds of no assignment that leaves a variable of its scope without a value
@@ -431,7 +431,7 @@ theorem Constraint.allDifferentNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord
   a x member none =>
     let shorter := List.lengthFilterMapLt a.get variables x member none
     match e: (variables.filterMap a.get).length == variables.length with
-      | True => Void.impossible (arithmetic [DecEq.sound e, shorter])
+      | True => Void.impossible (arithmetic [DecEq.sound e])
       | False => byComputing
 
 --| `LinearEquation.sum`'s step: add one term's contribution, if there is one and so far every

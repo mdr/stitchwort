@@ -30,7 +30,7 @@ theorem goodShiftAt ∀ (barcode: Barcode) (shift: Nat)
   let read: (goodShifts barcode).getOr shift False = (mismatchCount codes shift == 0) :=
     calc (goodShifts barcode).getOr shift False
       _ = (counts.map isZero).getOr shift False := byComputing
-      _ = isZero (counts.getOr shift 0) := List.getOrMapLt counts shift 0 False (arithmetic [lengths, below]) isZero
+      _ = isZero (counts.getOr shift 0) := List.getOrMapLt counts shift 0 False (arithmetic) isZero
       _ = (mismatchCount codes shift == 0) :=
         rewrite List.getOrMapRange (mismatchCount codes) 0 barcode.length 0 shift below
   let free := mismatchFreeIff barcode shift
@@ -76,7 +76,7 @@ theorem shortestPeriodAgrees ∀ (barcode: Barcode):
       (printableIn (barcode.map .requirement))
       (period member =>
         let (low, _) := (List.memRange period barcode.fewestPossible barcode.length).forward member
-        periodFitsAgrees barcode period (arithmetic [low, Nat.leMaxLeft 1 barcode.colors.length])))
+        periodFitsAgrees barcode period (arithmetic [Nat.leMaxLeft 1 barcode.colors.length])))
 
 theorem shortestPeriodCorrect ∀ (barcode: Barcode):
     IsFewest barcode (shortestPeriod barcode.fewestPossible barcode.length (trueMismatches barcode)) :=

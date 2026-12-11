@@ -67,12 +67,12 @@ theorem mulAccHung ∀ (modes: Modes)
                 rightSpelt isOp isRead facts) _
             (after1 step =>
               let parts := step.parts
-              let at16: infixLevel InfixBinary operator.text = 16 := arithmetic [fits, level, binaryAtMost op.kind isOp]
+              let at16: infixLevel InfixBinary operator.text = 16 := arithmetic [binaryAtMost op.kind isOp]
               let needs := mulNeeds operator.text at16
-              let isMul := mulOf op.kind isOp (arithmetic [at16, level])
+              let isMul := mulOf op.kind isOp (arithmetic)
               let rightReads: UnaryReads (TreeN depth) modes rightRead rightAfter right :=
                 unaryHung modes quiet right rightRead rightAfter depth after1 inner
-                  (arithmetic [deep])
+                  (arithmetic)
                   rightSpelt
                   (Bool.andRight free)
                   {
@@ -84,7 +84,7 @@ theorem mulAccHung ∀ (modes: Modes)
                     deepItems = parts.deepRight
                   }
                   after
-                  (highUnary right rightRead rightSpelt (arithmetic [rightFits, needs.right]))
+                  (highUnary right rightRead rightSpelt (arithmetic [needs.right]))
               let tail := [(op, rightRead, right), ..links]
               let afterTail: UnaryEnds modes (Parse.loopReads [] (linkSteps tail) ++ rest) :=
                 chainReads
@@ -102,7 +102,7 @@ theorem mulAccHung ∀ (modes: Modes)
               let wholeTail := chainWhole all read leftRead op rightRead links right whole isRead
               let valueTail := chainValue value left right operator op rightRead links isValue isWord
               mulAccHung modes quiet left leftRead tail rest depth all value state inner wholeTail valueTail
-                (arithmetic [deep])
+                (arithmetic)
                 leftSpelt
                 (Bool.andLeft free)
                 {
@@ -115,8 +115,8 @@ theorem mulAccHung ∀ (modes: Modes)
                 }
                 afterTail
                 (parts.openOp, isMul, rightReads, linked)
-                (arithmetic [leftFits, needs.left]))
-        | Infix InfixArrow _ _ _, _, _, fits => Void.impossible (arithmetic [fits])
+                (arithmetic [needs.left]))
+        | Infix InfixArrow _ _ _, _, _, fits => Void.impossible (arithmetic)
         | Infix _ _ _ _, (_, _, _, _, never, _), _, _ => (Bool.falseNotTrue never).impossible
         | _, _, never, _ => (Bool.falseNotTrue never.flipped).impossible
 
@@ -163,7 +163,7 @@ theorem addAccHung ∀ (modes: Modes)
     | Infix InfixBinary left operator right, sp, fits =>
       let (leftRead, op, rightRead, isRead, isOp, isWord, level, leftFits, rightFits, apart, leftSpelt, rightSpelt) :=
         sp
-      match binaryLow op.kind isOp (arithmetic [fits, level]) with
+      match binaryLow op.kind isOp (arithmetic) with
         | Inr is16 =>
           addBaseHung modes quiet
             (Infix InfixBinary left operator right)
@@ -183,7 +183,7 @@ theorem addAccHung ∀ (modes: Modes)
             facts
             after
             linked
-            (arithmetic [level, is16])
+            (arithmetic)
         | Inl is14 =>
           let rightAfter := Parse.loopReads [] (linkSteps links) ++ rest
           withWitness _
@@ -191,12 +191,12 @@ theorem addAccHung ∀ (modes: Modes)
                 rightSpelt isOp isRead facts) _
             (after1 step =>
               let parts := step.parts
-              let at14: infixLevel InfixBinary operator.text = 14 := arithmetic [level, is14]
+              let at14: infixLevel InfixBinary operator.text = 14 := arithmetic
               let needs := addNeeds operator.text at14
               let isAdd := addOf op.kind isOp is14
               let rightReads: MulReads (TreeN depth) modes rightRead rightAfter right :=
                 mulHung modes quiet right rightRead rightAfter depth after1 inner
-                  (arithmetic [deep])
+                  (arithmetic)
                   rightSpelt
                   (Bool.andRight free)
                   {
@@ -208,7 +208,7 @@ theorem addAccHung ∀ (modes: Modes)
                     deepItems = parts.deepRight
                   }
                   after
-                  (arithmetic [rightFits, needs.right])
+                  (arithmetic [needs.right])
               let tail := [(op, rightRead, right), ..links]
               let afterTail: EndsAt modes 16 (Parse.loopReads [] (linkSteps tail) ++ rest) :=
                 chainReads
@@ -226,7 +226,7 @@ theorem addAccHung ∀ (modes: Modes)
               let wholeTail := chainWhole all read leftRead op rightRead links right whole isRead
               let valueTail := chainValue value left right operator op rightRead links isValue isWord
               addAccHung modes quiet left leftRead tail rest depth all value state inner wholeTail valueTail
-                (arithmetic [deep])
+                (arithmetic)
                 leftSpelt
                 (Bool.andLeft free)
                 {
@@ -239,8 +239,8 @@ theorem addAccHung ∀ (modes: Modes)
                 }
                 afterTail
                 (parts.openOp, isAdd, rightReads, linked)
-                (arithmetic [leftFits, needs.left]))
-    | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic [fits])
+                (arithmetic [needs.left]))
+    | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible
     | other, spelt, _ =>
       addBaseHung modes quiet other read links rest depth all value state inner whole isValue deep spelt free facts
@@ -322,7 +322,7 @@ theorem appendHung ∀ (modes: Modes)
     | Infix InfixBinary left operator right, sp, fits =>
       let (leftRead, op, rightRead, isRead, isOp, isWord, level, leftFits, rightFits, apart, leftSpelt, rightSpelt) :=
         sp
-      match binaryAppend op.kind isOp (arithmetic [fits, level]) with
+      match binaryAppend op.kind isOp (arithmetic) with
         | Inr high =>
           appendBaseHung modes quiet
             (Infix InfixBinary left operator right)
@@ -336,19 +336,19 @@ theorem appendHung ∀ (modes: Modes)
             free
             facts
             ends
-            (arithmetic [level, high])
+            (arithmetic)
         | Inl is12 =>
           withWitness _
             (infixStep modes quiet InfixBinary left right read leftRead op rightRead rest state leftSpelt rightSpelt
                 isOp isRead facts) _
             (after1 step =>
               let parts := step.parts
-              let at12: infixLevel InfixBinary operator.text = 12 := arithmetic [level, is12]
+              let at12: infixLevel InfixBinary operator.text = 12 := arithmetic
               let needs := appendNeeds operator.text at12
               let isAppend := appendOf op.kind isOp is12
               let rightReads: AppendReads (TreeN depth) modes rightRead rest right :=
                 appendHung modes quiet right rightRead rest depth after1 inner
-                  (arithmetic [deep])
+                  (arithmetic)
                   rightSpelt
                   (Bool.andRight free)
                   {
@@ -360,14 +360,14 @@ theorem appendHung ∀ (modes: Modes)
                     deepItems = parts.deepRight
                   }
                   ends
-                  (arithmetic [rightFits, needs.right])
+                  (arithmetic [needs.right])
               let leftReads: AddReads (TreeN depth) modes leftRead ([op, ..rightRead] ++ rest) left :=
                 addHung modes quiet left leftRead
                   ([op, ..rightRead] ++ rest)
                   depth
                   state
                   inner
-                  (arithmetic [deep])
+                  (arithmetic)
                   leftSpelt
                   (Bool.andLeft free)
                   {
@@ -385,7 +385,7 @@ theorem appendHung ∀ (modes: Modes)
                     isOp
                     (Eq.trans (speltApart right rightRead rest rightSpelt) apart)
                     (arithmetic [rungAppendOf op.kind isAppend]))
-                  (arithmetic [leftFits, needs.left])
+                  (arithmetic [needs.left])
               rightCons modes
                 (kind => kind == PlusPlus)
                 (AddReads (TreeN depth) modes)
@@ -403,7 +403,7 @@ theorem appendHung ∀ (modes: Modes)
                 parts.openOp
                 isAppend
                 rightReads)
-    | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic [fits])
+    | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible
     | other, spelt, _ =>
       appendBaseHung modes quiet other read rest depth state inner deep spelt free facts ends
@@ -472,7 +472,7 @@ theorem cmpHung ∀ (modes: Modes)
     | Infix InfixBinary left operator right, sp, fits =>
       let (leftRead, op, rightRead, isRead, isOp, isWord, level, leftFits, rightFits, apart, leftSpelt, rightSpelt) :=
         sp
-      match binaryCmp op.kind isOp (arithmetic [fits, level]) with
+      match binaryCmp op.kind isOp (arithmetic) with
         | Inr high =>
           cmpAloneHung modes quiet
             (Infix InfixBinary left operator right)
@@ -486,14 +486,14 @@ theorem cmpHung ∀ (modes: Modes)
             free
             facts
             ends
-            (arithmetic [level, high])
+            (arithmetic)
         | Inl is6 =>
           withWitness _
             (infixStep modes quiet InfixBinary left right read leftRead op rightRead rest state leftSpelt rightSpelt
                 isOp isRead facts) _
             (after1 step =>
               let parts := step.parts
-              let at6: infixLevel InfixBinary operator.text = 6 := arithmetic [level, is6]
+              let at6: infixLevel InfixBinary operator.text = 6 := arithmetic
               let needs := cmpNeeds operator.text at6
               let kinds := cmpOf op.kind isOp is6
               let leftEnds: EndsAt modes 12 [op, ..rightRead ++ rest] :=
@@ -510,7 +510,7 @@ theorem cmpHung ∀ (modes: Modes)
                   depth
                   state
                   inner
-                  (arithmetic [deep])
+                  (arithmetic)
                   leftSpelt
                   (Bool.andLeft free)
                   {
@@ -522,10 +522,10 @@ theorem cmpHung ∀ (modes: Modes)
                     deepItems = step.deepLeft
                   }
                   leftEnds
-                  (aboveCmp left leftRead leftSpelt (arithmetic [leftFits, needs.left]))
+                  (aboveCmp left leftRead leftSpelt (arithmetic [needs.left]))
               let rightReads: AppendReads (TreeN depth) modes rightRead rest right :=
                 appendHung modes quiet right rightRead rest depth after1 inner
-                  (arithmetic [deep])
+                  (arithmetic)
                   rightSpelt
                   (Bool.andRight free)
                   {
@@ -537,7 +537,7 @@ theorem cmpHung ∀ (modes: Modes)
                     deepItems = parts.deepRight
                   }
                   (endsAtUp modes 6 12 rest (arithmetic []) ends)
-                  (aboveCmp right rightRead rightSpelt (arithmetic [rightFits, needs.right]))
+                  (aboveCmp right rightRead rightSpelt (arithmetic [needs.right]))
               Inr (
                 leftRead,
                 op,
@@ -554,7 +554,7 @@ theorem cmpHung ∀ (modes: Modes)
                 (ends.noRange, ends.noPipe, rightReads),
                 ends.noCmp (arithmetic [])
               ))
-    | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic [fits])
+    | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible
     | other, spelt, _ =>
       cmpAloneHung modes quiet other read rest depth state inner deep spelt free facts ends

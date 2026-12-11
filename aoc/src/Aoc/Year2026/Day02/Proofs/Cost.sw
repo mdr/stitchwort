@@ -30,7 +30,7 @@ theorem part1AtMost ∀ (program: Program): solvePart1.time program ≤ 15 * pro
       (pair => moveAtMost pair.fst pair.snd)
       (acc y => Nat.leRefl 1)
   let size := List.lengthZipWithNext [Red, ..program]
-  arithmetic [walk, moves, size]
+  arithmetic
 
 theorem part1Linear: solvePart1.time ∈ O (n) where n := program.length :=
   Cost.ofLe _ _ 15 6 (program => part1AtMost program)
@@ -49,14 +49,14 @@ theorem furthestFirstAtMost ∀ (program: Program):
       3
       backAtMost
       Nat.compareTimeAtMost
-  arithmetic [sorted]
+  arithmetic
 
 theorem furthestFirstBound: furthestFirst.time ∈ O (n * log2 n) where n := program.length :=
   Cost.ofLe _ _ 352 182 (program =>
     let regroup: 176 * program.length * (program.length.log2 + 1)
       = 176 * (program.length * (program.length.log2 + 1)) :=
       algebra
-    arithmetic [furthestFirstAtMost program, regroup, Nat.mulLog2SuccLe program.length])
+    arithmetic [furthestFirstAtMost program, Nat.mulLog2SuccLe program.length])
 
 --| The six colours take one call; anything else builds the failure message.
 theorem fromLetterAtMost ∀ (letter: Char): Color.fromLetter.time letter ≤ 100 := match letter with
@@ -77,7 +77,7 @@ theorem parseProgramAtMost ∀ (input: Text): parseProgram.time input ≤ 165 * 
   let trimmed := Text.trimTimeLe input
   let size := Text.lengthTrim input
   let mapped := List.mapFailTimeAtMost input.trim.chars Color.fromLetter Color.fromLetter.time 100 fromLetterAtMost
-  arithmetic [trimmed, size, mapped]
+  arithmetic
 
 theorem parseProgramLinear: parseProgram.time ∈ O (m) where m := input.length :=
   Cost.ofLe _ _ 165 170 (input => parseProgramAtMost input)
@@ -94,14 +94,14 @@ theorem part2AtMost ∀ (program: Program):
     = 176 * (program.length * (program.length.log2 + 1)) :=
     algebra
   let sorted: furthestFirst.time program ≤ 176 * (program.length * (program.length.log2 + 1)) + 6 :=
-    arithmetic [furthestFirstAtMost program, regroup176]
+    arithmetic [furthestFirstAtMost program]
   let walked := part1AtMost (furthestFirst program)
   let same := furthestFirstLength program
   let atLeast: program.length ≤ program.length * (program.length.log2 + 1) :=
     Nat.leMulPos program.length (program.length.log2 + 1) (arithmetic)
   calc solvePart2.time program
     _ = furthestFirst.time program + solvePart1.time (furthestFirst program) + 1 := byComputing
-    _ ≤ 199 * (program.length * (program.length.log2 + 1)) + 13 := arithmetic [sorted, walked, same, atLeast]
+    _ ≤ 199 * (program.length * (program.length.log2 + 1)) + 13 := arithmetic
 
 theorem part2Bound: solvePart2.time ∈ O (n * log2 n) where n := program.length :=
   Cost.ofLe _ _ 398 212 (program => arithmetic [part2AtMost program, Nat.mulLog2SuccLe program.length])
@@ -141,7 +141,7 @@ theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (inpu
           grows
           most
           (List.lengthMapFail letters _ 0)
-      arithmetic [eq, parsed, solved, up, linear]
+      arithmetic
   finish _
     (solve.time input)
     (parseProgram.time input)
@@ -151,7 +151,7 @@ theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (inpu
     (program =>
       let n := program.length
       let linear: n * 1 ≤ n * (n.log2 + 1) := Cost.mulLe n 1 (n.log2 + 1) (arithmetic)
-      arithmetic [part1AtMost program, part2AtMost program, linear])
+      arithmetic [part1AtMost program, part2AtMost program])
     (arithmetic [Nat.mulLog2Mono letters.length m (Text.lengthTrim input)])
     (Cost.mulLe m 1 (m.log2 + 1) (arithmetic))
 

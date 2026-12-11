@@ -326,10 +326,10 @@ theorem compareParsed ∀ (lhs second: Expr) (operator: Word)
     Parsed 6 (Infix InfixBinary lhs operator second) :=
   let (spelled, needs, own) := op
   infixParsedAt lhs second operator 6 12 12 lhsParsed secondParsed spelled
-    (arithmetic [needs])
-    (arithmetic [own])
+    (arithmetic)
+    (arithmetic)
     (same => arithmetic)
-    (same => arithmetic [needs, own, same])
+    (same => arithmetic)
     own
 
 theorem givesCmpChain ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (lhs: Expr) (kind: Tok)
@@ -477,10 +477,10 @@ theorem conjunctionCons ∀ (first: Expr) (and: Word) (pair: (Expr, List (Word, 
       infixParsedAt first right and 5 6 5 firstParsed
         (parsedWeaken rightParsed byComputing)
         spelled
-        (arithmetic [needs])
-        (arithmetic [own])
-        (same => arithmetic [needs, same])
-        (same => arithmetic [needs, own, same])
+        (arithmetic)
+        (arithmetic)
+        (same => arithmetic)
+        (same => arithmetic)
         own,
       afterOk,
       orFirst
@@ -531,10 +531,10 @@ theorem groupAfterSucc ∀ (more: Nat) (pair: (Expr, List (Word, Expr)))
             conjunctionParsed
             (rest next links nextParsed linksOk)
             spelled
-            (arithmetic [needs])
-            (arithmetic [own])
-            (same => arithmetic [needs, same])
-            (same => arithmetic [needs, own, same])
+            (arithmetic)
+            (arithmetic)
+            (same => arithmetic)
+            (same => arithmetic)
             own
         | [], afterOk, orFirst => parsedWeaken conjunctionParsed byComputing
 
@@ -627,7 +627,7 @@ theorem arrowParsed ∀ (left right: Expr) (arrow: Word)
     let (leftShaped, leftLexical, leftHigh) := leftParsed leftWithin
     let (rightShaped, rightLexical, rightHigh) := rightParsed rightWithin
     (
-      Both leftShaped (Both rightShaped (Both (arithmetic [leftHigh]) (arithmetic [rightHigh]))),
+      Both leftShaped (Both rightShaped (Both (arithmetic) (arithmetic))),
       Both leftLexical (Both spelled rightLexical),
       arithmetic
     )

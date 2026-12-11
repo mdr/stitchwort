@@ -112,8 +112,8 @@ theorem directionIndexSmall ∀ (direction: Direction): directionIndex direction
 theorem stateCodeSmall ∀ (lab: Lab) (guard: Guard)
     (inside: onMap lab guard.position = True):
     stateCode lab guard < lab.stateCount :=
-  let rowFits := Nat.nextMultipleLe guard.position.row lab.height lab.width (arithmetic [inside])
-  arithmetic [directionIndexSmall guard.facing, rowFits, inside]
+  let rowFits := Nat.nextMultipleLe guard.position.row lab.height lab.width (arithmetic)
+  arithmetic [directionIndexSmall guard.facing]
 
 def directionOfIndex: Nat → Direction
   | 0 => Up
@@ -149,17 +149,16 @@ theorem stateCodeInjective ∀ (lab: Lab) (one other: Guard)
     (same: stateCode lab one = stateCode lab other):
     one = other :=
   let indexes: directionIndex one.facing = directionIndex other.facing :=
-    arithmetic [same, directionIndexSmall one.facing, directionIndexSmall other.facing]
+    arithmetic [directionIndexSmall one.facing, directionIndexSmall other.facing]
   let cells: one.position.row * lab.width + one.position.column
     = other.position.row * lab.width + other.position.column :=
-    arithmetic [same, directionIndexSmall one.facing, directionIndexSmall other.facing]
-  let positive: lab.width ≠ 0 := arithmetic [oneInside]
+    arithmetic [directionIndexSmall one.facing, directionIndexSmall other.facing]
+  let positive: lab.width ≠ 0 := arithmetic
   let rows: one.position.row = other.position.row := calc one.position.row
     _ = (one.position.row * lab.width + one.position.column) / lab.width :=
-      Eq.flipped (Nat.mulAddDivSmall one.position.row lab.width one.position.column (arithmetic [oneInside]))
+      Eq.flipped (Nat.mulAddDivSmall one.position.row lab.width one.position.column (arithmetic))
     _ = (other.position.row * lab.width + other.position.column) / lab.width := rewrite cells
-    _ = other.position.row :=
-      Nat.mulAddDivSmall other.position.row lab.width other.position.column (arithmetic [otherInside])
+    _ = other.position.row := Nat.mulAddDivSmall other.position.row lab.width other.position.column (arithmetic)
   let columns: one.position.column = other.position.column := arithmetic [rewrite rows at cells]
   guardExt one other rows columns (directionIndexInjective one.facing other.facing indexes)
 
@@ -206,8 +205,7 @@ theorem budgetEnough ∀ (lab: Lab)
       let inBudget := both.right.left
       let codes := both.right.right
       let secondStill := walkEarlier lab (Some lab.startGuard) second lab.stateCount still inBudget
-      let firstStill :=
-        walkEarlier lab (Some lab.startGuard) first lab.stateCount still (arithmetic [earlier, inBudget])
+      let firstStill := walkEarlier lab (Some lab.startGuard) first lab.stateCount still (arithmetic)
       let same: after lab first = after lab second := match atFirst: after lab first, atSecond: after lab second with
         | Some one, Some other =>
           Eq.cong Some

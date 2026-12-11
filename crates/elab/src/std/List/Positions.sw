@@ -112,11 +112,11 @@ theorem List.sortedBetween ∀ (d: Nat) (p: Nat → Prop) (xs: List Nat)
         -- Past j: the element at j is at most v and at least it, so v is it.
         | False =>
           let up := List.sortedGetOrLe xs d s j k (arithmetic) kIn
-          rewrite (arithmetic [up, at, below]: v = List.getOr xs j d) then each j ij (Nat.leRefl j)
+          rewrite (arithmetic: v = List.getOr xs j d) then each j ij (Nat.leRefl j)
     -- Before i: the same, at i.
     | False =>
       let down := List.sortedGetOrLe xs d s k i (arithmetic) (arithmetic)
-      rewrite (arithmetic [down, at, above]: v = List.getOr xs i d) then each i (Nat.leRefl i) ij
+      rewrite (arithmetic: v = List.getOr xs i d) then each i (Nat.leRefl i) ij
 
 theorem List.allBetweenElim ∀ [q: Nat → Bool] [lo hi: Nat]
     (h: List.all (List.range lo (hi + 1)) q = True) [k: Nat]

@@ -85,7 +85,7 @@ theorem List.sumRangeFrom ∀ (count start: Nat):
       let gauss := List.gaussSum d start
       let expand: d * (start + (start + d)) = 2 * (d * start) + d * d := algebra
       let shape: Succ d * start = start + d * start := algebra
-      arithmetic [gauss, expand, shape]
+      arithmetic
 
 theorem Nat.spanEmpty ∀ (x y: Nat) (h: y ≤ x): Nat.span x y = 0 :=
   Eq.cong (t => List.sum (List.rangeFrom t x)) (Nat.subEqZero y x h)
@@ -215,11 +215,11 @@ theorem List.lengthOfMemWindowsCount ∀ (size: Nat):
     ∀ (count: Nat) (xs: List a) => count ≤ List.length xs + 1 - size
       → ∀ (w ∈ List.windowsCount size count xs) => List.length w = size
   | Zero, xs, h, w, m => m.impossible
-  | Succ count, [], h, w, Inl e => Eq.trans (Eq.cong List.length e.flipped) (List.lengthTake [] size (arithmetic [h]))
-  | Succ count, [], h, w, Inr m => List.lengthOfMemWindowsCount size count [] (arithmetic [h]) w m
+  | Succ count, [], h, w, Inl e => Eq.trans (Eq.cong List.length e.flipped) (List.lengthTake [] size (arithmetic))
+  | Succ count, [], h, w, Inr m => List.lengthOfMemWindowsCount size count [] (arithmetic) w m
   | Succ count, [x, ..rest], h, w, Inl e =>
-    Eq.trans (Eq.cong List.length e.flipped) (List.lengthTake [x, ..rest] size (arithmetic [h]))
-  | Succ count, [x, ..rest], h, w, Inr m => List.lengthOfMemWindowsCount size count rest (arithmetic [h]) w m
+    Eq.trans (Eq.cong List.length e.flipped) (List.lengthTake [x, ..rest] size (arithmetic))
+  | Succ count, [x, ..rest], h, w, Inr m => List.lengthOfMemWindowsCount size count rest (arithmetic) w m
 
 --| Every window of `List.windows xs size` has `size` elements.
 theorem List.lengthOfMemWindows ∀ (xs: List a) (size: Nat) (w: List a)
@@ -234,11 +234,11 @@ theorem List.windowsCons ∀ (x: a) (rest: List a) (size: Nat)
     List.windows [x, ..rest] size = [List.take [x, ..rest] size, ..List.windows rest size] :=
   Eq.cong
     (count => List.windowsCount size count [x, ..rest])
-    (arithmetic [h]: List.length [x, ..rest] + 1 - size = Succ (List.length rest + 1 - size))
+    (arithmetic: List.length [x, ..rest] + 1 - size = Succ (List.length rest + 1 - size))
 
 --| A list shorter than a window has none.
 theorem List.windowsShort ∀ (xs: List a) (size: Nat) (h: List.length xs < size): List.windows xs size = [] :=
-  Eq.cong (count => List.windowsCount size count xs) (arithmetic [h]: List.length xs + 1 - size = 0)
+  Eq.cong (count => List.windowsCount size count xs) (arithmetic: List.length xs + 1 - size = 0)
 
 --| The windows are the suffixes cut to `size`, keeping those that are whole.
 theorem List.windowsTails ∀ (xs: List a) (size: Nat):
@@ -256,8 +256,8 @@ theorem List.windowsTails ∀ (xs: List a) (size: Nat):
             Eq.flipped (List.filterKeep _ _ _ (rewrite List.lengthTake [x, ..rest] size h then DecEq.refl size))
       else
         calc List.windows [x, ..rest] size
-          _ = [] := List.windowsShort [x, ..rest] size (arithmetic [h])
-          _ = List.windows rest size := Eq.flipped (List.windowsShort rest size (arithmetic [h]))
+          _ = [] := List.windowsShort [x, ..rest] size (arithmetic)
+          _ = List.windows rest size := Eq.flipped (List.windowsShort rest size (arithmetic))
           _ = List.filter (List.map (List.tails rest) (.take size)) (.length == size) := List.windowsTails rest size
           _ = List.filter (List.map (List.tails [x, ..rest]) (.take size)) (.length == size) :=
             Eq.flipped
@@ -265,8 +265,7 @@ theorem List.windowsTails ∀ (xs: List a) (size: Nat):
                 (List.map (List.tails rest) (.take size))
                 (.length == size)
                 (List.take [x, ..rest] size)
-                (rewrite List.takeAll [x, ..rest] size (arithmetic [h]) then
-                  Decidable.toBoolOfNot _ (same => arithmetic [same, h])))
+                (rewrite List.takeAll [x, ..rest] size (arithmetic) then Decidable.toBoolOfNot _ (same => arithmetic)))
 
 theorem List.windowsExample: List.windows [1, 2, 3, 4] 3 = [[1, 2, 3], [2, 3, 4]] := byComputing
 
@@ -2460,7 +2459,7 @@ theorem List.lengthTakeRight ∀ (xs: List a) (n: Nat): List.length (List.takeRi
   match e: Nat.leq n (List.length xs) with
     | True =>
       let sum := List.lengthDrop xs (List.length xs - n) (Nat.subLe (List.length xs) n)
-      arithmetic [sum, e.read]
+      arithmetic [e.read]
     | False =>
       let past: List.length xs ≤ n := Nat.lessLe (List.length xs) n e.read
       Eq.cong List.length (List.takeRightAll xs n past)
@@ -2480,7 +2479,7 @@ theorem List.takeRightReverse ∀ (xs: List a) (n: Nat):
       let split: List.append (List.take xs cut) (List.drop xs cut) = xs := List.appendTakeDrop xs cut
       let sum := List.lengthDrop xs cut (Nat.subLe (List.length xs) n)
       let size: List.length (List.reverse (List.drop xs cut)) = n :=
-        Eq.trans (List.lengthReverse (List.drop xs cut)) (arithmetic [sum, e])
+        Eq.trans (List.lengthReverse (List.drop xs cut)) (arithmetic)
       let reversed: List.reverse xs = List.append (List.reverse (List.drop xs cut)) (List.reverse (List.take xs cut)) :=
         Eq.trans (Eq.cong List.reverse split.flipped) (List.reverseAppend (List.take xs cut) (List.drop xs cut))
       let front: List.take (List.reverse xs) n = List.reverse (List.drop xs cut) :=
@@ -2491,8 +2490,7 @@ theorem List.takeRightReverse ∀ (xs: List a) (n: Nat):
     (e =>
       let past: List.length xs ≤ n := Nat.lessLe (List.length xs) n e.read
       let size := List.lengthReverse xs
-      let whole: List.take (List.reverse xs) n = List.reverse xs :=
-        List.takeAll (List.reverse xs) n (arithmetic [size, past])
+      let whole: List.take (List.reverse xs) n = List.reverse xs := List.takeAll (List.reverse xs) n (arithmetic)
       Eq.trans
         (List.takeRightAll xs n past)
         (Eq.trans (List.reverseReverse xs).flipped (Eq.cong List.reverse whole.flipped)))

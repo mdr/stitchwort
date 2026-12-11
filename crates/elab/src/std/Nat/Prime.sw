@@ -58,7 +58,7 @@ theorem Nat.hasSmallDivisorSound ∀ (n d: Nat)
         | False =>
           let (j, above, square, divides) :=
             Nat.hasSmallDivisorSound n (d + 1) (Eq.trans (Nat.hasSmallDivisorMiss n d within hit).flipped found)
-          (j, arithmetic [above], square, divides)
+          (j, arithmetic, square, divides)
 
 --| A square at least `(d + 2)²` within `n`, from `j ≥ d + 2` with `j * j ≤ n`.
 theorem Nat.squareAbove ∀ (d j n: Nat) (above: d + 2 ≤ j) (square: j * j ≤ n): (d + 2) * (d + 2) ≤ n :=
@@ -85,7 +85,7 @@ theorem Nat.hasSmallDivisorComplete ∀ (n d j: Nat)
             Nat.hasSmallDivisorComplete n
               (d + 1)
               j
-              (arithmetic [different])
+              (arithmetic)
               square
               divides
               [decreasing := arithmetic [
@@ -109,7 +109,7 @@ theorem Nat.hasSmallDivisorOfFactors ∀ (n d t: Nat)
     Nat.hasSmallDivisorComplete n 0 d dBig (arithmetic [Nat.leMulRight d t d order]) (rewrite e then Nat.dividesMul d t)
   else
     Nat.hasSmallDivisorComplete n 0 t tBig
-      (arithmetic [Nat.leMulRight t d t (arithmetic [order]), Nat.mulComm d t, e])
+      (arithmetic [Nat.leMulRight t d t (arithmetic), Nat.mulComm d t, e])
       (rewrite e, Nat.mulComm t d then Nat.dividesMul t d)
 
 theorem Nat.primeOfIsPrime ∀ (n: Nat) (decided: Nat.isPrime n = True): Nat.Prime n :=
@@ -119,12 +119,12 @@ theorem Nat.primeOfIsPrime ∀ (n: Nat) (decided: Nat.isPrime n = True): Nat.Pri
   Both two.read (d divides =>
     let (t, e) := Iff.forward (Nat.dividesIff d n) divides
     match d with
-      | Zero => Void.impossible (arithmetic [e, two.read])
+      | Zero => Void.impossible (arithmetic [two.read])
       | Succ Zero => Inl byComputing
       | Succ (Succ k) =>
         match t with
-          | Zero => Void.impossible (arithmetic [e, two.read])
-          | Succ Zero => Inr (arithmetic [e])
+          | Zero => Void.impossible (arithmetic [two.read])
+          | Succ Zero => Inr (arithmetic)
           | Succ (Succ m) =>
             Void.impossible
               (Bool.falseNotTrue
@@ -138,8 +138,8 @@ theorem Nat.isPrimeOfPrime ∀ (n: Nat) (prime: Nat.Prime n): Nat.isPrime n = Tr
       | True =>
         let (j, above, square, divides) := Nat.hasSmallDivisorSound n 0 c
         match prime.right j divides with
-          | Inl one => Void.impossible (arithmetic [one, above])
-          | Inr same => Void.impossible (arithmetic [same, square, Nat.leMulRight 2 j j above, prime.left])
+          | Inl one => Void.impossible (arithmetic)
+          | Inr same => Void.impossible (arithmetic [Nat.leMulRight 2 j j above, prime.left])
       | False => byComputing
 
 @[reading]
@@ -152,7 +152,7 @@ theorem Nat.primeOdd ∀ [p: Nat] (prime: Nat.Prime p) (odd: p ≠ 2): p % 2 = 1
   let notEven: p % 2 ≠ 0 := even =>
     let divides: Nat.divides 2 p = True := rewrite Nat.dividesMod 2 p, even
     match prime.right 2 divides with
-      | Inl one => arithmetic [one]
+      | Inl one => arithmetic
       | Inr two => odd two.flipped
   arithmetic [Nat.modLess p 2 (Nat.succNotZero 1), notEven]
 
@@ -180,7 +180,7 @@ theorem Nat.notDividesBothSucc ∀ (p a: Nat)
   let remainder: (a + 1) % p = 0 := (Eq.trans (Nat.dividesMod p (a + 1)).flipped pNext).read
   let oneBelow: 1 % p = 1 := Nat.modSmall 1 p two
   let shifted: (1 + s * p) % p = 1 % p := Nat.modAddMul 1 s p
-  let same: a + 1 = 1 + s * p := arithmetic [es]
+  let same: a + 1 = 1 + s * p := arithmetic
   Void.impossible (arithmetic [rewrite same at remainder, rewrite shifted at (rewrite same at remainder), oneBelow])
 
 theorem Nat.existsPrimeFactor ∀ (n: Nat) (big: 2 ≤ n): ∃ (p: Nat) => Nat.Prime p ∧ Nat.divides p n = True
@@ -202,7 +202,7 @@ theorem Nat.existsPrimeAbove ∀ (bound: Nat): ∃ (p: Nat) => Nat.Prime p ∧ b
         prime.left
         (Nat.dividesFactorial p bound (arithmetic [prime.left]) small)
         divides)
-  else (p, prime, arithmetic [small])
+  else (p, prime, arithmetic)
 
 theorem Nat.gcdPrime ∀ (p a: Nat) (prime: Nat.Prime p) (h: Nat.divides p a = False): Nat.gcd a p = 1 :=
   let Both (x, ex) (y, ey) := Nat.gcdDivides a p

@@ -2668,29 +2668,15 @@ theorem Map.Tree.insertWithTimeAtMost ∀ [auto ord: Ord k] (f: v → v → v) (
           let ih := Map.Tree.insertWithTimeAtMost f key value l fTime compareTime
           let wider := Cost.mulLe (hl + 1) (Map.Tree.maxOf g l + 35) (most + 35) (arithmetic [facts.right.left])
           let deeper := Nat.leMulRight (hl + 1) h (most + 35) belowL
-          arithmetic [
-            ih,
-            wider,
-            deeper,
-            levels,
-            facts.left,
-            Map.Tree.balanceTimeAtMost (Map.Tree.insertWith f key value l) kk vv r
-          ]
+          arithmetic [facts.left, Map.Tree.balanceTimeAtMost (Map.Tree.insertWith f key value l) kk vv r]
         | Equal =>
-          let one: most + 35 ≤ h * (most + 35) := Nat.leMulRight 1 h (most + 35) (arithmetic [belowL])
-          arithmetic [one, levels, facts.left]
+          let one: most + 35 ≤ h * (most + 35) := Nat.leMulRight 1 h (most + 35) (arithmetic)
+          arithmetic [facts.left]
         | Greater =>
           let ih := Map.Tree.insertWithTimeAtMost f key value r fTime compareTime
           let wider := Cost.mulLe (hr + 1) (Map.Tree.maxOf g r + 35) (most + 35) (arithmetic [facts.right.right])
           let deeper := Nat.leMulRight (hr + 1) h (most + 35) belowR
-          arithmetic [
-            ih,
-            wider,
-            deeper,
-            levels,
-            facts.left,
-            Map.Tree.balanceTimeAtMost l kk vv (Map.Tree.insertWith f key value r)
-          ]
+          arithmetic [facts.left, Map.Tree.balanceTimeAtMost l kk vv (Map.Tree.insertWith f key value r)]
 
 -- The declared times
 
@@ -2710,7 +2696,6 @@ theorem Map.Tree.toListOntoTimeIs ∀ (t: Map.Tree k v) (acc: List (k, v))
     | Map.Tree.Tip, _ => byComputing
     | Map.Tree.Bin s l kk vv r, Both e (Both sl sr) =>
       arithmetic [
-        e,
         Map.Tree.toListOntoTimeIs r acc sr,
         Map.Tree.toListOntoTimeIs l [(kk, vv), ..Map.Tree.toListOnto r acc] sl
       ]
@@ -2762,7 +2747,7 @@ theorem Map.insertWithTimeBound ∀ [auto ord: Ord k] (m: Map k v) (key: k) (val
   rewrite Map.ofRawSame m r same then
     let tree := Map.Tree.insertWithTimeAtMost f key value r.tree fTime compareTime
     let path := Map.Raw.pathCostAtMost r (kk vv => compareTime key kk + fTime value vv) 35
-    arithmetic [tree, path, Map.Raw.treeTimeIs r, Map.rawTimeIs (Map.ofRaw r)]
+    arithmetic [Map.Raw.treeTimeIs r, Map.rawTimeIs (Map.ofRaw r)]
 
 theorem Map.Tree.costFromAtMost ∀ (g: k → v → Nat) (start: Nat) (t: Map.Tree k v) (bound: Nat)
     (h: start ≤ bound)
@@ -2805,8 +2790,8 @@ theorem Map.insertWithTimeAtMost ∀ [auto ord: Ord k] (m: Map k v) (key: k) (va
     Map.insertWithTime m key value f fTime compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 35) + 4 :=
   let top := m.foldLeft 0 (most kk vv => Nat.max most (compareTime key kk + fTime value vv))
   let most := Map.foldMaxAtMost m (kk vv => compareTime key kk + fTime value vv) bound cheap
-  let wider := Cost.mulLe (3 * Nat.log2 (m.size + 1) + 3) (top + 35) (bound + 35) (arithmetic [most])
-  arithmetic [wider]
+  let wider := Cost.mulLe (3 * Nat.log2 (m.size + 1) + 3) (top + 35) (bound + 35) (arithmetic)
+  arithmetic
 
 -- Lookup, plain insertion and size
 
@@ -2836,13 +2821,13 @@ theorem Map.Tree.getTimeAtMost ∀ [auto ord: Ord k] (key: k) (t: Map.Tree k v) 
           let ih := Map.Tree.getTimeAtMost key l compareTime
           let wider := Cost.mulLe (hl + 1) (Map.Tree.maxOf g l + 2) (most + 2) (arithmetic [facts.right.left])
           let deeper := Nat.leMulRight (hl + 1) h (most + 2) belowL
-          arithmetic [ih, wider, deeper, levels, facts.left]
-        | Equal => arithmetic [levels, facts.left]
+          arithmetic [facts.left]
+        | Equal => arithmetic [facts.left]
         | Greater =>
           let ih := Map.Tree.getTimeAtMost key r compareTime
           let wider := Cost.mulLe (hr + 1) (Map.Tree.maxOf g r + 2) (most + 2) (arithmetic [facts.right.right])
           let deeper := Nat.leMulRight (hr + 1) h (most + 2) belowR
-          arithmetic [ih, wider, deeper, levels, facts.left]
+          arithmetic [facts.left]
 
 --| The time of `Map.get`: per level of a tree of the map ([`Map.levels`]),
 --| the largest cost of comparing `key` with a key of the map, and 2 more.
@@ -2856,7 +2841,7 @@ theorem Map.getTimeBound ∀ [auto ord: Ord k] (m: Map k v) (key: k) (compareTim
   rewrite Map.ofRawSame m r same then
     let tree := Map.Tree.getTimeAtMost key r.tree compareTime
     let path := Map.Raw.pathCostAtMost r (kk vv => compareTime key kk) 2
-    arithmetic [tree, path, Map.Raw.treeTimeIs r, Map.rawTimeIs (Map.ofRaw r)]
+    arithmetic [Map.Raw.treeTimeIs r, Map.rawTimeIs (Map.ofRaw r)]
 
 --| `Map.get` with a comparison that costs at most `bound`: O(log n) for a
 --| map of `n` entries.
@@ -2865,12 +2850,8 @@ theorem Map.getTimeAtMost ∀ [auto ord: Ord k] (m: Map k v) (key: k) (compareTi
     Map.get.time m key compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 2) + 4 :=
   let most := Map.foldMaxAtMost m (kk vv => compareTime key kk) bound (kk vv => cheap kk)
   let wider :=
-    Cost.mulLe
-      (3 * Nat.log2 (m.size + 1) + 3)
-      (m.maxCost (kk vv => compareTime key kk) + 2)
-      (bound + 2)
-      (arithmetic [most])
-  arithmetic [wider]
+    Cost.mulLe (3 * Nat.log2 (m.size + 1) + 3) (m.maxCost (kk vv => compareTime key kk) + 2) (bound + 2) (arithmetic)
+  arithmetic
 
 --| `Map.contains` with a comparison that costs at most `bound`: O(log n).
 theorem Map.containsTimeAtMost ∀ [auto ord: Ord k] (m: Map k v) (key: k) (compareTime: k → k → Nat) (bound: Nat)
@@ -2878,8 +2859,8 @@ theorem Map.containsTimeAtMost ∀ [auto ord: Ord k] (m: Map k v) (key: k) (comp
     Map.contains.time m key compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 2) + 5 :=
   let get := Map.getTimeAtMost m key compareTime bound cheap
   match Map.get m key with
-    | Some _ => arithmetic [get]
-    | None => arithmetic [get]
+    | Some _ => arithmetic
+    | None => arithmetic
 
 --| The time of `Map.insert`: per level of a tree of the map
 --| ([`Map.levels`]), the largest cost of comparing `key` with a key of the
@@ -2895,7 +2876,7 @@ theorem Map.insertTimeBound ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: 
   rewrite Map.ofRawSame m r same then
     let tree := Map.Tree.insertWithTimeAtMost (new old => new) key value r.tree (new old => 0) compareTime
     let path := Map.Raw.pathCostAtMost r (kk vv => compareTime key kk) 35
-    arithmetic [tree, path, Map.Raw.treeTimeIs r, Map.rawTimeIs (Map.ofRaw r)]
+    arithmetic [Map.Raw.treeTimeIs r, Map.rawTimeIs (Map.ofRaw r)]
 
 --| `Map.insert` with a comparison that costs at most `bound`: O(log n) for
 --| a map of `n` entries.
@@ -2905,12 +2886,8 @@ theorem Map.insertTimeAtMost ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value:
     Map.insert.time m key value compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 35) + 5 :=
   let most := Map.foldMaxAtMost m (kk vv => compareTime key kk) bound (kk vv => cheap kk)
   let wider :=
-    Cost.mulLe
-      (3 * Nat.log2 (m.size + 1) + 3)
-      (m.maxCost (kk vv => compareTime key kk) + 35)
-      (bound + 35)
-      (arithmetic [most])
-  arithmetic [wider]
+    Cost.mulLe (3 * Nat.log2 (m.size + 1) + 3) (m.maxCost (kk vv => compareTime key kk) + 35) (bound + 35) (arithmetic)
+  arithmetic
 
 --| Inserting never takes an entry away.
 theorem Map.sizeInsertAbove ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v): m.size ≤ (m.insert key value).size :=

@@ -603,7 +603,7 @@ theorem leafDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem
 theorem choicesSeveral ∀ [auto ordV: Ord v] [auto ordD: Ord d] (narrowed: Store v d) (chosen: v)
     (several: (searchChoices narrowed chosen > 1) = True):
     ∃ (count: Nat) => narrowed.count chosen = Some count ∧ 1 < count :=
-  match counted: narrowed.count chosen with | Some count => (count, byComputing, arithmetic [several])
+  match counted: narrowed.count chosen with | Some count => (count, byComputing, arithmetic)
 
 --| `narrowTo` keeping fewer values than the variable had changes its domain to them.
 theorem narrowToFewer ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (variable: v)
@@ -618,7 +618,7 @@ theorem narrowToFewer ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Sto
         | Some before =>
           let same: before = count := Option.someInjective counted
           match s: Nat.equal kept.size before with
-            | True => Void.impossible (arithmetic [Nat.equalSound _ _ s, same, fewer])
+            | True => Void.impossible (arithmetic [Nat.equalSound _ _ s])
             | False => rewrite <- Option.someInjective narrowed then Map.getInsert variable _ store.domains
 
 --| Branching on a variable with more than one candidate leaves it only the value branched on.
@@ -635,7 +635,7 @@ theorem keepOnly ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store child: Store v
     ((Set.containsFilterIff (Set.singleton value) key (store.allows chosen)).forward held).left)
   match m: chosen ∈ store.variables with
     | True =>
-      let there := narrowToFewer store child chosen kept count counted (arithmetic [one, atMostOne, several]) applied
+      let there := narrowToFewer store child chosen kept count counted (arithmetic) applied
       let inKept: other ∈ kept := rewrite there at allowed then allowed
       let inSingleton := ((Set.containsFilterIff (Set.singleton value) other (store.allows chosen)).forward inKept).left
       match (Set.containsInsertIff Set.empty value other).forward inSingleton with
@@ -654,7 +654,7 @@ theorem keepWithin ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store child: Store
   let atMostOne := Set.sizeSubset (Set.singleton value) kept (key held =>
     ((Set.containsFilterIff (Set.singleton value) key (store.allows chosen)).forward held).left)
   match m: chosen ∈ store.variables with
-    | True => (kept, narrowToFewer store child chosen kept count counted (arithmetic [one, atMostOne, several]) applied)
+    | True => (kept, narrowToFewer store child chosen kept count counted (arithmetic) applied)
 
 --| The fold of `search` over distinct values, whose branches each return distinct assignments
 --| with their value, returns distinct assignments. By induction on the values: a branch's
@@ -985,7 +985,7 @@ theorem countCandidates ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store 
       let (declaredAll, isDeclared, subset) := wf.excludingDeclared x removed dx
       let same: declaredAll = all := amongInjective (Eq.trans isDeclared.flipped vx)
       let sizes := Set.sizeDifferenceSubset all removed (rewrite <- same then subset)
-      (all.difference removed, byComputing, arithmetic [sizes, Option.someInjective counted])
+      (all.difference removed, byComputing, arithmetic [Option.someInjective counted])
     | None, Among all => (all, byComputing, Option.someInjective counted)
 
 --| A variable with at most one candidate, in a well-formed store admitting an assignment, is
@@ -999,7 +999,7 @@ theorem settledOfFew ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d
   let (cs, found, size) := countCandidates store x count wf counted
   let (given, _, allowed) := within.left x declared
   let held := candidatesOfAllows store x cs given found allowed
-  let one: count = 1 := arithmetic [Set.sizePositive cs given held, size, few]
+  let one: count = 1 := arithmetic [Set.sizePositive cs given held]
   let (least, isLeast) := Set.minOfContains cs given held
   let reads: store.value x = (if store.count x == Some 1 then (store.candidates x).flatMap (.min) else None) :=
     byComputing
@@ -1017,7 +1017,7 @@ theorem settledOfOnly ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v 
   let atMostOne := Set.sizeSubset (Set.singleton given) cs (y held =>
     let same: y = given := Option.someInjective (Eq.trans (only y (allowsWithin store x cs y there held)).flipped got)
     (Set.containsInsertIff Set.empty given y).backward (Inl same))
-  settledOfFew store a x cs.size wf within declared (rewrite there) (arithmetic [one, atMostOne])
+  settledOfFew store a x cs.size wf within declared (rewrite there) (arithmetic)
 
 --| A pending variable search found no branch for, nor left without finite candidates, is settled.
 theorem pendingSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (pending: Set v)
@@ -1036,7 +1036,7 @@ theorem pendingSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v
     rewrite empty at filtered then filtered)
   match counted: store.count x with
     | Some count =>
-      settledOfFew store a x count wf within declared counted (arithmetic [notSeveral, choicesOf store x count counted])
+      settledOfFew store a x count wf within declared counted (arithmetic [choicesOf store x count counted])
     | None =>
       let unbounded: x ∈ pending.filter (variable => store.count variable == None) :=
         (Set.containsFilterIff pending x (variable => store.count variable == None)).backward
@@ -1113,7 +1113,7 @@ theorem reachesStep ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem 
             | Inl inSofar => Inl (List.memAppendLeft a sofar more.fst inSofar)
             | Inr (Inl (x, inUnbounded)) => Inr (Inl (x, Set.containsUnionLeft unbounded more.snd x inUnbounded))
             | Inr (Inr (count, isLimit, enough)) =>
-              Inr (Inr (count, isLimit, arithmetic [enough, List.lengthAppend sofar more.fst]))
+              Inr (Inr (count, isLimit, arithmetic [List.lengthAppend sofar more.fst]))
 
 --| The branch whose search reaches `a` shows it, whatever was found before it.
 theorem reachesBranch ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
@@ -1136,7 +1136,7 @@ theorem reachesBranch ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Proble
                 match limit with
                   | Some total =>
                     let same: total - sofar.length = count := Option.someInjective isLimit
-                    Inr (Inr (total, byComputing, arithmetic [same, enough, List.lengthAppend sofar more.fst]))
+                    Inr (Inr (total, byComputing, arithmetic [List.lengthAppend sofar more.fst]))
 
 --| Search from a store admitting a solution, of a lawful problem, finds it unless it stops at
 --| variables without finite candidates or at its limit. By induction on the pending variables, as
@@ -1311,7 +1311,7 @@ theorem Problem.solutionsUpToComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] 
       Void.impossible (Bool.falseNotTrue (Eq.trans (Set.notEmptyOfMem _ x inUnbounded).flipped empty))
     | Inr (Inr (count, isLimit, enough)) =>
       let roomThere := rewrite same at room then room
-      Void.impossible (arithmetic [Option.someInjective isLimit, enough, roomThere])
+      Void.impossible (arithmetic [Option.someInjective isLimit])
 
 theorem oneInjective ∀ [x y: a] (same: (OneSolution x: Uniqueness a) = OneSolution y): x = y := cases
 

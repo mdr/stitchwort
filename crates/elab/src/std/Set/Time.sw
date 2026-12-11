@@ -56,8 +56,8 @@ theorem Set.foldInsertTimeAtMost ∀ [auto ord: Ord k] (xs: List k) (set: Set k)
           final
           (Set.sizeInsertAbove set x)
           (Set.sizeFoldInsertAbove rest (set.insert x))
-      let succLe: ∀ (m n: Nat) => m ≤ n → m + 1 ≤ n + 1 := m n h => arithmetic [h]
-      let levelsLe: ∀ (m n: Nat) => m ≤ n → 3 * m + 3 ≤ 3 * n + 3 := m n h => arithmetic [h]
+      let succLe: ∀ (m n: Nat) => m ≤ n → m + 1 ≤ n + 1 := m n h => arithmetic
+      let levelsLe: ∀ (m n: Nat) => m ≤ n → 3 * m + 3 ≤ 3 * n + 3 := m n h => arithmetic
       let logs := Nat.log2Mono (set.size + 1) (final + 1) (succLe set.size final grows)
       let wider :=
         Nat.leMulRight
@@ -65,10 +65,10 @@ theorem Set.foldInsertTimeAtMost ∀ [auto ord: Ord k] (xs: List k) (set: Set k)
           (3 * Nat.log2 (final + 1) + 3)
           (bound + 35)
           (levelsLe (Nat.log2 (set.size + 1)) (Nat.log2 (final + 1)) logs)
-      let fits: ∀ (t a b: Nat) => t ≤ a + 7 → a ≤ b → t + 1 ≤ b + 8 := t a b h1 h2 => arithmetic [h1, h2]
+      let fits: ∀ (t a b: Nat) => t ≤ a + 7 → a ≤ b → t + 1 ≤ b + 8 := t a b h1 h2 => arithmetic
       let total: ∀ (h r s n: Nat) => h + 1 ≤ s → r ≤ s * n + 1 → 1 + (h + r) ≤ s * (n + 1) + 1 := h r s n hh hr =>
         let spread: s * (n + 1) = s * n + s := algebra
-        arithmetic [hh, hr, spread]
+        arithmetic
       total
         (Set.insert.time set x compareTime)
         (List.foldLeft.time rest (set.insert x) (s x => s.insert x) (s x => Set.insert.time s x compareTime))
@@ -82,7 +82,7 @@ theorem Set.foldInsertTimeAtMost ∀ [auto ord: Ord k] (xs: List k) (set: Set k)
 theorem Set.fromListTimeAtMost ∀ [auto ord: Ord k] (xs: List k) (compareTime: k → k → Nat) (bound: Nat)
     (cheap: ∀ (a b: k) => compareTime a b ≤ bound):
     Set.fromList.time xs compareTime ≤ ((3 * Nat.log2 (xs.toSet.size + 1) + 3) * (bound + 35) + 8) * xs.length + 6 :=
-  let start: ∀ (e f s: Nat) => e ≤ 4 → f ≤ s + 1 → 1 + (e + f) ≤ s + 6 := e f s he hf => arithmetic [he, hf]
+  let start: ∀ (e f s: Nat) => e ≤ 4 → f ≤ s + 1 → 1 + (e + f) ≤ s + 6 := e f s he hf => arithmetic
   start (Set.empty.time [k := k]) _ _ (arithmetic) (Set.foldInsertTimeAtMost xs Set.empty compareTime bound cheap)
 
 --| `xs.toSet` of `n` items, with a comparison that costs at most `bound`,
@@ -92,9 +92,9 @@ theorem Set.fromListTimeAtMostLength ∀ [auto ord: Ord k] (xs: List k) (compare
     Set.fromList.time xs compareTime ≤ ((3 * Nat.log2 (xs.length + 1) + 3) * (bound + 35) + 8) * xs.length + 6 :=
   let d := xs.toSet.size
   let n := xs.length
-  let succLe: ∀ (m n: Nat) => m ≤ n → m + 1 ≤ n + 1 := m n h => arithmetic [h]
+  let succLe: ∀ (m n: Nat) => m ≤ n → m + 1 ≤ n + 1 := m n h => arithmetic
   let logs := Nat.log2Mono (d + 1) (n + 1) (succLe d n (Set.sizeFromList xs))
-  let levelsLe: ∀ (m n: Nat) => m ≤ n → 3 * m + 3 ≤ 3 * n + 3 := m n h => arithmetic [h]
+  let levelsLe: ∀ (m n: Nat) => m ≤ n → 3 * m + 3 ≤ 3 * n + 3 := m n h => arithmetic
   let wider :=
     Nat.leMulRight
       (3 * Nat.log2 (d + 1) + 3)
@@ -102,8 +102,8 @@ theorem Set.fromListTimeAtMostLength ∀ [auto ord: Ord k] (xs: List k) (compare
       (bound + 35)
       (levelsLe (Nat.log2 (d + 1)) (Nat.log2 (n + 1)) logs)
   let scaled: ∀ (t a b: Nat) => t ≤ (a + 8) * n + 6 → a ≤ b → t ≤ (b + 8) * n + 6 := t a b h1 h2 =>
-    let all := Nat.leMulRight (a + 8) (b + 8) n (arithmetic [h2])
-    arithmetic [h1, all]
+    let all := Nat.leMulRight (a + 8) (b + 8) n (arithmetic)
+    arithmetic
   scaled
     (Set.fromList.time xs compareTime)
     ((3 * Nat.log2 (d + 1) + 3) * (bound + 35))
@@ -160,8 +160,7 @@ theorem Set.fromListTimeBound ∀ (c: Nat):
           let g := Cost.mulLe (c + 35) (3 * log) (6 * log) (arithmetic)
           let g3: (c + 35) * (3 * log) = 3 * (c + 35) * log := algebra
           let g6: (c + 35) * (6 * log) = 6 * (c + 35) * log := algebra
-          arithmetic [e, f, g, g3, g6]
-        let all :=
-          Nat.leMulRight ((3 * Nat.log2 (n + 1) + 3) * (c + 35) + 8) (each * (log + 1)) n (arithmetic [wider, spread])
+          arithmetic
+        let all := Nat.leMulRight ((3 * Nat.log2 (n + 1) + 3) * (c + 35) + 8) (each * (log + 1)) n (arithmetic)
         let regroup: each * (log + 1) * n = each * (n * (log + 1)) := algebra
-        arithmetic [Set.fromListTimeAtMostLength xs compareTime c cheap, all, regroup]))
+        arithmetic [Set.fromListTimeAtMostLength xs compareTime c cheap]))

@@ -228,16 +228,16 @@ theorem largestFromAnswers ∀ (network: Network) (clique candidates best: Set C
   match fits: Nat.leq (clique.size + candidates.size) best.size with
     | True =>
       let joined := sizeCliqueAndCandidates network clique candidates candidatesOk
-      rewrite largestPruned network.links clique candidates best (arithmetic [fits]) then
+      rewrite largestPruned network.links clique candidates best (arithmetic) then
         Both bestOk
           (Both (arithmetic) (other otherOk inside within =>
-            arithmetic [Set.sizeSubset (clique.union candidates) other within, joined, fits]))
+            arithmetic [Set.sizeSubset (clique.union candidates) other within]))
     | False =>
       match found: candidates.popMin with
         | None =>
-          rewrite largestDone network.links clique candidates best (arithmetic [fits]) found then
+          rewrite largestDone network.links clique candidates best (arithmetic) found then
             Both cliqueOk
-              (Both (arithmetic [fits, sizeNone candidates found]) (other otherOk inside within =>
+              (Both (arithmetic [sizeNone candidates found]) (other otherOk inside within =>
                 Set.sizeSubset clique other (key held =>
                   unionElim clique candidates key
                     (key ∈ clique)
@@ -265,7 +265,7 @@ theorem largestFromAnswers ∀ (network: Network) (clique candidates best: Set C
             largestFromAnswers network clique others withIt cliqueOk
               (key held => candidatesOk key (othersElim candidates candidate others othersAre key held).left)
               withItOk.left
-          rewrite largestStep network.links clique candidates best (arithmetic [fits]) candidate others found then
+          rewrite largestStep network.links clique candidates best (arithmetic) candidate others found then
             Both restOk.left
               (Both (arithmetic [withItOk.right.left, restOk.right.left]) (other otherOk inside within =>
                 match has: other.contains candidate with

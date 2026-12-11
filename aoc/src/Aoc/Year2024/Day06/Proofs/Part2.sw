@@ -116,7 +116,7 @@ theorem positionsOnMap ∀ (lab: Lab) (position: Position)
     rewrite positionEta position at List.memMap
       (0 ..< lab.width)
       position.column
-      (List.memRangeFromIntro position.column lab.width 0 arithmetic (arithmetic [inside]))
+      (List.memRangeFromIntro position.column lab.width 0 arithmetic (arithmetic))
       (column => ({ row = position.row, column }: Position))
   let member: position ∈ positions lab :=
     List.memFlatMapIntro
@@ -124,7 +124,7 @@ theorem positionsOnMap ∀ (lab: Lab) (position: Position)
       position.row
       position
       (0 ..< lab.height)
-      (List.memRangeFromIntro position.row lab.height 0 arithmetic (arithmetic [inside]))
+      (List.memRangeFromIntro position.row lab.height 0 arithmetic (arithmetic))
       inRow
   Witness position (Both member (rewrite Map.Spec.sameKeyDecide position position then DecEq.refl position))
 
@@ -151,7 +151,7 @@ theorem positionsOnlyOnMap ∀ (lab: Lab) (position: Position)
           (column columnMember built =>
             let rowSmall := List.memRangeFrom row lab.height 0 rowMember
             let columnSmall := List.memRangeFrom column lab.width 0 columnMember
-            rewrite <- built then arithmetic [rowSmall, columnSmall]))
+            rewrite <- built then arithmetic))
 
 theorem positionsHas ∀ (lab: Lab) (position: Position):
     Set.contains (Set.fromList (positions lab)) position = onMap lab position :=

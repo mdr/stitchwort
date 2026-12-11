@@ -333,7 +333,7 @@ theorem sliceRead ∀ (source: Text) (start after: Parse.Mark Char) (read: List 
     (moved: after.offset = start.offset + read.length):
     source.slice start.offset (start.offset + (after.offset - start.offset))
       = Text.fromList (start.rest.take read.length) :=
-  let length: start.offset + (after.offset - start.offset) - start.offset = read.length := arithmetic [moved]
+  let length: start.offset + (after.offset - start.offset) - start.offset = read.length := arithmetic
   calc source.slice start.offset (start.offset + (after.offset - start.offset))
     _ = Text.fromList
         ((source.toList.drop start.offset).take (start.offset + (after.offset - start.offset) - start.offset)) :=
@@ -682,7 +682,7 @@ theorem wordFine ∀ (source: Text) (from: Parse.Mark Char) (c: Char) (more: Lis
                   List.takeWhileConsOf isWordChar from.rest c more here (wordStartChar c starts)
               let firstHead: first = [c, ..more.takeWhile isWordChar] := rewrite <- isFirst then head
               let moved: after3.offset = from.offset + (read1 ++ readKind).length :=
-                arithmetic [moved1, moved3, List.lengthAppend read1 readKind]
+                arithmetic [List.lengthAppend read1 readKind]
               let whole: from.rest = (read1 ++ readKind) ++ after3.rest :=
                 rewrite starts1, starts3, List.appendAssoc read1 readKind after3.rest
               let text: Text.fromList (from.rest.take (read1 ++ readKind).length) = Text.fromList (read1 ++ readKind) :=
@@ -934,7 +934,7 @@ theorem numberFine ∀ (source: Text) (from: Parse.Mark Char) (c: Char) (more: L
               let head: read1 = [c, ..more.takeWhile Char.isAsciiDigit] :=
                 rewrite isDigits, digitsAre then List.takeWhileConsOf Char.isAsciiDigit from.rest c more here digit
               let moved: after2.offset = from.offset + (read1 ++ readT).length :=
-                arithmetic [moved1, moved2, List.lengthAppend read1 readT]
+                arithmetic [List.lengthAppend read1 readT]
               let whole: from.rest = (read1 ++ readT) ++ after2.rest :=
                 rewrite starts1, starts2, List.appendAssoc read1 readT after2.rest
               let text: Text.fromList (from.rest.take (read1 ++ readT).length) = Text.fromList (read1 ++ readT) :=

@@ -85,7 +85,7 @@ theorem readsChain ∀ (strengthOf: Operator → Nat) (strength: Nat)
             (Both
               (rewrite sameStrength then binds)
               (Both (rewrite sameStrength then rightBinds) (Both follows rightFollows)))
-            (arithmetic [sameStrength])))
+            (arithmetic)))
 
 theorem readsLevel ∀ (strengthOf: Operator → Nat) (expression: () → {Parse Char} Expression)
     (readsExpression: Parse.Reads expression (Level strengthOf 0))

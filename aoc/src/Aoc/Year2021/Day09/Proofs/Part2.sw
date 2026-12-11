@@ -177,7 +177,7 @@ theorem closedNoBasin ∀ (map: HeightMap) (low: Position) (height: Nat)
           let nine := nineOfClosed height (rewrite heightOfMemCells map low height lowInfo.left at closed then closed)
           let notNine := notNineOfOpen other nextOpen
           let under10 := heightBelow10 map next other nextCell
-          Void.impossible (arithmetic [below, nine, notNine, under10])
+          Void.impossible (arithmetic)
 
 theorem basinSizeClosed ∀ (map: HeightMap) (low: Position) (height: Nat)
     (member: (low, height) ∈ lowPoints map)

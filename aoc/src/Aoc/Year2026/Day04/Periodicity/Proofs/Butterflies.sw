@@ -128,7 +128,7 @@ theorem powersTable ∀ [n: Nat]
         (if early: index < start then
           rewrite getOrPushBefore table _ index Mod.one (rewrite sized then early) then holds index early
         else
-          let at: index = table.size := arithmetic [sized]
+          let at: index = table.size := arithmetic
           rewrite at, getOrPushLast table _ Mod.one, sized then last: next.getOr index Mod.one = Mod.pow root index)
       let (laterSized, laterHolds) := powersTable root rest (start + 1) next nextSized arithmetic nextHolds
       (rewrite laterSized then arithmetic, (index below => laterHolds index arithmetic))
@@ -185,7 +185,7 @@ theorem lowCellApart ∀ (half first second: Nat)
     let equalOffsets: (first / half * 2 * half + first % half) % (2 * half)
       = (second / half * 2 * half + second % half + half) % (2 * half) :=
       Eq.cong (cell => cell % (2 * half)) same
-    arithmetic [firstOffset, highOffset, equalOffsets, firstSmall]
+    arithmetic
   (lows, crossed)
 
 theorem stepKeeps ∀ [n: Nat]
@@ -274,12 +274,12 @@ theorem levelCells ∀ [n: Nat]
     rewrite shape, regroup, Nat.divAddMul 0 (half * count) 2
   let fits := (butterfly: Nat) (early: 0 ≤ butterfly) (late: butterfly < 0 + values.size / 2) =>
     let block := butterfly / half
-    let blockBelow: block < count := Nat.divLtOfLtMul butterfly half count arithmetic [halfSizeIs]
+    let blockBelow: block < count := Nat.divLtOfLtMul butterfly half count arithmetic
     let offsetSmall := Nat.modLess butterfly half ok
     let blocks := Nat.leMulRight (block + 1) count (2 * half) arithmetic
     let spread: (block + 1) * (2 * half) = block * 2 * half + 2 * half := algebra
     let total: count * (2 * half) = 2 * half * count := algebra
-    (arithmetic [blocks, spread, total, offsetSmall, sized, shape]: lowCell half butterfly + half < array.size)
+    (arithmetic: lowCell half butterfly + half < array.size)
   let sum := (low high: Mod n) (butterfly: Nat) =>
     low + high * (rootPowers root values.size).getOr (butterfly % half * (values.size / (2 * half))) Mod.one
   let difference := (low high: Mod n) (butterfly: Nat) =>
@@ -303,7 +303,7 @@ theorem levelCells ∀ [n: Nat]
   let block := cell / (2 * half)
   let offset := cell % (2 * half)
   let whole: cell = block * (2 * half) + offset := Nat.divModEq cell (2 * half)
-  let blockBelow: block < count := Nat.divLtOfLtMul cell (2 * half) count arithmetic [shape]
+  let blockBelow: block < count := Nat.divLtOfLtMul cell (2 * half) count arithmetic
   let blockRoom := Nat.leMulRight (block + 1) count half arithmetic
   let blockSpread: (block + 1) * half = block * half + half := algebra
   let total: count * half = half * count := algebra
@@ -311,8 +311,8 @@ theorem levelCells ∀ [n: Nat]
   (
     (first =>
       let (low, remainder) := splitButterfly half block offset positive first
-      let lowIs: lowCell half (offset + block * half) = cell := arithmetic [low, whole]
-      let inRange: offset + block * half < 0 + values.size / 2 := arithmetic [halfSizeIs, blockRoom, blockSpread, total]
+      let lowIs: lowCell half (offset + block * half) = cell := arithmetic
+      let inRange: offset + block * half < 0 + values.size / 2 := arithmetic
       let (lowWritten, _) := written (offset + block * half) arithmetic inRange
       let butterfly := offset + block * half
       calc (transform.butterflies root values half array).getOr cell Mod.zero
@@ -330,10 +330,9 @@ theorem levelCells ∀ [n: Nat]
     (second =>
       let small: offset - half < half := arithmetic [Nat.modLess cell (2 * half) wide]
       let (low, remainder) := splitButterfly half block (offset - half) positive small
-      let highIs: lowCell half (offset - half + block * half) + half = cell := arithmetic [low, whole]
-      let lowIs: lowCell half (offset - half + block * half) = cell - half := arithmetic [highIs]
-      let inRange: offset - half + block * half < 0 + values.size / 2 :=
-        arithmetic [halfSizeIs, blockRoom, blockSpread, total]
+      let highIs: lowCell half (offset - half + block * half) + half = cell := arithmetic
+      let lowIs: lowCell half (offset - half + block * half) = cell - half := arithmetic
+      let inRange: offset - half + block * half < 0 + values.size / 2 := arithmetic
       let (_, highWritten) := written (offset - half + block * half) arithmetic inRange
       let butterfly := offset - half + block * half
       calc (transform.butterflies root values half array).getOr cell Mod.zero
@@ -371,7 +370,7 @@ theorem log2Pow ∀ (k: Nat): Nat.log2 (Nat.pow 2 k) = k :=
   let atLeast := Nat.leLog2OfPowLe k (Nat.pow 2 k) arithmetic
   let below: Nat.pow 2 k < Nat.pow 2 (k + 1) := arithmetic [Nat.powSuccPos 1 k]
   let atMost := Nat.bitLengthLeOfLt (Nat.pow 2 k) (k + 1) below
-  (arithmetic [atLeast, atMost]: Nat.bitLength (Nat.pow 2 k) - 1 = k)
+  (arithmetic: Nat.bitLength (Nat.pow 2 k) - 1 = k)
 
 theorem transformFold ∀ [n: Nat]
     (root: Mod n)
@@ -451,7 +450,7 @@ theorem levelStep ∀ [n: Nat]
     | Inl one =>
       let big := Nat.leMulPos half count countPositive
       let noHalf := rewrite one at halfSize then halfSize
-      (arithmetic [noHalf, big, positive]: Void).impossible
+      (arithmetic: Void).impossible
     | Inr turn => turn
   let fullTurn: Mod.pow root values.size = Mod.one :=
     let doubled: Mod.pow root (values.size / 2 * 2) = Mod.one :=
@@ -504,13 +503,13 @@ theorem finalIsDft ∀ [n: Nat]
     (below: point < values.size):
     array.getOr point Mod.zero = dft root values point :=
   let positive: 0 < values.size := rewrite sizeIs then Nat.powSuccPos 1 width
-  let ok: values.size ≠ 0 := zero => arithmetic [positive]
+  let ok: values.size ≠ 0 := zero => arithmetic
   let stepIs: values.size / values.size = 1 :=
     let divided := Nat.divAddMul 0 1 values.size
     let whole: 0 + 1 * values.size = values.size := arithmetic
     let wholeDivided := rewrite whole at divided then divided
     let none := Nat.divSmall 0 values.size positive
-    arithmetic [wholeDivided, none]
+    arithmetic
   let widthGone: width - width = 0 := arithmetic
   let pointSame: point % Nat.pow 2 width = point := Nat.modSmall point (Nat.pow 2 width) (rewrite <- sizeIs then below)
   calc array.getOr point Mod.zero
@@ -661,7 +660,7 @@ theorem levelCell ∀ [n: Nat]
   let start := Nat.reverseBits rest block
   let offsetIs: cell % (2 * half) = offset := rewrite cellIs then (divModOf (2 * half) block offset small).right
   let blockIs: cell / (2 * half) = block := rewrite cellIs then (divModOf (2 * half) block offset small).left
-  let blockBelowAsDivided := Nat.divLtOfLtMul cell (2 * half) count arithmetic [shape]
+  let blockBelowAsDivided := Nat.divLtOfLtMul cell (2 * half) count arithmetic
   let blockBelow: block < count := rewrite blockIs at blockBelowAsDivided then blockBelowAsDivided
   let room := Nat.leMulRight (block + 1) count (2 * half) arithmetic
   let spread: (block + 1) * (2 * half) = block * (2 * half) + 2 * half := algebra
@@ -670,13 +669,13 @@ theorem levelCell ∀ [n: Nat]
   let twiddle := (point: Nat) (pointSmall: point < half) =>
     let twiddleRoom := Nat.leMulRight (point + 1) half count arithmetic
     let twiddleSpread: (point + 1) * count = point * count + count := algebra
-    twiddleIs root values.size (point * count) arithmetic [halfSize, twiddleRoom, twiddleSpread, countPositive]
+    twiddleIs root values.size (point * count) arithmetic
   if first: offset < half then
     let lowIs: cell = offset + 2 * block * half := rewrite cellIs then algebra
     let highIs: cell + half = offset + (2 * block + 1) * half := rewrite cellIs then algebra
     let (lowQuotient, lowRemainder) := divModOf half (2 * block) offset first
     let (highQuotient, highRemainder) := divModOf half (2 * block + 1) offset first
-    let highBelow: cell + half < values.size := arithmetic [cellIs, room, spread, total, shape]
+    let highBelow: cell + half < values.size := arithmetic
     calc (transform.butterflies root values half array).getOr cell Mod.zero
       _ = array.getOr cell Mod.zero
           + array.getOr (cell + half) Mod.zero
@@ -709,8 +708,8 @@ theorem levelCell ∀ [n: Nat]
     let pointSmall: point < half := arithmetic
     let doubled: block * (2 * half) = 2 * block * half := algebra
     let oddSpread: (2 * block + 1) * half = 2 * block * half + half := algebra
-    let lowIs: cell - half = point + 2 * block * half := rewrite cellIs then arithmetic [doubled]
-    let highIs: cell = point + (2 * block + 1) * half := rewrite cellIs then arithmetic [doubled, oddSpread]
+    let lowIs: cell - half = point + 2 * block * half := rewrite cellIs then arithmetic
+    let highIs: cell = point + (2 * block + 1) * half := rewrite cellIs then arithmetic
     let (lowQuotient, lowRemainder) := divModOf half (2 * block) point pointSmall
     let (highQuotient, highRemainder) := divModOf half (2 * block + 1) point pointSmall
     let lowBelow: cell - half < values.size := arithmetic

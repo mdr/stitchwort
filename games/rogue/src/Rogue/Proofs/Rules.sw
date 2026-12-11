@@ -49,14 +49,14 @@ theorem actAllDamage ∀ (dice: Dice) (level: Level) (player: Position) (index: 
       match next: monster.position.isNextTo player with
         | True =>
           let rest := actAllDamage dice level player (index + 1) (outcome.add monster _) waiting
-          arithmetic [rest, blowAtMost dice (3 * index + 1) monster.kind]
+          arithmetic [blowAtMost dice (3 * index + 1) monster.kind]
         | False =>
           let destination :=
             pickFree level (monsterChoices dice index player monster) player (outcome.moved ++ waiting)
               |> .getOrElse monster.position
           let rest :=
             actAllDamage dice level player (index + 1) (outcome.add { monster | position = destination } 0) waiting
-          arithmetic [rest]
+          arithmetic
 
 theorem monstersTurnHurt ∀ (dice: Dice) (state: State):
     state.hitPoints ≤ (monstersTurn dice state).hitPoints + threat state.player state.monsters :=

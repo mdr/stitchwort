@@ -114,7 +114,7 @@ theorem List.sumTakeMono ∀ (xs: List Nat) (i j: Nat)
           List.sumIsSumBy [x, ..List.take xs j],
           List.sumByCons (List.take xs i) x (y => y),
           List.sumByCons (List.take xs j) x (y => y) then
-        arithmetic [ih]
+        arithmetic
 
 --| A slice sums to no more than the prefix that ends where it does: the
 --| numbers before the slice, and those after the prefix's end, only add.
@@ -132,7 +132,7 @@ theorem List.sumDropTakeLe ∀ (xs: List Nat) (d n: Nat):
       rewrite List.sumIsSumBy (List.take (List.drop [x, ..xs] (Succ d)) n),
           List.sumIsSumBy [x, ..List.take xs (d + n)],
           List.sumByCons (List.take xs (d + n)) x (y => y) then
-        arithmetic [ih]
+        arithmetic
 
 --| A prefix strips off a list that starts with it, when `same` holds of each
 --| item and itself.

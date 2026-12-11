@@ -90,7 +90,7 @@ theorem boundsAbove ∀ (modes: Modes) (now before: HangState)
     bounds modes now = True :=
   match modes.limit with
     | None => byComputing
-    | Some limit => arithmetic [above]
+    | Some limit => arithmetic
 
 --| The bound holds of the state an expression's first leaf enters: a leaf that starts a line is right of the column
 --| in force.
@@ -112,7 +112,7 @@ theorem boundsEntered ∀ (modes: Modes) (state next: HangState) (leaf: Leaf)
       let starts: leaf.token.lineStart = True := Bool.andRight fresh
       let right := stepRight state next leaf stepped starts notCloser notComma notAssign
       let above: inForce state.blocks state.top <= inForce (state.entered leaf).blocks (state.entered leaf).top :=
-        rewrite enteredFresh state leaf fresh then arithmetic [right]
+        rewrite enteredFresh state leaf fresh then arithmetic
       boundsAbove modes (state.entered leaf) state above bound
 
 --| An item that leads an expression doesn't stop a reading the state bounds, and leaves a state the bound holds of.

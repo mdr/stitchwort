@@ -90,9 +90,7 @@ theorem cheapestPath ∀ (risks: RiskMap) (target: Position) (found: Nat)
               let fromStart: topLeft = source := Eq.cong Pair.fst same
               let startZero: 0 = start := Eq.cong Pair.snd same
               let (Both stepsPath stepsCost) := walkPath risks source path target walked
-              Witness
-                (path.map Pair.fst)
-                (Both (rewrite fromStart then stepsPath) (arithmetic [costs, startZero, stepsCost])))))
+              Witness (path.map Pair.fst) (Both (rewrite fromStart then stepsPath) (arithmetic)))))
 
 --| ...and no path costs less.
 theorem noCheaperPath ∀ (risks: RiskMap) (target: Position) (found: Nat)
@@ -112,4 +110,4 @@ theorem noCheaperPath ∀ (risks: RiskMap) (target: Position) (found: Nat)
     (other both =>
       let (Both gotOther below) := both
       let same: other = found := Option.someInjective (Eq.trans gotOther.flipped got)
-      arithmetic [same, below, pathWalkCost risks.levelAt steps])
+      arithmetic [pathWalkCost risks.levelAt steps])

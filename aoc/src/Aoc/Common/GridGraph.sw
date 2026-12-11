@@ -76,12 +76,9 @@ theorem memPositionsOfWithin ∀ (height width: Nat) (position: Position)
         row
         { row, column }
         (0 ..< height)
-        (List.memRangeFromIntro row height 0 (arithmetic) (arithmetic [below]))
-        (List.memMap
-          (0 ..< width)
-          column
-          (List.memRangeFromIntro column width 0 (arithmetic) (arithmetic [before]))
-          (column => ({ row, column }: Position)))
+        (List.memRangeFromIntro row height 0 (arithmetic) (arithmetic))
+        (List.memMap (0 ..< width) column (List.memRangeFromIntro column width 0 (arithmetic) (arithmetic)) (column =>
+          ({ row, column }: Position)))
 
 --| The graph of rows of cells: entering a position costs `enter` of it and
 --| its cell (`None`: it can't be entered); off the rows, nothing can be
@@ -139,9 +136,9 @@ theorem boxIndexBelow ∀ (height width: Nat) (position: Position) (number: Nat)
         | True =>
           let below: row < height := inside.left
           let before: column < width := inside.right
-          let rows := Nat.leMulRight (row + 1) height width (arithmetic [below])
+          let rows := Nat.leMulRight (row + 1) height width (arithmetic)
           let spread: (row + 1) * width = row * width + width := algebra
-          arithmetic [Option.someInjective numbered, rows, spread, before]
+          arithmetic [Option.someInjective numbered]
 
 --| Decoding a position's number gives the position back.
 theorem boxIndexRoundTrip ∀ (height width: Nat) (position: Position) (number: Nat)

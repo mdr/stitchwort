@@ -32,7 +32,7 @@ theorem windowsLong ∀ (m: Nat) (xs: List Nat)
     (h: m < xs.length):
     slidingWindows (Succ m) xs = [xs.take (Succ m), ..slidingWindows (Succ m) (xs.drop 1)] :=
   match xs with
-    | [x, ..rest] => List.filterKeep _ _ _ (rewrite List.lengthTake rest m (arithmetic [h]) then DecEq.refl (Succ m))
+    | [x, ..rest] => List.filterKeep _ _ _ (rewrite List.lengthTake rest m (arithmetic) then DecEq.refl (Succ m))
 
 --| A list shorter than a window has none.
 theorem windowsShort ∀ (m: Nat) (xs: List Nat) (h: xs.length ≤ m): slidingWindows (Succ m) xs = [] := match xs with
@@ -40,8 +40,8 @@ theorem windowsShort ∀ (m: Nat) (xs: List Nat) (h: xs.length ≤ m): slidingWi
   | [x, ..rest] =>
     Eq.trans
       (List.filterSkip _ _ _
-        (rewrite List.takeAll rest m (arithmetic [h]) then Decidable.toBoolOfNot _ (same => arithmetic [same, h])))
-      (windowsShort m rest (arithmetic [h]))
+        (rewrite List.takeAll rest m (arithmetic) then Decidable.toBoolOfNot _ (same => arithmetic)))
+      (windowsShort m rest (arithmetic))
 
 --| Two windows next to each other share all but their ends, so the later sum
 --| is larger exactly when the element it gains is larger than the one it
@@ -84,11 +84,11 @@ theorem windowsCorrect ∀ (m: Nat) (depths: List Nat): increasesOver (Succ m) d
               (ws => increases [List.sum (List.take [x, ..rest] (Succ m)), ..List.map ws List.sum])
               (windowsLong m rest h).flipped
           _ = windowIncreases (Succ m) [x, ..rest] :=
-            Eq.cong (ws => increases (List.map ws List.sum)) (Eq.flipped (windowsLong m [x, ..rest] (arithmetic [h])))
+            Eq.cong (ws => increases (List.map ws List.sum)) (Eq.flipped (windowsLong m [x, ..rest] (arithmetic)))
       else
         calc increasesOver (Succ m) [x, ..rest]
-          _ = 0 := rewrite List.dropPast rest m (arithmetic [h])
-          _ = windowIncreases (Succ m) [x, ..rest] := atMostOneWindow m x rest (arithmetic [h])
+          _ = 0 := rewrite List.dropPast rest m (arithmetic)
+          _ = windowIncreases (Succ m) [x, ..rest] := atMostOneWindow m x rest (arithmetic)
 
 --| A list with at most one window has no increases between windows.
 theorem atMostOneWindow ∀ (m x: Nat) (rest: List Nat)
@@ -105,7 +105,7 @@ theorem atMostOneWindow ∀ (m x: Nat) (rest: List Nat)
             (ws => increases [List.sum (List.take [x, ..rest] (Succ m)), ..List.map ws List.sum])
             (windowsShort m rest short)
         _ = 0)
-  else Eq.flipped (Eq.cong (ws => increases (List.map ws List.sum)) (windowsShort m [x, ..rest] (arithmetic [one])))
+  else Eq.flipped (Eq.cong (ws => increases (List.map ws List.sum)) (windowsShort m [x, ..rest] (arithmetic)))
 
 --| Part 2 is the puzzle's count, for every list of depths.
 theorem part2Correct ∀ (depths: List Nat): solvePart2 depths = windowIncreases 3 depths := windowsCorrect 2 depths

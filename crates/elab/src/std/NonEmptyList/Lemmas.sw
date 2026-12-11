@@ -355,7 +355,7 @@ theorem NonEmptyList.getOfGetOr ∀ (xs: NonEmptyList a) (index: Nat) (fallback:
     xs.get index = Some (xs.getOr index fallback) :=
   match index with
     | Zero => byComputing
-    | Succ i => List.getOfGetOr xs.tail i fallback (arithmetic [below])
+    | Succ i => List.getOfGetOr xs.tail i fallback (arithmetic)
 
 theorem NonEmptyList.getOrMap ∀ (xs: NonEmptyList a) (index: Nat) (fallback: a) (f: a → b):
     (xs.map f).getOr index (f fallback) = f (xs.getOr index fallback) :=
@@ -368,7 +368,7 @@ theorem NonEmptyList.getOrMapLt ∀ (xs: NonEmptyList a) (index: Nat) (fallback:
     (xs.map f).getOr index other = f (xs.getOr index fallback) :=
   match index with
     | Zero => byComputing
-    | Succ i => List.getOrMapLt xs.tail i fallback other (arithmetic [below]) f
+    | Succ i => List.getOrMapLt xs.tail i fallback other (arithmetic) f
 
 theorem NonEmptyList.flattenToList ∀ (xss: NonEmptyList (NonEmptyList a)):
     xss.flatten.toList = xss.toList.flatMap NonEmptyList.toList :=

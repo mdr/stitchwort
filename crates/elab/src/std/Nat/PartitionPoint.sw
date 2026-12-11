@@ -57,32 +57,31 @@ theorem Nat.partitionPointBounds ∀ (low high: Nat) (p: Nat → Bool)
         match held: p middle with
           | True =>
             let (Both above (Both below (Both before after))) :=
-              Nat.partitionPointBounds (middle + 1) high p (arithmetic [apart])
+              Nat.partitionPointBounds (middle + 1) high p (arithmetic)
             let found := Nat.partitionPoint (middle + 1) high p
             Both
-              (arithmetic [above])
+              (arithmetic)
               (Both below
                 (Both
                   (match before with
                     | Inr holds => Inr holds
                     | Inl first =>
-                      let previous: found - 1 = middle := arithmetic [first]
+                      let previous: found - 1 = middle := arithmetic
                       Inr (rewrite previous then held))
                   after))
           | False =>
-            let (Both above (Both below (Both before after))) :=
-              Nat.partitionPointBounds low middle p (arithmetic [apart])
+            let (Both above (Both below (Both before after))) := Nat.partitionPointBounds low middle p (arithmetic)
             let found := Nat.partitionPoint low middle p
             Both above
               (Both
-                (arithmetic [below, apart])
+                (arithmetic)
                 (Both before
                   (match after with
                     | Inr fails => Inr fails
                     | Inl last => Inr (rewrite last then held))))
     | False =>
       rewrite Nat.partitionPointDone low high p apart.read then
-        Both (Nat.leRefl low) (Both ordered (Both (Inl byComputing) (Inl (arithmetic [ordered, apart]))))
+        Both (Nat.leRefl low) (Both ordered (Both (Inl byComputing) (Inl (arithmetic))))
 
 --| When `p` holds up to some point and fails after it, the answer is that
 --| point. That is, `p` holds at every number from `low` before it, and fails
@@ -97,11 +96,11 @@ theorem Nat.partitionPointSpec ∀ (low high: Nat) (p: Nat → Bool)
   Both
     (n atLeast under =>
       match before with
-        | Inl first => Void.impossible (arithmetic [first, atLeast, under])
-        | Inr holds => monotone n (found - 1) (arithmetic [under]) holds)
+        | Inl first => Void.impossible (arithmetic)
+        | Inr holds => monotone n (found - 1) (arithmetic) holds)
     (n atLeast under =>
       match after with
-        | Inl last => Void.impossible (arithmetic [last, atLeast, under])
+        | Inl last => Void.impossible (arithmetic)
         | Inr fails =>
           match held: p n with
             | False => byComputing

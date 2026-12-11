@@ -262,8 +262,8 @@ theorem commaRunsOf ∀ (modes: Modes) (ends: Nat → {Parse Item} Bool) (elemen
         open,
         isComma,
         ended,
-        converts read (commaReads later ++ rest) value holds (arithmetic [small, lengths]),
-        commaRunsOf modes ends element next bound (count + 1) later rest converts (arithmetic [small, lengths]) more
+        converts read (commaReads later ++ rest) value holds (arithmetic),
+        commaRunsOf modes ends element next bound (count + 1) later rest converts (arithmetic) more
       )
 
 --| A base that `BaseReads` holds of is what `atomOf` reads from its first item, given the calls to `self` on what
@@ -283,7 +283,7 @@ theorem runsBase ∀ (sub: Goal → List Item → List Item → Expr → Prop) (
     | Inl (isMore, isValue, word) => rewrite isMore, isValue then runsAtomOfWord self modes item rest word
     | Inr (Inl (inner, close, first, isMore, isValue, isOpen, plain, innerReads, closes, isClose)) =>
       let lengths := List.lengthAppend inner [close]
-      let shorter: inner.length < bound := arithmetic [small, Eq.cong List.length isMore, lengths]
+      let shorter: inner.length < bound := arithmetic [Eq.cong List.length isMore]
       runsParenAtomOf self modes item more rest value isOpen plain
         (rewrite isMore, isValue then
           runsBracketed self modes item close inner rest first
@@ -307,14 +307,10 @@ theorem runsBase ∀ (sub: Goal → List Item → List Item → Expr → Prop) (
       runsParenAtomOf self modes item more rest value isOpen plain
         (rewrite isMore, isValue then
           runsTuple self modes item comma close read1 read2 rest first second steps
-            (selfRuns inner read1 (tail ++ rest) first firstReads (arithmetic [small, sized, whole]))
+            (selfRuns inner read1 (tail ++ rest) first firstReads (arithmetic))
             commaOpen
             isComma
-            (selfRuns inner read2
-              ((commaReads steps ++ [close]) ++ rest)
-              second
-              secondReads
-              (arithmetic [small, sized, whole, middle, last]))
+            (selfRuns inner read2 ((commaReads steps ++ [close]) ++ rest) second secondReads (arithmetic))
             (commaRunsOf modes.inBrackets
               (tupleEnds modes.inBrackets)
               (sub inner)
@@ -324,7 +320,7 @@ theorem runsBase ∀ (sub: Goal → List Item → List Item → Expr → Prop) (
               steps
               [close, ..rest]
               (selfRuns inner)
-              (arithmetic [small, sized, whole, middle, last])
+              (arithmetic)
               others)
             closes
             isClose)
@@ -351,7 +347,7 @@ theorem runsBase ∀ (sub: Goal → List Item → List Item → Expr → Prop) (
       runsBracketAtomOf self modes item more rest value isOpen plain
         (rewrite isMore, isValue then
           runsList self modes item close read1 rest first steps notEmpty
-            (elements read1 (tail ++ rest) first firstReads (arithmetic [small, sized, whole]))
+            (elements read1 (tail ++ rest) first firstReads (arithmetic))
             (commaRunsOf modes.inBrackets
               (count => modes.inBrackets.at RBracket)
               (ListElement sub modes.inBrackets)
@@ -361,14 +357,14 @@ theorem runsBase ∀ (sub: Goal → List Item → List Item → Expr → Prop) (
               steps
               [close, ..rest]
               elements
-              (arithmetic [small, sized, whole, last])
+              (arithmetic)
               others)
             closes
             isClose)
     | Inr (Inr (Inr (Inr (Inr (Inl (number, isMore, isValue, isMinus, numeral)))))) =>
       rewrite isMore, isValue, isMinus then runsNegativeNumber self modes item number rest numeral
     | Inr (Inr (Inr (Inr (Inr (Inr (operand, isValue, signed, operandReads)))))) =>
-      let operandRuns := selfRuns { modes, level = LevelArgument } more rest operand operandReads (arithmetic [small])
+      let operandRuns := selfRuns { modes, level = LevelArgument } more rest operand operandReads (arithmetic)
       match signed with
         | Inl (isMinus, notNumeral, negates) =>
           rewrite isValue, isMinus then
@@ -403,9 +399,7 @@ theorem runsAtomTree ∀ (sub: Goal → List Item → List Item → Expr → Pro
   let (item, more, isRead, open, ends, base) := reads
   rewrite isRead then
     runsAtomFrom self modes head item more rest value open
-      (runsBase sub self bound modes item more rest value selfRuns
-        (arithmetic [small, Eq.cong List.length isRead])
-        base)
+      (runsBase sub self bound modes item more rest value selfRuns (arithmetic [Eq.cong List.length isRead]) base)
       (baseNotDot sub modes item more rest value base)
       ends.plain
       ends.noCall
@@ -672,8 +666,8 @@ theorem argsRunsOf ∀ (sub: Goal → List Item → List Item → Expr → Prop)
               (Parse.loopReads [] later ++ rest)
               value
               holds
-              (arithmetic [small, lengths]))),
-        argsRunsOf sub self bound modes later rest selfRuns (arithmetic [small, lengths]) more
+              (arithmetic))),
+        argsRunsOf sub self bound modes later rest selfRuns (arithmetic) more
       )
 
 --| What `AppReads` holds of, `app` reads.
@@ -710,7 +704,7 @@ theorem runsAppTree ∀ (sub: Goal → List Item → List Item → Expr → Prop
               ((read1 ++ loops) ++ rest)
               head
               selfRuns
-              (arithmetic [small, whole, split])
+              (arithmetic)
               headReads)
             starts
             (runsArgument self modes read1
@@ -718,16 +712,8 @@ theorem runsAppTree ∀ (sub: Goal → List Item → List Item → Expr → Prop
               first
               noLine
               noBrace
-              (selfRuns
-                { modes, level = LevelArgument }
-                read1
-                (loops ++ rest)
-                first
-                firstHolds
-                (arithmetic [small, whole, split, args, headSize])))
-            (argsRunsOf sub self bound modes steps rest selfRuns
-              (arithmetic [small, whole, split, args, headSize])
-              more))
+              (selfRuns { modes, level = LevelArgument } read1 (loops ++ rest) first firstHolds (arithmetic)))
+            (argsRunsOf sub self bound modes steps rest selfRuns (arithmetic) more))
 
 --| A sign is no `match`.
 theorem signNotMatch ∀ (kind: Tok) (signed: (kind == Minus || kind == Bang) = True): (kind == KwMatch) = False :=
@@ -747,7 +733,7 @@ theorem runsUnaryTree ∀ (sub: Goal → List Item → List Item → Expr → Pr
     Parse.Runs (() => unary self modes) read rest value :=
   match reads with
     | Inl (sign, more, operand, isRead, isValue, open, signed, noBar, notNumeral, noExists, noForall, operandReads) =>
-      let shorter: more.length < bound := arithmetic [small, Eq.cong List.length isRead]
+      let shorter: more.length < bound := arithmetic [Eq.cong List.length isRead]
       rewrite isRead, isValue then
         runsUnaryPrefix self modes sign more rest operand open signed
           (signNotMatch sign.kind signed)
@@ -784,8 +770,8 @@ theorem linkRunsOf ∀ (modes: Modes) (takes: Tok → Bool) (operandReads: List 
       (
         open,
         took,
-        converts read (Parse.loopReads [] (linkSteps later) ++ rest) value holds (arithmetic [small, lengths]),
-        linkRunsOf modes takes operandReads operand bound later rest converts (arithmetic [small, lengths]) more
+        converts read (Parse.loopReads [] (linkSteps later) ++ rest) value holds (arithmetic),
+        linkRunsOf modes takes operandReads operand bound later rest converts (arithmetic) more
       )
 
 --| What `MulReads` holds of, `mulExpr` reads.
@@ -804,12 +790,7 @@ theorem runsMulTree ∀ (sub: Goal → List Item → List Item → Expr → Prop
   let split := List.lengthAppend headRead loops
   rewrite isRead, isValue then
     runsMulExpr self modes headRead rest head links
-      (runsUnaryTree sub self bound modes headRead
-        (loops ++ rest)
-        head
-        selfRuns
-        (arithmetic [small, whole, split])
-        headReads)
+      (runsUnaryTree sub self bound modes headRead (loops ++ rest) head selfRuns (arithmetic) headReads)
       (linkRunsOf modes
         (kind => kind == Star || kind == Slash || kind == Percent)
         (UnaryReads sub modes)
@@ -819,7 +800,7 @@ theorem runsMulTree ∀ (sub: Goal → List Item → List Item → Expr → Prop
         rest
         (operandRead later operand holds short =>
           runsUnaryTree sub self bound modes operandRead later operand selfRuns short holds)
-        (arithmetic [small, whole, split])
+        (arithmetic)
         linkReads)
 
 --| What `AddReads` holds of, `addExpr` reads.
@@ -837,12 +818,7 @@ theorem runsAddTree ∀ (sub: Goal → List Item → List Item → Expr → Prop
   let split := List.lengthAppend headRead loops
   rewrite isRead, isValue then
     runsAddExpr self modes headRead rest head links
-      (runsMulTree sub self bound modes headRead
-        (loops ++ rest)
-        head
-        selfRuns
-        (arithmetic [small, whole, split])
-        headReads)
+      (runsMulTree sub self bound modes headRead (loops ++ rest) head selfRuns (arithmetic) headReads)
       (linkRunsOf modes
         (kind => kind == Plus || kind == Minus)
         (MulReads sub modes)
@@ -852,7 +828,7 @@ theorem runsAddTree ∀ (sub: Goal → List Item → List Item → Expr → Prop
         rest
         (operandRead later operand holds short =>
           runsMulTree sub self bound modes operandRead later operand selfRuns short holds)
-        (arithmetic [small, whole, split])
+        (arithmetic)
         linkReads)
 
 --| What `AppendReads` holds of, `appendExpr` reads.
@@ -870,12 +846,7 @@ theorem runsAppendTree ∀ (sub: Goal → List Item → List Item → Expr → P
   let split := List.lengthAppend headRead loops
   rewrite isRead, isValue then
     runsAppendExpr self modes headRead rest head links
-      (runsAddTree sub self bound modes headRead
-        (loops ++ rest)
-        head
-        selfRuns
-        (arithmetic [small, whole, split])
-        headReads)
+      (runsAddTree sub self bound modes headRead (loops ++ rest) head selfRuns (arithmetic) headReads)
       (linkRunsOf modes
         (kind => kind == PlusPlus)
         (AddReads sub modes)
@@ -885,7 +856,7 @@ theorem runsAppendTree ∀ (sub: Goal → List Item → List Item → Expr → P
         rest
         (operandRead later operand holds short =>
           runsAddTree sub self bound modes operandRead later operand selfRuns short holds)
-        (arithmetic [small, whole, split])
+        (arithmetic)
         linkReads)
 
 --| What `PipedReads` holds of, `pipedRange` reads.
@@ -920,17 +891,12 @@ theorem runsCmpTree ∀ (sub: Goal → List Item → List Item → Expr → Prop
       let split := List.lengthAppend read1 [operator, ..read2]
       rewrite isRead, isValue then
         runsCmpCompare self modes read1 read2 rest lhs second operator
-          (runsPipedTree sub self bound modes read1
-            ([operator, ..read2] ++ rest)
-            lhs
-            selfRuns
-            (arithmetic [small, whole, split])
-            firstReads)
+          (runsPipedTree sub self bound modes read1 ([operator, ..read2] ++ rest) lhs selfRuns (arithmetic) firstReads)
           open
           notIn
           compares
           noIf
-          (runsPipedTree sub self bound modes read2 rest second selfRuns (arithmetic [small, whole, split]) secondReads)
+          (runsPipedTree sub self bound modes read2 rest second selfRuns (arithmetic) secondReads)
           noChain
 
 --| `LogicReads` gives `LogicRuns`.
@@ -955,9 +921,9 @@ theorem logicRunsOf ∀ (sub: Goal → List Item → List Item → Expr → Prop
           (Parse.loopReads [] (linkSteps later) ++ rest)
           value
           selfRuns
-          (arithmetic [small, lengths])
+          (arithmetic)
           holds,
-        logicRunsOf sub self bound modes later rest selfRuns (arithmetic [small, lengths]) more
+        logicRunsOf sub self bound modes later rest selfRuns (arithmetic) more
       )
 
 --| What `LogicAfterReads` holds of, `logicAfter` reads.
@@ -985,7 +951,7 @@ theorem runsEndTree ∀ (sub: Goal → List Item → List Item → Expr → Prop
   match reads with
     | Inl (isRead, isValue, ends) => rewrite isRead, isValue then runsOpEndNone self modes logic sequence rest ends
     | Inr (arrow, more, result, isRead, isValue, open, isArrow, (noRow, resultHolds)) =>
-      let shorter: more.length < bound := arithmetic [small, Eq.cong List.length isRead]
+      let shorter: more.length < bound := arithmetic [Eq.cong List.length isRead]
       rewrite isRead, isValue then
         runsOpEndArrow self modes logic result sequence arrow more rest open isArrow
           (runsResultPlain self modes more rest result noRow
@@ -1013,18 +979,8 @@ theorem runsOperatorTree ∀ (sub: Goal → List Item → List Item → Expr →
   runsOperatorExpr self modes read rest value (start =>
     rewrite isRead then
       runsOpStartWith self modes start read1 read2 read3 rest compared logic value noSection
-        (runsCmpTree sub self bound modes read1
-          (read2 ++ read3 ++ rest)
-          compared
-          selfRuns
-          (arithmetic [small, whole, first])
-          cmpReads)
-        (runsLogicAfterTree sub self bound modes compared read2
-          (read3 ++ rest)
-          logic
-          selfRuns
-          (arithmetic [small, whole, first, later])
-          logicReads)
+        (runsCmpTree sub self bound modes read1 (read2 ++ read3 ++ rest) compared selfRuns (arithmetic) cmpReads)
+        (runsLogicAfterTree sub self bound modes compared read2 (read3 ++ rest) logic selfRuns (arithmetic) logicReads)
         noIff
         (runsEndTree sub self bound modes logic
           (sequenceOn modes (read3 ++ rest))
@@ -1032,7 +988,7 @@ theorem runsOperatorTree ∀ (sub: Goal → List Item → List Item → Expr →
           rest
           value
           selfRuns
-          (arithmetic [small, whole, first, later])
+          (arithmetic)
           endReads))
 
 -- Expressions in full, and the knot.
@@ -1087,7 +1043,7 @@ theorem runsFullTree ∀ (sub: Goal → List Item → List Item → Expr → Pro
     (reads: FullReads sub modes read rest value):
     Parse.Runs (() => expr self modes) read rest value :=
   let (item, more, isRead, reading) := reads
-  let sized: [item, ..more].length <= bound := arithmetic [small, Eq.cong List.length isRead]
+  let sized: [item, ..more].length <= bound := arithmetic [Eq.cong List.length isRead]
   rewrite isRead then
     match reading with
       | Inl (inline, inlineAt) =>

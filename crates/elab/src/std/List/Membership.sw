@@ -671,7 +671,7 @@ theorem List.findIndexFromSomeBefore ∀ (p: a → Bool) (x: a) (rest: List a) (
   earlier lo2 hi y g =>
     match same: earlier == start with
       | True =>
-        let zero: earlier - start = 0 := arithmetic [same]
+        let zero: earlier - start = 0 := arithmetic
         rewrite <- Option.someInjective (rewrite zero at g then g) then e
       | False =>
         let ne: earlier ≠ start := same.read
@@ -742,7 +742,7 @@ theorem List.findIndexFromOf ∀ (p: a → Bool) (start: Nat) (xs: List a) (inde
         | False =>
           match same: index == start with
             | True =>
-              let zero: index - start = 0 := arithmetic [same]
+              let zero: index - start = 0 := arithmetic
               let isZ: z = x := Option.someInjective (rewrite zero at g then g)
               Void.impossible (Bool.falseNotTrue (Eq.trans e.flipped (rewrite isZ then passes)))
             | False =>

@@ -79,4 +79,4 @@ theorem Text.lengthTrim ∀ (text: Text): text.trim.length ≤ text.length :=
   let reversed := List.lengthReverseOnto (Text.dropSpaces (Text.toList text)) []
   let second := Text.lengthDropSpaces (List.reverseOnto (Text.dropSpaces (Text.toList text)) [])
   let last := List.lengthReverseOnto (Text.dropSpaces (List.reverseOnto (Text.dropSpaces (Text.toList text)) [])) []
-  arithmetic [first, reversed, second, last]
+  arithmetic

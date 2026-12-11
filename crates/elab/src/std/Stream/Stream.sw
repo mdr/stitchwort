@@ -330,7 +330,7 @@ theorem Stream.getSlice ∀ (s: Stream a) (from until i: Nat)
 theorem Stream.takeSlice ∀ (s: Stream a) (from until: Nat)
     (within: from ≤ until):
     s.take until = s.take from ++ s.slice from until :=
-  let split: until = from + (until - from) := arithmetic [within]
+  let split: until = from + (until - from) := arithmetic
   Eq.trans (Eq.cong (count => s.take count) split) (Stream.takeAdd s from (until - from))
 
 --| A slice ending within the first `count` values is the same slice of them.
@@ -340,11 +340,10 @@ theorem Stream.sliceTake ∀ (s: Stream a) (from until count: Nat)
   List.extGet ((s.take count).slice from until) (s.slice from until) (i =>
     if inside: i < until - from then
       rewrite List.getSlice (s.take count) from until i inside, Stream.getSlice s from until i inside then
-        Stream.takeGet s count (from + i) (arithmetic [inside, within])
+        Stream.takeGet s count (from + i) (arithmetic)
     else
-      let past: (s.slice from until).length ≤ i := rewrite Stream.lengthSlice s from until then arithmetic [inside]
-      rewrite List.getSlicePast (s.take count) from until i (arithmetic [inside]),
-          List.getPast (s.slice from until) i past then
+      let past: (s.slice from until).length ≤ i := rewrite Stream.lengthSlice s from until then arithmetic
+      rewrite List.getSlicePast (s.take count) from until i (arithmetic), List.getPast (s.slice from until) i past then
         byComputing)
 
 test "Stream.slice" :=

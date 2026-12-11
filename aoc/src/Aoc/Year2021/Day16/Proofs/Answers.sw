@@ -91,12 +91,12 @@ theorem comparisonCompares ∀ (comparison: Comparison) (first second: Nat):
   match comparison with
     | GreaterThan =>
       match h: (second < first: Bool) with
-        | True => IsGreater first second (arithmetic [h])
-        | False => NotGreater first second (arithmetic [h])
+        | True => IsGreater first second (arithmetic)
+        | False => NotGreater first second (arithmetic)
     | LessThan =>
       match h: (first < second: Bool) with
-        | True => IsLess first second (arithmetic [h])
-        | False => NotLess first second (arithmetic [h])
+        | True => IsLess first second (arithmetic)
+        | False => NotLess first second (arithmetic)
     | EqualTo =>
       match h: first == second with
         | True => rewrite h.read then IsEqual second

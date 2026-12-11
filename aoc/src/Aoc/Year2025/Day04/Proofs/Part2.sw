@@ -60,7 +60,7 @@ theorem settleRounds ∀ (grid: Grid)
             (settleRounds grid next (fuel - 1) stillEnough r c)
             (roundsSame grid (fuel - 1) (rowsCells next) (grid.removeAccessible cells) (roundCells grid rows) r c)
     | False =>
-      let none: accCount grid cells = 0 := arithmetic [removed, same, nextRolls, rowsRolls]
+      let none: accCount grid cells = 0 := arithmetic
       rewrite settleDone rows e then
         r c => Eq.flipped (roundsFixed grid fuel cells (noneStable grid cells (insideRows grid rows) none) r c)
 

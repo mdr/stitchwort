@@ -119,7 +119,7 @@ theorem Parse.honestMoved ∀ [total: Nat] [start after: Parse.Mark t] [read: Li
     after.offset = start.offset + read.length :=
   let lengths: start.rest.length = read.length + after.rest.length :=
     rewrite starts then List.lengthAppend read after.rest
-  arithmetic [before.left, before.right, now.left, now.right, lengths]
+  arithmetic [before.left, before.right, now.left, now.right]
 
 --| Any mark where `left` counts the items in `rest` is honest, of a run
 --| over as many items as its offset and count left add up to.
@@ -532,7 +532,7 @@ theorem Parse.readsSpan ∀ [inv: Parse.Invariant t] (passes: t → Bool):
       (rewrite <- valueSame, <- atSame, List.spanTakeDrop state.at.rest passes then
         Both whole.flipped
           (Both
-            (Both (arithmetic [honest.left, lengths]) (arithmetic [honest.left, honest.right, lengths]))
+            (Both (arithmetic [honest.left]) (arithmetic [honest.left, honest.right]))
             (Both byComputing (List.allTakeWhile passes state.at.rest)))))
 
 --| `span` from the mark `start` reads the items it gives: the longest start
@@ -556,7 +556,7 @@ theorem Parse.readsAtSpan ∀ (start: Parse.Mark t) (passes: t → Bool):
         (rewrite <- valueSame, <- atSame, List.spanTakeDrop state.at.rest passes then
           Both whole.flipped
             (Both
-              (Both (arithmetic [honest.left, lengths]) (arithmetic [honest.left, honest.right, lengths]))
+              (Both (arithmetic [honest.left]) (arithmetic [honest.left, honest.right]))
               (Both byComputing byComputing)))
 
 --| `next` with no test, where an item is left: it takes that item.
@@ -574,7 +574,7 @@ theorem Parse.nextTakes ∀ (total: Nat) (state: Parse.State t) (value: Option t
       let counted: state.at.left = more.length + 1 := honest.left
       let isItem: char = item := List.consInjectiveHead shape
       rewrite <- valueSame, <- atSame, <- isItem then
-        (byComputing, byComputing, (arithmetic [counted]), (arithmetic [counted, honest.right]))
+        (byComputing, byComputing, (arithmetic), (arithmetic [honest.right]))
 
 --| `next` reads the item it gives, which passes, or nothing.
 theorem Parse.readsNext ∀ [inv: Parse.Invariant t] (passes: t → Bool):
@@ -596,8 +596,7 @@ theorem Parse.readsNext ∀ [inv: Parse.Invariant t] (passes: t → Bool):
             Witness
               [char]
               (rewrite <- valueSame, <- atSame then
-                Both byComputing
-                  (Both (Both (arithmetic [counted]) (arithmetic [counted, honest.right])) (Both byComputing p)))
+                Both byComputing (Both (Both (arithmetic) (arithmetic [honest.right])) (Both byComputing p)))
           | False =>
             let same := Result.okInjective h
             let valueSame: None = value := Pair.mkInjectiveFst same
@@ -620,10 +619,7 @@ theorem Parse.readsLiteral ∀ [inv: Parse.Invariant t] (literal: Parse.Literal 
           rewrite starts then List.lengthAppend literal.items rest
         Witness literal.items
           (rewrite <- valueSame, <- atSame then
-            Both starts
-              (Both
-                (Both (arithmetic [honest.left, lengths]) (arithmetic [honest.left, honest.right, lengths]))
-                byComputing))
+            Both starts (Both (Both (arithmetic [honest.left]) (arithmetic [honest.left, honest.right])) byComputing))
       | None =>
         let same := Result.okInjective h
         let valueSame: False = value := Pair.mkInjectiveFst same
@@ -652,12 +648,7 @@ theorem Parse.readsLiteralSame ∀ [inv: Parse.Invariant t] (literal: Parse.Lite
             let sameLength: literal.items.length = taken.length := List.all2Length r literal.items taken related
             Witness taken
               (rewrite <- valueSame, <- atSame then
-                Both starts
-                  (Both
-                    (Both
-                      (arithmetic [honest.left, lengths, sameLength])
-                      (arithmetic [honest.left, honest.right, lengths, sameLength]))
-                    related))
+                Both starts (Both (Both (arithmetic [honest.left]) (arithmetic [honest.left, honest.right])) related))
       | None =>
         let same := Result.okInjective h
         let valueSame: False = value := Pair.mkInjectiveFst same
@@ -1208,7 +1199,7 @@ theorem Parse.readsLoopFrom ∀ [inv: Parse.Invariant t] (step: () → {Parse t}
                         | Witness read2 (Both starts2 (Both honest2 (Witness more2 (Both same each2)))) =>
                           let moved := Parse.honestMoved honest honest1 starts1
                           let nonEmpty: read1 ≠ [] := match read1 with
-                            | [] => Void.impossible (arithmetic [isTrue, moved])
+                            | [] => Void.impossible (arithmetic)
                             | [char, ..others] => List.consNotNil char others
                           Witness
                             (read1 ++ read2)
@@ -1470,7 +1461,7 @@ theorem Parse.wholeReadsIn ∀ [inv: Parse.Invariant t] (chars: List t) (p: () �
         | Witness read (Both starts (Both honest holds)) =>
           match Parse.endOk middle v value rest with
             | Both atEnd same =>
-              let empty := List.lengthZero middle.at.rest (arithmetic [honest.left, atEnd])
+              let empty := List.lengthZero middle.at.rest (arithmetic [honest.left])
               rewrite starts, empty, List.appendNil read, <- same then holds
 
 --| `whole chars p` succeeded, so `p` read all of `chars` as `spec` says.
@@ -2359,7 +2350,7 @@ theorem Parse.readsAtNextAny ∀ (start: Parse.Mark Char):
           Witness
             [char]
             (rewrite <- atSame then
-              Both byComputing (Both (Both (arithmetic [counted]) (arithmetic [counted, honestS.right])) byComputing)))
+              Both byComputing (Both (Both (arithmetic) (arithmetic [honestS.right])) byComputing)))
 
 --| A parser that starts by marking where it is reads as it does when given that mark.
 theorem Parse.readsAtMarkThen ∀ [start: Parse.Mark t] [j: Parse.Mark t → {Parse t} b] [spec: List t → b → Prop]

@@ -75,7 +75,7 @@ theorem Cost.trans ∀ [s: Type] (h g t: s → Nat) (tg: Cost.O g t) (gh: Cost.O
           Cost.ofLe h t (c * c2) (c * d2 + d) (x =>
             let step := Cost.mulLe c (g x) (c2 * h x + d2) (bound2 x)
             let spread: c * (c2 * h x + d2) = c * c2 * h x + c * d2 := algebra
-            arithmetic [bound x, step, spread])))))
+            arithmetic [bound x])))))
 
 --| A function below one in `O(g)` is in `O(g)`.
 theorem Cost.mono ∀ [s: Type] (g t u: s → Nat) (h: Cost.O g t) (le: ∀ (x: s) => u x ≤ t x): Cost.O g u :=
@@ -89,7 +89,7 @@ theorem Cost.add ∀ [s: Type] (g t u: s → Nat) (ht: Cost.O g t) (hu: Cost.O g
         Exists.elim rest2 (d2 bound2 =>
           Cost.ofLe g (x => t x + u x) (c + c2) (d + d2) (x =>
             let spread: (c + c2) * g x = c * g x + c2 * g x := algebra
-            arithmetic [bound x, bound2 x, spread])))))
+            arithmetic [bound x, bound2 x])))))
 
 --| A sum is in `O` of the sum of the bounds: `O(f) + O(g) ⊆ O(f + g)`.
 theorem Cost.addSum ∀ [s: Type] (f g t u: s → Nat)
@@ -121,7 +121,7 @@ theorem Cost.scale ∀ [s: Type] (g t: s → Nat) (k: Nat) (h: Cost.O g t): Cost
       Cost.ofLe g (x => k * t x) (k * c) (k * d) (x =>
         let step := Cost.mulLe k (t x) (c * g x + d) (bound x)
         let spread: k * (c * g x + d) = k * c * g x + k * d := algebra
-        arithmetic [step, spread])))
+        arithmetic)))
 
 --| A constant factor in the bound can be dropped: `O(k * g) ⊆ O(g)`.
 theorem Cost.unscale ∀ [s: Type] (g t: s → Nat) (k: Nat) (h: Cost.O (x => k * g x) t): Cost.O g t :=
@@ -190,7 +190,7 @@ theorem Cost.dominatesTrans ∀ [s: Type] (h g t: s → Nat)
       Cost.dominatesOfLe h t (c * c2) (x =>
         let step := Cost.mulLe c (g x) (c2 * h x) (bound2 x)
         let spread: c * (c2 * h x) = c * c2 * h x := algebra
-        arithmetic [bound x, step, spread])))
+        arithmetic [bound x])))
 
 --| A sum of two functions dominated by `g` is dominated by `g`.
 theorem Cost.dominatesAdd ∀ [s: Type] (g t u: s → Nat)
@@ -201,7 +201,7 @@ theorem Cost.dominatesAdd ∀ [s: Type] (g t u: s → Nat)
     Exists.elim hu (c2 bound2 =>
       Cost.dominatesOfLe g (x => t x + u x) (c + c2) (x =>
         let spread: (c + c2) * g x = c * g x + c2 * g x := algebra
-        arithmetic [bound x, bound2 x, spread])))
+        arithmetic [bound x, bound2 x])))
 
 --| A sum is dominated by the sum of the bounds.
 theorem Cost.dominatesAddSum ∀ [s: Type] (f g t u: s → Nat)
@@ -212,7 +212,7 @@ theorem Cost.dominatesAddSum ∀ [s: Type] (f g t u: s → Nat)
     Exists.elim hu (c2 bound2 =>
       Cost.dominatesOfLe (x => f x + g x) (x => t x + u x) (c + c2) (x =>
         let spread: (c + c2) * (f x + g x) = c * f x + c2 * g x + (c * g x + c2 * f x) := algebra
-        arithmetic [bound x, bound2 x, spread])))
+        arithmetic [bound x, bound2 x])))
 
 --| A `Dominates` carries through a size map: with `t` dominated by `g` on
 --| sizes, `y => t (size y)` is dominated by `y => g (size y)`.
@@ -232,7 +232,7 @@ theorem Cost.dominatesMul ∀ [s: Type] (f g t u: s → Nat)
         let first := Nat.leMulRight (t x) (c * f x) (u x) (bound x)
         let second := Cost.mulLe (c * f x) (u x) (c2 * g x) (bound2 x)
         let spread: c * f x * (c2 * g x) = c * c2 * (f x * g x) := algebra
-        arithmetic [first, second, spread])))
+        arithmetic)))
 
 --| The loop rule for steps of one cost: `u` steps, each dominated by `g`,
 --| are together dominated by `u * g`. The step count `u` may depend on
@@ -253,8 +253,7 @@ theorem Cost.sumByLe ∀ [s: Type] (g t: s → Nat) (c d: Nat)
       let spread: c * (g x + rest.sumBy g) + d * (rest.length + 1)
         = c * g x + d + (c * rest.sumBy g + d * rest.length) :=
         algebra
-      rewrite List.sumByCons rest x t, List.sumByCons rest x g then
-        arithmetic [h x, Cost.sumByLe g t c d h rest, spread]
+      rewrite List.sumByCons rest x t, List.sumByCons rest x g then arithmetic [h x, Cost.sumByLe g t c d h rest]
 
 --| The loop rule for a step per item: when each step's cost is dominated
 --| by `g` of its item, the loop's cost is dominated by the sum of `g` over
@@ -278,12 +277,12 @@ theorem Cost.iffDominates ∀ [s: Type] (g t: s → Nat): Cost.O g t ↔ Cost.Do
       Exists.elim rest (d bound =>
         Cost.dominatesOfLe (x => g x + 1) t (c + d) (x =>
           let spread: (c + d) * (g x + 1) = c * g x + d + (c + d * g x) := algebra
-          arithmetic [bound x, spread]))),
+          arithmetic [bound x]))),
   backward = h =>
     Exists.elim h (c bound =>
       Cost.ofLe g t c c (x =>
         let spread: c * (g x + 1) = c * g x + c := algebra
-        arithmetic [bound x, spread]))
+        arithmetic [bound x]))
 }
 
 --| The plain reading of `O`: `t ∈ O(g)` exactly when one constant `c`
@@ -326,7 +325,7 @@ theorem Cost.mulPositive ∀ [s: Type] (f g t u: s → Nat)
       let first := Nat.leMulRight (f x + 1) (2 * f x) (g x + 1) (arithmetic [fPositive x])
       let second := Cost.mulLe (2 * f x) (g x + 1) (2 * g x) (arithmetic [gPositive x])
       let spread: 2 * f x * (2 * g x) = 4 * (f x * g x) := algebra
-      arithmetic [first, second, spread]))
+      arithmetic))
 
 --| The loop rule for `O`, steps of one cost: `u` steps, each in `O(g)`,
 --| are together in `O(u * (g + 1))`. The `+ 1` is needed: each step may
@@ -363,7 +362,7 @@ theorem Cost.threshold ∀ [s: Type] (g t size: s → Nat) (threshold: Nat)
       Witness (c + d) (x large =>
         let spread: (c + d) * g x = c * g x + d * g x := algebra
         let atLeast := Nat.leMulPos d (g x) (arithmetic [positive x large])
-        arithmetic [bound x, spread, atLeast])))
+        arithmetic [bound x])))
 
 --| A bound from `start` on, with a constant term, gives an `O`: each
 --| number below `start` adds its own cost to the constant term.
@@ -375,7 +374,7 @@ theorem Cost.ofThresholdFrom ∀ (g t: Nat → Nat) (m start d: Nat)
     | Succ k => Cost.ofThresholdFrom g t m k (d + t k) (n from =>
       if k + 1 ≤ n then arithmetic [h n (arithmetic)]
       else
-        let same: n = k := arithmetic [from]
+        let same: n = k := arithmetic
         rewrite same then arithmetic)
 
 --| From the textbook form, for functions of one number: a constant `m`

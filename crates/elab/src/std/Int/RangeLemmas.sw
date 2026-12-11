@@ -11,7 +11,7 @@ theorem Int.toNatCases ∀ (z: Int): (Nat.toInt (Int.toNat z) = z) ∨ ((z < 0) 
 --| including, `s + c`.
 theorem Int.memRangeFrom ∀ (x: Int) (c: Nat) (s: Int) (h: x ∈ Int.rangeFrom c s): s ≤ x < s + c.toInt := match c, h with
   | Zero, h => h.impossible
-  | Succ c, Inl q => arithmetic [q]
+  | Succ c, Inl q => arithmetic
   | Succ c, Inr m => arithmetic [Int.memRangeFrom x c (s + 1) m]
 
 --| Every integer from `s` up to, not including, `s + c` is in the run
@@ -26,14 +26,14 @@ theorem Int.memRangeFromOf ∀ (x: Int) (c: Nat) (s: Int) (h: s ≤ x < s + c.to
 theorem Int.memRangeBounds ∀ (x a b: Int) (m: x ∈ Int.range a b): a ≤ x < b :=
   let (low, high) := Int.memRangeFrom x (b - a).toNat a m
   match Int.toNatCases (b - a) with
-    | Inl back => arithmetic [low, high, back]
-    | Inr (Both _ zero) => arithmetic [low, high, zero]
+    | Inl back => arithmetic
+    | Inr (Both _ zero) => arithmetic
 
 --| `a ≤ x < b` gives `x ∈ Int.range a b`; for `arithmetic` and `auto`, which prove a goal
 --| `x ∈ a ..< b` from the two bounds with it.
 theorem Int.memRangeOf ∀ (x a b: Int) (h: a ≤ x < b): x ∈ Int.range a b :=
   let width := Int.toIntToNat (b - a) (arithmetic [h.left, h.right])
-  Int.memRangeFromOf x (b - a).toNat a (arithmetic [h.left, h.right, width])
+  Int.memRangeFromOf x (b - a).toNat a (arithmetic [h.left, h.right])
 
 --| `x` is in `a ..< b` exactly when `a ≤ x < b`.
 theorem Int.memRange ∀ (x a b: Int): x ∈ Int.range a b ↔ (a ≤ x < b) :=

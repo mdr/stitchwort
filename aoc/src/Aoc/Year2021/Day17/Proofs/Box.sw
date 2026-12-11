@@ -71,7 +71,7 @@ theorem belowLater ∀ (velocity: Velocity) (n: Nat)
     (late: 2 * velocity.y + 2 ≤ n.toInt):
     2 * (flight n velocity).position.y ≤ -n.toInt :=
   let split: n.toInt * (2 * velocity.y + 1 - n.toInt) = -n.toInt - n.toInt * (n.toInt - 2 * velocity.y - 2) := algebra
-  arithmetic [yFlight velocity n, split, Int.mulNonneg n.toInt (n.toInt - 2 * velocity.y - 2) (arithmetic) (arithmetic)]
+  arithmetic [yFlight velocity n, Int.mulNonneg n.toInt (n.toInt - 2 * velocity.y - 2) (arithmetic) (arithmetic)]
 
 --| So a hit below y = 0 comes late, and no later than `-2 * bottom`.
 theorem hitLate ∀ (target: Target)

@@ -17,14 +17,14 @@ theorem Nat.pigeonhole ∀ (n: Nat) (f: Nat → Nat)
           Witness i (Witness (Succ n) (Both (arithmetic) (Both (Nat.leRefl (Succ n)) hit.read)))
         | False =>
           let missed: ∀ (i: Nat) => i ≤ n → f i ≠ f (Succ n) := i le =>
-            (found.read i (List.memRangeFromIntro i (Succ n) 0 (Nat.zeroLe i) (arithmetic [le]))).read
+            (found.read i (List.memRangeFromIntro i (Succ n) 0 (Nat.zeroLe i) (arithmetic))).read
           let swapped := (i: Nat) => if f i == n then f (Succ n) else f i
           let swappedSmall: ∀ (i: Nat) => i ≤ n → swapped i < n := i le =>
             match atLast: f i == n with
               | True =>
                 let notLast: f (Succ n) ≠ n := same => missed i le (Eq.trans atLast.read same.flipped)
                 arithmetic [small (Succ n) (Nat.leRefl (Succ n)), notLast]
-              | False => arithmetic [small i (arithmetic [le]), atLast]
+              | False => arithmetic [small i (arithmetic), atLast]
           Exists.elim (Nat.pigeonhole n swapped swappedSmall) (i rest =>
             Exists.elim rest (j both =>
               let ij := both.left
@@ -33,6 +33,6 @@ theorem Nat.pigeonhole ∀ (n: Nat) (f: Nat → Nat)
               let agree: f i = f j := match atI: f i == n, atJ: f j == n with
                 | True, True => Eq.trans atI.read atJ.read.flipped
                 | True, False => (missed j jLast same.flipped).impossible
-                | False, True => Void.impossible (missed i (arithmetic [ij, jLast]) same)
+                | False, True => Void.impossible (missed i (arithmetic) same)
                 | False, False => same
-              Witness i (Witness j (Both ij (Both (arithmetic [jLast]) agree)))))
+              Witness i (Witness j (Both ij (Both (arithmetic) agree)))))

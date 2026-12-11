@@ -304,7 +304,7 @@ theorem sidesCorrect ∀ (garden: Garden) (start: Position) (plant: Char)
   let within := (plot: Position) =>
     (member: plot ∈ region.plots) =>
       let le := List.memLeSumBy (plot => plot.row + plot.column) region.plots plot member
-      (Both (arithmetic [le]) (arithmetic [le]): (plot.row ≤ last) ∧ (plot.column ≤ last))
+      (Both (arithmetic) (arithmetic): (plot.row ≤ last) ∧ (plot.column ≤ last))
   let right: ∀ (row: Nat) => inside row (Succ last) = False := row =>
     match found: inside row (Succ last) with
       | False => byComputing

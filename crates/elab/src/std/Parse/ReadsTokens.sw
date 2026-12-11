@@ -136,12 +136,12 @@ theorem Parse.locatedToEndFromReads ∀ [inv: Parse.Invariant Char]
                       let lengths: state.at.rest.length = read1.length + middle.at.rest.length :=
                         rewrite starts1 then List.lengthAppend read1 middle.at.rest
                       let sameLength: middle.at.offset - state.at.offset = read1.length :=
-                        arithmetic [honest.left, honest.right, honest1.left, honest1.right, lengths, isTrue]
+                        arithmetic [honest.left, honest.right, honest1.left, honest1.right]
                       let offsetSame: middle.at.offset = state.at.offset + read1.length :=
-                        arithmetic [honest.left, honest.right, honest1.left, honest1.right, lengths, isTrue]
+                        arithmetic [honest.left, honest.right, honest1.left, honest1.right]
                       let nonEmpty: read1 ≠ [] := isNil =>
                         let zero: read1.length = 0 := rewrite isNil
-                        arithmetic [zero, sameLength, isTrue]
+                        arithmetic
                       match Parse.locatedToEndFromReads lexeme spec reads more
                         [newest, ..found]
                         total
@@ -150,7 +150,7 @@ theorem Parse.locatedToEndFromReads ∀ [inv: Parse.Invariant Char]
                         after
                         (fine.after (rewrite <- e then starts1))
                         honest1
-                        (arithmetic [enough, honest.left, honest.right, honest1.left, honest1.right, isTrue, lengths])
+                        (arithmetic [honest.left, honest.right, honest1.left, honest1.right])
                         yesRun with
                         | Witness steps (Both joined (Both empty (Both zeroLeft (Both valueSame lexemes)))) =>
                           Witness

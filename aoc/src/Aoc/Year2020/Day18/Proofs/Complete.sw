@@ -261,7 +261,7 @@ theorem stopAbsent ∀ (strengthOf: Operator → Nat) (strength: Nat) (rest: Lis
     | Some more =>
       let forward := Text.stripPrefixCharsForward other.spaced.toList rest found
       let split: rest = [' ', Spec.symbol other, ' '] ++ more := rewrite spacedWritten other at forward then forward
-      Void.impossible (arithmetic [And.right stop other more split, same])
+      Void.impossible (arithmetic [And.right stop other more split])
 
 -- A level's chain
 
@@ -293,7 +293,7 @@ theorem goodStepsWeaken ∀ (strengthOf: Operator → Nat) (strength bound large
       Both
         (Witness operator
           (Witness rightRead
-            (Both split (Both same (Both made (Both written (Both follows (Both binds (arithmetic [small, le])))))))))
+            (Both split (Both same (Both made (Both written (Both follows (Both binds (arithmetic)))))))))
         (goodStepsWeaken strengthOf strength bound larger le steps later)
 
 theorem joinReadsSnoc ∀ (read: List Char) (value: a) (steps: List (List Char, a)):
@@ -383,7 +383,7 @@ theorem chainOf ∀ (strengthOf: Operator → Nat) (strength: Nat) (expression: 
                       (Both leftBinds (Both rightBinds (Both leftFollows rightFollows)))
                       (Both tighter (Both arithmetic Trivial))))))))
       else
-        let same: strengthOf operator = strength := arithmetic [binds, tighter]
+        let same: strengthOf operator = strength := arithmetic
         match chainOf strengthOf strength left leftRead leftWritten leftFollows (rewrite <- same then leftBinds) with
           | Witness start
               (Witness startRead
@@ -514,13 +514,13 @@ theorem runsSteps ∀ (strengthOf: Operator → Nat) (strength: Nat) (operators:
                 (runsOperator op (rightRead ++ (Parse.joinReads steps ++ rest)) operators member))
               (termRuns right small rightRead
                 (Parse.joinReads steps ++ rest)
-                (arithmetic [short, total, readLength])
+                (arithmetic)
                 written
                 follows
                 binds
                 afterStops))
           (runsSteps strengthOf strength operators term limit bound exactHere termRuns steps rest later
-            (arithmetic [short, total, readLength])
+            (arithmetic)
             stop))
 
 -- Completeness
@@ -539,14 +539,13 @@ theorem levelInner ∀ (strengthOf: Operator → Nat) (self: () → {Parse Char}
     | [], Number value => read rest short written follows binds exact stop =>
       runsOperandNumber self read rest value written stop.left
     | [], Operation operator left right => read rest short written follows binds exact stop =>
-      Void.impossible (arithmetic [binds, exact operator])
+      Void.impossible (arithmetic [exact operator])
     | [], Parenthesised inner => read rest short written follows binds exact stop =>
       match written with
         | Witness innerRead (Both split innerWritten) =>
           let lengths: read.length = innerRead.length + 2 := rewrite split, List.lengthAppend (['('] ++ innerRead) [')']
           rewrite split then
-            runsOperandParen strengthOf self limit selfRuns innerRead rest inner innerWritten follows
-              (arithmetic [short, lengths])
+            runsOperandParen strengthOf self limit selfRuns innerRead rest inner innerWritten follows (arithmetic)
     | [operators, ..tighter], expression => read rest short written follows binds exact stop =>
       match chainOf strengthOf strength expression read written follows binds with
         | Witness start
@@ -561,10 +560,10 @@ theorem levelInner ∀ (strengthOf: Operator → Nat) (self: () → {Parse Char}
             levelInner strengthOf self limit selfRuns bound smaller tighter
               (strength + 1)
               start
-              (arithmetic [startSmaller, small])
+              (arithmetic)
               startRead
               (Parse.joinReads steps ++ rest)
-              (arithmetic [short, lengths])
+              (arithmetic)
               startWritten
               startFollows
               startBinds
@@ -580,7 +579,7 @@ theorem levelInner ∀ (strengthOf: Operator → Nat) (self: () → {Parse Char}
                 smaller tighter
                   (strength + 1)
                   right
-                  (arithmetic [rightSmall, small])
+                  (arithmetic)
                   rightRead
                   rest2
                   rightShort
@@ -592,7 +591,7 @@ theorem levelInner ∀ (strengthOf: Operator → Nat) (self: () → {Parse Char}
               steps
               rest
               good
-              (arithmetic [short, lengths])
+              (arithmetic)
               stop
           rewrite split, made then
             Parse.runsChainLeft
@@ -728,7 +727,7 @@ theorem additionFirstExact: Exact Spec.part2Strength 0 additionFirst.levels :=
         forward = match
           | Inl same => Void.impossible (differentOperators Times Plus byComputing same)
           | Inr none => none.impossible,
-        backward = same => Void.impossible (arithmetic [same])
+        backward = same => Void.impossible (arithmetic)
       }
       | Times => { forward = member => byComputing, backward = same => Inl byComputing })
     (Both
@@ -738,7 +737,7 @@ theorem additionFirstExact: Exact Spec.part2Strength 0 additionFirst.levels :=
           forward = match
             | Inl same => Void.impossible (differentOperators Plus Times byComputing same)
             | Inr none => none.impossible,
-          backward = same => Void.impossible (arithmetic [same])
+          backward = same => Void.impossible (arithmetic)
         })
       (match
         | Plus => arithmetic

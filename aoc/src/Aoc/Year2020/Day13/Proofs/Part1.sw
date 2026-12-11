@@ -95,7 +95,7 @@ theorem part1Rules ∀ (notes: Notes) (answer: Nat)
                                       least
                                         (otherBus.nextDeparture notes.earliest)
                                         (List.memMap notes.buses otherBus otherMember (.nextDeparture notes.earliest))
-                                    arithmetic [isFirst])
+                                    arithmetic)
                               (Option.someInjective found).flipped)))))
 
 --| The program answers whenever a bus is in service.

@@ -34,7 +34,7 @@ theorem Parse.runsFromLocated ∀ (state: Parse.State Char) (p: () → {Parse Ch
       (List.appendNil read).flipped
       runs
       (middle atRest honest offset =>
-        let sameLength: middle.at.offset - state.at.offset = read.length := arithmetic [offset]
+        let sameLength: middle.at.offset - state.at.offset = read.length := arithmetic
         Parse.runsFromMark middle
           (finish =>
             ({ value = v, offset = state.at.offset, length = finish.offset - state.at.offset }: Parse.Located a))
@@ -69,7 +69,7 @@ theorem Parse.locatedStepsFrom ∀ (offset: Nat) (steps: List (List Char, a)):
       (List.allImplies
         (located => offset + read.length ≤ located.offset)
         (located => offset ≤ located.offset)
-        (located above => arithmetic [above])
+        (located above => arithmetic)
         (Parse.locatedSteps (offset + read.length) later)
         (Parse.locatedStepsFrom (offset + read.length) later))
     )
@@ -93,7 +93,7 @@ theorem Parse.locatedStepsRising ∀ (offset: Nat) (steps: List (List Char, a))
           (List.allImplies
             (located => offset + ([char, ..chars]).length ≤ located.offset)
             (located => offset < located.offset)
-            (located above => arithmetic [above])
+            (located above => arithmetic)
             (Parse.locatedSteps (offset + ([char, ..chars]).length) later)
             (Parse.locatedStepsFrom (offset + ([char, ..chars]).length) later)),
           (Parse.locatedStepsRising (offset + ([char, ..chars]).length) later known.right)
@@ -192,13 +192,12 @@ theorem Parse.runsLocatedToEndFrom ∀ (lexeme: List Char → {Parse Char} a) (s
               byComputing
               (rewrite whole, List.appendNil (Parse.joinReads later) then runsLexeme)
               (middle atRest honest1 offset =>
-                let moved: (middle.at.offset > state.at.offset) = True := arithmetic [offset]
-                let sameLength: middle.at.offset - state.at.offset = Succ chars.length := arithmetic [offset]
-                let offsetSame: middle.at.offset = state.at.offset + Succ chars.length := arithmetic [offset]
+                let moved: (middle.at.offset > state.at.offset) = True := arithmetic
+                let sameLength: middle.at.offset - state.at.offset = Succ chars.length := arithmetic
+                let offsetSame: middle.at.offset = state.at.offset + Succ chars.length := arithmetic
                 let newest: Parse.Located a :=
                   { value, offset = state.at.offset, length = middle.at.offset - state.at.offset }
-                let ih :=
-                  Parse.runsLocatedToEndFrom lexeme later more [newest, ..found] middle runsLater (arithmetic [enough])
+                let ih := Parse.runsLocatedToEndFrom lexeme later more [newest, ..found] middle runsLater (arithmetic)
                 let step: Parse.locatedToEndRound more lexeme found state.at value middle.at
                   = Parse.locatedToEndFrom more lexeme [newest, ..found] middle.at :=
                   rewrite moved
@@ -228,7 +227,7 @@ theorem Parse.lexemeStepsShort ∀ (lexeme: List Char → {Parse Char} a) (steps
         | [] => (nonEmpty byComputing).impossible
         | [char, ..chars] =>
           let shorter := Parse.lexemeStepsShort lexeme later runsLater
-          arithmetic [shorter, List.lengthAppend chars (Parse.joinReads later)]
+          arithmetic [List.lengthAppend chars (Parse.joinReads later)]
 
 --| `locatedToEnd lexeme` on input that `lexeme` reads lexeme by lexeme
 --| ([`Parse.LexemesRun`]): it reads all of it and gives each lexeme's value
@@ -251,7 +250,7 @@ theorem Parse.runsLocatedToEnd ∀ (lexeme: List Char → {Parse Char} a)
       (Parse.joinReads steps)
       []
       (Parse.locatedSteps state.at.offset steps)
-      (Parse.runsLocatedToEndFrom lexeme steps (state.at.left + 1) [] state runs (arithmetic [short, honest, lengths]))
+      (Parse.runsLocatedToEndFrom lexeme steps (state.at.left + 1) [] state runs (arithmetic))
       starts
       honest
 

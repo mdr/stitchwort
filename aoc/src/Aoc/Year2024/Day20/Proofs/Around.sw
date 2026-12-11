@@ -28,7 +28,7 @@ theorem aroundSound ∀ (position: Position) (length: Nat) (other: Position)
         let (Both columnMember same) := both
         let (Both rowLow rowHigh) := ((List.memRange _ _ _).forward rowMember)
         let (Both columnLow columnHigh) := ((List.memRange _ _ _).forward columnMember)
-        rewrite <- same then arithmetic [rowLow, rowHigh, columnLow, columnHigh]))
+        rewrite <- same then arithmetic))
 
 --| Every position at most `length` away is listed.
 theorem aroundComplete ∀ (position: Position) (length: Nat) (other: Position)
@@ -44,12 +44,12 @@ theorem aroundComplete ∀ (position: Position) (length: Nat) (other: Position)
           ({ row, column }: Position)
           (position.row - length ..= position.row + length)
           (((List.memRange row (position.row - length) (position.row + length + 1)).backward
-            (Both (arithmetic [near]) (Nat.leLessSucc row (position.row + length) (arithmetic [near])))))
+            (Both (arithmetic) (Nat.leLessSucc row (position.row + length) (arithmetic)))))
           (List.memMap
             (position.column - spare ..= position.column + spare)
             column
             (((List.memRange column (position.column - spare) (position.column + spare + 1)).backward
-              (Both (arithmetic [near]) (Nat.leLessSucc column (position.column + spare) (arithmetic [near])))))
+              (Both (arithmetic) (Nat.leLessSucc column (position.column + spare) (arithmetic)))))
             (other => ({ row, column = other }: Position)))
 
 --| No position is listed twice.

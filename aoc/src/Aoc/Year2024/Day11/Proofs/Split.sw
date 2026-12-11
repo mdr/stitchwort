@@ -25,7 +25,7 @@ theorem rightHalfLength ∀ (stone: Nat)
     (stone.digits.toList.drop (stone.digitCount / 2)).length = stone.digitCount / 2 :=
   let split :=
     List.lengthDrop (Nat.digits stone).toList (stone.digitCount / 2) (arithmetic [Nat.digitCountLength stone])
-  arithmetic [split, even, Nat.digitCountLength stone]
+  arithmetic [Nat.digitCountLength stone]
 
 --| The right half, as a number, is below 10 to the half.
 theorem rightHalfSmall ∀ (stone: Nat)
@@ -116,4 +116,4 @@ theorem leftStoneDigits ∀ (stone: Nat)
       (stone.digitCount / 2)
       (Nat.digitsDigits stone)
       (Nat.digitsHead stone positive)
-      (arithmetic [Nat.digitCountPos stone, even])
+      (arithmetic [Nat.digitCountPos stone])

@@ -212,7 +212,7 @@ theorem withinOfMemPositions ∀ (height width: Nat) (position: Position)
         let (Both inColumns same) := both
         let (Both _ below) := List.memRangeFrom row height 0 inRows
         let (Both _ before) := List.memRangeFrom column width 0 inColumns
-        rewrite <- same then Both (arithmetic [below]) (arithmetic [before])))
+        rewrite <- same then Both (arithmetic) (arithmetic)))
 
 -- Grids
 

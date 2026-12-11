@@ -255,7 +255,7 @@ theorem symbolWordy ∀ (char: Char) (more: List Char) (starts: wordy char = Tru
 
 theorem wordyAscii ∀ (char: Char) (starts: wordy char = True): (char.toNat < 128) = True :=
   let letter: (isWordStart char || char.isAsciiDigit) = True := starts
-  arithmetic [letter]
+  arithmetic
 
 --| A text that starts with a name's or a number's character is no operator.
 theorem wordyOperator ∀ (char: Char) (more: List Char)
@@ -271,7 +271,7 @@ theorem wordyCloser ∀ (char: Char) (more: List Char)
     isCloserText (Text.fromList [char, ..more]) = False :=
   match char with
     | ')' | ']' | '}' => (Bool.falseNotTrue starts).impossible
-    | _ => arithmetic [starts]
+    | _ => arithmetic
 
 theorem wordyBreak ∀ (char: Char) (more: List Char) (starts: wordy char = True): startsBreak [char, ..more] = False :=
   match char with
@@ -825,7 +825,7 @@ theorem singleRound ∀ (start after: Parse.Mark Char) (read: List Char) (value:
       { value, offset = start.offset, length = after.offset - start.offset }
     ] :=
   allOk =>
-    let length: after.offset - start.offset = (read ++ []).length := rewrite List.appendNil read then arithmetic [moved]
+    let length: after.offset - start.offset = (read ++ []).length := rewrite List.appendNil read then arithmetic
     Witness value (Both (rewrite length) (rewrite List.appendNil read then fine))
 
 theorem lineRound ∀ (self: Place → {Parse Char} List (Parse.Located Lexeme)) (source: Text)
@@ -921,7 +921,7 @@ theorem tokenAtOf ∀ (c: Char) (start after1 after3: Parse.Mark Char) (read1 re
       length = after3.offset - start.offset
     } :=
   let length: after3.offset - start.offset = (read1 ++ [] ++ read3 ++ []).length :=
-    rewrite List.appendNil read3, List.lengthAppend read1 read3 then arithmetic [moved1, moved3]
+    rewrite List.appendNil read3, List.lengthAppend read1 read3 then arithmetic
   Both (Witness (tail ++ read3) (rewrite head, List.appendNil read3)) (Witness kind (Both plain (rewrite length)))
 
 theorem givesWordKind ∀ (more: Nat) (upper: Bool) (input first: List Char):

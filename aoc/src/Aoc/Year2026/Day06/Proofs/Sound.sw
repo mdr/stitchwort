@@ -151,13 +151,7 @@ theorem checkSound ∀ (wiring: Wiring) (side: Nat)
           (Set.memToList wiring.vertices light).backward
             (rewrite <- both.right then isVertex position found (pairAt position found both.left)))
   let lengths: wiring.vertices.toList.length ≤ (pairs.map Pair.snd).length :=
-    arithmetic [
-      Set.sizeToList wiring.vertices,
-      count,
-      sizeOk,
-      BiMap.sizeFromList pairs layout built,
-      List.lengthMap pairs Pair.snd
-    ]
+    arithmetic [Set.sizeToList wiring.vertices, BiMap.sizeFromList pairs layout built, List.lengthMap pairs Pair.snd]
   (
     position =>
       {

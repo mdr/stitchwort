@@ -48,7 +48,7 @@ theorem literalWellFormed ∀ (version: Nat) (groups: NonEmptyList Nat)
     (small: version < 8)
     (each: groups.all (group => group < 16) = True):
     wellFormed (Literal version groups) = True :=
-  Both (arithmetic [small]) each
+  Both (arithmetic) each
 
 --| The bits of a packet, then of the packets after it.
 theorem soundStep ∀ (unread after left: List Bool) (packet: Packet) (more: List Packet)
@@ -145,13 +145,11 @@ theorem operatorOfWellFormed ∀ (version: Nat) (operatorType: OperatorType) (le
     wellFormed packet = True :=
   match operatorType, subPackets with
     | Calculation operation, [first, ..rest] =>
-      rewrite <- Option.someInjective made then Both (arithmetic [small]) (Both fits each)
+      rewrite <- Option.someInjective made then Both (arithmetic) (Both fits each)
     | Comparing comparison, [first, second] =>
       rewrite <- Option.someInjective made then
         let Both firstOk (Both secondOk _) := each
-        Both
-          (arithmetic [small])
-          (Both (rewrite List.appendNil (encode second) at fits then fits) (Both firstOk secondOk))
+        Both (arithmetic) (Both (rewrite List.appendNil (encode second) at fits then fits) (Both firstOk secondOk))
 
 theorem readPacketsSound ∀ (wanted: Wanted) (reader: BitReader) (packets: List Packet) (rest: BitReader)
     (read: readPackets wanted reader = Some (packets, rest)):
@@ -176,7 +174,7 @@ theorem readPacketsSound ∀ (wanted: Wanted) (reader: BitReader) (packets: List
                       | Some (groups, after) =>
                         match d: (after.length < reader.length: Bool) with
                           | True =>
-                            let shorter: after.length < reader.length := arithmetic [d]
+                            let shorter: after.length < reader.length := arithmetic
                             match r: readPackets later after with
                               | Some (more, left) =>
                                 let parts := somePairInjective read
@@ -214,14 +212,14 @@ theorem readPacketsSound ∀ (wanted: Wanted) (reader: BitReader) (packets: List
                               | Some (inside, following) =>
                                 match d: ((BitReader.of inside).length < reader.length: Bool) with
                                   | True =>
-                                    let shorter: (BitReader.of inside).length < reader.length := arithmetic [d]
+                                    let shorter: (BitReader.of inside).length < reader.length := arithmetic
                                     match i: readPackets Filling (BitReader.of inside) with
                                       | Some (subPackets, emptied) =>
                                         match made: operatorOf version operatorType TotalLength subPackets with
                                           | Some packet =>
                                             match d2: (following.length < reader.length: Bool) with
                                               | True =>
-                                                let shorterAfter: following.length < reader.length := arithmetic [d2]
+                                                let shorterAfter: following.length < reader.length := arithmetic
                                                 match r: readPackets later following with
                                                   | Some (more, left) =>
                                                     let parts := somePairInjective read
@@ -290,14 +288,14 @@ theorem readPacketsSound ∀ (wanted: Wanted) (reader: BitReader) (packets: List
                           | Some (count, after) =>
                             match d: (after.length < reader.length: Bool) with
                               | True =>
-                                let shorter: after.length < reader.length := arithmetic [d]
+                                let shorter: after.length < reader.length := arithmetic
                                 match i: readPackets (Packets count.value) after with
                                   | Some (subPackets, following) =>
                                     match made: operatorOf version operatorType Count subPackets with
                                       | Some packet =>
                                         match d2: (following.length < reader.length: Bool) with
                                           | True =>
-                                            let shorterAfter: following.length < reader.length := arithmetic [d2]
+                                            let shorterAfter: following.length < reader.length := arithmetic
                                             match r: readPackets later following with
                                               | Some (more, left) =>
                                                 let parts := somePairInjective read
