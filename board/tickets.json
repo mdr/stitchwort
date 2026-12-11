@@ -1,5 +1,5 @@
 {
-  "next": 6518,
+  "next": 6520,
   "tickets": [
     {
       "id": 47,
@@ -50626,7 +50626,7 @@
     {
       "id": 6440,
       "title": "lint --std never lints std core (crates/elab/src/std/core), so L-FOLD and other hints miss List.reverseOnto and the like; lint core too, or say it's out of scope (SW-5551 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6440",
       "labels": [
@@ -50634,10 +50634,13 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Lane started 11:05 11 Dec on Sonnet (hint backlog). Expected: 35 min.",
+      "body": "Lane started 11:05 11 Dec on Sonnet (hint backlog). Expected: 35 min.\n\nMerged 11 Dec: lint --std lists core hints as std/core/X.sw; --fix skips core sites ('fix by hand'). Core has 124 hints (90 unused-pattern, 13 unused-import in Imports.sw, 6 fold, 5 method-section, 4 match-lambda, 3 membership, 2 compose). Model result: Sonnet, worked, 8 min (est. 35).",
       "created": "2026-12-10",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "3de7d8173",
+        "cb8ef4ca4"
+      ]
     },
     {
       "id": 6441,
@@ -51904,7 +51907,7 @@
     {
       "id": 6508,
       "title": "Profile lint --fix's live-project convertible path on a real AoC namespace (aoc/ --fix=method-section ran past 60 min in SW-5175): where does a round's time go",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6508",
       "labels": [
@@ -51912,10 +51915,13 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "SW-5200 measured only the std route and a synthetic project; a cold lint of a whole AoC day took >2 min just to list. Whole-aoc runs are Overmind's.\n\nLane started 10:35 11 Dec on Sonnet (lint --fix ergonomics). Expected: 40 min.",
+      "body": "SW-5200 measured only the std route and a synthetic project; a cold lint of a whole AoC day took >2 min just to list. Whole-aoc runs are Overmind's.\n\nLane started 10:35 11 Dec on Sonnet (lint --fix ergonomics). Expected: 40 min.\n\nMerged 11 Dec: the project route is fine warm (1-2 s per AoC day); cold, the time is elaborating what the edit changes. A trial's affected namespaces now count toward the fill ahead: round-1 trial 4.6-4.9 s -> 3.2-3.9 s on four 2024 days. Model result: Sonnet, worked, 35 min (est. 40).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "8160e9dda",
+        "6d0d2be8b"
+      ]
     },
     {
       "id": 6509,
@@ -52061,6 +52067,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-6072 (11 Dec 2026).\n\nSW-6516 lane (11 Dec): repro confirmed; not contained. Plan: Ctx fields fn_depth and in_comp carried in SavedContext (affects save_sharing identity), set in check() for computation types, lambdas deepen only inside a computation, Performed gains depth, note_passed adds 1 per function type inside a computation; lint keeps depth 0. Est. 1-2 h Opus. Local defs with the same row are the same root cause and not fixed by it. Low impact (hides a hint only): orchestrator's call, deferred.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6518,
+      "title": "Sweep std core's 124 hints now that lint --std lists them (SW-6440): 90 L-UNUSED-PATTERN, 6 L-FOLD (List.reverseOnto, List.append: allow where kept recursive for proofs), 5 L-METHOD-SECTION, 4 L-MATCH-LAMBDA, 3 L-MEMBERSHIP, 2 L-COMPOSE, by hand (--fix skips core), checking the prelude hash snapshot and native pins",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-6440 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6519,
+      "title": "L-UNUSED-IMPORT fires 13 times on std/core/Imports.sw, a file that re-exports names into the core: likely a false positive for re-export modules; fix the lint",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6440 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
