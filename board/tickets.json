@@ -1,5 +1,5 @@
 {
-  "next": 6576,
+  "next": 6583,
   "tickets": [
     {
       "id": 47,
@@ -53124,6 +53124,118 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-6574's design note (11 Dec 2026); untested.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6576,
+      "title": "operators::golden_terms_on_nat_and_int (elaboration, operators.rs:199): useNat's auto argument is now the lemma Main.useNat.%proof1 where the golden expects the inlined Decidable.sound proof term; decide whether the proof lifting is intended (then update the golden) or a regression",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6577,
+      "title": "prelude_errors::a_changed_native_definition_refuses_the_prelude (elaboration, prelude_errors.rs:41): the test patches prelude text that's no longer there (assertion prelude().contains(old)); likely SW-6519's removed imports in core/Imports.sw: pick text that exists, keep what the test means",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6578,
+      "title": "fuzz_elab mutated_examples_check_without_internal_errors: oracle 4 (budget): case 1481 seed 0x5eede1ab00000685 from accept/large-hypothesis-calc.sw still running after 60 s: reproduce from the seed, find the mutation that makes elaboration run away, fix the budget gap",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6579,
+      "title": "search_at_bench::stage_two_closes_std_goals_with_their_lemma (library, search_at_bench.rs:267, 728 s): 'the lemma was among the closers for too few goals': check whether it is load (Overmind memguard near cap) or a search regression since the last pass",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-search",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6580,
+      "title": "Std warnings above their pins (warning_pins::the_library_warnings_stay_within_their_pins): BiMap L-THEOREM-BINDERS 9, InfiniteGraph L-THEOREM-BINDERS 1, List/Distinct W-DECISION-TEST 1, List/Zip L-REWRITE-THEN-COMPUTING 2, more rows: fix the code (or the lint if wrong), never raise a pin; get the full list by running that test",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6581,
+      "title": "All-tier memory: projects parallel::statements_first_odd_shapes_report_as_one_job (3.3 GB), statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is_reused (3.2 GB), statements_first_schedules_rewind_and_load_interface_entries (1.3 GB) run together past the 8 GB guard: move to all-heavy (as SW-6557) and look at why they need GBs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6582,
+      "title": "All-tier timeouts at 1200 s: std_library::lazy_loading_changes_nothing_for_the_accepted_examples / _rejected_examples, the_core_alone_runs_every_example_that_uses_no_library_name, check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache: whole-corpus tests: move to all-heavy or raise their caps with measured times",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
