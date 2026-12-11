@@ -44,12 +44,13 @@ test "Nat.iterate dot" := (2: Nat).iterate (x => Text.append x "!") "hi" == "hi!
 --| Needs `DecEq` to see that nothing changed. A simulation reads:
 --| `Nat.iterateUntilStable grid step size proof`.
 @[tailrec]
+@[allow "if-name-unused"] -- the named `if` keeps the condition a proposition without a `%plain` form (SW-6501)
 def Nat.iterateUntilStable [auto eq: DecEq a] (x: a) (step: a → a) (measure: a → Nat)
     (shrinks: ∀ (y: a) => step y ≠ y → measure (step y) < measure y):
     a
     decreasing measure x
 :=
-  if step x = x then x else Nat.iterateUntilStable (step x) step measure shrinks
+  if h: step x = x then x else Nat.iterateUntilStable (step x) step measure shrinks
 
 --| A value `step` leaves alone is already the answer.
 theorem Nat.iterateUntilStableStable ∀ [auto eq: DecEq a] (x: a) (step: a → a) (measure: a → Nat)
