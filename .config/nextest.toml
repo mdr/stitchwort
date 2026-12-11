@@ -97,6 +97,8 @@ all() - (
 | (package(stitchwort-driver) & binary(projects) & test(/^(parallel::(statements_first_odd_shapes_report_as_one_job|statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is_reused|statements_first_schedules_rewind_and_load_interface_entries)|rewind::(a_check_cancelled_part_way_rewinds|repeated_edits_of_an_early_namespace_rewind_exactly|rewinding_changes_nothing_for_the_aoc_project))$/))
 | (package(stitchwort-driver) & binary(library) & test(/^std_library::(lazy_loading_changes_nothing_for_the_accepted_examples|lazy_loading_changes_nothing_for_the_rejected_examples|the_core_alone_runs_every_example_that_uses_no_library_name)$/))
 | (package(stitchwort-driver) & binary(projects) & test(=check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache))
+| (package(stitchwort-rt) & binary(it) & test(/^lower::(every_example_lowers|every_aoc_main_lowers)$/))
+| (package(stitchwort-driver) & binary(proofs) & test(=nested_oracle::nested_accepted_means_translation_accepted))
 | (package(stitchwort-bench) & (binary(baseline) | binary(repeat)))
 )
 """
@@ -132,6 +134,8 @@ default-filter = """
 | (package(stitchwort-driver) & binary(projects) & test(/^(parallel::(statements_first_odd_shapes_report_as_one_job|statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is_reused|statements_first_schedules_rewind_and_load_interface_entries)|rewind::(a_check_cancelled_part_way_rewinds|repeated_edits_of_an_early_namespace_rewind_exactly|rewinding_changes_nothing_for_the_aoc_project))$/))
 | (package(stitchwort-driver) & binary(library) & test(/^std_library::(lazy_loading_changes_nothing_for_the_accepted_examples|lazy_loading_changes_nothing_for_the_rejected_examples|the_core_alone_runs_every_example_that_uses_no_library_name)$/))
 | (package(stitchwort-driver) & binary(projects) & test(=check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache))
+| (package(stitchwort-rt) & binary(it) & test(/^lower::(every_example_lowers|every_aoc_main_lowers)$/))
+| (package(stitchwort-driver) & binary(proofs) & test(=nested_oracle::nested_accepted_means_translation_accepted))
 | (package(stitchwort-bench) & (binary(baseline) | binary(repeat)))
 )
 """
