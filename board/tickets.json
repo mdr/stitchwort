@@ -1,5 +1,5 @@
 {
-  "next": 6515,
+  "next": 6516,
   "tickets": [
     {
       "id": 47,
@@ -51867,7 +51867,7 @@
     {
       "id": 6506,
       "title": "lint --std --fix: each kept convertible trial starts two library-loading subprocesses (--terms-of, --old-terms), 30-90 s each, and finding which fix to blame halves the batch one full trial at a time (21→10→5→2→1); --fix=method-section over Std ran past 8 min in 12 rounds. Judge a batch in one subprocess pair, and blame without a trial per halving",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6506",
       "labels": [
@@ -51875,10 +51875,12 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Measured by SW-5200 (Sonnet, 11 Dec 2026): refused trial ~6.4 s, kept trial 30 s (90 s for single fixes). The project route was 0.0 s per trial once cached on a synthetic case; the live-project path on a real AoC namespace wasn't profiled.\n\nLane started 09:46 11 Dec on Sonnet (lint --fix ergonomics, Matt 11 Dec). Expected: 40 min.",
+      "body": "Measured by SW-5200 (Sonnet, 11 Dec 2026): refused trial ~6.4 s, kept trial 30 s (90 s for single fixes). The project route was 0.0 s per trial once cached on a synthetic case; the live-project path on a real AoC namespace wasn't profiled.\n\nLane started 09:46 11 Dec on Sonnet (lint --fix ergonomics, Matt 11 Dec). Expected: 40 min.\n\nMerged 11 Dec: --std --fix=method-section --dry-run Std (21 sites) 111 s, was >9.8 min unfinished. One library load per kept trial (old terms carried between rounds), blame through DeclHash.uses, halved groups double back. First kept round still loads three times. Model result: Sonnet, worked, 50 min (est. 40).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "7049e79c9"
+      ]
     },
     {
       "id": 6507,
@@ -52006,6 +52008,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-6510 (11 Dec 2026): L-METHOD-SECTION and L-COMPOSE both fired on comprehension lambdas before.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6515,
+      "title": "lint --std --fix: the --terms-of dump goes through serde_json (48 MB for a few hundred declarations; deep terms hit its 128-level recursion limit, then fall back); have the child write terms to a file the host passes on unparsed, and dump once up front so the first kept round loads once too",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-6506 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
