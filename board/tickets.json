@@ -53453,7 +53453,7 @@
     {
       "id": 6594,
       "title": "Aoc.Common Grid: contains recomputes height and width (List.length over rows / first row) on every call, so grid.step costs O(rows) each time; cache height and width in Grid (fields, or computed once at construction) and keep the lemmas; benefits every grid day",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6594",
       "labels": [
@@ -53461,10 +53461,12 @@
         "impact:medium"
       ],
       "epic": "aoc-common",
-      "body": "From the AoC 2018 session's 2026 Day09 profile (11 Dec 2026): 36% of part 1 in List.lengthOnto from Grid.contains.\n\nSW-6601 finding 3: Grid.contains and Grid.width are O(width) per call, Grid.at O(row + column); ~0.3 s of day 9 part 1's set-up; O4+O5 (rows as arrays) measured as part of 5.3x.\n\nD4051: constant-time grid reads go into the array solver design (SW-6614); can still land first on its own if the design says so.\n\nArray solver stage S0 (docs/proposals/array-solver.md): cached height/width plus Grid.index. Sonnet, 20 min.\n\nLane started 23:18 11 Dec on Sonnet (array solver S0). Expected: 20 min.",
+      "body": "From the AoC 2018 session's 2026 Day09 profile (11 Dec 2026): 36% of part 1 in List.lengthOnto from Grid.contains.\n\nSW-6601 finding 3: Grid.contains and Grid.width are O(width) per call, Grid.at O(row + column); ~0.3 s of day 9 part 1's set-up; O4+O5 (rows as arrays) measured as part of 5.3x.\n\nD4051: constant-time grid reads go into the array solver design (SW-6614); can still land first on its own if the design says so.\n\nArray solver stage S0 (docs/proposals/array-solver.md): cached height/width plus Grid.index. Sonnet, 20 min.\n\nLane started 23:18 11 Dec on Sonnet (array solver S0). Expected: 20 min.\n\nMerged 11 Dec (S0): Grid height/width cached as fields with heightIs/widthIs proofs; Grid.index = boxIndex height width; gridSameRows helper; statements unchanged (checked). Grid.lookup still rebuilds its table per call (separate). Model result: Sonnet, worked, 7 min (est. 20).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "1884caa13"
+      ]
     },
     {
       "id": 6595,
