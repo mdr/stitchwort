@@ -71,9 +71,9 @@ def Board.findUnobstructedNeighbour (board: Board) (position: Position) (directi
 def Board.getCandidateShapes (board: Board) (position: Position): Set Shape := match board.grid.at position with
   | Some (Trace shape) => Set.singleton shape
   | _ =>
-    def shapeFitsHere (shape: Shape): Bool :=
+    def Shape.fitsHere (shape: Shape): Bool :=
       shape.ends.all (direction => (board.findUnobstructedNeighbour position direction).isSome)
-    Shape.all.filter shapeFitsHere
+    Shape.all.filter (.fitsHere)
 
 def makeConnectivityConstraint (from to: Position) (direction: Direction): Constraint Position Shape :=
   def connectionsMatch (mine theirs: Shape): Bool := mine.connects direction == theirs.connects direction.opposite
