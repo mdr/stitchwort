@@ -345,12 +345,12 @@ expression: json
           "type": "Vec Bool n✝"
         }
       ],
-      "target": "p (Succ n✝) (VCons n✝ True xs✝)"
+      "target": "p (Succ n✝) (VCons True xs✝)"
     },
     "labels": [
       {
         "file": 0,
-        "message": "p: (n: Nat) → Vec Bool n → Prop\nn✝: Nat\nxs✝: Vec Bool n✝\n⊢ p (Succ n✝) (VCons n✝ True xs✝)",
+        "message": "p: (n: Nat) → Vec Bool n → Prop\nn✝: Nat\nxs✝: Vec Bool n✝\n⊢ p (Succ n✝) (VCons True xs✝)",
         "range": [
           32,
           20,
@@ -470,12 +470,12 @@ expression: json
           "type": "Vec (Option Bool) n✝"
         }
       ],
-      "target": "p (Succ n✝) (VCons n✝ (Some True) xs✝)"
+      "target": "p (Succ n✝) (VCons (Some True) xs✝)"
     },
     "labels": [
       {
         "file": 0,
-        "message": "p: (n: Nat) → Vec (Option Bool) n → Prop\nn✝: Nat\nxs✝: Vec (Option Bool) n✝\n⊢ p (Succ n✝) (VCons n✝ (Some True) xs✝)",
+        "message": "p: (n: Nat) → Vec (Option Bool) n → Prop\nn✝: Nat\nxs✝: Vec (Option Bool) n✝\n⊢ p (Succ n✝) (VCons (Some True) xs✝)",
         "range": [
           40,
           29,
@@ -517,12 +517,12 @@ expression: json
           "type": "Vec (Option Bool) n✝"
         }
       ],
-      "target": "p (Succ n✝) (VCons n✝ x✝ xs✝)"
+      "target": "p (Succ n✝) (VCons x✝ xs✝)"
     },
     "labels": [
       {
         "file": 0,
-        "message": "p: (n: Nat) → Vec (Option Bool) n → Prop\nn✝: Nat\nx✝: Option Bool\nxs✝: Vec (Option Bool) n✝\n⊢ p (Succ n✝) (VCons n✝ x✝ xs✝)",
+        "message": "p: (n: Nat) → Vec (Option Bool) n → Prop\nn✝: Nat\nx✝: Option Bool\nxs✝: Vec (Option Bool) n✝\n⊢ p (Succ n✝) (VCons x✝ xs✝)",
         "range": [
           41,
           19,
