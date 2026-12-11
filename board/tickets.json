@@ -51404,7 +51404,7 @@
     {
       "id": 6483,
       "title": "Lint: an 'if h: …' whose name isn't needed because every use of h is supplied by the bare condition (arithmetic list items, arguments auto would fill): 'drop the name; auto and arithmetic read the condition'. First version: h unused or used only in arithmetic lists (no auto search). Sweep and fix firings (Matt via AoC 2018 session; Day 8 80deff948)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6483",
       "labels": [
@@ -51412,10 +51412,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "11 Dec 01:39: overnight Sonnet lane, lint + tests; the cross-repo sweep is the orchestrator's after merge (est. 45 min).",
+      "body": "11 Dec 01:39: overnight Sonnet lane, lint + tests; the cross-repo sweep is the orchestrator's after merge (est. 45 min).\n\n02:02: lint L-IF-NAME-UNUSED (if-name-unused) done on lane/SW-6483: hint, class proved-equal (fix by name only); unused h, or h only as items of arithmetic [...] where the bare condition binds a proof (proofs and decreasing always; else only a Decided/Conjunction reading, probed). Day 8 sweep: 1 firing, Proofs/Correct.sw:135 (inside). Not done: auto-fillable argument uses; match-guard ifs.",
       "created": "2026-12-10",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "1d6aa174a"
+      ]
     },
     {
       "id": 6484,
