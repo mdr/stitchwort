@@ -52883,7 +52883,7 @@
     {
       "id": 6561,
       "title": "L-MATCHES fires on aoc 2020 Day14 Spec StartsWithMask (a Prop-valued def by cases: | [SetMask _, .._] => Unit | _ => Void), but matches gives a Bool: skip Prop-valued definitions whose arms are Unit/Void (or check it was firing before SW-6553)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6561",
       "labels": [
@@ -52891,7 +52891,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6553 (11 Dec 2026).\n\nLane started 19:57 11 Dec on Sonnet. Expected: 20 min.",
+      "body": "From SW-6553 (11 Dec 2026).\n\nLane started 19:57 11 Dec on Sonnet. Expected: 20 min.\n\nClosed 11 Dec, not a bug: StartsWithMask (Prop, Spec.sw:37) gets no hint (result_is_prop guard, SW-5356 a9ca40883). The hints SW-6553 saw were on Day14.sw's Bool startsWithMask, isOn, isFloating, all correct; the ticket mixed up the two names. Model result: Sonnet, worked (diagnosis), 10 min (est. 20).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
