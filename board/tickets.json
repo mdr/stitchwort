@@ -52754,15 +52754,15 @@
     {
       "id": 6554,
       "title": "goal_index snapshots: goal_examples_in_the_index (arm-as-written-gaps: VCons n✝ True xs✝ now prints VCons True xs✝, dropping a constructor's implicit-looking first argument) and lemmas_check_as_the_same_goal (230 -> 235 lemmas: comparison-false-and-iff-printed conditionMatchGoal1, ctor-implicit-fields twoMoreGoal1 and three more): decide intended vs regression, re-record or fix",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6554",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). Overmind keeps the .snap.new files in its scratchpad (snapnew/).",
+      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). Overmind keeps the .snap.new files in its scratchpad (snapnew/).\n\nLane started 18:57 11 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
