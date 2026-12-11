@@ -881,6 +881,24 @@ fn a_style_warning_that_became_a_lint_has_its_level_and_its_allow() {
     assert_eq!(found, [("L-PROOF-CHAIN", Severity::Hint)]);
 }
 
+#[test]
+fn an_instance_takes_an_allow() {
+    let text = "import Std (Show, Text)\n\
+        type Size = | MkSize (n: Nat)\n\
+        type Big = | MkBig (n: Nat)\n\
+        def Size.label (s: Size): Text := \"size\"\n\
+        def Big.label (b: Big): Text := \"big\"\n\
+        @[allow \"method-section\"]\n\
+        instance Size.instShow: Show Size := Show.fromText (s => s.label)\n\
+        instance Big.instShow: Show Big := Show.fromText (b => b.label)\n";
+    let session = checked("instances.sw", text);
+    let found: Vec<(&str, u32)> = (lints(&session).iter())
+        .map(|d| (d.code, d.labels[0].span.start))
+        .collect();
+    let big = text.find("(b => b.label)").expect("the second lambda") as u32 + 1;
+    assert_eq!(found, [("L-METHOD-SECTION", big)]);
+}
+
 fn project(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../examples/projects/{name}"))
 }
