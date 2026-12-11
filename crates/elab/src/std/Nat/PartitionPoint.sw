@@ -10,7 +10,6 @@
 --| throughout. Each step halves the range, so `p` is tried about log2
 --| (high - low) times.
 @[tailrec]
-@[allow "if-name-unused"] -- the named `if` keeps the condition a proposition without a `%plain` form (SW-6501)
 def Nat.partitionPoint (low high: Nat) (p: Nat → Bool): Nat
     decreasing high - low
 :=
