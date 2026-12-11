@@ -53503,15 +53503,15 @@
     {
       "id": 6597,
       "title": "Docs: run (and build, --profile) take any function by full name whose type is () → {IO, Fail, Files, Partial} () or less, not only main: say so in run --help and guide ch. 1/11, with the per-part entry point pattern (def runPart1 (): {IO, Fail} () that parses and calls solvePart1) for profiling one part",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6597",
       "labels": [
         "kind:docs",
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From the AoC 2018 session 11 Dec 2026: it wrote a throwaway namespace with its own main to profile one part; run already accepts e.g. Day09.runPart1 (E-RUN-TYPE names the allowed types).",
+      "body": "From the AoC 2018 session 11 Dec 2026: it wrote a throwaway namespace with its own main to profile one part; run already accepts e.g. Day09.runPart1 (E-RUN-TYPE names the allowed types).\n\nLane started 22:54 11 Dec on Sonnet. Expected: 15 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
