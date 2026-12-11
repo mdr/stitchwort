@@ -51776,15 +51776,15 @@
     {
       "id": 6503,
       "title": "L-ARITHMETIC-REDUNDANT's fix writes text that doesn't parse for some lists (≈36 skipped in std/tools/fmt after SW-6502, 11 in Float/Theory.sw): e.g. Bag/Size.sw:11 'arithmetic [ih, positive x (Inl byComputing), …]' and Float/Theory.sw:896 with a nested '(arithmetic)' item. Fix the item-span edit, add both as fix tests, then apply the remaining firings",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6503",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "11 Dec 05:27: overnight Sonnet lane (est. 30 min).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
