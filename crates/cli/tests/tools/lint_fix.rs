@@ -1054,3 +1054,103 @@ fn two_fixes_at_one_line_are_reported_at_their_columns() {
     }
     assert!(stdout.contains("2 fixes, 0 refused"), "{stdout}");
 }
+
+fn fix_unused_imports(name: &str, source: &str) -> (PathBuf, String) {
+    let dir = scratch(name);
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::write(dir.join("src/main.sw"), source).unwrap();
+    let out = stitchwort(&dir, &["lint", "--fix=unused-import"]);
+    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(
+        out.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    (dir, stdout)
+}
+
+/// SW-6538: a fix that changes the imports leaves them as the formatter
+/// writes them. Seventeen names are too many for a line, so this list is
+/// formatted one name to a line; with most gone it fits one.
+#[test]
+fn a_name_taken_from_a_multi_line_import_leaves_the_formatters_form() {
+    let source = "\
+namespace Fixes.Main
+
+import Std (
+  Add,
+  Bool,
+  CommutativeRing,
+  DecEq,
+  Eq,
+  Field,
+  List,
+  Map,
+  Mul,
+  Neg,
+  Option,
+  Result,
+  Set,
+  Sub,
+  VectorSpace,
+  Void
+)
+
+def f (xs: List Nat): Nat := xs.length
+";
+    let (dir, stdout) = fix_unused_imports("import-multi-line", source);
+    let fixed = read(&dir, "src/main.sw");
+    assert!(
+        fixed.contains("\nimport Std (List)\n\ndef f"),
+        "{stdout}{fixed}"
+    );
+    assert!(!stdout.contains("not formatted"), "{stdout}");
+    let out = stitchwort(&dir, &["fmt", "--check", "src/main.sw"]);
+    assert!(out.status.success(), "{fixed}");
+}
+
+/// SW-6538: taking out a whole `import` leaves neither a blank line pair
+/// nor a blank line before the first declaration's second one.
+#[test]
+fn a_removed_import_line_leaves_no_blank_lines() {
+    let source = "\
+namespace Fixes.Main
+
+import Std (List)
+import Std (Map)
+
+def f (xs: List Nat): Nat := xs.length
+";
+    let (dir, stdout) = fix_unused_imports("import-removed", source);
+    assert_eq!(
+        read(&dir, "src/main.sw"),
+        "namespace Fixes.Main\n\nimport Std (List)\n\ndef f (xs: List Nat): Nat := xs.length\n",
+        "{stdout}"
+    );
+    let out = stitchwort(&dir, &["fmt", "--check", "src/main.sw"]);
+    assert!(out.status.success());
+}
+
+/// SW-6538: imports that were not formatted before the fix are left as
+/// the fix wrote them (the diff is the fix's alone), and the run says so.
+#[test]
+fn imports_unformatted_before_the_fix_are_left_as_it_wrote_them() {
+    let source = "\
+namespace Fixes.Main
+
+import   Std (List,   Map)
+import Std (Set)
+
+def f (xs: List Nat): Nat := xs.length
+";
+    let (dir, stdout) = fix_unused_imports("import-unformatted", source);
+    assert_eq!(
+        read(&dir, "src/main.sw"),
+        "namespace Fixes.Main\n\nimport   Std (List)\n\ndef f (xs: List Nat): Nat := xs.length\n",
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("not formatted: src/main.sw: its imports weren't formatted before the fix"),
+        "{stdout}"
+    );
+}
