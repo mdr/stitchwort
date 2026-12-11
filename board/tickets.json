@@ -53936,15 +53936,15 @@
     {
       "id": 6623,
       "title": "Two new CLI tests fail on Overmind (Linux, musl target): build::a_copied_binary_finds_the_runtime_library_in_its_build_tree (SW-6596): the build-tree fallback looks only in target/release and target/debug, but Overmind's library is under target/x86_64-unknown-linux-musl/…: also search target/<triple>/<profile> and deps/ (or record the target dir the binary was built into); and run::profile_samples_native_code_by_definition (SW-6595): samply refuses when /proc/sys/kernel/perf_event_paranoid > 1: skip the test there (and check run --profile falls back to the machine with its warning, as designed)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6623",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From Overmind's rolling check of b26dfac11 (11 Dec 2026).",
+      "body": "From Overmind's rolling check of b26dfac11 (11 Dec 2026).\n\nLane started 23:56 11 Dec on Sonnet. Expected: 20 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
