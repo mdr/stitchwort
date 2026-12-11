@@ -89,6 +89,11 @@ def Map.values (m: Map k v [ord := o]): List v := m.toList.map Pair.snd
 def Map.foldLeft (m: Map k v [ord := o]) (initial: b) (f: b → k → v → b): b :=
   Quot.lift (Map.Raw.foldLeft f initial) (a b same => Map.Raw.foldLeftRespects f initial a b same) m.raw
 
+--| The sum of `f key value` over the entries, in key order: 0 for the empty
+--| map, without converting the map to a list first. `Map.example.sumBy
+--| (key text => key * text.length)` is `6` for the map `{1: "a", 2: "b", 3: "c"}`.
+def Map.sumBy (m: Map k v [ord := o]) (f: k → v → Nat): Nat := Map.foldLeft m 0 (acc key value => acc + f key value)
+
 -- Changing
 
 --| `value` at `key`; if `key` has a value already, `f value old` (so
@@ -1115,6 +1120,18 @@ theorem Map.foldLeftToList ∀ (f: b → k → v → b) (z: b) (m: Map k v [ord 
     [p := m' => Map.foldLeft m' z f = Map.Spec.foldLeft f z (Map.toList m')]
     (r => Map.Raw.foldLeftToList f z r)
     m
+
+theorem Map.Spec.foldLeftSumBy ∀ (f: k → v → Nat) (entries: List (k, v)) (initial: Nat):
+    Map.Spec.foldLeft (acc key value => acc + f key value) initial entries
+      = List.foldLeft entries initial (acc entry => acc + f entry.fst entry.snd) :=
+  match entries with
+    | [] => byComputing
+    | [(key, value), ..rest] => Map.Spec.foldLeftSumBy f rest (initial + f key value)
+
+--| Summing over a map sums over its list of entries.
+theorem Map.sumByToList ∀ (m: Map k v [ord := o]) (f: k → v → Nat):
+    Map.sumBy m f = List.sumBy (Map.toList m) (entry => f entry.fst entry.snd) :=
+  rewrite Map.foldLeftToList (acc key value => acc + f key value) 0 m then Map.Spec.foldLeftSumBy f (Map.toList m) 0
 
 theorem Map.sizeToList ∀ (m: Map k v [ord := o]): Map.size m = List.length (Map.toList m) :=
   Map.indRaw [p := m' => Map.size m' = List.length (Map.toList m')] (r => Map.Raw.sizeToList r) m
@@ -2274,6 +2291,10 @@ test "map: keys and values" := Map.keys Map.example == [1, 2, 3] ∧ Map.values 
 test "map: fromList, later wins" := Map.toList (Map.fromList [(1, 1), (1, 2)]) == [(1, 2)]
 test "map: List.toMap" := [(3, "c"), (1, "a"), (2, "b"), (1, "z")].toMap == Map.fromList [(1, "z"), (2, "b"), (3, "c")]
 test "map: foldLeft" := Map.foldLeft Map.example 0 (acc key t => acc + key) == 6
+test "map: sumBy" :=
+  Map.sumBy Map.example (key text => key * text.length) == 6
+    ∧ Map.sumBy (Map.empty: Map Nat Nat) (key value => key + value) == 0
+    ∧ Map.sumBy (Map.fromList [(1, 10), (2, 20), (1, 5)]) (key value => key + value) == 28
 test "map: map" := Map.values (Map.map Map.example Text.length) == [1, 1, 1]
 test "map: get after map" :=
   Map.get (Map.map Map.example Text.length) 2 == Some 1 ∧ Map.get (Map.map Map.example Text.length) 4 == None
