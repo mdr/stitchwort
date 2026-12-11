@@ -7415,9 +7415,17 @@ fn has_case_inside(term: &Term) -> bool {
 }
 
 /// [`walk_tree`], then on through a leaf that is a call opening by tree
-/// (delta unfolding of a definition without recursion), to the first stuck
-/// `case` or a leaf that is not such a call.
-fn walk_open(g: &Ev, tree: Rc<Term>, env: Vec<Value>, held: bool) -> Result<(TreeEnd, bool)> {
+/// (delta unfolding of a definition without recursion, unless `open` is
+/// false), to the first stuck `case` or a leaf that is not such a call. A
+/// leaf with a `case` inside it (a `match` helper inlined in an argument or
+/// under a lambda) can't be evaluated, and is returned as it is.
+fn walk_open(
+    g: &Ev,
+    tree: Rc<Term>,
+    env: Vec<Value>,
+    held: bool,
+    open: bool,
+) -> Result<(TreeEnd, bool)> {
     let mut held = held;
     let mut end = walk_tree(g, tree, env, held)?;
     loop {
@@ -7482,8 +7490,8 @@ fn walk_open(g: &Ev, tree: Rc<Term>, env: Vec<Value>, held: bool) -> Result<(Tre
             end = walk_tree(g, tree, inner, held)?;
             continue;
         }
-        if has_case_inside(term) {
-            return Ok((TreeEnd::Other, held));
+        if !open || has_case_inside(term) {
+            return Ok((end, held));
         }
         let value = force(g, eval(g, env, term)?)?;
         if !opens_by_tree(g, &value) {
@@ -7493,6 +7501,80 @@ fn walk_open(g: &Ev, tree: Rc<Term>, env: Vec<Value>, held: bool) -> Result<(Tre
         held = h;
         end = walk_tree(g, tree, args, held)?;
     }
+}
+
+/// Whether `end` is a leaf with a `case` inside it, which [`walk_open`]
+/// returns unevaluated.
+fn case_inside(end: &TreeEnd) -> bool {
+    matches!(end, TreeEnd::Leaf(term, _) if has_case_inside(term))
+}
+
+/// A pair of terms, each in its own environment, to compare at a level.
+type Pending = (usize, Rc<Term>, Vec<Value>, Rc<Term>, Vec<Value>);
+
+/// Whether leaves `t1` in `e1` and `t2` in `e2`, at least one with a `case`
+/// inside that evaluation can't run, can be equal by congruence: two
+/// lambdas passed alike, whose bodies are compared under one fresh
+/// variable, or two applications of equal heads (each without a `case`
+/// inside) to as many arguments passed alike, compared pair by pair. The
+/// pairs go on `pending`, and the leaves are equal if every pair is. Any
+/// other shape is `false`. These are conversion's own rules for lambdas
+/// and applications: a `case` in a function's argument (`go (match …)`,
+/// the branches of an `if` on a call) is compared where it stands, and
+/// never moved, run or dropped.
+fn congruent(
+    g: &Ev,
+    level: usize,
+    t1: &Term,
+    e1: Vec<Value>,
+    t2: &Term,
+    e2: Vec<Value>,
+    pending: &mut Vec<Pending>,
+) -> Result<bool> {
+    g.machine.budget.step()?;
+    match (strip_ann(t1), strip_ann(t2)) {
+        (Term::Lam(_, i1, b1, _), Term::Lam(_, i2, b2, _)) => {
+            if i1 != i2 {
+                return Ok(false);
+            }
+            let next = fresh_past(g, level, 1)?;
+            let var = Value::var_marked(level, ProofMark::Unknown);
+            let (mut e1, mut e2) = (e1, e2);
+            e1.push(var.clone());
+            e2.push(var);
+            pending.push((next, b1.clone(), e1, b2.clone(), e2));
+            Ok(true)
+        }
+        (x @ Term::App(..), y @ Term::App(..)) => {
+            let (h1, a1) = rc_spine(x);
+            let (h2, a2) = rc_spine(y);
+            if a1.len() != a2.len()
+                || a1.iter().zip(&a2).any(|((_, i), (_, j))| i != j)
+                || has_case_inside(h1)
+                || has_case_inside(h2)
+                || !conv(g, level, &eval(g, &e1, h1)?, &eval(g, &e2, h2)?)?
+            {
+                return Ok(false);
+            }
+            for ((x, _), (y, _)) in a1.into_iter().zip(a2) {
+                pending.push((level, x.clone(), e1.clone(), y.clone(), e2.clone()));
+            }
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
+}
+
+/// [`Term::spine_icit`], each argument behind its own `Rc`.
+fn rc_spine(term: &Term) -> (&Term, Vec<(&Rc<Term>, Icit)>) {
+    let mut args = Vec::new();
+    let mut head = term.strip_loc();
+    while let Term::App(f, a, icit) = head {
+        args.push((a, *icit));
+        head = f.strip_loc();
+    }
+    args.reverse();
+    (head, args)
 }
 
 /// The value of `Done value`.
@@ -7592,8 +7674,11 @@ fn strip_done(g: &Ev, term: &Rc<Term>, args: usize) -> Option<Rc<Term>> {
 /// outside a definition): the case trees are walked side by side as
 /// [`same_stuck_trees`] walks two definitions', a leaf that is a call of a
 /// non-recursive definition opened to its own tree so that `match` against
-/// `Option.map` can be compared. Used by the lint trial only, which asks
-/// whether a rewrite kept a declaration's meaning.
+/// `Option.map` can be compared, and a leaf with a `case` inside (in an
+/// argument, or under a lambda such as an `if`'s branch) compared with the
+/// other side's by congruence ([`congruent`]). Used by the lint trial only,
+/// which asks whether a rewrite kept a declaration's meaning; never by the
+/// kernel.
 pub fn conv_open_bodies(g: &Ev, k: usize, a: &Rc<Term>, b: &Rc<Term>) -> Result<bool> {
     let _restore = RestoreReached(g.machine, g.machine.reached.get());
     let level = fresh_past(g, 0, k)?;
@@ -7612,10 +7697,26 @@ pub fn conv_open_bodies(g: &Ev, k: usize, a: &Rc<Term>, b: &Rc<Term>) -> Result<
     };
     let mut pending = vec![(level, a, env.clone(), b, env)];
     while let Some((level, t1, e1, t2, e2)) = pending.pop() {
-        match (
-            walk_open(g, t1, e1, false)?.0,
-            walk_open(g, t2, e2, false)?.0,
-        ) {
+        let mut ends = (
+            walk_open(g, t1.clone(), e1.clone(), false, true)?.0,
+            walk_open(g, t2.clone(), e2.clone(), false, true)?.0,
+        );
+        // A leaf with a `case` inside is compared with the other side's
+        // leaf part by part, so that side's call isn't opened past it.
+        if case_inside(&ends.0) || case_inside(&ends.1) {
+            ends = (
+                walk_open(g, t1, e1, false, false)?.0,
+                walk_open(g, t2, e2, false, false)?.0,
+            );
+        }
+        match ends {
+            (TreeEnd::Leaf(t1, e1), TreeEnd::Leaf(t2, e2))
+                if has_case_inside(&t1) || has_case_inside(&t2) =>
+            {
+                if !congruent(g, level, &t1, e1, &t2, e2, &mut pending)? {
+                    return Ok(false);
+                }
+            }
             (TreeEnd::Leaf(t1, e1), TreeEnd::Leaf(t2, e2)) => {
                 if !same(level, &eval(g, &e1, &t1)?, &eval(g, &e2, &t2)?)? {
                     return Ok(false);
