@@ -51,7 +51,7 @@ def Command.ahead: Command → Nat
 --| How far a command takes it down (part 1's depth, part 2's aim); `up` is
 --| negative.
 def Command.down: Command → Int
-  | Forward units => 0
+  | Forward _ => 0
   | Down units => units.toInt
   | Up units => -units.toInt
 

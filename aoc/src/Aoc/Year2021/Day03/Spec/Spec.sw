@@ -63,7 +63,7 @@ def keep (numbers: List Bits) (position: Nat) (bit: Bool): List Bits := numbers.
 --| criterion picks at this position, and go on to the next bit to the right.
 def findRating (criterion: List Bits → Nat → Bool): List Bits → (positions: List Nat) → Option Bits
   | [number], _ => Some number
-  | numbers, [] => None
+  | _, [] => None
   | numbers, [position, ..later] => findRating criterion (keep numbers position (criterion numbers position)) later
 
 --| The oxygen generator rating keeps the most common bits, the CO2 scrubber
