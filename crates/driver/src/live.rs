@@ -595,6 +595,9 @@ struct Step {
     defs: std::ops::Range<usize>,
 }
 
+/// What each definition mentions, by full name.
+pub type DeclarationUses = BTreeMap<String, Vec<String>>;
+
 /// A project kept checked in memory.
 pub struct LiveProject {
     pub session: Session,
@@ -708,6 +711,10 @@ pub struct LiveProject {
     /// edited ones and what uses them), while it checks them: a fill ahead
     /// counts them, not only the users of the step it follows.
     expect_fresh: BTreeSet<String>,
+    /// What each definition mentions, by full name
+    /// ([`LiveProject::declaration_uses`]), made when first asked for and
+    /// forgotten by the next step.
+    uses_cache: std::cell::RefCell<Option<Rc<DeclarationUses>>>,
 }
 
 /// Fills the check cache for checking the namespaces named, and what they
@@ -990,6 +997,7 @@ impl LiveProject {
             fills: Vec::new(),
             caller_clears_cancel: false,
             expect_fresh: BTreeSet::new(),
+            uses_cache: std::cell::RefCell::new(None),
         }
     }
 
@@ -1361,6 +1369,7 @@ impl LiveProject {
     /// by the next.
     pub fn step(&mut self) -> Result<Progress, Cancelled> {
         let began = Instant::now();
+        *self.uses_cache.borrow_mut() = None;
         let before = self.session.elab.check_cache_stats();
         stitchwort_syntax::stack::probe::take();
         let result = self.step_inner();

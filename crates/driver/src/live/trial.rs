@@ -21,6 +21,7 @@
 //! no "anyway".
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use stitchwort_core::erase::proof_positions;
 use stitchwort_core::hash::{
@@ -597,6 +598,27 @@ impl LiveProject {
             }
         }
         out
+    }
+
+    /// What each definition of the project mentions in its type and body,
+    /// by full name (without hashing anything, unlike
+    /// [`Self::declaration_hashes`]). Kept until the next step.
+    pub fn declaration_uses(&self) -> Rc<super::DeclarationUses> {
+        if let Some(uses) = &*self.uses_cache.borrow() {
+            return uses.clone();
+        }
+        let g = &self.session.elab.ev();
+        let uses: BTreeMap<String, Vec<String>> = (0..g.env.defs().len())
+            .map(|i| {
+                (
+                    g.env.defs()[i].path().to_string(),
+                    crate::declhash::def_uses(g, i),
+                )
+            })
+            .collect();
+        let uses = Rc::new(uses);
+        *self.uses_cache.borrow_mut() = Some(uses.clone());
+        uses
     }
 
     /// The lints the project's files have now, at the levels its

@@ -1533,3 +1533,44 @@ fn renaming_every_variable_of_an_arm_to_underscore_is_accepted() {
         );
     })
 }
+
+/// SW-6542: a refused batch is blamed through what the failing declaration
+/// uses, as the library's is, not by halving the batch: here the theorem
+/// `doubleIsFour` fails, only `limit`'s fix is upstream of it, so it is
+/// refused in the first round and the other fix goes in the second.
+#[test]
+fn a_fix_found_through_what_a_failing_theorem_uses_is_refused_without_halving() {
+    run(|| {
+        let source = format!("{NUMBERS}\ndef spare: Nat := 3 + 4\n");
+        let mut live = project(&[("src/numbers.sw", &source)], CONFIG);
+        let one = rewrite(
+            "test-convertible",
+            FixClass::Convertible,
+            "src/numbers.sw",
+            "1 + 1",
+            "3",
+        );
+        let two = rewrite(
+            "test-convertible",
+            FixClass::Convertible,
+            "src/numbers.sw",
+            "3 + 4",
+            "7",
+        );
+        let find = move |live: &LiveProject| {
+            let mut found = one(live);
+            found.extend(two(live));
+            found
+        };
+        let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        let refused: Vec<_> = (report.refused.iter())
+            .map(|f| (f.lint, f.declaration.as_deref()))
+            .collect();
+        assert_eq!(refused, [("test-convertible", Some("limit"))]);
+        assert_eq!(applied(&report), [("test-convertible", Some("spare"))]);
+        assert_eq!(report.rounds, 2, "{report:?}");
+        let text = live.text("src/numbers.sw").unwrap();
+        assert!(text.contains("def limit: Nat := 1 + 1") && text.contains("def spare: Nat := 7"));
+    })
+}

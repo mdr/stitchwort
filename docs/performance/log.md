@@ -46,6 +46,47 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 11 Dec 2026
 
+### SW-6542: a project's `lint --fix` blames a refused fix through what the failing declaration uses; no gain on the measured case, where every fix is upstream
+
+- **Problem.** `lint --fix` on tools/fmt's `Fmt` took about 35 min (SW-6525):
+  a batch the trial refuses is retried in halves, and each trial re-checks
+  the dependent namespaces, `ElementsProofs.anyHug` among them.
+- **Measured** (release, `STITCHWORT_JOBS=2`, load 20 to 60, a copy of
+  tools/fmt with its cache, `Fmt/Rules.sw` put back to its text before
+  SW-6525's sweep, `lint --fix --dry-run src/Fmt/Rules.sw`): 6 rounds, about
+  12 min. Same-term round 6 s; then the convertible fixes (three, all of
+  `match`-to-`matches`/`match some` kind): 3 fixes refused 245 s, 1 kept
+  75 s, 2 refused 203 s, 1 refused 219 s, 1 kept 11 s. The refusal is 32
+  problems in 27 declarations of dependent namespaces (`bodyAfter`,
+  `OutputStatements.*`, `TouchProofs.brokenSteps`, ...); the refused trials
+  are 3 times a kept one's cost because `anyHug` fails with
+  E-CASES-BUDGET and is then re-checked with unfolding, to over 500 million
+  steps ("still checking `Fmt.ElementsProofs.anyHug`" notes). So the
+  retries are the cost (three refusals, 667 of 760 s), not one slow check.
+  A trial elaborates every namespace that uses an edited one in full
+  (`trial`'s `affected`), not only the declarations that use what was
+  edited.
+- **Change.** SW-6506's blame through uses (a library error at a declaration
+  is blamed on the one fix among those it reaches) was only for the
+  library: the project's host knew no uses. Now `LiveProject` gives
+  `declaration_uses` (what each definition mentions, no hashing, kept until
+  the next step), the host qualifies names with their namespace, and a
+  refused project trial's diagnostics (any code) start the walk. A batch
+  where exactly one fix is upstream of the failing declarations is blamed
+  at once, without halving; the run also says how many of the fixes are.
+- **Result (measured).** The same run: 3 of 3 fixes are upstream of the
+  failing declarations (distances 1, 1 and 5 from them; used directly by 2,
+  5 and 0 of the 27), so nothing is blamed and the halving is unchanged
+  (round 2: 234 s and 274 s refused in the two runs). A test where one of two
+  fixes is upstream of a failing theorem takes 2 rounds, not 3
+  (`a_fix_found_through_what_a_failing_theorem_uses_is_refused_without_halving`).
+- **Not done.** Narrowing by distance (blaming the nearest fix) would not
+  have told these apart, and can refuse an innocent fix. What would cut the
+  cost is cheaper refusals: a refused trial need not re-check a declaration
+  that already failed with unfolding (about 60% of its time here), or
+  reuse the failing declarations of an earlier refused round to try the
+  fix that is not upstream of them first.
+
 ### SW-6530: the check cache keeps the two newest other builds, not a day of them; tools/fmt's folder 2.0 GB to 0.6 GB
 
 **Problem.** Main's `tools/fmt/.stitchwort/cache/check` held 118,867 files,
