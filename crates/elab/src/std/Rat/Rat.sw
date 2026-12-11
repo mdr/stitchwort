@@ -261,7 +261,7 @@ theorem Rat.toIntCheckedOfEq ∀ (x: Rat) (n: Int) (same: x = Rat.ofInt n): x.to
 --| How many times `p` goes into `n` (at most `fuel` times), and what is left: for `p = 2`,
 --| `Rat.stripFactor 9 2 12 0` is `(2, 3)`. `fuel` keeps it structurally recursive; `n` is enough.
 def Rat.stripFactor: (fuel: Nat) → (p: Nat) → (n: Nat) → (count: Nat) → Pair Nat Nat
-  | Zero, p, n, count => MkPair count n
+  | Zero, _, n, count => MkPair count n
   | Succ fuel, p, n, count => if n % p == 0 then Rat.stripFactor fuel p (n / p) (Succ count) else MkPair count n
 
 --| The digits after the point in the decimal form of a rational with denominator `d`, if that form
