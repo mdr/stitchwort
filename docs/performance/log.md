@@ -46,6 +46,34 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 11 Dec 2026
 
+### SW-6557: the effects memo stops recording a block's whole tail at every `let`; a quarter less memory, a third less time on 2,000 lines, the square remains
+
+- **Problem.** `nesting::long_blocks` (a `def` of `let v{i} := {i}` lines
+  just past the nesting limit) held 5.8 GB in the all-tier run. Release
+  binary, `check --no-cache` of the same shape at n lines (`/usr/bin/time
+  -l`, measured, on a loaded machine): 500 lines 250 MB, 1,000 457 MB,
+  2,000 1,226 MB (2.5 s); 12,500 reached 4.9 GB after 4 minutes, stopped.
+  Above a base of about 200 MB the growth is the square of n.
+- **Cause.** Two squares. (1) The effects pre-pass's memo
+  (`performs_memo`) walks the rest of the block at every `let`, in a context
+  with one more name each time, so each walk records a fresh key for every
+  later line, and all stay while the nested scopes are open. (2) Each
+  queued check (a number literal waiting for its default) keeps a copy of
+  the whole context (`Ctx::save_sharing`: `env`, `types`, `names`, `scope`
+  with its strings, `lets`, ... each as long as the nesting), and sharing
+  only joins checks queued in the same context, so each `let` keeps its
+  own. `let v := ()` still costs 548 MB at 2,000 (the `let` with the
+  annotation 596 MB), against 1,000 MB for number literals.
+- **Change.** The effects walk stops recording once it has gone into a
+  `let`'s body: only the `let` itself is recorded, as the body is asked
+  about again under a different key a line later (so none of the entries was
+  looked up). The answers are unchanged: the memo is only a cache.
+- **Result (measured, same machine state).** 2,000 lines: 1,226 MB to
+  1,001 MB, 2.5 s to 1.5 s real (1.95 to 1.41 s user); 1,000 lines 457 to
+  391 MB; 500 lines 250 to 242 MB. The square in (2) remains: it needs the
+  context's vectors to share their common prefix (a persistent vector), a
+  change to every `Ctx` field.
+
 ### SW-6542: a project's `lint --fix` blames a refused fix through what the failing declaration uses; no gain on the measured case, where every fix is upstream
 
 - **Problem.** `lint --fix` on tools/fmt's `Fmt` took about 35 min (SW-6525):
