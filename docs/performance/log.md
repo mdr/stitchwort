@@ -44,6 +44,35 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 11 Dec 2026
+
+### SW-6504: Float's import cost came from SW-6444, not SW-6502
+
+- **Status:** measured; the std change was not kept (Sonnet lane). Float's `import_cost` count went 21.3M ->
+  25.1M and was blamed on SW-6502 (333 `arithmetic [..]` items dropped,
+  facts read from scope).
+- **Measured, not scope facts.** `check --no-cache` of the Float program
+  with `STITCHWORT_TIMINGS=decls` over std with SW-6502's 60 files put back:
+  26.19M steps both ways, and the `import_cost` test gives 25118969 against
+  25118324 now. A per-declaration comparison of `Float/Theory.sw` before and
+  after moved no declaration by more than 190k (ofNatFinite -188k, the rest
+  under 20k). So reading scope costs the same as reading a listed fact.
+- **Bisect** (the test at each commit, 8-10 Dec): 21.29M at 5498cb67a and
+  5a374e9fc, 21.25M at 0dda0bd95, 21.25M at 7cc06564d, 24.90M at 408ea1147
+  (SW-6444, L-FOLD in std). Of that commit only `Omega.toInts`,
+  `Omega.scaleC` and `Omega.divC` (hand recursion -> `xs.map`) mattered:
+  putting those three back gives 21471510, -3.65M, because every proof
+  in `Omega.sw` computing through them paid more as a `List.map`.
+- **Not kept:** the lane put the three back as hand recursion, but
+  `xs.map` reads better, and the rule is readability over check speed:
+  make the checker compute through `List.map` as cheaply instead (SW-6505).
+  The Float bound stays at 25.1M with its comment naming SW-6444.
+- **Lesson:** an L-FOLD rewrite of a definition that proofs compute through
+  can cost steps in every importer; `import_cost` caught it, but its
+  failure was recorded as a bound raise on 10 Dec rather than traced.
+
+---
+
 ## 9 Dec 2026
 
 ### SW-6381: rewrite's discarded search errors are only tested; the kernel slowdown didn't reproduce
@@ -256,7 +285,7 @@ in [../proposals/README.md](../proposals/README.md).
 
 ### SW-6343: `removeNewlyCounted` back to its plain proof; SW-6311's split definitions removed
 
-- **Status:** kept (Sonnet lane). Proof-side only: statements and
+- **Status:** measured; the std change was not kept (Sonnet lane). Proof-side only: statements and
   `removeNewly` unchanged.
 - **Change.** With SW-6342's std read-back fix and SW-6314's `match` fix, the
   split is no longer needed. `removeNewlyCounted` is the pre-SW-6311 proof
@@ -455,7 +484,7 @@ in [../proposals/README.md](../proposals/README.md).
 
 ### SW-6263: importing `Map` stops loading four std files it never used: 63.3M -> 59.2M steps (-6.6%)
 
-- **Status:** kept (Sonnet lane). Statements and hashes unchanged
+- **Status:** measured; the std change was not kept (Sonnet lane). Statements and hashes unchanged
   (`hash_stability::prelude` passes); declarations only moved between files.
 - **Profile** (`check --no-cache --timings` of the import-cost Map program,
   library files listed): `NonEmptyList/Lemmas.sw` (176 decls, ~130 ms)
@@ -480,7 +509,7 @@ in [../proposals/README.md](../proposals/README.md).
 
 ### SW-6300: importing `Float` stops loading `Text/Text.sw`'s List proofs: 36.7M -> 21.3M steps (-42%)
 
-- **Status:** kept (Sonnet lane). Statements and hashes unchanged
+- **Status:** measured; the std change was not kept (Sonnet lane). Statements and hashes unchanged
   (`hash_stability::prelude`); one definition and its two theorems moved.
 - **When and why it rose.** Float was recorded at 21.2M on 8 Dec
   (SW-6235, a decimal literal loads `Std.Rat`). `Rat.toText` then began
@@ -546,7 +575,7 @@ in [../proposals/README.md](../proposals/README.md).
 
 ### SW-6201: `Set.any` and `Set.all` stop at the first answer, and `Map.Raw.fromSorted` counts its entries once: a probe with 600 early-answer walks over 200,000 keys 54.6G -> 5.5G instructions, 800,000 entries built by `Map.fromList` 3,893M -> 3,850M
 
-- **Status:** kept (Sonnet lane). Results and statements unchanged; the
+- **Status:** measured; the std change was not kept (Sonnet lane). Results and statements unchanged; the
   hashes of the changed definitions and what refers to them moved.
 - **Profile** (from the AoC 2018 session's day 6 profile of the constraint
   solver, a Fable review): `Map.Spec.countOnto` had 12.4M calls, about

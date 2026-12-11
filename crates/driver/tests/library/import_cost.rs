@@ -65,8 +65,8 @@ const BOUNDS: &[(&str, &str, u64)] = &[
         "import Std (Map, Nat)\ndef m : Map Nat Nat := Map.insert Map.empty 1 2\n",
         59190694,
     ),
-    // 25.1M after SW-6502 dropped 333 redundant `arithmetic [..]` items from Float/Theory.sw
-    // (+18%: arithmetic finds the facts in scope at more cost than when listed; SW-6504 makes it cheaper).
+    // 25.1M since SW-6444 (10 Dec) made Omega.toInts, scaleC and divC `xs.map`: the Omega proofs
+    // every Float import loads compute through them at 3.6M more steps (SW-6504); SW-6505 makes that cheaper.
     (
         "Float",
         "import Std (Float)\ndef x : Float := Float.ofNat 3 * 0.5 + Float.ofInt (-2)\n",
