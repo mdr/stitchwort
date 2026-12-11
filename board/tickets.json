@@ -52353,15 +52353,15 @@
     {
       "id": 6532,
       "title": "Std: five theorem statements use Bool True as a proposition (Doc/Joins printedJoins, Doc/Told printToldExample, Parse/Gives givesNote/givesMark, Parse/ReadsOperators readsOperatorsFromLeft), allowed under L-BOOL-FALSE-PROP; write Unit and prove callers with Trivial, including tools/fmt's uses of Parse.Gives",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6532",
       "labels": [
         "kind:cleanup",
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-3259 (11 Dec 2026).",
+      "body": "From SW-3259 (11 Dec 2026).\n\nLane started 17:08 11 Dec on Sonnet. Expected: 35 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
