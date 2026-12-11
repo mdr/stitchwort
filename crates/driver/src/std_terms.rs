@@ -18,22 +18,37 @@ use crate::driver::Session;
 use crate::live::term_diff::{self, DataTerms, DeclTerms, NewIds};
 
 /// The terms of the declarations `names` (full names) in the library
-/// `session` has loaded, as JSON for [`judge`]. A name it doesn't have is
-/// left out.
+/// `session` has loaded, and of those under them (`Std.List.f.%match1` is
+/// under `Std.List.f`: a declaration's hash covers the helpers it
+/// generates), as JSON for [`judge`]. A name it doesn't have is left out.
 pub fn dump(session: &Session, names: &[String]) -> Value {
     let g = &session.elab.ev();
     let lifted = session.elab.lifted_helpers();
     let ids = NewIds::of(g, lifted.clone());
+    let wanted: std::collections::BTreeSet<&str> = names.iter().map(String::as_str).collect();
+    let is_wanted = |name: &str| {
+        wanted.contains(name)
+            || name
+                .match_indices('.')
+                .any(|(at, _)| wanted.contains(&name[..at]))
+    };
     let mut out = serde_json::Map::new();
-    for name in names {
-        if let Some(i) = ids.def(name) {
+    for (i, def) in g.env.defs().iter().enumerate() {
+        let name = def.path().to_string();
+        let name = name.as_str();
+        if is_wanted(name) && ids.def(name) == Some(i) {
             out.insert(
-                name.clone(),
+                name.to_string(),
                 json!({"def": DeclTerms::of(g, &lifted, i).wire()}),
             );
-        } else if let Some(i) = ids.data(name) {
+        }
+    }
+    for (i, data) in g.env.datas().iter().enumerate() {
+        let name = data.path().to_string();
+        let name = name.as_str();
+        if is_wanted(name) && ids.data(name) == Some(i) {
             out.insert(
-                name.clone(),
+                name.to_string(),
                 json!({"data": DataTerms::of(g, stitchwort_core::DataId(i)).wire()}),
             );
         }

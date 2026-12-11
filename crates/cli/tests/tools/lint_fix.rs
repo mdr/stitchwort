@@ -555,6 +555,43 @@ fn lint_std_fix_skips_a_refused_site_and_writes_the_rest() {
     );
 }
 
+/// SW-6506: a library that stops loading at a declaration (`Float.decEq`)
+/// that mentions the one fixed declaration (`Float.decEqFrom`) blames that
+/// fix at once, without halving the batch: the two files take two rounds (the
+/// refusal, then the other fixes), not one per halving.
+#[test]
+fn lint_std_fix_blames_the_fix_a_failing_declaration_mentions() {
+    let copy = std_copy("blame-uses", &[METHOD_SECTIONS]);
+    let out = stitchwort(
+        &repository(),
+        &[
+            "lint",
+            "--std",
+            "--fix=method-section",
+            "--dry-run",
+            "--std-root",
+            copy.to_str().unwrap(),
+            "Float/Float.sw",
+            "Parse/ReadsChars.sw",
+        ],
+    );
+    let _ = std::fs::remove_dir_all(&copy);
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let progress = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(
+        text.lines()
+            .any(|l| l.starts_with("refused method-section: Float/Float.sw:")),
+        "{text}\n{progress}"
+    );
+    assert!(
+        text.lines()
+            .any(|l| l.starts_with("fixed method-section (convertible): Parse/ReadsChars.sw:")),
+        "{text}\n{progress}"
+    );
+    assert!(progress.contains("round 2: trying 3 fixes"), "{progress}");
+    assert!(!progress.contains("round 3"), "{progress}");
+}
+
 /// SW-5356: a clause lambda whose last arm ends in a bracketed argument keeps
 /// the bracket, so the fixed text parses.
 #[test]

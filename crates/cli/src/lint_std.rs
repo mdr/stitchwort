@@ -114,7 +114,8 @@ fn list(targets: &[String], args: &Args) -> ExitCode {
                 }))
             })
             .collect();
-        let declarations: Vec<Value> = declhash::session_hashes(&session, (0, 0))
+        let hashes = declhash::session_hashes(&session, (0, 0));
+        let declarations: Vec<Value> = hashes
             .iter()
             .map(|d| trial_cmd::decl_json(d, true))
             .collect();
@@ -138,12 +139,43 @@ fn list(targets: &[String], args: &Args) -> ExitCode {
                     return ExitCode::from(2);
                 }
             };
-            listing["terms"] = std_terms::dump(&session, &names);
+            let mut terms = std_terms::dump(&session, &names);
+            // Each entry carries the hash it has here, so a later run that
+            // reads these as old terms judges only the declarations whose
+            // hash moved.
+            if let Some(entries) = terms.as_object_mut() {
+                for d in &hashes {
+                    if let Some(entry) = entries.get_mut(&d.name) {
+                        entry["hash"] = json!(declhash::show(d.hash));
+                    }
+                }
+            }
+            listing["terms"] = terms;
         }
         if let Some(path) = args.old_terms {
             match read(path) {
-                Ok(old) => {
-                    let (convertible, ran_out) = std_terms::judge(&session, &old);
+                Ok(mut old) => {
+                    // A declaration whose hash is what it was is the same
+                    // term: not judged.
+                    let mut unmoved = Vec::new();
+                    if let Some(entries) = old.as_object_mut() {
+                        let now: BTreeMap<&str, String> = hashes
+                            .iter()
+                            .map(|d| (d.name.as_str(), declhash::show(d.hash)))
+                            .collect();
+                        entries.retain(|name, entry| {
+                            let then = entry.get("hash").and_then(Value::as_str);
+                            let same = then.is_some_and(|h| {
+                                h != "-" && now.get(name.as_str()).is_some_and(|n| n == h)
+                            });
+                            if same {
+                                unmoved.push(name.clone());
+                            }
+                            !same
+                        });
+                    }
+                    let (mut convertible, ran_out) = std_terms::judge(&session, &old);
+                    convertible.extend(unmoved.into_iter().map(|name| (name, true)));
                     listing["convertible"] = json!(convertible);
                     listing["ran_out"] = json!(ran_out);
                 }
@@ -192,6 +224,13 @@ fn list(targets: &[String], args: &Args) -> ExitCode {
 struct Found {
     findings: Vec<LintFinding>,
     hashes: Vec<DeclHash>,
+    /// The terms the child dumped (`--terms-of`), with their hashes.
+    terms: Value,
+    /// Whether each old term the child was given (`--old-terms`) whose hash
+    /// moved is convertible with the library it read, and those whose
+    /// comparison ran out of steps.
+    convertible: BTreeMap<String, bool>,
+    ran_out: Vec<String>,
 }
 
 /// `lint --std --json` of `targets`, run on the library in `dir`. The error
@@ -244,7 +283,22 @@ fn found_from(value: &Value) -> Result<Found, String> {
         .and_then(Value::as_array)
         .and_then(|d| d.iter().map(trial_cmd::decl_from_json).collect())
         .ok_or("can't read the library's hashes")?;
-    Ok(Found { findings, hashes })
+    let terms = value.get("terms").cloned().unwrap_or(Value::Null);
+    let convertible = value
+        .get("convertible")
+        .and_then(|c| serde_json::from_value(c.clone()).ok())
+        .unwrap_or_default();
+    let ran_out = value
+        .get("ran_out")
+        .and_then(|c| serde_json::from_value(c.clone()).ok())
+        .unwrap_or_default();
+    Ok(Found {
+        findings,
+        hashes,
+        terms,
+        convertible,
+        ran_out,
+    })
 }
 
 /// The library as a copy on disk, with what a child found in it.
@@ -260,27 +314,111 @@ struct StdHost {
     /// work.
     root: PathBuf,
     write: bool,
+    /// The terms of the declarations of the files that have findings, as
+    /// the last kept round left them (an object, empty before the first
+    /// kept round), with their hashes. The child that reads a round's edited
+    /// copy judges them against it, and dumps the copy's own for the next
+    /// round, so a round loads the library once.
+    old_terms: Value,
 }
 
 impl StdHost {
+    /// The child's reading of the edited copy, which also judges the kept
+    /// round's terms against it and dumps the copy's own.
+    fn found_in_copy(&self) -> Result<Found, String> {
+        // The declarations a convertible fix may be in: next round's
+        // trial judges these against the terms dumped now. One that isn't
+        // here is judged by the two-children route.
+        let mut names: Vec<String> = Vec::new();
+        for finding in &self.found.findings {
+            if finding.lint.class != FixClass::Convertible {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(self.kept.join(&finding.path)) else {
+                continue;
+            };
+            if let Some(name) = lint_fix::declaration_at(&text, finding.range[0]) {
+                names.push(format!("Std.{name}"));
+            }
+        }
+        names.sort_unstable();
+        names.dedup();
+        let scratch = self.copy.with_extension("terms");
+        std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
+        let (wanted, old) = (scratch.join("wanted.json"), scratch.join("kept.json"));
+        std::fs::write(&wanted, json!(names).to_string()).map_err(|e| e.to_string())?;
+        std::fs::write(&old, self.old_terms.to_string()).map_err(|e| e.to_string())?;
+        let combined = listing_of(
+            &self.copy,
+            &self.targets,
+            &[("--terms-of", &wanted), ("--old-terms", &old)],
+        )
+        .and_then(|listing| found_from(&listing));
+        let _ = std::fs::remove_dir_all(&scratch);
+        // Terms nested too deeply to read back leave a child's listing
+        // unreadable: the edited copy is then read without them, and its
+        // changes judged by the two-children route.
+        combined.or_else(|_| found_in(&self.copy, &self.targets))
+    }
+
     /// Drops from `diff.changed` the declarations a convertible fix may
     /// move: those the kernel finds convertible with the declaration the
     /// last kept round had. A declaration whose conversion can't be
     /// decided, or whose old or new hash ran out, stays changed, as does
     /// every one if a child fails.
-    fn accept_convertible(&self, diff: &mut declhash::HashDiff) {
-        let names: Vec<&str> = diff
+    fn accept_convertible(&self, diff: &mut declhash::HashDiff, found: &Found) {
+        let moved: Vec<&str> = diff
             .changed
             .iter()
             .filter(|c| !c.undecided)
             .map(|c| c.name.as_str())
             .collect();
-        if names.is_empty() {
+        if moved.is_empty() {
             return;
         }
+        // The copy's child judged those it had old terms for; for the
+        // rest, one child reads the kept library and another judges.
+        let held = |n: &&str| self.old_terms.get(*n).is_some();
+        let names: Vec<&str> = moved.iter().copied().filter(|n| !held(n)).collect();
+        let mut judged_here = BTreeMap::new();
+        let mut ran_here = Vec::new();
+        for n in &moved {
+            if held(n) {
+                judged_here.insert(
+                    n.to_string(),
+                    found.convertible.get(*n).copied().unwrap_or(false),
+                );
+            }
+        }
+        ran_here.extend(found.ran_out.iter().cloned());
+        let (verdicts, ran_out) = if names.is_empty() {
+            (BTreeMap::new(), Vec::new())
+        } else {
+            self.judge_by_children(&names)
+        };
+        let mut verdicts = verdicts;
+        verdicts.extend(judged_here);
+        let mut ran_out = ran_out;
+        ran_out.extend(ran_here);
+        // A comparison that ran out of steps is undecided, as on a project's
+        // trial (SW-5219), not "isn't convertible".
+        for c in &mut diff.changed {
+            if ran_out.contains(&c.name) {
+                c.undecided = true;
+            }
+        }
+        diff.changed
+            .retain(|c| c.undecided || !verdicts.get(&c.name).copied().unwrap_or(false));
+    }
+
+    /// The verdicts on `names`, and those that ran out of steps, from two
+    /// children: one reads the library as the last kept round left it and
+    /// writes the names' old terms, the other reads the edited copy and
+    /// judges them. All are "not convertible" if a child fails.
+    fn judge_by_children(&self, names: &[&str]) -> (BTreeMap<String, bool>, Vec<String>) {
         let scratch = self.copy.with_extension("terms");
         let Ok(()) = std::fs::create_dir_all(&scratch) else {
-            return;
+            return Default::default();
         };
         let (verdicts, ran_out) = (|| -> Result<(BTreeMap<String, bool>, Vec<String>), String> {
             let wanted = scratch.join("names.json");
@@ -303,15 +441,7 @@ impl StdHost {
         })()
         .unwrap_or_default();
         let _ = std::fs::remove_dir_all(&scratch);
-        // A comparison that ran out of steps is undecided, as on a project's
-        // trial (SW-5219), not "isn't convertible".
-        for c in &mut diff.changed {
-            if ran_out.contains(&c.name) {
-                c.undecided = true;
-            }
-        }
-        diff.changed
-            .retain(|c| c.undecided || !verdicts.get(&c.name).copied().unwrap_or(false));
+        (verdicts, ran_out)
     }
 }
 
@@ -357,7 +487,7 @@ impl FixHost for StdHost {
             before.push((path.clone(), old));
         }
         let mut problems = Problems::default();
-        let found = match found_in(&self.copy, &self.targets) {
+        let found = match self.found_in_copy() {
             Err(report) => {
                 // The edited library doesn't load: the report names files
                 // and lines.
@@ -392,7 +522,7 @@ impl FixHost for StdHost {
                     &lint_fix::promise_of(class),
                 );
                 if class == FixClass::Convertible {
-                    self.accept_convertible(&mut diff);
+                    self.accept_convertible(&mut diff, &found);
                 }
                 let names: Vec<(String, Vec<String>)> = files
                     .iter()
@@ -448,8 +578,23 @@ impl FixHost for StdHost {
         eprintln!("{message}");
     }
 
+    fn uses(&self, declaration: &str) -> Vec<String> {
+        let full = format!("Std.{declaration}");
+        self.found
+            .hashes
+            .iter()
+            .filter(|h| h.name == full)
+            .flat_map(|h| &h.uses)
+            .filter_map(|u| u.strip_prefix("Std.").map(str::to_string))
+            .collect()
+    }
+
     fn keep(&mut self, (_, found, files): Self::Attempt) {
-        if let Some(found) = found {
+        if let Some(mut found) = found {
+            self.old_terms = match std::mem::take(&mut found.terms) {
+                terms @ Value::Object(_) => terms,
+                _ => json!({}),
+            };
             self.found = found;
         }
         for (path, new) in files {
@@ -562,6 +707,7 @@ fn fix(args: &Args, targets: &[String]) -> ExitCode {
         found,
         root: root.clone(),
         write: !args.dry_run,
+        old_terms: json!({}),
     };
     let result = lint_fix::fix_host(&mut host, selection, &|host: &StdHost| -> Vec<Candidate> {
         lint_fix::candidates_from(
