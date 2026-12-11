@@ -1,5 +1,5 @@
 {
-  "next": 6605,
+  "next": 6607,
   "tickets": [
     {
       "id": 47,
@@ -53630,6 +53630,38 @@
       ],
       "epic": "effects-native",
       "body": "From SW-6595 (11 Dec 2026); docs/proposals/run-profiler.md 'Native code'.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6605,
+      "title": "stitchwort-web tests fail on 5d3b1d743 (all tier): partial_tests_run_only_in_the_tests_tab (lib.rs:1010), reports_success_errors_tests_values_and_extracted_code (lib.rs:989), tests_run_beside_an_error_that_they_dont_use (lib.rs:1049): the answer JSON now carries \"notRun\" and \"added\" fields the starts_with/contains asserts don't expect; the_playground_examples_check_and_pass_their_tests (lib.rs:1594): ex-division now gets L-IF-NAME-UNUSED (if h: d != 0 with h unused): fix the example, not the hint. Find the commits that added the fields; update the asserts (and the playground's JS if it reads these answers)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "From D4039's last all-tier part on Overmind (11 Dec 2026, 541 tests, 45 min).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6606,
+      "title": "All tier: three tests hit 1200 s with no output on Overmind (4 threads): rt::it machine::examples_agree, machine::aoc_agrees, driver::library search_bench::proof_uses_find_their_lemma_among_the_first_ten (slow from 120 s): whole-corpus sweeps → all-heavy, or find why they're slower than before (last passing duration?); docs/testing.md heavy set",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From D4039's last all-tier part on Overmind (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
