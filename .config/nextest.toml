@@ -22,8 +22,8 @@
 #              verifier's budget and Overmind's rolling check
 #   broad      long: the quick tier plus sweeps on a fixed sample; what
 #              `nix flake check` runs
-#   all        every test, every sweep over the whole corpus; only when Matt
-#              asks
+#   all        every test, every sweep over the whole corpus, but the heavy
+#              set: `all-heavy` runs that (below); only when Matt asks
 #
 # A filter given on the command line is intersected with the profile's
 # (`task test:quick -- -E 'package(stitchwort-core)'`); `--ignore-default-filter`
@@ -64,15 +64,69 @@ default-filter = "all()"
 [profile.broad.junit]
 path = "junit.xml"
 
+# The all tier is two profiles that together run every test once: `all` runs
+# everything but the heavy set, `all-heavy` only the heavy set. The heavy set is
+# the whole-corpus sweeps and benchmarks that take from 5 minutes to 2 hours
+# each (SW-6536: the first all-tier run on Overmind, 11 Dec 2026, started them
+# first and spent its three hours on seven of them, 424 of 4,144 tests done).
+# Nextest has no named filters, so the set is written out twice, once in each
+# `default-filter` below: `dev/nextest-all-heavy_test.py` fails when they
+# differ, and `task test:all:heavy` runs the second. A new whole-corpus test
+# that takes over about 5 minutes goes in both.
 [profile.all]
 test-threads = 6
 fail-fast = false
 # As the broad profile: ten periods is twenty minutes, far past the longest
-# normal test.
+# test outside the heavy set.
 slow-timeout = { period = "120s", terminate-after = 10 }
-default-filter = "all()"
+default-filter = """
+all() - (
+(package(stitchwort-cli) & binary(running) & test(=examples::accepted_examples_check))
+| (package(stitchwort-driver) & binary(elaboration) & test(=erasure::erasure_doesnt_change_what_examples_print_or_test))
+| (package(stitchwort-driver) & binary(search_at_aoc) & test(=search_at_on_aoc_goals))
+| (package(stitchwort-web) & test(=project::tests::every_aoc_day_checks_passes_its_tests_and_runs_on_its_example))
+| (package(stitchwort-driver) & binary(projects) & test(/^examples_wide::(the_cache_changes_nothing_for_the_examples|rewinding_changes_nothing_for_the_examples|emptying_the_caches_changes_nothing_for_the_examples)$/))
+| (package(stitchwort-driver) & binary(proofs) & test(=differential::the_evaluators_agree_on_the_prelude_and_every_example))
+| (package(stitchwort-driver) & binary(proofs) & test(=conv_shortcut::every_rejected_example_gets_the_same_verdict_without_the_shortcut))
+| (package(stitchwort-driver) & binary(library) & test(=fmt_hashes::formatting_changes_no_declaration_hash))
+| (package(stitchwort-driver) & binary(library) & test(=search_at_bench::stage_two_on_any_std_statement))
+| (package(stitchwort-cli) & binary(running) & test(=walk_expand::walk_expansions_check_again))
+| (package(stitchwort-cli) & binary(server) & test(=check_cache::the_index_is_the_same_from_the_cache_for_the_example_projects))
+| (package(stitchwort-bench) & (binary(baseline) | binary(repeat)))
+)
+"""
 
 [profile.all.junit]
+path = "junit.xml"
+
+# The heavy set, alone: few tests, each holding a pool of
+# STITCHWORT_TEST_THREADS of its own, so four at once (the `corpus-sweeps` group
+# keeps two sweeps at most). The base cap is two hours (the default profile's
+# overrides, which apply here, set the longer or shorter ones: rewinding 2 h,
+# differential and the example sweeps 1 h); a hang still fails the run.
+# NEXTEST_PROFILE=all-heavy is the all tier to `tier()`.
+[profile.all-heavy]
+test-threads = 4
+fail-fast = false
+slow-timeout = { period = "300s", terminate-after = 24 }
+default-filter = """
+(
+(package(stitchwort-cli) & binary(running) & test(=examples::accepted_examples_check))
+| (package(stitchwort-driver) & binary(elaboration) & test(=erasure::erasure_doesnt_change_what_examples_print_or_test))
+| (package(stitchwort-driver) & binary(search_at_aoc) & test(=search_at_on_aoc_goals))
+| (package(stitchwort-web) & test(=project::tests::every_aoc_day_checks_passes_its_tests_and_runs_on_its_example))
+| (package(stitchwort-driver) & binary(projects) & test(/^examples_wide::(the_cache_changes_nothing_for_the_examples|rewinding_changes_nothing_for_the_examples|emptying_the_caches_changes_nothing_for_the_examples)$/))
+| (package(stitchwort-driver) & binary(proofs) & test(=differential::the_evaluators_agree_on_the_prelude_and_every_example))
+| (package(stitchwort-driver) & binary(proofs) & test(=conv_shortcut::every_rejected_example_gets_the_same_verdict_without_the_shortcut))
+| (package(stitchwort-driver) & binary(library) & test(=fmt_hashes::formatting_changes_no_declaration_hash))
+| (package(stitchwort-driver) & binary(library) & test(=search_at_bench::stage_two_on_any_std_statement))
+| (package(stitchwort-cli) & binary(running) & test(=walk_expand::walk_expansions_check_again))
+| (package(stitchwort-cli) & binary(server) & test(=check_cache::the_index_is_the_same_from_the_cache_for_the_example_projects))
+| (package(stitchwort-bench) & (binary(baseline) | binary(repeat)))
+)
+"""
+
+[profile.all-heavy.junit]
 path = "junit.xml"
 
 # The quick tier: the lane areas together but for `lane-goals`, plus every

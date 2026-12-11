@@ -308,6 +308,7 @@ pub fn par_map_with_at_most<S, T: Sync, R: Send>(
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
     let next = AtomicUsize::new(0);
+    let progress = Progress::new(items.len());
     let results: Mutex<Vec<Option<std::thread::Result<R>>>> =
         Mutex::new((0..items.len()).map(|_| None).collect());
     let workers = test_threads().min(max_workers).min(items.len()).max(1);
@@ -328,6 +329,7 @@ pub fn par_map_with_at_most<S, T: Sync, R: Send>(
                             state = None;
                         }
                         results.lock().unwrap_or_else(|e| e.into_inner())[i] = Some(r);
+                        progress.item_done();
                     }
                 })
                 .expect("can't start a thread");
@@ -342,6 +344,86 @@ pub fn par_map_with_at_most<S, T: Sync, R: Send>(
             Err(panic) => std::panic::resume_unwind(panic),
         })
         .collect()
+}
+
+/// A heartbeat for a long sweep, so a watcher can tell a slow test from a hung
+/// one: when `STITCHWORT_PROGRESS_DIR` is set (the all tiers' tasks set it),
+/// [`item_done`](Progress::item_done) says how many of the items are done at
+/// most every 30 s, and once at the end. The line goes to stderr and is
+/// appended to a log in that folder named for the test's process
+/// (`<test binary>-<pid>.log`), because nextest shows a passing test's stderr
+/// only with `--success-output`, and `--no-capture` runs one test at a time.
+/// With the variable unset it costs one atomic increment an item.
+/// [`par_map_with_at_most`] reports every sweep this way; a test with a loop of
+/// its own makes one and calls `item_done` after each item.
+#[doc(hidden)]
+pub struct Progress {
+    total: usize,
+    done: std::sync::atomic::AtomicUsize,
+    /// Milliseconds since `start` of the last line, or `None` with reporting off.
+    last: Option<std::sync::atomic::AtomicU64>,
+    start: std::time::Instant,
+}
+
+impl Progress {
+    /// Reports every 30 s.
+    const EVERY_MS: u64 = 30_000;
+
+    #[doc(hidden)]
+    pub fn new(total: usize) -> Progress {
+        let on = std::env::var_os("STITCHWORT_PROGRESS_DIR").is_some();
+        Progress {
+            total,
+            done: std::sync::atomic::AtomicUsize::new(0),
+            last: on.then(|| std::sync::atomic::AtomicU64::new(0)),
+            start: std::time::Instant::now(),
+        }
+    }
+
+    /// Counts one finished item, and says so if 30 s have passed since the
+    /// last line or it was the last item. Callable from any thread.
+    #[doc(hidden)]
+    pub fn item_done(&self) {
+        use std::sync::atomic::Ordering;
+        let done = self.done.fetch_add(1, Ordering::Relaxed) + 1;
+        let Some(last) = &self.last else { return };
+        let now = self.start.elapsed().as_millis() as u64;
+        let before = last.load(Ordering::Relaxed);
+        let due = done == self.total
+            || (now >= before + Self::EVERY_MS
+                && last
+                    .compare_exchange(before, now, Ordering::Relaxed, Ordering::Relaxed)
+                    .is_ok());
+        if due {
+            self.say(done, now / 1000);
+        }
+    }
+
+    fn say(&self, done: usize, seconds: u64) {
+        use std::io::Write;
+        let exe = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
+            .unwrap_or_default();
+        let pid = std::process::id();
+        let test = std::env::var("NEXTEST_TEST_NAME").unwrap_or_default();
+        let line = format!(
+            "progress {exe}-{pid} {test}: {done}/{} items after {seconds} s",
+            self.total
+        );
+        eprintln!("{line}");
+        if let Some(dir) = std::env::var_os("STITCHWORT_PROGRESS_DIR") {
+            let dir = std::path::Path::new(&dir);
+            let _ = std::fs::create_dir_all(dir);
+            if let Ok(mut file) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(dir.join(format!("{exe}-{pid}.log")))
+            {
+                let _ = writeln!(file, "{line}");
+            }
+        }
+    }
 }
 
 /// The test tier being run (docs/testing.md, "Tiers"): `STITCHWORT_TIER`
@@ -393,10 +475,14 @@ fn tier_from(named: Option<&str>, profile: Option<&str>) -> Tier {
         None | Some("") | Some("default") => None,
         Some("broad") => Some(Tier::Broad),
         Some("quick") => Some(Tier::Quick),
-        Some("all") => Some(Tier::All),
+        // `all-heavy` is the all tier's whole-corpus tests, run apart
+        // (`.config/nextest.toml`).
+        Some("all" | "all-heavy") => Some(Tier::All),
         Some(name) if name == "lane" || name.starts_with("lane-") => Some(Tier::Lane),
         Some(other) => {
-            panic!("NEXTEST_PROFILE={other}: expected default, lane-AREA, quick, broad or all")
+            panic!(
+                "NEXTEST_PROFILE={other}: expected default, lane-AREA, quick, broad, all or all-heavy"
+            )
         }
     };
     if let (Some(named_tier), Some(profile_tier)) = (named_tier, profile_tier)
@@ -2635,6 +2721,12 @@ mod tests {
     #[should_panic(expected = "STITCHWORT_TIER=quick says quick but NEXTEST_PROFILE=all says all")]
     fn a_tier_that_disagrees_with_the_nextest_profile_panics() {
         tier_from(Some("quick"), Some("all"));
+    }
+
+    #[test]
+    fn the_heavy_profile_is_the_all_tier() {
+        assert_eq!(tier_from(None, Some("all-heavy")), Tier::All);
+        assert_eq!(tier_from(Some("all"), Some("all-heavy")), Tier::All);
     }
 
     #[test]

@@ -218,7 +218,10 @@
             nextestArgs
             // {
               pname = "stitchwort-all";
-              cargoNextestExtraArgs = "--no-fail-fast --profile all --features stitchwort-cli/dev";
+              # Every test: the `all-heavy` profile's caps (two hours) with its
+              # filter dropped, since `all` leaves the heavy set out
+              # (.config/nextest.toml; the two together are the all tier).
+              cargoNextestExtraArgs = "--no-fail-fast --profile all-heavy --ignore-default-filter --features stitchwort-cli/dev";
               STITCHWORT_TIER = "all"; # every corpus sweep over the whole corpus
             }
           );
