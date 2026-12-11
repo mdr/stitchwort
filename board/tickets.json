@@ -52899,15 +52899,15 @@
     {
       "id": 6562,
       "title": "W-ARRAY-COPY is imprecise for an array held in a record parameter: any call taking the whole record before the set counts as a hold, even when it ignores it (let r := f g; g.say r with f _ := 7), and a Nat-typed alias of a field warns where the inline read doesn't; 2020 Day 15 had to duplicate Game.reply in Starting.advance (SW-6556): make Nat-typed results and unused parameters fresh, restore the readable Day 15, and document the match-destructure fix in docs/codes/W-ARRAY-COPY.md",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6562",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "From SW-6556 (11 Dec 2026).",
+      "body": "From SW-6556 (11 Dec 2026).\n\nLane started 19:49 11 Dec on Sonnet. Expected: 40 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
