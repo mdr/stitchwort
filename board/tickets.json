@@ -51407,7 +51407,7 @@
     {
       "id": 6483,
       "title": "Lint: an 'if h: …' whose name isn't needed because every use of h is supplied by the bare condition (arithmetic list items, arguments auto would fill): 'drop the name; auto and arithmetic read the condition'. First version: h unused or used only in arithmetic lists (no auto search). Sweep and fix firings (Matt via AoC 2018 session; Day 8 80deff948)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6483",
       "labels": [
@@ -51415,10 +51415,15 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "11 Dec 01:39: overnight Sonnet lane, lint + tests; the cross-repo sweep is the orchestrator's after merge (est. 45 min).",
+      "body": "11 Dec 01:39: overnight Sonnet lane, lint + tests; the cross-repo sweep is the orchestrator's after merge (est. 45 min).\n\nL-IF-NAME-UNUSED: hint when an if's name appears in neither branch, or only in arithmetic lists where the bare condition binds a proof (probe; Bool-read conditions excluded). Fix drops the name and the listed uses (ProvedEqual class). Sweep: 41 firings (9 std, 32 aoc; none in rogue/fmt) all fixed; namespaces checked; 11 days' answers unchanged. Decreasing-def shape change → SW-6501. Verifier: guards 62/62, examples/hashes/pins/lints 81/81. Model result: Sonnet, needed fixes (note wording, examples, fix layout), 22+30 min (est. 45+50)",
       "created": "2026-12-10",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "1d6aa174a",
+        "bfcfee225",
+        "541d30963",
+        "4b50f5d7c"
+      ]
     },
     {
       "id": 6484,
