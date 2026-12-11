@@ -610,7 +610,7 @@ fn if_name_unused_fixes_drop_the_name_and_the_listed_uses_and_check_again() {
                 "  if x < a then\n    let ordered: x ≤ a := arithmetic\n",
                 "  if a ≤ b ∧ b < 100 then\n    let small: a < 100 := arithmetic\n",
                 "if a < b then Inl arithmetic else Inr arithmetic\n",
-                "if a < c then Inl arithmetic [ordered] else Inr arithmetic [ordered]\n",
+                "if a < c then Inl arithmetic [Nat.zeroLe a] else Inr arithmetic [Nat.zeroLe a]\n",
             ]
             .as_slice(),
         ),
@@ -633,7 +633,53 @@ fn if_name_unused_fixes_drop_the_name_and_the_listed_uses_and_check_again() {
 fn if_name_unused_stays_quiet_where_the_name_is_needed() {
     let (path, text) = example("lint-if-name-not-firing.sw");
     let session = checked(&path, &text);
-    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+    // (`arithmetic-redundant` may say its own thing about a list item.)
+    let found: Vec<_> = (lints(&session).into_iter())
+        .filter(|d| d.code == "L-IF-NAME-UNUSED")
+        .collect();
+    assert!(found.is_empty(), "{found:#?}");
+}
+
+/// `arithmetic-redundant`'s fix drops the flagged items from a list (an
+/// emptied list becomes plain `arithmetic`), keeps the others, and leaves
+/// the `if h:` whose name `if-name-unused` flags to that lint; what it writes
+/// checks with nothing left to report.
+#[test]
+fn arithmetic_redundant_fixes_drop_the_items_and_check_again() {
+    let name = "lint-arithmetic-redundant.sw";
+    let (path, text) = example(name);
+    let before = checked(&path, &text);
+    let found = lints(&before);
+    let redundant = |found: &[&stitchwort_syntax::Diagnostic]| {
+        found
+            .iter()
+            .filter(|d| d.code == "L-ARITHMETIC-REDUNDANT")
+            .count()
+    };
+    assert_eq!(redundant(&found), 4, "{found:#?}");
+    let fixed = with_fixes(name, &text, &before);
+    for written in [
+        "(ordered: a < b): a ≤ b := arithmetic\n",
+        "  arithmetic\n",
+        ": a ≤ c := arithmetic [Nat.zeroLe a]\n",
+        "let below: a < b + 1 := arithmetic\n",
+        "  if 0 < n then\n    let below: n - 1 < n := arithmetic\n",
+    ] {
+        assert!(fixed.contains(written), "{written}\n{fixed}");
+    }
+    let after = checked(&path, &fixed);
+    assert!(lints(&after).is_empty(), "{fixed}\n{:#?}", lints(&after));
+}
+
+#[test]
+fn arithmetic_redundant_stays_quiet_where_the_item_is_not_a_name_in_scope() {
+    let (path, text) = example("lint-arithmetic-redundant-not-firing.sw");
+    let session = checked(&path, &text);
+    let found = lints(&session);
+    assert!(
+        found.iter().all(|d| d.code == "L-IF-NAME-UNUSED"),
+        "{found:#?}"
+    );
 }
 
 #[test]

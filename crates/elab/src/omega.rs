@@ -250,9 +250,76 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         });
     }
     let lib = Lib::new(cx, *span)?;
-    crate::queue::counted_search(cx, expected, crate::queue::Search::Omega, |cx| {
+    let proof = crate::queue::counted_search(cx, expected, crate::queue::Search::Omega, |cx| {
         prove_goal(cx, &lib, expected, &extra, *span)
-    })
+    })?;
+    note_redundant_items(cx, &lib, facts, &extra, expected, *span)?;
+    Ok(proof)
+}
+
+/// The most items of one `arithmetic [...]` the lint tries dropping one at
+/// a time, once dropping all of the plain names together has failed.
+const REDUNDANT_ONE_BY_ONE: usize = 3;
+
+/// For `L-ARITHMETIC-REDUNDANT`: which plain names listed in `arithmetic
+/// [...]` (items that are a local in scope, so a hypothesis `arithmetic`
+/// reads anyway) the tactic proves the goal without. Dropping all of them
+/// together is tried first, and so costs one more search at most; only when
+/// that fails, and there are at most [`REDUNDANT_ONE_BY_ONE`] of them, is each
+/// dropped in turn, on top of the ones already dropped, so that the items
+/// found can all go together. Every retry is undone.
+fn note_redundant_items(
+    cx: &mut Ctx,
+    lib: &Lib,
+    facts: &[Expr],
+    extra: &[Extra],
+    expected: &Value,
+    span: Span,
+) -> Result<()> {
+    if !cx.e.records_lint_facts() {
+        return Ok(());
+    }
+    let names: Vec<usize> = facts
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| matches!(f, Expr::Var(n) if cx.lookup(&n.text).is_some()))
+        .map(|(i, _)| i)
+        .collect();
+    if names.is_empty() {
+        return Ok(());
+    }
+    let without = |cx: &mut Ctx, dropped: &[usize]| -> Result<bool> {
+        let kept: Vec<Extra> = extra
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !dropped.contains(i))
+            .map(|(_, e)| e.clone())
+            .collect();
+        let snapshot = crate::undo::Snapshot::take(cx);
+        let result = prove_goal(cx, lib, expected, &kept, span);
+        snapshot.restore(cx);
+        match result {
+            Ok(_) => Ok(true),
+            Err(e) if crate::undo::fatal(&e) => Err(e),
+            Err(_) => Ok(false),
+        }
+    };
+    let mut redundant: Vec<usize> = Vec::new();
+    if without(cx, &names)? {
+        redundant = names.clone();
+    } else if names.len() <= REDUNDANT_ONE_BY_ONE && names.len() > 1 {
+        for &i in &names {
+            let mut trial = redundant.clone();
+            trial.push(i);
+            if without(cx, &trial)? {
+                redundant = trial;
+            }
+        }
+    }
+    for &i in &names {
+        cx.e.note_lint_arithmetic_item(facts[i].span(), redundant.contains(&i));
+    }
+    Ok(())
 }
 
 /// `arithmetic` for a premise of a `rewrite` rule left unknown (`rewrite.rs`,

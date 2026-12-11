@@ -446,8 +446,60 @@ fn lint_edits(
         stitchwort_elab::lint::UNUSED_ABILITY => unused_ability(text, from, to),
         stitchwort_elab::lint::UNUSED_IMPORT => unused_import(text, from, to),
         stitchwort_elab::lint::IF_NAME_UNUSED => if_name_unused(text, from, to),
+        stitchwort_elab::lint::ARITHMETIC_REDUNDANT => arithmetic_redundant(text, from, to, data?),
         _ => clause_lambda(text, code, from, to),
     }
+}
+
+/// The edit for `L-ARITHMETIC-REDUNDANT` on the `arithmetic [...]` at
+/// `from..to`, `data` being the positions of the items to drop (`0 2`): they
+/// go, and a list left empty goes with its brackets, leaving `arithmetic`.
+/// None if the text there isn't an `arithmetic` list of that many items.
+fn arithmetic_redundant(text: &str, from: usize, to: usize, data: &str) -> Option<Vec<Edit>> {
+    use stitchwort_syntax::ast::Expr;
+    let line_start = text.get(..from)?.rfind('\n').map_or(0, |i| i + 1);
+    let column = text.get(line_start..from)?.chars().count();
+    let written = format!("{}{}", " ".repeat(column), text.get(from..to)?);
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.clone());
+    let parsed = stitchwort_syntax::parse_expression(file, &written).ok()?;
+    let Expr::Omega { facts, span: omega } = &parsed else {
+        return None;
+    };
+    let omega = *omega;
+    let dropped: Vec<usize> = data
+        .split(' ')
+        .map(str::parse)
+        .collect::<Result<_, _>>()
+        .ok()?;
+    if dropped.is_empty() || dropped.iter().any(|&i| i >= facts.len()) {
+        return None;
+    }
+    let spans: Vec<stitchwort_syntax::Span> = facts.iter().map(Expr::span).collect();
+    let kept: Vec<&str> = (spans.iter().enumerate())
+        .filter(|(i, _)| !dropped.contains(i))
+        .map(|(_, f)| written.get(f.start as usize..f.end as usize))
+        .collect::<Option<_>>()?;
+    let (start, end, new_text) = if kept.is_empty() {
+        let keyword = omega.start as usize + "arithmetic".len();
+        if !written
+            .get(omega.start as usize..)?
+            .starts_with("arithmetic")
+        {
+            return None;
+        }
+        (keyword, omega.end as usize, String::new())
+    } else {
+        (
+            spans.first()?.start as usize,
+            spans.last()?.end as usize,
+            kept.join(", "),
+        )
+    };
+    Some(vec![Edit {
+        range: span(text, from + start - column, from + end - column),
+        new_text,
+    }])
 }
 
 /// The edits for `L-IF-NAME-UNUSED` on the `if h: cond then … else …` at

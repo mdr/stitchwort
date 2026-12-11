@@ -29,4 +29,4 @@ theorem emptyOfLengthZeroAbsurd ∀ (xs: List Nat) (h: xs.length = 0): xs = [] :
 -- can be deleted, as `[]`'s was.
 theorem lengthThreeArm ∀ (xs: List Nat) (h: xs.length = 3): List.length xs = 3 := match xs with
   | [a, b, c] => h
-  | [] | [_] | [_, _] | [_, _, _, _, .._] => Void.impossible (arithmetic [h])
+  | [] | [_] | [_, _] | [_, _, _, _, .._] => Void.impossible arithmetic
