@@ -367,6 +367,9 @@ impl Elaborator {
             }
             _ => None,
         };
+        if let Some(ns) = namespace {
+            self.session.project.add_namespace(ns);
+        }
         let unit = SourceUnit {
             file: None,
             name: "",
