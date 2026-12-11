@@ -94,6 +94,11 @@ pub struct Fixed {
     pub declaration: Option<String>,
     /// From 1, in the text the fix was found in.
     pub line: u32,
+    /// From 1, in UTF-16 units, where the fix starts. It is the column the
+    /// fix had in the text of the round that found it: unlike the line, it
+    /// isn't mapped back through earlier rounds, so a fix on a line an
+    /// earlier round rewrote may be a few columns off the original file's.
+    pub column: u32,
     /// Why it was left out (refused or skipped); empty for an applied fix.
     pub reason: String,
 }
@@ -438,6 +443,7 @@ pub fn fix_host<H: FixHost>(
 struct Located {
     declaration: Option<String>,
     line: u32,
+    column: u32,
     in_statement: bool,
     /// The top-level declaration's index, for formatting.
     unit: Option<usize>,
@@ -534,9 +540,11 @@ fn locate(units: Option<&[Unit]>, text: &str, c: &Candidate) -> Located {
             .iter()
             .any(|&(from, to)| start < to && from < end.max(start + 1))
     });
+    let (line, column) = position_at(text, start.min(text.len()));
     Located {
         declaration: found.and_then(|(_, u)| u.name.clone()),
-        line: position_at(text, start.min(text.len())).0 + 1,
+        line: line + 1,
+        column: column + 1,
         in_statement,
         unit: found.map(|(i, _)| i),
         start,
@@ -784,6 +792,7 @@ fn fixed(
         path: c.path.clone(),
         declaration: at.declaration.clone(),
         line: original_line(history.get(&c.path), at.line),
+        column: at.column,
         reason: reason.to_string(),
     }
 }

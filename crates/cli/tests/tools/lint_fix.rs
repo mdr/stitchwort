@@ -1038,9 +1038,9 @@ fn a_bare_fix_says_which_hints_it_left() {
 }
 
 /// SW-6529: a pattern with two unused variables is two fixes at one line,
-/// reported once with its count rather than as two identical lines.
+/// and each report line says where its fix starts, to the column.
 #[test]
-fn two_fixes_at_one_line_are_reported_once_with_a_count() {
+fn two_fixes_at_one_line_are_reported_at_their_columns() {
     let dir = one_file(
         "twice",
         "namespace A\n\nimport Std (List, Nat)\n\n\
@@ -1048,13 +1048,9 @@ fn two_fixes_at_one_line_are_reported_once_with_a_count() {
     );
     let out = stitchwort(&dir, &["lint", "--fix=unused-pattern", "--dry-run"]);
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert_eq!(
-        stdout
-            .matches("fixed unused-pattern (convertible): src/a.sw:7 (`f`)")
-            .count(),
-        1,
-        "{stdout}"
-    );
-    assert!(stdout.contains("(`f`) (x2)"), "{stdout}");
+    for column in [6, 11] {
+        let line = format!("fixed unused-pattern (convertible): src/a.sw:7:{column} (`f`)");
+        assert_eq!(stdout.matches(&line).count(), 1, "{stdout}");
+    }
     assert!(stdout.contains("2 fixes, 0 refused"), "{stdout}");
 }
