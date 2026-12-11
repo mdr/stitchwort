@@ -64,6 +64,7 @@ mod library;
 mod library_tests;
 mod lift;
 pub mod lint;
+mod lint_arbitrary_fuel;
 pub mod lint_comprehension;
 pub mod lint_guard_repeat;
 pub mod lint_if_name;

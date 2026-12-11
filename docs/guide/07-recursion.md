@@ -480,6 +480,6 @@ def sumLines (total: Nat): {IO, Fail, Partial} Nat := match IO.readLine() with
     sumLines (total + number)
 ```
 
-5. **Never an arbitrary constant with a silent fallback.** A guessed cap (`1000` steps, then return what you have) hides a wrong answer. If you must guess, give up explicitly (rule 3), name the constant and say why it was chosen, and have the message name it ("no sync within 10000 steps").
+5. **Never an arbitrary constant with a silent fallback.** A guessed cap (`1000` steps, then return what you have) hides a wrong answer. If you must guess, give up explicitly (rule 3), name the constant and say why it was chosen, and have the message name it ("no sync within 10000 steps"). The hint `arbitrary-fuel` notices this shape: a fuel that every call in the namespace gives as a number literal (or a constant) and whose `Zero` arm is an ordinary value. It stays quiet where running out fails or is `None`, or a call computes the fuel, and `@[allow "arbitrary-fuel"] -- why` records a fuel that is proved enough.
 
 More: [syntax.md, `decreasing`](../syntax.md#decreasing), [`Partial`](../syntax.md#partial), and the design notes [well-founded-recursion.md](../proposals/well-founded-recursion.md), [mutual-recursion.md](../proposals/mutual-recursion.md) and [partial.md](../proposals/partial.md).

@@ -920,6 +920,7 @@ impl Elaborator {
                 && !namespace.is_some_and(|ns| self.interface_pass_of(ns))
             {
                 diagnostics.extend(self.unused_imports(files));
+                diagnostics.extend(self.arbitrary_fuel(files));
             }
         }
         // A body that didn't parse is reported by the parser, not here; it
