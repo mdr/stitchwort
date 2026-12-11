@@ -1,4 +1,4 @@
-import Parse.Problem (Expected, Literal, Literals)
+import Parse.Problem (Expected)
 import Effect.AlwaysTreeOf (AlwaysCall)
 
 -- Completeness: what a parser does on good input, beside the soundness

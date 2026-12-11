@@ -1,4 +1,4 @@
-import Parse.Problem (Expected, Literal, Literals, Message)
+import Parse.Problem (Expected)
 
 -- Completeness for tokens, beside Parse/Runs.sw.
 

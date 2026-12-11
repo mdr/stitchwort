@@ -3,8 +3,6 @@
 -- Its own file because Map/Map.sw needs NonEmptyList (for `Map.groupBy`) and
 -- Set/Set.sw needs Map/Map.sw.
 
-import Std (Eq)
-
 --| The keys in every set, starting from the first set, so there is no made-up
 --| "all keys" to start from: `people.map .answers |> .intersectAll`
 --| ([`NonEmptyList.intersectAllReduce`]).

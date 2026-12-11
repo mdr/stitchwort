@@ -19,7 +19,6 @@
 -- (docs/proposals/omega.md, milestone 1a)
 -- (milestone 1b)
 
-import Omega.Env (MkEnv)
 import Omega.NTerm (NV, NLit, NAdd, NSucc, MulLeft, MulRight)
 import Omega.ITerm (IV, IOfNat, INegSucc, IAdd, INeg, IMulLeft, IMulRight, ISubNat)
 import Omega.Fact (FLe, FLt, FEq, FNotLe, FNotLt, FSub, FMax, FMin, FNe, FILe, FINotLe, FILt, FINotLt, FIEq, FINe)

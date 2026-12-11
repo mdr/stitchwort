@@ -16,7 +16,6 @@
 --| holds of exactly the layouts some reading can make, up to the mode of
 --| a `Line` (a space is asked for also where the group is broken).
 
-import Bool (andLeft)
 import Doc (..)
 import Doc.Proofs (..)
 

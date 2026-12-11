@@ -1,4 +1,4 @@
-import Parse.Problem (Expected, Literal, Literals, Message)
+import Parse.Problem (Expected)
 
 -- What a successful token parse read, beside the soundness lemmas of
 -- Parse/Reads.sw. `Parse.Reads` is about what is read, not where, so a

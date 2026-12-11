@@ -3,7 +3,6 @@
 --| and tests of its own for the closer marks, which Rust's lack.
 
 import Doc (..)
-import Bool (not)
 import Doc.Tests (..)
 
 def Doc.Tests.t (text: Text): Doc := Doc.text text

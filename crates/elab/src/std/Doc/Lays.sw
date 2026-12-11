@@ -16,7 +16,6 @@
 --| so the printer's theorem (`printPuts`) gives `printLays`.
 
 import Doc (..)
-import Bool (not)
 import Doc.Proofs (..)
 
 --| `--` and the rest of its line: a trailing comment's text.
