@@ -53137,15 +53137,15 @@
     {
       "id": 6576,
       "title": "operators::golden_terms_on_nat_and_int (elaboration, operators.rs:199): useNat's auto argument is now the lemma Main.useNat.%proof1 where the golden expects the inlined Decidable.sound proof term; decide whether the proof lifting is intended (then update the golden) or a regression",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6577",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 20:50 11 Dec on Sonnet with SW-6576/6577/6581 (one worktree SW-6577). Expected: 35 min for the three.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -53153,15 +53153,15 @@
     {
       "id": 6577,
       "title": "prelude_errors::a_changed_native_definition_refuses_the_prelude (elaboration, prelude_errors.rs:41): the test patches prelude text that's no longer there (assertion prelude().contains(old)); likely SW-6519's removed imports in core/Imports.sw: pick text that exists, keep what the test means",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6577",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 20:50 11 Dec on Sonnet with SW-6576/6577/6581 (one worktree SW-6577). Expected: 35 min for the three.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -53219,15 +53219,15 @@
     {
       "id": 6581,
       "title": "All-tier memory: projects parallel::statements_first_odd_shapes_report_as_one_job (3.3 GB), statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is_reused (3.2 GB), statements_first_schedules_rewind_and_load_interface_entries (1.3 GB) run together past the 8 GB guard: move to all-heavy (as SW-6557) and look at why they need GBs",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6577",
       "labels": [
         "kind:perf",
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 20:50 11 Dec on Sonnet with SW-6576/6577/6581 (one worktree SW-6577). Expected: 35 min for the three.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
