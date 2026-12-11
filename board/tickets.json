@@ -1,5 +1,5 @@
 {
-  "next": 6506,
+  "next": 6509,
   "tickets": [
     {
       "id": 47,
@@ -30338,7 +30338,7 @@
     {
       "id": 5200,
       "title": "lint --fix over a whole project is slow and all-or-nothing: --fix=method-section over aoc/ ran past 60 min (peak 4.5 GB) and wrote nothing, since it writes only when the run ends; write each round's accepted fixes as it goes (or per namespace), and say where the time goes (likely re-checking dependents for each convertible fix)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5200",
       "labels": [
@@ -30346,10 +30346,14 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Overmind's SW-5175 sweep, 30 Nov 2026; range and membership (same-term) took minutes.\n\nLane started 08:49 11 Dec on Sonnet with SW-5217, SW-5405, SW-5264, SW-5219 (lint --fix ergonomics; Matt: 'Improving the ergonomics of lint --fix sounds important'). Expected: 50 min.",
+      "body": "Overmind's SW-5175 sweep, 30 Nov 2026; range and membership (same-term) took minutes.\n\nLane started 08:49 11 Dec on Sonnet with SW-5217, SW-5405, SW-5264, SW-5219 (lint --fix ergonomics; Matt: 'Improving the ergonomics of lint --fix sounds important'). Expected: 50 min.\n\nMerged 11 Dec (d97fedb5e): each kept round written as it goes with progress on stderr. Time measured on the std route: kept trial 30-90 s (two library-loading subprocesses), filed SW-6506; live project route unprofiled, SW-6508. Model result: Sonnet, worked, 30 min + 15 min follow-up (est. 50).",
       "created": "2026-11-30",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "2babc4ea1",
+        "ca8fdc6b7",
+        "d97fedb5e"
+      ]
     },
     {
       "id": 5201,
@@ -30647,7 +30651,7 @@
     {
       "id": 5217,
       "title": "lint --fix=NAME given a namespace (Aoc.Year2021.Day13.Tests) reports '0 fixes in 0 files' while the same fix given that namespace's file path applies; namespace targets should fix the same as file targets",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30656,10 +30660,14 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Found by DeepSeek on SW-5187, 30 Nov 2026, in aoc/ with --fix=range. Reproduce on main before the SW-5187 fix lands, or with any fixable hint.",
+      "body": "Found by DeepSeek on SW-5187, 30 Nov 2026, in aoc/ with --fix=range. Reproduce on main before the SW-5187 fix lands, or with any fixable hint.\n\nNot reproduced on main (likely fixed by SW-5417's scoping); SW-5200 added a test pinning namespace target = file target.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
-      "commits": []
+      "updated": "2026-12-11",
+      "commits": [
+        "2babc4ea1",
+        "ca8fdc6b7",
+        "d97fedb5e"
+      ]
     },
     {
       "id": 5218,
@@ -30684,7 +30692,7 @@
     {
       "id": 5219,
       "title": "lint --fix: when the convertible trial's comparison runs out of steps, the refusal says 'its new term isn't convertible with the old'; say it ran out of steps instead",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30692,10 +30700,14 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-5203 (Opus), 30 Nov 2026: crates/driver/src/live/term_diff.rs convertible now runs within the check's limits and treats running out as not convertible.",
+      "body": "Found by SW-5203 (Opus), 30 Nov 2026: crates/driver/src/live/term_diff.rs convertible now runs within the check's limits and treats running out as not convertible.\n\nDone in SW-5200's lane (Sonnet), merged d97fedb5e.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
-      "commits": []
+      "updated": "2026-12-11",
+      "commits": [
+        "2babc4ea1",
+        "ca8fdc6b7",
+        "d97fedb5e"
+      ]
     },
     {
       "id": 5220,
@@ -31404,17 +31416,17 @@
     {
       "id": 5258,
       "title": "L-METHOD-SECTION fires on the lambdas a list comprehension lowers to (span at the comprehension's [): code the user didn't write and can't rewrite; skip lowered lambdas in the lint",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5258",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5247 (DeepSeek, 30 Nov 2026): aoc/src/Aoc/Year2021/Day04/Proofs/Proofs.sw:110 and :129 (playFrom, winningScoresPlay). The fixer now reports them as skipped. Reproduce first.",
+      "body": "From SW-5247 (DeepSeek, 30 Nov 2026): aoc/src/Aoc/Year2021/Day04/Proofs/Proofs.sw:110 and :129 (playFrom, winningScoresPlay). The fixer now reports them as skipped. Reproduce first.\n\nLane started 09:23 11 Dec on Sonnet with SW-5226, SW-5449, SW-5344, SW-5406 (hints that fire where they shouldn't; D4036). SW-5229 left out: narrowing what L-NAMED-ARGUMENTS flags is Matt's. SW-5080 left out: not reproduced (SW-5099). Expected: 45 min.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
@@ -31515,7 +31527,7 @@
     {
       "id": 5264,
       "title": "lint --fix --json refusals give some line numbers from before the edit and some from after; report all against the file as the user has it",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -31523,10 +31535,14 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "SW-5248 review F11, probe p3. Reproduce first.",
+      "body": "SW-5248 review F11, probe p3. Reproduce first.\n\nDone in SW-5200's lane (Sonnet), merged d97fedb5e.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
-      "commits": []
+      "updated": "2026-12-11",
+      "commits": [
+        "2babc4ea1",
+        "ca8fdc6b7",
+        "d97fedb5e"
+      ]
     },
     {
       "id": 5265,
@@ -34115,7 +34131,7 @@
     {
       "id": 5405,
       "title": "lint --std --fix=<class> FILE.sw treats the file as a project path and sits 100+ s with no output; reject it or take it as a std file",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -34124,10 +34140,14 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5343 part 2 (1 Dec 2026). Reproduce first.",
+      "body": "From SW-5343 part 2 (1 Dec 2026). Reproduce first.\n\nDone in SW-5200's lane (Sonnet), merged d97fedb5e.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
-      "commits": []
+      "updated": "2026-12-11",
+      "commits": [
+        "2babc4ea1",
+        "ca8fdc6b7",
+        "d97fedb5e"
+      ]
     },
     {
       "id": 5406,
@@ -51821,6 +51841,54 @@
       ],
       "epic": "performance",
       "body": "",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6506,
+      "title": "lint --std --fix: each kept convertible trial starts two library-loading subprocesses (--terms-of, --old-terms), 30-90 s each, and finding which fix to blame halves the batch one full trial at a time (21→10→5→2→1); --fix=method-section over Std ran past 8 min in 12 rounds. Judge a batch in one subprocess pair, and blame without a trial per halving",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Measured by SW-5200 (Sonnet, 11 Dec 2026): refused trial ~6.4 s, kept trial 30 s (90 s for single fixes). The project route was 0.0 s per trial once cached on a synthetic case; the live-project path on a real AoC namespace wasn't profiled.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6507,
+      "title": "lint --fix on a project with an unresolved import reports '0 fixes' instead of saying the project has errors",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-5200 (11 Dec 2026) with --fix=range. Reproduce first.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6508,
+      "title": "Profile lint --fix's live-project convertible path on a real AoC namespace (aoc/ --fix=method-section ran past 60 min in SW-5175): where does a round's time go",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "SW-5200 measured only the std route and a synthetic project; a cold lint of a whole AoC day took >2 min just to list. Whole-aoc runs are Overmind's.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
