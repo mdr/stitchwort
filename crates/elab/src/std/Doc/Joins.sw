@@ -1327,10 +1327,9 @@ theorem Doc.Proofs.startSound ∀ (follows: Text → Text → Prop) (width: Nat)
 --| `print`'s text can be said of the same pieces as `printLays`: what
 --| holds of every word of the document holds of every word printed, and
 --| each piece stands after one it may follow.
-@[allow "bool-false-prop"] -- its callers pass `byComputing` proofs of the `True` post, which `Unit` would not take (SW-3259)
 theorem Doc.Proofs.printedJoins ∀ (follows: Text → Text → Prop) (holds: Text → Prop) (doc: Doc) (width: Nat)
     (uniform: Uniform doc)
-    (joins: Joins follows doc (Plain None) (after => True))
+    (joins: Joins follows doc (Plain None) (after => Unit))
     (all: Every holds doc.words):
     Doc.print doc width = (printedPieces doc width).joinWith ""
       ∧ Every holds (wordsOf (printedPieces doc width))
@@ -1354,7 +1353,12 @@ theorem Doc.Proofs.printedJoins ∀ (follows: Text → Text → Prop) (holds: Te
       ran
       (runIsReading (Printer.start width) fuel fuel [Print 0 Break doc])
       (startSound follows width)
-      joins
+      (joinsWeaker follows doc
+        (Plain None)
+        (after => Unit)
+        (after => StackJoins follows [] after)
+        (after _ => byComputing)
+        joins)
   match flushWritten ran with
     | (written, _) =>
       let flushed: Every holds ran.flushSuffixes.written := rewrite written then read

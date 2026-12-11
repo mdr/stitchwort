@@ -9,11 +9,11 @@ import Std (Parse, Nat)
 def markHere(): {Parse Nat} Parse.Mark Nat := Parse.mark()
 
 @[walk]
-theorem givesMarkHere: Parse.Gives Parse.Invariant.any (() => markHere()) ((at: Parse.Mark Nat) => True) :=
+theorem givesMarkHere: Parse.Gives Parse.Invariant.any (() => markHere()) ((at: Parse.Mark Nat) => Unit) :=
   Parse.givesMark
 
 def marked(): {Parse Nat} Nat :=
   let here := Parse.mark()
   here.left
 
-theorem givesMarked: Parse.Gives Parse.Invariant.any (() => marked()) (n => True) := byWalking []
+theorem givesMarked: Parse.Gives Parse.Invariant.any (() => marked()) (n => Unit) := byWalking []
