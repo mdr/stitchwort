@@ -51598,7 +51598,7 @@
     {
       "id": 6494,
       "title": "Hints quoting real code, part 2: L-TO-SET, L-IS-EMPTY, L-OPTION-MAP, L-OR-FAIL, L-BOOL-COMPARE and L-RANGE still print templates; their fix code in fixes.rs already builds the real edit text, so extend SW-6447's quote_hints pass to them; also check the editor (LSP, live.rs) and cached-replay paths show quoted hints, since quote_hints runs only in Driver::statement_style (SW-6447 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6494",
       "labels": [
@@ -51606,10 +51606,13 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "11 Dec 00:27: overnight Sonnet lane (est. 40 min).",
+      "body": "11 Dec 00:27: overnight Sonnet lane (est. 40 min).\n\nquote_rewrite in hint_quote.rs uses each fix's own text (fixes.rs lint_new_text) for L-TO-SET, L-IS-EMPTY, L-OPTION-MAP, L-OR-FAIL, L-BOOL-COMPARE, L-RANGE; template fallback when not one line. Editor (live.rs) and cache replay (project.rs:459) already go through statement_style; LSP test a_rewrite_hint_quotes_the_written_code. rangeFrom hint left (no fix builder) → SW-6496. Verifier: guards 62/62, examples/hashes/LSP/guide 54/54. Model result: Sonnet, worked, 14 min (est. 40)",
       "created": "2026-12-10",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "0a13fe84c",
+        "4b77a8fc8"
+      ]
     },
     {
       "id": 6495,
