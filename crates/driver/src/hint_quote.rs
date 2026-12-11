@@ -263,6 +263,20 @@ mod tests {
         );
         assert_eq!(m, "write `List.range 1 (n + 1)` as the range `1 ..= n`");
         assert_eq!(l, "write `1 ..= n`");
+        let (m, l) = hint(
+            RANGE,
+            "def a := List.rangeFrom 3 s\n",
+            "List.rangeFrom 3 s",
+            "t",
+        );
+        assert_eq!(m, "write `List.rangeFrom 3 s` as the range `s ..< s + 3`");
+        assert_eq!(l, "write `s ..< s + 3`");
+        let text = "def a := List.rangeFrom (n - 1) (s + 2)\n";
+        let (m, _) = hint(RANGE, text, "List.rangeFrom (n - 1) (s + 2)", "t");
+        assert_eq!(
+            m,
+            "write `List.rangeFrom (n - 1) (s + 2)` as the range `s + 2 ..< s + 2 + (n - 1)`"
+        );
     }
 
     #[test]
@@ -276,8 +290,13 @@ mod tests {
             needle,
             "this `match` on an `Option` is `.map`",
         );
-        assert_eq!(m, "this `match` on an `Option` is `o.map (x => (x + 1))`");
-        assert_eq!(l, "write `o.map (x => (x + 1))`");
+        assert_eq!(m, "this `match` on an `Option` is `o.map (x => x + 1)`");
+        assert_eq!(l, "write `o.map (x => x + 1)`");
+        // A tuple keeps its brackets: they are the tuple.
+        let pair = "def a (o: Option Nat) :=\n  match o with\n  | None => None\n  | Some x => Some (x, x)\n";
+        let from = pair.find("match").unwrap();
+        let (m, _) = hint(OPTION_MAP, pair, &pair[from..pair.len() - 1], "t");
+        assert_eq!(m, "this `match` on an `Option` is `o.map (x => (x, x))`");
         let result = "def a (r: Result Nat Text) :=\n  match r with\n  | Ok x => x\n  | Err e => Fail.fail e\n";
         let from = result.find("match").unwrap();
         let (m, _) = hint(

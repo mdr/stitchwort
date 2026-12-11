@@ -882,17 +882,30 @@ fn range_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
         }
         other => (other, "..<"),
     };
-    let operand = |e: &Expr| -> Option<String> {
-        let (a, b) = (e.span().start as usize, e.span().end as usize);
-        let (a, b) = bracket_range(written, a, b)?;
-        let t = written.get(a..b)?;
-        Some(if loose_in_range(e) {
-            format!("({t})")
-        } else {
-            t.to_string()
-        })
-    };
+    let operand = |e: &Expr| range_operand(written, e);
     let range = format!("{} {symbol} {}", operand(start)?, operand(end)?);
+    Some(Edit {
+        range: span(text, from, to),
+        new_text: bracket_in_arithmetic(text, from, to, range),
+    })
+}
+
+/// The operand `e` of a range written in `written`, in brackets if it
+/// binds more loosely than a range.
+fn range_operand(written: &str, e: &stitchwort_syntax::ast::Expr) -> Option<String> {
+    let (a, b) = (e.span().start as usize, e.span().end as usize);
+    let (a, b) = bracket_range(written, a, b)?;
+    let t = written.get(a..b)?;
+    Some(if loose_in_range(e) {
+        format!("({t})")
+    } else {
+        t.to_string()
+    })
+}
+
+/// `range`, the text that replaces `from..to`, in brackets where an
+/// operator written next to it binds tighter.
+fn bracket_in_arithmetic(text: &str, from: usize, to: usize, range: String) -> String {
     let before = text[..from].trim_end_matches(' ');
     let after = text[to..].trim_start_matches(' ');
     let arithmetic = |s: &str, at_end: bool| {
@@ -904,15 +917,49 @@ fn range_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
             }
         })
     };
-    let new_text = if arithmetic(before, true) || arithmetic(after, false) {
+    if arithmetic(before, true) || arithmetic(after, false) {
         format!("({range})")
     } else {
         range
+    }
+}
+
+/// What the hint for `List.rangeFrom count start` at `from..to` suggests:
+/// `start ..< start + count`. Only a hint quotes it: it is not the same
+/// term as the call, so no fix writes it. `None` if the text there isn't
+/// such a call, or runs over several lines.
+fn range_from_text(text: &str, from: usize, to: usize) -> Option<String> {
+    use stitchwort_syntax::ast::{BinOp, Expr};
+    let (from, to) = bracket_range(text, from, to)?;
+    let written = text.get(from..to)?;
+    if written.contains('\n') {
+        return None;
+    }
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.to_string());
+    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    let (count, start) = stitchwort_elab::lint::range_from_args(&expr)?;
+    let operand = |e: &Expr| range_operand(written, e);
+    let plain = |e: &Expr, left: bool| -> Option<String> {
+        let (a, b) = bracket_range(written, e.span().start as usize, e.span().end as usize)?;
+        let t = written.get(a..b)?;
+        let tight = match e {
+            Expr::Binary(op, ..) => left && matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul),
+            _ => !loose_in_range(e),
+        };
+        Some(if tight {
+            t.to_string()
+        } else {
+            format!("({t})")
+        })
     };
-    Some(Edit {
-        range: span(text, from, to),
-        new_text,
-    })
+    let range = format!(
+        "{} ..< {} + {}",
+        operand(start)?,
+        plain(start, true)?,
+        plain(count, false)?
+    );
+    Some(bracket_in_arithmetic(text, from, to, range))
 }
 
 /// `x ∈ c`, or `x ∉ c` for a negation, for the membership written the long
@@ -1956,13 +2003,14 @@ fn lint_rewrite(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> 
 pub(crate) fn lint_new_text(text: &str, code: &str, from: usize, to: usize) -> Option<String> {
     use stitchwort_elab::lint::{BOOL_COMPARE, IS_EMPTY, OPTION_MAP, OR_FAIL, RANGE, TO_SET};
     match code {
-        RANGE => range_edit(text, from, to),
+        RANGE => range_edit(text, from, to)
+            .map(|e| e.new_text)
+            .or_else(|| range_from_text(text, from, to)),
         TO_SET | OPTION_MAP | OR_FAIL | BOOL_COMPARE | IS_EMPTY => {
-            lint_rewrite(text, code, from, to)
+            lint_rewrite(text, code, from, to).map(|e| e.new_text)
         }
         _ => None,
     }
-    .map(|e| e.new_text)
 }
 
 /// `from..to` with the brackets it is missing: the `(`s just before it that
@@ -2122,6 +2170,25 @@ fn balanced(t: &str) -> Option<&str> {
     (t.matches('(').count() == t.matches(')').count()).then_some(t)
 }
 
+/// `text` without the brackets around all of it, where the lambda body
+/// that is left reads the same: not for a tuple, whose brackets are part of
+/// it, nor for the unit.
+fn lambda_body(text: &str) -> &str {
+    let inner = text
+        .strip_prefix('(')
+        .and_then(|t| t.strip_suffix(')'))
+        .map(str::trim);
+    let Some(inner) = inner.filter(|i| !i.is_empty() && wholly_bracketed(text)) else {
+        return text;
+    };
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", inner.to_string());
+    match stitchwort_syntax::parse_expression(file, inner) {
+        Ok(stitchwort_syntax::ast::Expr::Tuple(..)) | Err(_) => text,
+        Ok(_) => inner,
+    }
+}
+
 /// `match o with | None => None | Some x => Some e` as `o.map (x => e)`, and
 /// with `Some x => e` as `o.flatMap (x => e)`.
 fn option_map(text: &str, from: usize, to: usize) -> Option<String> {
@@ -2167,9 +2234,9 @@ fn option_map(text: &str, from: usize, to: usize) -> Option<String> {
     let (method, inner) = match body {
         Expr::App(f, _) if matches!(&**f, Expr::Var(n) if n.text.ends_with("Some")) => {
             let value = body_text.get(f.span().end as usize - body_start..)?.trim();
-            ("map", balanced(value)?)
+            ("map", lambda_body(balanced(value)?))
         }
-        _ => ("flatMap", balanced(body_text)?),
+        _ => ("flatMap", lambda_body(balanced(body_text)?)),
     };
     let receiver = padded
         .get(scrutinee.expr.span().start as usize..alts.first()?.span.start as usize)?
