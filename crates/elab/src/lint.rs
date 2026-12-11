@@ -995,7 +995,11 @@ fn definition_clause_diagnostic(code: &'static str, span: Span, whole: bool) -> 
 }
 
 /// What the checker found out while elaborating a declaration that a lint
-/// reads back (recorded in `goals::Goals`, emptied by [`Elaborator::lints`]).
+/// reads back (recorded in `goals::Goals`). They are the facts of one group
+/// of declarations checked together (a mutual group's members are checked
+/// before any is linted), emptied before the next group is checked
+/// ([`Elaborator::forget_lint_facts`]). Each is keyed by where it was
+/// written, or by the item, so a member's lints read only its own.
 #[derive(Clone, Default)]
 pub(crate) struct LintFacts {
     /// The definition a dot call's field name, written at the span, found
@@ -1053,8 +1057,7 @@ pub(crate) struct LintFacts {
     /// item being checked, the row's abilities (sorted), and an ability a
     /// computation moved into it has ([`Elaborator::note_lint_performed`]).
     /// A definition's body performs what went into its own row
-    /// ([`crate::lint_unused_ability`]). Kept across the members of a
-    /// group, which are checked together and linted one by one.
+    /// ([`crate::lint_unused_ability`]).
     performed: stitchwort_core::collections::HashSet<Performed>,
     /// What was newly noted, in order, so that an attempt undone
     /// ([`crate::undo::Snapshot`]) takes back what it noted: facts are about
@@ -1469,10 +1472,10 @@ impl Elaborator {
             .collect()
     }
 
-    /// Forgets what [`Self::note_lint_performed`] noted: the group it was
-    /// for is linted.
-    pub(crate) fn forget_lint_performed(&self) {
-        self.goals.borrow_mut().lint_facts.performed.clear();
+    /// Forgets every fact noted for lints: the group they were for is
+    /// linted, or another is about to be checked.
+    pub(crate) fn forget_lint_facts(&self) {
+        self.goals.borrow_mut().lint_facts = LintFacts::default();
     }
 
     /// Whether facts for lints are being recorded here.
@@ -2819,14 +2822,7 @@ impl Elaborator {
         if !self.lints_on() {
             return Vec::new();
         }
-        let found = self.lints_found(site, bodies);
-        let facts = &mut self.goals.borrow_mut().lint_facts;
-        let performed = std::mem::take(&mut facts.performed);
-        *facts = LintFacts {
-            performed,
-            ..LintFacts::default()
-        };
-        found
+        self.lints_found(site, bodies)
     }
 
     fn lints_found(&self, site: &Site, bodies: &[&Expr]) -> Vec<Diagnostic> {
@@ -2983,7 +2979,12 @@ impl Elaborator {
             stack.extend(children.iter().copied());
         }
         let patterns = self.goals.borrow().lint_facts.vec_patterns.clone();
-        for (span, nil) in patterns {
+        let own = |span: &Span| {
+            site.extent.is_none_or(|at| {
+                at.file == span.file && at.start <= span.start && span.end <= at.end
+            })
+        };
+        for (span, nil) in patterns.into_iter().filter(|(span, _)| own(span)) {
             let (message, label) = if nil {
                 (
                     "write the pattern `VNil` as `[]`",
@@ -3082,6 +3083,9 @@ pub(crate) struct Site<'a> {
     pub name: Option<&'a str>,
     /// Its signature's type, parameters and result.
     pub signature: Option<&'a Expr>,
+    /// Where it is written, signature and equations, when it is one of a
+    /// group: the facts noted for the group's other members lie outside.
+    pub extent: Option<Span>,
 }
 
 /// The shape of a `Set` lookup followed by an insert of the same key, which

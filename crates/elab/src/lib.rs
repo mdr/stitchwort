@@ -4095,6 +4095,12 @@ impl Elaborator {
                     Decl::Signature { ty, .. } => Some(ty),
                     _ => None,
                 },
+                extent: (members.len() > 1).then(|| {
+                    (equations.iter())
+                        .map(Decl::span)
+                        .filter(|s| s.file == decl.span().file)
+                        .fold(decl.span(), |at, s| at.to(s))
+                }),
             };
             found.extend(
                 self.lints_at(&site, &bodies)
@@ -4126,7 +4132,7 @@ impl Elaborator {
                 );
             }
         }
-        self.forget_lint_performed();
+        self.forget_lint_facts();
         for (index, _, equations) in members.iter().filter(|_| !replayed) {
             found.extend(
                 crate::proof_chain::warnings(equations)
