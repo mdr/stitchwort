@@ -62,3 +62,29 @@ fn an_entry_replayed_is_not_the_next_one_evicted() {
     assert!(cache.read("ns.P.A", &key(4)).is_some());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Only a run's first write lists the folder; later writes find their
+/// unit's older entries in what that listing and the run's own writes
+/// noted (SW-6524). Both kinds are still evicted: an entry an earlier run
+/// wrote, and one this run wrote.
+#[test]
+fn later_writes_of_a_run_evict_without_listing_the_folder() {
+    let dir = temp_dir("store-later");
+    let key = |b: u8| [b; 32];
+    CheckCache::at(&dir).write("x.U", &key(1), &[1]);
+    let cache = CheckCache::at(&dir);
+    cache.write("x.V", &key(1), &[1]);
+    cache.write("x.U", &key(2), &[2]);
+    assert!(
+        cache.read("x.U", &key(1)).is_none(),
+        "an earlier run's entry of the unit was kept"
+    );
+    cache.write("x.U", &key(3), &[3]);
+    assert!(
+        cache.read("x.U", &key(2)).is_none(),
+        "this run's earlier entry of the unit was kept"
+    );
+    assert!(cache.read("x.U", &key(3)).is_some());
+    assert!(cache.read("x.V", &key(1)).is_some());
+    let _ = std::fs::remove_dir_all(&dir);
+}
