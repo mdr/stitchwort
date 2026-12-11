@@ -52129,7 +52129,7 @@
     {
       "id": 6521,
       "title": "L-METHOD-SECTION says its fix is 'the same term', but .right/.left/.impossible sections elaborate to another term than the lambda (moved Bool.andReads, Bool.orReadsFalse, Void.dec pinned hashes in SW-6518): make the section elaborate to the lambda's term, or reword the note and fix class; also allow isn't accepted on an instance (Void.dec's hint can't be silenced)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6521",
       "labels": [
@@ -52137,10 +52137,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6518 (11 Dec 2026). Repro: in std/core/Decidable.sw, Void.dec's complete = none => none.impossible written as .impossible moves Std.Void.dec's hash.\n\nLane started 11:32 11 Dec on Opus. Expected: 40 min.",
+      "body": "From SW-6518 (11 Dec 2026). Repro: in std/core/Decidable.sw, Void.dec's complete = none => none.impossible written as .impossible moves Std.Void.dec's hash.\n\nLane started 11:32 11 Dec on Opus. Expected: 40 min.\n\nMerged 11 Dec: option (b). A section with no arguments is T.f itself by design (D506, dot.rs section_partial), so the lambda and section differ in term; the fix class was already convertible, only the note was loose. Note now says the hash may move; allow accepted on instances; Void.dec allowed. Model result: Opus, worked, 13 min (est. 40).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "2ece7f7a1"
+      ]
     },
     {
       "id": 6522,
