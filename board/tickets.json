@@ -51891,15 +51891,15 @@
     {
       "id": 6507,
       "title": "lint --fix on a project with an unresolved import reports '0 fixes' instead of saying the project has errors",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6507",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-5200 (11 Dec 2026) with --fix=range. Reproduce first.",
+      "body": "Found by SW-5200 (11 Dec 2026) with --fix=range. Reproduce first.\n\nLane started 12:20 11 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -52008,15 +52008,15 @@
     {
       "id": 6514,
       "title": "Test: run every lint that reads a lambda's shape over a fixture of compiler-lowered code (comprehensions with and without guards, clause lambdas, quantifier sugar), asserting no hint lands on code nobody wrote",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6514",
       "labels": [
         "kind:test",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6510 (11 Dec 2026): L-METHOD-SECTION and L-COMPOSE both fired on comprehension lambdas before.",
+      "body": "From SW-6510 (11 Dec 2026): L-METHOD-SECTION and L-COMPOSE both fired on comprehension lambdas before.\n\nLane started 12:20 11 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
