@@ -1,5 +1,5 @@
 {
-  "next": 6516,
+  "next": 6518,
   "tickets": [
     {
       "id": 47,
@@ -44539,15 +44539,17 @@
     {
       "id": 6072,
       "title": "L-UNUSED-ABILITY: read the ability checker's own result (abilities each body performs) instead of a second syntactic walk that can drift (SW-6063's false positive was the walk resetting its unknown flag)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6072",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6063's report, 5 Dec. Opus or Sonnet, 40 min.\n\nSW-6510 lane (11 Dec): not done. The ability checker keeps no 'performed' set (it unifies against the written row and undoes E-ABILITY trials). Options: record each ability used where a call's row is unified into the definition's ambient row (effects.rs + unifier, undo via drop_lint_facts_since), or a trial re-elaboration per ability. Rec: the first, on Opus, existing L-UNUSED-ABILITY examples as the regression check.\n\nLane started 10:15 11 Dec on Opus. Expected: 50 min.",
+      "body": "From SW-6063's report, 5 Dec. Opus or Sonnet, 40 min.\n\nSW-6510 lane (11 Dec): not done. The ability checker keeps no 'performed' set (it unifies against the written row and undoes E-ABILITY trials). Options: record each ability used where a call's row is unified into the definition's ambient row (effects.rs + unifier, undo via drop_lint_facts_since), or a trial re-elaboration per ability. Rec: the first, on Opus, existing L-UNUSED-ABILITY examples as the regression check.\n\nLane started 10:15 11 Dec on Opus. Expected: 50 min.\n\nMerged 11 Dec: the checker records abilities moved into a closed row (align, op_call, passed computations, handlers) as an undoable lint fact; the walk is deleted. Over 134 examples only false positives went (composition.sw, expected-types.sw); a nested lambda whose row equals the definition's counts as the definition's (drops a hint only). Model result: Opus, worked, 30 min (est. 50).",
       "created": "2026-12-05",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "5811562d2"
+      ]
     },
     {
       "id": 6073,
@@ -52024,6 +52026,38 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From SW-6506 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6516,
+      "title": "lints_at resets every lint fact after each member of a mutual group, so later members' fact-based lints see none (missed hints); facts from a group whose lints were skipped carry into the next group",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6072 (11 Dec 2026); SW-6072 kept its own 'performed' record across the group. Reproduce with a mutual group whose second member should get a fact-based hint.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6517,
+      "title": "L-UNUSED-ABILITY: tag the definition's own row in the performed record instead of matching rows by their abilities, so a nested lambda whose row lists the same abilities no longer hides a hint (def f (n: Nat): {Fail} (Nat → {Fail} Nat) := x => Fail.fail \"no\")",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6072 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
