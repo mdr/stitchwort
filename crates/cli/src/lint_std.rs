@@ -142,7 +142,11 @@ fn list(targets: &[String], args: &Args) -> ExitCode {
         }
         if let Some(path) = args.old_terms {
             match read(path) {
-                Ok(old) => listing["convertible"] = json!(std_terms::judge(&session, &old)),
+                Ok(old) => {
+                    let (convertible, ran_out) = std_terms::judge(&session, &old);
+                    listing["convertible"] = json!(convertible);
+                    listing["ran_out"] = json!(ran_out);
+                }
                 Err(e) => {
                     eprintln!("error: {e}");
                     super::discard(session);
@@ -278,7 +282,7 @@ impl StdHost {
         let Ok(()) = std::fs::create_dir_all(&scratch) else {
             return;
         };
-        let verdicts = (|| -> Result<BTreeMap<String, bool>, String> {
+        let (verdicts, ran_out) = (|| -> Result<(BTreeMap<String, bool>, Vec<String>), String> {
             let wanted = scratch.join("names.json");
             std::fs::write(&wanted, json!(names).to_string()).map_err(|e| e.to_string())?;
             let old = listing_of(&self.kept, &self.targets, &[("--terms-of", &wanted)])?;
@@ -289,11 +293,23 @@ impl StdHost {
             )
             .map_err(|e| e.to_string())?;
             let judged = listing_of(&self.copy, &self.targets, &[("--old-terms", &old_file)])?;
-            serde_json::from_value(judged.get("convertible").cloned().unwrap_or(Value::Null))
-                .map_err(|e| e.to_string())
+            let verdicts =
+                serde_json::from_value(judged.get("convertible").cloned().unwrap_or(Value::Null))
+                    .map_err(|e| e.to_string())?;
+            let ran_out =
+                serde_json::from_value(judged.get("ran_out").cloned().unwrap_or(json!([])))
+                    .map_err(|e| e.to_string())?;
+            Ok((verdicts, ran_out))
         })()
         .unwrap_or_default();
         let _ = std::fs::remove_dir_all(&scratch);
+        // A comparison that ran out of steps is undecided, as on a project's
+        // trial (SW-5219), not "isn't convertible".
+        for c in &mut diff.changed {
+            if ran_out.contains(&c.name) {
+                c.undecided = true;
+            }
+        }
         diff.changed
             .retain(|c| c.undecided || !verdicts.get(&c.name).copied().unwrap_or(false));
     }

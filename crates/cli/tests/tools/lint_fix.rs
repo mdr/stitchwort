@@ -492,13 +492,14 @@ fn lint_std_fix_writes_a_fix_that_keeps_every_hash() {
     assert!(after.contains("| [token, .._] => token.offset"), "{after}");
 }
 
-/// SW-5356, SW-5424: one site the library's trial refuses (`List.decMem`,
-/// whose fix breaks the library's load, as the lemmas about it spell
-/// `List.Mem` for the same reason) is skipped and listed, and the run still
-/// writes the other fixes; it says what each round is doing on stderr. A
+/// SW-5356, SW-5424: one site the library's trial refuses (`Float.decEqFrom`'s method
+/// section, which breaks what the kernel's natives were written for; the
+/// `List.decMem` site this once used was fixed by SW-6443) is skipped and
+/// listed, and a run still writes the other fixes; it says what each round is doing on stderr. A
 /// copy plants a theorem with a `List.Mem` that is safe to fix, so the
 /// "writes the rest" half doesn't rest on which sites the library has left;
-/// the refused site is found by name, not line.
+/// the refused site is found by name, not line (SW-5200: the refusal moved to
+/// its own run).
 #[test]
 fn lint_std_fix_skips_a_refused_site_and_writes_the_rest() {
     let copy = std_copy("refuse", &[PLANTED_MEMBERSHIP]);
@@ -517,11 +518,25 @@ fn lint_std_fix_skips_a_refused_site_and_writes_the_rest() {
     let progress = String::from_utf8_lossy(&out.stderr).to_string();
     let after = std::fs::read_to_string(copy.join("List/Toolkit.sw")).unwrap();
     let _ = std::fs::remove_dir_all(&copy);
+    // The library's own refusal: `Float.decEqFrom`'s method section breaks
+    // what the kernel's natives were written for (dry run, nothing written).
+    let refused = stitchwort(
+        &repository(),
+        &[
+            "lint",
+            "--std",
+            "--fix=method-section",
+            "--dry-run",
+            "Float/Float.sw",
+        ],
+    );
+    let refused_text = String::from_utf8_lossy(&refused.stdout).to_string();
     assert!(
-        text.lines()
-            .any(|l| l.starts_with("refused membership: List/Toolkit.sw:")
-                && l.contains("(`List.decMem`)")),
-        "{text}\n{progress}"
+        refused_text
+            .lines()
+            .any(|l| l.starts_with("refused method-section: Float/Float.sw:")
+                && l.contains("(`Float.decEqFrom`)")),
+        "{refused_text}"
     );
     assert!(
         text.lines().any(

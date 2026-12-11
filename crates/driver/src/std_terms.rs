@@ -43,15 +43,18 @@ pub fn dump(session: &Session, names: &[String]) -> Value {
 
 /// For each declaration in `old` (from [`dump`]): whether the library
 /// `session` has loaded has it up to conversion. A declaration the library
-/// doesn't have, or an old one that can't be read, is not.
-pub fn judge(session: &Session, old: &Value) -> BTreeMap<String, bool> {
+/// doesn't have, or an old one that can't be read, is not. The names whose
+/// comparison ran out of steps are also returned: not known to differ.
+pub fn judge(session: &Session, old: &Value) -> (BTreeMap<String, bool>, Vec<String>) {
     let g = &session.elab.ev();
     let ids = NewIds::of(g, session.elab.lifted_helpers());
     let limits = session.elab.options.limits;
     let Some(old) = old.as_object() else {
-        return BTreeMap::new();
+        return (BTreeMap::new(), Vec::new());
     };
-    old.iter()
+    let ran_out = std::cell::RefCell::new(Vec::new());
+    let verdicts = old
+        .iter()
         .map(|(name, entry)| {
             let same = if let Some(terms) = entry.get("def") {
                 match (DeclTerms::unwire(terms), ids.def(name)) {
@@ -60,7 +63,7 @@ pub fn judge(session: &Session, old: &Value) -> BTreeMap<String, bool> {
                         let proof_result =
                             stitchwort_core::erase::proof_positions(g, stitchwort_core::DefId(i))
                                 .is_some_and(|positions| positions.result);
-                        term_diff::convertible(
+                        match term_diff::convertible(
                             g,
                             &old,
                             def.ty(),
@@ -68,7 +71,14 @@ pub fn judge(session: &Session, old: &Value) -> BTreeMap<String, bool> {
                             proof_result,
                             &ids,
                             limits,
-                        ) == term_diff::Verdict::Convertible
+                        ) {
+                            term_diff::Verdict::Convertible => true,
+                            term_diff::Verdict::NotConvertible => false,
+                            term_diff::Verdict::RanOut => {
+                                ran_out.borrow_mut().push(name.clone());
+                                false
+                            }
+                        }
                     }
                     _ => false,
                 }
@@ -84,5 +94,6 @@ pub fn judge(session: &Session, old: &Value) -> BTreeMap<String, bool> {
             };
             (name.clone(), same)
         })
-        .collect()
+        .collect();
+    (verdicts, ran_out.into_inner())
 }
