@@ -17,9 +17,10 @@
 //! statement means what it did) or `theorem-binders` (it keeps the
 //! statement); the editor offers the others; a file `lint: exclude:` lists is
 //! never touched; and after the edits only the declarations they touched
-//! are formatted, and so are the imports if a fix changed them and they
-//! were formatted before, so a fix never leaves layout the formatter would
-//! change and never reformats code it didn't touch.
+//! are formatted, each only if it was formatted before the fix, and so are
+//! the imports if a fix changed them and they were formatted before; what
+//! wasn't is left as the fix wrote it and reported, so a fix's diff is
+//! about the fix and never reformats code it didn't mean to touch.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -125,6 +126,9 @@ pub struct Report {
     /// Files whose imports a fix changed but that were not formatted
     /// before it: left as the fix wrote them, so the diff is the fix's alone.
     pub header_unformatted: BTreeSet<String>,
+    /// Declarations a fix changed that were not formatted before it,
+    /// as (file, line before the run, name): left as the fix wrote them.
+    pub unit_unformatted: BTreeSet<(String, u32, String)>,
 }
 
 impl Report {
@@ -666,6 +670,7 @@ fn fix_class<H: FixHost>(
         let mut edits = Vec::new();
         let mut olds: BTreeMap<String, String> = BTreeMap::new();
         let mut header_unformatted: BTreeSet<String> = BTreeSet::new();
+        let mut unit_unformatted: Vec<(String, u32, String)> = Vec::new();
         for (path, mut found) in by_file {
             if tried.len() >= limit {
                 break;
@@ -680,10 +685,11 @@ fn fix_class<H: FixHost>(
             }
             kept.truncate(limit - tried.len());
             let text = host.text(&path).expect("found in it");
-            let mut header_left = false;
-            let Some(new) = apply(&text, &kept, layouts[&path].as_deref(), &mut header_left) else {
+            let mut left = Left::default();
+            let Some(new) = apply(&text, &kept, layouts[&path].as_deref(), &mut left) else {
                 continue;
             };
+            let header_left = left.header;
             if new == text {
                 continue;
             }
@@ -694,6 +700,9 @@ fn fix_class<H: FixHost>(
             olds.insert(path.clone(), text);
             if header_left {
                 header_unformatted.insert(path.clone());
+            }
+            for (line, name) in left.units {
+                unit_unformatted.push((path.clone(), line, name));
             }
             edits.push((path.clone(), new));
             tried.extend(kept);
@@ -734,6 +743,10 @@ fn fix_class<H: FixHost>(
             host.keep(attempt);
             host.kept_files(&edits)?;
             report.header_unformatted.extend(header_unformatted);
+            for (path, line, name) in unit_unformatted {
+                let line = original_line(report.history.get(&path), line);
+                report.unit_unformatted.insert((path, line, name));
+            }
             for (c, at) in &tried {
                 report.applied.push(fixed(c, at, "", &report.history));
             }
@@ -977,13 +990,23 @@ fn edited_text_parses(text: &str, c: &Candidate) -> bool {
     parse_module_within(file, &out, DEFAULT_STACK).is_ok()
 }
 
+/// What a fix touched but `apply` left unformatted because it wasn't
+/// formatted before.
+#[derive(Default)]
+struct Left {
+    header: bool,
+    /// (line in the text before, name) of each declaration.
+    units: Vec<(u32, String)>,
+}
+
 /// `text` with the fixes `kept` applied, then the declarations they are
-/// in formatted. `None` if an edit doesn't fit the text.
+/// in formatted, each only if it was formatted before. `None` if an edit
+/// doesn't fit the text.
 fn apply(
     text: &str,
     kept: &[(Candidate, Located)],
     layout: Option<&[Unit]>,
-    header_left: &mut bool,
+    left: &mut Left,
 ) -> Option<String> {
     let mut edits: Vec<(usize, usize, &str)> = Vec::new();
     for (c, _) in kept {
@@ -1004,19 +1027,51 @@ fn apply(
     for (start, end, new) in edits.into_iter().rev() {
         out.replace_range(start..end, new);
     }
-    let touched: BTreeSet<usize> = kept.iter().filter_map(|(_, at)| at.unit).collect();
+    let mut touched: BTreeSet<usize> = kept.iter().filter_map(|(_, at)| at.unit).collect();
+    if layout.is_some() {
+        let formatted = formatted_units(text);
+        let now = units(text);
+        touched.retain(|&i| {
+            if formatted.as_ref().is_some_and(|f| f.contains(&i)) {
+                return true;
+            }
+            if let Some(u) = now.as_ref().and_then(|n| n.get(i)) {
+                let line = text[..u.span.0].matches('\n').count() as u32 + 1;
+                let name = u.name.clone().unwrap_or_else(|| "test".to_string());
+                left.units.push((line, name));
+            }
+            false
+        });
+    }
     // A fix above the first declaration is in the imports: they are
     // formatted too, but only if they were before the fix, so the diff
     // stays about the fix.
     let header = kept.iter().any(|(_, at)| at.unit.is_none());
     let header_formatted = header && header_is_formatted(text);
     if header && !header_formatted {
-        *header_left = true;
+        left.header = true;
     }
     Some(match layout {
         Some(layout) => format_parts(&out, layout.len(), &touched, header_formatted),
         None => out,
     })
+}
+
+/// The indices of the declarations of `text` that are as the formatter
+/// writes them; none if it doesn't format or they don't line up.
+fn formatted_units(text: &str) -> Option<BTreeSet<usize>> {
+    let formatted = stitchwort_fmt::format(text).ok()?;
+    let (now, tidy) = (units(text)?, units(&formatted)?);
+    if now.len() != tidy.len() {
+        return None;
+    }
+    Some(
+        (0..now.len())
+            .filter(|&i| {
+                text[now[i].span.0..now[i].span.1] == formatted[tidy[i].span.0..tidy[i].span.1]
+            })
+            .collect(),
+    )
 }
 
 /// Whether what `text` has before its first declaration (namespace and

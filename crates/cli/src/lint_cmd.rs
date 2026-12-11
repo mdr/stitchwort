@@ -434,6 +434,9 @@ pub(super) fn print_report(
     for path in &report.header_unformatted {
         println!("not formatted: {path}: its imports weren't formatted before the fix");
     }
+    for (path, line, name) in &report.unit_unformatted {
+        println!("not formatted: {path}:{line}: `{name}` wasn't formatted before the fix");
+    }
     for l in &report.leftover {
         eprintln!("unaccounted for: {l}");
     }
