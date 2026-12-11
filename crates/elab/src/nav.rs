@@ -37,10 +37,13 @@ pub(crate) struct Recorder {
     /// (the metavariables in them are solved by the end of the
     /// declaration): the span, the type, and the names of the context.
     pub(crate) pending: Vec<(Span, Value, Vec<Name>, bool)>,
-    /// The printed types, by where the use starts.
-    pub(crate) local_types: Logged<(FileId, u32), String>,
+    /// The printed types, by the whole span of the written name (shortened to
+    /// its first component for a use like `x.f`, as the walk spans it): a
+    /// made-up node sharing a written name's start has a span of its own
+    /// (SW-6495).
+    pub(crate) local_types: Logged<(FileId, u32, u32), String>,
     /// Those with an outermost `Not` written as `p → Void` (`not_unfolded`).
-    pub(crate) local_unfolded: Logged<(FileId, u32), String>,
+    pub(crate) local_unfolded: Logged<(FileId, u32, u32), String>,
     /// Local variables used, from the walk.
     pub(crate) locals: Vec<LocalUse>,
     /// Where local variables are bound (a binder refers to itself).
@@ -127,13 +130,11 @@ impl Recorder {
         lines.extend(
             self.local_types
                 .iter()
-                .map(|((file, at), ty)| format!("nav type @{}:{at} {ty}", file.index())),
+                .map(|((file, at, end), ty)| format!("nav type @{}:{at}-{end} {ty}", file.index())),
         );
-        lines.extend(
-            self.local_unfolded
-                .iter()
-                .map(|((file, at), ty)| format!("nav type-unfolded @{}:{at} {ty}", file.index())),
-        );
+        lines.extend(self.local_unfolded.iter().map(|((file, at, end), ty)| {
+            format!("nav type-unfolded @{}:{at}-{end} {ty}", file.index())
+        }));
         for (what, uses) in [("local", &self.locals), ("binder", &self.binders)] {
             lines.extend(uses.iter().enumerate().map(|(i, u)| {
                 format!(
@@ -859,7 +860,7 @@ impl Elaborator {
             let mut nav = nav.borrow_mut();
             if nav.generated == 0 && !hidden(name) {
                 nav.pending
-                    .push((name.span, ty.clone(), cx.names.clone(), false));
+                    .push((use_span(name), ty.clone(), cx.names.clone(), false));
                 // In an arm with or-pattern alternatives the body is checked
                 // once for each, and the type here is the last's: the
                 // alternative's own binder gets its type as well.
@@ -960,9 +961,11 @@ impl Elaborator {
                     nav.expr_unfolded.insert(span, unfolded);
                 }
             } else {
-                nav.local_types.insert((span.file, span.start), text);
+                nav.local_types
+                    .insert((span.file, span.start, span.end), text);
                 if let Some(unfolded) = unfolded {
-                    nav.local_unfolded.insert((span.file, span.start), unfolded);
+                    nav.local_unfolded
+                        .insert((span.file, span.start, span.end), unfolded);
                 }
             }
         }
@@ -1296,11 +1299,11 @@ impl Elaborator {
                 },
                 ty: nav
                     .local_types
-                    .get(&(used.span.file, used.span.start))
+                    .get(&(used.span.file, used.span.start, used.span.end))
                     .cloned(),
                 unfolded: nav
                     .local_unfolded
-                    .get(&(used.span.file, used.span.start))
+                    .get(&(used.span.file, used.span.start, used.span.end))
                     .cloned(),
                 defaults: None,
                 pun: false,
@@ -1324,11 +1327,11 @@ impl Elaborator {
                 },
                 ty: nav
                     .local_types
-                    .get(&(local.span.file, local.span.start))
+                    .get(&(local.span.file, local.span.start, local.span.end))
                     .cloned(),
                 unfolded: nav
                     .local_unfolded
-                    .get(&(local.span.file, local.span.start))
+                    .get(&(local.span.file, local.span.start, local.span.end))
                     .cloned(),
                 defaults: nav.call_defaults.get(&local.span).cloned(),
                 pun: false,
@@ -1470,11 +1473,11 @@ impl Elaborator {
                 },
                 ty: nav
                     .local_types
-                    .get(&(binder.span.file, binder.span.start))
+                    .get(&(binder.span.file, binder.span.start, binder.span.end))
                     .cloned(),
                 unfolded: nav
                     .local_unfolded
-                    .get(&(binder.span.file, binder.span.start))
+                    .get(&(binder.span.file, binder.span.start, binder.span.end))
                     .cloned(),
                 // A lambda's first binder: what the lambda built, if a test
                 // fact (`build.rs`).
@@ -2699,12 +2702,27 @@ impl Walk<'_> {
 
 /// Whether `name` is one the elaborator made up (`%3`, the result of a part
 /// run first), not one written. It carries the span of the expression it
-/// stands for, and local types are kept by where a span starts, so its type
-/// would land on a written variable starting there: in `(a, b, op())` the
-/// pair `(b, op())` runs first, and `b` was given the pair's type (SW-6491).
-/// The walk over the syntax has no use or binder for such a name.
+/// stands for, which may start where a written variable does: in
+/// `(a, b, op())` the pair `(b, op())` runs first, and `b` was given the
+/// pair's type (SW-6491). Local types are keyed by whole span now, so it
+/// would no longer land on `b`, but its type is of no use to anyone and it
+/// is left out. The walk over the syntax has no use or binder for such a
+/// name, so the references, rename and highlight tables never hold one.
 fn hidden(name: &ast::Name) -> bool {
     name.text.starts_with('%')
+}
+
+/// The span the walk over the syntax gives a use of the local variable
+/// `name`: all of it, or only its first component for `x.f`. Types are
+/// looked up by this span.
+fn use_span(name: &ast::Name) -> Span {
+    let first = name.text.split('.').next().unwrap_or_default();
+    if first.len() == name.text.len() {
+        name.span
+    } else {
+        let end = name.span.start + u32::try_from(first.len()).unwrap_or(0);
+        Span::new(name.span.file, name.span.start, end)
+    }
 }
 
 /// Where a reference to the head of a call may be noted: the whole of a

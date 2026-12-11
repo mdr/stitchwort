@@ -227,11 +227,35 @@ impl FileAnswers {
     /// index when something uses it). The binder is the one whose range
     /// satisfies `at`.
     fn binder_where(&self, place: &Place, at: impl Fn(Range) -> bool) -> Option<LiveRef> {
-        // The uses know the type; the binder's own reference may not.
-        self.refs
+        let matching: Vec<&LiveRef> = self
+            .refs
             .iter()
             .filter(|r| r.kind == "local" && r.target.place == *place && at(r.target.range))
-            .max_by_key(|r| r.ty.is_some())
+            .collect();
+        // The binder's own reference, where it has a type, is what was
+        // recorded for the binder itself. The uses know the type too, and
+        // the binder's may not: then the last typed use. They should
+        // agree; if one disagrees (a type noted at the wrong span), the
+        // binder's own wins rather than whichever use came last.
+        let typed = |r: &&&LiveRef| r.ty.is_some();
+        let own = matching
+            .iter()
+            .filter(typed)
+            .find(|r| r.range == r.target.range);
+        debug_assert!(
+            matching
+                .iter()
+                .filter(typed)
+                .all(|r| r.ty == matching.iter().find(typed).and_then(|f| f.ty.clone())),
+            "the uses of one local variable disagree on its type: {:?}",
+            matching
+                .iter()
+                .map(|r| (&r.name, &r.ty))
+                .collect::<Vec<_>>()
+        );
+        own.copied()
+            .or_else(|| matching.iter().rev().find(typed).copied())
+            .or_else(|| matching.last().copied())
             .map(|r| LiveRef {
                 range: r.target.range,
                 ..r.clone()

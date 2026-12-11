@@ -121,7 +121,7 @@ use stitchwort_syntax::{Diagnostic, Label, Severity};
 
 /// The version of the entry format, part of every key: a change to what an
 /// entry holds or how it is written bumps it, and old entries are misses.
-pub const FORMAT: u32 = 58;
+pub const FORMAT: u32 = 59;
 
 const MAGIC: &[u8; 8] = b"SWCHECK\0";
 
@@ -4163,28 +4163,28 @@ impl Elaborator {
                     e.span_after(*at, &mut prev);
                     e.str(text);
                 }
-                let mut types: Vec<(&(FileId, u32), &String)> = nav
+                let mut types: Vec<(&(FileId, u32, u32), &String)> = nav
                     .local_types
                     .iter()
-                    .filter(|((file, _), _)| own(file))
+                    .filter(|((file, _, _), _)| own(file))
                     .collect();
-                types.sort_by_key(|((file, at), _)| (file.index(), *at));
+                types.sort_by_key(|((file, at, end), _)| (file.index(), *at, *end));
                 e.w.usize(types.len());
                 let mut prev = 0;
-                for ((file, at), ty) in types {
-                    e.span_after(Span::new(*file, *at, *at), &mut prev);
+                for ((file, at, end), ty) in types {
+                    e.span_after(Span::new(*file, *at, *end), &mut prev);
                     e.str(ty);
                 }
-                let mut types: Vec<(&(FileId, u32), &String)> = nav
+                let mut types: Vec<(&(FileId, u32, u32), &String)> = nav
                     .local_unfolded
                     .iter()
-                    .filter(|((file, _), _)| own(file))
+                    .filter(|((file, _, _), _)| own(file))
                     .collect();
-                types.sort_by_key(|((file, at), _)| (file.index(), *at));
+                types.sort_by_key(|((file, at, end), _)| (file.index(), *at, *end));
                 e.w.usize(types.len());
                 let mut prev = 0;
-                for ((file, at), ty) in types {
-                    e.span_after(Span::new(*file, *at, *at), &mut prev);
+                for ((file, at, end), ty) in types {
+                    e.span_after(Span::new(*file, *at, *end), &mut prev);
                     e.str(ty);
                 }
                 for uses in [&nav.locals[locals..], &nav.binders[binders..]] {
@@ -6191,10 +6191,10 @@ impl Elaborator {
                 nav.call_defaults.insert(at, used);
             }
             for (at, ty) in entry.local_types {
-                nav.local_types.insert((at.file, at.start), ty);
+                nav.local_types.insert((at.file, at.start, at.end), ty);
             }
             for (at, ty) in entry.local_unfolded {
-                nav.local_unfolded.insert((at.file, at.start), ty);
+                nav.local_unfolded.insert((at.file, at.start, at.end), ty);
             }
             for (span, name, binder) in entry.locals {
                 nav.locals.push(LocalUse { span, name, binder });
