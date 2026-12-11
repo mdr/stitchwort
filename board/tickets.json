@@ -51582,7 +51582,7 @@
     {
       "id": 6493,
       "title": "Checker and dependency finding share 'is A a project qualifier' only partly: SW-6319's checker side broke a file loaded beside a project (cost_audit extra.sw) and was reverted; make the namespace list include side-loaded files' namespaces (Session::load after load_project) so both can read the list, then switch the checker back (SW-6319 follow-up)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6493",
       "labels": [
@@ -51590,7 +51590,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "11 Dec 01:04: overnight Sonnet lane (est. 35 min).",
+      "body": "11 Dec 01:04: overnight Sonnet lane (est. 35 min).\n11 Dec: ProjectNames::add_namespace, called from elaborate_module for a file's namespace when the host set a list; checker's project_namespace asks is_project_qualifier again. cost_audit: 8 failed before the list fix (checker switched, no list fix), 13 pass after. Live path: LiveFile::step rewinds to its base mark, which restores the tables, so the addition doesn't leak between edits.\n",
       "created": "2026-12-10",
       "updated": "2026-12-11",
       "commits": []
