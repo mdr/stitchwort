@@ -1,5 +1,5 @@
 {
-  "next": 6543,
+  "next": 6544,
   "tickets": [
     {
       "id": 47,
@@ -52528,6 +52528,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-6525's tools/fmt sweep (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6543,
+      "title": "Calc ↔ steps: parse the expression after '_ ↔' one level higher so comparisons need no brackets (_ ↔ x ∈ ys); both parsers and the self-hosted formatter's proofs. D4037: not now; revisit if ↔ calcs turn out common",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:idea",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "D4037 (Matt, 11 Dec 2026): not now, backlog idea. From SW-6121.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
