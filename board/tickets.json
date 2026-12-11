@@ -15331,7 +15331,7 @@
     {
       "id": 3259,
       "title": "[Sonnet] A theorem's False is Bool False: '→ False' shows as 'False = True' in a Prop statement; add a hint or lint pointing to Void (SW-3243 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -15339,9 +15339,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: SW-2901 (merged) already notes, for a hole whose goal is False = True, that False is the Bool and suggests Void. Check whether that covers `→ False` in a statement; if so, close.\n\nTriage (D3799, 2026-11-29): Statement case (→ False) not covered; do with SW-3247. Size S. Evidence: crates/elab/src/goals.rs:498 is_false_eq_true note only for a hole goal False = True",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: SW-2901 (merged) already notes, for a hole whose goal is False = True, that False is the Bool and suggests Void. Check whether that covers `→ False` in a statement; if so, close.\n\nTriage (D3799, 2026-11-29): Statement case (→ False) not covered; do with SW-3247. Size S. Evidence: crates/elab/src/goals.rs:498 is_false_eq_true note only for a hole goal False = True\n\nLane (Sonnet): L-BOOL-FALSE-PROP added (hint, ProvedEqual fix Void/Unit, fires from check::bool_as_prop on a literal False/True). Sweep: 65 std firings in 13 Doc/Parse files allowed with a reason (proofs compute the Bool; Void/Unit rewrites them, and tools/fmt uses Parse.Gives); 2 AoC specs fixed (2018 Day04, 2026 Day02).",
       "created": "2026-11-14",
-      "updated": "2026-11-29",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
