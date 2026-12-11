@@ -52515,15 +52515,15 @@
     {
       "id": 6541,
       "title": "L-MATCHES / L-MATCH-SOME fixes on mutually recursive definitions are refused because termination can no longer be shown (tools/fmt groupWithin*, FieldsPattern.within* in Slice2-6a, Rules.sw Expr.matchedParts: 10 allows); either the termination checker sees through matches/match some, or the lints skip such groups",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6541",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026).",
+      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026).\n\nLane started 17:48 11 Dec on Opus (termination checking: core). Expected: 45 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
