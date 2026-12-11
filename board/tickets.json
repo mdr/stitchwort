@@ -53445,7 +53445,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session. Motivation: aoc 2026 Day09's ConstraintProblem values re-ran getCandidateShapes on every store read: 73.5% of part 1's ~16 s native (samply); fixed there by Map.fromKeys tabulation.\n\nPaper lane started 22:01 11 Dec on Fable. Expected: 40 min.\n\nMerged 11 Dec: docs/proposals/memoise.md. D4047-D4050 on the decisions page (std memoiseOn proved equal to f; names; no hidden runtime cache, also answers D2885; Memo f pilot). Model result: Fable, worked, 7 min (est. 40).",
+      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session. Motivation: aoc 2026 Day09's ConstraintProblem values re-ran getCandidateShapes on every store read: 73.5% of part 1's ~16 s native (samply); fixed there by Map.fromKeys tabulation.\n\nPaper lane started 22:01 11 Dec on Fable. Expected: 40 min.\n\nMerged 11 Dec: docs/proposals/memoise.md. D4047-D4050 on the decisions page (std memoiseOn proved equal to f; names; no hidden runtime cache, also answers D2885; Memo f pilot). Model result: Fable, worked, 7 min (est. 40).\n\nD4049 (rule out a hidden runtime cache): not ruled out, not pursued now (Matt, 23:11); archived on the page. D4047/D4048 yes (SW-6612), D4050 yes (SW-6613).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
