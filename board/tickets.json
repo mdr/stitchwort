@@ -52831,15 +52831,15 @@
     {
       "id": 6558,
       "title": "auto_membership_speed::membership_in_a_long_list_costs_little_more_than_in_a_short_one failed under load (137 ms vs 447 ms, 3.2x against a 3x bar): wall-clock ratio flaky on a busy machine; count steps instead (as SW-2049 did)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6558",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). ",
+      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). \n\nLane started 19:45 11 Dec on Sonnet. Expected: 20 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
