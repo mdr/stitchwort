@@ -870,9 +870,15 @@ impl Elaborator {
         // The names in the library's tests are references too, so that an
         // editor can navigate there; they are noted from the written names
         // alone (a dot call on a local needs its receiver's type, and
-        // isn't).
+        // isn't). A lookup also counts as a use of the import it goes
+        // through, so `L-UNUSED-IMPORT` doesn't call an import unused that
+        // only a test uses.
+        let lints = self.lints_on();
         for (file, name) in std::mem::take(&mut self.unit.module.test_names) {
             self.unit.module.file = Some(file);
+            if lints {
+                let _ = self.resolve(&name.text);
+            }
             self.note_name(&name);
         }
         self.unit.module.file = None;
@@ -1823,7 +1829,7 @@ impl Elaborator {
                     && !self.options.library_tests
                     && matches!(decl, Decl::Test { .. })
                 {
-                    if self.present.nav.is_some() {
+                    if self.present.nav.is_some() || self.lints_on() {
                         self.unit.module.test_names.extend(
                             decl_refs(decl, &[])
                                 .into_iter()

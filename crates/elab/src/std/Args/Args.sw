@@ -1,4 +1,4 @@
-import Args.Tests.Colour (Green)
+import Args.Tests.Colour (Green, Blue)
 import Args.Kind (Flag, Single, Many, Positionals)
 import Args.Error (NeedsValue, BadValue, TakesNoValue, Repeated, Missing, Unexpected)
 import Args.Outcome (Run, Help, Wrong)

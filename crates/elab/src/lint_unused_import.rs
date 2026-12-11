@@ -17,6 +17,11 @@
 //! `lint` does; nor the loader's reading of a library method's written
 //! result type, to find which files a chain of dot calls needs.
 //!
+//! A library file's `test` declarations aren't elaborated (they run under
+//! the library test target), so the names written in them are looked up
+//! once the module is checked instead (`test_names`), and count as uses.
+//! A dot call on a local in them is not found, as in a program.
+//!
 //! Left alone (docs/syntax.md, "Lints"): `import N (..)`; an item that
 //! didn't register (an error, a repeat, a constructor listed beside its
 //! type); a constructor imported on its own; and, for a project namespace,
