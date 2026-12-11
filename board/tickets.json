@@ -51152,7 +51152,7 @@
     {
       "id": 6469,
       "title": "projects/reject/branch-note-visibility's snapshot quotes std/List/Toolkit.sw line numbers, so it changes with every Toolkit edit (three times on 10 Dec); move the example off a std definition (use a project-local one) or have the snapshot print std locations without line numbers",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6499",
       "labels": [
@@ -51160,10 +51160,13 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "10 Dec 20:41: Sonnet lane with SW-6454 (est. 25 min).\n\nLane (10 Dec): a project-local definition stops testing the case (local defs always have equations); proposal: an insta filter for std/…:L:C and gutter numbers, scoped to std-quoting snapshots, or a frozen std definition. Not built; four other snapshots quote std lines (refl-note-huge-parser-unfolding, walk-two-done-lemmas).",
+      "body": "10 Dec 20:41: Sonnet lane with SW-6454 (est. 25 min).\n\nLane (10 Dec): a project-local definition stops testing the case (local defs always have equations); proposal: an insta filter for std/…:L:C and gutter numbers, scoped to std-quoting snapshots, or a frozen std definition. Not built; four other snapshots quote std lines (refl-note-huge-parser-unfolding, walk-two-done-lemmas).\n\nmask_std_lines in examples.rs masks std/<Cap>/….sw frame locations and gutter numbers in rejected snapshots (project std/src files keep theirs); three snapshots re-recorded. Caveat: gutter width still follows the real number (Toolkit.sw at 996). Model result: Sonnet, worked (with SW-6499)",
       "created": "2026-12-10",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "b0ed250c7",
+        "3f2c612a6"
+      ]
     },
     {
       "id": 6470,
@@ -51692,7 +51695,7 @@
     {
       "id": 6499,
       "title": "run::a_second_native_run_compiles_nothing failed once in Overmind cycle 8 (17eefc53d: second run compiled 16 of 18 natively, 2 from the cache) and passes alone on main: likely a race on the shared run-tests-cache dir (run.rs CACHE, used by ~10 run:: tests in parallel; eviction or a concurrent write). Give this test its own cache dir, or find what evicts; watch the next cycles first",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6499",
       "labels": [
@@ -51700,10 +51703,13 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "11 Dec 01:29: overnight Sonnet lane with SW-6469 (est. 35 min).",
+      "body": "11 Dec 01:29: overnight Sonnet lane with SW-6469 (est. 35 min).\n\nMechanism: native-code file save is read-merge-rename without a lock, so parallel run:: tests sharing run-tests-cache lost entries (product race filed SW-6500). Test now uses its own cache dir, cold then warm; run:: 39/39 five times. Verifier: guards 62/62, rejected examples + test 3/3. Model result: Sonnet, worked, 8 min (est. 35, with SW-6469)",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "b0ed250c7",
+        "3f2c612a6"
+      ]
     },
     {
       "id": 6500,
