@@ -37,6 +37,7 @@ def Doc.Proofs.closesText (text: Text): Bool := text == ")" || text == "]" || te
 --| after words (never at a line start, where they would move the next
 --| word); a word where the place says, on a new line after a waiting
 --| comment.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.WriteLays (indent: Nat) (text: Text) (place: Place)
     (trace: List Event) (next: Place → List Event → Prop):
     Prop :=
@@ -71,6 +72,7 @@ def Doc.Proofs.CloseLays (indent: Nat) (text: Text) (place: Place)
 
 --| A `Line` or a fill's separator: a space or a line break, after words.
 --| After a waiting comment the space is held, so the place stays.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.SepLays (indent: Nat) (place: Place) (trace: List Event) (next: Place → List Event → Prop): Prop :=
   match place with
     | AtStart _ _ | Broken _ _ => False
@@ -79,6 +81,7 @@ def Doc.Proofs.SepLays (indent: Nat) (place: Place) (trace: List Event) (next: P
     | Held at carry => next (Held at carry) trace ∧ next (Broken (floored carry indent) (carry.breakTo indent)) trace
 
 --| A `SoftLine`: nothing or a line break, after words.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.SoftLays (indent: Nat) (place: Place) (trace: List Event) (next: Place → List Event → Prop): Prop :=
   match place with
     | AtStart _ _ | Broken _ _ => False
@@ -97,6 +100,7 @@ def Doc.Proofs.StartLays (indent: Nat) (place: Place) (trace: List Event) (next:
       next (Broken (floored carry broken) (carry.startFloor broken)) trace
 
 --| A trailing comment: after words on its line, with no other waiting.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.SuffixLays (comment: Text) (place: Place) (trace: List Event) (next: Place → List Event → Prop): Prop :=
   match place with
     | AtStart _ _ | Broken _ _ => False
@@ -106,6 +110,7 @@ def Doc.Proofs.SuffixLays (comment: Text) (place: Place) (trace: List Event) (ne
 --| A `Blank`: a blank line right after the line break that ended a line
 --| of words; nothing after words; at no other line start, where the
 --| printer may or may not leave one.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.BlankLays (place: Place) (trace: List Event) (next: Place → List Event → Prop): Prop := match place with
   | AtStart _ _ => False
   | Broken at carry => next (AtStart at carry) (trace ++ [Event.blankLine])
@@ -462,6 +467,7 @@ def Doc.Proofs.Stretch.printed: Stretch → List Event
 def Doc.Proofs.Closer (event: Event): Prop := event.start = None ∧ closesText event.word = True
 
 --| A tucked stretch is a trailing comment and closers on its line.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.Stretch.Fits: Stretch → Prop
   | Kept _ => True
   | Tucked comment closers => comment.start = None ∧ IsComment comment.word ∧ List.All Closer closers
@@ -474,24 +480,28 @@ def Doc.Proofs.printedOf (stretches: List Stretch): List Event := stretches.flat
 
 --| An event that starts a line, or a blank line: what follows a
 --| trailing comment's line.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.Stretch.Starts: Stretch → Prop
   | Kept event => (∃ (at: Nat) => event.start = Some at) ∨ event.word = "\n"
   | Tucked _ _ => False
 
 --| After a trailing comment's stretch the next line starts: no word
 --| follows a comment on its line but the closers tucked before it.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.LineEnded: List Stretch → Prop
   | [] | [_] => True
   | [Tucked _ _, next, ..rest] => next.Starts ∧ LineEnded [next, ..rest]
   | [Kept _, next, ..rest] => LineEnded [next, ..rest]
 
 --| Whether the stretch is a single kept event.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.Stretch.IsKept: Stretch → Prop
   | Kept _ => True
   | Tucked _ _ => False
 
 --| The last stretch is one event (or there is none): no comment has
 --| just been written.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.EndsKept: List Stretch → Prop
   | [] => True
   | [last] => last.IsKept

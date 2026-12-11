@@ -260,6 +260,7 @@ theorem Doc.Proofs.readingAtop ∀ (word: Text) (printer: Printer) (fuel: Nat) (
 
 --| `doc` starts with the chunk `word`: before anything else, whatever the
 --| layout, the printer writes it.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.Leads (word: Text): Doc → Prop
   | Chunk text _ => text = word
   | Concat [first, .._] | Nest _ first | Group first _ | NarrowGroup _ first _ | IdGroup _ first _ | Flatten first =>
@@ -481,12 +482,14 @@ def Doc.Proofs.Silent: Doc → Prop := matches
   | Concat docs => AllSilent docs
 
 --| Every doc is `Silent`.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.AllSilent: List Doc → Prop
   | [] => True
   | [doc, ..docs] => Silent doc ∧ AllSilent docs
 
 --| `doc` ends with a word `last` holds of: whatever the layout, the last
 --| thing it writes is a chunk or closer, and after it only `Silent` docs.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.Finishes (last: Text → Prop): Doc → Prop
   | Chunk text _ | Closing text => last text
   | Nest _ inner |
@@ -504,17 +507,20 @@ def Doc.Proofs.Finishes (last: Text → Prop): Doc → Prop
   | _ => False
 
 --| Some doc ends with a word, and every doc after it is `Silent`.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.FinishesAll (last: Text → Prop): List Doc → Prop
   | [] => False
   | [doc, ..docs] => FinishesAll last docs ∨ (Finishes last doc ∧ AllSilent docs)
 
 --| The last doc ends with a word.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.FinishesLast (last: Text → Prop): List Doc → Prop
   | [] => False
   | [item] => Finishes last item
   | [_, ..items] => FinishesLast last items
 
 --| There is a doc, and each ends with a word.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.FinishesEach (last: Text → Prop): List Doc → Prop
   | [] => False
   | [option] => Finishes last option
@@ -526,17 +532,20 @@ def Doc.Proofs.CmdFinishes (last: Text → Prop): Cmd → Prop
 
 --| A command's doc is `Silent` (a fill separator never is: it writes a
 --| space or breaks the line).
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.CmdSilent: Cmd → Prop
   | Print _ _ doc => Silent doc
   | FillSep _ _ => False
 
 --| Every command on the work list is `CmdSilent`.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.StackSilent: List Cmd → Prop
   | [] => True
   | [cmd, ..rest] => CmdSilent cmd ∧ StackSilent rest
 
 --| Some command on the work list ends with a word, and every command
 --| after it is silent.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.StackFinishes (last: Text → Prop): List Cmd → Prop
   | [] => False
   | [cmd, ..rest] => StackFinishes last rest ∨ (CmdFinishes last cmd ∧ StackSilent rest)

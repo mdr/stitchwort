@@ -303,6 +303,7 @@ def Doc.Proofs.wordsFirst: List Doc → List Text
   | [doc, .._] => doc.words
 
 --| Every option of every choice in the document has the same words.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.Uniform: Doc → Prop
   | Nest _ inner |
       Align inner |
@@ -318,11 +319,13 @@ def Doc.Proofs.Uniform: Doc → Prop
   | _ => True
 
 --| Every doc is `Uniform`.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.AllUniform: List Doc → Prop
   | [] => True
   | [doc, ..docs] => Uniform doc ∧ AllUniform docs
 
 --| Each of the documents has these words.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.SameWords (words: List Text): List Doc → Prop
   | [] => True
   | [doc, ..docs] => doc.words = words ∧ SameWords words docs
@@ -342,6 +345,7 @@ def Doc.Proofs.CmdUniform: Cmd → Prop
   | Print _ _ doc | FillSep _ doc => Uniform doc
 
 --| Every command on the work list is `CmdUniform`.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.StackUniform: List Cmd → Prop
   | [] => True
   | [cmd, ..rest] => CmdUniform cmd ∧ StackUniform rest
@@ -682,6 +686,7 @@ theorem Doc.Proofs.readingLighter ∀ (printer: Printer) (cmd: Cmd) (rest: List 
           rewrite broken then arithmetic
 
 --| `holds` of each of the words.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.Every (holds: Text → Prop): List Text → Prop
   | [] => True
   | [word, ..rest] => holds word ∧ Every holds rest
@@ -755,6 +760,7 @@ theorem Doc.Proofs.readingEvery ∀ (holds: Text → Prop) (printer: Printer) (f
 --| Every closer in the document satisfies `closer`, and every trailing
 --| comment `suffix`: what a statement about the order of the words needs
 --| to know of the two kinds that may change places.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.Marked (closer suffix: Text → Prop): Doc → Prop
   | Closing text => closer text
   | LineSuffix comment => suffix comment
@@ -771,6 +777,7 @@ def Doc.Proofs.Marked (closer suffix: Text → Prop): Doc → Prop
   | _ => True
 
 --| Every doc is `Marked` with the closer and suffix tests.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.AllMarked (closer suffix: Text → Prop): List Doc → Prop
   | [] => True
   | [doc, ..docs] => Marked closer suffix doc ∧ AllMarked closer suffix docs
@@ -780,6 +787,7 @@ def Doc.Proofs.CmdMarked (closer suffix: Text → Prop): Cmd → Prop
   | Print _ _ doc | FillSep _ doc => Marked closer suffix doc
 
 --| Every command on the work list is `CmdMarked`.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.StackMarked (closer suffix: Text → Prop): List Cmd → Prop
   | [] => True
   | [cmd, ..rest] => CmdMarked closer suffix cmd ∧ StackMarked closer suffix rest

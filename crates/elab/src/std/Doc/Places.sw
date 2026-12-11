@@ -70,6 +70,7 @@ type Doc.Proofs.Place =
 --| after words (never at a line start, where they would move the next
 --| word); a word where the place says, on a new line after a waiting
 --| comment.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.WritePuts (indent: Nat) (text: Text) (place: Place)
     (trace: List Event) (next: Place → List Event → Prop):
     Prop :=
@@ -117,6 +118,7 @@ def Doc.Proofs.Place.midLine: Place → Bool
 
 --| A `Line` or a fill's separator: a space or a line break, after words.
 --| After a waiting comment the space is held, so the place stays.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.SepPuts (indent: Nat) (place: Place) (trace: List Event) (next: Place → List Event → Prop): Prop :=
   match place with
     | AtStart _ _ | Broken _ _ => False
@@ -125,6 +127,7 @@ def Doc.Proofs.SepPuts (indent: Nat) (place: Place) (trace: List Event) (next: P
     | Held at carry => next (Held at carry) trace ∧ next (Broken (floored carry indent) (carry.breakTo indent)) trace
 
 --| A `SoftLine`: nothing or a line break, after words.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.SoftPuts (indent: Nat) (place: Place) (trace: List Event) (next: Place → List Event → Prop): Prop :=
   match place with
     | AtStart _ _ | Broken _ _ => False
@@ -177,6 +180,7 @@ def Doc.Proofs.CloserPuts (key indent: Nat) (place: Place) (trace: List Event) (
   next (place.closerLine key indent) trace
 
 --| A trailing comment: after words on its line, with no other waiting.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.SuffixPuts (comment: Text) (place: Place) (trace: List Event) (next: Place → List Event → Prop): Prop :=
   match place with
     | AtStart _ _ | Broken _ _ => False
@@ -186,6 +190,7 @@ def Doc.Proofs.SuffixPuts (comment: Text) (place: Place) (trace: List Event) (ne
 --| A `Blank`: a blank line right after the line break that ended a line
 --| of words; nothing after words; at no other line start, where the
 --| printer may or may not leave one.
+@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.BlankPuts (place: Place) (trace: List Event) (next: Place → List Event → Prop): Prop := match place with
   | AtStart _ _ => False
   | Broken at carry => next (AtStart at carry) (trace ++ [Event.blankLine])
