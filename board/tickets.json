@@ -1,5 +1,5 @@
 {
-  "next": 6593,
+  "next": 6595,
   "tickets": [
     {
       "id": 47,
@@ -53424,6 +53424,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From the Fable review of SW-6578 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6593,
+      "title": "[Fable] Design note: memoising in Stitchwort (pure, total by default, kernel-checked, three runtimes with in-place reuse): tabulating over a known finite domain vs on-demand caching; std function vs language/runtime support (ability, state-threading handler, lazy values, compiler-hoisted tables); what proofs and the kernel see, step counts, hashes, uniqueness/reuse; Lean/Koka/OCaml/Haskell/Roc compared; relation to compute-once.md (D2880-D2885 still unanswered); end in D questions",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-6593",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session. Motivation: aoc 2026 Day09's ConstraintProblem values re-ran getCandidateShapes on every store read: 73.5% of part 1's ~16 s native (samply); fixed there by Map.fromKeys tabulation.\n\nPaper lane started 22:01 11 Dec on Fable. Expected: 40 min.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6594,
+      "title": "Aoc.Common Grid: contains recomputes height and width (List.length over rows / first row) on every call, so grid.step costs O(rows) each time; cache height and width in Grid (fields, or computed once at construction) and keep the lemmas; benefits every grid day",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "aoc-common",
+      "body": "From the AoC 2018 session's 2026 Day09 profile (11 Dec 2026): 36% of part 1 in List.lengthOnto from Grid.contains.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
