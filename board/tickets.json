@@ -52090,7 +52090,7 @@
     {
       "id": 6519,
       "title": "L-UNUSED-IMPORT fires 13 times on std/core/Imports.sw, a file that re-exports names into the core: likely a false positive for re-export modules; fix the lint",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6519",
       "labels": [
@@ -52098,10 +52098,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6440 (11 Dec 2026).\n\nLane started 11:16 11 Dec on Sonnet. Expected: 25 min.",
+      "body": "From SW-6440 (11 Dec 2026).\n\nLane started 11:16 11 Dec on Sonnet. Expected: 25 min.\n\nLint was right: 13 imports in core/Imports.sw were dead since slice 3a (no re-export exists; no core file used them). Deleted. Model result: Sonnet, worked, 5 min (est. 25).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "a14919641"
+      ]
     },
     {
       "id": 6520,
