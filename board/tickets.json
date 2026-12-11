@@ -51776,7 +51776,7 @@
     {
       "id": 6503,
       "title": "L-ARITHMETIC-REDUNDANT's fix writes text that doesn't parse for some lists (≈36 skipped in std/tools/fmt after SW-6502, 11 in Float/Theory.sw): e.g. Bag/Size.sw:11 'arithmetic [ih, positive x (Inl byComputing), …]' and Float/Theory.sw:896 with a nested '(arithmetic)' item. Fix the item-span edit, add both as fix tests, then apply the remaining firings",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6503",
       "labels": [
@@ -51784,10 +51784,14 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "11 Dec 05:27: overnight Sonnet lane (est. 30 min).",
+      "body": "11 Dec 05:27: overnight Sonnet lane (est. 30 min).\n\nCause: item spans exclude the brackets round a last argument / a parenthesised item; arithmetic_item_ranges now reads ranges from the list's commas and brackets. Test the_arithmetic_redundant_fix_keeps_applications_and_parenthesised_items (failed before). Applied std 25, fmt 1, aoc 10 (Year2018 left). Verifier: guards 62/62, hashes/pins/import_cost/fixes/lints 28/28, the hook-skipped aoc/fmt namespaces check clean. Model result: Sonnet, worked, 16 min (est. 30)",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "b42ccdfc8",
+        "d655115f4",
+        "165a0e9c0"
+      ]
     },
     {
       "id": 6504,
