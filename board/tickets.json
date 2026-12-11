@@ -52074,7 +52074,7 @@
     {
       "id": 6518,
       "title": "Sweep std core's 124 hints now that lint --std lists them (SW-6440): 90 L-UNUSED-PATTERN, 6 L-FOLD (List.reverseOnto, List.append: allow where kept recursive for proofs), 5 L-METHOD-SECTION, 4 L-MATCH-LAMBDA, 3 L-MEMBERSHIP, 2 L-COMPOSE, by hand (--fix skips core), checking the prelude hash snapshot and native pins",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6518",
       "labels": [
@@ -52082,10 +52082,13 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-6440 (11 Dec 2026).\n\nLane started 11:25 11 Dec on Sonnet. Expected: 45 min.",
+      "body": "From SW-6440 (11 Dec 2026).\n\nLane started 11:25 11 Dec on Sonnet. Expected: 45 min.\n\nMerged 11 Dec: 91 unused patterns, 4 match-lambda, 3 membership (+1 bounded-forall) fixed; 5 fold, 2 compose, 2 method-section allowed with reasons; Void.dec's method-section hint left (allow not accepted on an instance, the section moves its hash: SW-6521). Prelude hashes unchanged. Model result: Sonnet, worked, 20 min (est. 45).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "644b9061b",
+        "1cf9eff21"
+      ]
     },
     {
       "id": 6519,
