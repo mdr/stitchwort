@@ -262,6 +262,14 @@ pub trait FixHost {
     /// library shows nothing otherwise); by default nothing.
     fn progress(&self, _message: &str) {}
 
+    /// The declarations (written as the files do) that `declaration`
+    /// mentions, as they were before the trial's edits. Where it is known,
+    /// a library that no longer loads at a declaration no fix is in is
+    /// blamed on the one fix among those it reaches, without halving.
+    fn uses(&self, _declaration: &str) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Keeps the edits of an attempt that found no problem.
     fn keep(&mut self, attempt: Self::Attempt);
 
@@ -678,6 +686,13 @@ fn fix_class<H: FixHost>(
             started.elapsed().as_secs_f64()
         ));
         if problems.is_empty() {
+            // The group that got through was found by halving: the fixes
+            // left have probably no problem of their own, so the next group
+            // is twice as large (until it is all of them), not one trial
+            // per fix.
+            if limit != usize::MAX {
+                limit = limit.saturating_mul(2);
+            }
             host.keep(attempt);
             host.kept_files(&edits)?;
             for (c, at) in &tried {
@@ -698,6 +713,9 @@ fn fix_class<H: FixHost>(
         host.restore(attempt)?;
         let doing = format!("fixing the {} lints", class.name());
         let mut blamed = blame(&problems, &tried, class, host.convertible_reason());
+        if blamed.is_empty() {
+            blamed = blame_by_uses(host, &problems, &tried, &doing);
+        }
         if blamed.is_empty() {
             // A same-term or same-statement fix changes nothing outside
             // its own declaration: a problem elsewhere is a bug in a lint.
@@ -845,6 +863,50 @@ fn blame(
         }
     }
     out.into_iter().collect()
+}
+
+/// The one fix among `tried` that a library error at a declaration leads
+/// back to through what declarations mention, if there is exactly one:
+/// only a fix in the declaration, or in one it mentions, can have broken it.
+/// With several, nothing is blamed (the batch is halved).
+fn blame_by_uses<H: FixHost>(
+    host: &H,
+    problems: &Problems,
+    tried: &[(Candidate, Located)],
+    doing: &str,
+) -> Vec<(usize, String)> {
+    // A fix outside any declaration (an import) can break any of them.
+    if tried.iter().any(|(_, at)| at.declaration.is_none()) {
+        return Vec::new();
+    }
+    let mut reached: BTreeSet<String> = BTreeSet::new();
+    let mut todo: Vec<String> = problems
+        .diagnostics
+        .iter()
+        .filter(|d| d.code == "E-STD")
+        .filter_map(|d| d.declaration.clone())
+        .collect();
+    while let Some(name) = todo.pop() {
+        if reached.insert(name.clone()) {
+            todo.extend(host.uses(&name));
+        }
+    }
+    let suspects: Vec<usize> = tried
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, at))| {
+            at.declaration.as_deref().is_some_and(|d| {
+                reached
+                    .iter()
+                    .any(|n| n == d || n.strip_prefix(d).is_some_and(|rest| rest.starts_with('.')))
+            })
+        })
+        .map(|(i, _)| i)
+        .collect();
+    match suspects[..] {
+        [only] => vec![(only, problems.describe(doing).join("; "))],
+        _ => Vec::new(),
+    }
 }
 
 /// Whether `text` still parses with the edits of `c` applied.

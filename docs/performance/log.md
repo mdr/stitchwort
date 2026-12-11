@@ -46,6 +46,44 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 11 Dec 2026
 
+### SW-6506: `lint --std --fix` loads the library once per trial and blames a failing declaration's fix without halving
+
+- **Problem.** `lint --std --fix=method-section --dry-run Std` (21 sites)
+  was stopped after 9.8 min in 11 rounds (measured, Speedwell, `STITCHWORT_JOBS=2`,
+  under other load). A trial is dominated by loading the edited library in a
+  child process (7-60 s on `Std`, by how much of it the edit invalidates);
+  a kept trial whose hashes moved loaded it three times (`found_in`, then
+  `--terms-of` on the kept copy, then `--old-terms` on the edited one):
+  94, 118 and 124 s for three single-fix rounds, 30 s when no hash moved.
+  And when the edited library stopped loading at a declaration none of the
+  fixes is in (`Float.decEq`, which mentions the fixed `Float.decEqFrom`),
+  nothing was blamed and the batch was halved, 21, 10, 5, 2, 1, a trial
+  each; the fixes left were then tried one per round, since the group size
+  never grew again.
+- **Change.** (1) The child that reads a round's edited copy also judges
+  the last kept round's terms against it (`--old-terms`) and dumps the
+  terms of the declarations that hold a convertible finding
+  (`--terms-of`, now also taking what is under each name, `X.%match1`),
+  each with its hash; the host keeps that dump as the next round's old
+  terms, so a kept trial loads once. Only entries whose hash moved are
+  judged. A name not in the dump, or a child whose listing can't be read
+  back, falls back to the two-children route. (2) A failing declaration is
+  followed through what the kept library's declarations mention
+  (`DeclHash.uses`); if exactly one fix is in the declarations it reaches,
+  it is blamed at once (no fix outside a declaration, such as an import, in
+  the batch). (3) A group that gets through after halving doubles the next
+  group instead of staying at its size.
+- **Result (measured).** The same run now finishes in 111 s
+  (10:30:54 to 10:32:45), 20 fixes and the one refusal, in 2 rounds
+  (refused 14 s, then all 20 kept in 95 s through the fallback, since the
+  first kept round has no dump yet), against more than 9.8 min unfinished. An
+  earlier stage (1) alone: kept trials 30-33 s each, down from 94-124 s.
+  Test: `lint_fix::lint_std_fix_blames_the_fix_a_failing_declaration_mentions`
+  (two files, a planted fix: 2 rounds, was 5 on the previous binary).
+- **Not done.** The first kept round still loads three times (nothing dumped
+  yet); an initial dump would trade one more load for those two. A load that
+  fails in a file no fix is in blames nothing, as before.
+
 ### SW-6504: Float's import cost came from SW-6444, not SW-6502
 
 - **Status:** measured; the std change was not kept (Sonnet lane). Float's `import_cost` count went 21.3M ->
