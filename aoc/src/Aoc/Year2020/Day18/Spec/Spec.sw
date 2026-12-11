@@ -81,6 +81,7 @@ def value: Expression → Nat
 
 --| "What do you get if you add up the resulting values?": the sum of the
 --| values of the expressions the lines are, under the rules `strengthOf`.
+@[allow "sum-by"] -- the spec reads as the question does; the proofs state it as `map` then `sum`
 def Answer (strengthOf: Operator → Nat) (input: Text) (answer: Nat): Prop :=
   ∃ (expressions: List Expression) => List.All2 (Means strengthOf) (input.lines.map Text.toList) expressions
     ∧ answer = (expressions.map value).sum

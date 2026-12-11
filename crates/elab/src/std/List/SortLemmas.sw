@@ -389,7 +389,8 @@ theorem List.sumByMap ∀ [auto add: Add c] (xs: List a) (g: b → c) (f: a → 
         _ = [x, ..xs].sumBy (x => g (f x)) := Eq.flipped (List.sumByCons xs x (x => g (f x)))
 
 --| The sum of the mapped list is the sum of `f` over it: `sumBy` is `sum`
---| after `map`.
+--| after `map`; its proof steps through the `map`-then-`sum` form it states.
+@[allow "sum-by"]
 theorem List.sumMap ∀ [auto add: Add b] (xs: List a) (f: a → b): List.sum (List.map xs f) = List.sumBy xs f :=
   match xs with
     | [] => byComputing

@@ -1,0 +1,67 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-SUM-BY] Hint: a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list
+   ╭─[ accept/lint-sum-by.sw:7:36 ]
+   │
+ 7 │ def dotted (xs: List Nat): Nat := (xs.map (x => x * x)).sum
+   │                                    ────────────┬───────────  
+   │                                                ╰───────────── write `xs.sumBy f`
+   │ 
+   │ Note: `List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix "Write `.sumBy`" does it, and `stitchwort lint --fix=sum-by` applies it only where the check afterwards is clean
+───╯
+[L-SUM-BY] Hint: a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list
+   ╭─[ accept/lint-sum-by.sw:9:34 ]
+   │
+ 9 │ def piped (xs: List Nat): Nat := xs.map (x => x + 1) |> .sum
+   │                                  ─────────────┬─────────────  
+   │                                               ╰─────────────── write `xs.sumBy f`
+   │ 
+   │ Note: `List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix "Write `.sumBy`" does it, and `stitchwort lint --fix=sum-by` applies it only where the check afterwards is clean
+───╯
+[L-SUM-BY] Hint: a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list
+    ╭─[ accept/lint-sum-by.sw:11:37 ]
+    │
+ 11 │ def allPiped (xs: List Nat): Nat := xs |> .map (x => x + 2) |> .sum
+    │                                     ───────────────┬───────────────  
+    │                                                    ╰───────────────── write `xs.sumBy f`
+    │ 
+    │ Note: `List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix "Write `.sumBy`" does it, and `stitchwort lint --fix=sum-by` applies it only where the check afterwards is clean
+────╯
+[L-SUM-BY] Hint: a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list
+    ╭─[ accept/lint-sum-by.sw:13:37 ]
+    │
+ 13 │ def section (xs: List Nat): Nat := (xs.map Nat.Succ).sum
+    │                                     ──────────┬─────────  
+    │                                               ╰─────────── write `xs.sumBy f`
+    │ 
+    │ Note: `List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix "Write `.sumBy`" does it, and `stitchwort lint --fix=sum-by` applies it only where the check afterwards is clean
+────╯
+[L-SUM-BY] Hint: a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list
+    ╭─[ accept/lint-sum-by.sw:15:37 ]
+    │
+ 15 │ def generic (xs: List Nat): Int := (xs.map Nat.toInt).sum
+    │                                     ──────────┬──────────  
+    │                                               ╰──────────── write `xs.sumBy f`
+    │ 
+    │ Note: `List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix "Write `.sumBy`" does it, and `stitchwort lint --fix=sum-by` applies it only where the check afterwards is clean
+────╯
+[L-SUM-BY] Hint: a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list
+    ╭─[ accept/lint-sum-by.sw:17:46 ]
+    │
+ 17 │ def nonEmpty (xs: NonEmptyList Nat): Nat := (xs.map (x => x * 3)).sum
+    │                                              ────────────┬───────────  
+    │                                                          ╰───────────── write `xs.sumBy f`
+    │ 
+    │ Note: `List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix "Write `.sumBy`" does it, and `stitchwort lint --fix=sum-by` applies it only where the check afterwards is clean
+────╯
+[L-SUM-BY] Hint: a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list
+    ╭─[ accept/lint-sum-by.sw:19:35 ]
+    │
+ 19 │ def vector (v: Vec Nat 3): Nat := v.map (x => x * 2) |> .sum
+    │                                   ─────────────┬────────────  
+    │                                                ╰────────────── write `xs.sumBy f`
+    │ 
+    │ Note: `List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix "Write `.sumBy`" does it, and `stitchwort lint --fix=sum-by` applies it only where the check afterwards is clean
+────╯

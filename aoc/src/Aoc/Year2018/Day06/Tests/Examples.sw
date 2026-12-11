@@ -48,7 +48,7 @@ test "part 2 counts a region far beyond the coordinates' box" := trySolve2 "0, 0
 --| counted one by one: the answer when the box holds the whole region.
 def countInBox (input: Text) (limit: Nat) (box: Box YDown): Result Nat Text := Fail.toResult (() =>
   let coordinates := parseCoordinates input
-  box.locations.count (location => (coordinates.toList.map (.distance location) |> .sum) < limit))
+  box.locations.count (location => coordinates.toList.sumBy (.distance location) < limit))
 
 --| The same two coordinates with a limit of 30, counted directly over a
 --| box well beyond the region (no location with |x| or |y| over 15 is in

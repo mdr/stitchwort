@@ -429,6 +429,7 @@ fn lint_edits(
         }
         stitchwort_elab::lint::VEC_BRACKETS => vec_brackets(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::SET_OPERATOR => set_operator_edit(text, from, to).map(|e| vec![e]),
+        stitchwort_elab::lint::SUM_BY => sum_by_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::CONDITIONAL_ITEM => {
             conditional_item_edit(text, from, to).map(|e| vec![e])
         }
@@ -1450,6 +1451,50 @@ fn set_operator_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
         } else {
             joined
         },
+    })
+}
+
+/// `xs.sumBy f` for the `xs.map f |> .sum`, `(xs.map f).sum` or `xs |> .map
+/// f |> .sum` written at `from..to`: the receiver as written, the function
+/// in brackets unless it is a name, a field, a section or already bracketed.
+fn sum_by_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_syntax::ast::Expr;
+    // A `(xs.map f).sum` is reported from inside its brackets.
+    let (from, to) = bracket_range(text, from, to)?;
+    let written = text.get(from..to)?;
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.to_string());
+    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    let call = stitchwort_elab::lint::sum_by_parts(&expr)?;
+    let piece = |e: &Expr| -> Option<(String, bool)> {
+        let (a, b) = (e.span().start as usize, e.span().end as usize);
+        let (a, b) = bracket_range(written, a, b)?;
+        let t = written.get(a..b)?;
+        let plain = matches!(
+            e,
+            Expr::Var(_) | Expr::Field(..) | Expr::Bracketed(..) | Expr::List(..)
+        ) || matches!(e, Expr::Lam(names, ..)
+            if matches!(&names[..], [n] if n.text == stitchwort_syntax::ast::SECTION));
+        Some((
+            t.to_string(),
+            plain || t.starts_with('(') && t.ends_with(')'),
+        ))
+    };
+    let (receiver, receiver_plain) = piece(call.receiver)?;
+    let (function, function_plain) = piece(call.function)?;
+    let receiver = if receiver_plain {
+        receiver
+    } else {
+        format!("({receiver})")
+    };
+    let function = if function_plain {
+        function
+    } else {
+        format!("({function})")
+    };
+    Some(Edit {
+        range: span(text, from, to),
+        new_text: format!("{receiver}.sumBy {function}"),
     })
 }
 

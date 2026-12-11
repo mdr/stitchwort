@@ -343,6 +343,19 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
             ]
             .as_slice(),
         ),
+        (
+            "lint-sum-by.sw",
+            [
+                "Nat := xs.sumBy (x => x * x)\n",
+                "Nat := xs.sumBy (x => x + 1)\n",
+                "Nat := xs.sumBy (x => x + 2)\n",
+                "Nat := xs.sumBy Nat.Succ\n",
+                "Int := xs.sumBy Nat.toInt\n",
+                "Nat := xs.sumBy (x => x * 3)\n",
+                "Nat := v.sumBy (x => x * 2)\n",
+            ]
+            .as_slice(),
+        ),
     ] {
         let (path, text) = example(name);
         let before = checked(&path, &text);
@@ -567,6 +580,7 @@ fn range_and_nonempty_brackets_stay_quiet_where_the_call_is_not_theirs() {
         "lint-nonempty-brackets-not-firing.sw",
         "lint-vec-brackets-not-firing.sw",
         "lint-set-operators-not-firing.sw",
+        "lint-sum-by-not-firing.sw",
         "lint-conditional-item-not-firing.sw",
         "lint-shadow-not-firing.sw",
         "lint-membership-not-firing.sw",
@@ -824,6 +838,7 @@ fn the_hint_lints_fire_where_they_should() {
         ),
         ("lint-named-arguments.sw", vec!["L-NAMED-ARGUMENTS"; 2]),
         ("lint-to-set-to-list.sw", vec!["L-TO-SET-TO-LIST"; 3]),
+        ("lint-sum-by.sw", vec!["L-SUM-BY"; 7]),
     ] {
         let (path, text) = example(name);
         let session = checked(&path, &text);
