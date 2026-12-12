@@ -1,5 +1,5 @@
 {
-  "next": 6732,
+  "next": 6733,
   "tickets": [
     {
       "id": 47,
@@ -55127,17 +55127,19 @@
     {
       "id": 6692,
       "title": "[Opus] let p := e else x (D4064): parser, elaborator as the two-arm match (same term), E-LET-REFUTABLE note gains 'or add else', warning when the pattern covers, Rust formatter rule, tools/fmt refusal test, docs (syntax.md, guide); docs/proposals/early-exit.md §6. After SW-6686 (shares parser/formatter files)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6692",
       "labels": [
         "kind:feature"
       ],
       "epic": "syntax-language",
-      "body": "D4064 answered yes (Matt, 12 Dec). Est. 45 min Opus. Starts once SW-6686 merges (shares parser and formatter files).\n\nBrief must include: guide (ch 2 blocks, ch 8 failing, ch 10 proofs: a let-else beside the if line sections SW-6686 adds), docs/syntax.md, E-LET-REFUTABLE doc, and a feature-tour line on web/guide 19-fail.sw beside Row.at if it reads well (Matt, 12 Dec: keep guide and tour current).\n\nStarted 12 Dec 18:24, Opus, est. 45 min.",
+      "body": "D4064 answered yes (Matt, 12 Dec). Est. 45 min Opus. Starts once SW-6686 merges (shares parser and formatter files).\n\nBrief must include: guide (ch 2 blocks, ch 8 failing, ch 10 proofs: a let-else beside the if line sections SW-6686 adds), docs/syntax.md, E-LET-REFUTABLE doc, and a feature-tour line on web/guide 19-fail.sw beside Row.at if it reads well (Matt, 12 Dec: keep guide and tour current).\n\nStarted 12 Dec 18:24, Opus, est. 45 min.\n\nMerged 12 Dec, verified (all example kinds, hashes, guide, codes); fmt it tests red but pre-existing from SW-6698/6686 (SW-6732), plus fmt fuzz possibly new, in SW-6732. Orchestrator's call: no separate Opus review; lowers to the existing match, hash-equality snapshot shows the same terms. Model result: Opus, worked, 37 min (est. 45).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "eb5d2dde7"
+      ]
     },
     {
       "id": 6693,
@@ -55744,6 +55746,21 @@
       ],
       "epic": "diagnostics",
       "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6732,
+      "title": "Fix rolling-check reds at ab9254a2e: fmt api/golden tree mismatch (`]` vs `_`, f(x) glued calls) likely SW-6698 brackets lowering or SW-6686; recursion guard for if_line.rs:elaborate and lower/brackets.rs:is_atom_node; undo snapshot 232 > 224 bytes (SW-6686 state); std unreachable arms Parse/RunsChars.sw:392-393 (SW-6697/6701)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "diagnostics",
+      "body": "Also: fmt fuzz::the_formatter_never_panics_and_is_idempotent fails on main after SW-6692 merge (check whether let-else or earlier).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
