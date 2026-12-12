@@ -11,8 +11,8 @@ import Std (Bool, Fail, List, Nat, Option, Result, Text)
 
 def parsed (input: Text): Result Device Text := Fail.toResult (() => parseDevice input)
 
---| A function of the parsed device, or why it didn't parse: a parse failure fails the test.
-def onDevice (input: Text) (f: Device -> a): Result a Text := parsed input |> .map f
+--| A function of the parsed device: a parse failure fails the test.
+def onDevice (input: Text) (f: Device -> a): {Fail} a := f (parseDevice input)
 
 def smallText: Text := """
   x00: 1
@@ -31,10 +31,10 @@ def larger: Result Device Text := parsed (include "../../../../../examples/2024/
 
 def valueOf (device: Device) (name: Text): Option Bool := device.settled.get (Wire.ofName name)
 
-test "small example, part 1" := onDevice smallText solvePart1 == Ok (Some 4)
+test "small example, part 1" := onDevice smallText solvePart1 == (Some 4)
 test "small example, the z wires" :=
-  onDevice smallText (device => ["z00", "z01", "z02"].map (valueOf device)) == Ok [Some False, Some False, Some True]
-test "larger example, part 1" := larger |> .map solvePart1 == Ok (Some 2024)
+  onDevice smallText (device => ["z00", "z01", "z02"].map (valueOf device)) == [Some False, Some False, Some True]
+test "larger example, part 1" := solvePart1 larger.orFail == Some 2024
 
 --| "bfw: 1 bqk: 1 djm: 1 ffh: 0 ...": every wire's value as the puzzle lists it.
 test "larger example, every wire" :=
@@ -76,9 +76,10 @@ test "larger example, every wire" :=
     ("z11", False),
     ("z12", False)
   ]
-  larger |> .map (device => listed.all ((name, value) => valueOf device name == Some value)) == Ok True
+  let device := larger.orFail
+  listed.all ((name, value) => valueOf device name == Some value)
 
-test "larger example, part 2 finds no adder" := larger |> .map solvePart2 == Ok None
+test "larger example, part 2 finds no adder" := solvePart2 larger.orFail == None
 
 test "wire names" :=
   ["x00", "y07", "z45", "abc", "xab", "x7", "x123", "z0a"].map Wire.ofName
@@ -88,11 +89,11 @@ test "wire names back" := [X 0, Y 7, Z 45, Other "abc"].map .name == ["x00", "y0
 
 test "parse a gate" :=
   onDevice smallText (.gates.headOr { left = X 9, operation = Or, right = X 9, output = X 9 })
-    == Ok { left = X 0, operation = And, right = Y 0, output = Z 0 }
+    == { left = X 0, operation = And, right = Y 0, output = Z 0 }
 
 test "parse without a final line break" :=
-  parsed "x00: 1\n\nx00 OR x00 -> z00"
-    == Ok { initial = [(X 0, True)], gates = [{ left = X 0, operation = Or, right = X 0, output = Z 0 }] }
+  parseDevice "x00: 1\n\nx00 OR x00 -> z00"
+    == { initial = [(X 0, True)], gates = [{ left = X 0, operation = Or, right = X 0, output = Z 0 }] }
 
 test "a bad value" := parsed "x00: 2\n\nx00 OR x00 -> z00\n" == Err "line 1, column 6: expected 0 or 1, got '2'"
 
@@ -108,7 +109,7 @@ test "a gate missing an input never fires" := onDevice """
   x00: 1
 
   x00 AND y00 -> z00
-  """ solvePart1 == Ok (None)
+  """ solvePart1 == (None)
 
 --| Two gates feeding each other wait for ever, and the rest still settle.
 test "a loop settles nothing in it" := onDevice """
@@ -117,20 +118,20 @@ test "a loop settles nothing in it" := onDevice """
   aaa AND x00 -> bbb
   bbb OR x00 -> aaa
   x00 XOR x00 -> z00
-  """ (looped => (solvePart1 looped, valueOf looped "aaa", valueOf looped "bbb")) == Ok (Some 0, None, None)
+  """ (looped => (solvePart1 looped, valueOf looped "aaa", valueOf looped "bbb")) == (Some 0, None, None)
 
 test "a loop through a z wire" := onDevice """
   x00: 1
 
   z01 AND x00 -> z00
   z00 OR x00 -> z01
-  """ solvePart1 == Ok (None)
+  """ solvePart1 == (None)
 
 test "a missing z wire counts as 0" := onDevice """
   x00: 1
 
   x00 OR x00 -> z02
-  """ solvePart1 == Ok (Some 4)
+  """ solvePart1 == (Some 4)
 
 test "gates fire in any order" := onDevice """
   x00: 1
@@ -140,7 +141,7 @@ test "gates fire in any order" := onDevice """
   aaa AND x00 -> bbb
   x00 XOR y00 -> aaa
   x00 AND y00 -> z00
-  """ solvePart1 == Ok (Some 1)
+  """ solvePart1 == (Some 1)
 
 test "bits" := (Bits.fromLowFirst [True, False, True, True]).value == 13 && (Bits.fromLowFirst []).value == 0
 

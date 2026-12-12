@@ -30,12 +30,12 @@ test "the step is the puzzle's, for secrets of 24 bits and more" :=
 test "0 stays 0" := nextSecret 0 == 0
 
 --| Part 1.
-test "part 1 example" := (parsed """
+test "part 1 example" := solvePart1 (parseBuyers """
   1
   10
   100
   2024
-  """ |> .map solvePart1) == Ok 37327623
+  """) == 37327623
 test "part 1 with no buyers" := solvePart1 [] == 0
 
 --| Part 2.
@@ -47,12 +47,12 @@ test "a sale needs four changes" :=
     && (firstSales (prices (count := 4) (buyer := 123))).size == 1
 test "the example sequence's sales" :=
   [1, 2, 3, 2024].map (buyer => (firstSales (prices 2000 buyer)).get best) == [Some 7, Some 7, None, Some 9]
-test "part 2 example" := (parsed """
+test "part 2 example" := solvePart2 (parseBuyers """
   1
   2
   3
   2024
-  """ |> .map solvePart2) == Ok 23
+  """) == 23
 test "its best sequence" := (bananasBySequence 2000 [1, 2, 3, 2024]).getOr best 0 == 23
 test "part 2 on part 1's example" := solvePart2 [1, 10, 100, 2024] == 24
 test "part 2 with no buyers" := solvePart2 [] == 0
@@ -74,12 +74,12 @@ test "the most over the shown sequences" :=
   bestTotal 50 buyers == mostBananas (bananasBySequence 50 buyers).keys 50 buyers
 
 --| Parsing.
-test "parse" := parsed """
+test "parse" := parseBuyers """
   1
   10
   100
   2024
-  """ == Ok [1, 10, 100, 2024]
-test "parse without a final line break" := parsed "1\n2" == Ok [1, 2]
+  """ == [1, 10, 100, 2024]
+test "parse without a final line break" := parseBuyers "1\n2" == [1, 2]
 test "a line that isn't a number" := parsed "1\nx\n" == Err "line 2, column 1: expected a number, got 'x'"
-test "an empty input has no buyers" := parsed "" == Ok []
+test "an empty input has no buyers" := parseBuyers "" == []

@@ -7,7 +7,7 @@ namespace Aoc.Year2024.Day08.Tests
 import Aoc.Common (Position, positions)
 import Aoc.Year2024.Day08 (..)
 import Aoc.Year2024.Day08.Spec (part1, part2)
-import Std (Fail, List, Nat, Result, Text)
+import Std (Fail, List, Nat, Text)
 
 def example: Text := """
   ............
@@ -80,34 +80,33 @@ def threeT: Text := """
   ..........
   """
 
-def city (input: Text): Result City Text := Fail.toResult (() => parseCity input)
-
 def at (row column: Nat): Position := { row, column }
 
 --| The program's part 1 antinodes on the map, as a sorted list.
-def antinodes (input: Text): Result (List Position) Text :=
-  city input |> .map (map => map.antennaPairs |> .flatMap antinodesOf.uncurry |> map.locations |> .toList)
+def antinodes (input: Text): {Fail} List Position :=
+  let map := parseCity input
+  map.antennaPairs |> .flatMap antinodesOf.uncurry |> map.locations |> .toList
 
-test "example, part 1" := (city example).map solvePart1 == Ok 14
-test "example, part 2" := (city example).map solvePart2 == Ok 34
-test "two antennas, part 1" := antinodes twoAntennas == Ok [at 1 3, at 7 6]
-test "three antennas, part 1" := (city threeAntennas).map solvePart1 == Ok 4
-test "a lone A, part 1" := (city loneA).map solvePart1 == Ok 4
-test "the A's location is an antinode" := antinodes loneA |> .map (.any (== at 7 6)) == Ok True
-test "three T antennas, part 2" := (city threeT).map solvePart2 == Ok 9
-test "three T antennas, part 1" := (city threeT).map solvePart1 == Ok 3
+test "example, part 1" := solvePart1 (parseCity example) == 14
+test "example, part 2" := solvePart2 (parseCity example) == 34
+test "two antennas, part 1" := antinodes twoAntennas == [at 1 3, at 7 6]
+test "three antennas, part 1" := solvePart1 (parseCity threeAntennas) == 4
+test "a lone A, part 1" := solvePart1 (parseCity loneA) == 4
+test "the A's location is an antinode" := (antinodes loneA).any (== at 7 6)
+test "three T antennas, part 2" := solvePart2 (parseCity threeT) == 9
+test "three T antennas, part 1" := solvePart1 (parseCity threeT) == 3
 
 test "parsing the example" :=
-  (city example).map (map =>
-    (map.height, map.width, map.antennas.length, map.antennas.headOr { frequency = '?', position = at 0 0 }))
-    == Ok (12, 12, 7, { frequency = '0', position = at 1 8 })
+  let map := parseCity example
+  (map.height, map.width, map.antennas.length, map.antennas.headOr { frequency = '?', position = at 0 0 })
+    == (12, 12, 7, { frequency = '0', position = at 1 8 })
 
 --| Antennas a third of the way apart have antinodes between them too.
 test "antinodes between two antennas" := antinodes """
   a...
   ....
   ....
-  ...a""" == Ok [at 1 1, at 2 2]
+  ...a""" == [at 1 1, at 2 2]
 test "antinodes between and past two antennas" := antinodes """
   a......
   .......
@@ -115,49 +114,52 @@ test "antinodes between and past two antennas" := antinodes """
   ...a...
   .......
   .......
-  .......""" == Ok [at 1 1, at 2 2, at 6 6]
+  .......""" == [at 1 1, at 2 2, at 6 6]
 
 --| Every grid point on the line, also between the antennas.
-test "part 2, a row" := (city "..b.b.").map solvePart2 == Ok 6
-test "part 2, a reduced step" := (city """
+test "part 2, a row" := solvePart2 (parseCity "..b.b.") == 6
+test "part 2, a reduced step" := solvePart2 (parseCity """
   c.....
   ......
   ..c...
   ......
   ......
-  ......""").map solvePart2 == Ok 6
-test "part 2, a step of two rows and three columns" := (city """
+  ......""") == 6
+test "part 2, a step of two rows and three columns" := solvePart2 (parseCity """
   d........
   .........
   ...d.....
   .........
-  .........""").map solvePart2 == Ok 3
-test "one antenna has no antinodes" := ((city """
+  .........""") == 3
+test "one antenna has no antinodes" := (solvePart1 (parseCity """
   ...
   .x.
-  ...""").map solvePart1, (city """
+  ..."""), solvePart2 (parseCity """
   ...
   .x.
-  ...""").map solvePart2) == (Ok 0, Ok 0)
-test "different frequencies have no antinodes" := ((city """
+  ...""")) == (0, 0)
+test "different frequencies have no antinodes" := (solvePart1 (parseCity """
   a.A
   ...
-  ...""").map solvePart1, (city """
+  ..."""), solvePart2 (parseCity """
   a.A
   ...
-  ...""").map solvePart2) == (Ok 0, Ok 0)
-test "frequencies are case sensitive and include digits" := (city """
+  ...""")) == (0, 0)
+test "frequencies are case sensitive and include digits" := (parseCity """
   aA0
-  ...""").map (map => map.antennas.map .frequency) == Ok ['a', 'A', '0']
-test "a final line break is allowed" := (city "a.a\n").map solvePart2 == Ok 3
+  ...""").antennas.map .frequency == ['a', 'A', '0']
+test "a final line break is allowed" := solvePart2 (parseCity "a.a\n") == 3
 
 test "parse error, a ragged row" :=
-  city "...\n..\n..." == Err "line 2: expected 3 characters, as on the first line, got 2"
+  Fail.toResult (() => parseCity "...\n..\n...") == Err "line 2: expected 3 characters, as on the first line, got 2"
 test "parse error, a bad character" :=
-  city "..#\n..." == Err "line 1, column 3: expected '.', a letter or a digit or the end of the line, got '#'"
+  Fail.toResult (() => parseCity "..#\n...")
+    == Err "line 1, column 3: expected '.', a letter or a digit or the end of the line, got '#'"
 
 --| The spec, worded like the puzzle, counts the same on the examples.
-test "example, the spec agrees" := (city example).map (map => (part1 map, part2 map)) == Ok (14, 34)
+test "example, the spec agrees" :=
+  let map := parseCity example
+  (part1 map, part2 map) == (14, 34)
 test "small examples, the spec agrees" := [twoAntennas, threeAntennas, loneA, threeT, """
   a...
   ....
@@ -169,11 +171,14 @@ test "small examples, the spec agrees" := [twoAntennas, threeAntennas, loneA, th
   ......
   ......
   ......"""].all (input =>
-  (city input).map (map => part1 map == solvePart1 map && part2 map == solvePart2 map) == Ok True)
-test "every location on the map" := (city """
-  ab
-  ..
-  ..""").map (map => positions map.height map.width |> .length) == Ok 6
+  let map := parseCity input
+  part1 map == solvePart1 map && part2 map == solvePart2 map)
+test "every location on the map" :=
+  let map := parseCity """
+    ab
+    ..
+    .."""
+  (positions map.height map.width).length == 6
 
 --| Why part 2 is proved only for antennas on the map: two antennas far
 --| below a map one cell big are in line with its cell, 100 steps away, more

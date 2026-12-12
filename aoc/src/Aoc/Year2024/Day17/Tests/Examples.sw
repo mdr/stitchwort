@@ -49,15 +49,15 @@ def example: Text := """
   Program: 0,1,5,4,3,0
   """
 
-test "example, part 1" := (parsed example |> .map part1) == Ok (Ok "4,6,3,5,6,3,5,2,1,0")
-test "example, part 2: no value outputs the program" := (parsed example |> .map solvePart2) == Ok None
+test "example, part 1" := solvePart1 (parseDebugger example) == "4,6,3,5,6,3,5,2,1,0"
+test "example, part 2: no value outputs the program" := solvePart2 (parseDebugger example) == None
 
 --| "This program outputs a copy of itself if register A is instead
 --| initialized to 117440."
 def copyExample: Debugger := debuggerOf 2024 0 0 [0, 3, 5, 4, 3, 0]
 
 test "part 2 example" := solvePart2 copyExample == Some 117440
-test "part 2 example, run with 117440" := part1 (debuggerOf 117440 0 0 copyExample.program) == Ok "0,3,5,4,3,0"
+test "part 2 example, run with 117440" := solvePart1 (debuggerOf 117440 0 0 copyExample.program) == "0,3,5,4,3,0"
 
 --| Programs of the shape real inputs have, written for these tests: B from
 --| A's low 3 bits, C from A shifted by B, some XORs, output B, shift A by 3,
@@ -100,7 +100,7 @@ test "a reserved combo operand" := part1 (debuggerOf 1 0 0 [0, 7]) == Err "the p
 test "an opcode without an operand" :=
   part1 (debuggerOf 1 0 0 [5, 4, 5]) == Err "the program has an invalid instruction"
 test "a loop that never shifts A" := part1 (debuggerOf 1 0 0 [5, 4, 3, 0]) == Err "the program didn't halt"
-test "a jump past the end halts" := part1 (debuggerOf 1 0 0 [3, 6, 5, 4]) == Ok ""
+test "a jump past the end halts" := solvePart1 (debuggerOf 1 0 0 [3, 6, 5, 4]) == ""
 test "a jump to an odd position" :=
   part1 (debuggerOf 9 0 0 [0, 3, 5, 4, 3, 1]) == part1 (debuggerOf 9 0 0 [0, 3, 5, 4, 3, 1])
 
@@ -121,9 +121,9 @@ test "combo operands agree with the spec" :=
         == comboValue { a = 10, b = 20, c = 30 } operand)
 
 --| Parsing.
-test "parse" := parsed example == Ok (debuggerOf 729 0 0 [0, 1, 5, 4, 3, 0])
+test "parse" := parseDebugger example == debuggerOf 729 0 0 [0, 1, 5, 4, 3, 0]
 test "parse without a final line break" :=
-  parsed "Register A: 1\nRegister B: 2\nRegister C: 3\n\nProgram: 7,0" == Ok (debuggerOf 1 2 3 [7, 0])
+  parseDebugger "Register A: 1\nRegister B: 2\nRegister C: 3\n\nProgram: 7,0" == debuggerOf 1 2 3 [7, 0]
 test "a number above 7" := parsed """
   Register A: 1
   Register B: 2

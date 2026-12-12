@@ -7,5 +7,5 @@ import Std (Fail, List, Result, Text)
 def inputReports: Result (List Report) Text :=
   Fail.toResult (() => parseReports (include "../../../../../inputs/2024/day02.txt"))
 
-test "real input, part 1" := inputReports.map solvePart1 == Ok 534
-test "real input, part 2" := inputReports.map solvePart2 == Ok 577
+test "real input, part 1" := solvePart1 inputReports.orFail == 534
+test "real input, part 2" := solvePart2 inputReports.orFail == 577

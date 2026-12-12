@@ -130,8 +130,8 @@ test "the largest set found late" :=
   solvePart2 (networkOf ["aa-bb", "aa-cc", "bb-cc", "zw-zx", "zw-zy", "zw-zz", "zx-zy", "zx-zz", "zy-zz", "aa-zw"])
     == "zw,zx,zy,zz"
 
-test "parse" := parsed exampleText == Ok example
-test "parse without a final line break" := parsed "kh-tc\nqp-kh" == Ok (networkOf ["kh-tc", "qp-kh"])
+test "parse" := parseNetwork exampleText == example
+test "parse without a final line break" := parseNetwork "kh-tc\nqp-kh" == networkOf ["kh-tc", "qp-kh"]
 test "a capital letter" := parsed "kh-Tc\n" == Err "line 1, column 4: expected a lowercase letter, got 'T'"
 test "a name of three letters" := parsed "kh-tcd\n" == Err "line 1, column 6: expected the end of the line, got 'd'"
 test "no dash" := parsed "kh tc\n" == Err "line 1, column 3: expected '-', got ' '"

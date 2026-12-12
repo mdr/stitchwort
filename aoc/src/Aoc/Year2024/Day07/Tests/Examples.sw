@@ -22,8 +22,6 @@ def example: Text := """
 
 def parsed (input: Text): Result (List Equation) Text := Fail.toResult (() => parseEquations input)
 
-def exampleEquations: Result (List Equation) Text := parsed example
-
 def addMultiply: List Operator := [Add, Multiply]
 
 def allOperators: List Operator := [Add, Multiply, Concatenate]
@@ -31,27 +29,25 @@ def allOperators: List Operator := [Add, Multiply, Concatenate]
 def holds (operators: List Operator) (testValue: Nat) (numbers: List Nat) [auto nonEmpty: numbers ≠ []]: Bool :=
   Equation.couldBeTrue { testValue, numbers = numbers.toNonEmpty } operators
 
-test "example, part 1" := exampleEquations.map solvePart1 == Ok 3749
-test "example, part 2" := exampleEquations.map solvePart2 == Ok 11387
+test "example, part 1" := solvePart1 (parseEquations example) == 3749
+test "example, part 2" := solvePart2 (parseEquations example) == 11387
 test "example, which could be true with + and *" :=
-  exampleEquations.map (.map (.couldBeTrue addMultiply))
-    == Ok [True, True, False, False, False, False, False, False, True]
+  (parseEquations example).map (.couldBeTrue addMultiply)
+    == [True, True, False, False, False, False, False, False, True]
 test "example, which could be true with ||" :=
-  exampleEquations.map (.map (.couldBeTrue allOperators))
-    == Ok [True, True, False, True, True, False, True, False, True]
+  (parseEquations example).map (.couldBeTrue allOperators) == [True, True, False, True, True, False, True, False, True]
 test "example, the spec agrees" :=
-  exampleEquations.map
-    (.all (equation =>
-      equation.couldBeTrue addMultiply == couldPossiblyBeTrue addMultiply equation
-        && equation.couldBeTrue allOperators == couldPossiblyBeTrue allOperators equation))
-    == Ok True
+  let equations := parseEquations example
+  equations.all (equation =>
+    equation.couldBeTrue addMultiply == couldPossiblyBeTrue addMultiply equation
+      && equation.couldBeTrue allOperators == couldPossiblyBeTrue allOperators equation)
 
-test "parse" := parsed """
+test "parse" := parseEquations """
   190: 10 19
   3: 3
-  """ == Ok ([{ testValue = 190, numbers = [10, 19] }, { testValue = 3, numbers = [3] }]: List Equation)
+  """ == ([{ testValue = 190, numbers = [10, 19] }, { testValue = 3, numbers = [3] }]: List Equation)
 test "parse without a final line break" :=
-  parsed "7: 1 2 3" == Ok ([{ testValue = 7, numbers = [1, 2, 3] }]: List Equation)
+  parseEquations "7: 1 2 3" == ([{ testValue = 7, numbers = [1, 2, 3] }]: List Equation)
 test "no numbers" := parsed "190:\n" == Err "line 1, column 5: expected a number, got the end of the line"
 test "no colon" := parsed "190 10 19\n" == Err "line 1, column 4: expected ':', got ' '"
 test "a bad number" :=

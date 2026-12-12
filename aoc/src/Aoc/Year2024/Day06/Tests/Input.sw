@@ -7,5 +7,5 @@ import Std (Result, Text)
 
 def inputLab: Result Lab Text := labOf (include "../../../../../inputs/2024/day06.txt").lines
 
-test "real input, part 1" := inputLab.map solvePart1 == Ok (Some 4967)
-test "real input, part 2" := inputLab.map solvePart2 == Ok (Some 1789)
+test "real input, part 1" := solvePart1 inputLab.orFail == Some 4967
+test "real input, part 2" := solvePart2 inputLab.orFail == Some 1789
