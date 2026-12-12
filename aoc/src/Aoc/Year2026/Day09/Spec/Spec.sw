@@ -109,11 +109,13 @@ def Linked (shapes: Map Position Shape) (position other: Position): Prop :=
     ∧ Connects shape direction
     ∧ MeetsTowards shapes position direction
 
---| "Every trace on the board forms a single connected circuit": a valid repair in which every trace
---| can be reached from every other along linked traces. Every trace meets exactly two others, so
---| the circuit is one closed loop.
+--| "Every trace on the board forms a single connected circuit": a valid repair with at least one trace,
+--| in which every trace can be reached from every other along linked traces. Every trace meets exactly
+--| two others, so the circuit is one closed loop.
 def SingleLoop (board: Board) (shapes: Map Position Shape): Prop :=
-  ValidRepair board shapes ∧ ∀ (a b: Position) => a ∈ shapes → b ∈ shapes → Relation.Reaches (Linked shapes) a b
+  ValidRepair board shapes
+    ∧ (∃ (position: Position) => position ∈ shapes)
+    ∧ ∀ (a b: Position) => a ∈ shapes → b ∈ shapes → Relation.Reaches (Linked shapes) a b
 
 --| Part 2's answer: the print time of the board repaired as a single loop, the only such repair.
 def Part2Answer (board: Board) (time: Nat): Prop :=

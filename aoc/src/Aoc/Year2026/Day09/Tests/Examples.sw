@@ -36,6 +36,7 @@ def trySolve1 (input: Text): Result Nat Text := Fail.toResult (() => Board.parse
 test "the first example takes 290521 microseconds" := trySolve1 example == Ok 290521
 test "the tiny board takes 50104 microseconds" := trySolve1 tiny == Ok 50104
 test "the larger board takes 1853455 microseconds" := trySolve1 larger == Ok 1853455
+test "a trace pointing off the board isn't counted" := trySolve1 "-" == Ok 0
 
 def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => Board.parse input |> solvePart2)
 

@@ -41,10 +41,12 @@ theorem part1Answers ∀ (board: Board) (shapes: Map Position Shape)
 
 -- Layer 3: the loop check
 
---| `isSingleLoop` accepts exactly the joined traces that form one connected circuit.
+--| `isSingleLoop` accepts exactly the joined traces, at least one, that form one connected circuit.
 theorem isSingleLoopMeans ∀ (shapes: Map Position Shape):
     isSingleLoop shapes = True
-      ↔ Joined shapes ∧ ∀ (a b: Position) => a ∈ shapes → b ∈ shapes → Relation.Reaches (Linked shapes) a b :=
+      ↔ Joined shapes
+        ∧ (∃ (position: Position) => position ∈ shapes)
+        ∧ ∀ (a b: Position) => a ∈ shapes → b ∈ shapes → Relation.Reaches (Linked shapes) a b :=
   ?
 
 -- Layer 4: part 2
