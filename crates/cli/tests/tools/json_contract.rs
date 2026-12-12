@@ -122,7 +122,13 @@ fn an_argument_clap_refuses_is_one_object() {
     let (value, success) = run(&dir, &["rename", "--json"]);
     assert!(!success);
     assert_eq!(value["ok"], false);
-    assert!(value["error"].as_str().unwrap().contains("required"));
+    assert_eq!(value["error"]["code"], "E-CLI");
+    assert!(
+        value["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("required")
+    );
 }
 
 #[test]
@@ -156,7 +162,10 @@ fn a_missing_file_among_several_is_named_in_the_error() {
     );
     assert!(!success);
     assert!(
-        value["error"].as_str().unwrap_or("").contains("missing.sw"),
+        value["error"]["message"]
+            .as_str()
+            .unwrap_or("")
+            .contains("missing.sw"),
         "{value}"
     );
 }
@@ -199,11 +208,43 @@ fn the_developer_tools_refuse_a_missing_file_as_one_not_ok_object() {
             "missing.sw",
         ],
         &["dev", "breaks", "--json", "--files", "missing.sw"],
+        &["dev", "breaks", "--json", "nowhere"],
+        &["oracle", "readings", "--json", "nowhere"],
+        &["sweep", "theorem-binders", "--json", "nowhere"],
     ] {
         let (value, success) = run(&dir, args);
         assert!(!success, "{args:?}");
         assert_eq!(value["ok"], false, "{args:?}: {value}");
+        assert!(value["error"]["message"].is_string(), "{args:?}: {value}");
     }
+}
+
+#[test]
+fn every_error_object_is_ok_false_with_a_code_and_message() {
+    let dir = project("error-shape", GOOD);
+    for args in [
+        &["uses", "--json", "--no-cache", "Nope"][..],
+        &["rename", "--json"],
+        &["dev", "breaks", "--json", "nowhere"],
+    ] {
+        let (value, success) = run(&dir, args);
+        assert!(!success, "{args:?}");
+        assert_eq!(value["ok"], false, "{args:?}: {value}");
+        assert!(value["error"]["code"].is_string(), "{args:?}: {value}");
+        assert!(value["error"]["message"].is_string(), "{args:?}: {value}");
+    }
+}
+
+#[test]
+fn a_missing_path_is_refused_with_status_2() {
+    let dir = project("missing-path", GOOD);
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["dev", "breaks", "--json", "nowhere"])
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    assert_eq!(output.status.code(), Some(2));
 }
 
 #[test]

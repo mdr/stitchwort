@@ -74,6 +74,7 @@ fn refused_with(args: &Args, messages: Vec<(String, bool)>) -> u8 {
             "version": 1,
             "status": "refused",
             "applied": false,
+            "error": {"code": "E-REFUSED", "message": messages.iter().map(|(m, _)| m.as_str()).collect::<Vec<_>>().join("; ")},
             "refusals": refusals,
         }));
     } else {
