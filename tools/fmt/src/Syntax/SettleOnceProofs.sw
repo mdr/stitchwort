@@ -1016,7 +1016,7 @@ theorem arrowsWordsSingle ∀ (leaf: Leaf): arrowsBare (wordsOf [leaf]) = True :
 --| `->` keeps no comment after it as the leaves say it, so as the words say it: no comma follows a `->` (`plain`),
 --| so the token after it is the word after it.
 theorem arrowsWords ∀ (leaves: List Leaf)
-    (arrows: Syntax.SettleProofs.arrowsBare leaves = True)
+    (arrows: Syntax.SettleProofs.arrowsBareLeaves leaves = True)
     (plain: plainFrom (tokens leaves) = True)
     (marked: leaves.all isMarked = True):
     arrowsBare (wordsOf leaves) = True :=

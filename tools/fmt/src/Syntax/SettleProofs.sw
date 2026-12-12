@@ -4,6 +4,7 @@
 namespace Syntax.SettleProofs
 import Std (Bool, Char, DecEq, Eq, Finite, List, Nat, Option, Text, Void)
 import Syntax (..)
+import Fmt (..)
 
 --| The leaves' tokens, comments aside.
 def tokens (leaves: List Leaf): List Token := leaves.map (leaf => leaf.token)
@@ -326,33 +327,30 @@ theorem settledCommasBare ∀ (lexed: Lexed): lexed.settled.leaves.all bareComma
 -- nothing.
 
 --| Every leaf's token is in slice 1's alphabet.
-def alphabet1 (leaves: List Leaf): Bool := (tokens leaves).all (token => Fmt.Tok.within1 token.kind)
+def alphabet1 (leaves: List Leaf): Bool := (tokens leaves).all (token => token.kind.within1)
 
 theorem alphabet1Leaves ∀ (leaves: List Leaf)
     (within: alphabet1 leaves = True):
-    leaves.all (leaf => Fmt.Tok.within1 leaf.kind) = True :=
-  rewrite List.allMapBool leaves (token => Fmt.Tok.within1 token.kind) (leaf => leaf.token) at within then within
+    leaves.all (leaf => leaf.kind.within1) = True :=
+  rewrite List.allMapBool leaves (token => token.kind.within1) (leaf => leaf.token) at within then within
 
 --| A kind in slice 1's alphabet is none of the kinds outside it. Decided for every pair of kinds at once.
 theorem within1Not ∀ (kind other: Tok)
-    (without: Fmt.Tok.within1 other = False)
-    (within: Fmt.Tok.within1 kind = True):
+    (without: other.within1 = False)
+    (within: kind.within1 = True):
     (kind == other) = False :=
   let checked :=
-    Finite.check ((kind, other) => !(Fmt.Tok.within1 kind) || Fmt.Tok.within1 other || !(kind == other)) byComputing (
-      kind,
-      other
-    )
+    Finite.check ((kind, other) => !kind.within1 || other.within1 || !(kind == other)) byComputing (kind, other)
   Bool.notTrue (kind == other) (rewrite within, without at checked then checked)
 
 --| Without a `let` behind, no `:=` is an expression `let`'s.
 theorem letBeforeNone ∀ (behind: List Leaf) (depth: Nat)
-    (noLet: behind.all (leaf => Fmt.Tok.within1 leaf.kind) = True):
+    (noLet: behind.all (leaf => leaf.kind.within1) = True):
     letBefore behind depth = False :=
   match behind with
     | [] => byComputing
     | [leaf, ..earlier] =>
-      match within: Fmt.Tok.within1 leaf.kind with
+      match within: leaf.kind.within1 with
         | True =>
           match leaf.kind.isCloser with
             | True => letBeforeNone earlier (depth + 1) noLet
@@ -372,13 +370,13 @@ theorem letBeforeNone ∀ (behind: List Leaf) (depth: Nat)
 
 --| Under slice 1's alphabet the let lift does nothing.
 theorem letsQuiet1 ∀ (behind rest: List Leaf)
-    (behindWithin: behind.all (leaf => Fmt.Tok.within1 leaf.kind) = True)
-    (restWithin: rest.all (leaf => Fmt.Tok.within1 leaf.kind) = True):
+    (behindWithin: behind.all (leaf => leaf.kind.within1) = True)
+    (restWithin: rest.all (leaf => leaf.kind.within1) = True):
     letsFrom behind rest = behind.reverseOnto rest :=
   match rest with
     | [] => byComputing
     | [leaf, ..after] =>
-      match within: Fmt.Tok.within1 leaf.kind with
+      match within: leaf.kind.within1 with
         | True =>
           let next := letsQuiet1 [leaf, ..behind] after (rewrite within then behindWithin) restWithin
           match leaf.trivia.trailing with
@@ -386,12 +384,12 @@ theorem letsQuiet1 ∀ (behind rest: List Leaf)
             | Some comment =>
               rewrite letBeforeNone behind 0 behindWithin, Bool.andFalse (leaf.kind == ColonEq) then next
 
-theorem notPipe1 ∀ (leaf: Leaf) (within: Fmt.Tok.within1 leaf.kind = True): leaf.kind ≠ Pipe :=
+theorem notPipe1 ∀ (leaf: Leaf) (within: leaf.kind.within1 = True): leaf.kind ≠ Pipe :=
   DecEq.soundFalse leaf.kind Pipe (within1Not leaf.kind Pipe byComputing within)
 
 --| Under slice 1's alphabet the back-walk walks past commas and closers only.
 theorem skippedQuiet1 ∀ (leaf: Leaf) (behind ahead: List Leaf)
-    (within: Fmt.Tok.within1 leaf.kind = True):
+    (within: leaf.kind.within1 = True):
     skipped leaf behind ahead = (leaf.kind == Comma || leaf.kind.isCloser) :=
   match comma: leaf.kind == Comma with
     | True => rewrite skipped.eq.comma leaf behind ahead (DecEq.sound comma)
@@ -400,7 +398,7 @@ theorem skippedQuiet1 ∀ (leaf: Leaf) (behind ahead: List Leaf)
 --| Under slice 1's alphabet the back-walk moves comments from commas that don't
 --| start their lines and from closers only.
 theorem movableQuiet1 ∀ (leaf: Leaf) (behind ahead: List Leaf)
-    (within: Fmt.Tok.within1 leaf.kind = True):
+    (within: leaf.kind.within1 = True):
     movable leaf behind ahead = ((leaf.kind == Comma && !leaf.token.lineStart) || leaf.kind.isCloser) :=
   match comma: leaf.kind == Comma with
     | True =>
@@ -410,7 +408,7 @@ theorem movableQuiet1 ∀ (leaf: Leaf) (behind ahead: List Leaf)
 
 --| Under slice 1's alphabet no bar's comment starts the line below.
 theorem barsQuiet1 ∀ (leaf: Leaf) (behind ahead: List Leaf)
-    (within: Fmt.Tok.within1 leaf.kind = True):
+    (within: leaf.kind.within1 = True):
     barBelow leaf behind ahead = False :=
   rewrite barBelow.eq.alt2 leaf behind ahead (previous tail head tail2 isBehind isAhead => notPipe1 leaf within)
 
@@ -437,10 +435,10 @@ def lexedTexts (lexed: Lexed): List Text := leavesTexts lexed.leaves lexed.end
 --| No `->` that a token follows has a trailing comment, and the token after
 --| it has no own-line comments unless it is another `->` (which takes them
 --| from the token after it in turn; no file that parses has `-> ->`).
-def arrowsBare: List Leaf → Bool
+def arrowsBareLeaves: List Leaf → Bool
   | [first, next, ..rest] =>
     (!(first.kind == Arrow) || (first.trivia.trailing.isNone && (next.trivia.leading.isEmpty || next.kind == Arrow)))
-      && arrowsBare [next, ..rest]
+      && arrowsBareLeaves [next, ..rest]
   | _ => True
 
 --| What `arrowsFrom` leaves before its current leaf is the leaves done, in
@@ -476,7 +474,7 @@ theorem headBare ∀ (next head: Leaf)
     | Inl isArrow => Bool.orRight (rewrite kind then isArrow)
     | Inr isNext => rewrite isNext, empty
 
---| The arrow lift's result is `arrowsBare`, and starts with its first leaf, which
+--| The arrow lift's result is `arrowsBareLeaves`, and starts with its first leaf, which
 --| changed only if it is an `->`.
 --|
 --| Proof idea: by induction on the leaves; the leaf after the current one
@@ -487,7 +485,7 @@ theorem arrowsFromBare1 ∀ (current: Leaf) (rest: List Leaf):
     ∃ (head: Leaf) (tail: List Leaf) => arrowsFrom [] current rest = [head, ..tail]
       ∧ head.kind = current.kind
       ∧ ((current.kind == Arrow) = True ∨ head = current)
-      ∧ arrowsBare [head, ..tail] = True :=
+      ∧ arrowsBareLeaves [head, ..tail] = True :=
   match rest with
     | [] => (current, [], byComputing, byComputing, Inr byComputing, byComputing)
     | [next, ..more] =>
@@ -509,7 +507,7 @@ theorem arrowsFromBare1 ∀ (current: Leaf) (rest: List Leaf):
           match moves: !next.trivia.leading.isEmpty || current.trivia.trailing.isSome with
             | True =>
               let (head, tail, gives, kind, same, bare) := arrowsFromBare1 (next.withLeading []) more
-              let movedBare: arrowsBare [moved, head, ..tail] = True :=
+              let movedBare: arrowsBareLeaves [moved, head, ..tail] = True :=
                 rewrite isArrow, headBare (next.withLeading []) head byComputing kind same then bare
               (
                 moved,
@@ -523,7 +521,7 @@ theorem arrowsFromBare1 ∀ (current: Leaf) (rest: List Leaf):
               let (head, tail, gives, kind, same, bare) := arrowsFromBare1 next more
               let empty := List.eqNilOfIsEmpty next.trivia.leading (Bool.notFalse _ (Bool.orFalseLeft _ _ moves))
               let untrailed := optionNone current.trivia.trailing (Bool.orFalseRight _ _ moves)
-              let currentBare: arrowsBare [current, head, ..tail] = True :=
+              let currentBare: arrowsBareLeaves [current, head, ..tail] = True :=
                 rewrite isArrow, untrailed, headBare next head empty kind same then bare
               (
                 current,
@@ -534,15 +532,15 @@ theorem arrowsFromBare1 ∀ (current: Leaf) (rest: List Leaf):
                 currentBare
               )
 
-theorem arrowsArrowsBare ∀ (leaves: List Leaf): arrowsBare (arrows leaves) = True := match leaves with
+theorem arrowsArrowsBare ∀ (leaves: List Leaf): arrowsBareLeaves (arrows leaves) = True := match leaves with
   | [] => byComputing
   | [first, ..rest] =>
     let (head, tail, gives, _, _, bare) := arrowsFromBare1 first rest
     rewrite gives then bare
 
 theorem trimmedArrowsBare ∀ (leaves: List Leaf)
-    (bare: arrowsBare leaves = True):
-    arrowsBare (leaves.map (leaf => { leaf | trivia = leaf.trivia.trimmed })) = True :=
+    (bare: arrowsBareLeaves leaves = True):
+    arrowsBareLeaves (leaves.map (leaf => { leaf | trivia = leaf.trivia.trimmed })) = True :=
   match leaves with
     | [] | [_] => byComputing
     | [first, second, ..rest] =>
@@ -557,7 +555,7 @@ theorem trimmedArrowsBare ∀ (leaves: List Leaf)
 --| no own-line comments, unless that token is another `->`.
 theorem settledArrowsBare1 ∀ (lexed: Lexed)
     (within: alphabet1 lexed.leaves = True):
-    arrowsBare lexed.settled.leaves = True :=
+    arrowsBareLeaves lexed.settled.leaves = True :=
   let homed := homeFrom False [] None lexed.leaves
   let commas := commasFrom [] None homed lexed.end
   let arrowed := arrows commas.leaves
@@ -807,8 +805,8 @@ def quietFor (steps: Nat) (behind: List Leaf): Bool := match steps, behind with
 --| `walkClean`, which test the same conditions.
 theorem walkSteps ∀ (current: Leaf) (behind ahead: List Leaf) (steps: Nat)
     (clean: walkClean current behind ahead = True)
-    (within: Fmt.Tok.within1 current.kind = True)
-    (behindWithin: behind.all (leaf => Fmt.Tok.within1 leaf.kind) = True):
+    (within: current.kind.within1 = True)
+    (behindWithin: behind.all (leaf => leaf.kind.within1) = True):
     ∃ (passed: Nat) => stepsBack False current behind ahead steps = steps + passed
       ∧ (passed = 0 ∨ (current.trivia.leading.isEmpty ∧ passable current ∧ quietFor passed behind)) :=
   match behind with
@@ -866,8 +864,8 @@ theorem movedTexts ∀ (behind: List Leaf) (steps: Nat) (comment: Comment)
 theorem movedEnds ∀ (x: Leaf) (behind ahead: List Leaf) (steps: Nat) (comment: Comment)
     (untrailed: x.trivia.trailing.isNone = True)
     (xPassable: passable x = True)
-    (xWithin: Fmt.Tok.within1 x.kind = True)
-    (behindWithin: behind.all (leaf => Fmt.Tok.within1 leaf.kind) = True)
+    (xWithin: x.kind.within1 = True)
+    (behindWithin: behind.all (leaf => leaf.kind.within1) = True)
     (quiet: quietFor steps behind = True):
     endsWithComment [x, ..trailingAt behind steps comment] ahead = True :=
   match x.trivia.trailing with
@@ -896,11 +894,11 @@ def CleanFor (behind: List Leaf) (pending: Bool): Prop :=
 
 theorem withinOfTokens ∀ (xs ys: List Leaf)
     (same: tokens xs = tokens ys)
-    (within: ys.all (leaf => Fmt.Tok.within1 leaf.kind) = True):
-    xs.all (leaf => Fmt.Tok.within1 leaf.kind) = True :=
-  let viaTokens: (tokens ys).all (token => Fmt.Tok.within1 token.kind) = True :=
-    rewrite List.allMapBool ys (token => Fmt.Tok.within1 token.kind) (leaf => leaf.token) then within
-  rewrite <- List.allMapBool xs (token => Fmt.Tok.within1 token.kind) (leaf => leaf.token), same then viaTokens
+    (within: ys.all (leaf => leaf.kind.within1) = True):
+    xs.all (leaf => leaf.kind.within1) = True :=
+  let viaTokens: (tokens ys).all (token => token.kind.within1) = True :=
+    rewrite List.allMapBool ys (token => token.kind.within1) (leaf => leaf.token) then within
+  rewrite <- List.allMapBool xs (token => token.kind.within1) (leaf => leaf.token), same then viaTokens
 
 --| A leaf with no trailing comment keeps the walk clean.
 theorem cleanUntrailed ∀ (leaf: Leaf) (behind: List Leaf) (pending later: Bool)
@@ -942,8 +940,8 @@ theorem cleanTrailed ∀ (leaf: Leaf) (behind: List Leaf)
 theorem homeFromTexts ∀ (behind rest: List Leaf) (pending: Bool)
     (clean: CleanFor behind pending)
     (laid: laidOut pending rest = True)
-    (behindWithin: behind.all (leaf => Fmt.Tok.within1 leaf.kind) = True)
-    (restWithin: rest.all (leaf => Fmt.Tok.within1 leaf.kind) = True):
+    (behindWithin: behind.all (leaf => leaf.kind.within1) = True)
+    (restWithin: rest.all (leaf => leaf.kind.within1) = True):
     leafTexts (homeFrom False behind None rest) = leafTexts (behind.reverseOnto rest) :=
   match rest with
     | [] => byComputing
@@ -953,7 +951,7 @@ theorem homeFromTexts ∀ (behind rest: List Leaf) (pending: Bool)
       let afterLaid := Bool.andRight (Bool.andRight laid)
       let within := Bool.andLeft restWithin
       let afterWithin := Bool.andRight restWithin
-      let withLeaf: [leaf, ..behind].all (leaf => Fmt.Tok.within1 leaf.kind) = True := rewrite within then behindWithin
+      let withLeaf: [leaf, ..behind].all (leaf => leaf.kind.within1) = True := rewrite within then behindWithin
       let kept := (later: Bool) (cleanLater: CleanFor [leaf, ..behind] later) (laidLater: laidOut later after = True) =>
         Eq.trans
           (homeFromTexts [leaf, ..behind] after later cleanLater laidLater withLeaf afterWithin)
@@ -974,7 +972,7 @@ theorem homeFromTexts ∀ (behind rest: List Leaf) (pending: Bool)
                   | Succ more, Inr (leadEmpty, leafPassable, quietBehind) =>
                     let moved := leaf.withTrailing None
                     let target := trailingAt behind (Succ more) comment
-                    let movedWithin: [moved, ..target].all (leaf => Fmt.Tok.within1 leaf.kind) = True :=
+                    let movedWithin: [moved, ..target].all (leaf => leaf.kind.within1) = True :=
                       rewrite within then
                         withinOfTokens target behind (trailingAtTokens behind (Succ more) comment) behindWithin
                     let movedClean: CleanFor [moved, ..target] True := cleanTrailed moved target (ahead =>
@@ -1030,7 +1028,7 @@ def endsOn: List Leaf → Bool
     else endsOn earlier
 
 theorem endsOnQuiet1 ∀ (line ahead: List Leaf)
-    (within: line.all (leaf => Fmt.Tok.within1 leaf.kind) = True):
+    (within: line.all (leaf => leaf.kind.within1) = True):
     endsWithComment line ahead = endsOn line :=
   match line with
     | [] => byComputing
@@ -1055,8 +1053,8 @@ def landsAt (steps: Nat) (current: Leaf) (behind: List Leaf): Bool := match step
 
 --| The back-walk ends on a leaf it may end on.
 theorem walkLands ∀ (current: Leaf) (behind ahead: List Leaf) (steps: Nat)
-    (within: Fmt.Tok.within1 current.kind = True)
-    (behindWithin: behind.all (leaf => Fmt.Tok.within1 leaf.kind) = True):
+    (within: current.kind.within1 = True)
+    (behindWithin: behind.all (leaf => leaf.kind.within1) = True):
     ∃ (passed: Nat) => stepsBack False current behind ahead steps = steps + passed
       ∧ landsAt passed current behind = True :=
   match behind with
@@ -1122,7 +1120,7 @@ theorem landsHomed ∀ (leaf: Leaf) (older: List Leaf)
 --| A comment the back-walk can't move is homed: on a comma that starts its line
 --| or a leaf that is neither comma nor closer.
 theorem fixedHomed ∀ (leaf: Leaf) (behind ahead: List Leaf)
-    (within: Fmt.Tok.within1 leaf.kind = True)
+    (within: leaf.kind.within1 = True)
     (fixed: movable leaf behind ahead = False):
     homedLeaf leaf behind = True :=
   let fixed1 := rewrite movableQuiet1 leaf behind ahead within at fixed then fixed
@@ -1165,8 +1163,8 @@ theorem trailingAtHomed ∀ (behind: List Leaf) (steps: Nat) (comment: Comment) 
 theorem homeFromHomed ∀ (behind rest: List Leaf) (pending: Bool)
     (clean: CleanFor behind pending)
     (laid: laidOut pending rest = True)
-    (behindWithin: behind.all (leaf => Fmt.Tok.within1 leaf.kind) = True)
-    (restWithin: rest.all (leaf => Fmt.Tok.within1 leaf.kind) = True)
+    (behindWithin: behind.all (leaf => leaf.kind.within1) = True)
+    (restWithin: rest.all (leaf => leaf.kind.within1) = True)
     (homed: homedBehind behind = True):
     homedBehind ((homeFrom False behind None rest).reverseOnto []) = True :=
   match rest with
@@ -1177,7 +1175,7 @@ theorem homeFromHomed ∀ (behind rest: List Leaf) (pending: Bool)
       let afterLaid := Bool.andRight (Bool.andRight laid)
       let within := Bool.andLeft restWithin
       let afterWithin := Bool.andRight restWithin
-      let withLeaf: [leaf, ..behind].all (leaf => Fmt.Tok.within1 leaf.kind) = True := rewrite within then behindWithin
+      let withLeaf: [leaf, ..behind].all (leaf => leaf.kind.within1) = True := rewrite within then behindWithin
       let kept :=
         (later: Bool) (cleanLater: CleanFor [leaf, ..behind] later) (laidLater: laidOut later after = True)
             (homedLater: homedBehind [leaf, ..behind] = True) =>
@@ -1204,7 +1202,7 @@ theorem homeFromHomed ∀ (behind rest: List Leaf) (pending: Bool)
                   | Succ more, Inr (leadEmpty, leafPassable, quietBehind) =>
                     let moved := leaf.withTrailing None
                     let target := trailingAt behind (Succ more) comment
-                    let movedWithin: [moved, ..target].all (leaf => Fmt.Tok.within1 leaf.kind) = True :=
+                    let movedWithin: [moved, ..target].all (leaf => leaf.kind.within1) = True :=
                       rewrite within then
                         withinOfTokens target behind (trailingAtTokens behind (Succ more) comment) behindWithin
                     let movedClean: CleanFor [moved, ..target] True := cleanTrailed moved target (ahead =>
@@ -1768,7 +1766,7 @@ theorem commasIdle ∀ (done rest: List Leaf) (end: Trivia)
 --| With no comment after an `->` and no `->` before another, the arrow lift moves
 --| nothing.
 theorem arrowsIdle ∀ (done: List Leaf) (current: Leaf) (rest: List Leaf)
-    (bare: arrowsBare [current, ..rest] = True)
+    (bare: arrowsBareLeaves [current, ..rest] = True)
     (plain: plainFrom (tokens [current, ..rest]) = True):
     arrowsFrom done current rest = done.reverseOnto [current, ..rest] :=
   match rest with
@@ -1787,7 +1785,7 @@ theorem arrowsIdle ∀ (done: List Leaf) (current: Leaf) (rest: List Leaf)
             | None => rewrite empty then later
 
 theorem arrowsIdleAll ∀ (leaves: List Leaf)
-    (bare: arrowsBare leaves = True)
+    (bare: arrowsBareLeaves leaves = True)
     (plain: plainFrom (tokens leaves) = True):
     arrows leaves = leaves :=
   match leaves with
@@ -1817,8 +1815,8 @@ def chainTo (steps: Nat) (behind: List Leaf): Bool := match steps, behind with
   | _, _ => False
 
 theorem landedHere ∀ (leaf: Leaf) (older ahead: List Leaf) (steps: Nat)
-    (within: Fmt.Tok.within1 leaf.kind = True)
-    (olderWithin: older.all (leaf => Fmt.Tok.within1 leaf.kind) = True)
+    (within: leaf.kind.within1 = True)
+    (olderWithin: older.all (leaf => leaf.kind.within1) = True)
     (lands: (!passable leaf || older.isEmpty || stopsAt leaf older) = True):
     stepsBack False leaf older ahead steps = steps :=
   match older with
@@ -1831,8 +1829,8 @@ theorem landedHere ∀ (leaf: Leaf) (older ahead: List Leaf) (steps: Nat)
 
 --| A carried comment's walk back is exactly its chain.
 theorem chainSteps ∀ (current: Leaf) (behind ahead: List Leaf) (steps acc: Nat)
-    (within: Fmt.Tok.within1 current.kind = True)
-    (behindWithin: behind.all (leaf => Fmt.Tok.within1 leaf.kind) = True)
+    (within: current.kind.within1 = True)
+    (behindWithin: behind.all (leaf => leaf.kind.within1) = True)
     (passes: passable current = True)
     (notStart: current.token.lineStart = False)
     (chain: chainTo steps behind = True):
