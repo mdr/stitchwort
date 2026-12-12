@@ -1,5 +1,5 @@
 {
-  "next": 6655,
+  "next": 6657,
   "tickets": [
     {
       "id": 47,
@@ -54463,15 +54463,17 @@
     {
       "id": 6652,
       "title": "[Sonnet] stitchwort run --profile: a caller column (or --profile-callers) attributing a hot std function's calls to its callers; SW-6648 spent 10 min finding who called List.get",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6652",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "Lane started 12:47 12 Dec on Sonnet. Expected: 35 min.",
+      "body": "Lane started 12:47 12 Dec on Sonnet. Expected: 35 min.\n\nMerged 12 Dec. run --machine --profile prints 'called from: A 60%, B 40%' under the top five rows (6 callers remembered per row, 3 shown, rest as others); no measurable overhead on 2020 day 11. Guide bullet added. Model result: Sonnet, worked, 14 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "27c5646db"
+      ]
     },
     {
       "id": 6653,
@@ -54501,6 +54503,36 @@
       ],
       "epic": "performance",
       "body": "D4058 (Matt, 12 Dec): stage 0 of docs/proposals/native-strategy-survey.md §6. Stage 1 is go if specialisation would remove at least half the applies on at least half the programs. Ceiling B: if -O1 is within 1.2x of -O3, code-generator quality isn't the lever. Ceiling test A (set_nat vs October's hand translation) too if cheap. Output: docs/reviews/SW-N-stage0-specialisable.md.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6655,
+      "title": "[Sonnet] Guide 11-running-and-shipping: regenerate the 2020 day 11 profile sample table (stale since the day's rewrite; no longer shows Map.Tree.get) and show a 'called from' line (SW-6652 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6656,
+      "title": "[DeepSeek] run --profile: a self-recursive row lists itself as a caller (Std.List.map 50%); drop self-edges from 'called from' or show them as 'itself', and consider --profile-callers N for rows with more than 3 callers (SW-6652 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
