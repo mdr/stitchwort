@@ -376,6 +376,27 @@ can't add a type to `Store`.
   all in `Store.step`, so S1's "none in search" doesn't hold on that program: see SW-6616's
   report).
 
+### S4 as built (SW-6618, 12 Dec 2026)
+
+`aoc/src/Aoc/Common/Solver/Proofs/Propagation.sw` (same namespace). The three `deduce` top
+theorems keep their text; `deduceRan` reads `p.run` for `p.narrow` and `∀ (y: v) => s.Has y ↔
+problem.store.Has y` for `s.variables = problem.store.variables`, keeping `s.Counted` as its own
+conjunct; `deduceRuns` ends `∀ (x: v) => next.Has x ↔ x ∈ problem.variables` (P6).
+`Propagation.Network.propagateKeeps` takes the network's index as an argument and holds for every
+index.
+
+- **One induction shape.** Each proof runs along `propagateKeeping agenda store store.mark`;
+  `Network.propagateKeepingStep` gives every successful propagator's step, and
+  `Store.applyAllCounted` splits it into "narrowed nothing" (`propagateKeepingRestart`: the rest
+  of the agenda on the same store) or `Smaller`, so the old four-way split on the counters is
+  gone and the "counters grew" stop is never reached.
+- **For S5:** `Network.propagateKeepingDone` (a propagation that ends well returns
+  `(final, final.mark, None)`), `Network.propagateTrace` (keeps settled, well formed, same `Has`),
+  `Network.propagateFrom` (keeps a solution), `ConstraintProblem.networkKeeps` (for any index).
+- **Queueing (P6):** `Network.everythingQueues` and `ConstraintProblem.propagatorQueued`: an
+  entry of the network is found from the problem's constraint through the sort (a permutation,
+  `List.anyPerm` on the entry's place, then `List.allSortWith` for which entry is at that place).
+
 ## 10. Decisions for Matt
 
 **D4053: day code keeps writing problems in its own terms (`Position`-keyed variables,

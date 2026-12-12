@@ -881,13 +881,13 @@ theorem Network.propagateKeepingStep ∀ [auto ordV: Ord v] [auto ordD: Ord d]
       let sameUnbounded: next.unbounded = store.unbounded := Eq.cong (.unbounded) same
       let sameSize: next.size = store.size := Eq.cong (.size) same
       calc network.propagateKeeping agenda store store.mark
-        _ = network.propagateKeeping { queue, changed = agenda.changed.remove key } next store.mark :=
+        _ = network.propagateKeeping { queue, changed = agenda.changed.remove key } next next.mark :=
           Aoc.Common.Solver.Propagation.Network.propagateKeeping.eq.alt2.some.alt2.ifFalse.ifTrue.ifFalse.ifTrue network
               agenda store store.mark key queue popped entry found next narrowed applied
               (fewer => arithmetic)
               sameUnbounded
               (smaller => arithmetic)
-              (rewrite sameSize then DecEq.refl store.size)
+              (rewrite sameSize)
         _ = network.propagateKeeping
             (narrowed.foldLeft { queue, changed = agenda.changed.remove key } (network.wake next))
             next
