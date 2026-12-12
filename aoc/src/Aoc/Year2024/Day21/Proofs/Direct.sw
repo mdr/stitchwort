@@ -85,7 +85,7 @@ theorem directionalWalksYours: CheapestWalks Keypad.directional directionalRows 
   cheapestWalksYours directionalFitted directionalPlaceOf
 
 theorem optimalWithoutRobots: Optimal 0 :=
-  optimalIfCheapestWalks 0 (level below => Void.impossible (arithmetic)) numericWalksYours
+  optimalIfCheapestWalks 0 (level below => Void.impossible (Nat.notLtZero level below)) numericWalksYours
 
 --| With you pressing the door's keypad's keys yourself, the program's length
 --| is the shortest.

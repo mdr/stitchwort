@@ -14,7 +14,7 @@ theorem tableCorrect ∀ (patterns: List Pattern):
       → ∀ (count: Nat) => stripes.length - index ≤ count
         → (waysForSuffixes patterns stripes).getOr index 0 = matching patterns count (stripes.drop index)
   | [], Zero, inside, count, enough => (matchingEmpty patterns count).flipped
-  | [], Succ index, inside, count, enough => Void.impossible (arithmetic)
+  | [], Succ index, inside, count, enough => Void.impossible (Nat.notLtZero index inside)
   | [first, ..rest], Succ index, inside, count, enough =>
     tableCorrect patterns rest index (arithmetic) count (arithmetic)
   | [first, ..rest], Zero, inside, Zero, enough => Void.impossible (arithmetic)

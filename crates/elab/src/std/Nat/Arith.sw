@@ -43,6 +43,10 @@ theorem Nat.leqSuccSelf ∀ (n: Nat): Nat.leq (Succ n) n = False := match n with
 theorem Nat.lessIrrefl ∀ (n: Nat): ¬(n < n)
   | h => Bool.falseNotTrue (Eq.trans (Nat.leqSuccSelf n).flipped h)
 
+--| No number is below 0 (Lean's `Nat.not_lt_zero`).
+theorem Nat.notLtZero ∀ (n: Nat): ¬(n < 0)
+  | h => Bool.falseNotTrue h
+
 theorem Nat.leLessSucc ∀ (m n: Nat) (h: m ≤ n): m < Succ n := h
 
 theorem Nat.subLe ∀ (n m: Nat): n - m ≤ n := match n, m with

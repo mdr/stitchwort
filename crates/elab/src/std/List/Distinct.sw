@@ -399,3 +399,20 @@ theorem List.subsetOfDistinctLength ∀ [auto eq: DecEq a] (xs ys: List a)
             | Inl same => rewrite <- same then member
             | Inr inXs => drawn z inXs)
         Void.impossible (arithmetic)
+
+--| A list without repeats has each element at one position.
+theorem List.distinctGetInjective ∀ (xs: List a)
+    (d: List.Distinct xs)
+    (i j: Nat) (x: a)
+    (atI: List.get xs i = Some x)
+    (atJ: List.get xs j = Some x):
+    i = j :=
+  match xs, d, i, j with
+    | [y, ..ys], _, Zero, Zero => byComputing
+    | [y, ..ys], d, Zero, Succ j =>
+      let same: y = x := Option.someInjective atI
+      Void.impossible (d.left (rewrite same then List.memOfGet ys j x atJ))
+    | [y, ..ys], d, Succ i, Zero =>
+      let same: y = x := Option.someInjective atJ
+      Void.impossible (d.left (rewrite same then List.memOfGet ys i x atI))
+    | [y, ..ys], d, Succ i, Succ j => Eq.cong Succ (List.distinctGetInjective ys d.right i j x atI atJ)
