@@ -210,46 +210,44 @@ def chainEnds (known: Map Position Shape): Map LooseEnd ChainEnd :=
       Some ({ tile, towards }, far))
   known.flatMapToList looseEnds |> .toMap
 
---| The single loop the repair must make: every unobstructed tile, `length` of them.
-type Circuit = { tiles: Set Position, length: Nat := tiles.size }
-
-def closesEarly (circuit: Circuit) (chains: Map LooseEnd ChainEnd) (completion: Map Position Shape): Bool :=
+def closesEarly (loopTiles: Set Position) (chains: Map LooseEnd ChainEnd) (completion: Map Position Shape): Bool :=
   completion.any (start shape =>
-    follow completion.get chains start start shape.ends.one circuit.tiles
-      |> matches | Some (Loop length) if length < circuit.length)
+    follow completion.get chains start start shape.ends.one loopTiles
+      |> matches | Some (Loop length) if length < loopTiles.size)
 
-def earlyLoopPrunings (circuit: Circuit) (chains: Map LooseEnd ChainEnd) (pocket: Set Position)
+def earlyLoopPrunings (loopTiles: Set Position) (chains: Map LooseEnd ChainEnd) (pocket: Set Position)
     (store: Store Position Shape) (tile: Position):
     List (Pruning Position Shape) :=
   def prunings: Option (List (Pruning Position Shape)) :=
     let shape <- store.value tile
-    let oneWay <- follow store.value chains tile tile shape.ends.one circuit.tiles
+    let oneWay <- follow store.value chains tile tile shape.ends.one loopTiles
     match oneWay with
-      | Loop length => Some (if length == circuit.length then [] else [Keep tile Set.empty])
+      | Loop length => Some (if length == loopTiles.size then [] else [Keep tile Set.empty])
       | OpenAt gap side length =>
-        let otherWay <- follow store.value chains tile tile shape.ends.other circuit.tiles
+        let otherWay <- follow store.value chains tile tile shape.ends.other loopTiles
         match otherWay with
           | OpenAt otherGap otherSide otherLength =>
             let closing <- Shape.joining side otherSide
-            if gap == otherGap && gap ∈ pocket && length + otherLength + 2 < circuit.length then
+            if gap == otherGap && gap ∈ pocket && length + otherLength + 2 < loopTiles.size then
               Some [Remove gap (Set.singleton closing)]
             else Some []
           | Loop _ => Some []
   prunings.getOrElse []
 
-def noEarlyLoop (circuit: Circuit) (chains: Map LooseEnd ChainEnd) (pocket: Set Position): Constraint Position Shape :=
+def noEarlyLoop (loopTiles: Set Position) (chains: Map LooseEnd ChainEnd) (pocket: Set Position):
+    Constraint Position Shape :=
   {
     scope = pocket.toList,
-    holds = completion => !closesEarly circuit chains completion,
+    holds = completion => !closesEarly loopTiles chains completion,
     propagators = [
       {
         wake = WhenSettled,
-        narrow = OfChanged (store changed => changed.toList.flatMap (earlyLoopPrunings circuit chains pocket store))
+        narrow = OfChanged (store changed => changed.toList.flatMap (earlyLoopPrunings loopTiles chains pocket store))
       }
     ]
   }
 
-def Board.pocketProblem (board: Board) (circuit: Circuit) (known: Map Position Shape)
+def Board.pocketProblem (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
     (chains: Map LooseEnd ChainEnd) (pocket: Set Position):
     ConstraintProblem Position Shape :=
   def fitsKnown (position: Position) (shape: Shape): Bool := directions.all (direction =>
@@ -257,7 +255,7 @@ def Board.pocketProblem (board: Board) (circuit: Circuit) (known: Map Position S
   {
     variables = pocket,
     values = position => Among (board.getCandidateShapes position |> .filter (fitsKnown position)),
-    constraints = [..pocket.toList.flatMap (linksWithin (∈ pocket)), noEarlyLoop circuit chains pocket]
+    constraints = [..pocket.toList.flatMap (linksWithin (∈ pocket)), noEarlyLoop loopTiles chains pocket]
   }
 
 def agreedShapes (pocket: Set Position) (survivors: List (Map Position Shape)): List (Position, Shape) :=
@@ -266,16 +264,16 @@ def agreedShapes (pocket: Set Position) (survivors: List (Map Position Shape)): 
 def Board.openTiles (board: Board) (known: Map Position Shape): List Position :=
   board.unobstructedPositions.filter (∉ known)
 
-def Board.searchRest (board: Board) (circuit: Circuit) (known: Map Position Shape)
+def Board.searchRest (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
     (chains: Map LooseEnd ChainEnd) (open: Set Position):
     {Fail} Map Position Shape :=
-  match (board.pocketProblem circuit known chains open).solutionsUpTo 2 with
+  match (board.pocketProblem loopTiles known chains open).solutionsUpTo 2 with
     | Complete [rest] => known.union rest
     | Complete [] => Fail.fail "no single loop completes the board"
     | Complete _ => Fail.fail "more than one single loop completes the board"
     | Unbounded _ _ => Fail.fail "the remaining tiles aren't bounded"
 
-def Board.settlePockets (board: Board) (circuit: Circuit) (known: Map Position Shape): {Fail} Map Position Shape
+def Board.settlePockets (board: Board) (loopTiles: Set Position) (known: Map Position Shape): {Fail} Map Position Shape
     decreasing (board.openTiles known).length
 :=
   let open := board.openTiles known
@@ -286,16 +284,16 @@ def Board.settlePockets (board: Board) (circuit: Circuit) (known: Map Position S
       Graph.fromNeighbours (position => directions.filterMap position.step |> .filter (∈ openSet)) open |> .components
     let chains := chainEnds known
     let agreed := pockets.flatMap (pocket =>
-      match (board.pocketProblem circuit known chains pocket).solutions with
+      match (board.pocketProblem loopTiles known chains pocket).solutions with
         | Complete found => agreedShapes pocket found
         | Unbounded _ _ => [])
     let settled := known.union agreed.toMap
-    if (board.openTiles settled).length < (board.openTiles known).length then board.settlePockets circuit settled
-    else board.searchRest circuit known chains openSet
+    if (board.openTiles settled).length < (board.openTiles known).length then board.settlePockets loopTiles settled
+    else board.searchRest loopTiles known chains openSet
 
 def solvePart2 (grid: Grid Tile): {Fail} Nat :=
   let board := Board.ofGrid grid
-  let circuit: Circuit := { tiles = board.unobstructedPositions.toSet }
-  let shapes := board.settlePockets circuit board.deduceShapes
+  let loopTiles := board.unobstructedPositions.toSet
+  let shapes := board.settlePockets loopTiles board.deduceShapes
   Fail.ensure (isSingleLoop shapes) "the repaired board isn't a single loop"
   totalPrintTime shapes

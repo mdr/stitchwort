@@ -11,25 +11,34 @@ import Std (Fail, Map, Nat, Option, Relation, Result, Text)
 
 theorem connectsMeans ∀ (shape: Shape) (direction: Direction):
     shape.connects direction = True ↔ Connects shape direction :=
-  ?
+  match shape with
+    | Vertical | Horizontal | DownRight | DownLeft | UpRight | UpLeft =>
+      { forward = held => cases, backward = held => cases }
 
 theorem otherEndSome ∀ (shape: Shape) (arrivedFrom onward: Direction):
     shape.otherEnd arrivedFrom = Some onward
       ↔ Connects shape arrivedFrom ∧ Connects shape onward ∧ arrivedFrom ≠ onward :=
-  ?
+  match shape with
+    | Vertical | Horizontal | DownRight | DownLeft | UpRight | UpLeft =>
+      { forward = held => cases, backward = (onArrival, onOnward, apart) => cases }
 
 theorem joiningConnects ∀ (from to: Direction) (shape: Shape)
     (joined: Shape.joining from to = Some shape):
     Connects shape from ∧ Connects shape to :=
-  ?
+  cases
 
 --| For two different directions, the one shape that connects both.
 theorem joiningMeans ∀ (from to: Direction) (shape: Shape)
     (different: from ≠ to):
     Shape.joining from to = Some shape ↔ Connects shape from ∧ Connects shape to :=
-  ?
+  match shape, from, to with
+    | _, Up, Up => (different byComputing).impossible
+    | _, Down, Down => (different byComputing).impossible
+    | _, Left, Left => (different byComputing).impossible
+    | _, Right, Right => (different byComputing).impossible
+    | _, _, _ => { forward = held => cases, backward = (onFrom, onTo) => cases }
 
-theorem printTimeMeans ∀ (shapes: Map Position Shape): totalPrintTime shapes = printTime shapes := ?
+theorem printTimeMeans ∀ (shapes: Map Position Shape): totalPrintTime shapes = printTime shapes := byComputing
 
 -- Parsing
 
