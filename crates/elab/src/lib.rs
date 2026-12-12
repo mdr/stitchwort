@@ -70,6 +70,7 @@ mod lint_arbitrary_fuel;
 pub mod lint_comprehension;
 pub mod lint_guard_repeat;
 pub mod lint_if_name;
+mod lint_import_shadow;
 mod lint_length_in_loop;
 mod lint_redundant_brackets;
 mod lint_shadow;

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-TYPE] Error: expected a type
+   ╭─[ import-constructor-hides-wildcard-type/src/use.sw:6:15 ]
+   │
+ 6 │ def count (d: Deduced): Nat := 1
+   │               ───┬───  
+   │                  ╰───── this has type `Inference`, so it isn't a type
+   │ 
+   │ Note 1: `Deduced` here means `Lib1.Inference.Deduced` (from `import Lib1 (Inference)`), which hides `Lib2.Deduced` (from `import Lib2 (..)`)
+   │ 
+   │ Note 2: to mean the hidden one, write `Lib2.Deduced` in full, or narrow an import list so that only one import brings `Deduced`
+───╯

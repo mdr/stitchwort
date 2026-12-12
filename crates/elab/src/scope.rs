@@ -78,6 +78,9 @@ pub const PRELUDE: &[&str] = &[
     "not",
 ];
 
+/// What a short name means, its level, and the meanings it hides ([`Elaborator::hidden_meanings`]).
+pub(crate) type HiddenMeanings = (String, Level, Vec<(String, Level)>);
+
 /// Which level a name was found at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
@@ -970,6 +973,21 @@ impl Scope {
             .collect()
     }
 
+    /// What file `file`'s `import N (..)` lines bring, for each short name:
+    /// the name, the key it means, and the span of the import.
+    pub(crate) fn wildcard_brought(&self, file: usize) -> Vec<(String, String, Span)> {
+        let Some(table) = self.wildcards.get(file) else {
+            return Vec::new();
+        };
+        self.note(|| Ask::Wildcard(file, String::new()));
+        (table.iter())
+            .flat_map(|(x, keys)| {
+                keys.iter()
+                    .map(move |(k, span)| (x.clone(), k.clone(), *span))
+            })
+            .collect()
+    }
+
     /// The lookups noted so far, to put back with
     /// [`Self::set_used_imports`]: what registering the imports looks up
     /// along the way is not a use of one.
@@ -1856,6 +1874,83 @@ impl Elaborator {
             }
         }
         Vec::new()
+    }
+
+    /// What the short name `x` means here, and what it would have meant at
+    /// a later level, which the first hides: the meaning's key and level,
+    /// then each hidden key with the namespace whose `import … (..)` or
+    /// prelude brings it. Empty when nothing is hidden or `x` is ambiguous.
+    pub(crate) fn hidden_meanings(&self, x: &str) -> Option<HiddenMeanings> {
+        let Resolved::Found { key, level, .. } = self.resolve_short(x, true) else {
+            return None;
+        };
+        let order = [
+            Level::Module,
+            Level::Import,
+            Level::Wildcard,
+            Level::Default,
+        ];
+        let at = order.iter().position(|l| *l == level)?;
+        let mut hidden: Vec<(String, Level)> = Vec::new();
+        for later in &order[at + 1..] {
+            self.candidates(*later, x, true, &mut |k| {
+                if k != key && !hidden.iter().any(|(h, _)| h == k) {
+                    hidden.push((k.to_string(), *later));
+                }
+            });
+        }
+        hidden.sort();
+        (!hidden.is_empty()).then(|| (key.to_string(), level, hidden))
+    }
+
+    /// `d`, with a note saying what the short name `x` means here when that
+    /// hides another meaning at a later level, and how to reach the hidden
+    /// one: for an error whose cause may be that the other was meant.
+    pub(crate) fn with_hidden_note(&self, d: Diagnostic, x: &str) -> Diagnostic {
+        let Some((key, level, hidden)) = self.hidden_meanings(x) else {
+            return d;
+        };
+        let is_ctor = |k: &str| matches!(self.scope.get(k), Some((Global::Ctor(..), _)));
+        // The namespace and item an import of `k` names: a constructor
+        // comes with its type.
+        let source = |k: &str| {
+            let item = if is_ctor(k) {
+                parent(k).unwrap_or(k)
+            } else {
+                k
+            };
+            (
+                parent(item).unwrap_or("").to_string(),
+                short(item).to_string(),
+            )
+        };
+        let how = |k: &str, level: Level| {
+            let (namespace, item) = source(k);
+            match level {
+                Level::Module => "declared in this module".to_string(),
+                Level::Import => format!("from `import {namespace} ({item})`"),
+                Level::Wildcard => format!("from `import {namespace} (..)`"),
+                _ => "a default name".to_string(),
+            }
+        };
+        let hidden_list: Vec<String> = hidden
+            .iter()
+            .map(|(k, level)| format!("`{}` ({})", display(k), how(k, *level)))
+            .collect();
+        let mut d = d.with_note(format!(
+            "`{x}` here means `{}` ({}), which hides {}",
+            display(&key),
+            how(&key, level),
+            hidden_list.join(" and ")
+        ));
+        let write: Vec<String> = (hidden.iter())
+            .map(|(k, _)| format!("`{}`", display(k)))
+            .collect();
+        d = d.with_note(format!(
+            "to mean the hidden one, write {} in full, or narrow an import list so that only one import brings `{x}`",
+            write.join(" or "),
+        ));
+        d
     }
 
     /// Calls `found` with the key of each candidate for short name `x` at

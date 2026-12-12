@@ -1,0 +1,5 @@
+# expect-error: E-NOT-A-TYPE
+# An imported constructor beats a name `(..)` brings, so `Deduced` in a type
+# is the constructor of `Inference`, not `Lib2`'s type. The error names both
+# and says how to reach the hidden one.
+sources: [src]

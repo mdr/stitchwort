@@ -161,6 +161,7 @@ pub const REWRITE_UNNEEDED: &str = "L-REWRITE-UNNEEDED";
 pub const PROOF_CHAIN: &str = "L-PROOF-CHAIN";
 pub const RECEIVER_FIRST: &str = "L-RECEIVER-FIRST";
 pub const IMPORT_TWICE: &str = "L-IMPORT-TWICE";
+pub const IMPORT_SHADOW: &str = "L-IMPORT-SHADOW";
 pub const DECREASING_UNUSED: &str = "L-DECREASING-UNUSED";
 pub const FACTS_UNUSED: &str = "L-FACTS-UNUSED";
 pub const WALK_UNUSED: &str = "L-WALK-UNUSED";
@@ -312,6 +313,16 @@ pub const LINTS: &[Lint] = &[
         looks: "imports",
         fix: None,
         doc: "a name imported twice",
+    },
+    Lint {
+        name: "import-shadow",
+        code: IMPORT_SHADOW,
+        level: Level::Warning,
+        class: FixClass::None,
+        looks: "imports and the module's declarations",
+        fix: None,
+        doc: "a declaration of the module that takes the name an `import N (..)` of the \
+              same file also brings, so the imported one is out of reach without its full name",
     },
     Lint {
         name: "decreasing-unused",
