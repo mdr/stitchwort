@@ -161,7 +161,32 @@ def restrict (shapes: Map Position Shape) (tiles: Set Position): Map Position Sh
 theorem restrictGet ∀ (shapes: Map Position Shape) (tiles: Set Position) (position: Position) (shape: Shape)
     (got: (restrict shapes tiles).get position = Some shape):
     shapes.get position = Some shape :=
-  ?
+  let filtered: (shapes.get position).filter (_ => position ∈ tiles) = Some shape :=
+    rewrite Map.getFilter shapes position (position _ => position ∈ tiles) at got then got
+  match k: shapes.get position with
+    | Some value =>
+      match c: tiles.contains position with
+        | True => filtered
+
+--| A known trace isn't open.
+theorem knownMissing ∀ (grid: Grid Tile) (known: Map Position Shape) (position: Position)
+    (inside: position ∈ (Board.ofGrid grid).openTiles known):
+    known.get position = None :=
+  getMissing known position ((openMeans grid known position).forward inside).right
+
+--| Filling in the open tiles from any map that agrees with `known` elsewhere.
+theorem unionRestrictGet ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (position: Position):
+    (known.union (restrict shapes ((Board.ofGrid grid).openTiles known))).get position
+      = (known.get position).orElse
+        (if position ∈ (Board.ofGrid grid).openTiles known then shapes.get position else None) :=
+  rewrite Map.getUnion known position _, Map.getFilter shapes position _ then
+    match c: ((Board.ofGrid grid).openTiles known).contains position with
+      | True =>
+        (match shapes.get position with
+          | Some _ | None => byComputing)
+      | False =>
+        (match shapes.get position with
+          | Some _ | None => byComputing)
 
 --| A pocket problem's lawful: its links' `full` propagators, and `noEarlyLoop`'s pruning, keep every
 --| completion that closes no loop early.
@@ -411,14 +436,202 @@ theorem settleSound ∀ (grid: Grid Tile) (known result: Map Position Shape)
         searchRestSound grid known result settled
           (Eq.trans (settleStuck board (traceTiles grid) known notEmpty less).flipped ran)
 
+-- With exactly one single-loop repair
+
+--| Traces of the only single-loop repair are settled.
+theorem uniqueSettled ∀ (grid: Grid Tile) (known shapes: Map Position Shape)
+    (loop: SingleLoop grid shapes)
+    (only: ∀ (other: Map Position Shape) => SingleLoop grid other → other = shapes)
+    (held: ∀ (position ∈ known) => HoldsTrace grid position)
+    (within: Within known shapes):
+    Settled grid known :=
+  let (((_, keeps), _), _, _) := loop
+  {
+    held,
+    kept = position shape own got traced =>
+      Option.someInjective (Eq.trans (within position shape got).flipped (keeps position own traced)),
+    inEveryLoop = other otherLoop => rewrite only other otherLoop then within
+  }
+
+--| Settled traces of a single-loop repair that cover every tile holding a trace are all of it.
+theorem coveredEqual ∀ (grid: Grid Tile) (known shapes: Map Position Shape)
+    (loop: SingleLoop grid shapes)
+    (within: Within known shapes)
+    (covers: ∀ (position: Position) => HoldsTrace grid position → position ∈ known):
+    known = shapes :=
+  let ((((shapesCover, _), _), _, _)) := loop
+  Map.ext known shapes (position =>
+    match found: known.get position with
+      | Some shape => (within position shape found).flipped
+      | None =>
+        (getMissing shapes position (inShapes =>
+          let (shape, got) :=
+            Map.getOfContains known position (covers position ((shapesCover position).forward inShapes))
+          Option.noneNotSome shape (Eq.trans found.flipped got))).flipped)
+
+--| The open tiles filled in from the only single-loop repair give that repair.
+theorem unionRestrict ∀ (grid: Grid Tile) (known shapes: Map Position Shape)
+    (loop: SingleLoop grid shapes)
+    (within: Within known shapes):
+    known.union (restrict shapes ((Board.ofGrid grid).openTiles known)) = shapes :=
+  let ((((shapesCover, _), _), _, _)) := loop
+  let open := (Board.ofGrid grid).openTiles known
+  Map.ext _ shapes (position =>
+    rewrite unionRestrictGet grid known shapes position then
+      match k: known.get position with
+        | Some shape => (within position shape k).flipped
+        | None =>
+          match c: open.contains position with
+            | True => byComputing
+            | False =>
+              (getMissing shapes position (inShapes =>
+                let holds := (shapesCover position).forward inShapes
+                let inside := (openMeans grid known position).backward (
+                  holds,
+                  held =>
+                    match Map.getOfContains known position held with
+                      | (shape, got) => Option.noneNotSome shape (Eq.trans k.flipped got)
+                )
+                Bool.falseNotTrue (Eq.trans c.flipped inside))).flipped)
+
+--| A completion of the open tiles is what it fills in around the traces known.
+theorem restRestrict ∀ (grid: Grid Tile) (known rest: Map Position Shape)
+    (solution: ((Board.ofGrid grid).pocketProblem
+          (traceTiles grid)
+          known
+          (chainEnds known)
+          ((Board.ofGrid grid).openTiles known)).Solution rest):
+    restrict (known.union rest) ((Board.ofGrid grid).openTiles known) = rest :=
+  let open := (Board.ofGrid grid).openTiles known
+  let (_, outside, _) := solution
+  Map.ext _ rest (position =>
+    rewrite Map.getFilter (known.union rest) position _ then
+      match c: open.contains position with
+        | True =>
+          rewrite Map.getUnion known position rest, knownMissing grid known position c then
+            (match rest.get position with
+              | Some _ | None => byComputing)
+        | False =>
+          let missing: position ∉ open := inside => Bool.falseNotTrue (Eq.trans c.flipped inside)
+          rewrite outside position missing then
+            (match (known.union rest).get position with
+              | Some _ | None => byComputing))
+
+--| A completion of every open tile around traces of a single-loop repair is itself a single loop:
+--| no loop closes early, so the one through an open tile passes every tile.
+theorem restLoop ∀ (grid: Grid Tile) (known shapes rest: Map Position Shape)
+    (loop: SingleLoop grid shapes)
+    (settled: Settled grid known)
+    (someOpen: ((Board.ofGrid grid).openTiles known).isEmpty = False)
+    (solution: ((Board.ofGrid grid).pocketProblem
+          (traceTiles grid)
+          known
+          (chainEnds known)
+          ((Board.ofGrid grid).openTiles known)).Solution rest):
+    SingleLoop grid (known.union rest) :=
+  ?
+
+--| Search over the open tiles never runs into a tile without finite candidates: each starts with
+--| the shapes that fit it.
+theorem pocketBounded ∀ (grid: Grid Tile) (known: Map Position Shape) (pocket variables: Set Position)
+    (n: Nat) (found: List (Map Position Shape)):
+    ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).solutionsUpTo n
+      ≠ Unbounded variables found :=
+  ?
+
+--| A completion of the open tiles, with the traces known, is the only single-loop repair.
+theorem restIsLoop ∀ (grid: Grid Tile) (known shapes rest: Map Position Shape)
+    (loop: SingleLoop grid shapes)
+    (only: ∀ (other: Map Position Shape) => SingleLoop grid other → other = shapes)
+    (settled: Settled grid known)
+    (someOpen: ((Board.ofGrid grid).openTiles known).isEmpty = False)
+    (solution: ((Board.ofGrid grid).pocketProblem
+          (traceTiles grid)
+          known
+          (chainEnds known)
+          ((Board.ofGrid grid).openTiles known)).Solution rest):
+    known.union rest = shapes :=
+  only (known.union rest) (restLoop grid known shapes rest loop settled someOpen solution)
+
+theorem searchRestAt ∀ (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
+    (chains: Map LooseEnd ChainEnd) (open: Set Position) (rest: Map Position Shape)
+    (solved: (board.pocketProblem loopTiles known chains open).solutionsUpTo 2 = Complete [rest]):
+    Fail.toResult (() => board.searchRest loopTiles known chains open) = Ok (known.union rest) :=
+  rewrite solved
+
+--| With exactly one single-loop repair, the search over the open tiles finds it alone.
+theorem searchRestAnswers ∀ (grid: Grid Tile) (known shapes: Map Position Shape)
+    (loop: SingleLoop grid shapes)
+    (only: ∀ (other: Map Position Shape) => SingleLoop grid other → other = shapes)
+    (settled: Settled grid known)
+    (someOpen: ((Board.ofGrid grid).openTiles known).isEmpty = False):
+    Fail.toResult (() =>
+      (Board.ofGrid grid).searchRest (traceTiles grid) known (chainEnds known) ((Board.ofGrid grid).openTiles known))
+      = Ok shapes :=
+  let board := Board.ofGrid grid
+  let open := board.openTiles known
+  let problem := board.pocketProblem (traceTiles grid) known (chainEnds known) open
+  let within := settled.inEveryLoop shapes loop
+  let lawful := pocketLawful grid known shapes open loop within
+  let cut := restrict shapes open
+  let cutSolution := loopSolvesPocket grid known shapes open loop within (position inside => inside)
+  match solved: problem.solutionsUpTo 2 with
+    | Complete [] =>
+      Void.impossible (ConstraintProblem.solutionsUpToComplete problem 2 [] cut lawful solved (arithmetic) cutSolution)
+    | Complete [rest] =>
+      let solution := upToSound problem FewestCandidates 2 rest (rewrite solved then Inl byComputing)
+      rewrite searchRestAt board (traceTiles grid) known (chainEnds known) open rest solved then
+        Eq.cong Ok (restIsLoop grid known shapes rest loop only settled someOpen solution)
+    | Complete [first, second, ..more] =>
+      let (firstSolution, secondSolution, different) :=
+        firstTwo problem FewestCandidates first second more (rewrite solved)
+      let firstIs := restIsLoop grid known shapes first loop only settled someOpen firstSolution
+      let secondIs := restIsLoop grid known shapes second loop only settled someOpen secondSolution
+      let firstCut := restRestrict grid known first firstSolution
+      let secondCut := restRestrict grid known second secondSolution
+      Void.impossible
+        (different
+          (calc first
+            _ = restrict (known.union first) open := firstCut.flipped
+            _ = restrict shapes open := rewrite firstIs
+            _ = restrict (known.union second) open := rewrite secondIs
+            _ = second := secondCut))
+    | Unbounded variables found => Void.impossible (pocketBounded grid known open variables 2 found solved)
+
 --| Starting from traces of the only single-loop repair, `settlePockets` answers with that repair.
+--| Proof idea: induction on the number of open tiles, as for `settleSound`; with no open tile the
+--| traces known are the repair (`coveredEqual`), and the last search finds it (`searchRestAnswers`).
 theorem settleAnswers ∀ (grid: Grid Tile) (known shapes: Map Position Shape)
     (loop: SingleLoop grid shapes)
     (only: ∀ (other: Map Position Shape) => SingleLoop grid other → other = shapes)
     (held: ∀ (position ∈ known) => HoldsTrace grid position)
     (within: Within known shapes):
-    Fail.toResult (() => (Board.ofGrid grid).settlePockets (traceTiles grid) known) = Ok shapes :=
-  ?
+    Fail.toResult (() => (Board.ofGrid grid).settlePockets (traceTiles grid) known) = Ok shapes
+    decreasing ((Board.ofGrid grid).openTiles known).size
+:=
+  let board := Board.ofGrid grid
+  let next := board.settleRound (traceTiles grid) known (board.openTiles known)
+  let settled := uniqueSettled grid known shapes loop only held within
+  match boolCases (board.openTiles known).isEmpty with
+    | Inl empty =>
+      let covers: ∀ (position: Position) => HoldsTrace grid position → position ∈ known := position holds =>
+        if inKnown: position ∈ known then inKnown
+        else
+          let inside := (openMeans grid known position).backward (holds, inKnown)
+          Void.impossible
+            (Bool.falseNotTrue (Eq.trans (Set.notEmptyOfMem (board.openTiles known) position inside).flipped empty))
+      rewrite settleEmpty board (traceTiles grid) known empty then
+        Eq.cong Ok (coveredEqual grid known shapes loop within covers)
+    | Inr notEmpty =>
+      if less: (board.openTiles next).size < (board.openTiles known).size then
+        let nextSettled := roundSettled grid known settled
+        rewrite settleProgress board (traceTiles grid) known notEmpty less then
+          settleAnswers grid next shapes loop only nextSettled.held
+            (nextSettled.inEveryLoop shapes loop)
+            [decreasing := less]
+      else
+        rewrite settleStuck board (traceTiles grid) known notEmpty less then
+          searchRestAnswers grid known shapes loop only settled notEmpty
 
 -- The answers
 
