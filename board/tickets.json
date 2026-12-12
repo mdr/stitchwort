@@ -56308,7 +56308,7 @@
     {
       "id": 6766,
       "title": "[Opus] Operations in place stage C: profile expressions and scan with STITCHWORT_IN_PLACE off/on on lane/SW-6733; where the time goes, cost of removed effect-loop steps vs the new path; predict stage D's native saving from today's numbers (D4073)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6766",
       "labels": [
@@ -56316,7 +56316,7 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 23:13, Opus, est. 30 min.",
+      "body": "Started 12 Dec 23:13, Opus, est. 30 min.\n\nDone 23:30 (17 min). Report: docs/reviews/SW-6653-stage0-baseline.md §8. Effect loop 14.8%/16.1% of the machine run (off), 44 ns per step; C removes 8.8/11.0 points but the in-place path adds 10.6/16.5 (274/232 ns per op vs 230/155 ns removed): time flat. Stage D predicted about 0 (-5% to +5%), ceiling 14-16% if the path were free. Rec: back C out; levers are cells/closures/refcounting (stage E, freeing). New dev/samply_by_source.py (atos inline resolution).\n",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
