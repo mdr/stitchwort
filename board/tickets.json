@@ -53996,17 +53996,17 @@
     {
       "id": 6625,
       "title": "Run twins (SW-6607) don't speed up: a local def in a match arm using a let from before the match (the let reaches the match helper as a capture, not a let), and mutually recursive local defs (isOdd gets no twin); also a dev term --run flag to print a definition's run body",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6625",
       "labels": [
         "kind:perf",
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From the Opus review of SW-6607 (docs/reviews/SW-6607-run-twins-review.md), findings 5 and friction.",
+      "body": "From the Opus review of SW-6607 (docs/reviews/SW-6607-run-twins-review.md), findings 5 and friction.\n\nLane started 02:40 12 Dec on Opus. Expected: 45 min.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
