@@ -336,6 +336,30 @@ fn an_array_read_before_the_record_is_passed_on_holds_nothing() {
     assert_eq!(copies, ArrayCopies::default());
 }
 
+/// A method called on a fold's accumulator, whose type is not known yet
+/// (`acc.step key`), then a later use of the `let` the fold is bound to
+/// (`store.cells`): that use waits for the accumulator's type, and resumed,
+/// it must use the variable, not the `let`'s value read back with `step`
+/// unfolded into it, whose `told` read the array again after each `set`
+/// (SW-6657: 500 copies).
+#[test]
+fn a_waiting_method_call_keeps_a_let_shared() {
+    let (out, copies) = run("import Std (List, Nat)\n\n\
+         type Store = { turn: Nat, cells: Array Nat }\n\n\
+         def Store.put (store: Store) (i: Nat) (m: Nat): Store := { store | cells = store.cells.set i m }\n\n\
+         def Store.step (store: Store) (i: Nat): Store :=\n  \
+         let told := store.cells.getOr i 0\n  \
+         [i, i + 1].foldLeft store (acc j =>\n    \
+         match told with\n      \
+         | Zero => acc.put j 1\n      \
+         | Succ _ => acc.put j told)\n\n\
+         def main (): {IO} () :=\n  \
+         let store := (List.range 0 500).foldLeft { turn = 1, cells = Array.replicate (count := 1000) 0 } (acc key => acc.step key)\n  \
+         IO.print (Show.toText store.cells.size)\n");
+    assert_eq!(out, "1000");
+    assert_eq!(copies, ArrayCopies::default());
+}
+
 /// A projection of an array field at the record's last use takes the array,
 /// whether the record is rebuilt around it or not, so nothing is copied
 /// (SW-6585; `array-copy-none.sw` is its check that `W-ARRAY-COPY` agrees).

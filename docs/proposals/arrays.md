@@ -725,13 +725,15 @@ field, closure or data structure still reach the same array?
   variable alive to the end of the function, so the first change below copied: fixed by
   dropping the variable at the read when it is not used again (SW-6643; test
   `an_array_read_before_the_record_is_passed_on_holds_nothing`).
-- *A `let` read from the array, copied into each use.* When `main`'s term is evaluated before
-  lowering, a `foldLeft` over a list literal, or one written straight into `main`, is unrolled
-  and a `let told := array.getOr i 0` is replaced by its value at each use, so the second
-  use reads the array again after the first iteration's `set`. The array is still held there
-  and the `set` copies. Not fixed (the copy is in the evaluator's substitution of a `let`, not
-  in the runtime's ownership; SW-6643 finding): keep such a loop in a function of its own, with
-  the list as a parameter.
+- *A `let` written out at each use.* A `let` must be computed once, where it is written. One
+  elaborator path wrote out its value instead: in `let store := xs.foldLeft s (acc k =>
+  acc.step k)`, `acc`'s type is unknown when `acc.step` is met, so a later `store.cells` waits
+  for it, and resumed, it put `store`'s value read back, with `step`'s body unfolded into it, in
+  place of the variable. A `let told := store.cells.getOr i 0` in `step` was then read again
+  after each `set`, and every step copied. Fixed: the resumed call uses the `let`'s value as
+  elaborated, which zonking folds back to the variable (SW-6657; test
+  `a_waiting_method_call_keeps_a_let_shared`). `STITCHWORT_DUMP_KERNEL=<definition>` shows
+  whether a `let`'s variable or its value reached the kernel.
 
 **What does not:**
 
