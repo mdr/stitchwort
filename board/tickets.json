@@ -55126,14 +55126,14 @@
     {
       "id": 6692,
       "title": "[Opus] let p := e else x (D4064): parser, elaborator as the two-arm match (same term), E-LET-REFUTABLE note gains 'or add else', warning when the pattern covers, Rust formatter rule, tools/fmt refusal test, docs (syntax.md, guide); docs/proposals/early-exit.md §6. After SW-6686 (shares parser/formatter files)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6692",
       "labels": [
         "kind:feature"
       ],
       "epic": "syntax-language",
-      "body": "D4064 answered yes (Matt, 12 Dec). Est. 45 min Opus. Starts once SW-6686 merges (shares parser and formatter files).\n\nBrief must include: guide (ch 2 blocks, ch 8 failing, ch 10 proofs: a let-else beside the if line sections SW-6686 adds), docs/syntax.md, E-LET-REFUTABLE doc, and a feature-tour line on web/guide 19-fail.sw beside Row.at if it reads well (Matt, 12 Dec: keep guide and tour current).\n\nStarted 12 Dec 18:24, Opus, est. 45 min.",
+      "body": "D4064 answered yes (Matt, 12 Dec). Est. 45 min Opus. Starts once SW-6686 merges (shares parser and formatter files).\n\nBrief must include: guide (ch 2 blocks, ch 8 failing, ch 10 proofs: a let-else beside the if line sections SW-6686 adds), docs/syntax.md, E-LET-REFUTABLE doc, and a feature-tour line on web/guide 19-fail.sw beside Row.at if it reads well (Matt, 12 Dec: keep guide and tour current).\n\nStarted 12 Dec 18:24, Opus, est. 45 min.\n\nDone 12 Dec 19:02 (lane, Opus, ~37 min of est. 45): commit eb5d2dde7. Lowered to a two-arm Expr::Match with MatchKind::LetElse (treated as a written match by coverage wording, tail splits and equations); hash pairs equal in let-else-same-term (four pairs, equations too). Errors: unbracketed if value and let <- … else are E-PARSE; covering pattern is W-REDUNDANT (reused); E-LET-REFUTABLE note on a := let mentions else. Rust fmt rule + tools/fmt refusal test. Docs: syntax.md, guide ch 2/3/8/10, E-LET-REFUTABLE.md, W-REDUNDANT.md, web guide 19. Not done: let p <- e else x (not in §6, refused); else at the let's own column after a value below; let … else; body on one line.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
