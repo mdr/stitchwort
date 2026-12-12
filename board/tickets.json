@@ -1,5 +1,5 @@
 {
-  "next": 6629,
+  "next": 6630,
   "tickets": [
     {
       "id": 47,
@@ -53785,7 +53785,7 @@
     {
       "id": 6613,
       "title": "[Opus] Memo pilot (D4050 yes): after SW-6612, pilot a fill-as-you-go cache on one AoC dynamic-programming day (keys not known up front): Memo f = a Map plus an erased proof that every entry is f of its key, with an ability Recall handled like State for recursive use; compare with the day's current code; build the std API only if the pilot reads better; report with numbers and the .time story",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6613",
       "labels": [
@@ -53793,10 +53793,12 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From docs/proposals/memoise.md (SW-6593) stage 2. D4050 answered yes by Matt, 11 Dec 2026 23:07. Estimate ~45 min Opus for the pilot.\n\nLane started 00:48 12 Dec on Opus. Expected: 60 min.",
+      "body": "From docs/proposals/memoise.md (SW-6593) stage 2. D4050 answered yes by Matt, 11 Dec 2026 23:07. Estimate ~45 min Opus for the pilot.\n\nLane started 00:48 12 Dec on Opus. Expected: 60 min.\n\nMerged 12 Dec: pilot on 2020 day 7 part 2 (the brief's other candidates already use tables). Recall ability + Memo.fix (depth bound, None past it) in Aoc.Year2020.Day07.Memo; Memo.fixSound/fixComplete prove it equals the plain recursion Recall.unfold; top theorems unchanged. Day 15 → 11 lines; generated 34-colour chain 9.75 → 0.37 s. D4055 (build it in std?) on the page. Follow-up SW-6629. Model result: Opus, worked, 12 min (est. 60).",
       "created": "2026-12-11",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "b2b7056f8"
+      ]
     },
     {
       "id": 6614,
@@ -54047,6 +54049,22 @@
       ],
       "epic": "aoc-common",
       "body": "Counted with stitchwort lint Aoc.YearNNNN, 12 Dec 00:50.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6629,
+      "title": ".time through ability handlers: Memo.fix / Recall.unfold (and State code) get no derived cost (E-NO-TIME: the handler calls a function taken from data); design derived costs through handlers or a hand-proved bound ('each key once plus a lookup per read'); also a shared std lemma for 'a handler that answers and resumes' (Recall.answeringKeepsTree, State.runThenTree, Emit.itemsThen share the pattern)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-6613's report (12 Dec).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
