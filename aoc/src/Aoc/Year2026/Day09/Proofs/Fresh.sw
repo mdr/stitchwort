@@ -10,7 +10,7 @@ import Aoc.Year2026.Day09.Proofs.Loop (..)
 import Aoc.Year2026.Day09.Proofs.Shapes (..)
 import Aoc.Year2026.Day09.Proofs.Chains (..)
 import Aoc.Common (Direction, Position)
-import Aoc.Common.Proofs (directionOfStep, oppositeOpposite, stepOpposite)
+import Aoc.Common.Proofs (directionOfStep, oppositeOpposite, stepNotSelf, stepOpposite)
 import Std (Bool, DecEq, Eq, Map, Nat, Option, Set, Void)
 
 --| A plain walk from `start`, now at `at` and leaving towards `leaving` with `unvisited` left:
@@ -33,20 +33,6 @@ type Fresh (shapes: Map Position Shape) (start at: Position) (leaving: Direction
     → Linked shapes position other
     → other ∉ unvisited ∨ other = start
 }
-
-theorem inRemoved ∀ (set: Set Position) (key position: Position) (held: position ∈ set.remove key): position ∈ set :=
-  match DecEq.split position key with
-    | Inl same => Void.impossible (notInRemove set key (rewrite same at held then held))
-    | Inr other => rewrite Set.containsRemoveOther set key position other at held then held
-
-theorem inRemove ∀ (set: Set Position) (key position: Position)
-    (held: position ∈ set)
-    (other: position ≠ key):
-    position ∈ set.remove key :=
-  rewrite Set.containsRemoveOther set key position other then held
-
-theorem outRemove ∀ (set: Set Position) (key position: Position) (out: position ∉ set): position ∉ set.remove key :=
-  held => out (inRemoved set key position held)
 
 theorem linkedOfStep ∀ (shapes: Map Position Shape) (position next: Position)
     (direction: Direction) (shape other: Shape)
@@ -107,7 +93,7 @@ theorem freshStep ∀ (shapes: Map Position Shape) (start at next: Position) (le
               (turns (stepSame next at leaving.opposite onward backStep (rewrite same at onwardStep then onwardStep)))
           | Inr notAt =>
             match c: unvisited.contains other with
-              | True => inRemove unvisited next other c notNext
+              | True => Set.memRemoveOfMem unvisited next other notNext c
               | False =>
                 let link :=
                   linkedOfStep shapes other next onward.opposite otherShape shape
@@ -130,13 +116,13 @@ theorem freshStep ∀ (shapes: Map Position Shape) (start at next: Position) (le
             rewrite isAt then
               match fresh.placed with
                 | Inl atStart => Inr atStart
-                | Inr out => Inl (outRemove unvisited next at out)
+                | Inr out => Inl (Set.notMemRemove unvisited next at out)
           | Inr forward => (notOnward (rewrite forward at linkStep then linkStep)).impossible),
       behind = (position other out notNext notStart' link =>
-        let wasOut: position ∉ unvisited := held => out (inRemove unvisited next position held notNext)
+        let wasOut: position ∉ unvisited := held => out (Set.memRemoveOfMem unvisited next position notNext held)
         let lift := (result: other ∉ unvisited ∨ other = start) =>
           match result with
-            | Inl gone => Inl (outRemove unvisited next other gone)
+            | Inl gone => Inl (Set.notMemRemove unvisited next other gone)
             | Inr isStart => Inr isStart
         match DecEq.split position at with
           | Inl same =>
@@ -308,11 +294,15 @@ theorem plainChain ∀ (shapes known: Map Position Shape) (start at: Position) (
                               inUnvisited
                               ends
                               (onwards trail walked),
-                        Set.subsetTrans later (unvisited.remove next) unvisited shrinks (inRemoved unvisited next),
+                        Set.subsetTrans later
+                          (unvisited.remove next)
+                          unvisited
+                          shrinks
+                          (Set.containsOfRemove unvisited next),
                         Inr
                           (match farIn with
                             | Inl isNext => rewrite isNext then inUnvisited
-                            | Inr inRest => inRemoved unvisited next inner.tile inRest)
+                            | Inr inRest => Set.containsOfRemove unvisited next inner.tile inRest)
                       )
 
 -- Chained walks as plain walks
@@ -766,8 +756,8 @@ theorem chainedOpenClose ∀ (shapes known: Map Position Shape) (shapeAt: Positi
                       rewrite isFar then
                         match farIn with
                           | Inl isNext => rewrite isNext then inVisit
-                          | Inr inRest => inRemoved visit next far.tile inRest
-                    | Inr beyond => inRemoved visit next last (shrinks last (beyond last lastStep)))
+                          | Inr inRest => Set.containsOfRemove visit next far.tile inRest
+                    | Inr beyond => Set.containsOfRemove visit next last (shrinks last (beyond last lastStep)))
               )
             | None =>
               match found: shapeAt next with
@@ -861,7 +851,7 @@ theorem chainedOpenClose ∀ (shapes known: Map Position Shape) (shapeAt: Positi
                             Option.someInjective
                               (Eq.trans lastStep.flipped (rewrite isSide then stepOpposite next onward origin nextStep))
                           rewrite isNext then inVisit
-                        | Inr beyond => inRemoved visit next last (beyond last lastStep))
+                        | Inr beyond => Set.containsOfRemove visit next last (beyond last lastStep))
                   )
 
 --| A fresh plain walk stepping onto a chain's far end walks the chain back to its first tile,
@@ -903,7 +893,7 @@ theorem revChain ∀ (shapes known: Map Position Shape) (start tile: Position) (
             trail walked =>
               followStep shapes.get Map.empty start beyond tile leaving.opposite arrived unvisited own trail backStep
                   notStart byComputing found present back walked,
-            inRemoved unvisited tile,
+            Set.containsOfRemove unvisited tile,
             notInRemove unvisited tile
           )
       | Some (next, shape) =>
@@ -950,8 +940,8 @@ theorem revChain ∀ (shapes known: Map Position Shape) (start tile: Position) (
                                   backStep notStart byComputing found inLater back walked)
                           let sum: 1 + inner.length = inner.length + 1 := arithmetic
                           rewrite longerTwice, sum at whole then whole,
-                        Set.subsetTrans (later.remove tile) later unvisited (inRemoved later tile) shrinks,
-                        outRemove later tile inner.tile farOut
+                        Set.subsetTrans (later.remove tile) later unvisited (Set.containsOfRemove later tile) shrinks,
+                        Set.notMemRemove later tile inner.tile farOut
                       )
 
 --| A walk with chains that stops open at a gap the plain walk starts from, walked back from the
@@ -1145,7 +1135,12 @@ theorem plainBack ∀ (shapes known: Map Position Shape) (shapeAt: Position → 
                               shape trail backStep notOrigin byComputing plainFound inBack backEnds walked)
                       let sum: 1 + innerLength = length := arithmetic
                       rewrite longerTwice, sum at whole then whole,
-                    Set.subsetTrans (backNext.remove next) backNext later (inRemoved backNext next) shrinksNext,
+                    Set.subsetTrans
+                      (backNext.remove next)
+                      backNext
+                      later
+                      (Set.containsOfRemove backNext next)
+                      shrinksNext,
                     Inr (last lastStep =>
                       match lastNext with
                         | Inl zero =>
@@ -1159,7 +1154,7 @@ theorem plainBack ∀ (shapes known: Map Position Shape) (shapeAt: Position → 
                             Option.someInjective
                               (Eq.trans lastStep.flipped (rewrite isSide then stepOpposite next onward origin nextStep))
                           rewrite isNext then notInRemove backNext next
-                        | Inr gone => outRemove backNext next last (gone last lastStep))
+                        | Inr gone => Set.notMemRemove backNext next last (gone last lastStep))
                   )
 
 --| A walk that stops open at a gap reached it from a tile on its side.
@@ -1343,7 +1338,7 @@ theorem loopThroughGap ∀ (shapes known: Map Position Shape) (shapeAt: Position
       match lastOne, lastOther with
         | Inr gone, Inr held =>
           let (last, lastStep) := openBack shapeAt known tile tile oneEnd oneWay gap side length one
-          gone last lastStep (inRemoved firstBack tile last (held last (rewrite <- same then lastStep)))
+          gone last lastStep (Set.containsOfRemove firstBack tile last (held last (rewrite <- same then lastStep)))
         | Inl zero, Inr held =>
           let (toGap, isSide) := openZero shapeAt known tile tile oneEnd oneWay gap side (rewrite <- zero then one)
           let fromGapStep: gap.step otherSide = Some tile :=

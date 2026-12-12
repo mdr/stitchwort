@@ -6,7 +6,7 @@ import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (Connects, Joined, Linked, MeetsTowards)
 import Aoc.Common (Direction, Position)
 import Aoc.Year2026.Day09.Proofs.Shapes (..)
-import Aoc.Common.Proofs (directionOfStep, directionTo, oppositeOpposite, stepOpposite)
+import Aoc.Common.Proofs (directionOfStep, directionTo, oppositeDiffers, oppositeOpposite, stepNotSelf, stepOpposite)
 import Std (Bool, DecEq, Eq, Map, Nat, Option, Relation, Set, Void)
 
 --| Each end of the trace at `position` meets a trace that connects back.

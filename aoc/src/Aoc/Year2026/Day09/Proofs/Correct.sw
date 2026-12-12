@@ -12,7 +12,7 @@ import Aoc.Common (Absent, Among, Constraint, ConstraintProblem, Propagator, Sto
 import Aoc.Common.Proofs (..)
 import Aoc.Common.Proofs.Consistency (..)
 import Aoc.Year2026.Day09.Spec (Agrees)
-import Std (Bool, DecEq, Eq, Fail, Iff, List, Map, Nat, Option, Relation, Result, Set, Text, Void)
+import Std (Bool, DecEq, Eq, Fail, Iff, List, Map, Nat, Option, Result, Set, Text, Void)
 
 -- Layer 1: the shapes
 
