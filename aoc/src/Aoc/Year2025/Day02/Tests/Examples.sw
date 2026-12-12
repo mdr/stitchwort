@@ -16,15 +16,15 @@ def range (from to: Nat): Range := { from, to }
 
 def parsed (t: Text): Result (List Range) Text := Fail.toResult (() => parseRanges t)
 
-def exampleRanges: Result (List Range) Text := parsed example
-
-test "example" := exampleRanges.map (ranges => (solvePart1 ranges, solvePart2 ranges)) == Ok (1227775554, 4174379265)
-test "part 1 spec" := exampleRanges.map part1Spec == Ok 1227775554
-test "part 2 spec" := exampleRanges.map part2Spec == Ok 4174379265
-test "parse" := parsed "4-14,1490-3407\n" == Ok [range 4 14, range 1490 3407]
+test "example" :=
+  let ranges := parseRanges example
+  (solvePart1 ranges, solvePart2 ranges) == (1227775554, 4174379265)
+test "part 1 spec" := part1Spec (parseRanges example) == 1227775554
+test "part 2 spec" := part2Spec (parseRanges example) == 4174379265
+test "parse" := parseRanges "4-14,1490-3407\n" == [range 4 14, range 1490 3407]
 test "a field that isn't a range" := parsed "11-22,bad" == Err "line 1, column 7: expected a number, got 'b'"
-test "a space after a comma" := parsed "11-22, 33-33" == Ok [range 11 22, range 33 33]
-test "spaces around the numbers" := parsed " 11 - 22 \n" == Ok [range 11 22]
+test "a space after a comma" := parseRanges "11-22, 33-33" == [range 11 22, range 33 33]
+test "spaces around the numbers" := parseRanges " 11 - 22 \n" == [range 11 22]
 test "a missing number" := parsed "11-" == Err "line 1, column 4: expected a number, got the end of the input"
 test "a trailing comma" := parsed "11-22," == Err "line 1, column 7: expected a number, got the end of the input"
 test "backwards" := parsed "22-11" == Err "line 1, column 6: the range 22-11 ends before it starts"

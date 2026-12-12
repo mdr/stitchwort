@@ -24,22 +24,24 @@ def example: List Text := """
 def answers (lines: List Text): Result (Nat, Nat) Text :=
   Result.map (parseGrid lines) (grid => (solvePart1 grid, solvePart2 grid))
 
-test "example" := answers example == Ok (13, 43)
-test "lone roll" := answers ["@"] == Ok (1, 1)
-test "full square" := answers ["@@", "@@"] == Ok (4, 4)
-test "plus shape keeps its centre" := answers [".@.", "@@@", ".@."] == Ok (4, 5)
-test "no lines" := answers [] == Ok (0, 0)
+test "example" := (answers example).orFail == (13, 43)
+test "lone roll" := (answers ["@"]).orFail == (1, 1)
+test "full square" := (answers ["@@", "@@"]).orFail == (4, 4)
+test "plus shape keeps its centre" := (answers [".@.", "@@@", ".@."]).orFail == (4, 5)
+test "no lines" := (answers []).orFail == (0, 0)
 test "ragged" :=
   answers ["@@", "@"] == Err "expected lines that are all the same length, got a line of a different length"
 test "a character that is neither @ nor ." :=
   answers ["@.@", "@x."] == Err "line 2, column 2: expected '@' or '.', got 'x'"
 test "a stray character before a ragged line" :=
   answers ["@@", "@", "..#"] == Err "line 3, column 3: expected '@' or '.', got '#'"
-test "stable from the start" := answers [".@@.", "@@@@", "@@@@", ".@@."] == Ok (0, 0)
+test "stable from the start" := (answers [".@@.", "@@@@", "@@@@", ".@@."]).orFail == (0, 0)
 
-test "rolls" := Result.map (parseGrid example) Grid.rolls == Ok 71
-test "one wide row" := answers ["@@@@@"] == Ok (5, 5)
-test "one narrow column" := answers ["@", "@", "@", "@", "@"] == Ok (5, 5)
+test "rolls" :=
+  let grid := (parseGrid example).orFail
+  Grid.rolls grid == 71
+test "one wide row" := (answers ["@@@@@"]).orFail == (5, 5)
+test "one narrow column" := (answers ["@", "@", "@", "@", "@"]).orFail == (5, 5)
 
 --| What `main` prints and how it ends, for some input lines.
 def ran (lines: List Text): Pair (List Text) (Result Bool Text) :=

@@ -9,5 +9,5 @@ import Aoc.Common (Range)
 def inputRanges: Result (List Range) Text :=
   Fail.toResult (() => parseRanges (include "../../../../../inputs/2025/day02.txt"))
 
-test "real input, part 1" := inputRanges.map solvePart1 == Ok 16793817782
-test "real input, part 2" := inputRanges.map solvePart2 == Ok 27469417404
+test "real input, part 1" := solvePart1 inputRanges.orFail == 16793817782
+test "real input, part 2" := solvePart2 inputRanges.orFail == 27469417404

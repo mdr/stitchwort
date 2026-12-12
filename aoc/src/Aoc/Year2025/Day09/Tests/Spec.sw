@@ -5,7 +5,7 @@ namespace Aoc.Year2025.Day09.Tests
 import Aoc.Common (Point)
 import Aoc.Year2025.Day09 (..)
 import Aoc.Year2025.Day09.Spec (..)
-import Std (List, Nat, Result)
+import Std (Fail, List, Nat)
 
 --| The largest area the spec allows, worked out tile by tile (slow: only
 --| for small floors).
@@ -17,15 +17,14 @@ test "the spec's rectangles" :=
 test "the spec's connections" :=
   connections [tile 1 1, tile 6 1, tile 6 4]
     == [line (tile 1 1) (tile 6 1), line (tile 6 1) (tile 6 4), line (tile 6 4) (tile 1 1)]
-test "the spec on the example" := example.map specPart2 == Ok 24
+test "the spec on the example" := specPart2 example.orFail == 24
 test "the spec on a U" := specPart2 letterU == 32
 test "the spec on a slot" := specPart2 slot == 36
 test "red or green by the spec" :=
-  example.map (tiles =>
-    redOrGreen tiles (tile 7 1)
-      ∧ redOrGreen tiles (tile 9 2)
-      ∧ redOrGreen tiles (tile 3 4)
-      ∧ ¬(redOrGreen tiles (tile 3 2))
-      ∧ ¬(redOrGreen tiles (tile 12 4))
-      ∧ ¬(redOrGreen tiles (tile 8 6)))
-    == Ok True
+  let tiles := example.orFail
+  redOrGreen tiles (tile 7 1)
+    ∧ redOrGreen tiles (tile 9 2)
+    ∧ redOrGreen tiles (tile 3 4)
+    ∧ ¬(redOrGreen tiles (tile 3 2))
+    ∧ ¬(redOrGreen tiles (tile 12 4))
+    ∧ ¬(redOrGreen tiles (tile 8 6))
