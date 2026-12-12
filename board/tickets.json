@@ -1,5 +1,5 @@
 {
-  "next": 6764,
+  "next": 6765,
   "tickets": [
     {
       "id": 47,
@@ -56228,17 +56228,19 @@
     {
       "id": 6761,
       "title": "[Sonnet] cases stage 7, messages (docs/proposals/cases-closing.md §4.7; D4068): the notes §4.7 lists, incl. naming the ↔ direction that failed (SW-6760 left %hypN); reject examples for each note",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6761",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 22:35, Sonnet, est. 20 min.",
+      "body": "Started 12 Dec 22:35, Sonnet, est. 20 min.\n\nMerged 12 Dec, verified (all example kinds, codes, all 20 hashes). Model result: Sonnet, worked, 19 min (est. 20).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "520bccd5a"
+      ]
     },
     {
       "id": 6762,
@@ -56266,6 +56268,21 @@
       ],
       "epic": "proof-automation",
       "body": "Started 12 Dec 22:55, Opus, est. 30 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6764,
+      "title": "[DeepSeek] cases: after opening an ∃ hypothesis, its stale copy (held: ∃ m => m = m✝ ∧ …) still shows in the E-CASES context; hide the opened hypothesis (SW-6761 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "proof-automation",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
