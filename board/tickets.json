@@ -54450,12 +54450,12 @@
     {
       "id": 6651,
       "title": "[Sonnet] Grid.at (O(row+column) list walk) in hot loops: grep aoc/ and games/ for .grid.at / Grid.at inside recursive steps or folds, switch to Grid.lookup built once where it's hot (measure); consider a hint (SW-6648 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6651",
       "labels": [],
       "epic": "performance",
-      "body": "",
+      "body": "Started 12 Dec 13:20, Sonnet lane, est. 30 min. Hint part: report only, no new hint in this lane.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -54525,17 +54525,19 @@
     {
       "id": 6656,
       "title": "[DeepSeek] run --profile: a self-recursive row lists itself as a caller (Std.List.map 50%); drop self-edges from 'called from' or show them as 'itself', and consider --profile-callers N for rows with more than 3 callers (SW-6652 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6656",
       "labels": [
         "kind:feature"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 13:15, DeepSeek, est. 20 min. Orchestrator's call: drop self-edges from 'called from' (a loop's own recursion says nothing about who calls it); no new flag.",
+      "body": "Started 12 Dec 13:15, DeepSeek, est. 20 min. Orchestrator's call: drop self-edges from 'called from' (a loop's own recursion says nothing about who calls it); no new flag.\n\nMerged 12 Dec. Self-calls no longer counted as callers (non-tail branch now filters too). Test profile::a_row_does_not_name_itself_a_caller, shown failing first. Model result: DeepSeek, worked, ~8 min (est. 20).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "2e4ac8b94"
+      ]
     }
   ]
 }
