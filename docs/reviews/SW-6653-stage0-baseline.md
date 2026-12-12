@@ -202,3 +202,64 @@ with `CARGO_TARGET_DIR=target/bench`).
   run it as `nix develop .#compare -c task bench:instructions -- --save NAME`.
 - The first `bench:instructions` run spent 6 minutes building, then failed on the missing perf;
   the second run took 19 minutes.
+
+
+## 5. After stage 1a (SW-2135), added 12 Dec 2026 17:00
+
+Stage 1a is on main at `23628d4c9`. Measured on Overmind (Linux, `perf stat`), the same way as
+section 2, against the counts in section 2 (`39a701661`); the profiles repeat section 3 for the
+three programs where it should show.
+
+### Instructions retired (measured)
+
+`task bench:instructions -- --save stage1a --against sw6653` at `23628d4c9`, 5 runs each
+(deterministic, spread 0.00%), 16:11-16:35, in the compare shell:
+
+| Program | `39a701661` | `23628d4c9` | change |
+|---|---:|---:|---:|
+| pidigits | 9.44 G | 9.44 G | +0.00% |
+| binary-trees | 21.27 G | 21.26 G | -0.02% |
+| memory-game | 15.41 G | 14.10 G | -8.44% |
+| dijkstra | 16.38 G | 15.61 G | -4.67% |
+| octopus | 23.43 G | 11.38 G | -51.44% |
+| disk | 49.65 G | 49.45 G | -0.41% |
+| expressions | 159.02 G | 159.05 G | +0.02% |
+| scan | 170.45 G | 170.77 G | +0.19% |
+| matcher | 61.23 G | 27.69 G | -54.77% |
+| bridge | 62.26 G | 54.75 G | -12.06% |
+| spectral-norm | 74.41 G | 65.04 G | -12.59% |
+| const-fold | 19.92 G | 19.91 G | -0.02% |
+| rbmap | 25.59 G | 25.58 G | -0.02% |
+| rbmap-ck | 10.01 G | 10.00 G | -0.07% |
+| mapops | 9.62 G | 9.62 G | -0.02% |
+
+Geometric mean of the medians: **all 15 -12.01%**, **core ten -16.33%**,
+**wide five -2.68%**. The six programs that moved by more than 4% (memory-game, dijkstra, octopus, matcher, bridge, spectral-norm)
+have a geometric mean of **-27.32%**. The lane's Speedwell (macOS) number was -25.7% on six
+programs: if its six are these, the Linux counts agree to within 1.6 points. Everything else is
+within 0.5%: the parsing programs (expressions, scan), pidigits, disk and the five wide programs
+other than spectral-norm did not move.
+
+### Where the time goes now (perf, user space, 1999 Hz)
+
+Octopus, matcher and dijkstra, rerun with `dev/perf_buckets.py` on `23628d4c9`'s binaries, the
+machine otherwise quiet (the stage 0 profiles ran beside the rolling check). Same buckets and
+caveats as section 3 (not samply; self time only). Each cell is stage 0 -> stage 1a:
+
+| Program | user s | generated code | allocating | freeing | apply/closures | effect runtime | other runtime |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| octopus | 2.8 -> 1.1 | 60.2% -> 65.1% | 8.7% -> 6.0% | 17.5% -> 9.8% | 8.5% -> 8.2% | 0.0% -> 0.0% | 5.1% -> 10.9% |
+| matcher | 8.5 -> 3.1 | 58.5% -> 64.5% | 9.2% -> 9.3% | 16.3% -> 15.4% | 10.0% -> 2.7% | 2.4% -> 6.0% | 3.7% -> 2.1% |
+| dijkstra | 2.5 -> 2.1 | 58.1% -> 62.6% | 7.0% -> 6.2% | 16.9% -> 15.3% | 12.7% -> 11.1% | 0.2% -> 0.2% | 5.0% -> 4.6% |
+
+User seconds are not a clean comparison (stage 0's ran under load); the shares are. Generated code
+is a larger share in all three (+4.5 to +6 points; octopus is now 65%, matcher 65%, dijkstra 63%);
+octopus's freeing share fell from 17.5% to 9.8% and matcher's apply/closures from 10.0% to 2.7%,
+while matcher's effect runtime went up (2.4% to 6.0%, a larger share of a smaller total). I did
+not look into why. The five largest symbols per program now:
+
+**octopus**: 28.0% `Std.Nat.sumFrom[19][32][sum]#265` (generated code); 11.9% `Std.Nat.sumFrom[18][31][sum]#264` (generated code); 8.0% `sw_global` (apply/closures); 6.7% `Std.List.map[empty][2][21][30][cells]#301` (generated code); 4.7% `<stitchwort_rt::value::Value as core::clone::Clone>::clone` (other runtime)
+
+**matcher**: 16.0% `Std.List.flatMap[empty][23][32][cells]#299` (generated code); 15.4% `Std.Map.Tree.get.%match1[30]#262` (generated code); 8.7% `Aoc.Year2020.Day19.leftAfterWith.%match1[31][reuse]#311` (generated code); 8.3% `Std.List.flatMap[empty][22][33][reuse]#312` (generated code); 4.9% `_mi_theap_malloc_zero` (allocating)
+
+**dijkstra**: 8.5% `Std.Map.Tree.balance[reuse]#411` (generated code); 6.9% `Std.Map.Tree.insertWith.%match1[2][reuse]#397` (generated code); 5.9% `sw_apply_prepare` (apply/closures); 4.8% `Aoc.Year2021.Day15.Cave.tiles/lambda96#514` (generated code); 4.1% `Aoc.Common.Position.%compare#270` (generated code)

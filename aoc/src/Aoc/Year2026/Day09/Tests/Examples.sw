@@ -31,20 +31,21 @@ def larger: Text := """
   ..........
   """
 
-def trySolve1 (input: Text): Result Nat Text := Fail.toResult (() => Board.parse input |> solvePart1)
+def trySolve1 (input: Text): Result Nat Text := Fail.toResult (() => parseBoard input |> solvePart1)
 
 test "the first example takes 290521 microseconds" := trySolve1 example == Ok 290521
 test "the tiny board takes 50104 microseconds" := trySolve1 tiny == Ok 50104
 test "the larger board takes 1853455 microseconds" := trySolve1 larger == Ok 1853455
+test "a trace pointing off the board isn't counted" := trySolve1 "-" == Ok 0
 
-def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => Board.parse input |> solvePart2)
+def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => parseBoard input |> solvePart2)
 
 test "the first example repaired takes 662985 microseconds" := trySolve2 example == Ok 662985
 test "the tiny board is already a loop" := trySolve2 tiny == Ok 50104
 test "the larger board repaired takes 2663193 microseconds" := trySolve2 larger == Ok 2663193
 
 def tileTableAgrees (input: Text): Result Bool Text := Fail.toResult (() =>
-  let board := Board.parse input
+  let board := parseBoard input |> Board.ofGrid
   board.grid.positions.all (position => board.tileAt position == board.grid.at position))
 
 test "a board's tile table reads the same as its grid" := tileTableAgrees larger == Ok True

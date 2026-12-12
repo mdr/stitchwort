@@ -5,8 +5,8 @@
 --| the traces known.
 
 namespace Aoc.Year2026.Day09.Spec
-import Aoc.Year2026.Day09 (Board, Shape, Tile)
-import Aoc.Common (Direction, Position)
+import Aoc.Year2026.Day09 (Shape, Tile)
+import Aoc.Common (Direction, Grid, Position)
 import Std (Map, Nat, Option, Relation, Set)
 
 --| "| is a vertical trace. It connects to the tiles above and below it", and so on for each shape.
@@ -20,14 +20,13 @@ def Connects (shape: Shape) (direction: Direction): Prop := match shape with
 
 --| "Every tile on this side of the mainboard is supposed to be either an obstruction or a trace":
 --| the tiles that hold a trace, damaged or not.
-def HoldsTrace (board: Board) (position: Position): Prop :=
-  board.grid.at position = Some Damaged ∨ ∃ (shape: Shape) => board.grid.at position = Some (Trace shape)
+def HoldsTrace (grid: Grid Tile) (position: Position): Prop :=
+  grid.at position = Some Damaged ∨ ∃ (shape: Shape) => grid.at position = Some (Trace shape)
 
 --| A repair: a trace on exactly the tiles that hold one, each undamaged trace keeping its shape.
-def Repair (board: Board) (shapes: Map Position Shape): Prop :=
-  (∀ (position: Position) => position ∈ shapes ↔ HoldsTrace board position)
-    ∧ ∀ (position: Position) (shape: Shape) => board.grid.at position = Some (Trace shape)
-      → shapes.get position = Some shape
+def Repair (grid: Grid Tile) (shapes: Map Position Shape): Prop :=
+  (∀ (position: Position) => position ∈ shapes ↔ HoldsTrace grid position)
+    ∧ ∀ (position: Position) (shape: Shape) => grid.at position = Some (Trace shape) → shapes.get position = Some shape
 
 --| Towards `direction`, the trace at `position` meets a trace that connects back to it.
 def MeetsTowards (shapes: Map Position Shape) (position: Position) (direction: Direction): Prop :=
@@ -42,7 +41,7 @@ def Joined (shapes: Map Position Shape): Prop :=
     → (Connects shape direction ↔ MeetsTowards shapes position direction)
 
 --| A repair that the puzzle accepts as a mainboard: every trace joined to its neighbours.
-def ValidRepair (board: Board) (shapes: Map Position Shape): Prop := Repair board shapes ∧ Joined shapes
+def ValidRepair (grid: Grid Tile) (shapes: Map Position Shape): Prop := Repair grid shapes ∧ Joined shapes
 
 -- Part 1
 
@@ -55,25 +54,25 @@ def Agrees (shape other: Shape) (direction: Direction): Prop :=
 --| undamaged trace keeps its shape, and towards each direction a shape either agrees with some shape
 --| still possible next door, or connects nowhere where no trace can be ("there is no trace above it
 --| or to its left", "nor can it connect to an obstruction").
-def Supported (board: Board) (possible: Position → Set Shape): Prop :=
-  ∀ (position: Position) (shape ∈ possible position) => HoldsTrace board position
-    ∧ (∀ (kept: Shape) => board.grid.at position = Some (Trace kept) → shape = kept)
+def Supported (grid: Grid Tile) (possible: Position → Set Shape): Prop :=
+  ∀ (position: Position) (shape ∈ possible position) => HoldsTrace grid position
+    ∧ (∀ (kept: Shape) => grid.at position = Some (Trace kept) → shape = kept)
     ∧ ∀ (direction: Direction) => (∃ (neighbour: Position) (other: Shape) => position.step direction = Some neighbour
       ∧ other ∈ possible neighbour
       ∧ Agrees shape other direction)
       ∨ (¬Connects shape direction
-        ∧ ∀ (neighbour: Position) => position.step direction = Some neighbour → ¬HoldsTrace board neighbour)
+        ∧ ∀ (neighbour: Position) => position.step direction = Some neighbour → ¬HoldsTrace grid neighbour)
 
 --| A shape the reasoning never rules out at this tile.
-def Possible (board: Board) (position: Position) (shape: Shape): Prop :=
-  ∃ (possible: Position → Set Shape) => Supported board possible ∧ shape ∈ possible position
+def Possible (grid: Grid Tile) (position: Position) (shape: Shape): Prop :=
+  ∃ (possible: Position → Set Shape) => Supported grid possible ∧ shape ∈ possible position
 
 --| "A few damaged traces ... could only possibly be a single shape. ... Continuing in this way,
 --| deduce the shape of as many of the damaged traces as you can": the tile's only possible shape.
 --| This is the puzzle's local reasoning, neighbour by neighbour, not "the shape every valid repair
 --| gives the tile", which can force more.
-def Deduced (board: Board) (position: Position) (shape: Shape): Prop :=
-  Possible board position shape ∧ ∀ (other: Shape) => Possible board position other → other = shape
+def Deduced (grid: Grid Tile) (position: Position) (shape: Shape): Prop :=
+  Possible grid position shape ∧ ∀ (other: Shape) => Possible grid position other → other = shape
 
 -- Print time
 
@@ -95,9 +94,9 @@ def printTime (shapes: Map Position Shape): Nat :=
   shapes.sumBy (position shape => basePrintTime shape * positionFactor position)
 
 --| Part 1's answer: the print time of every undamaged trace and every deduced damaged one.
-def Part1Answer (board: Board) (time: Nat): Prop :=
+def Part1Answer (grid: Grid Tile) (time: Nat): Prop :=
   ∃ (known: Map Position Shape) => (∀ (position: Position) (shape: Shape) => known.get position = Some shape
-    ↔ Deduced board position shape)
+    ↔ Deduced grid position shape)
     ∧ printTime known = time
 
 -- Part 2
@@ -109,14 +108,16 @@ def Linked (shapes: Map Position Shape) (position other: Position): Prop :=
     ∧ Connects shape direction
     ∧ MeetsTowards shapes position direction
 
---| "Every trace on the board forms a single connected circuit": a valid repair in which every trace
---| can be reached from every other along linked traces. Every trace meets exactly two others, so
---| the circuit is one closed loop.
-def SingleLoop (board: Board) (shapes: Map Position Shape): Prop :=
-  ValidRepair board shapes ∧ ∀ (a b: Position) => a ∈ shapes → b ∈ shapes → Relation.Reaches (Linked shapes) a b
+--| "Every trace on the board forms a single connected circuit": a valid repair with at least one trace,
+--| in which every trace can be reached from every other along linked traces. Every trace meets exactly
+--| two others, so the circuit is one closed loop.
+def SingleLoop (grid: Grid Tile) (shapes: Map Position Shape): Prop :=
+  ValidRepair grid shapes
+    ∧ (∃ (position: Position) => position ∈ shapes)
+    ∧ ∀ (a b: Position) => a ∈ shapes → b ∈ shapes → Relation.Reaches (Linked shapes) a b
 
 --| Part 2's answer: the print time of the board repaired as a single loop, the only such repair.
-def Part2Answer (board: Board) (time: Nat): Prop :=
-  ∃ (shapes: Map Position Shape) => SingleLoop board shapes
+def Part2Answer (grid: Grid Tile) (time: Nat): Prop :=
+  ∃ (shapes: Map Position Shape) => SingleLoop grid shapes
     ∧ printTime shapes = time
-    ∧ ∀ (other: Map Position Shape) => SingleLoop board other → other = shapes
+    ∧ ∀ (other: Map Position Shape) => SingleLoop grid other → other = shapes
