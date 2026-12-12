@@ -1809,17 +1809,13 @@ impl An<'_> {
                         if self.e.result_holds_nothing(*id, &args) {
                             return Ok(Vec::new());
                         }
-                        // A field read with a dot, `table.cells`: held by
-                        // the record as a projection is, but never taken
-                        // out of it, so a copy even at the record's last
-                        // use.
+                        // A field read with a dot, `table.cells`, takes the
+                        // field as a projection does: the runtime moves it
+                        // out of a record at its last use (SW-6585).
                         if let Some(j) = self.projection_field(*id) {
                             let mut p = vec![j];
                             p.extend_from_slice(path);
-                            return match self.judge(args[0].0, &p, cut, env, lf) {
-                                Err(why) if why.0 != Reason::NotOwned => Err(why),
-                                _ => Err((Reason::NotOwned, None)),
-                            };
+                            return self.judge(args[0].0, &p, cut, env, lf);
                         }
                         if self.e.fresh_native(*id) || g.env.builtins().has_native(*id) {
                             return Ok(Vec::new());

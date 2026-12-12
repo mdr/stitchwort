@@ -69,3 +69,11 @@ def bumpSome (wakes: List Wake) (start: Array Nat): Array Nat := wakes.foldLeft 
 -- The same `if` directly in the callback.
 def bumpIf (flag: Bool) (xs: List Nat) (start: Array Nat): Array Nat :=
   xs.foldLeft start (acc x => if flag then acc.set x 1 else acc)
+
+-- A field read with a dot at the record's last use takes the array: the
+-- record rebuilt around it, or the field changed and returned (SW-6585).
+type Game = { turn: Nat, seen: Array Nat }
+
+def Game.mark (game: Game) (i: Nat): Game := { game | seen = game.seen.set i game.turn }
+
+def Game.marks (game: Game) (i: Nat): Array Nat := game.seen.set i 1
