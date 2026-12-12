@@ -53864,17 +53864,17 @@
     {
       "id": 6615,
       "title": "[Opus] Array solver S1: new solver in Aoc.Common.Solver beside the old: array store (cells Absent/Open/Within, O2), O3 agenda (narrow Whole",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6615",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "aoc-common",
-      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate  OfChanged), propagators in an array, wake lists by variable number, searchCopy and the trail search, branchOn; ported solver tests; three day 9 benchmarks measured (answers checked); zero copies in search (check SW-6608's risk early)|60 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P3 (branchOn semantics, all four entry points), P5 (apply/applyAll/propagate return the store on failure; unchanged pruning pushes nothing), P6 (everything queues every propagator with a non-empty scope, numbered or not; Store.Has), P7 (reads at unnumbered/Absent variables), P8 (same observable order on ported tests); F11 (repeated variables, Among ∅ legal).",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate  OfChanged), propagators in an array, wake lists by variable number, searchCopy and the trail search, branchOn; ported solver tests; three day 9 benchmarks measured (answers checked); zero copies in search (check SW-6608's risk early)|60 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P3 (branchOn semantics, all four entry points), P5 (apply/applyAll/propagate return the store on failure; unchanged pruning pushes nothing), P6 (everything queues every propagator with a non-empty scope, numbered or not; Store.Has), P7 (reads at unnumbered/Absent variables), P8 (same observable order on ported tests); F11 (repeated variables, Among ∅ legal).\n\nLane started 10:02 12 Dec on Opus. Expected: 60 min. Folds in SW-6624.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
