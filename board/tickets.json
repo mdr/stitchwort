@@ -19135,17 +19135,17 @@
     {
       "id": 3838,
       "title": "[DeepSeek] Proving guide / style notes: List.length used as fuel at every step, and text built by nested interpolation, are silent quadratic traps (SW-3819 hit both: 3,000-item list took 10.7 s); a line in the guide, and consider a lint",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-3838",
       "labels": [
         "kind:docs",
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): Guide note on quadratic traps Size S. Evidence: no guide line on fuel or nested interpolation traps",
+      "body": "Triage (D3799, 2026-11-29): Guide note on quadratic traps Size S. Evidence: no guide line on fuel or nested interpolation traps\n\nStarted 04:17 12 Dec on DeepSeek. Expected: 25 min.",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
@@ -54192,12 +54192,12 @@
     {
       "id": 6635,
       "title": "[Sonnet] check_cache tests: seed each temporary cache with a pre-checked std (or share one read-only std cache) so the set stops loading std from source in every run(.., None); SW-6352 found that is where its 7 min goes",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6635",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Lane started 04:17 12 Dec on Sonnet. Expected: 35 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
