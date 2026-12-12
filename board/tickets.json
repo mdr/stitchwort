@@ -54240,12 +54240,12 @@
     {
       "id": 6638,
       "title": "[Sonnet] --json follow-ups (SW-1952): '--json' is detected anywhere in argv, including after -- (a run's program arguments); every success object carries ok (goal, uses, doc, hash, rename, search, version, check --fix lack it); merged test --json carries the missing file's error; probe oracle/sweep/breaks and --std forms",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6638",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Lane started 04:46 12 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
