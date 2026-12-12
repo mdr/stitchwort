@@ -1,5 +1,5 @@
 {
-  "next": 6680,
+  "next": 6684,
   "tickets": [
     {
       "id": 47,
@@ -54923,6 +54923,66 @@
       "commits": [
         "76993ff7a"
       ]
+    },
+    {
+      "id": 6680,
+      "title": "[Sonnet] Std: unique-list/Set.fromList membership lemma for day 7 proofs (SW-6672 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "aoc-common",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6681,
+      "title": "[Opus] A type error inside locateConsistent/locateAmbiguous (aoc Common Proofs) re-checks for hundreds of millions of steps before reporting; find why the failing path is so slow (SW-6672 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6682,
+      "title": "[Sonnet] Std: Fail.require (ok: Bool) (msg: Text): {Fail} ProofBox (ok = True), a flat failing guard usable today (SW-6679 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6683,
+      "title": "[Opus] Show an if's unnamed condition fact in goals and E-DECREASING notes, as SW-4376 did for guards (SW-6679 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
     }
   ]
 }
