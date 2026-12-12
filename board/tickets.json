@@ -54637,15 +54637,15 @@
     {
       "id": 6662,
       "title": "[Opus] Native push stage 1 candidates from SW-6654: Std.Pair.compareWith built as a partial application (dijkstra, 2.5M generic applies), and Std.Parse.runFrom clause lambdas applying their continuation (~15% of the parsers' generic applies: evidence for D4059 after stage 1)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6662",
       "labels": [
         "kind:perf",
         "rt"
       ],
       "epic": "performance",
-      "body": "Stage 1b scope (from SW-2135, 12 Dec): (1) recursion through split-off %match helpers (Map.Tree.insertWith/remove) isn't seen as recursion, so those params stay generic: disk 8.1M+2.3M applies, dijkstra 1.5M; (2) Pair.compareWith applies its comparison once so isn't copied (dijkstra 2.5M+2.5M); (3) List.decEq with List.instDecEq (octopus 1.6M+1.6M). Measure with the apply-sites feature (SW-6654) and bench:instructions.",
+      "body": "Stage 1b scope (from SW-2135, 12 Dec): (1) recursion through split-off %match helpers (Map.Tree.insertWith/remove) isn't seen as recursion, so those params stay generic: disk 8.1M+2.3M applies, dijkstra 1.5M; (2) Pair.compareWith applies its comparison once so isn't copied (dijkstra 2.5M+2.5M); (3) List.decEq with List.instDecEq (octopus 1.6M+1.6M). Measure with the apply-sites feature (SW-6654) and bench:instructions.\n\nStarted 12 Dec 16:08, Opus, est. 60 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
