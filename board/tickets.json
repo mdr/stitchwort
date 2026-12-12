@@ -55217,14 +55217,14 @@
     {
       "id": 6698,
       "title": "[Sonnet] Lint: redundant-brackets hint with a quick fix that drops them: brackets around an atom (a name, a literal, an argument-less constructor, an already-bracketed expression, a record or list literal) in argument or operand position, e.g. Parse.runsPick [] \"#\" (Obstruction) [...] rest (byComputing). Beside lambda-brackets/vec-brackets/nonempty-brackets in crates/elab/src/lint.rs. Hint, not warning; formatters unchanged (they keep the source's brackets). Sweep std/aoc/rogue/tools/fmt with the fix after (hints-swept rule). Request from Matt via the AoC session, 12 Dec; repro aoc Day09 Proofs/Parse.sw at 3ca579a5c",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6698",
       "labels": [
         "kind:feature"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 12 Dec 17:42, Sonnet, est. 40 min (lint + quick fix; sweep is a separate step after).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
