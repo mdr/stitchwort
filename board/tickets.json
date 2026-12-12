@@ -1,5 +1,5 @@
 {
-  "next": 6679,
+  "next": 6680,
   "tickets": [
     {
       "id": 47,
@@ -54903,6 +54903,21 @@
       ],
       "epic": "dev-loop-speed",
       "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6679,
+      "title": "[Fable] Paper: early-exit constructs leaving the negated guard in scope (AoC session request, reported as Matt's)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-6679",
+      "labels": [
+        "kind:design"
+      ],
+      "epic": "performance",
+      "body": "Started 12 Dec 16:19, Fable paper lane, est. 45 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
