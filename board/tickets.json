@@ -55266,17 +55266,20 @@
     {
       "id": 6701,
       "title": "[DeepSeek] Std: Text.sameCharSound (Text.sameChar x y = True → x = y), used in Parse.stripApart, Parse.wordAbsentBy and Text.sw's strip lemmas instead of Char.ext + Nat.equalSound (SW-6697 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6701",
       "labels": [
         "kind:cleanup"
       ],
       "epic": "std-library",
-      "body": "Started 12 Dec 17:44, DeepSeek, est. 15 min.",
+      "body": "Started 12 Dec 17:44, DeepSeek, est. 15 min.\n\nMerged 12 Dec, verified (Text/Parse std tests 178, prelude+examples hashes). Parse.sameCharExact retired in favour of it. Model result: DeepSeek, worked (one follow-up via --continue), ~15 min (est. 15).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "54a439d77",
+        "169da6cc1"
+      ]
     },
     {
       "id": 6702,
