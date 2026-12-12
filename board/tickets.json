@@ -56094,7 +56094,7 @@
     {
       "id": 6753,
       "title": "[DeepSeek] Sweep L-IMPORT-SHADOW firings: 15 in tools/fmt (Fmt/Blank.sw import Syntax (..) vs Fmt/Rules.sw armLines, chainLinks, plainPattern …) and 1 in aoc (countFrom vs Aoc.Common.Proofs); rename or narrow the import, proofs unchanged (after SW-6713/6714 merge)",
-      "status": "doing",
+      "status": "review",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6753",
       "labels": [
