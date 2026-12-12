@@ -29,9 +29,10 @@ test "bigTwice" := bigTwice [1, 2, 3] == [2, 2, 3, 3]
 -- So does `some` on the last generator, with its guard.
 def presentTwice (items: List (Option Nat)): List Nat := [for some (Some x) in items, if x > 1 => ..[x, x]]
 
-def presentTwiceByHand (items: List (Option Nat)): List Nat := items.flatMap (match
-  | Some x if x > 1 => [x, x]
-  | _ => [])
+def presentTwiceByHand (items: List (Option Nat)): List Nat :=
+  items.flatMap (match
+    | Some x if x > 1 => [x, x]
+    | _ => [])
 
 test "presentTwice" := presentTwice [Some 1, None, Some 2] == [2, 2]
 

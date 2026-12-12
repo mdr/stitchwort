@@ -4,9 +4,10 @@
 -- cases for the comparison (docs/core.md, "The equality rule") (SW-5213).
 import Std (List, Nat)
 
-def bump (xs: List Nat): List Nat := xs.map (match
-  | 0 => 1
-  | n => n)
+def bump (xs: List Nat): List Nat :=
+  xs.map (match
+    | 0 => 1
+    | n => n)
 
 theorem bumpIsMap ∀ (xs: List Nat):
     bump xs

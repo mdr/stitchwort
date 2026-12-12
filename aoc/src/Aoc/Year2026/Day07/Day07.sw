@@ -63,9 +63,10 @@ def locationsProblem (instructions: List Instruction): ConstraintProblem Locatio
     constraints = [..equations.map Constraint.linear, Constraint.linearSystem equations]
   }
 
-def validateInstructions (instructions: List Instruction): {Fail} () := instructions.withIndex.forEach (match
-  | (index, instruction) =>
-    Fail.ensure (!instruction.impossible) "instruction ${index + 1} leaves ${instruction.location.value} nowhere")
+def validateInstructions (instructions: List Instruction): {Fail} () :=
+  instructions.withIndex.forEach (match
+    | (index, instruction) =>
+      Fail.ensure (!instruction.impossible) "instruction ${index + 1} leaves ${instruction.location.value} nowhere")
 
 def locate (instructions: List Instruction) (location: LocationName): {Fail} Place :=
   validateInstructions instructions

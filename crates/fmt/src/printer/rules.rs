@@ -844,7 +844,7 @@ impl<'a> Rules<'a> {
             } else {
                 (Doc::Nil, self.el(inner[0]))
             };
-            let below_and_choice = self.body_after(&inner[1..]);
+            let below_and_choice = self.body_after_in(&inner[1..], false, true);
             let (below, choice) = below_and_choice;
             parts.push(Doc::text(" "));
             let assigned = Doc::concat([
@@ -1116,14 +1116,20 @@ impl<'a> Rules<'a> {
     /// all of it fits; on the line if it is a `match`, `calc`, comma bracket,
     /// text block or hug whose first line fits; else below.
     fn body_after(&mut self, value: &[Element<'_>]) -> (Doc, Doc) {
-        self.body_after_in(value, false)
+        self.body_after_in(value, false, false)
     }
 
     /// `body_after`, where `let_value` says the value is a `let`'s: a
     /// sequence there goes below, since its `;` on the `:=` line would
     /// read as the `let`'s own (SW-5370). A definition's or an arm's
-    /// sequence body has no such `;` and joins the line.
-    fn body_after_in(&mut self, value: &[Element<'_>], let_value: bool) -> (Doc, Doc) {
+    /// sequence body has no such `;` and joins the line. `decl_body` says it
+    /// is a declaration's own `:=` body.
+    fn body_after_in(
+        &mut self,
+        value: &[Element<'_>],
+        let_value: bool,
+        decl_body: bool,
+    ) -> (Doc, Doc) {
         let doc = Doc::shared(self.join(value));
         let below = Doc::nest(2, Doc::concat([Doc::HardLine, doc.clone()]));
         // A comment ending the `:=` line (or `=>`) puts the value below
@@ -1201,8 +1207,12 @@ impl<'a> Rules<'a> {
                 options.push(Doc::concat([Doc::text(" "), open]));
             } else if let Element::Node(node) = el
                 && node.kind() == NodeKind::App
+                && !(decl_body && Self::ends_in_clause_lambda(node))
                 && let Some(hug) = self.hugs.get(&node.token_range().start).cloned()
             {
+                // A hugged clause lambda's `|` clauses would sit at 2 under
+                // the definition, where they read as the definition's own,
+                // so such a call goes below the `:=` instead.
                 options.push(Doc::concat([Doc::text(" "), hug]));
             }
         }
@@ -1643,7 +1653,7 @@ impl<'a> Rules<'a> {
         };
         // As a header (S6): a value after a `let` line that broke goes below.
         let head = self.join(&children[..=assign]);
-        let (below, choice) = self.body_after_in(&children[assign + 1..], true);
+        let (below, choice) = self.body_after_in(&children[assign + 1..], true, false);
         // An expression `let`'s value never goes below a header that broke:
         // a value starting a line is a block, where the `;` after it
         // would be a sequence's, not the `let`'s.
@@ -1723,6 +1733,14 @@ impl<'a> Rules<'a> {
                 }
             }
         }
+    }
+
+    /// Whether a call's last argument is a bracketed clause lambda.
+    fn ends_in_clause_lambda(node: Node<'_>) -> bool {
+        node.children().last().is_some_and(|last| {
+            matches!(last, Element::Node(paren) if paren.kind() == NodeKind::Paren
+                && paren.children().any(|c| Self::kind(c) == Some(NodeKind::ClauseLambda)))
+        })
     }
 
     /// Whether the last argument of a call can hug (S23): a lambda or clause

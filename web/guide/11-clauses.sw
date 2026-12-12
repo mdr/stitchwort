@@ -4,9 +4,10 @@ type Reading = | Valid (value: Nat) | Garbled (text: Text) | Missing
 
 def sample: List Reading := [Valid 4, Garbled "xx", Missing, Valid 9]
 
-def numbers: List Nat := sample.map (match
-  | Valid value => value
-  | _ => 0)
+def numbers: List Nat :=
+  sample.map (match
+    | Valid value => value
+    | _ => 0)
 
 -- `match some` keeps what matches: each result is wrapped in `Some`, and
 -- the values no case matches give `None`. It fits `filterMap`.

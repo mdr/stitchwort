@@ -3,18 +3,18 @@ source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
 [W-MATCH-TOTAL] Warning: every value matches an arm, so this never gives `None`
-   ╭─[ accept/match-some-covers-every-value.sw:9:61 ]
-   │
- 9 │ def values (scans: List Scan): List Nat := scans.filterMap (match some
-   │                                                             ─────┬────  
-   │                                                                  ╰────── the arms cover every case
-   │ 
-   │ Note: write `match` and `map` instead
-───╯
-[W-MATCH-TOTAL] Warning: every value matches an arm, so this never gives `False`
-    ╭─[ accept/match-some-covers-every-value.sw:13:27 ]
+    ╭─[ accept/match-some-covers-every-value.sw:10:20 ]
     │
- 13 │ def always: Nat → Bool := matches | _ => True
+ 10 │   scans.filterMap (match some
+    │                    ─────┬────  
+    │                         ╰────── the arms cover every case
+    │ 
+    │ Note: write `match` and `map` instead
+────╯
+[W-MATCH-TOTAL] Warning: every value matches an arm, so this never gives `False`
+    ╭─[ accept/match-some-covers-every-value.sw:14:27 ]
+    │
+ 14 │ def always: Nat → Bool := matches | _ => True
     │                           ───┬───  
     │                              ╰───── the arms cover every case
     │ 
