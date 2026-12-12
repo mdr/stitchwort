@@ -1037,9 +1037,9 @@ fn recheck_refuses_an_entry_whose_digest_was_altered() {
 /// change to what the digest covers (an exclusion, the sealing test) that
 /// leaves entries readable changes what a stored digest promises, and an
 /// entry another build wrote would then be trusted for the wrong thing
-/// with `--carry-over`. A failure here means the digest's meaning changed:
-/// bump `cache::FORMAT` and pin the new values. (A change to the core's
-/// `Nat` or `Eq` moves them too.)
+/// with `--carry-over`. `cache::FORMAT` is hashed into the digest too, so a
+/// `FORMAT` bump alone moves these pins; re-pin them as the failure says.
+/// (A change to the core's `Nat` or `Eq` moves them too.)
 #[test]
 fn the_digest_of_a_fixed_project_is_pinned() {
     let dir = temp_project("digest-pin", BASE);
@@ -1060,8 +1060,10 @@ fn the_digest_of_a_fixed_project_is_pinned() {
     assert_eq!(
         found,
         [PINNED_A, PINNED_B],
-        "the interface digest's meaning changed: bump `FORMAT` (crates/elab/src/cache/mod.rs) \
-         and pin the new digests here"
+        "the pins moved: `cache::FORMAT` (crates/elab/src/cache/mod.rs) is hashed into the \
+         interface digests, so bumping `FORMAT` alone moves them. To re-pin, replace PINNED_A and \
+         PINNED_B with the two values on the left above (the order is ns.A then ns.B). If the \
+         format did not change, look for what the digest covers that did."
     );
 }
 

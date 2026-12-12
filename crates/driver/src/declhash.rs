@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use stitchwort_core::hash::{
     ContentHash, data_hash, def_hash, proofless_data_hash, proofless_hash, type_hash,
 };
-use stitchwort_core::{DataId, DefId};
+use stitchwort_core::{DataId, DefId, Term};
 
 use stitchwort_elab::search::{constants, data_types};
 
@@ -60,6 +60,10 @@ pub struct DeclHash {
     /// definition leads to. Empty for a data type, and where the list
     /// came from JSON without them.
     pub uses: Vec<String>,
+    /// The declarations a definition's type (its statement) alone
+    /// mentions, by full name: the part of `uses` that is in what the
+    /// declaration promises, not only in how it is proved or built.
+    pub statement_uses: Vec<String>,
 }
 
 impl DeclHash {
@@ -83,6 +87,7 @@ impl DeclHash {
             proofless: decl.proofless,
             ran_out: decl.ran_out,
             uses: Vec::new(),
+            statement_uses: Vec::new(),
         }
     }
 
@@ -148,6 +153,7 @@ pub fn session_hashes(session: &Session, first: (usize, usize)) -> Vec<DeclHash>
             proofless: settled(proofless_data_hash(g, DataId(i)), &mut ran_out),
             ran_out,
             uses: Vec::new(),
+            statement_uses: Vec::new(),
         });
     }
     for i in first.1..g.env.defs().len() {
@@ -165,6 +171,7 @@ pub fn session_hashes(session: &Session, first: (usize, usize)) -> Vec<DeclHash>
             proofless: settled(proofless_hash(g, DefId(i)), &mut ran_out),
             ran_out,
             uses: def_uses(g, i),
+            statement_uses: def_statement_uses(g, i),
         });
     }
     out
@@ -175,10 +182,22 @@ pub(crate) fn def_uses(g: &stitchwort_core::Ev, i: usize) -> Vec<String> {
     let def = &g.env.defs()[i];
     let mut terms = vec![def.ty()];
     terms.extend(def.body().map(|b| b.as_ref()));
+    mentions(g, &terms, i)
+}
+
+/// What definition `i`'s statement (its type, without its proof or body)
+/// mentions, by full name.
+pub(crate) fn def_statement_uses(g: &stitchwort_core::Ev, i: usize) -> Vec<String> {
+    mentions(g, &[g.env.defs()[i].ty()], i)
+}
+
+/// The declarations `terms` mention, by full name, skipping definition
+/// `skip` (a definition's type may mention itself).
+fn mentions(g: &stitchwort_core::Ev, terms: &[&Term], skip: usize) -> Vec<String> {
     let mut uses = BTreeSet::new();
     for t in terms {
         for d in constants(t) {
-            if d.0 != i {
+            if d.0 != skip {
                 uses.insert(g.env.defs()[d.0].path().to_string());
             }
         }

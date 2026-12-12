@@ -826,6 +826,7 @@ fn listed(kind: DeclKind, name: &str, hash: u8, ty: u8) -> DeclHash {
         proofless: None,
         ran_out: false,
         uses: Vec::new(),
+        statement_uses: Vec::new(),
     }
 }
 

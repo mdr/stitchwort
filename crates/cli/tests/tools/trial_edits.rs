@@ -193,19 +193,30 @@ fn trial_edits_compares_an_edited_library_with_the_original() {
 }
 
 /// `hash --json --uses` writes `uses` for every declaration, as an empty
-/// list when it mentions no declaration (SW-4794).
+/// list when it mentions no declaration (SW-4794), and `statementUses` for
+/// what the statement alone mentions: a theorem that names a declaration
+/// only in its proof has it in `uses` but not in `statementUses`
+/// (SW-6336).
 #[test]
-fn hash_json_uses_is_present_even_for_a_declaration_that_mentions_none() {
+fn hash_json_uses_separates_statement_mentions_from_the_proof_s() {
     let dir = scratch("hash-uses");
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(
         dir.join("src/id.sw"),
-        "namespace Laws\n\ndef id (a: Type) (x: a): a := x\n",
+        "namespace Laws\n\
+         \n\
+         def id (a: Type) (x: a): a := x\n\
+         \n\
+         def same (a: Type) (x: a): x = x := byComputing\n\
+         \n\
+         theorem inStatement (a: Type) (x: a): id a x = x := byComputing\n\
+         \n\
+         theorem inProof (a: Type) (x: a): x = x := same a x\n",
     )
     .unwrap();
 
-    let output = stitchwort(&dir, &["hash", "--json", "--uses", "Laws.id"]);
+    let output = stitchwort(&dir, &["hash", "--json", "--uses"]);
     assert_eq!(
         output.status.code(),
         Some(0),
@@ -213,7 +224,29 @@ fn hash_json_uses_is_present_even_for_a_declaration_that_mentions_none() {
         String::from_utf8_lossy(&output.stderr)
     );
     let hashes = json(&output);
-    assert_eq!(hashes["declarations"][0]["uses"], serde_json::json!([]));
+    let declarations = hashes["declarations"].as_array().unwrap();
+    let find = |name: &str| {
+        declarations
+            .iter()
+            .find(|d| d["name"] == name)
+            .unwrap_or_else(|| panic!("no `{name}` in {hashes}"))
+    };
+    assert_eq!(find("Laws.id")["uses"], serde_json::json!([]));
+    assert_eq!(find("Laws.id")["statementUses"], serde_json::json!([]));
+    // `id` is in the statement; `same` only in the proof.
+    assert_eq!(
+        find("Laws.inStatement")["uses"],
+        serde_json::json!(["Laws.id"])
+    );
+    assert_eq!(
+        find("Laws.inStatement")["statementUses"],
+        serde_json::json!(["Laws.id"])
+    );
+    assert_eq!(
+        find("Laws.inProof")["uses"],
+        serde_json::json!(["Laws.same"])
+    );
+    assert_eq!(find("Laws.inProof")["statementUses"], serde_json::json!([]));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

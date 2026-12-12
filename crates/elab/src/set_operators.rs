@@ -80,7 +80,7 @@ pub(crate) fn elaborate(
             "here",
         ));
     };
-    let term = crate::interfaces::method_call(cx, interface, field, &ty, vec![a, b])
+    let term = crate::interfaces::method_call(cx, interface, field, &ty, vec![a, b], Some(at))
         .map_err(|e| no_instance_note(cx, op, &ty, e))?;
     // Where the instance is known, the term is its function applied.
     if let (Term::Def(id), _) = term.spine() {

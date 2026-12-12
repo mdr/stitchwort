@@ -757,6 +757,16 @@ impl Elaborator {
     /// The operation written at `at` (`a % b`, all of it) was elaborated to
     /// a call of the definition `id`.
     pub(crate) fn note_operator(&self, at: Span, id: DefId) {
+        self.note_operator_key(at, id, None);
+    }
+
+    /// [`Self::note_operator`] with the name to show instead of the
+    /// function's own: an operation on a type whose method comes from an
+    /// instance shows the instance's name (`Place.instVectorSpace.neg.sub.add`),
+    /// which is the path a module can write to reach the same dictionary.
+    /// A name noted for the span first (before the caller notes the
+    /// function) is kept when this is called again for the same function.
+    pub(crate) fn note_operator_key(&self, at: Span, id: DefId, shown: Option<String>) {
         let Some(nav) = &self.present.nav else {
             return;
         };
@@ -770,10 +780,17 @@ impl Elaborator {
             Some((Global::Def(found), span)) if found == id => span,
             _ => def.span(),
         };
+        let shown = shown.or_else(|| {
+            nav.borrow()
+                .operators
+                .get(&at)
+                .filter(|earlier| matches!(earlier.global, Global::Def(found) if found == id))
+                .map(|earlier| earlier.key.clone())
+        });
         nav.borrow_mut().operators.insert(
             at,
             Noted {
-                key: path,
+                key: shown.unwrap_or(path),
                 target,
                 global: Global::Def(id),
                 dot: None,

@@ -411,6 +411,7 @@ pub(super) fn decl_json(d: &DeclHash, uses: bool) -> Value {
     }
     if uses {
         v["uses"] = json!(d.uses);
+        v["statementUses"] = json!(d.statement_uses);
     }
     v
 }
@@ -432,6 +433,15 @@ pub(super) fn decl_from_json(v: &Value) -> Option<DeclHash> {
         ran_out: v.get("ranOut").and_then(Value::as_bool).unwrap_or(false),
         uses: v
             .get("uses")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|u| u.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        statement_uses: v
+            .get("statementUses")
             .and_then(Value::as_array)
             .map(|a| {
                 a.iter()
@@ -709,6 +719,7 @@ mod tests {
             proofless: None,
             ran_out: true,
             uses: Vec::new(),
+            statement_uses: Vec::new(),
         };
         let read = decl_from_json(&decl_json(&ran_out, false)).expect("reads back");
         assert!(read.ran_out, "{read:?}");
