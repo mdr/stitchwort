@@ -1,5 +1,5 @@
 {
-  "next": 6765,
+  "next": 6766,
   "tickets": [
     {
       "id": 47,
@@ -56283,6 +56283,22 @@
       ],
       "epic": "proof-automation",
       "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6765,
+      "title": "[Opus] Playground: 2026 day 9 Correct.sw fails with E-RESOURCE 'nested too deeply for the elaborator' at 587:3 (rewrite deduced, solvePart1Deduced) and at its users 591:1, 655:1; native CLI checks it cleanly (Matt via AoC session, 12 Dec)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6765",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "editor-playground",
+      "body": "Started 12 Dec 23:03, Opus, est. 35 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
