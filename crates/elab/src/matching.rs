@@ -2900,6 +2900,11 @@ fn not_found(
     // printed: but for these notes, which show the unfolded goal.
     let has_lambda = |t: &Term| t.subterms().any(|(t, _)| matches!(t, Term::Lam(..)));
     for (((i, s), normal), &unread) in exprs.iter().enumerate().zip(normals).zip(unread) {
+        // A proof, whose type is a proposition, is never expected in the
+        // goal: splitting it is why it is matched.
+        if crate::patlet::proposition(cx, &s.ty)? {
+            continue;
+        }
         // One larger than every type and the goal occurs in none of them.
         let found = |t: &Term| normal.as_ref().is_some_and(|n| occurs(n, t));
         if unread
