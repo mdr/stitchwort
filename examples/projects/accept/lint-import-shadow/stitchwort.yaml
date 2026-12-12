@@ -1,0 +1,4 @@
+# `Use` declares `helper`, which `import Lib (..)` also brings: the lint
+# `import-shadow` warns (the `lints` driver test checks it). Its own `size`
+# beside `import Std.Map (..)` is ordinary and stays quiet.
+sources: [src]
