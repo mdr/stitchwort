@@ -54101,7 +54101,7 @@
     {
       "id": 6631,
       "title": "After SW-6630 (W-ARRAY-COPY now reads if as a case): check crates/elab/src/time.rs's .time counter for the same Bool.ifThenElse thunk shape in callbacks (mischarged?); look for .copy workarounds in aoc/std written for the old false alarm; and a copy-count section in run --profile",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6631",
       "labels": [
@@ -54109,10 +54109,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6630's report (12 Dec).\n\nLane started 01:49 12 Dec on Sonnet. Expected: 30 min.",
+      "body": "From SW-6630's report (12 Dec).\n\nLane started 01:49 12 Dec on Sonnet. Expected: 30 min.\n\nMerged 12 Dec: (1) .time overcharged a set in an if arm (SW-6630's if_parts dropped the arm's location, so time.rs found no verdict): fillEven.time 124 → 24; fixed in consume.rs, two theorems in time-array-last-use. (2) no workarounds found to remove. (3) --machine --profile ends with 'array copies: N (… elements, the largest …)' and the top three definitions. Model result: Sonnet, worked, 50 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "0be2e4872"
+      ]
     }
   ]
 }
