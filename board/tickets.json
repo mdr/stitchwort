@@ -1,5 +1,5 @@
 {
-  "next": 6653,
+  "next": 6655,
   "tickets": [
     {
       "id": 47,
@@ -8283,13 +8283,12 @@
       "labels": [
         "rt",
         "kind:perf",
-        "state:blocked",
-        "impact:low"
+        "impact:high"
       ],
       "epic": "performance",
-      "body": "From docs/proposals/interpreter-speed.md. After SW-2131. 90 min. Stages 5 (pre-processed form) and 6 (validator + unchecked registers, needs D3060 reopened) only if 0b's profile supports them.\n\nAudit note (22 Nov): Audit 22 Nov: open; after SW-2131.\n\nTriage (D3799, 2026-11-29): copies of recursive functions for capturing lambdas Size M. Evidence: after SW-2131; crates opt.rs",
+      "body": "From docs/proposals/interpreter-speed.md. After SW-2131. 90 min. Stages 5 (pre-processed form) and 6 (validator + unchecked registers, needs D3060 reopened) only if 0b's profile supports them.\n\nAudit note (22 Nov): Audit 22 Nov: open; after SW-2131.\n\nTriage (D3799, 2026-11-29): copies of recursive functions for capturing lambdas Size M. Evidence: after SW-2131; crates opt.rs\n\nD4058 (Matt, 12 Dec): accepted. Re-rated high: SW-6650's native strategy survey names this the largest general speed lever (stage 1 of the push, widened to Lean's scope: capturing closures, partial applications, dictionaries built from locals, a size budget instead of the 64 cap). Waits for stage 0's measurement ticket.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
@@ -54391,15 +54390,17 @@
     {
       "id": 6647,
       "title": "[Opus] Check: decreasing.rs caches %respects lemmas by helper only (st.respects); a helper reached with the recursive call passed at two different positions may reuse the wrong lemma. Unobserved hunch from SW-6641; write a probe, fix if real",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6647",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Lane started 12:41 12 Dec on Opus. Expected: 25 min.",
+      "body": "Lane started 12:41 12 Dec on Opus. Expected: 25 min.\n\nMerged 12 Dec. Real but narrow: owner passed bare at two different parameters of a local definition gave an E-DECREASING internal error (kernel refused the reused lemma); not unsound. Cache now keyed by (helper, parameter); second lemma named %respects<c>, hashes unchanged. Test examples/accept/decreasing-passed-at-two-parameters.sw. Model result: Opus, worked, 16 min (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "8e7fe19e2"
+      ]
     },
     {
       "id": 6648,
@@ -54439,7 +54440,7 @@
       "where": ".claude/worktrees/SW-6650",
       "labels": [],
       "epic": "performance",
-      "body": "Paper lane started 12:35 12 Dec on Fable. Expected: 60 min.\n\nMerged 12 Dec: docs/proposals/native-strategy-survey.md. D4057-D4060 on the decisions page (stay on Cranelift; push at the middle layer: stage 0 measure then specialisation; effects stay closed; target 4.5x Lean, stop rule). Findings: SW-2135 impact likely wrong; backend-trust §2 Prepared unbuilt; no native comparison since 10 Nov. Model result: Fable, worked, 15 min (est. 60).",
+      "body": "Paper lane started 12:35 12 Dec on Fable. Expected: 60 min.\n\nMerged 12 Dec: docs/proposals/native-strategy-survey.md. D4057-D4060 on the decisions page (stay on Cranelift; push at the middle layer: stage 0 measure then specialisation; effects stay closed; target 4.5x Lean, stop rule). Findings: SW-2135 impact likely wrong; backend-trust §2 Prepared unbuilt; no native comparison since 10 Nov. Model result: Fable, worked, 15 min (est. 60).\n\nD4057, D4058, D4059 accepted (Matt, 12 Dec, decisions page). D4060 still open.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": [
@@ -54468,6 +54469,38 @@
       "labels": [],
       "epic": "dev-loop-speed",
       "body": "Lane started 12:47 12 Dec on Sonnet. Expected: 35 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6653,
+      "title": "[Overmind] Native push stage 0a: fresh baseline on today's main: task bench:compare (native, CPython, Lean), bench:instructions, profile:native on the core ten with shares by bucket (generated code, allocating, freeing, apply/closures, effect runtime); compare with 10 Nov (SW-2295) and 7-8 Nov (SW-2296)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "rt"
+      ],
+      "epic": "performance",
+      "body": "D4058 (Matt, 12 Dec): stage 0 of docs/proposals/native-strategy-survey.md §6. If generated code is now over ~65% of most programs, the backend case is stronger than the survey says: report that explicitly. Output: docs/reviews/SW-N-stage0-baseline.md. One Overmind idle-gap job (~35 min for bench:compare, per the 10 Nov run's 2,018 s).\n\nSent to Overmind 12 Dec 12:58 as an idle-gap job after its rolling cycle on 0a5acf051; bench:compare stop at 60 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6654,
+      "title": "[Opus] Native push stage 0b: count, per core-ten program, the applies of function values whose call sites capturing-closure specialisation (SW-2135 widened) would make direct, from the call-counts build; plus ceiling test B: Lean's generated C for our ports at -O0/-O1/-O3 (compile and run times). Go/no-go for stage 1",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "rt"
+      ],
+      "epic": "performance",
+      "body": "D4058 (Matt, 12 Dec): stage 0 of docs/proposals/native-strategy-survey.md §6. Stage 1 is go if specialisation would remove at least half the applies on at least half the programs. Ceiling B: if -O1 is within 1.2x of -O3, code-generator quality isn't the lever. Ceiling test A (set_nat vs October's hand translation) too if cheap. Output: docs/reviews/SW-N-stage0-specialisable.md.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
