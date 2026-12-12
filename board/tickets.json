@@ -1,5 +1,5 @@
 {
-  "next": 6700,
+  "next": 6702,
   "tickets": [
     {
       "id": 47,
@@ -55245,6 +55245,36 @@
       "commits": [
         "63a17396e"
       ]
+    },
+    {
+      "id": 6700,
+      "title": "[Sonnet] Std: membership of every constructor in an enum's value list without a per-constructor case split (e.g. a derived or computed 'every value is in allX' fact), to drop the everyTile boilerplate in legend parsers (SW-6697 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6701,
+      "title": "[DeepSeek] Std: Text.sameCharSound (Text.sameChar x y = True → x = y), used in Parse.stripApart, Parse.wordAbsentBy and Text.sw's strip lemmas instead of Char.ext + Nat.equalSound (SW-6697 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
     }
   ]
 }
