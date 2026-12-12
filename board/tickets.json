@@ -54910,17 +54910,19 @@
     {
       "id": 6679,
       "title": "[Fable] Paper: early-exit constructs leaving the negated guard in scope (AoC session request, reported as Matt's)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-6679",
       "labels": [
         "kind:design"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nStarted 12 Dec 16:19, Fable paper lane, est. 45 min.",
+      "body": "Started 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nStarted 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nMerged 12 Dec: docs/proposals/early-exit.md. Recommends the exit line (if c then e, no else, as a block line; pure sugar, same hashes), then let p := e else x. D4061-D4065 on the decisions page. Findings: Fail.require returning ProofBox; show an if's unnamed fact in goals.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "76993ff7a"
+      ]
     }
   ]
 }
