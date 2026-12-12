@@ -54005,10 +54005,15 @@
         "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "Matt, 11 Dec ~23:15: 'It'd also be nice to do the fail in tests with the sweep.' Sizes (test lines comparing == Ok): 2021 50, 2025 60, 2024 121, 2020 184. Year2018 left out: the AoC session works there.\n\nPilot Year2021 started 00:14 12 Dec on DeepSeek. Expected: 25 min.\n\nYear2021 pilot merged 00:26 12 Dec (102b1917e, 4ecf1c649): 57 tests, counts unchanged on all 18 days; review fixes: no parse-hiding helpers, no == True. 2025 and 2024 running on DeepSeek; 2020 next.",
+      "body": "Matt, 11 Dec ~23:15: 'It'd also be nice to do the fail in tests with the sweep.' Sizes (test lines comparing == Ok): 2021 50, 2025 60, 2024 121, 2020 184. Year2018 left out: the AoC session works there.\n\nPilot Year2021 started 00:14 12 Dec on DeepSeek. Expected: 25 min.\n\nYear2021 pilot merged 00:26 12 Dec (102b1917e, 4ecf1c649): 57 tests, counts unchanged on all 18 days; review fixes: no parse-hiding helpers, no == True. 2025 and 2024 running on DeepSeek; 2020 next.\n\n2025 (f8be52385: 89 tests, 6 wrapper defs gone) and 2024 (4753261ce: ~295 tests over 23 days, 16 defs gone, Fail.orElse fixtures replaced so parse errors fail tests) merged 00:37 12 Dec; per-day counts unchanged. 2020 running.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "102b1917e",
+        "4ecf1c649",
+        "f8be52385",
+        "4753261ce"
+      ]
     },
     {
       "id": 6627,
