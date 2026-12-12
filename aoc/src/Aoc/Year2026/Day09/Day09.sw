@@ -49,7 +49,7 @@ def Shape.otherEnd (shape: Shape) (arrivedFrom: Direction): Option Direction :=
   else None
 
 def Shape.joining (from to: Direction): Option Shape :=
-  Shape.all.toList.find (shape => shape.connects from && shape.connects to)
+  Shape.all.find (shape => shape.connects from && shape.connects to)
 
 def Shape.printTime (shape: Shape): Nat := match shape with
   | Vertical => 2

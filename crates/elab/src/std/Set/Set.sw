@@ -267,6 +267,16 @@ def Set.flatMap [auto ord: Ord j] (set: Set k [ord := o]) (f: k → List j): Set
 --| Whether some key satisfies `p`; the walk, in key order, stops at the first key that does.
 def Set.any (set: Set k [ord := o]) (p: k → Bool): Bool := Map.any set.items (key unit => p key)
 
+--| The first key, in the set's order, that satisfies `p`; `None` when no key does:
+--| `(Set.fromList [3, 1, 4]).find (> 2)` is `Some 3`. The walk stops at the
+--| first match, O(n) at worst ([`Set.findEq`]).
+def Set.find (set: Set k [ord := o]) (p: k → Bool): Option k := List.find set.toList p
+
+--| The first `Some` that `f` gives for a key, in the set's order; `None` when
+--| `f` gives none: `(Set.fromList [3, 1, 4]).findMap (n => if n > 2 then Some (n * 10) else None)`
+--| is `Some 30` ([`Set.findMapEq`]).
+def Set.findMap (set: Set k [ord := o]) (f: k → Option b): Option b := List.findMap set.toList f
+
 --| The number of keys satisfying `p`.
 def Set.count (set: Set k [ord := o]) (p: k → Bool): Nat := Set.foldLeft set 0 (n key => Nat.succIf n (p key))
 
@@ -290,6 +300,16 @@ test "set: any and all on a larger set" :=
     ∧ s.all (x => x < 50)
     ∧ ¬(s.all (x => x < 49))
     ∧ ¬(s.all (x => x > 0))
+test "set: find" :=
+  Set.find Set.example (> 1) == Some 2
+    ∧ Set.find (Set.fromList [5, 1, 4, 2]) (> 2) == Some 4
+    ∧ Set.find Set.example (> 3) == None
+    ∧ Set.find (Set.empty: Set Nat) (x => True) == None
+test "set: findMap" :=
+  Set.findMap Set.example (n => if n > 1 then Some (n * 10) else None) == Some 20
+    ∧ Set.findMap (Set.fromList [5, 1, 4, 2]) (n => if n > 2 then Some (n * 10) else None) == Some 40
+    ∧ Set.findMap Set.example (n => if n > 3 then Some n else None) == None
+    ∧ Set.findMap (Set.empty: Set Nat) (n => Some n) == None
 test "set: count" := Set.count Set.example (≠ 2) == 2
 test "set: sumBy" :=
   Set.sumBy Set.example (n => n * n) == 14

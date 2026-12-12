@@ -444,6 +444,20 @@ theorem Set.anyOfMem ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (x: k)
     (List.anyReads (Map.toList s.items) (e => p e.fst)).backward
       (((x, ()), (Set.containsToList s x).forward held, passes))
 
+--| `find` is `List.find` over the keys in order.
+theorem Set.findEq ∀ (set: Set k [ord := o]) (p: k → Bool): set.find p = List.find set.toList p := byComputing
+
+--| `findMap` is `List.findMap` over the keys in order.
+theorem Set.findMapEq ∀ (set: Set k [ord := o]) (f: k → Option b): set.findMap f = List.findMap set.toList f :=
+  byComputing
+
+--| What `find` finds is a key of the set that passes `p`.
+theorem Set.findSomeMem ∀ [auto ord: Ord k] (set: Set k) (p: k → Bool) (x: k)
+    (found: set.find p = Some x):
+    (x ∈ set) ∧ p x = True :=
+  let (passes, member) := List.findSome set.toList p x (Eq.trans (Set.findEq set p).flipped found)
+  ((Set.memToList set x).backward member, passes)
+
 theorem Set.isSubsetElim ∀ [auto ord: Ord k] (a b: Set k)
     (h: Set.isSubset a b = True) (key: k)
     (inA: key ∈ a):
