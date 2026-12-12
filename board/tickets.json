@@ -54440,7 +54440,7 @@
       "where": ".claude/worktrees/SW-6650",
       "labels": [],
       "epic": "performance",
-      "body": "Paper lane started 12:35 12 Dec on Fable. Expected: 60 min.\n\nMerged 12 Dec: docs/proposals/native-strategy-survey.md. D4057-D4060 on the decisions page (stay on Cranelift; push at the middle layer: stage 0 measure then specialisation; effects stay closed; target 4.5x Lean, stop rule). Findings: SW-2135 impact likely wrong; backend-trust §2 Prepared unbuilt; no native comparison since 10 Nov. Model result: Fable, worked, 15 min (est. 60).\n\nD4057, D4058, D4059 accepted (Matt, 12 Dec, decisions page). D4060 still open.",
+      "body": "Paper lane started 12:35 12 Dec on Fable. Expected: 60 min.\n\nMerged 12 Dec: docs/proposals/native-strategy-survey.md. D4057-D4060 on the decisions page (stay on Cranelift; push at the middle layer: stage 0 measure then specialisation; effects stay closed; target 4.5x Lean, stop rule). Findings: SW-2135 impact likely wrong; backend-trust §2 Prepared unbuilt; no native comparison since 10 Nov. Model result: Fable, worked, 15 min (est. 60).\n\nD4057, D4058, D4059 accepted (Matt, 12 Dec, decisions page). D4060 still open.\n\nD4060 (Matt, 12 Dec, decisions page): no target. Finish the initial optimisation epic (stages 0-2), then re-evaluate where we are.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": [
