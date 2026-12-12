@@ -16,6 +16,40 @@ use stitchwort_elab::project::FileModeContext;
 use stitchwort_fmt::Error as FmtError;
 use stitchwort_syntax::{Diagnostic, Severity, SourceMap, parse_namespace_line};
 
+/// Whether anything was printed to standard output, and the `error:` lines
+/// printed to standard error: what `json_contract` needs to give a failed
+/// `--json` run its one JSON object. Shadowing the print macros here, before
+/// the modules, covers every command's own printing.
+static STDOUT_USED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static ERROR_LINES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+macro_rules! println {
+    ($($t:tt)*) => {{
+        $crate::STDOUT_USED.store(true, std::sync::atomic::Ordering::Relaxed);
+        std::println!($($t)*)
+    }};
+}
+
+macro_rules! print {
+    ($($t:tt)*) => {{
+        $crate::STDOUT_USED.store(true, std::sync::atomic::Ordering::Relaxed);
+        std::print!($($t)*)
+    }};
+}
+
+macro_rules! eprintln {
+    () => { std::eprintln!() };
+    ($($t:tt)*) => {{
+        let line = format!($($t)*);
+        if let Some(message) = line.strip_prefix("error: ")
+            && let Ok(mut lines) = $crate::ERROR_LINES.lock()
+        {
+            lines.push(message.to_string());
+        }
+        std::eprintln!("{line}")
+    }};
+}
+
 mod agent_cmd;
 mod breaks_cmd;
 mod build;
@@ -1666,9 +1700,50 @@ fn jobs_asked(jobs: Option<usize>) -> usize {
 }
 
 fn main() -> ExitCode {
+    let json_asked = std::env::args().skip(1).any(|a| a == "--json");
+    let code = start(json_asked);
+    json_contract(json_asked, code)
+}
+
+/// The `--json` contract (SW-1952): a run given `--json` prints exactly one
+/// JSON object on standard output, with `ok` true only if the status is 0. A
+/// run that fails before it has anything to report (a name that isn't
+/// there, a project that doesn't load) says so in one here, from its
+/// `error:` lines; one that succeeds, or already printed, is left alone.
+fn json_contract(json_asked: bool, code: ExitCode) -> ExitCode {
+    if json_asked
+        && code != ExitCode::SUCCESS
+        && !STDOUT_USED.load(std::sync::atomic::Ordering::Relaxed)
+    {
+        let errors = ERROR_LINES.lock().map(|e| e.clone()).unwrap_or_default();
+        let error = if errors.is_empty() {
+            "failed; the reason is on standard error".to_string()
+        } else {
+            errors.join("\n")
+        };
+        println!("{}", serde_json::json!({ "ok": false, "error": error }));
+    }
+    code
+}
+
+fn start(json_asked: bool) -> ExitCode {
     exit_quietly_on_broken_pipe();
     stitchwort_elab::set_build_tree(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
-    let cli = Cli::parse();
+    // An argument clap refuses is reported as JSON too, with its status.
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(e) if json_asked && e.use_stderr() => {
+            let message = e.to_string();
+            std::eprint!("{message}");
+            let error = message
+                .trim_end()
+                .strip_prefix("error: ")
+                .unwrap_or(&message);
+            println!("{}", serde_json::json!({ "ok": false, "error": error }));
+            return ExitCode::from(2);
+        }
+        Err(e) => e.exit(),
+    };
     FULL_GOALS.store(cli.full_goals, std::sync::atomic::Ordering::Relaxed);
     COLOR.store(cli.color as u8, std::sync::atomic::Ordering::Relaxed);
     stitchwort_cli::theme::THEME_FLAG.store(cli.theme as u8, std::sync::atomic::Ordering::Relaxed);
@@ -4053,8 +4128,9 @@ fn test_cache(cache: &CacheArgs, base: &Path) -> Cache {
     cache_dir(cache, base).map_or_else(Cache::disabled, Cache::at)
 }
 
-/// Reports what `--verify-cache` found; whether there was no disagreement.
-fn verified(cache: &Cache) -> bool {
+/// Reports what `--verify-cache` found (on standard error with `json`);
+/// whether there was no disagreement.
+fn verified(cache: &Cache, json: bool) -> bool {
     let Some(v) = cache.verification() else {
         return true;
     };
@@ -4073,12 +4149,18 @@ fn verified(cache: &Cache) -> bool {
             show(d.fresh)
         );
     }
-    println!(
+    // With `--json` standard output holds the one JSON object, nothing else.
+    let summary = format!(
         "verified the cache: {} compared, {} had no cached result, {} disagree",
         v.compared,
         v.missing,
         v.disagreements.len()
     );
+    if json {
+        eprintln!("{summary}");
+    } else {
+        println!("{summary}");
+    }
     // A cache that knows nothing about this build (a fresh binary's first
     // run) verifies nothing, and saying so is not a pass.
     if v.compared == 0 && v.missing > 0 {
@@ -4188,6 +4270,11 @@ fn test(
         return ExitCode::FAILURE;
     }
     if files > 1 {
+        if output.json
+            && let Ok(mut merged) = MERGED_TESTS.lock()
+        {
+            *merged = Some((true, 0, Vec::new()));
+        }
         let mut ok = true;
         for target in targets {
             let code = test(
@@ -4200,6 +4287,14 @@ fn test(
                 output,
             );
             ok &= code == ExitCode::SUCCESS;
+        }
+        let merged = MERGED_TESTS.lock().ok().and_then(|mut m| m.take());
+        if let Some((all_ok, errors, tests)) = merged {
+            ok &= all_ok;
+            println!(
+                "{}",
+                serde_json::json!({"ok": ok, "errors": errors, "tests": tests})
+            );
         }
         return if ok {
             ExitCode::SUCCESS
@@ -4244,7 +4339,7 @@ fn test(
             let results = run_tests(&session, &cache, None, native_code);
             let errors = session.errors().has.len().max(usize::from(!loaded));
             let code = output.print(&session, &results, false, output.only.is_some(), errors);
-            let code = if verified(&cache) {
+            let code = if verified(&cache, output.json) {
                 code
             } else {
                 ExitCode::FAILURE
@@ -4326,7 +4421,7 @@ fn test(
                 output.only.is_some() || target_name.is_some(),
                 errors,
             );
-            let code = if verified(&cache) {
+            let code = if verified(&cache, output.json) {
                 code
             } else {
                 ExitCode::FAILURE
@@ -4529,12 +4624,25 @@ fn print_tests_json(
     let ok = results.iter().all(|r| r.outcome == Outcome::Passed)
         && !(asked_for_some && results.is_empty())
         && errors == 0;
+    if let Ok(mut merged) = MERGED_TESTS.lock()
+        && let Some((all_ok, all_errors, all_tests)) = merged.as_mut()
+    {
+        *all_ok &= ok;
+        *all_errors += errors;
+        all_tests.extend(tests);
+        return exit(ok);
+    }
     println!(
         "{}",
         serde_json::json!({"ok": ok, "errors": errors, "tests": tests})
     );
     exit(ok)
 }
+
+/// The results of the files of a `test --json` over several, so that the run
+/// still prints one object: `ok`, `errors` and the tests so far.
+static MERGED_TESTS: std::sync::Mutex<Option<(bool, usize, Vec<serde_json::Value>)>> =
+    std::sync::Mutex::new(None);
 
 /// `  (assuming `a`, `b`)`, the gaps a passing test relies on (SW-2939,
 /// D3525): open goals by name, a declaration with an error as "`x`, which

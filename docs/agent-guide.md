@@ -202,7 +202,11 @@ theorem swapped (a: Nat) (b: Nat) (c: Nat): a + b + c = c + b + a :=
 
 All of these run from the project's folder (or take `--project DIR`), and
 most take `--json`. Exit status 0 means success; each command's `--help`
-lists the rest. `stitchwort check` prints diagnostics with their codes.
+lists the rest. A run with `--json` prints exactly one JSON object on
+standard output, however it ends; where the object has `ok`, it is true only
+when the status is 0, and a run that fails before it has a result (an unknown
+name, a project that doesn't load, a refused argument) prints
+`{"ok": false, "error": …}`, the reason also on standard error. `stitchwort check` prints diagnostics with their codes.
 
 - **`stitchwort check [NAMESPACE… | FILE…]`** type-checks and proves. With no
   target, the whole project. Results are cached, so a second run is quick.
