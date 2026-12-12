@@ -53899,7 +53899,7 @@
     {
       "id": 6617,
       "title": "[Sonnet] Array solver S3: propagator laws and the Linear.sw part, over the new store (after S2)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6617",
       "labels": [
@@ -53907,10 +53907,12 @@
         "impact:high"
       ],
       "epic": "aoc-common",
-      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 40 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P9: add linearSystemFree (Proofs/LinearFree.sw:372-382, with p.run and Store.Has) to S3.\n\nLane started 11:20 12 Dec on Sonnet, beside S4. Expected: 30 min.",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 40 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P9: add linearSystemFree (Proofs/LinearFree.sw:372-382, with p.run and Store.Has) to S3.\n\nLane started 11:20 12 Dec on Sonnet, beside S4. Expected: 30 min.\n\nMerged 12 Dec: Propagators.sw (Lawful for every constructor), LinearFree.sw (linearSystemFree, P9). Audit 124/125: the one failure is S2's propagateKeepingStep broken by S6's mark change (both merged together); S4 fixing it. Model result: Sonnet, worked, 6 min (est. 30).",
       "created": "2026-12-11",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "3db096ce0"
+      ]
     },
     {
       "id": 6618,
@@ -54300,7 +54302,7 @@
       "where": ".claude/worktrees/SW-6641",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Lane started 10:46 12 Dec on Opus. Expected: 40 min.\n\nPaused 11:01 12 Dec for the solver chain (Matt's priority); WIP on lane/SW-6641, resume from the branch.\n\nPaused WIP f3a24b3ad (--no-verify): fix written (mutually referring %respects lemmas defined as one group in decreasing.rs); left: fmt/clippy, fail-before run, snap:hashes, named examples, squash. ~15-20 min. Repro files in scratchpad SW-6641/p.",
+      "body": "Lane started 10:46 12 Dec on Opus. Expected: 40 min.\n\nPaused 11:01 12 Dec for the solver chain (Matt's priority); WIP on lane/SW-6641, resume from the branch.\n\nPaused WIP f3a24b3ad (--no-verify): fix written (mutually referring %respects lemmas defined as one group in decreasing.rs); left: fmt/clippy, fail-before run, snap:hashes, named examples, squash. ~15-20 min. Repro files in scratchpad SW-6641/p.\n\nResumed 11:26 12 Dec.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
