@@ -276,6 +276,42 @@ fn a_let_read_before_a_set_and_used_in_a_match_keeps_no_copy() {
     assert_eq!(copies, ArrayCopies::default());
 }
 
+/// A fold's callback inside a search, where a `let` read from the array is
+/// used in the callback: the `match` helpers the callback calls take that
+/// `let`'s source, the array, so the closure captured it, though only to
+/// pass it on unread, and the array was copied at the first `set` of every
+/// branch (SW-6615: the array solver's search). An unread capture is now
+/// `Erased`, as an unread parameter is.
+#[test]
+fn a_closure_capturing_an_array_only_to_pass_it_on_keeps_no_copy() {
+    let (out, copies) = run("import Std (List, Nat, Option, Set)\n\n\
+         def bump (array: Array Nat) (key: Nat): (Array Nat, Bool) := match array.get key with\n  \
+         | Some count => (array.set key (count + 1), True)\n  \
+         | None => (array, False)\n\n\
+         def walk (pending: Set Nat) (array: Array Nat) (keys: List Nat): (Array Nat, Nat)\n    \
+         decreasing pending.size\n\
+         :=\n  \
+         match pending.min with\n    \
+         | None => (array, 0)\n    \
+         | Some chosen =>\n      \
+         match present: chosen ∈ pending with\n        \
+         | True =>\n          \
+         let width := array.size\n          \
+         let (out, total) := keys.foldLeft (array, 0) (acc key =>\n            \
+         match acc with\n              \
+         | (current, total) =>\n                \
+         match bump current key with\n                  \
+         | (next, True) =>\n                    \
+         match walk (pending.remove chosen) next keys [decreasing := Set.removeSmaller pending chosen present] with\n                      \
+         | (back, more) => (back, total + more + width)\n                  \
+         | (next, False) => (next, total))\n          \
+         (out, total)\n        \
+         | False => (array, 0)\n\n\
+         def main (): {IO} () := IO.print (Show.toText (walk [0, 1, 2].toSet (Array.replicate 4 0) [0, 1]).snd)\n");
+    assert_eq!(out, "56");
+    assert_eq!(copies, ArrayCopies::default());
+}
+
 /// A projection of an array field at the record's last use takes the array,
 /// whether the record is rebuilt around it or not, so nothing is copied
 /// (SW-6585; `array-copy-none.sw` is its check that `W-ARRAY-COPY` agrees).
