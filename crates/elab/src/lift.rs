@@ -1013,30 +1013,59 @@ impl Replace<'_> {
     /// along it is visited, and offered to the hook, as [`Replace::go`]
     /// visits a term, outermost first; then the head, then the arguments in
     /// order.
+    ///
+    /// An application whose last argument is another application, as in a
+    /// product with a numeral read back unfolded (`1000 * c` is `c + (c +
+    /// …)`, a thousand deep), is visited in a loop rather than by recursing
+    /// into that argument: each such application keeps only its rebuilt head
+    /// and other arguments on the heap, and they are put together innermost
+    /// first once the chain ends (SW-6765).
     fn app(&self, term: &Term, under: usize) -> Result<Term> {
-        // The arguments, last first.
-        let mut args: smallvec::SmallVec<[(&Rc<Term>, Icit); 8]> = smallvec::SmallVec::new();
+        // Each application of the chain whose last argument continues it:
+        // its head and other arguments rebuilt, and the last one's icity.
+        let mut outer: Vec<(Term, Icit)> = Vec::new();
         let mut node = term;
-        let head = loop {
-            let Term::App(h, a, i) = node else {
-                unreachable!("an application")
-            };
-            args.push((a, *i));
-            if let Term::App(..) = &**h {
-                self.g.machine.budget.nesting(crate::check::PASS)?;
-                if let Some(t) = (self.hook)(h, under) {
-                    break t;
+        let innermost = loop {
+            // The arguments, last first.
+            let mut args: smallvec::SmallVec<[(&Rc<Term>, Icit); 8]> = smallvec::SmallVec::new();
+            let mut spine = node;
+            let head = loop {
+                let Term::App(h, a, i) = spine else {
+                    unreachable!("an application")
+                };
+                args.push((a, *i));
+                if let Term::App(..) = &**h {
+                    self.g.machine.budget.nesting(crate::check::PASS)?;
+                    if let Some(t) = (self.hook)(h, under) {
+                        break t;
+                    }
+                    spine = h;
+                    continue;
                 }
-                node = h;
-                continue;
+                break self.go(h, under)?;
+            };
+            let (last, last_icit) = args.remove(0);
+            let mut built = head;
+            for (a, i) in args.into_iter().rev() {
+                built = Term::App(Rc::new(built), Rc::new(self.go(a, under)?), i);
             }
-            break self.go(h, under)?;
+            if !matches!(&**last, Term::App(..)) {
+                break Term::App(Rc::new(built), Rc::new(self.go(last, under)?), last_icit);
+            }
+            // `last` is visited as `go` would visit it, without its frame.
+            self.g.machine.budget.nesting(crate::check::PASS)?;
+            if let Some(t) = (self.hook)(last, under) {
+                break Term::App(Rc::new(built), Rc::new(t), last_icit);
+            }
+            outer.push((built, last_icit));
+            node = last;
         };
-        let mut term = head;
-        for (a, i) in args.into_iter().rev() {
-            term = Term::App(Rc::new(term), Rc::new(self.go(a, under)?), i);
-        }
-        Ok(term)
+        Ok(outer
+            .into_iter()
+            .rev()
+            .fold(innermost, |inner, (built, i)| {
+                Term::App(Rc::new(built), Rc::new(inner), i)
+            }))
     }
 
     /// [`Replace::go`] of the forms it doesn't rebuild itself.
@@ -3567,6 +3596,83 @@ mod tests {
             args.iter()
                 .all(|a| matches!(a, Term::Lam(_, _, b, _) if matches!(**b, Term::Var(0))))
         );
+    }
+
+    /// `f x (f x (… (f x x)))`, `n` applications deep through their last
+    /// argument, for the variables `f` and `x`: the shape of `1000 * c` read
+    /// back unfolded, `c + (c + …)`.
+    fn right_chain(f: usize, x: usize, n: usize) -> Term {
+        (0..n).fold(Term::Var(x), |t, _| {
+            Term::app(Term::app(Term::Var(f), Term::Var(x)), t)
+        })
+    }
+
+    /// Applications nested through their last argument are rebuilt in a
+    /// loop too: 100,000 deep, where a level of the Rust stack each ran out
+    /// of the guard (SW-6765: AoC 2026 day 9's goal had a sum 1,000 deep).
+    #[test]
+    fn replace_rebuilds_a_chain_through_last_arguments_in_a_loop() {
+        let kernel = stitchwort_core::Kernel::default();
+        let _operation = kernel
+            .machine
+            .budget
+            .start(stitchwort_core::budget::Limits::default());
+        let g = &kernel.ev();
+        let n = 100_000;
+        // `f` is level 0 and `x` level 1; they swap.
+        let swapped = |level: usize| Ok(Term::Var(level));
+        let replaced = replace(g, &right_chain(1, 0, n), 2, &swapped).unwrap();
+        let mut t = &replaced;
+        for _ in 0..n {
+            let Term::App(fx, rest, _) = t else {
+                panic!("an application")
+            };
+            let Term::App(f, x, _) = &**fx else {
+                panic!("an application")
+            };
+            assert!(matches!((&**f, &**x), (Term::Var(0), Term::Var(1))));
+            t = rest;
+        }
+        assert!(matches!(t, Term::Var(1)));
+    }
+
+    /// Along a chain through last arguments, the hook is offered each
+    /// application in the order a recursive walk would offer them, and what
+    /// it gives replaces that part whole.
+    #[test]
+    fn replace_offers_a_chain_through_last_arguments_to_the_hook_in_order() {
+        let kernel = stitchwort_core::Kernel::default();
+        let _operation = kernel
+            .machine
+            .budget
+            .start(stitchwort_core::budget::Limits::default());
+        let g = &kernel.ev();
+        let offered = std::cell::RefCell::new(Vec::new());
+        let depth = |mut t: &Term| {
+            let mut d = 0;
+            while let Term::App(_, a, _) = t {
+                d += 1;
+                t = a;
+            }
+            d
+        };
+        // Each application `f x r` is offered, then `f x`, `f` and `x`
+        // (depth 0), then `r`.
+        let hook = |t: &Term, _: usize| {
+            offered.borrow_mut().push(depth(t));
+            (depth(t) == 2).then_some(Term::Nat(Rc::new(7u32.into())))
+        };
+        let to_prop = |_| Ok(Term::Sort(Sort::Prop));
+        let replaced = replace_with(g, &right_chain(1, 0, 4), 2, &to_prop, &hook).unwrap();
+        assert_eq!(*offered.borrow(), [4, 1, 0, 0, 3, 1, 0, 0, 2]);
+        let mut inner = &replaced;
+        for _ in 0..2 {
+            let Term::App(_, a, _) = inner else {
+                panic!("{replaced:?}")
+            };
+            inner = a;
+        }
+        assert!(matches!(inner, Term::Nat(_)), "{replaced:?}");
     }
 
     /// Along a spine, the hook is offered each application, outermost
