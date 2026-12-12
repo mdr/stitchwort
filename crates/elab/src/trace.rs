@@ -232,6 +232,15 @@ fn outside(level: usize, value: &Value) -> bool {
 }
 
 fn show(g: &Ev, level: usize, v: &Value) -> String {
+    // An unsolved unknown shows as itself, `?7`, not as the type the
+    // elaborator would search an instance of: a dictionary printed as its
+    // type reads as a pair of equal sides and hides that the comparison
+    // was about a metavariable (SW-6338).
+    if let Value::Neutral(Head::Meta(m), _) = v
+        && g.meta_solution(*m).is_none()
+    {
+        return format!("?{m}");
+    }
     if outside(level, v) {
         return "…".into();
     }
@@ -297,4 +306,33 @@ pub(crate) fn row_values(g: &Ev, level: usize, what: &str, a: &Value, b: &Value)
 /// [`row`] for a decision about one value.
 pub(crate) fn row_value(g: &Ev, level: usize, what: &str, v: &Value) {
     row(&format!("{what}: {}", show(g, level, v)));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Elaborator;
+    use crate::check::Ctx;
+    use stitchwort_core::{Sort, Term};
+    use stitchwort_syntax::{SourceMap, Span};
+
+    fn span() -> Span {
+        let mut sources = SourceMap::new();
+        Span::point(sources.add("test", ""), 0)
+    }
+
+    /// An unsolved unknown of interface type prints as the unknown it is,
+    /// not as the type instance search would look for (SW-6338).
+    #[test]
+    fn an_unsolved_dictionary_prints_as_an_unknown() {
+        let e = Elaborator::new();
+        let cx = Ctx::from_parts(&e, Vec::new(), Vec::new(), Vec::new(), span());
+        let meta = cx.fresh_meta();
+        let Term::Meta(m) = *meta.spine().0 else {
+            panic!("an unknown")
+        };
+        cx.metas().set_meta_instance(m, Value::Sort(Sort::Type(0)));
+        let value = cx.eval(&meta).expect("evaluates");
+        assert_eq!(show(&e.ev(), 0, &value), format!("?{m}"));
+    }
 }

@@ -341,6 +341,14 @@ HASH_DUMP=/tmp/rogue.txt HASH_DUMP_PROJECT=games/rogue cargo test --release -p s
 - It runs on a thread with the command line's 64 MB stack, so a project loads as `stitchwort check` loads it (on the harness's default stack AoC ran out with `E-RESOURCE`, SW-906).
 - The accepted examples' and extract examples' hashes are the `hashes` area's snapshots: `STITCHWORT_TIER=all` with `cargo insta test` shows every one that changed. The quick tier asserts a fixed quarter of them and leaves the rest untouched; the broad and all tiers assert every one, so a new example's snapshot is missing, and noticed, there.
 
+### Debugging environment variables
+
+These make the compiler print what it decided, to standard error, without a temporary `eprintln!` and a rebuild. Each is off unless it is set, and most are read once, so an unset one costs a load. (The kernel's refusals, the cache's decisions, and resource and derivation failures are `STITCHWORT_KERNEL_DEBUG`, `STITCHWORT_CACHE_DEBUG`, `STITCHWORT_TRACE_RESOURCE` and `STITCHWORT_TRACE_DERIVE`, in their own sections below.) The sections below have the details.
+
+- **`STITCHWORT_TRACE_UNIFY`** prints every comparison the unifier makes; **`STITCHWORT_TRACE_ROWS`**, every effect-row decision ("Debugging inference"). The trace is not free: printing a side reads it back, which spends the declaration's steps and counts a read-back (a one-line `double` went from 64 to 70 steps), and its output is very large (73,000 lines for `check --std --no-cache Nat/Arith.sw`). A test's or a command's output can be held until it ends (nextest captures it; a passing test's needs `--success-output` or `--no-capture`), so trace a cut-down probe: one declaration, in a scratch file, chosen with the filter, never a whole file or the library it loads. A dictionary that is still unknown prints as the unknown it is, `?7`, not as the type that instance search would look for (SW-6338).
+- **`STITCHWORT_BIG_READBACK`** takes a node count, not a switch. `STITCHWORT_BIG_READBACK=50000` prints each read-back over 50,000 nodes, with the declaration, the innermost source positions and a backtrace. A bare `=1` means "over one node", so it backtraces nearly every read-back (7,678 for a three-line file): use it to find whether any read-back is big, not to read the output. A value that isn't a number is off.
+- **Not an environment variable: `check --only` takes the qualified theorem name.** In a project whose file says `namespace Demo`, `check --only twiceZero` fails with "there's no theorem `twiceZero` … did you mean `Demo.twiceZero`?"; give `--only Demo.twiceZero`. `--only` names theorems of a project's namespaces, never of a file, and not with `--std`.
+
 ### Check-cache switches
 
 Two environment variables, read by `check` (and `test`, `run` and the editor, which use the same cache), show what the check cache did. Both are read as switches (`stitchwort_core::env_flag`): unset, empty, `0` and `false` are off; any other value is on (SW-4838).
@@ -375,20 +383,20 @@ A derived declaration (`T.ext`, the enum index family, `Finite`, `Ord`, `==`, `S
 
 Two switches print what inference decided, to stderr, so a lane needn't add an `eprintln!` and rebuild (SW-5462). Both are read once (`crates/elab/src/trace.rs`); with them unset, a hook is a load of a cached flag and nothing is formatted.
 
-- `STITCHWORT_TRACE_UNIFY=1` prints each comparison the unifier makes (`a ≟ b`, the two sides printed as `pretty::value` does, with the variables in scope named `x0`, `x1`, … by level), how it was resolved (`=> equal`, `=> equal if their parts are`, `=> different`, a pair put aside), and each unknown it solves (`solved ?7 := …`, printed under the pair that solved it). A pair's parts are indented one level below it, and a comparison nested inside another (a call's arguments tried on their own) too, so the tree of comparisons reads as a tree.
+- `STITCHWORT_TRACE_UNIFY=1` prints each comparison the unifier makes (`a ≟ b`, each side printed as a value is in messages, with the variables in scope named `x0`, `x1`, … by level; an unsolved unknown is `?7`), how it was resolved (`=> equal`, `=> equal if their parts are`, `=> different`, a pair put aside), and each unknown it solves (`solved ?7 := …`, printed under the pair that solved it). A pair's parts are indented one level below it, and a comparison nested inside another (a call's arguments tried on their own) too, so the tree of comparisons reads as a tree.
 - `STITCHWORT_TRACE_ROWS=1` prints the effect-row decisions, as `[rows] …` lines: an argument held back (`postponed`, or `open_rows` for a pure function passed where the row is unknown), what `pure_fits_unknown_row` answered, a held pure argument checked once the other arguments have had their say, a row settled empty or from an argument's abilities, and a row comparison postponed.
 - **The filter.** A value other than `1`, `true`, `yes` or `all` is a name: `STITCHWORT_TRACE_UNIFY=twice` traces only while a declaration whose full name contains `twice` is checked, and the same for rows. A whole file, and with it the standard library loaded on the way, traces far too much, so name the declaration (a project's; the library's own declarations aren't labelled for the filter). `0`, `false` and the empty string are off.
 
 ```
 $ STITCHWORT_TRACE_UNIFY=useIt stitchwort check --no-cache Probe.Main
-[unify] _ ≟ Nat
+[unify] ?0 ≟ Nat
 [unify]    solved ?0 := Nat
 [unify] => equal
 [unify] Nat ≟ Nat
 [unify] => equal
 ```
 
-Use `--no-cache` (a cached namespace isn't elaborated, so nothing prints). Printing reads each side back, so a traced run is slower and spends some of the declaration's budget. Test: `kernel_dump::traces_unification_and_rows_only_when_asked`.
+Use `--no-cache` (a cached namespace isn't elaborated, so nothing prints). Printing reads each side back, so a traced run is slower, spends some of the declaration's steps, and prints a lot: trace one declaration on a cut-down probe ("Debugging environment variables"). An unknown the trace meets prints as `?7`, including one that is a dictionary, not as the type instance search would look for (SW-6338). Test: `kernel_dump::traces_unification_and_rows_only_when_asked`; the dictionary is `trace::tests::an_unsolved_dictionary_prints_as_an_unknown`.
 
 ### The formatter twin harness
 
