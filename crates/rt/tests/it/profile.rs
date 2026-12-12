@@ -189,3 +189,59 @@ def main(): {IO} () :=
         "{rows:#?}"
     );
 }
+
+/// A row says who called it, and how often (SW-6652): `leaf` is entered
+/// three times from `viaA` and once from `viaB`; `leaf`'s own recursion
+/// is a loop, which is nobody's call of it.
+#[test]
+fn a_row_names_its_callers() {
+    let source = r#"import Std (IO, Nat, Text)
+
+def leaf (n: Nat): Nat :=
+  match n with
+    | 0 => 0
+    | Succ m => leaf m
+
+-- Recursive, so not inlined into `main`.
+def viaA (k: Nat) (n: Nat): Nat :=
+  match k with
+    | 0 => leaf n + 1
+    | Succ j => viaA j n
+
+def viaB (k: Nat) (n: Nat): Nat :=
+  match k with
+    | 0 => leaf n + 2
+    | Succ j => viaB j n
+
+def main(): {IO} () := IO.print (viaA 1 1 + viaA 2 2 + viaA 0 3 + viaB 1 4).toText
+"#
+    .to_string();
+    let (callers, text) = with_stack(STACK, move || {
+        let mut session = Session::for_stack(STACK);
+        session.load("test.sw", &source).expect("checks");
+        let main = session.main().expect("`main` has the right type");
+        let (result, profile) = session.run_main_fast_profiling_on(
+            &main,
+            Sampling::EachEntry,
+            &mut "".as_bytes(),
+            &mut Vec::new(),
+            &mut NoTerminal,
+            |_| {},
+        );
+        result.expect("runs");
+        let profile = profile.expect("lowered");
+        let callers = profile.callers("Main.leaf");
+        (callers, profile.report(0))
+    });
+    assert_eq!(
+        callers,
+        (
+            vec![("Main.viaA".to_string(), 3), ("Main.viaB".to_string(), 1)],
+            0
+        )
+    );
+    assert!(
+        text.contains("called from: Main.viaA 75%, Main.viaB 25%\n"),
+        "{text}"
+    );
+}

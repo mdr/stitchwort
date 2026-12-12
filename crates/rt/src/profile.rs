@@ -17,6 +17,12 @@
 //!   have run in it since its frame was pushed (up to [`CHAIN`]), and a
 //!   sample counts them all as on the stack.
 //!
+//! - **Callers.** Each frame entry also counts the edge from the row that
+//!   called it (the row current in the frame below; for a tail call, the
+//!   one it replaces), so a report can say who called a hot definition.
+//!   A row remembers [`CALLERS`] distinct callers; calls from any further
+//!   ones are counted together as "others".
+//!
 //! The counters are relaxed atomics in a [`Profile`] shared with the
 //! caller, written only by the machine's thread, so a signal handler on
 //! another thread can report the profile of an interrupted run.
@@ -67,6 +73,14 @@ const TEXT_NATIVES: [TextNative; 23] = [
 /// calls; past this the middle of a tail-call chain is lost.
 const CHAIN: usize = 8;
 
+/// The distinct callers each row remembers.
+const CALLERS: usize = 6;
+
+/// How many rows of a report say who called them, and how many callers
+/// each names.
+const CALLER_ROWS: usize = 5;
+const CALLERS_SHOWN: usize = 3;
+
 /// When the profiler samples.
 #[derive(Clone, Copy, Debug)]
 pub enum Sampling {
@@ -86,6 +100,12 @@ pub struct Profile {
     /// Nanoseconds, or samples with [`Sampling::EachEntry`].
     self_time: Vec<AtomicU64>,
     total_time: Vec<AtomicU64>,
+    /// Per row, [`CALLERS`] slots: a caller's row plus one (0 for a free
+    /// slot) and the calls from it.
+    caller_row: Vec<AtomicU64>,
+    caller_calls: Vec<AtomicU64>,
+    /// Per row, the calls from callers that didn't fit in its slots.
+    other_calls: Vec<AtomicU64>,
     samples: AtomicU64,
     sampling: Sampling,
     /// The run's array copies, set once the run ends.
@@ -112,6 +132,28 @@ pub struct Row {
 }
 
 impl Profile {
+    /// Counts a call of `row` from `caller`.
+    #[inline]
+    fn call_from(&self, row: u32, caller: u32) {
+        let base = row as usize * CALLERS;
+        let want = u64::from(caller) + 1;
+        for slot in base..base + CALLERS {
+            let held = self.caller_row[slot].load(Relaxed);
+            if held == want {
+                let n = &self.caller_calls[slot];
+                n.store(n.load(Relaxed) + 1, Relaxed);
+                return;
+            }
+            if held == 0 {
+                self.caller_row[slot].store(want, Relaxed);
+                self.caller_calls[slot].store(1, Relaxed);
+                return;
+            }
+        }
+        let other = &self.other_calls[row as usize];
+        other.store(other.load(Relaxed) + 1, Relaxed);
+    }
+
     /// The rows with anything counted, most self time first (then most
     /// calls, then by name).
     pub fn rows(&self) -> Vec<Row> {
@@ -126,6 +168,29 @@ impl Profile {
             .collect();
         rows.sort_by(|a, b| (b.self_time, b.calls, &a.name).cmp(&(a.self_time, a.calls, &b.name)));
         rows
+    }
+
+    /// The callers of row `name`, most calls first, and the calls from
+    /// callers the profile no longer tells apart.
+    pub fn callers(&self, name: &str) -> (Vec<(String, u64)>, u64) {
+        match self.names.iter().position(|n| &**n == name) {
+            Some(row) => self.callers_of(row),
+            None => (Vec::new(), 0),
+        }
+    }
+
+    fn callers_of(&self, row: usize) -> (Vec<(String, u64)>, u64) {
+        let mut out: Vec<(String, u64)> = (row * CALLERS..(row + 1) * CALLERS)
+            .filter_map(|slot| {
+                let caller = self.caller_row[slot].load(Relaxed);
+                (caller > 0).then(|| {
+                    let name = self.names[caller as usize - 1].to_string();
+                    (name, self.caller_calls[slot].load(Relaxed))
+                })
+            })
+            .collect();
+        out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        (out, self.other_calls[row].load(Relaxed))
     }
 
     /// Records the run's array copies, for [`Profile::report`].
@@ -165,7 +230,7 @@ impl Profile {
             "  self %    self {unit}   total %   total {unit}          calls  definition"
         );
         let shown = if top == 0 { rows.len() } else { top };
-        for row in rows.iter().take(shown) {
+        for (at, row) in rows.iter().take(shown).enumerate() {
             let (own, total) = if timed {
                 (seconds(row.self_time), seconds(row.total_time))
             } else {
@@ -181,6 +246,9 @@ impl Profile {
                 grouped(row.calls),
                 row.name
             );
+            if at < CALLER_ROWS {
+                out.push_str(&self.caller_line(&row.name));
+            }
         }
         if rows.len() > shown {
             let _ = writeln!(
@@ -194,6 +262,29 @@ impl Profile {
             out.push_str(&copy_lines(summary));
         }
         out
+    }
+}
+
+impl Profile {
+    /// `called from: A 60%, B 40%` under a row: the callers with the most
+    /// calls, as shares of the row's calls that came from another row
+    /// (not a loop's own steps); empty for a row nobody called.
+    fn caller_line(&self, name: &str) -> String {
+        let (callers, other) = self.callers(name);
+        let calls = callers.iter().map(|c| c.1).sum::<u64>() + other;
+        if calls == 0 {
+            return String::new();
+        }
+        let named: u64 = callers.iter().take(CALLERS_SHOWN).map(|c| c.1).sum();
+        let mut parts: Vec<String> = callers
+            .iter()
+            .take(CALLERS_SHOWN)
+            .map(|(caller, n)| format!("{caller} {}", share(*n, calls)))
+            .collect();
+        if calls > named {
+            parts.push(format!("others {}", share(calls - named, calls)));
+        }
+        format!("{:>57}called from: {}\n", "", parts.join(", "))
     }
 }
 
@@ -230,6 +321,16 @@ fn percent(part: u64, all: u64) -> f64 {
         0.0
     } else {
         part as f64 * 100.0 / all as f64
+    }
+}
+
+/// `part` of `all` as a whole percent, `<1%` for less.
+fn share(part: u64, all: u64) -> String {
+    let p = percent(part, all);
+    if p < 1.0 {
+        "<1%".to_string()
+    } else {
+        format!("{p:.0}%")
     }
 }
 
@@ -288,6 +389,9 @@ impl Profiler {
             calls: counters(),
             self_time: counters(),
             total_time: counters(),
+            caller_row: (0..n * CALLERS).map(|_| AtomicU64::new(0)).collect(),
+            caller_calls: (0..n * CALLERS).map(|_| AtomicU64::new(0)).collect(),
+            other_calls: counters(),
             samples: AtomicU64::new(0),
             sampling,
             copies: std::sync::Mutex::new(None),
@@ -324,6 +428,16 @@ impl Profiler {
         calls.store(calls.load(Relaxed) + 1, Relaxed);
         if self.chains.len() <= depth {
             self.chains.resize_with(depth + 1, SmallVec::new);
+        }
+        // The caller: the row current in the frame below, or, for a tail
+        // call, in the frame it replaces (a loop is not its own caller).
+        let caller = if !tail {
+            depth.checked_sub(1).and_then(|d| self.chains[d].last())
+        } else {
+            self.chains[depth].last().filter(|r| **r != row)
+        };
+        if let Some(&caller) = caller {
+            self.shared.call_from(row, caller);
         }
         let chain = &mut self.chains[depth];
         if !tail {
