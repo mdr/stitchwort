@@ -1442,6 +1442,17 @@ fn placeholder_call(
                 return Ok(var);
             }
             let g = cx.g();
+            // A `let`'s value as elaborated, so that `unify::zonk_let` folds
+            // it back to the variable. Its value read back from `cx.env`
+            // can be its calls unfolded, which nothing folds back: the
+            // `let`'s work is then done again at each use, and a read of
+            // an array in it comes after a change and copies (SW-6657).
+            if let Some(Some(def)) = cx.lets.get(level)
+                && !lambda(&def.value)
+            {
+                let variable = |l: usize| go(cx, l, depth, applied, annotated);
+                return crate::lift::replace_with(&g, &def.value, level, &variable, &|_, _| None);
+            }
             let value = cx.quote_folded(&cx.env[level])?;
             if !lambda(&value) {
                 return crate::lift::replace_with(&g, &value, depth, applied, &|_, _| None);

@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Empty 3bb175709fe39fb888f37cab2d425d42e23f140017504dfe57e8ec658fa243dd
 data Main.State 85de017bfba669387e7abba0d3cf8705427dca441fe960de4dbe25ac908798f9
@@ -79,8 +79,8 @@ Main.test "abort inside simulate keeps earlier prints" 502b1a7620f359e4cc94b593a
 Main.test "abort inside simulate, the other row order" 502b1a7620f359e4cc94b593a8e82261789a00069f67ebc22e8651648b3a247a
 Main.test "abort outside simulate discards the run" 20ddc97a31a1c86535520a53c810f562c215d0320ea3ef67ded93a896f0329cb
 Main.test "abort outside simulate, the other row order" 20ddc97a31a1c86535520a53c810f562c215d0320ea3ef67ded93a896f0329cb
-Main.test "a pure program prints nothing" a9f0aaa3c5263d140cbe7259202f50dea1422d8810cfb5b14dcaacb5a2f752be
-Main.test "a program with only State" 753b4a30f01e7c7b24fd104dff4e699fb3322d559a3a9bc629ddb4a8522a4046
+Main.test "a pure program prints nothing" 0cf01632b10b950e3a1d9ed394017cc3b343f97d2ade3399ba8128eef581f79e
+Main.test "a program with only State" 4c16c2630c50276b4b9a719e3541bd9d8160f763939788a18e6a4eafb947cae1
 Main.printMany 986eb226aa5ee6db7f83778fb49b102e917c7bc9150290b96fe77fb3cb0d10f2
 Main.test "5,000 prints" 2fd51532514a86ca11ca1e66603f3626ee830b1f904e07e2fa6c4a01d4a99486
 Main.greetOutput cd1772b8ee8240ad3bd59a80c007f6dcf9b16aed705966982bcae507ac147efd
