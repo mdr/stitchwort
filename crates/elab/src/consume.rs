@@ -1966,13 +1966,21 @@ impl An<'_> {
                 if !record(&self.e.kernel, *d) {
                     return Err((Reason::NotOwned, None));
                 }
-                if let Some(o) = lf.occs.iter().find(|o| o.key == *scrutinee) {
-                    return Err((Reason::LiveRecord, o.span));
-                }
                 let at = env
                     .iter()
                     .position(|s| s.key == *scrutinee)
                     .ok_or((Reason::NotOwned, None))?;
+                // Another field read from the record, in the same closure,
+                // holds nothing of this one (as in `last_use`: the runtime
+                // takes each field out of an unshared record on its own);
+                // the same field, the whole record, or a capture still
+                // holds it.
+                if let Some(o) = lf.occs.iter().find(|o| {
+                    o.key == *scrutinee
+                        && !(matches!(o.kind, Kind::Field(k) if k != *j) && o.lam <= env[at].lam)
+                }) {
+                    return Err((Reason::LiveRecord, o.span));
+                }
                 let roots = self.owned(at, cut, env, lf)?;
                 roots
                     .into_iter()

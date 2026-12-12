@@ -708,7 +708,8 @@ field, closure or data structure still reach the same array?
   `game`). At the record's last use the field is taken out of it, and nothing is copied
   (SW-6585): `{ game | seen = game.seen.set i game.turn }` is in place when the record
   is already unshared. Reading another field after the change holds nothing, in either
-  order: `{ cells = game.cells.set i 1, turn = game.turn }` is in place (SW-6658). Only the
+  order: `{ cells = game.cells.set i 1, turn = game.turn }` is in place (SW-6658), and so is
+  a change of `cells` matched out of `game` with `game.turn` read after it (SW-6664). Only the
   same field read again, or the whole record, keeps the array held.
 - *A closure that captures the array* and is still alive, or is called later.
   `xs.foldLeft start (acc x => acc.set i (array.size))` captures `array`; if `array` is the
