@@ -760,8 +760,11 @@ struct Gen {
     name: String,
     /// The helpers lifted from `f.%step`, which may pass `%rec` on.
     helpers: Vec<DefId>,
-    /// Each helper's lemma, once declared.
-    respects: HashMap<DefId, DefId>,
+    /// Each helper's lemma, once declared, by the helper and the parameter
+    /// `%rec` is passed as: a local definition taking functions may be
+    /// passed the definition itself at different parameters in different
+    /// calls (`both f other`, `both other f`), each needing its own lemma.
+    respects: HashMap<(DefId, usize), DefId>,
     /// The congruence lemmas looked up, by the function they're for.
     congs: HashMap<DefId, Lookup>,
     /// The definitions generated, in order, for the module's records.
@@ -1896,9 +1899,10 @@ fn single_unfold_parts(plan: &Plan, g: &Ev, go: DefId, irrel: DefId) -> Result<(
 impl Elaborator {
     /// The lemma that definition `d` (`f.%step`, or a helper lifted from it)
     /// gives equal results for two values of its parameter `c` (`%rec`) that
-    /// agree on every argument: declared and admitted once.
+    /// agree on every argument: declared and admitted once for each `d`
+    /// and `c`.
     fn respects(&mut self, st: &mut Gen, d: DefId, c: usize) -> Result<DefId> {
-        if let Some(id) = st.respects.get(&d) {
+        if let Some(id) = st.respects.get(&(d, c)) {
             if let Some(low) = st.open.get(id) {
                 st.low = st.low.min(*low);
             }
@@ -1991,7 +1995,15 @@ impl Elaborator {
             &binders,
             Term::Eq(None, Rc::new(call(c)), Rc::new(call(c + 1))),
         );
-        let name: Name = format!("{}.%respects", def.name()).into();
+        // The first lemma of a helper is `%respects`, so the usual case of
+        // one per helper keeps its name; a further one is named by its
+        // parameter.
+        let name: Name = if st.respects.keys().any(|(k, _)| *k == d) {
+            format!("{}.%respects{c}", def.name())
+        } else {
+            format!("{}.%respects", def.name())
+        }
+        .into();
         let span = def.span();
         let id = kernel::declare_def(
             &mut self.kernel,
@@ -2003,7 +2015,7 @@ impl Elaborator {
             false,
             span,
         )?;
-        st.respects.insert(d, id);
+        st.respects.insert((d, c), id);
         st.made.push(id);
         let index = st.building.len();
         st.building.push(id);
