@@ -1,5 +1,5 @@
 {
-  "next": 6737,
+  "next": 6738,
   "tickets": [
     {
       "id": 47,
@@ -55200,7 +55200,7 @@
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 19:02, Opus, est. 25 min (cases stage 1).",
+      "body": "Started 12 Dec 19:02, Opus, est. 25 min (cases stage 1).\n\nLane (12 Dec, ~30 min, est. 25): gap A's three probes pass with bare cases, no existing hash moved. Not done: staleness by a mark (kept name-based visible()); opening test-fact readings and using x = C parts for replacement, both of which move hashes (12 prelude decls; cases-implication-on-part). Orchestrator's call: do those in stage 2 (SW-6708), which moves hashes on purpose; migration cost doesn't count (D2303), and §4.1 already specifies them.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -55392,7 +55392,7 @@
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Overlaps SW-6696 (cases splitting a closed conjunction hypothesis): one Opus lane for both.",
+      "body": "Overlaps SW-6696 (cases splitting a closed conjunction hypothesis): one Opus lane for both.\n\nStage 2 also takes from stage 1 (SW-6696): open test-fact readings ((a || b) = True as ∨) and x = C parts for replacement (§4.1), accepting the hash moves they make (12 prelude decls incl. Bool.orAndLeft, Float.ieeeLeTotal; cases-implication-on-part keeps closing); staleness by a mark rather than name.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -55768,7 +55768,10 @@
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": [
-        "f904bb207"
+        "f904bb207",
+        "9f9db3d17",
+        "d0ffb1176",
+        "9eaadab13"
       ]
     },
     {
@@ -55826,6 +55829,21 @@
         "kind:perf"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6737,
+      "title": "cases message: 'a is replaced by True: an equation cases took apart says they are equal' is wrong when the fact came from a test-fact reading (reject/cases-open-case); for stage 7 (SW-6696 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:diagnostic"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
