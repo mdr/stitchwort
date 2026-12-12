@@ -1,5 +1,5 @@
 {
-  "next": 6767,
+  "next": 6768,
   "tickets": [
     {
       "id": 47,
@@ -56317,6 +56317,22 @@
       ],
       "epic": "performance",
       "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6767,
+      "title": "[Sonnet] cases stage 9, docs (docs/proposals/cases-closing.md §5; D4068): proving guide's cases entry, guide chapter 10 and docs/syntax.md rewritten around the steps and the never-list; pilot: convert one tools/fmt file's cases-able proofs by hand (not AoC files), lines before/after",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6767",
+      "labels": [
+        "kind:docs",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
+      "body": "Started 12 Dec 23:12, Sonnet, est. 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
