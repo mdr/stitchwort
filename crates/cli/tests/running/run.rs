@@ -1122,6 +1122,50 @@ fn machine_profile_counts_calls() {
     );
 }
 
+/// `run --machine --profile` ends with the run's array copies and the
+/// definitions that made them (SW-6631): `Copying.sharing` sets a changed
+/// array while keeping the old one, 40 copies of 500 elements; a run that
+/// copies nothing says "none".
+#[test]
+fn machine_profile_counts_array_copies() {
+    let copying = "namespace Copying\n\nimport Std (Array)\n\n\
+        def sharing: (n: Nat) → (array: Array Nat) → Nat → Nat\n  \
+        | Zero, array, acc => acc\n  \
+        | Succ k, array, acc =>\n    \
+        let changed := array.set k 1\n    \
+        sharing k array (acc + changed.getOr k 0)\n\n\
+        def main(): {IO} () := IO.print \"${sharing 40 (Array.replicate (count := 500) 0) 0}\"\n";
+    let path = source_file("profile-copies.sw", copying);
+    let output = common::cli_plain("run")
+        .args(["--cache-dir", CACHE, "--machine", "--profile"])
+        .arg(&path)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let err = stderr(&output);
+    assert!(output.status.success(), "{err}");
+    assert!(
+        err.contains("array copies: 40 (20,000 elements in all, the largest 500)\n"),
+        "{err}"
+    );
+    assert!(
+        err.contains("  `Copying.sharing`: 40 copies, 20,000 elements\n"),
+        "{err}"
+    );
+    let path = source_file("profile-machine.sw", &SPIN.replace("30000000", "10"));
+    let output = common::cli_plain("run")
+        .args(["--cache-dir", CACHE, "--machine", "--profile"])
+        .arg(&path)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    assert!(
+        stderr(&output).ends_with("array copies: none\n"),
+        "{}",
+        stderr(&output)
+    );
+}
+
 /// SW-6607: a local definition that uses a `let` of its owner's body runs
 /// with the value the owner computed. Each of the example's four
 /// definitions run builds its 200-element table once, so `List.map` is

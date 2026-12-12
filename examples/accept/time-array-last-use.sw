@@ -45,3 +45,19 @@ def Sized.mark (table: Sized) (i: Nat): Sized := match table with
   | { cells, length, sized } => { cells = cells.set i 1, length, sized = rewrite Array.sizeSet cells i 1 then sized }
 
 theorem markInPlace ∀ (table: Sized) (i: Nat): Sized.mark.time table i = 2 := byComputing
+
+-- An `if` in a callback: its arms are the accumulator's last use, so the
+-- `set` in the one arm is in place (the key of its verdict is the call's
+-- span, inside the arm). It was `size + 1` more, 124 here.
+def fillEven (xs: List Nat) (array: Array Nat): Array Nat :=
+  xs.foldLeft array (acc k => if k % 2 == 0 then acc.set k 1 else acc)
+
+theorem fillEvenInPlace: fillEven.time [1, 2, 3] hundred = 24 := byComputing
+
+-- A field read at the record's last use, in each arm of an `if`: in place.
+type Board = { turn: Nat, cells: Array Nat }
+
+def Board.mark (board: Board) (i: Nat): Array Nat := if i == 0 then board.cells.set 0 7 else board.cells.set 1 8
+
+theorem markInPlaceIf ∀ (board: Board): Board.mark.time board 0 = 4 ∧ Board.mark.time board 1 = 4 :=
+  Both byComputing byComputing
