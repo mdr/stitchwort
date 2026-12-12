@@ -55939,32 +55939,37 @@
     {
       "id": 6743,
       "title": "[DeepSeek] rewrite … start at leaving …: 'at' read as the keyword gives a confusing 'needs a local name after at'; when the word after at isn't a name in scope, say so / suggest renaming (AoC session, 2026 day 9)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6743",
       "labels": [
         "kind:diagnostic"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 22:16, DeepSeek, SW-6743+6744 as one run, est. 25 min.",
+      "body": "Started 12 Dec 22:16, DeepSeek, SW-6743+6744 as one run, est. 25 min.\n\nMerged 12 Dec, verified (reject examples, codes). Model result: DeepSeek, needed fixes (note quoted an invented rule name), ~30 min (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "2f9614d8d",
+        "441954a4b"
+      ]
     },
     {
       "id": 6744,
       "title": "[DeepSeek] Proving guide: q ∈ [x] unfolds to x = q, not q = x; one line where membership in a one-element list is discussed (AoC session, 2026 day 9)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6743",
       "labels": [
         "kind:docs"
       ],
       "epic": "docs-tutorials",
-      "body": "Started 12 Dec 22:16, DeepSeek, SW-6743+6744 as one run, est. 25 min.",
+      "body": "Started 12 Dec 22:16, DeepSeek, SW-6743+6744 as one run, est. 25 min.\n\nMerged 12 Dec. Checked by a probe: q ∈ [x] gives x = q. Model result: DeepSeek, worked.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "0a8d8c9c3"
+      ]
     },
     {
       "id": 6745,
