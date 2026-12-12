@@ -55086,17 +55086,19 @@
     {
       "id": 6690,
       "title": "[DeepSeek] Std: Option.flatMapCong beside Option.flatMap (shape of List.flatMapCong / Option.mapCong) so decreasing definitions can recurse inside let x <- on an Option (AoC session request, blocks 2026 day 9)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6690",
       "labels": [
         "kind:feature"
       ],
       "epic": "std-library",
-      "body": "Started 12 Dec 16:54, DeepSeek, est. 15 min.",
+      "body": "Started 12 Dec 16:54, DeepSeek, est. 15 min.\n\nMerged 12 Dec, verified (congruence-lemma validation, prelude+examples hashes, example 7/7, Option.sw 17/17). Model result: DeepSeek, worked, ~12 min (est. 15).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "83771dfb0"
+      ]
     },
     {
       "id": 6691,
