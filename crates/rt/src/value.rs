@@ -336,12 +336,30 @@ pub(crate) fn take_from(values: &mut [Value], out: &mut Vec<Value>) {
 /// Frees what `pending` holds without recursing: each value's children are
 /// moved out before it's dropped.
 fn free(mut pending: Vec<Value>) {
+    let (mut items, mut peak) = (0u64, pending.len());
     while let Some(mut v) = pending.pop() {
+        items += 1;
         take_children(&mut v, &mut pending);
+        peak = peak.max(pending.len());
     }
+    crate::call_counts::hit_walk(items, peak);
 }
 
 impl Fun {
+    /// What a free of this counts as, for the call counts.
+    #[inline(always)]
+    fn free_kind(&self) -> crate::call_counts::Free {
+        use crate::call_counts::Free;
+        match self {
+            Fun::Closure { .. } => Free::Closure,
+            Fun::Pap { .. } => Free::Pap,
+            Fun::Resume(..) => Free::Resume,
+            Fun::StateK(_) => Free::StateK,
+            Fun::Jumped(..) => Free::Jumped,
+            _ => Free::OtherFun,
+        }
+    }
+
     fn take_children(&mut self, out: &mut Vec<Value>) {
         match self {
             Fun::Global(_) | Fun::DoneK | Fun::JumpK => {}
@@ -406,7 +424,9 @@ impl Drop for Fields {
         }
         if let Some(slice) = Rc::get_mut(&mut self.0) {
             // A cell of scalars (most of them) has nothing to free.
-            if slice.iter().any(Value::is_deep) {
+            let deep = slice.iter().any(Value::is_deep);
+            crate::call_counts::hit_free(crate::call_counts::Free::cell(slice.len()), deep);
+            if deep {
                 let mut pending = Vec::new();
                 take_from(slice, &mut pending);
                 free(pending);
@@ -433,6 +453,7 @@ impl Drop for Fun {
         crate::value_census::fun_freed(self);
         let mut pending = Vec::new();
         self.take_children(&mut pending);
+        crate::call_counts::hit_free(self.free_kind(), !pending.is_empty());
         free(pending);
     }
 }
@@ -442,6 +463,7 @@ impl Drop for Delay {
         crate::value_census::delay_freed(self);
         let mut pending = Vec::new();
         self.take_children(&mut pending);
+        crate::call_counts::hit_free(crate::call_counts::Free::Delay, !pending.is_empty());
         free(pending);
     }
 }
