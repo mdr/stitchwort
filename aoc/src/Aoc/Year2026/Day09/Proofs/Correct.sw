@@ -4,6 +4,7 @@
 namespace Aoc.Year2026.Day09.Proofs
 import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (..)
+import Aoc.Year2026.Day09.Proofs.Parse (parseComplete, parseSketched)
 import Aoc.Common (Direction, Grid, Position)
 import Std (Fail, Map, Nat, Option, Relation, Result, Text)
 
@@ -39,20 +40,6 @@ theorem joiningMeans ∀ (from to: Direction) (shape: Shape)
     | _, _, _ => { forward = held => cases, backward = (onFrom, onTo) => cases }
 
 theorem printTimeMeans ∀ (shapes: Map Position Shape): totalPrintTime shapes = printTime shapes := byComputing
-
--- Parsing
-
---| The grid `parseBoard` reads is the sketch the input draws.
-theorem parseSketched ∀ (input: Text) (grid: Grid Tile)
-    (parsed: Fail.toResult (() => parseBoard input) = Ok grid):
-    Sketches input grid :=
-  ?
-
---| Input drawing a sketch is read as that grid.
-theorem parseComplete ∀ (input: Text) (grid: Grid Tile)
-    (sketched: Sketches input grid):
-    Fail.toResult (() => parseBoard input) = Ok grid :=
-  ?
 
 -- Layer 2: part 1
 
