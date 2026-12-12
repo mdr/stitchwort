@@ -6247,18 +6247,18 @@
     {
       "id": 1952,
       "title": "[Sonnet] The --json contract: every --json run prints exactly one JSON object, ok true only when the exit status is 0 (test --json, --verify-cache's text line, search --json's early errors)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-1952",
       "labels": [
         "cli",
         "kind:improvement",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From docs/reviews/code-review-cli-lsp-web-fmt.md (lane E). D2732 [rec: yes]; settles SW-1692. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; settles SW-1692 if D2732 is yes; it is recorded as 'yes, as recommended' in the 7 Nov open-decisions review for the orchestrator's calls, but check D2732 with Matt before starting.\n\nBacklog grooming 27 Nov 2026: SW-1692 closed as a duplicate of this card: Overlaps SW-1952 (backlog; the `--json` contract, ok true only when exit status 0), as the 22 Nov audit already said. Keep SW-1952; fold the editor-padding half of 1692 in as a note.\n\nTriage (D3799, 2026-11-29): One JSON object per --json run, ok only on exit 0. Size M. Evidence: no commit; D2732 recorded yes (audit 22 Nov); SW-1692 closed as duplicate\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. still open, title accurate Evidence: no commit; SW-1692 closed into it; D2732 recorded yes",
+      "body": "From docs/reviews/code-review-cli-lsp-web-fmt.md (lane E). D2732 [rec: yes]; settles SW-1692. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; settles SW-1692 if D2732 is yes; it is recorded as 'yes, as recommended' in the 7 Nov open-decisions review for the orchestrator's calls, but check D2732 with Matt before starting.\n\nBacklog grooming 27 Nov 2026: SW-1692 closed as a duplicate of this card: Overlaps SW-1952 (backlog; the `--json` contract, ok true only when exit status 0), as the 22 Nov audit already said. Keep SW-1952; fold the editor-padding half of 1692 in as a note.\n\nTriage (D3799, 2026-11-29): One JSON object per --json run, ok only on exit 0. Size M. Evidence: no commit; D2732 recorded yes (audit 22 Nov); SW-1692 closed as duplicate\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. still open, title accurate Evidence: no commit; SW-1692 closed into it; D2732 recorded yes\n\nLane started 04:30 12 Dec on Sonnet. Expected: 35 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
