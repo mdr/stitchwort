@@ -1328,7 +1328,7 @@ fn a_sink_collects_entries_that_a_fresh_store_restores() {
 #[test]
 fn an_edit_re_elaborates_the_namespace_and_what_uses_it() {
     let dir = temp_project("merkle", ABC);
-    let cache = temp_dir("merkle-cache");
+    let cache = temp_cache("merkle-cache");
     let cold = fresh_and_cached(&dir, &cache);
     assert_eq!((cold.namespace_hits, cold.namespace_written), (0, 3));
     let warm = fresh_and_cached(&dir, &cache);
@@ -1374,7 +1374,7 @@ const TIMED: &[(&str, &str)] = &[
 #[test]
 fn a_position_in_another_namespaces_file_misses_only_when_that_file_changes() {
     let dir = temp_project("foreign", TIMED);
-    let cache = temp_dir("foreign-cache");
+    let cache = temp_cache("foreign-cache");
     let cold = fresh_and_cached(&dir, &cache);
     assert_eq!((cold.namespace_hits, cold.namespace_written), (0, 3));
     // An edit to `C`: only `C`.
@@ -1413,7 +1413,7 @@ const READING: &[(&str, &str)] = &[
 #[test]
 fn an_edited_reading_re_checks_what_reads_through_it() {
     let dir = temp_project("reading", READING);
-    let cache = temp_dir("reading-cache");
+    let cache = temp_cache("reading-cache");
     let cold = fresh_and_cached(&dir, &cache);
     assert_eq!((cold.namespace_hits, cold.namespace_written), (0, 3));
     let warm = fresh_and_cached(&dir, &cache);
@@ -1536,7 +1536,7 @@ fn a_recheck_cancelled_while_its_digest_is_computed_keeps_the_entry() {
 fn a_namespace_with_errors_is_not_written() {
     let dir = temp_project("errors", ABC);
     write_file(&dir, "src/C.sw", "namespace C\n\ndef three: Nat := True\n");
-    let cache = temp_dir("errors-cache");
+    let cache = temp_cache("errors-cache");
     let cold = fresh_and_cached(&dir, &cache);
     assert_eq!((cold.namespace_written, cold.namespace_uncacheable), (2, 0));
     let warm = fresh_and_cached(&dir, &cache);
@@ -1551,7 +1551,7 @@ fn a_namespace_with_errors_is_not_written() {
 #[test]
 fn removing_an_error_finds_its_importers_earlier_entries() {
     let dir = temp_project("errors-removed", ABC);
-    let cache = temp_dir("errors-removed-cache");
+    let cache = temp_cache("errors-removed-cache");
     let cold = fresh_and_cached(&dir, &cache);
     assert_eq!((cold.namespace_written, cold.namespace_uncacheable), (3, 0));
     // `A` gets an error in `bad`, which `B` doesn't use: `B` still checks,
@@ -1585,7 +1585,7 @@ fn a_change_to_an_included_file_is_a_miss() {
             ("input.txt", "1\n"),
         ],
     );
-    let cache = temp_dir("include-cache");
+    let cache = temp_cache("include-cache");
     fresh_and_cached(&dir, &cache);
     assert_eq!(fresh_and_cached(&dir, &cache).namespace_hits, 1);
     write_file(&dir, "input.txt", "2\n");
@@ -1599,7 +1599,7 @@ fn a_change_to_an_included_file_is_a_miss() {
 #[test]
 fn a_changed_configuration_is_a_miss() {
     let dir = temp_project("config", ABC);
-    let cache = temp_dir("config-cache");
+    let cache = temp_cache("config-cache");
     fresh_and_cached(&dir, &cache);
     write_file(&dir, "stitchwort.yaml", "# the same\nsources: [src]\n");
     let configured = fresh_and_cached(&dir, &cache);
@@ -1614,7 +1614,7 @@ fn a_changed_configuration_is_a_miss() {
 #[test]
 fn a_new_or_removed_unrelated_namespace_is_a_hit_for_the_others() {
     let dir = temp_project("unrelated", ABC);
-    let cache = temp_dir("unrelated-cache");
+    let cache = temp_cache("unrelated-cache");
     fresh_and_cached(&dir, &cache);
     write_file(&dir, "src/D.sw", "namespace D\n\ndef four: Nat := 4\n");
     let added = fresh_and_cached(&dir, &cache);
@@ -1653,7 +1653,7 @@ fn a_new_namespace_that_takes_over_a_nested_name_is_a_miss() {
             ),
         ],
     );
-    let cache = temp_dir("takeover-cache");
+    let cache = temp_cache("takeover-cache");
     fresh_and_cached(&dir, &cache);
     write_file(
         &dir,
@@ -2143,7 +2143,7 @@ fn quotient_forms_round_trip_through_the_cache() {
             form.name()
         );
     }
-    let cache = temp_dir("quotients-cache");
+    let cache = temp_cache("quotients-cache");
     let cold = fresh_and_cached(&dir, &cache);
     assert_eq!(cold.namespace_written, 1);
     let warm = fresh_and_cached(&dir, &cache);

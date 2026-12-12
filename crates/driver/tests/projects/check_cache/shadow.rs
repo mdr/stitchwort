@@ -54,7 +54,7 @@ theorem usesDouble: double 2 = 4 := byComputing
 theorem usesEdited: edited 2 = 3 := byComputing
 ";
     let dir = project("shadow-body", text);
-    let cache = temp_dir("shadow-body-cache");
+    let cache = temp_cache("shadow-body-cache");
     let cold = checked(&dir, &cache);
     assert_eq!(shadow(&cold), (0, 0, 0, 5), "{cold:?}");
     assert_eq!(cold.shadow_written, 5);
@@ -93,7 +93,7 @@ theorem other: 1 + 1 = 2 := byComputing
 def helper (n: Nat): Nat := n + n
 ";
     let dir = temp_project("shadow-hiding", &[("src/P/A.sw", a), ("src/P/B.sw", b)]);
-    let cache = temp_dir("shadow-hiding-cache");
+    let cache = temp_cache("shadow-hiding-cache");
     checked(&dir, &cache);
     let appended = format!("{a}\ndef helper (n: Nat): Nat := n\n");
     write_file(&dir, "src/P/A.sw", &appended);
@@ -121,7 +121,7 @@ theorem twiceTwo: two.twice = 4 := byComputing
 theorem other: 1 + 1 = 2 := byComputing
 ";
     let dir = project("shadow-default", text);
-    let cache = temp_dir("shadow-default-cache");
+    let cache = temp_cache("shadow-default-cache");
     checked(&dir, &cache);
     write_file(&dir, "src/P/A.sw", &text.replace("x + x }", "2 * x }"));
     let warm = checked(&dir, &cache);
@@ -159,7 +159,7 @@ theorem boxSize: Size.size box = 2 := byComputing
 theorem bagSize: Size.size bag = 3 := byComputing
 ";
     let dir = project("shadow-instance", text);
-    let cache = temp_dir("shadow-instance-cache");
+    let cache = temp_cache("shadow-instance-cache");
     checked(&dir, &cache);
     let added = text.replace(
         "def box:",
@@ -213,7 +213,7 @@ theorem viaAuto: 3 ≠ 4 := byDecision
 theorem moved: 2 + 2 = 4 := byComputing
 ";
     let dir = project("shadow-moved", text);
-    let cache = temp_dir("shadow-moved-cache");
+    let cache = temp_cache("shadow-moved-cache");
     let cold = checked(&dir, &cache);
     assert_eq!(cold.shadow_coarse, 0, "{cold:?}");
     let lemma = "theorem moved: 2 + 2 = 4 := byComputing\n";
@@ -248,7 +248,7 @@ fn a_changed_included_file_misses_only_its_reader() {
         "shadow-include",
         &[("src/P/A.sw", INCLUDING), ("src/P/in.txt", "x")],
     );
-    let cache = temp_dir("shadow-include-cache");
+    let cache = temp_cache("shadow-include-cache");
     checked(&dir, &cache);
     write_file(&dir, "src/P/in.txt", "xy");
     let warm = checked(&dir, &cache);
@@ -274,7 +274,7 @@ theorem first: double 1 = 2 := byComputing
 theorem second: double 2 = 4 := byComputing
 ";
     let dir = project("shadow-replayed", text);
-    let cache = temp_dir("shadow-replayed-cache");
+    let cache = temp_cache("shadow-replayed-cache");
     checked(&dir, &cache);
     write_file(&dir, "src/P/A.sw", &format!("{text}\n-- a comment\n"));
     let warm = checked(&dir, &cache);
@@ -295,7 +295,7 @@ fn verifying_counts_the_records_it_does_not_compare() {
         "shadow-not-held",
         &[("src/P/A.sw", INCLUDING), ("src/P/in.txt", "x")],
     );
-    let cache = temp_dir("shadow-not-held-cache");
+    let cache = temp_cache("shadow-not-held-cache");
     checked(&dir, &cache);
     let same = run_with(&dir, &cache, |s| s.elab.set_verify_cache(true));
     assert_eq!(same.stats.verify_not_held, 0, "{:?}", same.stats);
@@ -317,7 +317,7 @@ def unused (n: Nat): Nat := n
 theorem first: 1 + 1 = 2 := byComputing
 ";
     let dir = project("shadow-damaged", text);
-    let cache = temp_dir("shadow-damaged-cache");
+    let cache = temp_cache("shadow-damaged-cache");
     checked(&dir, &cache);
     let mut damaged = 0;
     for entry in walk(&cache) {
@@ -365,7 +365,7 @@ theorem zzusesNine: zzuses = 9 := byComputing
 theorem zzother: 1 + 1 = 2 := byComputing
 ";
     let dir = temp_project("shadow-names", &[("src/P/A.sw", a), ("src/P/B.sw", SCALE)]);
-    let cache = temp_dir("shadow-names-cache");
+    let cache = temp_cache("shadow-names-cache");
     checked(&dir, &cache);
     write_file(&dir, "src/P/B.sw", SCALE_SWAPPED);
     let warm = checked(&dir, &cache);
@@ -396,7 +396,7 @@ theorem zzother: 1 + 1 = 2 := byComputing
         "shadow-generated",
         &[("src/P/A.sw", a), ("src/P/B.sw", SCALE)],
     );
-    let cache = temp_dir("shadow-generated-cache");
+    let cache = temp_cache("shadow-generated-cache");
     checked(&dir, &cache);
     write_file(&dir, "src/P/B.sw", SCALE_SWAPPED);
     let warm = checked(&dir, &cache);
@@ -419,7 +419,7 @@ def zzfiller (n: Nat): Nat := n + 41
 def zzget: Nat := { zzx = 1, zzy = 2 }.zzx
 ";
     let dir = project("shadow-scan", text);
-    let cache = temp_dir("shadow-scan-cache");
+    let cache = temp_cache("shadow-scan-cache");
     checked(&dir, &cache);
     let rival = text.replace(
         "def zzget",
@@ -452,7 +452,7 @@ theorem zzsecond (f: Nat → Nat): List.map Nil f = Nil := List.map.eq1 f
 theorem zzother: 1 + 1 = 2 := byComputing
 ";
     let dir = project("shadow-made", text);
-    let cache = temp_dir("shadow-made-cache");
+    let cache = temp_cache("shadow-made-cache");
     checked(&dir, &cache);
     let first = "theorem zzfirst (f: Nat → Nat): List.map Nil f = Nil := List.map.eq1 f\n\n";
     write_file(&dir, "src/P/A.sw", &text.replace(first, ""));
@@ -481,7 +481,7 @@ theorem zzsecond: List.reverse.time [2] = List.reverse.time [2] := byComputing
 theorem zzother: 1 + 1 = 2 := byComputing
 ";
     let dir = project("shadow-product", text);
-    let cache = temp_dir("shadow-product-cache");
+    let cache = temp_cache("shadow-product-cache");
     checked(&dir, &cache);
     let first = "theorem zzfirst: List.reverse.time [1] = List.reverse.time [1] := byComputing\n\n";
     write_file(&dir, "src/P/A.sw", &text.replace(first, ""));
@@ -522,7 +522,7 @@ theorem zzother: 1 + 1 = 2 := byComputing
 ";
     let dir = project("shadow-project-time", a);
     write_file(&dir, "src/P/B.sw", b);
-    let cache = temp_dir("shadow-project-time-cache");
+    let cache = temp_cache("shadow-project-time-cache");
     checked(&dir, &cache);
     write_file(
         &dir,
@@ -566,7 +566,7 @@ theorem zzbTwo: 1 + 1 = 2 := byComputing
 type Zzpoint = { zzx: Nat, zzy: Nat }
 ";
     let dir = temp_project("shadow-session", &[("src/P/A.sw", a), ("src/P/B.sw", b)]);
-    let cache = temp_dir("shadow-session-cache");
+    let cache = temp_cache("shadow-session-cache");
     let cold = checked(&dir, &cache);
     assert_eq!(cold.shadow_written, 6, "{cold:?}");
     let mut gone = 0;
@@ -603,7 +603,7 @@ def zzfiller (n: Nat): Nat := n + 41
 def zzgreet: {Zzlog} () := zzsay \"hi\"
 ";
     let dir = project("shadow-abilities", text);
-    let cache = temp_dir("shadow-abilities-cache");
+    let cache = temp_cache("shadow-abilities-cache");
     checked(&dir, &cache);
     let edited = text.replace("n + 41", "41 + n");
     write_file(&dir, "src/P/A.sw", &edited);
@@ -639,7 +639,7 @@ def zzpick (n: Nat): Nat := match n with
 theorem zzpicked: zzpick 0 = 1 := byComputing
 ";
     let dir = project("shadow-skips", text);
-    let cache = temp_dir("shadow-skips-cache");
+    let cache = temp_cache("shadow-skips-cache");
     checked(&dir, &cache);
     write_file(&dir, "src/P/A.sw", &text.replace("n + 41", "41 + n"));
     let warm = checked(&dir, &cache);
@@ -654,7 +654,7 @@ theorem zzpicked: zzpick 0 = 1 := byComputing
 /// everything else) edited: what the warm check's lists said.
 fn filler_edited(name: &str, text: &str) -> Stats {
     let dir = project(name, text);
-    let cache = temp_dir(&format!("{name}-cache"));
+    let cache = temp_cache(&format!("{name}-cache"));
     checked(&dir, &cache);
     write_file(&dir, "src/P/A.sw", &text.replace("n + 41", "41 + n"));
     let warm = checked(&dir, &cache);
@@ -805,7 +805,7 @@ def zzsum: Nat :=
   p.zzx + p.zzy
 ";
     let dir = project("shadow-field-names", text);
-    let cache = temp_dir("shadow-field-names-cache");
+    let cache = temp_cache("shadow-field-names-cache");
     checked(&dir, &cache);
     let edited = text.replace("n + 41", "41 + n");
     write_file(&dir, "src/P/A.sw", &edited);
@@ -948,7 +948,7 @@ def zzfiller (n: Nat): Nat := n + 41
 def zzsmall (n: Nat): Bool := n < 3 && n != 1
 ";
     let dir = project("shadow-opaque", text);
-    let cache = temp_dir("shadow-opaque-cache");
+    let cache = temp_cache("shadow-opaque-cache");
     checked(&dir, &cache);
     let edited = text.replace("n + 41", "41 + n");
     write_file(&dir, "src/P/A.sw", &edited);
@@ -990,7 +990,7 @@ def zzsum: Nat :=
 type Zzpair = { zzleft: Nat, zzright: Nat }
 ";
     let dir = temp_project("shadow-unrelated", &[("src/P/A.sw", a), ("src/P/B.sw", b)]);
-    let cache = temp_dir("shadow-unrelated-cache");
+    let cache = temp_cache("shadow-unrelated-cache");
     let (both, _) = checked_target(&dir, &cache, &Target::Everything);
     assert_eq!(both.shadow_written, 5, "{both:?}");
     for entry in walk(&cache) {
@@ -1037,7 +1037,7 @@ def zzb (us: List Zzu): Nat := match us with
 def zzg (n: Nat): {Zzua} Nat := if n == 3 then Zzua.zzstop() else 1
 ";
     let dir = temp_project("shadow-dot-reach", &[("src/P/A.sw", a), ("src/P/B.sw", b)]);
-    let cache = temp_dir("shadow-dot-reach-cache");
+    let cache = temp_cache("shadow-dot-reach-cache");
     let run = |target: &Target| {
         with_stack(STACK, || {
             let mut session =
@@ -1086,7 +1086,7 @@ fn the_abilities_answer_leaves_out_abilities_the_module_cannot_see() {
     let a = "namespace P.A\n\nimport Std (Zzt)\n\ndef zza: Zzt := MkZzt 1\n";
     let b = "namespace P.B\n\nimport Std (Zzua)\n\ndef zzg (n: Nat): {Zzua} Nat := if n == 3 then Zzua.zzstop() else 1\n";
     let dir = temp_project("shadow-abilities", &[("src/P/A.sw", a), ("src/P/B.sw", b)]);
-    let cache = temp_dir("shadow-abilities-cache");
+    let cache = temp_cache("shadow-abilities-cache");
     let run = |target: &Target| {
         with_stack(STACK, || {
             let mut session =
