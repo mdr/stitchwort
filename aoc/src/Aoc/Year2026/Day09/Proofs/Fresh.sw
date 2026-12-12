@@ -464,187 +464,6 @@ theorem followNoStepAny ∀ (shapeAt: Position → Option Shape) (chains: Map Lo
     Void :=
   rewrite follow.unfold, stepped at walked then cases
 
---| A walk with chains that stops open at a gap, over shapes the plain map extends, is a fresh plain
---| walk that, where the plain map fills the gap, goes on through it.
-theorem chainedOpenPlain ∀ (shapes known: Map Position Shape) (shapeAt: Position → Option Shape) (start at: Position)
-    (leaving: Direction) (unvisited visit: Set Position) (gap: Position) (side: Direction) (length: Nat)
-    (gapShape: Shape) (onward: Direction)
-    (knownIn: Within known shapes)
-    (shapeIn: ∀ (position: Position) (shape: Shape) => shapeAt position = Some shape → shapes.get position = Some shape)
-    (startOut: known.get start = None)
-    (fresh: Fresh shapes start at leaving visit)
-    (chained: follow shapeAt (chainEnds known) start at leaving unvisited = Some (OpenAt gap side length))
-    (gapFound: shapes.get gap = Some gapShape)
-    (gapEnds: gapShape.otherEnd side = Some onward):
-    ∃ (later: Set Position) => Fresh shapes start gap onward later
-      ∧ ∀ (trail: Trail) => follow shapes.get Map.empty start gap onward later = Some trail
-        → follow shapes.get Map.empty start at leaving visit = Some (trail.longer (length + 1))
-    decreasing unvisited.size
-:=
-  match stepped: at.step leaving with
-    | None => (followNoStepAny shapeAt (chainEnds known) start at leaving unvisited _ stepped chained).impossible
-    | Some next =>
-      match DecEq.split next start with
-        | Inl same =>
-          (followCloseOpen shapeAt
-            (chainEnds known)
-            start
-            at
-            gap
-            leaving
-            side
-            unvisited
-            length
-            (rewrite <- same then stepped)
-            chained).impossible
-        | Inr notStart =>
-          match jump: (chainEnds known).get { tile = next, towards = leaving.opposite } with
-            | Some far =>
-              let (present, inner, rest, isLonger) :=
-                followJumpOf shapeAt
-                  (chainEnds known)
-                  start
-                  at
-                  next
-                  leaving
-                  unvisited
-                  far _
-                  stepped
-                  notStart
-                  jump
-                  chained
-              let (innerLength, isOpen, counted) := openLongerBy inner far.length gap side length (rewrite <- isLonger)
-              let (shape, other, got, ends, chain) := chainLookup known next leaving.opposite far jump
-              let found := knownIn next shape got
-              let (inVisit, freshNext) :=
-                freshStep shapes start at next leaving other visit shape fresh stepped notStart found ends
-              let (later, steps, lengthIs, freshFar, onwards, _, _) :=
-                plainChain shapes known start next other
-                  (known.keySet.remove next)
-                  (visit.remove next)
-                  far
-                  knownIn
-                  startOut
-                  freshNext
-                  chain
-              let (gapLater, freshGap, throughGap) :=
-                chainedOpenPlain shapes known shapeAt start far.tile far.towards
-                  (unvisited.remove next)
-                  later
-                  gap
-                  side
-                  innerLength
-                  gapShape
-                  onward
-                  knownIn
-                  shapeIn
-                  startOut
-                  freshFar
-                  (rewrite <- isOpen then rest)
-                  gapFound
-                  gapEnds
-                  [decreasing := Set.removeSmaller unvisited next present]
-              (
-                gapLater,
-                freshGap,
-                trail walked =>
-                  let whole :=
-                    followStep shapes.get Map.empty start at next leaving other visit shape
-                      ((trail.longer (innerLength + 1)).longer steps)
-                      stepped
-                      notStart
-                      byComputing
-                      found
-                      inVisit
-                      ends
-                      (onwards (trail.longer (innerLength + 1)) (throughGap trail walked))
-                  let sum: innerLength + 1 + steps + 1 = length + 1 := arithmetic
-                  rewrite longerTwice, longerTwice, sum at whole then whole
-              )
-            | None =>
-              match found: shapeAt next with
-                | None =>
-                  let (isGap, isSide, isZero) :=
-                    openSame next gap leaving.opposite side 0 length
-                      (Eq.trans
-                        (followGapOf shapeAt
-                          (chainEnds known)
-                          start
-                          at
-                          next
-                          leaving
-                          unvisited
-                          stepped
-                          notStart
-                          jump
-                          found).flipped
-                        chained)
-                  let gapAt: shapes.get next = Some gapShape := rewrite isGap then gapFound
-                  let gapOn: gapShape.otherEnd leaving.opposite = Some onward := rewrite isSide then gapEnds
-                  let (inVisit, freshGap) :=
-                    freshStep shapes start at next leaving onward visit gapShape fresh stepped notStart gapAt gapOn
-                  rewrite <- isGap, <- isZero then
-                    (
-                      visit.remove next,
-                      freshGap,
-                      trail walked =>
-                        followStep shapes.get Map.empty start at next leaving onward visit gapShape trail stepped
-                            notStart byComputing gapAt inVisit gapOn walked
-                    )
-                | Some shape =>
-                  let (present, onwardHere, inner, ends, rest, isLonger) :=
-                    followStepOf shapeAt
-                      (chainEnds known)
-                      start
-                      at
-                      next
-                      leaving
-                      unvisited
-                      shape _
-                      stepped
-                      notStart
-                      jump
-                      found
-                      chained
-                  let (innerLength, isOpen, counted) := openLongerBy inner 1 gap side length (rewrite <- isLonger)
-                  let plainFound := shapeIn next shape found
-                  let (inVisit, freshNext) :=
-                    freshStep shapes start at next leaving onwardHere visit shape fresh stepped notStart plainFound ends
-                  let (gapLater, freshGap, throughGap) :=
-                    chainedOpenPlain shapes known shapeAt start next onwardHere
-                      (unvisited.remove next)
-                      (visit.remove next)
-                      gap
-                      side
-                      innerLength
-                      gapShape
-                      onward
-                      knownIn
-                      shapeIn
-                      startOut
-                      freshNext
-                      (rewrite <- isOpen then rest)
-                      gapFound
-                      gapEnds
-                      [decreasing := Set.removeSmaller unvisited next present]
-                  (
-                    gapLater,
-                    freshGap,
-                    trail walked =>
-                      let whole :=
-                        followStep shapes.get Map.empty start at next leaving onwardHere visit shape
-                          (trail.longer (innerLength + 1))
-                          stepped
-                          notStart
-                          byComputing
-                          plainFound
-                          inVisit
-                          ends
-                          (throughGap trail walked)
-                      let sum: innerLength + 1 + 1 = length + 1 := arithmetic
-                      rewrite longerTwice, sum at whole then whole
-                  )
-
 --| A chain is at least its first tile long.
 theorem farEndLength ∀ (known: Map Position Shape) (at: Position) (leaving: Direction)
     (visit: Set Position) (far: ChainEnd)
@@ -654,7 +473,7 @@ theorem farEndLength ∀ (known: Map Position Shape) (at: Position) (leaving: Di
 :=
   rewrite farEnd.unfold at chain then
     match connected: connectedNext known at leaving with
-      | None => rewrite <- Option.someInjective chain then byComputing
+      | None => rewrite <- Option.someInjective chain
       | Some (next, shape) =>
         match present: visit.contains next with
           | True =>
@@ -1347,3 +1166,203 @@ theorem plainBack ∀ (shapes known: Map Position Shape) (shapeAt: Position → 
                           rewrite isNext then notInRemove backNext next
                         | Inr gone => outRemove backNext next last (gone last lastStep))
                   )
+
+--| A walk that stops open at a gap reached it from a tile on its side.
+theorem openBack ∀ (shapeAt: Position → Option Shape) (known: Map Position Shape) (start at: Position)
+    (leaving: Direction) (unvisited: Set Position) (gap: Position) (side: Direction) (length: Nat)
+    (walked: follow shapeAt (chainEnds known) start at leaving unvisited = Some (OpenAt gap side length)):
+    ∃ (last: Position) => gap.step side = Some last
+    decreasing unvisited.size
+:=
+  match stepped: at.step leaving with
+    | None => (followNoStepAny shapeAt (chainEnds known) start at leaving unvisited _ stepped walked).impossible
+    | Some next =>
+      match DecEq.split next start with
+        | Inl same =>
+          (followCloseOpen shapeAt
+            (chainEnds known)
+            start
+            at
+            gap
+            leaving
+            side
+            unvisited
+            length
+            (rewrite <- same then stepped)
+            walked).impossible
+        | Inr notStart =>
+          match jump: (chainEnds known).get { tile = next, towards = leaving.opposite } with
+            | Some far =>
+              let (present, inner, rest, isLonger) :=
+                followJumpOf shapeAt
+                  (chainEnds known)
+                  start
+                  at
+                  next
+                  leaving
+                  unvisited
+                  far _
+                  stepped
+                  notStart
+                  jump
+                  walked
+              let (innerLength, isOpen, _) := openLongerBy inner far.length gap side length (rewrite <- isLonger)
+              openBack shapeAt known start far.tile far.towards
+                (unvisited.remove next)
+                gap
+                side
+                innerLength
+                (rewrite <- isOpen then rest)
+                [decreasing := Set.removeSmaller unvisited next present]
+            | None =>
+              match found: shapeAt next with
+                | None =>
+                  let (isGap, isSide, _) :=
+                    openSame next gap leaving.opposite side 0 length
+                      (Eq.trans
+                        (followGapOf shapeAt
+                          (chainEnds known)
+                          start
+                          at
+                          next
+                          leaving
+                          unvisited
+                          stepped
+                          notStart
+                          jump
+                          found).flipped
+                        walked)
+                  (at, rewrite <- isGap, <- isSide then stepOpposite at leaving next stepped)
+                | Some shape =>
+                  let (present, onward, inner, _, rest, isLonger) :=
+                    followStepOf shapeAt
+                      (chainEnds known)
+                      start
+                      at
+                      next
+                      leaving
+                      unvisited
+                      shape _
+                      stepped
+                      notStart
+                      jump
+                      found
+                      walked
+                  let (innerLength, isOpen, _) := openLongerBy inner 1 gap side length (rewrite <- isLonger)
+                  openBack shapeAt known start next onward
+                    (unvisited.remove next)
+                    gap
+                    side
+                    innerLength
+                    (rewrite <- isOpen then rest)
+                    [decreasing := Set.removeSmaller unvisited next present]
+
+-- What the walks show
+
+--| A walk with chains from a tile that closes into a loop closes the same loop as the plain walk
+--| over a map extending its shapes, and is no longer than what it may visit, the plain map's
+--| tiles all among them.
+theorem loopBound ∀ (shapes known: Map Position Shape) (shapeAt: Position → Option Shape) (start: Position)
+    (shape: Shape) (length: Nat) (unvisited: Set Position)
+    (knownIn: Within known shapes)
+    (shapeIn: ∀ (position: Position) (other: Shape) => shapeAt position = Some other → shapes.get position = Some other)
+    (startOut: known.get start = None)
+    (inside: ∀ (position: Position) (other: Shape) => shapes.get position = Some other → position ∈ unvisited)
+    (found: shapes.get start = Some shape)
+    (chained: follow shapeAt (chainEnds known) start start shape.ends.one unvisited = Some (Loop length)):
+    length ≤ unvisited.size ∧ follow shapes.get Map.empty start start shape.ends.one unvisited = Some (Loop length) :=
+  let plain :=
+    chainedLoopPlain shapes known shapeAt start start shape.ends.one unvisited unvisited length knownIn shapeIn startOut
+      (freshStart shapes start shape.ends.one unvisited shape inside found (endsOneConnects shape))
+      chained
+  let (rest, walked) :=
+    followLoop shapes start start shape.ends.one unvisited length shape found
+      (endsOneConnects shape)
+      (Inl byComputing)
+      plain
+  let inRest: start ∈ rest := match c: rest.contains start with
+    | True => c
+    | False =>
+      ((walked.visited start (inside start shape found) (missingOf rest start c)).notStart byComputing).impossible
+  let _ := Set.sizePositive rest start inRest
+  let _ := walked.counted
+  (arithmetic, plain)
+
+--| Two walks with chains from a tile, out of its two ends, that both stop open at one gap: a plain
+--| walk from the gap, over a map giving the gap a shape that joins their sides, goes back along
+--| the first, through the tile and along the second, closing at the gap. The two walks reach the
+--| gap from different sides.
+theorem loopThroughGap ∀ (shapes known: Map Position Shape) (shapeAt: Position → Option Shape) (tile gap: Position)
+    (shape closing: Shape) (oneEnd otherEnd side otherSide: Direction)
+    (length otherLength: Nat) (unvisited oneWay otherWay: Set Position)
+    (knownIn: Within known shapes)
+    (shapeIn: ∀ (position: Position) (other: Shape) => shapeAt position = Some other → shapes.get position = Some other)
+    (gapOut: known.get gap = None)
+    (inside: ∀ (position: Position) (other: Shape) => shapes.get position = Some other → position ∈ unvisited)
+    (tileFound: shapeAt tile = Some shape)
+    (tileEnds: shape.otherEnd oneEnd = Some otherEnd)
+    (gapFound: shapes.get gap = Some closing)
+    (connectsSide: Connects closing side)
+    (connectsOther: Connects closing otherSide)
+    (one: follow shapeAt (chainEnds known) tile tile oneEnd oneWay = Some (OpenAt gap side length))
+    (other: follow shapeAt (chainEnds known) tile tile otherEnd otherWay = Some (OpenAt gap otherSide otherLength)):
+    follow shapes.get Map.empty gap gap side unvisited = Some (Loop (otherLength + 1 + 1 + length))
+      ∧ side ≠ otherSide :=
+  let (back, firstBack, stepped, freshBack, fromGap, _, lastOne) :=
+    plainBack shapes known shapeAt tile gap tile oneEnd oneWay side length unvisited knownIn shapeIn gapOut one
+      (freshStart shapes gap side unvisited closing inside gapFound connectsSide)
+  let backStep := stepOpposite tile oneEnd back stepped
+  let gapBare := openGapMissing shapeAt known tile tile oneEnd oneWay gap side length one
+  let notGap: tile ≠ gap := same => Option.noneNotSome shape (Eq.trans gapBare.flipped (rewrite <- same then tileFound))
+  let tileShape := shapeIn tile shape tileFound
+  let tileBack: shape.otherEnd oneEnd.opposite.opposite = Some otherEnd := rewrite oppositeOpposite oneEnd then tileEnds
+  let (tileIn, freshTile) :=
+    freshStep shapes gap back tile oneEnd.opposite otherEnd firstBack shape freshBack backStep notGap tileShape tileBack
+  let (closes, lastOther) :=
+    chainedOpenClose shapes known shapeAt tile gap tile otherEnd otherWay
+      (firstBack.remove tile)
+      otherSide
+      otherLength
+      closing
+      knownIn
+      shapeIn
+      gapOut
+      gapFound
+      connectsOther
+      freshTile
+      other
+  let (_, _, ends) := (otherEndSome shape oneEnd otherEnd).forward tileEnds
+  (
+    fromGap
+      ((Loop (otherLength + 1)).longer 1)
+      (followStep shapes.get Map.empty gap back tile oneEnd.opposite otherEnd firstBack shape
+        (Loop (otherLength + 1))
+        backStep
+        notGap
+        byComputing
+        tileShape
+        tileIn
+        tileBack
+        closes),
+    same =>
+      match lastOne, lastOther with
+        | Inr gone, Inr held =>
+          let (last, lastStep) := openBack shapeAt known tile tile oneEnd oneWay gap side length one
+          gone last lastStep (inRemoved firstBack tile last (held last (rewrite <- same then lastStep)))
+        | Inl zero, Inr held =>
+          let (toGap, isSide) := openZero shapeAt known tile tile oneEnd oneWay gap side (rewrite <- zero then one)
+          let fromGapStep: gap.step otherSide = Some tile :=
+            rewrite <- same, isSide then stepOpposite tile oneEnd gap toGap
+          notInRemove firstBack tile (held tile fromGapStep)
+        | Inr gone, Inl zero =>
+          let (toGap, isSide) :=
+            openZero shapeAt known tile tile otherEnd otherWay gap otherSide (rewrite <- zero then other)
+          let fromGapStep: gap.step side = Some tile := rewrite same, isSide then stepOpposite tile otherEnd gap toGap
+          gone tile fromGapStep tileIn
+        | Inl zero, Inl otherZero =>
+          let (toGap, isSide) := openZero shapeAt known tile tile oneEnd oneWay gap side (rewrite <- zero then one)
+          let (otherToGap, isOtherSide) :=
+            openZero shapeAt known tile tile otherEnd otherWay gap otherSide (rewrite <- otherZero then other)
+          let sameEnd: oneEnd = otherEnd := stepSame tile gap oneEnd otherEnd toGap otherToGap
+          ends sameEnd
+  )
