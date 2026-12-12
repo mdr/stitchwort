@@ -8,7 +8,8 @@ import Std (Fail, List, Result, Text)
 def inputGroups: Result (List Group) Text :=
   Fail.toResult (() => parseGroups (include "../../../../../inputs/2020/day06.txt"))
 
-test "real input, part 1" := inputGroups.map solvePart1 == Ok 6630
-test "real input, part 2" := inputGroups.map solvePart2 == Ok 3437
+test "real input, part 1" := solvePart1 inputGroups.orFail == 6630
+test "real input, part 2" := solvePart2 inputGroups.orFail == 3437
 test "real input, 483 groups of 1713 people" :=
-  inputGroups.map (groups => (groups.length, groups.sumBy .people.length)) == Ok (483, 1713)
+  let groups := inputGroups.orFail
+  (groups.length, groups.sumBy .people.length) == (483, 1713)

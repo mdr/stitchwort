@@ -2,14 +2,12 @@
 --| real input. Part 1's spec is a proposition, so only part 2 runs.
 
 namespace Aoc.Year2020.Day07.Tests
-import Aoc.Year2020.Day07 (Rules)
+import Aoc.Year2020.Day07 (Rules, parseRules)
 import Aoc.Year2020.Day07.Spec (..)
 import Std (Option, Result)
 
-def specTotal (input: Text) (depth: Nat): Result (Option Nat) Text :=
-  (parsed input).map (rules => bagsWithin rules.all depth shinyGold)
-
-test "example, the spec's part 2" := specTotal example 10 == Ok (Some 32)
+test "example, the spec's part 2" := bagsWithin ((parseRules example).all) 10 shinyGold == Some 32
 test "second example, the spec's part 2, deep enough" :=
-  (specTotal example2 6, specTotal example2 7) == (Ok None, Ok (Some 126))
-test "real input, the spec's part 2" := specTotal input 30 == Ok (Some 220149)
+  (bagsWithin ((parseRules example2).all) 6 shinyGold, bagsWithin ((parseRules example2).all) 7 shinyGold)
+    == (None, Some 126)
+test "real input, the spec's part 2" := bagsWithin ((parseRules input).all) 30 shinyGold == Some 220149

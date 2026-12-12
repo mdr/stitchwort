@@ -24,19 +24,20 @@ def example: Text := """
   b
   """
 
-def exampleGroups: Result (List Group) Text := parsed example
-
-test "example, the groups" := exampleGroups.map (.map .people.length) == Ok [1, 3, 2, 4, 1]
+test "example, the groups" := (parseGroups example).map (.people.length) == [1, 3, 2, 4, 1]
 test "example, anyone" :=
-  exampleGroups.map (.map .anyone.toList) == Ok ["abc".toList, "abc".toList, "abc".toList, ['a'], ['b']]
-test "example, everyone" := exampleGroups.map (.map .everyone.toList) == Ok ["abc".toList, [], ['a'], ['a'], ['b']]
-test "example, part 1" := exampleGroups.map solvePart1 == Ok 11
-test "example, part 2" := exampleGroups.map solvePart2 == Ok 6
+  (parseGroups example).map (.anyone.toList) == ["abc".toList, "abc".toList, "abc".toList, ['a'], ['b']]
+test "example, everyone" := (parseGroups example).map (.everyone.toList) == ["abc".toList, [], ['a'], ['a'], ['b']]
+test "example, part 1" := solvePart1 (parseGroups example) == 11
+test "example, part 2" := solvePart2 (parseGroups example) == 6
 
-test "a person's answers are a set" := (parsed "abca").map (.map .anyone.size) == Ok [3]
-test "a final line break" := (parsed "ab\nac\n").map (groups => (solvePart1 groups, solvePart2 groups)) == Ok (3, 1)
+test "a person's answers are a set" := (parseGroups "abca").map (.anyone.size) == [3]
+test "a final line break" :=
+  let groups := parseGroups "ab\nac\n"
+  (solvePart1 groups, solvePart2 groups) == (3, 1)
 test "windows line breaks" :=
-  (parsed "ab\r\nac\r\n\r\na\r\n").map (groups => (solvePart1 groups, solvePart2 groups)) == Ok (4, 2)
+  let groups := parseGroups "ab\r\nac\r\n\r\na\r\n"
+  (solvePart1 groups, solvePart2 groups) == (4, 2)
 
 test "not a question" :=
   parsed "ab\nA"
