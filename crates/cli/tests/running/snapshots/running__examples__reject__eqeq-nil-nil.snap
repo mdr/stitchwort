@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-INSTANCE-UNKNOWN-TYPE] Error: can't tell which type's `DecEq` to use here
@@ -9,5 +9,5 @@ expression: output
    │                   ─────┬────  
    │                        ╰────── this needs `DecEq _`
    │ 
-   │ Note: annotate, so the type is known: e.g. `(xs: List Nat)`
+   │ Note: annotate the value, so its type is known: `([]: List _)`, filling in what `_` stands for
 ───╯
