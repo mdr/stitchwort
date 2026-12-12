@@ -56124,17 +56124,19 @@
     {
       "id": 6755,
       "title": "[Opus] cases stage 4 (docs/proposals/cases-closing.md §5; D4068): ∃ facts opened; tests: gap E's two probes",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6755",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 21:16, Opus, est. 25 min.",
+      "body": "Started 12 Dec 21:16, Opus, est. 25 min.\n\nMerged 12 Dec, verified (all example kinds, all 20 hashes, whole tools/fmt --no-cache clean). Model result: Opus, worked, 19 min (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "576da7e3a"
+      ]
     },
     {
       "id": 6756,
