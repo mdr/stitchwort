@@ -1,5 +1,5 @@
 {
-  "next": 6657,
+  "next": 6660,
   "tickets": [
     {
       "id": 47,
@@ -54331,15 +54331,17 @@
     {
       "id": 6643,
       "title": "[Sonnet] Runtime array-copy patterns (SW-6608 family): reading a record field then passing the record on in the same function, and a let read from a record used in a closure and carried by match helpers, both make later writes copy (SW-6615); fix where possible and document the rules for when an array is copied (docs/proposals/arrays.md or docs/workflow.md)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6643",
       "labels": [],
       "epic": "performance",
-      "body": "Started 12 Dec 13:25, Sonnet lane, est. 45 min.",
+      "body": "Started 12 Dec 13:25, Sonnet lane, est. 45 min.\n\nMerged 12 Dec. Both shapes had one cause: a non-consuming array read (getOr, size) kept a variable read for the last time alive until frame end, so a field copied out of a record passed on made the next set copy (500 copies in 500 steps). code.rs now drops dead operands after a non-consuming array prim (machine and native both). Test arrays::an_array_read_before_the_record_is_passed_on_holds_nothing, failing first. Copy rules written: arrays.md §6.6 + guide ch. 6. Model result: Sonnet, worked, 14 min (est. 45).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "a1af3d2e9"
+      ]
     },
     {
       "id": 6644,
@@ -54538,6 +54540,53 @@
       "commits": [
         "2e4ac8b94"
       ]
+    },
+    {
+      "id": 6657,
+      "title": "[Opus] Array copy from the evaluator: a foldLeft over a list literal (or sitting in main) is unrolled and a let read from an array is substituted into each use, so its second read comes after the first set and the array copies; seen before optimisation, so a kernel-term or erasure question (SW-6643 shape 3; workaround in arrays.md §6.6)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "rt"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6658,
+      "title": "[Sonnet] W-ARRAY-COPY false alarms: { game | cells = game.cells.set i game.turn } warns when the array field comes first in the record but not second, and { cells = s.cells.set i m, mark = s.mark } warns too, while --machine --profile counts no copies in either (SW-6643 findings)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6658",
+      "labels": [
+        "kind:bug",
+        "elab"
+      ],
+      "epic": "performance",
+      "body": "Started 12 Dec 13:40, Sonnet lane, est. 30 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6659,
+      "title": "[DeepSeek] docs/testing.md: document STITCHWORT_DUMP_IR and add a pre-optimisation dump switch (SW-6643 needed a temporary hack to see IR before opt.rs)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
     }
   ]
 }
