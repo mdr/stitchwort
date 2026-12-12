@@ -1,5 +1,5 @@
 {
-  "next": 6691,
+  "next": 6692,
   "tickets": [
     {
       "id": 47,
@@ -54921,7 +54921,7 @@
         "kind:design"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nStarted 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nMerged 12 Dec: docs/proposals/early-exit.md. Recommends the exit line (if c then e, no else, as a block line; pure sugar, same hashes), then let p := e else x. D4061-D4065 on the decisions page. Findings: Fail.require returning ProofBox; show an if's unnamed fact in goals.\n\nRevised 12 Dec to Matt's direction (fall-through step by default; check with ¬c when the branch fits Empty). D4061-D4066 replace the first draft's questions on the decisions page. Write-up: https://claude.ai/artifact/Hed5SRbq2rSTCF7FjGaUkj\n\nD4061, D4062 answered: accept (Matt, 12 Dec). Stage 1 filed as SW-6686.",
+      "body": "Started 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nStarted 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nMerged 12 Dec: docs/proposals/early-exit.md. Recommends the exit line (if c then e, no else, as a block line; pure sugar, same hashes), then let p := e else x. D4061-D4065 on the decisions page. Findings: Fail.require returning ProofBox; show an if's unnamed fact in goals.\n\nRevised 12 Dec to Matt's direction (fall-through step by default; check with ¬c when the branch fits Empty). D4061-D4066 replace the first draft's questions on the decisions page. Write-up: https://claude.ai/artifact/Hed5SRbq2rSTCF7FjGaUkj\n\nD4061, D4062 answered: accept (Matt, 12 Dec). Stage 1 filed as SW-6686.\n\nD4063 answered (Matt, 12 Dec, chat): value exits keep their else, as expected; no flat form. A function-exiting return keyword (Scala/Kotlin style) is a possible future feature, not this work.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": [
@@ -55089,6 +55089,21 @@
       ],
       "epic": "std-library",
       "body": "Started 12 Dec 16:54, DeepSeek, est. 15 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6691,
+      "title": "[Fable] Paper (future, not scheduled): a function-exiting return keyword as in Scala/Kotlin; interaction with handlers, blocks and proofs (Matt, 12 Dec: a feature we might consider later)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "syntax-language",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
