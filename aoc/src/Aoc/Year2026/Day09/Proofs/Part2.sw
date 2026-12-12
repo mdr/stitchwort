@@ -15,6 +15,7 @@ import Aoc.Common (
   Constraint,
   ConstraintProblem,
   Deduced,
+  FewestCandidates,
   Conflict,
   Propagator,
   Unbounded
@@ -150,7 +151,108 @@ theorem roundGet ∀ (board: Board) (loopTiles: Set Position) (known: Map Positi
       let (pocket, inPockets, inAgreed) := (List.memFlatMap _ (position, shape) _).forward listed
       match e: (board.pocketProblem loopTiles known (chainEnds known) pocket).solutions with
         | Complete found => Inr (pocket, found, inPockets, byComputing, inAgreed)
-        | Unbounded _ _ => Void.impossible inAgreed
+
+-- The pocket problems
+
+--| A repair cut down to some tiles.
+def restrict (shapes: Map Position Shape) (tiles: Set Position): Map Position Shape :=
+  shapes.filter (position _ => position ∈ tiles)
+
+theorem restrictGet ∀ (shapes: Map Position Shape) (tiles: Set Position) (position: Position) (shape: Shape)
+    (got: (restrict shapes tiles).get position = Some shape):
+    shapes.get position = Some shape :=
+  ?
+
+--| A pocket problem's lawful: its links' `full` propagators, and `noEarlyLoop`'s pruning, keep every
+--| completion that closes no loop early.
+theorem pocketLawful ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
+    (loop: SingleLoop grid shapes)
+    (within: Within known shapes):
+    ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).Lawful :=
+  ?
+
+--| A single-loop repair, cut down to a pocket of open tiles, completes the pocket.
+theorem loopSolvesPocket ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
+    (loop: SingleLoop grid shapes)
+    (within: Within known shapes)
+    (inOpen: ∀ (position ∈ pocket) => position ∈ (Board.ofGrid grid).openTiles known):
+    ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).Solution
+      (restrict shapes pocket) :=
+  ?
+
+--| A completion gives each tile one of the shapes it starts with.
+theorem completionCandidate ∀ (grid: Grid Tile) (known completion: Map Position Shape) (pocket: Set Position)
+    (position: Position) (shape: Shape)
+    (solution: ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).Solution completion)
+    (got: completion.get position = Some shape):
+    shape ∈ (Board.ofGrid grid).getCandidateShapes position :=
+  ?
+
+--| A tile a pocket's completion gives a shape is in the pocket.
+theorem completionWithin ∀ (grid: Grid Tile) (known completion: Map Position Shape) (pocket: Set Position)
+    (position: Position)
+    (solution: ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).Solution completion)
+    (held: position ∈ completion):
+    position ∈ pocket :=
+  let (_, outside, _) := solution
+  if inside: position ∈ pocket then inside
+  else
+    let (shape, got) := Map.getOfContains completion position held
+    Void.impossible (Option.noneNotSome shape (Eq.trans (outside position inside).flipped got))
+
+theorem candidateKept ∀ (grid: Grid Tile) (position: Position) (shape own: Shape)
+    (candidate: shape ∈ (Board.ofGrid grid).getCandidateShapes position)
+    (traced: grid.at position = Some (Trace own)):
+    shape = own :=
+  ((candidateIff grid position shape).forward candidate).left own traced
+
+--| A round keeps what is known settled: what a pocket's completions agree on is a shape it starts
+--| with, and every single-loop repair cut down to the pocket is one of them.
+theorem roundSettled ∀ (grid: Grid Tile) (known: Map Position Shape)
+    (settled: Settled grid known):
+    Settled grid ((Board.ofGrid grid).settleRound (traceTiles grid) known ((Board.ofGrid grid).openTiles known)) :=
+  let board := Board.ofGrid grid
+  let open := board.openTiles known
+  let next := board.settleRound (traceTiles grid) known open
+  let inOpen :=
+    (pocket: Set Position)
+        (inPockets: pocket ∈ (Graph.fromNeighbours
+          (position => directions.filterMap position.step |> .filter (∈ open))
+          open.toList).components) (position: Position) (inside: position ∈ pocket) =>
+      pocketWithin open pocket position inPockets inside
+  {
+    held = position member =>
+      let (shape, got) := Map.getOfContains next position member
+      match roundGet board (traceTiles grid) known open position shape got with
+        | Inl before => settled.held position (Map.containsOfGet known position shape before)
+        | Inr (pocket, found, inPockets, solved, agreed) =>
+          let inside := (agreedMem pocket found position shape agreed).left
+          ((openMeans grid known position).forward (inOpen pocket inPockets position inside)).left,
+    kept = position shape own got traced =>
+      match roundGet board (traceTiles grid) known open position shape got with
+        | Inl before => settled.kept position shape own before traced
+        | Inr (pocket, found, inPockets, solved, agreed) =>
+          let (_, (completion, member, gotThere), _) := agreedMem pocket found position shape agreed
+          let problem := board.pocketProblem (traceTiles grid) known (chainEnds known) pocket
+          let solution := ConstraintProblem.searchFromSound problem None completion (rewrite solved then member)
+          candidateKept grid position shape own
+            (completionCandidate grid known completion pocket position shape solution gotThere)
+            traced,
+    inEveryLoop = other loop position shape got =>
+      match roundGet board (traceTiles grid) known open position shape got with
+        | Inl before => settled.inEveryLoop other loop position shape before
+        | Inr (pocket, found, inPockets, solved, agreed) =>
+          let (_, _, all) := agreedMem pocket found position shape agreed
+          let within := settled.inEveryLoop other loop
+          let problem := board.pocketProblem (traceTiles grid) known (chainEnds known) pocket
+          let cut := restrict other pocket
+          let member :=
+            ConstraintProblem.solutionsComplete problem found cut
+              (pocketLawful grid known other pocket loop within)
+              solved
+              (loopSolvesPocket grid known other pocket loop within (inOpen pocket inPockets))
+          restrictGet other pocket position shape (all cut member)
+  }
 
 theorem ifLess ∀ (m n: Nat)
     (less: m < n) (x y: () → {Fail} b):
@@ -192,12 +294,122 @@ theorem settleStuck ∀ (board: Board) (loopTiles: Set Position) (known: Map Pos
     ifNotLess _ _ more (() => board.settlePockets loopTiles settled) (() =>
       board.searchRest loopTiles known (chainEnds known) (board.openTiles known))
 
+theorem boolCases ∀ (b: Bool): b = True ∨ b = False := cases
+
+theorem unionGet ∀ (known rest: Map Position Shape) (position: Position) (shape: Shape)
+    (got: (known.union rest).get position = Some shape):
+    known.get position = Some shape ∨ rest.get position = Some shape :=
+  let either: (known.get position).orElse (rest.get position) = Some shape :=
+    rewrite Map.getUnion known position rest at got then got
+  match k: known.get position with
+    | Some before => Inl either
+    | None => Inr either
+
+theorem searchRestOk ∀ (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
+    (chains: Map LooseEnd ChainEnd) (open: Set Position) (result: Map Position Shape)
+    (ran: Fail.toResult (() => board.searchRest loopTiles known chains open) = Ok result):
+    ∃ (rest: Map Position Shape) => (board.pocketProblem loopTiles known chains open).solutionsUpTo 2 = Complete [rest]
+      ∧ known.union rest = result :=
+  match e: (board.pocketProblem loopTiles known chains open).solutionsUpTo 2 with
+    | Complete [rest] => (rest, byComputing, Result.okInjective ran)
+
+--| When no round makes progress, the one completion of every open tile settles them all.
+theorem searchRestSound ∀ (grid: Grid Tile) (known result: Map Position Shape)
+    (settled: Settled grid known)
+    (ran: Fail.toResult (() =>
+      (Board.ofGrid grid).searchRest (traceTiles grid) known (chainEnds known) ((Board.ofGrid grid).openTiles known))
+      = Ok result):
+    Settled grid result ∧ ∀ (position: Position) => HoldsTrace grid position → position ∈ result :=
+  let board := Board.ofGrid grid
+  let open := board.openTiles known
+  let problem := board.pocketProblem (traceTiles grid) known (chainEnds known) open
+  let (rest, solved, same) := searchRestOk board (traceTiles grid) known (chainEnds known) open result ran
+  let solution: problem.Solution rest := upToSound problem FewestCandidates 2 rest (rewrite solved then Inl byComputing)
+  let inOpen := (position: Position) (inside: position ∈ open) => inside
+  rewrite <- same then
+    (
+      {
+        held = position member =>
+          let (shape, got) := Map.getOfContains (known.union rest) position member
+          match unionGet known rest position shape got with
+            | Inl before => settled.held position (Map.containsOfGet known position shape before)
+            | Inr there =>
+              let inside :=
+                completionWithin grid known rest open position solution (Map.containsOfGet rest position shape there)
+              ((openMeans grid known position).forward inside).left,
+        kept = position shape own got traced =>
+          match unionGet known rest position shape got with
+            | Inl before => settled.kept position shape own before traced
+            | Inr there =>
+              candidateKept grid position shape own
+                (completionCandidate grid known rest open position shape solution there)
+                traced,
+        inEveryLoop = other loop position shape got =>
+          match unionGet known rest position shape got with
+            | Inl before => settled.inEveryLoop other loop position shape before
+            | Inr there =>
+              let within := settled.inEveryLoop other loop
+              let cut := restrict other open
+              let member :=
+                ConstraintProblem.solutionsUpToComplete problem 2
+                  [rest]
+                  cut
+                  (pocketLawful grid known other open loop within)
+                  solved
+                  (arithmetic)
+                  (loopSolvesPocket grid known other open loop within inOpen)
+              match member with
+                | Inl isRest => restrictGet other open position shape (rewrite <- isRest then there)
+                | Inr none => Void.impossible none
+      },
+      position holds =>
+        if inKnown: position ∈ known then
+          let (shape, got) := Map.getOfContains known position inKnown
+          Map.containsOfGet (known.union rest) position shape (rewrite Map.getUnion known position rest, got)
+        else
+          let inside := (openMeans grid known position).backward (holds, inKnown)
+          let (shape, got, _) := solution.left position inside
+          Map.containsOfGet
+            (known.union rest)
+            position
+            shape
+            (rewrite Map.getUnion known position rest, getMissing known position inKnown, got)
+    )
+
 --| What `settlePockets` answers is settled and covers every tile that holds a trace.
+--| Proof idea: induction on the number of open tiles; each round keeps what is known settled
+--| (`roundSettled`), and the last step either has no open tile or is `searchRestSound`.
 theorem settleSound ∀ (grid: Grid Tile) (known result: Map Position Shape)
     (settled: Settled grid known)
     (ran: Fail.toResult (() => (Board.ofGrid grid).settlePockets (traceTiles grid) known) = Ok result):
-    Settled grid result ∧ ∀ (position: Position) => HoldsTrace grid position → position ∈ result :=
-  ?
+    Settled grid result ∧ ∀ (position: Position) => HoldsTrace grid position → position ∈ result
+    decreasing ((Board.ofGrid grid).openTiles known).size
+:=
+  let board := Board.ofGrid grid
+  let next := board.settleRound (traceTiles grid) known (board.openTiles known)
+  match boolCases (board.openTiles known).isEmpty with
+    | Inl empty =>
+      let same: known = result :=
+        Result.okInjective (Eq.trans (settleEmpty board (traceTiles grid) known empty).flipped ran)
+      rewrite <- same then
+        (
+          settled,
+          position holds =>
+            if inKnown: position ∈ known then inKnown
+            else
+              let inside := (openMeans grid known position).backward (holds, inKnown)
+              Void.impossible
+                (Bool.falseNotTrue (Eq.trans (Set.notEmptyOfMem (board.openTiles known) position inside).flipped empty))
+        )
+    | Inr notEmpty =>
+      if less: (board.openTiles next).size < (board.openTiles known).size then
+        settleSound grid next result
+          (roundSettled grid known settled)
+          (Eq.trans (settleProgress board (traceTiles grid) known notEmpty less).flipped ran)
+          [decreasing := less]
+      else
+        searchRestSound grid known result settled
+          (Eq.trans (settleStuck board (traceTiles grid) known notEmpty less).flipped ran)
 
 --| Starting from traces of the only single-loop repair, `settlePockets` answers with that repair.
 theorem settleAnswers ∀ (grid: Grid Tile) (known shapes: Map Position Shape)
@@ -295,8 +507,7 @@ theorem part2Sound ∀ (grid: Grid Tile) (time: Nat)
               settledLoop grid result settledResult covers accepted,
               rewrite <- printTimeMeans result then same,
               other loop => settledOnly grid result other settledResult covers loop
-            )
-          | False => Void.impossible (Result.errNotOk answered))
+            ))
     | Inr (position, place, deduced) =>
       let (message, failed) := solvePart2Conflict grid position place deduced
       Void.impossible (Result.errNotOk (Eq.trans failed.flipped solved))
