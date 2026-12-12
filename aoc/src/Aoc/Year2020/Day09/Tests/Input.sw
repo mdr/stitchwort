@@ -7,6 +7,8 @@ import Std (Option, Result, Text)
 
 def input: Text := include "../../../../../inputs/2020/day09.txt"
 
-test "real input, 1000 numbers" := (parsed input).map (.numbers.length) == Ok 1000
-test "real input, part 1" := part1 input (preamble := 25) == Ok (Some 373803594)
-test "real input, part 2" := part2 input (preamble := 25) == Ok (Some 51152360)
+test "real input, 1000 numbers" := (parseData input).numbers.length == 1000
+test "real input, part 1" := (parseData input).firstInvalid 25 == Some 373803594
+test "real input, part 2" :=
+  let data := parseData input
+  (data.firstInvalid 25 |> .flatMap data.weakness) == Some 51152360

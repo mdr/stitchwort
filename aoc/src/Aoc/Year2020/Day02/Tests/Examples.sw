@@ -15,15 +15,13 @@ def example: Text := """
 
 def parsed (input: Text): Result (List Entry) Text := Fail.toResult (() => parseEntries input)
 
-def exampleEntries: Result (List Entry) Text := parsed example
-
-def valid (entries: Result (List Entry) Text) (check: Entry → Bool): Result (List Bool) Text := entries.map (.map check)
-
-test "example" := exampleEntries.map (entries => (solvePart1 entries, solvePart2 entries)) == Ok (2, 1)
-test "example, part 1, entry by entry" := valid exampleEntries Entry.validByCount == Ok [True, False, True]
-test "example, part 2, entry by entry" := valid exampleEntries Entry.validByPosition == Ok [True, False, False]
+test "example" :=
+  let entries := parseEntries example
+  (solvePart1 entries, solvePart2 entries) == (2, 1)
+test "example, part 1, entry by entry" := (parseEntries example).map Entry.validByCount == [True, False, True]
+test "example, part 2, entry by entry" := (parseEntries example).map Entry.validByPosition == [True, False, False]
 test "an entry parsed" :=
-  parsed "13-14 f: ffffffffnfffvv" == Ok [{ low = 13, high = 14, letter = 'f', password = "ffffffffnfffvv" }]
+  parseEntries "13-14 f: ffffffffnfffvv" == [{ low = 13, high = 14, letter = 'f', password = "ffffffffnfffvv" }]
 test "an uppercase letter" := parsed "1-3 A: abc" == Err "line 1, column 5: expected a lowercase letter, got 'A'"
 test "a missing password" := parsed "1-3 a: " == Err "line 1, column 8: expected a password, got the end of the line"
 test "a space in the password" := parsed "1-3 a: ab c" == Err "line 1, column 10: expected the end of the line, got ' '"

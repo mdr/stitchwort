@@ -22,15 +22,15 @@ def example: Text := """
   .#..#...#.#
   """
 
-def exampleMap: Result (Grid Square) Text := parsed example
-
 def parsed (input: Text): Result (Grid Square) Text := Fail.toResult (() => parseMap input)
 
-test "example" := exampleMap.map (map => (solvePart1 map, solvePart2 map)) == Ok (7, 336)
-test "example, slope by slope" := exampleMap.map (map => slopes.map (treesOn map)) == Ok [2, 7, 3, 4, 2]
-test "a map parsed" := parsed """
+test "example" :=
+  let map := parseMap example
+  (solvePart1 map, solvePart2 map) == (7, 336)
+test "example, slope by slope" := slopes.map (treesOn (parseMap example)) == [2, 7, 3, 4, 2]
+test "a map parsed" := parseMap """
   .#
-  #.""" == Ok (Grid.of [[Open, Tree], [Tree, Open]])
+  #.""" == Grid.of [[Open, Tree], [Tree, Open]]
 test "an unknown square" :=
   parsed "..\n.O" == Err "line 2, column 2: expected '.' or '#' or the end of the line, got 'O'"
 test "a ragged map" := parsed "..\n." == Err "line 2: expected 2 cells, as on the first line, got 1"
