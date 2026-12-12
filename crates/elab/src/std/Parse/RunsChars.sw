@@ -368,6 +368,154 @@ theorem Parse.declinesPick ∀ (choices: NonEmptyList (Text, a)) (input: List Ch
 theorem Parse.runsPickExample: Parse.Runs (() => Parse.pick [("+", 1), ("*", 2)]) ['*'] ['x'] 2 :=
   Parse.runsPick [("+", 1)] "*" 2 [] ['x'] (Both byComputing byComputing)
 
+--| Whether neither word is a start of the other: `"ab"` and `"ac"` are
+--| apart, `"a"` and `"ab"` aren't, and nor is a word and itself.
+def Parse.wordsApart (word other: Text): Bool :=
+  (Text.stripPrefixChars word.toList other.toList).isNone && (Text.stripPrefixChars other.toList word.toList).isNone
+
+--| Whether no word of `words` is a start of another: each is
+--| [`Parse.wordsApart`] from every later one. Distinct one-character words
+--| are, and so are `["ab", "ac", "b"]`; `["a", "ab"]` and `["a", "a"]`
+--| aren't. Over a list of known words it is a computation, proved by
+--| `byComputing`, which is what [`Parse.runsPickBy`] asks of a legend.
+def Parse.prefixFree: (words: List Text) → Bool
+  | [] => True
+  | [word, ..more] => more.all (other => Parse.wordsApart word other) && Parse.prefixFree more
+
+--| Two words neither of which starts the other: the first doesn't start the
+--| second followed by anything else.
+theorem Parse.stripApart ∀ (word other rest: List Char)
+    (notStart: Text.stripPrefixChars word other = None)
+    (notStarted: Text.stripPrefixChars other word = None):
+    Text.stripPrefixChars word (other ++ rest) = None :=
+  match word, other with
+    | [], other => (Option.noneNotSome other notStart.flipped).impossible
+    | [x, ..xs], [] => (Option.noneNotSome [x, ..xs] notStarted.flipped).impossible
+    | [x, ..xs], [y, ..ys] =>
+      match same: Text.sameChar x y with
+        | False => byComputing
+        | True =>
+          let equal: x = y := Char.ext x y (Nat.equalSound (Char.toNat x) (Char.toNat y) same)
+          let back: Text.sameChar y x = True := rewrite equal then Text.sameCharRefl y
+          Parse.stripApart xs ys rest notStart (rewrite back at notStarted then notStarted)
+
+--| `values`' choices split around `value`'s, with none of the words before it
+--| a start of `value`'s word and `rest`: the split [`Parse.runsPickOf`] takes.
+theorem Parse.pickBySplit ∀ (word: a → Text) (value: a) (rest: List Char) (values: List a)
+    (member: value ∈ values)
+    (apart: Parse.prefixFree (values.map word) = True):
+    ∃ (before: List (Text, a)) => ∃ (later: List (Text, a)) => values.map (v => (word v, v))
+      = before ++ [(word value, value), ..later]
+      ∧ Parse.WordsAbsent ((word value).toList ++ rest) before :=
+  match values, member with
+    | [first, ..more], Inl same =>
+      rewrite same then Witness [] (Witness (more.map (v => (word v, v))) (Both byComputing byComputing))
+    | [first, ..more], Inr inMore =>
+      match (Bool.andReads
+            ((more.map word).all (other => Parse.wordsApart (word first) other))
+            (Parse.prefixFree (more.map word))).forward apart with
+        | Both headApart moreApart =>
+          let firstApart: Parse.wordsApart (word first) (word value) = True :=
+            (List.allReads (more.map word) (other => Parse.wordsApart (word first) other)).forward headApart
+              (word value)
+              (List.memMap more value inMore word)
+          match (Bool.andReads
+                (Text.stripPrefixChars (word first).toList (word value).toList).isNone
+                (Text.stripPrefixChars (word value).toList (word first).toList).isNone).forward firstApart with
+            | Both notStart notStarted =>
+              match Parse.pickBySplit word value rest more inMore moreApart with
+                | Witness before (Witness later (Both split absent)) =>
+                  Witness
+                    [(word first, first), ..before]
+                    (Witness later
+                      (Both
+                        (Eq.cong (choices => [(word first, first), ..choices]) split)
+                        (Both
+                          (Parse.stripApart
+                            (word first).toList
+                            (word value).toList
+                            rest
+                            ((Option.isNoneReads _).forward notStart)
+                            ((Option.isNoneReads _).forward notStarted))
+                          absent)))
+
+--| `pick` over values each with its own word, `word v` for `v` (as
+--| [`Parse.readsPickBy`] reads it), on one value's word: it reads that word
+--| and gives the value. The words must be [`Parse.prefixFree`], so that no
+--| word tried first starts this one whatever follows; for a legend of
+--| distinct one-character words that is `byComputing`.
+--|
+--| The proof splits the choices around `value`'s, finding the words before
+--| it apart from `value`'s word ([`Parse.pickBySplit`]), and takes
+--| [`Parse.runsPickOf`] there.
+theorem Parse.runsPickBy ∀ (values: NonEmptyList a) (word: a → Text) (value: a) (rest: List Char)
+    (member: value ∈ values.toList)
+    (apart: Parse.prefixFree (values.toList.map word) = True):
+    Parse.Runs (() => Parse.pick (values.map (v => (word v, v)))) (word value).toList rest value :=
+  match Parse.pickBySplit word value rest values.toList member apart with
+    | Witness before (Witness later (Both split absent)) =>
+      Parse.runsPickOf
+        (values.map (v => (word v, v)))
+        before
+        (word value)
+        value
+        later
+        rest
+        absent
+        (Eq.trans (NonEmptyList.mapToList values (v => (word v, v))) split)
+
+--| Whether `chars` starts with a character `canStart` accepts (the empty
+--| list doesn't).
+def Parse.startsWithBy (canStart: Char → Bool): (chars: List Char) → Bool
+  | [] => False
+  | [first, .._] => canStart first
+
+--| A word starting with a character `canStart` accepts doesn't start an
+--| input that `canStart` can't start.
+theorem Parse.wordAbsentBy ∀ (canStart: Char → Bool) (chars input: List Char)
+    (starts: Parse.startsWithBy canStart chars = True)
+    (stops: Parse.CannotStart canStart input):
+    Text.stripPrefixChars chars input = None :=
+  match chars, input with
+    | [c, ..cs], [] => byComputing
+    | [c, ..cs], [d, ..more] =>
+      match same: Text.sameChar c d with
+        | False => byComputing
+        | True =>
+          let equal: c = d := Char.ext c d (Nat.equalSound (Char.toNat c) (Char.toNat d) same)
+          let accepted: canStart d = True := rewrite <- equal then starts
+          (Bool.falseNotTrue (Eq.trans (stops d more byComputing).flipped accepted)).impossible
+
+--| None of the values' words starts an input that `canStart` can't start,
+--| when each starts with a character `canStart` accepts.
+theorem Parse.wordsAbsentBy ∀ (word: a → Text) (canStart: Char → Bool) (input: List Char) (values: List a)
+    (starts: values.all (v => Parse.startsWithBy canStart (word v).toList) = True)
+    (stops: Parse.CannotStart canStart input):
+    Parse.WordsAbsent input (values.map (v => (word v, v))) :=
+  match values with
+    | [] => byComputing
+    | [first, ..more] =>
+      match List.allConsElim first more (v => Parse.startsWithBy canStart (word v).toList) starts with
+        | Both firstStarts moreStart =>
+          Both
+            (Parse.wordAbsentBy canStart (word first).toList input firstStarts stops)
+            (Parse.wordsAbsentBy word canStart input more moreStart stops)
+
+--| `pick` over values each with its own word, `word v` for `v`, declines on
+--| an input none of the words starts: each word starts with a character
+--| `canStart` accepts, and the input doesn't (it is empty, or `canStart`
+--| rejects its first character). For a legend of one-character words,
+--| `canStart` is the test for the legend's characters, and `starts` is
+--| `byComputing`.
+theorem Parse.declinesPickBy ∀ (values: NonEmptyList a) (word: a → Text) (canStart: Char → Bool) (input: List Char)
+    (starts: values.toList.all (v => Parse.startsWithBy canStart (word v).toList) = True)
+    (stops: Parse.CannotStart canStart input):
+    Parse.Declines (() => Parse.pick (values.map (v => (word v, v)))) input :=
+  Parse.declinesPick
+    (values.map (v => (word v, v)))
+    input
+    (Parse.wordsAbsentBy word canStart input values.toList starts stops)
+
 --| Each line of `input` runs `p` to its value (`Runs` the line's characters
 --| with nothing left over): `Parse.eachLine input p` gives those values. The
 --| converse of [`Parse.eachLineReads`].
