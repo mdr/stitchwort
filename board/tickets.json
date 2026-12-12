@@ -55405,17 +55405,19 @@
     {
       "id": 6709,
       "title": "[Sonnet] stitchwort fmt breaks a long header inside a parameter's type: (unvisited rest: Set\\n    Position); break between parameters instead (AoC session, 2026 day 9; both formatters must agree)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6709",
       "labels": [
         "kind:bug"
       ],
       "epic": "syntax-language",
-      "body": "Started 12 Dec 22:55, Sonnet, est. 20 min.",
+      "body": "Started 12 Dec 22:55, Sonnet, est. 20 min.\n\nDone 23:03: crates/fmt binder_head fills a type/interface/ability header's binders at 4, whole (shape was a `type` in Day09/Proofs/Loop.sw, not a def). tools/fmt: no change, every slice's Decl.within is Definition-only, type headers are refused already. Golden type-header-binders.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "19bb50f43"
+      ]
     },
     {
       "id": 6710,
