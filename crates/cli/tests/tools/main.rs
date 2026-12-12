@@ -21,6 +21,7 @@ mod doc_equations;
 mod fmt;
 mod guide;
 mod indexed_families;
+mod json_contract;
 mod kernel_dump;
 mod lambda_shadow;
 mod lint_fix;
