@@ -54680,17 +54680,19 @@
     {
       "id": 6665,
       "title": "[DeepSeek] task test:example ignores UPDATE=1 (needs INSTA_UPDATE=always); make it honour UPDATE=1 like test:examples:mentioning, and say in docs/workflow.md to run stitchwort fmt on a new example before recording its snapshots (SW-6658 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6665",
       "labels": [
         "kind:improvement"
       ],
       "epic": "test-infra",
-      "body": "Also (SW-6660): workflow.md's 'commit the regenerated prelude snapshot' points lanes at task snap:hashes NAME=prelude, which matches examples/accept/exists-in-prelude.sw and never runs hash_stability::prelude; give snap:hashes a way to update the prelude snapshot (or document the nextest command).\n\nStarted 12 Dec 15:16, DeepSeek, est. 20 min.",
+      "body": "Also (SW-6660): workflow.md's 'commit the regenerated prelude snapshot' points lanes at task snap:hashes NAME=prelude, which matches examples/accept/exists-in-prelude.sw and never runs hash_stability::prelude; give snap:hashes a way to update the prelude snapshot (or document the nextest command).\n\nStarted 12 Dec 15:16, DeepSeek, est. 20 min.\n\nMerged 12 Dec. test:example sets INSTA_UPDATE from UPDATE (no = check only, 1 = record); snap:hashes PRELUDE=1 records the prelude snapshot alone and shows its diff; workflow.md and testing.md updated (fmt before recording). Note: a lane's own INSTA_UPDATE=always on test:example is now overridden; use UPDATE=1. Model result: DeepSeek, worked, ~10 min (est. 20).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "aa8e00c6b"
+      ]
     },
     {
       "id": 6666,
