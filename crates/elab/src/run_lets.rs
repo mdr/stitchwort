@@ -44,9 +44,11 @@ pub(crate) struct RunTwin {
     /// a helper that calls it is given the same ones to pass on.
     pub levels: Vec<usize>,
     pub lets: Vec<Rc<crate::check::LetDef>>,
-    /// The helpers of the local definition's mutually recursive group, it
-    /// among them: their calls of each other in their own run bodies stay
-    /// calls of them.
+    /// The whole lifting group of the local definition: its mutually
+    /// recursive group, it among them, and the `match` helpers lifted from
+    /// those members. Their calls of each other in their own run bodies
+    /// stay calls of them, which is what keeps a `%match` helper's call of
+    /// its `go` unrouted.
     pub members: Vec<DefId>,
 }
 

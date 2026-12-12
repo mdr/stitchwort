@@ -595,6 +595,66 @@ mod tests {
         e.kernel.machine.budget.restore(saved);
     }
 
+    /// SW-6632: a rewound declaration's run-twin records for definitions
+    /// past the mark are dropped, since a retry reuses those ids.
+    #[test]
+    fn rewinding_globals_drops_run_twin_records_past_the_mark() {
+        let mut e = Elaborator::new();
+        let (saved, _) = start_operation(&mut e);
+        let kept = DefId(declare_one(&mut e).defs());
+        let mark = e.kernel.mark();
+        let dropped = DefId(mark.defs());
+        stitchwort_core::check::declare_def(
+            &mut e.kernel,
+            &"u".into(),
+            &"u".into(),
+            &Term::Sort(Sort::Type(1)),
+            false,
+            false,
+            Span::point(SourceMap::new().add("t", ""), 0),
+        )
+        .unwrap();
+        let twin = |helper: DefId| crate::run_lets::RunTwin {
+            helper,
+            twin: helper,
+            caps: 0,
+            values: vec![],
+            levels: vec![],
+            lets: vec![],
+            members: vec![helper],
+        };
+        for id in [kept, dropped] {
+            e.decl.pending_run_bodies.push((id, Term::Sort(Sort::Prop)));
+            e.decl.run_seeds.push((id, vec![None]));
+            e.decl.run_twins.push(twin(id));
+        }
+        e.rewind_globals(&mark);
+        assert_eq!(
+            e.decl
+                .pending_run_bodies
+                .iter()
+                .map(|(i, _)| *i)
+                .collect::<Vec<_>>(),
+            [kept]
+        );
+        assert_eq!(
+            e.decl.run_seeds.iter().map(|(i, _)| *i).collect::<Vec<_>>(),
+            [kept]
+        );
+        assert_eq!(
+            e.decl
+                .run_twins
+                .iter()
+                .map(|t| t.helper)
+                .collect::<Vec<_>>(),
+            [kept]
+        );
+        e.decl.pending_run_bodies.clear();
+        e.decl.run_seeds.clear();
+        e.decl.run_twins.clear();
+        e.kernel.machine.budget.restore(saved);
+    }
+
     /// `Kernel::forget_since` leaves the running operation alone, and
     /// `Kernel::rewind` ends it: the difference admitting a replayed check
     /// cache entry depends on (it uses the first, partway through a
