@@ -1744,7 +1744,7 @@ fn fresh(cx: &Ctx, base: &str) -> String {
 }
 
 /// The definition with full name `name`, under `Std.` or not.
-fn lookup_def(cx: &Ctx, name: &str) -> Option<DefId> {
+pub(crate) fn lookup_def(cx: &Ctx, name: &str) -> Option<DefId> {
     [format!("Std.{name}"), name.to_string()]
         .iter()
         .find_map(|k| match cx.e.scope.get(k) {
@@ -1757,7 +1757,7 @@ fn lookup_def(cx: &Ctx, name: &str) -> Option<DefId> {
 /// `explicit`, each of the type given, which must fit; its result unified
 /// with `expected` if given. The term and its type, or `None` if they
 /// don't fit.
-fn apply_global(
+pub(crate) fn apply_global(
     cx: &mut Ctx,
     f: DefId,
     explicit: Vec<(Term, Value)>,
