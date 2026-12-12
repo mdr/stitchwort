@@ -12,16 +12,12 @@ import Std (DecEq, Eq, Fail, Map, Nat, Option, Relation, Result, Set, Text)
 
 theorem connectsMeans ∀ (shape: Shape) (direction: Direction):
     shape.connects direction = True ↔ Connects shape direction :=
-  match shape with
-    | Vertical | Horizontal | DownRight | DownLeft | UpRight | UpLeft =>
-      { forward = held => cases, backward = held => cases }
+  cases
 
 theorem otherEndSome ∀ (shape: Shape) (arrivedFrom onward: Direction):
     shape.otherEnd arrivedFrom = Some onward
       ↔ Connects shape arrivedFrom ∧ Connects shape onward ∧ arrivedFrom ≠ onward :=
-  match shape with
-    | Vertical | Horizontal | DownRight | DownLeft | UpRight | UpLeft =>
-      { forward = held => cases, backward = (onArrival, onOnward, apart) => cases }
+  cases
 
 theorem joiningConnects ∀ (from to: Direction) (shape: Shape)
     (joined: Shape.joining from to = Some shape):
@@ -32,12 +28,7 @@ theorem joiningConnects ∀ (from to: Direction) (shape: Shape)
 theorem joiningMeans ∀ (from to: Direction) (shape: Shape)
     (different: from ≠ to):
     Shape.joining from to = Some shape ↔ Connects shape from ∧ Connects shape to :=
-  match shape, from, to with
-    | _, Up, Up => (different byComputing).impossible
-    | _, Down, Down => (different byComputing).impossible
-    | _, Left, Left => (different byComputing).impossible
-    | _, Right, Right => (different byComputing).impossible
-    | _, _, _ => { forward = held => cases, backward = (onFrom, onTo) => cases }
+  cases
 
 theorem printTimeMeans ∀ (shapes: Map Position Shape): totalPrintTime shapes = printTime shapes := byComputing
 
