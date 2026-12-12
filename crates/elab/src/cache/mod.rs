@@ -5617,19 +5617,24 @@ impl Elaborator {
                 let Some(body) = &defs[m].body else {
                     return bad("a stated theorem in a group");
                 };
-                codec::references(
-                    body,
-                    &mut |id| {
-                        if id.0 >= base_defs {
-                            needs_defs.insert(id.0 - base_defs);
-                        }
-                    },
-                    &mut |d| {
-                        if d.0 >= base_datas {
-                            needs_datas.insert(d.0 - base_datas);
-                        }
-                    },
-                );
+                // The run body is checked as soon as the group is, so what
+                // it names must be final first: a local function's
+                // `f.go%run` is declared after `f`.
+                for term in std::iter::once(body).chain(&defs[m].run_body) {
+                    codec::references(
+                        term,
+                        &mut |id| {
+                            if id.0 >= base_defs {
+                                needs_defs.insert(id.0 - base_defs);
+                            }
+                        },
+                        &mut |d| {
+                            if d.0 >= base_datas {
+                                needs_datas.insert(d.0 - base_datas);
+                            }
+                        },
+                    );
+                }
             }
             for m in &def.group {
                 needs_defs.remove(m);
