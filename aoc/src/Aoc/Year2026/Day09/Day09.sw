@@ -27,15 +27,29 @@ type Shape = | Vertical | Horizontal | DownRight | DownLeft | UpRight | UpLeft
 
 def Shape.all: Set Shape := [Vertical, Horizontal, DownRight, DownLeft, UpRight, UpLeft].toSet
 
-def Shape.ends (shape: Shape): List Direction := match shape with
-  | Vertical => [Up, Down]
-  | Horizontal => [Left, Right]
-  | DownRight => [Down, Right]
-  | DownLeft => [Down, Left]
-  | UpRight => [Up, Right]
-  | UpLeft => [Up, Left]
+type Ends = { one: Direction, other: Direction }
 
-def Shape.connects (shape: Shape) (direction: Direction): Bool := direction ∈ shape.ends
+def Ends.toList (ends: Ends): List Direction := [ends.one, ends.other]
+
+def Shape.ends (shape: Shape): Ends := match shape with
+  | Vertical => { one = Up, other = Down }
+  | Horizontal => { one = Left, other = Right }
+  | DownRight => { one = Down, other = Right }
+  | DownLeft => { one = Down, other = Left }
+  | UpRight => { one = Up, other = Right }
+  | UpLeft => { one = Up, other = Left }
+
+def Shape.connects (shape: Shape) (direction: Direction): Bool :=
+  direction == shape.ends.one || direction == shape.ends.other
+
+def Shape.otherEnd (shape: Shape) (arrivedFrom: Direction): Option Direction :=
+  let ends := shape.ends
+  if arrivedFrom == ends.one then Some ends.other
+  else if arrivedFrom == ends.other then Some ends.one
+  else None
+
+def Shape.joining (from to: Direction): Option Shape :=
+  Shape.all.toList.find (shape => shape.connects from && shape.connects to)
 
 def Shape.printTime (shape: Shape): Nat := match shape with
   | Vertical => 2
@@ -47,9 +61,7 @@ def Shape.printTime (shape: Shape): Nat := match shape with
 
 type Tile = | Obstruction | Damaged | Trace (shape: Shape)
 
-def Tile.isUnobstructed (tile: Tile): Bool := match tile with
-  | Obstruction => False
-  | Damaged | Trace _ => True
+def Tile.isUnobstructed (tile: Tile): Bool := tile != Obstruction
 
 --| `tileAt` is `grid.at` through a table built once: the solver looks tiles up many times, and `grid.at`
 --| walks the rows as lists.
@@ -79,7 +91,7 @@ def Board.getCandidateShapes (board: Board) (position: Position): Set Shape := m
   | Some (Trace shape) => Set.singleton shape
   | _ =>
     def Shape.fitsHere (shape: Shape): Bool :=
-      shape.ends.all (direction => (board.findUnobstructedNeighbour position direction).isSome)
+      shape.ends.toList.all (direction => (board.findUnobstructedNeighbour position direction).isSome)
     Shape.all.filter (.fitsHere)
 
 def makeConnectivityConstraint (from to: Position) (direction: Direction): Constraint Position Shape :=
@@ -96,29 +108,10 @@ def Board.asConstraintProblem (board: Board): ConstraintProblem Position Shape :
   let candidateShapes := Map.fromKeys unobstructedPositions.toSet board.getCandidateShapes
   {
     variables = unobstructedPositions,
-    values = position => Among (candidateShapes.get position |> .getOrElse Set.empty),
+    values = position => Among (candidateShapes.getOr position Set.empty),
     constraints = unobstructedPositions.flatMap board.links,
     index = board.grid.index
   }
-
-def stepsAround (shapes: Map Position Shape) (start at: Position) (leaving: Direction) (fuel: Nat): Option Nat :=
-  match fuel with
-    | Zero => None
-    | Succ rest =>
-      let next <- at.step leaving
-      if next == start then Some 1
-      else
-        let shape <- shapes.get next
-        let onward <- shape.otherEnd leaving.opposite
-        let steps <- stepsAround shapes start next onward rest
-        Some (steps + 1)
-
-def isSingleLoop (shapes: Map Position Shape): Bool :=
-  let loopLength: Option Nat :=
-    let (start, shape) <- shapes.min
-    let leaving <- shape.ends.head
-    stepsAround shapes start start leaving shapes.size
-  loopLength == Some shapes.size
 
 def positionFactor (position: Position): Nat := 1 + position.row + 1000 * position.column
 
@@ -131,17 +124,52 @@ def Board.deduceShapes (board: Board): {Fail} Map Position Shape := match board.
 
 def solvePart1 (board: Board): {Fail} Nat := board.deduceShapes |> totalPrintTime
 
-def Shape.otherEnd (shape: Shape) (arrivedFrom: Direction): Option Direction :=
-  shape.ends.filter (!= arrivedFrom) |> .only
-
 type LooseEnd = { tile: Position, towards: Direction }
 
 type ChainEnd = { tile: Position, towards: Direction, length: Nat }
 
+type Trail =
+  | Loop (length: Nat)
+  | OpenAt (gap: Position) (side: Direction) (length: Nat)
+
+def Trail.longer (trail: Trail) (by: Nat): Trail := match trail with
+  | Loop length => Loop (length + by)
+  | OpenAt gap side length => OpenAt gap side (length + by)
+
+def Trail.loopLength: Trail → Option Nat := match some | Loop length => length
+
+def follow (shapeAt: Position → Option Shape) (chains: Map LooseEnd ChainEnd) (start at: Position)
+    (leaving: Direction) (fuel: Nat):
+    Option Trail :=
+  match fuel with
+    | Zero => None
+    | Succ rest =>
+      let next <- at.step leaving
+      if next == start then Some (Loop 1)
+      else
+        match chains.get { tile = next, towards = leaving.opposite } with
+          | Some far =>
+            let trail <- follow shapeAt chains start far.tile far.towards rest
+            Some (trail.longer far.length)
+          | None =>
+            match shapeAt next with
+              | Some shape =>
+                let onward <- shape.otherEnd leaving.opposite
+                let trail <- follow shapeAt chains start next onward rest
+                Some (trail.longer 1)
+              | None => Some (OpenAt next leaving.opposite 0)
+
+def isSingleLoop (shapes: Map Position Shape): Bool :=
+  let loopLength: Option Nat :=
+    let (start, shape) <- shapes.min
+    let trail <- follow shapes.get Map.empty start start shape.ends.one shapes.size
+    trail.loopLength
+  loopLength == Some shapes.size
+
 def connectedNext (known: Map Position Shape) (at: Position) (leaving: Direction): Option (Position, Shape) :=
   let next <- at.step leaving
   let shape <- known.get next
-  if leaving.opposite ∈ shape.ends then Some (next, shape) else None
+  if shape.connects leaving.opposite then Some (next, shape) else None
 
 def farEnd (known: Map Position Shape) (at: Position) (leaving: Direction) (fuel: Nat): Option ChainEnd :=
   match fuel with
@@ -155,7 +183,7 @@ def farEnd (known: Map Position Shape) (at: Position) (leaving: Direction) (fuel
           Some { far | length = far.length + 1 }
 
 def chainEnds (known: Map Position Shape): Map LooseEnd ChainEnd :=
-  def looseEnds (tile: Position) (shape: Shape): List (LooseEnd, ChainEnd) := shape.ends.filterMap (towards =>
+  def looseEnds (tile: Position) (shape: Shape): List (LooseEnd, ChainEnd) := shape.ends.toList.filterMap (towards =>
     if (connectedNext known tile towards).isSome then None
     else
       let other <- shape.otherEnd towards
@@ -163,84 +191,20 @@ def chainEnds (known: Map Position Shape): Map LooseEnd ChainEnd :=
       Some (({ tile, towards }: LooseEnd), far))
   known.toList.flatMap ((tile, shape) => looseEnds tile shape) |> .toMap
 
-def pocketLoopLength (completion: Map Position Shape) (ends: Map LooseEnd ChainEnd) (start at: Position)
-    (leaving: Direction) (fuel: Nat):
-    Option Nat :=
-  match fuel with
-    | Zero => None
-    | Succ rest =>
-      let next <- at.step leaving
-      if next == start then Some 1
-      else
-        match completion.get next with
-          | Some shape =>
-            let onward <- shape.otherEnd leaving.opposite
-            let steps <- pocketLoopLength completion ends start next onward rest
-            Some (steps + 1)
-          | None =>
-            let far <- ends.get { tile = next, towards = leaving.opposite }
-            let after <- far.tile.step far.towards
-            if after == start then Some (far.length + 1)
-            else
-              let shape <- completion.get after
-              let onward <- shape.otherEnd far.towards.opposite
-              let steps <- pocketLoopLength completion ends start after onward rest
-              Some (far.length + 1 + steps)
-
-def closesEarly (total: Nat) (ends: Map LooseEnd ChainEnd) (completion: Map Position Shape): Bool :=
+def closesEarly (total: Nat) (chains: Map LooseEnd ChainEnd) (completion: Map Position Shape): Bool :=
   completion.toList.any ((start, shape) =>
-    match shape.ends with
-      | [leaving, .._] =>
-        match pocketLoopLength completion ends start start leaving (completion.size + 1) with
-          | Some length => length < total
-          | None => False
-      | [] => False)
+    follow completion.get chains start start shape.ends.one total |> matches | Some (Loop length) if length < total)
 
-def Shape.joining (from to: Direction): Option Shape :=
-  Shape.all.toList.find (shape => from ∈ shape.ends && to ∈ shape.ends)
-
-type Trail =
-  | Loop (length: Nat)
-  | OpenAt (gap: Position) (side: Direction) (length: Nat)
-
-def Trail.longer (trail: Trail) (by: Nat): Trail := match trail with
-  | Loop length => Loop (length + by)
-  | OpenAt gap side length => OpenAt gap side (length + by)
-
-def follow (store: Store Position Shape) (ends: Map LooseEnd ChainEnd) (start at: Position)
-    (leaving: Direction) (fuel: Nat):
-    Option Trail :=
-  match fuel with
-    | Zero => None
-    | Succ rest =>
-      let next <- at.step leaving
-      if next == start then Some (Loop 1)
-      else
-        match ends.get { tile = next, towards = leaving.opposite } with
-          | Some far =>
-            let trail <- follow store ends start far.tile far.towards rest
-            Some (trail.longer far.length)
-          | None =>
-            match store.value next with
-              | Some shape =>
-                let onward <- shape.otherEnd leaving.opposite
-                let trail <- follow store ends start next onward rest
-                Some (trail.longer 1)
-              | None => Some (OpenAt next leaving.opposite 0)
-
-def earlyLoopPrunings (total: Nat) (ends: Map LooseEnd ChainEnd) (pocket: Set Position)
+def earlyLoopPrunings (total: Nat) (chains: Map LooseEnd ChainEnd) (pocket: Set Position)
     (store: Store Position Shape) (tile: Position):
     List (Pruning Position Shape) :=
   def prunings: Option (List (Pruning Position Shape)) :=
     let shape <- store.value tile
-    let (one, other) <- match shape.ends with
-      | [one, other] => Some (one, other)
-      | _ => None
-    let oneWay <- follow store ends tile tile one total
+    let oneWay <- follow store.value chains tile tile shape.ends.one total
     match oneWay with
       | Loop length => Some (if length == total then [] else [Keep tile Set.empty])
       | OpenAt gap side length =>
-        let otherWay <- follow store ends tile tile other total
+        let otherWay <- follow store.value chains tile tile shape.ends.other total
         match otherWay with
           | OpenAt otherGap otherSide otherLength =>
             let closing <- Shape.joining side otherSide
@@ -250,19 +214,19 @@ def earlyLoopPrunings (total: Nat) (ends: Map LooseEnd ChainEnd) (pocket: Set Po
           | Loop _ => Some []
   prunings.getOrElse []
 
-def noEarlyLoop (total: Nat) (ends: Map LooseEnd ChainEnd) (pocket: Set Position): Constraint Position Shape := {
+def noEarlyLoop (total: Nat) (chains: Map LooseEnd ChainEnd) (pocket: Set Position): Constraint Position Shape := {
   scope = pocket.toList,
-  holds = completion => !closesEarly total ends completion,
+  holds = completion => !closesEarly total chains completion,
   propagators = [
     {
       wake = WhenSettled,
-      narrow = OfChanged (store changed => changed.toList.flatMap (earlyLoopPrunings total ends pocket store))
+      narrow = OfChanged (store changed => changed.toList.flatMap (earlyLoopPrunings total chains pocket store))
     }
   ]
 }
 
 def Board.pocketProblem (board: Board) (total: Nat) (known: Map Position Shape)
-    (ends: Map LooseEnd ChainEnd) (pocket: Set Position):
+    (chains: Map LooseEnd ChainEnd) (pocket: Set Position):
     ConstraintProblem Position Shape :=
   def fitsKnown (position: Position) (shape: Shape): Bool := directions.all (direction =>
     match position.step direction |> .flatMap known.get with
@@ -275,7 +239,7 @@ def Board.pocketProblem (board: Board) (total: Nat) (known: Map Position Shape)
   {
     variables = pocket.toList,
     values = position => Among (board.getCandidateShapes position |> .filter (fitsKnown position)),
-    constraints = [..pocket.toList.flatMap pocketLinks, noEarlyLoop total ends pocket]
+    constraints = [..pocket.toList.flatMap pocketLinks, noEarlyLoop total chains pocket]
   }
 
 def agreedShapes (pocket: Set Position) (survivors: List (Map Position Shape)): List (Position, Shape) :=
@@ -299,9 +263,9 @@ def Board.settlePockets (board: Board) (total: Nat) (known: Map Position Shape) 
               directions.filterMap position.step |> .filter (∈ openSet) |> .map (neighbour => (neighbour, 1)))
             open
             |> .components
-        let ends := chainEnds known
+        let chains := chainEnds known
         let agreed := pockets.flatMap (pocket =>
-          match (board.pocketProblem total known ends pocket).solutions with
+          match (board.pocketProblem total known chains pocket).solutions with
             | Complete found => agreedShapes pocket found
             | Unbounded _ _ => [])
         if agreed.isEmpty then Fail.fail "no pocket could be settled"

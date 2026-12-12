@@ -23,7 +23,8 @@ def part1(): {IO, Fail} () := IO.print "Part 1: ${IO.readAll() |> Board.parse |>
 
 def part2(): {IO, Fail} () := IO.print "Part 2: ${IO.readAll() |> Board.parse |> solvePart2}"
 
-def joining (from to: Direction): Option Shape := Shape.all.toList.find (shape => from ∈ shape.ends && to ∈ shape.ends)
+def joining (from to: Direction): Option Shape :=
+  Shape.all.toList.find (shape => shape.connects from && shape.connects to)
 
 type ChainWalk =
   | Closed (length: Nat)
@@ -39,13 +40,13 @@ def walkChain (store: Store Position Shape) (start at: Position) (leaving: Direc
     | Succ rest =>
       let connectedNext: Option (Position, Shape) :=
         (let next <- at.step leaving;
-         let shape <- store.value next; if leaving.opposite ∈ shape.ends then Some (next, shape) else None)
+         let shape <- store.value next; if shape.connects leaving.opposite then Some (next, shape) else None)
       match connectedNext with
         | None => EndsAt at leaving 0 []
         | Some (next, shape) =>
           if next == start then Closed 1
           else
-            match shape.ends.filter (!= leaving.opposite) |> .only with
+            match shape.otherEnd leaving.opposite with
               | None => EndsAt at leaving 0 []
               | Some onward => walkChain store start next onward rest |> .extend next
 
@@ -53,7 +54,7 @@ def closeEarly (total: Nat) (store: Store Position Shape) (tile: Position): List
   match store.value tile with
     | None => []
     | Some shape =>
-      match shape.ends with
+      match shape.ends.toList with
         | [one, other] =>
           match walkChain store tile tile one total, walkChain store tile tile other total with
             | Closed length, _ => if length == total then [] else [Keep tile Set.empty]
@@ -71,7 +72,7 @@ def closeEarly (total: Nat) (store: Store Position Shape) (tile: Position): List
 
 def chainTiles (store: Store Position Shape) (total: Nat) (tile: Position): List Position := match store.value tile with
   | None => []
-  | Some shape => shape.ends.flatMap (direction =>
+  | Some shape => shape.ends.toList.flatMap (direction =>
     match walkChain store tile tile direction total with
       | EndsAt _ _ _ visited => visited
       | Closed _ => [])
