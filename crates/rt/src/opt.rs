@@ -125,6 +125,7 @@ pub fn optimize(p: &mut Program, types: Types) {
         inline: vec![None; n],
         context: vec![None; n],
         consts: vec![None; n],
+        aliases: vec![None; n],
         natives: p
             .globals
             .iter()
@@ -183,6 +184,11 @@ struct Cx {
     context: Vec<Option<Rc<Context>>>,
     /// Each constant whose value is a constructor of closed expressions.
     consts: Vec<Option<Rc<Expr>>>,
+    /// Each constant whose value is a global function, as `Nat.instDecEq`
+    /// is `Nat.decEq`: read as that function, so that applying it is a
+    /// call ([`Simp::simp`]). (Not a partial application or a closure:
+    /// read where it's used, it would be built there each time.)
+    aliases: Vec<Option<GlobalId>>,
     natives: Vec<Option<PrimOp>>,
     params: Vec<u32>,
     types: Types,
@@ -365,6 +371,11 @@ impl Cx {
                 {
                     self.consts[i] = Some(Rc::new(body.expr.clone()));
                 }
+                if let Expr::Global(h) = body.expr
+                    && self.params[h.0 as usize] > 0
+                {
+                    self.aliases[i] = Some(h);
+                }
                 GlobalKind::Constant { body }
             }
             native => native,
@@ -455,6 +466,7 @@ impl Cx {
         self.inline.push(None);
         self.context.push(None);
         self.consts.push(None);
+        self.aliases.push(None);
         self.natives.push(None);
         self.params.push(params);
         id
@@ -1043,6 +1055,11 @@ enum Known {
     /// A closure or partial application of trivial values: applying it
     /// is a call.
     Fun(Expr),
+    /// A closure or partial application of such values and trivial ones,
+    /// nested (`List.decEq (x y => d x y)` partly applied): not applied
+    /// where it's read, which would build the inner ones again, but a
+    /// shape a copy can be made for ([`Simp::shape`]).
+    Nested(Expr),
 }
 
 struct Simp<'a> {
@@ -1096,6 +1113,9 @@ impl Simp<'_> {
             }
             Expr::Closure(_, caps) | Expr::PartialApp(_, caps) if caps.iter().all(trivial) => {
                 self.env.insert(slot, Known::Fun(value.clone()));
+            }
+            Expr::Closure(..) | Expr::PartialApp(..) if function_value(value) => {
+                self.env.insert(slot, Known::Nested(value.clone()));
             }
             _ => {}
         }
@@ -1171,9 +1191,12 @@ impl Simp<'_> {
         // `let f = (let a = e; closure of a); body` is `let a = e; let f =
         // closure of a; body`, so that `f` is known to be the closure
         // ([`Simp::learn`]) and can be applied directly or specialised on.
-        // Slots are renamed apart, so `a` captures nothing in `body`.
+        // So too for a record of such functions, as an instance built
+        // where it's used (`Pair.instOrd Nat.instOrd Position.instOrd`
+        // inlined). Slots are renamed apart, so `a` captures nothing in
+        // `body`.
         if let Expr::Let(..) = &value
-            && makes_function(&value)
+            && (makes_function(&value) || makes_record(&value))
         {
             let Expr::Let(inner, v, b) = value else {
                 unreachable!("matched above")
@@ -1181,6 +1204,33 @@ impl Simp<'_> {
             let rest: Box<dyn FnOnce(&mut Self) -> Expr + '_> =
                 Box::new(move |s| s.let_with(slot, *b, simp_body));
             return self.let_with(inner, *v, rest);
+        }
+        // `let r = C(…, closure, …); body` is `let f = closure; let r =
+        // C(…, f, …); body`: the same functions built, in the same order,
+        // but `r` is now known to be `C` of trivial fields, so a match on
+        // it takes its arm and a method read from it is known
+        // ([`Simp::learn`]).
+        if let Expr::Ctor(_, _, fields) = &value
+            && makes_record(&value)
+            && !fields.iter().all(trivial)
+        {
+            let Expr::Ctor(t, c, fields) = value else {
+                unreachable!("matched above")
+            };
+            let mut lets = Vec::new();
+            let fields = fields
+                .into_iter()
+                .map(|f| {
+                    if trivial(&f) {
+                        f
+                    } else {
+                        let n = self.fresh();
+                        lets.push((n, f));
+                        Expr::Local(n)
+                    }
+                })
+                .collect();
+            return self.let_all(lets, slot, Expr::Ctor(t, c, fields), Box::new(simp_body));
         }
         // `let a = (match s { C(f…) => e }); body`, with one arm that can
         // happen (a projection out of a record or pair): the body moves into
@@ -1281,6 +1331,22 @@ impl Simp<'_> {
         Expr::Let(slot, Box::new(value), Box::new(body))
     }
 
+    /// `let`s of `lets` in order, then `let slot = value; body`, each value
+    /// simplified already ([`Simp::let_with`]).
+    fn let_all(
+        &mut self,
+        mut lets: Vec<(Slot, Expr)>,
+        slot: Slot,
+        value: Expr,
+        simp_body: Box<dyn FnOnce(&mut Self) -> Expr + '_>,
+    ) -> Expr {
+        if lets.is_empty() {
+            return self.let_with(slot, value, simp_body);
+        }
+        let (n, v) = lets.remove(0);
+        self.let_with(n, v, move |s| s.let_all(lets, slot, value, simp_body))
+    }
+
     /// `e` with each of its leaves replaced by `f` of it.
     fn map_leaves(&mut self, e: Expr, f: &mut dyn FnMut(&mut Self, Expr) -> Expr) -> Expr {
         match e {
@@ -1327,12 +1393,11 @@ impl Simp<'_> {
                 Some(Known::Alias(e)) => e.clone(),
                 _ => Expr::Local(s),
             },
-            Expr::Captured(_)
-            | Expr::Global(_)
-            | Expr::Erased
-            | Expr::Lit(_)
-            | Expr::DoneK
-            | Expr::Unreachable => e,
+            Expr::Global(g) => match self.cx.aliases[g.0 as usize] {
+                Some(f) => Expr::Global(f),
+                None => e,
+            },
+            Expr::Captured(_) | Expr::Erased | Expr::Lit(_) | Expr::DoneK | Expr::Unreachable => e,
             Expr::Let(s, v, b) => {
                 let v = self.simp(*v);
                 self.let_(s, v, *b)
@@ -1804,7 +1869,7 @@ impl Simp<'_> {
         }
         match e {
             Expr::Local(s) => match self.env.get(s) {
-                Some(Known::Fun(f)) => self.shape(&f.clone(), holes, depth),
+                Some(Known::Fun(f) | Known::Nested(f)) => self.shape(&f.clone(), holes, depth),
                 Some(Known::Ctor(t, c, fields)) => {
                     let (t, c, fields) = (*t, *c, fields.clone());
                     self.record_shape(t, c, &fields, holes, depth)
@@ -1889,7 +1954,14 @@ impl Simp<'_> {
     /// is fixed (every recursive call passes it on unchanged, Lean's rule)
     /// and the body only applies it, takes it apart or passes it to a call
     /// ([`only_applied`]), so that the copy never builds the closure again.
-    /// Copies are bounded by size ([`Cx::budget`], [`COPIES_PER_FUNCTION`]).
+    /// A function that doesn't recurse is copied for a known function or
+    /// dictionary it uses ([`exploited`]), and for anything else only
+    /// where it passes it on ([`passed_on`]). A function that recurses
+    /// only through a helper split off for a nested match
+    /// (`Map.Tree.insertWith` and its `%match1`) is handled by the copies
+    /// meeting in the cache: a copy of either calls the other's copy for
+    /// the same shapes, which calls the first back. Copies are bounded by
+    /// size ([`Cx::budget`], [`COPIES_PER_FUNCTION`]).
     /// One for an argument of these kinds that would cost more when run
     /// than the original ([`Cost`]), or that builds the functions or
     /// records it was given ([`Own`]), is left unused, as is one too deep
@@ -1910,9 +1982,10 @@ impl Simp<'_> {
         };
         // A function that doesn't recurse is copied only where it isn't
         // inlined, as a library loop's entry (`Map.get` calling the loop
-        // `Map.Tree.get`), and only for what it passes on ([`passed_on`]):
-        // one that only applies its argument once would save an apply per
-        // call for a copy per call site.
+        // `Map.Tree.get`), and only for what it passes on ([`passed_on`])
+        // or for known functions and dictionaries: one that only applies a
+        // closure once would save an apply per call for a copy per call
+        // site.
         let recursive = calls(&body.expr, i);
         if size(&body.expr) > COPY_SIZE || (!recursive && self.cx.inline[i].is_some()) {
             return None;
@@ -1931,11 +2004,23 @@ impl Simp<'_> {
                 _ => 0,
             };
             // A known function or dictionary given to a recursive
-            // function is copied for as it always was; anything else only
-            // under Lean's rule, holes or not: a record built from
+            // function is copied for as it always was; given to one that
+            // isn't, it is copied for where the body applies it, takes it
+            // apart or passes it on (`Pair.compareWith Nat.compare
+            // Position.compare`, `Map.insertIn Nat.instOrd Nat.instOrd`):
+            // nothing is built for it either way, and the copies are
+            // shared by every call with the same functions. Anything else
+            // only under Lean's rule, holes or not: a record built from
             // functions alone (`%mk(Nat.compare, Nat.toText)`) used other
             // than taken apart would be built again in the copy.
-            if (!holes.is_empty() || !recursive || self.known_argument(&shape).is_none())
+            let plain = holes.is_empty() && self.known_argument(&shape).is_some();
+            if plain && !recursive {
+                if exploited(&body.expr, slot) {
+                    known.push((k, shape, holes));
+                }
+                continue;
+            }
+            if !(plain && recursive)
                 && !(fixed(&body.expr, g, k)
                     && only_applied(
                         &body.expr,
@@ -2071,6 +2156,7 @@ impl Simp<'_> {
                 self.cx.inline.push(None);
                 self.cx.context.push(None);
                 self.cx.consts.push(None);
+                self.cx.aliases.push(None);
                 self.cx.natives.push(None);
                 self.cx.params.push(kept + open);
                 self.cx.copies.insert(key, id);
@@ -2209,6 +2295,7 @@ impl Simp<'_> {
         self.cx.inline.push(None);
         self.cx.context.push(None);
         self.cx.consts.push(None);
+        self.cx.aliases.push(None);
         self.cx.natives.push(None);
         self.cx.params.push(params + captures);
         self.cx.lifted.insert(l.0, id);
@@ -2274,6 +2361,14 @@ impl Simp<'_> {
                 first.append(&mut args);
                 Expr::Apply(f, first)
             }
+            // `(let a = e; f) x` is `let a = e; f x`, so that a function
+            // built from `a` (an instance for a compound type, as
+            // `List.instDecEq (List.instDecEq d)`) is applied directly.
+            // Slots are renamed apart, so `a` captures nothing in `x`.
+            Expr::Let(s, v, b) => {
+                debug_assert!(args.iter().all(|a| reads(a, s) == 0), "slots renamed apart");
+                self.let_with(s, *v, move |me| me.apply(*b, args))
+            }
             Expr::Closure(l, caps)
                 if self.cx.lambdas[l.0 as usize].params as usize == args.len()
                     && size(&self.cx.lambdas[l.0 as usize].body.expr)
@@ -2311,6 +2406,23 @@ impl Simp<'_> {
                 Some(Known::Fun(f)) => {
                     let f = f.clone();
                     self.apply(f, args)
+                }
+                // Applied where it's read only if that builds none of the
+                // functions inside it again, as where they're passed to
+                // a copy made for them.
+                Some(Known::Nested(f)) => {
+                    let f = f.clone();
+                    let given: usize = args.iter().map(|a| cost_of(a).builds).sum();
+                    // A try given up costs no fuel, so whatever the body
+                    // inlines after it, it inlines as it did without it.
+                    let fuel = self.fuel;
+                    let out = self.apply(f, args.clone());
+                    if cost_of(&out).builds <= given {
+                        out
+                    } else {
+                        self.fuel = fuel;
+                        Expr::Apply(Box::new(Expr::Local(s)), args)
+                    }
                 }
                 _ => Expr::Apply(Box::new(Expr::Local(s)), args),
             },
@@ -2494,6 +2606,27 @@ fn open_at(shape: &Expr, base: Slot) -> Expr {
     }
 }
 
+/// Whether `e` is a closure or partial application of trivial values and
+/// of values of the same kind.
+fn function_value(e: &Expr) -> bool {
+    match e {
+        Expr::Closure(_, a) | Expr::PartialApp(_, a) => {
+            a.iter().all(|x| trivial(x) || function_value(x))
+        }
+        _ => false,
+    }
+}
+
+/// Whether `e`, under its `let`s, is a constructor of trivial values and
+/// functions ([`function_value`]), as an instance dictionary is.
+fn makes_record(e: &Expr) -> bool {
+    match e {
+        Expr::Let(_, _, b) => makes_record(b),
+        Expr::Ctor(_, _, a) => !a.is_empty() && a.iter().all(|x| trivial(x) || function_value(x)),
+        _ => false,
+    }
+}
+
 /// Whether `e`, under its `let`s, is a closure or partial application of
 /// trivial values.
 fn makes_function(e: &Expr) -> bool {
@@ -2640,6 +2773,21 @@ fn cost_of(e: &Expr) -> Cost {
         todo.extend(children(e));
     }
     cost
+}
+
+/// Whether `e` applies parameter `p`, takes it apart or passes it on
+/// ([`passed_on`]): what a copy with a known function or dictionary put
+/// in for `p` makes direct.
+fn exploited(e: &Expr, p: Slot) -> bool {
+    fn applied_or_matched(e: &Expr, p: Slot) -> bool {
+        match e {
+            Expr::Apply(f, _) | Expr::Match(f, _, _) if matches!(**f, Expr::Local(s) if s == p) => {
+                true
+            }
+            _ => children(e).any(|x| applied_or_matched(x, p)),
+        }
+    }
+    applied_or_matched(e, p) || passed_on(e, p)
 }
 
 /// Whether `e` passes parameter `p` to a call, as an argument or captured

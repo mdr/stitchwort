@@ -110,3 +110,118 @@ def main(): {IO} () :=
         "{report}"
     );
 }
+
+/// Maps keyed by pairs, updated with a closure capturing `k` and keys
+/// removed, and maps of sets updated through `Map.insertIn` and
+/// `removeIn`, which are copied for their constant dictionaries
+/// (SW-6662): the copies compute what the generic code did, with the same
+/// allocations.
+#[test]
+fn map_updates_with_captured_functions_and_known_dictionaries() {
+    let source = r#"import Std (IO, Nat, List, Map, Set)
+
+def tally (k: Nat) (xs: List Nat): Map (Nat, Nat) Nat :=
+  xs.foldLeft Map.empty (m x => m.insertWith (x % 3, x % 2) x (a b => a * k + b))
+
+def thin (m: Map (Nat, Nat) Nat) (keys: List (Nat, Nat)): Map (Nat, Nat) Nat :=
+  keys.foldLeft m (acc key => acc.remove key)
+
+def spread (k: Nat) (xs: List Nat): Map Nat (Set Nat) :=
+  let filled := xs.foldLeft Map.empty (m x => m.insertIn (x % k) x)
+  xs.take 3 |> .foldLeft filled (m x => m.removeIn (x % k) x)
+
+def main(): {IO} () :=
+  let xs := [3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5]
+  IO.print "${List.map (2 ..< 5) (k => (thin (tally k xs) [(0, 1), (2, 0)]).toList)}"
+  IO.print "${List.map (2 ..< 5) (k => (spread k xs).toList.map (e => (e.fst, e.snd.toList)))}"
+"#;
+    assert_eq!(
+        agrees(source),
+        "[[((0, 0), 6), ((1, 0), 4), ((1, 1), 3), ((2, 1), 25)], \
+         [((0, 0), 6), ((1, 0), 4), ((1, 1), 4), ((2, 1), 35)], \
+         [((0, 0), 6), ((1, 0), 4), ((1, 1), 5), ((2, 1), 45)]]\n\
+         [[(0, [2, 6]), (1, [5, 9])], [(0, [6, 9]), (2, [2, 5])], [(1, [5, 9]), (2, [2, 6])]]\n"
+    );
+    same_trace(source);
+}
+
+/// A map keyed by pairs, inserted into where `Pair.instOrd` given
+/// `Nat`'s is built: the instance is seen through, and the map's loop
+/// compares through `Pair.compareWith` copied for `Nat.compare` (SW-6662).
+#[test]
+fn a_map_keyed_by_pairs_compares_through_known_methods() {
+    let source = r#"import Std (IO, Nat, List, Map)
+
+def push (m: Map (Nat, Nat) Nat) (x: Nat): Map (Nat, Nat) Nat := m.insert (x % 3, x * 5 % 7) x
+
+def main(): {IO} () :=
+  IO.print "${List.map (2 ..< 5) (k => (List.map (0 ..< 6) (x => x * k % 11) |> .foldLeft Map.empty push).toList)}"
+"#;
+    assert_eq!(
+        agrees(source),
+        "[[((0, 0), 0), ((0, 2), 6), ((1, 1), 10), ((1, 6), 4), ((2, 3), 2), ((2, 5), 8)], \
+         [((0, 0), 0), ((0, 1), 3), ((0, 2), 6), ((0, 3), 9), ((1, 5), 1), ((1, 6), 4)], \
+         [((0, 0), 0), ((0, 3), 9), ((1, 5), 1), ((1, 6), 4), ((2, 4), 5), ((2, 5), 8)]]\n"
+    );
+    same_trace(source);
+}
+
+/// Derived equality of records holding lists of lists, whose instance is
+/// built from the elements' inside the outer list's (SW-6662).
+#[test]
+fn derived_nested_list_equality_agrees() {
+    let source = r#"import Std (IO, Nat, List, Bool)
+
+type Board (a: Type) = { rows: List (List a), size: Nat }
+
+type Lights = { board: Board Bool }
+
+def lights (k: Nat): Lights :=
+  { board = { rows = List.map (0 ..< 5) (r => List.map (0 ..< 4) (c => (r * c + k) % 3 == 0)), size = 5 } }
+
+def same (k: Nat): Nat :=
+  List.map (0 ..< 6) (j => if lights k == lights j then 1 else 0) |> .sum
+
+def main(): {IO} () :=
+  IO.print "${List.map (0 ..< 6) same}"
+"#;
+    assert_eq!(agrees(source), "[2, 2, 2, 2, 2, 2]\n");
+    same_trace(source);
+}
+
+/// `(let a = e; f) x` is `let a = e; f x`: with the same name bound on
+/// both sides and both sides allocating, the results and allocations are
+/// as before (SW-6662 review).
+#[test]
+fn applying_through_a_let_keeps_both_sides() {
+    let source = r#"import Std (IO, Nat, List)
+
+def both (k: Nat): Nat := (let a := (k, k + 1); (y: Nat) => y + a.snd) (let a := [k, k, k]; a.length)
+
+def main(): {IO} () :=
+  IO.print "${List.map (1 ..< 5) both}"
+"#;
+    assert_eq!(agrees(source), "[5, 6, 7, 8]\n");
+    same_trace(source);
+}
+
+/// `Map.insertIn` with `Nat` keys and with `Text` keys in one program:
+/// two copies, each with its own comparisons (SW-6662 review).
+#[test]
+fn map_insert_in_at_two_key_types_agrees() {
+    let source = r#"import Std (IO, Nat, Text, List, Map, Set)
+
+def byNat (xs: List Nat): Map Nat (Set Nat) := xs.foldLeft Map.empty (m x => m.insertIn (x % 3) x)
+
+def byText (xs: List Nat): Map Text (Set Nat) := xs.foldLeft Map.empty (m x => m.insertIn (if x % 2 == 0 then "even" else "odd") x)
+
+def main(): {IO} () :=
+  let xs := [3, 1, 4, 1, 5, 9, 2, 6]
+  IO.print "${(byNat xs).toList.map (e => (e.fst, e.snd.toList))} ${(byText xs).toList.map (e => (e.fst, e.snd.toList))}"
+"#;
+    assert_eq!(
+        agrees(source),
+        "[(0, [3, 6, 9]), (1, [1, 4]), (2, [2, 5])] [(\"even\", [2, 4, 6]), (\"odd\", [1, 3, 5, 9])]\n"
+    );
+    same_trace(source);
+}

@@ -46,6 +46,31 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 12 Dec 2026
 
+### SW-6662: specialisation stage 1b; core ten −3.6% geomean, dijkstra −21.8%
+
+- **Profile before** (`apply-sites` build, `run --machine`): the applies stage 1a
+  left on disk, dijkstra and octopus were not what its notes guessed (recursion
+  through `%match` helpers: those copies already meet in the copy cache and
+  become directly recursive). They were: (1) a function that doesn't recurse
+  given constant dictionaries (`Map.insertIn Nat.instOrd Nat.instOrd`) wasn't
+  copied, since Lean's rule took a dictionary global as something only to
+  apply; (2) `Pair.instOrd` inlined in a loop was a `let` block around a
+  record of closures, so its `compare` wasn't known and every insert applied
+  a partial application of `Pair.compareWith`; (3) derived equality built
+  `List.instDecEq (List.instDecEq d)` under a `let` that `apply` didn't see
+  through, and `Bool.instDecEq` is a constant naming `Bool.decEq`.
+- **Change** (`crates/rt/src/opt.rs`): copies of non-recursive functions for
+  known functions and dictionaries they apply, take apart or pass on; a
+  constant naming a global function is read as it; `(let a = e; f) x` is
+  `let a = e; f x`; a record of functions is let-floated and its closures
+  named, so it is known; nested function values (`Known::Nested`) are shapes,
+  and applied where read only if that builds nothing again.
+- **After** (measured, `task bench:instructions --set core --runs 1`, against
+  this branch's base 3ccd1fee4): dijkstra −21.8%, disk −5.4%, octopus −4.8%,
+  bridge −1.6%, memory-game −0.4%, the rest within ±0.03%; geomean −3.6%.
+  Applies at program sites: disk 17.9M → 3.6M, dijkstra 15.4M → 7.5M,
+  octopus 3.27M → 2.2K. Outputs unchanged.
+
 ### SW-6648: day 9's board reads tiles through a table, not list walks; part 1 on the machine 7.4 s to 4.9 s user, 29.7M `Std.List.get` calls gone
 
 - **Profile before** (`stitchwort run --machine --profile Aoc.Year2026.Day09.Bench.part1`): `Std.List.get` 32% self, 29,753,867 calls; next `Map.Tree.balance` 13%.
