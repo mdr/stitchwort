@@ -48741,7 +48741,7 @@
     {
       "id": 6336,
       "title": "[DeepSeek] hash --json --uses: separate statement mentions from proof mentions (statementUses), and list hash --json --uses under developer tools in docs/testing.md (SW-6329 findings F5, friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6336",
       "labels": [
@@ -48749,10 +48749,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 02:49 12 Dec on DeepSeek, batched with SW-6336/6409/6339. Expected: 40 min for the batch.",
+      "body": "Started 02:49 12 Dec on DeepSeek, batched with SW-6336/6409/6339. Expected: 40 min for the batch.\n\nMerged 12 Dec in a DeepSeek batch (SW-6336/6409/6339): hash --json --uses adds statementUses; hover on an instance-supplied operator names the supplier (Place.instVectorSpace.neg.sub.add; other global instances show Instance.field); digest-pin test message says a FORMAT bump alone moves the pins. Model result: DeepSeek, worked, ~40 min for three (est. 40).",
       "created": "2026-12-08",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "210cebfb9"
+      ]
     },
     {
       "id": 6337,
@@ -48793,7 +48795,7 @@
     {
       "id": 6339,
       "title": "[DeepSeek] check_cache digest pins (PINNED_A/B in check_cache/digest.rs) move with every cache FORMAT bump since FORMAT is hashed into the interface digest; take FORMAT out of the digest or make the test message say a bump alone moves it (SW-6330 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6336",
       "labels": [
@@ -48801,10 +48803,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 02:49 12 Dec on DeepSeek, batched with SW-6336/6409/6339. Expected: 40 min for the batch.",
+      "body": "Started 02:49 12 Dec on DeepSeek, batched with SW-6336/6409/6339. Expected: 40 min for the batch.\n\nMerged 12 Dec in a DeepSeek batch (SW-6336/6409/6339): hash --json --uses adds statementUses; hover on an instance-supplied operator names the supplier (Place.instVectorSpace.neg.sub.add; other global instances show Instance.field); digest-pin test message says a FORMAT bump alone moves the pins. Model result: DeepSeek, worked, ~40 min for three (est. 40).",
       "created": "2026-12-08",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "e24d30d43"
+      ]
     },
     {
       "id": 6340,
@@ -50094,7 +50098,7 @@
     {
       "id": 6409,
       "title": "[DeepSeek] LSP hover on + for a type whose Add is supplied by an instance (D4017): check it names the supplier (Place.instVectorSpace.neg.sub.add), not Place.instVectorSpace.%instAdd; add a server test (SW-6307 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6336",
       "labels": [
@@ -50102,10 +50106,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Started 02:49 12 Dec on DeepSeek, batched with SW-6336/6409/6339. Expected: 40 min for the batch.",
+      "body": "Started 02:49 12 Dec on DeepSeek, batched with SW-6336/6409/6339. Expected: 40 min for the batch.\n\nMerged 12 Dec in a DeepSeek batch (SW-6336/6409/6339): hash --json --uses adds statementUses; hover on an instance-supplied operator names the supplier (Place.instVectorSpace.neg.sub.add; other global instances show Instance.field); digest-pin test message says a FORMAT bump alone moves the pins. Model result: DeepSeek, worked, ~40 min for three (est. 40).",
       "created": "2026-12-09",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "955e7159d"
+      ]
     },
     {
       "id": 6410,
