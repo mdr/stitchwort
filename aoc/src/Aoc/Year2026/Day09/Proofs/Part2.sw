@@ -5,6 +5,7 @@ namespace Aoc.Year2026.Day09.Proofs.Part2
 import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (..)
 import Aoc.Year2026.Day09.Proofs (
+  agreesFlip,
   candidateIff,
   meetsIff,
   repairPossibleGet,
@@ -1372,6 +1373,92 @@ theorem restRestrict ∀ (grid: Grid Tile) (known rest: Map Position Shape)
               | Some _ | None => byComputing))
 
 --| A completion of every open tile around traces of a single-loop repair is itself a single loop:
+theorem inDirections ∀ (direction: Direction): direction ∈ directions :=
+  match direction with
+    | Up => Inl byComputing
+    | Right => Inr (Inl byComputing)
+    | Down => Inr (Inr (Inl byComputing))
+    | Left => Inr (Inr (Inr (Inl byComputing)))
+
+--| A completion's shape meets each settled neighbour.
+theorem completionMeetsKnown ∀ (grid: Grid Tile) (known completion: Map Position Shape) (pocket: Set Position)
+    (position neighbour: Position) (direction: Direction) (shape other: Shape)
+    (solution: ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).Solution completion)
+    (got: completion.get position = Some shape)
+    (step: position.step direction = Some neighbour)
+    (settled: known.get neighbour = Some other):
+    shape.meets other direction = True :=
+  let board := Board.ofGrid grid
+  let problem := board.pocketProblem (traceTiles grid) known (chainEnds known) pocket
+  let inside :=
+    completionWithin grid known completion pocket position solution (Map.containsOfGet completion position shape got)
+  let (value, gotValue, declared) := solution.left position inside
+  let same: value = shape := Option.someInjective (Eq.trans gotValue.flipped got)
+  let meetsAll := (direction: Direction) =>
+    position.step direction |> .flatMap known.get |> .all (neighbour => shape.meets neighbour direction)
+  let fits := (shape: Shape) =>
+    directions.all (direction =>
+      position.step direction |> .flatMap known.get |> .all (neighbour => shape.meets neighbour direction))
+  let reads: problem.values position = Among ((board.getCandidateShapes position).filter fits) := byComputing
+  let member := declared _ reads
+  let fitsShape: fits shape = True :=
+    rewrite <- same then ((Set.containsFilterIff (board.getCandidateShapes position) value fits).forward member).right
+  let towards := (List.allReads directions meetsAll).forward fitsShape direction (inDirections direction)
+  rewrite step, settled at towards then towards
+
+theorem linkHolds ∀ (grid: Grid Tile) (known completion: Map Position Shape) (pocket: Set Position)
+    (position neighbour: Position) (direction: Direction) (shape other: Shape)
+    (solution: ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).Solution completion)
+    (forward: direction ∈ [Right, Down])
+    (inside: position ∈ pocket)
+    (neighbourInside: neighbour ∈ pocket)
+    (step: position.step direction = Some neighbour)
+    (got: completion.get position = Some shape)
+    (gotThere: completion.get neighbour = Some other):
+    shape.meets other direction = True :=
+  let link := makeConnectivityConstraint position neighbour direction
+  let made: (position.step direction |> .filter (∈ pocket) |> .map (neighbour => makeConnectivityConstraint position neighbour direction))
+    = Some link :=
+    rewrite step, neighbourInside
+  let inLinks: link ∈ linksWithin (∈ pocket) position :=
+    (List.memFilterMap _ link [Right, Down]).backward (direction, forward, made)
+  let inAll: link ∈ pocket.toList.flatMap (linksWithin (∈ pocket)) :=
+    (List.memFlatMap _ link pocket.toList).backward (position, (Set.memToList pocket position).backward inside, inLinks)
+  let member: link ∈ ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).constraints :=
+    List.memAppendLeft link _ _ inAll
+  let holds := solution.right.right link member
+  rewrite got, gotThere at holds then holds
+
+--| Neighbouring tiles of a completion meet.
+theorem completionMeets ∀ (grid: Grid Tile) (known completion: Map Position Shape) (pocket: Set Position)
+    (position neighbour: Position) (direction: Direction) (shape other: Shape)
+    (solution: ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).Solution completion)
+    (step: position.step direction = Some neighbour)
+    (got: completion.get position = Some shape)
+    (gotThere: completion.get neighbour = Some other):
+    shape.meets other direction = True :=
+  let inside :=
+    completionWithin grid known completion pocket position solution (Map.containsOfGet completion position shape got)
+  let neighbourInside :=
+    completionWithin grid known completion pocket neighbour solution
+      (Map.containsOfGet completion neighbour other gotThere)
+  let back: neighbour.step direction.opposite = Some position := stepOpposite position direction neighbour step
+  let flipped := (backwards: direction.opposite ∈ [Right, Down]) =>
+    let theirs :=
+      linkHolds grid known completion pocket neighbour position direction.opposite other shape solution backwards
+        neighbourInside
+        inside
+        back
+        gotThere
+        got
+    (meetsIff shape other direction).backward
+      ((agreesFlip shape other direction).backward ((meetsIff other shape direction.opposite).forward theirs))
+  match direction with
+    | Right => linkHolds grid known completion pocket position neighbour Right shape other solution (Inl byComputing) inside neighbourInside step got gotThere
+    | Down => linkHolds grid known completion pocket position neighbour Down shape other solution (Inr (Inl byComputing)) inside neighbourInside step got gotThere
+    | Left => flipped (Inl byComputing)
+    | Up => flipped (Inr (Inl byComputing))
+
 --| no loop closes early, so the one through an open tile passes every tile.
 theorem restLoop ∀ (grid: Grid Tile) (known shapes rest: Map Position Shape)
     (loop: SingleLoop grid shapes)
