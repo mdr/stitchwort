@@ -1,5 +1,5 @@
 {
-  "next": 6740,
+  "next": 6745,
   "tickets": [
     {
       "id": 47,
@@ -55876,6 +55876,81 @@
         "kind:tooling"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6740,
+      "title": "[DeepSeek] Std lemmas from 2026 day 9 part 2 (AoC session): Map.unionGet (key in a.union b is in a or b), lookups in a union (mergedKnown/mergedRest), Map.getMissing/notHeld (∉ ↔ get = None), Map restrict-by-key-set lemmas (restrictGet/Inside/Outside) from aoc/src/Aoc/Year2026/Day09/Proofs/Part2.sw; Set.remove membership (inRemoved, inRemove, outRemove from Proofs/Fresh.sw) and removeKeeps (⊆). Skip any std already has",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6741,
+      "title": "[Sonnet] A lifted local def (e.g. chainEnds.looseEnds) has no .unfold; give lifted local definitions the same .unfold as top-level ones (AoC session, 2026 day 9)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6742,
+      "title": "[Sonnet] Lambda binders: (pair: (A, B)) => … parses as a pattern, not an ascribed binder, and ((x, p): ∃ …) doesn't parse as an ascribed pattern; accept both (AoC session, 2026 day 9)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6743,
+      "title": "[DeepSeek] rewrite … start at leaving …: 'at' read as the keyword gives a confusing 'needs a local name after at'; when the word after at isn't a name in scope, say so / suggest renaming (AoC session, 2026 day 9)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:diagnostic"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6744,
+      "title": "[DeepSeek] Proving guide: q ∈ [x] unfolds to x = q, not q = x; one line where membership in a one-element list is discussed (AoC session, 2026 day 9)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "docs-tutorials",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
