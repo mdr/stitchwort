@@ -48173,7 +48173,7 @@
     {
       "id": 6304,
       "title": "[DeepSeek] std Iso: add Iso.both (an iso on each half of a pair) and pair associativity to std/Iso/Iso.sw, with tests (SW-6302 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6304",
       "labels": [
@@ -48181,10 +48181,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Started 03:15 12 Dec on DeepSeek. Expected: 25 min.",
+      "body": "Started 03:15 12 Dec on DeepSeek. Expected: 25 min.\n\nMerged 12 Dec: Iso.both and Iso.assocPair (named after Iso.swapPair), laws by Eq.cong2 / byComputing, two tests. Model result: DeepSeek, worked, ~20 min (est. 25).",
       "created": "2026-12-08",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "6b376e6a3"
+      ]
     },
     {
       "id": 6305,
@@ -54010,7 +54012,7 @@
     {
       "id": 6625,
       "title": "Run twins (SW-6607) don't speed up: a local def in a match arm using a let from before the match (the let reaches the match helper as a capture, not a let), and mutually recursive local defs (isOdd gets no twin); also a dev term --run flag to print a definition's run body",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6625",
       "labels": [
@@ -54018,10 +54020,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From the Opus review of SW-6607 (docs/reviews/SW-6607-run-twins-review.md), findings 5 and friction.\n\nLane started 02:40 12 Dec on Opus. Expected: 45 min.",
+      "body": "From the Opus review of SW-6607 (docs/reviews/SW-6607-run-twins-review.md), findings 5 and friction.\n\nLane started 02:40 12 Dec on Opus. Expected: 45 min.\n\nMerged 12 Dec: match helpers taking an owner's let as a parameter record its value, so local defs in arms route to twins; mutual groups take every let any member uses; tailrec twin marked only for direct self-recursion (fixes --js); dev term --run. local-def-let-once: 61,610 → 1,212 List.map calls. Opus review: merge (docs/reviews/SW-6625-run-twins-capture-review.md); follow-ups SW-6632/6633/6634. Model result: Opus, worked, 31 min (est. 45).",
       "created": "2026-12-11",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "ebe8c8d3d"
+      ]
     },
     {
       "id": 6626,
