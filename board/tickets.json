@@ -56049,18 +56049,19 @@
     {
       "id": 6751,
       "title": "[Sonnet] Playground build fails (CI run 49020628585 and locally): (1) std::time::Instant in elab/module.rs and driver Progress panics on wasm (fixed by the orchestrator: web_time Instant); (2) then bundle-aoc-cache.mjs: 'std.cache.gz: the entries still change after 4 checks from them' — the check cache's entries don't converge in the wasm build",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6751",
       "labels": [
         "kind:bug"
       ],
       "epic": "editor-playground",
-      "body": "Started 12 Dec 20:39, Sonnet, est. 30 min. Matt wants day 9 on the public playground.",
+      "body": "Started 12 Dec 20:39, Sonnet, est. 30 min. Matt wants day 9 on the public playground.\n\n21:50 Cause: replay checked a def's run body as soon as its group was final; run twins (f.go%run, SW-6607) are declared after the owner, so the entry was refused every read and rewritten each pass. Fix: group needs include run-body references (cache/mod.rs submit). Test an_entry_whose_run_body_calls_a_later_run_twin_replays fails before, passes after. nix build .#playground running.\n",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": [
-        "619356325"
+        "619356325",
+        "445c7c00b"
       ]
     }
   ]
