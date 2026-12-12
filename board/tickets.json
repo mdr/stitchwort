@@ -56329,7 +56329,7 @@
     {
       "id": 6767,
       "title": "[Sonnet] cases stage 9, docs (docs/proposals/cases-closing.md §5; D4068): proving guide's cases entry, guide chapter 10 and docs/syntax.md rewritten around the steps and the never-list; pilot: convert one tools/fmt file's cases-able proofs by hand (not AoC files), lines before/after",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6767",
       "labels": [
@@ -56337,10 +56337,13 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 23:12, Sonnet, est. 30 min.",
+      "body": "Started 12 Dec 23:12, Sonnet, est. 30 min.\n\nMerged 12 Dec, verified (guide tests, tools/fmt --no-cache). Pilot cut 0.5% (bar 5%): no sweep. Model result: Sonnet, worked, 13 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "27aadad40",
+        "d446fcfbf"
+      ]
     },
     {
       "id": 6768,
