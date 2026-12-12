@@ -1,5 +1,5 @@
 {
-  "next": 6754,
+  "next": 6756,
   "tickets": [
     {
       "id": 47,
@@ -56019,7 +56019,7 @@
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 20:14, Opus, est. 20 min.\n\nLane done (24 min, est. 20): decided_false closer; hash moves cases-inside-and, cases-waits-for, Nat.reverseBitsBelow. Waits for SW-6708's tools/fmt fix, then merged and verified with it (tools/fmt check --no-cache).",
+      "body": "Started 12 Dec 20:14, Opus, est. 20 min.\n\nLane done (24 min, est. 20): decided_false closer; hash moves cases-inside-and, cases-waits-for, Nat.reverseBitsBelow. Waits for SW-6708's tools/fmt fix, then merged and verified with it (tools/fmt check --no-cache).\n\nFix a60c61629: decided_false runs only just before E-CASES (its per-hypothesis read-back cost blew doc1Hangs' budget); no existing hash moves. Orchestrator's call: fine as built (closes strictly more than before; not a narrowing). Earlier placement (§4.1 'before any split') needs a cheap 'mentions a variable' test: filed as a follow-up.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -56097,6 +56097,36 @@
       ],
       "epic": "diagnostics",
       "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6754,
+      "title": "[Opus] cases: a cheap test of whether a hypothesis mentions a variable (no read-back under binders), so stage 3's decided-false closer can run before splits as §4.1 says, not only before E-CASES; also a debug switch to turn a closer off at run time (SW-6748 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6755,
+      "title": "[Opus] cases stage 4 (docs/proposals/cases-closing.md §5; D4068): ∃ facts opened; tests: gap E's two probes",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6755",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "proof-automation",
+      "body": "Started 12 Dec 21:16, Opus, est. 25 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
