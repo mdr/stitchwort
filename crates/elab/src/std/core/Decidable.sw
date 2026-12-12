@@ -216,6 +216,33 @@ instance Decidable.or [p q: Prop] (dp: Decidable p) (dq: Decidable q): Decidable
   complete = Decidable.orComplete dp dq
 }
 
+--| What [`Decidable.iff`]'s test says when it is `True`.
+theorem Decidable.iffSound ∀ [p q: Prop] (dp: Decidable p) (dq: Decidable q)
+    (h: Bool.ifThenElse dp.holds (u => dq.holds) (u => Bool.not dq.holds) = True):
+    p ↔ q :=
+  match dp with
+    | { holds = True, sound = s, complete = c } => { forward = x => dq.sound h, backward = y => s byComputing }
+    | { holds = False, sound = s, complete = c } => {
+      forward = x => Void.impossible (Bool.falseNotTrue (c x)),
+      backward = y => Void.impossible (Decidable.notSound dq h y)
+    }
+
+--| What [`Decidable.iff`]'s test says when `p ↔ q` holds.
+theorem Decidable.iffComplete ∀ [p q: Prop] (dp: Decidable p) (dq: Decidable q)
+    (h: p ↔ q):
+    Bool.ifThenElse dp.holds (u => dq.holds) (u => Bool.not dq.holds) = True :=
+  match dp with
+    | { holds = True, sound = s, complete = c } => dq.complete (h.forward (s byComputing))
+    | { holds = False, sound = s, complete = c } => Decidable.notComplete dq (y => Bool.falseNotTrue (c (h.backward y)))
+
+--| `p ↔ q` is decided from decisions of each side, both worked out first, as
+--| for [`Decidable.and`]: its test is whether their tests agree.
+instance Decidable.iff [p q: Prop] (dp: Decidable p) (dq: Decidable q): Decidable (p ↔ q) := {
+  holds = Bool.ifThenElse dp.holds (u => dq.holds) (u => Bool.not dq.holds),
+  sound = Decidable.iffSound dp dq,
+  complete = Decidable.iffComplete dp dq
+}
+
 --| `m <= n` is decided by computing `Nat.leq m n`.
 instance Nat.decLessEq (m: Nat) (n: Nat): Decidable (m ≤ n) :=
   { holds = Nat.leq m n, sound = h => h, complete = h => h }
