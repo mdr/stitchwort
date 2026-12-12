@@ -202,6 +202,7 @@ pub const IF_NAME_UNUSED: &str = "L-IF-NAME-UNUSED";
 pub const ARITHMETIC_REDUNDANT: &str = "L-ARITHMETIC-REDUNDANT";
 pub const BOOL_FALSE_PROP: &str = "L-BOOL-FALSE-PROP";
 pub const SUM_BY: &str = "L-SUM-BY";
+pub const MEMO_APPLIED: &str = "L-MEMO-APPLIED";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -773,6 +774,20 @@ pub const LINTS: &[Lint] = &[
               `xs.sumBy f`: one pass, no intermediate list. Not a `Set`'s (`set.map f` \
               collapses duplicates, so the sum differs from `set.sumBy f`), nor a `map` with \
               more arguments, nor one whose result is named and used elsewhere",
+    },
+    Lint {
+        name: "memo-applied",
+        code: MEMO_APPLIED,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "definitions' bodies, and tests",
+        fix: None,
+        doc: "`Function.memoiseOn keys f x`, `Function.memoiseBelow n f x` or `Function.memoise \
+              f x`, the library's, applied to all their arguments at once (also `x |> \
+              Function.memoiseOn keys f`): the table is built on every call, so it costs more \
+              than `f x`. Bind `Function.memoiseOn keys f` once, in a `let` outside the loop or \
+              a top-level `def`, and call that. No fix: where to hoist it depends on the code. \
+              Not in a theorem or a `Prop`-valued definition",
     },
     Lint {
         name: "decreasing-redundant",
@@ -2531,6 +2546,7 @@ impl Elaborator {
                     found.push(to_set_diagnostic(what, expr.span()));
                 }
                 found.extend(self.sum_by(expr, statement));
+                found.extend(self.memo_applied(expr, 0, statement));
             }
             Expr::Pipe(lhs, rhs) => {
                 if let Expr::Var(n) = &**rhs
@@ -2543,6 +2559,7 @@ impl Elaborator {
                     found.push(d);
                 }
                 found.extend(self.sum_by(expr, statement));
+                found.extend(self.memo_applied(rhs, 1, statement));
             }
             Expr::Field(..) => {
                 if let Some(d) = self.to_set_to_list(expr) {
@@ -2829,6 +2846,35 @@ impl Elaborator {
             }
         });
         ok.then(|| sum_by_diagnostic(expr.span(), container))
+    }
+
+    /// `Function.memoiseOn keys f x`, `Function.memoiseBelow n f x` or
+    /// `Function.memoise f x` (the library's) with every argument at once, or
+    /// the last one piped in: the table is rebuilt per call. `piped` is 1 when
+    /// `expr` is the right side of a `|>`, whose left side is one more
+    /// argument. `statement` is as for `sum_by`.
+    fn memo_applied(&self, expr: &Expr, piped: usize, statement: bool) -> Option<Diagnostic> {
+        if statement {
+            return None;
+        }
+        let (head, args) = call_parts(strip_brackets(expr));
+        let Expr::Var(name) = head else {
+            return None;
+        };
+        let given = args
+            .iter()
+            .filter(|a| !matches!(a, Expr::NamedArg(..)))
+            .count()
+            + piped;
+        let (key, needed) = [
+            ("Function.memoiseOn", 3),
+            ("Function.memoiseBelow", 3),
+            ("Function.memoise", 2),
+        ]
+        .into_iter()
+        .find(|(key, _)| name.text.ends_with(&key["Function.".len()..]))?;
+        (given == needed && self.names_library_def(&name.text, key))
+            .then(|| memo_applied_diagnostic(expr.span(), key))
     }
 
     /// For a `match` on an `Option` that is `.map` or `.flatMap`: whether it
@@ -5530,6 +5576,29 @@ fn sum_by_diagnostic(span: Span, container: Option<SumByContainer>) -> Diagnosti
          `.sumBy`\" does it, and `stitchwort lint --fix=sum-by` applies it only where the \
          check afterwards is clean{own}"
     ))
+}
+
+fn memo_applied_diagnostic(span: Span, key: &str) -> Diagnostic {
+    let bound = match key {
+        "Function.memoiseOn" => "Function.memoiseOn keys f",
+        "Function.memoiseBelow" => "Function.memoiseBelow n f",
+        _ => "Function.memoise f",
+    };
+    Diagnostic::hint(
+        MEMO_APPLIED,
+        format!(
+            "this builds the table on every call; bind `{bound}` once (a `let` outside the loop, \
+             or a top-level `def`) and call that"
+        ),
+    )
+    .with_label(span, "the memo table is rebuilt here each time")
+    .with_note(
+        "applied to all its arguments at once, the memoised function computes `f` over every key \
+         before looking one up, which costs more than `f x`; the saving comes from sharing one \
+         bound `Function.memoiseOn keys f` between calls. There is no quick fix: where to hoist \
+         it depends on the surrounding code"
+            .to_string(),
+    )
 }
 
 fn lambda_brackets_diagnostic(span: Span) -> Diagnostic {

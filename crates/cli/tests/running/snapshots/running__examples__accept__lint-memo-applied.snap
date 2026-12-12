@@ -1,0 +1,49 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MEMO-APPLIED] Hint: this builds the table on every call; bind `Function.memoiseOn keys f` once (a `let` outside the loop, or a top-level `def`) and call that
+   ╭─[ accept/lint-memo-applied.sw:8:31 ]
+   │
+ 8 │ def squareOn (n: Nat): Nat := Function.memoiseOn [1, 2, 3].toSet (k => k * k) n
+   │                               ────────────────────────┬────────────────────────  
+   │                                                       ╰────────────────────────── the memo table is rebuilt here each time
+   │ 
+   │ Note: applied to all its arguments at once, the memoised function computes `f` over every key before looking one up, which costs more than `f x`; the saving comes from sharing one bound `Function.memoiseOn keys f` between calls. There is no quick fix: where to hoist it depends on the surrounding code
+───╯
+[L-MEMO-APPLIED] Hint: this builds the table on every call; bind `Function.memoiseBelow n f` once (a `let` outside the loop, or a top-level `def`) and call that
+    ╭─[ accept/lint-memo-applied.sw:10:34 ]
+    │
+ 10 │ def squareBelow (n: Nat): Nat := Function.memoiseBelow 100 (k => k * k) n
+    │                                  ────────────────────┬───────────────────  
+    │                                                      ╰───────────────────── the memo table is rebuilt here each time
+    │ 
+    │ Note: applied to all its arguments at once, the memoised function computes `f` over every key before looking one up, which costs more than `f x`; the saving comes from sharing one bound `Function.memoiseOn keys f` between calls. There is no quick fix: where to hoist it depends on the surrounding code
+────╯
+[L-MEMO-APPLIED] Hint: this builds the table on every call; bind `Function.memoise f` once (a `let` outside the loop, or a top-level `def`) and call that
+    ╭─[ accept/lint-memo-applied.sw:12:32 ]
+    │
+ 12 │ def negated (b: Bool): Bool := Function.memoise (x => !x) b
+    │                                ──────────────┬─────────────  
+    │                                              ╰─────────────── the memo table is rebuilt here each time
+    │ 
+    │ Note: applied to all its arguments at once, the memoised function computes `f` over every key before looking one up, which costs more than `f x`; the saving comes from sharing one bound `Function.memoiseOn keys f` between calls. There is no quick fix: where to hoist it depends on the surrounding code
+────╯
+[L-MEMO-APPLIED] Hint: this builds the table on every call; bind `Function.memoiseBelow n f` once (a `let` outside the loop, or a top-level `def`) and call that
+    ╭─[ accept/lint-memo-applied.sw:14:35 ]
+    │
+ 14 │ def piped (n: Nat): Nat := 100 |> Function.memoiseBelow (k => k * k) n
+    │                                   ──────────────────┬─────────────────  
+    │                                                     ╰─────────────────── the memo table is rebuilt here each time
+    │ 
+    │ Note: applied to all its arguments at once, the memoised function computes `f` over every key before looking one up, which costs more than `f x`; the saving comes from sharing one bound `Function.memoiseOn keys f` between calls. There is no quick fix: where to hoist it depends on the surrounding code
+────╯
+[L-MEMO-APPLIED] Hint: this builds the table on every call; bind `Function.memoiseBelow n f` once (a `let` outside the loop, or a top-level `def`) and call that
+    ╭─[ accept/lint-memo-applied.sw:16:53 ]
+    │
+ 16 │ def inLoop (xs: List Nat): List Nat := xs.map (n => Function.memoiseBelow 100 (k => k * k) n)
+    │                                                     ────────────────────┬───────────────────  
+    │                                                                         ╰───────────────────── the memo table is rebuilt here each time
+    │ 
+    │ Note: applied to all its arguments at once, the memoised function computes `f` over every key before looking one up, which costs more than `f x`; the saving comes from sharing one bound `Function.memoiseOn keys f` between calls. There is no quick fix: where to hoist it depends on the surrounding code
+────╯
