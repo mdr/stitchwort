@@ -54145,15 +54145,17 @@
     {
       "id": 6632,
       "title": "[Sonnet] Run-twin hardening: capture_seeds records values only for lets below base (as run_body relies on); recorded seed values, run_twins and pending_run_bodies rolled back by rewind_globals; widen RunTwin::members doc (whole lifting group) (SW-6625 review notes)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6632",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "Lane started 03:31 12 Dec on Sonnet. Expected: 30 min.",
+      "body": "Lane started 03:31 12 Dec on Sonnet. Expected: 30 min.\n\nMerged 12 Dec: capture_seeds only below base; rewind_globals drops pending_run_bodies, run_seeds and run_twins past the mark (unit test kernel::tests::rewinding_globals_drops_run_twin_records_past_the_mark; no source program found that reaches a stale entry); RunTwin::members doc widened. Model result: Sonnet, worked, 12 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "82b8f8b23"
+      ]
     },
     {
       "id": 6633,
