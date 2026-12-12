@@ -1,5 +1,5 @@
 {
-  "next": 6631,
+  "next": 6632,
   "tickets": [
     {
       "id": 47,
@@ -54081,7 +54081,7 @@
     {
       "id": 6630,
       "title": "W-ARRAY-COPY false alarm: a foldLeft callback whose match arm contains an if warns 'callback's parameter' though nothing is copied at run time (Network.wake in the solver); reproducer bumpAll vs bumpSome in SW-6608's report; also core term.rs count_lams doc comment sits above is_type_former_type; and STITCHWORT_DUMP_IR=Name on run to print lowered IR",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6630",
       "labels": [
@@ -54089,7 +54089,25 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6608 (12 Dec). Reproducer:\ndef bumpAll (wakes: List Wake) (flag: Bool) (start: Array Nat): Array Nat :=\n  wakes.foldLeft start (acc wake =>\n    match wake with\n      | Always => acc.set 0 1\n      | Sometimes => if flag then acc.set 1 1 else acc)\n\nLane started 01:08 12 Dec on Sonnet. Expected: 30 min.",
+      "body": "From SW-6608 (12 Dec). Reproducer:\ndef bumpAll (wakes: List Wake) (flag: Bool) (start: Array Nat): Array Nat :=\n  wakes.foldLeft start (acc wake =>\n    match wake with\n      | Always => acc.set 0 1\n      | Sometimes => if flag then acc.set 1 1 else acc)\n\nLane started 01:08 12 Dec on Sonnet. Expected: 30 min.\n\nMerged 12 Dec: if (Bool.ifThenElse with thunks) read as a case in consume.rs; uses in different arms of one case/if don't order against each other; a case/if leaf needs every arm unshared. bumpAll/bumpIf no longer warn; 0 copies at run time. term.rs doc comments fixed; STITCHWORT_DUMP_IR=<name> on run/build (docs/workflow.md). Follow-up SW-6631. Model result: Sonnet, worked, 25 min (est. 30).",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": [
+        "811714255"
+      ]
+    },
+    {
+      "id": 6631,
+      "title": "After SW-6630 (W-ARRAY-COPY now reads if as a case): check crates/elab/src/time.rs's .time counter for the same Bool.ifThenElse thunk shape in callbacks (mischarged?); look for .copy workarounds in aoc/std written for the old false alarm; and a copy-count section in run --profile",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6630's report (12 Dec).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
