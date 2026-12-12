@@ -1,15 +1,13 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-ALGEBRA] Error: `algebra` takes equations between `Int`s, and this is `Nat`
+[E-ALGEBRA] Error: `algebra` takes the coefficient before its hypothesis: `c * h`
    ╭─[ reject/ring-coefficient-after.sw:5:80 ]
    │
  5 │ theorem afterwards (a: Int) (b: Int) (h: a = b): 2 * a = 2 * b := algebra [h * 2]
    │                                                                                ┬  
-   │                                                                                ╰── not an equation of the goal's type
+   │                                                                                ╰── this number is the coefficient; the equation it scales goes before it
    │ 
-   │ Note 1: each hypothesis of `algebra [h1, h2]` proves `l = r` between `Int`s, like the goal
-   │ 
-   │ Note 2: a coefficient goes before its hypothesis: `c * h`
+   │ Note: write `algebra [c * h]`, not `algebra [h * c]`
 ───╯

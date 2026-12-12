@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ALGEBRA] Error: `algebra` takes the coefficient before its hypothesis: `c * h`
+   ╭─[ reject/ring-coefficient-after-mod.sw:5:77 ]
+   │
+ 5 │ theorem afterwards ∀ (a b: Mod 7) (h: a = b): 2 * a = 2 * b := algebra [h * 2]
+   │                                                                             ┬  
+   │                                                                             ╰── this number is the coefficient; the equation it scales goes before it
+   │ 
+   │ Note: write `algebra [c * h]`, not `algebra [h * c]`
+───╯
