@@ -54612,17 +54612,19 @@
     {
       "id": 6661,
       "title": "[Sonnet] Hint: m.get key |> .getOrElse fallback, (m.get key).getOrElse fallback and Option.getOrElse (Map.get m key) fallback suggest m.getOr key fallback (Map.getOr is defined as exactly that, Map.sw:69, so --fix-safe); also any other X.getOr defined the same way (check List/Array/Text get vs getOr definitions; only where convertible); like the sumBy hint; sweep and fix firings across aoc/std/rogue/tools/fmt (AoC 2018 session request for Matt)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6661",
       "labels": [
         "kind:feature"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 14:04, Sonnet lane, est. 40 min.",
+      "body": "Started 12 Dec 14:04, Sonnet lane, est. 40 min.\n\nL-GET-OR added (lint.rs, fixes.rs, docs, examples, Map.getOrElseGet theorem); sweep: 7 firings in aoc/Aoc/Common (6 fixed by --fix, 1 refused by the convertibility check, hand-fixed, namespace checks clean); std, rogue, tools/fmt none. Model result: Sonnet, worked, 25 min (est. 40).\n",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "e8983ed7a"
+      ]
     },
     {
       "id": 6662,
