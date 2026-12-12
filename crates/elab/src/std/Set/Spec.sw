@@ -283,6 +283,29 @@ theorem Set.containsRemoveOther ∀ [auto ord: Ord k] (s: Set k) (key other: k)
     Set.contains (Set.remove s key) other = (other ∈ s) :=
   rewrite Map.getRemoveOther s.items key other ne
 
+--| Removing `key` keeps every other key that was there.
+theorem Set.memRemoveOfMem ∀ [auto ord: Ord k] (s: Set k) (key other: k)
+    (ne: other ≠ key)
+    (there: other ∈ s):
+    other ∈ Set.remove s key :=
+  rewrite Set.containsRemoveOther s key other ne then there
+
+--| Removing a key doesn't put a key that wasn't there into the set.
+theorem Set.notMemRemove ∀ [auto ord: Ord k] (s: Set k) (key other: k) (missing: other ∉ s): other ∉ Set.remove s key :=
+  held => missing (Set.containsOfRemove s key other held)
+
+--| Removing the same key from both sets keeps the first a subset of the second.
+theorem Set.subsetRemove ∀ [auto ord: Ord k] (s t: Set k) (key other: k)
+    (within: s ⊆ t)
+    (held: other ∈ Set.remove s key):
+    other ∈ Set.remove t key :=
+  match DecEq.split other key with
+    | Inl same =>
+      Void.impossible (Bool.falseNotTrue (Eq.trans (Set.containsRemove s key).flipped (rewrite same at held then held)))
+    | Inr different =>
+      rewrite Set.containsRemoveOther t key other different then
+        within other (rewrite Set.containsRemoveOther s key other different at held then held)
+
 theorem Set.containsUnion ∀ [auto ord: Ord k] (a: Set k) (key: k) (b: Set k):
     Set.contains (Set.union a b) key = (key ∈ a ∨ key ∈ b) :=
   rewrite Map.getUnion a.items key b.items then match c: Map.get a.items key with | None | Some _ => byComputing

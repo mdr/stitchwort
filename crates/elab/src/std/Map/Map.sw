@@ -1615,6 +1615,18 @@ theorem Map.getOfContains ∀ [auto ord: Ord k] (m: Map k v) (key: k)
     Exists v (value => Map.get m key = Some value) :=
   match found: Map.get m key with | Some value => Witness value byComputing
 
+--| A key the map doesn't have is found at no value.
+theorem Map.getNoneOfNotMem ∀ [auto ord: Ord k] (m: Map k v) (key: k) (missing: key ∉ m): Map.get m key = None :=
+  match found: Map.get m key with
+    | Some value => Void.impossible (missing (Map.containsOfGet m key value found))
+    | None => byComputing
+
+--| A key the map finds no value at is not one of its keys.
+theorem Map.notMemOfGetNone ∀ [auto ord: Ord k] (m: Map k v) (key: k) (missing: Map.get m key = None): key ∉ m :=
+  held =>
+    let (value, found) := Map.getOfContains m key held
+    Option.noneNotSome value (Eq.trans missing.flipped found)
+
 --| The smallest entry is the one `get` finds at its key.
 theorem Map.minGet ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v)
     (least: m.min = Some (key, value)):
@@ -1789,6 +1801,29 @@ theorem Map.getUnion ∀ [auto ord: Ord k] (a: Map k v) (key: k) (b: Map k v):
         (rb => Map.getUnionRaw key ra rb)
         b)
     a
+
+--| A key the left map has keeps its value in the union, which prefers it.
+theorem Map.getUnionLeft ∀ [auto ord: Ord k] (a b: Map k v) (key: k) (value: v)
+    (found: Map.get a key = Some value):
+    Map.get (Map.union a b) key = Some value :=
+  rewrite Map.getUnion a key b, found
+
+--| A key only the right map has is found in the union at its value.
+theorem Map.getUnionRight ∀ [auto ord: Ord k] (a b: Map k v) (key: k) (value: v)
+    (missing: Map.get a key = None)
+    (found: Map.get b key = Some value):
+    Map.get (Map.union a b) key = Some value :=
+  rewrite Map.getUnion a key b, missing, found
+
+--| A value a union is found at is one of its sides' (the left, if it has one).
+theorem Map.getUnionElim ∀ [auto ord: Ord k] (a b: Map k v) (key: k) (value: v)
+    (found: Map.get (Map.union a b) key = Some value):
+    Map.get a key = Some value ∨ Map.get b key = Some value :=
+  let either: Option.orElse (Map.get a key) (Map.get b key) = Some value :=
+    rewrite Map.getUnion a key b at found then found
+  match first: Map.get a key with
+    | Some before => Inl either
+    | None => Inr either
 
 --| What `Map.fromListWith xs f` keeps at `key`: each value with the key in turn,
 --| combined by `f new old` with what was found before.
