@@ -1,5 +1,5 @@
 {
-  "next": 6768,
+  "next": 6769,
   "tickets": [
     {
       "id": 47,
@@ -56308,15 +56308,15 @@
     {
       "id": 6766,
       "title": "[Opus] Operations in place stage C: profile expressions and scan with STITCHWORT_IN_PLACE off/on on lane/SW-6733; where the time goes, cost of removed effect-loop steps vs the new path; predict stage D's native saving from today's numbers (D4073)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6766",
       "labels": [
         "kind:perf",
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 12 Dec 23:13, Opus, est. 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -56333,6 +56333,22 @@
       ],
       "epic": "proof-automation",
       "body": "Started 12 Dec 23:12, Sonnet, est. 30 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6768,
+      "title": "[Opus] auto vs cases closing order (cases-closing.md §4.4): measure on auto's examples what adopting cases' order would move (unify vs conv, stale levels, contradiction order/placement) before deciding; SW-6763 kept auto's own order (orchestrator's call, reversible)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "proof-automation",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
