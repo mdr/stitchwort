@@ -6,7 +6,7 @@
 
 For a lane writing a small fixture or probe project (every line below was checked in a two-namespace project):
 
-- **Project:** a folder with `stitchwort.yaml` (`sources: [src]`) and `src/Probe/Types.sw`, `src/Probe/Main.sw`. Each file starts `namespace Probe.Types` (without it: `E-NO-NAMESPACE`); `namespace` comes first and the `import` lines follow it (an import above it is `E-NAMESPACE-NOT-FIRST`). From the folder: `/path/to/target/release/stitchwort check Probe.Types Probe.Main`, and `stitchwort test Probe.Main`.
+- **Project:** a folder with `stitchwort.yaml` (`sources: [src]`) and `src/Probe/Types.sw`, `src/Probe/Main.sw`. Each file starts `namespace Probe.Types` (without it: `E-NO-NAMESPACE`); `namespace` comes first and the `import` lines follow it (an import above it is `E-NAMESPACE-NOT-FIRST`). From the folder: `/path/to/target/release/stitchwort check Probe.Types Probe.Main`, and `stitchwort test Probe.Main`. A namespace can't be called `Main` (`E-NAMESPACE-RESERVED`); use e.g. `Probe` or `Demo`.
 - **Imports:** `import Std (Show)` before `Show.fromText`; a std lemma needs its type's import even where the type name resolves without one (`Nat.mulOne` needs `import Std (Nat)`); `import Probe.Types (Q2, MkQ2, two)` across files; `IO.print "hi"` in full (or `import Std.IO (print)`).
 - **Declarations:** `test "name" := e`; `def main(): {IO} () := IO.print "hi"`; a type is `type Q2 = | MkQ2 (n: Nat) | MkQ3` or `type Pt = { x: Nat, y: Nat }`; an instance is `instance Pt.instShow: Show Pt := Show.fromText (p => "(${p.x}, ${p.y})")`.
 - **Implicits:** `def head [a: Type] (xs: List a) (d: a): a := match xs with`, then `| [x, ..rest] => x` and `| [] => d`.

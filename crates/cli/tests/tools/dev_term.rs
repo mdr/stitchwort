@@ -1,4 +1,4 @@
-//! `stitchwort dev term NAME`: a declaration's elaborated kernel term,
+//! `stitchwort dev term NAME...`: declarations' elaborated kernel terms,
 //! from a std library file, a project, or a file given first.
 
 use std::path::PathBuf;
@@ -47,6 +47,31 @@ fn prints_a_project_definition() {
     assert!(out.status.success(), "{stderr}");
     assert!(stdout.starts_with("value: "), "{stdout}");
     assert!(!stdout.contains("type: "), "{stdout}");
+}
+
+/// Several names in one call are each printed under a `== NAME` heading.
+#[test]
+fn prints_several_names_in_one_call() {
+    let out = run(&project(), &["Demo.double", "Demo.halve"]);
+    let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+    assert!(out.status.success(), "{stderr}");
+    assert!(stdout.contains("== Demo.double\nvalue: "), "{stdout}");
+    assert!(stdout.contains("== Demo.halve\nvalue: "), "{stdout}");
+    assert!(stdout.find("== Demo.double").unwrap() < stdout.find("== Demo.halve").unwrap());
+}
+
+/// An unknown name among known ones is reported, and the others still print;
+/// the command exits 1.
+#[test]
+fn an_unknown_name_among_known_ones_still_prints_the_rest() {
+    let out = run(&project(), &["Demo.nothing", "Demo.double"]);
+    let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stdout.contains("== Demo.double\nvalue: "), "{stdout}");
+    assert!(
+        stderr.contains("there's no declaration `Demo.nothing`"),
+        "{stderr}"
+    );
 }
 
 /// A file can be given first, and then the declaration in it: the file is
