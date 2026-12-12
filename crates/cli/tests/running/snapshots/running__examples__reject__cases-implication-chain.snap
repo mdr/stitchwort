@@ -9,7 +9,11 @@ expression: output
    │                                                                  ──┬──  
    │                                                                    ╰──── this `cases`
    │ 
-   │ Note 1: goal: c
+   │ Note 1: `f: a → b` is an implication whose premise isn't known in this case: `cases` doesn't chain implications, `cases then byFacts` does
    │ 
-   │ Note 2: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ Note 2: `g: b → c` is an implication whose premise isn't known in this case: `cases` doesn't chain implications, `cases then byFacts` does
+   │ 
+   │ Note 3: goal: c
+   │ 
+   │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
 ───╯

@@ -290,6 +290,14 @@ pub(crate) struct Run {
     /// The names of the `∃` hypotheses opened on the way to this case (a
     /// copy keeps the name), each opened once ([`open_exists`]).
     opened: RefCell<Vec<Name>>,
+    /// How `E-CASES` shows the hypotheses `cases` bound under names a
+    /// program can't write (`%factN`, `%hypN`), by name: where each came
+    /// from, `(path, label)` as `held.right` and `held (opened, ...)`. Names
+    /// are reused once a scope ends, so a scope truncates what it added.
+    origins: RefCell<Vec<(Name, String, String)>>,
+    /// Set while [`goal_sides`] introduces a direction's premise: the
+    /// direction's arrow, which [`introduce`] labels the premise with.
+    direction: Cell<Option<&'static str>>,
 }
 
 impl Run {
@@ -526,6 +534,8 @@ fn attempt_once(
         named_facts: RefCell::new(Vec::new()),
         undecided: RefCell::new(Vec::new()),
         opened: RefCell::new(Vec::new()),
+        origins: RefCell::new(Vec::new()),
+        direction: Cell::new(None),
         splitting: RefCell::new(None),
     });
     let saved = cx.cases.replace(run.clone());
@@ -1432,8 +1442,24 @@ fn goal_sides(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
         return Ok(None);
     };
     let mut proofs = Vec::with_capacity(directions.len());
-    for direction in &directions {
-        match introduce(cx, run, direction)? {
+    for (direction, arrow) in directions.iter().zip(["→", "←"]) {
+        let scope = run.origins.borrow().len();
+        run.direction.set(Some(arrow));
+        let proof = introduce(cx, run, direction);
+        run.direction.set(None);
+        run.origins.borrow_mut().truncate(scope);
+        let proof = proof.map_err(|e| {
+            if e.code == "E-CASES" {
+                e.with_note(format!(
+                    "this is in proving the {arrow} direction of the goal `{}`: `cases` proves \
+                     an `↔` as its two directions, each as an implication from its own premise",
+                    cx.show(goal)
+                ))
+            } else {
+                e
+            }
+        })?;
+        match proof {
             Some(proof) => proofs.push(proof),
             None => return Ok(None),
         }
@@ -1515,6 +1541,12 @@ fn introduce(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>> 
         if icit != Icit::Explicit {
             cx.set_kind(icit);
         }
+        if let Some(arrow) = run.direction.take() {
+            let label = format!("the premise of the {arrow} direction");
+            run.origins
+                .borrow_mut()
+                .push((name.clone(), label.clone(), label));
+        }
         binders.push((name, icit));
         goal = force(&g, cod.apply(&g, var)?)?;
     }
@@ -1541,6 +1573,124 @@ fn hypothesis_name(cx: &Ctx, level: usize, name: &str) -> String {
         Some(n) => format!("fact {n} (added by `cases`)"),
         None => name.to_string(),
     }
+}
+
+/// How `E-CASES` shows the hypothesis at `level`: where `cases` got it, if
+/// it bound it (`held.right`), else as [`hypothesis_name`].
+fn fact_label(cx: &Ctx, run: &Run, level: usize, name: &str) -> String {
+    let origins = run.origins.borrow();
+    match origins.iter().rev().find(|(n, _, _)| *n == cx.names[level]) {
+        Some((_, _, label)) => label.clone(),
+        None => hypothesis_name(cx, level, name),
+    }
+}
+
+/// Where the proof `term` of a fact `cases` took apart comes from, as a
+/// path from a hypothesis: `held`, `held.right` (`And.right held`, or the
+/// accessor of a record of proofs). `None` for a proof of another shape.
+fn part_source(cx: &Ctx, run: &Run, term: &Term) -> Option<String> {
+    match term {
+        Term::Var(i) => {
+            let level = cx.level().checked_sub(1 + i)?;
+            let name = &cx.names[level];
+            let origins = run.origins.borrow();
+            if let Some((_, path, _)) = origins.iter().rev().find(|(n, _, _)| n == name) {
+                return Some(path.clone());
+            }
+            cx.name_of_level(level)
+                .filter(|n| !n.starts_with('%'))
+                .map(str::to_string)
+        }
+        Term::App(f, x, _) => {
+            let mut head = &**f;
+            while let Term::App(inner, _, _) = head {
+                head = inner;
+            }
+            let Term::Def(id) = head else {
+                return None;
+            };
+            let name = cx.g().def(*id).name().to_string();
+            let field = name.rsplit('.').next()?.to_string();
+            Some(format!("{}.{field}", part_source(cx, run, x)?))
+        }
+        _ => None,
+    }
+}
+
+/// What `cases` doesn't do with the facts of a case it couldn't close, one
+/// note each (docs/proposals/cases-closing.md §4.2, §4.7): a proposition
+/// stuck on a value `cases` doesn't split, a rule it doesn't apply, and an
+/// `∃` goal, whose witness it doesn't choose.
+fn unused_fact_notes(cx: &Ctx, run: &Run, goal: &Value) -> Vec<String> {
+    let mut notes = Vec::new();
+    let g = cx.g();
+    for level in 0..cx.level() {
+        if is_equation(cx, level) {
+            continue;
+        }
+        let Some(name) = cx.name_of_level(level) else {
+            continue;
+        };
+        let ty = cx.types[level].clone();
+        let Ok(forced) = force(&g, ty.clone()) else {
+            continue;
+        };
+        let label = fact_label(cx, run, level, name);
+        match &forced {
+            Value::Neutral(Head::Def(_), _) => {
+                if let Ok(Some((raw, d, _))) = blocker(cx, &forced, true)
+                    && (splittable(cx, d).is_none() || recursive(cx, d))
+                {
+                    let what = g.data(d).name().to_string();
+                    let a = if what.starts_with(['A', 'E', 'I', 'O', 'U']) {
+                        "an"
+                    } else {
+                        "a"
+                    };
+                    notes.push(format!(
+                        "`{label}: {}` waits for `{}`, {a} `{what}`, which `cases` doesn't \
+                         split here: split it with `match {} with …`",
+                        cx.show(&ty),
+                        cx.show(&raw),
+                        cx.show(&raw),
+                    ));
+                }
+            }
+            Value::Pi(x, _, dom, cod, _) if is_proposition(cx, &forced).unwrap_or(false) => {
+                // A negation `¬P` is `P → Void`: nothing to chain or apply.
+                let void = builtin_data(cx, Builtin::Void).ok();
+                let negation = matches!(
+                    cod.apply(&g, cx.fresh_var(dom)).and_then(|c| force(&g, c)),
+                    Ok(Value::Data(d, _)) if Some(d) == void
+                );
+                if negation {
+                    continue;
+                }
+                let shown = cx.show(&ty);
+                notes.push(if &**x == "_" || x.is_empty() {
+                    format!(
+                        "`{label}: {shown}` is an implication whose premise isn't known in \
+                         this case: `cases` doesn't chain implications, `cases then byFacts` does"
+                    )
+                } else {
+                    format!(
+                        "`{label}: {shown}` is a rule `cases` doesn't apply: \
+                         `cases then byFacts`"
+                    )
+                });
+            }
+            _ => {}
+        }
+    }
+    if let Ok(Value::Data(d, _)) = force(&g, goal.clone())
+        && g.env.registry().is_data(Builtin::Exists, d)
+    {
+        notes.push(
+            "the goal is an `∃`, and `cases` doesn't choose a witness: give it as `(witness, cases)`"
+                .to_string(),
+        );
+    }
+    notes
 }
 
 /// The prefix of the names of the facts `cases` adds: not one a program can
@@ -1643,10 +1793,13 @@ fn open_case(
         if is_fact(cx, &cx.types[level]) && !trivial(cx, &cx.types[level]) {
             d = d.with_note(format!(
                 "{}: {}",
-                hypothesis_name(cx, level, name),
+                fact_label(cx, run, level, name),
                 cx.show(&cx.types[level])
             ));
         }
+    }
+    for note in unused_fact_notes(cx, run, goal) {
+        d = d.with_note(note);
     }
     for (_, shown) in run.substituted.borrow().iter() {
         d = d.with_note(shown.clone());
@@ -4476,10 +4629,19 @@ fn open_parts(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
     }
     let mark = cx.mark();
     let mut lets = Vec::new();
-    for (proof, ty, replaces) in chosen {
+    let sources: Vec<Option<String>> = chosen
+        .iter()
+        .map(|(proof, _, _)| part_source(cx, run, proof))
+        .collect();
+    for ((proof, ty, replaces), source) in chosen.into_iter().zip(sources) {
         run.facts.set(run.facts.get() + 1);
         let text = format!("{FACT}{}", run.facts.get());
         let name = Name::from(text.as_str());
+        if let Some(path) = source {
+            run.origins
+                .borrow_mut()
+                .push((name.clone(), path.clone(), path));
+        }
         if replaces {
             run.injected.borrow_mut().push(name.clone());
         }
@@ -4549,6 +4711,7 @@ fn open_exists(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>
     // fixed by `h` and the goal.
     let snapshot = crate::undo::Snapshot::take(cx);
     let h = Term::Var(cx.level() - 1 - level);
+    let source = part_source(cx, run, &h);
     let applied = crate::facts::apply_global(cx, elim, vec![(h, cx.types[level].clone())], None)?;
     let fits = match &applied {
         Some((_, rest)) => match force(&g, rest.clone())? {
@@ -4576,8 +4739,18 @@ fn open_exists(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>
     let fact = Name::from(format!("{FACT}{}", run.facts.get()).as_str());
     run.injected.borrow_mut().push(fact.clone());
     cx.bind(&fact, fact_ty);
+    if let Some(path) = source {
+        let label = format!("{path} (opened; its witness is `{shown}✝`)");
+        run.origins.borrow_mut().push((fact.clone(), path, label));
+    }
     let mut lets = Vec::new();
-    for (proof, ty) in crate::auto::hypothesis_parts_unread(cx, &[cx.level() - 1])? {
+    let parts = crate::auto::hypothesis_parts_unread(cx, &[cx.level() - 1])?;
+    // Read before the first part is bound: the proofs are in this scope.
+    let sources: Vec<Option<String>> = parts
+        .iter()
+        .map(|(proof, _)| part_source(cx, run, proof))
+        .collect();
+    for ((proof, ty), source) in parts.into_iter().zip(sources) {
         // A side that is an `∧` itself is there through its own sides.
         if matches!(force(&g, ty.clone())?, Value::Data(d, _) if reg.is_data(Builtin::And, d)) {
             continue;
@@ -4586,6 +4759,11 @@ fn open_exists(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>
         let text = format!("{FACT}{}", run.facts.get());
         let name = Name::from(text.as_str());
         run.injected.borrow_mut().push(name.clone());
+        if let Some(path) = source {
+            run.origins
+                .borrow_mut()
+                .push((name.clone(), path.clone(), path));
+        }
         // Bound one after another, so each proof is shifted under the
         // parts bound before it.
         let proof = proof.shift(&g, lets.len(), 0)?;
