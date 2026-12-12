@@ -54660,15 +54660,15 @@
     {
       "id": 6664,
       "title": "[Sonnet] W-ARRAY-COPY: the Own::Field path probably has the same false alarm SW-6658 fixed for projections: examples/accept/array-copy-live-record.sw matches { cells, total } out of the record then reads table.total; check its profile, fix if no copy, keep real copies warning",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6664",
       "labels": [
         "kind:bug",
         "elab"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 12 Dec 14:42, Sonnet lane, est. 25 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
