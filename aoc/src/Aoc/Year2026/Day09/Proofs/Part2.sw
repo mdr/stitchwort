@@ -442,6 +442,40 @@ theorem connectedNextSome ∀ (known: Map Position Shape) (at next: Position) (l
               let sameShape: there = shape := Eq.cong (pair => pair.snd) same
               rewrite <- sameTile, <- sameShape then (byComputing, got, backs)
 
+theorem connectsEnds ∀ (shape: Shape) (direction: Direction) (connects: Connects shape direction):
+    direction ∈ shape.ends.toList :=
+  cases shape then match connects with | Inl same => rewrite same then Inl byComputing | Inr same => rewrite same then Inr (Inl byComputing)
+
+--| A settled tile's end that no settled neighbour connects to, with a chain beyond, is recorded.
+theorem chainPresent ∀ (known: Map Position Shape) (tile: Position) (towards other: Direction) (shape: Shape)
+    (far: ChainEnd)
+    (got: known.get tile = Some shape)
+    (connects: Connects shape towards)
+    (loose: connectedNext known tile towards = None)
+    (ends: shape.otherEnd towards = Some other)
+    (chain: farEnd known tile other (known.keySet.remove tile) = Some far):
+    (chainEnds known).get { tile, towards } = Some far :=
+  let endOf := (direction: Direction) =>
+    if (connectedNext known tile direction).isSome then None
+    else
+      (shape.otherEnd direction).flatMap (other =>
+        (farEnd known tile other (known.keySet.remove tile)).map (end => ({ tile, towards = direction }, end)))
+  let made: endOf towards = Some ({ tile, towards }, far) := rewrite loose, ends, chain
+  let inLoose: ({ tile, towards }, far) ∈ shape.ends.toList.filterMap endOf :=
+    (List.memFilterMap endOf ({ tile, towards }, far) shape.ends.toList).backward
+      (towards, connectsEnds shape towards connects, made)
+  let listed: ({ tile, towards }, far) ∈ known.flatMapToList (chainEnds.looseEnds known) :=
+    (List.memFlatMap _ ({ tile, towards }, far) known.toList).backward
+      ((tile, shape), (Map.memToList known tile shape).backward got, inLoose)
+  let (found, last) := Map.lookupLastSome { tile, towards } _ far listed
+  let lookedUp: (chainEnds known).get { tile, towards } = Some found :=
+    Eq.trans (Map.getFromList { tile, towards } _) last
+  let (shape2, other2, got2, ends2, chain2) := chainLookup known tile towards found lookedUp
+  let sameShape: shape2 = shape := Option.someInjective (Eq.trans got2.flipped got)
+  let sameOther: other2 = other := Option.someInjective (Eq.trans (rewrite sameShape at ends2 then ends2).flipped ends)
+  let sameFar: found = far := Option.someInjective (Eq.trans (rewrite sameOther at chain2 then chain2).flipped chain)
+  rewrite <- sameFar then lookedUp
+
 --| A walk with no chains through a chain of settled tiles, the walk's own, comes out at the chain's far
 --| end, having counted the chain's tiles.
 theorem chainPlain ∀ (shapes known: Map Position Shape) (start at: Position) (leaving: Direction)
