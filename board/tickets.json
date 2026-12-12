@@ -1,5 +1,5 @@
 {
-  "next": 6702,
+  "next": 6704,
   "tickets": [
     {
       "id": 47,
@@ -55271,6 +55271,36 @@
         "kind:cleanup"
       ],
       "epic": "std-library",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6702,
+      "title": "[Sonnet] LSP: hover on an if line names its reading (step: carries on; check: the lines below know ¬c) (SW-6686 limit 1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6703,
+      "title": "[Sonnet] test:examples:mentioning UPDATE=1 rewrites a snapshot's source: header (crates/cli/tests/examples.rs -> running/examples.rs), churning old snapshots (SW-6686 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
