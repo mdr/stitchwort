@@ -22,6 +22,7 @@ def allowed (operators: List Op): List Nat := operators.map (op =>
     | Add => 1
     | Multiply => 2)
 
-def clause (operators: List Op): List Nat := operators.map (match
-  | Add => 1
-  | Multiply => 2)
+def clause (operators: List Op): List Nat :=
+  operators.map (match
+    | Add => 1
+    | Multiply => 2)

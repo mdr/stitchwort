@@ -11,12 +11,13 @@ import Std (Fail, List, Nat, Result, Text)
 def parsed (input: Text): Result Onsen Text := Fail.toResult (() => parseOnsen input)
 
 --| Stripes from their letters, for writing tests.
-def stripes (letters: Text): List Stripe := letters.toList.map (match
-  | 'w' => White
-  | 'u' => Blue
-  | 'b' => Black
-  | 'r' => Red
-  | _ => Green)
+def stripes (letters: Text): List Stripe :=
+  letters.toList.map (match
+    | 'w' => White
+    | 'u' => Blue
+    | 'b' => Black
+    | 'r' => Red
+    | _ => Green)
 
 --| A pattern from its letters, which are never empty in these tests.
 def patternOf (letters: Text): Pattern := match stripes letters with

@@ -10,9 +10,10 @@ def combines (target a b: Nat): Operator → Bool := match
   | Add => a + b == target
   | Multiply => a * b == target
 
-def anyCombines (operators: List Operator) (target a b: Nat): Bool := operators.any (match
-  | Add => a + b == target
-  | Multiply => a * b == target)
+def anyCombines (operators: List Operator) (target a b: Nat): Bool :=
+  operators.any (match
+    | Add => a + b == target
+    | Multiply => a * b == target)
 
 -- Two parameters, written as a definition's arms are.
 def sum: List Nat → Nat := xs =>

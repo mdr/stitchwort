@@ -4,9 +4,10 @@ import Std (Either)
 
 type Turn = | Left (distance: Nat) | Right (distance: Nat)
 
-def split (turns: List Turn): Pair (List Nat) (List Nat) := turns.partitionMap (match
-  | Left d => Either.Left d
-  | Right d => Either.Right d)
+def split (turns: List Turn): Pair (List Nat) (List Nat) :=
+  turns.partitionMap (match
+    | Left d => Either.Left d
+    | Right d => Either.Right d)
 
 test "own constructors beside Either's" :=
   split [Left 1, Right 2, Left 3] == MkPair [1, 3] [2]

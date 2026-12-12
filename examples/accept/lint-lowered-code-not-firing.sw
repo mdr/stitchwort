@@ -43,10 +43,11 @@ def asSet (xs: List Nat): Set Nat := [for x in xs => double x].toSet
 def asMap (xs: List Nat): Map Nat Nat := [for x in xs => (x, double x)].toMap
 
 -- Clause lambdas.
-def areas (shapes: List Shape): List Nat := shapes.map (match
-  | Circle r => 3 * r * r
-  | Square side => side * side
-  | Dot => 0)
+def areas (shapes: List Shape): List Nat :=
+  shapes.map (match
+    | Circle r => 3 * r * r
+    | Square side => side * side
+    | Dot => 0)
 
 def radii (shapes: List Shape): List Nat := shapes.filterMap (match some | Circle r => r)
 
