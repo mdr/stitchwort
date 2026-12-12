@@ -10,4 +10,4 @@ type Table = { cells: Array Nat, total: Nat }
 
 def Table.mark (table: Table) (i: Nat): Table := match table with | { cells, total } => { cells = cells.set i 1, total }
 
-def markKeep (table: Table) (i: Nat): Nat := (table.mark i).total + table.total
+def markKeep (table: Table) (i: Nat): Nat := (table.mark i).total + table.cells.size

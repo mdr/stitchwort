@@ -2024,6 +2024,14 @@ impl An<'_> {
             }) {
                 continue;
             }
+            // Another field of the record, read before or after the change,
+            // holds nothing of this one: the runtime takes each field out
+            // of an unshared record on its own, so `{ cells = s.cells.set
+            // i m, mark = s.mark }` makes no copy. Aliased fields are
+            // caught where the record is built, by the caller's summary.
+            if matches!(o.kind, Kind::Field(j) if path.first().is_some_and(|f| *f != j)) {
+                continue;
+            }
             let used = match o.kind {
                 Kind::Read(call) => lf.end.get(&call).copied().unwrap_or(usize::MAX),
                 _ => o.idx,
@@ -2033,7 +2041,6 @@ impl An<'_> {
             }
             match o.kind {
                 Kind::Borrow | Kind::Change | Kind::Read(_) => {}
-                Kind::Field(j) if path.first().is_some_and(|f| *f != j) => {}
                 _ => return Err((Reason::UsedLater, o.span)),
             }
         }

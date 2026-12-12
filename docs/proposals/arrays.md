@@ -707,8 +707,9 @@ field, closure or data structure still reach the same array?
   used again afterwards (`game.turn` read after the change, `{ game | … }` built from the old
   `game`). At the record's last use the field is taken out of it, and nothing is copied
   (SW-6585): `{ game | seen = game.seen.set i game.turn }` is in place when the record
-  is already unshared; `{ cells = game.cells.set i 1, turn = game.turn }`, which reads
-  `game` after the change, is flagged by the checker though the machine happens not to copy.
+  is already unshared. Reading another field after the change holds nothing, in either
+  order: `{ cells = game.cells.set i 1, turn = game.turn }` is in place (SW-6658). Only the
+  same field read again, or the whole record, keeps the array held.
 - *A closure that captures the array* and is still alive, or is called later.
   `xs.foldLeft start (acc x => acc.set i (array.size))` captures `array`; if `array` is the
   accumulator's own source, every step copies.
@@ -753,8 +754,7 @@ argument.
 
 - `stitchwort check` warns `W-ARRAY-COPY` at the change, naming what still holds the array
   (a later use, a captured lambda, the record it came from, a constant, a callback's
-  parameter). It is a prediction, and errs towards a warning: a record built from its own
-  fields after the change can warn where the machine copies nothing.
+  parameter). It is a prediction, and errs towards a warning where it can't tell.
 - `stitchwort run --machine --profile` ends with `array copies: N (E elements in all, the
   largest L)` and the definitions that copied most, or `array copies: none`. This is the
   ground truth; native profiles don't count copies, but native code runs the same bytecode
