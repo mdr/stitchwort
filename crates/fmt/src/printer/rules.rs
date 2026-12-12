@@ -2178,6 +2178,9 @@ impl<'a> Rules<'a> {
             return (doc.clone(), doc);
         };
         let head = Doc::shared(self.join(&children[..=arrow]));
+        // An opened lambda keeps its parameters whole on one line: a tuple
+        // pattern's brackets must not break to make the line fit.
+        let open_head = Doc::shared(Doc::flat(head.clone()));
         // Only the lambda that may go below (not an opened one, whose line
         // up to the body must fit, or the choice would take it) breaks its
         // parameters.
@@ -2204,7 +2207,7 @@ impl<'a> Rules<'a> {
             filled,
             Doc::nest(2, Doc::concat([Doc::Line, body.clone()])),
         ]));
-        let open = Doc::concat([head, Doc::nest(2, Doc::concat([Doc::HardLine, body]))]);
+        let open = Doc::concat([open_head, Doc::nest(2, Doc::concat([Doc::HardLine, body]))]);
         (flat, open)
     }
 
