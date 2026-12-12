@@ -18,8 +18,8 @@ import Syntax.ReadBackHungAtomsLemmas (deepHead, deepRest, hungSplit, hungStep, 
 
 --| What an infix's parts tell, on any lines: `after` is the line rule's state after the operator, from where the
 --| right operand is read.
-type HungParts (modes: Modes) (state after: HangState) (leftRead: List Item) (op: Item) (rightRead tail: List
-    Item): Prop = {
+type HungParts (modes: Modes) (state after: HangState) (leftRead: List Item)
+    (op: Item) (rightRead tail: List Item): Prop = {
   lineLeft: lineAll leftRead = True,
   lineOpRight: lineAll [op, ..rightRead] = True,
   openLeft: openHead modes leftRead = True,
@@ -94,8 +94,8 @@ theorem hungParts ∀ (modes: Modes)
 
 --| What the first operand `leftRead` of an infix tells about the reads that follow it: the infix's parts and the facts
 --| about the left operand with the operator and the right operand after it.
-type InfixStep (modes: Modes) (state after: HangState) (leftRead: List Item) (op: Item) (rightRead tail: List
-    Item): Prop = {
+type InfixStep (modes: Modes) (state after: HangState) (leftRead: List Item)
+    (op: Item) (rightRead tail: List Item): Prop = {
   parts: HungParts modes state after leftRead op rightRead tail,
   lineOpTail: lineAll ([op, ..rightRead] ++ tail) = True,
   hungLeft: hangsFrom state (leavesOf (leftRead ++ ([op, ..rightRead] ++ tail))) = True,
@@ -135,8 +135,8 @@ theorem infixStep ∀ (modes: Modes)
 
 --| What one link of a chain adds to the line rule's facts: the infix's parts over the other links, and the left
 --| operand's facts with the link moved to the links.
-type ChainStep (modes: Modes) (state after: HangState) (leftRead: List Item) (op: Item) (rightRead: List
-    Item) (right: Expr) (links: List (Item, List Item, Expr)) (rest: List Item): Prop = {
+type ChainStep (modes: Modes) (state after: HangState) (leftRead: List Item) (op: Item) (rightRead: List Item)
+    (right: Expr) (links: List (Item, List Item, Expr)) (rest: List Item): Prop = {
   parts: HungParts modes state after leftRead op rightRead (Parse.loopReads [] (linkSteps links) ++ rest),
   lineTail: lineAll (Parse.loopReads [] (linkSteps [(op, rightRead, right), ..links]) ++ rest) = True,
   hungTail: hangsFrom state

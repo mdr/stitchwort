@@ -643,8 +643,8 @@ theorem ConstraintProblem.quietStep ∀ [auto ordV: Ord v] [auto ordD: Ord d] (p
 
 --| What the store `deduce` ends in says about the problem: propagation's local reasoning, as
 --| opposed to what every solution has (`ConstraintProblem.deduceForced`).
-type Propagated (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (known: Assignment v
-    d) (final: Store v d): Prop = {
+type Propagated (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
+    (known: Assignment v d) (final: Store v d): Prop = {
   --| What `deduce` answers is what this store settles.
   settles: final.settled problem.variables.toList = known,
   --| Each variable's candidates are some of those it started with.

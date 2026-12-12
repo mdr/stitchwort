@@ -12,9 +12,8 @@ import Std.Doc (..)
 import Fmt (..)
 
 --| A property of documents, `r`, and of lists of them, `rs`, that the combinators `appFrom` uses keep.
-type AppHolds (a b: Type) (r: Doc → List a → Prop) (rs: List Doc → b → Prop) (flat: b → List a) (cons: List a
-  → b
-  → b) (snoc: b → List a → b) = {
+type AppHolds (a b: Type) (r: Doc → List a → Prop) (rs: List Doc → b → Prop) (flat: b → List a)
+    (cons: List a → b → b) (snoc: b → List a → b) = {
   nest: ∀ (indent: Nat) (doc: Doc) (reading: List a) => r doc reading → r (Nest indent doc) reading,
   flatten: ∀ (doc: Doc) (reading: List a) => r doc reading → r (Flatten doc) reading,
   idGroup: ∀ (id: Nat) (hard: Bool) (doc: Doc) (reading: List a) => r doc reading → r (IdGroup id doc hard) reading,

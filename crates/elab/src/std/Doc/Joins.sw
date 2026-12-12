@@ -460,8 +460,8 @@ def Doc.Proofs.WaitsParts (follows: Text → Text → Prop) (suffixes out: List 
 --| * `owedOk`: indentation is owed only at a line start.
 --| * `freshOk`: a line marked as only started has nothing on it.
 --| * `waits`: the waiting comments can be flushed.
-type Doc.Proofs.SoundParts (follows: Text → Text → Prop) (out: List Text) (owed: Option
-    Nat) (atStart: Bool) (waiting: List Text): Prop = {
+type Doc.Proofs.SoundParts (follows: Text → Text → Prop) (out: List Text) (owed: Option Nat)
+    (atStart: Bool) (waiting: List Text): Prop = {
   pairs: Pairs follows out,
   owedOk: owed = None ∨ atStart = True,
   freshOk: atStart = False ∨ Fresh out,
