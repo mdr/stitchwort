@@ -32,7 +32,7 @@ def Numbering.none: Numbering v := {
   decode = _ => None,
   below = value i numbered => (Option.noneNotSome i numbered).impossible,
   roundTrip = value i numbered => (Option.noneNotSome i numbered).impossible,
-  onto = i small => Void.impossible (arithmetic)
+  onto = i small => Void.impossible (Nat.notLtZero i small)
 }
 
 --| Two values with the same number are the same value.

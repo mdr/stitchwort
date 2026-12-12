@@ -1822,7 +1822,7 @@ theorem Graph.levelStart ∀ [auto ord: Ord v] (edges: v → List (v, Nat)) (sou
               | Inr (Both fresh (Both got others)) => got,
           backward = got => And.left (origin vertex 0 got).right
         })
-      (Both (vertex cost got below => Void.impossible (arithmetic)) (source member =>
+      (Both (vertex cost got below => Void.impossible (Nat.notLtZero cost below)) (source member =>
         let covered :=
           Graph.visitCovers 0 starts Map.empty [] source 0 (List.memMap sources source member (other => (other, 0)))
         Exists.elim (Map.getOfContains _ source covered) (cost got =>

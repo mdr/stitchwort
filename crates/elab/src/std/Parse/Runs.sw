@@ -1094,7 +1094,8 @@ theorem Parse.runsManyFrom ∀ (p: () → {Parse t} a):
         (Parse.joinReads steps)
         rest
         (found.reverse ++ Parse.stepValues steps)
-  | steps, rest, Zero, found, enough, manyRuns, state, starts, honest => Void.impossible (arithmetic)
+  | steps, rest, Zero, found, enough, manyRuns, state, starts, honest =>
+    Void.impossible (Nat.notLtZero steps.length enough)
   | [], rest, Succ more, found, enough, declines, state, starts, honest =>
     rewrite List.appendNil found.reverse then
       (Parse.runsFromBindAt state
@@ -1232,7 +1233,8 @@ theorem Parse.runsLoopFrom ∀ (step: () → {Parse t} Option a) (stopRead: List
         (Parse.loopReads stopRead steps)
         rest
         (found.reverse ++ Parse.stepValues steps)
-  | steps, rest, Zero, found, enough, loopRuns, state, starts, honest => Void.impossible (arithmetic)
+  | steps, rest, Zero, found, enough, loopRuns, state, starts, honest =>
+    Void.impossible (Nat.notLtZero steps.length enough)
   | [], rest, Succ more, found, enough, stops, state, starts, honest =>
     rewrite List.appendNil found.reverse then
       (Parse.runsFromBindAt state step
