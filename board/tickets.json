@@ -54412,12 +54412,12 @@
     {
       "id": 6649,
       "title": "[Sonnet] Std lemmas from the array solver proofs: sumBySet, getOrInside, listSetBack/arraySetBack, pairEta, foldKeepsFirst, foldKeeps/foldReaches, nonEmptyOfMem, limitZero (Option), iffTrans/iffRefl reachable from aoc (Iff.trans exists in core/Logic.sw), a DecEq-free sortOn membership lemma, popMinKeeps; move into std with docs, point aoc/src/Aoc/Common/Proofs at them (SW-6616..6621 findings)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6649",
       "labels": [],
       "epic": "std-library",
-      "body": "",
+      "body": "Lane started 12:28 12 Dec on Sonnet. Expected: 35 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
