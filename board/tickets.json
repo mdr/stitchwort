@@ -1,5 +1,5 @@
 {
-  "next": 6704,
+  "next": 6706,
   "tickets": [
     {
       "id": 47,
@@ -55038,7 +55038,7 @@
         "kind:feature"
       ],
       "epic": "syntax-language",
-      "body": "D4061 and D4062 answered yes (Matt, 12 Dec). Queued for the next build slot; est. 90 min.\n\nD4065 answered yes: tools/fmt refuses if lines for now (refusal test in this lane); slice extension filed separately.\n\nStarted 12 Dec 16:52, Opus, est. 90 min.",
+      "body": "D4061 and D4062 answered yes (Matt, 12 Dec). Queued for the next build slot; est. 90 min.\n\nD4065 answered yes: tools/fmt refuses if lines for now (refusal test in this lane); slice extension filed separately.\n\nStarted 12 Dec 16:52, Opus, est. 90 min.\n\nOpus review (docs/reviews/SW-6686-review.md, 2697dd02e): H1 (instance-steered branch read as a check, returns a value), M2 (? in proof is a step), M1, M3 + lows sent back to the lane. H1 fix (opaque-type trial, else Empty.absurd at Empty) is the orchestrator's call implementing D4061.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -55303,6 +55303,36 @@
         "kind:bug"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6704,
+      "title": "[Sonnet] L-IF-NAME-UNUSED on an if line underlines the whole rest of the block and offers no quick fix (SW-6686 review L6)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6705,
+      "title": "[Sonnet] if line with an unknown expected type: a branch typed only Empty gives an error about Std.Empty on the next line (same as the nested form; SW-6686 review L1) — better message",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
