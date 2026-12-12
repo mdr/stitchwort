@@ -11,3 +11,13 @@ expression: warnings
     │ 
     │ Note: say what `f` costs after `where`: `f costs ≤ c`, with `c` a parameter of the theorem, `∀ (c: Nat)`. Left open, the bound is claimed for calls of any cost, which is only true of a function that never makes one (docs/syntax.md, "Time bounds")
 ────╯
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/time-bound-costs-unbounded.sw:13:38 ]
+    │
+ 13 │ theorem onNoneBound: onNone.time ∈ O (1) := Cost.ofLe _ _ 0 20 (args => byComputing)
+    │                                      ─┬─  
+    │                                       ╰─── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets

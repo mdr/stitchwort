@@ -198,6 +198,7 @@ pub const NAT_ORDER: &str = "L-NAT-ORDER";
 pub const DECREASING_REDUNDANT: &str = "L-DECREASING-REDUNDANT";
 pub const GENERATOR_TO_LIST: &str = "L-GENERATOR-TO-LIST";
 pub const LAMBDA_BRACKETS: &str = "L-LAMBDA-BRACKETS";
+pub const REDUNDANT_BRACKETS: &str = "L-REDUNDANT-BRACKETS";
 pub const IF_NAME_UNUSED: &str = "L-IF-NAME-UNUSED";
 pub const ARITHMETIC_REDUNDANT: &str = "L-ARITHMETIC-REDUNDANT";
 pub const BOOL_FALSE_PROP: &str = "L-BOOL-FALSE-PROP";
@@ -719,6 +720,19 @@ pub const LINTS: &[Lint] = &[
         fix: Some("Drop the extra brackets"),
         doc: "a lambda's tuple pattern with a pair of brackets of its own, `((a, b)) => e`, \
               is `(a, b) => e`; the same term",
+    },
+    Lint {
+        name: "redundant-brackets",
+        code: REDUNDANT_BRACKETS,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "definitions', theorems' and tests' bodies, and signatures",
+        fix: Some("Drop the brackets"),
+        doc: "brackets round a name (dotted or not), a literal, a list or record literal, a \
+              tuple, an annotation or brackets of their own, where they are an argument or an \
+              operand: `f (x) y` is `f x y`; the same term. Not round a call, a lambda, an \
+              operator expression, a section, a negative numeral or a prefix operator's operand, \
+              a head (`(f) x`), a receiver (`(x).f`), a list item or a pattern",
     },
     Lint {
         name: "if-name-unused",
@@ -3329,6 +3343,7 @@ impl Elaborator {
                 // text, after the checker is done, which allows it itself.
                 if lint.code != ALLOW_UNUSED
                     && lint.code != ARBITRARY_FUEL
+                    && lint.code != REDUNDANT_BRACKETS
                     && lint.code != THEOREM_BINDERS
                     && !fired.contains(&lint.code)
                 {
@@ -5759,6 +5774,21 @@ fn memo_applied_diagnostic(span: Span, key: &str) -> Diagnostic {
          bound `Function.memoiseOn keys f` between calls. There is no quick fix: where to hoist \
          it depends on the surrounding code"
             .to_string(),
+    )
+}
+
+pub(crate) fn redundant_brackets_diagnostic(span: Span) -> Diagnostic {
+    Diagnostic::hint(
+        REDUNDANT_BRACKETS,
+        "these brackets change nothing: drop them".to_string(),
+    )
+    .with_label(
+        span,
+        "brackets round a single name, literal or bracketed form",
+    )
+    .with_note(
+        "an argument or operand that is one piece needs no brackets, and with them gone the \
+         term is the same; the quick fix \"Drop the brackets\" does it",
     )
 }
 

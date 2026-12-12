@@ -1223,3 +1223,103 @@ fn matches_stays_quiet_where_its_form_cannot_express_the_definition() {
     let session = checked(&path, &text);
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }
+
+fn redundant(text: &str) -> usize {
+    let session = checked("redundant.sw", text);
+    (lints(&session).iter())
+        .filter(|d| d.code == "L-REDUNDANT-BRACKETS")
+        .count()
+}
+
+#[test]
+fn redundant_brackets_fire_on_each_atom_and_the_fix_keeps_every_hash() {
+    let (path, text) = example("lint-redundant-brackets.sw");
+    let before = checked(&path, &text);
+    let found = lints(&before);
+    assert_eq!(found.len(), 18, "{found:#?}");
+    assert!(found.iter().all(|d| d.code == "L-REDUNDANT-BRACKETS"));
+    let mut fixed = with_fixes("lint-redundant-brackets.sw", &text, &before);
+    let mut after = checked(&path, &fixed);
+    // Brackets round brackets: the outer pair goes first, then the inner.
+    let left = lints(&after);
+    assert_eq!(left.len(), 1, "{left:#?}");
+    assert!(fixed.contains("add3 (n) n n"), "{fixed}");
+    fixed = with_fixes("lint-redundant-brackets.sw", &fixed, &after);
+    after = checked(&path, &fixed);
+    assert!(lints(&after).is_empty(), "fixed, still has lints:\n{fixed}");
+    for piece in [
+        "add3 n xs.length n",
+        "add3 1 n n",
+        "n + xs.length * 2",
+        "\"hello \" ++ name ++ \" there\"",
+        "add3 n n n",
+        "List.append [1, 2] xs",
+        "Point.x { x = n, y = 0 }",
+        "Pair.fst (n, 2)",
+        "add3 (n: Nat) n n",
+        "xs.map Option.Some",
+    ] {
+        assert!(fixed.contains(piece), "no `{piece}` in\n{fixed}");
+    }
+    assert_eq!(hashes(&before, &text), hashes(&after, &fixed), "{fixed}");
+}
+
+#[test]
+fn redundant_brackets_stay_quiet_where_dropping_them_would_matter() {
+    let (path, text) = example("lint-redundant-brackets-not-firing.sw");
+    let session = checked(&path, &text);
+    let found = lints(&session);
+    assert!(found.is_empty(), "{found:#?}");
+}
+
+/// The cases of the hint's description one by one, each fixed and compared by
+/// hash: a function with a default, a method, and a bracket that shares a
+/// line with other text.
+#[test]
+fn redundant_brackets_keep_the_term_where_they_fire() {
+    let base = "import Std (List, Nat)\n\n\
+                def withDefault (a: Nat := 1): Nat := a + 1\n\n\
+                def twice (f: Nat -> Nat) (x: Nat): Nat := f (f x)\n\n";
+    for body in [
+        "def usesDefault: Nat := twice (n => n) (withDefault)",
+        "def usesName (xs: List Nat): Nat := xs.foldLeft 0 (Nat.add)",
+        "def usesField (xs: List Nat): Nat := twice (n => n + 1) (xs.length)",
+        "def usesNumber: Nat := twice (n => n + 1) (3)",
+        "def usesOperand (xs: List Nat): Bool := (xs.length) == (3)",
+    ] {
+        let text = format!("{base}{body}\n");
+        let before = checked("redundant.sw", &text);
+        assert!(!lints(&before).is_empty(), "no lint in {body}");
+        let fixed = with_fixes("redundant.sw", &text, &before);
+        let after = checked("redundant.sw", &fixed);
+        assert!(lints(&after).is_empty(), "fixed, still has lints:\n{fixed}");
+        assert_eq!(hashes(&before, &text), hashes(&after, &fixed), "{fixed}");
+    }
+}
+
+#[test]
+fn redundant_brackets_are_not_found_in_the_unsafe_cases() {
+    let base = "import Std (Int, List, Nat)\n\ndef add2 (a: Nat) (b: Nat): Nat := a + b\n\n";
+    for (body, count) in [
+        // Not one piece.
+        ("def a (n: Nat): Nat := add2 (n + 1) n", 0),
+        ("def a (n: Nat): Nat := add2 (add2 n n) n", 0),
+        ("def a (n: Nat): List Nat := [1, 2].map (x => x + n)", 0),
+        // A negative numeral is a prefix operator's, not a literal.
+        ("def a (i: Int): Int := (-1) + i", 0),
+        // No blank or bracket on one side, so dropping them would join tokens.
+        ("def a (n: Nat): Nat := add2(n) n", 0),
+        ("def a (n: Nat): Nat := (n)+1", 0),
+        // Written over a comment or several lines.
+        ("def a (n: Nat): Nat := add2 (n -- why\n  ) n", 0),
+        ("def a (n: Nat): Nat :=\n  add2 (\n    n) n", 0),
+        // Round the head, or a receiver.
+        ("def a (n: Nat): Nat := (add2) n n", 0),
+        ("def a (xs: List Nat): Nat := (xs).length", 0),
+        // These are found, with a blank inside dropped too.
+        ("def a (n: Nat): Nat := add2 ( n ) n", 1),
+        ("def a (n: Nat): Nat := add2 (n)\n  n", 1),
+    ] {
+        assert_eq!(redundant(&format!("{base}{body}\n")), count, "{body}");
+    }
+}

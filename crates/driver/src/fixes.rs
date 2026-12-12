@@ -441,6 +441,9 @@ fn lint_edits(
             generator_to_list(text, from, to).map(|e| vec![e])
         }
         stitchwort_elab::lint::LAMBDA_BRACKETS => lambda_brackets(text, from, to).map(|e| vec![e]),
+        stitchwort_elab::lint::REDUNDANT_BRACKETS => {
+            redundant_brackets(text, from, to).map(|e| vec![e])
+        }
         stitchwort_elab::lint::UNUSED_PATTERN => unused_pattern(text, from, to, data?),
         stitchwort_elab::lint::GUARD_REPEAT => guard_repeat(text, from, to, data?),
         stitchwort_elab::lint::BOUNDED_FORALL => bounded_forall(text, from, to, data? == "typed"),
@@ -1209,6 +1212,18 @@ fn lambda_brackets(text: &str, from: usize, to: usize) -> Option<Edit> {
     let written = text.get(from..to)?;
     let inner = written.strip_prefix('(')?.strip_suffix(')')?;
     (inner.starts_with('(') && inner.ends_with(')')).then(|| Edit {
+        range: span(text, from, to),
+        new_text: inner.to_string(),
+    })
+}
+
+/// The contents of the brackets `(x)` at `from..to`, which hold one piece:
+/// the brackets and the blanks inside them dropped. `None` if the text there
+/// isn't a pair of brackets round one line (it has changed since).
+fn redundant_brackets(text: &str, from: usize, to: usize) -> Option<Edit> {
+    let written = text.get(from..to)?;
+    let inner = written.strip_prefix('(')?.strip_suffix(')')?.trim();
+    (!inner.is_empty() && !written.contains('\n')).then(|| Edit {
         range: span(text, from, to),
         new_text: inner.to_string(),
     })
