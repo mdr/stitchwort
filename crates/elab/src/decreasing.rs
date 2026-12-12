@@ -23,8 +23,9 @@
 //!    program, and the mark would make its interface digest depend on
 //!    whether its proof was checked).
 //! 4. `f.%step.%respects`: `f.%step` gives equal results for two `%rec`s
-//!    that agree everywhere (and the same for each `match` lifted from it
-//!    that uses `%rec`), by the same case tree, each leaf by rewriting one
+//!    that agree everywhere (and the same for each `match` or local
+//!    definition lifted from it that uses `%rec`, those whose lemmas refer
+//!    to each other defined as one group), by the same case tree, each leaf by rewriting one
 //!    recursive call at a time (`J`), through an `if` by
 //!    `Decidable.elimCong`/`Bool.ifThenElseCong`.
 //! 5. `f.%irrel`: the amount of fuel doesn't matter, by induction on it.
@@ -765,6 +766,20 @@ struct Gen {
     congs: HashMap<DefId, Lookup>,
     /// The definitions generated, in order, for the module's records.
     made: Vec<DefId>,
+    /// The lemmas declared but not yet defined, each with the lowest
+    /// [`Gen::building`] index its proof refers to, directly or through
+    /// another such lemma (Tarjan's low link). A recursive local definition
+    /// whose `match` is lifted calls that helper, which calls it back, so
+    /// their lemmas refer to each other and are defined as one group, whose
+    /// recursion the kernel checks as it checks the helpers'.
+    open: HashMap<DefId, usize>,
+    /// The lemmas whose proofs are being built, outermost first.
+    building: Vec<DefId>,
+    /// The lowest `building` index the proof being built refers to.
+    low: usize,
+    /// Finished proofs waiting for a lemma below them in `building`, which
+    /// they refer to, to be defined with it.
+    waiting: Vec<(DefId, Term)>,
 }
 
 /// A `decreasing` measure, as an error frame (D2091): a measure that isn't a
@@ -1050,6 +1065,10 @@ impl Elaborator {
                 respects: HashMap::default(),
                 congs: HashMap::default(),
                 made: Vec::new(),
+                open: HashMap::default(),
+                building: Vec::new(),
+                low: usize::MAX,
+                waiting: Vec::new(),
             };
             let respects = self.generated(&plan, |e| e.respects(&mut st, step, plan.header))?;
             made.extend(st.made.iter().copied());
@@ -1880,6 +1899,9 @@ impl Elaborator {
     /// agree on every argument: declared and admitted once.
     fn respects(&mut self, st: &mut Gen, d: DefId, c: usize) -> Result<DefId> {
         if let Some(id) = st.respects.get(&d) {
+            if let Some(low) = st.open.get(id) {
+                st.low = st.low.min(*low);
+            }
             return Ok(*id);
         }
         let g = &self.ev();
@@ -1983,6 +2005,11 @@ impl Elaborator {
         )?;
         st.respects.insert(d, id);
         st.made.push(id);
+        let index = st.building.len();
+        st.building.push(id);
+        st.open.insert(id, index);
+        let outer_low = std::mem::replace(&mut st.low, index);
+        let waiting_from = st.waiting.len();
         let g = &self.ev();
         let tree = reindex(g, &Term::peel_lams_rc(&body, a), a, depth, &map)?;
         let leaf = Leaf {
@@ -1994,7 +2021,24 @@ impl Elaborator {
         };
         let proof = self.tree_proofs(st, &tree, &result, a, &map, leaf)?;
         let names: Vec<(Name, Icit)> = binders.iter().map(|b| (b.name.clone(), b.icit)).collect();
-        kernel::define_group(&mut self.kernel, &self.tables, &[(id, lams(&names, proof))])?;
+        st.building.pop();
+        let low = st.low;
+        st.low = outer_low;
+        if low < index {
+            st.low = st.low.min(low);
+            // It refers to a lemma still being built: defined with that one.
+            st.open.insert(id, low);
+            st.waiting.push((id, lams(&names, proof)));
+            return Ok(id);
+        }
+        // Every lemma waiting since this one started refers to it or to one
+        // after it, and so belongs to its group.
+        let mut group = vec![(id, lams(&names, proof))];
+        group.extend(st.waiting.drain(waiting_from..));
+        for (member, _) in &group {
+            st.open.remove(member);
+        }
+        kernel::define_group(&mut self.kernel, &self.tables, &group)?;
         Ok(id)
     }
 
