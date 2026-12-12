@@ -236,9 +236,7 @@ theorem followCloseOpen ∀ (shapeAt: Position → Option Shape) (chains: Map Lo
     match startShape: shapeAt start with
       | Some startsAs =>
         match backs: startsAs.connects leaving.opposite with
-          | True => cases
           | False => cases
-      | None => cases
 
 theorem knownNotStart ∀ (known: Map Position Shape) (start position: Position) (shape: Shape)
     (startOut: known.get start = None)
@@ -438,7 +436,6 @@ theorem openLongerBy ∀ (trail: Trail) (by: Nat) (gap: Position) (side: Directi
     (longer: Some (trail.longer by) = Some (OpenAt gap side length)):
     ∃ (inner: Nat) => trail = OpenAt gap side inner ∧ length = inner + by :=
   match trail with
-    | Loop _ => cases
     | OpenAt _ _ inner => (inner, cases, cases)
 
 theorem openSame ∀ (gap other: Position) (side otherSide: Direction) (length otherLength: Nat)
