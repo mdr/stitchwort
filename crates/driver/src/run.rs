@@ -563,8 +563,10 @@ impl Session {
 
     /// Lowers `main` for the machine of `stitchwort-rt`, as
     /// [`Session::run_main_fast`] does before running it. With
-    /// `STITCHWORT_DUMP_IR=<name>` set, writes the lowered definition
-    /// `name` (as the program is printed) to standard error.
+    /// `STITCHWORT_DUMP_IR=<definitions>` set, writes the lowered
+    /// definitions it asks for (as the program is printed) to standard
+    /// error: comma-separated names, last parts, or `*` patterns, as
+    /// [`stitchwort_rt::Program::display_named`] matches them.
     pub fn lower_fast(&self, main: &Main) -> Result<stitchwort_rt::Program, RunError> {
         let _stops = self.register_goal_messages(&Self::main_roots(main));
         let program = stitchwort_rt::lower_main(
@@ -574,8 +576,8 @@ impl Session {
             main.row,
         )
         .map_err(RunError::Lowering)?;
-        if let Ok(name) = std::env::var("STITCHWORT_DUMP_IR") {
-            eprint!("{}", program.display_named(&name));
+        if let Ok(spec) = std::env::var("STITCHWORT_DUMP_IR") {
+            eprint!("{}", program.display_named(&spec));
         }
         Ok(program)
     }
