@@ -30,7 +30,7 @@ theorem busesFromHas ∀ (start: Nat) (schedule: List Slot) (id: Nat)
   match schedule, h with
     | [], member => member.impossible
     | [Listed other, ..rest], Inl same =>
-      Witness ({ id = other, offset = start }) (Both (Inl byComputing) (Eq.cong idOf same))
+      Witness { id = other, offset = start } (Both (Inl byComputing) (Eq.cong idOf same))
     | [Listed other, ..rest], Inr member =>
       match busesFromHas (Succ start) rest id member with
         | Witness bus (Both inRest same) => Witness bus (Both (Inr inRest) same)

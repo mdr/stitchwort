@@ -179,7 +179,7 @@ theorem firstsReach ∀ (changes: NonEmptyList Int) (earlier later: Nat)
   let target: Moment := { position = earlier, frequency = frequencyAfter changes earlier }
   let targetPlace: placeOf net target.frequency = (place.fst, place.snd + q.toInt) :=
     rewrite earlierValue then placeLift net start.frequency q.toInt nonzero
-  let hasTarget: ((place.fst, place.snd + q.toInt)) ∈ firstPlaces changes :=
+  let hasTarget: (place.fst, place.snd + q.toInt) ∈ firstPlaces changes :=
     rewrite <- targetPlace then firstPlacesHave changes target (firstPassHas changes earlier earlierFirst)
   let targetAbove: place < (place.fst, place.snd + q.toInt) :=
     (Pair.lessIff place.fst place.fst place.snd (place.snd + q.toInt)).backward (Inr (byComputing, arithmetic))

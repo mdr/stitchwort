@@ -161,7 +161,7 @@ theorem scannedNoWorse ∀ (fuel: Nat → Nat)
   let ordered := leftmostLeRightmost crabs
   Witness nearest
     (Both
-      (((List.memRange nearest lo (hi + 1)).backward (Both arithmetic (Nat.leLessSucc nearest hi arithmetic))))
+      ((List.memRange nearest lo (hi + 1)).backward (Both arithmetic (Nat.leLessSucc nearest hi arithmetic)))
       (fuelAtLe fuel monotone crabs nearest position (crab member =>
         let above := leftmostLe crabs crab member
         let below := rightmostGe crabs crab member

@@ -75,7 +75,7 @@ theorem windowsCorrect ∀ (m: Nat) (depths: List Nat): increasesOver (Succ m) d
               List.sum (List.take [x, ..rest] (Succ m)),
               List.sum (List.take rest (Succ m)),
               ..List.map (slidingWindows (Succ m) (List.drop rest 1)) List.sum
-            ] := rewrite windowsLong m rest h then Eq.flipped (increasesCons)
+            ] := rewrite windowsLong m rest h then Eq.flipped increasesCons
           _ = increases [
               List.sum (List.take [x, ..rest] (Succ m)),
               ..List.map (slidingWindows (Succ m) rest) List.sum

@@ -18,7 +18,7 @@ theorem hexAgree ∀ (char: Char) (value: Nat)
 --| `hexDigit` reads one hexadecimal digit and gives its value.
 theorem readsHexDigit: Parse.Reads hexDigit (read value =>
       ∃ (char: Char) => read = [char] ∧ hexValue char = Some value) :=
-  Parse.readsThen (Parse.readsSatisfy) (charRead char (Both one passes) =>
+  Parse.readsThen Parse.readsSatisfy (charRead char (Both one passes) =>
     Parse.readsWeaken (Parse.readsNeed (hexValue char) _) (read value (Both none found) =>
       Witness char (Both (rewrite one, none) found)))
 

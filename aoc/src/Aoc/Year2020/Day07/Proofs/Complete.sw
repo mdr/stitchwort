@@ -44,7 +44,7 @@ theorem runsColour ∀ (read: List Char) (colourIs: Colour)
         runsAsValue colour _ rest _ colourIs
           (colourEta colourIs)
           (Parse.runsBind word _ colourIs.shade.toList
-            ([' ', ..colourIs.hue.toList]) _
+            [' ', ..colourIs.hue.toList] _
             rest
             colourIs.shade _
             byComputing

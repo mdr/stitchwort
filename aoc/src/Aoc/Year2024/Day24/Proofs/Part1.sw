@@ -107,7 +107,7 @@ theorem settleSound ∀ (device: Device) (values: Values) (waiting: List Gate)
           (gate member => wired gate (List.memFilter waiting (gate => ¬(gate.ready values)) member).left)
 
 theorem settledSound ∀ (device: Device): Sound device device.settled :=
-  settleSound device (device.initial.toMap) device.gates (initialSound device) (gate member => member)
+  settleSound device device.initial.toMap device.gates (initialSound device) (gate member => member)
 
 --| Part 1, sound for every device: the number read is one the device
 --| outputs. (A device whose z wires don't all get values, as in a loop,

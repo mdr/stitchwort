@@ -15,8 +15,7 @@ import Aoc.Year2025.Day07.Spec (..)
 import Std (DecEq, Decidable, Eq, List, Vec)
 
 --| Two hits at the same splitter that go different ways are different.
-theorem turnsDiffer ∀ (r c: Nat):
-    ({ row = r, column = c, turn = Left }: Hit) ≠ ({ row = r, column = c, turn = Right }) :=
+theorem turnsDiffer ∀ (r c: Nat): ({ row = r, column = c, turn = Left }: Hit) ≠ { row = r, column = c, turn = Right } :=
   p => Decidable.refute (DecEq.decide (Left: Turn) Right) byComputing (Eq.cong Hit.turn p)
 
 --| The timelines of the two sides of a split.

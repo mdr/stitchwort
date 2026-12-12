@@ -29,9 +29,9 @@ theorem readsLine: Parse.Reads line Written := Parse.readsThen Parse.readsNat (l
   Parse.readsThen (Parse.readsChar '-') (dashRead u1 dash =>
     Parse.readsThen Parse.readsNat (highRead high highDigits =>
       Parse.readsThen (Parse.readsChar ' ') (spaceRead u2 space =>
-        Parse.readsThen (Parse.readsSatisfy) (letterRead letter (Both letterIs lower) =>
+        Parse.readsThen Parse.readsSatisfy (letterRead letter (Both letterIs lower) =>
           Parse.readsThen (Parse.readsText ": ") (colonRead u3 colon =>
-            Parse.readsThen (Parse.readsTakeWhile1) (passwordRead password (Both nonEmpty (Both lowers made)) =>
+            Parse.readsThen Parse.readsTakeWhile1 (passwordRead password (Both nonEmpty (Both lowers made)) =>
               Parse.readsDone
                 { low, high, letter, password }
                 (rewrite made then

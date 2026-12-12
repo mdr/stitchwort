@@ -40,7 +40,7 @@ theorem runsInstruction ∀ (read: List Char) (item: Instruction)
         runsAsValue instruction _ [] _ item
           (instructionEta item)
           (Parse.runsBind operation _ operationRead
-            ([' ', ..argumentRead]) _
+            [' ', ..argumentRead] _
             []
             item.operation _
             byComputing

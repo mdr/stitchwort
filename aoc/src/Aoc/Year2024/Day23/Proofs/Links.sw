@@ -21,7 +21,7 @@ theorem edgesIff ∀ (network: Network) (one other: Computer):
               let startIs: start = one := Eq.cong Pair.fst both.right
               let endIs: end = other := Eq.cong Pair.snd both.right
               Witness { one = start, other = end }
-                (Both both.left (Inl (rewrite startIs, endIs then DecEq.refl ({ one = one, other = other })))))
+                (Both both.left (Inl (rewrite startIs, endIs then DecEq.refl { one = one, other = other }))))
       | Inr listed =>
         Exists.elim (List.memMapElim (c => (c.one, c.other)) (other, one) network.connections listed) (pair both =>
           match pair with
@@ -29,7 +29,7 @@ theorem edgesIff ∀ (network: Network) (one other: Computer):
               let startIs: start = other := Eq.cong Pair.fst both.right
               let endIs: end = one := Eq.cong Pair.snd both.right
               Witness { one = start, other = end }
-                (Both both.left (Inr (rewrite startIs, endIs then DecEq.refl ({ one = other, other = one }))))),
+                (Both both.left (Inr (rewrite startIs, endIs then DecEq.refl { one = other, other = one })))),
     backward = joined =>
       let Witness pair (Both listed matches) := joined
       let mapped := List.memMap network.connections pair listed (c => (c.one, c.other))
@@ -52,7 +52,7 @@ theorem connectedComputer ∀ (network: Network) (one other: Computer)
     | Inl same =>
       List.memFlatMapIntro
         ((pair: Connection) => [pair.one, pair.other])
-        ({ one = one, other = other })
+        { one = one, other = other }
         one
         network.connections
         (rewrite <- same.read then listed)
@@ -60,7 +60,7 @@ theorem connectedComputer ∀ (network: Network) (one other: Computer)
     | Inr swapped =>
       List.memFlatMapIntro
         ((pair: Connection) => [pair.one, pair.other])
-        ({ one = other, other = one })
+        { one = other, other = one }
         one
         network.connections
         (rewrite <- swapped.read then listed)
@@ -82,11 +82,11 @@ theorem computerConnected ∀ (network: Network) (computer: Computer)
             | Inl first =>
               Witness end
                 (Witness { one = start, other = end }
-                  (Both listed (Inl (rewrite first then DecEq.refl ({ one = computer, other = end })))))
+                  (Both listed (Inl (rewrite first then DecEq.refl { one = computer, other = end }))))
             | Inr (Inl second) =>
               Witness start
                 (Witness { one = start, other = end }
-                  (Both listed (Inr (rewrite second then DecEq.refl ({ one = start, other = computer })))))
+                  (Both listed (Inr (rewrite second then DecEq.refl { one = start, other = computer }))))
             | Inr (Inr none) => none.impossible)
 
 --| The computers with links are the computers on the map.

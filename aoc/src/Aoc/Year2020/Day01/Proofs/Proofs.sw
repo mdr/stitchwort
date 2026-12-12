@@ -199,7 +199,7 @@ theorem part1Complete ∀ (entries: List Nat) (answer: Nat)
       let kept := List.memFilter _ _ chosen
       none =>
         match pair: findPair 2020 entries with
-          | None => findPairComplete 2020 entries a b kept.left (kept.right.read) pair
+          | None => findPairComplete 2020 entries a b kept.left kept.right.read pair
 
 --| So part 1 is the puzzle's answer, when there is exactly one.
 theorem part1Correct ∀ (entries: List Nat) (answer: Nat)

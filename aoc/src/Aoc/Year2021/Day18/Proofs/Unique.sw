@@ -28,7 +28,7 @@ def headDepth: List Leaf → Nat
 theorem leavesHead ∀ (depth: Nat) (number: Number) (rest: List Leaf):
     ∃ (first: Leaf) => ∃ (more: List Leaf) => leaves depth number ++ rest = [first, ..more] ∧ depth ≤ first.depth :=
   match number with
-    | Regular value => Witness ({ value, depth }) (Witness rest (Both byComputing arithmetic))
+    | Regular value => Witness { value, depth } (Witness rest (Both byComputing arithmetic))
     | Pair left right =>
       match leavesHead (depth + 1) left (leaves (depth + 1) right ++ rest) with
         | Witness first (Witness more (Both starts deep)) =>

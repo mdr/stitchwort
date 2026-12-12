@@ -66,7 +66,7 @@ def Executes (opcode operand: Nat) (machine: Machine) (step: Step): Prop :=
     -- instruction jumps, the instruction pointer is not increased by 2."
     | 3 =>
       if registers.a == 0 then step = Next (advanced machine registers) None
-      else step = Next ({ registers, pointer = operand }) None
+      else step = Next { registers, pointer = operand } None
     -- "The bxc instruction (opcode 4) calculates the bitwise XOR of register
     -- B and register C, then stores the result in register B. (For legacy
     -- reasons, this instruction reads an operand but ignores it.)"

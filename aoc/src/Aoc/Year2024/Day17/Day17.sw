@@ -109,7 +109,7 @@ def Machine.execute (machine: Machine) (instruction: Instruction): Step :=
     | Bxl operand => Next (machine.advance { registers | b = registers.b.xor operand }) None
     | Bst operand => Next (machine.advance { registers | b = registers.value operand % 8 }) None
     | Jnz target =>
-      if registers.a == 0 then Next (machine.advance registers) None else Next ({ machine | pointer = target }) None
+      if registers.a == 0 then Next (machine.advance registers) None else Next { machine | pointer = target } None
     | Bxc => Next (machine.advance { registers | b = registers.b.xor registers.c }) None
     | Out operand => Next (machine.advance registers) (Some (registers.value operand % 8))
     | Bdv operand => Next (machine.advance { registers | b = registers.divide operand }) None

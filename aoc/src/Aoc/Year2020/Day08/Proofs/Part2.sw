@@ -11,8 +11,7 @@ def Program.replaceAt (program: Program) (index: Nat) (instruction: Instruction)
 
 theorem repairedHolds ∀ (program: Program) (index: Nat) (instruction: Instruction)
     (below: index < program.instructions.length):
-    Holds
-      ({ program.code | byPosition = program.code.byPosition.insert index instruction })
+    Holds { program.code | byPosition = program.code.byPosition.insert index instruction }
       (program.replaceAt index instruction) :=
   Both (Eq.flipped (List.lengthSet program.instructions index instruction)) (position =>
     match d: position == index with
@@ -53,7 +52,7 @@ theorem repairTerminates ∀ (program: Program) (position: Nat) (instruction: In
       let fixed := program.replaceAt position repaired
       let holds :=
         repairedHolds program position repaired (List.getSomeLt program.instructions position instruction listed)
-      match runRuns fixed ({ program.code | byPosition = program.code.byPosition.insert position repaired }) holds with
+      match runRuns fixed { program.code | byPosition = program.code.byPosition.insert position repaired } holds with
         | Witness positions (Witness last (Both runs (Both distinct ended))) =>
           match o: ({ program.code | byPosition = program.code.byPosition.insert position repaired }).run with
             | Terminates accumulator =>

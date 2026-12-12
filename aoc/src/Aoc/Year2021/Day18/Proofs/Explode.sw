@@ -19,8 +19,8 @@ theorem shiftAppend ∀ (xs ys: List Leaf) (found: Option Exploding):
     | Some found =>
       Eq.cong Some
         (Exploding.ext
-          ({ found | before = xs ++ (ys ++ found.before) })
-          ({ found | before = (xs ++ ys) ++ found.before })
+          { found | before = xs ++ (ys ++ found.before) }
+          { found | before = (xs ++ ys) ++ found.before }
           (Eq.flipped (List.appendAssoc xs ys found.before))
           byComputing
           byComputing
@@ -106,8 +106,7 @@ theorem pairFound ∀ (depth: Nat) (left right: Number)
         | Witness found (Both finds equation) =>
           rewrite <- Option.someInjective
                 (rewrite explode.eq3.some depth left right notArm2 inLeft el at some then some) then
-            Witness
-              ({ found | after = found.after ++ leaves (depth + 1) right })
+            Witness { found | after = found.after ++ leaves (depth + 1) right }
               (Both
                 (rest =>
                   rewrite List.appendAssoc (leaves (depth + 1) left) (leaves (depth + 1) right) rest,
@@ -133,8 +132,7 @@ theorem pairFound ∀ (depth: Nat) (left right: Number)
               let shallow := explodeNoneShallow (depth + 1) left el room fitsLeft
               rewrite <- Option.someInjective
                     (rewrite explode.eq3.none.some depth left right notArm2 el inRight er at some then some) then
-                Witness
-                  ({ found | before = leaves (depth + 1) left ++ found.before })
+                Witness { found | before = leaves (depth + 1) left ++ found.before }
                   (Both
                     (rest =>
                       rewrite List.appendAssoc (leaves (depth + 1) left) (leaves (depth + 1) right) rest,

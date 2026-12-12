@@ -147,9 +147,7 @@ theorem operatorStepComplete ∀ (wanted later: Wanted) (more: List Bool) (versi
         { unread = [] }
         next
         (BitReader.readNumberAppend 3 version afterVersion smallVersion)
-        (BitReader.readNumberAppend 3 id
-          ([False, ..Nat.toBits 15 total ++ sub])
-          (arithmetic [typeIdSmall operatorType]))
+        (BitReader.readNumberAppend 3 id [False, ..Nat.toBits 15 total ++ sub] (arithmetic [typeIdSmall operatorType]))
         (operatorTypeOfTypeId operatorType)
         byComputing
         (BitReader.readAppend (Nat.toBits 15 total) sub 15 (Nat.toBitsLength 15 total))
@@ -183,9 +181,7 @@ theorem operatorStepComplete ∀ (wanted later: Wanted) (more: List Bool) (versi
         packet
         next
         (BitReader.readNumberAppend 3 version afterVersion smallVersion)
-        (BitReader.readNumberAppend 3 id
-          ([True, ..Nat.toBits 11 number ++ sub])
-          (arithmetic [typeIdSmall operatorType]))
+        (BitReader.readNumberAppend 3 id [True, ..Nat.toBits 11 number ++ sub] (arithmetic [typeIdSmall operatorType]))
         (operatorTypeOfTypeId operatorType)
         byComputing
         (BitReader.readAppend (Nat.toBits 11 number) sub 11 (Nat.toBitsLength 11 number))

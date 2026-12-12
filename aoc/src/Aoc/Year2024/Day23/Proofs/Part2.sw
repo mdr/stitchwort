@@ -306,16 +306,16 @@ theorem specOfClique ∀ (network: Network) (party: Party)
       (linkedIff network one other).forward (clique.right one other heldOne heldOther different))
 
 --| "the largest set of computers that are all connected to each other".
-theorem largestCorrect ∀ (network: Network): IsLargest network (network.links.largestClique) :=
+theorem largestCorrect ∀ (network: Network): IsLargest network network.links.largestClique :=
   let answers :=
     largestFromAnswers network Set.empty network.links.vertices Set.empty
       (emptyClique network)
       (allCandidates network)
       (emptyClique network)
-  Both (specOfClique network (network.links.largestClique) answers.left) (other otherSpec =>
+  Both (specOfClique network network.links.largestClique answers.left) (other otherSpec =>
     let otherOk := cliqueOfSpec network other otherSpec
     answers.right.right other.members otherOk (key held => cases) (key held =>
       Set.containsUnionRight Set.empty network.links.vertices key (otherOk.left key held)))
 
 theorem part2Correct ∀ (network: Network): IsPart2 network (solvePart2 network) :=
-  Witness (network.links.largestClique) (Both (largestCorrect network) byComputing)
+  Witness network.links.largestClique (Both (largestCorrect network) byComputing)

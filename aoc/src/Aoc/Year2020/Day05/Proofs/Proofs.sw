@@ -98,8 +98,8 @@ theorem idsBelow: ∀ (lines: List (List Char)) (passes: List Pass) => List.All2
   | [_, .._], [], impossible, id, member => impossible.impossible
 
 theorem memSort ∀ (ids: List Nat) (id: Nat): id ∈ ids.sort ↔ id ∈ ids := {
-  forward = member => List.memPerm (ids.sort) ids (List.sortPerm ids) id member,
-  backward = member => List.memPerm ids (ids.sort) (List.permSym (ids.sort) ids (List.sortPerm ids)) id member
+  forward = member => List.memPerm ids.sort ids (List.sortPerm ids) id member,
+  backward = member => List.memPerm ids ids.sort (List.permSym ids.sort ids (List.sortPerm ids)) id member
 }
 
 theorem yourSeatOf ∀ (ids: List Nat) (seat: Nat)

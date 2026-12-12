@@ -48,7 +48,7 @@ theorem joinedAppend ∀ (xs extra: List (Nat, Nat)) (a b: Nat) (j: Joined xs a 
 --| If the two boxes of every connection have the same label, so do any two
 --| joined boxes: each link of the chain keeps the label.
 theorem sameLabelOfJoined ∀ (label: Nat → Nat) (xs: List (Nat, Nat))
-    (agree: ∀ (a b: Nat) => ((a, b)) ∈ xs → label a = label b) (a b: Nat)
+    (agree: ∀ (a b: Nat) => (a, b) ∈ xs → label a = label b) (a b: Nat)
     (h: Joined xs a b):
     label a = label b :=
   match b, h with
@@ -64,8 +64,8 @@ theorem memLast ∀ (e: (Nat, Nat)) (xs: List (Nat, Nat)): e ∈ xs.append [e] :
 
 --| A connection of `xs` then `e` is one of `xs`, or `e`.
 theorem memSnoc ∀ (a b: Nat) (e: (Nat, Nat)) (xs: List (Nat, Nat))
-    (m: ((a, b)) ∈ xs.append [e])
-    (goal: Prop) (old: ((a, b)) ∈ xs → goal) (new: (a = e.fst) ∧ (b = e.snd) → goal):
+    (m: (a, b) ∈ xs.append [e])
+    (goal: Prop) (old: (a, b) ∈ xs → goal) (new: (a = e.fst) ∧ (b = e.snd) → goal):
     goal :=
   match List.memAppend (a, b) xs [e] m with
     | Inl o => old o
@@ -165,7 +165,7 @@ theorem labelledMoved ∀ (n: Nat) (done: List (Nat, Nat)) (c: Circuits) (f s: N
     (differ: (c.labelOf f == c.labelOf s) = False)
     (inv: Labelled n done c):
     Labelled n (done.append [(f, s)]) (moved c f s) :=
-  let ranged: ∀ (a b: Nat) => ((a, b)) ∈ List.append done [(f, s)] → (a < n) ∧ (b < n) := a b m =>
+  let ranged: ∀ (a b: Nat) => (a, b) ∈ List.append done [(f, s)] → (a < n) ∧ (b < n) := a b m =>
     memSnoc a b (f, s) done m ((a < n) ∧ (b < n)) (o => inv.inRange a b o) (e =>
       Both (rewrite And.left e then hf) (rewrite And.right e then hs))
   let more: ∀ (a b: Nat) => Joined done a b → Joined (List.append done [(f, s)]) a b := a b j =>
