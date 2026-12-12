@@ -48498,7 +48498,7 @@
     {
       "id": 6322,
       "title": "[DeepSeek] dev term shows the first declaration with a name; after a retry there can be a failed one and the final one: prefer the admitted one, or list both. Also document STITCHWORT_DUMP_KERNEL in docs/testing.md beside dev term (SW-6316 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6338",
       "labels": [
@@ -48506,10 +48506,12 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "Started 02:05 12 Dec on DeepSeek, batched with SW-6338/6410/6418/6322. Expected: 40 min for the batch.",
+      "body": "Started 02:05 12 Dec on DeepSeek, batched with SW-6338/6410/6418/6322. Expected: 40 min for the batch.\n\nMerged 12 Dec in a DeepSeek batch (SW-6338/6410/6418/6322): unifier trace prints unsolved unknowns as ?n; dev term FILE NAME; dev term prefers the admitted declaration (Env::def_named); docs/testing.md gains a debugging-env-vars section, a cache probe recipe, warm-cache timing, guide tests, snapshot header note. SW-6418's CLAUDE.md item left (instructions are Matt's). Model result: DeepSeek, worked, ~45 min for four (est. 40).",
       "created": "2026-12-08",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "2eadf5fb8"
+      ]
     },
     {
       "id": 6323,
@@ -48773,7 +48775,7 @@
     {
       "id": 6338,
       "title": "[DeepSeek] Debug env docs (docs/testing.md): STITCHWORT_TRACE_UNIFY costs steps and buffers output (use on a cut-down probe); it prints an unknown dictionary as its type (show it as an unknown); STITCHWORT_BIG_READBACK takes a node count (e.g. 50000), bare =1 backtraces every read-back; check --only wants the qualified declaration name, with an example (SW-6315 friction/finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6338",
       "labels": [
@@ -48781,10 +48783,12 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "Started 02:05 12 Dec on DeepSeek, batched with SW-6338/6410/6418/6322. Expected: 40 min for the batch.",
+      "body": "Started 02:05 12 Dec on DeepSeek, batched with SW-6338/6410/6418/6322. Expected: 40 min for the batch.\n\nMerged 12 Dec in a DeepSeek batch (SW-6338/6410/6418/6322): unifier trace prints unsolved unknowns as ?n; dev term FILE NAME; dev term prefers the admitted declaration (Env::def_named); docs/testing.md gains a debugging-env-vars section, a cache probe recipe, warm-cache timing, guide tests, snapshot header note. SW-6418's CLAUDE.md item left (instructions are Matt's). Model result: DeepSeek, worked, ~45 min for four (est. 40).",
       "created": "2026-12-08",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "4035d64bc"
+      ]
     },
     {
       "id": 6339,
@@ -50106,7 +50110,7 @@
     {
       "id": 6410,
       "title": "[DeepSeek] stitchwort dev term refuses a single file (needs a project): accept a file path, or document the project requirement in docs/testing.md (SW-6307 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6338",
       "labels": [
@@ -50114,10 +50118,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Started 02:05 12 Dec on DeepSeek, batched with SW-6338/6410/6418/6322. Expected: 40 min for the batch.",
+      "body": "Started 02:05 12 Dec on DeepSeek, batched with SW-6338/6410/6418/6322. Expected: 40 min for the batch.\n\nMerged 12 Dec in a DeepSeek batch (SW-6338/6410/6418/6322): unifier trace prints unsolved unknowns as ?n; dev term FILE NAME; dev term prefers the admitted declaration (Env::def_named); docs/testing.md gains a debugging-env-vars section, a cache probe recipe, warm-cache timing, guide tests, snapshot header note. SW-6418's CLAUDE.md item left (instructions are Matt's). Model result: DeepSeek, worked, ~45 min for four (est. 40).",
       "created": "2026-12-09",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "8649e14ec"
+      ]
     },
     {
       "id": 6411,
@@ -50251,7 +50257,7 @@
     {
       "id": 6418,
       "title": "[DeepSeek] docs/testing.md check-cache section: a probe project recipe (stitchwort.yaml with sources: [src], check --cache-dir DIR, STITCHWORT_CACHE_DEBUG=1 says why each component replayed or missed); CLAUDE.md lanes: show 'fails before' by saving the diff as a patch, checking out, rerunning, re-applying (no stash) (SW-6413 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6338",
       "labels": [
@@ -50259,10 +50265,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 02:05 12 Dec on DeepSeek, batched with SW-6338/6410/6418/6322. Expected: 40 min for the batch.",
+      "body": "Started 02:05 12 Dec on DeepSeek, batched with SW-6338/6410/6418/6322. Expected: 40 min for the batch.\n\nMerged 12 Dec in a DeepSeek batch (SW-6338/6410/6418/6322): unifier trace prints unsolved unknowns as ?n; dev term FILE NAME; dev term prefers the admitted declaration (Env::def_named); docs/testing.md gains a debugging-env-vars section, a cache probe recipe, warm-cache timing, guide tests, snapshot header note. SW-6418's CLAUDE.md item left (instructions are Matt's). Model result: DeepSeek, worked, ~45 min for four (est. 40).",
       "created": "2026-12-10",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "fc65012b7"
+      ]
     },
     {
       "id": 6419,
