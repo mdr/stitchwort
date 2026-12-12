@@ -2828,8 +2828,8 @@
     },
     {
       "id": 1496,
-      "title": "Message: ring [h * c] says 'takes equations between Nats, and this is Nat'; lead with the hint that a coefficient goes before its hypothesis",
-      "status": "doing",
+      "title": "Message: algebra [h * c] says 'takes equations between Nats, and this is Nat'; lead with the hint that a coefficient goes before its hypothesis",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-1496",
       "labels": [
@@ -2838,10 +2838,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): Audit 22 Nov: still open; note the message now says `algebra` not `ring` (crates/elab/src/ring.rs:147, since the vocabulary sweep SW-3564, D3650). Reword the title's 'ring' as 'algebra' when picked up.\n\nBacklog grooming 27 Nov 2026: `ring` is now `algebra` (crates/elab/src/ring.rs:147, SW-3564). Title: \"Message: algebra [h * c] says 'takes equations between Nats, and this is Nat'…\". (Audit already said so; the title was not yet changed.)\n\nTriage (D3799, 2026-11-29): Reword to lead with the coefficient-before-hypothesis hint. Size S. Evidence: crates/elab/src/ring.rs:147 message unchanged (now says algebra)\n\nStarted 04:40 12 Dec on DeepSeek. Expected: 20 min.",
+      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): Audit 22 Nov: still open; note the message now says `algebra` not `ring` (crates/elab/src/ring.rs:147, since the vocabulary sweep SW-3564, D3650). Reword the title's 'ring' as 'algebra' when picked up.\n\nBacklog grooming 27 Nov 2026: `ring` is now `algebra` (crates/elab/src/ring.rs:147, SW-3564). Title: \"Message: algebra [h * c] says 'takes equations between Nats, and this is Nat'…\". (Audit already said so; the title was not yet changed.)\n\nTriage (D3799, 2026-11-29): Reword to lead with the coefficient-before-hypothesis hint. Size S. Evidence: crates/elab/src/ring.rs:147 message unchanged (now says algebra)\n\nStarted 04:40 12 Dec on DeepSeek. Expected: 20 min.\n\nMerged 12 Dec: when a single coefficient's right factor is a number and its left an equation of the goal's type, E-ALGEBRA now says 'algebra takes the coefficient before its hypothesis: c * h' with a note; other non-equations unchanged. ring-coefficient-after snapshot refreshed, ring-coefficient-after-mod added. A variable coefficient (h * n) keeps the old message. Model result: DeepSeek, worked, ~20 min (est. 20).",
       "created": "2026-11-06",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "ad1f2c972"
+      ]
     },
     {
       "id": 1497,
