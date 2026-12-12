@@ -604,7 +604,7 @@ theorem plainChained ∀ (merged known completion: Map Position Shape) (start at
                   split
                   startOut
                   (Inl farLoose)
-                  (position held => removeKeeps visit unvisited next position (sub position) (laterSub position held))
+                  (position held => Set.subsetRemove visit unvisited next position sub (laterSub position held))
                   plainFar
               let whole :=
                 followJumpBack completion.get
@@ -652,7 +652,7 @@ theorem plainChained ∀ (merged known completion: Map Position Shape) (start at
                       split
                       startOut
                       (Inr k)
-                      (position held => removeKeeps visit unvisited next position (sub position) held)
+                      (position held => Set.subsetRemove visit unvisited next position sub held)
                       rest
                   rewrite counted then
                     followTileBack completion.get
