@@ -95,7 +95,7 @@ fn dry_run_prints_the_diff_and_writes_nothing() {
         stdout.contains("--- src/fixes.sw\n+++ src/fixes.sw\n"),
         "{stdout}"
     );
-    assert!(stdout.contains("+  | Multiply => 2)\n"), "{stdout}");
+    assert!(stdout.contains("+  operators.map (match\n"), "{stdout}");
     assert!(stdout.contains("-    | _ => False)\n"), "{stdout}");
     assert!(stdout.contains("2 fixes, 0 refused, 0 skipped, in 1 file: not written (--dry-run)"));
     assert_eq!(read(&dir, "src/fixes.sw"), fixes);
@@ -186,7 +186,7 @@ fn a_lone_file_without_a_namespace_line_is_fixed() {
     let fixed = read(&dir, "lone.sw");
     assert!(!fixed.contains("namespace Alone"), "{fixed}");
     assert!(
-        fixed.contains("operators.map (match\n  | Add => 1\n  | Multiply => 2)"),
+        fixed.contains("operators.map (match\n    | Add => 1\n    | Multiply => 2)"),
         "{fixed}"
     );
 }
@@ -681,7 +681,9 @@ def flags (ops: List Op): List Bool := ops.map (h =>
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(
-        after.contains("ops.map (match\n  | Add => True\n  | Multiply => ops.any (k => k = Add))"),
+        after.contains(
+            ":=\n  ops.map (match\n    | Add => True\n    | Multiply => ops.any (k => k = Add))"
+        ),
         "{after}"
     );
     let check = stitchwort(&dir, &["check"]);
@@ -1213,7 +1215,7 @@ def weights (operators: List Op): List Nat := operators.map (op =>
     );
     assert!(!stdout.contains("`weights` wasn't"), "{stdout}");
     assert!(
-        fixed.contains("def weights (operators: List Op): List Nat := operators.map (match\n"),
+        fixed.contains("def weights (operators: List Op): List Nat :=\n  operators.map (match\n"),
         "{fixed}"
     );
 }

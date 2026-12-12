@@ -345,9 +345,10 @@ A file that declares its own `Left` or `Right` keeps them: a constructor's short
 ```stitchwort
 type Turn = | Left (distance: Nat) | Right (distance: Nat)
 
-def split (turns: List Turn): Pair (List Nat) (List Nat) := turns.partitionMap (match
-  | Left d => Either.Left d
-  | Right d => Either.Right d)
+def split (turns: List Turn): Pair (List Nat) (List Nat) :=
+  turns.partitionMap (match
+    | Left d => Either.Left d
+    | Right d => Either.Right d)
 ```
 
 ### Text
