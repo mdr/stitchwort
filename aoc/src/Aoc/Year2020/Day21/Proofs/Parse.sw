@@ -16,9 +16,9 @@ theorem readsIngredient: Parse.Reads ingredient IngredientWritten :=
     Parse.readsThen (Parse.readsChar ' ') (spaceRead u space =>
       Parse.readsDone { name } (rewrite made then Both (rewrite space) (Both named letters))))
 
-theorem readsAllergen: Parse.Reads allergen AllergenWritten := Parse.readsThen readsWord (nameRead name (Both named
-  (Both letters made)) =>
-  Parse.readsDone { name } (rewrite made then Both (List.appendNil nameRead) (Both named letters)))
+theorem readsAllergen: Parse.Reads allergen AllergenWritten :=
+  Parse.readsThen readsWord (nameRead name (Both named (Both letters made)) =>
+    Parse.readsDone { name } (rewrite made then Both (List.appendNil nameRead) (Both named letters)))
 
 theorem readsFood: Parse.Reads food FoodWritten :=
   Parse.readsThen

@@ -39,12 +39,12 @@ theorem homeFromTokens ∀ (bareLast: Bool) (behind: List Leaf) (bumped: Option 
   match rest with
     | [] => byComputing
     | [leaf, ..after] =>
-      let step := (x: Leaf) (settled: List Leaf) (next: Option Comment) (same: x.token = leaf.token) (sameBehind: tokens
-          settled
-        = tokens behind) =>
-        Eq.trans
-          (homeFromTokens bareLast [x, ..settled] next after)
-          (consTokens x leaf settled behind after after same sameBehind byComputing)
+      let step :=
+        (x: Leaf) (settled: List Leaf) (next: Option Comment) (same: x.token = leaf.token)
+            (sameBehind: tokens settled = tokens behind) =>
+          Eq.trans
+            (homeFromTokens bareLast [x, ..settled] next after)
+            (consTokens x leaf settled behind after after same sameBehind byComputing)
       match bumped with
         | None =>
           match leaf.trivia.trailing with
@@ -1176,9 +1176,10 @@ theorem homeFromHomed ∀ (behind rest: List Leaf) (pending: Bool)
       let within := Bool.andLeft restWithin
       let afterWithin := Bool.andRight restWithin
       let withLeaf: [leaf, ..behind].all (leaf => leaf.kind.within1) = True := rewrite within then behindWithin
-      let kept := (later: Bool) (cleanLater: CleanFor [leaf, ..behind] later) (laidLater: laidOut later after
-        = True) (homedLater: homedBehind [leaf, ..behind] = True) =>
-        homeFromHomed [leaf, ..behind] after later cleanLater laidLater withLeaf afterWithin homedLater
+      let kept :=
+        (later: Bool) (cleanLater: CleanFor [leaf, ..behind] later) (laidLater: laidOut later after = True)
+            (homedLater: homedBehind [leaf, ..behind] = True) =>
+          homeFromHomed [leaf, ..behind] after later cleanLater laidLater withLeaf afterWithin homedLater
       match trailing: leaf.trivia.trailing with
         | None =>
           kept False (cleanUntrailed leaf behind pending False clean leafLaid leafPending byComputing) afterLaid homed

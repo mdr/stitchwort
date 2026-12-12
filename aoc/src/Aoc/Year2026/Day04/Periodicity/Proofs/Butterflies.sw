@@ -51,13 +51,15 @@ theorem foldButterflies ∀ [n: Nat]
           (start + 1)
           next
           nextFits
-      let untouched := (cell: Nat) (away: ∀ (butterfly: Nat) => start ≤ butterfly
-        → butterfly < start + Succ rest
-        → cell ≠ low butterfly ∧ cell ≠ low butterfly + half) =>
-        let (notLow, notHigh) := away start arithmetic arithmetic
-        Eq.trans
-          (untouchedLater cell (butterfly early late => away butterfly arithmetic arithmetic))
-          (leaves array start cell notLow notHigh)
+      let untouched :=
+        (cell: Nat)
+            (away: ∀ (butterfly: Nat) => start ≤ butterfly
+              → butterfly < start + Succ rest
+              → cell ≠ low butterfly ∧ cell ≠ low butterfly + half) =>
+          let (notLow, notHigh) := away start arithmetic arithmetic
+          Eq.trans
+            (untouchedLater cell (butterfly early late => away butterfly arithmetic arithmetic))
+            (leaves array start cell notLow notHigh)
       (
         (butterfly early late =>
           if first: butterfly = start then

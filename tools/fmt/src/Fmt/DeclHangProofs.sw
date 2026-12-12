@@ -363,29 +363,31 @@ theorem colonHangs ∀ (kinds: Text → Tok) (word: Word) (around: Around) (key 
   rewrite leafIsText word around key closer comma (bareCloserLeading word around key facts.hoisted bare single) then
     hangsConcat
       (hangsCons word.trailing
-        (hangsChunk kinds word.text word.text.length indent pre (AfterTop False) solid (place trace (ended, folded,
-          _) =>
-          rewrite folded then
-            match place, ended with
-              | Mid at carry, (floor, left) => (
-                endedTop indent word.text HangState.initial before (Mid at carry) notComment (floor, left),
-                stepColon kinds HangState.initial word.text None
-                  (tokenCode word.text None notComment solid)
-                  colon
-                  byComputing
-                  byComputing
-              )
-              | Held at carry, (waits, floor, left) => (
-                endedTop indent word.text HangState.initial before (Held at carry) notComment (waits, floor, left),
-                stepColon kinds HangState.initial word.text
-                  (Some (floored carry (Nat.max indent (at + 2))))
-                  (tokenCode word.text (Some (floored carry (Nat.max indent (at + 2)))) notComment solid)
-                  colon
-                  byComputing
-                  (byComputing, heldRight indent at carry floor)
-              )
-              | AtStart at carry, never => (Bool.falseNotTrue never).impossible
-              | Broken at carry, never => (Bool.falseNotTrue never).impossible))
+        (hangsChunk kinds word.text word.text.length indent pre
+          (AfterTop False)
+          solid
+          (place trace (ended, folded, _) =>
+            rewrite folded then
+              match place, ended with
+                | Mid at carry, (floor, left) => (
+                  endedTop indent word.text HangState.initial before (Mid at carry) notComment (floor, left),
+                  stepColon kinds HangState.initial word.text None
+                    (tokenCode word.text None notComment solid)
+                    colon
+                    byComputing
+                    byComputing
+                )
+                | Held at carry, (waits, floor, left) => (
+                  endedTop indent word.text HangState.initial before (Held at carry) notComment (waits, floor, left),
+                  stepColon kinds HangState.initial word.text
+                    (Some (floored carry (Nat.max indent (at + 2))))
+                    (tokenCode word.text (Some (floored carry (Nat.max indent (at + 2)))) notComment solid)
+                    colon
+                    byComputing
+                    (byComputing, heldRight indent at carry floor)
+                )
+                | AtStart at carry, never => (Bool.falseNotTrue never).impossible
+                | Broken at carry, never => (Bool.falseNotTrue never).impossible))
         (trailingHangs kinds indent topFrom facts.trailed))
 
 --| The `:=` after the type: the body starts.
@@ -400,20 +402,22 @@ theorem assignHangs ∀ (kinds: Text → Tok) (word: Word) (around: Around) (key
   rewrite leafIsText word around key closer comma (bareCloserLeading word around key facts.hoisted bare single) then
     hangsConcat
       (hangsCons word.trailing
-        (hangsChunk kinds word.text word.text.length indent pre (AfterTop False) solid (place trace (top, ended,
-          folded) =>
-          rewrite folded then
-            (
-              endedTop indent word.text (topState top) before place notComment ended,
-              stepAssign kinds
-                (topState top)
-                word.text
-                (wordStart indent place)
-                (tokenCode word.text (wordStart indent place) notComment solid)
-                assign
-                byComputing
-                (_ => byComputing)
-            )))
+        (hangsChunk kinds word.text word.text.length indent pre
+          (AfterTop False)
+          solid
+          (place trace (top, ended, folded) =>
+            rewrite folded then
+              (
+                endedTop indent word.text (topState top) before place notComment ended,
+                stepAssign kinds
+                  (topState top)
+                  word.text
+                  (wordStart indent place)
+                  (tokenCode word.text (wordStart indent place) notComment solid)
+                  assign
+                  byComputing
+                  (_ => byComputing)
+              )))
         (trailingHangs kinds indent topFrom facts.trailed))
 
 --| The `:` with own-line comments above it, after the name: they sit above it, and the type then starts.
@@ -643,9 +647,8 @@ theorem bodyAfterHangs ∀ (kinds: Text → Tok) (value: Expr) (assign: Word) (a
   let inside := { around | hoisted = True }
   let ((matched, lambda), ((trails, below), quietly)) := body
   let doc := plainBody value around
-  let keeps: ∀ (place: Place) (hang: Hang) => AfterTop False place hang → Unbroken place hang := place hang (_,
-    folded) =>
-    rewrite folded then atUnbroken topFrom
+  let keeps: ∀ (place: Place) (hang: Hang) => AfterTop False place hang → Unbroken place hang :=
+    place hang (_, folded) => rewrite folded then atUnbroken topFrom
   rewrite matched then
     match quiet: assign.trails with
       | True =>

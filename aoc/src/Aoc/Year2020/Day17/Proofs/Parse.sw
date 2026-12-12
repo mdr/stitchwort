@@ -13,11 +13,12 @@ import Std (Fail, List, NonEmptyList, Parse, Result, Text)
 def cubeState(): {Parse Char} CubeState := Parse.pick [("#", Active), (".", Inactive)]
 
 theorem readsCubeState: Parse.Reads cubeState (read state => read = [symbol state]) :=
-  Parse.readsWeaken (Parse.readsPickBy [Active, Inactive] (state => (symbol state).toText)) (read state (Both member
-      same) =>
-    match state with
-      | Active => same
-      | Inactive => same)
+  Parse.readsWeaken
+    (Parse.readsPickBy [Active, Inactive] (state => (symbol state).toText))
+    (read state (Both member same) =>
+      match state with
+        | Active => same
+        | Inactive => same)
 
 --| Every line a grid of cubes is read from is its row written out.
 theorem gridWritten ∀ (input: Text) (grid: Grid CubeState)

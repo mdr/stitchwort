@@ -51,9 +51,9 @@ theorem part2Fails ∀ (naps: List Nap):
       (answer, (best, bestMinute, _, beatsAll, positive)) =>
         match mostOften: tally.mostCommonAll with
           | [] => countedPositiveWins scores (best, bestMinute) positive mostOften
-          | [first, second, ..rest] => countedTiedNoneBeats scores mostOften (best, bestMinute) ((other,
-            otherMinute) differs =>
-            beatsAll other otherMinute differs),
+          | [first, second, ..rest] =>
+            countedTiedNoneBeats scores mostOften (best, bestMinute) ((other, otherMinute) differs =>
+              beatsAll other otherMinute differs),
     backward = noAnswer =>
       match result: Fail.toResult (() => solvePart2 naps) with
         | Ok answer => (noAnswer (answer, part2Correct naps answer result)).impossible

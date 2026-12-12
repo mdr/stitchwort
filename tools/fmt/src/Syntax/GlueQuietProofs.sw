@@ -607,29 +607,36 @@ theorem homeQuiet ∀ (bareLast: Bool) (behind: List Leaf) (bumped: Option Comme
     | [] => reverseQuiet behind [] back byComputing (edgeNil behind)
     | [leaf0, ..after] =>
       let afterQuiet := tailQuiet leaf0 after quiet
-      let kept := (leaf: Leaf) (pushOk: gluesQuietBackAfter leaf behind = True) (nextOk: gluesQuietAfter leaf after
-        = True) =>
-        homeQuiet bareLast [leaf, ..behind] None after pushOk afterQuiet (edgeOfAfter leaf behind after nextOk)
-      let barred := (leaf: Leaf) (comment: Comment) (pushOk: gluesQuietBackAfter leaf behind
-        = True) (notSign: leaf.kind.signLike = False) =>
-        homeQuiet bareLast
-          [leaf.withTrailing None, ..behind]
-          (Some comment.unspaced)
-          after
-          (rewrite backUntrail leaf None behind then pushOk)
-          afterQuiet
-          (edgeOfBar leaf behind after comment.unspaced notSign)
-      let moved := (leaf: Leaf) (comment: Comment) (fewer: Nat) (pushOk: gluesQuietBackAfter leaf behind
-        = True) (nextOk: gluesQuietAfter leaf after = True) (walk: stepsBack bareLast leaf behind after 0
-        = Succ fewer) =>
-        homeQuiet bareLast
-          [leaf.withTrailing None, ..trailingAt behind (Succ fewer) comment]
-          None
-          after
-          (rewrite backUntrail leaf None (trailingAt behind (Succ fewer) comment) then
-            trailingAtQuiet (Succ fewer) leaf behind comment (walkOfSteps bareLast leaf behind after fewer walk) pushOk)
-          afterQuiet
-          (edgeUntrailed leaf (trailingAt behind (Succ fewer) comment) after nextOk)
+      let kept :=
+        (leaf: Leaf) (pushOk: gluesQuietBackAfter leaf behind = True) (nextOk: gluesQuietAfter leaf after = True) =>
+          homeQuiet bareLast [leaf, ..behind] None after pushOk afterQuiet (edgeOfAfter leaf behind after nextOk)
+      let barred :=
+        (leaf: Leaf) (comment: Comment) (pushOk: gluesQuietBackAfter leaf behind = True)
+            (notSign: leaf.kind.signLike = False) =>
+          homeQuiet bareLast
+            [leaf.withTrailing None, ..behind]
+            (Some comment.unspaced)
+            after
+            (rewrite backUntrail leaf None behind then pushOk)
+            afterQuiet
+            (edgeOfBar leaf behind after comment.unspaced notSign)
+      let moved :=
+        (leaf: Leaf) (comment: Comment) (fewer: Nat) (pushOk: gluesQuietBackAfter leaf behind = True)
+            (nextOk: gluesQuietAfter leaf after = True) (walk: stepsBack bareLast leaf behind after 0 = Succ fewer) =>
+          homeQuiet bareLast
+            [leaf.withTrailing None, ..trailingAt behind (Succ fewer) comment]
+            None
+            after
+            (rewrite backUntrail leaf None (trailingAt behind (Succ fewer) comment) then
+              trailingAtQuiet
+                (Succ fewer)
+                leaf
+                behind
+                comment
+                (walkOfSteps bareLast leaf behind after fewer walk)
+                pushOk)
+            afterQuiet
+            (edgeUntrailed leaf (trailingAt behind (Succ fewer) comment) after nextOk)
       match bumped with
         | None =>
           let pushOk: gluesQuietBackAfter leaf0 behind = True := match behind with

@@ -16,11 +16,11 @@ theorem readsMaskBit: Parse.Reads maskBit MaskBitWritten :=
 theorem readsInstruction: Parse.Reads instruction InstructionWritten :=
   Parse.readsThen (Parse.readsOptional (Parse.readsText "mask = ")) (optionRead found maybe =>
     match found with
-      | Some u => Parse.readsThen (Parse.readsExactly 36 maskBit MaskBitWritten readsMaskBit) (symbols bits (Both each
-          count) =>
-        Parse.readsDone
-          (SetMask { bits })
-          (Witness symbols (Both (rewrite maybe, List.appendNil symbols) (Both each count))))
+      | Some u =>
+        Parse.readsThen (Parse.readsExactly 36 maskBit MaskBitWritten readsMaskBit) (symbols bits (Both each count) =>
+          Parse.readsDone
+            (SetMask { bits })
+            (Witness symbols (Both (rewrite maybe, List.appendNil symbols) (Both each count))))
       | None =>
         Parse.readsThen
           (Parse.readsBetween "mem[" "] = " Parse.nat _ Parse.readsNat)

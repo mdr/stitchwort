@@ -33,17 +33,18 @@ theorem readsHalf ∀ (lower upper: Char):
 
 theorem readsPass: Parse.Reads pass PassWritten :=
   Parse.readsThen (Parse.readsExactly 7 frontBack _ (readsHalf 'F' 'B')) (rowRead row (Both rowEach rowLength) =>
-    Parse.readsThen (Parse.readsExactly 3 leftRight _ (readsHalf 'L' 'R')) (columnRead column (Both columnEach
-        columnLength) =>
-      Parse.readsDone
-        { row, column }
-        (Both
-          (arithmetic)
+    Parse.readsThen
+      (Parse.readsExactly 3 leftRight _ (readsHalf 'L' 'R'))
+      (columnRead column (Both columnEach columnLength) =>
+        Parse.readsDone
+          { row, column }
           (Both
             (arithmetic)
-            (rewrite List.appendNil columnRead,
-                Parse.eachChars (letter 'F' 'B') rowRead row rowEach,
-                Parse.eachChars (letter 'L' 'R') columnRead column columnEach)))))
+            (Both
+              (arithmetic)
+              (rewrite List.appendNil columnRead,
+                  Parse.eachChars (letter 'F' 'B') rowRead row rowEach,
+                  Parse.eachChars (letter 'L' 'R') columnRead column columnEach)))))
 
 --| Every line of the input is its pass written out.
 theorem parseWritten ∀ (input: Text) (passes: List Pass)

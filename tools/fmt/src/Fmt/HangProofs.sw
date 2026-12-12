@@ -2294,13 +2294,12 @@ theorem openingHangs ∀ [kinds: Text → Tok] [word: Word] (closer: Word) [arou
         hangsConcat
           (hangsCons
             [Doc.text word.text, ..word.trailing]
-            (hangsMark kinds around.at indent (Entered indent column False state entry start) ready (place hang (
-              isEntry,
-              folded,
-              (seated, _, _, room)
-            ) =>
-              let (stays, same) := markSeated indent column around.at False state place (rewrite isEntry then seated)
-              (folded, stays, rewrite same, isEntry then room, rewrite same, isEntry)))
+            (hangsMark kinds around.at indent
+              (Entered indent column False state entry start)
+              ready
+              (place hang (isEntry, folded, (seated, _, _, room)) =>
+                let (stays, same) := markSeated indent column around.at False state place (rewrite isEntry then seated)
+                (folded, stays, rewrite same, isEntry then room, rewrite same, isEntry)))
             rest)
       | False =>
         hangsConcat

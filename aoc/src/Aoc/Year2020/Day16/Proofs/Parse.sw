@@ -15,20 +15,20 @@ theorem readsRange: Parse.Reads range RangeWritten := Parse.readsThen Parse.read
         (Witness lowRead
           (Witness highRead (Both (rewrite dash, List.appendNil highRead) (Both lowNumber highNumber)))))))
 
-theorem readsRule: Parse.Reads rule RuleWritten := Parse.readsThen Parse.readsTakeWhile1 (nameRead field (Both named
-  (Both chars made)) =>
-  Parse.readsThen (Parse.readsText ": ") (colonRead u colon =>
-    Parse.readsThen readsRange (firstRead first firstWritten =>
-      Parse.readsThen (Parse.readsText " or ") (orRead u2 or =>
-        Parse.readsThen readsRange (secondRead second secondWritten =>
-          Parse.readsDone
-            { field, first, second }
-            (rewrite made then
-              Witness firstRead
-                (Witness secondRead
-                  (Both
-                    (rewrite colon, or, List.appendNil secondRead)
-                    (Both named (Both chars (Both firstWritten secondWritten)))))))))))
+theorem readsRule: Parse.Reads rule RuleWritten :=
+  Parse.readsThen Parse.readsTakeWhile1 (nameRead field (Both named (Both chars made)) =>
+    Parse.readsThen (Parse.readsText ": ") (colonRead u colon =>
+      Parse.readsThen readsRange (firstRead first firstWritten =>
+        Parse.readsThen (Parse.readsText " or ") (orRead u2 or =>
+          Parse.readsThen readsRange (secondRead second secondWritten =>
+            Parse.readsDone
+              { field, first, second }
+              (rewrite made then
+                Witness firstRead
+                  (Witness secondRead
+                    (Both
+                      (rewrite colon, or, List.appendNil secondRead)
+                      (Both named (Both chars (Both firstWritten secondWritten)))))))))))
 
 theorem readsTicket: Parse.Reads ticket TicketWritten :=
   Parse.readsThen

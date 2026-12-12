@@ -50,11 +50,11 @@ theorem walkWithSame ∀ (lab: Lab) (blocker: Position) (steps: Nat) (guard: Opt
     | Succ steps, None => rewrite walkNone (lab.withObstruction blocker) steps, walkNone lab steps
     | Succ steps, Some here =>
       let restAbsent: onRoute lab (lab.step here) (Succ steps) blocker = False := Bool.orFalseRight _ _ absent
-      let fresh := (ahead: Position) (inFront: lab.ahead here = Some ahead) (blocked: lab.obstructions.contains ahead
-        = False) =>
-        let movedAbsent := rewrite stepMoves lab here ahead inFront blocked at restAbsent
-        let notSame: Map.Spec.sameKey blocker ahead = False := Bool.orFalseLeft _ _ movedAbsent
-        DecEq.soundFalse ahead blocker (rewrite Map.Spec.sameKeyDecide blocker ahead at notSame)
+      let fresh :=
+        (ahead: Position) (inFront: lab.ahead here = Some ahead) (blocked: lab.obstructions.contains ahead = False) =>
+          let movedAbsent := rewrite stepMoves lab here ahead inFront blocked at restAbsent
+          let notSame: Map.Spec.sameKey blocker ahead = False := Bool.orFalseLeft _ _ movedAbsent
+          DecEq.soundFalse ahead blocker (rewrite Map.Spec.sameKeyDecide blocker ahead at notSame)
       rewrite stepWithSame lab blocker here fresh then walkWithSame lab blocker steps (lab.step here) restAbsent
 
 --| A new obstruction off the route of a guard who leaves can't trap her.

@@ -1656,12 +1656,12 @@ theorem homePairFree ∀ (behind: List Leaf) (bumped: Option Comment) (rest: Lis
   match rest with
     | [] => byComputing
     | [leaf, ..after] =>
-      let next := (x: Leaf) (settled: List Leaf) (bump: Option Comment) (same: x.token = leaf.token) (sameBehind: tokens
-          settled
-        = tokens behind) =>
-        let sameAll: tokens (after.reverseOnto [x, ..settled]) = tokens (after.reverseOnto [leaf, ..behind]) :=
-          rewrite tokensReverseOnto after [x, ..settled], tokensReverseOnto after [leaf, ..behind], same, sameBehind
-        homePairFree [x, ..settled] bump after (rewrite sameAll then free)
+      let next :=
+        (x: Leaf) (settled: List Leaf) (bump: Option Comment) (same: x.token = leaf.token)
+            (sameBehind: tokens settled = tokens behind) =>
+          let sameAll: tokens (after.reverseOnto [x, ..settled]) = tokens (after.reverseOnto [leaf, ..behind]) :=
+            rewrite tokensReverseOnto after [x, ..settled], tokensReverseOnto after [leaf, ..behind], same, sameBehind
+          homePairFree [x, ..settled] bump after (rewrite sameAll then free)
       let headFree: pairFreeT (tokens [leaf, ..behind]) = True :=
         pairFreeSuffix
           (tokens after)

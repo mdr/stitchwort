@@ -207,14 +207,16 @@ theorem homeMark ∀ (behind rest: List Leaf)
     | [leaf, ..after] =>
       let leafWithin: leaf.kind.within1 = True := Bool.andLeft within
       let afterWithin := Bool.andRight within
-      let next := (pushed marked: List Leaf) (markedEq: marked = markRev pushed) (sameTokens: tokens pushed
-        = tokens [leaf, ..behind]) (pushedWithin: pushed.all (leaf => leaf.kind.within1) = True) =>
-        let fwd: markFwd [leaf, ..behind] after = markFwd pushed after :=
-          markFwdTokens [leaf, ..behind] pushed after sameTokens.flipped
-        let claim: homeFrom False marked None (markFwd [leaf, ..behind] after)
-          = markFwd [] (homeFrom True pushed None after) :=
-          rewrite markedEq, fwd then homeMark pushed after pushedWithin afterWithin
-        claim
+      let next :=
+        (pushed marked: List Leaf) (markedEq: marked = markRev pushed)
+            (sameTokens: tokens pushed = tokens [leaf, ..behind])
+            (pushedWithin: pushed.all (leaf => leaf.kind.within1) = True) =>
+          let fwd: markFwd [leaf, ..behind] after = markFwd pushed after :=
+            markFwdTokens [leaf, ..behind] pushed after sameTokens.flipped
+          let claim: homeFrom False marked None (markFwd [leaf, ..behind] after)
+            = markFwd [] (homeFrom True pushed None after) :=
+            rewrite markedEq, fwd then homeMark pushed after pushedWithin afterWithin
+          claim
       let marked := leaf.markedOn behind
       let pushedWithin: [leaf, ..behind].all (leaf => leaf.kind.within1) = True := Bool.andIntro leafWithin behindWithin
       match trailing: leaf.trivia.trailing with

@@ -119,7 +119,7 @@ def twoLetters(): {Prs Char} (Char, Char) :=
 
 def Written (read: List Char) (pair: (Char, Char)): Prop := read = [pair.fst, pair.snd]
 
-theorem readsTwo: Prs.Reads twoLetters Written := Prs.readsThen Prs.readsSatisfy (firstRead first (Both firstIs
-    letter1) =>
-  Prs.readsThen Prs.readsSatisfy (secondRead second (Both secondIs letter2) =>
-    Prs.readsDone (first, second) _ (rewrite firstIs, secondIs then byComputing)))
+theorem readsTwo: Prs.Reads twoLetters Written :=
+  Prs.readsThen Prs.readsSatisfy (firstRead first (Both firstIs letter1) =>
+    Prs.readsThen Prs.readsSatisfy (secondRead second (Both secondIs letter2) =>
+      Prs.readsDone (first, second) _ (rewrite firstIs, secondIs then byComputing)))

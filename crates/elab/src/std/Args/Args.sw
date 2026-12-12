@@ -583,9 +583,9 @@ type Args.Tests.Everything = {
 }
 
 def Args.Tests.everything: Args.Spec Args.Tests.Everything :=
-  Args.Spec.start ((name: Text) (offset: Int) (keep: List Text) (colour: Args.Tests.Colour) (level: Option
-      Nat) (files: List Path) =>
-    ({ name, offset, keep, colour, level, files }: Args.Tests.Everything))
+  Args.Spec.start
+    ((name: Text) (offset: Int) (keep: List Text) (colour: Args.Tests.Colour) (level: Option Nat) (files: List Path) =>
+      ({ name, offset, keep, colour, level, files }: Args.Tests.Everything))
     |> .and (Args.required "name" (help := "Who to greet"))
     |> .and (Args.option "offset" (default := 0))
     |> .and (Args.many "keep")

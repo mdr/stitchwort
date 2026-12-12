@@ -210,7 +210,7 @@ first), the type's or value's column, whether the next leaf starts an item, whet
 (`SourceFile.hung`, Fmt/OutputStatements.sw:154). "Read back over hung lines" is the parser reading such leaves
 (Syntax/ReadBackHung.sw). The many `…Hang…` names (`HangsFor`, `ItemHangs`, `DeclHangs`) are the printer's side:
 "this element, laid by the rules, ends up satisfying the line rule". **Defined:** `DeclHangs`
-(Fmt/DeclHangProofs.sw:847), `printedHangs1` (Fmt/DeclFactsProofs.sw:152).
+(Fmt/DeclHangProofs.sw:850), `printedHangs1` (Fmt/DeclFactsProofs.sw:152).
 
 **Element.** In the printer proofs, a node of the tree that is laid out as one unit: an atom, a bracket, a
 call's argument, an operator chain. `DeclElements` says every element of a declaration's type and value meets
@@ -281,8 +281,8 @@ built from: the tree has the words of the items read (Syntax/ParseCarries.sw:1).
 
 **Shapes, plain.** `sourcePlain1` is the driver's test on a source's tokens: no `->` before a comma, closer or
 `->`; no comma starting a line except a last comma; the first token no comma or closer. `plain1` is the same
-for a settled output (no comma ever starts a line). **Defined:** `sourcePlain1` (Syntax/SettleProofs.sw:1593),
-`plain1` (Syntax/SettleProofs.sw:1251). A *shape* (`SourceFile.shapes`, Fmt/SourcePlainProofs.sw:126) is the
+for a settled output (no comma ever starts a line). **Defined:** `sourcePlain1` (Syntax/SettleProofs.sw:1594),
+`plain1` (Syntax/SettleProofs.sw:1252). A *shape* (`SourceFile.shapes`, Fmt/SourcePlainProofs.sw:126) is the
 kind of token for these tests.
 
 **Call head, call argument.** Which expressions may stand as a call's head or argument, including a `-` glued

@@ -82,12 +82,11 @@ theorem blankLeafHangs ∀ [kinds: Text → Tok] [word: Word] [around: Around] [
         let lined := LineAt indent column (Hang.At state)
         let written: Place → Hang → Prop := place hang => Ended opened False place ∧ hang = Hang.At opened
         let post: Place → Hang → Prop := place hang => Ended opened word.trails place ∧ hang = Hang.At opened
-        let leading := allHangsPre [weaker := pre] (blankLeadingHangs hoisted item unnoted blank fresh) (place hang (
-          isEntry,
-          folded,
-          (seated, _, _, _)
-        ) =>
-          (isEntry, folded, seated))
+        let leading :=
+          allHangsPre
+            [weaker := pre]
+            (blankLeadingHangs hoisted item unnoted blank fresh)
+            (place hang (isEntry, folded, (seated, _, _, _)) => (isEntry, folded, seated))
         rewrite leafPiece word around key closer comma then
           hangsConcat
             (hangsAppend leading
@@ -137,12 +136,10 @@ theorem blankPlacedAt ∀ [kinds: Text → Tok] [first: Word] [around: Around] [
       | (_, _, (seated, _, _, room)) =>
         let leading :=
           hangsConcat
-            (allHangsPre [weaker := pre] (blankLeadingHangs hoisted item unnoted blank fresh) (place hang (
-              isEntry,
-              folded,
-              (seated, _, _, _)
-            ) =>
-              (isEntry, folded, seated)))
+            (allHangsPre
+              [weaker := pre]
+              (blankLeadingHangs hoisted item unnoted blank fresh)
+              (place hang (isEntry, folded, (seated, _, _, _)) => (isEntry, folded, seated)))
         let body :=
           linedDisplaced kinds doc indent column before trails state
             (leadDeep indent before state entry seated fresh)

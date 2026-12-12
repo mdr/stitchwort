@@ -21,21 +21,21 @@ theorem readsSlot: Parse.Reads slot SlotWritten :=
                 Both nonEmpty
                   (Both allDigits (Both decimal (isZero => Bool.trueNotFalse (rewrite isZero at zero then zero)))))))
 
-theorem readsNotes: Parse.Reads notes NotesWritten := Parse.readsThen Parse.readsNat (digits earliest (Both nonEmpty
-  (Both allDigits decimal)) =>
-  Parse.readsThen Parse.readsNewline (lineBreak u breaks =>
-    Parse.readsThen
-      (Parse.readsSepBy1 slot (() => Parse.char ',') SlotWritten _ readsSlot (Parse.readsChar ','))
-      (entries slots listed =>
-        Parse.readsDone
-          { earliest, schedule = slots.toList }
-          (Witness digits
-            (Witness lineBreak
-              (Witness entries
-                (Witness slots
-                  (Both
-                    (rewrite List.appendNil entries)
-                    (Both nonEmpty (Both allDigits (Both decimal (Both breaks (Both listed byComputing)))))))))))))
+theorem readsNotes: Parse.Reads notes NotesWritten :=
+  Parse.readsThen Parse.readsNat (digits earliest (Both nonEmpty (Both allDigits decimal)) =>
+    Parse.readsThen Parse.readsNewline (lineBreak u breaks =>
+      Parse.readsThen
+        (Parse.readsSepBy1 slot (() => Parse.char ',') SlotWritten _ readsSlot (Parse.readsChar ','))
+        (entries slots listed =>
+          Parse.readsDone
+            { earliest, schedule = slots.toList }
+            (Witness digits
+              (Witness lineBreak
+                (Witness entries
+                  (Witness slots
+                    (Both
+                      (rewrite List.appendNil entries)
+                      (Both nonEmpty (Both allDigits (Both decimal (Both breaks (Both listed byComputing)))))))))))))
 
 theorem parseWritten ∀ (input: Text) (notes: Notes)
     (parsed: Fail.toResult (() => parseNotes input) = Ok notes):

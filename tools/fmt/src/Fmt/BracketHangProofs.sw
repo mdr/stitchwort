@@ -826,11 +826,9 @@ theorem bracketContentHangs ∀ (kinds: Text → Tok) (list: Bool) (open: Word) 
       let closing: HangLays kinds closerDoc indent ready post :=
         closerStep kinds close closeAround around.at indent inset entry outer top closer byComputing byComputing
             closeComments closeTrailed arithmetic bound atOpener
-      let endReady: ∀ (place: Place) (hang: Hang) => contentsDone place hang → ready place hang := place hang (
-        (block, deep, ended, folded),
-        marked
-      ) =>
-        (endedSits inset indent (lastTrails open.trails items) close closeBefore deep ended folded, marked)
+      let endReady: ∀ (place: Place) (hang: Hang) => contentsDone place hang → ready place hang :=
+        place hang ((block, deep, ended, folded), marked) =>
+          (endedSits inset indent (lastTrails open.trails items) close closeBefore deep ended folded, marked)
       let soft: HangLays kinds SoftLine indent contentsDone ready :=
         hangsMarked origin flag byComputing
           (softSits kinds inset indent outer top
@@ -842,11 +840,9 @@ theorem bracketContentHangs ∀ (kinds: Text → Tok) (list: Bool) (open: Word) 
       rewrite bracketIs list open items close around then
         match items, each, filledKeys, brokenKeys, closeBefore with
           | [], _, _, _, closeBefore =>
-            let gapReady: ∀ (place: Place) (hang: Hang) => openDone place hang → ready place hang := place hang (
-              (ended, folded),
-              marked
-            ) =>
-              (endedSits inset indent open.trails close closeBefore byComputing ended folded, marked)
+            let gapReady: ∀ (place: Place) (hang: Hang) => openDone place hang → ready place hang :=
+              place hang ((ended, folded), marked) =>
+                (endedSits inset indent open.trails close closeBefore byComputing ended folded, marked)
             (hangsConcat (hangsTwo opening (hangsPre closing gapReady))) place _ trace next byComputing entered
               (hangsAfter after)
           | [item, ..rest], each, filledKeys, brokenKeys, closeBefore =>
@@ -1121,11 +1117,9 @@ theorem parenHangs ∀ (kinds: Text → Tok) (open: Word) (inner: Expr) (close: 
           arithmetic
           bound
           atOpener
-      let innerReady: ∀ (place: Place) (hang: Hang) => innerDone place hang → ready place hang := place hang (
-        (ended, folded),
-        marked
-      ) =>
-        (endedSits (indent + 1) indent inner.trails close (waits => waits) byComputing ended folded, marked)
+      let innerReady: ∀ (place: Place) (hang: Hang) => innerDone place hang → ready place hang :=
+        place hang ((ended, folded), marked) =>
+          (endedSits (indent + 1) indent inner.trails close (waits => waits) byComputing ended folded, marked)
       rewrite plain then
         (hangsConcat (hangsCons [innerDoc, closerDoc] opening (hangsTwo middle (hangsPre closing innerReady)))) place _
             trace next byComputing entered

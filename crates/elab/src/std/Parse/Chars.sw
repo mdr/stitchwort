@@ -318,14 +318,14 @@ def Parse.lineMessage (chars: List Char) (failure: Parse.Failure): Text :=
 --| `parser` on each line of `input`, split as `Text.lines` splits, else fail
 --| with "line 3, column 5: expected ',', got ';'" for the first line that
 --| fails. Lines are numbered from 1.
-def Parse.eachLine (input: Text) (parser: () → {Parse Char} a): {Fail} List a := input.lines.withIndex.map ((index,
-  line) =>
-  let chars := line.toList
-  match Parse.whole chars parser with
-    | Ok value => value
-    | Err failure =>
-      Fail.fail
-        "line ${index + 1}, column ${failure.offset + 1}: ${failure.describe chars "the end of the line" "a line break"}")
+def Parse.eachLine (input: Text) (parser: () → {Parse Char} a): {Fail} List a :=
+  input.lines.withIndex.map ((index, line) =>
+    let chars := line.toList
+    match Parse.whole chars parser with
+      | Ok value => value
+      | Err failure =>
+        Fail.fail
+          "line ${index + 1}, column ${failure.offset + 1}: ${failure.describe chars "the end of the line" "a line break"}")
 
 -- What each piece does where the input has what it reads. Each holds by
 -- `rewrite` and `byComputing`.

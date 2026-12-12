@@ -156,22 +156,24 @@ theorem lineArg ∀ (kinds: Text → Tok) (inset indent: Nat) (state: HangState)
     (unglued: state.glue = False)
     (deeper: (indent < inset) = True):
     HangLays kinds Line inset (AfterWords state indent before) (ArgSeat state inset before) :=
-  hangsLine kinds inset (AfterWords state indent before) (ArgSeat state inset before) (place trace (ended, folded,
-    clear) =>
-    let bound: (inForce state.blocks state.top < inset) = True := arithmetic
-    match place, ended with
-      | Mid at carry, (floor, left) =>
-        rewrite folded then
-          (
-            midArgSeat inset at state before { carry | floor = None } byComputing left bound,
-            brokenArgSeat inset state before carry unglued floor bound
-          )
-      | Held at carry, (waits, floor, left) =>
-        rewrite folded then
-          (
-            rewrite waits then heldArgSeat inset at state carry unglued floor left bound,
-            brokenArgSeat inset state before carry unglued floor bound
-          ))
+  hangsLine kinds inset
+    (AfterWords state indent before)
+    (ArgSeat state inset before)
+    (place trace (ended, folded, clear) =>
+      let bound: (inForce state.blocks state.top < inset) = True := arithmetic
+      match place, ended with
+        | Mid at carry, (floor, left) =>
+          rewrite folded then
+            (
+              midArgSeat inset at state before { carry | floor = None } byComputing left bound,
+              brokenArgSeat inset state before carry unglued floor bound
+            )
+        | Held at carry, (waits, floor, left) =>
+          rewrite folded then
+            (
+              rewrite waits then heldArgSeat inset at state carry unglued floor left bound,
+              brokenArgSeat inset state before carry unglued floor bound
+            ))
 
 --| Arguments each on a line of its own, laid at `inset`, each first word where `startFor` says: at a line start the
 --| comments above an argument, if any, change nothing of where its first word starts.
@@ -202,14 +204,16 @@ theorem hardLineArg ∀ (kinds: Text → Tok) (inset indent: Nat) (state: HangSt
     (unglued: state.glue = False)
     (deeper: (indent < inset) = True):
     HangLays kinds HardLine inset (AfterWords state indent before) (LineSeat state inset) :=
-  hangsHardBroken kinds inset (AfterWords state indent before) (LineSeat state inset) (place hang (ended, folded,
-    clear) =>
-    let bound: (inForce state.blocks state.top < inset) = True := arithmetic
-    match place, ended with
-      | Mid at carry, (floor, _) =>
-        (byComputing, (rewrite folded then brokenArgSeat inset state False carry unglued floor bound, byComputing))
-      | Held at carry, (_, floor, _) =>
-        (byComputing, (rewrite folded then brokenArgSeat inset state False carry unglued floor bound, byComputing)))
+  hangsHardBroken kinds inset
+    (AfterWords state indent before)
+    (LineSeat state inset)
+    (place hang (ended, folded, clear) =>
+      let bound: (inForce state.blocks state.top < inset) = True := arithmetic
+      match place, ended with
+        | Mid at carry, (floor, _) =>
+          (byComputing, (rewrite folded then brokenArgSeat inset state False carry unglued floor bound, byComputing))
+        | Held at carry, (_, floor, _) =>
+          (byComputing, (rewrite folded then brokenArgSeat inset state False carry unglued floor bound, byComputing)))
 
 --| An argument on a line of its own, from its seat, its first word where `startFor` says: the fold after it as before
 --| it, as `argHangs`.

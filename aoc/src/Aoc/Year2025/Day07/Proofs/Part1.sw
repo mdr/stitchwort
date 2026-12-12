@@ -219,9 +219,13 @@ theorem beamReachZero ∀ (beams: Vec Bool w) (ls: List (Vec Bool w)) (d: Nat)
     (beamReach beams ls 0 d)
     (beams.getOr d False)
     (h =>
-      List.anyRangeElim (c => beams.getOr c False ∧ reach ls c 0 d) (beams.getOr d False = True) w 0 h (c lo hi (Both
-          beam reached) =>
-        rewrite <- reached.read then beam))
+      List.anyRangeElim
+        (c => beams.getOr c False ∧ reach ls c 0 d)
+        (beams.getOr d False = True)
+        w
+        0
+        h
+        (c lo hi (Both beam reached) => rewrite <- reached.read then beam))
     (h => List.anyRangeIntro (c => beams.getOr c False ∧ reach ls c 0 d) w 0 d arithmetic hd (Both h (DecEq.refl d)))
 
 -- One row of `fall` carries the beams down (`fallKeeps`). A beam comes out
