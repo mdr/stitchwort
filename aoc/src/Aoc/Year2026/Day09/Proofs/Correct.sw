@@ -4,7 +4,7 @@
 namespace Aoc.Year2026.Day09.Proofs
 import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (..)
-import Aoc.Common (Direction, Position)
+import Aoc.Common (Direction, Grid, Position)
 import Std (Fail, Map, Nat, Option, Relation, Result)
 
 -- Layer 1: the shapes
@@ -28,15 +28,15 @@ theorem printTimeMeans ∀ (shapes: Map Position Shape): totalPrintTime shapes =
 -- Layer 2: part 1
 
 --| An answer from part 1 is the print time of the deduced traces.
-theorem part1Sound ∀ (board: Board) (time: Nat)
-    (solved: Fail.toResult (() => solvePart1 board) = Ok time):
-    Part1Answer board time :=
+theorem part1Sound ∀ (grid: Grid Tile) (time: Nat)
+    (solved: Fail.toResult (() => solvePart1 grid) = Ok time):
+    Part1Answer grid time :=
   ?
 
 --| Part 1 answers whenever the board can be repaired at all.
-theorem part1Answers ∀ (board: Board) (shapes: Map Position Shape)
-    (valid: ValidRepair board shapes):
-    ∃ (time: Nat) => Fail.toResult (() => solvePart1 board) = Ok time :=
+theorem part1Answers ∀ (grid: Grid Tile) (shapes: Map Position Shape)
+    (valid: ValidRepair grid shapes):
+    ∃ (time: Nat) => Fail.toResult (() => solvePart1 grid) = Ok time :=
   ?
 
 -- Layer 3: the loop check
@@ -52,15 +52,15 @@ theorem isSingleLoopMeans ∀ (shapes: Map Position Shape):
 -- Layer 4: part 2
 
 --| An answer from part 2 is the print time of the board's only single-loop repair.
-theorem part2Sound ∀ (board: Board) (time: Nat)
-    (solved: Fail.toResult (() => solvePart2 board) = Ok time):
-    Part2Answer board time :=
+theorem part2Sound ∀ (grid: Grid Tile) (time: Nat)
+    (solved: Fail.toResult (() => solvePart2 grid) = Ok time):
+    Part2Answer grid time :=
   ?
 
 --| Part 2 answers whenever the board has exactly one single-loop repair. False for the code as it
 --| stands: the pockets alone can get stuck (it needs the search fallback first).
-theorem part2Answers ∀ (board: Board) (shapes: Map Position Shape)
-    (loop: SingleLoop board shapes)
-    (only: ∀ (other: Map Position Shape) => SingleLoop board other → other = shapes):
-    Fail.toResult (() => solvePart2 board) = Ok (printTime shapes) :=
+theorem part2Answers ∀ (grid: Grid Tile) (shapes: Map Position Shape)
+    (loop: SingleLoop grid shapes)
+    (only: ∀ (other: Map Position Shape) => SingleLoop grid other → other = shapes):
+    Fail.toResult (() => solvePart2 grid) = Ok (printTime shapes) :=
   ?

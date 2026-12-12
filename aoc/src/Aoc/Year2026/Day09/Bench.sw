@@ -3,7 +3,7 @@
 --| with a propagator that rules out loops closing early. Each entry reads the input on stdin.
 
 namespace Aoc.Year2026.Day09.Bench
-import Aoc.Year2026.Day09 (Board, Shape, isSingleLoop, solvePart1, solvePart2, totalPrintTime)
+import Aoc.Year2026.Day09 (Board, Shape, isSingleLoop, parseBoard, solvePart1, solvePart2, totalPrintTime)
 import Aoc.Common (
   Branching,
   Completeness,
@@ -19,9 +19,9 @@ import Aoc.Common (
 )
 import Std (Fail, IO, List, Nat, Option, Set)
 
-def part1(): {IO, Fail} () := IO.print "Part 1: ${IO.readAll() |> Board.parse |> solvePart1}"
+def part1(): {IO, Fail} () := IO.print "Part 1: ${IO.readAll() |> parseBoard |> solvePart1}"
 
-def part2(): {IO, Fail} () := IO.print "Part 2: ${IO.readAll() |> Board.parse |> solvePart2}"
+def part2(): {IO, Fail} () := IO.print "Part 2: ${IO.readAll() |> parseBoard |> solvePart2}"
 
 def joining (from to: Direction): Option Shape := Shape.all.find (shape => shape.connects from && shape.connects to)
 
@@ -97,7 +97,7 @@ def loopProblem (board: Board): ConstraintProblem Position Shape :=
   { problem | constraints = [..problem.constraints, singleLoop] }
 
 def readingOrder(): {IO, Fail} () :=
-  let problem := IO.readAll() |> Board.parse |> loopProblem
+  let problem := IO.readAll() |> parseBoard |> Board.ofGrid |> loopProblem
   match problem.solutionsUpTo 1 (branchOn := InOrder problem.variables.toList) with
     | Complete [shapes, .._] => IO.print "Reading order: ${totalPrintTime shapes}"
     | _ => IO.print "Reading order: nothing found"

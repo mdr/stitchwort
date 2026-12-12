@@ -19,9 +19,9 @@ import Aoc.Common (
 )
 
 def main(): {IO, Fail} () :=
-  let board := IO.readAll() |> Board.parse
-  IO.print "Part 1: ${solvePart1 board}"
-  IO.print "Part 2: ${solvePart2 board}"
+  let grid := IO.readAll() |> parseBoard
+  IO.print "Part 1: ${solvePart1 grid}"
+  IO.print "Part 2: ${solvePart2 grid}"
 
 type Shape = | Vertical | Horizontal | DownRight | DownLeft | UpRight | UpLeft
 
@@ -66,24 +66,24 @@ type Tile = | Obstruction | Damaged | Trace (shape: Shape)
 
 def Tile.isUnobstructed (tile: Tile): Bool := tile != Obstruction
 
+def parseBoard (input: Text): {Fail} Grid Tile :=
+  input
+    |> parseGridWith [
+      ('#', Obstruction),
+      ('.', Damaged),
+      ('|', Trace Vertical),
+      ('-', Trace Horizontal),
+      ('F', Trace DownRight),
+      ('7', Trace DownLeft),
+      ('L', Trace UpRight),
+      ('J', Trace UpLeft)
+    ]
+
 --| `tileAt` is `grid.at` through a table built once: the solver looks tiles up many times, and `grid.at`
 --| walks the rows as lists.
 type Board = { grid: Grid Tile, tileAt: Position → Option Tile }
 
-def Board.parse (input: Text): {Fail} Board :=
-  let grid :=
-    input
-      |> parseGridWith [
-        ('#', Obstruction),
-        ('.', Damaged),
-        ('|', Trace Vertical),
-        ('-', Trace Horizontal),
-        ('F', Trace DownRight),
-        ('7', Trace DownLeft),
-        ('L', Trace UpRight),
-        ('J', Trace UpLeft)
-      ]
-  { grid, tileAt = grid.lookup }
+def Board.ofGrid (grid: Grid Tile): Board := { grid, tileAt = grid.lookup }
 
 def Board.isUnobstructed (board: Board) (position: Position): Bool := board.tileAt position |> .any (.isUnobstructed)
 
@@ -128,7 +128,7 @@ def Board.deduceShapes (board: Board): {Fail} Map Position Shape := match board.
   | Deduced known => known
   | Conflict position _ => Fail.fail "no shape fits row ${position.row + 1}, column ${position.column + 1}"
 
-def solvePart1 (board: Board): {Fail} Nat := board.deduceShapes |> totalPrintTime
+def solvePart1 (grid: Grid Tile): {Fail} Nat := (Board.ofGrid grid).deduceShapes |> totalPrintTime
 
 type LooseEnd = { tile: Position, towards: Direction }
 
@@ -293,7 +293,8 @@ def Board.settlePockets (board: Board) (circuit: Circuit) (known: Map Position S
     if (board.openTiles settled).length < (board.openTiles known).length then board.settlePockets circuit settled
     else board.searchRest circuit known chains openSet
 
-def solvePart2 (board: Board): {Fail} Nat :=
+def solvePart2 (grid: Grid Tile): {Fail} Nat :=
+  let board := Board.ofGrid grid
   let circuit: Circuit := { tiles = board.unobstructedPositions.toSet }
   let shapes := board.settlePockets circuit board.deduceShapes
   Fail.ensure (isSingleLoop shapes) "the repaired board isn't a single loop"
