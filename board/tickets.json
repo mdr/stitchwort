@@ -54580,17 +54580,19 @@
     {
       "id": 6659,
       "title": "[DeepSeek] docs/testing.md: document STITCHWORT_DUMP_IR and add a pre-optimisation dump switch (SW-6643 needed a temporary hack to see IR before opt.rs)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6659",
       "labels": [
         "kind:docs"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 12 Dec 15:07, DeepSeek, est. 20 min.",
+      "body": "Started 12 Dec 15:07, DeepSeek, est. 20 min.\n\nMerged 12 Dec. STITCHWORT_DUMP_IR_RAW=<name> prints a definition's IR before opt.rs (read in lower_roots); both dumps documented in docs/testing.md; test dump_ir_raw_prints_the_named_definition_before_optimising. Model result: DeepSeek, worked, ~12 min (est. 20).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "e1e7196f1"
+      ]
     },
     {
       "id": 6660,
