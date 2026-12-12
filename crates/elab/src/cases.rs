@@ -39,6 +39,10 @@
 //! True → fact` once `b` is split, or a hypothesis of type `P`) adds `Q`,
 //! and the case starts again (SW-948, [`apply_guarded`]).
 //!
+//! If that adds nothing, where the case would go on to split or be left
+//! open, a hypothesis with no variables that its decision procedure says is
+//! false closes it ([`decided_false`], SW-6748).
+//!
 //! In the first try ([`Run::or_first`], SW-4472), a hypothesis `A ∨ B`,
 //! neither side known, is then split into a case with `A` and one with `B`,
 //! each a fact [`substitute`] may use ([`split_disjunction`]). A first try
@@ -265,6 +269,10 @@ pub(crate) struct Run {
     named_facts: RefCell<Vec<(Name, usize)>>,
     /// The named split being made, as the budget error shows it.
     splitting: RefCell<Option<String>>,
+    /// The types of the facts with no variables whose decision procedure
+    /// didn't say they are false ([`decided_false`]): a fact with no
+    /// variables is the same in every case, so it is decided once a try.
+    undecided: RefCell<Vec<Value>>,
 }
 
 impl Run {
@@ -499,6 +507,7 @@ fn attempt_once(
         split_or: Cell::new(false),
         targets: targets.to_vec(),
         named_facts: RefCell::new(Vec::new()),
+        undecided: RefCell::new(Vec::new()),
         splitting: RefCell::new(None),
     });
     let saved = cx.cases.replace(run.clone());
@@ -695,6 +704,12 @@ fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
         return Ok(term);
     }
     if let Some(term) = apply_guarded(cx, run, goal)? {
+        return Ok(term);
+    }
+    // Where the case would go on to split or be left open, so a case closed
+    // above keeps its proof (docs/proposals/cases-closing.md §4.1, step 3).
+    if let Some(term) = decided_false(cx, run, goal)? {
+        run.closed.borrow_mut().contradiction += 1;
         return Ok(term);
     }
     if !run.targets.is_empty() {
@@ -1236,6 +1251,77 @@ fn by_decision(cx: &mut Ctx, goal: &Value) -> Result<Decided> {
         None if no => Decided::No,
         None => Decided::Unknown,
     })
+}
+
+/// A fact with no variables that its decision procedure says is false
+/// (docs/proposals/cases-closing.md §4.1, step 3, as Lean's `contradiction`
+/// does for a decidable false proposition): `held: ¬(Up = Up ∧ Right =
+/// Right)`, or `"ab" = "ac"`, which no other closer reads. The proof is
+/// `Decidable.refute d byComputing held`, which the kernel checks by
+/// running `d`'s test again.
+///
+/// Only a fact with no variables (and no unknowns): one that mentions a
+/// variable is the splits' and the other closers' to settle, and a decision
+/// that happens to compute in spite of it isn't asked.
+fn decided_false(cx: &mut Ctx, run: &Run, goal: &Value) -> Result<Option<Term>> {
+    for level in visible(cx) {
+        let g = cx.g();
+        let ty = force(&g, cx.types[level].clone())?;
+        match &ty {
+            Value::Data(d, _) if g.data(*d).sort() != Sort::Prop => continue,
+            Value::Sort(_) => continue,
+            _ => {}
+        }
+        // As written, so a call that ignores a variable (`k n = 3`) still
+        // counts as mentioning it.
+        let written = cx.quote_folded(&cx.types[level])?;
+        let closed = !written.subterms().any(|(t, under)| match t {
+            Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) => *i >= under,
+            Term::Meta(_) => true,
+            _ => false,
+        });
+        if !closed || !is_proposition(cx, &ty)? {
+            continue;
+        }
+        let mut seen = false;
+        for other in run.undecided.borrow().iter() {
+            if conv(&g, cx.level(), other, &ty)? {
+                seen = true;
+                break;
+            }
+        }
+        if seen {
+            continue;
+        }
+        let found = crate::undo::transaction(cx, |cx| {
+            let decision = match crate::auto::decide(cx, &ty, 0) {
+                Ok(decision) => decision,
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(_) => return Ok(None),
+            };
+            if crate::auto::verdict(cx, &decision)? != Some(false) {
+                return Ok(None);
+            }
+            let refute = Term::app(
+                Term::app(
+                    Term::app_icit(
+                        Term::Def(builtin_def(cx, Builtin::Refute)?),
+                        written.clone(),
+                        Icit::Implicit,
+                    ),
+                    decision,
+                ),
+                Term::Refl,
+            );
+            let void_proof = Term::app(refute, Term::Var(cx.level() - 1 - level));
+            absurd(cx, void_proof, goal).map(Some)
+        })?;
+        if found.is_some() {
+            return Ok(found);
+        }
+        run.undecided.borrow_mut().push(ty);
+    }
+    Ok(None)
 }
 
 /// The prefix of the names unnamed binders are introduced under: not one a
