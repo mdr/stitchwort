@@ -97,6 +97,7 @@ fn refused(json: bool, mode: &str, messages: Vec<String>) -> ExitCode {
             "applied": false,
             "diagnostics": [],
             "changed": [],
+            "error": {"code": "E-REFUSED", "message": messages.join("; ")},
             "refusals": refusals,
         }));
     } else {

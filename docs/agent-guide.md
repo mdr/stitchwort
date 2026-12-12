@@ -207,7 +207,11 @@ standard output, however it ends; its `ok` is true only when the status is 0
 (`--json` after a bare `--`, a `run` program's own arguments, doesn't count),
 and a run that fails before it has a result (an unknown
 name, a project that doesn't load, a refused argument) prints
-`{"ok": false, "error": …}`, the reason also on standard error. `stitchwort check` prints diagnostics with their codes.
+`{"ok": false, "error": {"code": …, "message": …}}`, the reason also on
+standard error. Every `--json` error has that one shape: `code` is the
+diagnostic's code where there is one, `E-REFUSED` for a refused request (a
+missing path, a rename that is not safe) and `E-CLI` for a failure of the
+command line itself (a refused argument, an unknown name). `stitchwort check` prints diagnostics with their codes.
 
 - **`stitchwort check [NAMESPACE… | FILE…]`** type-checks and proves. With no
   target, the whole project. Results are cached, so a second run is quick.

@@ -1725,9 +1725,16 @@ fn json_contract(json_asked: bool, code: ExitCode) -> ExitCode {
         } else {
             errors.join("\n")
         };
-        println!("{}", serde_json::json!({ "ok": false, "error": error }));
+        println!("{}", cli_error(&error));
     }
     code
+}
+
+/// The error object a run prints when it fails with no result of its own: the
+/// shape every `--json` error has (`ok`, `error: {code, message}`), with the
+/// code `E-CLI`, since the failure came from the command line, not a diagnostic.
+fn cli_error(message: &str) -> serde_json::Value {
+    serde_json::json!({ "ok": false, "error": {"code": "E-CLI", "message": message} })
 }
 
 fn start(json_asked: bool) -> ExitCode {
@@ -1743,7 +1750,7 @@ fn start(json_asked: bool) -> ExitCode {
                 .trim_end()
                 .strip_prefix("error: ")
                 .unwrap_or(&message);
-            println!("{}", serde_json::json!({ "ok": false, "error": error }));
+            println!("{}", cli_error(error));
             return ExitCode::from(2);
         }
         Err(e) => e.exit(),
@@ -4300,7 +4307,7 @@ fn test(
             // A file that couldn't be read produced no tests, only an error line.
             let lines = ERROR_LINES.lock().map(|e| e.clone()).unwrap_or_default();
             if !ok && !lines.is_empty() {
-                object["error"] = lines.join("\n").into();
+                object["error"] = cli_error(&lines.join("\n"))["error"].take();
             }
             println!("{object}");
         }
@@ -5282,7 +5289,7 @@ fn search_at(
         if json {
             println!(
                 "{}",
-                serde_json::json!({"version": 1, "error": {"code": code, "message": message}})
+                serde_json::json!({"ok": false, "version": 1, "error": {"code": code, "message": message}})
             );
         }
         eprintln!("error: {message}");
@@ -5438,7 +5445,7 @@ fn goal_at(at: &str, project: Option<&Path>, json: bool, cache: &CacheArgs) -> E
         if json {
             println!(
                 "{}",
-                serde_json::json!({"version": 1, "error": {"code": code, "message": message}})
+                serde_json::json!({"ok": false, "version": 1, "error": {"code": code, "message": message}})
             );
         }
         eprintln!("error: {message}");
@@ -5528,7 +5535,7 @@ fn goal_at(at: &str, project: Option<&Path>, json: bool, cache: &CacheArgs) -> E
         if json {
             println!(
                 "{}",
-                serde_json::json!({"version": 1, "error": {
+                serde_json::json!({"ok": false, "version": 1, "error": {
                     "code": "E-GOAL-AT-PARSE",
                     "message": format!("{} doesn't parse", path.display()),
                 }})
@@ -6103,7 +6110,7 @@ fn finish_search_at(
             if json {
                 println!(
                     "{}",
-                    serde_json::json!({"version": 1, "error": {"code": d.code, "message": d.message}})
+                    serde_json::json!({"ok": false, "version": 1, "error": {"code": d.code, "message": d.message}})
                 );
             }
             report(&session.sources, &[d]);
@@ -6351,7 +6358,7 @@ fn search(
             if json {
                 println!(
                     "{}",
-                    serde_json::json!({"version": 1, "error": {"code": d.code, "message": d.message}})
+                    serde_json::json!({"ok": false, "version": 1, "error": {"code": d.code, "message": d.message}})
                 );
             }
             report(&session.sources, &[d]);

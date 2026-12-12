@@ -326,7 +326,12 @@ fn print_json(value: Value) {
 
 fn refused(json: bool, message: String) -> ExitCode {
     if json {
-        print_json(json!({ "ok": false, "version": 1, "status": "refused", "message": message }));
+        print_json(json!({
+            "ok": false,
+            "version": 1,
+            "status": "refused",
+            "error": {"code": "E-REFUSED", "message": message},
+        }));
     } else {
         eprintln!("error: {message}");
     }
@@ -335,6 +340,9 @@ fn refused(json: bool, message: String) -> ExitCode {
 
 /// The `.sw` files a path names: itself, or those in a folder.
 pub(super) fn sw_files(path: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    if !path.exists() {
+        return Err(std::io::ErrorKind::NotFound.into());
+    }
     if path.is_dir() {
         let mut entries: Vec<PathBuf> = std::fs::read_dir(path)?
             .map(|e| e.map(|e| e.path()))
