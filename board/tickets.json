@@ -55755,14 +55755,14 @@
     {
       "id": 6732,
       "title": "Fix rolling-check reds at ab9254a2e: fmt api/golden tree mismatch (`]` vs `_`, f(x) glued calls) likely SW-6698 brackets lowering or SW-6686; recursion guard for if_line.rs:elaborate and lower/brackets.rs:is_atom_node; undo snapshot 232 > 224 bytes (SW-6686 state); std unreachable arms Parse/RunsChars.sw:392-393 (SW-6697/6701)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6732",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "Also: fmt fuzz::the_formatter_never_panics_and_is_idempotent fails on main after SW-6692 merge (check whether let-else or earlier).",
+      "body": "Also: fmt fuzz::the_formatter_never_panics_and_is_idempotent fails on main after SW-6692 merge (check whether let-else or earlier).\n\nStarted 12 Dec 19:14, Sonnet, est. 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
