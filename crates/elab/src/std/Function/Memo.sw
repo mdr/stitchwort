@@ -1,17 +1,26 @@
---| A cache that fills as it goes (SW-6613 pilot, a candidate for std). A
---| recursive function is written as one step, which asks for the answers it
---| needs with `Recall.recall`; `Memo.fix` works each key out once, keeping
---| the answers in a map it threads through. `Recall.unfold` is the same
---| recursion without the cache, and what proofs talk about:
---| `Memo.fixSound` and `Memo.fixComplete` say the two agree. `depth` bounds
---| how deep recalls nest, so every step terminates; a step that needs more
---| gives `None`.
+--| A cache that fills as it goes, for a recursion that asks itself for
+--| answers it has often worked out already. The recursion is written as one
+--| step, which asks for the answers it needs with `Recall.recall`;
+--| [`Memo.fix`] works each key out once, keeping the answers in a map it
+--| threads through. [`Recall.unfold`] is the same recursion without the
+--| cache, and what proofs talk about: [`Memo.fixSound`] and
+--| [`Memo.fixComplete`] say the two agree. `depth` bounds how deep recalls
+--| nest, so every step terminates; a step that needs more gives `None`.
+-- A file of its own, after `Function.sw`, so programs that never memoise
+-- don't check its lemmas (docs/proposals/memoise.md).
 
-namespace Aoc.Year2020.Day07.Memo
-import Std (Effect, Eq, List, Map, Nat, Option, Void)
-import Std.Effect.AlwaysTreeOf (AlwaysCall)
+import Effect.AlwaysTreeOf (AlwaysCall)
 
---| Asking for the answer at another key.
+--| Asking for the answer at another key: the one operation a memoised step
+--| uses. `Recall.recall key` gives the answer at `key`, however it is worked
+--| out (from the cache, or by running the step again there).
+--|
+--| ```
+--| def fibonacciStep (n: Nat): {Recall Nat Nat} Nat := match n with
+--|   | 0 => 0
+--|   | 1 => 1
+--|   | Succ (Succ m) => Recall.recall (Succ m) + Recall.recall m
+--| ```
 ability Recall (k v: Type) where
   recall: k → {Recall k v} v
 
@@ -41,18 +50,32 @@ def Recall.caching (answer: s → k → Pair s (Option v)) (prog: () → {Recall
         | (after, None) => (after, None)
 
 --| `step`'s answer at `key`, each key it recalls worked out once, with
---| recalls nested at most `depth` deep.
+--| recalls nested at most `depth` deep. `None` when the recursion nests
+--| deeper than `depth` (a cycle, or too small a bound). Unlike
+--| [`Function.memoiseOn`], the keys need not be known beforehand: the cache
+--| fills as the recursion asks.
+--|
+--| ```
+--| def big: Option Nat := Memo.fix (depth := 101) fibonacciStep 100
+--| -- big = Some 354224848179261915075 (the plain recursion would not finish)
+--| ```
 def Memo.fix [auto ord: Ord k] (depth: Nat) (step: k → {Recall k v} v) (key: k): Option v :=
   (Memo.answer step depth Map.empty key).snd
 
 --| The same answer without a cache: every recall works its key out again.
 --| This is the function a `Memo` remembers, and what proofs talk about.
+--|
+--| ```
+--| def small: Option Nat := Recall.unfold fibonacciStep 10 7
+--| -- small = Some 13, the same as Memo.fix (depth := 10) fibonacciStep 7
+--| ```
 def Recall.unfold (step: k → {Recall k v} v): (depth: Nat) → (key: k) → Option v
   | Zero, _ => None
   | Succ depth, key => Recall.answering (Recall.unfold step depth) (() => step key)
 
 --| Runs `prog`, answering each recall from `answer`; `None` as soon as an
 --| answer is missing.
+@[allow "option-map"] -- kept as the match: the proofs run it, and a `flatMap` changes the term they see
 def Recall.answering (answer: k → Option v) (prog: () → {Recall k v} a): Option a :=
   handle prog() with
     | return value => Some value
@@ -302,7 +325,9 @@ theorem Memo.answerComplete ∀ [auto ord: Ord k] (step: k → {Recall k v} v) (
           match e: Recall.caching (Memo.answer step depth) (() => step key) seen with
             | (after, Some given) => gives
 
---| A memoised answer is the uncached one at some depth.
+--| A memoised answer is the uncached one at some depth, so a fact about
+--| `Recall.unfold step` carries over to `Memo.fix`. From `Memo.answerSound`
+--| with the empty cache.
 theorem Memo.fixSound ∀ [auto ord: Ord k] (depth: Nat) (step: k → {Recall k v} v) (key: k) (value: v)
     (found: Memo.fix depth step key = Some value):
     ∃ (depth: Nat) => Recall.unfold step depth key = Some value :=
@@ -310,7 +335,9 @@ theorem Memo.fixSound ∀ [auto ord: Ord k] (depth: Nat) (step: k → {Recall k 
     Void.impossible (Option.noneNotSome value' there)) with
     | Both _ answers => answers value found
 
---| The memo finds every answer the uncached recursion finds at its depth.
+--| The memo finds every answer the uncached recursion finds at its depth, so
+--| `Memo.fix` loses nothing by caching. From `Memo.answerComplete` with the
+--| empty cache.
 theorem Memo.fixComplete ∀ [auto ord: Ord k] (depth: Nat) (step: k → {Recall k v} v) (key: k) (value: v)
     (found: Recall.unfold step depth key = Some value):
     Memo.fix depth step key = Some value :=
@@ -319,11 +346,12 @@ theorem Memo.fixComplete ∀ [auto ord: Ord k] (depth: Nat) (step: k → {Recall
     value
     found
 
---| Fibonacci numbers, each recalling the two before.
-def fibonacciStep (n: Nat): {Recall Nat Nat} Nat := match n with
+--| Fibonacci numbers, each recalling the two before: the step the tests run.
+def Memo.fibonacciStep (n: Nat): {Recall Nat Nat} Nat := match n with
   | 0 => 0
   | 1 => 1
   | Succ (Succ m) => Recall.recall (Succ m) + Recall.recall m
 
-test "a memo works each key out once" := Memo.fix (depth := 101) fibonacciStep 100 == Some 354224848179261915075
-test "too shallow a depth gives no answer" := Memo.fix (depth := 5) fibonacciStep 10 == None
+test "a memo works each key out once" := Memo.fix (depth := 101) Memo.fibonacciStep 100 == Some 354224848179261915075
+test "too shallow a depth gives no answer" := Memo.fix (depth := 5) Memo.fibonacciStep 10 == None
+test "the plain recursion agrees" := Recall.unfold Memo.fibonacciStep 10 7 == Some 13
