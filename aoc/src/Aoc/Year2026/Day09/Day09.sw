@@ -109,16 +109,16 @@ def stepsAround (shapes: Map Position Shape) (start at: Position) (leaving: Dire
       if next == start then Some 1
       else
         let shape <- shapes.get next
-        let onward <- shape.ends.filter (!= leaving.opposite) |> .only
+        let onward <- shape.otherEnd leaving.opposite
         let steps <- stepsAround shapes start next onward rest
         Some (steps + 1)
 
-def isSingleLoop (shapes: Map Position Shape): Bool := match shapes.min with
-  | None => False
-  | Some (start, shape) =>
-    match shape.ends with
-      | [leaving, .._] => stepsAround shapes start start leaving shapes.size == Some shapes.size
-      | [] => False
+def isSingleLoop (shapes: Map Position Shape): Bool :=
+  let loopLength: Option Nat :=
+    let (start, shape) <- shapes.min
+    let leaving <- shape.ends.head
+    stepsAround shapes start start leaving shapes.size
+  loopLength == Some shapes.size
 
 def positionFactor (position: Position): Nat := 1 + position.row + 1000 * position.column
 
