@@ -224,7 +224,7 @@ tasks:
         STITCHWORT_TEST_THREADS=2 NEXTEST_TEST_THREADS=2 nice -n 19 {{.GUARD}} --cap-gb {{.MEM_CAP_SELECTED}} -- cargo nextest run --release $scope "$@"
 
   test:example:
-    desc: 'Check one example''s snapshots: NAME is part of a file or project folder name, or a comma-separated list (task test:example NAME=test-hole)'
+    desc: 'Check one example''s snapshots: NAME is part of a file or project folder name, or a comma-separated list (task test:example NAME=test-hole); UPDATE=1 records changed message snapshots'
     summary: |
       Runs only the CLI's example and project tests, filtered by NAME: the
       accepted, rejected, soundness and goal sweeps, without the tools
@@ -233,10 +233,16 @@ tasks:
       comma-separated list (task test:example NAME=synonym,map). Corpus
       sweeps take the broad sample; set STITCHWORT_TIER=lane for the
       smallest, all for everything.
+
+      Without UPDATE it checks only: a changed message fails the test and
+      leaves no `.snap.new` (INSTA_UPDATE=no). With UPDATE=1 it records the
+      new snapshots instead (INSTA_UPDATE=always), so review the diff
+      afterwards and commit it.
     requires:
       vars: [NAME]
     env:
       EXAMPLES: '{{.NAME}}'
+      INSTA_UPDATE: '{{if eq .UPDATE "1"}}always{{else}}no{{end}}'
     cmds:
       - '{{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli -E ''binary(running) & test(/examples::(accepted|goal|rejected|soundness)/)'''
 
@@ -747,21 +753,38 @@ tasks:
       - cargo run --release -q -p stitchwort-driver --example pins
 
   snap:hashes:
-    desc: 'Update the hash-stability snapshots (NAME=part of an example file name, e.g. NAME=ranges-omega, or a comma-separated list; runs only the named examples and projects tests; without NAME, all of hash_stability:: for std changes), then list them'
+    desc: 'Update the hash-stability snapshots (NAME=part of an example file name, e.g. NAME=ranges-omega, or a comma-separated list; PRELUDE=1 for the prelude snapshot alone; without either, all of hash_stability:: for std changes), then list them'
+    summary: |
+      Records the new hashes into the `.snap` files and lists what changed.
+      NAME is part of an example or project folder name: it runs only
+      `hash_stability`'s `examples` and `projects` tests, filtered to those
+      names. Without NAME it runs all of `hash_stability::`, which is what a
+      std change needs. PRELUDE=1 runs only the prelude test
+      (`hash_stability::prelude`) and shows `git diff --stat` of its
+      snapshot, `crates/driver/tests/library/snapshots/
+      library__hash_stability__prelude.snap`: a std change usually adds to
+      the prelude and should leave the rest of the snapshot alone.
+      To check without recording, run `task test:hashes` instead.
     env:
       STITCHWORT_TIER: all
       INSTA_UPDATE: always
       EXAMPLES: '{{.NAME}}'
       NAME: '{{.NAME}}'
+      PRELUDE: '{{.PRELUDE}}'
     cmds:
       - |
-        if [ -z "${NAME}" ]; then
-          filter='test(/^hash_stability::/)'
+        if [ "${PRELUDE}" = "1" ]; then
+          {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release -p stitchwort-driver --test library -E 'test(/hash_stability::prelude/)'
+          git diff --stat -- 'crates/driver/tests/library/snapshots/library__hash_stability__prelude.snap'
         else
-          filter='test(/^hash_stability::(examples|projects)$/)'
+          if [ -z "${NAME}" ]; then
+            filter='test(/^hash_stability::/)'
+          else
+            filter='test(/^hash_stability::(examples|projects)$/)'
+          fi
+          {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release -p stitchwort-driver --test library --no-fail-fast -E "$filter"
+          git status --short -- '*.snap'
         fi
-        {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release -p stitchwort-driver --test library --no-fail-fast -E "$filter"
-      - git status --short -- '*.snap'
 
   test:hashes:
     desc: 'Check the hash snapshots of some examples without updating them (NAME=part of an example file name, or a comma-separated list; ALL=1 for every hash)'
@@ -778,7 +801,8 @@ tasks:
       `hash_stability::` (the prelude too), as `snap:hashes` without NAME
       does. It runs under the all tier's memory cap, and
       STITCHWORT_TEST_THREADS and NEXTEST_TEST_THREADS pass through if set.
-      `task snap:hashes NAME=…` updates instead.
+      `task snap:hashes NAME=…` updates instead (and `task snap:hashes
+      PRELUDE=1` updates the prelude snapshot alone).
     env:
       STITCHWORT_TIER: all
       INSTA_UPDATE: no
