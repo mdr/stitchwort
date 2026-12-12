@@ -247,6 +247,15 @@ theorem connectivityLawful ∀ (position neighbour: Position) (direction: Direct
 
 --| `noEarlyLoop`'s pruning keeps every completion that closes no loop early: a loop it finds through
 --| settled tiles is one every such completion closes, and a gap both ways reach would close one.
+--|
+--| Open, and false as stated: `Lawful` asks this of every store, and a store whose variables include
+--| tiles in `known` lets the walk step onto a chain's tiles as well as jump along it, counting them
+--| twice. On the board `F--7` / `L--J`, with `known` the loop but (1,0) and (1,2) (row, column),
+--| the store settled to (1,0) └, (1,2) └, (0,2) ┐, (0,1) ┌, (1,1) ┘ admits that assignment, which
+--| closes no loop early (its walks close at 10 tiles, or not at all, and the board has 8 traces), yet
+--| the pruning at (1,1) keeps no shape there. Searching a pocket only ever makes stores over the
+--| pocket's tiles, where the claim is believed to hold; using it needs the solver's completeness
+--| for problems lawful over such stores, or a pruning that consults only the pocket's tiles.
 theorem earlyLoopLawful ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
     (loop: SingleLoop grid shapes)
     (within: Within known shapes):
@@ -435,9 +444,9 @@ theorem chainLookup ∀ (known: Map Position Shape) (tile: Position) (towards: D
           match e: farEnd known position other (known.keySet.remove position) with
             | Some end =>
               let same := Option.someInjective made
-              let sameTile: position = tile := Eq.cong (pair => pair.fst.tile) same
-              let sameTowards: direction = towards := Eq.cong (pair => pair.fst.towards) same
-              let sameEnd: end = far := Eq.cong (pair => pair.snd) same
+              let sameTile: position = tile := Eq.cong (.fst.tile) same
+              let sameTowards: direction = towards := Eq.cong (.fst.towards) same
+              let sameEnd: end = far := Eq.cong (.snd) same
               rewrite <- sameTile, <- sameTowards, <- sameEnd then (shape, other, got, o, e)
 
 theorem connectedNextSome ∀ (known: Map Position Shape) (at next: Position) (leaving: Direction) (shape: Shape)
@@ -450,8 +459,8 @@ theorem connectedNextSome ∀ (known: Map Position Shape) (at next: Position) (l
           match backs: there.connects leaving.opposite with
             | True =>
               let same := Option.someInjective connected
-              let sameTile: stepTo = next := Eq.cong (pair => pair.fst) same
-              let sameShape: there = shape := Eq.cong (pair => pair.snd) same
+              let sameTile: stepTo = next := Eq.cong (.fst) same
+              let sameShape: there = shape := Eq.cong (.snd) same
               rewrite <- sameTile, <- sameShape then (byComputing, got, backs)
 
 theorem connectsEnds ∀ (shape: Shape) (direction: Direction)
@@ -543,7 +552,7 @@ theorem chainPlain ∀ (shapes known: Map Position Shape) (start at: Position) (
                         r
                         (rewrite <- sameOnward then rest)
                         [decreasing := Set.removeSmaller visit next present]
-                    rewrite <- same then (later, n, plainFar, arithmetic [counted, farCounted])
+                    rewrite <- same then (later, n, plainFar, arithmetic)
 
 theorem followNoStep ∀ (shapeAt: Position → Option Shape) (chains: Map LooseEnd ChainEnd) (start at: Position)
     (leaving: Direction) (unvisited: Set Position) (length: Nat)
@@ -624,8 +633,8 @@ theorem plainFarEnd ∀ (shapes known: Map Position Shape) (start at: Position) 
               loose,
               plainFar,
               (position held => Set.containsOfRemove unvisited next position (sub position held)),
-              arithmetic [counted, shorter],
-              arithmetic [counted, farCounted]
+              arithmetic,
+              arithmetic
             )
 
 --| A walk through a completion that jumps along the chains of settled tiles, and one with no chains
@@ -701,7 +710,7 @@ theorem chainedPlain ∀ (shapes known completion: Map Position Shape) (start at
                   rest
                   plainFar
                   [decreasing := Set.removeSmaller unvisited next present]
-              arithmetic [counted, plainCounted, farCounted, same]
+              arithmetic
             | None =>
               match found: completion.get next with
                 | None =>
@@ -753,7 +762,7 @@ theorem chainedPlain ∀ (shapes known completion: Map Position Shape) (start at
                       rest
                       (rewrite <- sameOnward then plainRest)
                       [decreasing := Set.removeSmaller unvisited next present]
-                  arithmetic [counted, plainCounted, same]
+                  arithmetic
 
 --| Round a single loop, the walk with no chains from any trace closes after passing every trace. As
 --| `isSingleLoopComplete`, from any trace instead of the least: the walk closes (`followCloses`), and
@@ -897,7 +906,6 @@ theorem plainChained ∀ (merged known completion: Map Position Shape) (start at
                   (Inl farLoose)
                   (position held => removeKeeps visit unvisited next position (sub position) (laterSub position held))
                   plainFar
-                  [decreasing := arithmetic [counted, shorter]]
               let whole :=
                 followJumpBack completion.get
                   (chainEnds known)
@@ -913,7 +921,7 @@ theorem plainChained ∀ (merged known completion: Map Position Shape) (start at
                   key
                   (sub next presentV)
                   jumped
-              let sameLength: n + far.length = length := arithmetic [counted, farCounted]
+              let sameLength: n + far.length = length := arithmetic
               rewrite <- sameLength then whole
             | None =>
               let noJump: (chainEnds known).get { tile = next, towards = leaving.opposite } = None :=
@@ -946,7 +954,6 @@ theorem plainChained ∀ (merged known completion: Map Position Shape) (start at
                       (Inr k)
                       (position held => removeKeeps visit unvisited next position (sub position) held)
                       rest
-                      [decreasing := arithmetic [counted]]
                   rewrite counted then
                     followTileBack completion.get
                       (chainEnds known)
@@ -1779,7 +1786,7 @@ theorem restLoop ∀ (grid: Grid Tile) (known shapes rest: Map Position Shape)
       ((walked.visited start (inKeySet merged start startHeld) (missingOf restSet _ left)).notStart
           byComputing).impossible
   let positive := Set.sizePositive restSet start startLeft
-  let one: restSet.size = 1 := arithmetic [walked.counted, positive, notShort, sizes]
+  let one: restSet.size = 1 := arithmetic [walked.counted]
   let fromStart: ∀ (position ∈ merged) => Relation.Reaches (Linked merged) start position := position held =>
     match left: restSet.contains position with
       | True =>
