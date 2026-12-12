@@ -54852,14 +54852,14 @@
     {
       "id": 6675,
       "title": "[Sonnet] STITCHWORT_DUMP_IR=* (or a prefix/glob) to dump every lowered definition in one run, for diffing IR across a change (SW-2135 friction: ~2,600 single-name runs)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6675",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 12 Dec 16:37, DeepSeek, est. 20 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -54959,14 +54959,14 @@
     {
       "id": 6682,
       "title": "[Sonnet] Std: Fail.require (ok: Bool) (msg: Text): {Fail} ProofBox (ok = True), a flat failing guard usable today (SW-6679 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6682",
       "labels": [
         "kind:feature"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 12 Dec 16:37, DeepSeek, est. 20 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
