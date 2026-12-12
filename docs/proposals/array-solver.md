@@ -417,6 +417,33 @@ solver's.
 - **"Settled off the pending set"** is now `Store.Settled` (count one), kept by S2's and S4's
   `KeepsSettled` lemmas; the old store's "`Within` domain allowing only `a`'s value" is gone.
 
+### S7 as built (SW-6621, 12 Dec 2026)
+
+The array solver is `Aoc.Common`'s solver: `aoc/src/Aoc/Common/Solver.sw` (namespace
+`Aoc.Common`, with the types it shared with the old one: `Assignment`, `Values`, `Pruning`, `Wake`,
+`Deduction`, `Inference`, `Completeness`, `Uniqueness`), its proofs in `aoc/src/Aoc/Common/Proofs/`
+(`Store`, `Problem`, `Propagators`, `Propagation`, `Search`, the store half of `LinearFree`;
+namespace `Aoc.Common.Proofs`) and `Proofs/Trail.sw` (`Aoc.Common.Proofs.Trail`); tests in
+`Tests/Solver.sw`. Days import it from `Aoc.Common` as before. The old `Constraints.sw`, its
+proofs (`Proofs/Constraints`, `StoreCounts`, `Settling`, `Propagation`, `PropagatorLaws`,
+`Search`, and the store parts of `Linear`, `LinearComplete`, `LinearFree`) and
+`Tests/Constraints.sw` are gone.
+
+- **`NeedsScope` kept.** S3 ported the laws but not `Constraint.NeedsScope` and the
+  constructors' `…NeedsScope` theorems; they read no store, so they moved to
+  `Proofs/Propagators.sw` as they were, with `LinearEquation.holdsMissing` and the sum lemmas
+  under it.
+- **`Constraint.linearSystemRan`** (day 7's consistency half) is restated over the new store as S3
+  restated `linearSystemFree`: `p.run` for `p.narrow`, `∀ (y ∈ scope) => s.Has y` for
+  `scope ⊆ s.variables`. Not a top theorem.
+- **Day 7** (F8): no statement changed. `locationsSolution` gives `Solution`'s three parts
+  directly (an `Unrestricted` variable rules nothing out), and the `deduceRan` sites read
+  `s.Has` through `ConstraintProblem.storeHas`.
+- **Day 9** passes `index = board.grid.index`. Same answers, both parts.
+- **Benchmark:** `task bench:solver` builds `Aoc.Year2026.Day09.Bench` (`part1`, `part2`,
+  `readingOrder`, Spike09's whole-loop search with `noEarlyLoop`) natively and prints best of 3.
+  Numbers in docs/performance/log.md (SW-6621).
+
 ## 10. Decisions for Matt
 
 **D4053: day code keeps writing problems in its own terms (`Position`-keyed variables,

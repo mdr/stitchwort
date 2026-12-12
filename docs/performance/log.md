@@ -44,6 +44,32 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 12 Dec 2026
+
+### SW-6621: AoC's constraint solver switches to the array store; day 9 runs 9x faster, same answers
+
+- **Problem.** The old solver kept candidates in maps and copied stores in search: 2026 day 9
+  took 23 s natively, nearly all of it in the solver (docs/proposals/array-solver.md).
+- **Change.** Stage S7 of the array solver (D4051): days 6, 7 and 9 and the tests move to it, the
+  old solver and its proofs are deleted, and day 9's board problem passes `grid.index`. New
+  `task bench:solver` (bench/solver/bench.sh): day 9's three targets natively, best of 3 user
+  CPU, peak memory.
+- **Result (measured, day 9's input, native, user CPU, Speedwell at load 6-9).** Answers
+  identical before and after (P1 7991196083, part 2 and RO 8684207471; days 6 and 7 too).
+
+  | Benchmark | Old solver | New, `bench:solver` | Target |
+  |---|---|---|---|
+  | `main` (P1 and PK together) | 23.13 s | 2.51 s | |
+  | P1, `deduce` | 3.75 s, 112 MB (S1) | 1.00 s, 89 MB | ≤ 1.1 s |
+  | PK, pockets | 19.65 s, 136 MB (S1) | 1.80 s, 111 MB | ≤ 3.5 s |
+  | RO, reading-order search | 16.61 s, 145 MB (S1) | 6.83 s, 135 MB | ≤ 6 s, ≤ 145 MB |
+
+  The old per-target times are S1's (SW-6615, same machine); today's old `main` run agrees with
+  their sum. RO still misses its time target, by 0.8 s: its profile is `noEarlyLoop`'s chain walks
+  and sets (`Map.Tree.balance`/`insertWith`), not the store.
+- **Array copies** (`run --machine --profile`): none on eight queens (S2 counted 931 in
+  `Store.step` before 59f0ac39e) and none on day 9's three targets.
+
 ## 11 Dec 2026
 
 ### SW-6557: the effects memo stops recording a block's whole tail at every `let`; a quarter less memory, a third less time on 2,000 lines, the square remains
