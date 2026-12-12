@@ -150,7 +150,9 @@ def follow (shapeAt: Position → Option Shape) (chains: Map LooseEnd ChainEnd) 
     | Zero => None
     | Succ rest =>
       let next <- at.step leaving
-      if next == start then Some (Loop 1)
+      if next == start then
+        let shape <- shapeAt start
+        if shape.connects leaving.opposite then Some (Loop 1) else None
       else
         match chains.get { tile = next, towards = leaving.opposite } with
           | Some far =>
@@ -244,28 +246,38 @@ def Board.pocketProblem (board: Board) (total: Nat) (known: Map Position Shape)
 def agreedShapes (pocket: Set Position) (survivors: List (Map Position Shape)): List (Position, Shape) :=
   pocket.toList.filterMap (tile => survivors.map (.get tile) |> .unique |> match some | [Some shape] => (tile, shape))
 
-def Board.settlePockets (board: Board) (total: Nat) (known: Map Position Shape) (rounds: Nat):
+def Board.openTiles (board: Board) (known: Map Position Shape): List Position :=
+  board.unobstructedPositions.filter (∉ known)
+
+def Board.searchRest (board: Board) (total: Nat) (known: Map Position Shape)
+    (chains: Map LooseEnd ChainEnd) (open: Set Position):
     {Fail} Map Position Shape :=
-  match rounds with
-    | Zero => Fail.fail "the pockets didn't settle"
-    | Succ rest =>
-      let open := board.unobstructedPositions.filter (∉ known)
-      if open.isEmpty then known
-      else
-        let openSet := open.toSet
-        let pockets :=
-          Graph.fromNeighbours (position => directions.filterMap position.step |> .filter (∈ openSet)) open
-            |> .components
-        let chains := chainEnds known
-        let agreed := pockets.flatMap (pocket =>
-          match (board.pocketProblem total known chains pocket).solutions with
-            | Complete found => agreedShapes pocket found
-            | Unbounded _ _ => [])
-        if agreed.isEmpty then Fail.fail "no pocket could be settled"
-        else board.settlePockets total (known.union agreed.toMap) rest
+  match (board.pocketProblem total known chains open).solutionsUpTo 2 with
+    | Complete [rest] => known.union rest
+    | Complete [] => Fail.fail "no single loop completes the board"
+    | Complete _ => Fail.fail "more than one single loop completes the board"
+    | Unbounded _ _ => Fail.fail "the remaining tiles aren't bounded"
+
+def Board.settlePockets (board: Board) (total: Nat) (known: Map Position Shape): {Fail} Map Position Shape
+    decreasing (board.openTiles known).length
+:=
+  let open := board.openTiles known
+  if open.isEmpty then known
+  else
+    let openSet := open.toSet
+    let pockets :=
+      Graph.fromNeighbours (position => directions.filterMap position.step |> .filter (∈ openSet)) open |> .components
+    let chains := chainEnds known
+    let agreed := pockets.flatMap (pocket =>
+      match (board.pocketProblem total known chains pocket).solutions with
+        | Complete found => agreedShapes pocket found
+        | Unbounded _ _ => [])
+    let settled := known.union agreed.toMap
+    if (board.openTiles settled).length < (board.openTiles known).length then board.settlePockets total settled
+    else board.searchRest total known chains openSet
 
 def solvePart2 (board: Board): {Fail} Nat :=
   let total := board.unobstructedPositions.length
-  let shapes := board.settlePockets total board.deduceShapes (total + 1)
+  let shapes := board.settlePockets total board.deduceShapes
   Fail.ensure (isSingleLoop shapes) "the repaired board isn't a single loop"
   totalPrintTime shapes

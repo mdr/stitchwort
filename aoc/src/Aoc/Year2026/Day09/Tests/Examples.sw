@@ -1,6 +1,7 @@
 namespace Aoc.Year2026.Day09.Tests
 import Aoc.Year2026.Day09 (..)
-import Std (Fail, Nat, Result, Text)
+import Aoc.Common (Position)
+import Std (Fail, Map, Nat, Result, Text)
 
 def example: Text := """
   ...#..
@@ -47,3 +48,13 @@ def tileTableAgrees (input: Text): Result Bool Text := Fail.toResult (() =>
   board.grid.positions.all (position => board.tileAt position == board.grid.at position))
 
 test "a board's tile table reads the same as its grid" := tileTableAgrees larger == Ok True
+
+def sideways: Map Position Shape :=
+  [
+    ({ row = 0, column = 0 }, DownLeft),
+    ({ row = 0, column = 1 }, DownLeft),
+    ({ row = 1, column = 0 }, UpRight),
+    ({ row = 1, column = 1 }, UpLeft)
+  ].toMap
+
+test "a ring that doesn't close at its start isn't a loop" := !isSingleLoop sideways
