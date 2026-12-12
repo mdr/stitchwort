@@ -4,17 +4,21 @@
 //! tests, and for the converter's.
 //!
 //! Spans are left out, and so is the marker saying an equation was an arm
-//! ([`Decl::Equation`]'s `arm`), which the old syntax never set.
+//! ([`Decl::Equation`]'s `arm`), which the old syntax never set, and the
+//! hint's list of redundant brackets, which depends on the spacing of the
+//! text (`f(x)` against `f (x)`) and leaves no trace in the declarations.
 
 use crate::SourceMap;
 use crate::ast::{CHAIN, Decl, Module};
 use crate::parser::{DEFAULT_STACK, parse_module_within};
 use crate::source::{HIDE_SPANS, SPANS_FROM};
 
-/// `module` printed without spans or arm markers: two modules mean the same
-/// to everything after the parser when these are equal.
+/// `module` printed without spans, arm markers or redundant-bracket notes:
+/// two modules mean the same to everything after the parser when these are
+/// equal.
 pub fn shape(module: &Module) -> String {
     let mut module = module.clone();
+    module.redundant_brackets.clear();
     for decl in &mut module.decls {
         if let Decl::Equation { arm, .. } = decl {
             *arm = None;
