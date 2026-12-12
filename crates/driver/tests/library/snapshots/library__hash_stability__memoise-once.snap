@@ -1,0 +1,9 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.slow 26b8f9905e775817b140b8bbfd30edc992fecb716aaca7b354ac88a47c450b4f
+Main.once 0dc81131ca34909354e3ecc73a37fb7b9f1ae61f086ca9066119055f5e5677f4
+Main.total 4fd2d0a0d141854ff6c65723f15082e3b288704ed78c3fd2ea65e58a4141c7b1
+Main.main 1b48a8897db91a555159ff8012adc0d6c2e12dc120fb4a3d0dafe901915e8e7a
+Main.test "memoised totals" f16343d4ddef49ad21a6024d0280eeb3c8ee588a6a341ea5ec243b607174e46b
