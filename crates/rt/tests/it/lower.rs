@@ -580,7 +580,7 @@ const BIG: &str = "def big (h: Nat → Nat) (x: Nat): Nat :=
   let a := h x
   let b := h (x + 1)
   let c := h (x + 2)
-  if a < 10 then a * b + c * 3 - 1 else if b < 20 then b * c + a else if c < 30 then c * 7 + a * b - 2 else if a + b < 50 then (a + b) * (b + c) * (c + a) else if a * b > 1000 then a * b * c + h (a + b + c) else h (a * 3) + h (b * 5) + h (c * 7) + a * b * c * 11 + 1";
+  if a < 10 then a * b + c * 3 - 1 else if b < 20 then b * c + a else if c < 30 then c * 7 + a * b - 2 else if a + b < 50 then (a + b) * (b + c) * (c + a) else if a * b > 1000 then a * b * c + h (a + b + c) else h (a * 3) + h (b * 5) + h (c * 7) + h (a * 11) + h (b * 13) + h (c * 17) + h (a + 19) + h (b + 23) + h (c + 29) + h (a * b + 31) + h (b * c + 37) + h (c * a + 41) + h (a * b * c + 43) + h (a + b + c + 47) + a * b * c * 11 + 1";
 
 /// A copy for a closure that would build it on every round is refused, and
 /// the copy for the known function beside it is still made, as it was
@@ -637,6 +637,70 @@ fn a_record_passed_on_is_not_rebuilt_in_a_loop() {
             .any(|(at, _)| f[at + 8..].starts_with(|c: char| c.is_ascii_digit()));
         assert!(!copied, "{f}");
     }
+}
+
+/// A function that doesn't recurse, given constant dictionaries it takes
+/// apart and passes on, is copied for them (SW-6662): `Map.insertIn`'s
+/// copy compares keys directly, as do the copies of the tree's loops it
+/// calls.
+#[test]
+fn a_non_recursive_function_is_copied_for_constant_dictionaries() {
+    let ir = ir(&with_k(
+        "import Std (Map, Set)\n\
+         def add (m: Map Nat (Set Nat)) (key: Nat) (x: Nat): Map Nat (Set Nat) := m.insertIn key x",
+        "(add Map.empty k 3).size",
+    ));
+    let add = function(&ir, "Main.add");
+    assert!(add.contains("Std.Map.insertIn["), "{add}");
+    let copy = function(&ir, callee(add, "Std.Map.insertIn["));
+    assert!(!copy.contains("apply"), "{copy}");
+}
+
+/// An instance built where it's used, as `Pair.instOrd` given `Nat`'s is
+/// in a map insert: its methods are known, so the map's loop is copied
+/// for them and compares through a copy of `Pair.compareWith` (or
+/// inlined), and the instance isn't built at all (SW-6662).
+#[test]
+fn an_instance_built_where_it_is_used_is_seen_through() {
+    let ir = ir(&with_k(
+        "import Std (Map)\n\
+         def push (m: Map (Nat, Nat) Nat) (x: Nat): Map (Nat, Nat) Nat := m.insert (x % 3, x) x",
+        "(push Map.empty k).size",
+    ));
+    let push = function(&ir, "Main.push");
+    assert!(
+        !push.contains("apply") && !push.contains('λ') && !push.contains("pap "),
+        "{push}"
+    );
+}
+
+/// Derived equality of a record holding lists of lists of `Bool`: the
+/// instance for the inner lists is built from `Bool`'s inside the outer
+/// one's, under a `let`, and `Bool.instDecEq` is a constant naming
+/// `Bool.decEq`. Both are seen through, so the loops compare elements
+/// directly, with no closure built or applied (SW-6662).
+#[test]
+fn derived_equality_of_nested_lists_is_specialised() {
+    let ir = ir(&with_k(
+        "import Std (Bool)\n\
+         type Board (a: Type) = { rows: List (List a), size: Nat }\n\
+         type Lights = { board: Board Bool }\n\
+         def same (x: Lights) (y: Lights): Bool := x == y",
+        "if same { board = { rows = [[k == 0]], size = k } } { board = { rows = [[True]], size = 1 } } then 1 else 0",
+    ));
+    let same = function(&ir, "Main.Lights.%same");
+    assert!(!same.contains('λ') && !same.contains("apply"), "{same}");
+    let name = callee(same, "Std.List.decEq[");
+    let outer = function(&ir, name);
+    assert!(!outer.contains('λ') && !outer.contains("apply"), "{outer}");
+    let body = &outer[name.len()..];
+    let inner = body
+        .match_indices("Std.List.decEq[")
+        .map(|(at, _)| callee(&body[at..], "Std.List.decEq["))
+        .find(|n| *n != name)
+        .unwrap_or_else(|| panic!("no inner copy:\n{outer}"));
+    let inner = function(&ir, inner);
+    assert!(!inner.contains("apply"), "{inner}");
 }
 
 /// One function is copied at most 64 times; the calls past that call the

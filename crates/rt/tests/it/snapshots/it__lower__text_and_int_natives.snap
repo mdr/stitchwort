@@ -1,6 +1,6 @@
 ---
 source: crates/rt/tests/it/lower.rs
-assertion_line: 394
+assertion_line: 419
 expression: "ir(r#\"\nimport Std (Nat, Text, Int)\ndef signed (t: Text): Int :=\n  match Text.toInt t with\n    | Some n => n * -3 + 7\n    | None => 0\n\ndef main(): {IO} () :=\n  let parts := Text.splitList \"12,-5,x\" ','\n  IO.print (Text.join (parts.map (t => Int.toText (signed t))) ' ')\n  IO.print (if Text.length \"abc\" == 3 && \"a\" < \"b\" then \"yes\" else \"no\")\n\"#)"
 ---
 fn Std.Bool.not(v0) {1 slots} =
@@ -99,7 +99,7 @@ fn Std.Ord.fromCompare(v0, v1) {2 slots} =
           True
     })
 const Std.Text.instOrd {0 slots} =
-  %mk(Std.Text.instDecEq, Std.Text.compare, λ8(v0, v1) {3 slots} =>
+  %mk(Std.Text.decEq, Std.Text.compare, λ8(v0, v1) {3 slots} =>
     let v2 = %TextCompare(v0, v1)
     match v2: Ordering {
       Less => Std.Decidable.yes
