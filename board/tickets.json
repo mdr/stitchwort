@@ -1,5 +1,5 @@
 {
-  "next": 6639,
+  "next": 6640,
   "tickets": [
     {
       "id": 47,
@@ -54242,12 +54242,27 @@
     {
       "id": 6638,
       "title": "[Sonnet] --json follow-ups (SW-1952): '--json' is detected anywhere in argv, including after -- (a run's program arguments); every success object carries ok (goal, uses, doc, hash, rename, search, version, check --fix lack it); merged test --json carries the missing file's error; probe oracle/sweep/breaks and --std forms",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6638",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "Lane started 04:46 12 Dec on Sonnet. Expected: 30 min.",
+      "body": "Lane started 04:46 12 Dec on Sonnet. Expected: 30 min.\n\nMerged 12 Dec: --json only before a bare --; ok on every success object (goal, uses, doc, hash, rename, search, version, check --fix, audit --coverage) following exit status; ok:false on refusals of rename/trial-edits/oracle/sweep/dev breaks; merged test --json carries the missing file's error; probes of oracle/sweep/dev breaks/--std found only missing ok. Fixed an SW-1952 regression: trial_edits::hash_reports_the_errors_that_stop_a_project_checking expected empty stdout. Left: dev breaks on a missing path exits 0; error-object shapes differ ({version,error:{code,message}} vs {ok:false,error}). Model result: Sonnet, worked, 13 min (est. 30).",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": [
+        "b8e66d73f"
+      ]
+    },
+    {
+      "id": 6639,
+      "title": "[Sonnet] JSON error objects: one shape ({ok:false,error:{code,message}} or agreed form) for the older {version:1,error:{code,message}} and the SW-1952 fallback {ok:false,error:text}; dev breaks refuses a missing path as oracle/sweep do (SW-6638 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
