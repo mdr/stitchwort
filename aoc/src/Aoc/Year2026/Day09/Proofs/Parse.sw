@@ -9,19 +9,11 @@ import Aoc.Year2026.Day09.Spec (Sketches, symbol)
 import Std (Bool, Char, Eq, Fail, List, NonEmptyList, Parse, Result, Text, Void)
 
 --| The cell parser `parseGridWith` makes from `parseBoard`'s legend.
-def tile(): {Parse Char} Tile := Parse.pick [
-  ("#", Obstruction),
-  (".", Damaged),
-  ("|", Trace Vertical),
-  ("-", Trace Horizontal),
-  ("F", Trace DownRight),
-  ("7", Trace DownLeft),
-  ("L", Trace UpRight),
-  ("J", Trace UpLeft)
-]
-
 def allTiles: NonEmptyList Tile :=
   [Obstruction, Damaged, Trace Vertical, Trace Horizontal, Trace DownRight, Trace DownLeft, Trace UpRight, Trace UpLeft]
+
+--| The cell parser `parseGridWith` makes from `parseBoard`'s legend.
+def tile(): {Parse Char} Tile := Parse.pick (allTiles.map (kind => ((symbol kind).toText, kind)))
 
 theorem readsTile: Parse.Reads tile (read tile => read = [symbol tile]) :=
   Parse.readsWeaken (Parse.readsPickBy allTiles (tile => (symbol tile).toText)) (read tile (Both member same) =>
@@ -60,146 +52,13 @@ theorem isTileCharSymbol ∀ (kind: Tile): isTileChar (symbol kind) = True := ma
   | Obstruction | Damaged => byComputing
   | Trace (Vertical | Horizontal | DownRight | DownLeft | UpRight | UpLeft) => byComputing
 
-theorem runsTile ∀ (kind: Tile) (rest: List Char)
-    (allowed: isTileChar (symbol kind) = True):
-    Parse.Runs tile [symbol kind] rest kind :=
-  match kind with
-    | Obstruction =>
-      Parse.runsPick [] "#" Obstruction
-        [
-          (".", Damaged),
-          ("|", Trace Vertical),
-          ("-", Trace Horizontal),
-          ("F", Trace DownRight),
-          ("7", Trace DownLeft),
-          ("L", Trace UpRight),
-          ("J", Trace UpLeft)
-        ]
-        rest
-        byComputing
-    | Damaged =>
-      Parse.runsPick
-        [("#", Obstruction)]
-        "."
-        Damaged
-        [
-          ("|", Trace Vertical),
-          ("-", Trace Horizontal),
-          ("F", Trace DownRight),
-          ("7", Trace DownLeft),
-          ("L", Trace UpRight),
-          ("J", Trace UpLeft)
-        ]
-        rest
-        (Both byComputing byComputing)
-    | Trace Vertical =>
-      Parse.runsPick
-        [("#", Obstruction), (".", Damaged)]
-        "|"
-        (Trace Vertical)
-        [
-          ("-", Trace Horizontal),
-          ("F", Trace DownRight),
-          ("7", Trace DownLeft),
-          ("L", Trace UpRight),
-          ("J", Trace UpLeft)
-        ]
-        rest
-        (Both byComputing (Both byComputing byComputing))
-    | Trace Horizontal =>
-      Parse.runsPick
-        [("#", Obstruction), (".", Damaged), ("|", Trace Vertical)]
-        "-"
-        (Trace Horizontal)
-        [("F", Trace DownRight), ("7", Trace DownLeft), ("L", Trace UpRight), ("J", Trace UpLeft)]
-        rest
-        (Both byComputing (Both byComputing (Both byComputing byComputing)))
-    | Trace DownRight =>
-      Parse.runsPick
-        [("#", Obstruction), (".", Damaged), ("|", Trace Vertical), ("-", Trace Horizontal)]
-        "F"
-        (Trace DownRight)
-        [("7", Trace DownLeft), ("L", Trace UpRight), ("J", Trace UpLeft)]
-        rest
-        (Both byComputing (Both byComputing (Both byComputing (Both byComputing byComputing))))
-    | Trace DownLeft =>
-      Parse.runsPick
-        [("#", Obstruction), (".", Damaged), ("|", Trace Vertical), ("-", Trace Horizontal), ("F", Trace DownRight)]
-        "7"
-        (Trace DownLeft)
-        [("L", Trace UpRight), ("J", Trace UpLeft)]
-        rest
-        (Both byComputing (Both byComputing (Both byComputing (Both byComputing (Both byComputing byComputing)))))
-    | Trace UpRight =>
-      Parse.runsPick
-        [
-          ("#", Obstruction),
-          (".", Damaged),
-          ("|", Trace Vertical),
-          ("-", Trace Horizontal),
-          ("F", Trace DownRight),
-          ("7", Trace DownLeft)
-        ]
-        "L"
-        (Trace UpRight)
-        [("J", Trace UpLeft)]
-        rest
-        (Both byComputing
-          (Both byComputing (Both byComputing (Both byComputing (Both byComputing (Both byComputing byComputing))))))
-    | Trace UpLeft =>
-      Parse.runsPick
-        [
-          ("#", Obstruction),
-          (".", Damaged),
-          ("|", Trace Vertical),
-          ("-", Trace Horizontal),
-          ("F", Trace DownRight),
-          ("7", Trace DownLeft),
-          ("L", Trace UpRight)
-        ]
-        "J"
-        (Trace UpLeft)
-        []
-        rest
-        (Both byComputing
-          (Both byComputing
-            (Both byComputing (Both byComputing (Both byComputing (Both byComputing (Both byComputing byComputing)))))))
+theorem everyTile ∀ (kind: Tile): kind ∈ allTiles.toList := cases
 
---| A tile's character is not the start of another tile's, where `char` isn't a tile character.
-theorem tileAbsent ∀ (first char: Char) (more: List Char)
-    (member: isTileChar first = True)
-    (stops: isTileChar char = False):
-    Text.stripPrefixChars [first] [char, ..more] = None :=
-  match same: Text.sameChar first char with
-    | True => cases
-    | False => byComputing
+theorem runsTile ∀ (kind: Tile) (rest: List Char): Parse.Runs tile [symbol kind] rest kind :=
+  Parse.runsPickBy allTiles (kind => (symbol kind).toText) kind rest (everyTile kind) byComputing
 
 theorem declinesTile ∀ (input: List Char) (stops: Parse.CannotStart isTileChar input): Parse.Declines tile input :=
-  Parse.declinesPick _ input
-    (match input with
-      | [] =>
-        Both byComputing
-          (Both byComputing
-            (Both byComputing
-              (Both byComputing
-                (Both byComputing (Both byComputing (Both byComputing (Both byComputing byComputing)))))))
-      | [char, ..more] =>
-        let stop := stops char more byComputing
-        Both
-          (tileAbsent '#' char more byComputing stop)
-          (Both
-            (tileAbsent '.' char more byComputing stop)
-            (Both
-              (tileAbsent '|' char more byComputing stop)
-              (Both
-                (tileAbsent '-' char more byComputing stop)
-                (Both
-                  (tileAbsent 'F' char more byComputing stop)
-                  (Both
-                    (tileAbsent '7' char more byComputing stop)
-                    (Both
-                      (tileAbsent 'L' char more byComputing stop)
-                      (Both (tileAbsent 'J' char more byComputing stop) byComputing))))))))
+  Parse.declinesPickBy allTiles (kind => (symbol kind).toText) isTileChar input byComputing stops
 
 theorem allTileChars ∀ (row: List Tile): (row.map symbol).all isTileChar = True := match row with
   | [] => byComputing
@@ -218,7 +77,12 @@ theorem runsRow ∀ (line: List Char) (row: List Tile)
           NonEmptyList.toList _
           []
           (NonEmptyList.cons first more)
-          (Parse.runsMany1Symbols tile symbol isTileChar runsTile declinesTile first more []
+          (Parse.runsMany1Symbols tile symbol isTileChar
+            (kind rest _ => runsTile kind rest)
+            declinesTile
+            first
+            more
+            []
             (allTileChars [first, ..more])
             (char more2 found => Void.impossible (List.consNotNil char more2 found.flipped)))
 
