@@ -111,18 +111,27 @@ fn is_atom_node(node: Node<'_>) -> bool {
         | NodeKind::List
         | NodeKind::Record => true,
         NodeKind::FieldAccess => {
-            let parts: Vec<Element<'_>> = node.children().collect();
-            let [receiver, Element::Leaf(dot), Element::Leaf(field)] = parts.as_slice() else {
-                return false;
-            };
-            dot.tok() == &Tok::Dot
-                && matches!(field.tok(), Tok::Lower(_) | Tok::Upper(_))
-                && match receiver {
-                    Element::Leaf(leaf) => matches!(leaf.tok(), Tok::Lower(_) | Tok::Upper(_)),
-                    Element::Node(node) => {
-                        node.kind() == NodeKind::FieldAccess && is_atom_node(*node)
-                    }
+            // A loop down the receivers, not a recursion: a chain of dots
+            // can be as long as the source.
+            let mut node = node;
+            loop {
+                let parts: Vec<Element<'_>> = node.children().collect();
+                let [receiver, Element::Leaf(dot), Element::Leaf(field)] = parts.as_slice() else {
+                    return false;
+                };
+                if dot.tok() != &Tok::Dot || !matches!(field.tok(), Tok::Lower(_) | Tok::Upper(_)) {
+                    return false;
                 }
+                match receiver {
+                    Element::Leaf(leaf) => {
+                        return matches!(leaf.tok(), Tok::Lower(_) | Tok::Upper(_));
+                    }
+                    Element::Node(inner) if inner.kind() == NodeKind::FieldAccess => {
+                        node = *inner;
+                    }
+                    Element::Node(_) => return false,
+                }
+            }
         }
         _ => false,
     }

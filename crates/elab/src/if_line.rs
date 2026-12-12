@@ -66,7 +66,7 @@ fn parts(expr: &Expr) -> Parts<'_> {
 }
 
 /// Elaborates the `if` line `expr`, in a block with abilities `row` (the
-/// empty row in a pure context) whose value is a `expected`: `elaborate`
+/// empty row in a pure context) whose value is a `expected`: `elaborate_nested`
 /// is given the nested form of its reading, to elaborate as it would that
 /// form written out. Below a step, an error that a fact or the binder is
 /// missing gets a note saying why.
@@ -75,7 +75,7 @@ pub(crate) fn elaborate<T>(
     expr: &Expr,
     row: &Row,
     expected: &Value,
-    elaborate: impl FnOnce(&mut Ctx, &Expr) -> Result<T>,
+    elaborate_nested: impl FnOnce(&mut Ctx, &Expr) -> Result<T>,
 ) -> Result<T> {
     let reading = reading(cx, expr, row, expected)?;
     if reading == Reading::Step {
@@ -83,7 +83,7 @@ pub(crate) fn elaborate<T>(
         (cx.e.decl.step_lines.borrow_mut()).push((p.line, p.rest.span()));
     }
     let nested = nested(expr, reading);
-    let result = elaborate(cx, &nested);
+    let result = elaborate_nested(cx, &nested);
     match reading {
         Reading::Step => result.map_err(|e| below_step(e, &parts(expr))),
         Reading::Check { .. } => result,
