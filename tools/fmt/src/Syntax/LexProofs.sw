@@ -13,7 +13,44 @@
 
 namespace Syntax.LexProofs
 import Std (Bool, Char, DecEq, Effect, Eq, byDecision, List, Nat, Option, Pair, Parse, Result, Text, Void)
-import Syntax (..)
+import Syntax (
+  Assembly,
+  Comment,
+  Leaf,
+  Lexeme,
+  Place,
+  Tok,
+  Trivia,
+  Upper,
+  commentTakesBrace,
+  exponentFrom,
+  exponentPart,
+  exponentSkip,
+  fail,
+  fractionAhead,
+  fractionFrom,
+  fractionPart,
+  isWordChar,
+  isWordStart,
+  item,
+  itemOn,
+  lex,
+  lexemes,
+  lexemesIn,
+  located,
+  number,
+  numberFrom,
+  numberTail,
+  qualified,
+  qualifiedOn,
+  skip,
+  tokenOf,
+  unclosedInterpolation,
+  withTrailing,
+  withoutReturn,
+  wordFrom,
+  wordKind
+)
 import Fmt (..)
 import Syntax.SharedFacts (wordStartChar)
 

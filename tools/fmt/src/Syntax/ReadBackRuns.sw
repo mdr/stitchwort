@@ -5,7 +5,6 @@
 namespace Syntax.ReadBackRuns
 import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Text)
 import Syntax (..)
-import Fmt (..)
 import Syntax.ReadBackProofs (..)
 
 -- Steps that read nothing or one item.

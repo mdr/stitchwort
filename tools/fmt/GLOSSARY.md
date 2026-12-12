@@ -303,7 +303,7 @@ closers and trailing comments are of the kinds the rules write (`Marked`), and i
 **Joins, Follows.** `Joins` says what the printer puts next to what: each printed piece may stand after the one
 before. `Follows kinds word next` is the caller's relation: `word` still lexes as itself before `next`. A
 `Passes` triple takes an edge satisfying `pre` to one satisfying `post`. **Defined:** `Doc.Proofs.Joins`
-(crates/elab/src/std/Doc/Joins.sw:124), `Follows` (Fmt/PrintLexProofs.sw:44), `Passes` (Fmt/JoinProofs.sw:265);
+(crates/elab/src/std/Doc/Joins.sw:124), `Follows` (Fmt/PrintLexProofs.sw:62), `Passes` (Fmt/JoinProofs.sw:265);
 proved by `printLexes1` (Fmt/JoinProofs.sw:2354).
 
 **Touches, Seam.** Which printed words touch the piece before them (no space or break between). A *seam* is
@@ -323,8 +323,8 @@ if it starts one. `hangs` over the leaves equals a fold over the trace (`Tracks`
 the lexer proofs' layout fold `Laid.lay` over the same pieces. **Defined:** `hearAll` (Fmt/HearProofs.sw:147), `Hears` (Fmt/HearProofs.sw:157).
 
 **Laid, Piece.** The lexer proofs' model of printed text: a `Piece` is a gap, a break, a remark (comment) or a
-code token; `Laid` is the state of the layout folded over pieces. **Defined:** `Piece` (Syntax/LexProofs.sw:402),
-`Laid` (Syntax/LexProofs.sw:438), `laidOf` (Fmt/PrintHangProofs.sw:161).
+code token; `Laid` is the state of the layout folded over pieces. **Defined:** `Piece` (Syntax/LexProofs.sw:439),
+`Laid` (Syntax/LexProofs.sw:475), `laidOf` (Fmt/PrintHangProofs.sw:161).
 
 ## What the printed text says
 

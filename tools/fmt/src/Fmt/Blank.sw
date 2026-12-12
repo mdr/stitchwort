@@ -15,7 +15,46 @@
 
 namespace Fmt
 import Std (Bool, List, Option)
-import Syntax (..)
+import Syntax (
+  Arm,
+  Attribute,
+  Attributes,
+  CalcStep,
+  Comments,
+  Constructor,
+  ConstructorPart,
+  DataBody,
+  Decl,
+  DefBody,
+  Expr,
+  Field,
+  FieldPattern,
+  Fields,
+  FieldsPattern,
+  Group,
+  Guard,
+  HandlerClause,
+  Header,
+  ImportItem,
+  Imported,
+  Index,
+  Indices,
+  InductArm,
+  Let,
+  Operation,
+  Param,
+  Pattern,
+  Piece,
+  RewriteRule,
+  Row,
+  RuleSet,
+  Rules,
+  Scrutinee,
+  SourceFile,
+  Statement,
+  Steps,
+  Word
+)
 
 def Comments.none: Comments := { above = [], after = None, blankBefore = False }
 

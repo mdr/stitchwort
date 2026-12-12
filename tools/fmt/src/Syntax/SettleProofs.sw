@@ -435,10 +435,10 @@ def lexedTexts (lexed: Lexed): List Text := leavesTexts lexed.leaves lexed.end
 --| No `->` that a token follows has a trailing comment, and the token after
 --| it has no own-line comments unless it is another `->` (which takes them
 --| from the token after it in turn; no file that parses has `-> ->`).
-def arrowsBare: List Leaf → Bool
+def arrowsBareLeaves: List Leaf → Bool
   | [first, next, ..rest] =>
     (!(first.kind == Arrow) || (first.trivia.trailing.isNone && (next.trivia.leading.isEmpty || next.kind == Arrow)))
-      && arrowsBare [next, ..rest]
+      && arrowsBareLeaves [next, ..rest]
   | _ => True
 
 --| What `arrowsFrom` leaves before its current leaf is the leaves done, in
@@ -474,7 +474,7 @@ theorem headBare ∀ (next head: Leaf)
     | Inl isArrow => Bool.orRight (rewrite kind then isArrow)
     | Inr isNext => rewrite isNext, empty
 
---| The arrow lift's result is `arrowsBare`, and starts with its first leaf, which
+--| The arrow lift's result is `arrowsBareLeaves`, and starts with its first leaf, which
 --| changed only if it is an `->`.
 --|
 --| Proof idea: by induction on the leaves; the leaf after the current one
@@ -485,7 +485,7 @@ theorem arrowsFromBare1 ∀ (current: Leaf) (rest: List Leaf):
     ∃ (head: Leaf) (tail: List Leaf) => arrowsFrom [] current rest = [head, ..tail]
       ∧ head.kind = current.kind
       ∧ ((current.kind == Arrow) = True ∨ head = current)
-      ∧ arrowsBare [head, ..tail] = True :=
+      ∧ arrowsBareLeaves [head, ..tail] = True :=
   match rest with
     | [] => (current, [], byComputing, byComputing, Inr byComputing, byComputing)
     | [next, ..more] =>
@@ -507,7 +507,7 @@ theorem arrowsFromBare1 ∀ (current: Leaf) (rest: List Leaf):
           match moves: !next.trivia.leading.isEmpty || current.trivia.trailing.isSome with
             | True =>
               let (head, tail, gives, kind, same, bare) := arrowsFromBare1 (next.withLeading []) more
-              let movedBare: arrowsBare [moved, head, ..tail] = True :=
+              let movedBare: arrowsBareLeaves [moved, head, ..tail] = True :=
                 rewrite isArrow, headBare (next.withLeading []) head byComputing kind same then bare
               (
                 moved,
@@ -521,7 +521,7 @@ theorem arrowsFromBare1 ∀ (current: Leaf) (rest: List Leaf):
               let (head, tail, gives, kind, same, bare) := arrowsFromBare1 next more
               let empty := List.eqNilOfIsEmpty next.trivia.leading (Bool.notFalse _ (Bool.orFalseLeft _ _ moves))
               let untrailed := optionNone current.trivia.trailing (Bool.orFalseRight _ _ moves)
-              let currentBare: arrowsBare [current, head, ..tail] = True :=
+              let currentBare: arrowsBareLeaves [current, head, ..tail] = True :=
                 rewrite isArrow, untrailed, headBare next head empty kind same then bare
               (
                 current,
@@ -532,15 +532,15 @@ theorem arrowsFromBare1 ∀ (current: Leaf) (rest: List Leaf):
                 currentBare
               )
 
-theorem arrowsArrowsBare ∀ (leaves: List Leaf): arrowsBare (arrows leaves) = True := match leaves with
+theorem arrowsArrowsBare ∀ (leaves: List Leaf): arrowsBareLeaves (arrows leaves) = True := match leaves with
   | [] => byComputing
   | [first, ..rest] =>
     let (head, tail, gives, _, _, bare) := arrowsFromBare1 first rest
     rewrite gives then bare
 
 theorem trimmedArrowsBare ∀ (leaves: List Leaf)
-    (bare: arrowsBare leaves = True):
-    arrowsBare (leaves.map (leaf => { leaf | trivia = leaf.trivia.trimmed })) = True :=
+    (bare: arrowsBareLeaves leaves = True):
+    arrowsBareLeaves (leaves.map (leaf => { leaf | trivia = leaf.trivia.trimmed })) = True :=
   match leaves with
     | [] | [_] => byComputing
     | [first, second, ..rest] =>
@@ -555,7 +555,7 @@ theorem trimmedArrowsBare ∀ (leaves: List Leaf)
 --| no own-line comments, unless that token is another `->`.
 theorem settledArrowsBare1 ∀ (lexed: Lexed)
     (within: alphabet1 lexed.leaves = True):
-    arrowsBare lexed.settled.leaves = True :=
+    arrowsBareLeaves lexed.settled.leaves = True :=
   let homed := homeFrom False [] None lexed.leaves
   let commas := commasFrom [] None homed lexed.end
   let arrowed := arrows commas.leaves
@@ -1766,7 +1766,7 @@ theorem commasIdle ∀ (done rest: List Leaf) (end: Trivia)
 --| With no comment after an `->` and no `->` before another, the arrow lift moves
 --| nothing.
 theorem arrowsIdle ∀ (done: List Leaf) (current: Leaf) (rest: List Leaf)
-    (bare: arrowsBare [current, ..rest] = True)
+    (bare: arrowsBareLeaves [current, ..rest] = True)
     (plain: plainFrom (tokens [current, ..rest]) = True):
     arrowsFrom done current rest = done.reverseOnto [current, ..rest] :=
   match rest with
@@ -1785,7 +1785,7 @@ theorem arrowsIdle ∀ (done: List Leaf) (current: Leaf) (rest: List Leaf)
             | None => rewrite empty then later
 
 theorem arrowsIdleAll ∀ (leaves: List Leaf)
-    (bare: arrowsBare leaves = True)
+    (bare: arrowsBareLeaves leaves = True)
     (plain: plainFrom (tokens leaves) = True):
     arrows leaves = leaves :=
   match leaves with

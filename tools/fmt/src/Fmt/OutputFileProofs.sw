@@ -13,7 +13,25 @@
 
 namespace Fmt.OutputFileProofs
 import Std (Bool, Char, DecEq, Eq, List, Nat, Option, Text, Void)
-import Syntax (..)
+import Syntax (
+  Assigned,
+  Comment,
+  Comments,
+  Decl,
+  DefPlain,
+  Expr,
+  Leaf,
+  Note,
+  SourceFile,
+  Splitter,
+  Tok,
+  Word,
+  groupsOf,
+  lastPair,
+  splitFrom,
+  withTrailing,
+  withoutReturn
+)
 import Syntax.LexProofs (AllPlain, Laid, Piece, Spells, utf8Chars, utf8OfText)
 import Syntax.SettleProofs (alphabet1, arrowFollow, plain1, plainFrom, tokens, within1Not)
 import Syntax.SettleBareProofs (noLast)
