@@ -1,5 +1,5 @@
 {
-  "next": 6752,
+  "next": 6754,
   "tickets": [
     {
       "id": 47,
@@ -55387,17 +55387,20 @@
     {
       "id": 6708,
       "title": "[Opus] cases: doesn't refute from a definition that unfolds to an ∨ of equalities (Connects shape d) plus shape.otherEnd d = None after splitting shape; a bare cases on direction.opposite ≠ direction doesn't split direction (AoC session, 2026 day 9 Loop.sw)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6708",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Overlaps SW-6696 (cases splitting a closed conjunction hypothesis): one Opus lane for both.\n\nStage 2 also takes from stage 1 (SW-6696): open test-fact readings ((a || b) = True as ∨) and x = C parts for replacement (§4.1), accepting the hash moves they make (12 prelude decls incl. Bool.orAndLeft, Float.ieeeLeTotal; cases-implication-on-part keeps closing); staleness by a mark rather than name.\n\nStarted 12 Dec 19:31, Opus, est. 45 min (stage 2 plus stage 1's carried items).\n\nVerifier 12 Dec: tools/fmt check --no-cache E-CASES-BUDGET at Fmt/DeclHangProofs.sw:888 (16 dependants); examples, hashes, rogue pass. Merged locally, not pushed; lane resumed to fix (est. 25).",
+      "body": "Overlaps SW-6696 (cases splitting a closed conjunction hypothesis): one Opus lane for both.\n\nStage 2 also takes from stage 1 (SW-6696): open test-fact readings ((a || b) = True as ∨) and x = C parts for replacement (§4.1), accepting the hash moves they make (12 prelude decls incl. Bool.orAndLeft, Float.ieeeLeTotal; cases-implication-on-part keeps closing); staleness by a mark rather than name.\n\nStarted 12 Dec 19:31, Opus, est. 45 min (stage 2 plus stage 1's carried items).\n\nVerifier 12 Dec: tools/fmt check --no-cache E-CASES-BUDGET at Fmt/DeclHangProofs.sw:888 (16 dependants); examples, hashes, rogue pass. Merged locally, not pushed; lane resumed to fix (est. 25).\n\nFix f38fef2e3: step 2.3 only where neither goal nor stuck = C hypotheses split (doc1Hangs back to 71.9 M steps; otherEndOfConnects 44 cases). Verified: all example kinds, hashes, whole tools/fmt --no-cache clean, rogue clean. Model result: Opus, needed fixes (tools/fmt regression found by verifier), 41 + 17 min (est. 45).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "144cd2241",
+        "f38fef2e3"
+      ]
     },
     {
       "id": 6709,
@@ -56062,6 +56065,36 @@
       "commits": [
         "619356325"
       ]
+    },
+    {
+      "id": 6752,
+      "title": "Accepted projects can't declare an expected warning (-- expect-warning works only for single-file examples); let examples/projects/accept/* expect warnings so cross-file lints like L-IMPORT-SHADOW get a test (SW-6713 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test"
+      ],
+      "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6753,
+      "title": "[DeepSeek] Sweep L-IMPORT-SHADOW firings: 15 in tools/fmt (Fmt/Blank.sw import Syntax (..) vs Fmt/Rules.sw armLines, chainLinks, plainPattern …) and 1 in aoc (countFrom vs Aoc.Common.Proofs); rename or narrow the import, proofs unchanged (after SW-6713/6714 merge)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
     }
   ]
 }
