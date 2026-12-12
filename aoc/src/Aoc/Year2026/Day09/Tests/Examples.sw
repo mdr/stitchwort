@@ -41,3 +41,9 @@ def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => Board.parse
 test "the first example repaired takes 662985 microseconds" := trySolve2 example == Ok 662985
 test "the tiny board is already a loop" := trySolve2 tiny == Ok 50104
 test "the larger board repaired takes 2663193 microseconds" := trySolve2 larger == Ok 2663193
+
+def tileTableAgrees (input: Text): Result Bool Text := Fail.toResult (() =>
+  let board := Board.parse input
+  board.grid.positions.all (position => board.tileAt position == board.grid.at position))
+
+test "a board's tile table reads the same as its grid" := tileTableAgrees larger == Ok True

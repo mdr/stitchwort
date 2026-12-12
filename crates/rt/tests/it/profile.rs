@@ -165,3 +165,27 @@ def main(): {IO} () := IO.print (letters 3 "ab").toText
     assert_eq!(row(&rows, "TextToList (native)"), (6, 0, 0));
     assert_eq!(row(&rows, "TextFromList (native)"), (3, 0, 0));
 }
+
+/// An `Array` read is the array native, never the list model it is proved
+/// against: a `Std.List.get` frame per step would make each read linear
+/// (SW-6648: day 9's solver spent a third of its time there, through
+/// `Grid.at` on lists, which looked like this).
+#[test]
+fn an_array_read_is_a_native_not_a_list_walk() {
+    let (output, rows) = profiled(
+        r#"import Std (Array, IO, List, Nat, Text)
+
+def read (a: Array Nat) (i: Nat): Nat := a.getOr i 0 + (a.get i).getOrElse 0
+
+def main(): {IO} () :=
+  let a := Array.replicate 500 2
+  IO.print ((List.range 0 500).foldLeft 0 (total i => total + read a i)).toText
+"#,
+    );
+    assert_eq!(output, "2000\n");
+    assert!(
+        rows.iter()
+            .all(|r| r.name != "Std.List.get" && r.name != "Std.List.getOr"),
+        "{rows:#?}"
+    );
+}
