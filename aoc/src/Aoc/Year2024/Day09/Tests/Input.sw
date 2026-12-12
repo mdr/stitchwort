@@ -8,17 +8,16 @@ import Std (Fail, Result, Text)
 def inputDiskMap: Result DiskMap Text :=
   Fail.toResult (() => parseDiskMap (include "../../../../../inputs/2024/day09.txt"))
 
-test "real input, part 1" := inputDiskMap.map solvePart1 == Ok 6242766523059
-test "real input, part 2" := inputDiskMap.map solvePart2 == Ok 6272188244509
+test "real input, part 1" := solvePart1 inputDiskMap.orFail == 6242766523059
+test "real input, part 2" := solvePart2 inputDiskMap.orFail == 6272188244509
 test "real input, size" :=
-  inputDiskMap.map (diskMap => (diskMap.lengths.length, diskMap.blocks.blocks.length)) == Ok (19999, 94500)
+  let diskMap := inputDiskMap.orFail
+  (diskMap.lengths.length, diskMap.blocks.blocks.length) == (19999, 94500)
 test "real input, no file of length 0" :=
-  inputDiskMap.map (diskMap => (layoutFrom (id := 0) (position := 0) diskMap.lengths).fst.all (.span.length != 0))
-    == Ok True
+  let diskMap := inputDiskMap.orFail
+  (layoutFrom (id := 0) (position := 0) diskMap.lengths).fst.all (.span.length != 0)
 
 --| The spec is too slow for the whole input: each move walks the disk.
 test "real input, its first 99 digits, the spec agrees" :=
-  inputDiskMap.map (diskMap =>
-    let start: DiskMap := { lengths = diskMap.lengths.take 99 }
-    solvePart1 start == part1 start && solvePart2 start == part2 start)
-    == Ok True
+  let start: DiskMap := { lengths = inputDiskMap.orFail.lengths.take 99 }
+  solvePart1 start == part1 start && solvePart2 start == part2 start

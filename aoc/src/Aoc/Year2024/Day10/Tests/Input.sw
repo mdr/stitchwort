@@ -7,10 +7,11 @@ import Std (Fail, Result, Text)
 def inputMap: Result TopographicMap Text :=
   Fail.toResult (() => parseMap (include "../../../../../inputs/2024/day10.txt"))
 
-test "real input, part 1" := inputMap.map solvePart1 == Ok 461
-test "real input, part 2" := inputMap.map solvePart2 == Ok 875
+test "real input, part 1" := solvePart1 inputMap.orFail == 461
+test "real input, part 2" := solvePart2 inputMap.orFail == 875
 test "real input, size" :=
-  inputMap.map (map => (map.grid.rows.length, map.positions.length, map.trailheads.length)) == Ok (40, 1600, 175)
+  let map := inputMap.orFail
+  (map.grid.rows.length, map.positions.length, map.trailheads.length) == (40, 1600, 175)
 
 --| As the puzzle says, the real map has no impassable tiles.
-test "real input, every tile has a height" := inputMap.map (.grid.rows.all (.all .isSome)) == Ok True
+test "real input, every tile has a height" := inputMap.orFail.grid.rows.all (.all .isSome)

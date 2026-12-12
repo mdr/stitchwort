@@ -40,33 +40,32 @@ def example: Text := """
 
 def parsed (input: Text): Result PrintQueue Text := Fail.toResult (() => parsePrintQueue input)
 
-def exampleQueue: PrintQueue := Fail.orElse { rules = [], updates = [] } (() => parsePrintQueue example)
-
-def examplePrecedes: Nat → Nat → Bool := mustPrecede (ruleSet exampleQueue.rules)
-
-test "example, part 1" := solvePart1 exampleQueue == 143
-test "example, part 2" := solvePart2 exampleQueue == 123
+test "example, part 1" := solvePart1 (parsePrintQueue example) == 143
+test "example, part 2" := solvePart2 (parsePrintQueue example) == 123
 test "example, which updates are in order" :=
-  exampleQueue.updates.map (update => inOrder examplePrecedes update.pages) == [True, True, True, False, False, False]
+  let queue := parsePrintQueue example
+  queue.updates.map (update => inOrder (mustPrecede (ruleSet queue.rules)) update.pages)
+    == [True, True, True, False, False, False]
 test "example, reordered" :=
-  exampleQueue.updates.map (update => (update.reorder examplePrecedes).pages) |> .drop 3
+  let queue := parsePrintQueue example
+  queue.updates.map (update => (update.reorder (mustPrecede (ruleSet queue.rules))).pages) |> .drop 3
     == [[97, 75, 47, 61, 53], [61, 29, 13], [97, 75, 47, 29, 13]]
-test "example, middle pages" := exampleQueue.updates.map .middlePage == [61, 53, 29, 47, 13, 75]
+test "example, middle pages" := (parsePrintQueue example).updates.map .middlePage == [61, 53, 29, 47, 13, 75]
 
-test "parse" := parsed """
+test "parse" := parsePrintQueue """
   1|2
   3|4
 
   1,2,3
   4
   """
-  == Ok
-    ({
-      rules = [{ before = 1, after = 2 }, { before = 3, after = 4 }],
-      updates = [{ pages = [1, 2, 3] }, { pages = [4] }]
-    }: PrintQueue)
+  == ({
+    rules = [{ before = 1, after = 2 }, { before = 3, after = 4 }],
+    updates = [{ pages = [1, 2, 3] }, { pages = [4] }]
+  }: PrintQueue)
 test "parse without a final line break" :=
-  parsed "1|2\n\n1,2,3" == Ok ({ rules = [{ before = 1, after = 2 }], updates = [{ pages = [1, 2, 3] }] }: PrintQueue)
+  parsePrintQueue "1|2\n\n1,2,3"
+    == ({ rules = [{ before = 1, after = 2 }], updates = [{ pages = [1, 2, 3] }] }: PrintQueue)
 test "a bad rule" :=
   parsed "1|2\n3x4\n\n1,2\n" == Err "line 2, column 2: expected '|' or a blank line before this line, got 'x'"
 test "a rule with no second page" :=
@@ -82,7 +81,8 @@ test "no blank line" :=
 test "no updates" := parsed "1|2\n\n" == Err "line 3, column 1: expected a number, got the end of the input"
 test "two blank lines" := parsed "1|2\n\n\n1,2\n" == Err "line 3, column 1: expected a number, got the end of the line"
 test "blank lines at the end" :=
-  parsed "1|2\n\n1,2\n\n\n" == Ok ({ rules = [{ before = 1, after = 2 }], updates = [{ pages = [1, 2] }] }: PrintQueue)
+  parsePrintQueue "1|2\n\n1,2\n\n\n"
+    == ({ rules = [{ before = 1, after = 2 }], updates = [{ pages = [1, 2] }] }: PrintQueue)
 
 def precedesIn (rules: List Rule): Nat → Nat → Bool := mustPrecede (ruleSet rules)
 

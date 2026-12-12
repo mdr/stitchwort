@@ -46,8 +46,8 @@ test "counts merge equal stones" := blinkCounts [0, 0, 10].toBag.toMap |> .toLis
 test "no blinks" := countAfter 0 [3, 3, 3] == 3
 test "no stones" := countAfter 75 [] == 0
 
-test "parse" := parsed "125 17\n" == Ok [125, 17]
-test "parse without a final line break" := parsed "0 1 10" == Ok [0, 1, 10]
+test "parse" := parseStones "125 17\n" == [125, 17]
+test "parse without a final line break" := parseStones "0 1 10" == [0, 1, 10]
 test "nothing" := parsed "" == Err "line 1, column 1: expected a number, got the end of the input"
 test "a bad stone" := parsed "12 x\n" == Err "line 1, column 4: expected a number, got 'x'"
-test "two spaces" := parsed "12  3\n" == Ok [12, 3]
+test "two spaces" := parseStones "12  3\n" == [12, 3]

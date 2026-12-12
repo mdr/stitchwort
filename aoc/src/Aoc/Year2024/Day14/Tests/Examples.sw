@@ -12,8 +12,6 @@ import Std (Fail, IO, List, Nat, Option, Pair, Result, Text)
 
 def parsed (input: Text): Result (List Robot) Text := Fail.toResult (() => parseRobots input)
 
-def robotsOf (input: Text): List Robot := Fail.orElse [] (() => parseRobots input)
-
 def example: Text := """
   p=0,4 v=3,-3
   p=6,3 v=-1,-3
@@ -38,17 +36,17 @@ def tile (x y: Nat): Position := { row = y, column = x }
 
 def robotAt (x y: Nat) (dx dy: Int): Robot := { position = tile x y, velocity = { rows = dy, columns = dx } }
 
-test "example, part 1" := solvePart1 exampleSpace (robotsOf example) == 12
-test "example, part 2: two robots share 3,0 at the start" := solvePart2 exampleSpace (robotsOf example) == Some 1
-test "example, the spec's part 1" := part1 exampleSpace (robotsOf example) == 12
+test "example, part 1" := solvePart1 exampleSpace (parseRobots example) == 12
+test "example, part 2: two robots share 3,0 at the start" := solvePart2 exampleSpace (parseRobots example) == Some 1
+test "example, the spec's part 1" := part1 exampleSpace (parseRobots example) == 12
 
 --| "the quadrants contain 1, 3, 4, and 1 robot".
 test "example, the quadrant counts" :=
-  let inQuadrants := exampleSpace.positionsAfter 100 (robotsOf example) |> .filterMap exampleSpace.quadrantOf
+  let inQuadrants := exampleSpace.positionsAfter 100 (parseRobots example) |> .filterMap exampleSpace.quadrantOf
   quadrants.map (quadrant => inQuadrants.count (== quadrant)) == [1, 3, 4, 1]
 
 test "example, the tiles after 100 seconds" :=
-  exampleSpace.positionsAfter 100 (robotsOf example) |> .sortOn (position => (position.row, position.column))
+  exampleSpace.positionsAfter 100 (parseRobots example) |> .sortOn (position => (position.row, position.column))
     == [
       tile 6 0,
       tile 6 0,
@@ -78,7 +76,7 @@ test "a velocity of more than the width wraps more than once" :=
 test "a velocity of the width stays put" := exampleSpace.positionAfter 7 (robotAt 4 2 11 (-7)) == tile 4 2
 test "no seconds" := exampleSpace.positionAfter 0 (robotAt 4 2 3 3) == tile 4 2
 test "back after width times height seconds" :=
-  parsed example |> .map (.all (robot => exampleSpace.positionAfter 77 robot == robot.position)) == Ok True
+  (parseRobots example).all (robot => exampleSpace.positionAfter 77 robot == robot.position)
 
 test "the middle column is in no quadrant" :=
   [0, 1, 2, 3, 4, 5, 6].all (y => exampleSpace.quadrantOf (tile 5 y) == None)
@@ -128,7 +126,8 @@ def generatedSmall: Text := """
   """
 
 test "generated, 15 robots" :=
-  solvePart1 exampleSpace (robotsOf generatedSmall) == 64 && solvePart2 exampleSpace (robotsOf generatedSmall) == Some 3
+  solvePart1 exampleSpace (parseRobots generatedSmall) == 64
+    && solvePart2 exampleSpace (parseRobots generatedSmall) == Some 3
 
 --| Seed 2: 40 robots on the 77 tiles never all on different tiles; Python
 --| gives 3564 and none.
@@ -176,8 +175,8 @@ def generatedCrowded: Text := """
   """
 
 test "generated, 40 robots, never apart" :=
-  solvePart1 exampleSpace (robotsOf generatedCrowded) == 3564
-    && solvePart2 exampleSpace (robotsOf generatedCrowded) == None
+  solvePart1 exampleSpace (parseRobots generatedCrowded) == 3564
+    && solvePart2 exampleSpace (parseRobots generatedCrowded) == None
 
 --| Seed 3: 30 robots on the puzzle's space; Python gives 2200 and 0.
 def generatedLarge: Text := """
@@ -214,14 +213,15 @@ def generatedLarge: Text := """
   """
 
 test "generated, 30 robots on the puzzle's space" :=
-  solvePart1 puzzleSpace (robotsOf generatedLarge) == 2200 && solvePart2 puzzleSpace (robotsOf generatedLarge) == Some 0
-test "generated, the spec agrees after 100 seconds" := part1 puzzleSpace (robotsOf generatedLarge) == 2200
+  solvePart1 puzzleSpace (parseRobots generatedLarge) == 2200
+    && solvePart2 puzzleSpace (parseRobots generatedLarge) == Some 0
+test "generated, the spec agrees after 100 seconds" := part1 puzzleSpace (parseRobots generatedLarge) == 2200
 
-test "parse" := parsed """
+test "parse" := parseRobots """
   p=0,4 v=3,-3
   p=10,3 v=-1,2
-  """ == Ok [robotAt 0 4 3 (-3), robotAt 10 3 (-1) 2]
-test "parse without a final line break" := parsed "p=0,4 v=3,-3" == Ok [robotAt 0 4 3 (-3)]
+  """ == [robotAt 0 4 3 (-3), robotAt 10 3 (-1) 2]
+test "parse without a final line break" := parseRobots "p=0,4 v=3,-3" == [robotAt 0 4 3 (-3)]
 test "a negative position" := parsed "p=-1,4 v=3,-3\n" == Err "line 1, column 3: expected a number, got '-'"
 test "a missing velocity" := parsed "p=1,4\n" == Err "line 1, column 6: expected ' v=', got the end of the line"
 test "a bad number" := parsed "p=1,4 v=3,x\n" == Err "line 1, column 11: expected a number, got 'x'"

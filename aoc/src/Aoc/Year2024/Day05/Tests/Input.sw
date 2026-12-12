@@ -20,18 +20,20 @@ def rulesOrderPages (precedes: Nat → Nat → Bool) (update: Update): Bool :=
     && orderedOneWay precedes update
     && inOrder precedes (update.reorder precedes).pages
 
-test "real input, part 1" := inputQueue.map solvePart1 == Ok 4569
-test "real input, part 2" := inputQueue.map solvePart2 == Ok 6456
-test "real input, size" := inputQueue.map (queue => (queue.rules.length, queue.updates.length)) == Ok (1176, 197)
-test "real input, every update has a middle page" := inputQueue.map (.updates.all (.pages.length % 2 == 1)) == Ok True
+test "real input, part 1" := solvePart1 inputQueue.orFail == 4569
+test "real input, part 2" := solvePart2 inputQueue.orFail == 6456
+test "real input, size" :=
+  let queue := inputQueue.orFail
+  (queue.rules.length, queue.updates.length) == (1176, 197)
+test "real input, every update has a middle page" := (inputQueue.orFail).updates.all (.pages.length % 2 == 1)
 test "real input, the rules order each update's pages" :=
-  inputQueue.map (queue => queue.updates.all (rulesOrderPages (mustPrecede (ruleSet queue.rules)))) == Ok True
+  let queue := inputQueue.orFail
+  queue.updates.all (rulesOrderPages (mustPrecede (ruleSet queue.rules)))
 --| On all pages the rules aren't an order: some rules X|Y and Y|Z have no
 --| X|Z, so only a per-update assumption holds.
 test "real input, the rules aren't transitive" :=
-  inputQueue.map (queue =>
-    let precedes := mustPrecede (ruleSet queue.rules)
-    queue.rules.any (first =>
-      queue.rules.any (second =>
-        first.after == second.before && first.before != second.after && !(precedes first.before second.after))))
-    == Ok True
+  let queue := inputQueue.orFail
+  let precedes := mustPrecede (ruleSet queue.rules)
+  queue.rules.any (first =>
+    queue.rules.any (second =>
+      first.after == second.before && first.before != second.after && !(precedes first.before second.after)))

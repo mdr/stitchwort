@@ -79,8 +79,8 @@ test "a pattern listed twice counts twice" := waysToMake (["g", "g"].map pattern
 test "counts beyond 64 bits" :=
   waysToMake (["r", "rr"].map patternOf) { stripes = List.replicate 100 Red } == 573147844013817084101
 
-test "parse" := parsed exampleText == Ok example
-test "parse without a final line break" := parsed "r, wr\n\nrwr" == Ok (onsenOf ["r", "wr"] ["rwr"])
+test "parse" := parseOnsen exampleText == example
+test "parse without a final line break" := parseOnsen "r, wr\n\nrwr" == onsenOf ["r", "wr"] ["rwr"]
 test "a bad stripe" := parsed "r, x\n\nr\n" == Err "line 1, column 4: expected 'w', 'u', 'b', 'r' or 'g', got 'x'"
 test "no blank line" := parsed "r, wr\nrwr\n" == Err "line 2, column 1: expected a blank line, got 'r'"
 test "no designs" :=

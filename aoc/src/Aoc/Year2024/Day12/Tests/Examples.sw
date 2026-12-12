@@ -7,7 +7,7 @@ namespace Aoc.Year2024.Day12.Tests
 import Aoc.Year2024.Day12 (..)
 import Aoc.Common (Direction, Position)
 import Aoc.Year2024.Day12.Spec (isChain, perimeter, sides, totalPrice)
-import Std (Char, Fail, List, Map, Nat, Option, Result, Text)
+import Std (Char, Fail, List, Nat, Option, Result, Text)
 
 def small: Text := """
   AAAA
@@ -58,25 +58,23 @@ def diagonal: Text := """
 
 def parsed (input: Text): Result Garden Text := Fail.toResult (() => parseGarden input)
 
-def garden (input: Text): Garden := Fail.orElse { plots = Map.empty } (() => parseGarden input)
-
 def at (row column: Nat): Position := { row, column }
 
 --| Each region's plant, area, perimeter and sides, in the program's order.
-def summary (input: Text): List (Option Char, Nat, Nat, Nat) :=
-  let map := garden input
+def summary (input: Text): {Fail} List (Option Char, Nat, Nat, Nat) :=
+  let map := parseGarden input
   map.regions
     |> .map (region =>
       (region.plots.headOr (at 0 0) |> map.plantAt, region.area, region.perimeter map, region.sides map))
 
-test "small example, part 1" := solvePart1 (garden small) == 140
-test "inside example, part 1" := solvePart1 (garden inside) == 772
-test "larger example, part 1" := solvePart1 (garden larger) == 1930
-test "small example, part 2" := solvePart2 (garden small) == 80
-test "inside example, part 2" := solvePart2 (garden inside) == 436
-test "E-shaped example, part 2" := solvePart2 (garden eShaped) == 236
-test "diagonal example, part 2" := solvePart2 (garden diagonal) == 368
-test "larger example, part 2" := solvePart2 (garden larger) == 1206
+test "small example, part 1" := solvePart1 (parseGarden small) == 140
+test "inside example, part 1" := solvePart1 (parseGarden inside) == 772
+test "larger example, part 1" := solvePart1 (parseGarden larger) == 1930
+test "small example, part 2" := solvePart2 (parseGarden small) == 80
+test "inside example, part 2" := solvePart2 (parseGarden inside) == 436
+test "E-shaped example, part 2" := solvePart2 (parseGarden eShaped) == 236
+test "diagonal example, part 2" := solvePart2 (parseGarden diagonal) == 368
+test "larger example, part 2" := solvePart2 (parseGarden larger) == 1206
 
 --| "Regions A through E": areas 4, 4, 4, 1, 3; perimeters 10, 8, 10, 4, 8;
 --| sides 4, 4, 8, 4, 4.
@@ -85,7 +83,7 @@ test "small example, each region" :=
     == [(Some 'A', 4, 10, 4), (Some 'B', 4, 8, 4), (Some 'C', 4, 10, 8), (Some 'D', 1, 4, 4), (Some 'E', 3, 8, 4)]
 
 test "inside example, the O region" := summary inside |> .headOr (None, 0, 0, 0) == (Some 'O', 21, 36, 20)
-test "inside example, five regions" := (garden inside).regions.length == 5
+test "inside example, five regions" := (parseGarden inside).regions.length == 5
 
 --| "The E-shaped region has an area of 17 and 12 sides".
 test "E-shaped region" := summary eShaped |> .headOr (None, 0, 0, 0) == (Some 'E', 17, 36, 12)
@@ -110,33 +108,33 @@ test "larger example, eleven regions" :=
       (Some 'S', 24, 18)
     ]
 
-test "one plot" := solvePart1 (garden "A\n") == 4 && solvePart2 (garden "A\n") == 4
-test "one row" := solvePart1 (garden "AAB\n") == 2 * 6 + 4 && solvePart2 (garden "AAB\n") == 2 * 4 + 4
-test "one column" := solvePart1 (garden """
+test "one plot" := solvePart1 (parseGarden "A\n") == 4 && solvePart2 (parseGarden "A\n") == 4
+test "one row" := solvePart1 (parseGarden "AAB\n") == 2 * 6 + 4 && solvePart2 (parseGarden "AAB\n") == 2 * 4 + 4
+test "one column" := solvePart1 (parseGarden """
   A
   A
   A
-  """) == 3 * 8 && solvePart2 (garden """
+  """) == 3 * 8 && solvePart2 (parseGarden """
   A
   A
   A
   """) == 3 * 4
 
 --| The same plant in two places is two regions.
-test "same plant apart" := (garden "ABA\n").regions.length == 3 && solvePart1 (garden "ABA\n") == 12
+test "same plant apart" := (parseGarden "ABA\n").regions.length == 3 && solvePart1 (parseGarden "ABA\n") == 12
 
 --| Plots touching only at a corner aren't joined.
-test "diagonal plots" := (garden """
+test "diagonal plots" := (parseGarden """
   AB
   BA
-  """).regions.length == 4 && solvePart2 (garden """
+  """).regions.length == 4 && solvePart2 (parseGarden """
   AB
   BA
   """) == 16
 
 --| A ring: 8 plots, perimeter 16, sides 8 (four outside, four inside).
 test "a algebra" :=
-  let loop := garden """
+  let loop := parseGarden """
     AAA
     ABA
     AAA
@@ -153,17 +151,17 @@ test "an L" := summary """
   AA
   """ |> .headOr (None, 0, 0, 0) == (Some 'A', 3, 8, 6)
 
-test "a region covers every plot it touches" := (garden larger).regionOf (at 0 0) |> .area == 12
+test "a region covers every plot it touches" := (parseGarden larger).regionOf (at 0 0) |> .area == 12
 test "regions cover every plot once" :=
-  let map := garden larger
+  let map := parseGarden larger
   map.positions.all (position => map.regions.count (.contains position) == 1) && map.positions.length == 100
 
 test "no plots" := parsed "" == Err "line 1, column 1: expected a letter, got the end of the input"
-test "parse" := (parsed """
+test "parse" := (parseGarden """
   AB
   CD
-  """ |> .map .plots.toList) == Ok [(at 0 0, 'A'), (at 0 1, 'B'), (at 1 0, 'C'), (at 1 1, 'D')]
-test "parse without a final line break" := (parsed "AB\nCD" |> .map .positions.length) == Ok 4
+  """).plots.toList == [(at 0 0, 'A'), (at 0 1, 'B'), (at 1 0, 'C'), (at 1 1, 'D')]
+test "parse without a final line break" := (parseGarden "AB\nCD").positions.length == 4
 test "a bad plot" :=
   (parsed "AB\nC.\n" |> .map (map => ())) == Err "line 2, column 2: expected a letter or the end of the line, got '.'"
 test "a short row" :=
@@ -178,7 +176,7 @@ test "steps" :=
     && (at 2 3).step Left == Some (at 2 2)
 
 test "fences and corners of one plot" :=
-  let map := garden """
+  let map := parseGarden """
     AB
     AA
     """
@@ -191,15 +189,15 @@ test "fences and corners of one plot" :=
 --| The spec runs on the program's regions, and gives the puzzle's prices.
 test "the spec's prices" :=
   [larger, diagonal, eShaped, inside, small].all (input =>
-    let map := garden input
+    let map := parseGarden input
     totalPrice map.regions perimeter == solvePart1 map && totalPrice map.regions sides == solvePart2 map)
-    && totalPrice (garden larger).regions sides == 1206
+    && totalPrice (parseGarden larger).regions sides == 1206
 
 --| "4 sides on the outside and 8 more sides on the inside".
-test "the spec's sides of the A region" := (garden diagonal).regions |> .headOr { plots = [] } |> sides == 12
+test "the spec's sides of the A region" := (parseGarden diagonal).regions |> .headOr { plots = [] } |> sides == 12
 
 test "the spec's chains" :=
-  let map := garden small
+  let map := parseGarden small
   isChain map (at 1 2) [at 2 2, at 2 3, at 3 3] (at 3 3)
     && !isChain map (at 0 0) [at 1 0] (at 1 0)
     && !isChain map (at 1 2) [at 2 3] (at 2 3)

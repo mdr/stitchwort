@@ -19,23 +19,21 @@ def example: Text := """
 
 def parsed (input: Text): Result (List Report) Text := Fail.toResult (() => parseReports input)
 
-def exampleReports: Result (List Report) Text := parsed example
-
 def safe (levels: List Nat): Bool := Report.isSafe { levels }
 
 def safeWithDampener (levels: List Nat): Bool := Report.isSafeWithDampener { levels }
 
-test "example, part 1" := exampleReports.map solvePart1 == Ok 2
-test "example, part 2" := exampleReports.map solvePart2 == Ok 4
-test "each example report, part 1" := exampleReports.map (.map .isSafe) == Ok [True, False, False, False, False, True]
+test "example, part 1" := solvePart1 (parseReports example) == 2
+test "example, part 2" := solvePart2 (parseReports example) == 4
+test "each example report, part 1" := (parseReports example).map .isSafe == [True, False, False, False, False, True]
 test "each example report, part 2" :=
-  exampleReports.map (.map .isSafeWithDampener) == Ok [True, False, False, True, True, True]
-test "parse a report" := parsed "7 6 4 2 1" == Ok [{ levels = [7, 6, 4, 2, 1] }]
-test "parse extra spaces" := parsed "  1   3 " == Ok [{ levels = [1, 3] }]
+  (parseReports example).map .isSafeWithDampener == [True, False, False, True, True, True]
+test "parse a report" := parseReports "7 6 4 2 1" == [{ levels = [7, 6, 4, 2, 1] }]
+test "parse extra spaces" := parseReports "  1   3 " == [{ levels = [1, 3] }]
 test "a level that isn't a number" :=
   parsed "1 2\n1 x 3" == Err "line 2, column 3: expected a number or the end of the line, got 'x'"
 test "an empty line" := parsed "1 2\n\n" == Err "line 2, column 1: expected a number, got the end of the line"
-test "no lines" := parsed "" == Ok []
+test "no lines" := parseReports "" == []
 test "one level is safe" := safe [5]
 test "two equal levels are unsafe" := !(safe [5, 5])
 test "a rise of three is safe" := safe [1, 4]

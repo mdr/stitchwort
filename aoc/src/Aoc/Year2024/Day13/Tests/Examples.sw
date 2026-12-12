@@ -29,40 +29,36 @@ def example: Text := """
 
 def parsed (input: Text): Result (List Machine) Text := Fail.toResult (() => parseMachines input)
 
-def exampleMachines: Result (List Machine) Text := parsed example
-
 --| A machine from its buttons' and prize's coordinates.
 def claw (ax ay bx by px py: Int): Machine :=
   { buttonA = { x = ax, y = ay }, buttonB = { x = bx, y = by }, prize = { x = px, y = py } }
 
 def part1Tokens (machine: Machine): Option Nat := machine.fewestTokensWithin 100
 
-test "example, part 1" := exampleMachines.map solvePart1 == Ok 480
-test "example, part 1, each machine" := exampleMachines.map (.map part1Tokens) == Ok [Some 280, None, Some 200, None]
-test "example, the first machine's presses" :=
-  exampleMachines.map (.map (.wins 80 40)) == Ok [True, False, False, False]
-test "example, the spec agrees" := exampleMachines.map part1 == Ok 480
-test "example, part 2" := exampleMachines.map solvePart2 == Ok 875318608908
+test "example, part 1" := solvePart1 (parseMachines example) == 480
+test "example, part 1, each machine" := (parseMachines example).map part1Tokens == [Some 280, None, Some 200, None]
+test "example, the first machine's presses" := (parseMachines example).map (.wins 80 40) == [True, False, False, False]
+test "example, the spec agrees" := part1 (parseMachines example) == 480
+test "example, part 2" := solvePart2 (parseMachines example) == 875318608908
 test "example, part 2, only the second and fourth machines" :=
-  exampleMachines.map (.map .corrected.fewestTokens.isSome) == Ok [False, True, False, True]
-test "example, many more than 100 presses" :=
-  exampleMachines.map (.all (.corrected.fewestTokensWithin 100 == None)) == Ok True
+  (parseMachines example).map .corrected.fewestTokens.isSome == [False, True, False, True]
+test "example, many more than 100 presses" := (parseMachines example).all (.corrected.fewestTokensWithin 100 == None)
 test "the program's correction is the spec's" :=
-  exampleMachines.map (.all (machine => machine.corrected == correctedMachine machine)) == Ok True
+  (parseMachines example).all (machine => machine.corrected == correctedMachine machine)
 
-test "parse" := parsed """
+test "parse" := parseMachines """
   Button A: X+1, Y+2
   Button B: X+3, Y+4
   Prize: X=5, Y=6
-  """ == Ok [claw 1 2 3 4 5 6]
-test "parse two machines without a final line break" := parsed """
+  """ == [claw 1 2 3 4 5 6]
+test "parse two machines without a final line break" := parseMachines """
   Button A: X+1, Y+2
   Button B: X+3, Y+4
   Prize: X=5, Y=6
 
   Button A: X+0, Y+0
   Button B: X+0, Y+0
-  Prize: X=0, Y=0""" == Ok [claw 1 2 3 4 5 6, claw 0 0 0 0 0 0]
+  Prize: X=0, Y=0""" == [claw 1 2 3 4 5 6, claw 0 0 0 0 0 0]
 test "a minus sign" := parsed """
   Button A: X-1, Y+2
   Button B: X+3, Y+4
