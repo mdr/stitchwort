@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
+   ╭─[ reject/cases-exists-goal.sw:5:61 ]
+   │
+ 5 │ theorem hasFive (n: Nat) (h: n = 5): ∃ (m: Nat) => m = 6 := cases
+   │                                                             ──┬──  
+   │                                                               ╰──── this `cases`
+   │ 
+   │ Note 1: h: n = 5
+   │ 
+   │ Note 2: the goal is an `∃`, and `cases` doesn't choose a witness: give it as `(witness, cases)`
+   │ 
+   │ Note 3: goal: ∃ (m: Nat) => m = 6
+   │ 
+   │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+───╯

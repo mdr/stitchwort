@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
+   ╭─[ reject/cases-opened-fact.sw:6:90 ]
+   │
+ 6 │ theorem openedFact (n: Nat) (held: ∃ (m: Nat) => m = n ∧ Nat.leq m 3 = False): n = 99 := cases
+   │                                                                                          ──┬──  
+   │                                                                                            ╰──── this `cases`
+   │ 
+   │ Note 1: held.right: (m✝ ≤ 3) = False
+   │ 
+   │ Note 2: held: ∃ (m: Nat) => m = m✝ ∧ (m ≤ 3) = False
+   │ 
+   │ Note 3: held (opened; its witness is `m✝`): m✝ = m✝ ∧ (m✝ ≤ 3) = False
+   │ 
+   │ Note 4: `n` is replaced by `m✝`: an equation `cases` took apart says they are equal
+   │ 
+   │ Note 5: goal: m✝ = 99
+   │ 
+   │ Note 6: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+───╯

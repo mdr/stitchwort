@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
+    ╭─[ reject/cases-stuck-fact.sw:11:74 ]
+    │
+ 11 │ theorem sortedHead (xs: List Nat) (sorted: Sorted xs) (n: Nat): n = 4 := cases
+    │                                                                          ──┬──  
+    │                                                                            ╰──── this `cases`
+    │ 
+    │ Note 1: sorted: Sorted xs
+    │ 
+    │ Note 2: `sorted: Sorted xs` waits for `xs`, a `List`, which `cases` doesn't split here: split it with `match xs with …`
+    │ 
+    │ Note 3: goal: n = 4
+    │ 
+    │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+────╯

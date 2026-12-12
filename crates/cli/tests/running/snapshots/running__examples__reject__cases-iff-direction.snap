@@ -1,0 +1,24 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
+   ╭─[ reject/cases-iff-direction.sw:6:43 ]
+   │
+ 6 │ theorem both (n m: Nat): n = m ↔ m = 3 := cases
+   │                                           ──┬──  
+   │                                             ╰──── this `cases`
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           n = 0
+   │           m = 0
+   │         `n = m ↔ m = 3` is false
+   │ 
+   │ Note 2: the premise of the → direction: n = m
+   │ 
+   │ Note 3: goal: m = 3
+   │ 
+   │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ 
+   │ Note 5: this is in proving the → direction of the goal `n = m ↔ m = 3`: `cases` proves an `↔` as its two directions, each as an implication from its own premise
+───╯

@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
+   ╭─[ reject/cases-rule-fact.sw:6:103 ]
+   │
+ 6 │ theorem usesRule (p: Nat → Bool) (step: ∀ (n: Nat) => (p n = True)) (k: Nat): (p k = True) ∧ k = 7 := cases
+   │                                                                                                       ──┬──  
+   │                                                                                                         ╰──── this `cases`
+   │ 
+   │ Note 1: `step: ∀ (n: Nat) => p n` is a rule `cases` doesn't apply: `cases then byFacts`
+   │ 
+   │ Note 2: goal: p k ∧ k = 7
+   │ 
+   │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+───╯
