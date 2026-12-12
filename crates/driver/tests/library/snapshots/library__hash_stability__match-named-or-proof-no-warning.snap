@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.eitherProof 002b5ae5d5718992e4b2f09491460feb6ef5ecf4e14c5fc2e6557c0a7bd311cd
+Main.same 76b803aa542a7f789a6eb50bf8703bd9e77833a062cfc9714877ada85cc50d8a
+Main.same.%match1 6e7862265201a13622553f6d501cb6afd068ccdacafee5b76573c5fc34d92475
