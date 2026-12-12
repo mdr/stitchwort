@@ -55404,14 +55404,14 @@
     {
       "id": 6710,
       "title": "[Fable] Research: speed push stage 2 plan. From the stage 0/1a profiles (generated code 62-65%, effect runtime ~23%, freeing ~25% on expressions/scan), compare how Koka (Perceus, evidence passing), OCaml 5, Lean 4 and GHC compile effects, closures and reference counting; rank the next changes by predicted gain on the core ten with evidence",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-6710",
       "labels": [
         "kind:docs"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 12 Dec 17:58, Fable paper lane (spare usage, Matt).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -55419,14 +55419,14 @@
     {
       "id": 6711,
       "title": "[Fable] Research: what cases (and byDecision/auto) should close. Survey Lean 4 (decide, simp_all, omega, split, cases'), Isabelle auto, Coq/Rocq; set against the gaps in SW-6695, SW-6696, SW-6707, SW-6708 and AoC friction notes; propose one coherent design for cases' closing step with staged tickets",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-6711",
       "labels": [
         "kind:docs"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 12 Dec 17:58, Fable paper lane (spare usage, Matt).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -55434,14 +55434,14 @@
     {
       "id": 6712,
       "title": "[Fable] Survey: generic lemmas proved locally in aoc/ and games/rogue Proofs that belong in std (and repeated logic that belongs in Aoc.Common); output a ranked list with names and target files, to file as tickets",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-6712",
       "labels": [
         "kind:docs"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 12 Dec 17:58, Fable paper lane (spare usage, Matt).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
