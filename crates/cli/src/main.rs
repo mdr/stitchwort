@@ -8238,7 +8238,7 @@ fn term_command(
         return ExitCode::FAILURE;
     }
     let g = &session.elab.ev();
-    let Some(def) = g.env.defs().iter().find(|d| d.path().to_string() == full) else {
+    let Some(def) = g.env.def_named(&full) else {
         eprintln!("error: there's no declaration `{name}`");
         discard(session);
         return ExitCode::FAILURE;

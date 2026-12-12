@@ -2,7 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use crate::globals::{Data, Def};
+use crate::globals::{Data, Def, State};
 use crate::native::{Builtins, BuiltinsMark};
 use crate::registry::Registry;
 use crate::term::{DataId, DefId};
@@ -165,6 +165,23 @@ impl Env {
     pub fn datas(&self) -> &[Data] {
         self.note_scan();
         &self.datas
+    }
+
+    /// The definition with the full logical name `path`, preferring one the
+    /// kernel admitted. A body that fails and is elaborated again can leave
+    /// the first attempt's declaration of a name in the environment, failed
+    /// and bodiless, in front of the one the retry got admitted (SW-6322);
+    /// without a final one, this is the first.
+    #[track_caller]
+    pub fn def_named(&self, path: &str) -> Option<&Def> {
+        let mut first = None;
+        for def in self.defs().iter().filter(|d| &**d.path() == path) {
+            if def.state == State::Final {
+                return Some(def);
+            }
+            first.get_or_insert(def);
+        }
+        first
     }
 
     #[track_caller]
