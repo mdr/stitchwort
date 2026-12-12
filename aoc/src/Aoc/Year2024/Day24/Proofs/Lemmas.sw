@@ -2,7 +2,6 @@
 
 namespace Aoc.Year2024.Day24.Proofs
 import Aoc.Common (Bits)
-import Aoc.Common.Proofs (..)
 import Aoc.Year2024.Day24 (..)
 import Std (Bool, Exists, List, Nat, Option, Void)
 
@@ -16,7 +15,7 @@ theorem testBitAbove ∀ (n bits bit: Nat) (small: n < Nat.pow 2 bits) (above: b
 
 --| The lowest bit of a number written lowest first, and the rest.
 theorem fromBitsLow ∀ (bit: Bool) (rest: List Bool): Nat.testBit ((Bits.fromLowFirst [bit, ..rest]).value) 0 = bit :=
-  rewrite Bits.valueFromLowFirst bit rest,
+  rewrite Aoc.Common.Proofs.Bits.valueFromLowFirst bit rest,
       testBitZero (Bool.toNat bit + (Bits.fromLowFirst rest).value * 2),
       Nat.modAddMul bit.toNat (Bits.fromLowFirst rest).value 2 then
     Bool.toNatOdd bit
@@ -24,7 +23,7 @@ theorem fromBitsLow ∀ (bit: Bool) (rest: List Bool): Nat.testBit ((Bits.fromLo
 theorem fromBitsHigh ∀ (bit: Bool) (rest: List Bool) (index: Nat):
     Nat.testBit ((Bits.fromLowFirst [bit, ..rest]).value) (Succ index)
       = Nat.testBit ((Bits.fromLowFirst rest).value) index :=
-  rewrite Bits.valueFromLowFirst bit rest,
+  rewrite Aoc.Common.Proofs.Bits.valueFromLowFirst bit rest,
       Nat.testBitSucc (Bool.toNat bit + (Bits.fromLowFirst rest).value * 2) index,
       (arithmetic [Bool.toNatLeOne bit]: (Bool.toNat bit + (Bits.fromLowFirst rest).value * 2) / 2
         = (Bits.fromLowFirst rest).value)
