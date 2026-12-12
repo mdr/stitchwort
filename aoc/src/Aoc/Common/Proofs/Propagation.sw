@@ -1,304 +1,590 @@
---| Facts about propagation and `deduce` (`Aoc.Common.Constraints`): propagation keeps every solution
---| and so never fails while one is within the store, what `deduce` settles every solution has, and
---| a conflict means there is no solution. Statements from docs/reviews/constraint-solver-proofs.md,
---| section 1; they build on `Aoc.Common.Proofs.Store.applyAllAdmits` and `Store.valueAdmits`.
+--| Facts about the solver's propagation and `deduce` (`Aoc.Common`, `Solver.sw`): every
+--| propagator the network runs is one of the problem's, every one of a constraint with a variable
+--| starts on the agenda, propagation keeps every solution and so never fails while one is within
+--| the store, what `deduce` settles every solution has, and a conflict means there is no solution.
+--| Stage S4 of docs/proposals/array-solver.md, with the statements pinned by
+--| docs/reviews/SW-6614-array-solver-statements.md (P2, P6).
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Bool, Eq, List, Map, Nat, Option, Ord, Result, Set, Void)
+import Std (Bool, DecEq, Eq, Graph, List, Map, Nat, Option, Result, Set, Void)
 
---| The propagator law, as the `Propagator` doc words it: whatever it is told changed, its
---| prunings keep every assignment within the store that satisfies `holds`.
-def Propagator.Lawful [auto ordV: Ord v] [auto ordD: Ord d] (p: Propagator v d) (holds: Assignment v d → Bool): Prop :=
-  ∀ (store: Store v d) (changed: Set v) (a: Assignment v d) => Store.WellFormed v d store
-    → store.Admits a
-    → holds a
-    → ∃ (next: Store v d) (narrowed: List v) => store.applyAll (p.narrow store changed) = Ok (next, narrowed)
-      ∧ next.Admits a
+-- The network's entries
 
---| A solution: exactly the variables, each at a declared value, every constraint holding.
-def ConstraintProblem.Solution [auto ordV: Ord v] [auto ordD: Ord d]
-    (problem: ConstraintProblem v d) (a: Assignment v d):
-    Prop :=
-  problem.store.Admits a ∧ ∀ (c: Constraint v d) => c ∈ problem.constraints → c.holds a
-
---| Every propagator of every constraint is lawful for its constraint's `holds`.
-def ConstraintProblem.Lawful [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d): Prop :=
-  ∀ (c: Constraint v d) (p: Propagator v d) => c ∈ problem.constraints → p ∈ c.propagators → p.Lawful c.holds
-
---| A pruning leaves the store's variables as they were. By cases on the pruning, as in
---| `Store.applyWellFormed`: `narrowTo` and `removeNewly` change only the domain (`narrowToShape`,
---| `removeNewlyShape`).
-theorem Store.applyVariables ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (p: Pruning v d)
-    (applied: store.apply p = Some next):
-    next.variables = store.variables :=
-  match p with
-    | Keep variable values =>
-      match m: variable ∈ store.variables with
-        | True =>
-          match narrowToShape store next variable (values.filter (store.allows variable)) applied with
-            | Inl same => rewrite same
-            | Inr (_, variables, _) => variables
-        | False => rewrite <- Option.someInjective applied
-    | KeepWhere variable keep =>
-      match found: store.candidates variable with
-        | Some candidates =>
-          match m: variable ∈ store.variables with
-            | True =>
-              match narrowToShape store next variable (candidates.filter keep) applied with
-                | Inl same => rewrite same
-                | Inr (_, variables, _) => variables
-            | False => rewrite <- Option.someInjective applied
-        | None => rewrite <- Option.someInjective applied
-    | Remove variable values =>
-      match m: variable ∈ store.variables with
-        | False => rewrite <- Option.someInjective applied
-        | True =>
-          match some: values.any (store.allows variable) with
-            | False => rewrite <- Option.someInjective applied
-            | True =>
-              match dx: store.domains.get variable, vx: store.values variable with
-                | Some (Within candidates), _ =>
-                  match narrowToShape store next variable (candidates.difference values) applied with
-                    | Inl same => rewrite same
-                    | Inr (_, variables, _) => variables
-                | Some (Excluding removed), Among all =>
-                  removeAmongVariables store next variable values removed all applied
-                | None, Among all => removeAmongVariables store next variable values Set.empty all applied
-                | _, Unrestricted => rewrite <- Option.someInjective applied
-
-theorem removeAmongVariables ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d)
-    (variable: v) (values removed all: Set d)
-    (removing: removeAmong store variable values removed all = Some next):
-    next.variables = store.variables :=
-  match removeNewlyShape store next variable
-    (values.filter (value => value ∈ all && value ∉ removed))
-    removed
-    all
-    removing with
-    | Inl same => rewrite same
-    | Inr (_, _, variables, _) => variables
-
---| One step of `applyAll`'s fold.
-def applyStep [auto ordV: Ord v] [auto ordD: Ord d] (acc: Result (Store v d, List v) v) (pruning: Pruning v d):
-    Result (Store v d, List v) v :=
-  acc.flatMap ((current, narrowed) =>
-    match current.apply pruning with
-      | None => Err pruning.variable
-      | Some next =>
-        let changed := next.unbounded < current.unbounded || next.size < current.size
-        Ok (next, if changed then [pruning.variable, ..narrowed] else narrowed))
-
---| A failed fold stays failed.
-theorem applyStepErr ∀ [auto ordV: Ord v] [auto ordD: Ord d] (prunings: List (Pruning v d)) (e: v):
-    prunings.foldLeft (Err e: Result (Store v d, List v) v) applyStep = Err e :=
-  match prunings with
-    | [] => byComputing
-    | [p, ..rest] => applyStepErr rest e
-
---| The fold keeps a store well formed and its variables, from any store. By induction on the
---| prunings: a failed step makes the whole fold fail (`applyStepErr`), so each step succeeded.
-theorem applyAllFromShape ∀ [auto ordV: Ord v] [auto ordD: Ord d] (prunings: List (Pruning v d))
-    (current next: Store v d) (narrowed after: List v)
-    (wf: Store.WellFormed v d current)
-    (done: prunings.foldLeft (Ok (current, narrowed)) applyStep = Ok (next, after)):
-    Store.WellFormed v d next ∧ next.variables = current.variables :=
-  match prunings with
-    | [] =>
-      let same: current = next := Eq.cong Pair.fst (Result.okInjective done)
-      rewrite <- same then (wf, byComputing)
-    | [p, ..rest] =>
-      match applied: current.apply p with
-        | None => Void.impossible (Result.errNotOk (Eq.trans (applyStepErr rest p.variable).flipped done))
-        | Some stepped =>
-          let (wfStepped, variablesStepped) :=
-            applyAllFromShape rest stepped next _ after (Store.applyWellFormed current stepped p wf applied) done
-          (wfStepped, Eq.trans variablesStepped (Store.applyVariables current stepped p applied))
-
-theorem applyAllShape ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d)
-    (prunings: List (Pruning v d)) (narrowed: List v)
-    (wf: Store.WellFormed v d store)
-    (applied: store.applyAll prunings = Ok (next, narrowed)):
-    Store.WellFormed v d next ∧ next.variables = store.variables :=
-  applyAllFromShape prunings store next [] narrowed wf applied
-
---| Every propagator, with its constraint's place and scope, as `ConstraintProblem.network` lists them.
-def ConstraintProblem.parts [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
-    List (Nat, List v, Propagator v d) :=
+--| The propagators `ConstraintProblem.network` numbers, in the problem's order, before sorting.
+def ConstraintProblem.entries [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
+    List (Aoc.Common.Propagation.Entry v d) :=
   [ for (place, constraint) in problem.constraints.withIndex,
         propagator in constraint.propagators =>
-    (place, constraint.scope, propagator) ]
+    ({ constraint = place, scope = constraint.scope, propagator }: Aoc.Common.Propagation.Entry v d) ]
 
---| A propagator the network runs belongs to one of the problem's constraints. The network's map is
---| `fromList` of its entries, so a found entry is in the list (`Map.lookupLastMem`); peeling the `map`s
---| and the `withIndex` the list is built with leaves a pair of the comprehension over the
---| constraints and their propagators.
+--| The entries sorted into run order, each with its place in `entries`.
+def ConstraintProblem.sortedEntries [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
+    List (Nat, Aoc.Common.Propagation.Entry v d) :=
+  problem.entries.withIndex |> .sortOn ((place, entry) => (entry.scope.length, place))
+
+def ConstraintProblem.runOrder [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
+    List (Aoc.Common.Propagation.Entry v d) :=
+  problem.sortedEntries.map Pair.snd
+
+theorem ConstraintProblem.networkPropagators ∀ [auto ordV: Ord v] [auto ordD: Ord d]
+    (problem: ConstraintProblem v d) (index: Graph.Index v):
+    (problem.network index).propagators = problem.runOrder.toArray :=
+  byComputing
+
+--| Sorting keeps each entry beside its place in `entries`.
+theorem ConstraintProblem.sortedAt ∀ [auto ordV: Ord v] [auto ordD: Ord d]
+    (problem: ConstraintProblem v d) (pair: (Nat, Aoc.Common.Propagation.Entry v d))
+    (member: pair ∈ problem.sortedEntries):
+    problem.entries.get pair.fst = Some pair.snd :=
+  let at := (pair: (Nat, Aoc.Common.Propagation.Entry v d)) => problem.entries.get pair.fst = Some pair.snd
+  let indexed: List.All at problem.entries.withIndex := List.allOfMem at problem.entries.withIndex (item inside =>
+    match item with | (place, entry) => (List.memWithIndex problem.entries place entry).forward inside)
+  let sorted: List.All at problem.sortedEntries := List.allSortWith _ at problem.entries.withIndex indexed
+  List.allMem at pair problem.sortedEntries sorted member
+
+--| An entry in the network belongs to one of the problem's constraints, and has its scope.
 theorem ConstraintProblem.networkEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
-    (key: Aoc.Common.Propagation.Key) (entry: Aoc.Common.Propagation.Entry v d)
-    (found: problem.network.propagators.get key = Some entry):
-    ∃ (c: Constraint v d) => c ∈ problem.constraints ∧ entry.propagator ∈ c.propagators :=
-  let mem := Map.lookupLastMem key _ entry (Eq.trans (Map.getFromList key _).flipped found)
-  let (x, inKeyed, same) := List.memMapElim _ (key, entry) _ mem
-  let (y, inParts, sameY) := List.memMapElim _ x _ inKeyed
-  let (index, (place, scope, propagator)) := y
-  let inParts := List.memOfGet _ index _ ((List.memWithIndex _ index (place, scope, propagator)).forward inParts)
-  let ((count, constraint), inConstraints, inMap) := ((List.memFlatMap _ (place, scope, propagator) _).forward inParts)
-  let (found2, inProps, sameParts) := List.memMapElim _ (place, scope, propagator) _ inMap
-  let sameProp: found2 = propagator := Eq.cong (z => z.snd.snd) sameParts
-  let sameEntry: ({ constraint = place, propagator }: Aoc.Common.Propagation.Entry v d) = entry :=
-    Eq.trans (Eq.cong (z => z.snd.snd) sameY) (Eq.cong Pair.snd same)
-  let isPropagator: propagator = entry.propagator := Eq.cong Aoc.Common.Propagation.Entry.propagator sameEntry
-  let member := List.memOfGet _ count _ ((List.memWithIndex _ count constraint).forward inConstraints)
-  (constraint, member, rewrite <- isPropagator, <- sameProp then inProps)
+    (index: Graph.Index v) (key: Nat) (entry: Aoc.Common.Propagation.Entry v d)
+    (found: (problem.network index).propagators.get key = Some entry):
+    ∃ (c: Constraint v d) => c ∈ problem.constraints ∧ entry.propagator ∈ c.propagators ∧ entry.scope = c.scope :=
+  let got: problem.runOrder.get key = Some entry := rewrite problem.networkPropagators index at found then found
+  let inRun: entry ∈ problem.sortedEntries.map Pair.snd := List.memOfGet problem.runOrder key entry got
+  let (pair, inSorted, isEntry) := List.memMapElim Pair.snd entry problem.sortedEntries inRun
+  let at: problem.entries.get pair.fst = Some entry := rewrite <- isEntry then problem.sortedAt pair inSorted
+  let inEntries := List.memOfGet problem.entries pair.fst entry at
+  let ((place, constraint), inConstraints, inMap) := (List.memFlatMap _ entry _).forward inEntries
+  let (propagator, inPropagators, made) := List.memMapElim _ entry constraint.propagators inMap
+  let isPropagator: entry.propagator = propagator := (Eq.cong (.propagator) made).flipped
+  let isScope: entry.scope = constraint.scope := (Eq.cong (.scope) made).flipped
+  let member := List.memOfGet _ place _ ((List.memWithIndex _ place constraint).forward inConstraints)
+  (constraint, member, rewrite isPropagator then inPropagators, isScope)
+
+theorem nonEmptyOfMem ∀ (xs: List a) (x: a) (member: x ∈ xs): xs.isEmpty = False := match xs with
+  | [y, ..rest] => byComputing
+
+--| `everything` queues every entry whose scope isn't empty (P6).
+theorem Network.everythingQueues ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
+    (key: Nat) (entry: Aoc.Common.Propagation.Entry v d)
+    (found: network.propagators.get key = Some entry)
+    (nonEmpty: entry.scope.isEmpty = False):
+    key ∈ network.everything.queue :=
+  let member: (key, entry) ∈ network.propagators.toList.withIndex :=
+    (List.memWithIndex network.propagators.toList key entry).backward found
+  List.foldLeftHits
+    [q := (agenda: Aoc.Common.Propagation.Agenda v) => key ∈ agenda.queue] _
+    network.propagators.toList.withIndex
+    Aoc.Common.Propagation.Agenda.empty
+    (key, entry)
+    member
+    (acc item before =>
+      match item with
+        | (other, otherEntry) =>
+          match e: otherEntry.scope.isEmpty with
+            | True => before
+            | False => Set.containsInsertMono acc.queue other key before)
+    (acc => rewrite nonEmpty then Set.containsInsert key acc.queue)
+
+--| Every propagator of a constraint with a variable has an entry in the network, and starts on
+--| the agenda propagation starts from. Its entry is in `entries`, so some entry of the sorted list
+--| has its place (sorting is a permutation, `List.anyPerm`), and that entry is it
+--| (`ConstraintProblem.sortedAt`); `everything` queues it (`Network.everythingQueues`).
+theorem ConstraintProblem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
+    (index: Graph.Index v) (c: Constraint v d)
+    (inConstraints: c ∈ problem.constraints) (p: Propagator v d)
+    (inPropagators: p ∈ c.propagators) (x: v)
+    (inScope: x ∈ c.scope):
+    ∃ (key: Nat) (entry: Aoc.Common.Propagation.Entry v d) => (problem.network index).propagators.get key = Some entry
+      ∧ entry.propagator = p
+      ∧ key ∈ (problem.network index).everything.queue :=
+  let (place, got) := List.getOfMem problem.constraints c inConstraints
+  let made: Aoc.Common.Propagation.Entry v d := { constraint = place, scope = c.scope, propagator = p }
+  let inEntries: made ∈ problem.entries :=
+    List.memFlatMapIntro _
+      (place, c)
+      made
+      problem.constraints.withIndex
+      ((List.memWithIndex problem.constraints place c).backward got)
+      (List.memMap c.propagators p inPropagators (propagator =>
+        ({ constraint = place, scope = c.scope, propagator }: Aoc.Common.Propagation.Entry v d)))
+  let (i, at) := List.getOfMem problem.entries made inEntries
+  let atPlace := (pair: (Nat, Aoc.Common.Propagation.Entry v d)) => pair.fst == i
+  let anyIndexed: problem.entries.withIndex.any atPlace = True :=
+    List.anyOfMem _ atPlace (i, made) (DecEq.refl i) ((List.memWithIndex problem.entries i made).backward at)
+  let anySorted: problem.sortedEntries.any atPlace = True :=
+    Eq.trans
+      (List.anyPerm problem.sortedEntries problem.entries.withIndex
+        (List.sortOnPerm problem.entries.withIndex ((place, entry) => (entry.scope.length, place)))
+        atPlace)
+      anyIndexed
+  let (pair, inSorted, isPlace) := List.anyMember _ problem.sortedEntries ((List.anyIff _ _).forward anySorted)
+  let samePlace: pair.fst = i := DecEq.sound isPlace
+  let sameEntry: pair.snd = made :=
+    Option.someInjective
+      (calc Some pair.snd
+        _ = problem.entries.get pair.fst := (problem.sortedAt pair inSorted).flipped
+        _ = problem.entries.get i := rewrite samePlace
+        _ = Some made := at)
+  let inRun: made ∈ problem.runOrder :=
+    rewrite <- sameEntry then List.memMap problem.sortedEntries pair inSorted Pair.snd
+  let (key, gotKey) := List.getOfMem problem.runOrder made inRun
+  let found: (problem.network index).propagators.get key = Some made :=
+    rewrite problem.networkPropagators index then gotKey
+  (
+    key,
+    made,
+    found,
+    byComputing,
+    Network.everythingQueues (problem.network index) key made found (nonEmptyOfMem c.scope x inScope)
+  )
 
 --| Every propagator the network runs keeps `a` within the store.
 def Network.Keeps [auto ordV: Ord v] [auto ordD: Ord d]
     (network: Aoc.Common.Propagation.Network v d) (a: Assignment v d):
     Prop :=
-  ∀ (key: Aoc.Common.Propagation.Key) (entry: Aoc.Common.Propagation.Entry v d) (store: Store v d) (changed: Set
-      v) => network.propagators.get key = Some entry
+  ∀ (key: Nat) (entry: Aoc.Common.Propagation.Entry v d) (store: Store v d) (changed: Set v) => network.propagators.get
+      key
+    = Some entry
     → Store.WellFormed v d store
     → store.Admits a
-    → ∃ (next: Store v d) (narrowed: List v) => store.applyAll (entry.propagator.narrow store changed)
+    → ∃ (next: Store v d) (narrowed: List v) => store.applyAll (entry.propagator.run store changed)
       = Ok (next, narrowed)
       ∧ next.Admits a
 
---| Lawful propagators keep a solution, so the problem's network keeps it.
+--| Lawful propagators keep a solution, so the problem's network keeps it, whatever the index.
 theorem ConstraintProblem.networkKeeps ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
-    (a: Assignment v d) (lawful: problem.Lawful) (solution: problem.Solution a):
-    Network.Keeps problem.network a :=
+    (index: Graph.Index v) (a: Assignment v d) (lawful: problem.Lawful) (solution: problem.Solution a):
+    Network.Keeps (problem.network index) a :=
   key entry store changed found wf within =>
-    let (c, inConstraints, inPropagators) := ConstraintProblem.networkEntry problem key entry found
-    lawful c entry.propagator inConstraints inPropagators store changed a wf within (solution.right c inConstraints)
+    let (c, inConstraints, inPropagators, _) := problem.networkEntry index key entry found
+    let holds := ((problem.solutionStoreIff a).forward solution).right c inConstraints
+    lawful c entry.propagator inConstraints inPropagators store changed a wf within holds
 
---| A propagator that keeps `a` leaves a well-formed store with the same variables admitting it.
-theorem stepKeeps ∀ [auto ordV: Ord v] [auto ordD: Ord d]
-    (network: Aoc.Common.Propagation.Network v d) (a: Assignment v d)
-    (keeps: Network.Keeps network a)
-    (key: Aoc.Common.Propagation.Key) (entry: Aoc.Common.Propagation.Entry v d) (store next: Store v d)
-    (changed: Set v) (narrowed: List v)
+-- Propagation's run, through `propagateKeeping`
+
+theorem iffTrans ∀ [p q r: Prop] (h: p ↔ q) (k: q ↔ r): p ↔ r :=
+  { forward = x => k.forward (h.forward x), backward = z => h.backward (k.backward z) }
+
+theorem Network.propagateOk ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
+    (agenda: Aoc.Common.Propagation.Agenda v) (store next: Store v d) (mark: Store.Mark)
+    (ran: network.propagateKeeping agenda store store.mark = (next, mark, None)):
+    network.propagate agenda store = Ok next :=
+  rewrite ran
+
+theorem Network.propagateErr ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
+    (agenda: Aoc.Common.Propagation.Agenda v) (store next: Store v d) (mark: Store.Mark) (failure: (v, Nat))
+    (ran: network.propagateKeeping agenda store store.mark = (next, mark, Some failure)):
+    network.propagate agenda store = Err failure :=
+  rewrite ran
+
+theorem Network.propagateSame ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
+    (agenda later: Aoc.Common.Propagation.Agenda v) (store next: Store v d)
+    (same: network.propagateKeeping agenda store store.mark = network.propagateKeeping later next next.mark):
+    network.propagate agenda store = network.propagate later next :=
+  rewrite same
+
+--| A propagator whose prunings narrow nothing hands on to the rest of the agenda and the same
+--| store.
+theorem Network.propagateKeepingRestart ∀ [auto ordV: Ord v] [auto ordD: Ord d]
+    (network: Aoc.Common.Propagation.Network v d) (agenda: Aoc.Common.Propagation.Agenda v) (store next: Store v d)
+    (key: Nat) (queue: Set Nat) (entry: Aoc.Common.Propagation.Entry v d) (narrowed: List v)
+    (wf: Store.WellFormed v d store)
+    (popped: agenda.queue.popMin = Some (key, queue))
     (found: network.propagators.get key = Some entry)
-    (wf: Store.WellFormed v d store) (within: store.Admits a)
-    (applied: store.applyAll (entry.propagator.narrow store changed) = Ok (next, narrowed)):
-    Store.WellFormed v d next ∧ next.Admits a ∧ next.variables = store.variables :=
-  let (kept, keptNarrowed, ok, admits) := keeps key entry store changed found wf within
-  let same: kept = next := Eq.cong Pair.fst (Result.okInjective (Eq.trans ok.flipped applied))
-  let (wfNext, variables) := applyAllShape store next _ narrowed wf applied
-  (wfNext, rewrite <- same then admits, variables)
+    (applied: store.applyAllKeeping (entry.propagator.run store (agenda.changed.getOr key Set.empty))
+      = (next, Ok narrowed))
+    (same: next = store)
+    (none: narrowed = []):
+    network.propagateKeeping agenda store store.mark
+      = network.propagateKeeping { queue, changed = agenda.changed.remove key } store store.mark :=
+  let step := Network.propagateKeepingStep network agenda store next key queue entry narrowed wf popped found applied
+  rewrite step, same, none
 
---| Propagation that keeps `a` at every step keeps it to the end, and never fails. By induction
---| along `propagate` (the same measure): each step is a lawful propagator's, so it succeeds and
---| keeps `a`. Written as a recursion because `match induct` on `propagate` is refused with
---| E-INSTANCE-UNKNOWN-TYPE.
+--| Propagation that keeps `a` at every step keeps it to the end, and never fails; it keeps the
+--| store well formed and its variables, and the mark it returns is the final store's. By
+--| induction along `propagateKeeping` (the same measure): each step is a propagator that keeps
+--| `a`, so its prunings succeed (`Network.propagateKeepingStep`), and either narrow nothing, when
+--| the rest of the agenda runs on the same store, or make the store `Smaller`.
 theorem Network.propagateFrom ∀ [auto ordV: Ord v] [auto ordD: Ord d]
     (network: Aoc.Common.Propagation.Network v d) (a: Assignment v d)
     (keeps: Network.Keeps network a)
     (agenda: Aoc.Common.Propagation.Agenda v) (store: Store v d)
     (wf: Store.WellFormed v d store) (within: store.Admits a):
-    ∃ (next: Store v d) => network.propagate agenda store = Ok next
+    ∃ (next: Store v d) => network.propagateKeeping agenda store store.mark = (next, next.mark, None)
       ∧ next.Admits a
       ∧ Store.WellFormed v d next
-      ∧ next.variables = store.variables
+      ∧ ∀ (x: v) => next.Has x ↔ store.Has x
     decreasing (store.unbounded, store.size, agenda.queue.size)
 :=
   match popped: agenda.queue.popMin with
-    | None =>
-      rewrite Aoc.Common.Propagation.Network.propagate.eq.none network agenda store popped then
-        (store, byComputing, within, wf, byComputing)
+    | None => (
+      store,
+      Aoc.Common.Propagation.Network.propagateKeeping.eq.none network agenda store store.mark popped,
+      within,
+      wf,
+      x => iffRefl (store.Has x)
+    )
     | Some (key, queue) =>
       let rest: Aoc.Common.Propagation.Agenda v := { queue, changed = agenda.changed.remove key }
       let shorter := Set.sizePopMin agenda.queue key queue popped
-      match isEntry: network.propagators.get key with
+      match found: network.propagators.get key with
         | None =>
-          let (final, ran, admits, wfFinal, variables) := Network.propagateFrom network a keeps rest store wf within
-          (
-            final,
-            rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.none network agenda store key queue popped
-                    isEntry then
-              ran,
-            admits,
-            wfFinal,
-            variables
-          )
+          let (final, ran, admits, wfFinal, has) := Network.propagateFrom network a keeps rest store wf within
+          let skip :=
+            Aoc.Common.Propagation.Network.propagateKeeping.eq.alt2.none network agenda store store.mark key queue
+                popped found
+          (final, Eq.trans skip ran, admits, wfFinal, has)
         | Some entry =>
-          match applied: store.applyAll
-            (entry.propagator.narrow store ((agenda.changed.get key).getOrElse Set.empty)) with
-            | Err variable =>
-              let (kept, keptNarrowed, ok, _) :=
-                keeps key entry store ((agenda.changed.get key).getOrElse Set.empty) isEntry wf within
-              Void.impossible (Result.errNotOk (Eq.trans applied.flipped ok))
-            | Ok (next, narrowed) =>
-              let (wfNext, admitsNext, variablesNext) :=
-                stepKeeps network a keeps key entry store next _ narrowed isEntry wf within applied
+          let told := agenda.changed.getOr key Set.empty
+          let (next, narrowed, ok, admitsNext) := keeps key entry store told found wf within
+          let applied := Store.applyAllKeepingOk store next _ narrowed ok
+          let wfNext := Store.applyAllWellFormed store next _ narrowed wf ok
+          let ((order, _)) := Store.applyAllCounted store next _ narrowed wf ok
+          match order with
+            | Inl (same, none) =>
+              let (final, ran, admits, wfFinal, has) := Network.propagateFrom network a keeps rest store wf within
+              let restart :=
+                Network.propagateKeepingRestart network agenda store next key queue entry narrowed wf popped found
+                    applied same none
+              (final, Eq.trans restart ran, admits, wfFinal, has)
+            | Inr (Inl fewer) =>
               let woken := narrowed.foldLeft rest (network.wake next)
-              if fewer: next.unbounded < store.unbounded then
-                let (final, ran, admits, wfFinal, variables) :=
-                  Network.propagateFrom network a keeps woken next wfNext admitsNext
-                (
-                  final,
-                  rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifTrue network agenda store key
-                          queue popped entry isEntry next narrowed applied fewer then
-                    ran,
-                  admits,
-                  wfFinal,
-                  Eq.trans variables variablesNext
-                )
-              else if same: next.unbounded = store.unbounded then
-                if smaller: next.size < store.size then
-                  let (final, ran, admits, wfFinal, variables) :=
-                    Network.propagateFrom network a keeps woken next wfNext admitsNext
-                  (
-                    final,
-                    rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifTrue.ifTrue network
-                            agenda store key queue popped entry isEntry next narrowed applied fewer same smaller then
-                      ran,
-                    admits,
-                    wfFinal,
-                    Eq.trans variables variablesNext
-                  )
-                else
-                  let (final, ran, admits, wfFinal, variables) :=
-                    Network.propagateFrom network a keeps rest store wf within
-                  (
-                    final,
-                    rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifTrue.ifFalse network
-                            agenda store key queue popped entry isEntry next narrowed applied fewer same smaller then
-                      ran,
-                    admits,
-                    wfFinal,
-                    variables
-                  )
-              else
-                let (final, ran, admits, wfFinal, variables) :=
-                  Network.propagateFrom network a keeps rest store wf within
-                (
-                  final,
-                  rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifFalse network agenda
-                          store key queue popped entry isEntry next narrowed applied fewer same then
-                    ran,
-                  admits,
-                  wfFinal,
-                  variables
-                )
+              let (final, ran, admits, wfFinal, has) :=
+                Network.propagateFrom network a keeps woken next wfNext admitsNext
+              let step :=
+                Network.propagateKeepingStep network agenda store next key queue entry narrowed wf popped found applied
+              (
+                final,
+                Eq.trans step ran,
+                admits,
+                wfFinal,
+                x => iffTrans (has x) (Store.applyAllHas store next _ narrowed x ok)
+              )
+            | Inr (Inr (equal, smaller)) =>
+              let woken := narrowed.foldLeft rest (network.wake next)
+              let (final, ran, admits, wfFinal, has) :=
+                Network.propagateFrom network a keeps woken next wfNext admitsNext
+              let step :=
+                Network.propagateKeepingStep network agenda store next key queue entry narrowed wf popped found applied
+              (
+                final,
+                Eq.trans step ran,
+                admits,
+                wfFinal,
+                x => iffTrans (has x) (Store.applyAllHas store next _ narrowed x ok)
+              )
 
 --| Propagation keeps every solution, and so never fails while one is within the store. The
---| propagators are lawful and the solution satisfies every constraint, so `ConstraintProblem.networkKeeps`
---| says each step keeps it; `Network.propagateFrom` carries that along the run.
+--| propagators are lawful and the solution satisfies every constraint, so
+--| `ConstraintProblem.networkKeeps` says each step keeps it; `Network.propagateFrom` carries that
+--| along the run.
 theorem Propagation.Network.propagateKeeps ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
-    (agenda: Aoc.Common.Propagation.Agenda v) (store: Store v d) (a: Assignment v d) (lawful: problem.Lawful)
+    (index: Graph.Index v) (agenda: Aoc.Common.Propagation.Agenda v) (store: Store v d)
+    (a: Assignment v d) (lawful: problem.Lawful)
     (wf: Store.WellFormed v d store)
     (solution: problem.Solution a) (within: store.Admits a):
-    ∃ (next: Store v d) => problem.network.propagate agenda store = Ok next
+    ∃ (next: Store v d) => (problem.network index).propagate agenda store = Ok next
       ∧ next.Admits a
       ∧ Store.WellFormed v d next :=
   let (next, ran, admits, wfNext, _) :=
-    Network.propagateFrom problem.network a
-      (ConstraintProblem.networkKeeps problem a lawful solution)
+    Network.propagateFrom
+      (problem.network index)
+      a
+      (problem.networkKeeps index a lawful solution)
       agenda
       store
       wf
       within
-  (next, ran, admits, wfNext)
+  (next, Network.propagateOk (problem.network index) agenda store next next.mark ran, admits, wfNext)
+
+--| A propagation that ends well keeps settled variables settled, the store well formed and its
+--| variables, and returns the final store's mark. By induction along `propagateKeeping`, as
+--| `Network.propagateFrom`; a propagator whose prunings fail would make propagation fail.
+theorem Network.propagateTrace ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
+    (agenda: Aoc.Common.Propagation.Agenda v) (store final: Store v d)
+    (ran: network.propagate agenda store = Ok final)
+    (wf: Store.WellFormed v d store):
+    store.KeepsSettled final
+      ∧ Store.WellFormed v d final
+      ∧ (∀ (x: v) => final.Has x ↔ store.Has x)
+      ∧ network.propagateKeeping agenda store store.mark = (final, final.mark, None)
+    decreasing (store.unbounded, store.size, agenda.queue.size)
+:=
+  match popped: agenda.queue.popMin with
+    | None =>
+      let stopped := Aoc.Common.Propagation.Network.propagateKeeping.eq.none network agenda store store.mark popped
+      let same: store = final :=
+        Result.okInjective (Eq.trans (Network.propagateOk network agenda store store store.mark stopped).flipped ran)
+      rewrite <- same then (x settled => settled, wf, x => iffRefl (store.Has x), stopped)
+    | Some (key, queue) =>
+      let rest: Aoc.Common.Propagation.Agenda v := { queue, changed = agenda.changed.remove key }
+      let shorter := Set.sizePopMin agenda.queue key queue popped
+      match found: network.propagators.get key with
+        | None =>
+          let skip :=
+            Aoc.Common.Propagation.Network.propagateKeeping.eq.alt2.none network agenda store store.mark key queue
+                popped found
+          let (keepsFinal, wfFinal, has, done) :=
+            Network.propagateTrace network rest store final
+              (Eq.trans (Network.propagateSame network agenda rest store store skip).flipped ran)
+              wf
+          (keepsFinal, wfFinal, has, Eq.trans skip done)
+        | Some entry =>
+          match applied: store.applyAllKeeping (entry.propagator.run store (agenda.changed.getOr key Set.empty)) with
+            | (next, Err variable) =>
+              let failed :=
+                Aoc.Common.Propagation.Network.propagateKeeping.eq.alt2.some.alt1 network agenda store store.mark key
+                    queue popped entry found next variable applied
+              Void.impossible
+                (Result.errNotOk
+                  (Eq.trans (Network.propagateErr network agenda store next store.mark _ failed).flipped ran))
+            | (next, Ok narrowed) =>
+              let ok: store.applyAll (entry.propagator.run store (agenda.changed.getOr key Set.empty))
+                = Ok (next, narrowed) :=
+                rewrite applied
+              let wfNext := Store.applyAllWellFormed store next _ narrowed wf ok
+              let (order, keepsNext) := Store.applyAllCounted store next _ narrowed wf ok
+              match order with
+                | Inl (same, none) =>
+                  let restart :=
+                    Network.propagateKeepingRestart network agenda store next key queue entry narrowed wf popped found
+                        applied same none
+                  let (keepsFinal, wfFinal, has, done) :=
+                    Network.propagateTrace network rest store final
+                      (Eq.trans (Network.propagateSame network agenda rest store store restart).flipped ran)
+                      wf
+                  (keepsFinal, wfFinal, has, Eq.trans restart done)
+                | Inr (Inl fewer) =>
+                  let woken := narrowed.foldLeft rest (network.wake next)
+                  let step :=
+                    Network.propagateKeepingStep network agenda store next key queue entry narrowed wf popped found
+                        applied
+                  let (keepsFinal, wfFinal, has, done) :=
+                    Network.propagateTrace network woken next final
+                      (Eq.trans (Network.propagateSame network agenda woken store next step).flipped ran)
+                      wfNext
+                  (
+                    x settled => keepsFinal x (keepsNext x settled),
+                    wfFinal,
+                    x => iffTrans (has x) (Store.applyAllHas store next _ narrowed x ok),
+                    Eq.trans step done
+                  )
+                | Inr (Inr (equal, smaller)) =>
+                  let woken := narrowed.foldLeft rest (network.wake next)
+                  let step :=
+                    Network.propagateKeepingStep network agenda store next key queue entry narrowed wf popped found
+                        applied
+                  let (keepsFinal, wfFinal, has, done) :=
+                    Network.propagateTrace network woken next final
+                      (Eq.trans (Network.propagateSame network agenda woken store next step).flipped ran)
+                      wfNext
+                  (
+                    x settled => keepsFinal x (keepsNext x settled),
+                    wfFinal,
+                    x => iffTrans (has x) (Store.applyAllHas store next _ narrowed x ok),
+                    Eq.trans step done
+                  )
+
+--| Propagation never unsettles a variable, and keeps the store well formed.
+theorem Network.propagateSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
+    (agenda: Aoc.Common.Propagation.Agenda v) (store final: Store v d)
+    (ran: network.propagate agenda store = Ok final)
+    (wf: Store.WellFormed v d store):
+    store.KeepsSettled final ∧ Store.WellFormed v d final :=
+  let (keeps, wfFinal, _, _) := Network.propagateTrace network agenda store final ran wf
+  (keeps, wfFinal)
+
+--| When propagation ends well, `propagateKeeping` gives the final store with that store's own
+--| mark (S1's "marks are passed, not read"), so search undoes to it.
+theorem Network.propagateKeepingDone ∀ [auto ordV: Ord v] [auto ordD: Ord d]
+    (network: Aoc.Common.Propagation.Network v d) (agenda: Aoc.Common.Propagation.Agenda v) (store final: Store v d)
+    (wf: Store.WellFormed v d store)
+    (ran: network.propagate agenda store = Ok final):
+    network.propagateKeeping agenda store store.mark = (final, final.mark, None) :=
+  let (_, _, _, done) := Network.propagateTrace network agenda store final ran wf
+  done
+
+-- A queued propagator runs
+
+theorem Agenda.addKeepsQueued ∀ [auto ordV: Ord v] (agenda: Aoc.Common.Propagation.Agenda v)
+    (watcher: Aoc.Common.Propagation.Watcher) (variable: v) (key: Nat)
+    (queued: key ∈ agenda.queue):
+    key ∈ (agenda.add watcher variable).queue :=
+  match agenda with | { queue, changed } => Set.containsInsertMono queue watcher.key key queued
+
+theorem Agenda.addIfKeepsQueued ∀ [auto ordV: Ord v] (agenda: Aoc.Common.Propagation.Agenda v)
+    (watcher: Aoc.Common.Propagation.Watcher) (variable: v) (key: Nat) (settled: Bool)
+    (queued: key ∈ agenda.queue):
+    key ∈ (if settled then agenda.add watcher variable else agenda).queue :=
+  match settled with
+    | True => Agenda.addKeepsQueued agenda watcher variable key queued
+    | False => queued
+
+theorem Network.wakeKeepsQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
+    (store: Store v d) (key: Nat) (agenda: Aoc.Common.Propagation.Agenda v) (variable: v)
+    (queued: key ∈ agenda.queue):
+    key ∈ (network.wake store agenda variable).queue :=
+  match n: store.index.number variable with
+    | None => queued
+    | Some number =>
+      List.foldLeftKeeps
+        [q := (acc: Aoc.Common.Propagation.Agenda v) => key ∈ acc.queue] _
+        (network.watchers.getOr number [])
+        agenda
+        (acc watcher member =>
+          match watcher.wake with
+            | WhenNarrowed => Agenda.addKeepsQueued acc watcher variable key member
+            | WhenSettled => Agenda.addIfKeepsQueued acc watcher variable key _ member)
+        queued
+
+theorem Network.wokenKeepsQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
+    (store: Store v d) (key: Nat) (narrowed: List v) (agenda: Aoc.Common.Propagation.Agenda v)
+    (queued: key ∈ agenda.queue):
+    key ∈ (narrowed.foldLeft agenda (network.wake store)).queue :=
+  List.foldLeftKeeps
+    [q := (acc: Aoc.Common.Propagation.Agenda v) => key ∈ acc.queue] _
+    narrowed
+    agenda
+    (acc variable member => Network.wakeKeepsQueued network store key acc variable member)
+    queued
+
+theorem popMinKeeps ∀ [auto ord: Ord k] (s rest: Set k) (least key: k)
+    (popped: s.popMin = Some (least, rest))
+    (member: key ∈ s)
+    (other: key ≠ least):
+    key ∈ rest :=
+  let (_, same) := Set.popMinSome s least rest popped
+  rewrite same, Set.containsRemoveOther s least key other then member
+
+theorem popMinKeepsExample: 2 ∈ (Set.fromList [1, 2]).remove 1 :=
+  popMinKeeps (Set.fromList [1, 2]) ((Set.fromList [1, 2]).remove 1) 1 2 byComputing byComputing (same => cases)
+
+--| A propagator queued when propagation starts runs, and succeeds, before propagation ends well:
+--| on a well-formed store with the starting store's variables, and the store its prunings leave
+--| keeps what it settled to the end. By induction along `propagateKeeping`: until the key is
+--| popped it stays queued (popping another, and waking, keep it), and when it is popped its
+--| prunings succeed, or propagation would fail; `Network.propagateTrace` carries what they settle
+--| to the end.
+theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
+    (agenda: Aoc.Common.Propagation.Agenda v) (store final: Store v d)
+    (ran: network.propagate agenda store = Ok final)
+    (key: Nat) (entry: Aoc.Common.Propagation.Entry v d)
+    (found: network.propagators.get key = Some entry)
+    (queued: key ∈ agenda.queue)
+    (wf: Store.WellFormed v d store):
+    ∃ (s: Store v d) (changed: Set v) (next: Store v d) (narrowed: List v) => s.applyAll
+      (entry.propagator.run s changed)
+      = Ok (next, narrowed)
+      ∧ (∀ (x: v) => s.Has x ↔ store.Has x)
+      ∧ Store.WellFormed v d s
+      ∧ s.Counted
+      ∧ next.KeepsSettled final
+    decreasing (store.unbounded, store.size, agenda.queue.size)
+:=
+  match popped: agenda.queue.popMin with
+    | None =>
+      let (_, least) := Set.minOfContains agenda.queue key queued
+      Void.impossible (Option.noneNotSome _ (Eq.trans (Set.popMinNone agenda.queue popped).flipped least))
+    | Some (first, queue) =>
+      let rest: Aoc.Common.Propagation.Agenda v := { queue, changed = agenda.changed.remove first }
+      let shorter := Set.sizePopMin agenda.queue first queue popped
+      let stays: key ≠ first → key ∈ rest.queue := popMinKeeps agenda.queue queue first key popped queued
+      match isEntry: network.propagators.get first with
+        | None =>
+          let other: key ≠ first := same => Option.someNotNone _ (Eq.trans found.flipped (rewrite same then isEntry))
+          let skip :=
+            Aoc.Common.Propagation.Network.propagateKeeping.eq.alt2.none network agenda store store.mark first queue
+                popped isEntry
+          Network.propagateRan network rest store final
+            (Eq.trans (Network.propagateSame network agenda rest store store skip).flipped ran)
+            key
+            entry
+            found
+            (stays other)
+            wf
+        | Some firstEntry =>
+          let told := agenda.changed.getOr first Set.empty
+          match applied: store.applyAllKeeping (firstEntry.propagator.run store told) with
+            | (next, Err variable) =>
+              let failed :=
+                Aoc.Common.Propagation.Network.propagateKeeping.eq.alt2.some.alt1 network agenda store store.mark first
+                    queue popped firstEntry isEntry next variable applied
+              Void.impossible
+                (Result.errNotOk
+                  (Eq.trans (Network.propagateErr network agenda store next store.mark _ failed).flipped ran))
+            | (next, Ok narrowed) =>
+              let ok: store.applyAll (firstEntry.propagator.run store told) = Ok (next, narrowed) := rewrite applied
+              let wfNext := Store.applyAllWellFormed store next _ narrowed wf ok
+              let woken := narrowed.foldLeft rest (network.wake next)
+              let step :=
+                Network.propagateKeepingStep network agenda store next first queue firstEntry narrowed wf popped isEntry
+                    applied
+              let ranNext: network.propagate woken next = Ok final :=
+                Eq.trans (Network.propagateSame network agenda woken store next step).flipped ran
+              if same: key = first then
+                let sameEntry: firstEntry = entry :=
+                  Option.someInjective (Eq.trans isEntry.flipped (rewrite <- same then found))
+                let (keepsFinal, _) := Network.propagateSettled network woken next final ranNext wfNext
+                (
+                  store,
+                  told,
+                  next,
+                  narrowed,
+                  rewrite <- sameEntry then ok,
+                  x => iffRefl (store.Has x),
+                  wf,
+                  wf.counted,
+                  keepsFinal
+                )
+              else
+                let onward: (∃ (s: Store v d) (changed: Set v) (after: Store v d) (more: List v) => s.applyAll
+                  (entry.propagator.run s changed)
+                  = Ok (after, more)
+                  ∧ (∀ (x: v) => s.Has x ↔ next.Has x)
+                  ∧ Store.WellFormed v d s
+                  ∧ s.Counted
+                  ∧ after.KeepsSettled final)
+                  → ∃ (s: Store v d) (changed: Set v) (after: Store v d) (more: List v) => s.applyAll
+                    (entry.propagator.run s changed)
+                    = Ok (after, more)
+                    ∧ (∀ (x: v) => s.Has x ↔ store.Has x)
+                    ∧ Store.WellFormed v d s
+                    ∧ s.Counted
+                    ∧ after.KeepsSettled final :=
+                  later =>
+                    let (s, changed, after, more, okLater, has, wfS, countedS, keeps) := later
+                    (
+                      s,
+                      changed,
+                      after,
+                      more,
+                      okLater,
+                      x => iffTrans (has x) (Store.applyAllHas store next _ narrowed x ok),
+                      wfS,
+                      countedS,
+                      keeps
+                    )
+                let wokenQueued: key ∈ woken.queue :=
+                  Network.wokenKeepsQueued network next key narrowed rest (stays same)
+                let (order, _) := Store.applyAllCounted store next _ narrowed wf ok
+                match order with
+                  | Inl (sameStore, none) =>
+                    let restart :=
+                      Network.propagateKeepingRestart network agenda store next first queue firstEntry narrowed wf
+                          popped isEntry applied sameStore none
+                    Network.propagateRan network rest store final
+                      (Eq.trans (Network.propagateSame network agenda rest store store restart).flipped ran)
+                      key
+                      entry
+                      found
+                      (stays same)
+                      wf
+                  | Inr (Inl fewer) =>
+                    onward (Network.propagateRan network woken next final ranNext key entry found wokenQueued wfNext)
+                  | Inr (Inr (equal, smaller)) =>
+                    onward (Network.propagateRan network woken next final ranNext key entry found wokenQueued wfNext)
+
+-- deduce
 
 theorem deducedInjective ∀ [auto ordV: Ord v] [a b: Assignment v d] (same: Deduced a = Deduced b): a = b := cases
 
@@ -307,16 +593,6 @@ theorem deducedNotConflict ∀ [auto ordV: Ord v] [known: Assignment v d] [x: v]
     Void :=
   cases
 
---| The problem's starting store is well formed: no domain has been narrowed yet.
-theorem ConstraintProblem.storeWellFormed ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
-    Store.WellFormed v d problem.store :=
-  {
-    withinDeclared = (x cs all got _ => Void.impossible (Option.noneNotSome _ (Eq.trans (Map.getEmpty x).flipped got))),
-    excludingDeclared = (x removed got =>
-      Void.impossible (Option.noneNotSome _ (Eq.trans (Map.getEmpty x).flipped got))),
-    onlyVariables = (x _ => Map.getEmpty x)
-  }
-
 --| Propagating from the problem's start keeps a solution, so `deduce` reaches a store admitting it,
 --| over the problem's variables.
 theorem ConstraintProblem.deduceRuns ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
@@ -324,16 +600,20 @@ theorem ConstraintProblem.deduceRuns ∀ [auto ordV: Ord v] [auto ordD: Ord d] (
     ∃ (next: Store v d) => problem.deduce = Deduced (next.settled problem.variables)
       ∧ next.Admits a
       ∧ Store.WellFormed v d next
-      ∧ next.variables = problem.variables.toSet :=
-  let (next, ran, admits, wfNext, variables) :=
-    Network.propagateFrom problem.network a
-      (ConstraintProblem.networkKeeps problem a lawful solution)
-      problem.network.everything
-      problem.store
+      ∧ ∀ (x: v) => next.Has x ↔ x ∈ problem.variables :=
+  let store := problem.store
+  let network := problem.network store.index
+  let (next, ranKeeping, admits, wfNext, has) :=
+    Network.propagateFrom network a
+      (problem.networkKeeps store.index a lawful solution)
+      network.everything
+      store
       (ConstraintProblem.storeWellFormed problem)
-      solution.left
+      (problem.solutionAdmits a solution)
+  let ran: network.propagate network.everything store = Ok next :=
+    Network.propagateOk network network.everything store next next.mark ranKeeping
   let deduced: problem.deduce = Deduced (next.settled problem.variables) := rewrite ran
-  (next, deduced, admits, wfNext, variables)
+  (next, deduced, admits, wfNext, x => iffTrans (has x) (problem.storeHas x))
 
 --| What `settled` reads off a store: a variable of the list, with its value.
 theorem settledGet ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variables: List v) (x: v) (value: d)
@@ -356,12 +636,10 @@ theorem ConstraintProblem.deduceForced ∀ [auto ordV: Ord v] [auto ordD: Ord d]
     (deduced: problem.deduce = Deduced known) (solution: problem.Solution a)
     (settled: known.get x = Some value):
     a.get x = Some value :=
-  let (next, ran, admits, wfNext, variables) := ConstraintProblem.deduceRuns problem a lawful solution
+  let (next, ran, admits, _, _) := ConstraintProblem.deduceRuns problem a lawful solution
   let same: next.settled problem.variables = known := deducedInjective (Eq.trans ran.flipped deduced)
-  let (inVariables, reads) := settledGet next problem.variables x value (rewrite same then settled)
-  let declared: x ∈ next.variables :=
-    rewrite variables then (Set.containsFromListIff problem.variables x).backward inVariables
-  Store.valueAdmits next a x value wfNext admits declared reads
+  let (_, reads) := settledGet next problem.variables x value (rewrite same then settled)
+  Store.valueAdmits next a x value admits reads
 
 --| A conflict means no solution: propagation can't fail while one exists.
 theorem ConstraintProblem.deduceConflict ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (x: v)
@@ -372,382 +650,6 @@ theorem ConstraintProblem.deduceConflict ∀ [auto ordV: Ord v] [auto ordD: Ord 
     let (next, ran, _) := ConstraintProblem.deduceRuns problem a lawful solution
     deducedNotConflict (Eq.trans ran.flipped conflict)
 
-theorem foldKeepsQueued ∀ [auto ordV: Ord v]
-    (key: Aoc.Common.Propagation.Key) (step: Aoc.Common.Propagation.Agenda v → a → Aoc.Common.Propagation.Agenda v)
-    (keeps: ∀ (acc: Aoc.Common.Propagation.Agenda v) (x: a) => key ∈ acc.queue → key ∈ (step acc x).queue)
-    (xs: List a) (acc: Aoc.Common.Propagation.Agenda v)
-    (queued: key ∈ acc.queue):
-    key ∈ (xs.foldLeft acc step).queue :=
-  match xs with
-    | [] => queued
-    | [x, ..rest] => foldKeepsQueued key step keeps rest (step acc x) (keeps acc x queued)
-
-theorem wakeKeepsQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
-    (store: Store v d) (key: Aoc.Common.Propagation.Key) (agenda: Aoc.Common.Propagation.Agenda v) (variable: v)
-    (queued: key ∈ agenda.queue):
-    key ∈ (network.wake store agenda variable).queue :=
-  foldKeepsQueued key _
-    (acc watcher member =>
-      match watcher.wake with
-        | WhenNarrowed => Set.containsInsertMono acc.queue watcher.key key member
-        | WhenSettled =>
-          match store.count variable == Some 1 with
-            | True => Set.containsInsertMono acc.queue watcher.key key member
-            | False => member) _
-    agenda
-    queued
-
-theorem popMinKeeps ∀ [auto ord: Ord k] (s rest: Set k) (least key: k)
-    (popped: s.popMin = Some (least, rest))
-    (member: key ∈ s)
-    (other: key ≠ least):
-    key ∈ rest :=
-  let (_, same) := Set.popMinSome s least rest popped
-  rewrite same, Set.containsRemoveOther s least key other then member
-
---| A propagator queued when propagation starts runs, and succeeds, before propagation ends well.
-theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
-    (agenda: Aoc.Common.Propagation.Agenda v) (store final: Store v d)
-    (ran: network.propagate agenda store = Ok final)
-    (key: Aoc.Common.Propagation.Key) (entry: Aoc.Common.Propagation.Entry v d)
-    (found: network.propagators.get key = Some entry)
-    (queued: key ∈ agenda.queue)
-    (wf: Store.WellFormed v d store) (counted: store.Counted):
-    ∃ (s: Store v d) (changed: Set v) (next: Store v d) (narrowed: List v) => s.applyAll
-      (entry.propagator.narrow s changed)
-      = Ok (next, narrowed)
-      ∧ s.variables = store.variables
-      ∧ Store.WellFormed v d s
-      ∧ s.Counted
-      ∧ next.KeepsSettled final
-    decreasing (store.unbounded, store.size, agenda.queue.size)
-:=
-  let pop := agenda.queue.popMin
-  match popped: pop with
-    | None =>
-      let (_, least) := Set.minOfContains agenda.queue key queued
-      Void.impossible (Option.noneNotSome _ (Eq.trans (Set.popMinNone agenda.queue popped).flipped least))
-    | Some (first, queue) =>
-      let rest: Aoc.Common.Propagation.Agenda v := { queue, changed = agenda.changed.remove first }
-      let shorter := Set.sizePopMin agenda.queue first queue popped
-      let stays: key ≠ first → key ∈ rest.queue := popMinKeeps agenda.queue queue first key popped queued
-      let lookup := network.propagators.get first
-      match isEntry: lookup with
-        | None =>
-          let other: key ≠ first := same => Option.someNotNone _ (Eq.trans found.flipped (rewrite same then isEntry))
-          Network.propagateRan network rest store final
-            (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.none network agenda store first queue popped
-                    isEntry then
-              ran)
-            key
-            entry
-            found
-            (stays other)
-            wf
-            counted
-        | Some firstEntry =>
-          let step :=
-            store.applyAll (firstEntry.propagator.narrow store ((agenda.changed.get first).getOrElse Set.empty))
-          match applied: step with
-            | Err variable =>
-              Void.impossible
-                (Result.errNotOk
-                  (Eq.trans
-                    (Aoc.Common.Propagation.Network.propagate.eq.alt2.some.err network agenda store first queue popped
-                        firstEntry isEntry variable applied).flipped
-                    ran))
-            | Ok (next, narrowed) =>
-              if same: key = first then
-                let sameEntry: firstEntry = entry :=
-                  Option.someInjective (Eq.trans isEntry.flipped (rewrite <- same then found))
-                let (countedNext, order, _) := Store.applyAllCounted store next _ narrowed wf counted applied
-                let (wfNext, _) := applyAllShape store next _ narrowed wf applied
-                let woken := narrowed.foldLeft rest (network.wake next)
-                let keepsFinal: next.KeepsSettled final :=
-                  if fewer: next.unbounded < store.unbounded then
-                    (Network.propagateSettled network woken next final
-                      (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifTrue network agenda store
-                              first queue popped firstEntry isEntry next narrowed applied fewer then
-                        ran)
-                      wfNext
-                      countedNext).left
-                  else if equal: next.unbounded = store.unbounded then
-                    if smaller: next.size < store.size then
-                      (Network.propagateSettled network woken next final
-                        (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifTrue.ifTrue
-                                network agenda store first queue popped firstEntry isEntry next narrowed applied fewer
-                                equal smaller then
-                          ran)
-                        wfNext
-                        countedNext).left
-                    else
-                      let unchanged: next = store := match order with
-                        | Inl kept => kept
-                        | Inr (Inl less) => Void.impossible (fewer less)
-                        | Inr (Inr (Both _ less)) => Void.impossible (smaller less)
-                      rewrite unchanged then
-                        (Network.propagateSettled network rest store final
-                          (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifTrue.ifFalse
-                                  network agenda store first queue popped firstEntry isEntry next narrowed applied fewer
-                                  equal smaller then
-                            ran)
-                          wf
-                          counted).left
-                  else
-                    let unchanged: next = store := match order with
-                      | Inl kept => kept
-                      | Inr (Inl less) => Void.impossible (fewer less)
-                      | Inr (Inr (Both same _)) => Void.impossible (equal same)
-                    rewrite unchanged then
-                      (Network.propagateSettled network rest store final
-                        (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifFalse network
-                                agenda store first queue popped firstEntry isEntry next narrowed applied fewer
-                                equal then
-                          ran)
-                        wf
-                        counted).left
-                (
-                  store,
-                  (agenda.changed.get first).getOrElse Set.empty,
-                  next,
-                  narrowed,
-                  rewrite <- sameEntry then applied,
-                  byComputing,
-                  wf,
-                  counted,
-                  keepsFinal
-                )
-              else
-                let woken := narrowed.foldLeft rest (network.wake next)
-                let (wfNext, variablesNext) := applyAllShape store next _ narrowed wf applied
-                let (countedNext, _, _) := Store.applyAllCounted store next _ narrowed wf counted applied
-                let onward: (∃ (s: Store v d) (changed: Set v) (after: Store v d) (more: List v) => s.applyAll
-                  (entry.propagator.narrow s changed)
-                  = Ok (after, more)
-                  ∧ s.variables = next.variables
-                  ∧ Store.WellFormed v d s
-                  ∧ s.Counted
-                  ∧ after.KeepsSettled final)
-                  → ∃ (s: Store v d) (changed: Set v) (after: Store v d) (more: List v) => s.applyAll
-                    (entry.propagator.narrow s changed)
-                    = Ok (after, more)
-                    ∧ s.variables = store.variables
-                    ∧ Store.WellFormed v d s
-                    ∧ s.Counted
-                    ∧ after.KeepsSettled final :=
-                  later =>
-                    let (s, changed, after, more, ok, variables, wfS, countedS, keeps) := later
-                    (s, changed, after, more, ok, Eq.trans variables variablesNext, wfS, countedS, keeps)
-                let wokenQueued: key ∈ woken.queue :=
-                  foldKeepsQueued key
-                    (network.wake next)
-                    (acc x member => wakeKeepsQueued network next key acc x member)
-                    narrowed
-                    rest
-                    (stays same)
-                if fewer: next.unbounded < store.unbounded then
-                  onward
-                    (Network.propagateRan network woken next final
-                      (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifTrue network agenda store
-                              first queue popped firstEntry isEntry next narrowed applied fewer then
-                        ran)
-                      key
-                      entry
-                      found
-                      wokenQueued
-                      wfNext
-                      countedNext)
-                else if equal: next.unbounded = store.unbounded then
-                  if smaller: next.size < store.size then
-                    onward
-                      (Network.propagateRan network woken next final
-                        (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifTrue.ifTrue
-                                network agenda store first queue popped firstEntry isEntry next narrowed applied fewer
-                                equal smaller then
-                          ran)
-                        key
-                        entry
-                        found
-                        wokenQueued
-                        wfNext
-                        countedNext)
-                  else
-                    Network.propagateRan network rest store final
-                      (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifTrue.ifFalse
-                              network agenda store first queue popped firstEntry isEntry next narrowed applied fewer
-                              equal smaller then
-                        ran)
-                      key
-                      entry
-                      found
-                      (stays same)
-                      wf
-                      counted
-                else
-                  Network.propagateRan network rest store final
-                    (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifFalse network
-                            agenda store first queue popped firstEntry isEntry next narrowed applied fewer equal then
-                      ran)
-                    key
-                    entry
-                    found
-                    (stays same)
-                    wf
-                    counted
-
---| The network's entries, keyed, as `ConstraintProblem.network` builds them.
-def ConstraintProblem.keyed [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
-    List (Aoc.Common.Propagation.Key, List v, Aoc.Common.Propagation.Entry v d) :=
-  problem.parts.withIndex
-    |> .map ((index, (place, scope, propagator)) =>
-      ((scope.length, index), scope, ({ constraint = place, propagator }: Aoc.Common.Propagation.Entry v d)))
-
-theorem ConstraintProblem.partsMem ∀ [auto ordV: Ord v] [auto ordD: Ord d]
-    (problem: ConstraintProblem v d) (c: Constraint v d)
-    (inConstraints: c ∈ problem.constraints) (p: Propagator v d)
-    (inPropagators: p ∈ c.propagators):
-    ∃ (place: Nat) => (place, c.scope, p) ∈ problem.parts :=
-  let (i, got) := List.getOfMem problem.constraints c inConstraints
-  (
-    i,
-    List.memFlatMapIntro _
-      (i, c)
-      (i, c.scope, p)
-      problem.constraints.withIndex
-      ((List.memWithIndex problem.constraints i c).backward got)
-      (List.memMap c.propagators p inPropagators (propagator => (i, c.scope, propagator)))
-  )
-
-theorem ConstraintProblem.keyedEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
-    (key: Aoc.Common.Propagation.Key) (scope: List v) (entry: Aoc.Common.Propagation.Entry v d)
-    (member: (key, scope, entry) ∈ problem.keyed):
-    ∃ (found: Aoc.Common.Propagation.Entry v d) => problem.network.propagators.get key = Some found
-      ∧ found.propagator = entry.propagator :=
-  let project := (item: (Aoc.Common.Propagation.Key, List v, Aoc.Common.Propagation.Entry v d)) =>
-    (item.fst, item.snd.snd)
-  let projected: (key, entry) ∈ problem.keyed.map project :=
-    List.memMap problem.keyed (key, scope, entry) member project
-  let (found, look) := Map.lookupLastSome key (problem.keyed.map project) entry projected
-  let got: problem.network.propagators.get key = Some found := Eq.trans (Map.getFromList key _) look
-  let mem := Map.lookupLastMem key _ found look
-  let ((k1, s1, e1), inKeyed, sameY) := List.memMapElim project (key, found) problem.keyed mem
-  let ((i1, (pl1, sc1, pr1)), inIndexed1, same1) := List.memMapElim _ (k1, s1, e1) problem.parts.withIndex inKeyed
-  let ((i0, (pl0, sc0, pr0)), inIndexed0, same0) := List.memMapElim _ (key, scope, entry) problem.parts.withIndex member
-  let index: i1 = i0 := calc i1
-    _ = k1.snd := Eq.cong (.fst.snd) same1
-    _ = key.snd := Eq.cong (.fst.snd) sameY
-    _ = i0 := (Eq.cong (.fst.snd) same0).flipped
-  let get1 := (List.memWithIndex problem.parts i1 (pl1, sc1, pr1)).forward inIndexed1
-  let get0 := (List.memWithIndex problem.parts i0 (pl0, sc0, pr0)).forward inIndexed0
-  let samePart: (pl1, sc1, pr1) = (pl0, sc0, pr0) :=
-    Option.someInjective (Eq.trans get1.flipped (rewrite index then get0))
-  let sameProp: found.propagator = entry.propagator := calc found.propagator
-    _ = e1.propagator := (Eq.cong (.snd.propagator) sameY).flipped
-    _ = pr1 := (Eq.cong (.snd.snd.propagator) same1).flipped
-    _ = pr0 := Eq.cong (.snd.snd) samePart
-    _ = entry.propagator := Eq.cong (.snd.snd.propagator) same0
-  (found, got, sameProp)
-
-def Watches [auto ordV: Ord v] (m: Map v (List Aoc.Common.Propagation.Watcher))
-    (x: v) (key: Aoc.Common.Propagation.Key):
-    Prop :=
-  ∃ (ws: List Aoc.Common.Propagation.Watcher) (w: Aoc.Common.Propagation.Watcher) => m.get x = Some ws
-    ∧ w ∈ ws
-    ∧ w.key = key
-
-theorem watchesInsert ∀ [auto ordV: Ord v] (m: Map v (List Aoc.Common.Propagation.Watcher)) (x: v)
-    (key: Aoc.Common.Propagation.Key) (y: v) (added: Aoc.Common.Propagation.Watcher)
-    (before: Watches m x key):
-    Watches (m.insertWith y [added] (new old => new ++ old)) x key :=
-  let (ws, w, got, inWs, isKey) := before
-  let (grown, Both gotGrown kept) := Map.getInsertWithAppendKeeps m y added x ws got
-  (grown, w, gotGrown, kept w inWs, isKey)
-
-theorem watchesInsertHit ∀ [auto ordV: Ord v] (m: Map v (List Aoc.Common.Propagation.Watcher))
-    (y: v) (added: Aoc.Common.Propagation.Watcher):
-    Watches (m.insertWith y [added] (new old => new ++ old)) y added.key :=
-  let (ws, Both got member) := Map.getInsertWithAppendHit m y added
-  (ws, added, got, member, byComputing)
-
-theorem ConstraintProblem.watchersHave ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
-    (key: Aoc.Common.Propagation.Key) (scope: List v) (entry: Aoc.Common.Propagation.Entry v d)
-    (member: (key, scope, entry) ∈ problem.keyed) (x: v)
-    (inScope: x ∈ scope):
-    Watches problem.network.watchers x key :=
-  List.foldLeftHits
-    [q := m => Watches m x key] _
-    problem.keyed
-    Map.empty
-    (key, scope, entry)
-    member
-    (acc item before =>
-      match item with
-        | (k', sc', e') =>
-          List.foldLeftKeeps [q := m => Watches m x key] _ sc' acc (m y b => watchesInsert m x key y _ b) before)
-    (acc =>
-      List.foldLeftHits [q := m => Watches m x key] _ scope acc x inScope (m y b => watchesInsert m x key y _ b) (m =>
-        watchesInsertHit m x _))
-
-theorem Network.everythingHas ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
-    (x: v) (key: Aoc.Common.Propagation.Key)
-    (watches: Watches network.watchers x key):
-    key ∈ network.everything.queue :=
-  let (ws, w, got, inWs, isKey) := watches
-  rewrite Map.foldLeftToList _ _ network.watchers then
-    Map.Spec.foldLeftHits
-      [q := (agenda: Aoc.Common.Propagation.Agenda v) => key ∈ agenda.queue] _
-      network.watchers.toList _
-      x
-      ws
-      ((Map.memToList network.watchers x ws).backward got)
-      (acc variable watchers before =>
-        foldKeepsQueued key
-          (acc' watcher => acc'.add watcher.key (Set.singleton variable))
-          (acc' watcher member => Set.containsInsertMono acc'.queue watcher.key key member)
-          watchers
-          acc
-          before)
-      (acc =>
-        List.foldLeftHits
-          [q := (agenda: Aoc.Common.Propagation.Agenda v) => key ∈ agenda.queue] _
-          ws
-          acc
-          w
-          inWs
-          (acc' watcher member => Set.containsInsertMono acc'.queue watcher.key key member)
-          (acc' => rewrite <- isKey then Set.containsInsert w.key acc'.queue))
-
---| A propagator of a constraint with a variable is on the agenda propagation starts from.
-theorem ConstraintProblem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d]
-    (problem: ConstraintProblem v d) (c: Constraint v d)
-    (inConstraints: c ∈ problem.constraints) (p: Propagator v d)
-    (inPropagators: p ∈ c.propagators) (x: v)
-    (inScope: x ∈ c.scope):
-    ∃ (key: Aoc.Common.Propagation.Key) (entry: Aoc.Common.Propagation.Entry v d) => problem.network.propagators.get key
-      = Some entry
-      ∧ entry.propagator = p
-      ∧ key ∈ problem.network.everything.queue :=
-  let (place, inParts) := ConstraintProblem.partsMem problem c inConstraints p inPropagators
-  let (index, got) := List.getOfMem problem.parts _ inParts
-  let inKeyed: (
-    (c.scope.length, index),
-    c.scope,
-    ({ constraint = place, propagator = p }: Aoc.Common.Propagation.Entry v d)
-  ) ∈ problem.keyed :=
-    List.memMap problem.parts.withIndex
-      (index, (place, c.scope, p))
-      ((List.memWithIndex problem.parts index (place, c.scope, p)).backward got)
-      ((index, (place, scope, propagator)) =>
-        ((scope.length, index), scope, ({ constraint = place, propagator }: Aoc.Common.Propagation.Entry v d)))
-  let (found, isFound, sameProp) := ConstraintProblem.keyedEntry problem _ c.scope _ inKeyed
-  (
-    (c.scope.length, index),
-    found,
-    isFound,
-    sameProp,
-    Network.everythingHas problem.network x _ (ConstraintProblem.watchersHave problem _ c.scope _ inKeyed x inScope)
-  )
-
 --| `deduce` answers only after every propagator of a constraint with a variable has run, and
 --| succeeded, on a store over the problem's variables.
 theorem ConstraintProblem.deduceRan ∀ [auto ordV: Ord v] [auto ordD: Ord d]
@@ -757,29 +659,28 @@ theorem ConstraintProblem.deduceRan ∀ [auto ordV: Ord v] [auto ordD: Ord d]
     (inPropagators: p ∈ c.propagators) (x: v)
     (inScope: x ∈ c.scope):
     ∃ (s: Store v d) (changed: Set v) (next: Store v d) (narrowed: List v) (final: Store v d) => s.applyAll
-      (p.narrow s changed)
+      (p.run s changed)
       = Ok (next, narrowed)
-      ∧ s.variables = problem.store.variables
+      ∧ (∀ (y: v) => s.Has y ↔ problem.store.Has y)
       ∧ Store.WellFormed v d s
       ∧ s.Counted
       ∧ next.KeepsSettled final
       ∧ Store.WellFormed v d final
       ∧ final.settled problem.variables = known :=
+  let network := problem.network problem.store.index
   let (key, entry, found, isP, queued) :=
-    ConstraintProblem.propagatorQueued problem c inConstraints p inPropagators x inScope
-  let run := problem.network.propagate problem.network.everything problem.store
+    ConstraintProblem.propagatorQueued problem problem.store.index c inConstraints p inPropagators x inScope
+  let run := network.propagate network.everything problem.store
   match r: run with
     | Ok final =>
       let same: final.settled problem.variables = known := deducedInjective deduced
       let (_, wfFinal) :=
-        Network.propagateSettled problem.network problem.network.everything problem.store final r
+        Network.propagateSettled network network.everything problem.store final r
           (ConstraintProblem.storeWellFormed problem)
-          (ConstraintProblem.storeCounted problem)
-      let (s, changed, next, narrowed, ok, variables, wfS, countedS, keeps) :=
-        Network.propagateRan problem.network problem.network.everything problem.store final r key entry found queued
+      let (s, changed, next, narrowed, ok, has, wfS, countedS, keeps) :=
+        Network.propagateRan network network.everything problem.store final r key entry found queued
           (ConstraintProblem.storeWellFormed problem)
-          (ConstraintProblem.storeCounted problem)
-      (s, changed, next, narrowed, final, rewrite <- isP then ok, variables, wfS, countedS, keeps, wfFinal, same)
+      (s, changed, next, narrowed, final, rewrite <- isP then ok, has, wfS, countedS, keeps, wfFinal, same)
 
 theorem ConstraintProblem.deducedVariables ∀ [auto ordV: Ord v] [auto ordD: Ord d]
     (problem: ConstraintProblem v d) (known: Assignment v d)
@@ -787,7 +688,8 @@ theorem ConstraintProblem.deducedVariables ∀ [auto ordV: Ord v] [auto ordD: Or
     (x: v) (value: d)
     (got: known.get x = Some value):
     x ∈ problem.variables :=
-  let run := problem.network.propagate problem.network.everything problem.store
+  let network := problem.network problem.store.index
+  let run := network.propagate network.everything problem.store
   match r: run with
     | Ok final =>
       let same: final.settled problem.variables = known := deducedInjective deduced

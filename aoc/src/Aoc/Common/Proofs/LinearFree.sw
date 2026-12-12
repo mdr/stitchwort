@@ -365,22 +365,58 @@ theorem fromTermsNonzero ∀ [auto ordV: Ord v] [auto field: Field k] (terms: Li
       Option.filterEqSome _ _ (Eq.trans (Map.getFilter _ x (_ coefficient => coefficient != Add.zero)).flipped got)
     DecEq.neTrue filtered.right
 
+--| Keeping no candidate of a cell leaves it none.
+theorem keepNoneEmpty ∀ [auto ordV: Ord v] [auto ordD: Ord d] (y: v) (cell: Cell d) (kept: Set d)
+    (keeping: (Keep y Set.empty: Pruning v d).keeps cell = Some kept):
+    kept.isEmpty = True :=
+  match e: kept.isEmpty with
+    | True => e
+    | False =>
+      let (w, held) := Set.memOfNotEmpty kept e
+      let (_, keepsW) := (Pruning.keepsIff (Keep y Set.empty) cell kept w keeping).forward held
+      let absent: (Set.empty: Set d).contains w = False := byComputing
+      Void.impossible (Bool.falseNotTrue (Eq.trans absent.flipped keepsW))
+
+--| Keeping no candidate of a variable of the store empties it, and writes nothing.
+theorem Store.stepKeepNone ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (y: v) (has: store.Has y):
+    (store.step (Keep y Set.empty)).snd = Emptied :=
+  let p: Pruning v d := Keep y Set.empty
+  match Store.stepShape store p with
+    | Inl (_, _, why) =>
+      match why with
+        | Inl unnumbered => Void.impossible (Store.cellOfHas store y has (Store.cellUnnumbered store y unnumbered))
+        | Inr (number, n, Inl none) =>
+          let cellIs := Store.cellOf store y number n
+          match c: store.cells.getOr number Absent with
+            | Absent => Void.impossible (Store.cellOfHas store y has (Eq.trans cellIs c))
+        | Inr (number, n, Inr (kept, before, k, e, old, sameSize)) =>
+          Void.impossible (Bool.falseNotTrue (Eq.trans e.flipped (keepNoneEmpty y _ kept k)))
+    | Inr (Inl (emptied, _)) => emptied
+    | Inr (Inr (_, number, kept, _, k, e, _)) =>
+      Void.impossible (Bool.falseNotTrue (Eq.trans e.flipped (keepNoneEmpty y _ kept k)))
+
+--| The prunings `[Keep y ∅]` fail, naming `y`, when `y` is one of the store's.
+theorem Store.applyAllKeepNone ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (y: v) (has: store.Has y):
+    store.applyAll [Keep y Set.empty] = Err y :=
+  let emptied := Store.stepKeepNone store y has
+  match s: store.step (Keep y Set.empty) with | (next, Emptied) => byComputing
+
 --| When the system's propagator ran and its result left a variable of its scope unsettled, the
 --| equations leave that variable free. It wasn't settled before the run, since runs keep settled
 --| variables settled, so it wasn't put in; and elimination didn't solve it, or the run would have
---| settled it.
+--| settled it. And the run didn't fail, so elimination found a solution.
 theorem Constraint.linearSystemFree ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
     [auto space: VectorSpace d k] (equations: List (LinearEquation v k d))
     (nonzero: ∀ (e ∈ equations) => NonzeroTerms e) (p: Propagator v d)
     (inPropagators: p ∈ (Constraint.linearSystem equations).propagators)
     (s: Store v d) (changed: Set v) (next: Store v d) (narrowed: List v)
-    (applied: s.applyAll (p.narrow s changed) = Ok (next, narrowed))
-    (wf: Store.WellFormed v d s) (counted: s.Counted)
-    (declared: (Constraint.linearSystem equations).scope ⊆ s.variables) (x: v)
+    (applied: s.applyAll (p.run s changed) = Ok (next, narrowed))
+    (wf: Store.WellFormed v d s)
+    (declared: ∀ (y ∈ (Constraint.linearSystem equations).scope) => s.Has y) (x: v)
     (inScope: x ∈ (Constraint.linearSystem equations).scope)
     (unsettled: ¬next.Settled x) (wanted: d):
     ∃ (a: Map v d) => (∀ (e ∈ equations) => Balanced a e) ∧ valueOr a x = wanted :=
-  let (_, _, keeps) := Store.applyAllCounted s next _ narrowed wf counted applied
+  let (_, keeps) := Store.applyAllCounted s next _ narrowed wf applied
   match inPropagators with
     | Inl same =>
       rewrite <- same at applied then
@@ -400,12 +436,39 @@ theorem Constraint.linearSystemFree ∀ [auto ordV: Ord v] [auto ordD: Ord d] [a
                   List.memMap values.toList (x, w) ((Map.memToList values x w).backward h) ((variable, value) =>
                     Keep variable (Set.singleton value))
                 Void.impossible
-                  (unsettled (Store.applyAllKeep s next _ narrowed x w wf counted (declared x inScope) listed applied))
+                  (unsettled (Store.applyAllKeep s next _ narrowed x w (declared x inScope) listed applied))
             Linear.givenSolveFree equations nonzero known values sv x unknown missing wanted
           | None =>
             match sc: (Constraint.linearSystem equations).scope with
               | [y, ..rest] =>
-                let yIn: y ∈ s.variables := declared y (Inl byComputing)
-                let failed: s.applyAll [Keep y Set.empty] = Err y := rewrite yIn
+                let yIn: s.Has y := declared y (Inl byComputing)
+                let failed: s.applyAll [Keep y Set.empty] = Err y := Store.applyAllKeepNone s y yIn
+                Void.impossible (Result.errNotOk (Eq.trans failed.flipped applied))
+    | Inr nothing => Void.impossible nothing
+
+--| The system's propagator succeeds only where the equations, with the store's settled values put
+--| in, have a solution: otherwise it empties the first variable of its scope.
+theorem Constraint.linearSystemRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
+    [auto space: VectorSpace d k] (equations: List (LinearEquation v k d)) (p: Propagator v d)
+    (inPropagators: p ∈ (Constraint.linearSystem equations).propagators)
+    (s: Store v d) (changed: Set v) (next: Store v d) (narrowed: List v)
+    (applied: s.applyAll (p.run s changed) = Ok (next, narrowed))
+    (declared: ∀ (y ∈ (Constraint.linearSystem equations).scope) => s.Has y) (x: v)
+    (inScope: x ∈ (Constraint.linearSystem equations).scope):
+    ∃ (a: Map v d) => ∀ (e ∈ equations) => Balanced a e :=
+  match inPropagators with
+    | Inl same =>
+      rewrite <- same at applied then
+        match sv: Aoc.Common.Linear.solve
+          (equations.map (.given (s.settled (Constraint.linearSystem equations).scope))) with
+          | Some values =>
+            let (a, Both _ balanced) :=
+              Linear.givenSolveConsistent equations (s.settled (Constraint.linearSystem equations).scope) values sv
+            (a, balanced)
+          | None =>
+            match sc: (Constraint.linearSystem equations).scope with
+              | [y, ..rest] =>
+                let failed: s.applyAll [Keep y Set.empty] = Err y :=
+                  Store.applyAllKeepNone s y (declared y (Inl byComputing))
                 Void.impossible (Result.errNotOk (Eq.trans failed.flipped applied))
     | Inr nothing => Void.impossible nothing

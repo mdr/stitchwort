@@ -1,6 +1,6 @@
 namespace Aoc.Year2026.Day07.Proofs
 import Aoc.Year2026.Day07 (..)
-import Aoc.Common (Constraint, Inference, LinearEquation, ConstraintProblem, Store)
+import Aoc.Common (Constraint, Inference, LinearEquation, ConstraintProblem, Store, Values)
 import Aoc.Common.Proofs (..)
 import Aoc.Common.Proofs.LinearEquation (fromTermsHolds, fromTermsTotal)
 import Std (Add, Bool, DecEq, Eq, Fail, List, Map, Nat, Option, Rat, Result, Set, Text, VectorSpace, Void)
@@ -256,10 +256,17 @@ theorem locationsSolution ∀ (instructions: List Instruction)
   let equations := instructions.map (.equation)
   let names := problem.variables.toSet
   let a := placement.on names
-  let admits: problem.store.Admits a := (
-    name member => (placement name, Placement.onGet placement names name member, byComputing),
-    name outside => rewrite Map.getFromKeys names placement name, Bool.falseOfNotTrue _ outside
-  )
+  let each: ∀ (name ∈ problem.variables) => ∃ (place: Place) => a.get name = Some place
+    ∧ ∀ (all: Set Place) => problem.values name = Among all → place ∈ all :=
+    name member =>
+      (
+        placement name,
+        Placement.onGet placement names name ((Set.containsFromListIff problem.variables name).backward member),
+        all among => cases
+      )
+  let outside: ∀ (name: LocationName) => name ∉ problem.variables → a.get name = None := name missing =>
+    let notNamed: ¬(name ∈ names) := named => missing ((Set.containsFromListIff problem.variables name).forward named)
+    rewrite Map.getFromKeys names placement name, Bool.falseOfNotTrue _ notNamed
   let holdsEach: ∀ (equation ∈ equations) => equation.holds a := equation member =>
     let (instruction, inInstructions, made) := List.memMapElim (.equation) equation instructions member
     let covers: instruction.equation.terms.keys ⊆ names := name inKeys =>
@@ -279,7 +286,7 @@ theorem locationsSolution ∀ (instructions: List Instruction)
         rewrite <- made, holdsEach equation inEquations
       | Inr (Inl same) => rewrite <- same then (List.allReads equations (.holds a)).backward holdsEach
       | Inr (Inr none) => none.impossible
-  (admits, holdsAll)
+  (each, outside, holdsAll)
 
 def failureOf (result: Result Place Text): Text := match result with
   | Ok _ => ""
@@ -443,10 +450,10 @@ theorem locateConsistent ∀ (instructions: List Instruction) (location: Locatio
                 ConstraintProblem.deducedVariables problem known d location place g
               let inSystem: system ∈ problem.constraints :=
                 List.memAppendRight system (equations.map Constraint.linear) [system] (Inl byComputing)
-              let (s, changed, next, narrowed, _, applied, sameVariables, _) :=
+              let (s, changed, next, narrowed, _, applied, sameHas, _) :=
                 ConstraintProblem.deduceRan problem known d system inSystem _ (Inl byComputing) location named
-              let declared: system.scope ⊆ s.variables := name member =>
-                rewrite sameVariables then (Set.containsFromListIff problem.variables name).backward member
+              let declared: ∀ (name ∈ system.scope) => s.Has name := name member =>
+                (sameHas name).backward ((ConstraintProblem.storeHas problem name).backward member)
               let (a, balanced) :=
                 Constraint.linearSystemRan equations _
                   (Inl byComputing)
@@ -555,16 +562,15 @@ theorem locateAmbiguous ∀ (instructions: List Instruction) (location: Location
                       if named: location ∈ names then
                         let inVariables: location ∈ problem.variables :=
                           (Set.containsFromListIff problem.variables location).forward named
-                        let (s, changed, next, narrowed, final, applied, sameVariables, wfS, countedS, keeps, wfFinal,
-                          same) :=
+                        let (s, changed, next, narrowed, final, applied, sameHas, wfS, _, keeps, _, same) :=
                           ConstraintProblem.deduceRan problem known d system inSystem _
                             (Inl byComputing)
                             location
                             inVariables
-                        let declared: system.scope ⊆ s.variables := name member =>
-                          rewrite sameVariables then (Set.containsFromListIff problem.variables name).backward member
+                        let declared: ∀ (name ∈ system.scope) => s.Has name := name member =>
+                          (sameHas name).backward ((ConstraintProblem.storeHas problem name).backward member)
                         let unsettled: ¬next.Settled location := settledNext =>
-                          let (value, has) := Store.settledValue final location wfFinal (keeps location settledNext)
+                          let (value, has) := Store.settledValue final location (keeps location settledNext)
                           let got: known.get location = Some value :=
                             rewrite <- same then settledGetOf final problem.variables location value inVariables has
                           Option.noneNotSome _ (Eq.trans g.flipped got)
@@ -580,7 +586,6 @@ theorem locateAmbiguous ∀ (instructions: List Instruction) (location: Location
                             narrowed
                             applied
                             wfS
-                            countedS
                             declared
                             location
                             inVariables
@@ -602,11 +607,10 @@ theorem locateAmbiguous ∀ (instructions: List Instruction) (location: Location
                           match v: problem.variables with
                             | [y, ..rest] =>
                               let inY: y ∈ problem.variables := rewrite v then Inl byComputing
-                              let (s, changed, next, narrowed, _, applied, sameVariables, _) :=
+                              let (s, changed, next, narrowed, _, applied, sameHas, _) :=
                                 ConstraintProblem.deduceRan problem known d system inSystem _ (Inl byComputing) y inY
-                              let declared: system.scope ⊆ s.variables := name member =>
-                                rewrite sameVariables then
-                                  (Set.containsFromListIff problem.variables name).backward member
+                              let declared: ∀ (name ∈ system.scope) => s.Has name := name member =>
+                                (sameHas name).backward ((ConstraintProblem.storeHas problem name).backward member)
                               Constraint.linearSystemRan equations _
                                 (Inl byComputing)
                                 s

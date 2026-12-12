@@ -1,23 +1,6 @@
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (
-  Add,
-  Bool,
-  CommutativeRing,
-  DecEq,
-  Eq,
-  Field,
-  List,
-  Map,
-  Mul,
-  Neg,
-  Option,
-  Result,
-  Set,
-  Sub,
-  VectorSpace,
-  Void
-)
+import Std (Add, Bool, CommutativeRing, DecEq, Eq, Field, List, Map, Mul, Neg, Option, Sub, VectorSpace, Void)
 
 theorem totalMinus ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
     [auto target: VectorSpace t k] (e other: LinearEquation v k d) (a: Map v t) (factor: k):
@@ -568,30 +551,3 @@ theorem Linear.givenSolveConsistent ∀ [auto ordV: Ord v] [auto ordD: Ord d] [a
       ∧ ∀ (e ∈ equations) => Balanced a e :=
   let (w, balanced) := Linear.solveConsistent (equations.map (.given known)) values solved
   (known.union w, givenLift equations known w balanced)
-
---| The system's propagator succeeds only where the equations, with the store's settled values put
---| in, have a solution: otherwise it empties the first variable of its scope.
-theorem Constraint.linearSystemRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
-    [auto space: VectorSpace d k] (equations: List (LinearEquation v k d)) (p: Propagator v d)
-    (inPropagators: p ∈ (Constraint.linearSystem equations).propagators)
-    (s: Store v d) (changed: Set v) (next: Store v d) (narrowed: List v)
-    (applied: s.applyAll (p.narrow s changed) = Ok (next, narrowed))
-    (declared: (Constraint.linearSystem equations).scope ⊆ s.variables) (x: v)
-    (inScope: x ∈ (Constraint.linearSystem equations).scope):
-    ∃ (a: Map v d) => ∀ (e ∈ equations) => Balanced a e :=
-  match inPropagators with
-    | Inl same =>
-      rewrite <- same at applied then
-        match sv: Aoc.Common.Linear.solve
-          (equations.map (.given (s.settled (Constraint.linearSystem equations).scope))) with
-          | Some values =>
-            let (a, Both _ balanced) :=
-              Linear.givenSolveConsistent equations (s.settled (Constraint.linearSystem equations).scope) values sv
-            (a, balanced)
-          | None =>
-            match sc: (Constraint.linearSystem equations).scope with
-              | [y, ..rest] =>
-                let yIn: y ∈ s.variables := declared y (Inl byComputing)
-                let failed: s.applyAll [Keep y Set.empty] = Err y := rewrite yIn
-                Void.impossible (Result.errNotOk (Eq.trans failed.flipped applied))
-    | Inr nothing => Void.impossible nothing

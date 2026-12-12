@@ -1,9 +1,21 @@
---| The tests of `Aoc/Common/Tests/Constraints.sw`, ported to the array solver, and its own:
---| branching orders, the reference search, indexes, and variables declared twice or with no values.
+--| The solver's tests: propagation, search and uniqueness on small problems, branching orders, the reference search, indexes, and variables declared twice or with no values.
 
 namespace Aoc.Common.Tests.Solver
-import Aoc.Common (Completeness, Inference, Position, Pruning, Uniqueness, Values, Wake, boxIndex)
-import Aoc.Common.Solver (Branching, Constraint, ConstraintProblem, Narrow, Propagator)
+import Aoc.Common (
+  Branching,
+  Completeness,
+  Constraint,
+  ConstraintProblem,
+  Inference,
+  Narrow,
+  Position,
+  Propagator,
+  Pruning,
+  Uniqueness,
+  Values,
+  Wake,
+  boxIndex
+)
 import Std (Int, List, Map, Nat, Option, Set, Text)
 
 def gap (a b: Nat): Nat := if a > b then a - b else b - a

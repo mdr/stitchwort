@@ -90,7 +90,8 @@ def Board.asConstraintProblem (board: Board): ConstraintProblem Position Shape :
   {
     variables = unobstructedPositions,
     values = position => Among (candidateShapes.get position |> .getOrElse Set.empty),
-    constraints = unobstructedPositions.flatMap board.links
+    constraints = unobstructedPositions.flatMap board.links,
+    index = board.grid.index
   }
 
 def stepsAround (shapes: Map Position Shape) (start at: Position) (leaving: Direction) (fuel: Nat): Option Nat :=
