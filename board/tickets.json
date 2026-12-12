@@ -1,5 +1,5 @@
 {
-  "next": 6761,
+  "next": 6762,
   "tickets": [
     {
       "id": 47,
@@ -56214,6 +56214,21 @@
       ],
       "epic": "proof-automation",
       "body": "Started 12 Dec 22:23, Opus, est. 25 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6761,
+      "title": "[Sonnet] cases stage 7, messages (docs/proposals/cases-closing.md §4.7; D4068): the notes §4.7 lists, incl. naming the ↔ direction that failed (SW-6760 left %hypN); reject examples for each note",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6761",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "proof-automation",
+      "body": "Started 12 Dec 22:35, Sonnet, est. 20 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
