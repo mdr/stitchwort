@@ -54873,32 +54873,36 @@
     {
       "id": 6676,
       "title": "[Sonnet] Std: move List.distinctGetInjective from Numbering/Numbering.sw to List/Distinct.sw; move Numbering.shift/entries/lookupEntries* from Graph/Search.sw beside Numbering.Table (SW-6671 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6676",
       "labels": [
         "kind:improvement"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 17:04, DeepSeek (one run with SW-6677), est. 20 min.",
+      "body": "Started 12 Dec 17:04, DeepSeek (one run with SW-6677), est. 20 min.\n\nMerged with SW-6677; hashes of moved definitions unchanged.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "8d7badeb7"
+      ]
     },
     {
       "id": 6677,
       "title": "[Sonnet] Std: a Nat lemma that n < 0 is impossible (Nat.notLtZero), used instead of Void.impossible (arithmetic) (SW-6671 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6676",
       "labels": [
         "kind:improvement"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 17:04, DeepSeek (one run with SW-6676), est. 20 min.",
+      "body": "Started 12 Dec 17:04, DeepSeek (one run with SW-6676), est. 20 min.\n\nMerged 12 Dec, verified (std tests for the five files, Day19/Day21 proofs checked, prelude+examples hashes). Nat.notLtZero in Nat/Arith.sw proved by Bool.falseNotTrue (arithmetic would cycle Int<->Nat); 7 uses replaced. Model result: DeepSeek, worked, ~25 min with SW-6676 (est. 20).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "421ba139d"
+      ]
     },
     {
       "id": 6678,
