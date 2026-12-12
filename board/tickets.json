@@ -54391,12 +54391,12 @@
     {
       "id": 6647,
       "title": "[Opus] Check: decreasing.rs caches %respects lemmas by helper only (st.respects); a helper reached with the recursive call passed at two different positions may reuse the wrong lemma. Unobserved hunch from SW-6641; write a probe, fix if real",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6647",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane started 12:41 12 Dec on Opus. Expected: 25 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
