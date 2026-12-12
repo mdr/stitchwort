@@ -1022,7 +1022,7 @@ mod tests {
         let tests = test("test \"one\" := True\ntest \"two\" := False\n", "", true);
         assert!(
             tests.starts_with(
-                r#"{"ok":true,"tests":[{"name":"one","passed":true,"outcome":"passed","cached":false,"notRun":false},{"name":"two","passed":false,"outcome":"failed","cached":false,"notRun":false}],"added":""#
+                r#"{"ok":true,"tests":[{"name":"one","line":1,"passed":true,"outcome":"passed","cached":false,"notRun":false},{"name":"two","line":2,"passed":false,"outcome":"failed","cached":false,"notRun":false}],"added":""#
             ),
             "{tests}"
         );
@@ -1064,7 +1064,7 @@ mod tests {
         let tests = test(collatz, "", true);
         assert!(
             tests.starts_with(
-                r#"{"ok":true,"tests":[{"name":"27","passed":true,"outcome":"passed","cached":false,"notRun":false}]"#
+                r#"{"ok":true,"tests":[{"name":"27","line":6,"passed":true,"outcome":"passed","cached":false,"notRun":false}]"#
             ),
             "{tests}"
         );
@@ -1102,11 +1102,11 @@ mod tests {
         let answer = test(source, "", true);
         assert!(answer.starts_with(r#"{"ok":false,"errors":"#), "{answer}");
         assert!(
-            answer.contains(r#""name":"fine","passed":true,"outcome":"passed""#),
+            answer.contains(r#""name":"fine","line":3,"passed":true,"outcome":"passed""#),
             "{answer}"
         );
         assert!(
-            answer.contains(r#""name":"uses it","passed":false,"outcome":"failed","cached":false,"notRun":false,"why":"it uses `broken`, which has an error"#),
+            answer.contains(r#""name":"uses it","line":4,"passed":false,"outcome":"failed","cached":false,"notRun":false,"why":"it uses `broken`, which has an error"#),
             "{answer}"
         );
     }

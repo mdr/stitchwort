@@ -753,11 +753,12 @@ theorem reverseExample: reverse [1, 2, 3] = [3, 2, 1] := byComputing
 </script>
 
 <script type="text/plain" id="ex-division" data-title="Safe division">-- `/` needs a proof that the divisor isn't zero. For a literal, the compiler
--- decides it; for a runtime value, establish it with `if h: … then … else`.
+-- decides it; for a runtime value, check it with `if … then … else`, which
+-- puts the condition in scope for the division.
 
 def half (n: Nat): Nat := n / 2
 
-def safeDiv (n: Nat) (d: Nat): Nat := if h: d != 0 then n / d else 0
+def safeDiv (n: Nat) (d: Nat): Nat := if d != 0 then n / d else 0
 
 -- A function can ask for the proof itself; callers' `auto` finds it.
 def average (total: Nat) (count: Nat): [auto ok: count != 0] -> Nat := total / count
@@ -870,15 +871,10 @@ def main(): {IO} () :=
 
 -- Testing `main` with scripted input
 
-def eqTexts: List Text -> List Text -> Bool
-  | Nil,       Nil       => True
-  | Cons x xs, Cons y ys => if x == y then eqTexts xs ys else False
-  | _,         _         => False
-
 def printed (input: List Text): List Text := Pair.fst (IO.simulate input main)
 
 test "a session" :=
-  eqTexts (printed ["Ada", "1", "2", "x", " 39 ", ""])
+  printed ["Ada", "1", "2", "x", " 39 ", ""] ==
     [ "What's your name?"
     , "Hello, Ada! Type numbers to add, one per line, and an empty line to stop."
     , "  total: 1"
@@ -889,7 +885,7 @@ test "a session" :=
     ]
 
 test "end of input stops it too" :=
-  eqTexts (printed ["Ada", "5"])
+  printed ["Ada", "5"] ==
     [ "What's your name?"
     , "Hello, Ada! Type numbers to add, one per line, and an empty line to stop."
     , "  total: 5"
@@ -897,7 +893,7 @@ test "end of input stops it too" :=
     ]
 
 test "no input at all" :=
-  eqTexts (printed [])
+  printed [] ==
     [ "What's your name?"
     , "Hello, stranger! Type numbers to add, one per line, and an empty line to stop."
     , "The sum is 0. Goodbye, stranger."
