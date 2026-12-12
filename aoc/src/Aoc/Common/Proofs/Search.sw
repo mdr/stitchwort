@@ -10,7 +10,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Bool, Eq, Graph, List, Map, Nat, Option, Result, Set, Void)
+import Std (Array, Bool, Eq, Graph, Iff, List, Map, Nat, Option, Result, Set, Void)
 
 -- Narrowing
 
@@ -36,7 +36,7 @@ theorem Store.stepNarrows ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Stor
       let next := (store.step p).fst
       let old := store.cells.getOr number Absent
       let present := Pruning.keepsPresent p old kept k
-      let inside := getOrInside store.cells number present
+      let inside := Array.ltSizeOfGetOr store.cells number Absent present
       x value allowed =>
         match numberCases store.index x number with
           | Inl atNumber =>
@@ -511,7 +511,7 @@ theorem keepOnly ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store child: Store v
     | Inr (Inl (emptied, _)) => Void.impossible (notEmptied emptied)
     | Inr (Inr (_, number, kept, n, k, e, wrote)) =>
       let present := Pruning.keepsPresent (Keep chosen (Set.singleton value)) _ kept k
-      let inside := getOrInside store.cells number present
+      let inside := Array.ltSizeOfGetOr store.cells number Absent present
       let stepped := Store.applyStep store child (Keep chosen (Set.singleton value)) applied
       let cellIs :=
         wroteCellAt store (store.step (Keep chosen (Set.singleton value))).fst number kept chosen wrote inside n
@@ -523,15 +523,6 @@ theorem keepOnly ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store child: Store v
         | Inr none => Void.impossible (Bool.falseNotTrue none)
 
 -- Soundness
-
---| A fold keeps what each step keeps.
-theorem foldKeeps ∀ (holds: b → Prop) (step: b → a → b) (xs: List a) (start: b)
-    (initially: holds start) (each: ∀ (acc: b) (x: a) => x ∈ xs → holds acc → holds (step acc x)):
-    holds (xs.foldLeft start step) :=
-  match xs with
-    | [] => initially
-    | [x, ..rest] => foldKeeps holds step rest (step start x) (each start x (Inl byComputing) initially) (acc y later =>
-      each acc y (Inr later))
 
 --| Search returns only leaves of stores narrowed from the one it starts from, so whatever holds of
 --| every such leaf holds of everything it returns, whatever the order. By induction on the pending
@@ -573,11 +564,11 @@ theorem searchAll ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constraint
             | Some (chosen, later, candidates) =>
               let (present, _, _) := pickSome narrowed pending order chosen later candidates picked
               let allHold := (acc: (List (Assignment v d), Set v)) => ∀ (b: Assignment v d) => b ∈ acc.fst → holds b
-              foldKeeps allHold
+              List.foldLeftKeepsMem
+                [q := allHold]
                 (searchStep problem network limit later pending narrowed chosen)
                 candidates.toList
                 ([], Set.empty)
-                (b inNil => Void.impossible inNil)
                 ((sofar, unbounded) value _ before =>
                   match applied: narrowed.apply (Keep chosen (Set.singleton value)) with
                     | None => before
@@ -601,6 +592,7 @@ theorem searchAll ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constraint
                               b
                               deeper
                               [decreasing := Set.removeSmaller pending chosen present]))
+                (b inNil => Void.impossible inNil)
                 a
                 (rewrite searchBranches problem network limit order pending agenda store narrowed chosen later
                         candidates zero ran picked present at found then
@@ -921,11 +913,6 @@ def SettledOff [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem
     Prop :=
   ∀ (x: v) => x ∈ problem.variables → x ∉ pending → store.Settled x
 
-theorem limitZero ∀ (limit: Option Nat) (zero: (limit == Some 0) = True): limit = Some 0 := match limit with
-  | Some count =>
-    match count with
-      | Zero => byComputing
-
 --| A pending variable search found no branch for, nor left without finite candidates, is settled.
 theorem pendingSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (pending: Set v) (order: Branching v)
     (a: Assignment v d) (x: v) (within: store.Admits a) (has: store.Has x)
@@ -945,18 +932,6 @@ theorem pendingSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v
           (Eq.trans
             (Set.notEmptyOfMem (pending.filter (variable => store.count variable == None)) x unbounded).flipped
             none))
-
---| A fold that reaches a property at one element, and keeps it at every step, ends with it.
-theorem foldReaches ∀ (holds: b → Prop) (step: b → a → b) (xs: List a) (start: b) (x: a)
-    (member: x ∈ xs)
-    (reach: ∀ (acc: b) => holds (step acc x)) (keep: ∀ (acc: b) (y: a) => holds acc → holds (step acc y)):
-    holds (xs.foldLeft start step) :=
-  match xs with
-    | [y, ..rest] =>
-      match member with
-        | Inl same =>
-          rewrite same then foldKeeps holds step rest (step start x) (reach start) (acc z _ h => keep acc z h)
-        | Inr later => foldReaches holds step rest (step start y) x later reach keep
 
 --| Each branch keeps what search has shown so far.
 theorem reachesStep ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
@@ -1024,14 +999,14 @@ theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Const
     | True =>
       rewrite Aoc.Common.ConstraintProblem.searchCopy.eq.ifTrue problem network limit order pending agenda store
               zero then
-        Inr (Inr (0, limitZero limit zero, arithmetic))
+        Inr (Inr (0, Option.eqSomeOfBeq limit 0 zero, arithmetic))
     | False =>
       let (next, ranKeeping, admits, wfNext, hasNext) :=
         Network.propagateFrom network a (problem.networkKeeps index a lawful solution) agenda store wf within
       let ran := Network.propagateOk network agenda store next next.mark ranKeeping
       let keeps := (Network.propagateSettled network agenda store next ran wf).left
       let offNext: SettledOff problem pending next := x listed out => keeps x (off x listed out)
-      let hasNow := (x: v) => iffTrans (hasNext x) (has x)
+      let hasNow := (x: v) => Iff.trans (hasNext x) (has x)
       match picked: next.pick pending order with
         | None =>
           rewrite Aoc.Common.ConstraintProblem.searchCopy.eq.ifFalse.ok.none problem network limit order pending agenda
@@ -1067,7 +1042,7 @@ theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Const
           let childHas: ∀ (x: v) => child.Has x ↔ x ∈ problem.variables := x =>
             let one := Store.stepHas next (Keep chosen (Set.singleton value)) x
             let oneChild: child.Has x ↔ next.Has x := rewrite stepped at one then one
-            iffTrans oneChild (hasNow x)
+            Iff.trans oneChild (hasNow x)
           let notEmptied := Store.applyNotEmptied next child (Keep chosen (Set.singleton value)) applied
           let settledChosen: child.Settled chosen :=
             let now := Store.stepKeepSettles next chosen value member notEmptied
@@ -1082,13 +1057,14 @@ theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Const
               keepsChild x (offNext x listedX wasOut)
           rewrite searchBranches problem network limit order pending agenda store next chosen later candidates zero ran
                   picked present then
-            foldReaches
-              (Reaches a limit)
+            List.foldLeftHits
+              [q := Reaches a limit]
               (searchStep problem network limit later pending next chosen)
               candidates.toList
               ([], Set.empty)
               value
               inValues
+              (acc other reached => reachesStep problem network limit later pending next chosen a acc other reached)
               (acc =>
                 reachesBranch problem network limit later pending next child chosen a acc value applied (inner =>
                   searchComplete problem index a lawful solution inner later
@@ -1106,7 +1082,6 @@ theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Const
                       else declared x (rewrite Set.containsRemoveOther pending chosen x same at inRest then inRest))
                     childOff
                     [decreasing := Set.removeSmaller pending chosen present]))
-              (acc other reached => reachesStep problem network limit later pending next chosen a acc other reached)
 
 --| Search from the problem's start reaches every solution of a lawful problem, whatever the order.
 theorem searchStartReaches ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (a: Assignment v d)

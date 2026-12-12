@@ -5,7 +5,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Array, Bool, DecEq, Eq, Graph, List, Map, Nat, Option, Set, Void)
+import Std (Array, Bool, DecEq, Eq, Graph, Iff, List, Map, Nat, Option, Set, Void)
 
 -- Numbering
 
@@ -269,7 +269,7 @@ theorem ConstraintProblem.solutionIff ∀ [auto ordV: Ord v] [auto ordD: Ord d]
         → ∃ (value: d) => a.get x = Some value ∧ ∀ (all: Set d) => problem.values x = Among all → value ∈ all)
         ∧ (∀ (x: v) => x ∉ problem.variables → a.get x = None)
         ∧ ∀ (c: Constraint v d) => c ∈ problem.constraints → c.holds a :=
-  iffRefl (problem.Solution a)
+  Iff.refl (problem.Solution a)
 
 --| A solution is an assignment the starting store admits that satisfies every constraint: the
 --| definition `Aoc.Common`'s solver gives `Solution`.

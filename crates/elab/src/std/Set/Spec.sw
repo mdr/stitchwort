@@ -137,6 +137,15 @@ theorem Set.popMinSome ∀ [auto ord: Ord k] (s: Set k) (key: k) (rest: Set k)
       let pairs: (smallest, Set.remove s smallest) = (key, rest) := Option.someInjective (Eq.trans spec.flipped found)
       rewrite <- Eq.cong Pair.fst pairs, <- Eq.cong Pair.snd pairs then Both byComputing byComputing
 
+--| What `popMin` leaves still has every other key it had.
+theorem Set.memPopMinRest ∀ [auto ord: Ord k] (s rest: Set k) (least key: k)
+    (popped: s.popMin = Some (least, rest))
+    (member: key ∈ s)
+    (other: key ≠ least):
+    key ∈ rest :=
+  let (_, same) := Set.popMinSome s least rest popped
+  rewrite same, Set.containsRemoveOther s least key other then member
+
 --| `popMin` finds nothing only in an empty set.
 theorem Set.popMinNone ∀ [auto ord: Ord k] (s: Set k) (found: Set.popMin s = None): Set.min s = None :=
   let spec := Set.popMinSpec s

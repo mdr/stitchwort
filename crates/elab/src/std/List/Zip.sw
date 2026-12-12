@@ -725,6 +725,10 @@ theorem List.allConsElim ∀ (x: a) (xs: List a) (p: a → Bool)
 --| A list that `isEmpty` is `[]`.
 theorem List.eqNilOfIsEmpty ∀ (xs: List a) (empty: xs.isEmpty = True): xs = [] := match xs with | [] => byComputing
 
+--| A list with an element isn't empty.
+theorem List.notEmptyOfMem ∀ (xs: List a) (x: a) (member: x ∈ xs): xs.isEmpty = False := match xs with
+  | [y, ..rest] => byComputing
+
 --| A list with an element after the front is not empty.
 theorem List.isEmptyAppendCons ∀ (xs: List a) (y: a) (ys: List a): (xs ++ [y, ..ys]).isEmpty = False := match xs with
   | [] | [_, .._] => byComputing

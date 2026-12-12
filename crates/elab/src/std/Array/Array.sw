@@ -298,6 +298,18 @@ theorem Array.getOrSetOther ∀ (array: Array a) (i: Nat) (v: a) (j: Nat) (d: a)
     _ = (array.get j).getOrElse d := Eq.cong (o => Option.getOrElse o d) (Array.getSetOther array i v j h)
     _ = array.getOr j d := (Array.getOrGet array j d).flipped
 
+--| Writing back what `getOr` found at an index undoes a `set` there, in range
+--| or past the end.
+theorem Array.setBack ∀ (cells: Array a) (i: Nat) (v d: a): (cells.set i v).set i (cells.getOr i d) = cells :=
+  match cells with | { toList = xs } => Eq.cong (ys => ({ toList = ys }: Array a)) (List.setBack xs i v d)
+
+--| If `getOr` finds something other than the fallback, the index is in range.
+theorem Array.ltSizeOfGetOr ∀ (cells: Array a) (i: Nat) (d: a) (present: cells.getOr i d ≠ d): i < cells.size :=
+  if inside: i < cells.size then inside
+  else
+    let past := Array.getPast cells i (Nat.leOfNotLt i cells.size inside)
+    Void.impossible (present (rewrite Array.getOrGet cells i d, past))
+
 --| Past the end, `set` leaves the array unchanged.
 theorem Array.setPast ∀ (array: Array a) (i: Nat) (v: a) (h: array.size ≤ i): array.set i v = array :=
   Array.ext (array.set i v) array (j =>

@@ -6,7 +6,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Array, Bool, DecEq, Eq, Graph, List, Nat, Option, Result, Set, Void)
+import Std (Array, Bool, DecEq, Eq, Graph, Iff, List, Nat, Option, Result, Set, Void)
 
 -- Definitions
 
@@ -112,15 +112,6 @@ theorem Store.hasOfCell ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store 
 theorem Store.cellOfHas ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (x: v) (has: store.Has x):
     store.cell x ≠ Absent :=
   absent => Bool.falseNotTrue (rewrite absent at has then has)
-
---| A cell other than `Absent` that `getOr` finds is in range.
-theorem getOrInside ∀ [auto ordD: Ord d] (cells: Array (Cell d)) (number: Nat)
-    (present: cells.getOr number Absent ≠ Absent):
-    number < cells.size :=
-  if inside: number < cells.size then inside
-  else
-    let past := Array.getPast cells number (Nat.leOfNotLt number cells.size inside)
-    Void.impossible (present (rewrite Array.getOrGet cells number Absent, past))
 
 --| Two variables with one number are one variable: the index's `roundTrip`.
 theorem indexSameNumber ∀ [auto ordV: Ord v] (index: Graph.Index v) (x y: v) (number: Nat)
@@ -287,8 +278,6 @@ theorem unchangedNotNarrowed ∀ (same: Unchanged = Narrowed): Void := cases
 
 theorem emptiedNotNarrowed ∀ (same: Emptied = Narrowed): Void := cases
 
-theorem iffRefl ∀ (p: Prop): p ↔ p := { forward = h => h, backward = h => h }
-
 -- After a write
 
 theorem wroteCellAt ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (number: Nat) (kept: Set d) (x: v)
@@ -321,16 +310,6 @@ theorem wroteCellOther ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: St
           rewrite sameCells then Array.getOrSetOther store.cells number (Within kept) m Absent apart
         _ = store.cell x := (Store.cellOf store x m nx).flipped
 
---| `sumBy` after `set` in range: the old element's term out, the new one's in.
-theorem sumBySet ∀ (xs: List a) (i: Nat) (value fallback: a) (f: a → Nat)
-    (inside: i < xs.length):
-    (xs.set i value).sumBy f + f (xs.getOr i fallback) = xs.sumBy f + f value :=
-  match xs, i with
-    | [x, ..rest], Zero => rewrite List.sumByCons rest value f, List.sumByCons rest x f then arithmetic
-    | [x, ..rest], Succ j =>
-      let later := sumBySet rest j value fallback f (arithmetic)
-      rewrite List.sumByCons (rest.set j value) x f, List.sumByCons rest x f then arithmetic
-
 --| The counters after a write, from what they were: the old cell's terms out, the new one's in.
 theorem wroteSums ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (number: Nat) (kept: Set d)
     (wrote: Store.Wrote store next number kept)
@@ -343,8 +322,8 @@ theorem wroteSums ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v
   let listed: number < store.cells.toList.length := inside
   rewrite sameCells then
     (
-      sumBySet store.cells.toList number (Within kept) Absent Cell.unboundedOf listed,
-      sumBySet store.cells.toList number (Within kept) Absent Cell.sizeOf listed
+      List.sumBySet store.cells.toList number (Within kept) Absent Cell.unboundedOf listed,
+      List.sumBySet store.cells.toList number (Within kept) Absent Cell.sizeOf listed
     )
 
 -- One step
@@ -361,11 +340,11 @@ theorem Store.stepIndex ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store 
 theorem Store.stepHas ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (p: Pruning v d) (x: v):
     (store.step p).fst.Has x ↔ store.Has x :=
   match Store.stepShape store p with
-    | Inl (_, same, _) => rewrite same then iffRefl (store.Has x)
-    | Inr (Inl (_, same, _)) => rewrite same then iffRefl (store.Has x)
+    | Inl (_, same, _) => rewrite same then Iff.refl (store.Has x)
+    | Inr (Inl (_, same, _)) => rewrite same then Iff.refl (store.Has x)
     | Inr (Inr (_, number, kept, n, k, e, wrote)) =>
       let present := Pruning.keepsPresent p (store.cells.getOr number Absent) kept k
-      let inside := getOrInside store.cells number present
+      let inside := Array.ltSizeOfGetOr store.cells number Absent present
       match numberCases store.index x number with
         | Inl atNumber =>
           let after := wroteCellAt store (store.step p).fst number kept x wrote inside atNumber
@@ -374,7 +353,7 @@ theorem Store.stepHas ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v 
             backward = _ => Store.hasOfCell (store.step p).fst x _ after withinNotAbsent
           }
         | Inr other =>
-          rewrite wroteCellOther store (store.step p).fst number kept x wrote other then iffRefl (store.Has x)
+          rewrite wroteCellOther store (store.step p).fst number kept x wrote other then Iff.refl (store.Has x)
 
 --| A pruning that permits `a` doesn't empty its variable, and keeps `a` within the store.
 theorem Store.stepAdmits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (p: Pruning v d) (a: Assignment v d)
@@ -396,7 +375,7 @@ theorem Store.stepAdmits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store
       let next := (store.step p).fst
       let old := store.cells.getOr number Absent
       let present := Pruning.keepsPresent p old kept k
-      let inside := getOrInside store.cells number present
+      let inside := Array.ltSizeOfGetOr store.cells number Absent present
       (
         rewrite narrowed then narrowedNotEmptied,
         (
@@ -447,7 +426,7 @@ theorem Store.stepWellFormed ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: S
       let next := (store.step p).fst
       let (sameIndex, sameCells, _, _, counters) := wrote
       let present := Pruning.keepsPresent p (store.cells.getOr number Absent) kept k
-      let inside := getOrInside store.cells number present
+      let inside := Array.ltSizeOfGetOr store.cells number Absent present
       let (unboundedSum, sizeSum) := wroteSums store next number kept wrote inside
       let (unboundedRight, sizeRight) := wf.counted
       {
@@ -484,7 +463,7 @@ theorem Store.stepOrder ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store 
       let next := (store.step p).fst
       let (_, _, _, _, counters) := wrote
       let present := Pruning.keepsPresent p (store.cells.getOr number Absent) kept k
-      let inside := getOrInside store.cells number present
+      let inside := Array.ltSizeOfGetOr store.cells number Absent present
       let (unboundedSum, sizeSum) := wroteSums store next number kept wrote inside
       let (unboundedRight, sizeRight) := wf.counted
       Inr (
@@ -512,7 +491,7 @@ theorem Store.stepKeepsSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store:
       let next := (store.step p).fst
       let (_, _, _, _, counters) := wrote
       let present := Pruning.keepsPresent p (store.cells.getOr number Absent) kept k
-      let inside := getOrInside store.cells number present
+      let inside := Array.ltSizeOfGetOr store.cells number Absent present
       x settled =>
         match numberCases store.index x number with
           | Inl atNumber =>
@@ -610,7 +589,7 @@ theorem Store.applyAllKeepingHas ∀ [auto ordV: Ord v] [auto ordD: Ord d] (stor
     (prunings: List (Pruning v d)) (narrowed: List v) (x: v):
     (store.applyAllKeeping prunings (narrowed := narrowed)).fst.Has x ↔ store.Has x :=
   match prunings with
-    | [] => iffRefl (store.Has x)
+    | [] => Iff.refl (store.Has x)
     | [p, ..rest] =>
       let step := Store.stepHas store p x
       match s: store.step p with
@@ -809,7 +788,7 @@ theorem Store.stepKeepSettles ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: 
     | Inr (Inl (emptied, _)) => Void.impossible (kept emptied)
     | Inr (Inr (_, number, keptSet, n, k, e, wrote)) =>
       let present := Pruning.keepsPresent p (store.cells.getOr number Absent) keptSet k
-      let inside := getOrInside store.cells number present
+      let inside := Array.ltSizeOfGetOr store.cells number Absent present
       let cellIs := wroteCellAt store (store.step p).fst number keptSet x wrote inside n
       let (w, held) := Set.memOfNotEmpty keptSet e
       let some := Set.sizePositive keptSet w held

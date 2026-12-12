@@ -122,6 +122,12 @@ theorem Option.someBeqSome ∀ [auto eq: DecEq a] (x y: a): (Some x == Some y) =
 
 theorem Option.someBeqSomeExample ∀ (x: Char): (Some x == Some 'A') = (x == 'A') := Option.someBeqSome x 'A'
 
+--| An option that `==` a `Some` is that `Some`.
+theorem Option.eqSomeOfBeq ∀ [auto eq: DecEq a] (o: Option a) (x: a) (same: (o == Some x) = True): o = Some x :=
+  match o with
+    | Some y => Eq.cong Some (Eq.trans (Option.someBeqSome y x).flipped same).read
+    | None => Void.impossible (Bool.falseNotTrue same)
+
 --| `orElse` is `Some v` when the first option is, or when the first is `None`
 --| and the second is.
 theorem Option.orElseEqSome ∀ (y: Option a) (v: a) (x: Option a)

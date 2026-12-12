@@ -7,7 +7,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Bool, DecEq, Eq, Graph, List, Map, Nat, Option, Result, Set, Void)
+import Std (Bool, DecEq, Eq, Graph, Iff, List, Map, Nat, Option, Result, Set, Void)
 
 -- The network's entries
 
@@ -59,9 +59,6 @@ theorem ConstraintProblem.networkEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d]
   let isScope: entry.scope = constraint.scope := (Eq.cong (.scope) made).flipped
   let member := List.memOfGet _ place _ ((List.memWithIndex _ place constraint).forward inConstraints)
   (constraint, member, rewrite isPropagator then inPropagators, isScope)
-
-theorem nonEmptyOfMem ∀ (xs: List a) (x: a) (member: x ∈ xs): xs.isEmpty = False := match xs with
-  | [y, ..rest] => byComputing
 
 --| `everything` queues every entry whose scope isn't empty (P6).
 theorem Network.everythingQueues ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
@@ -135,7 +132,7 @@ theorem ConstraintProblem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Or
     made,
     found,
     byComputing,
-    Network.everythingQueues (problem.network index) key made found (nonEmptyOfMem c.scope x inScope)
+    Network.everythingQueues (problem.network index) key made found (List.notEmptyOfMem c.scope x inScope)
   )
 
 --| Every propagator the network runs keeps `a` within the store.
@@ -161,9 +158,6 @@ theorem ConstraintProblem.networkKeeps ∀ [auto ordV: Ord v] [auto ordD: Ord d]
     lawful c entry.propagator inConstraints inPropagators store changed a wf within holds
 
 -- Propagation's run, through `propagateKeeping`
-
-theorem iffTrans ∀ [p q r: Prop] (h: p ↔ q) (k: q ↔ r): p ↔ r :=
-  { forward = x => k.forward (h.forward x), backward = z => h.backward (k.backward z) }
 
 theorem Network.propagateOk ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
     (agenda: Aoc.Common.Propagation.Agenda v) (store next: Store v d) (mark: Store.Mark)
@@ -222,7 +216,7 @@ theorem Network.propagateFrom ∀ [auto ordV: Ord v] [auto ordD: Ord d]
       Aoc.Common.Propagation.Network.propagateKeeping.eq.none network agenda store store.mark popped,
       within,
       wf,
-      x => iffRefl (store.Has x)
+      x => Iff.refl (store.Has x)
     )
     | Some (key, queue) =>
       let rest: Aoc.Common.Propagation.Agenda v := { queue, changed = agenda.changed.remove key }
@@ -258,7 +252,7 @@ theorem Network.propagateFrom ∀ [auto ordV: Ord v] [auto ordD: Ord d]
                 Eq.trans step ran,
                 admits,
                 wfFinal,
-                x => iffTrans (has x) (Store.applyAllHas store next _ narrowed x ok)
+                x => Iff.trans (has x) (Store.applyAllHas store next _ narrowed x ok)
               )
             | Inr (Inr (equal, smaller)) =>
               let woken := narrowed.foldLeft rest (network.wake next)
@@ -271,7 +265,7 @@ theorem Network.propagateFrom ∀ [auto ordV: Ord v] [auto ordD: Ord d]
                 Eq.trans step ran,
                 admits,
                 wfFinal,
-                x => iffTrans (has x) (Store.applyAllHas store next _ narrowed x ok)
+                x => Iff.trans (has x) (Store.applyAllHas store next _ narrowed x ok)
               )
 
 --| Propagation keeps every solution, and so never fails while one is within the store. The
@@ -315,7 +309,7 @@ theorem Network.propagateTrace ∀ [auto ordV: Ord v] [auto ordD: Ord d] (networ
       let stopped := Aoc.Common.Propagation.Network.propagateKeeping.eq.none network agenda store store.mark popped
       let same: store = final :=
         Result.okInjective (Eq.trans (Network.propagateOk network agenda store store store.mark stopped).flipped ran)
-      rewrite <- same then (x settled => settled, wf, x => iffRefl (store.Has x), stopped)
+      rewrite <- same then (x settled => settled, wf, x => Iff.refl (store.Has x), stopped)
     | Some (key, queue) =>
       let rest: Aoc.Common.Propagation.Agenda v := { queue, changed = agenda.changed.remove key }
       let shorter := Set.sizePopMin agenda.queue key queue popped
@@ -366,7 +360,7 @@ theorem Network.propagateTrace ∀ [auto ordV: Ord v] [auto ordD: Ord d] (networ
                   (
                     x settled => keepsFinal x (keepsNext x settled),
                     wfFinal,
-                    x => iffTrans (has x) (Store.applyAllHas store next _ narrowed x ok),
+                    x => Iff.trans (has x) (Store.applyAllHas store next _ narrowed x ok),
                     Eq.trans step done
                   )
                 | Inr (Inr (equal, smaller)) =>
@@ -381,7 +375,7 @@ theorem Network.propagateTrace ∀ [auto ordV: Ord v] [auto ordD: Ord d] (networ
                   (
                     x settled => keepsFinal x (keepsNext x settled),
                     wfFinal,
-                    x => iffTrans (has x) (Store.applyAllHas store next _ narrowed x ok),
+                    x => Iff.trans (has x) (Store.applyAllHas store next _ narrowed x ok),
                     Eq.trans step done
                   )
 
@@ -448,16 +442,8 @@ theorem Network.wokenKeepsQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d] (netw
     (acc variable member => Network.wakeKeepsQueued network store key acc variable member)
     queued
 
-theorem popMinKeeps ∀ [auto ord: Ord k] (s rest: Set k) (least key: k)
-    (popped: s.popMin = Some (least, rest))
-    (member: key ∈ s)
-    (other: key ≠ least):
-    key ∈ rest :=
-  let (_, same) := Set.popMinSome s least rest popped
-  rewrite same, Set.containsRemoveOther s least key other then member
-
 theorem popMinKeepsExample: 2 ∈ (Set.fromList [1, 2]).remove 1 :=
-  popMinKeeps (Set.fromList [1, 2]) ((Set.fromList [1, 2]).remove 1) 1 2 byComputing byComputing (same => cases)
+  Set.memPopMinRest (Set.fromList [1, 2]) ((Set.fromList [1, 2]).remove 1) 1 2 byComputing byComputing (same => cases)
 
 --| A propagator queued when propagation starts runs, and succeeds, before propagation ends well:
 --| on a well-formed store with the starting store's variables, and the store its prunings leave
@@ -488,7 +474,7 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
     | Some (first, queue) =>
       let rest: Aoc.Common.Propagation.Agenda v := { queue, changed = agenda.changed.remove first }
       let shorter := Set.sizePopMin agenda.queue first queue popped
-      let stays: key ≠ first → key ∈ rest.queue := popMinKeeps agenda.queue queue first key popped queued
+      let stays: key ≠ first → key ∈ rest.queue := Set.memPopMinRest agenda.queue queue first key popped queued
       match isEntry: network.propagators.get first with
         | None =>
           let other: key ≠ first := same => Option.someNotNone _ (Eq.trans found.flipped (rewrite same then isEntry))
@@ -531,7 +517,7 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
                   next,
                   narrowed,
                   rewrite <- sameEntry then ok,
-                  x => iffRefl (store.Has x),
+                  x => Iff.refl (store.Has x),
                   wf,
                   wf.counted,
                   keepsFinal
@@ -559,7 +545,7 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
                       after,
                       more,
                       okLater,
-                      x => iffTrans (has x) (Store.applyAllHas store next _ narrowed x ok),
+                      x => Iff.trans (has x) (Store.applyAllHas store next _ narrowed x ok),
                       wfS,
                       countedS,
                       keeps
@@ -613,7 +599,7 @@ theorem ConstraintProblem.deduceRuns ∀ [auto ordV: Ord v] [auto ordD: Ord d] (
   let ran: network.propagate network.everything store = Ok next :=
     Network.propagateOk network network.everything store next next.mark ranKeeping
   let deduced: problem.deduce = Deduced (next.settled problem.variables) := rewrite ran
-  (next, deduced, admits, wfNext, x => iffTrans (has x) (problem.storeHas x))
+  (next, deduced, admits, wfNext, x => Iff.trans (has x) (problem.storeHas x))
 
 --| What `settled` reads off a store: a variable of the list, with its value.
 theorem settledGet ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variables: List v) (x: v) (value: d)
