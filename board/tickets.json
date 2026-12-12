@@ -55468,14 +55468,14 @@
     {
       "id": 6713,
       "title": "[Sonnet] Diagnostics: an imported constructor (e.g. Deduced from Aoc.Common (Inference)) silently shadows a same-named definition from another import, surfacing only as E-NOT-A-TYPE at a use; name the clash (AoC session, 2026 day 9)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6713",
       "labels": [
         "kind:improvement"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 12 Dec 20:08, Sonnet, with SW-6713/6714 as one lane, est. 35 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -55483,14 +55483,14 @@
     {
       "id": 6714,
       "title": "[Sonnet] Diagnostics: a local theorem Network.* shadows imported Aoc.Common.Proofs.Network.* theorems without warning; warn on shadowing an imported name (AoC session, 2026 day 9)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6713",
       "labels": [
         "kind:improvement"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 12 Dec 20:08, Sonnet, with SW-6713/6714 as one lane, est. 35 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
