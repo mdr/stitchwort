@@ -265,7 +265,16 @@ pub fn run_main_profiling_on(
     let mut machine = Machine::with_image(program, image, limits);
     let profile = machine.start_profile(sampling);
     started(&profile);
-    let result = run_on(machine, limits, &Policy::default(), input, output, terminal).0;
+    let result = run_on_then(
+        machine,
+        limits,
+        &Policy::default(),
+        input,
+        output,
+        terminal,
+        |machine| profile.set_copies(array_copy_summary(machine)),
+    )
+    .0;
     let flushed = output.flush();
     let result = result.and_then(|_| flushed.map_err(RunError::Write));
     (result, profile)
@@ -335,12 +344,26 @@ fn run_inner(
 
 /// [`run_inner`] on `executor`.
 fn run_on<E: Executor>(
+    executor: E,
+    limits: Limits,
+    policy: &Policy,
+    input: &mut impl BufRead,
+    output: &mut impl Write,
+    terminal: &mut dyn Terminal,
+) -> (Result<Outcome, RunError>, RouteCounts) {
+    run_on_then(executor, limits, policy, input, output, terminal, |_| ())
+}
+
+/// [`run_on`], with `after` given the executor once the run is over (its
+/// code names, for what the run's counters say).
+fn run_on_then<E: Executor>(
     mut executor: E,
     limits: Limits,
     policy: &Policy,
     input: &mut impl BufRead,
     output: &mut impl Write,
     terminal: &mut dyn Terminal,
+    after: impl FnOnce(&E),
 ) -> (Result<Outcome, RunError>, RouteCounts) {
     crate::prims::reset_array_copies();
     let delay = match executor.entry() {
@@ -356,7 +379,24 @@ fn run_on<E: Executor>(
         let _ = output.flush();
         eprintln!("{note}");
     }
+    after(&runner.m);
     (result, runner.counts)
+}
+
+/// The array copies counted since the run started, with the definitions
+/// of `executor` that made them, for the profile.
+fn array_copy_summary(executor: &impl Executor) -> crate::profile::CopySummary {
+    crate::profile::CopySummary {
+        copies: crate::prims::array_copies(),
+        sites: (crate::prims::array_copy_sites().into_iter())
+            .map(|(code, (count, elements))| {
+                let name = executor
+                    .code_name(code)
+                    .unwrap_or_else(|| "somewhere that isn't tracked".to_string());
+                (name, count, elements)
+            })
+            .collect(),
+    }
 }
 
 /// The array copy note for the copies counted since the run started, naming

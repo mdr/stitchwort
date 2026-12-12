@@ -741,6 +741,12 @@ fn lambdas(t: &Term) -> Option<(usize, &Term)> {
     (n > 0).then_some((n, t))
 }
 
+/// `t` with locations and annotations peeled, if that is a lambda.
+fn peel_to_lam(t: &Term) -> Option<&Term> {
+    let t = peel(t);
+    matches!(t, Term::Lam(..)).then_some(t)
+}
+
 /// An `if`: the condition and its two arms, each a one-parameter lambda
 /// (node, body) whose parameter is the unit `_`.
 struct IfParts<'t> {
@@ -769,8 +775,10 @@ impl An<'_> {
         {
             return None;
         }
-        let arm = |a: &'t Rc<Term>| match lambdas(a) {
-            Some((1, body)) => Some((lambda_node(a), body)),
+        // The body keeps its location: a call in an arm is keyed by the
+        // span around it, as the time function keys it.
+        let arm = |a: &'t Rc<Term>| match (lambdas(a), peel_to_lam(a)) {
+            (Some((1, _)), Some(Term::Lam(_, _, body, _))) => Some((lambda_node(a), &**body)),
             _ => None,
         };
         Some(IfParts {

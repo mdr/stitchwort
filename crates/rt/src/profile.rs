@@ -88,6 +88,17 @@ pub struct Profile {
     total_time: Vec<AtomicU64>,
     samples: AtomicU64,
     sampling: Sampling,
+    /// The run's array copies, set once the run ends.
+    copies: std::sync::Mutex<Option<CopySummary>>,
+}
+
+/// The array copies a run made ([`crate::prims::ArrayCopies`]) and which
+/// definitions made them: name, copies, elements, the one that copied the
+/// most elements first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CopySummary {
+    pub copies: crate::prims::ArrayCopies,
+    pub sites: Vec<(String, u64, u64)>,
 }
 
 /// One row of a profile, for tests and reports.
@@ -115,6 +126,11 @@ impl Profile {
             .collect();
         rows.sort_by(|a, b| (b.self_time, b.calls, &a.name).cmp(&(a.self_time, a.calls, &b.name)));
         rows
+    }
+
+    /// Records the run's array copies, for [`Profile::report`].
+    pub fn set_copies(&self, summary: CopySummary) {
+        *self.copies.lock().unwrap_or_else(|e| e.into_inner()) = Some(summary);
     }
 
     /// The samples taken.
@@ -173,8 +189,40 @@ impl Profile {
                 rows.len() - shown
             );
         }
+        let copies = self.copies.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(summary) = copies.as_ref() {
+            out.push_str(&copy_lines(summary));
+        }
         out
     }
+}
+
+/// How many arrays the run copied because something else held them, and
+/// the three definitions that copied the most elements. A run that never
+/// copied says so too: then every `set`, `push` and `pop` was in place.
+fn copy_lines(summary: &CopySummary) -> String {
+    let c = summary.copies;
+    if c.count == 0 {
+        return "array copies: none\n".to_string();
+    }
+    let mut out = format!(
+        "array copies: {} ({} elements in all, the largest {})\n",
+        grouped(c.count),
+        grouped(c.elements),
+        grouped(c.largest)
+    );
+    for (name, count, elements) in summary.sites.iter().take(3) {
+        let _ = writeln!(
+            out,
+            "  {name}: {} copies, {} elements",
+            grouped(*count),
+            grouped(*elements)
+        );
+    }
+    if summary.sites.len() > 3 {
+        let _ = writeln!(out, "  ({} more definitions)", summary.sites.len() - 3);
+    }
+    out
 }
 
 fn percent(part: u64, all: u64) -> f64 {
@@ -242,6 +290,7 @@ impl Profiler {
             total_time: counters(),
             samples: AtomicU64::new(0),
             sampling,
+            copies: std::sync::Mutex::new(None),
         });
         Profiler {
             shared,
