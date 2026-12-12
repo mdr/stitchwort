@@ -54417,15 +54417,17 @@
     {
       "id": 6649,
       "title": "[Sonnet] Std lemmas from the array solver proofs: sumBySet, getOrInside, listSetBack/arraySetBack, pairEta, foldKeepsFirst, foldKeeps/foldReaches, nonEmptyOfMem, limitZero (Option), iffTrans/iffRefl reachable from aoc (Iff.trans exists in core/Logic.sw), a DecEq-free sortOn membership lemma, popMinKeeps; move into std with docs, point aoc/src/Aoc/Common/Proofs at them (SW-6616..6621 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6649",
       "labels": [],
       "epic": "std-library",
-      "body": "Lane started 12:28 12 Dec on Sonnet. Expected: 35 min.",
+      "body": "Lane started 12:28 12 Dec on Sonnet. Expected: 35 min.\n\nMerged 12 Dec: List.setBack, Array.setBack, Array.ltSizeOfGetOr, List.sumBySet, Pair.eta, List.foldLeftKeepsFirst, List.foldLeftKeepsMem, List.notEmptyOfMem, Option.eqSomeOfBeq, Set.memPopMinRest; Iff was only missing from imports. Verifier: prelude hash, aoc Common/Proofs/Day07 check clean. Model result: Sonnet, worked, 6 min (est. 35).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "fb8d3e799"
+      ]
     },
     {
       "id": 6650,
