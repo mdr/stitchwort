@@ -229,3 +229,29 @@ fn an_array_at_its_last_use_is_not_copied() {
         "(first line, copies made, expected): {wrong:#?}"
     );
 }
+
+/// A `let` read from an array before the array is changed, then used in a
+/// `match` after the change, as a constraint solver's agenda reads and
+/// clears an entry (SW-6608): the `match`'s helper takes the `let`'s value,
+/// so nothing still holds the array at the `set`, which changes it in
+/// place on every step of the loop.
+#[test]
+fn a_let_read_before_a_set_and_used_in_a_match_keeps_no_copy() {
+    let (out, copies) = run("import Std (List, Nat)\n\n\
+         def loop (fuel: Nat) (queue: List Nat) (changed: Array Nat) (total: Nat): Nat :=\n  \
+         match fuel with\n    \
+         | Zero => total\n    \
+         | Succ more =>\n      \
+         match queue with\n        \
+         | [] => total\n        \
+         | [key, ..queue] =>\n          \
+         let told := changed.getOr key 0\n          \
+         let cleared := changed.set key 0\n          \
+         match queue with\n            \
+         | [] => total + told\n            \
+         | _ => loop more queue cleared (total + told)\n\n\
+         def main (): {IO} () :=\n  \
+         IO.print (Show.toText (loop 5000 (List.range 0 1000) (Array.replicate (count := 2000) 1) 0))\n");
+    assert_eq!(out, "1000");
+    assert_eq!(copies, ArrayCopies::default());
+}
