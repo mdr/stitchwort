@@ -1,5 +1,5 @@
 {
-  "next": 6684,
+  "next": 6686,
   "tickets": [
     {
       "id": 47,
@@ -54649,7 +54649,7 @@
         "rt"
       ],
       "epic": "performance",
-      "body": "Stage 1b scope (from SW-2135, 12 Dec): (1) recursion through split-off %match helpers (Map.Tree.insertWith/remove) isn't seen as recursion, so those params stay generic: disk 8.1M+2.3M applies, dijkstra 1.5M; (2) Pair.compareWith applies its comparison once so isn't copied (dijkstra 2.5M+2.5M); (3) List.decEq with List.instDecEq (octopus 1.6M+1.6M). Measure with the apply-sites feature (SW-6654) and bench:instructions.\n\nStarted 12 Dec 16:08, Opus, est. 60 min.",
+      "body": "Stage 1b scope (from SW-2135, 12 Dec): (1) recursion through split-off %match helpers (Map.Tree.insertWith/remove) isn't seen as recursion, so those params stay generic: disk 8.1M+2.3M applies, dijkstra 1.5M; (2) Pair.compareWith applies its comparison once so isn't copied (dijkstra 2.5M+2.5M); (3) List.decEq with List.instDecEq (octopus 1.6M+1.6M). Measure with the apply-sites feature (SW-6654) and bench:instructions.\n\nStarted 12 Dec 16:08, Opus, est. 60 min.\n\nLane done 12 Dec ~16:37 (35 min, est. 60): core ten -3.6% native instructions (dijkstra -21.8%, disk -5.4%, octopus -4.8%). %match recursion already worked; real causes were constant dictionaries in non-recursive insertIn, Pair.instOrd inlined as a let-wrapped record of closures, apply through let, Bool.instDecEq alias. Held for Opus review.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -54981,6 +54981,36 @@
         "kind:improvement"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6684,
+      "title": "[Sonnet] apply-sites classifier calls insertWith.%match1[5] non-recursive when its simplified body recurses directly; judge after simplification (SW-6662 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6685,
+      "title": "[Opus] Stage 1c candidate: Std.Graph.relaxEdges copies apply the get/set closures of a Graph.Costs record (~1M applies in dijkstra); dijkstra's remaining 7.5M applies are lambda captures in RiskMap.lowestRisk, Cave.tiles, boxEnter (SW-6662 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
