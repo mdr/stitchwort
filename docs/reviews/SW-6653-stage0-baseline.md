@@ -428,3 +428,162 @@ the sample counts (and seconds) are higher than section 6's quiet runs (octopus 
 - Method limits: user-space `cpu-clock` sampling at 1999 Hz, skid of a few instructions, self
   time only; parts are the pc-map's own classification, and `untagged` (up to 20% on octopus) is
   code the map doesn't attribute to a part.
+
+## 8. Profiling operations in place, stage C (SW-6766), added 12 Dec 2026 23:30
+
+D4073: before deciding on stage C (SW-6733, `lane/SW-6733` at `0722a4538`, the machine only,
+behind `STITCHWORT_IN_PLACE=1`), find where the time goes with it off and on. Stage C cuts the
+effect loop's steps 2.3× on `expressions` and 3.2× on `scan`, but time did not move. Run on
+Speedwell (Apple silicon, macOS), the bytecode machine (`run --machine`), release builds, the real
+inputs repeated 18 times (`expressions`) and 20 times (`scan`) as in operations-in-place.md
+§12.1. Answers were identical with the switch off and on. All figures are **measured** except
+where marked.
+
+### 8.1 Time, instructions and the profile
+
+Time, CPU instructions and cycles: `/usr/bin/time -l`, three interleaved runs each at a 1-minute
+load of 4 to 5, with the means given. The profile: samply at 4 kHz, using the `trace` profile
+(release with line tables), with inlined frames resolved to source functions by
+`dev/samply_by_source.py`. A function's share counts samples with it anywhere on the stack. The
+effect counts are SW-6733's (§12.1).
+
+| | expressions off | expressions on | scan off | scan on |
+|---|---:|---:|---:|---:|
+| time | 3.03 s | 2.99 s (−1.4%) | 2.88 s | 2.89 s (+0.1%) |
+| CPU instructions | 40.13 G | 39.99 G (−0.3%) | 38.99 G | 39.13 G (+0.4%) |
+| cycles | 9.65 G | 9.59 G | 9.24 G | 9.26 G |
+| effect-loop steps | 10.65 M | 4.61 M | 10.48 M | 3.28 M |
+| operations answered in place or aimed | 0 | 1.16 M | 0 | 2.05 M |
+| **the effect loop** (`eff_run`, with everything it calls) | **14.8%** | **6.0%** | **16.1%** | **5.1%** |
+| **the in-place path** (`perform`, `lookup`, `in_place_result`, `aimed`) | 0 | **10.6%** | 0 | **16.5%** |
+| effect natives (`effect`: bind, starting folds) | 5.2% | 6.5% | 6.3% | 7.2% |
+| all of the effect machinery (any of the above) | 19.0% | 22.4% | 21.3% | 27.3% |
+
+Top entries by self time. Each sample is charged to the innermost function, so `machine:run`
+is the interpreter's dispatch and the parts of the instructions not under an arm label; "mimalloc" is its
+`mi_prim_tls_slot` symbol alone.
+
+| expressions off | | expressions on | | scan off | | scan on | |
+|---|---:|---|---:|---|---:|---|---:|
+| `machine:run` | 24.6% | `machine:run` | 25.6% | `machine:run` | 23.1% | `machine:run` | 23.6% |
+| `run/Unpack` | 7.2% | `run/Unpack` | 7.2% | `run/Unpack` | 7.0% | `run/Unpack` | 7.1% |
+| `Value` clone (refcounts) | 6.8% | `Value` clone | 6.1% | mimalloc | 6.1% | `Value` clone | 6.4% |
+| mimalloc | 5.2% | mimalloc | 5.0% | `Value` clone | 5.9% | mimalloc | 5.6% |
+| `release` | 3.4% | `release` | 3.2% | `release` | 2.9% | **`perform`** | **3.5%** |
+| `eff_call` | 2.2% | `value:drop` | 2.4% | `run/Ctor` | 2.8% | `release` | 2.9% |
+| `push` | 2.1% | `value:free` | 2.3% | `eff_call` | 2.7% | `value:drop` | 2.8% |
+| `eff_run` | 2.1% | **`perform`** | **2.0%** | `value:drop` | 2.5% | `value:free` | 2.5% |
+
+The largest changes in self samples, off to on (each sample is about 0.22 ms):
+
+| | expressions | scan |
+|---|---:|---:|
+| `eff_call`, `eff_run`, `state_step` (both), `pair`, `take_unique`, `begin`, `skipped` | −597 | −813 |
+| `apply_program` | −115 | −67 |
+| `perform` | +269 | +453 |
+| `class_of` | +156 | +185 |
+| `lookup`, `in_place_result`, `resumed`, `aimed`, `ret_linked`, `end` | +210 | +307 |
+| `machine:run` (the `Perform` instruction and the linked calls) | +177 | +136 |
+| `value:free`, `take_from`, `take_children`, `is_deep` (freeing) | +163 | +76 |
+| memmove and memset (`libsystem_platform`) | +88 | +83 |
+| all falls / all rises | −1,244 / +1,401 | −1,509 / +1,816 |
+
+### 8.2 Answers
+
+**1. Where the time goes.** With the switch off, the effect loop is 14.8% of `expressions` and
+16.1% of `scan`, and all the effect machinery is 19 to 21%. The rest is the interpreter's own
+work (`machine:run` and its instruction arms, about 40%), refcounting, allocating and freeing
+values (about 25%), and loading the program (5 to 7%). With the switch on, the loop falls to 6.0% and 5.1%.
+The in-place path takes 10.6% and 16.5%, so the effect machinery as a whole rises to 22.4% and
+27.3%, and the rest of the run shrinks to match (total time is flat).
+
+**2. What the removed steps cost.** About **44 ns per step (140 cycles, about 590 CPU
+instructions)** on both programs: the loop's share fell by 8.8 points (0.27 s) for 6.04 M fewer
+steps on `expressions`, and by 11.0 points (0.32 s) for 7.20 M fewer on `scan`. The loop as a
+whole costs the same per step with the switch off (0.45 s for 10.65 M; 0.46 s for 10.48 M). That
+is 230 ns per operation taken off the loop on `expressions` and 155 ns on `scan`. The steps were
+not cheap one by one, but **the whole loop was only 15 to 16% of the run**. Even if the in-place
+path cost nothing, stage C could have saved at most the 9 to 11 points it removed.
+
+**3. What the in-place path costs.** **274 ns per operation on `expressions` and 232 ns on
+`scan`**: 1.2 and 1.5 times what the loop spent on the same operations. Within `perform`
+(shares of the samples with it on the stack, `expressions` / `scan`):
+- refcounting and freeing values (`Value` clone, `take_from`, `free`, `drop`): 24% / 26%;
+- `perform`'s own lines: 23% / 28%. About half of that is one line,
+  `self.regs[at] = Value::Erased`, which frees the `Call o DoneK` cell that the program built
+  only to hand to `Perform`;
+- working out each handler's clause class from its text table (`class_of`, `forwarded`, `hex`,
+  `ascii`), once per entry looked at (2.5 entries per operation on `expressions`, 1.8 on `scan`):
+  18% / 15%;
+- pushing the clause's arguments (7%), allocating (6%), memmove for
+  `entries.split_off`/`append` (3%), the lookup loop itself (7% / 4%), and the clause's frame
+  (`apply_program`, `enter`: 2 to 4%).
+
+Every operation also allocates a `Box<InPlaceRet>`, a split-off `Vec` of entries, an `InPlaceK`
+closure (folds), and a `Done y` cell for the result, which the caller then takes apart. The
+remaining bind with a `Done` on the left goes through the `effect` native (5.2 → 6.5%,
+6.3 → 7.2%). So stage C swaps the loop's pushes, pops and routes for about the same number of
+cells, boxes and refcount changes, plus a text lookup, and the allocating and freeing that the
+emulations behind the D4072 gate left out is still there.
+
+**4. Stage D's native saving, predicted.** **About zero on both parsers, −5% to +5%**
+**[estimated]**, confidence moderate: I'd put about 70% on stage D as designed saving under 5%
+on each. The reasoning:
+- Native code spends its time on these two programs in the same kind of runtime work as the
+  machine: compiled bodies are only 18 to 20% of the samples (§7.3). The effect runtime is 22.8%,
+  freeing 25 to 27% and allocating 10 to 11% (§3).
+- Stage D runs the same in-place mechanism through the shared runtime bodies (the lookup, the
+  set-aside entries, the boxed return, the `Call`/`Done` cells). So its cost per operation should
+  carry over roughly as measured here, while the loop work it replaces is the same kind of Rust
+  in both backends.
+- Ceiling: if the in-place path were free, removing 60 to 70% of the native effect runtime (the
+  share stage C removed from the machine's loop) would save 14 to 16% **[estimated]**. That is a
+  third of the D4072 figure (38 to 54%) and of the "2–3×" in the stage table. The gap is the
+  allocating and freeing that the hand-written emulations didn't do.
+- What could make me wrong: native's loop may cost more per step than the machine's
+  (`sw_eff_step` alone was 9% self, §3), which would raise the saving. Native closures and nodes
+  are made in compiled code, which C's bind savings would touch differently.
+
+**5. Recommendation: back stage C out.** Don't merge it, and don't build stage D on this
+design. Keep `lane/SW-6733` and this section as the record. Stage C works and cuts steps as
+designed, but steps were not where the time was. Its net effect on the machine is zero. Its
+ceiling, even with a free in-place path, is 9 to 11% here and an estimated 14 to 16% native. Of
+its per-operation costs, only some are cheap to cut: the class decoding (a per-handler byte table
+at handler entry), the `split_off` (an index instead of moving entries), and the `Box` and
+`InPlaceK` (a side stack, a shared closure). Those are under half of the path, which would leave
+a net saving of a few percent for a soundness-sensitive mechanism (the consumer link, the aimed
+unwind). Better levers are what the profile shows is large: the cells, closures and refcounting
+that effectful code makes whether or not an operation is answered in place. That means
+operations-in-place.md's stage E ("closures only when something pauses") and the freeing work in
+speed-stage2.md §2.1. Measure them first on the machine against the real programs, as here,
+rather than with emulations. One caveat: the stage table says E depends on D, because before D
+most binds see a `Call`. If E is wanted, that dependency should be re-examined rather than
+taken as a reason to keep C.
+
+### 8.3 Reproducing
+
+From the SW-6733 worktree, with its `target/release/stitchwort` and
+`target/trace/stitchwort` (+ `target/trace/deps/stitchwort-*.dSYM`) copied to `$S`, and the
+inputs `$S/expr18.txt` (2020 day 18 ×18) and `$S/scan20.txt` (2024 day 3 ×20):
+
+```sh
+nix develop -c cargo build --profile trace -p stitchwort-cli
+cd aoc
+# times (repeat 3×, interleaving off and on):
+STITCHWORT_IN_PLACE=0 /usr/bin/time -l $S/stitchwort run --machine Aoc.Year2020.Day18.main < $S/expr18.txt
+STITCHWORT_IN_PLACE=1 /usr/bin/time -l $S/stitchwort run --machine Aoc.Year2020.Day18.main < $S/expr18.txt
+# profiles:
+STITCHWORT_IN_PLACE=1 nix shell nixpkgs#samply -c samply record --save-only --unstable-presymbolicate \
+  -r 4000 -o $S/expr-on.json.gz -- $S/stitchwort-trace run --machine Aoc.Year2020.Day18.main < $S/expr18.txt
+cd ..
+nix shell nixpkgs#python3 -c python3 -I dev/samply_by_source.py crates/rt/src $S/expr-on.json.gz \
+  $S/stitchwort-trace --union 'machine:eff_run;machine:perform,machine:in_place_result,machine:lookup,machine:aimed'
+nix shell nixpkgs#python3 -c python3 -I dev/samply_by_source.py crates/rt/src $S/expr-on.json.gz \
+  $S/stitchwort-trace --focus machine:perform --lines perform
+```
+
+`scan` is the same with `Aoc.Year2024.Day03.main` and `scan20.txt`. Method limits: one profile
+per configuration (the four were also taken once under a load of 30 to 60, giving shares within
+a point of these). Sampled self time has skid, so a line's share is approximate. Converting a
+share to nanoseconds assumes samples spread evenly over the run, and to instructions assumes an
+even instructions-per-cycle.
