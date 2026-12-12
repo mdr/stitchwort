@@ -53392,7 +53392,7 @@
     {
       "id": 6590,
       "title": "E-INSTANCE-UNKNOWN-TYPE at a value such as Set.empty suggests annotating a parameter '(xs: List Nat)'; suggest annotating the value itself, (Set.empty: Set Nat)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6590",
       "labels": [
@@ -53400,10 +53400,14 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6588 (11 Dec 2026).\n\nStarted 01:26 12 Dec on DeepSeek. Expected: 25 min.",
+      "body": "From SW-6588 (11 Dec 2026).\n\nStarted 01:26 12 Dec on DeepSeek. Expected: 25 min.\n\nMerged 12 Dec: note says to annotate the value ((Set.empty: Set _), ([]: List _)) or the parameter ((xs: List _)); the checked term is kept per unknown and rendered only when the error is made (review fix); 2024 day 6 check user time 21.2 → 20.4 s median of 3, noise. Model result: DeepSeek, needed fixes (rendered text on the hot path), ~35 min (est. 25).",
       "created": "2026-12-11",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "c1702b78a",
+        "9d7a5f639",
+        "e2220bc05"
+      ]
     },
     {
       "id": 6591,
