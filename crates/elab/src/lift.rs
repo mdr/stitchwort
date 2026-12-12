@@ -3070,11 +3070,11 @@ impl Elaborator {
     /// definition in a `match`'s alternative that uses a `let` from before
     /// the `match` is then called through its twin there.
     fn capture_seeds(&mut self, d: &Draft, id: DefId, caps: &[usize]) -> Result<()> {
-        if d.proof
-            || !caps
-                .iter()
-                .any(|l| d.lets.get(*l).is_some_and(Option::is_some))
-        {
+        // Only the `let`s below `d.base` are ones every call passes itself;
+        // one the `match` added above that (a bound scrutinee) is passed as
+        // what it stands for, which `run_body` doesn't rely on.
+        let is_let = |l: usize| l < d.base && d.lets.get(l).is_some_and(Option::is_some);
+        if d.proof || !caps.iter().any(|l| is_let(*l)) {
             return Ok(());
         }
         let g = &self.ev();
@@ -3082,7 +3082,12 @@ impl Elaborator {
         let keep = |_| false;
         let mut seeds = Vec::with_capacity(caps.len());
         for (j, l) in caps.iter().enumerate() {
-            let Some(def) = d.lets.get(*l).and_then(Option::as_ref) else {
+            let Some(def) = d
+                .lets
+                .get(*l)
+                .and_then(Option::as_ref)
+                .filter(|_| is_let(*l))
+            else {
                 seeds.push(None);
                 continue;
             };

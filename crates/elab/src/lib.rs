@@ -2117,6 +2117,14 @@ impl Elaborator {
         let ids = self.ids();
         self.session.owners.truncate(ids);
         self.session.paths.get_mut().truncate(ids);
+        // A declaration's run-twin records name definitions by id, which a
+        // retry after this rewind reuses.
+        let live = |id: &DefId| id.0 < ids.defs;
+        self.decl.pending_run_bodies.retain(|(id, _)| live(id));
+        self.decl.run_seeds.retain(|(id, _)| live(id));
+        self.decl
+            .run_twins
+            .retain(|t| live(&t.helper) && live(&t.twin) && t.members.iter().all(live));
     }
 
     pub(crate) fn clear_metas(&self) {
