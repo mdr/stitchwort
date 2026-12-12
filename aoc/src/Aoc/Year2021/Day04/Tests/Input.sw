@@ -6,5 +6,5 @@ import Std (Fail, Text)
 
 def inputGame: Result Game Text := Fail.toResult (() => parseGame (include "../../../../../inputs/2021/day04.txt"))
 
-test "real input, part 1" := inputGame.map solvePart1 == Ok (Some 49860)
-test "real input, part 2" := inputGame.map solvePart2 == Ok (Some 24628)
+test "real input, part 1" := solvePart1 inputGame.orFail == Some 49860
+test "real input, part 2" := solvePart2 inputGame.orFail == Some 24628

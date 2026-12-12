@@ -18,7 +18,7 @@ def parsed (input: Text): Result Target Text := Fail.toResult (() => parseTarget
 def firstHit (target: Target) (velocity: Velocity): Option Nat :=
   0 ..= steps target |> .find (n => inTarget target (after n velocity))
 
-test "parse the example" := parsed example == Ok exampleTarget
+test "parse the example" := parseTarget example == exampleTarget
 test "example, part 1" := solvePart1 exampleTarget == Some 45
 test "example, part 2" := solvePart2 exampleTarget == 112
 

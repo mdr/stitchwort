@@ -13,7 +13,7 @@ def exampleCrabs: List Nat := [16, 1, 2, 0, 4, 2, 7, 1, 2, 14]
 
 def parsed (input: Text): Result (List Nat) Text := Fail.toResult (() => parseCrabs input)
 
-test "parse the example" := parsed example == Ok exampleCrabs
+test "parse the example" := parseCrabs example == exampleCrabs
 test "example, part 1" := solvePart1 exampleCrabs == 37
 test "example, part 2" := solvePart2 exampleCrabs == 168
 

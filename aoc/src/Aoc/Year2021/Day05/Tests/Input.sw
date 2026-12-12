@@ -8,5 +8,5 @@ import Std (Fail, Text)
 def inputLines: Result (List Line) Text :=
   Fail.toResult (() => parseLines (include "../../../../../inputs/2021/day05.txt"))
 
-test "real input, part 1" := inputLines.map solvePart1 == Ok 8060
-test "real input, part 2" := inputLines.map solvePart2 == Ok 21577
+test "real input, part 1" := solvePart1 inputLines.orFail == 8060
+test "real input, part 2" := solvePart2 inputLines.orFail == 21577
