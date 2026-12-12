@@ -55488,14 +55488,14 @@
     {
       "id": 6714,
       "title": "[Sonnet] Diagnostics: a local theorem Network.* shadows imported Aoc.Common.Proofs.Network.* theorems without warning; warn on shadowing an imported name (AoC session, 2026 day 9)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6713",
       "labels": [
         "kind:improvement"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 20:08, Sonnet, with SW-6713/6714 as one lane, est. 35 min.\n\nVerifier: L-IMPORT-SHADOW fires on std (..) imports (lint-unused-import-not-firing: size, below vs Std.Map), and 'out of reach' overstates; lane resumed to skip std imports and reword (est. 15).",
+      "body": "Started 12 Dec 20:08, Sonnet, with SW-6713/6714 as one lane, est. 35 min.\n\nVerifier: L-IMPORT-SHADOW fires on std (..) imports (lint-unused-import-not-firing: size, below vs Std.Map), and 'out of reach' overstates; lane resumed to skip std imports and reword (est. 15).\n\nFix 12 Dec 21:05: L-IMPORT-SHADOW skips library (Std) imports, headline reworded, accepted project examples/projects/accept/lint-import-shadow + lints:: driver test replace the single-file example. Firings: tools/fmt 13, aoc 1. Commit d2bfd9680.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
