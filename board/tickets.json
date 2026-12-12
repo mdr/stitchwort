@@ -1,5 +1,5 @@
 {
-  "next": 6669,
+  "next": 6671,
   "tickets": [
     {
       "id": 47,
@@ -54550,7 +54550,7 @@
     {
       "id": 6657,
       "title": "[Opus] Array copy from the evaluator: a foldLeft over a list literal (or sitting in main) is unrolled and a let read from an array is substituted into each use, so its second read comes after the first set and the array copies; seen before optimisation, so a kernel-term or erasure question (SW-6643 shape 3; workaround in arrays.md §6.6)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6657",
       "labels": [
@@ -54558,10 +54558,12 @@
         "rt"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 15:28, Opus, est. 50 min.\n\nCause (12 Dec): elaborator, not evaluator. placeholder_call (elab queue.rs) replaced a let variable by quote_folded of its computed value when a postponed dot call resumed, so zonk_let couldn't fold it back; the unfolded value read the array after its set. Fix: use the let's elaborated value as the lambda case does; 500 copies -> none in SW-6643's V4.sw. Orchestrator's call: proceed, hashes change (D2303).",
+      "body": "Started 12 Dec 15:28, Opus, est. 50 min.\n\nCause (12 Dec): elaborator, not evaluator. placeholder_call (elab queue.rs) replaced a let variable by quote_folded of its computed value when a postponed dot call resumed, so zonk_let couldn't fold it back; the unfolded value read the array after its set. Fix: use the let's elaborated value as the lambda case does; 500 copies -> none in SW-6643's V4.sw. Orchestrator's call: proceed, hashes change (D2303).\n\nMerged 12 Dec, verified (all hash_stability, rt arrays::, postponement/dot_prefix, examples). placeholder_call uses a let's elaborated value for non-lambda lets too; 6 example hashes moved, no std. Review: orchestrator, mirrors the existing lambda path; kernel checks the term. Model result: Opus, worked, 7 + 15 min (est. 50 then 40).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "0fa7af493"
+      ]
     },
     {
       "id": 6658,
@@ -54744,6 +54746,36 @@
         "kind:improvement"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6669,
+      "title": "[Opus] Elaborator: placeholder_call still reads back the value of a variable bound by a case split (not a let) via quote_folded; check whether it can unfold a call into a kernel term as SW-6657 did for lets (SW-6657 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6670,
+      "title": "[Sonnet] Check lint: flag a kernel term where a let variable is in scope but its value appears written out instead, to catch regressions of SW-6657 (SW-6657 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
