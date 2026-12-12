@@ -16,7 +16,7 @@ theorem good (n: Nat) (m: Nat) (e: n = m) (k: Nat): m + Succ k = Succ (m + k) :=
   rewrite e at Nat.addSucc n k
 ```
 
-`at` after a rule is also the keyword for rewriting a hypothesis, so a lemma's argument called `at` can't be written there directly: `rewrite step start at leaving then …` reads `at` as the keyword and `leaving` as the hypothesis to rewrite, which need not be a name at all. Bracket the whole rule instead, so that the `at` is inside the brackets where it is an ordinary name, or rename the argument.
+`at` after a rule is also the keyword for rewriting a hypothesis, so a lemma's argument called `at` can't be written there directly: `rewrite step start at leaving then …` reads `at` as the keyword and `leaving` as the hypothesis to rewrite, which need not be a name at all. Bracket the rule and the words after `at` together instead, so that the `at` is inside the brackets where it is an ordinary name, or rename the argument.
 
 ```sw broken
 import Std (Nat)

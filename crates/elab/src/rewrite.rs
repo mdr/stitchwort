@@ -201,15 +201,18 @@ pub(crate) fn note_statement(d: Diagnostic, line: &Expr) -> Diagnostic {
 /// that rewrites a hypothesis, so an argument named `at` written there is read
 /// as that keyword and `w`, the following argument, as the hypothesis. `None`
 /// when the target isn't a bare word, where the reading is the author's.
+///
+/// The source text of the rule isn't kept here, so the note names the bracketed
+/// words by the word after `at` rather than quoting the rule.
 pub(super) fn at_is_keyword_note(target: &Expr) -> Option<String> {
     let Expr::Var(word) = target else {
         return None;
     };
     Some(format!(
         "`at` is the rewrite keyword, so `{}` after it is read as the hypothesis to rewrite, \
-         not as an argument of the rule. To pass an argument named `at`, bracket the whole rule, \
-         `(foo start at leaving)`, or rename the argument",
-        word.text
+         not as an argument of the rule. To pass an argument named `at`, bracket the rule together \
+         with `at {}`, or rename the argument",
+        word.text, word.text
     ))
 }
 
