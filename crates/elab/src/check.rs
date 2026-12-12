@@ -7638,27 +7638,23 @@ pub fn check(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
             },
         )?;
         cx.e.note_expr(cx, span, expected, true);
-        note_value_subject(cx, expr, expected);
+        note_value_subject(cx, &term, expected);
         Ok(Term::Loc(span, Rc::new(term)))
     })
 }
 
 /// Notes, for each unknown at the head of `expected`, that it is part of the
-/// type of the value `expr`: [`E-INSTANCE-UNKNOWN-TYPE`] then suggests
-/// annotating that value (`(Set.empty: Set _)`). Only the depth a value's
-/// type is read at is scanned, so every checked expression pays little.
-fn note_value_subject(cx: &Ctx, expr: &Expr, expected: &Value) {
+/// type of the value `term`: [`E-INSTANCE-UNKNOWN-TYPE`] then suggests
+/// annotating that value (`(Set.empty: Set _)`). The term is kept, not
+/// rendered, so a checked expression pays only a share and a copy; the text
+/// is made when the error is, at the end of the declaration.
+fn note_value_subject(cx: &Ctx, term: &Term, expected: &Value) {
     let heads = head_unknowns(cx, expected);
     if heads.is_empty() {
         return;
     }
-    let text = crate::queue::syntax(expr);
-    if text.is_empty() || text.contains('…') {
-        return;
-    }
     for m in heads {
-        cx.metas()
-            .note_subject(m, text.clone().into(), expected.clone());
+        cx.metas().note_subject(m, term, expected);
     }
 }
 

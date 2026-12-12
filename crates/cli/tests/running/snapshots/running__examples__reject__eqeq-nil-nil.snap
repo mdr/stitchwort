@@ -9,5 +9,5 @@ expression: output
    │                   ─────┬────  
    │                        ╰────── this needs `DecEq _`
    │ 
-   │ Note: annotate the value, so its type is known: `(Nil: List _)`, filling in what `_` stands for
+   │ Note: annotate the value, so its type is known: `([]: List _)`, filling in what `_` stands for
 ───╯

@@ -1856,20 +1856,9 @@ fn solve(cx: &mut Ctx, placeholder: &Value, value: &Value) -> Result<Attempt> {
 }
 
 /// The value whose type unknown `m` is part of, if one was noted when it
-/// was checked ([`crate::state::MetaSubject`]): its text and type.
+/// was checked ([`crate::state::MetaSubject`]): its term and type.
 fn value_subject(cx: &Ctx, m: usize) -> Option<crate::state::MetaSubject> {
-    if let Some(subject) = cx.metas().meta_subject(m) {
-        return Some(subject);
-    }
-    // The unknown may be an argument of the type that was checked: `[]`
-    // checked against `?a`, which is `List ?b` once the list is elaborated,
-    // leaves the subject noted on `?a`, not `?b`.
-    let count = cx.metas().metas.borrow().len();
-    (0..count).find_map(|other| {
-        let subject = cx.metas().meta_subject(other)?;
-        let heads = crate::check::head_unknowns(cx, &subject.ty);
-        heads.contains(&m).then_some(subject)
-    })
+    cx.metas().meta_subject(m)
 }
 
 /// A note saying to annotate the value (or parameter) whose type has unknown
@@ -1888,14 +1877,15 @@ fn annotation_note(
     if matches!(ty, Value::Neutral(Head::Meta(_), _)) {
         return None;
     }
+    let what = pretty::term_for_message_in(&g, cx.e, &cx.shown_names(false), &subject.term);
+    if what.is_empty() || what.contains('…') {
+        return None;
+    }
     let known = cx.metas().metas.borrow()[m].span;
     let overlaps = known.file == at.file && known.start <= at.end && at.start <= known.end;
-    let what = if overlaps { "value" } else { "parameter" };
+    let thing = if overlaps { "value" } else { "parameter" };
     let shown = underscore_unknowns(cx, &cx.show(&subject.ty));
-    let mut note = format!(
-        "annotate the {what}, so its type is known: `({}: {shown})`",
-        subject.text
-    );
+    let mut note = format!("annotate the {thing}, so its type is known: `({what}: {shown})`");
     if has_unsolved(cx, &subject.ty).unwrap_or(false) {
         note.push_str(", filling in what `_` stands for");
     }

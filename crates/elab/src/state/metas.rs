@@ -71,11 +71,11 @@ pub struct Meta {
     pub subject: Option<MetaSubject>,
 }
 
-/// [`Meta::subject`]: the value as written, and the type it was checked
+/// [`Meta::subject`]: the value as elaborated, and the type it was checked
 /// against (which holds the unknown).
 #[derive(Clone)]
 pub struct MetaSubject {
-    pub text: Rc<str>,
+    pub term: Term,
     pub ty: Value,
 }
 
@@ -227,14 +227,17 @@ impl MetaStore {
         self.metas.borrow()[m].origin.clone()
     }
 
-    /// Records that unknown `m` is part of the type of the value `text`,
+    /// Records that unknown `m` is part of the type of the value `term`,
     /// checked against `ty`. The first record stays: an inner check finishes
     /// before the checks around it, and names the value more precisely.
-    pub fn note_subject(&self, m: usize, text: Rc<str>, ty: Value) {
+    pub fn note_subject(&self, m: usize, term: &Term, ty: &Value) {
         let mut metas = self.metas.borrow_mut();
         let Some(meta) = metas.get_mut(m) else { return };
         if meta.subject.is_none() {
-            meta.subject = Some(MetaSubject { text, ty });
+            meta.subject = Some(MetaSubject {
+                term: term.clone(),
+                ty: ty.clone(),
+            });
         }
     }
 
