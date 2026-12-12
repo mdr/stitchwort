@@ -1,5 +1,5 @@
 {
-  "next": 6733,
+  "next": 6737,
   "tickets": [
     {
       "id": 47,
@@ -55616,17 +55616,19 @@
     {
       "id": 6723,
       "title": "[Sonnet] Speed push measurement lane (docs/research/speed-stage2.md §4): core-ten instruction counts after stage 1b; frees by kind and how many need the work list; rerun SW-2493's Tick/next loops on main; sw_global share on all ten; --by-instruction Check share",
-      "status": "doing",
+      "status": "done",
       "agent": "Claude",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Given to Overmind 12 Dec 18:34, after its stage 1b measurement; result as §7 of docs/reviews/SW-6653-stage0-baseline.md.\n\nOvermind items 1-2 (lane/SW-6723 2404bf0d3, not pushed): D4072 gate PASSES on both parsers: operations in place predicted expressions 37.9-48.5%, scan 40.7-54.0% (bar 25%); expressions needs forwards skipped too (ops alone 18%). Frees: 9-15% need the work list (matcher 35%, 92% single-child) -> §2.1 step 2 (single-child no-Vec path) first, step 1 worth <2%. Items 3-4 next after the ~19:35 cycle.",
+      "body": "Given to Overmind 12 Dec 18:34, after its stage 1b measurement; result as §7 of docs/reviews/SW-6653-stage0-baseline.md.\n\nOvermind items 1-2 (lane/SW-6723 2404bf0d3, not pushed): D4072 gate PASSES on both parsers: operations in place predicted expressions 37.9-48.5%, scan 40.7-54.0% (bar 25%); expressions needs forwards skipped too (ops alone 18%). Frees: 9-15% need the work list (matcher 35%, 92% single-child) -> §2.1 step 2 (single-child no-Vec path) first, step 1 worth <2%. Items 3-4 next after the ~19:35 cycle.\n\nMerged 12 Dec (§7 of SW-6653-stage0-baseline.md, frees-by-kind counters, dev/perf_parts.py); rt tests pass with and without call-counts. D4072 gate passed -> SW-6733..6736 filed. sw_global matters only on octopus (7.8%); Check part only on binary-trees (11.8%).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "13e586c17 2404bf0d3 69911169c"
+      ]
     },
     {
       "id": 6724,
@@ -55638,7 +55640,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "SW-6723 measured (12 Dec): only 9-15% of frees need the work list (matcher 35%, 92% of its walks free one deep child). So step 2 first: a single-child path with no Vec (covers 48-96% of walks); step 1 (work-list changes) is worth under 2% on disk and expressions.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -55761,6 +55763,66 @@
       ],
       "epic": "diagnostics",
       "body": "Also: fmt fuzz::the_formatter_never_panics_and_is_idempotent fails on main after SW-6692 merge (check whether let-else or earlier).",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6733,
+      "title": "[Opus] Operations in place stage C (docs/proposals/operations-in-place.md §6, tickets 3): entries, consumer link and in place on the machine behind a flag; rebuild (lane/SW-2350 901a93884 is gone, §12 is the record). D4072 gate passed (SW-6723: 38-48% expressions, 41-54% scan)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6734,
+      "title": "[Opus] Operations in place stage D (operations-in-place.md tickets 4): in place in native code, flag on then removed; after stage C",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6735,
+      "title": "[Opus] Operations in place stage E (operations-in-place.md tickets 5): bind's closure only when something pauses; bindIn/liftIn/lowerIn natives; after D",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6736,
+      "title": "[Fable, paper] Soundness review of operations in place stages C and D (effect runtime, unwind, drop order) before the flag is removed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
