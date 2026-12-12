@@ -312,6 +312,30 @@ fn a_closure_capturing_an_array_only_to_pass_it_on_keeps_no_copy() {
     assert_eq!(copies, ArrayCopies::default());
 }
 
+/// A record's array read, then the record passed on in the same function:
+/// the field copied out for the read is a variable that must not hold the
+/// array once the read is done, or the first change below copies it (SW-6643;
+/// the array solver's store). The `let` read from it is carried into the
+/// callback's `match` as well.
+#[test]
+fn an_array_read_before_the_record_is_passed_on_holds_nothing() {
+    let (out, copies) = run("import Std (List, Nat)\n\n\
+         type Store = { turn: Nat, cells: Array Nat }\n\n\
+         def Store.put (store: Store) (i: Nat) (m: Nat): Store := { store | cells = store.cells.set i m }\n\n\
+         def Store.step (store: Store) (i: Nat): Store :=\n  \
+         let told := store.cells.getOr i 0\n  \
+         [i, i + 1].foldLeft store (acc j =>\n    \
+         match told with\n      \
+         | Zero => acc.put j 1\n      \
+         | Succ _ => acc.put j told)\n\n\
+         def sweep (store: Store) (keys: List Nat): Store := keys.foldLeft store (acc key => acc.step key)\n\n\
+         def main (): {IO} () :=\n  \
+         let store := sweep { turn = 1, cells = Array.replicate (count := 1000) 0 } (List.range 0 500)\n  \
+         IO.print (Show.toText store.cells.size)\n");
+    assert_eq!(out, "1000");
+    assert_eq!(copies, ArrayCopies::default());
+}
+
 /// A projection of an array field at the record's last use takes the array,
 /// whether the record is rebuilt around it or not, so nothing is copied
 /// (SW-6585; `array-copy-none.sw` is its check that `W-ARRAY-COPY` agrees).

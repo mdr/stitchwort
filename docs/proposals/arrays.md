@@ -39,7 +39,7 @@ Labels, as in the other notes:
 3. [The options](#3-the-options)
 4. [Recommendation](#4-recommendation)
 5. [How this relates to the in-place reuse plan](#5-how-this-relates-to-the-in-place-reuse-plan)
-6. [Risks](#6-risks)
+6. [Risks](#6-risks) (6.6: the rules for when an array is copied)
 7. [Measurements](#7-measurements)
 8. [Staged plan, and the evidence still to collect](#8-staged-plan-and-the-evidence-still-to-collect)
 9. [Decisions](#9-decisions)
@@ -687,6 +687,81 @@ later, compact text's B1 (a compact list form in the checker, no axioms) is the 
 
 24 bytes an element on the machine (§4.2), against 8 in a Python list or a JS array of
 small integers. Fine for AoC sizes. The packed buffer (Q9) is the remedy if needed.
+
+### 6.6 The rules for when an array is copied
+
+What `set`, `push`, `pop` and `modify` do depends on how many references to the array exist
+when they run. The checker predicts it (`W-ARRAY-COPY`, `crates/elab/src/consume.rs`) and the
+machine counts it (`run --machine --profile`); this is the model both follow.
+
+**The count-1 rule.** A change takes the array in place when the change holds the only
+reference to it, and copies it (O(size), one counted copy) when anything else holds one. So
+the question for each change is: after this expression takes its argument, does any variable,
+field, closure or data structure still reach the same array?
+
+**What keeps a second reference alive:**
+
+- *A later use of the same variable.* `let b := a.set 0 1` then `a.size`: `a` is read after
+  the change, so the change copies.
+- *A later use of the record the array came from.* `game.seen.set i x` copies if `game` is
+  used again afterwards (`game.turn` read after the change, `{ game | … }` built from the old
+  `game`). At the record's last use the field is taken out of it, and nothing is copied
+  (SW-6585): `{ game | seen = game.seen.set i game.turn }` is in place when the record
+  is already unshared; `{ cells = game.cells.set i 1, turn = game.turn }`, which reads
+  `game` after the change, is flagged by the checker though the machine happens not to copy.
+- *A closure that captures the array* and is still alive, or is called later.
+  `xs.foldLeft start (acc x => acc.set i (array.size))` captures `array`; if `array` is the
+  accumulator's own source, every step copies.
+- *A callback's own parameter.* A function that passes its array to a callback
+  (`foldLeft`'s `acc`) may keep it too, so `W-ARRAY-COPY` says "a callback's parameter" where it
+  cannot see the caller; the machine copies only if the caller does keep it.
+- *Data that holds it:* another record, a `Map` entry, a tuple built earlier, a top-level
+  constant.
+- *A borrowed read that has not finished.* Reading the array (`get`, `getOr`, `size`) only
+  borrows it, but the variable the read used keeps its reference until its last use. A
+  record's array field taken out for a read, then the record passed on, left that field
+  variable alive to the end of the function, so the first change below copied: fixed by
+  dropping the variable at the read when it is not used again (SW-6643; test
+  `an_array_read_before_the_record_is_passed_on_holds_nothing`).
+- *A `let` read from the array, copied into each use.* When `main`'s term is evaluated before
+  lowering, a `foldLeft` over a list literal, or one written straight into `main`, is unrolled
+  and a `let told := array.getOr i 0` is replaced by its value at each use, so the second
+  use reads the array again after the first iteration's `set`. The array is still held there
+  and the `set` copies. Not fixed (the copy is in the evaluator's substitution of a `let`, not
+  in the runtime's ownership; SW-6643 finding): keep such a loop in a function of its own, with
+  the list as a parameter.
+
+**What does not:**
+
+- *A last use.* `array.set i (array.getOr i 0 + 1)` reads first, then changes: the read holds
+  nothing afterwards. A parameter at its last use is passed on by move.
+- *A value read from the array.* `let told := array.getOr i 0` is a number; holding `told`
+  holds nothing of the array. The same goes for any call whose result type cannot contain an
+  array (SW-6562): a `Nat`, a `Set Nat`.
+- *A parameter nothing reads.* A lifted `match` that is given the variable a `let` was
+  computed from (the `array` in `let told := array.getOr …`) passes it as an unread
+  parameter: nothing is passed at run time (`rt/src/dead_params.rs`, SW-6608).
+- *A closure capture its body never reads*, again passed as nothing (SW-6615).
+- *A proof.* Uses inside a proof never run.
+- *Taking a record apart and rebuilding it:* `match table with | { cells, … } => { cells =
+  cells.set … }`, and a tuple pattern in a `foldLeft` callback (`((acc, k) v => …)`).
+
+**Making a copy on purpose** is `array.copy`, which `W-ARRAY-COPY` accepts as the change's
+argument.
+
+**How to see it.**
+
+- `stitchwort check` warns `W-ARRAY-COPY` at the change, naming what still holds the array
+  (a later use, a captured lambda, the record it came from, a constant, a callback's
+  parameter). It is a prediction, and errs towards a warning: a record built from its own
+  fields after the change can warn where the machine copies nothing.
+- `stitchwort run --machine --profile` ends with `array copies: N (E elements in all, the
+  largest L)` and the definitions that copied most, or `array copies: none`. This is the
+  ground truth; native profiles don't count copies, but native code runs the same bytecode
+  (`crates/rt/src/code.rs`), so a count of none on the machine holds there.
+- A run that makes many large copies prints a note when it ends (§4.2).
+- `STITCHWORT_DUMP_IR=<definition>` prints the lowered IR of one definition, to see which
+  variable still reads the array where the change is.
 
 ## 7. Measurements
 
