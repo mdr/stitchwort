@@ -7,6 +7,7 @@
 namespace Aoc.Year2020.Day07.Proofs
 import Aoc.Year2020.Day07 (..)
 import Aoc.Year2020.Day07 (Spec)
+import Aoc.Year2020.Day07.Memo (Memo)
 import Std (Exists, Fail, List, Nat, Option, Result, Void)
 
 --| Some chain of `depth` bags starts at `colour`, each directly inside the
@@ -230,4 +231,10 @@ theorem part2Complete ∀ (rules: Rules) (total: Nat)
   let (Witness found atProgramDepth) := noDeepSettled rules.all (rules.all.length + 1) Spec.shinyGold (deep =>
     settledNotDeep rules.all depth Spec.shinyGold total settledAt (deepEverywhere rules.all Spec.shinyGold deep depth))
   let same: found = total := part2Unique rules.all found total (Witness (rules.all.length + 1) atProgramDepth) settled
-  rewrite bagsAgree rules.all (rules.all.length + 1) shinyGold, atProgramDepth, same
+  rewrite Memo.fixComplete
+        (rules.all.length + 1)
+        rules.book.bagsInsideStep
+        shinyGold
+        found
+        (rewrite bagsAgree rules.all (rules.all.length + 1) shinyGold then atProgramDepth),
+      same

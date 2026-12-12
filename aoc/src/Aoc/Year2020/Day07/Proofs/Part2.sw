@@ -6,6 +6,7 @@
 namespace Aoc.Year2020.Day07.Proofs
 import Aoc.Year2020.Day07 (..)
 import Aoc.Year2020.Day07 (Spec)
+import Aoc.Year2020.Day07.Memo (Memo, Recall)
 import Std (Eq, Exists, Fail, List, Map, Nat, Option, Result)
 
 theorem contentsAgree ∀ (rules: List Rule) (colour: Colour):
@@ -15,31 +16,38 @@ theorem contentsAgree ∀ (rules: List Rule) (colour: Colour):
         Map.Spec.sameKeyDecide colour rule.colour) then
     match List.filter rules (.colour == colour) with | [] | [_, .._] => byComputing
 
+--| The program's step, recalled without a cache, is the spec's count at
+--| every depth: the recalls in its sum are the spec's counts one level in.
 theorem bagsAgree ∀ (rules: List Rule) (depth: Nat) (colour: Colour):
-    ({ all = rules }: Rules).book.bagsToDepth depth colour = Spec.bagsWithin rules depth colour :=
+    Recall.unfold ({ all = rules }: Rules).book.bagsInsideStep depth colour = Spec.bagsWithin rules depth colour :=
   match depth with
     | 0 => byComputing
     | Succ depth =>
-      rewrite contentsAgree rules colour,
+      rewrite Recall.answeringFold
+            (Recall.unfold ({ all = rules }: Rules).book.bagsInsideStep depth)
+            (.colour)
+            (content inside => content.count * (1 + inside))
+            (({ all = rules }: Rules).book.contentsOf colour)
+            0,
+          contentsAgree rules colour,
           List.mapCong
             (Spec.contentsOf rules colour)
             (content =>
-              ({ all = rules }: Rules).book.bagsToDepth depth content.colour
+              Recall.unfold ({ all = rules }: Rules).book.bagsInsideStep depth content.colour
                 |> .map (inside => content.count * (1 + inside)))
             (content => Spec.bagsWithin rules depth content.colour |> .map (inside => content.count * (1 + inside)))
             (content => rewrite bagsAgree rules depth content.colour)
 
 --| When part 2 gives an answer, the rules settle the total at some depth,
---| and it is theirs.
+--| and it is theirs: the memo's answer is the uncached one at some depth.
 theorem part2Rules ∀ (rules: Rules) (total: Nat)
     (solved: Fail.toResult (() => solvePart2 rules) = Ok total):
     Spec.Part2 rules.all total :=
-  match e: rules.book.bagsToDepth (rules.all.length + 1) shinyGold with
+  match e: Memo.fix (rules.all.length + 1) rules.book.bagsInsideStep shinyGold with
     | Some found =>
-      Witness
-        (rules.all.length + 1)
-        (rewrite <- bagsAgree rules.all (rules.all.length + 1) shinyGold, e, Result.okInjective solved)
-
+      match Memo.fixSound (rules.all.length + 1) rules.book.bagsInsideStep shinyGold found e with
+        | Witness depth atDepth =>
+          Witness depth (rewrite <- bagsAgree rules.all depth shinyGold, atDepth, Result.okInjective solved)
 -- The spec's total doesn't depend on the depth it was settled at.
 
 theorem allSomeKeeps ∀ (f g: a → Option b)
