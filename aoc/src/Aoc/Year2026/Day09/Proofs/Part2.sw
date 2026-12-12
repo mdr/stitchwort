@@ -188,13 +188,63 @@ theorem unionRestrictGet ∀ (grid: Grid Tile) (known shapes: Map Position Shape
         (match shapes.get position with
           | Some _ | None => byComputing)
 
+--| Every constraint `linksWithin` makes is a link to a neighbour.
+theorem linkShape ∀ (inPlay: Position → Bool) (position: Position) (c: Constraint Position Shape)
+    (member: c ∈ linksWithin inPlay position):
+    ∃ (neighbour: Position) (direction: Direction) => c = makeConnectivityConstraint position neighbour direction :=
+  let link := (direction: Direction) =>
+    position.step direction
+      |> .filter inPlay
+      |> .map (neighbour => makeConnectivityConstraint position neighbour direction)
+  let (direction, _, made) := (List.memFilterMap link c [Right, Down]).forward member
+  match stepped: position.step direction with
+    | Some neighbour =>
+      match u: inPlay neighbour with
+        | True => (neighbour, direction, (Option.someInjective made).flipped)
+
+--| A pocket problem's constraints: its links, and `noEarlyLoop`.
+theorem pocketConstraint ∀ (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
+    (chains: Map LooseEnd ChainEnd) (pocket: Set Position) (c: Constraint Position Shape)
+    (member: c ∈ (board.pocketProblem loopTiles known chains pocket).constraints):
+    (∃ (position neighbour: Position) (direction: Direction) => position ∈ pocket.toList
+      ∧ c = makeConnectivityConstraint position neighbour direction)
+      ∨ c = noEarlyLoop loopTiles chains pocket :=
+  match List.memAppend c (pocket.toList.flatMap (linksWithin (∈ pocket))) [noEarlyLoop loopTiles chains pocket] member with
+    | Inl linked =>
+      let (position, listed, inLinks) := (List.memFlatMap (linksWithin (∈ pocket)) c _).forward linked
+      let (neighbour, direction, made) := linkShape (∈ pocket) position c inLinks
+      Inl (position, neighbour, direction, listed, made)
+    | Inr (Inl same) => Inr same.flipped
+    | Inr (Inr none) => Void.impossible none
+
+theorem connectivityLawful ∀ (position neighbour: Position) (direction: Direction):
+    (makeConnectivityConstraint position neighbour direction).Lawful :=
+  Constraint.linkLawful position neighbour
+    (mine theirs => mine.meets theirs direction)
+    [Propagator.full]
+    (make listed =>
+      match listed with
+        | Inl same => rewrite <- same then Propagator.fullLawful _ _ _ [Propagator.full]
+        | Inr none => Void.impossible none)
+
+--| `noEarlyLoop`'s pruning keeps every completion that closes no loop early: a loop it finds through
+--| settled tiles is one every such completion closes, and a gap both ways reach would close one.
+theorem earlyLoopLawful ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
+    (loop: SingleLoop grid shapes)
+    (within: Within known shapes):
+    (noEarlyLoop (traceTiles grid) (chainEnds known) pocket).Lawful :=
+  ?
+
 --| A pocket problem's lawful: its links' `full` propagators, and `noEarlyLoop`'s pruning, keep every
 --| completion that closes no loop early.
 theorem pocketLawful ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
     (loop: SingleLoop grid shapes)
     (within: Within known shapes):
     ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).Lawful :=
-  ?
+  Constraint.lawfulOfProblem _ (c member =>
+    match pocketConstraint (Board.ofGrid grid) (traceTiles grid) known (chainEnds known) pocket c member with
+      | Inl (position, neighbour, direction, _, made) => rewrite made then connectivityLawful position neighbour direction
+      | Inr same => rewrite same then earlyLoopLawful grid known shapes pocket loop within)
 
 --| A single-loop repair, cut down to a pocket of open tiles, completes the pocket.
 theorem loopSolvesPocket ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
