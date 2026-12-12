@@ -317,4 +317,45 @@ The details, and the exact rules for each type, are in [syntax.md](../syntax.md#
 - **Checking uses several cores.** `stitchwort check` runs `auto` workers by default (the cores, at most 8, and one per 2 GB of memory); `--jobs 4` (or `-j 4`, or `STITCHWORT_JOBS=4`) asks for four, and `--jobs 1` for one. The workers check a project's namespaces side by side, each namespace once what it imports is done, filling the check cache; then the check runs as usual over what they wrote, so its messages and result are exactly one job's. Only the "still checking" notes can differ: they come in the order things happen, and a namespace that fails is checked by a worker and then again, so its notes can print twice. It helps a cold check of a project with many namespaces that don't import each other; a warm check has nothing to share out. With `--no-cache` the workers' results are kept in memory for the run. Each worker holds what its namespaces import, so memory grows with the jobs. `--recheck`, `--carry-over`, `--only`, `--no-project-cache` and the `--expand` options run one job. `stitchwort rename` uses as many workers when a rename makes many namespaces check again (renaming a function a shared module declares, say), with the same result as one job.
 - **`include` is cheap.** A file read with `include "…"` becomes one compact text literal, so a large puzzle input costs no more than a string of the same size.
 
+### Two quiet quadratic traps
+
+Each of these is invisible on a short input, and nothing warns. The self-hosted formatter hit both, and one run over a 3,000-item list took 10.7 s (SW-3819).
+
+**A list's length computed in every step.** `List.length` walks its whole argument, so asking for it again at each step of a walk over the same list makes the walk quadratic: the last step counts all n items and the earlier ones nearly as many. Numbering items is a common place to write it, where `done.length + 1` looks like a free counter:
+
+<!-- snippet: performance.sw#quadratic-length -->
+```stitchwort
+-- slow: `done.length` walks the whole accumulator at every item
+def numberSlow (items: List Nat) (done: List Text): List Text := match items with
+  | [] => done.reverse
+  | [item, ..rest] => numberSlow rest ["${done.length + 1}. ${item}", ..done]
+
+-- fast: the next number is carried down, so nothing is counted again
+def numberFast (items: List Nat) (next: Nat) (done: List Text): List Text := match items with
+  | [] => done.reverse
+  | [item, ..rest] => numberFast rest (next + 1) ["${next}. ${item}", ..done]
+```
+
+Carry the count down as a parameter, as `numberFast` does, or recurse on the list structurally and keep no count at all.
+
+**Text built by interpolation in a loop.** `"${text}n=${item}\n"` makes a new text of the old one plus the item at every step, so each earlier piece is copied again at every later step: about n²/2 pieces' worth of copying for n pieces. Keep the pieces in a list and join them once with `Text.concat`, or `Text.joinWith` for a separator, which makes one text of the total length in one pass:
+
+<!-- snippet: performance.sw#quadratic-text -->
+```stitchwort
+-- slow: each step copies all the text built so far
+def reportSlow (items: List Nat): Text := items.foldLeft "" (text item => "${text}n=${item}\n")
+
+-- fast: collect the lines and join them once
+def reportFast (items: List Nat): Text := Text.concat (items.map (item => "n=${item}\n"))
+```
+
+A short test hides both traps. Measured with `stitchwort run` (native code, warm cache, `user` time from `/usr/bin/time -p`; a program that only prints takes 0.02 s):
+
+| items | `done.length` each step | a counter carried down | text copied each step | lines joined once |
+|---|---|---|---|---|
+| 3,000 | 0.07 s | 0.05 s | 0.11 s | 0.05 s |
+| 30,000 | 1.45 s | 0.06 s | 6.99 s | 0.06 s |
+
+Ten times the items took about twenty times as long with the length recomputed and sixty times with the text copied, so both grow far faster than the input; the fixed versions hardly change.
+
 More: DESIGN.md §12 (the JavaScript contract), [evaluator-speed.md](../evaluator-speed.md), [fast-runtime.md](../proposals/fast-runtime.md), and [publishing.md](../publishing.md) for publishing the playground.
