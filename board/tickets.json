@@ -1,5 +1,5 @@
 {
-  "next": 6646,
+  "next": 6647,
   "tickets": [
     {
       "id": 47,
@@ -54356,6 +54356,19 @@
       "where": "",
       "labels": [],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6646,
+      "title": "[Sonnet] Red (heavy rt test): lower::every_example_lowers fails on examples/accept/tests-that-may-fail.sw (SW-6611, 11 Dec 23:54): test 'a move parses' gives false on the test harness's IR interpreter (crates/rt/tests/it/lower.rs:95, interp::Interp) while native, --machine and --reference all pass it; likely the interp's handling of a test that may Fail. Find whether the interp or the lowering of Fail-in-tests is wrong; fix with the example as the test",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
