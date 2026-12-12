@@ -173,6 +173,35 @@ fn dump_ir_prints_the_named_definition() {
     assert!(!errors.contains("entry"), "{errors}");
 }
 
+/// `STITCHWORT_DUMP_IR_RAW=<name>` prints that definition's IR before the
+/// optimiser passes, to standard error, and only that definition's (SW-6659).
+#[test]
+fn dump_ir_raw_prints_the_named_definition_before_optimising() {
+    let path = source_file(
+        "dump-ir-raw.sw",
+        "def addUp (n: Nat) (acc: Nat): Nat := match n with\n  \
+         | 0 => acc\n  \
+         | Succ k => addUp k (acc + 2)\n\n\
+         def main (): {IO} () := IO.print (Show.toText (addUp 3 0))\n",
+    );
+    let mut command = common::cli("run");
+    command
+        .args(["--cache-dir", CACHE])
+        .arg(&path)
+        .env("STITCHWORT_DUMP_IR_RAW", "addUp")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let output = spawn(&mut command)
+        .wait_with_output()
+        .expect("run stitchwort");
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "6\n");
+    let errors = stderr(&output);
+    assert!(errors.contains("addUp(v0, v1)"), "{errors}");
+    assert!(!errors.contains("entry"), "{errors}");
+}
+
 #[test]
 fn the_example_session() {
     assert_eq!(
