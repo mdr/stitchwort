@@ -48,6 +48,9 @@ def Shape.otherEnd (shape: Shape) (arrivedFrom: Direction): Option Direction :=
   else if arrivedFrom == ends.other then Some ends.one
   else None
 
+def Shape.meets (mine theirs: Shape) (direction: Direction): Bool :=
+  mine.connects direction == theirs.connects direction.opposite
+
 def Shape.joining (from to: Direction): Option Shape :=
   Shape.all.find (shape => shape.connects from && shape.connects to)
 
@@ -97,12 +100,12 @@ def Board.getCandidateShapes (board: Board) (position: Position): Set Shape := m
     Shape.all.filter (.fitsHere)
 
 def makeConnectivityConstraint (from to: Position) (direction: Direction): Constraint Position Shape :=
-  def connectionsMatch (mine theirs: Shape): Bool := mine.connects direction == theirs.connects direction.opposite
-  Constraint.link from to connectionsMatch [Propagator.full]
+  Constraint.link from to (mine theirs => mine.meets theirs direction) [Propagator.full]
 
-def Board.links (board: Board) (position: Position): List (Constraint Position Shape) :=
+def linksWithin (inPlay: Position → Bool) (position: Position): List (Constraint Position Shape) :=
   [Right, Down].filterMap (direction =>
-    board.findUnobstructedNeighbour position direction
+    position.step direction
+      |> .filter inPlay
       |> .map (neighbour => makeConnectivityConstraint position neighbour direction))
 
 def Board.asConstraintProblem (board: Board): ConstraintProblem Position Shape :=
@@ -111,7 +114,7 @@ def Board.asConstraintProblem (board: Board): ConstraintProblem Position Shape :
   {
     variables = unobstructedPositions,
     values = position => Among (candidateShapes.getOr position Set.empty),
-    constraints = unobstructedPositions.flatMap board.links,
+    constraints = unobstructedPositions.flatMap (linksWithin board.isUnobstructed),
     index = board.grid.index
   }
 
@@ -231,17 +234,11 @@ def Board.pocketProblem (board: Board) (total: Nat) (known: Map Position Shape)
     (chains: Map LooseEnd ChainEnd) (pocket: Set Position):
     ConstraintProblem Position Shape :=
   def fitsKnown (position: Position) (shape: Shape): Bool := directions.all (direction =>
-    position.step direction
-      |> .flatMap known.get
-      |> .all (neighbour => shape.connects direction == neighbour.connects direction.opposite))
-  def pocketLinks (position: Position): List (Constraint Position Shape) := [Right, Down].filterMap (direction =>
-    position.step direction
-      |> .filter (∈ pocket)
-      |> .map (neighbour => makeConnectivityConstraint position neighbour direction))
+    position.step direction |> .flatMap known.get |> .all (neighbour => shape.meets neighbour direction))
   {
     variables = pocket.toList,
     values = position => Among (board.getCandidateShapes position |> .filter (fitsKnown position)),
-    constraints = [..pocket.toList.flatMap pocketLinks, noEarlyLoop total chains pocket]
+    constraints = [..pocket.toList.flatMap (linksWithin (∈ pocket)), noEarlyLoop total chains pocket]
   }
 
 def agreedShapes (pocket: Set Position) (survivors: List (Map Position Shape)): List (Position, Shape) :=
