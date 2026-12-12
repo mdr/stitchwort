@@ -6,7 +6,7 @@ import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (..)
 import Aoc.Year2026.Day09.Proofs.Parse (parseComplete, parseSketched)
 import Aoc.Common (Direction, Grid, Position)
-import Std (Fail, Map, Nat, Option, Relation, Result, Text)
+import Std (DecEq, Eq, Fail, Map, Nat, Option, Relation, Result, Set, Text)
 
 -- Layer 1: the shapes
 
@@ -43,13 +43,109 @@ theorem printTimeMeans ∀ (shapes: Map Position Shape): totalPrintTime shapes =
 
 -- Layer 2: part 1
 
+--| What a repair leaves possible at each tile: its own shape there, if it has one.
+def repairPossible (shapes: Map Position Shape) (position: Position): Set Shape :=
+  Shape.all.filter (shape => shapes.get position == Some shape)
+
+theorem inShapeAll ∀ (shape: Shape): shape ∈ Shape.all := cases
+
+theorem repairPossibleGet ∀ (shapes: Map Position Shape) (position: Position) (shape: Shape)
+    (member: shape ∈ repairPossible shapes position):
+    shapes.get position = Some shape :=
+  DecEq.sound
+    ((Set.containsFilterIff Shape.all shape (shape => shapes.get position == Some shape)).forward member).right
+
+theorem getRepairPossible ∀ (shapes: Map Position Shape) (position: Position) (shape: Shape)
+    (found: shapes.get position = Some shape):
+    shape ∈ repairPossible shapes position :=
+  (Set.containsFilterIff Shape.all shape (shape => shapes.get position == Some shape)).backward
+    (Both (inShapeAll shape) (rewrite found then DecEq.refl (Some shape)))
+
+--| Towards each direction, a repaired trace either agrees with the repair's shape next door, or
+--| connects nowhere where no trace is.
+theorem repairSide ∀ (grid: Grid Tile) (shapes: Map Position Shape)
+    (covers: ∀ (position: Position) => position ∈ shapes ↔ HoldsTrace grid position)
+    (joined: Joined shapes)
+    (position: Position) (shape: Shape) (direction: Direction)
+    (found: shapes.get position = Some shape):
+    (∃ (neighbour: Position) (other: Shape) => position.step direction = Some neighbour
+      ∧ other ∈ repairPossible shapes neighbour
+      ∧ Agrees shape other direction)
+      ∨ (¬Connects shape direction
+        ∧ ∀ (neighbour: Position) => position.step direction = Some neighbour → ¬HoldsTrace grid neighbour) :=
+  let towards := joined position shape direction found
+  match stepped: position.step direction with
+    | None => Inr (
+      connects =>
+        match towards.forward connects with
+          | Witness neighbour (Witness other (Both step rest)) => cases,
+      neighbour step holds => cases
+    )
+    | Some neighbour =>
+      match there: shapes.get neighbour with
+        | Some other => Inl (
+          neighbour,
+          other,
+          byComputing,
+          getRepairPossible shapes neighbour other there,
+          {
+            forward = connects =>
+              match towards.forward connects with
+                | Witness found2 (Witness other2 (Both step2 (Both get2 back))) =>
+                  let same := Option.someInjective step2
+                  let sameShape: other = other2 :=
+                    Option.someInjective (Eq.trans there.flipped (rewrite same then get2))
+                  rewrite sameShape then back,
+            backward = back => towards.backward (neighbour, other, stepped, there, back)
+          }
+        )
+        | None => Inr (
+          connects =>
+            match towards.forward connects with
+              | Witness found2 (Witness other2 (Both step2 (Both get2 back))) =>
+                let same := Option.someInjective step2
+                let clash: shapes.get neighbour = Some other2 := rewrite same then get2
+                rewrite there at clash then cases,
+          neighbour2 step2 holds =>
+            let member := (covers neighbour2).backward holds
+            let same := Option.someInjective step2
+            rewrite <- same, there at member then cases
+        )
+
+--| A valid repair's own shapes are never ruled out.
+theorem repairSupported ∀ (grid: Grid Tile) (shapes: Map Position Shape)
+    (covers: ∀ (position: Position) => position ∈ shapes ↔ HoldsTrace grid position)
+    (keeps: ∀ (position: Position) (shape: Shape) => grid.at position = Some (Trace shape)
+      → shapes.get position = Some shape)
+    (joined: Joined shapes):
+    Supported grid (repairPossible shapes) :=
+  position shape member =>
+    let found := repairPossibleGet shapes position shape member
+    (
+      (covers position).forward (Map.containsOfGet shapes position shape found),
+      kept given => Option.someInjective (Eq.trans found.flipped (keeps position kept given)),
+      direction => repairSide grid shapes covers joined position shape direction found
+    )
+
 --| A deduced shape is the shape in every valid repair: the local reasoning never rules out the
 --| repair's own shapes.
 theorem deducedInEveryRepair ∀ (grid: Grid Tile) (shapes: Map Position Shape) (position: Position) (shape: Shape)
     (valid: ValidRepair grid shapes)
     (deduced: Deduced grid position shape):
     shapes.get position = Some shape :=
-  ?
+  match valid with
+    | (Both covers keeps, joined) =>
+      match deduced with
+        | (Witness possible (Both supported member), only) =>
+          let holds := (supported position shape member).left
+          match Map.getOfContains shapes position ((covers position).backward holds) with
+            | Witness own found =>
+              let ownPossible: Possible grid position own := (
+                repairPossible shapes,
+                repairSupported grid shapes covers keeps joined,
+                getRepairPossible shapes position own found
+              )
+              rewrite <- only own ownPossible then found
 
 --| An answer from part 1 is the print time of the deduced traces.
 theorem part1Sound ∀ (grid: Grid Tile) (time: Nat)

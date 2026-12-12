@@ -65,8 +65,7 @@ theorem runsTile ∀ (kind: Tile) (rest: List Char)
     Parse.Runs tile [symbol kind] rest kind :=
   match kind with
     | Obstruction =>
-      Parse.runsPick [] "#"
-        (Obstruction)
+      Parse.runsPick [] "#" Obstruction
         [
           (".", Damaged),
           ("|", Trace Vertical),
@@ -77,12 +76,12 @@ theorem runsTile ∀ (kind: Tile) (rest: List Char)
           ("J", Trace UpLeft)
         ]
         rest
-        (byComputing)
+        byComputing
     | Damaged =>
       Parse.runsPick
         [("#", Obstruction)]
         "."
-        (Damaged)
+        Damaged
         [
           ("|", Trace Vertical),
           ("-", Trace Horizontal),
