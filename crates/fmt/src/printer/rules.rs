@@ -1222,6 +1222,48 @@ impl<'a> Rules<'a> {
         (below, Doc::Choice(options))
     }
 
+    /// The head of a type, interface or ability, `type Name (a: A) (b: B)
+    /// : Prop = ...`: where the binders don't fit they fill lines at 4,
+    /// each whole, as a definition's parameters do (S6), never broken
+    /// inside a binder's type. The `:` result sticks to the last binder.
+    /// With a comment among the binders the plain join stands.
+    fn binder_head(&mut self, els: &[Element<'_>]) -> Doc {
+        let is_binder = |el: &Element<'_>| Self::kind(*el) == Some(NodeKind::Binder);
+        let Some(start) = els.iter().position(is_binder) else {
+            return self.join(els);
+        };
+        let mut end = start + els[start..].iter().take_while(|el| is_binder(el)).count();
+        if start == 0 || self.comment_between(&els[start - 1..end]) {
+            return self.join(els);
+        }
+        let mut items: Vec<Doc> = Vec::new();
+        for k in start..end {
+            let doc = self.el(els[k]);
+            if k == start {
+                let head = self.join(&els[..start]);
+                let space = self.space_el(els[k - 1], els[k]);
+                items.push(Doc::concat([head, space, doc]));
+            } else {
+                items.push(doc);
+            }
+        }
+        if let Some(&result) = els.get(end)
+            && Self::kind(result) == Some(NodeKind::ResultType)
+        {
+            let space = self.space_el(els[end - 1], result);
+            let doc = self.el(result);
+            let last = items.pop().expect("a binder");
+            items.push(Doc::concat([last, space, doc]));
+            end += 1;
+        }
+        let mut parts = vec![Doc::nest(4, balanced_fill(items, true))];
+        if end < els.len() {
+            parts.push(self.space_el(els[end - 1], els[end]));
+            parts.push(self.join(&els[end..]));
+        }
+        Doc::concat(parts)
+    }
+
     /// A data type (S14, D3566 (b), D3605): its constructors on one line if
     /// the whole declaration fits in [`TYPE_WIDTH`], otherwise one a line
     /// at 2.
@@ -1232,7 +1274,7 @@ impl<'a> Rules<'a> {
             .position(|&el| Self::kind(el) == Some(NodeKind::Constructor))
             .unwrap_or(children.len());
         let (attrs, rest) = self.split_attributes(&children[..split]);
-        let head = self.join(rest);
+        let head = self.binder_head(rest);
         let mut lines = Vec::new();
         for &ctor in &children[split..] {
             if Self::kind(ctor) != Some(NodeKind::Constructor) {
@@ -1323,7 +1365,7 @@ impl<'a> Rules<'a> {
             && let Some((&Element::Node(body), head)) = rest.split_last()
             && body.kind() == NodeKind::Body
         {
-            let head = self.join(head);
+            let head = self.binder_head(head);
             let inner: Vec<Element> = body.children().collect();
             let equals = self.el(inner[0]);
             let (_, choice) = self.body_after(&inner[1..]);
@@ -1338,7 +1380,7 @@ impl<'a> Rules<'a> {
                 }
             }
         }
-        let doc = self.join(&rest);
+        let doc = self.binder_head(&rest);
         Doc::concat([attrs, doc])
     }
 
@@ -1351,7 +1393,7 @@ impl<'a> Rules<'a> {
             .iter()
             .position(|&el| Self::kind(el) == Some(NodeKind::AbilityOp))
             .unwrap_or(rest.len());
-        let head = self.join(&rest[..split]);
+        let head = self.binder_head(&rest[..split]);
         let mut lines = Vec::new();
         for &op in &rest[split..] {
             self.mark_item(op);
