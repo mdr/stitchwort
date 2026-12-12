@@ -55193,17 +55193,19 @@
     {
       "id": 6696,
       "title": "[Opus] cases stage 1: facts inside ∧ (docs/proposals/cases-closing.md §5; D4068) — split a closed conjunction hypothesis and refute a false side, e.g. held: (Up = Up ∨ Up = Down) ∧ (Right = Up ∨ Right = Down) (AoC session, 2026 day 9)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6696",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 19:02, Opus, est. 25 min (cases stage 1).\n\nLane (12 Dec, ~30 min, est. 25): gap A's three probes pass with bare cases, no existing hash moved. Not done: staleness by a mark (kept name-based visible()); opening test-fact readings and using x = C parts for replacement, both of which move hashes (12 prelude decls; cases-implication-on-part). Orchestrator's call: do those in stage 2 (SW-6708), which moves hashes on purpose; migration cost doesn't count (D2303), and §4.1 already specifies them.",
+      "body": "Started 12 Dec 19:02, Opus, est. 25 min (cases stage 1).\n\nLane (12 Dec, ~30 min, est. 25): gap A's three probes pass with bare cases, no existing hash moved. Not done: staleness by a mark (kept name-based visible()); opening test-fact readings and using x = C parts for replacement, both of which move hashes (12 prelude decls; cases-implication-on-part). Orchestrator's call: do those in stage 2 (SW-6708), which moves hashes on purpose; migration cost doesn't count (D2303), and §4.1 already specifies them.\n\nMerged 12 Dec, verified (all example kinds incl. soundness, all 20 hash snapshots, whole tools/fmt check --no-cache: 150 namespaces clean). Model result: Opus, worked (partial: carried items to stage 2), 30 min (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "ba12b2ec4"
+      ]
     },
     {
       "id": 6697,
