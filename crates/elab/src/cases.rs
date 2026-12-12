@@ -161,7 +161,10 @@
 //! changes, and a proof that splits a lot pays nothing for it. Then, there
 //! too, a hypothesis `∃ x => P x` is opened: a witness, `P x` and its
 //! `∧`'s sides as facts, which [`substitute`] may use, and the case starts
-//! again ([`open_exists`]).
+//! again ([`open_exists`]). Then, there too, the goal's shape
+//! ([`goal_sides`], SW-6760): an `∨` is proved by a side that a closer
+//! that doesn't split proves, left first; an `↔` by its two directions,
+//! each this `cases` again under its premise, sharing the budget.
 //!
 //! A case nothing closes, with nothing left to split, is `E-CASES`, showing
 //! the path of choices to it and the hypotheses in scope (only the latest
@@ -834,6 +837,11 @@ fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
     if let Some(term) = open_exists(cx, run, goal)? {
         return Ok(term);
     }
+    // Then the goal's own shape: an `∨` by a side, an `↔` by its two
+    // directions; there for the same reason.
+    if let Some(term) = goal_sides(cx, run, goal)? {
+        return Ok(term);
+    }
     let error = open_case(cx, run, goal, stuck, failed_body);
     Err(match decided {
         Decided::No if !visibly_false(cx, goal)? => {
@@ -1251,6 +1259,9 @@ fn named_rest(
     if let Some(term) = open_exists(cx, run, goal)? {
         return Ok(term);
     }
+    if let Some(term) = goal_sides(cx, run, goal)? {
+        return Ok(term);
+    }
     if let Some(error) = stranded_target(cx, run) {
         return Err(error);
     }
@@ -1390,6 +1401,87 @@ fn decided_false(cx: &mut Ctx, run: &Run, goal: &Value) -> Result<Option<Term>> 
             return Ok(found);
         }
         run.undecided.borrow_mut().push(ty);
+    }
+    Ok(None)
+}
+
+/// The goal's own shape, in a case nothing else closes
+/// (docs/proposals/cases-closing.md §4.1, the goal's side): an `A ∨ B` by
+/// a side that closes without a split ([`or_side`]), and an `A ↔ B` by its
+/// two directions, each this `cases` again under its introduced premise,
+/// sharing the run's budget: `{ forward = h => cases, backward = h => cases
+/// }`. A direction that fails is the case's error, with its premise in
+/// scope.
+///
+/// Only where the case would otherwise fail, so a proof `cases` gave
+/// before keeps its term: `(a == b) = True ↔ a = b` is still split on `a`
+/// and `b` and decided.
+fn goal_sides(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>> {
+    if let Some(term) = or_side(cx, goal, 0, &mut None)? {
+        run.closed.borrow_mut().hypothesis += 1;
+        return Ok(Some(term));
+    }
+    let g = cx.g();
+    let Value::Data(d, _) = force(&g, goal.clone())? else {
+        return Ok(None);
+    };
+    if !g.env.registry().is_data(Builtin::Iff, d) {
+        return Ok(None);
+    }
+    let Some((iff, directions)) = goal_parts(cx, goal)? else {
+        return Ok(None);
+    };
+    let mut proofs = Vec::with_capacity(directions.len());
+    for direction in &directions {
+        match introduce(cx, run, direction)? {
+            Some(proof) => proofs.push(proof),
+            None => return Ok(None),
+        }
+    }
+    Ok(Some(Term::ctor(iff, 0, proofs)))
+}
+
+/// A side of the goal `A ∨ B`, left first, that closes by computing, by a
+/// hypothesis or a part of one, or as a conjunction of such parts
+/// ([`by_parts`]); a side that is an `∨` in turn is tried the same way.
+/// Nothing is split or searched: each side gets those closers once.
+fn or_side(
+    cx: &Ctx,
+    goal: &Value,
+    depth: usize,
+    parts: &mut Option<Parts>,
+) -> Result<Option<Term>> {
+    if depth >= MAX_CONJUNCTS_DEPTH {
+        return Ok(None);
+    }
+    let g = cx.g();
+    let Value::Data(or, args) = force(&g, goal.clone())? else {
+        return Ok(None);
+    };
+    if !g.env.registry().is_data(Builtin::Or, or) || args.len() != 2 {
+        return Ok(None);
+    }
+    for (c, side) in args.iter().enumerate() {
+        let mut proof = by_computation(cx, side)?;
+        if proof.is_none() {
+            proof = by_hypothesis(cx, side)?;
+        }
+        if proof.is_none() {
+            let parts = match parts {
+                Some(parts) => parts,
+                None => parts.insert(Parts::of(cx, &visible(cx))?),
+            };
+            proof = parts.find(cx, side)?;
+        }
+        if proof.is_none() {
+            proof = by_parts_at(cx, side, 0, parts)?;
+        }
+        if proof.is_none() {
+            proof = or_side(cx, side, depth + 1, parts)?;
+        }
+        if let Some(proof) = proof {
+            return Ok(Some(Term::ctor(or, c, vec![proof])));
+        }
     }
     Ok(None)
 }
