@@ -59,6 +59,126 @@ fn temp_dir(name: &str) -> PathBuf {
     dir
 }
 
+/// The library's check-cache entries, checked once per build of this test
+/// binary and kept in the target folder's `tmp` (the same for every shell
+/// that runs tests), which every test process (nextest runs one per test)
+/// copies from, so a test's
+/// caches and baselines don't each elaborate the library from source
+/// (SW-6352: that was most of these tests' time). The folder is named for
+/// the binary and the newest library file, so a rebuild or a std edit
+/// makes a new one; a file the seed lacks is simply checked cold.
+fn std_seed() -> &'static Path {
+    static SEED: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    SEED.get_or_init(|| {
+        fn stamp(path: &Path) -> u128 {
+            std::fs::metadata(path)
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_nanos())
+        }
+        fn newest_under(dir: &Path) -> u128 {
+            let mut newest = 0;
+            for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                let path = entry.path();
+                let at = if path.is_dir() {
+                    newest_under(&path)
+                } else {
+                    stamp(&path)
+                };
+                newest = newest.max(at);
+            }
+            newest
+        }
+        let exe = std::env::current_exe().unwrap();
+        let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std");
+        let name = format!(
+            "stitchwort-check-cache-std-seed-{}-{}-{}",
+            stamp(&exe),
+            std::fs::metadata(&exe).map_or(0, |m| m.len()),
+            newest_under(&library)
+        );
+        let seed = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        if seed.join("complete").exists() {
+            return seed;
+        }
+        // One process builds it; the others wait for it (a lock left by a
+        // killed run is waited out, then ignored).
+        let lock = seed.with_extension("lock");
+        std::fs::create_dir_all(seed.parent().unwrap()).unwrap();
+        if std::fs::create_dir(&lock).is_err() {
+            let start = std::time::Instant::now();
+            while !seed.join("complete").exists() && start.elapsed().as_secs() < 300 {
+                std::thread::sleep(std::time::Duration::from_millis(500));
+            }
+            if seed.join("complete").exists() {
+                return seed;
+            }
+        }
+        let building = seed.with_extension(format!("building-{}", std::process::id()));
+        std::fs::create_dir_all(&building).unwrap();
+        for nav in [false, true] {
+            run(&Source::Library, nav, Some(&building));
+        }
+        std::fs::write(building.join("complete"), "").unwrap();
+        if std::fs::rename(&building, &seed).is_err() {
+            let _ = std::fs::remove_dir_all(&building);
+        }
+        let _ = std::fs::remove_dir(&lock);
+        // Seeds of earlier builds of the binary are of no use.
+        for entry in std::fs::read_dir(seed.parent().unwrap()).unwrap().flatten() {
+            let path = entry.path();
+            let old = path.file_name().is_some_and(|n| {
+                n.to_string_lossy()
+                    .starts_with("stitchwort-check-cache-std-seed-")
+            });
+            if old && path != seed && path.extension().is_none() {
+                let _ = std::fs::remove_dir_all(&path);
+            }
+        }
+        seed
+    })
+}
+
+/// Copies the seed's entries (and its header, so the salt is shared) into
+/// `dir`. Copies, not links: tests corrupt entries in place.
+fn seed_std(dir: &Path) {
+    let from = std_seed().join("check");
+    let to = dir.join("check");
+    std::fs::create_dir_all(&to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap().flatten() {
+        std::fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
+    }
+}
+
+/// [`temp_dir`] for a cache that already holds the library's entries, for
+/// the tests about project namespaces and what they read: they count
+/// namespace, proof and definition entries, never the library's, and the
+/// library's own caching is the whole-library tests' subject.
+fn temp_cache(name: &str) -> PathBuf {
+    let dir = temp_dir(name);
+    seed_std(&dir);
+    dir
+}
+
+/// [`run`] of a project (or file) with no cache of its own, for comparing
+/// with a cached run: its namespaces are elaborated afresh, and only the
+/// library comes from a copy of the seed.
+fn run_baseline(source: &Source, nav: bool) -> Run {
+    let dir = temp_cache("baseline");
+    let run = with_stack(STACK, || {
+        let mut session = if nav {
+            Session::navigable_for_stack(STACK)
+        } else {
+            Session::for_stack(STACK)
+        };
+        session.use_library_check_cache(&dir);
+        finish_run(session, source)
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+    run
+}
+
 pub(crate) enum Source {
     File(String, String),
     Project(String, PathBuf),
@@ -1064,7 +1184,7 @@ const ABC: &[(&str, &str)] = &[
 /// checks they agree; the cache's statistics.
 fn fresh_and_cached(dir: &Path, cache: &Path) -> Stats {
     let source = Source::Project("p".to_string(), dir.to_path_buf());
-    let fresh = run(&source, true, None);
+    let fresh = run_baseline(&source, true);
     let cached = run(&source, true, Some(cache));
     assert!(
         cached.dump == fresh.dump,
