@@ -54514,17 +54514,19 @@
     {
       "id": 6655,
       "title": "[Sonnet] Guide 11-running-and-shipping: regenerate the 2020 day 11 profile sample table (stale since the day's rewrite; no longer shows Map.Tree.get) and show a 'called from' line (SW-6652 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6655",
       "labels": [
         "kind:docs"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 15:23, DeepSeek, est. 20 min.",
+      "body": "Started 12 Dec 15:23, DeepSeek, est. 20 min.\n\nMerged 12 Dec. Day 11 machine profile requoted (4.5 s, foldLeft/count.λ/map hot, called-from lines shown, array copies: none); prose rewritten to match. Not checked by the guide test (plain block, no marker). Model result: DeepSeek, worked, ~8 min (est. 20).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "3fe2b420f"
+      ]
     },
     {
       "id": 6656,
