@@ -210,6 +210,17 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
                         Sort::Ring => cx.show(&goal_ty),
                         _ => sort.name().to_string(),
                     };
+                    if coefficient_after(cx, &lib, sort, &goal_ty, &term) {
+                        return Err(Diagnostic::error(
+                            "E-ALGEBRA",
+                            "`algebra` takes the coefficient before its hypothesis: `c * h`",
+                        )
+                        .with_label(
+                            term.proof.span(),
+                            "this number is the coefficient; the equation it scales goes before it",
+                        )
+                        .with_note("write `algebra [c * h]`, not `algebra [h * c]`"));
+                    }
                     let mut d = Diagnostic::error(
                         "E-ALGEBRA",
                         format!(
@@ -385,6 +396,25 @@ fn split_fact<'a>(
             proof: expr,
         }),
     }
+}
+
+/// Whether `term` is `h * c`, a hypothesis of the goal's type times a number,
+/// so that `c * h` would work: the factors are the wrong way round, which is
+/// what the message should say.
+fn coefficient_after(cx: &mut Ctx, lib: &Lib, sort: Sort, goal_ty: &Value, term: &Scaled) -> bool {
+    if term.coefficients.len() != 1 || !matches!(*term.proof, Expr::Num(..)) {
+        return false;
+    }
+    let Ok((_, ty)) = crate::check::infer(cx, term.coefficients[0]) else {
+        return false;
+    };
+    let Ok(ty) = force(&cx.g(), ty) else {
+        return false;
+    };
+    let Ok(Some((s, hty, _, _))) = equation(cx, lib, &ty) else {
+        return false;
+    };
+    s == sort && (sort != Sort::Ring || cx.unify(&hty, goal_ty).unwrap_or(false))
 }
 
 /// `h: l = r` turned round to `r = l`.
