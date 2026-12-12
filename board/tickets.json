@@ -56004,14 +56004,14 @@
     {
       "id": 6748,
       "title": "[Opus] cases stage 3 (docs/proposals/cases-closing.md §5; D4068): a closed fact decided false closes the case; tests: gap B's probe, a reject example where the fact has a variable",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6748",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 20:14, Opus, est. 20 min.",
+      "body": "Started 12 Dec 20:14, Opus, est. 20 min.\n\n20:38 done (d132ec8b8): decided_false in cases.rs, after apply_guarded and before named_rest/open_parts; closed = no free variable or unknown in the type as written; decided once a try. Tests: accept cases-decided-false (failed on main, passes), reject cases-decided-false-variable, test:example NAME=cases passes. Hashes moved: cases-inside-and (3), cases-waits-for twoEnds, prelude Nat.reverseBitsBelow; statements unchanged. Timing of cases-* accept examples: none >20% slower (total 7.02 s vs 7.10 s).\n",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
