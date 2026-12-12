@@ -54274,12 +54274,12 @@
     {
       "id": 6640,
       "title": "[Sonnet] Memo in std (D4055): move the SW-6613 pilot (aoc/src/Aoc/Year2020/Day07/Memo/Memo.sw: Recall ability, Memo.fix (depth) step key, Recall.unfold, Memo.fixSound, Memo.fixComplete) into std as Function/Memo.sw with full API docs; Day07 imports it; guide passage beside memoiseOn",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6640",
       "labels": [],
       "epic": "std-library",
-      "body": "",
+      "body": "Lane started 10:02 12 Dec on Sonnet. Expected: 35 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
