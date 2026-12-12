@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this call of `changeOne` copies the array it changes: it is used again afterwards
+    ╭─[ accept/time-array-copy-at-record-call.sw:14:41 ]
+    │
+ 14 │ def viaRecord (x y: Array Nat): Nat := (changeOne { one = x, two = y }).size + x.size
+    │                                         ───────────────┬──────────────         ┬  
+    │                                                        ╰────────────────────────── copies the whole array, O(size)
+    │                                                                                │  
+    │                                                                                ╰── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this call of `tally` copies the array it changes: it is used again afterwards
+    ╭─[ accept/time-array-copy-at-record-call.sw:21:38 ]
+    │
+ 21 │ def viaTuple (a: Array Nat): Nat := (tally [(0, 1)] (a, 0)).fst.size + a.size
+    │                                      ──────────┬──────────             ┬  
+    │                                                ╰────────────────────────── copies the whole array, O(size)
+    │                                                                        │  
+    │                                                                        ╰── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
