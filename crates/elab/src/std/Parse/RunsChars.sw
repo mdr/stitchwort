@@ -389,8 +389,6 @@ theorem Parse.stripApart ∀ (word other rest: List Char)
     (notStarted: Text.stripPrefixChars other word = None):
     Text.stripPrefixChars word (other ++ rest) = None :=
   match word, other with
-    | [], other => (Option.noneNotSome other notStart.flipped).impossible
-    | [x, ..xs], [] => (Option.noneNotSome [x, ..xs] notStarted.flipped).impossible
     | [x, ..xs], [y, ..ys] =>
       match same: Text.sameChar x y with
         | False => byComputing
