@@ -1,5 +1,5 @@
 {
-  "next": 6640,
+  "next": 6641,
   "tickets": [
     {
       "id": 47,
@@ -53836,7 +53836,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From docs/proposals/memoise.md (SW-6593) stage 2. D4050 answered yes by Matt, 11 Dec 2026 23:07. Estimate ~45 min Opus for the pilot.\n\nLane started 00:48 12 Dec on Opus. Expected: 60 min.\n\nMerged 12 Dec: pilot on 2020 day 7 part 2 (the brief's other candidates already use tables). Recall ability + Memo.fix (depth bound, None past it) in Aoc.Year2020.Day07.Memo; Memo.fixSound/fixComplete prove it equals the plain recursion Recall.unfold; top theorems unchanged. Day 15 → 11 lines; generated 34-colour chain 9.75 → 0.37 s. D4055 (build it in std?) on the page. Follow-up SW-6629. Model result: Opus, worked, 12 min (est. 60).",
+      "body": "From docs/proposals/memoise.md (SW-6593) stage 2. D4050 answered yes by Matt, 11 Dec 2026 23:07. Estimate ~45 min Opus for the pilot.\n\nLane started 00:48 12 Dec on Opus. Expected: 60 min.\n\nMerged 12 Dec: pilot on 2020 day 7 part 2 (the brief's other candidates already use tables). Recall ability + Memo.fix (depth bound, None past it) in Aoc.Year2020.Day07.Memo; Memo.fixSound/fixComplete prove it equals the plain recursion Recall.unfold; top theorems unchanged. Day 15 → 11 lines; generated 34-colour chain 9.75 → 0.37 s. D4055 (build it in std?) on the page. Follow-up SW-6629. Model result: Opus, worked, 12 min (est. 60).\n\nD4055 answered yes (Matt, 12 Dec 10:01): build Memo in std; filed as SW-6640.",
       "created": "2026-12-11",
       "updated": "2026-12-12",
       "commits": [
@@ -53854,9 +53854,9 @@
         "impact:high"
       ],
       "epic": "aoc-common",
-      "body": "D4051 answered yes by Matt in chat, 11 Dec 2026 (end state over migration cost, D2303). From docs/reviews/SW-6601-solver-speed.md; prototypes dev/prototypes/SW-6601-solver/ (SolverArr, SolverArr2).\n\nPaper lane started 23:11 11 Dec on Opus. Expected: 40 min.\n\nMerged 11 Dec: docs/proposals/array-solver.md. API in the problem's terms (D4053), branchOn (D4054) on the page; stages S0 (SW-6594) to S7 filed: S1=SW-6615 S2=SW-6616 S3=SW-6617 S4=SW-6618 S5=SW-6619 S6=SW-6620 S7=SW-6621. Model result: Opus, worked, 6 min (est. 40).",
+      "body": "D4051 answered yes by Matt in chat, 11 Dec 2026 (end state over migration cost, D2303). From docs/reviews/SW-6601-solver-speed.md; prototypes dev/prototypes/SW-6601-solver/ (SolverArr, SolverArr2).\n\nPaper lane started 23:11 11 Dec on Opus. Expected: 40 min.\n\nMerged 11 Dec: docs/proposals/array-solver.md. API in the problem's terms (D4053), branchOn (D4054) on the page; stages S0 (SW-6594) to S7 filed: S1=SW-6615 S2=SW-6616 S3=SW-6617 S4=SW-6618 S5=SW-6619 S6=SW-6620 S7=SW-6621. Model result: Opus, worked, 6 min (est. 40).\n\nD4053 and D4054 answered yes (Matt, 12 Dec 10:00, accepted the recommendations): solver numbers variables internally; search takes branchOn.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-12",
       "commits": [
         "315c91559"
       ]
@@ -54270,6 +54270,19 @@
       "commits": [
         "20dbbd555"
       ]
+    },
+    {
+      "id": 6640,
+      "title": "[Sonnet] Memo in std (D4055): move the SW-6613 pilot (aoc/src/Aoc/Year2020/Day07/Memo/Memo.sw: Recall ability, Memo.fix (depth) step key, Recall.unfold, Memo.fixSound, Memo.fixComplete) into std as Function/Memo.sw with full API docs; Day07 imports it; guide passage beside memoiseOn",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
     }
   ]
 }
