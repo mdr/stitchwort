@@ -25,6 +25,26 @@ def Iso.then (first: Iso a b) (second: Iso b c): Iso a c := {
       _ = z := second.toFrom z
 }
 
+--| An isomorphism on pairs, from one on each half: `Iso.both first second`
+--| carries `(x, y)` to `(first.to x, second.to y)` and back each half along
+--| its own isomorphism.
+def Iso.both (first: Iso a c) (second: Iso b d): Iso (a, b) (c, d) := {
+  to = p => (first.to p.fst, second.to p.snd),
+  from = q => (first.from q.fst, second.from q.snd),
+  fromTo = p => Eq.cong2 (x y => (x, y)) (first.fromTo p.fst) (second.fromTo p.snd),
+  toFrom = q => Eq.cong2 (u v => (u, v)) (first.toFrom q.fst) (second.toFrom q.snd)
+}
+
+--| A triple's halves grouped the other way: `Iso.assocPair` carries
+--| `((x, y), z)` to `(x, (y, z))` and back, losing nothing, so a triple
+--| nested one way can be used where the other grouping is wanted.
+def Iso.assocPair: Iso ((a, b), c) (a, (b, c)) := {
+  to = t => (t.fst.fst, (t.fst.snd, t.snd)),
+  from = t => ((t.fst, t.snd.fst), t.snd.snd),
+  fromTo = t => byComputing,
+  toFrom = t => byComputing
+}
+
 --| `Add` on `a` from `Add` on `b` along an isomorphism: zero and `+` are
 --| the other side's, done there (`x + y = from (to x + to y)`). The laws
 --| hold because each is the other side's law with the round trips removed.
@@ -82,3 +102,10 @@ test "composing with refl changes nothing, flipping swaps the directions" :=
 test "Add.transport along a swap adds componentwise" :=
   let swapped: Add (Nat, Nat) := Add.transport Iso.swapPair
   swapped.add (1, 2) (3, 4) == (4, 6)
+
+test "Iso.both maps each half along its own iso" :=
+  let both: Iso ((Nat, Nat), Nat) ((Nat, Nat), Nat) := Iso.both Iso.swapPair Iso.refl
+  both.to ((1, 2), 3) == ((2, 1), 3) ∧ both.from ((2, 1), 3) == ((1, 2), 3)
+
+test "Iso.assocPair regroups a triple both ways" :=
+  Iso.assocPair.to ((1, 2), 3) == (1, (2, 3)) ∧ Iso.assocPair.from (1, (2, 3)) == ((1, 2), 3)
