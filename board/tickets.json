@@ -1,5 +1,5 @@
 {
-  "next": 6693,
+  "next": 6694,
   "tickets": [
     {
       "id": 47,
@@ -55127,6 +55127,21 @@
       ],
       "epic": "syntax-language",
       "body": "D4064 answered yes (Matt, 12 Dec). Est. 45 min Opus. Starts once SW-6686 merges (shares parser and formatter files).",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6693,
+      "title": "[Fable] Second statement review of AoC 2026 day 9 at ea5914329 (AoC session request): new and changed statements, earlier findings F1-F4/W1-W4/S1 resolved?, part2Answers with the searchRest fallback, Sketches vs Grid invariants",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:proof"
+      ],
+      "epic": "aoc-older",
+      "body": "Started 12 Dec 17:11, Fable paper lane, est. 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
