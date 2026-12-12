@@ -691,20 +691,7 @@ theorem part1Answers ∀ (grid: Grid Tile) (shapes: Map Position Shape)
 
 -- Layer 3: the loop check is `isSingleLoopMeans`, in `Proofs/Loop.sw`
 
--- Layer 4: part 2
-
---| An answer from part 2 is the print time of the board's only single-loop repair.
-theorem part2Sound ∀ (grid: Grid Tile) (time: Nat)
-    (solved: Fail.toResult (() => solvePart2 grid) = Ok time):
-    Part2Answer grid time :=
-  ?
-
---| Part 2 answers whenever the board has exactly one single-loop repair.
-theorem part2Answers ∀ (grid: Grid Tile) (shapes: Map Position Shape)
-    (loop: SingleLoop grid shapes)
-    (only: ∀ (other: Map Position Shape) => SingleLoop grid other → other = shapes):
-    Fail.toResult (() => solvePart2 grid) = Ok (printTime shapes) :=
-  ?
+-- Layer 4: part 2 is in `Proofs/Part2.sw`
 
 -- From the input text
 
@@ -723,20 +710,3 @@ theorem part1AnswersFromInput ∀ (input: Text) (grid: Grid Tile) (shapes: Map P
     ∃ (time: Nat) => Fail.toResult (() => parseBoard input |> solvePart1) = Ok time :=
   rewrite Fail.toResultThen (() => parseBoard input) solvePart1, parseComplete input grid sketched then
     part1Answers grid shapes valid
-
---| An answer part 2 gives for the input is the print time of the only single-loop repair of the board
---| it sketches.
-theorem part2SoundFromInput ∀ (input: Text) (time: Nat)
-    (solved: Fail.toResult (() => parseBoard input |> solvePart2) = Ok time):
-    ∃ (grid: Grid Tile) => Sketches input grid ∧ Part2Answer grid time :=
-  Fail.thenEqOk [t := () => parseBoard input] [k := solvePart2] solved (grid parsed answered =>
-    (grid, parseSketched input grid parsed, part2Sound grid time answered))
-
---| Part 2 answers for any input sketching a board with exactly one single-loop repair.
-theorem part2AnswersFromInput ∀ (input: Text) (grid: Grid Tile) (shapes: Map Position Shape)
-    (sketched: Sketches input grid)
-    (loop: SingleLoop grid shapes)
-    (only: ∀ (other: Map Position Shape) => SingleLoop grid other → other = shapes):
-    Fail.toResult (() => parseBoard input |> solvePart2) = Ok (printTime shapes) :=
-  rewrite Fail.toResultThen (() => parseBoard input) solvePart2, parseComplete input grid sketched then
-    part2Answers grid shapes loop only

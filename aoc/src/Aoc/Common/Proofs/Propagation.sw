@@ -151,6 +151,28 @@ def Network.Keeps [auto ordV: Ord v] [auto ordD: Ord d]
       = Ok (next, narrowed)
       ∧ next.Admits a
 
+--| A store that admits a solution has exactly the problem's variables: both say which variables
+--| the solution gives a value.
+theorem ConstraintProblem.admitsVariables ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
+    (store: Store v d) (a: Assignment v d) (solution: problem.Solution a) (within: store.Admits a) (x: v):
+    store.Has x ↔ x ∈ problem.variables :=
+  let (given, missing, _) := solution
+  let (has, hasNot) := within
+  {
+    forward = held =>
+      match inVariables: problem.variables.contains x with
+        | True => inVariables
+        | False =>
+          let (value, got, _) := has x held
+          Void.impossible (Option.noneNotSome value (Eq.trans (missing x Bool.falseNotTrue).flipped got)),
+    backward = member =>
+      match held: store.has x with
+        | True => held
+        | False =>
+          let (value, got, _) := given x member
+          Void.impossible (Option.noneNotSome value (Eq.trans (hasNot x Bool.falseNotTrue).flipped got))
+  }
+
 --| Lawful propagators keep a solution, so the problem's network keeps it, whatever the numbering.
 theorem ConstraintProblem.networkKeeps ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (numbering: Numbering v) (a: Assignment v d) (lawful: problem.Lawful) (solution: problem.Solution a):
@@ -158,7 +180,10 @@ theorem ConstraintProblem.networkKeeps ∀ [auto ordV: Ord v] [auto ordD: Ord d]
   key entry store changed found wf within =>
     let (c, inConstraints, inPropagators, _) := problem.networkEntry numbering key entry found
     let holds := ((problem.solutionStoreIff a).forward solution).right c inConstraints
-    lawful c entry.propagator inConstraints inPropagators store changed a wf within holds
+    lawful c entry.propagator inConstraints inPropagators store changed a wf
+      (problem.admitsVariables store a solution within)
+      within
+      holds
 
 -- Propagation's run, through `propagateKeeping`
 
