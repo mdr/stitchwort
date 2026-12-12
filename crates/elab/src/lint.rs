@@ -322,7 +322,8 @@ pub const LINTS: &[Lint] = &[
         looks: "imports and the module's declarations",
         fix: None,
         doc: "a declaration of the module that takes the name an `import N (..)` of the \
-              same file also brings, so the imported one is out of reach without its full name",
+              same file also brings, so the imported one needs its full name (not for the library's \
+              `import Std… (..)`)",
     },
     Lint {
         name: "decreasing-unused",

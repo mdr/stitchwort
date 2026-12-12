@@ -1323,3 +1323,42 @@ fn redundant_brackets_are_not_found_in_the_unsafe_cases() {
         assert_eq!(redundant(&format!("{base}{body}\n")), count, "{body}");
     }
 }
+
+/// A declaration beside an `import N (..)` of a project namespace that
+/// brings the same name warns, at the declaration; the same beside a
+/// library `(..)` import (`size` and `Std.Map`) doesn't (SW-6714).
+#[test]
+fn import_shadow_warns_for_a_project_import_and_not_a_library_one() {
+    let root = project("accept/lint-import-shadow");
+    let mut session = Session::eager();
+    let files = DiskFiles { root };
+    if let Err(errors) = session.load_project(&files, "lint-import-shadow", &Target::Everything) {
+        panic!("{errors:#?}");
+    }
+    let found: Vec<(&str, String, u32)> = (lints(&session).iter())
+        .map(|d| {
+            let label = &d.labels[0];
+            let name = session.sources.get(label.span.file).name.clone();
+            (d.code, name, label.span.start)
+        })
+        .collect();
+    let text = std::fs::read_to_string(project("accept/lint-import-shadow/src/use.sw")).unwrap();
+    let helper = text.find("def helper").unwrap() as u32 + 4;
+    assert_eq!(
+        found,
+        [(
+            "L-IMPORT-SHADOW",
+            "lint-import-shadow/src/use.sw".to_string(),
+            helper
+        )],
+        "{:#?}",
+        lints(&session)
+    );
+    assert!(
+        lints(&session)[0]
+            .message
+            .starts_with("`helper` here means this declaration, not `Lib.helper`"),
+        "{:#?}",
+        lints(&session)
+    );
+}
