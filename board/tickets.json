@@ -1,5 +1,5 @@
 {
-  "next": 6627,
+  "next": 6628,
   "tickets": [
     {
       "id": 47,
@@ -53103,9 +53103,10 @@
       "epic": "diagnostics",
       "body": "From SW-6564 (11 Dec 2026).\n\nLane started 21:35 11 Dec on Sonnet. Expected: 35 min.\n\nMerged 11 Dec: List.sum (xs.map f) and xs.map f |> List.sum fire; theorems and Prop-valued defs skipped (2 allows removed; 3 kept where Nat code computes the form); Set/Map: a note points at s.sumBy / m.sumBy for Nats (no Nat-gated fix: lint facts carry no types). Model result: Sonnet, worked (partial: Set/Map note only), 16 min (est. 35).",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-12",
       "commits": [
-        "fd540bc5b"
+        "fd540bc5b",
+        "5f7687667"
       ]
     },
     {
@@ -53759,13 +53760,14 @@
       "commits": [
         "403f7127c",
         "e47552d9f",
-        "34607af0a"
+        "34607af0a",
+        "3681aa60c"
       ]
     },
     {
       "id": 6612,
       "title": "Std memoising (D4047, D4048 yes): Function.memoiseOn keys f (Map.fromKeys once; reads the table, falls back to f outside keys, with a match, not a strict getOrElse) with a theorem memoiseOn keys f = f (pointwise and via Function.ext); Function.memoise f for a Finite key type; memoiseBelow n f over Array.tabulate; full API docs; guide note on applying it once outside the loop (89.9 s vs 8.29 s pitfall); a test or example measuring a repeated call; native pins if std core",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6612",
       "labels": [
@@ -53773,10 +53775,12 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From docs/proposals/memoise.md (SW-6593) §2 (probe code inline). D4047, D4048 answered yes by Matt on the page, 11 Dec 2026 23:06. Estimate ~30 min Sonnet.\n\nLane started 00:05 12 Dec on Sonnet. Expected: 30 min.",
+      "body": "From docs/proposals/memoise.md (SW-6593) §2 (probe code inline). D4047, D4048 answered yes by Matt on the page, 11 Dec 2026 23:06. Estimate ~30 min Sonnet.\n\nLane started 00:05 12 Dec on Sonnet. Expected: 30 min.\n\nMerged 12 Dec: Function.memoiseOn (keys: Set k), memoise (Finite k), memoiseBelow n, in std/Function/Memoise.sw, each with theorem = f (pointwise and by Function.ext); @[noReceiver] (function last, orchestrator's call); guide passage in 04-functions. Measured 2,000 calls on 10 keys: machine 7.90 → 0.22 s, native 0.70 → 0.20 s. Follow-up SW-6627. Model result: Sonnet, worked, 15 min (est. 30).",
       "created": "2026-12-11",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "ae2166507"
+      ]
     },
     {
       "id": 6613,
@@ -54001,7 +54005,23 @@
         "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "Matt, 11 Dec ~23:15: 'It'd also be nice to do the fail in tests with the sweep.' Sizes (test lines comparing == Ok): 2021 50, 2025 60, 2024 121, 2020 184. Year2018 left out: the AoC session works there.\n\nPilot Year2021 started 00:14 12 Dec on DeepSeek. Expected: 25 min.",
+      "body": "Matt, 11 Dec ~23:15: 'It'd also be nice to do the fail in tests with the sweep.' Sizes (test lines comparing == Ok): 2021 50, 2025 60, 2024 121, 2020 184. Year2018 left out: the AoC session works there.\n\nPilot Year2021 started 00:14 12 Dec on DeepSeek. Expected: 25 min.\n\nYear2021 pilot merged 00:26 12 Dec (102b1917e, 4ecf1c649): 57 tests, counts unchanged on all 18 days; review fixes: no parse-hiding helpers, no == True. 2025 and 2024 running on DeepSeek; 2020 next.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6627,
+      "title": "L-MEMO-APPLIED hint: Function.memoiseOn/memoiseBelow/memoise applied to all its arguments at once (memoiseOn keys f x) rebuilds the table every call (5.22 s vs 0.70 s plain native, 102 s vs 7.9 s machine); suggest binding the memoised function once. Also memoiseOn's build- and read-time .time lemmas (docs/proposals/memoise.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6612's report.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
