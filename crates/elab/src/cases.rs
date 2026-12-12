@@ -1488,17 +1488,7 @@ fn or_side(
         return Ok(None);
     }
     for (c, side) in args.iter().enumerate() {
-        let mut proof = by_computation(cx, side)?;
-        if proof.is_none() {
-            proof = by_hypothesis(cx, side)?;
-        }
-        if proof.is_none() {
-            let parts = match parts {
-                Some(parts) => parts,
-                None => parts.insert(Parts::of(cx, &visible(cx))?),
-            };
-            proof = parts.find(cx, side)?;
-        }
+        let mut proof = by_fact(cx, side, parts)?;
         if proof.is_none() {
             proof = by_parts_at(cx, side, 0, parts)?;
         }
@@ -1883,8 +1873,12 @@ fn is_fact(cx: &Ctx, ty: &Value) -> bool {
 // The closers.
 
 /// `cases`' closers that don't split or search: a contradiction among the
-/// hypotheses, a hypothesis of the goal's type, or a part of one. For
-/// `rewrite repeatedly`, after computing has failed to close the goal.
+/// hypotheses, a hypothesis of the goal's type, or a part of one, in that
+/// order. The one definition of "closes from the facts in scope" for
+/// `rewrite repeatedly` (after computing has failed to close the goal), the
+/// walk's leaves, and [`apply_to_part`]; [`node`] runs the same steps with
+/// [`take_apart`] between the first and the second, so an equation of
+/// constructors is taken apart before a hypothesis closes the case.
 pub(crate) fn close_by_hypotheses(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
     if let Some(term) = by_contradiction(cx, goal, &visible(cx))? {
         return Ok(Some(term));
@@ -1902,6 +1896,23 @@ fn by_computation(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
         return Ok(Some(Term::Refl));
     }
     Ok(None)
+}
+
+/// A proof of `goal` by computing, by a hypothesis, or by a part of one
+/// (`parts`, taken apart once for every goal it is asked about): the
+/// closer [`by_parts`] and [`or_side`] try on each part or side.
+fn by_fact(cx: &Ctx, goal: &Value, parts: &mut Option<Parts>) -> Result<Option<Term>> {
+    if let Some(term) = by_computation(cx, goal)? {
+        return Ok(Some(term));
+    }
+    if let Some(term) = by_hypothesis(cx, goal)? {
+        return Ok(Some(term));
+    }
+    let parts = match parts {
+        Some(parts) => parts,
+        None => parts.insert(Parts::of(cx, &visible(cx))?),
+    };
+    parts.find(cx, goal)
 }
 
 /// The hypotheses that can be referred to, by level, latest first: a
@@ -2059,17 +2070,7 @@ fn by_parts_at(
     };
     let mut proofs = Vec::with_capacity(goals.len());
     for part in goals {
-        let mut proof = by_computation(cx, &part)?;
-        if proof.is_none() {
-            proof = by_hypothesis(cx, &part)?;
-        }
-        if proof.is_none() {
-            let parts = match parts {
-                Some(parts) => parts,
-                None => parts.insert(Parts::of(cx, &visible(cx))?),
-            };
-            proof = parts.find(cx, &part)?;
-        }
+        let mut proof = by_fact(cx, &part, parts)?;
         if proof.is_none() {
             proof = by_parts_at(cx, &part, depth + 1, parts)?;
         }
@@ -3260,15 +3261,9 @@ fn apply_to_part(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Ter
         lets.push((Name::from(name.as_str()), fact_term.clone(), proof.clone()));
         cx.define(Some(&name), name.as_str().into(), fact, fact_term, proof)?;
     }
-    let closed = match by_contradiction(cx, goal, &visible(cx))? {
+    let closed = match close_by_hypotheses(cx, goal)? {
         Some(term) => Some(term),
-        None => match by_hypothesis(cx, goal)? {
-            Some(term) => Some(term),
-            None => match by_hypothesis_part(cx, goal)? {
-                Some(term) => Some(term),
-                None => by_parts(cx, goal)?,
-            },
-        },
+        None => by_parts(cx, goal)?,
     };
     cx.reset(mark);
     let Some(mut body) = closed else {
