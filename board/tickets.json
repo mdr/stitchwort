@@ -54803,14 +54803,14 @@
     {
       "id": 6672,
       "title": "[Sonnet] Solver: ConstraintProblem.variables a Set v instead of List v; default numbering Numbering.ofSet variables; report what depends on list order (branchOn InOrder, ties on equal candidate counts); proofs over List variables move to Set; call sites Aoc.Common tests, 2026 days 6, 7, 9, Bench (AoC session request, reported as Matt's; after SW-6671)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
       "epic": "performance",
-      "body": "Blocked on SW-6671 (same files). Start when it merges.",
+      "body": "Blocked on SW-6671 (same files). Start when it merges.\n\nProgress: variables is a Set; Numbering.ofSet and ofSetCovers in std; proofs moved to Set membership (statements unchanged); days 6, 7, 9 and Aoc.Common checked and tested; prelude hash snapshot updated. Commit 4c6a6c386.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
