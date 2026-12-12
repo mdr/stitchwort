@@ -10,44 +10,6 @@ import Aoc.Common (Propagation)
 import Aoc.Common.Proofs (..)
 import Std (Array, Bool, DecEq, Eq, List, Map, Nat, Numbering, Option, Pair, Result, Set, Void)
 
--- Sets
-
---| A filter that keeps as many keys as the set has keeps every key.
-theorem filterSizeKeeps ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (x: k)
-    (same: (s.filter p).size = s.size)
-    (held: x ∈ s):
-    p x = True :=
-  match passes: p x with
-    | True => byComputing
-    | False =>
-      let subset: s.filter p ⊆ s := y inFilter => ((Set.containsFilterIff s y p).forward inFilter).left
-      let dropped: x ∉ s.filter p := inFilter =>
-        Bool.falseNotTrue (Eq.trans passes.flipped ((Set.containsFilterIff s x p).forward inFilter).right)
-      let out: x ∈ Set.difference s (s.filter p) :=
-        (Set.containsDifferenceIff s x (s.filter p)).backward (held, Bool.falseOfNotTrue _ dropped)
-      Void.impossible
-        (arithmetic [
-          Set.sizeDifferenceSubset s (s.filter p) subset,
-          Set.sizePositive (Set.difference s (s.filter p)) x out
-        ])
-
---| A set holding `x` and nothing else has one key.
-theorem sizeOneOf ∀ [auto ord: Ord k] (s: Set k) (x: k) (held: x ∈ s) (only: ∀ (y ∈ s) => y = x): s.size = 1 :=
-  let within: s ⊆ Set.singleton x := y inSet => rewrite only y inSet then Set.containsInsert x Set.empty
-  arithmetic [
-    Set.sizeSubset (Set.singleton x) s within,
-    Set.sizePositive s x held,
-    Set.sizeInsertNew Set.empty x byComputing,
-    Set.sizeEmpty [ord := ord]
-  ]
-
---| A `Set.any` that holds has a member that passes.
-theorem anyHeld ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (held: s.any p = True): ∃ (x ∈ s) => p x = True :=
-  let listed: (Map.toList s.items).any (e => p e.fst) = True :=
-    rewrite Map.anyToList s.items (key unit => p key) at held then held
-  let ((x, unit), inEntries, passes) := (List.anyReads (Map.toList s.items) (e => p e.fst)).forward listed
-  (x, (Set.containsToList s x).backward (match unit with | () => inEntries), passes)
-
 -- One step
 
 --| A step that narrows nothing leaves the store as it was.
@@ -92,7 +54,7 @@ theorem Store.stepKeepWhereUnchanged ∀ [auto ordV: Ord v] [auto ordD: Ord d] (
           let sameBefore: before2 = before := match Eq.trans old2.flipped old with
             | e => cases
           let filtered: before.filter keep = kept := Option.someInjective (rewrite old at k then k)
-          filterSizeKeeps before keep value (rewrite filtered, <- sameBefore then sizes) held
+          Set.filterSizeKeeps before keep value (rewrite filtered, <- sameBefore then sizes) held
     | Inr (Inl (emptied, _)) => Void.impossible (unchangedNotEmptied (Eq.trans unchanged.flipped emptied))
     | Inr (Inr (narrowed, _)) => Void.impossible (unchangedNotNarrowed (Eq.trans unchanged.flipped narrowed))
 
@@ -330,11 +292,11 @@ theorem Propagator.fullQuiet ∀ [auto ordV: Ord v] [auto ordD: Ord d] (first se
                 (Store.applyAllKeepingListed afterFirst next [] [first] narrowed first ranFirst (Inl byComputing)))
           | (afterFirst, Unchanged) => (
             one oneIn =>
-              anyHeld seconds
+              Set.anyHeld seconds
                 (other => related one other)
                 (Store.stepKeepWhereUnchanged store first _ firsts one cf (Eq.cong Pair.snd s2) oneIn),
             other otherIn =>
-              anyHeld firsts
+              Set.anyHeld firsts
                 (one => related one other)
                 (Store.stepKeepWhereUnchanged store second _ seconds other cs (Eq.cong Pair.snd s1) otherIn)
           )

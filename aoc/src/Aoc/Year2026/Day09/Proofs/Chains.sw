@@ -5,6 +5,7 @@ namespace Aoc.Year2026.Day09.Proofs.Chains
 import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (..)
 import Aoc.Year2026.Day09.Proofs.Loop (..)
+import Aoc.Year2026.Day09.Proofs.Shapes (..)
 import Aoc.Common (Direction, Grid, Position)
 import Aoc.Common.Proofs (..)
 import Std (Bool, DecEq, Eq, List, Map, Nat, Option, Relation, Set, Void)
@@ -169,13 +170,6 @@ theorem connectedNextSome ∀ (known: Map Position Shape) (at next: Position) (l
               let sameShape: there = shape := Eq.cong (.snd) same
               rewrite <- sameTile, <- sameShape then (byComputing, got, backs)
 
-theorem connectsEnds ∀ (shape: Shape) (direction: Direction)
-    (connects: Connects shape direction):
-    direction ∈ shape.ends.toList :=
-  cases shape then match connects with
-    | Inl same => rewrite same then Inl byComputing
-    | Inr same => rewrite same then Inr (Inl byComputing)
-
 --| A settled tile's end that no settled neighbour connects to, with a chain beyond, is recorded.
 theorem chainPresent ∀ (known: Map Position Shape) (tile: Position) (towards other: Direction)
     (shape: Shape) (far: ChainEnd)
@@ -194,7 +188,7 @@ theorem chainPresent ∀ (known: Map Position Shape) (tile: Position) (towards o
   let inLoose: ({ tile, towards }, far) ∈ shape.ends.toList.filterMap endOf :=
     (List.memFilterMap endOf ({ tile, towards }, far) shape.ends.toList).backward (
       towards,
-      connectsEnds shape towards connects,
+      connectsMemEnds shape towards connects,
       made
     )
   let listed: ({ tile, towards }, far) ∈ known.flatMapToList (chainEnds.looseEnds known) :=
@@ -534,8 +528,8 @@ theorem loopFromAny ∀ (shapes: Map Position Shape) (start: Position) (startsAs
     match otherOut with
       | Inl missing => (missing left).impossible
       | Inr isStart => isStart
-  let one := sizeOne rest start startLeft onlyStart
-  let sized: length = shapes.size := arithmetic [walked.counted, keySetSize shapes]
+  let one := Set.sizeOneOf rest start startLeft onlyStart
+  let sized: length = shapes.size := arithmetic [walked.counted, Map.keySetSize shapes]
   rewrite sized at closes then closes
 
 --| The converse of `chainedPlain`, for a repair made of the settled tiles and a completion: a walk with

@@ -5,6 +5,7 @@ namespace Aoc.Year2026.Day09.Proofs
 import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (..)
 import Aoc.Year2026.Day09.Proofs.Loop (isSingleLoopMeans)
+import Aoc.Year2026.Day09.Proofs.Shapes (..)
 import Aoc.Year2026.Day09.Proofs.Parse (parseComplete, parseSketched)
 import Aoc.Common (Direction, Grid, Position)
 import Aoc.Common (Absent, Among, Constraint, ConstraintProblem, Propagator, Store, Within)
@@ -14,26 +15,6 @@ import Aoc.Year2026.Day09.Spec (Agrees)
 import Std (Bool, DecEq, Eq, Fail, Iff, List, Map, Nat, Option, Relation, Result, Set, Text, Void)
 
 -- Layer 1: the shapes
-
-theorem connectsMeans ∀ (shape: Shape) (direction: Direction):
-    shape.connects direction = True ↔ Connects shape direction :=
-  cases
-
-theorem otherEndSome ∀ (shape: Shape) (arrivedFrom onward: Direction):
-    shape.otherEnd arrivedFrom = Some onward
-      ↔ Connects shape arrivedFrom ∧ Connects shape onward ∧ arrivedFrom ≠ onward :=
-  cases
-
-theorem joiningConnects ∀ (from to: Direction) (shape: Shape)
-    (joined: Shape.joining from to = Some shape):
-    Connects shape from ∧ Connects shape to :=
-  cases
-
---| For two different directions, the one shape that connects both.
-theorem joiningMeans ∀ (from to: Direction) (shape: Shape)
-    (different: from ≠ to):
-    Shape.joining from to = Some shape ↔ Connects shape from ∧ Connects shape to :=
-  cases
 
 theorem printTimeMeans ∀ (shapes: Map Position Shape): totalPrintTime shapes = printTime shapes := byComputing
 
@@ -214,10 +195,6 @@ theorem neighbourIff ∀ (grid: Grid Tile) (position: Position) (direction: Dire
 
 theorem inSingleton ∀ (shape kept: Shape): shape ∈ Set.singleton kept ↔ shape = kept := cases
 
-theorem connectsEnds ∀ (shape: Shape) (direction: Direction):
-    Connects shape direction ↔ direction = shape.ends.one ∨ direction = shape.ends.other :=
-  cases
-
 --| The shapes a tile starts with: an undamaged trace keeps its own, and every end of the shape leads
 --| to a tile that holds a trace.
 theorem candidateIff ∀ (grid: Grid Tile) (position: Position) (shape: Shape):
@@ -322,14 +299,12 @@ theorem constraintIn ∀ (grid: Grid Tile) (position neighbour: Position) (direc
     List.memFilterMapIntro link direction _ [Right, Down] inDirections linked
   List.memFlatMapIntro (linksWithin board.isUnobstructed) position _ board.unobstructedPositions listed inLinks
 
-theorem boolEqIff ∀ (a b: Bool): (a == b) = True ↔ (a = True ↔ b = True) := cases
-
 --| Two shapes meet across a link exactly when they agree.
 theorem meetsIff ∀ (mine theirs: Shape) (direction: Direction):
     mine.meets theirs direction = True ↔ Agrees mine theirs direction :=
   let one := connectsMeans mine direction
   let two := connectsMeans theirs direction.opposite
-  let same := boolEqIff (mine.connects direction) (theirs.connects direction.opposite)
+  let same := Bool.eqIff (mine.connects direction) (theirs.connects direction.opposite)
   {
     forward = meets =>
       let both := same.forward meets
@@ -599,7 +574,7 @@ theorem deducedIff ∀ (grid: Grid Tile) (known: Map Position Shape) (final: Sto
             only other ((possible other).backward (rewrite found then otherIn))
           let (least, isLeast) := Set.minOfContains left shape inLeft
           let sameLeast: least = shape := onlyLeft least (Set.containsMin left least isLeast)
-          let sized: left.size = 1 := sizeOneOf left shape inLeft onlyLeft
+          let sized: left.size = 1 := Set.sizeOneOf left shape inLeft onlyLeft
           let value: final.value position = Some shape := rewrite found, sized, isLeast, sameLeast
           let member: position ∈ problem.variables.toList :=
             (Set.memToList problem.variables position).backward ((variablesIff grid position).backward holds)
