@@ -54331,12 +54331,12 @@
     {
       "id": 6643,
       "title": "[Sonnet] Runtime array-copy patterns (SW-6608 family): reading a record field then passing the record on in the same function, and a let read from a record used in a closure and carried by match helpers, both make later writes copy (SW-6615); fix where possible and document the rules for when an array is copied (docs/proposals/arrays.md or docs/workflow.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6643",
       "labels": [],
       "epic": "performance",
-      "body": "Started 12 Dec 13:25, Sonnet lane, est. 45 min.",
+      "body": "Started 12 Dec 13:25, Sonnet lane, est. 45 min.\n\nLane done 12 Dec: commit a1af3d2e9 (rt code.rs: an array read drops its variable at last use; test an_array_read_before_the_record_is_passed_on_holds_nothing, 500 copies -> 0; rules in arrays.md 6.6 and the guide). Not fixed: a fold over a list literal in main unrolls with the let substituted into each use (evaluator level).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
