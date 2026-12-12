@@ -286,6 +286,59 @@ const MADE_NAMES: [&str; MADE] = [
     "Rc<Handler>: handler starting",
 ];
 
+/// What a drop freed, for the free counts (SW-6723): a cell by its
+/// number of fields, or a `Fun` or `Delay` by kind. Only the last
+/// reference's drop is a free.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(feature = "call-counts"), allow(dead_code))]
+pub(crate) enum Free {
+    Cell1,
+    Cell2,
+    Cell3,
+    Cell4,
+    Cell5Plus,
+    Closure,
+    Pap,
+    Resume,
+    StateK,
+    Jumped,
+    OtherFun,
+    Delay,
+}
+
+#[cfg(feature = "call-counts")]
+const FREES: usize = Free::Delay as usize + 1;
+
+#[cfg(feature = "call-counts")]
+const FREE_NAMES: [&str; FREES] = [
+    "cell of 1 field",
+    "cell of 2 fields",
+    "cell of 3 fields",
+    "cell of 4 fields",
+    "cell of 5 or more fields",
+    "closure",
+    "partial application",
+    "Fun::Resume",
+    "Fun::StateK",
+    "Fun::Jumped",
+    "other Fun (global, DoneK, JumpK, StateRun, DelayK, TranslateK)",
+    "Delay",
+];
+
+impl Free {
+    /// The kind for a cell of `len` fields.
+    #[inline(always)]
+    pub(crate) fn cell(len: usize) -> Free {
+        match len {
+            0 | 1 => Free::Cell1,
+            2 => Free::Cell2,
+            3 => Free::Cell3,
+            4 => Free::Cell4,
+            _ => Free::Cell5Plus,
+        }
+    }
+}
+
 /// How many bodies the report lists.
 #[cfg(feature = "call-counts")]
 const BODY_ROWS: usize = 40;
@@ -299,7 +352,7 @@ mod enabled {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    use super::{APPLY_KINDS, EVENTS, HELPERS, MADE};
+    use super::{APPLY_KINDS, EVENTS, FREES, HELPERS, MADE};
 
     pub(super) static HELPER_COUNTS: [AtomicU64; HELPERS] = [const { AtomicU64::new(0) }; HELPERS];
     /// Per operation, by its number in the program's table of operations
@@ -333,6 +386,18 @@ mod enabled {
     /// it; the last bucket takes the longer ones.
     pub(super) static DEPTHS: [AtomicU64; MAX_DEPTH + 1] =
         [const { AtomicU64::new(0) }; MAX_DEPTH + 1];
+
+    pub(super) static FREE_COUNTS: [AtomicU64; FREES] = [const { AtomicU64::new(0) }; FREES];
+    /// Of those, the frees that had a child to move out, so that dropping
+    /// them builds a work list.
+    pub(super) static FREE_WALKED: [AtomicU64; FREES] = [const { AtomicU64::new(0) }; FREES];
+    /// Walks of a work list that held something, the values they took off
+    /// it in all, and by how many each held (1, 2, 3-4, 5-8, more), and
+    /// walks whose list outgrew its first allocation (more than 4 at once).
+    pub(super) static WALKS: AtomicU64 = AtomicU64::new(0);
+    pub(super) static WALK_ITEMS: AtomicU64 = AtomicU64::new(0);
+    pub(super) static WALK_HIST: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
+    pub(super) static WALK_GREW: AtomicU64 = AtomicU64::new(0);
 
     /// Entries per body, by the address of the body's name (static data in
     /// the compiled program): the name's bytes, and the count.
@@ -394,6 +459,47 @@ pub(crate) fn hit_made(site: Made, n: u64) {
     enabled::MADE_COUNTS[site as usize].fetch_add(n, std::sync::atomic::Ordering::Relaxed);
     #[cfg(not(feature = "call-counts"))]
     let _ = (site, n);
+}
+
+/// One free of `kind`; `walked` if it had a child to move out (so a work
+/// list is built).
+#[inline(always)]
+pub(crate) fn hit_free(kind: Free, walked: bool) {
+    #[cfg(feature = "call-counts")]
+    {
+        use std::sync::atomic::Ordering::Relaxed;
+        enabled::FREE_COUNTS[kind as usize].fetch_add(1, Relaxed);
+        if walked {
+            enabled::FREE_WALKED[kind as usize].fetch_add(1, Relaxed);
+        }
+    }
+    #[cfg(not(feature = "call-counts"))]
+    let _ = (kind, walked);
+}
+
+/// One walk of a work list that took `items` values off in all, holding
+/// at most `peak` at once. Walks of an empty list aren't counted.
+#[inline(always)]
+pub(crate) fn hit_walk(items: u64, peak: usize) {
+    #[cfg(feature = "call-counts")]
+    if items > 0 {
+        use std::sync::atomic::Ordering::Relaxed;
+        enabled::WALKS.fetch_add(1, Relaxed);
+        enabled::WALK_ITEMS.fetch_add(items, Relaxed);
+        let bucket = match items {
+            1 => 0,
+            2 => 1,
+            3..=4 => 2,
+            5..=8 => 3,
+            _ => 4,
+        };
+        enabled::WALK_HIST[bucket].fetch_add(1, Relaxed);
+        if peak > 4 {
+            enabled::WALK_GREW.fetch_add(1, Relaxed);
+        }
+    }
+    #[cfg(not(feature = "call-counts"))]
+    let _ = (items, peak);
 }
 
 /// One entry of the compiled body named by `name` (bytes that live as long
@@ -549,6 +655,26 @@ pub fn report() -> Vec<String> {
             }
         }
         lines.push(format!("  {total_made:>14}  (all, cells and others)"));
+        let frees: u64 = enabled::FREE_COUNTS.iter().map(|c| c.load(Relaxed)).sum();
+        let walked: u64 = enabled::FREE_WALKED.iter().map(|c| c.load(Relaxed)).sum();
+        lines.push(format!(
+            "frees by kind (drops of the last reference, through Rust's Drop; {frees} in all, {walked} with a child to move out):"
+        ));
+        for (i, name) in FREE_NAMES.iter().enumerate() {
+            let n = enabled::FREE_COUNTS[i].load(Relaxed);
+            if n > 0 {
+                let w = enabled::FREE_WALKED[i].load(Relaxed);
+                lines.push(format!("  {n:>14}  {name}: {w} with a child"));
+            }
+        }
+        let walks = enabled::WALKS.load(Relaxed);
+        let items = enabled::WALK_ITEMS.load(Relaxed);
+        lines.push(format!(
+            "work-list walks that held something: {walks}, {items} values taken off in all ({:.2} per walk), {} outgrew 4 at once; by values taken off (1, 2, 3-4, 5-8, 9+): {:?}",
+            items as f64 / walks.max(1) as f64,
+            enabled::WALK_GREW.load(Relaxed),
+            enabled::WALK_HIST.iter().map(|c| c.load(Relaxed)).collect::<Vec<_>>()
+        ));
         let sites = enabled::SITE_MISSES.lock().unwrap();
         let mut by_site: Vec<(u64, usize)> = sites.iter().map(|(&a, &n)| (n, a)).collect();
         by_site.sort_by_key(|s| std::cmp::Reverse(s.0));
@@ -635,6 +761,8 @@ mod tests {
         hit_made(Made::PendingCell, 2);
         hit_made(Made::Jumped, 1);
         hit_event(Event::CellCacheHit);
+        hit_free(Free::Closure, true);
+        hit_walk(3, 5);
         hit_site_miss(0x40);
         hit_route(|| "lambda 3".to_string(), || "tag 5".to_string());
         hit_chain_op();
@@ -679,6 +807,7 @@ mod tests {
                     "  generated code: cell taken from the cell cache (inline hit)",
                 ),
                 ("1 ", "  lambda 3  tag 5"),
+                ("1 ", "  closure: 1 with a child"),
             ] {
                 assert!(
                     report
