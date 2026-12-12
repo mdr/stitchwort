@@ -1,5 +1,5 @@
 {
-  "next": 6719,
+  "next": 6723,
   "tickets": [
     {
       "id": 47,
@@ -55179,7 +55179,7 @@
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "SW-6711 probes: did not reproduce in five shapes (incl. day 9's connectsMeans as first written); ask the AoC session for the failing text before any lane.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -55419,17 +55419,19 @@
     {
       "id": 6711,
       "title": "[Fable] Research: what cases (and byDecision/auto) should close. Survey Lean 4 (decide, simp_all, omega, split, cases'), Isabelle auto, Coq/Rocq; set against the gaps in SW-6695, SW-6696, SW-6707, SW-6708 and AoC friction notes; propose one coherent design for cases' closing step with staged tickets",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-6711",
       "labels": [
         "kind:docs"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 17:58, Fable paper lane (spare usage, Matt).",
+      "body": "Started 12 Dec 17:58, Fable paper lane (spare usage, Matt).\n\nMerged 12 Dec: docs/proposals/cases-closing.md. One rule (open facts, split in fixed order incl. what a fact waits for, close incl. closed-false facts), never-list, 10 stages ~4.5 h. D4068-D4071 on the page. No stages started (Matt decides). Fable, 10 min (est. 60).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "4899c1935"
+      ]
     },
     {
       "id": 6712,
@@ -55533,6 +55535,66 @@
         "kind:improvement"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6719,
+      "title": "[Sonnet] E-CASES prints Std.Nat.equal 0 (Dir.%tag shape.ends.one) = False in the split path for a derived ==; print it as written (SW-6711 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6720,
+      "title": "[Sonnet] Lint: a theorem hypothesis that decides false or equates different constructors (vacuous theorem) (SW-6711 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6721,
+      "title": "[Sonnet] Proving guide: restructure the cases entry (one 40-line paragraph of special rules in build order) by what it does; also syntax.md crib: byDecision needs import Std (byDecision) (SW-6711 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "docs-tutorials",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6722,
+      "title": "[Sonnet] board show exits 1 after the header on a ticket with an empty body (SW-6695) (SW-6711 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "board-grooming",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
