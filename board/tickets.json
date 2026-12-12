@@ -54143,12 +54143,12 @@
     {
       "id": 6632,
       "title": "[Sonnet] Run-twin hardening: capture_seeds records values only for lets below base (as run_body relies on); recorded seed values, run_twins and pending_run_bodies rolled back by rewind_globals; widen RunTwin::members doc (whole lifting group) (SW-6625 review notes)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6632",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Lane started 03:31 12 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
