@@ -54872,14 +54872,14 @@
     {
       "id": 6676,
       "title": "[Sonnet] Std: move List.distinctGetInjective from Numbering/Numbering.sw to List/Distinct.sw; move Numbering.shift/entries/lookupEntries* from Graph/Search.sw beside Numbering.Table (SW-6671 findings)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6676",
       "labels": [
         "kind:improvement"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 12 Dec 17:04, DeepSeek (one run with SW-6677), est. 20 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -54887,14 +54887,14 @@
     {
       "id": 6677,
       "title": "[Sonnet] Std: a Nat lemma that n < 0 is impossible (Nat.notLtZero), used instead of Void.impossible (arithmetic) (SW-6671 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6676",
       "labels": [
         "kind:improvement"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 12 Dec 17:04, DeepSeek (one run with SW-6676), est. 20 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
