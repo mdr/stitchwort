@@ -54329,12 +54329,12 @@
     {
       "id": 6644,
       "title": "[Sonnet] False W-ARRAY-COPY on a fold callback written ((acc, k) v => … acc.set …) that makes no copies at run time (SW-6615 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind: lane/SW-6644",
       "labels": [],
       "epic": "performance",
-      "body": "",
+      "body": "Overmind standing lane, sent 10:39 12 Dec. Expected: 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
