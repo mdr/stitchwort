@@ -54458,12 +54458,12 @@
     {
       "id": 6652,
       "title": "[Sonnet] stitchwort run --profile: a caller column (or --profile-callers) attributing a hot std function's calls to its callers; SW-6648 spent 10 min finding who called List.get",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6652",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Lane started 12:47 12 Dec on Sonnet. Expected: 35 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
