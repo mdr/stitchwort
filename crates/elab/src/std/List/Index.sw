@@ -229,6 +229,26 @@ theorem List.sumByGetOr ∀ (xs: List a) (d: a) (f: a → Nat):
     _ = List.sumBy (0 ..< List.length xs) (i => f (List.getOr xs i d)) :=
       List.sumByMap (0 ..< List.length xs) f (i => List.getOr xs i d)
 
+--| Writing back what `getOr` found at an index undoes a `set` there, in range
+--| or past the end (where both leave the list alone).
+theorem List.setBack ∀ (xs: List a) (i: Nat) (v d: a): List.set (List.set xs i v) i (List.getOr xs i d) = xs :=
+  match xs, i with
+    | [], i => byComputing
+    | [x, ..rest], Zero => byComputing
+    | [x, ..rest], Succ i => Eq.cong (Cons x) (List.setBack rest i v d)
+
+--| `sumBy` after `set` in range: the old element's term out, the new one's in
+--| (added to both sides, so no subtraction). `fallback` only names the element
+--| `getOr` reads, which is there since `i < length`.
+theorem List.sumBySet ∀ (xs: List a) (i: Nat) (value fallback: a) (f: a → Nat)
+    (inside: i < xs.length):
+    (xs.set i value).sumBy f + f (xs.getOr i fallback) = xs.sumBy f + f value :=
+  match xs, i with
+    | [x, ..rest], Zero => rewrite List.sumByCons rest value f, List.sumByCons rest x f then arithmetic
+    | [x, ..rest], Succ j =>
+      let later := List.sumBySet rest j value fallback f (arithmetic)
+      rewrite List.sumByCons (rest.set j value) x f, List.sumByCons rest x f then arithmetic
+
 --| `withIndexFrom s xs` is each index of `xs`, plus `s`, with its element.
 theorem List.withIndexFromRange ∀ (xs: List a) (d: a) (s: Nat):
     List.withIndexFrom s xs = List.map (List.range 0 (List.length xs)) (i => MkPair (s + i) (List.getOr xs i d)) :=

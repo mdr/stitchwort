@@ -5,19 +5,9 @@
 namespace Aoc.Common.Proofs.Trail
 import Aoc.Common (..)
 import Aoc.Common (Propagation)
-import Std (Array, Eq, List, Nat, Option, Set)
+import Std (Array, Eq, List, Nat, Option, Pair, Set)
 
 -- Undoing a write
-
---| Writing back what `getOr` found undoes a `set`, in range or past the end.
-theorem listSetBack ∀ (xs: List a) (i: Nat) (v d: a): List.set (List.set xs i v) i (List.getOr xs i d) = xs :=
-  match xs, i with
-    | [], i => byComputing
-    | [x, ..rest], Zero => byComputing
-    | [x, ..rest], Succ i => Eq.cong (Cons x) (listSetBack rest i v d)
-
-theorem arraySetBack ∀ (cells: Array a) (i: Nat) (v d: a): (cells.set i v).set i (cells.getOr i d) = cells :=
-  match cells with | { toList = xs } => Eq.cong (ys => ({ toList = ys }: Array a)) (listSetBack xs i v d)
 
 theorem unwindZero ∀ [auto ordD: Ord d] (cells: Array (Cell d)) (trail: List (Nat, Cell d)):
     Store.unwind cells trail 0 = (cells, trail) :=
@@ -95,7 +85,7 @@ theorem stepRewinds ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d)
                     | True => same
                     | False =>
                       let back: (cells.set number (Within kept)).set number Open = cells :=
-                        rewrite oldIs at arraySetBack cells number (Within kept) Absent
+                        rewrite oldIs at Array.setBack cells number (Within kept) Absent
                       rewrite oldIs then (byComputing, (1, byComputing, rewrite back))
             | Within before =>
               match pruning.keeps (Within before) with
@@ -109,7 +99,7 @@ theorem stepRewinds ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d)
                           | True => same
                           | False =>
                             let back: (cells.set number (Within kept)).set number (Within before) = cells :=
-                              rewrite oldIs at arraySetBack cells number (Within kept) Absent
+                              rewrite oldIs at Array.setBack cells number (Within kept) Absent
                             (byComputing, (1, byComputing, rewrite back))
 
 --| A pruning that would empty its variable writes nothing.
@@ -180,21 +170,6 @@ theorem propagateMark ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Propag
 
 -- Search
 
-theorem pairEta ∀ (pair: (a, b)): (pair.fst, pair.snd) = pair := match pair with | (first, second) => byComputing
-
---| A fold that carries a value each step gives back is the fold without it.
-theorem foldKeepsFirst ∀ (first: s) (values: List a) (found: b) (unbounded: c)
-    (stepTrail: (s, b, c) → a → (s, b, c)) (stepCopy: (b, c) → a → (b, c))
-    (each: ∀ (found: b) (unbounded: c) (value: a) => stepTrail (first, found, unbounded) value
-      = (first, stepCopy (found, unbounded) value)):
-    values.foldLeft (first, found, unbounded) stepTrail = (first, values.foldLeft (found, unbounded) stepCopy) :=
-  match values with
-    | [] => byComputing
-    | [value, ..rest] =>
-      rewrite each found unbounded value then
-        match stepCopy (found, unbounded) value with
-          | (more, alsoUnbounded) => foldKeepsFirst first rest more alsoUnbounded stepTrail stepCopy each
-
 --| The trail search finds what the reference search finds and gives back the store it was given,
 --| equal as a record, on every path: P4's inner lemma. By induction on the pending variables, as
 --| the searches recurse. Propagation and each branch's pruning only add entries to the trail
@@ -251,7 +226,7 @@ theorem searchTrailCopies ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Co
                           agenda store store.mark zero narrowed branch ran chosen later candidates picked present,
                       ConstraintProblem.searchCopy.eq.ifFalse.ok.alt2.ifTrue problem network limit order pending agenda
                           store zero narrowed propagated chosen later candidates picked present,
-                      foldKeepsFirst narrowed candidates.toList [] Set.empty _ _ (found unbounded value =>
+                      List.foldLeftKeepsFirst narrowed candidates.toList [] Set.empty _ _ (found unbounded value =>
                         match stepped: narrowed.step (Keep chosen (Set.singleton value)) with
                           | (child, Emptied) =>
                             let unchanged := stepEmptied narrowed (Keep chosen (Set.singleton value)) (rewrite stepped)
@@ -275,7 +250,7 @@ theorem searchTrailCopies ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Co
                                 child with
                                 | (more, alsoUnbounded) => rewrite marked, back),
                       restored then
-                    pairEta _
+                    Pair.eta _
 
 --| The search that runs, with its trail, returns exactly what the reference search returns, for
 --| every problem, limit and branching order: the solutions found and, when it couldn't finish,

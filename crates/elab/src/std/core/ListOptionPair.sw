@@ -135,3 +135,7 @@ theorem List.memOfAll ∀ (p: a → Prop): ∀ (xs: List a) => List.All p xs →
 theorem Option.memOfAll ∀ (p: a → Prop): ∀ (o: Option a) => Option.All p o → ∀ (x: a) => o = Some x → p x
   | None, all, x, e => (Option.noneNotSome x e).impossible
   | Some y, here, x, e => J (z s => p z) here (Eq.cong (.getOrElse y) e)
+
+--| A pair is its two fields put back together: `(p.fst, p.snd) = p`. Use it to
+--| rewrite a pair a function took apart into the pair itself.
+theorem Pair.eta ∀ (pair: (a, b)): (pair.fst, pair.snd) = pair := match pair with | (first, second) => byComputing

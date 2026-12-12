@@ -1404,6 +1404,38 @@ theorem List.foldLeftKeeps ∀ [q: b → Prop] (f: b → a → b) (xs: List a) (
     | [] => start
     | [y, ..rest] => List.foldLeftKeeps [q := q] f rest (f z y) keeps (keeps z y start)
 
+--| Like [`List.foldLeftKeeps`], where each step may also use that the element
+--| it folds in is in the list: the step's proof gets `y ∈ xs`.
+theorem List.foldLeftKeepsMem ∀ [q: b → Prop] (f: b → a → b) (xs: List a) (z: b)
+    (keeps: ∀ (acc: b) (y: a) => y ∈ xs → q acc → q (f acc y)) (start: q z):
+    q (xs.foldLeft z f) :=
+  match xs with
+    | [] => start
+    | [y, ..rest] =>
+      List.foldLeftKeepsMem
+        [q := q]
+        f
+        rest
+        (f z y)
+        (acc x later => keeps acc x (Inr later))
+        (keeps z y (Inl byComputing) start)
+
+--| A fold that gives its first component back unchanged each step is the fold
+--| without it: if `stepTrail` carries `first` along and does what `stepCopy`
+--| does to the rest, then folding `stepTrail` from `(first, found, unbounded)`
+--| gives `first` and the fold of `stepCopy`.
+theorem List.foldLeftKeepsFirst ∀ (first: s) (values: List a) (found: b) (unbounded: c)
+    (stepTrail: (s, b, c) → a → (s, b, c)) (stepCopy: (b, c) → a → (b, c))
+    (each: ∀ (found: b) (unbounded: c) (value: a) => stepTrail (first, found, unbounded) value
+      = (first, stepCopy (found, unbounded) value)):
+    values.foldLeft (first, found, unbounded) stepTrail = (first, values.foldLeft (found, unbounded) stepCopy) :=
+  match values with
+    | [] => byComputing
+    | [value, ..rest] =>
+      rewrite each found unbounded value then
+        match stepCopy (found, unbounded) value with
+          | (more, alsoUnbounded) => List.foldLeftKeepsFirst first rest more alsoUnbounded stepTrail stepCopy each
+
 --| A fold reaches a property `q` once it meets an element that sets it: if
 --| every step keeps `q` and the step on `y` makes `q` true whatever the
 --| accumulator was, then `q` holds at the end of the `foldLeft` whenever
