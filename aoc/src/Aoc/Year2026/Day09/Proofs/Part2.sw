@@ -205,14 +205,6 @@ theorem loopSolvesPocket ∀ (grid: Grid Tile) (known shapes: Map Position Shape
       (restrict shapes pocket) :=
   ?
 
---| A completion gives each tile one of the shapes it starts with.
-theorem completionCandidate ∀ (grid: Grid Tile) (known completion: Map Position Shape) (pocket: Set Position)
-    (position: Position) (shape: Shape)
-    (solution: ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).Solution completion)
-    (got: completion.get position = Some shape):
-    shape ∈ (Board.ofGrid grid).getCandidateShapes position :=
-  ?
-
 --| A tile a pocket's completion gives a shape is in the pocket.
 theorem completionWithin ∀ (grid: Grid Tile) (known completion: Map Position Shape) (pocket: Set Position)
     (position: Position)
@@ -224,6 +216,23 @@ theorem completionWithin ∀ (grid: Grid Tile) (known completion: Map Position S
   else
     let (shape, got) := Map.getOfContains completion position held
     Void.impossible (Option.noneNotSome shape (Eq.trans (outside position inside).flipped got))
+
+--| A completion gives each tile one of the shapes it starts with.
+theorem completionCandidate ∀ (grid: Grid Tile) (known completion: Map Position Shape) (pocket: Set Position)
+    (position: Position) (shape: Shape)
+    (solution: ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).Solution completion)
+    (got: completion.get position = Some shape):
+    shape ∈ (Board.ofGrid grid).getCandidateShapes position :=
+  let board := Board.ofGrid grid
+  let problem := board.pocketProblem (traceTiles grid) known (chainEnds known) pocket
+  let inside := completionWithin grid known completion pocket position solution (Map.containsOfGet completion position shape got)
+  let (value, gotValue, declared) := solution.left position inside
+  let same: value = shape := Option.someInjective (Eq.trans gotValue.flipped got)
+  let fits := (shape: Shape) => directions.all (direction =>
+    position.step direction |> .flatMap known.get |> .all (neighbour => shape.meets neighbour direction))
+  let reads: problem.values position = Among ((board.getCandidateShapes position).filter fits) := byComputing
+  let member := declared _ reads
+  rewrite <- same then ((Set.containsFilterIff (board.getCandidateShapes position) value fits).forward member).left
 
 theorem candidateKept ∀ (grid: Grid Tile) (position: Position) (shape own: Shape)
     (candidate: shape ∈ (Board.ofGrid grid).getCandidateShapes position)
