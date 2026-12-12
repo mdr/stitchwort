@@ -55621,7 +55621,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Given to Overmind 12 Dec 18:34, after its stage 1b measurement; result as §7 of docs/reviews/SW-6653-stage0-baseline.md.",
+      "body": "Given to Overmind 12 Dec 18:34, after its stage 1b measurement; result as §7 of docs/reviews/SW-6653-stage0-baseline.md.\n\nOvermind items 1-2 (lane/SW-6723 2404bf0d3, not pushed): D4072 gate PASSES on both parsers: operations in place predicted expressions 37.9-48.5%, scan 40.7-54.0% (bar 25%); expressions needs forwards skipped too (ops alone 18%). Frees: 9-15% need the work list (matcher 35%, 92% single-child) -> §2.1 step 2 (single-child no-Vec path) first, step 1 worth <2%. Items 3-4 next after the ~19:35 cycle.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
