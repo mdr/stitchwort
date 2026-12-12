@@ -1,0 +1,204 @@
+# Native push, stage 0a baseline (SW-6653)
+
+12 Dec 2026, run on Overmind (8 cores, Linux), Sonnet, for the native-push plan in
+[native-strategy-survey.md](../proposals/native-strategy-survey.md) §6 (D4058: measure first, then
+specialise in the shared middle layer). Three measurements, each said to be **measured**:
+the comparison against CPython, PyPy and Lean (`task bench:compare`), the instructions
+retired (`task bench:instructions`), and where native code's time goes (`perf record`, see
+the warning in section 3). Compared with [SW-2295](SW-2295-comparative-speed.md) (10 Nov
+comparison) and [SW-2296](SW-2296-native-profiles.md) (7-8 Nov profiles).
+
+Commits: the comparison ran on main at `29d2f6244` (13:07-14:54, the rolling check paused
+and the machine otherwise quiet); the instruction counts and the perf profiles ran on
+`39a701661` (15:09 onwards, with the rolling check running beside them, so their wall
+times are rough and only counts and shares are used). 53 commits separate them.
+
+## Summary
+
+- **The comparison has not moved since 10 Nov.** Core ten, native / CPython **1.80x**,
+  native / Lean **7.57x**, against 1.80x and 7.59x recomputed from the 10 Nov file (the
+  reports print 1.83x / 7.67x and 1.82x / 7.67x, which use their own aggregation). Every
+  core program's native time is within 9% of 10 Nov; CPython and Lean are within 1% of
+  theirs, so the machine is the same. Recomputed from both JSON files; section 1.
+- **Generated code is NOT over 65% of the time on most programs.** It is over 65% on 2 of
+  the 10 (binary-trees 98%, memory-game 86%); 58-60% on dijkstra, octopus and matcher;
+  49% on disk; 36% on bridge; 21% and 19% on expressions and scan; and 0.3% on pidigits
+  (num-bigint is 97% of it). Average over the ten 49%; weighted by time 33%, because the
+  two parsing programs are 57% of the total time. Section 3. This is a different tool
+  from SW-2296's (warning there).
+- **Expressions and scan** (24 s each, 29x and 28x CPython) are where it is not generated
+  code: the effect runtime is 23%, freeing 25-27%, allocating 10-11%, apply/closures
+  11%. Their native times are unchanged from 10 Nov (23.6 s -> 23.1 s, 23.3 s -> 24.1 s): not a
+  regression since November. They were 37 s on 9 Nov (job 39); job 40 and later work took them
+  to 23-24 s.
+- **Instructions retired** are in section 2; they are deterministic (spread under 0.002%).
+  There is no earlier count to compare with (SW-2295 says the 10 Nov run took none).
+
+## 1. The comparison (measured)
+
+`task bench:compare` at `29d2f6244`, host overmind, python 3.14.7, pypy 3.11.13, Lean
+4.34.1, hyperfine 1.21.0, load 1.0 throughout. All answers checked. It took 107 minutes
+because it timed six runners on 15 programs; the 10 Nov run had four runners (native,
+cpython, pypy, lean: 2,018 s) and the interpreter `run` and `lean-run` are new since. The
+raw files: `target/compare/2026-12-12T145452-overmind.json` and `.md` on Overmind. One cell is
+not timed (const-fold under lean-run, reported as "Not timed"; I did not look into why, and `task bench:compare` exits 1 because of it).
+
+Means of the runs (3 or 5), native against the 10 Nov file (`292a85385`,
+`2026-11-10T095143-overmind.json`):
+
+| Program | native 10 Nov | native 12 Dec | change | CPython 10 Nov | CPython 12 Dec | Lean 10 Nov | Lean 12 Dec | run 12 Dec | lean-run 12 Dec |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| pidigits | 1.28 s | 1.23 s | -4.0% | 3.73 s | 3.71 s | 1.97 s | 1.97 s | 1.55 s | 2.28 s |
+| binary-trees | 2.14 s | 2.34 s | +9.3% | 9.87 s | 9.76 s | 977 ms | 966 ms | 32.06 s | 52.17 s |
+| memory-game | 2.42 s | 2.26 s | -6.6% | 8.17 s | 8.11 s | 798 ms | 784 ms | 21.57 s | 21.19 s |
+| dijkstra | 2.37 s | 2.35 s | -0.8% | 863 ms | 853 ms | 209 ms | 209 ms | 12.88 s | 7.83 s |
+| octopus | 2.59 s | 2.64 s | +1.9% | 1.54 s | 1.53 s | 226 ms | 225 ms | 18.46 s | 26.14 s |
+| disk | 7.06 s | 6.67 s | -5.5% | 2.26 s | 2.23 s | 760 ms | 755 ms | 35.29 s | 27.00 s |
+| expressions | 23.57 s | 23.08 s | -2.1% | 2.16 s | 2.15 s | 665 ms | 662 ms | 61.45 s | 21.59 s |
+| scan | 23.25 s | 24.13 s | +3.8% | 850 ms | 847 ms | 591 ms | 587 ms | 58.75 s | 13.96 s |
+| matcher | 7.29 s | 7.25 s | -0.6% | 4.64 s | 4.59 s | 860 ms | 856 ms | 42.13 s | 32.97 s |
+| bridge | 8.62 s | 8.36 s | -3.0% | 3.50 s | 3.46 s | 832 ms | 828 ms | 35.05 s | 12.66 s |
+| spectral-norm | 6.69 s | 6.66 s | -0.4% | 9.45 s | 9.39 s | 4.49 s | 4.46 s | 30.96 s | 54.95 s |
+| const-fold | 2.90 s | 2.83 s | -2.3% | 23.91 s | 23.83 s | 1.08 s | 1.06 s | 19.52 s | - |
+| rbmap | 2.61 s | 2.66 s | +1.8% | 12.84 s | 12.73 s | 1.22 s | 1.21 s | 29.11 s | 32.58 s |
+| rbmap-ck | 1.52 s | 1.56 s | +2.4% | 19.91 s | 19.15 s | 432 ms | 429 ms | 6.99 s | 6.71 s |
+| mapops | 1.73 s | 1.67 s | -3.5% | 855 ms | 831 ms | 460 ms | 444 ms | 11.93 s | 14.55 s |
+
+Geometric means, recomputed from both JSON files (means of the runs, native / other):
+
+| Run | Set | native / CPython | native / Lean |
+|---|---|---:|---:|
+| 10 Nov | core (10) | 1.80x | 7.59x |
+| 10 Nov | wide (5) | 0.31x | 2.58x |
+| 12 Dec | core (10) | 1.80x | 7.57x |
+| 12 Dec | wide (5) | 0.31x | 2.61x |
+
+The reports print core 1.83x / 7.67x today and 1.82x / 7.67x on 10 Nov (from `compare.py`'s
+own aggregation); both pairs agree to the digit I recompute. The match with 10 Nov is
+real, not a reused baseline: today's native column was built from today's binary (the release
+CLI and runtime library built at 13:09-13:12, each native executable rebuilt from 13:13), and
+no program matches its 10 Nov time exactly (binary-trees +9%, memory-game -7%, disk -6%,
+scan +4%, the rest within 3%). What it says is that a month of runtime and library work has
+not moved the core native times.
+
+## 2. Instructions retired (measured)
+
+`task bench:instructions` (the compare shell, so `perf stat` counts), 5 runs each, saved as
+`sw6653` (`target/bench/instructions/sw6653.json`), on `39a701661`:
+
+| Program | instructions (median) | spread over 5 runs |
+|---|---:|---:|
+| pidigits | 9.44 G | 0.0000% |
+| binary-trees | 21.27 G | 0.0000% |
+| memory-game | 15.41 G | 0.0000% |
+| dijkstra | 16.38 G | 0.0010% |
+| octopus | 23.43 G | 0.0000% |
+| disk | 49.65 G | 0.0008% |
+| expressions | 159.02 G | 0.0003% |
+| scan | 170.45 G | 0.0001% |
+| matcher | 61.23 G | 0.0000% |
+| bridge | 62.26 G | 0.0001% |
+| spectral-norm | 74.41 G | 0.0000% |
+| const-fold | 19.92 G | 0.0019% |
+| rbmap | 25.59 G | 0.0000% |
+| rbmap-ck | 10.01 G | 0.0004% |
+| mapops | 9.62 G | 0.0000% |
+
+## 3. Where native code's time goes
+
+**Warning: not directly comparable with SW-2296.** `task profile:native` records with
+samply, which refuses on Overmind (`/proc/sys/kernel/perf_event_paranoid` is 2, samply wants
+1 or lower; the sysctl was left alone, as agreed). Instead `dev/perf_buckets.py` samples the
+same native executables with `perf record -e cpu-clock:u -F 1999` (user space only, which
+works at level 2) and puts each sample's symbol into a bucket by the rules below. It is self
+time only (no call graph), so a function's callees are counted where they run. SW-2296 used
+samply with its own buckets (generated code / allocation / rest of the runtime / `sw_*`
+entry points / system); the buckets here are the six asked for, and the tool and the rules
+differ, so shares agree roughly, not exactly. One concrete difference: SW-2296 called all of
+`rt_loop`/`rt_resume`/`apply*`/`cross_*` generated code; here the effect loop is its own
+bucket. If a share looks off, the symbols are listed so a samply cross-check can find it.
+
+Shares of user time, 1999 Hz, `39a701661`:
+
+| Program | user s | generated code | allocating | freeing | apply/closures | effect runtime | other runtime |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| pidigits | 1.5 | 0.3% | 1.5% | 0.8% | 0.0% | 0.1% | 97.3% |
+| binary-trees | 2.6 | 98.4% | 0.5% | 1.0% | 0.0% | 0.0% | 0.1% |
+| memory-game | 2.5 | 86.1% | 0.0% | 3.9% | 0.0% | 0.0% | 9.9% |
+| dijkstra | 2.5 | 58.1% | 7.0% | 16.9% | 12.7% | 0.2% | 5.0% |
+| octopus | 2.8 | 60.2% | 8.7% | 17.5% | 8.5% | 0.0% | 5.1% |
+| disk | 6.6 | 48.6% | 11.2% | 24.8% | 4.1% | 7.2% | 4.1% |
+| expressions | 24.9 | 21.0% | 11.3% | 25.0% | 10.7% | 22.8% | 9.3% |
+| scan | 26.1 | 18.9% | 10.1% | 27.3% | 11.2% | 22.8% | 9.7% |
+| matcher | 8.5 | 58.5% | 9.2% | 16.3% | 10.0% | 2.4% | 3.7% |
+| bridge | 9.4 | 36.0% | 11.0% | 23.0% | 8.7% | 14.0% | 7.3% |
+
+(The runs under perf took 1.5 s to 26 s of user time. pidigits' "other runtime" is
+num-bigint (`scalar_mul` 43%, `memcpy` 22%, `BigUint` add/shl/sub 25%): bignum arithmetic, not
+the runtime's own code.)
+
+**Is generated code over about 65% on most programs?** No: 2 of 10 programs.
+
+| Over 65% | 49-60% | Under 40% |
+|---|---|---|
+| binary-trees 98%, memory-game 86% | dijkstra 58%, octopus 60%, matcher 59%, disk 49% | bridge 36%, expressions 21%, scan 19%, pidigits 0.3% |
+
+The share moved up a lot since SW-2296's 7-8 Nov profile where it was measurable in the same
+terms (SW-2296's generated code share against today's, different tools): binary-trees 47% ->
+98%, memory-game 33% -> 86%, octopus 43% -> 60%, matcher 41% -> 59%, disk 25% -> 49%, bridge 23%
+-> 36%, dijkstra 50% -> 58%, and unchanged on the parsing programs (expressions 22% -> 21%, scan
+21% -> 19%). On the five that are mostly generated code the rest is freeing (3-25%),
+allocating (7-11%) and apply/closures (4-13%); on expressions, scan and bridge the effect
+runtime is 14-23% and freeing is 23-27%.
+
+### The symbol-to-bucket mapping
+
+The rules are in `dev/perf_buckets.py` (`BUCKETS`, first match wins; regex on the symbol
+name):
+
+| Bucket | Rule |
+|---|---|
+| effect runtime | `rt_loop`, `rt_resume`, `rt_text_fold`; `sw_eff_*`, `sw_resume_*`, `sw_state_step`, `sw_unwind*`; anything in `stitchwort_rt::effect::` |
+| generated code | a name ending `#N` (a compiled body, named after its definition), `/value`, `cross_*` |
+| freeing | `mi_free*`, a symbol with `free`, `drop_glue`, `::drop`, `drop_slow`, `take_children`, `sw_release*`, `sw_drop*`, `sw_cell_free`, `sw_regs_free`, `sw_dec` |
+| allocating | `malloc`/`calloc`/`zalloc`, `mi_` heap/page/segment/arena/os/alloc/new, `__rust_alloc`, `sw_ctor*`, `sw_cell_new`, `sw_regs_new`, `sw_empty_cell`, `Vec` `with_capacity`/`reserve`/`grow` |
+| apply/closures | `apply<N>`, `sw_apply*`, `sw_closure`, `sw_pap`, `sw_static_closure`, `sw_global*`, `sw_unary`, `Fun::new/call` |
+| other runtime | everything else (the rest of `stitchwort_rt`, `memcpy`, num-bigint, std) |
+
+To repeat it: `nix develop .#compare -c python3 -I dev/perf_buckets.py NAME...` (builds each
+program's native executable with the release CLI under `target/bench`, so run `task
+bench:compare`'s build first: `cargo build --release -p stitchwort-cli -p stitchwort-standalone`
+with `CARGO_TARGET_DIR=target/bench`).
+
+### The five largest symbols per program (self time)
+
+**pidigits**: 42.8% `num_bigint::biguint::multiplication::scalar_mul` (other runtime); 22.1% `memcpy` (other runtime); 10.3% `<num_bigint::biguint::BigUint as core::ops::arith::Add<&num_bigint::biguint::Big` (other runtime); 8.9% `num_bigint::biguint::shift::biguint_shl2` (other runtime); 5.4% `<num_bigint::biguint::BigUint as core::ops::arith::Sub<&num_bigint::biguint::Big` (other runtime)
+
+**binary-trees**: 67.1% `Main.Tree.check#28` (generated code); 31.0% `Main.Tree.make#27` (generated code); 0.4% `stitchwort_rt::value::free` (freeing); 0.3% `Main.checks#29` (generated code); 0.2% `sw_cell_new` (allocating)
+
+**memory-game**: 52.0% `Aoc.Year2020.Day15.Starting.nextAfter#163` (generated code); 24.1% `Aoc.Year2020.Day15.Starting.numberSpoken/lambda79#288` (generated code); 10.0% `Std.Nat.iterate#57` (generated code); 7.8% `<alloc::vec::Vec<stitchwort_rt::value::Value>>::extend_with` (other runtime); 3.6% `core::ptr::drop_glue::<stitchwort_rt::value::Value>` (freeing)
+
+**dijkstra**: 7.7% `Std.Map.Tree.balance[reuse]#376` (generated code); 6.3% `sw_apply_prepare` (apply/closures); 5.6% `Std.Map.Tree.insertWith.%match1[0][reuse]#364` (generated code); 3.9% `Std.Graph.IndexTable.get.%match1#248` (generated code); 3.8% `_mi_theap_malloc_zero` (allocating)
+
+**octopus**: 15.5% `Std.Nat.sumFrom[sum]#239` (generated code); 15.1% `Aoc.Common.Position.countAround/lambda64/lambda63#337` (generated code); 9.4% `Aoc.Year2021.Day11.Flashed.lookup/lambda95#369` (generated code); 6.3% `Aoc.Common.Position.countAround/lambda64#338` (generated code); 5.0% `stitchwort_rt::value::free` (freeing)
+
+**disk**: 6.8% `Std.Map.Tree.insertWith.%match1[0][reuse]#302` (generated code); 6.7% `Std.Map.Tree.balance[reuse]#312` (generated code); 5.7% `stitchwort_rt::value::free` (freeing); 5.7% `core::ptr::drop_glue::<stitchwort_rt::value::Value>` (freeing); 5.0% `_mi_theap_malloc_zero` (allocating)
+
+**expressions**: 9.0% `sw_eff_step` (effect runtime); 6.2% `_mi_theap_malloc_zero` (allocating); 5.2% `core::ptr::drop_glue::<stitchwort_rt::value::Value>` (freeing); 5.1% `sw_apply_prepare` (apply/closures); 4.7% `stitchwort_rt::value::free` (freeing)
+
+**scan**: 9.6% `sw_eff_step` (effect runtime); 5.8% `core::ptr::drop_glue::<stitchwort_rt::value::Value>` (freeing); 5.5% `sw_apply_prepare` (apply/closures); 5.1% `stitchwort_rt::value::free` (freeing); 4.9% `_mi_theap_malloc_zero` (allocating)
+
+**matcher**: 22.2% `Std.Map.Tree.get.%match1#116` (generated code); 6.5% `Std.List.flatMap[empty][cells]#263` (generated code); 5.5% `Aoc.Year2020.Day19.leftAfterAllWith#214` (generated code); 5.3% `_mi_theap_malloc_zero` (allocating); 5.3% `sw_apply_prepare` (apply/closures)
+
+**bridge**: 7.7% `Aoc.Year2024.Day07.canMake.%match1#165` (generated code); 6.5% `sw_eff_step` (effect runtime); 6.1% `_mi_theap_malloc_zero` (allocating); 5.1% `stitchwort_rt::value::free` (freeing); 4.5% `core::ptr::drop_glue::<stitchwort_rt::value::Value>` (freeing)
+
+## 4. Notes on the run
+
+- `compare.py` keeps every timing in memory and writes the report only at the end, so a stop
+  or a crash would have lost all 107 minutes. It should write each program's timings as it
+  goes (filed to the orchestrator).
+- `perf` is in the `.#compare` shell, not in `nix develop`, so `task bench:instructions` fails
+  in the default shell with "no instruction counter: needs macOS /usr/bin/time or Linux perf";
+  run it as `nix develop .#compare -c task bench:instructions -- --save NAME`.
+- The first `bench:instructions` run spent 6 minutes building, then failed on the missing perf;
+  the second run took 19 minutes.
