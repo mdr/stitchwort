@@ -31,7 +31,7 @@ def Wiring.layoutProblem (wiring: Wiring) (side: Nat): {Fail} ConstraintProblem 
       |> .toList
       |> .map (match | (first, second) => Constraint.different first second)
   {
-    variables = lights,
+    variables = lights.toSet,
     values,
     constraints = [
       Constraint.is corner.light { row = 0, column = 0 },

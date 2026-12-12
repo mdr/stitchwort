@@ -264,14 +264,14 @@ theorem ConstraintProblem.searchFromIsCopy ∀ [auto ordV: Ord v] [auto ordD: Or
         (problem.network problem.store.numbering)
         limit
         order
-        problem.variables.toSet
+        problem.variables
         (problem.network problem.store.numbering).everything
         problem.store then
     match problem.searchCopy
       (problem.network problem.store.numbering)
       limit
       order
-      problem.variables.toSet
+      problem.variables
       (problem.network problem.store.numbering).everything
       problem.store with
       | (found, unbounded) => byComputing

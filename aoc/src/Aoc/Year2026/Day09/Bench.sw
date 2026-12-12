@@ -91,13 +91,13 @@ def noEarlyLoop (total: Nat): Propagator Position Shape := {
 --| The board as one search problem: every tile's shape, and a single loop through them all.
 def loopProblem (board: Board): ConstraintProblem Position Shape :=
   let problem := board.asConstraintProblem
-  let total := problem.variables.length
+  let total := problem.variables.size
   let singleLoop: Constraint Position Shape :=
-    { scope = problem.variables, holds = isSingleLoop, propagators = [noEarlyLoop total] }
+    { scope = problem.variables.toList, holds = isSingleLoop, propagators = [noEarlyLoop total] }
   { problem | constraints = [..problem.constraints, singleLoop] }
 
 def readingOrder(): {IO, Fail} () :=
   let problem := IO.readAll() |> Board.parse |> loopProblem
-  match problem.solutionsUpTo 1 (branchOn := InOrder problem.variables) with
+  match problem.solutionsUpTo 1 (branchOn := InOrder problem.variables.toList) with
     | Complete [shapes, .._] => IO.print "Reading order: ${totalPrintTime shapes}"
     | _ => IO.print "Reading order: nothing found"

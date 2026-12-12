@@ -251,32 +251,26 @@ theorem locationsLawful ∀ (instructions: List Instruction): (locationsProblem 
 
 theorem locationsSolution ∀ (instructions: List Instruction)
     (placement: Placement) (obeys: ∀ (instruction ∈ instructions) => placement.Satisfies instruction):
-    (locationsProblem instructions).Solution (placement.on (locationsProblem instructions).variables.toSet) :=
+    (locationsProblem instructions).Solution (placement.on (locationsProblem instructions).variables) :=
   let problem := locationsProblem instructions
   let equations := instructions.map (.equation)
-  let names := problem.variables.toSet
+  let names := problem.variables
   let a := placement.on names
   let each: ∀ (name ∈ problem.variables) => ∃ (place: Place) => a.get name = Some place
     ∧ ∀ (all: Set Place) => problem.values name = Among all → place ∈ all :=
-    name member =>
-      (
-        placement name,
-        Placement.onGet placement names name ((Set.containsFromListIff problem.variables name).backward member),
-        all among => cases
-      )
+    name member => (placement name, Placement.onGet placement names name member, all among => cases)
   let outside: ∀ (name: LocationName) => name ∉ problem.variables → a.get name = None := name missing =>
-    let notNamed: ¬(name ∈ names) := named => missing ((Set.containsFromListIff problem.variables name).forward named)
+    let notNamed: ¬(name ∈ names) := named => missing named
     rewrite Map.getFromKeys names placement name, Bool.falseOfNotTrue _ notNamed
   let holdsEach: ∀ (equation ∈ equations) => equation.holds a := equation member =>
     let (instruction, inInstructions, made) := List.memMapElim (.equation) equation instructions member
     let covers: instruction.equation.terms.keys ⊆ names := name inKeys =>
       (Set.containsFromListIff _ name).backward
-        ((List.memUnique name _).backward
-          ((List.memFlatMap (.terms.keys) name equations).backward (
-            instruction.equation,
-            List.memMap instructions instruction inInstructions (.equation),
-            inKeys
-          )))
+        ((List.memFlatMap (.terms.keys) name equations).backward (
+          instruction.equation,
+          List.memMap instructions instruction inInstructions (.equation),
+          inKeys
+        ))
     rewrite <- made then
       (Instruction.equationHolds instruction placement names covers).backward (obeys instruction inInstructions)
   let holdsAll: ∀ (c ∈ problem.constraints) => c.holds a := c member =>
@@ -345,7 +339,7 @@ theorem locateForced ∀ (instructions: List Instruction) (location: LocationNam
     placement location = answer :=
   let clear := locateClear instructions location answer answered
   let problem := locationsProblem instructions
-  let names := problem.variables.toSet
+  let names := problem.variables
   let byInference: ∀ (inference: Inference LocationName Place) => problem.deduce = inference
     → placement location = answer :=
     inference d =>
@@ -389,7 +383,7 @@ theorem locateConflict ∀ (instructions: List Instruction) (conflicted: Locatio
       (locationsProblem instructions)
       conflicted
       constraint
-      (placement.on (locationsProblem instructions).variables.toSet)
+      (placement.on (locationsProblem instructions).variables)
       (locationsLawful instructions)
       conflict
       (locationsSolution instructions placement obeys)
@@ -401,18 +395,17 @@ theorem balancedObeys ∀ (instructions: List Instruction) (a: Map LocationName 
     ∀ (instruction ∈ instructions) => Placement.Satisfies (name => valueOr a name) instruction :=
   let problem := locationsProblem instructions
   let equations := instructions.map (.equation)
-  let names := problem.variables.toSet
+  let names := problem.variables
   let placement: Placement := name => valueOr a name
   instruction inInstructions =>
     let equation := instruction.equation
     let covers: equation.terms.keys ⊆ names := name inKeys =>
       (Set.containsFromListIff _ name).backward
-        ((List.memUnique name _).backward
-          ((List.memFlatMap (.terms.keys) name equations).backward (
-            equation,
-            List.memMap instructions instruction inInstructions (.equation),
-            inKeys
-          )))
+        ((List.memFlatMap (.terms.keys) name equations).backward (
+          equation,
+          List.memMap instructions instruction inInstructions (.equation),
+          inKeys
+        ))
     let inNames: ∀ (name: LocationName) (c: Rat) => (name, c) ∈ equation.terms.toList → name ∈ names := name c member =>
       covers name
         (Map.memKeysOfContains equation.terms name
@@ -436,7 +429,7 @@ theorem locateConsistent ∀ (instructions: List Instruction) (location: Locatio
   let clear := locateClear instructions location answer answered
   let problem := locationsProblem instructions
   let equations := instructions.map (.equation)
-  let names := problem.variables.toSet
+  let names := problem.variables
   let system := Constraint.linearSystem equations
   let byInference: ∀ (inference: Inference LocationName Place) => problem.deduce = inference
     → ∃ (placement: Placement) => ∀ (instruction ∈ instructions) => placement.Satisfies instruction :=
@@ -451,9 +444,14 @@ theorem locateConsistent ∀ (instructions: List Instruction) (location: Locatio
               let inSystem: system ∈ problem.constraints :=
                 List.memAppendRight system (equations.map Constraint.linear) [system] (Inl byComputing)
               let (s, changed, next, narrowed, _, applied, sameHas, _) :=
-                ConstraintProblem.deduceRan problem known d system inSystem _ (Inl byComputing) location named
+                ConstraintProblem.deduceRan problem known d system inSystem _
+                  (Inl byComputing)
+                  location
+                  ((List.memUnique location _).backward ((Set.containsFromListIff _ location).forward named))
               let declared: ∀ (name ∈ system.scope) => s.Has name := name member =>
-                (sameHas name).backward ((ConstraintProblem.storeHas problem name).backward member)
+                (sameHas name).backward
+                  ((ConstraintProblem.storeHas problem name).backward
+                    ((Set.containsFromListIff _ name).backward ((List.memUnique name _).forward member)))
               let (a, balanced) :=
                 Constraint.linearSystemRan equations _
                   (Inl byComputing)
@@ -464,7 +462,7 @@ theorem locateConsistent ∀ (instructions: List Instruction) (location: Locatio
                   applied
                   declared
                   location
-                  named
+                  ((List.memUnique location _).backward ((Set.containsFromListIff _ location).forward named))
               (name => valueOr a name, balancedObeys instructions a balanced)
         | Conflict conflicted constraint =>
           Void.impossible (locateConflicted instructions location conflicted constraint clear d answer answered)
@@ -532,12 +530,13 @@ theorem locateAmbiguous ∀ (instructions: List Instruction) (location: Location
     ∃ (other: Placement) => (∀ (instruction ∈ instructions) => other.Satisfies instruction) ∧ other location = wanted :=
   let problem := locationsProblem instructions
   let equations := instructions.map (.equation)
-  let names := problem.variables.toSet
+  let names := problem.variables
   let system := Constraint.linearSystem equations
   let inSystem: system ∈ problem.constraints :=
     List.memAppendRight system (equations.map Constraint.linear) [system] (Inl byComputing)
   let keysNamed: ∀ (e ∈ equations) (name ∈ e.terms.keys) => name ∈ problem.variables := e member name inKeys =>
-    (List.memUnique name _).backward ((List.memFlatMap (.terms.keys) name equations).backward (e, member, inKeys))
+    (Set.containsFromListIff _ name).backward
+      ((List.memFlatMap (.terms.keys) name equations).backward (e, member, inKeys))
   let byFound: ∀ (f: Option (Nat, Instruction)) => instructions.withIndex.find (.snd.impossible) = f
     → ∃ (other: Placement) => (∀ (instruction ∈ instructions) => other.Satisfies instruction)
       ∧ other location = wanted :=
@@ -560,19 +559,22 @@ theorem locateAmbiguous ∀ (instructions: List Instruction) (location: Location
                   match g: known.get location with
                     | None =>
                       if named: location ∈ names then
-                        let inVariables: location ∈ problem.variables :=
-                          (Set.containsFromListIff problem.variables location).forward named
+                        let inVariables: location ∈ problem.variables := named
                         let (s, changed, next, narrowed, final, applied, sameHas, wfS, _, keeps, _, same) :=
                           ConstraintProblem.deduceRan problem known d system inSystem _
                             (Inl byComputing)
                             location
-                            inVariables
+                            ((List.memUnique location _).backward
+                              ((Set.containsFromListIff _ location).forward inVariables))
                         let declared: ∀ (name ∈ system.scope) => s.Has name := name member =>
-                          (sameHas name).backward ((ConstraintProblem.storeHas problem name).backward member)
+                          (sameHas name).backward
+                            ((ConstraintProblem.storeHas problem name).backward
+                              ((Set.containsFromListIff _ name).backward ((List.memUnique name _).forward member)))
                         let unsettled: ¬next.Settled location := settledNext =>
                           let (value, has) := Store.settledValue final location (keeps location settledNext)
                           let got: known.get location = Some value :=
-                            rewrite <- same then settledGetOf final problem.variables location value inVariables has
+                            rewrite <- same then
+                              settledGetOf final problem.variables.toList location value inVariables.read has
                           Option.noneNotSome _ (Eq.trans g.flipped got)
                         let nonzero: ∀ (e ∈ equations) => NonzeroTerms e := e member =>
                           let (instruction, _, made) := List.memMapElim (.equation) e instructions member
@@ -588,7 +590,8 @@ theorem locateAmbiguous ∀ (instructions: List Instruction) (location: Location
                             wfS
                             declared
                             location
-                            inVariables
+                            ((List.memUnique location _).backward
+                              ((Set.containsFromListIff _ location).forward inVariables))
                             unsettled
                             wanted
                         (name => valueOr a name, balancedObeys instructions a balanced, at)
@@ -599,18 +602,23 @@ theorem locateAmbiguous ∀ (instructions: List Instruction) (location: Location
                             | Some c =>
                               Void.impossible
                                 (named
-                                  ((Set.containsFromListIff problem.variables location).backward
-                                    (keysNamed e member location
-                                      (Map.memKeysOfContains e.terms location
-                                        (Map.containsOfGet e.terms location c h)))))
+                                  (keysNamed e member location
+                                    (Map.memKeysOfContains e.terms location (Map.containsOfGet e.terms location c h))))
                         let base: ∃ (a: Map LocationName Place) => ∀ (e ∈ equations) => Balanced a e :=
-                          match v: problem.variables with
+                          match v: problem.variables.toList with
                             | [y, ..rest] =>
-                              let inY: y ∈ problem.variables := rewrite v then Inl byComputing
+                              let inY: y ∈ problem.variables :=
+                                (Set.memToList problem.variables y).forward (rewrite v then Inl byComputing)
                               let (s, changed, next, narrowed, _, applied, sameHas, _) :=
-                                ConstraintProblem.deduceRan problem known d system inSystem _ (Inl byComputing) y inY
+                                ConstraintProblem.deduceRan problem known d system inSystem _
+                                  (Inl byComputing)
+                                  y
+                                  ((List.memUnique y _).backward ((Set.containsFromListIff _ y).forward inY))
                               let declared: ∀ (name ∈ system.scope) => s.Has name := name member =>
-                                (sameHas name).backward ((ConstraintProblem.storeHas problem name).backward member)
+                                (sameHas name).backward
+                                  ((ConstraintProblem.storeHas problem name).backward
+                                    ((Set.containsFromListIff _ name).backward
+                                      ((List.memUnique name _).forward member)))
                               Constraint.linearSystemRan equations _
                                 (Inl byComputing)
                                 s
@@ -620,7 +628,7 @@ theorem locateAmbiguous ∀ (instructions: List Instruction) (location: Location
                                 applied
                                 declared
                                 y
-                                inY
+                                ((List.memUnique y _).backward ((Set.containsFromListIff _ y).forward inY))
                             | [] => (
                               Map.empty,
                               e member =>
@@ -636,7 +644,9 @@ theorem locateAmbiguous ∀ (instructions: List Instruction) (location: Location
                                           (rewrite t then Inl byComputing)
                                           byComputing)
                                     let named := keysNamed e member key inKeys
-                                    Void.impossible named
+                                    let inList: key ∈ problem.variables.toList :=
+                                      (Set.memToList problem.variables key).backward named
+                                    Void.impossible (rewrite v at inList then inList)
                                 let empty: e.terms.isEmpty = True := rewrite Map.sizeToList e.terms, noTerms
                                 let (position, at) := List.getOfMem instructions instruction inInstructions
                                 let possible: instruction.impossible = False :=

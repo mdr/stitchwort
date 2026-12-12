@@ -127,15 +127,15 @@ type Constraint (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
 --| A constraint naming a variable outside `variables` should never hold, so such a problem has
 --| no solutions. `numbering` numbers the variables for the store: a grid day passes `grid.numbering`, so
 --| a number is arithmetic, and may number more than the variables (the extra slots stay `Absent`).
---| Left out, it is `Numbering.ofList variables`, an exact numbering of the variables. If a given
+--| Left out, it is `Numbering.ofSet variables`, an exact numbering of the variables. If a given
 --| numbering leaves a variable without a number (a record update of `variables` keeps the old
 --| one), the solver numbers them itself instead, so the numbering never changes what the
 --| problem means.
 type ConstraintProblem (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
-  variables: List v,
+  variables: Set v,
   values: v → Values d,
   constraints: List (Constraint v d),
-  numbering: Numbering v := Numbering.ofList variables
+  numbering: Numbering v := Numbering.ofSet variables
 }
 
 --| Which variable search branches on: the unsettled one with the fewest candidates, or the first
@@ -153,12 +153,12 @@ def Propagator.run [auto ordV: Ord v] [auto ordD: Ord d] (propagator: Propagator
 
 -- Numbering
 
---| The problem's numbering if it numbers every variable, else `Numbering.ofList` of the variables.
+--| The problem's numbering if it numbers every variable, else `Numbering.ofSet` of the variables.
 --| A record update that changes `variables` keeps the old numbering, which may miss some.
 def ConstraintProblem.storeNumbering [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
     Numbering v :=
-  if problem.variables.all (variable => (problem.numbering.number variable).isSome) then problem.numbering
-  else Numbering.ofList problem.variables
+  if problem.variables.toList.all (variable => (problem.numbering.number variable).isSome) then problem.numbering
+  else Numbering.ofSet problem.variables
 
 -- Reading the store
 
@@ -371,7 +371,7 @@ def Cell.tally [auto ordD: Ord d] (counts: (Nat, Nat)) (cell: Cell d): (Nat, Nat
 
 def ConstraintProblem.store [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d): Store v d :=
   let numbering := problem.storeNumbering
-  let cells := problem.variables.foldLeft (Array.replicate numbering.size Absent) (problem.placeCell numbering)
+  let cells := problem.variables.toList.foldLeft (Array.replicate numbering.size Absent) (problem.placeCell numbering)
   let (unbounded, size) := cells.foldLeft (0, 0) Cell.tally
   { numbering, cells, unbounded, size, trail = [], logged = 0 }
 
@@ -674,7 +674,7 @@ def ConstraintProblem.deduce [auto ordV: Ord v] [auto ordD: Ord d] (problem: Con
   let store := problem.store
   let network := problem.network store.numbering
   match network.propagate network.everything store with
-    | Ok propagated => Deduced (propagated.settled problem.variables)
+    | Ok propagated => Deduced (propagated.settled problem.variables.toList)
     | Err (variable, constraint) => Conflict variable constraint
 
 -- Search
@@ -682,8 +682,8 @@ def ConstraintProblem.deduce [auto ordV: Ord v] [auto ordD: Ord d] (problem: Con
 --| The assignment of every variable's value, if all are settled and every constraint holds.
 def ConstraintProblem.leaf [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (store: Store v d):
     List (Assignment v d) :=
-  let assignment := store.settled problem.variables
-  if problem.variables.all (variable => (store.value variable).isSome)
+  let assignment := store.settled problem.variables.toList
+  if problem.variables.toList.all (variable => (store.value variable).isSome)
     && problem.constraints.all (.holds assignment) then
     [assignment]
   else []
@@ -810,7 +810,7 @@ def ConstraintProblem.searchFrom [auto ordV: Ord v] [auto ordD: Ord d] (problem:
     Completeness v d (List (Assignment v d)) :=
   let store := problem.store
   let network := problem.network store.numbering
-  match problem.searchTrail network limit branchOn problem.variables.toSet network.everything store store.mark with
+  match problem.searchTrail network limit branchOn problem.variables network.everything store store.mark with
     | (_, found, unbounded) => if unbounded.isEmpty then Complete found else Unbounded unbounded found
 
 --| `searchFrom` by the reference search.
@@ -819,7 +819,7 @@ def ConstraintProblem.searchFromCopy [auto ordV: Ord v] [auto ordD: Ord d] (prob
     Completeness v d (List (Assignment v d)) :=
   let store := problem.store
   let network := problem.network store.numbering
-  match problem.searchCopy network limit branchOn problem.variables.toSet network.everything store with
+  match problem.searchCopy network limit branchOn problem.variables network.everything store with
     | (found, unbounded) => if unbounded.isEmpty then Complete found else Unbounded unbounded found
 
 --| Up to `limit` solutions, in the order search finds them.

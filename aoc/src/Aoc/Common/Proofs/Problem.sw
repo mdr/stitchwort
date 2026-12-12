@@ -15,13 +15,14 @@ theorem ConstraintProblem.storeNumberingCovers ∀ [auto ordV: Ord v] [auto ordD
     (problem: ConstraintProblem v d) (x: v)
     (member: x ∈ problem.variables):
     ∃ (number: Nat) => problem.storeNumbering.number x = Some number :=
-  match all: problem.variables.all (variable => (problem.numbering.number variable).isSome) with
+  match all: problem.variables.toList.all (variable => (problem.numbering.number variable).isSome) with
     | True =>
       let numbered :=
-        (List.allReads problem.variables (variable => (problem.numbering.number variable).isSome)).forward all x member
+        (List.allReads problem.variables.toList (variable => (problem.numbering.number variable).isSome)).forward all x
+          ((Set.memToList problem.variables x).backward member)
       match nx: problem.numbering.number x with
         | Some number => (number, byComputing)
-    | False => Numbering.ofListCovers problem.variables x member
+    | False => Numbering.ofSetCovers problem.variables x member
 
 -- Building the cells
 
@@ -134,7 +135,9 @@ theorem ConstraintProblem.storeCellMember ∀ [auto ordV: Ord v] [auto ordD: Ord
     rewrite Array.sizeReplicate numbering.size Absent then numbering.below x number numbered
   calc problem.store.cell x
     _ = problem.store.cells.getOr number Absent := Store.cellOf problem.store x number numbered
-    _ = (problem.values x).cell := placeMember problem numbering problem.variables start x number numbered inside member
+    _ = (problem.values x).cell :=
+      placeMember problem numbering problem.variables.toList start x number numbered inside
+        ((Set.memToList problem.variables x).backward member)
 
 --| Anything not a variable has no cell, whatever number the numbering gives it.
 theorem ConstraintProblem.storeCellOther ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (x: v)
@@ -148,7 +151,9 @@ theorem ConstraintProblem.storeCellOther ∀ [auto ordV: Ord v] [auto ordD: Ord 
     | Inr (number, numbered) =>
       calc problem.store.cell x
         _ = problem.store.cells.getOr number Absent := Store.cellOf problem.store x number numbered
-        _ = start.getOr number Absent := placeOther problem numbering problem.variables start x number numbered out
+        _ = start.getOr number Absent :=
+          placeOther problem numbering problem.variables.toList start x number numbered (listed =>
+            out ((Set.memToList problem.variables x).forward listed))
         _ = Absent := Array.getOrReplicate numbering.size Absent number
 
 --| The starting store has exactly the problem's variables (P6).
@@ -229,8 +234,10 @@ theorem ConstraintProblem.storeWellFormed ∀ [auto ordV: Ord v] [auto ordD: Ord
       _ = Absent := Array.getOrReplicate numbering.size Absent m
     Void.impossible (notAbsent isAbsent)
   {
-    sized = Eq.trans (placeSize problem numbering problem.variables start) (Array.sizeReplicate numbering.size Absent),
-    numbered = placeNumbered problem numbering problem.variables start startNumbered,
+    sized = Eq.trans
+      (placeSize problem numbering problem.variables.toList start)
+      (Array.sizeReplicate numbering.size Absent),
+    numbered = placeNumbered problem numbering problem.variables.toList start startNumbered,
     counted = problem.storeCounted
   }
 

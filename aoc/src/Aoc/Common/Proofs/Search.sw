@@ -322,8 +322,8 @@ theorem leafSound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constraint
     (a: Assignment v d) (narrower: problem.store.NarrowedTo store)
     (found: a ∈ problem.leaf store):
     problem.Solution a :=
-  let assignment := store.settled problem.variables
-  match allSettled: problem.variables.all (variable => (store.value variable).isSome) with
+  let assignment := store.settled problem.variables.toList
+  match allSettled: problem.variables.toList.all (variable => (store.value variable).isSome) with
     | True =>
       match allHold: problem.constraints.all (.holds assignment) with
         | True =>
@@ -333,11 +333,11 @@ theorem leafSound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constraint
           rewrite same then
             (
               x listed =>
-                let isSome := List.allMember _ problem.variables allSettled x listed
+                let isSome := List.allMember _ problem.variables.toList allSettled x listed.read
                 (match settled: store.value x with
                   | Some value => (
                     value,
-                    settledGetOf store problem.variables x value listed settled,
+                    settledGetOf store problem.variables.toList x value listed.read settled,
                     (problem.storeAllows x value listed).forward
                       (narrower x value (Store.valueAllows store x value settled))
                   )),
@@ -345,7 +345,7 @@ theorem leafSound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constraint
                 match got: assignment.get x with
                   | None => byComputing
                   | Some value =>
-                    let (listed, _) := settledGet store problem.variables x value got
+                    let (listed, _) := settledGet store problem.variables.toList x value got
                     Void.impossible (out listed),
               c member => List.allMember _ problem.constraints allHold c member
             )
@@ -356,27 +356,27 @@ theorem leafGet ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintPr
     (found: b ∈ problem.leaf store)
     (listed: x ∈ problem.variables):
     ∃ (value: d) => b.get x = Some value ∧ store.allows x value :=
-  let assignment := store.settled problem.variables
-  match allSettled: problem.variables.all (variable => (store.value variable).isSome) with
+  let assignment := store.settled problem.variables.toList
+  match allSettled: problem.variables.toList.all (variable => (store.value variable).isSome) with
     | True =>
       match allHold: problem.constraints.all (.holds assignment) with
         | True =>
           let same: b = assignment := match found with
             | Inl got => got.flipped
             | Inr none => Void.impossible none
-          let isSome := List.allMember _ problem.variables allSettled x listed
+          let isSome := List.allMember _ problem.variables.toList allSettled x listed.read
           match settled: store.value x with
             | Some value => (
               value,
-              rewrite same then settledGetOf store problem.variables x value listed settled,
+              rewrite same then settledGetOf store problem.variables.toList x value listed.read settled,
               Store.valueAllows store x value settled
             )
 
 --| A leaf has at most one assignment.
 theorem leafDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (store: Store v d):
     (problem.leaf store).Distinct :=
-  let assignment := store.settled problem.variables
-  match allSettled: problem.variables.all (variable => (store.value variable).isSome) with
+  let assignment := store.settled problem.variables.toList
+  match allSettled: problem.variables.toList.all (variable => (store.value variable).isSome) with
     | True =>
       match allHold: problem.constraints.all (.holds assignment) with
         | True => List.distinctCons assignment [] (none => none) (List.distinctNil [a := Assignment v d])
@@ -385,8 +385,8 @@ theorem leafDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constra
 
 theorem leafShort ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (store: Store v d):
     (problem.leaf store).length ≤ 1 :=
-  let assignment := store.settled problem.variables
-  match allSettled: problem.variables.all (variable => (store.value variable).isSome) with
+  let assignment := store.settled problem.variables.toList
+  match allSettled: problem.variables.toList.all (variable => (store.value variable).isSome) with
     | True =>
       match allHold: problem.constraints.all (.holds assignment) with
         | True => byComputing
@@ -399,21 +399,21 @@ theorem leafComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constra
     (a: Assignment v d) (within: store.Admits a) (solution: problem.Solution a)
     (allSettled: ∀ (x: v) => x ∈ problem.variables → ∃ (value: d) => store.value x = Some value):
     a ∈ problem.leaf store :=
-  let assignment := store.settled problem.variables
+  let assignment := store.settled problem.variables.toList
   let same: assignment = a := Map.ext assignment a (x =>
     match got: assignment.get x with
       | Some value =>
-        let (_, settled) := settledGet store problem.variables x value got
+        let (_, settled) := settledGet store problem.variables.toList x value got
         (Store.valueAdmits store a x value within settled).flipped
       | None =>
         if listed: x ∈ problem.variables then
           let (value, settled) := allSettled x listed
           Void.impossible
             (Option.noneNotSome value
-              (Eq.trans got.flipped (settledGetOf store problem.variables x value listed settled)))
+              (Eq.trans got.flipped (settledGetOf store problem.variables.toList x value listed.read settled)))
         else (solution.right.left x listed).flipped)
-  let settledAll: problem.variables.all (variable => (store.value variable).isSome) = True :=
-    (List.allReads problem.variables _).backward (x listed =>
+  let settledAll: problem.variables.toList.all (variable => (store.value variable).isSome) = True :=
+    (List.allReads problem.variables.toList _).backward (x listed =>
       let (value, settled) := allSettled x listed
       rewrite settled)
   let holdAll: problem.constraints.all (.holds assignment) = True :=
@@ -606,7 +606,7 @@ def ConstraintProblem.searchStart [auto ordV: Ord v] [auto ordD: Ord d] (problem
     (problem.network problem.store.numbering)
     limit
     order
-    problem.variables.toSet
+    problem.variables
     (problem.network problem.store.numbering).everything
     problem.store
 
@@ -617,7 +617,7 @@ theorem searchFromCopyFound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: 
     (problem.network problem.store.numbering)
     limit
     order
-    problem.variables.toSet
+    problem.variables
     (problem.network problem.store.numbering).everything
     problem.store with
     | (found, unbounded) =>
@@ -642,7 +642,7 @@ theorem ConstraintProblem.searchFromSoundBy ∀ [auto ordV: Ord v] [auto ordD: O
     (problem.network problem.store.numbering)
     limit
     order
-    problem.variables.toSet
+    problem.variables
     (problem.network problem.store.numbering).everything
     problem.store
     problem.Solution
@@ -1087,14 +1087,14 @@ theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Const
 theorem searchStartReaches ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (a: Assignment v d)
     (lawful: problem.Lawful) (solution: problem.Solution a) (limit: Option Nat) (order: Branching v):
     Reaches a limit (problem.searchStart limit order) :=
-  searchComplete problem problem.store.numbering a lawful solution limit order problem.variables.toSet
+  searchComplete problem problem.store.numbering a lawful solution limit order problem.variables
     (problem.network problem.store.numbering).everything
     problem.store
     (ConstraintProblem.storeWellFormed problem)
     (problem.solutionAdmits a solution)
     (x => problem.storeHas x)
-    (x member => (Set.containsFromListIff problem.variables x).forward member)
-    (x listed out => Void.impossible (out ((Set.containsFromListIff problem.variables x).backward listed)))
+    (x member => member)
+    (x listed out => Void.impossible (out listed))
 
 theorem completeInjective ∀ [auto ordV: Ord v] [x y: r] (same: (Complete x: Completeness v d r) = Complete y): x = y :=
   cases
@@ -1115,7 +1115,7 @@ theorem searchFromComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: C
     (problem.network problem.store.numbering)
     limit
     order
-    problem.variables.toSet
+    problem.variables
     (problem.network problem.store.numbering).everything
     problem.store with
     | (result, unbounded) =>
@@ -1161,11 +1161,11 @@ theorem ConstraintProblem.solutionsDistinctBy ∀ [auto ordV: Ord v] [auto ordD:
       (problem.network problem.store.numbering)
       None
       order
-      problem.variables.toSet
+      problem.variables
       (problem.network problem.store.numbering).everything
       problem.store
       (ConstraintProblem.storeWellFormed problem)
-      (x member => (Set.containsFromListIff problem.variables x).forward member)
+      (x member => member)
 
 --| A limit only truncates, whatever the order.
 theorem ConstraintProblem.solutionsUpToTakeBy ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
@@ -1182,7 +1182,7 @@ theorem ConstraintProblem.solutionsUpToTakeBy ∀ [auto ordV: Ord v] [auto ordD:
       (problem.network problem.store.numbering)
       n
       order
-      problem.variables.toSet
+      problem.variables
       (problem.network problem.store.numbering).everything
       problem.store
 
@@ -1220,11 +1220,11 @@ theorem upToDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constra
       (problem.network problem.store.numbering)
       (Some n)
       order
-      problem.variables.toSet
+      problem.variables
       (problem.network problem.store.numbering).everything
       problem.store
       (ConstraintProblem.storeWellFormed problem)
-      (x member => (Set.containsFromListIff problem.variables x).forward member)
+      (x member => member)
 
 --| The first two found under a limit of two are solutions, and differ.
 theorem firstTwo ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (order: Branching v)

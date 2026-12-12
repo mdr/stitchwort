@@ -58,7 +58,7 @@ def parseInstructions (input: Text): {Fail} List Instruction :=
 def locationsProblem (instructions: List Instruction): ConstraintProblem LocationName Place :=
   let equations := instructions.map (.equation)
   {
-    variables = equations.flatMap (.terms.keys) |> .unique,
+    variables = equations.flatMap (.terms.keys) |> .toSet,
     values = _ => Unrestricted,
     constraints = [..equations.map Constraint.linear, Constraint.linearSystem equations]
   }
