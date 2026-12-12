@@ -3618,3 +3618,38 @@ fn the_lints_switch_is_part_of_the_key() {
         let _ = std::fs::remove_dir_all(d);
     }
 }
+
+/// A local definition that uses a `let` of its owner has a run twin
+/// `owner.go%run`, declared after the owner, which the owner's run body
+/// calls. Replay checks a group's run body as soon as the group is final,
+/// so it must wait for the twin: without that the entry was refused as a
+/// late miss ("reference to an unknown definition") on every read, and
+/// elaborated and written again each time (SW-6751).
+#[test]
+fn an_entry_whose_run_body_calls_a_later_run_twin_replays() {
+    let dir = temp_project(
+        "run-twin",
+        &[(
+            "src/R.sw",
+            "namespace R\n\ndef total (xs: List Nat): Nat :=\n  let bonus := xs.length + 1\n  \
+             def go (n: Nat) (acc: Nat): Nat := acc + bonus + n\n  xs.foldLeft 0 (acc n => go n acc)\n",
+        )],
+    );
+    let cache = temp_dir("run-twin-cache");
+    let (first, _) = run_target(&dir, &target(&[]), Some(&cache), false);
+    assert_eq!(first.stats.namespace_written, 1);
+    for apart in [false, true] {
+        let (late, written) = with_stack(STACK, || {
+            let mut session = Session::navigable_for_stack(STACK);
+            session.elab.set_time_functions_apart(apart);
+            session.use_check_cache(&cache);
+            let files = DiskFiles { root: dir.clone() };
+            (session.load_project(&files, "p", &target(&[]))).expect("the project checks");
+            let stats = session.elab.check_cache_stats();
+            (stats.late_misses, stats.namespace_written)
+        });
+        assert_eq!((late, written), (0, 0), "apart: {apart}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
