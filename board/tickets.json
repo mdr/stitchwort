@@ -53662,17 +53662,17 @@
     {
       "id": 6606,
       "title": "All tier: three tests hit 1200 s with no output on Overmind (4 threads): rt::it machine::examples_agree, machine::aoc_agrees, driver::library search_bench::proof_uses_find_their_lemma_among_the_first_ten (slow from 120 s): whole-corpus sweeps → all-heavy, or find why they're slower than before (last passing duration?); docs/testing.md heavy set",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6606",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From D4039's last all-tier part on Overmind (11 Dec 2026).",
+      "body": "From D4039's last all-tier part on Overmind (11 Dec 2026).\n\nLane started 01:08 12 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
@@ -54076,15 +54076,15 @@
     {
       "id": 6630,
       "title": "W-ARRAY-COPY false alarm: a foldLeft callback whose match arm contains an if warns 'callback's parameter' though nothing is copied at run time (Network.wake in the solver); reproducer bumpAll vs bumpSome in SW-6608's report; also core term.rs count_lams doc comment sits above is_type_former_type; and STITCHWORT_DUMP_IR=Name on run to print lowered IR",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6630",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6608 (12 Dec). Reproducer:\ndef bumpAll (wakes: List Wake) (flag: Bool) (start: Array Nat): Array Nat :=\n  wakes.foldLeft start (acc wake =>\n    match wake with\n      | Always => acc.set 0 1\n      | Sometimes => if flag then acc.set 1 1 else acc)",
+      "body": "From SW-6608 (12 Dec). Reproducer:\ndef bumpAll (wakes: List Wake) (flag: Bool) (start: Array Nat): Array Nat :=\n  wakes.foldLeft start (acc wake =>\n    match wake with\n      | Always => acc.set 0 1\n      | Sometimes => if flag then acc.set 1 1 else acc)\n\nLane started 01:08 12 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
