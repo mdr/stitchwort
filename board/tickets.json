@@ -54646,7 +54646,7 @@
         "kind:improvement"
       ],
       "epic": "comparative-speed",
-      "body": "",
+      "body": "Overmind: the write is at compare.py lines ~458-462.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
