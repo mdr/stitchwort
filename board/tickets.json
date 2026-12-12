@@ -1,5 +1,5 @@
 {
-  "next": 6651,
+  "next": 6653,
   "tickets": [
     {
       "id": 47,
@@ -54438,6 +54438,32 @@
       "labels": [],
       "epic": "performance",
       "body": "Paper lane started 12:35 12 Dec on Fable. Expected: 60 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6651,
+      "title": "[Sonnet] Grid.at (O(row+column) list walk) in hot loops: grep aoc/ and games/ for .grid.at / Grid.at inside recursive steps or folds, switch to Grid.lookup built once where it's hot (measure); consider a hint (SW-6648 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6652,
+      "title": "[Sonnet] stitchwort run --profile: a caller column (or --profile-callers) attributing a hot std function's calls to its callers; SW-6648 spent 10 min finding who called List.get",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
