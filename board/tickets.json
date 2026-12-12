@@ -1,5 +1,5 @@
 {
-  "next": 6729,
+  "next": 6732,
   "tickets": [
     {
       "id": 47,
@@ -55223,7 +55223,7 @@
     {
       "id": 6698,
       "title": "[Sonnet] Lint: redundant-brackets hint with a quick fix that drops them: brackets around an atom (a name, a literal, an argument-less constructor, an already-bracketed expression, a record or list literal) in argument or operand position, e.g. Parse.runsPick [] \"#\" (Obstruction) [...] rest (byComputing). Beside lambda-brackets/vec-brackets/nonempty-brackets in crates/elab/src/lint.rs. Hint, not warning; formatters unchanged (they keep the source's brackets). Sweep std/aoc/rogue/tools/fmt with the fix after (hints-swept rule). Request from Matt via the AoC session, 12 Dec; repro aoc Day09 Proofs/Parse.sw at 3ca579a5c",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6698",
       "labels": [
@@ -55674,17 +55674,19 @@
     {
       "id": 6727,
       "title": "[DeepSeek] Sweep: apply L-REDUNDANT-BRACKETS fixes across std, aoc, games/rogue and tools/fmt (SW-6698 follow-up; AoC session: no sign-off needed)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6727",
       "labels": [
         "kind:cleanup"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 18:43, DeepSeek, est. 25 min.",
+      "body": "Started 12 Dec 18:43, DeepSeek, est. 25 min.\n\nMerged 12 Dec, verified (all hash_stability 20, accepted examples). 210 fixes in 71 files: std 75, aoc 83, rogue 1, tools/fmt 51; prelude snapshot unchanged; 2 core sites left (SW-6728). Model result: DeepSeek, worked, ~15 min (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "ef2e7fcc6 128836b23 4664d665c 3d1358325"
+      ]
     },
     {
       "id": 6728,
@@ -55694,6 +55696,51 @@
       "where": "",
       "labels": [
         "kind:cleanup"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6729,
+      "title": "Diagnostics: an else at the let's own column after a value starting on the line below gives 'expected an expression'; add a note pointing at the indented form (SW-6692 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:diagnostic"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6730,
+      "title": "Goal display: a match's _ arm (and let … else's else) shows the scrutinee unrefined though the term is refined; show the refined goal (SW-6692 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:diagnostic"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6731,
+      "title": "docs/testing.md: how to run one tools/fmt test (stitchwort test Fmt.Tests --only name, from tools/fmt) (SW-6692 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
       ],
       "epic": "diagnostics",
       "body": "",
