@@ -77,7 +77,7 @@ def Fail.context (label: Text) (prog: () → {Fail | e} a): {Fail | e} a :=
     | Fail.stop msg, k => Fail.fail "${label}: ${msg}"
 
 --| A test's outcome, as `stitchwort test` runs a test that may fail or give
---| up (D4044, D4045): `Ok` of its `Bool`, or `Err` of why it stopped. A
+--| up: `Ok` of its value, or `Err` of why it stopped. A
 --| test written `test "…" := solvePart1 (parse example) == 290521` is
 --| checked as `Fail.testOutcome (() => solvePart1 (parse example) == 290521)`,
 --| and fails with the message if the parse fails. A failure's explanation

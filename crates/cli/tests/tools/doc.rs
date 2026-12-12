@@ -647,7 +647,14 @@ fn every_kind_of_declaration() {
     // A namespace on its own lists its docs, then its declarations.
     let (code, out, _) = doc(&["Std.Fail", "--theorems", "0"]);
     assert_eq!(code, 0);
-    assert!(out.contains("Fail.toResult  definition"), "{out}");
+    // Names are padded to the longest in the listing, so match the line.
+    assert!(
+        out.lines().any(|l| {
+            let mut words = l.split_whitespace();
+            words.next() == Some("Fail.toResult") && words.next() == Some("definition")
+        }),
+        "{out}"
+    );
 }
 
 #[test]
