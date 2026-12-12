@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-LENGTH-IN-LOOP] Hint: this counts the whole list on every step of the loop, so the loop is quadratic
+    ╭─[ accept/lint-length-in-loop.sw:10:43 ]
+    │
+ 10 │   | [item, ..rest] => numberSlow rest ["${done.length + 1}. ${item}", ..done]
+    │                                           ─────┬─────  
+    │                                                ╰─────── walks the entire list each time
+    │ 
+    │ Note: carry the count down as an extra parameter (or count the accumulator once outside the loop); there is no quick fix, since where the count starts depends on the code
+────╯
+[L-LENGTH-IN-LOOP] Hint: this counts the whole list on every step of the loop, so the loop is quadratic
+    ╭─[ accept/lint-length-in-loop.sw:15:44 ]
+    │
+ 15 │   | [item, ..rest] => countUp rest [item + List.length seen, ..seen]
+    │                                            ────────┬───────  
+    │                                                    ╰───────── walks the entire list each time
+    │ 
+    │ Note: carry the count down as an extra parameter (or count the accumulator once outside the loop); there is no quick fix, since where the count starts depends on the code
+────╯
+[L-LENGTH-IN-LOOP] Hint: this counts the whole list on every step of the loop, so the loop is quadratic
+    ╭─[ accept/lint-length-in-loop.sw:17:82 ]
+    │
+ 17 │ def folded (items: List Nat): List Nat := items.foldLeft [] (acc item => [item + acc.length, ..acc])
+    │                                                                                  ─────┬────  
+    │                                                                                       ╰────── walks the entire list each time
+    │ 
+    │ Note: carry the count down as an extra parameter (or count the accumulator once outside the loop); there is no quick fix, since where the count starts depends on the code
+────╯

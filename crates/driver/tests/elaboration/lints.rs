@@ -594,6 +594,7 @@ fn range_and_nonempty_brackets_stay_quiet_where_the_call_is_not_theirs() {
         "lint-set-operators-not-firing.sw",
         "lint-sum-by-not-firing.sw",
         "lint-memo-applied-not-firing.sw",
+        "lint-length-in-loop-not-firing.sw",
         "lint-conditional-item-not-firing.sw",
         "lint-shadow-not-firing.sw",
         "lint-membership-not-firing.sw",
@@ -853,6 +854,7 @@ fn the_hint_lints_fire_where_they_should() {
         ("lint-to-set-to-list.sw", vec!["L-TO-SET-TO-LIST"; 3]),
         ("lint-sum-by.sw", vec!["L-SUM-BY"; 12]),
         ("lint-memo-applied.sw", vec!["L-MEMO-APPLIED"; 5]),
+        ("lint-length-in-loop.sw", vec!["L-LENGTH-IN-LOOP"; 3]),
     ] {
         let (path, text) = example(name);
         let session = checked(&path, &text);

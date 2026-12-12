@@ -203,6 +203,7 @@ pub const ARITHMETIC_REDUNDANT: &str = "L-ARITHMETIC-REDUNDANT";
 pub const BOOL_FALSE_PROP: &str = "L-BOOL-FALSE-PROP";
 pub const SUM_BY: &str = "L-SUM-BY";
 pub const MEMO_APPLIED: &str = "L-MEMO-APPLIED";
+pub const LENGTH_IN_LOOP: &str = "L-LENGTH-IN-LOOP";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -790,6 +791,20 @@ pub const LINTS: &[Lint] = &[
               Not in a theorem or a `Prop`-valued definition",
     },
     Lint {
+        name: "length-in-loop",
+        code: LENGTH_IN_LOOP,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "definitions' bodies",
+        fix: None,
+        doc: "`xs.length` or `List.length xs`, the library's, inside an argument of a recursive \
+              call that passes the parameter `xs` on changed, or of a `foldLeft` step's \
+              accumulator: the whole list is walked at every step, so the loop is quadratic. \
+              Carry the count down as a parameter. No fix: where the count starts depends on the \
+              code. Not a length taken once outside the loop, nor in a theorem or a \
+              `Prop`-valued definition",
+    },
+    Lint {
         name: "decreasing-redundant",
         code: DECREASING_REDUNDANT,
         level: Level::Hint,
@@ -1003,7 +1018,7 @@ fn definition_alts_kind(
 
 /// Whether the type `ty` of a definition ends in `Prop`, after its
 /// parameters.
-fn result_is_prop(ty: &Expr) -> bool {
+pub(crate) fn result_is_prop(ty: &Expr) -> bool {
     let mut layer = ty;
     loop {
         match layer {
@@ -1715,7 +1730,7 @@ impl Elaborator {
 
     /// Whether `name`, written here, is the library's definition `key`
     /// (`Set.fromList`), not a program's own of the same name.
-    fn names_library_def(&self, name: &str, key: &str) -> bool {
+    pub(crate) fn names_library_def(&self, name: &str, key: &str) -> bool {
         let Some((_, Global::Def(want), _)) =
             self.scope.entry(&format!("{}.{key}", crate::scope::STD))
         else {
@@ -1729,7 +1744,7 @@ impl Elaborator {
 
     /// Whether the field written at `field` found the library's definition
     /// `key` by the type of its receiver.
-    fn field_is_library_def(&self, field: Span, key: &str) -> bool {
+    pub(crate) fn field_is_library_def(&self, field: Span, key: &str) -> bool {
         let Some((_, Global::Def(want), _)) =
             self.scope.entry(&format!("{}.{key}", crate::scope::STD))
         else {
@@ -3062,6 +3077,7 @@ impl Elaborator {
             found.extend(self.signature_membership(site, &mut seen_members));
         }
         found.extend(self.unused_abilities(site, bodies));
+        found.extend(self.length_in_loop(site, bodies));
         while let Some(expr) = stack.pop() {
             // Whether `L-RANGE` fired on this call: `a ..< b` has no
             // positional literals, so the named-arguments hint is moot.
