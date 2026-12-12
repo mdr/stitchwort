@@ -54852,17 +54852,19 @@
     {
       "id": 6675,
       "title": "[Sonnet] STITCHWORT_DUMP_IR=* (or a prefix/glob) to dump every lowered definition in one run, for diffing IR across a change (SW-2135 friction: ~2,600 single-name runs)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6675",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 16:37, DeepSeek, est. 20 min.",
+      "body": "Started 12 Dec 16:37, DeepSeek, est. 20 min.\n\nMerged 12 Dec: STITCHWORT_DUMP_IR / _RAW take '*', wildcard patterns and comma lists. Verified pretty::tests 8/8, dump_ir cli 2/2. Model result: DeepSeek, worked, ~15 min (est. 20).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "aa4adc593"
+      ]
     },
     {
       "id": 6676,
@@ -54919,7 +54921,7 @@
         "kind:design"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nStarted 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nMerged 12 Dec: docs/proposals/early-exit.md. Recommends the exit line (if c then e, no else, as a block line; pure sugar, same hashes), then let p := e else x. D4061-D4065 on the decisions page. Findings: Fail.require returning ProofBox; show an if's unnamed fact in goals.",
+      "body": "Started 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nStarted 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nMerged 12 Dec: docs/proposals/early-exit.md. Recommends the exit line (if c then e, no else, as a block line; pure sugar, same hashes), then let p := e else x. D4061-D4065 on the decisions page. Findings: Fail.require returning ProofBox; show an if's unnamed fact in goals.\n\nRevised 12 Dec to Matt's direction (fall-through step by default; check with ¬c when the branch fits Empty). D4061-D4066 replace the first draft's questions on the decisions page. Write-up: https://claude.ai/artifact/Hed5SRbq2rSTCF7FjGaUkj",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": [
