@@ -35,6 +35,7 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
     "line": 7,
     "target": "twice (a + b) = twice (b + a)"
   },
+  "ok": true,
   "results": [
     {
       "checked": "kernel",

@@ -43,6 +43,7 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
     "line": 5,
     "target": "a ≤ c"
   },
+  "ok": true,
   "results": [
     {
       "checked": "kernel",

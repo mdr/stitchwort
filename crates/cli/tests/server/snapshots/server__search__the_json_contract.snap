@@ -11,6 +11,7 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
     "outOfBudget": 0,
     "truncated": false
   },
+  "ok": true,
   "query": {
     "elaborated": "(twice _xs).length = _",
     "holes": [],

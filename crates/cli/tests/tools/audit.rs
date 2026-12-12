@@ -766,6 +766,7 @@ fn coverage_json_has_the_counts_and_each_definition() {
          {\"file\":\"src/a.sw\",\"level\":\"tested\",\"line\":7,\"name\":\"Cov.quad\"},\
          {\"file\":\"src/a.sw\",\"level\":\"proved\",\"line\":3,\"name\":\"Cov.double\"}],\
          \"namespaces\":[{\"namespace\":\"Cov\",\"proved\":1,\"tested\":2,\"untouched\":1}],\
+         \"ok\":true,\
          \"total\":{\"namespace\":\"total\",\"proved\":1,\"tested\":2,\"untouched\":1},\
          \"version\":1}\n"
     );
