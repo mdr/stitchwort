@@ -53662,7 +53662,7 @@
     {
       "id": 6606,
       "title": "All tier: three tests hit 1200 s with no output on Overmind (4 threads): rt::it machine::examples_agree, machine::aoc_agrees, driver::library search_bench::proof_uses_find_their_lemma_among_the_first_ten (slow from 120 s): whole-corpus sweeps → all-heavy, or find why they're slower than before (last passing duration?); docs/testing.md heavy set",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6606",
       "labels": [
@@ -53670,10 +53670,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From D4039's last all-tier part on Overmind (11 Dec 2026).\n\nLane started 01:08 12 Dec on Sonnet. Expected: 30 min.",
+      "body": "From D4039's last all-tier part on Overmind (11 Dec 2026).\n\nLane started 01:08 12 Dec on Sonnet. Expected: 30 min.\n\nMerged 12 Dec: no bug found; corpora grew ~a third since 26 Nov (examples 785→1,094, AoC lines 62.7k→85.1k, std theorems ~4,300→5,700; search_bench grows ~quadratically). All three moved to all-heavy; progress dir set for test:all too; search_bench gets a Progress heartbeat. Overmind to time them under all-heavy. Model result: Sonnet, worked, 3 min (est. 30).",
       "created": "2026-12-11",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "c168e9497"
+      ]
     },
     {
       "id": 6607,
