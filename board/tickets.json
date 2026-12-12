@@ -55134,17 +55134,19 @@
     {
       "id": 6693,
       "title": "[Fable] Second statement review of AoC 2026 day 9 at ea5914329 (AoC session request): new and changed statements, earlier findings F1-F4/W1-W4/S1 resolved?, part2Answers with the searchRest fallback, Sketches vs Grid invariants",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:proof"
       ],
       "epic": "aoc-older",
-      "body": "Started 12 Dec 17:11, Fable paper lane, est. 30 min.",
+      "body": "Started 12 Dec 17:11, Fable paper lane, est. 30 min.\n\nMerged 12 Dec. Two statements false only on ragged grids (R1: part1Answers/part2Answers; findUnobstructedNeighbour steps by grid.step, first-row width); rec (a) step with position.step (accepts more). F1-F3, S1, W2-W4 resolved. Sent to the AoC session. Fable, 7 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "2a3a11efa"
+      ]
     },
     {
       "id": 6694,
