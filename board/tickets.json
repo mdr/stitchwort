@@ -1,5 +1,5 @@
 {
-  "next": 6687,
+  "next": 6688,
   "tickets": [
     {
       "id": 47,
@@ -55028,7 +55028,22 @@
         "kind:feature"
       ],
       "epic": "syntax-language",
-      "body": "D4061 and D4062 answered yes (Matt, 12 Dec). Queued for the next build slot; est. 90 min.",
+      "body": "D4061 and D4062 answered yes (Matt, 12 Dec). Queued for the next build slot; est. 90 min.\n\nD4065 answered yes: tools/fmt refuses if lines for now (refusal test in this lane); slice extension filed separately.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6687,
+      "title": "[Opus] tools/fmt: bring if lines (D4061) into a proved slice: grammar line form, printing rule mirroring crates/fmt, same-program and idempotence proofs extended (D4065: refused until then)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "parser-proofs",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
