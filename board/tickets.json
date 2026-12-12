@@ -53765,7 +53765,8 @@
         "403f7127c",
         "e47552d9f",
         "34607af0a",
-        "3681aa60c"
+        "3681aa60c",
+        "e370c1c98"
       ]
     },
     {
@@ -54028,7 +54029,7 @@
     {
       "id": 6627,
       "title": "L-MEMO-APPLIED hint: Function.memoiseOn/memoiseBelow/memoise applied to all its arguments at once (memoiseOn keys f x) rebuilds the table every call (5.22 s vs 0.70 s plain native, 102 s vs 7.9 s machine); suggest binding the memoised function once. Also memoiseOn's build- and read-time .time lemmas (docs/proposals/memoise.md)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6627",
       "labels": [
@@ -54036,10 +54037,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6612's report.\n\nLane started 01:14 12 Dec on Sonnet. Expected: 30 min.",
+      "body": "From SW-6612's report.\n\nLane started 01:14 12 Dec on Sonnet. Expected: 30 min.\n\nMerged 12 Dec: L-MEMO-APPLIED on Function.memoiseOn/memoiseBelow/memoise given all arguments (also piped first argument), no fix; zero firings in aoc/std/games/tools. Model result: Sonnet, worked, 10 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "b72e088ef"
+      ]
     },
     {
       "id": 6628,
