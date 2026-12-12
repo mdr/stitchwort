@@ -53883,7 +53883,7 @@
     {
       "id": 6616,
       "title": "[Opus] Array solver S2: store proofs: WellFormed, Admits, apply/applyAll, counters, settling",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6616",
       "labels": [
@@ -53899,33 +53899,33 @@
     {
       "id": 6617,
       "title": "[Sonnet] Array solver S3: propagator laws and the Linear.sw part, over the new store (after S2)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6617",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "aoc-common",
-      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 40 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P9: add linearSystemFree (Proofs/LinearFree.sw:372-382, with p.run and Store.Has) to S3.",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 40 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P9: add linearSystemFree (Proofs/LinearFree.sw:372-382, with p.run and Store.Has) to S3.\n\nLane started 11:20 12 Dec on Sonnet, beside S4. Expected: 30 min.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
       "id": 6618,
       "title": "[Opus] Array solver S4: propagation and the deduce theorems (after S2; may run beside S3)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6618",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "aoc-common",
-      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 60 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P2, P6: deduceRan keeps its hypotheses.",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 60 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P2, P6: deduceRan keeps its hypotheses.\n\nLane started 11:20 12 Dec on Opus, beside S3. Expected: 45 min.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
@@ -53947,7 +53947,7 @@
     {
       "id": 6620,
       "title": "[Opus] Array solver S6: trail search returns the same results as searchCopy and restores the store (after S1; may run beside S2-S5; rerun on Fable if stuck)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6620",
       "labels": [
