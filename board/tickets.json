@@ -1,5 +1,5 @@
 {
-  "next": 6648,
+  "next": 6650,
   "tickets": [
     {
       "id": 47,
@@ -53864,7 +53864,7 @@
     {
       "id": 6615,
       "title": "[Opus] Array solver S1: new solver in Aoc.Common.Solver beside the old: array store (cells Absent/Open/Within, O2), O3 agenda (narrow Whole",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6615",
       "labels": [
@@ -53969,7 +53969,7 @@
     {
       "id": 6621,
       "title": "[Sonnet] Array solver S7: move day 9, day 7 and its proofs, day 6 Tests/Solving.sw, Common.Tests.Constraints to the new solver; delete the old; add task bench:solver with the three day 9 targets",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6621",
       "labels": [
@@ -53977,10 +53977,13 @@
         "impact:high"
       ],
       "epic": "aoc-common",
-      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 45 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: F8: day 7 is not names-only (Correct.sw unfolds Admits, uses s.variables, settledValue); re-scoped to Opus, ~60 min; diff day 7's theorem statements: none may change.\n\nLane started 11:42 12 Dec on Opus (F8 re-scope). Expected: 45 min.",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 45 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: F8: day 7 is not names-only (Correct.sw unfolds Admits, uses s.variables, settledValue); re-scoped to Opus, ~60 min; diff day 7's theorem statements: none may change.\n\nLane started 11:42 12 Dec on Opus (F8 re-scope). Expected: 45 min.\n\nMerged 12 Dec. Verifier: Aoc.Common, Aoc.Common.Proofs, Day07, Day09 check clean; 198 tests pass (Common.Tests, days 6, 7, 9). Orchestrator's call (D2436): linearSystemLawful/linearLawful now per propagator, the whole-constraint text kept as …IsLawful; same meaning. Model result: Opus, worked, 42 min (est. 45).",
       "created": "2026-12-11",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "01101d14c",
+        "9c76db2c0"
+      ]
     },
     {
       "id": 6622,
@@ -54388,6 +54391,32 @@
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6648,
+      "title": "[Sonnet] Machine: Array cell reads go through Std.List.get (32% of day 9 P1 on --machine, 29.7M calls, linear per read); native unaffected. Profile and make array get constant-time on the machine (SW-6621 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6649,
+      "title": "[Sonnet] Std lemmas from the array solver proofs: sumBySet, getOrInside, listSetBack/arraySetBack, pairEta, foldKeepsFirst, foldKeeps/foldReaches, nonEmptyOfMem, limitZero (Option), iffTrans/iffRefl reachable from aoc (Iff.trans exists in core/Logic.sw), a DecEq-free sortOn membership lemma, popMinKeeps; move into std with docs, point aoc/src/Aoc/Common/Proofs at them (SW-6616..6621 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
