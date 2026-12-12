@@ -275,3 +275,20 @@ fn a_let_read_before_a_set_and_used_in_a_match_keeps_no_copy() {
     assert_eq!(out, "1000");
     assert_eq!(copies, ArrayCopies::default());
 }
+
+/// A projection of an array field at the record's last use takes the array,
+/// whether the record is rebuilt around it or not, so nothing is copied
+/// (SW-6585; `array-copy-none.sw` is its check that `W-ARRAY-COPY` agrees).
+#[test]
+fn a_projection_at_a_records_last_use_changes_in_place() {
+    let (out, copies) = run("type Game = { turn: Nat, seen: Array Nat }\n\n\
+         def Game.mark (game: Game) (i: Nat): Game := { game | seen = game.seen.set i game.turn }\n\n\
+         def Game.marks (game: Game) (i: Nat): Array Nat := game.seen.set i 1\n\n\
+         def main (): {IO} () :=\n  \
+           let game := { turn = 3, seen = Array.replicate 4 0 }\n  \
+           let a := (game.mark 1).mark 2\n  \
+           let b := (game.mark 0).marks 3\n  \
+           IO.print (Show.toText a.seen.toList ++ \" \" ++ Show.toText b.toList)\n");
+    assert_eq!(out, "[0, 3, 3, 0] [3, 0, 0, 1]");
+    assert_eq!(copies.count, 1, "{copies:?}");
+}
