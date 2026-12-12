@@ -39,10 +39,6 @@
 //! True → fact` once `b` is split, or a hypothesis of type `P`) adds `Q`,
 //! and the case starts again (SW-948, [`apply_guarded`]).
 //!
-//! If that adds nothing, where the case would go on to split or be left
-//! open, a hypothesis with no variables that its decision procedure says is
-//! false closes it ([`decided_false`], SW-6748).
-//!
 //! In the first try ([`Run::or_first`], SW-4472), a hypothesis `A ∨ B`,
 //! neither side known, is then split into a case with `A` and one with `B`,
 //! each a fact [`substitute`] may use ([`split_disjunction`]). A first try
@@ -151,6 +147,11 @@
 //! hypothesis as written that equates a variable with a
 //! constructor form (`kind = Minus`) is used by [`substitute`] as a fact
 //! `cases` added would be.
+//!
+//! A case nothing closes, with nothing left to split, is closed if a
+//! hypothesis with no variables is one its decision procedure says is false
+//! ([`decided_false`], SW-6748); only there, so no proof `cases` gave before
+//! changes, and a proof that splits a lot pays nothing for it.
 //!
 //! A case nothing closes, with nothing left to split, is `E-CASES`, showing
 //! the path of choices to it and the hypotheses in scope (only the latest
@@ -706,12 +707,6 @@ fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
     if let Some(term) = apply_guarded(cx, run, goal)? {
         return Ok(term);
     }
-    // Where the case would go on to split or be left open, so a case closed
-    // above keeps its proof (docs/proposals/cases-closing.md §4.1, step 3).
-    if let Some(term) = decided_false(cx, run, goal)? {
-        run.closed.borrow_mut().contradiction += 1;
-        return Ok(term);
-    }
     if !run.targets.is_empty() {
         return named_rest(cx, run, goal, failed_body);
     }
@@ -813,6 +808,13 @@ fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
     };
     if let Some(atom) = under_split {
         return split_on(cx, run, atom, goal, false);
+    }
+    // Only where the case would otherwise fail (docs/proposals/cases-closing.md
+    // §4.1, step 3): so every case closed before keeps its proof, and a
+    // proof that splits a lot pays nothing at the cases it closes.
+    if let Some(term) = decided_false(cx, run, goal)? {
+        run.closed.borrow_mut().contradiction += 1;
+        return Ok(term);
     }
     let error = open_case(cx, run, goal, stuck, failed_body);
     Err(match decided {
@@ -1183,6 +1185,13 @@ fn named_rest(
     }
     if !candidates.is_empty() {
         return named_split(cx, run, candidates.remove(0), goal);
+    }
+    // Only where the case would otherwise fail (docs/proposals/cases-closing.md
+    // §4.1, step 3): so every case closed before keeps its proof, and a
+    // proof that splits a lot pays nothing at the cases it closes.
+    if let Some(term) = decided_false(cx, run, goal)? {
+        run.closed.borrow_mut().contradiction += 1;
+        return Ok(term);
     }
     let error = open_case(cx, run, goal, None, failed_body);
     Err(match decided {
