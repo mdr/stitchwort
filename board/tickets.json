@@ -56095,17 +56095,19 @@
     {
       "id": 6753,
       "title": "[DeepSeek] Sweep L-IMPORT-SHADOW firings: 15 in tools/fmt (Fmt/Blank.sw import Syntax (..) vs Fmt/Rules.sw armLines, chainLinks, plainPattern …) and 1 in aoc (countFrom vs Aoc.Common.Proofs); rename or narrow the import, proofs unchanged (after SW-6713/6714 merge)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6753",
       "labels": [
         "kind:cleanup"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 21:37, DeepSeek, est. 25 min.",
+      "body": "Started 12 Dec 21:37, DeepSeek, est. 25 min.\n\nMerged 12 Dec, verified (whole tools/fmt --no-cache clean, L-IMPORT-SHADOW 0; aoc Day24 clean). Narrowed imports in 7 files, removed 2, renamed declStart->declStartPlain, keptFront->keptFrontTold, arrowsBare->arrowsBareLeaves (after review: first try qualified 40 dot calls). Model result: DeepSeek, needed fixes (readability of one file), ~30 min (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "43ba47e8d 3d76eb6f8 debecaf98 da11978cc 938cfe1d1"
+      ]
     },
     {
       "id": 6754,
