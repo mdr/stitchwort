@@ -1700,7 +1700,11 @@ fn jobs_asked(jobs: Option<usize>) -> usize {
 }
 
 fn main() -> ExitCode {
-    let json_asked = std::env::args().skip(1).any(|a| a == "--json");
+    // Arguments after a bare `--` are a `run` program's own, not ours.
+    let json_asked = std::env::args()
+        .skip(1)
+        .take_while(|a| a != "--")
+        .any(|a| a == "--json");
     let code = start(json_asked);
     json_contract(json_asked, code)
 }
@@ -2617,6 +2621,7 @@ fn version(json: bool, std_dir_given: bool) -> ExitCode {
         println!(
             "{}",
             serde_json::json!({
+                "ok": true,
                 "version": 1,
                 "stitchwort": env!("CARGO_PKG_VERSION"),
                 "std": {
@@ -4291,10 +4296,13 @@ fn test(
         let merged = MERGED_TESTS.lock().ok().and_then(|mut m| m.take());
         if let Some((all_ok, errors, tests)) = merged {
             ok &= all_ok;
-            println!(
-                "{}",
-                serde_json::json!({"ok": ok, "errors": errors, "tests": tests})
-            );
+            let mut object = serde_json::json!({"ok": ok, "errors": errors, "tests": tests});
+            // A file that couldn't be read produced no tests, only an error line.
+            let lines = ERROR_LINES.lock().map(|e| e.clone()).unwrap_or_default();
+            if !ok && !lines.is_empty() {
+                object["error"] = lines.join("\n").into();
+            }
+            println!("{object}");
         }
         return if ok {
             ExitCode::SUCCESS
@@ -5626,7 +5634,7 @@ fn goal_list(
             .collect();
         println!(
             "{}",
-            serde_json::json!({"version": 2, "open": goals.len(), "goals": goals})
+            serde_json::json!({"ok": true, "version": 2, "open": goals.len(), "goals": goals})
         );
         discard(session);
         return ExitCode::SUCCESS;
@@ -5739,9 +5747,15 @@ fn uses(
         };
         if json {
             if dead {
-                println!("{}", serde_json::json!({"version": 1, "dead": users}));
+                println!(
+                    "{}",
+                    serde_json::json!({"ok": true, "version": 1, "dead": users})
+                );
             } else {
-                println!("{}", serde_json::json!({"version": 1, "unused": users}));
+                println!(
+                    "{}",
+                    serde_json::json!({"ok": true, "version": 1, "unused": users})
+                );
             }
         } else if users.is_empty() {
             println!(
@@ -5772,7 +5786,7 @@ fn uses(
             .collect();
         println!(
             "{}",
-            serde_json::json!({"version": 1, "declarations": declarations})
+            serde_json::json!({"ok": true, "version": 1, "declarations": declarations})
         );
     } else {
         for (name, users) in &answers {
@@ -5881,7 +5895,10 @@ fn goal_summary(project: Option<&Path>, json: bool, cache: &CacheArgs) -> ExitCo
             .iter()
             .map(|(name, open)| serde_json::json!({"name": name, "open": open}))
             .collect();
-        println!("{}", serde_json::json!({"namespaces": each, "open": total}));
+        println!(
+            "{}",
+            serde_json::json!({"ok": true, "namespaces": each, "open": total})
+        );
         discard(session);
         return ExitCode::SUCCESS;
     }
@@ -5915,6 +5932,16 @@ fn goal_summary(project: Option<&Path>, json: bool, cache: &CacheArgs) -> ExitCo
 /// goal (`target`, `before`, `after`) is as written, and its
 /// `…Computed` twin (`targetComputed`, `beforeComputed`, `afterComputed`)
 /// is what it computes to, or null when it prints the same (D3522).
+/// A report as JSON with `ok` added: true when the run succeeds, which for
+/// a search is when it found something.
+fn with_ok(report: &impl serde::Serialize, ok: bool) -> serde_json::Value {
+    let mut value = serde_json::to_value(report).expect("a report serialises");
+    if let Some(object) = value.as_object_mut() {
+        object.insert("ok".into(), ok.into());
+    }
+    value
+}
+
 fn goal_json(
     file: &str,
     line: usize,
@@ -5941,6 +5968,7 @@ fn goal_json(
         })
     });
     serde_json::json!({
+        "ok": true,
         "version": 2,
         "at": {"file": file, "line": line, "column": column},
         "declaration": context.declaration,
@@ -6059,15 +6087,13 @@ fn finish_search_at(
     }
     let code = match result {
         Ok(report) => {
+            let found = report.total.closing > 0 || !report.tactics.is_empty();
             if json {
-                println!(
-                    "{}",
-                    serde_json::to_string(&report).expect("a report serialises")
-                );
+                println!("{}", with_ok(&report, found));
             } else {
                 print!("{}", render_text(&report));
             }
-            if report.total.closing > 0 || !report.tactics.is_empty() {
+            if found {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
@@ -6304,10 +6330,7 @@ fn search(
     let code = match found {
         Ok(found) => {
             if json {
-                println!(
-                    "{}",
-                    serde_json::to_string(&found).expect("a search report serialises")
-                );
+                println!("{}", with_ok(&found, found.total > 0));
             } else {
                 let color = color_on_stdout();
                 let layout = stitchwort_cli::search_render::Layout {
@@ -6626,7 +6649,7 @@ fn project_audit_targets(
 fn print_coverage(session: &Session, roots: &[String], args: &AuditArgs) -> ExitCode {
     let report = session.def_coverage(roots);
     if args.json {
-        println!("{}", serde_json::json!(report));
+        println!("{}", with_ok(&report, true));
         return ExitCode::SUCCESS;
     }
     for d in &report.definitions {

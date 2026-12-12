@@ -337,6 +337,7 @@ pub(super) fn run(args: &Args) -> ExitCode {
     };
     if json {
         let value = json!({
+            "ok": last.code == 0,
             "version": 1,
             "status": status,
             "applied": applied.iter().map(|a| json!({

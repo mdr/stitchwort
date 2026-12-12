@@ -363,7 +363,7 @@ fn print_json(value: Value) {
 
 fn refused(json: bool, message: String) -> ExitCode {
     if json {
-        print_json(json!({ "version": 1, "status": "refused", "message": message }));
+        print_json(json!({ "ok": false, "version": 1, "status": "refused", "message": message }));
     } else {
         eprintln!("error: {message}");
     }
@@ -744,6 +744,7 @@ fn report(
         .count();
     if args.json {
         print_json(json!({
+            "ok": true,
             "version": 1,
             "status": "done",
             "seconds": (seconds * 10.0).round() / 10.0,

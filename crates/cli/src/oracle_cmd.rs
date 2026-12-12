@@ -259,7 +259,7 @@ fn print_json(value: Value) {
 
 fn refused(json: bool, message: String) -> ExitCode {
     if json {
-        print_json(json!({ "version": 1, "status": "refused", "message": message }));
+        print_json(json!({ "ok": false, "version": 1, "status": "refused", "message": message }));
     } else {
         eprintln!("error: {message}");
     }
@@ -520,6 +520,7 @@ fn report(
             })
             .collect();
         print_json(json!({
+            "ok": changed == 0,
             "version": 1,
             "half": match args.half { Half::Readings => "readings", Half::Builds => "builds" },
             "mode": mode,

@@ -70,6 +70,7 @@ fn refused_with(args: &Args, messages: Vec<(String, bool)>) -> u8 {
             .map(|(m, o)| json!({ "message": m, "overridable": o }))
             .collect();
         print_json(json!({
+            "ok": false,
             "version": 1,
             "status": "refused",
             "applied": false,
@@ -243,6 +244,7 @@ fn run(args: &Args) -> u8 {
     if args.json {
         print_json(result_json(
             &plan,
+            code == CLEAN,
             status,
             write,
             &problems,
@@ -297,6 +299,7 @@ fn edit_path(edit: &Edit) -> &str {
 
 fn result_json(
     plan: &RenamePlan,
+    ok: bool,
     status: &str,
     written: bool,
     problems: &stitchwort_driver::live::Problems,
@@ -345,6 +348,7 @@ fn result_json(
         }));
     }
     json!({
+        "ok": ok,
         "version": 1,
         "status": status,
         "applied": written,

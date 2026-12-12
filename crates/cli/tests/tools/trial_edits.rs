@@ -284,11 +284,17 @@ fn hash_reports_the_errors_that_stop_a_project_checking() {
             "{args:?}:\n{}",
             String::from_utf8_lossy(&output.stderr)
         );
-        assert!(
-            output.stdout.is_empty(),
-            "{args:?} printed to standard output:\n{}",
-            String::from_utf8_lossy(&output.stdout)
-        );
+        // Text prints nothing; `--json` prints the one failed object (SW-1952).
+        let printed = String::from_utf8_lossy(&output.stdout);
+        if args.contains(&"--json") {
+            let value: serde_json::Value = serde_json::from_str(&printed).expect("one object");
+            assert_eq!(value["ok"], false, "{args:?}: {printed}");
+        } else {
+            assert!(
+                printed.is_empty(),
+                "{args:?} printed to standard output:\n{printed}"
+            );
+        }
         assert_eq!(
             String::from_utf8_lossy(&output.stderr),
             errors,

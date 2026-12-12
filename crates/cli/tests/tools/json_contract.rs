@@ -132,3 +132,84 @@ fn lint_json_without_fix_is_one_object() {
     assert!(!success);
     assert_eq!(value["ok"], false);
 }
+
+#[test]
+fn json_after_a_bare_double_dash_is_the_programs_own_argument() {
+    let dir = project("run-args", GOOD);
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["run", "Nope", "--", "--json"])
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    assert!(!output.status.success());
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "");
+}
+
+#[test]
+fn a_missing_file_among_several_is_named_in_the_error() {
+    let dir = project("test-missing-error", GOOD);
+    std::fs::write(dir.join("good.sw"), GOOD).unwrap();
+    let (value, success) = run(
+        &dir,
+        &["test", "--json", "--no-cache", "good.sw", "missing.sw"],
+    );
+    assert!(!success);
+    assert!(
+        value["error"].as_str().unwrap_or("").contains("missing.sw"),
+        "{value}"
+    );
+}
+
+#[test]
+fn every_success_object_says_ok() {
+    let dir = project("success", GOOD);
+    for args in [
+        &["version", "--json"][..],
+        &["hash", "--json", "--no-cache"],
+        &["goal", "--json", "--no-cache"],
+        &["uses", "--json", "--no-cache", "A.one"],
+        &["doc", "--json", "--no-cache", "A.one"],
+        &[
+            "rename",
+            "--json",
+            "--dry-run",
+            "--no-cache",
+            "A.one",
+            "two",
+        ],
+    ] {
+        let (value, success) = run(&dir, args);
+        assert!(success, "{args:?}: {value}");
+        assert_eq!(value["ok"], true, "{args:?}: {value}");
+    }
+}
+
+#[test]
+fn the_developer_tools_refuse_a_missing_file_as_one_not_ok_object() {
+    let dir = project("dev-tools", GOOD);
+    for args in [
+        &["oracle", "readings", "--json", "--files", "missing.sw"][..],
+        &["oracle", "builds", "--json", "--files", "missing.sw"],
+        &[
+            "sweep",
+            "theorem-binders",
+            "--json",
+            "--files",
+            "missing.sw",
+        ],
+        &["dev", "breaks", "--json", "--files", "missing.sw"],
+    ] {
+        let (value, success) = run(&dir, args);
+        assert!(!success, "{args:?}");
+        assert_eq!(value["ok"], false, "{args:?}: {value}");
+    }
+}
+
+#[test]
+fn a_developer_tool_that_succeeds_says_ok() {
+    let dir = project("dev-tools-ok", GOOD);
+    let (value, success) = run(&dir, &["dev", "breaks", "--json", "--files", "src/a.sw"]);
+    assert!(success);
+    assert_eq!(value["ok"], true);
+}
