@@ -1,5 +1,5 @@
 {
-  "next": 6756,
+  "next": 6757,
   "tickets": [
     {
       "id": 47,
@@ -56132,6 +56132,21 @@
       ],
       "epic": "proof-automation",
       "body": "Started 12 Dec 21:16, Opus, est. 25 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6756,
+      "title": "[DeepSeek] Std: Set.subsetOfMem (∀ p => p ∈ s → p ∈ t) → s ⊆ t, if not already definitional, so 2026 day 9's Chains.sw can use Set.subsetRemove and retire its local removeKeeps (AoC session, low priority)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "std-library",
+      "body": "Not needed: a ⊆ b is the term ∀ (x ∈ a) => x ∈ b (D3930, docs/syntax.md L-SUBSET row), so the pointwise premise can be passed to Set.subsetRemove as is. Told the AoC session.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
