@@ -1118,6 +1118,7 @@ impl Shapes {
         if let Value::Ctor(d, _, _) = force(g, value.clone())? {
             debug_assert_eq!(d, self.text);
         }
+        // Depth: not recursive; this calls the free function of the same name.
         text_to_string(g, value)
     }
 }

@@ -120,6 +120,7 @@ fn fallible_walk<'a>(
     truths: &mut stitchwort_core::collections::HashMap<Span, Term>,
     depth: usize,
 ) {
+    // Depth: every recursive call adds one, and the walk stops past `DEPTH`.
     if depth > DEPTH {
         return;
     }
@@ -154,7 +155,7 @@ fn fallible_walk<'a>(
     match expr {
         Expr::Let { body, .. } => {
             lets.push(expr);
-            fallible_walk(e, body, span, lets, sides, truths, depth);
+            fallible_walk(e, body, span, lets, sides, truths, depth + 1);
             lets.pop();
         }
         Expr::Binary(BinOp::And, a, b, _) => {
