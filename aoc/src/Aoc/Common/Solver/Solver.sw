@@ -595,13 +595,14 @@ def Propagation.Network.propagateKeeping [auto ordV: Ord v] [auto ordD: Ord d] (
             | (next, Ok narrowed) =>
               let woken := narrowed.foldLeft rest (network.wake next)
               -- A write lowers `unbounded` or `size`, so equal counters mean nothing changed;
-              -- larger ones can't happen.
+              -- larger ones can't happen. The mark passed on is always `next`'s, so that search
+              -- undoes to the store propagation gave it even if the counters were wrong.
               if next.unbounded < before.unbounded then network.propagateKeeping woken next next.mark
               else if next.unbounded = before.unbounded then
                 if next.size < before.size then network.propagateKeeping woken next next.mark
-                else if next.size = before.size then network.propagateKeeping rest next before
-                else (next, before, None)
-              else (next, before, None)
+                else if next.size = before.size then network.propagateKeeping rest next next.mark
+                else (next, next.mark, None)
+              else (next, next.mark, None)
 
 --| The store once propagation is done, or the variable a propagator left no candidate, with
 --| that propagator's constraint.
