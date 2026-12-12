@@ -54194,15 +54194,18 @@
     {
       "id": 6635,
       "title": "[Sonnet] check_cache tests: seed each temporary cache with a pre-checked std (or share one read-only std cache) so the set stops loading std from source in every run(.., None); SW-6352 found that is where its 7 min goes",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6635",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "Lane started 04:17 12 Dec on Sonnet. Expected: 35 min.\n\n04:33 12 Dec: merge 160dcb249 reverted (f049799b0, not pushed): the verifier's guard check_cache::shadow::default_dictionaries_remembered_in_the_component_are_no_scan failed: proof_records.rs:49 'the cache changed the result' at env line 18098, fresh def 4515 Bool.ifThenElse.time vs warm Map.raw: the seeded baseline loads std in another order, so declaration numbers differ. Rerun from 7fed18498.",
+      "body": "Lane started 04:17 12 Dec on Sonnet. Expected: 35 min.\n\n04:33 12 Dec: merge 160dcb249 reverted (f049799b0, not pushed): the verifier's guard check_cache::shadow::default_dictionaries_remembered_in_the_component_are_no_scan failed: proof_records.rs:49 'the cache changed the result' at env line 18098, fresh def 4515 Bool.ifThenElse.time vs warm Map.raw: the seeded baseline loads std in another order, so declaration numbers differ. Rerun from 7fed18498.\n\nMerged 12 Dec (rerun): one pre-checked std seed per test build in CARGO_TARGET_TMPDIR (locked, renamed whole, old seeds deleted), copied into each temp cache; both sides of every fresh/cached comparison seeded (digest, proof_records, def_records, shadow, 10 check_cache tests); whole-library tests stay cold. Slowest test ~30 s → 9-11 s; first run per build pays ~60 s for the seed. Verifier: 114 tests in the four modules, 130 s wall, all pass; guards 62/62. Model result: Sonnet, needed fixes (first version broke a shadow test it didn't run: seeded baseline vs unseeded warm side numbered std differently; merge reverted, rerun fixed), 12 + 25 min (est. 35).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "70a88e5a3",
+        "2cb44e0ec"
+      ]
     },
     {
       "id": 6636,
