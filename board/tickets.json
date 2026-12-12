@@ -1,5 +1,5 @@
 {
-  "next": 6641,
+  "next": 6645,
   "tickets": [
     {
       "id": 47,
@@ -53872,7 +53872,7 @@
         "impact:high"
       ],
       "epic": "aoc-common",
-      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate  OfChanged), propagators in an array, wake lists by variable number, searchCopy and the trail search, branchOn; ported solver tests; three day 9 benchmarks measured (answers checked); zero copies in search (check SW-6608's risk early)|60 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P3 (branchOn semantics, all four entry points), P5 (apply/applyAll/propagate return the store on failure; unchanged pruning pushes nothing), P6 (everything queues every propagator with a non-empty scope, numbered or not; Store.Has), P7 (reads at unnumbered/Absent variables), P8 (same observable order on ported tests); F11 (repeated variables, Among ∅ legal).\n\nLane started 10:02 12 Dec on Opus. Expected: 60 min. Folds in SW-6624.",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate  OfChanged), propagators in an array, wake lists by variable number, searchCopy and the trail search, branchOn; ported solver tests; three day 9 benchmarks measured (answers checked); zero copies in search (check SW-6608's risk early)|60 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P3 (branchOn semantics, all four entry points), P5 (apply/applyAll/propagate return the store on failure; unchanged pruning pushes nothing), P6 (everything queues every propagator with a non-empty scope, numbered or not; Store.Has), P7 (reads at unnumbered/Absent variables), P8 (same observable order on ported tests); F11 (repeated variables, Among ∅ legal).\n\nLane started 10:02 12 Dec on Opus. Expected: 60 min. Folds in SW-6624.\n\nLane done 10:35 12 Dec (33 min, est. 60): commits 59f0ac39e (rt: closure captures nothing reads pass Erased), 41728006d (Aoc.Common.Solver beside the old; 40 tests, 26 ported), e0115e752 (note: review corrections + S1 as built, SW-6624). Day 9 native, median of 3, same answers: P1 3.75→0.92 s (target 1.1, met), PK 19.65→1.90 s (3.5, met), RO 16.61→7.07 s (6, missed; noEarlyLoop dominates); zero array copies in search and propagation. Pins P3, P5-P8, F10, F11 met; no top theorem needs a hypothesis. Opus review of the rt commit running before merge. Findings SW-6641..6644.",
       "created": "2026-12-11",
       "updated": "2026-12-12",
       "commits": []
@@ -54286,6 +54286,58 @@
         "80f01c691",
         "51fa2289b"
       ]
+    },
+    {
+      "id": 6641,
+      "title": "[Opus] Bug: a local def inside a decreasing function that recurses and also calls its owner fails with an internal error (E-DECREASING / E-MALFORMED '%respects … isn't finished'); repro docs/reviews/repro/SW-6615-localdef-decreasing.sw (tryEach) (SW-6615 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6642,
+      "title": "[Opus] decreasing for mutually recursive definitions (SW-6615 couldn't split the solver's search in two)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6643,
+      "title": "[Sonnet] Runtime array-copy patterns (SW-6608 family): reading a record field then passing the record on in the same function, and a let read from a record used in a closure and carried by match helpers, both make later writes copy (SW-6615); fix where possible and document the rules for when an array is copied (docs/proposals/arrays.md or docs/workflow.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6644,
+      "title": "[Sonnet] False W-ARRAY-COPY on a fold callback written ((acc, k) v => … acc.set …) that makes no copies at run time (SW-6615 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
     }
   ]
 }
