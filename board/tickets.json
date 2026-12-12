@@ -54404,15 +54404,17 @@
     {
       "id": 6648,
       "title": "[Sonnet] Machine: Array cell reads go through Std.List.get (32% of day 9 P1 on --machine, 29.7M calls, linear per read); native unaffected. Profile and make array get constant-time on the machine (SW-6621 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6648",
       "labels": [],
       "epic": "performance",
-      "body": "Lane started 12:33 12 Dec on Sonnet. Expected: 35 min.",
+      "body": "Lane started 12:33 12 Dec on Sonnet. Expected: 35 min.\n\nMerged 12 Dec. Premise wrong: the machine uses the Array natives; the List.get calls were day 9's Grid.at. Board.tileAt from grid.lookup: part 1 on --machine 7.41 → 4.89 s user (rough, loaded), List.get 29.7M → 0. Follow-ups SW-6651 (Grid.at elsewhere), SW-6652 (profile callers). Model result: Sonnet, worked, 13 min (est. 35).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "9a07ca873"
+      ]
     },
     {
       "id": 6649,
