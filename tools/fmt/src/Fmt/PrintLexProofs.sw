@@ -21,7 +21,25 @@ import Std.Doc.Proofs (
   wordsOf
 )
 import Syntax (Lexed, Tok, isWordStart, lex)
-import Syntax.LexProofs (..)
+import Syntax.LexProofs (
+  AllPlain,
+  AllSpelled,
+  Laid,
+  MayFollow,
+  PairsFollow,
+  Piece,
+  Remark,
+  StartsAlike,
+  alikeOfEq,
+  alikeOfSpace,
+  followsAlike,
+  lexPrintedPairs,
+  mayFollowEnd,
+  nonEmptyChars,
+  pieceSteps,
+  piecesText,
+  spellsPlain
+)
 
 --| How a printed piece reads: spaces, a line break, a comment or a token of the given kind.
 def pieceOf (kinds: Text → Tok) (text: Text): Piece :=

@@ -6,7 +6,7 @@
 namespace Fmt.TokenProofs
 import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text, Void)
 import Std.Doc.Proofs (isLayout, printedPieces, wordsOf)
-import Syntax (..)
+import Syntax (Assigned, Comment, Decl, Leaf, Tok, withTrailing)
 import Syntax.LexProofs (Laid, Piece)
 import Fmt (..)
 import Fmt.PrintLexProofs (addPiece, pieceFold, pieceOf)
