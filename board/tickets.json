@@ -1,5 +1,5 @@
 {
-  "next": 6688,
+  "next": 6690,
   "tickets": [
     {
       "id": 47,
@@ -55043,6 +55043,36 @@
         "kind:feature"
       ],
       "epic": "parser-proofs",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6688,
+      "title": "[Opus] Stage 1 follow-up (SW-2135 F4 / SW-6662 F1): measure how many specialisation tries are given up and how many copies they leave; sweep unreachable globals after optimize, or roll back copies from given-up tries",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6689,
+      "title": "[Sonnet] crates/rt/tests/it/lower.rs: function() should stop at the entry block and const lines, not run on into them (SW-6662 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
