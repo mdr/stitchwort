@@ -54494,7 +54494,7 @@
     {
       "id": 6654,
       "title": "[Opus] Native push stage 0b: count, per core-ten program, the applies of function values whose call sites capturing-closure specialisation (SW-2135 widened) would make direct, from the call-counts build; plus ceiling test B: Lean's generated C for our ports at -O0/-O1/-O3 (compile and run times). Go/no-go for stage 1",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6654",
       "labels": [
@@ -54502,7 +54502,7 @@
         "rt"
       ],
       "epic": "performance",
-      "body": "D4058 (Matt, 12 Dec): stage 0 of docs/proposals/native-strategy-survey.md §6. Stage 1 is go if specialisation would remove at least half the applies on at least half the programs. Ceiling B: if -O1 is within 1.2x of -O3, code-generator quality isn't the lever. Ceiling test A (set_nat vs October's hand translation) too if cheap. Output: docs/reviews/SW-N-stage0-specialisable.md.\n\nStarted 12 Dec 13:15, Opus lane, est. 40 min.",
+      "body": "D4058 (Matt, 12 Dec): stage 0 of docs/proposals/native-strategy-survey.md §6. Stage 1 is go if specialisation would remove at least half the applies on at least half the programs. Ceiling B: if -O1 is within 1.2x of -O3, code-generator quality isn't the lever. Ceiling test A (set_nat vs October's hand translation) too if cheap. Output: docs/reviews/SW-N-stage0-specialisable.md.\n\nStarted 12 Dec 13:15, Opus lane, est. 40 min.\n\nDone (Opus lane, ~40 min): docs/reviews/SW-6654-stage0-specialisable.md. Stage 1 GO: specialisation of Lean's scope would remove >= half of all applies on 5/10 core programs (memory-game, octopus, matcher 97-100%, dijkstra 67%, disk 63%); parsers (expressions, scan, bridge) stay mostly generic because their applies are the effect runtime's (D4059). Ceiling B: Lean's C at -O1 within 1.2x of -O3 on 9/10, 1.07x geomean (octopus 1.31x): codegen quality isn't the lever. Counting build: feature apply-sites (crates/rt/src/apply_sites.rs), off by default. Ceiling A not done.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
