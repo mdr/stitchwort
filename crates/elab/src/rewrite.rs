@@ -197,6 +197,22 @@ pub(crate) fn note_statement(d: Diagnostic, line: &Expr) -> Diagnostic {
     )
 }
 
+/// The note for `rewrite … at w` with a bare word `w`: `at` is the keyword
+/// that rewrites a hypothesis, so an argument named `at` written there is read
+/// as that keyword and `w`, the following argument, as the hypothesis. `None`
+/// when the target isn't a bare word, where the reading is the author's.
+pub(super) fn at_is_keyword_note(target: &Expr) -> Option<String> {
+    let Expr::Var(word) = target else {
+        return None;
+    };
+    Some(format!(
+        "`at` is the rewrite keyword, so `{}` after it is read as the hypothesis to rewrite, \
+         not as an argument of the rule. To pass an argument named `at`, bracket the whole rule, \
+         `(foo start at leaving)`, or rename the argument",
+        word.text
+    ))
+}
+
 /// `rewrite p at h then t` and `rewrite p at h`: the rules rewrite the type
 /// of `h`, and `t` (if any) is checked with `h` rebound to the result.
 fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Term, Value)> {
@@ -222,21 +238,32 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
         _ => None,
     };
     if body.is_some() && name.is_none() {
-        return Err(Diagnostic::error(
+        let mut d = Diagnostic::error(
             "E-REWRITE-TARGET",
             "`rewrite … at … then` needs a local name after `at`",
         )
         .with_label(
             target.span(),
             "this isn't a local name, so there is nothing to give the new type for the rest of the proof",
-        )
-        .with_note(
+        );
+        if let Some(note) = at_is_keyword_note(target) {
+            d = d.with_note(note);
+        }
+        return Err(d.with_note(
             "only a name can be given a new type for the rest of the proof; drop `in …` to use \
              the rewritten term directly, or name it first with `let`",
         ));
     }
     let place = Place::Target(name.map(|n| n.text.as_str()));
-    let (fact, ty) = infer(cx, target)?;
+    let (fact, ty) = infer(cx, target).map_err(|d| {
+        if d.code == "E-UNKNOWN-NAME"
+            && let Some(note) = at_is_keyword_note(target)
+        {
+            d.with_note(note)
+        } else {
+            d
+        }
+    })?;
     let (fact, ty) = insert(cx, fact, ty)?;
     let budget = search_budget(cx);
     let mut remaining = budget;

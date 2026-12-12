@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REWRITE-TARGET] Error: `rewrite … at … then` needs a local name after `at`
+    ╭─[ reject/rewrite-at-argument-named-at.sw:12:25 ]
+    │
+ 12 │   rewrite step start at leaving then byComputing
+    │                         ───┬───  
+    │                            ╰───── this isn't a local name, so there is nothing to give the new type for the rest of the proof
+    │ 
+    │ Note 1: `at` is the rewrite keyword, so `leaving` after it is read as the hypothesis to rewrite, not as an argument of the rule. To pass an argument named `at`, bracket the whole rule, `(foo start at leaving)`, or rename the argument
+    │ 
+    │ Note 2: only a name can be given a new type for the rest of the proof; drop `in …` to use the rewritten term directly, or name it first with `let`
+────╯

@@ -691,15 +691,20 @@ pub(super) fn rewrite_repeatedly(
         _ => None,
     };
     if let (Some(target), Some(_), None) = (target, body, name) {
-        return Err(Diagnostic::error(
+        let mut d = Diagnostic::error(
             "E-REWRITE-TARGET",
             "`rewrite repeatedly … at … then` needs a local name after `at`",
         )
         .with_label(
             target.span(),
             "this isn't a local name, so there is nothing to give the new type for the rest of the proof",
-        )
-        .with_note("drop `then …` to use the rewritten term directly, or name it first with `let`"));
+        );
+        if let Some(note) = super::at_is_keyword_note(target) {
+            d = d.with_note(note);
+        }
+        return Err(d.with_note(
+            "drop `then …` to use the rewritten term directly, or name it first with `let`",
+        ));
     }
     let place = match target {
         Some(_) => Place::Target(name.map(|n| n.text.as_str())),
@@ -797,7 +802,15 @@ pub(super) fn rewrite_repeatedly(
     // With a target, its type is what the rules rewrite: the "goal" below.
     let fact = match target {
         Some(target) => {
-            let (fact, ty) = infer(cx, target)?;
+            let (fact, ty) = infer(cx, target).map_err(|d| {
+                if d.code == "E-UNKNOWN-NAME"
+                    && let Some(note) = super::at_is_keyword_note(target)
+                {
+                    d.with_note(note)
+                } else {
+                    d
+                }
+            })?;
             Some(crate::check::insert(cx, fact, ty)?)
         }
         None => None,
