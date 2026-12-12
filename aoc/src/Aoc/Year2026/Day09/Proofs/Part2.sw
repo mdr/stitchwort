@@ -132,7 +132,7 @@ theorem agreedMem ∀ (pocket: Set Position) (found: List (Map Position Shape)) 
                 (List.memMap found completion member _)
             match rewrite u at there then there with
               | Inl same => same.flipped
-              | Inr none => Void.impossible none
+              | Inr none => cases
         )
 
 theorem unionListGet ∀ (known: Map Position Shape) (agreed: List (Position, Shape)) (position: Position) (shape: Shape)
@@ -232,7 +232,7 @@ theorem pocketConstraint ∀ (board: Board) (loopTiles: Set Position) (known: Ma
       let (neighbour, direction, step, inPocket, made) := linkShape (∈ pocket) position c inLinks
       Inl (position, neighbour, direction, listed, step, inPocket, made)
     | Inr (Inl same) => Inr same.flipped
-    | Inr (Inr none) => Void.impossible none
+    | Inr (Inr none) => cases
 
 theorem connectivityLawful ∀ (position neighbour: Position) (direction: Direction):
     (makeConnectivityConstraint position neighbour direction).Lawful :=
@@ -242,7 +242,7 @@ theorem connectivityLawful ∀ (position neighbour: Position) (direction: Direct
     (make listed =>
       match listed with
         | Inl same => rewrite <- same then Propagator.fullLawful _ _ _ [Propagator.full]
-        | Inr none => Void.impossible none)
+        | Inr none => cases)
 
 theorem notClosedEarly ∀ (loopTiles: Set Position) (chains: Map LooseEnd ChainEnd) (completion: Map Position Shape)
     (start: Position) (shape: Shape) (length: Nat)
@@ -917,7 +917,7 @@ theorem searchRestSound ∀ (grid: Grid Tile) (known result: Map Position Shape)
                   (loopSolvesPocket grid known other open loop within inOpen)
               match member with
                 | Inl isRest => restrictGet other open position shape (rewrite <- isRest then there)
-                | Inr none => Void.impossible none
+                | Inr none => cases
       },
       position holds =>
         if inKnown: position ∈ known then
