@@ -54691,17 +54691,19 @@
     {
       "id": 6666,
       "title": "[DeepSeek] std: Map.flatMapToList (m: Map k v) (f: k → v → List b): List b in key order, like Map.any/all take key and value as two parameters; API docs, lemma tying it to m.toList.flatMap ((k, v) => f k v), tests; use it in aoc 2026 day 9 chainEnds (known.toList.flatMap ((tile, shape) => looseEnds tile shape)). No Map-valued variant: no precedent (Set.flatMap gives a Set, Map has none) (AoC 2018 session request for Matt)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6666",
       "labels": [
         "kind:feature"
       ],
       "epic": "std-library",
-      "body": "Started 12 Dec 14:25, DeepSeek, est. 25 min.",
+      "body": "Started 12 Dec 14:25, DeepSeek, est. 25 min.\n\nMerged 12 Dec (day 9 conflict with the AoC session's own edit resolved by hand: kept its LooseEnd line, took flatMapToList). Map.flatMapToList + Map.flatMapToListEq (byComputing, beside the definition: Map/Spec.sw is imported before Map exists), two tests; prelude snapshot additions only. Model result: DeepSeek, worked, ~10 min (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "f7dbe2782"
+      ]
     },
     {
       "id": 6667,
