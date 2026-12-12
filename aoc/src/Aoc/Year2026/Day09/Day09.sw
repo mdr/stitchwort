@@ -84,6 +84,8 @@ def Board.parse (input: Text): {Fail} Board :=
 
 def Board.isUnobstructed (board: Board) (position: Position): Bool := board.tileAt position |> .any (.isUnobstructed)
 
+def Board.unobstructedPositions (board: Board): List Position := board.grid.positionsWhere (.isUnobstructed)
+
 def Board.findUnobstructedNeighbour (board: Board) (position: Position) (direction: Direction): Option Position :=
   board.grid.step position direction |> .filter board.isUnobstructed
 
@@ -104,7 +106,7 @@ def Board.links (board: Board) (position: Position): List (Constraint Position S
       |> .map (neighbour => makeConnectivityConstraint position neighbour direction))
 
 def Board.asConstraintProblem (board: Board): ConstraintProblem Position Shape :=
-  let unobstructedPositions := board.grid.positionsWhere (.isUnobstructed)
+  let unobstructedPositions := board.unobstructedPositions
   let candidateShapes := Map.fromKeys unobstructedPositions.toSet board.getCandidateShapes
   {
     variables = unobstructedPositions,
@@ -188,11 +190,11 @@ def chainEnds (known: Map Position Shape): Map LooseEnd ChainEnd :=
     else
       let other <- shape.otherEnd towards
       let far <- farEnd known tile other known.size
-      Some (({ tile, towards }: LooseEnd), far))
+      Some ({ tile, towards }, far))
   known.toList.flatMap ((tile, shape) => looseEnds tile shape) |> .toMap
 
 def closesEarly (total: Nat) (chains: Map LooseEnd ChainEnd) (completion: Map Position Shape): Bool :=
-  completion.toList.any ((start, shape) =>
+  completion.any (start shape =>
     follow completion.get chains start start shape.ends.one total |> matches | Some (Loop length) if length < total)
 
 def earlyLoopPrunings (total: Nat) (chains: Map LooseEnd ChainEnd) (pocket: Set Position)
@@ -229,9 +231,9 @@ def Board.pocketProblem (board: Board) (total: Nat) (known: Map Position Shape)
     (chains: Map LooseEnd ChainEnd) (pocket: Set Position):
     ConstraintProblem Position Shape :=
   def fitsKnown (position: Position) (shape: Shape): Bool := directions.all (direction =>
-    match position.step direction |> .flatMap known.get with
-      | Some neighbour => shape.connects direction == neighbour.connects direction.opposite
-      | None => True)
+    position.step direction
+      |> .flatMap known.get
+      |> .all (neighbour => shape.connects direction == neighbour.connects direction.opposite))
   def pocketLinks (position: Position): List (Constraint Position Shape) := [Right, Down].filterMap (direction =>
     position.step direction
       |> .filter (∈ pocket)
@@ -243,25 +245,19 @@ def Board.pocketProblem (board: Board) (total: Nat) (known: Map Position Shape)
   }
 
 def agreedShapes (pocket: Set Position) (survivors: List (Map Position Shape)): List (Position, Shape) :=
-  pocket.toList.filterMap (tile =>
-    match survivors.map (.get tile) |> .unique with
-      | [Some shape] => Some (tile, shape)
-      | _ => None)
+  pocket.toList.filterMap (tile => survivors.map (.get tile) |> .unique |> match some | [Some shape] => (tile, shape))
 
 def Board.settlePockets (board: Board) (total: Nat) (known: Map Position Shape) (rounds: Nat):
     {Fail} Map Position Shape :=
   match rounds with
     | Zero => Fail.fail "the pockets didn't settle"
     | Succ rest =>
-      let open := board.grid.positions.filter (position => board.isUnobstructed position && (known.get position).isNone)
+      let open := board.unobstructedPositions.filter (∉ known)
       if open.isEmpty then known
       else
         let openSet := open.toSet
         let pockets :=
-          Graph.fromEdges
-            (position =>
-              directions.filterMap position.step |> .filter (∈ openSet) |> .map (neighbour => (neighbour, 1)))
-            open
+          Graph.fromNeighbours (position => directions.filterMap position.step |> .filter (∈ openSet)) open
             |> .components
         let chains := chainEnds known
         let agreed := pockets.flatMap (pocket =>
@@ -272,7 +268,7 @@ def Board.settlePockets (board: Board) (total: Nat) (known: Map Position Shape) 
         else board.settlePockets total (known.union agreed.toMap) rest
 
 def solvePart2 (board: Board): {Fail} Nat :=
-  let total := board.grid.positionsWhere (.isUnobstructed) |> .length
+  let total := board.unobstructedPositions.length
   let shapes := board.settlePockets total board.deduceShapes (total + 1)
   Fail.ensure (isSingleLoop shapes) "the repaired board isn't a single loop"
   totalPrintTime shapes
