@@ -189,7 +189,7 @@ def chainEnds (known: Map Position Shape): Map LooseEnd ChainEnd :=
       let other <- shape.otherEnd towards
       let far <- farEnd known tile other known.size
       Some (({ tile, towards }: LooseEnd), far))
-  known.toList.flatMap ((tile, shape) => looseEnds tile shape) |> .toMap
+  known.flatMapToList looseEnds |> .toMap
 
 def closesEarly (total: Nat) (chains: Map LooseEnd ChainEnd) (completion: Map Position Shape): Bool :=
   completion.toList.any ((start, shape) =>
