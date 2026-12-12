@@ -335,7 +335,7 @@ def numberFast (items: List Nat) (next: Nat) (done: List Text): List Text := mat
   | [] => done.reverse
   | [item, ..rest] => numberFast rest (next + 1) ["${next}. ${item}", ..done]
 ```
-
+ The hint `length-in-loop` (`L-LENGTH-IN-LOOP`) flags the slow form, a length taken of a list the recursion passes on changed or of a `foldLeft`'s accumulator.
 Carry the count down as a parameter, as `numberFast` does, or recurse on the list structurally and keep no count at all.
 
 **Text built by interpolation in a loop.** `"${text}n=${item}\n"` makes a new text of the old one plus the item at every step, so each earlier piece is copied again at every later step: about n²/2 pieces' worth of copying for n pieces. Keep the pieces in a list and join them once with `Text.concat`, or `Text.joinWith` for a separator, which makes one text of the total length in one pass:

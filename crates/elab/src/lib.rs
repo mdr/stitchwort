@@ -69,6 +69,7 @@ mod lint_arbitrary_fuel;
 pub mod lint_comprehension;
 pub mod lint_guard_repeat;
 pub mod lint_if_name;
+mod lint_length_in_loop;
 mod lint_shadow;
 mod lint_unused_ability;
 mod lint_unused_import;
