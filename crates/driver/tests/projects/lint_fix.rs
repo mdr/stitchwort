@@ -129,7 +129,7 @@ fn a_same_term_fix_keeps_every_hash() {
         );
         let text = &report.after["src/fixes.sw"];
         assert!(
-            text.contains("operators.map (match\n  | Add => 1\n"),
+            text.contains(":=\n  operators.map (match\n    | Add => 1\n"),
             "{text}"
         );
         assert!(text.contains("operators.filter (matches | Add)"), "{text}");
