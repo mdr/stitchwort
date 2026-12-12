@@ -54371,7 +54371,7 @@
       "where": ".claude/worktrees/SW-6646",
       "labels": [],
       "epic": "test-infra",
-      "body": "Lane started 11:50 12 Dec on Sonnet. Expected: 30 min.",
+      "body": "Lane started 11:50 12 Dec on Sonnet. Expected: 30 min.\n\nLane started 11:51 12 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
