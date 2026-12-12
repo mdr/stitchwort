@@ -92,8 +92,8 @@ fn run_tests(
         };
         let g = stitchwort_rt::ir::GlobalId(u32::try_from(g).unwrap());
         match interp.global(g) {
-            Ok(interp::V::Ctor(c, _)) => assert_eq!(
-                c == 1,
+            Ok(interp::V::Ctor(c, fields)) => assert_eq!(
+                test_passed(c, &fields),
                 expected,
                 "{what}: test {:?} on the IR disagrees with `stitchwort test`",
                 decl.name
@@ -105,6 +105,18 @@ fn run_tests(
         ran += 1;
     }
     ran
+}
+
+/// Whether a test global's value passes. A plain test is a `Bool` (`True`
+/// is constructor 1, no fields); one that may fail or give up (D4044) is
+/// a `Result Bool Text`, `Ok b` (constructor 0) holding the `Bool`, `Err`
+/// (constructor 1) a message, which fails.
+fn test_passed(c: u32, fields: &[interp::V]) -> bool {
+    match fields {
+        [] => c == 1,
+        [interp::V::Ctor(b, _)] if c == 0 => *b == 1,
+        _ => false,
+    }
 }
 
 fn sw_files(dir: &Path) -> Vec<PathBuf> {
@@ -121,6 +133,38 @@ fn is_main(name: &str) -> bool {
     name == "main" || name.ends_with(".main")
 }
 
+/// One example file: lowers its `main` and every definition, and runs its
+/// tests on the IR. Whether it has a `main`, and how many tests ran.
+fn lower_example(path: &Path) -> (usize, usize) {
+    let what = path.display().to_string();
+    let text = std::fs::read_to_string(path).expect("read example");
+    let name = path.file_name().unwrap().to_string_lossy().to_string();
+    let mut session = Session::for_stack(STACK);
+    session.include_in_folder(
+        Rc::new(DiskFiles {
+            root: path.parent().unwrap().to_path_buf(),
+        }),
+        &name,
+    );
+    session
+        .load(&name, &text)
+        .unwrap_or_else(|e| panic!("{what} doesn't check: {e:?}"));
+    let tests = lower_everything(&session, &what);
+    // A runnable `main`, as `run_js.rs` finds them (some
+    // examples have a `main` that's a value).
+    if text.contains("def main()") || text.contains("def main ()") {
+        let main = session
+            .main()
+            .unwrap_or_else(|e| panic!("{what}: main: {e:?}"));
+        let g = &session.elab.ev();
+        let program = lower_main(g, session.elab.options.limits, main.term(), main.row)
+            .unwrap_or_else(|e| panic!("{what}: lowering main: {e:?}"));
+        well_formed(&program, &what);
+        return (1, tests);
+    }
+    (0, tests)
+}
+
 /// Each example file on its own: its `main`, if it has one, and every
 /// definition.
 #[test]
@@ -128,41 +172,22 @@ fn every_example_lowers() {
     let mut paths = sw_files(&root().join("examples/accept"));
     paths.extend(sw_files(&root().join("examples/extract")));
     // Each file on the thread pool: (whether it has a `main`, its tests run).
-    let per_file = par_map(STACK, &paths, |path| {
-        let what = path.display().to_string();
-        let text = std::fs::read_to_string(path).expect("read example");
-        let name = path.file_name().unwrap().to_string_lossy().to_string();
-        let mut session = Session::for_stack(STACK);
-        session.include_in_folder(
-            Rc::new(DiskFiles {
-                root: path.parent().unwrap().to_path_buf(),
-            }),
-            &name,
-        );
-        session
-            .load(&name, &text)
-            .unwrap_or_else(|e| panic!("{what} doesn't check: {e:?}"));
-        let tests = lower_everything(&session, &what);
-        // A runnable `main`, as `run_js.rs` finds them (some
-        // examples have a `main` that's a value).
-        if text.contains("def main()") || text.contains("def main ()") {
-            let main = session
-                .main()
-                .unwrap_or_else(|e| panic!("{what}: main: {e:?}"));
-            let g = &session.elab.ev();
-            let program = lower_main(g, session.elab.options.limits, main.term(), main.row)
-                .unwrap_or_else(|e| panic!("{what}: lowering main: {e:?}"));
-            well_formed(&program, &what);
-            return (1, tests);
-        }
-        (0, tests)
-    });
+    let per_file = par_map(STACK, &paths, |path| lower_example(path));
     let files = per_file.len();
     let mains: usize = per_file.iter().map(|(m, _)| m).sum();
     let tests: usize = per_file.iter().map(|(_, t)| t).sum();
     eprintln!("lowered {mains} mains and everything in {files} files; ran {tests} tests on the IR");
     assert!(files > 100, "{files}");
     assert!(mains >= 9, "{mains}");
+}
+
+/// The example whose tests may fail or give up (SW-6611): the IR's outcome
+/// for a test whose value is a `Result` agrees with `stitchwort test`.
+#[test]
+fn tests_that_may_fail_lower_and_agree() {
+    let path = root().join("examples/accept/tests-that-may-fail.sw");
+    let (_, tests) = par_map(STACK, &[path], |p| lower_example(p)).remove(0);
+    assert!(tests >= 2, "{tests}");
 }
 
 /// Loads the project in `dir`, then lowers every `main` it has (each as
