@@ -53390,17 +53390,17 @@
     {
       "id": 6590,
       "title": "E-INSTANCE-UNKNOWN-TYPE at a value such as Set.empty suggests annotating a parameter '(xs: List Nat)'; suggest annotating the value itself, (Set.empty: Set Nat)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6590",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6588 (11 Dec 2026).",
+      "body": "From SW-6588 (11 Dec 2026).\n\nStarted 01:26 12 Dec on DeepSeek. Expected: 25 min.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
