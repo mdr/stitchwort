@@ -1,5 +1,5 @@
 {
-  "next": 6667,
+  "next": 6668,
   "tickets": [
     {
       "id": 47,
@@ -54612,17 +54612,19 @@
     {
       "id": 6661,
       "title": "[Sonnet] Hint: m.get key |> .getOrElse fallback, (m.get key).getOrElse fallback and Option.getOrElse (Map.get m key) fallback suggest m.getOr key fallback (Map.getOr is defined as exactly that, Map.sw:69, so --fix-safe); also any other X.getOr defined the same way (check List/Array/Text get vs getOr definitions; only where convertible); like the sumBy hint; sweep and fix firings across aoc/std/rogue/tools/fmt (AoC 2018 session request for Matt)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6661",
       "labels": [
         "kind:feature"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 14:04, Sonnet lane, est. 40 min.",
+      "body": "Started 12 Dec 14:04, Sonnet lane, est. 40 min.\n\nMerged 12 Dec. L-GET-OR (hint, Convertible fix, Map.getOrElseGet byComputing); only Map.getOr qualifies (Array/Vec/Text/NonEmptyList/List/Option getOr defined otherwise). Sweep: 7 firings in Aoc.Common fixed (one by hand: the fixer refused Linear.reduce as not convertible, unexplained); none in std, rogue, tools/fmt. Model result: Sonnet, worked, 20 min (est. 40).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "e8983ed7a"
+      ]
     },
     {
       "id": 6662,
@@ -54689,13 +54691,28 @@
     {
       "id": 6666,
       "title": "[DeepSeek] std: Map.flatMapToList (m: Map k v) (f: k → v → List b): List b in key order, like Map.any/all take key and value as two parameters; API docs, lemma tying it to m.toList.flatMap ((k, v) => f k v), tests; use it in aoc 2026 day 9 chainEnds (known.toList.flatMap ((tile, shape) => looseEnds tile shape)). No Map-valued variant: no precedent (Set.flatMap gives a Set, Map has none) (AoC 2018 session request for Matt)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6666",
       "labels": [
         "kind:feature"
       ],
       "epic": "std-library",
+      "body": "Started 12 Dec 14:25, DeepSeek, est. 25 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6667,
+      "title": "[Sonnet] L-GET-OR's fixer refused Linear.reduce's (acc.terms.get variable).getOrElse Add.zero as not convertible although the hand-written getOr checks (aoc/src/Aoc/Common/Linear.sw, before SW-6661): find why (implicit Ord instance, nested match?), fix the fixer; and test the record-key bracketing rule (SW-6661 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
