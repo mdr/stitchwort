@@ -55021,14 +55021,14 @@
     {
       "id": 6686,
       "title": "[Opus] if lines stage 1 (D4061, D4062): parser node, trial against Empty, step/check readings, proof case split, facts, messages, equation generator and Expr::If walkers, docs (syntax.md, guide ch 2/7/8/10, E-PARSE), Rust formatter rule + tools/fmt refusal test; docs/proposals/early-exit.md §5, §8, §9",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "syntax-language",
-      "body": "D4061 and D4062 answered yes (Matt, 12 Dec). Queued for the next build slot; est. 90 min.\n\nD4065 answered yes: tools/fmt refuses if lines for now (refusal test in this lane); slice extension filed separately.",
+      "body": "D4061 and D4062 answered yes (Matt, 12 Dec). Queued for the next build slot; est. 90 min.\n\nD4065 answered yes: tools/fmt refuses if lines for now (refusal test in this lane); slice extension filed separately.\n\nLane (Opus, 12 Dec, 16:53-17:45): built in a0d5b7784. IfLine node; reading by trial against Empty (undone, no earlier meta solved); check = nested if (Empty.absurd wrap), step = (if .. else ()); rest; proof always split; ? branch a step. Hash pairs equal (hash_stability if-line-same-term: check, named check, absurd, step, proof split). Messages: value exit, binder/fact below a step (incl. E-DECREASING), W-NO-EFFECT, E-PARSE note. Not done: hover text naming the reading (needs nav plumbing to the LSP). Tests run: if-line examples, else-left-of-its-if snapshot, syntax if tests, fmt if tests, tools/fmt Slice6a, guide::, elaboration if/postpone/no_effect tests.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
