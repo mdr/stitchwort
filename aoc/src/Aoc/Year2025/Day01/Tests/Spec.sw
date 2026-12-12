@@ -4,4 +4,4 @@ namespace Aoc.Year2025.Day01.Tests
 import Aoc.Year2025.Day01 (..)
 import Aoc.Year2025.Day01.Spec (..)
 
-test "example, click by click" := exampleTurns.map (turns => zerosPassedSpec turns Dial.start) == Ok 6
+test "example, click by click" := zerosPassedSpec (parseTurns example) Dial.start == 6

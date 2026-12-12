@@ -15,7 +15,7 @@ def box (x y z: Nat): Point := { x, y, z }
 
 def pointsOf (input: Text): Result (List Point) Text := Fail.toResult (() => parsePoints input)
 
-test "parse a point" := pointsOf "162,817,812" == Ok [box 162 817 812]
+test "parse a point" := parsePoints "162,817,812" == [box 162 817 812]
 test "parse rejects other lines" := pointsOf "1,2,3\n1,b,3" == Err "line 2, column 3: expected a number, got 'b'"
 test "parse rejects too few and too many" :=
   (pointsOf "1,2", pointsOf "1,2,3,4")
@@ -25,9 +25,9 @@ test "parse rejects too few and too many" :=
     )
 test "parse rejects a blank line" :=
   pointsOf "1,2,3\n\n" == Err "line 2, column 1: expected a number, got the end of the line"
-test "parse allows spaces" := pointsOf " 1, 2 ,3 " == Ok [box 1 2 3]
+test "parse allows spaces" := parsePoints " 1, 2 ,3 " == [box 1 2 3]
 test "the example loads" := example.isOk
-test "example has 20 boxes" := example.map (.points.length) == Ok 20
+test "example has 20 boxes" := (example.orFail).points.length == 20
 test "squared distance" := (box 0 0 0).squaredDistance (box 1 2 2) == 9 ∧ (box 5 5 5).squaredDistance (box 2 9 5) == 25
 def connection (distance first second: Nat): Connection := { distance, first, second }
 
@@ -36,8 +36,8 @@ test "closest first" :=
 test "equal distances come in box order" :=
   closestFirst [box 0 0 0, box 1 0 0, box 2 0 0, box 3 0 0]
     == [connection 1 0 1, connection 1 1 2, connection 1 2 3, connection 4 0 2, connection 4 1 3, connection 9 0 3]
-test "the closest pair in the example" := example.map (.pairs.take 1) == Ok [connection 100427 0 19]
-test "all pairs are there" := example.map (.pairs.length) == Ok 190
+test "the closest pair in the example" := (example.orFail).pairs.take 1 == [connection 100427 0 19]
+test "all pairs are there" := (example.orFail).pairs.length == 190
 test "separate circuits" := (Circuits.separate 3).sizes 3 == [1, 1, 1] ∧ (Circuits.separate 3).count == 3
 test "join" :=
   let joined := (Circuits.separate 4).join 0 1 |> .join 2 1
@@ -45,8 +45,8 @@ test "join" :=
     == (2, [3, 1], True, False)
 test "sizes come in the order of the labels" := ((Circuits.separate 3).join 0 2).sizes 3 == [1, 2]
 test "joining boxes in one circuit changes nothing" := (((Circuits.separate 3).join 0 1).join 1 0).count == 2
-test "example part 1" := example.map (solvePart1 10) == Ok 40
-test "example part 2" := example.map solvePart2 == Ok (Some 25272)
+test "example part 1" := solvePart1 10 example.orFail == 40
+test "example part 2" := solvePart2 example.orFail == Some 25272
 test "part 1 counts pairs already in one circuit" :=
   solvePart1 3 (Boxes.of [box 0 0 0, box 1 0 0, box 2 0 0, box 50 0 0]) == 3 * 1 * 1
 test "part 1 with no connections" := solvePart1 0 (Boxes.of [box 0 0 0, box 1 0 0]) == 1

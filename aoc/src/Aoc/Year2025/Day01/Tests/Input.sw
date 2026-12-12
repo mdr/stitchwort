@@ -8,5 +8,5 @@ import Std (Fail, List, Result, Text)
 def inputTurns: Result (List Turn) Text :=
   Fail.toResult (() => parseTurns (include "../../../../../inputs/2025/day01.txt"))
 
-test "real input, part 1" := inputTurns.map solvePart1 == Ok 1076
-test "real input, part 2" := inputTurns.map solvePart2 == Ok 6379
+test "real input, part 1" := solvePart1 inputTurns.orFail == 1076
+test "real input, part 2" := solvePart2 inputTurns.orFail == 6379

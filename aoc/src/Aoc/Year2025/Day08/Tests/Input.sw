@@ -8,5 +8,5 @@ import Std (Fail, Result, Text)
 def input: Result Boxes Text := Fail.toResult (() => parseBoxes (include "../../../../../inputs/2025/day08.txt"))
 
 test "real input loads" := input.isOk
-test "real input, part 1" := input.map (solvePart1 1000) == Ok 42315
-test "real input, part 2" := input.map solvePart2 == Ok (Some 8079278220)
+test "real input, part 1" := solvePart1 1000 input.orFail == 42315
+test "real input, part 2" := solvePart2 input.orFail == Some 8079278220

@@ -22,13 +22,13 @@ def example: Text := """
 
 def parsed (input: Text): Result (List Turn) Text := Fail.toResult (() => parseTurns input)
 
-def exampleTurns: Result (List Turn) Text := parsed example
-
-test "example" := exampleTurns.map (turns => (solvePart1 turns, solvePart2 turns)) == Ok (3, 6)
+test "example" :=
+  let turns := parseTurns example
+  (solvePart1 turns, solvePart2 turns) == (3, 6)
 test "a line that isn't a turn" := parsed "L68\nL30\nX12" == Err "line 3, column 1: expected a turn like L68, got 'X'"
 test "a turn without a distance" := parsed "R" == Err "line 1, column 2: expected a number, got the end of the line"
 test "a blank line" := parsed "L1\n\n" == Err "line 2, column 1: expected a turn like L68, got the end of the line"
-test "spaces around a turn" := parsed " L68\nR5 \n" == Ok [Left 68, Right 5]
+test "spaces around a turn" := parseTurns " L68\nR5 \n" == [Left 68, Right 5]
 
 --| Where one turn, read from `line`, leaves the starting dial.
 def after (line: Text): Option Nat :=

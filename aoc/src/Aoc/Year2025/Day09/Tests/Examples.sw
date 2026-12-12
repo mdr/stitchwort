@@ -20,9 +20,9 @@ def line (from to: Point): Line := { from, to }
 
 def tilesOf (input: Text): Result (List Point) Text := Fail.toResult (() => parseTiles input)
 
-test "parse a tile" := tilesOf """
+test "parse a tile" := parseTiles """
   7,1
-   11 , 1 """ == Ok [tile 7 1, tile 11 1]
+   11 , 1 """ == [tile 7 1, tile 11 1]
 test "parse rejects other lines" := tilesOf "7,1\n7;1" == Err "line 2, column 2: expected ',', got ';'"
 test "parse rejects too few and too many" :=
   (tilesOf "7", tilesOf "7,1,2")
@@ -32,7 +32,7 @@ test "parse rejects too few and too many" :=
     )
 test "parse rejects a blank line" :=
   tilesOf "7,1\n\n" == Err "line 2, column 1: expected a number, got the end of the line"
-test "example has 8 tiles" := example.map (.length) == Ok 8
+test "example has 8 tiles" := (example.orFail).length == 8
 
 test "area counts both corners" :=
   (rectangle (tile 2 5) (tile 9 7)).area == 24
@@ -40,8 +40,8 @@ test "area counts both corners" :=
     ∧ (rectangle (tile 7 3) (tile 7 3)).area == 1
 test "area in a line" := (rectangle (tile 7 3) (tile 2 3)).area == 6
 
-test "example part 1" := example.map solvePart1 == Ok 50
-test "example part 2" := example.map solvePart2 == Ok 24
+test "example part 1" := solvePart1 example.orFail == 50
+test "example part 2" := solvePart2 example.orFail == 24
 test "no tiles" := (solvePart1 [], solvePart2 []) == (0, 0)
 test "one tile" := (solvePart1 [tile 3 4], solvePart2 [tile 3 4]) == (0, 0)
 test "two tiles in a row" := (solvePart1 [tile 3 4, tile 8 4], solvePart2 [tile 3 4, tile 8 4]) == (6, 6)
@@ -67,7 +67,9 @@ def slot: List Point := [tile 0 0, tile 2 0, tile 2 3, tile 3 3, tile 3 0, tile 
 test "slot one tile wide" := (solvePart1 slot, solvePart2 slot) == (36, 36)
 
 --| The loop going the other way round gives the same answers.
-test "example reversed" := example.map (tiles => (solvePart1 tiles.reverse, solvePart2 tiles.reverse)) == Ok (50, 24)
+test "example reversed" :=
+  let tiles := example.orFail
+  (solvePart1 tiles.reverse, solvePart2 tiles.reverse) == (50, 24)
 
 test "loop lines" :=
   loopLines [tile 1 1, tile 6 1, tile 6 4]
@@ -95,8 +97,9 @@ def drawn (lines: List Line) (width height: Nat): List Text :=
     |> .map (y => 0 ..< width |> .map (x => if isRedOrGreen lines (tile x y) then '#' else '.') |> Text.fromList)
 
 test "red or green" :=
-  example.map (tiles => drawn (loopLines tiles) (width := 14) (height := 9))
-    == Ok ["..............", ".......#####..", ".......#####..", "..##########..", "..##########..", "..##########..",
+  let tiles := example.orFail
+  drawn (loopLines tiles) (width := 14) (height := 9)
+    == ["..............", ".......#####..", ".......#####..", "..##########..", "..##########..", "..##########..",
       ".........###..", ".........###..", ".............."]
 
 test "touches row" :=
@@ -105,25 +108,25 @@ test "touches row" :=
     ∧ ¬(touchesRow 5 (line (tile 6 1) (tile 6 4)))
 test "key lines" := keyLines [7, 11, 11, 9, 2] == [2, 3, 7, 8, 9, 10, 11, 12]
 test "floor" :=
-  example.map (tiles => (let floor := Floor.of tiles; (floor.columns, floor.rows)))
-    == Ok ([2, 3, 7, 8, 9, 10, 11, 12], [1, 2, 3, 4, 5, 6, 7, 8])
+  let tiles := example.orFail
+  let floor := Floor.of tiles
+  (floor.columns, floor.rows) == ([2, 3, 7, 8, 9, 10, 11, 12], [1, 2, 3, 4, 5, 6, 7, 8])
 test "floor outside" :=
-  example.map (tiles =>
-    (
-      Floor.outsideRow (loopLines tiles) [2, 3, 7, 8, 9, 10, 11, 12] 1,
-      Floor.outsideRow (loopLines tiles) [2, 3, 7, 8, 9, 10, 11, 12] 4
-    ))
-    == Ok ([1, 1, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0, 0, 1])
+  let tiles := example.orFail
+  (
+    Floor.outsideRow (loopLines tiles) [2, 3, 7, 8, 9, 10, 11, 12] 1,
+    Floor.outsideRow (loopLines tiles) [2, 3, 7, 8, 9, 10, 11, 12] 4
+  )
+    == ([1, 1, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0, 0, 1])
 test "corner" :=
-  example.map (tiles =>
-    (let floor := Floor.of tiles; ((floor.corner (tile 9 5)).column, (floor.corner (tile 9 5)).row)))
-    == Ok (4, 4)
+  let tiles := example.orFail
+  let floor := Floor.of tiles
+  ((floor.corner (tile 9 5)).column, (floor.corner (tile 9 5)).row) == (4, 4)
 test "all red or green" :=
-  example.map (tiles =>
-    let floor := Floor.of tiles
-    let located := (corner opposite: Point) =>
-      ({ corner = floor.corner corner, opposite = floor.corner opposite }: FloorRectangle)
-    floor.allRedOrGreen (located (tile 9 5) (tile 2 3))
-      ∧ ¬(floor.allRedOrGreen (located (tile 11 1) (tile 2 5)))
-      ∧ floor.allRedOrGreen (located (tile 7 3) (tile 11 1)))
-    == Ok True
+  let tiles := example.orFail
+  let floor := Floor.of tiles
+  let located := (corner opposite: Point) =>
+    ({ corner = floor.corner corner, opposite = floor.corner opposite }: FloorRectangle)
+  floor.allRedOrGreen (located (tile 9 5) (tile 2 3))
+    ∧ ¬(floor.allRedOrGreen (located (tile 11 1) (tile 2 5)))
+    ∧ floor.allRedOrGreen (located (tile 7 3) (tile 11 1))

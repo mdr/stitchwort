@@ -31,14 +31,14 @@ test "only an operator row" := checked ["*"] == Err "expected number rows follow
 test "no lines" := checked [] == Err "expected number rows followed by an operator row, got 0 lines"
 
 --| The layouts that are fine.
-test "the example" := checked example == Ok (4277556, 3263827)
-test "the trimmed example" := checked trimmedExample == Ok (4277556, 3263827)
-test "leading and trailing blank columns" := checked ["  12  ", "  34  ", "  +   "] == Ok (46, 37)
-test "several separator columns" := checked ["1    2", "3    4", "+    *"] == Ok (12, 37)
-test "a first row shorter than a later row" := checked ["1", "2 3", "+ *"] == Ok (3, 15)
+test "the example" := (checked example).orFail == (4277556, 3263827)
+test "the trimmed example" := (checked trimmedExample).orFail == (4277556, 3263827)
+test "leading and trailing blank columns" := (checked ["  12  ", "  34  ", "  +   "]).orFail == (46, 37)
+test "several separator columns" := (checked ["1    2", "3    4", "+    *"]).orFail == (12, 37)
+test "a first row shorter than a later row" := (checked ["1", "2 3", "+ *"]).orFail == (3, 15)
 test "an operator row trimmed past a block" :=
   checked ["1", "2 3", "+"] == Err "the problem starting at column 3 has no operator"
-test "the worksheet is what the parser reads" := checkWorksheet example == Ok (parseWorksheet example)
+test "the worksheet is what the parser reads" := (checkWorksheet example).orFail == parseWorksheet example
 
 --| What `main` prints and how it ends.
 def ran (lines: List Text): Pair (List Text) (Result Bool Text) :=
