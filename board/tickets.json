@@ -53304,17 +53304,17 @@
     {
       "id": 6585,
       "title": "W-ARRAY-COPY: a dot field read of an owned record parameter (game.lastSeen.set …) warns even at the record's last use; only match-destructuring avoids it. Treat a projection at the record's last use as a take; also a bare Var of a Nat-typed parameter is still a root in summaries (harmless, imprecise)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6585",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From SW-6562 (11 Dec 2026).",
+      "body": "From SW-6562 (11 Dec 2026).\n\nLane started 01:35 12 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
