@@ -48741,17 +48741,17 @@
     {
       "id": 6336,
       "title": "[DeepSeek] hash --json --uses: separate statement mentions from proof mentions (statementUses), and list hash --json --uses under developer tools in docs/testing.md (SW-6329 findings F5, friction)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6336",
       "labels": [
         "kind:feature",
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 02:49 12 Dec on DeepSeek, batched with SW-6336/6409/6339. Expected: 40 min for the batch.",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
@@ -48793,17 +48793,17 @@
     {
       "id": 6339,
       "title": "[DeepSeek] check_cache digest pins (PINNED_A/B in check_cache/digest.rs) move with every cache FORMAT bump since FORMAT is hashed into the interface digest; take FORMAT out of the digest or make the test message say a bump alone moves it (SW-6330 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6336",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 02:49 12 Dec on DeepSeek, batched with SW-6336/6409/6339. Expected: 40 min for the batch.",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
@@ -50094,17 +50094,17 @@
     {
       "id": 6409,
       "title": "[DeepSeek] LSP hover on + for a type whose Add is supplied by an instance (D4017): check it names the supplier (Place.instVectorSpace.neg.sub.add), not Place.instVectorSpace.%instAdd; add a server test (SW-6307 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6336",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Started 02:49 12 Dec on DeepSeek, batched with SW-6336/6409/6339. Expected: 40 min for the batch.",
       "created": "2026-12-09",
-      "updated": "2026-12-09",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
