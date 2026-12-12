@@ -48833,17 +48833,17 @@
     {
       "id": 6341,
       "title": "[Sonnet] fmt: a def whose body is a call taking a clause lambda joins the head onto the def line (def … := xs.withIndex.forEach (match / | (index, x) => …); with a tuple-pattern lambda it breaks inside the pattern (forEach ((index, / x) =>). Expected: break after := and keep the pattern whole. Both formatters (tools/fmt refuses outside its slices). Repro: validateInstructions in aoc/src/Aoc/Year2026/Day07/Day07.sw (AoC 2018 session)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6341",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Lane started 03:44 12 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
