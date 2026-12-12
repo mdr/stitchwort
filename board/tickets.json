@@ -55488,17 +55488,20 @@
     {
       "id": 6714,
       "title": "[Sonnet] Diagnostics: a local theorem Network.* shadows imported Aoc.Common.Proofs.Network.* theorems without warning; warn on shadowing an imported name (AoC session, 2026 day 9)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6714",
       "labels": [
         "kind:improvement"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 20:08, Sonnet, with SW-6713/6714 as one lane, est. 35 min.\n\nVerifier: L-IMPORT-SHADOW fires on std (..) imports (lint-unused-import-not-firing: size, below vs Std.Map), and 'out of reach' overstates; lane resumed to skip std imports and reword (est. 15).",
+      "body": "Started 12 Dec 20:08, Sonnet, with SW-6713/6714 as one lane, est. 35 min.\n\nVerifier: L-IMPORT-SHADOW fires on std (..) imports (lint-unused-import-not-firing: size, below vs Std.Map), and 'out of reach' overstates; lane resumed to skip std imports and reword (est. 15).\n\nMerged 12 Dec, verified (all example kinds, codes, lints 50, example hashes). L-IMPORT-SHADOW: project (..) imports only, std skipped; fires 13 in tools/fmt, 1 in aoc (sweep SW-6753). Model result: Sonnet, needed fixes (fired on std imports; message overstated), 37 + 14 min (est. 35).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "37cf3b614",
+        "d2bfd9680"
+      ]
     },
     {
       "id": 6715,
