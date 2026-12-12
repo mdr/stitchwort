@@ -55229,10 +55229,13 @@
         "kind:feature"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 17:42, Sonnet, est. 40 min (lint + quick fix; sweep is a separate step after).\n\nDocs: L-REDUNDANT-BRACKETS.md plus the guide/syntax.md list of hints (Matt, 12 Dec: keep guide current).",
+      "body": "Started 12 Dec 17:42, Sonnet, est. 40 min (lint + quick fix; sweep is a separate step after).\n\nDocs: L-REDUNDANT-BRACKETS.md plus the guide/syntax.md list of hints (Matt, 12 Dec: keep guide current).\n\nMerged 12 Dec, verified (lints 49, all example kinds, codes, syntax 367, example hashes). Fires std 77 / aoc 83 / rogue 1, samples all true positives, fix keeps hashes. Sweep not yet run: waits for Matt's go and a note to the AoC session. Model result: Sonnet, worked, 32 min (est. 40).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "da978f94d",
+        "bb357fba5"
+      ]
     },
     {
       "id": 6699,
