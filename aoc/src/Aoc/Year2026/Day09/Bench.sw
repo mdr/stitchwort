@@ -23,8 +23,7 @@ def part1(): {IO, Fail} () := IO.print "Part 1: ${IO.readAll() |> Board.parse |>
 
 def part2(): {IO, Fail} () := IO.print "Part 2: ${IO.readAll() |> Board.parse |> solvePart2}"
 
-def joining (from to: Direction): Option Shape :=
-  Shape.all.toList.find (shape => shape.connects from && shape.connects to)
+def joining (from to: Direction): Option Shape := Shape.all.find (shape => shape.connects from && shape.connects to)
 
 type ChainWalk =
   | Closed (length: Nat)
