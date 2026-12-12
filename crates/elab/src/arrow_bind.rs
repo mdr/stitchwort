@@ -360,7 +360,7 @@ fn last_line(function: &Expr) -> Option<&Expr> {
                 ..
             } if alts.len() == 1 => alts[0].body.as_ref()?,
             Expr::Let { body, .. } | Expr::LocalDefs { body, .. } => body,
-            Expr::Seq(_, rest) => rest,
+            Expr::Seq(_, rest) | Expr::IfLine { rest, .. } => rest,
             Expr::App(head, _) if matches!(&**head, Expr::Field(_, f, _) if is_bind(f)) => {
                 return None;
             }

@@ -3013,6 +3013,13 @@ fn receiver_type_in(cx: &Ctx, recv: &Expr, depth: usize, shadow: &[String]) -> R
                 None => receiver_type_in(cx, otherwise, depth - 1, shadow),
             };
         }
+        // Either reading's value is the rest's, where a check's binder may
+        // be in scope.
+        Expr::IfLine { binder, rest, .. } if depth > 0 => {
+            let mut inner = shadow.to_vec();
+            inner.extend(binder.iter().map(|b| b.text.clone()));
+            return receiver_type_in(cx, rest, depth - 1, &inner);
+        }
         Expr::Match { alts, .. } if depth > 0 => {
             for alt in alts {
                 let Some(body) = alt.body.as_ref() else {

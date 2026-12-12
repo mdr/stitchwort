@@ -574,6 +574,7 @@ impl<'a> Rules<'a> {
             PatternOr => self.pattern_or(node),
             Lambda => self.lambda(node),
             If => self.if_(node),
+            IfLine => self.if_line(node),
             Match | Handle | Reify | Induct | ClauseLambda => self.alternatives(node),
             Arm | HandlerClause | InductArm => self.arm(node),
             List | Tuple | Record | Fields | PatternList | PatternTuple | PatternRecord
@@ -2301,6 +2302,26 @@ impl<'a> Rules<'a> {
             parts.push(clause);
         }
         Doc::group(Doc::concat(parts))
+    }
+
+    /// An `if` line, `if c then e` with no `else` (docs/proposals/early-exit.md
+    /// §8): on one line if it fits, otherwise the branch below at 2. It is
+    /// one line of its block, never joined to the next: with an `else` it
+    /// would be another program.
+    fn if_line(&mut self, node: Node<'_>) -> Doc {
+        let children: Vec<Element> = node.children().collect();
+        let then = children
+            .iter()
+            .position(|&el| self.is_tok(el, &Tok::KwThen));
+        let Some(then) = then.filter(|&then| then + 2 == children.len()) else {
+            return self.unexpected(node, "an `if` line: a condition, `then`, a branch");
+        };
+        let head = self.join(&children[..=then]);
+        let branch = self.join(&children[then + 1..]);
+        Doc::group(Doc::concat([
+            head,
+            Doc::nest(2, Doc::concat([Doc::Line, branch])),
+        ]))
     }
 
     /// `match`, `handle`, `match induct`, `match reify` and clause lambdas

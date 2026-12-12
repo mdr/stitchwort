@@ -162,6 +162,9 @@ pub(crate) fn sub_expressions<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
             otherwise,
             ..
         } => out.extend([&**cond, &**then, &**otherwise]),
+        Expr::IfLine {
+            cond, then, rest, ..
+        } => out.extend([&**cond, &**then, &**rest]),
         Expr::List(items, _) => out.extend(items.iter()),
         Expr::Let {
             ty, value, body, ..

@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `h`
+   ╭─[ reject/if-line-binder-below-step.sw:9:23 ]
+   │
+ 8 │   if h: n = 0 then IO.print "zero"
+   │   ────────────────┬───────────────  
+   │                   ╰───────────────── this `if` does its branch and carries on
+ 9 │   let known: n = 0 := h
+   │                       ┬  
+   │                       ╰── not in scope
+   │ 
+   │ Note: an `if` without `else` whose branch can return does its branch and then carries on with the lines below whether or not the condition held, so `h` is in scope only in its branch; it would be below too if the branch couldn't return (as `Fail.fail` or `Abort.abort` can't)
+───╯

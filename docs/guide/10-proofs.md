@@ -723,6 +723,17 @@ theorem countBigAtMost ∀ (xs: List Nat): countBig xs ≤ xs.length := match in
 
 Not every arm gets an equation. Where the right side computes on the proof of a condition, the equation isn't generated and naming it says why; prove that case by hand, with `f.unfold` or by matching on the condition. An arm that only passes the proof on, where nothing computes on it (as `Fin.ofNatLt n i h` takes `h: i < n`), gets its equation. The rules are in [syntax.md](../syntax.md), under "Guards".
 
+An `if` in a proof splits into cases in the same way, and a case its branch has finished can be written as a line of its own, with no `else`: in a proof there is nothing to carry on with after a branch, so the lines below are the other case, and they know the condition failed. Here `arithmetic` proves `n > 0` from `h: ¬(n = 0)`:
+
+<!-- snippet: proofs.sw#if-line-split -->
+```stitchwort
+theorem zeroOrPositive ∀ (n: Nat): n = 0 ∨ n > 0 :=
+  if h: n = 0 then Inl h
+  Inr arithmetic
+```
+
+It is `if h: n = 0 then Inl h else Inr arithmetic`, the same proof.
+
 ### Arms that match literals
 
 An arm below arms that match numbers, characters or texts gets an equation with a hypothesis for each of them: `keyword.eq3` takes `word ≠ "def"` and `word ≠ "theorem"`. For a known text, `byDecision` proves each. To prove something about every text, decide each literal with `if`, as below, and use the equation for the rest. Splitting the text yourself with a `match` works for the literals' own arms, but the catch-all's cases are then split character by character, where the program's arms may not compute:

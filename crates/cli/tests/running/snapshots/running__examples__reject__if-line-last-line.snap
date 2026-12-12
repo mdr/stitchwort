@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected `else`, but reached the end of the declaration
+   ╭─[ reject/if-line-last-line.sw:9:14 ]
+   │
+ 9 │   if b then x
+   │              │ 
+   │              ╰─ here
+   │ 
+   │ Note: an `if` may leave out its `else` only as a line of a block with more lines after it, where it does its branch and carries on; anywhere else, including a block's last line, it needs its `else`
+───╯

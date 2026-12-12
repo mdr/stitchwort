@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected `else`, but found `)`
+   ╭─[ reject/if-line-in-brackets.sw:7:33 ]
+   │
+ 7 │   let y := Nat.succ (if b then 1)
+   │                                 ┬  
+   │                                 ╰── here
+   │ 
+   │ Note: an `if` may leave out its `else` only as a line of a block with more lines after it, where it does its branch and carries on; anywhere else, including a block's last line, it needs its `else`
+───╯

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/if-line-value-exit.sw:8:22 ]
+   │
+ 8 │   if xs.isEmpty then known
+   │                      ──┬──  
+   │                        ╰──── expected `()`, but this has type `Nat`
+   │ 
+   │ Note: an `if` without `else` does its branch and carries on with the lines below, so the branch is a `()` (unless it can't return, as `Fail.fail` can't); to end the block with this value, give the `if` an `else` and put the lines below under it
+───╯

@@ -324,8 +324,16 @@ impl Row {
 /// through the branches of these splits, nowhere else.
 #[derive(Clone, Copy)]
 enum TailSplit<'a> {
+    /// An `if`, or with `line`, an `if` line, whose ways are its branch and
+    /// the rest of its block: its check reading's, which is the nested
+    /// `if`'s term. The names are the source's, listed before elaboration
+    /// chooses the reading. A step only reaches here in a pure definition
+    /// (one that performs gets no equations), where its branch does
+    /// nothing (`W-NO-EFFECT`) and its term may be the lines below alone:
+    /// then the walk meets their split under the step's names.
     If {
         binder: Option<&'a ast::Name>,
+        line: bool,
     },
     Match {
         scrutinees: &'a [Scrutinee],
@@ -366,10 +374,23 @@ fn tail_split(e: &Expr) -> Option<(TailSplit<'_>, Vec<(String, &Expr)>)> {
         } => Some((
             TailSplit::If {
                 binder: binder.as_ref(),
+                line: false,
             },
             vec![
                 ("ifTrue".to_string(), &**then),
                 ("ifFalse".to_string(), &**otherwise),
+            ],
+        )),
+        Expr::IfLine {
+            binder, then, rest, ..
+        } => Some((
+            TailSplit::If {
+                binder: binder.as_ref(),
+                line: true,
+            },
+            vec![
+                ("ifTrue".to_string(), &**then),
+                ("ifFalse".to_string(), &**rest),
             ],
         )),
         Expr::Match {
@@ -3918,7 +3939,7 @@ impl Elaborator {
                 _ => skip("an `if`'s branch isn't a function as elaborated"),
             };
             match taken.split {
-                TailSplit::If { binder } => {
+                TailSplit::If { binder, line } => {
                     let named = binder.filter(|b| b.text != "_");
                     let yes = taken.choice == 0;
                     let is = |id: DefId| matches!(head, Term::Def(h) if *h == id);
@@ -4026,6 +4047,12 @@ impl Elaborator {
                             normal,
                         });
                         cur = branch;
+                    } else if line {
+                        return skip(
+                            "its `if` line is a step, which does its branch and carries on, so \
+                             it isn't a split: only a check, whose branch can't return, is one \
+                             (docs/proposals/early-exit.md §5.2)",
+                        );
                     } else {
                         return skip(
                             "its `if` isn't elaborated as `Bool.ifThenElse` or `Decidable.elim`, \

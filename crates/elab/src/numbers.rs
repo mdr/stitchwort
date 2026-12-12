@@ -3145,6 +3145,9 @@ pub(crate) fn has_number(expr: &Expr) -> bool {
                 otherwise,
                 ..
             } => stack.extend([&**cond, &**then, &**otherwise]),
+            Expr::IfLine {
+                cond, then, rest, ..
+            } => stack.extend([&**cond, &**then, &**rest]),
             Expr::Ann(e, t, _) => stack.extend([&**e, &**t]),
             Expr::List(items, _) => stack.extend(items),
             Expr::Spread(e, _) => stack.push(e),

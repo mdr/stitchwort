@@ -448,6 +448,22 @@ fn walk_at(
             walk(e, otherwise, bound, false, uses)?;
             bound.truncate(before);
         }
+        // Whichever its reading, its binder is never a name to bind: below
+        // a step it isn't in scope at all.
+        Expr::IfLine {
+            binder,
+            cond,
+            then,
+            rest,
+            ..
+        } => {
+            walk(e, cond, bound, binder.is_some(), uses)?;
+            let before = bound.len();
+            bound.extend(binder.iter().map(|n| n.text.clone()));
+            walk(e, then, bound, false, uses)?;
+            walk(e, rest, bound, false, uses)?;
+            bound.truncate(before);
+        }
         Expr::Ann(x, ty, _) => {
             walk(e, x, bound, false, uses)?;
             walk(e, ty, bound, true, uses)?;

@@ -221,6 +221,20 @@ test "context" :=
   toResult (() => Fail.context "line 2" (() => Turn.parse "R")) == Err "line 2: expected a whole number, got ''"
 ```
 
+A check that fails is often written as an `if` line, an `if` with no `else` on a line of its own. Its branch, `fail …`, never comes back, so the line leaves the block when the condition holds, and the lines below run only when it doesn't; they know that, so `getLt`, which needs a proof that the index is in range, finds it:
+
+<!-- snippet: abilities.sw#if-line-check -->
+```stitchwort
+def Row.at (tiles: List Char) (column: Nat): {Fail} Char :=
+  if column >= tiles.length then fail "column ${column} is off the row"
+  tiles.getLt column
+
+test "in the row" := toResult (() => Row.at ['a', 'b'] 1) == Ok 'b'
+test "off the row" := toResult (() => Row.at ['a', 'b'] 2) == Err "column 2 is off the row"
+```
+
+Whether an `if` line leaves the block is decided by its branch's type: a branch that can't return (`fail`, `Abort.abort()`, anything of the empty type `Empty`) makes it a check, the same as `if c then fail … else <the lines below>`; any other branch makes it a step, done when the condition holds, after which the lines below run either way (`if verbose then IO.print …`). `ensure c msg` returns `()`, so as the branch it makes a step, and the lines below learn nothing from it. A branch that gives a value can return, so `if xs.isEmpty then 0` with more lines below is an error: that exit keeps its `else`.
+
 `Fail.context` puts a label in front of a failure's message. Other handlers: `Fail.toOption`, `Fail.orElse` (a default) and `Fail.recover` (a function of the message). `Option.orFail` and `Text.toNatOrFail` are dot-notation forms.
 
 `Fail.require` is `ensure` that keeps the check's result: `require ok msg` fails with `msg` unless `ok`, and gives the lines after it the proof that `ok = True`, for a check the rest of the function needs to prove something, such as a recursive call's decreasing measure. Bind it with `let { proof = positive } := require (rounds != 0) "ran out"`; the proof comes in a `ProofBox`, since an effectful function can't return a proof itself. Where no proof is needed, `ensure` is simpler.

@@ -20,3 +20,14 @@ def parse (lines: List Text): Result (List Move) Text := toResult (() => lines.m
 test "all good" := parse ["L5", " R3"] == Ok [Left 5, Right 3]
 test "bad direction" := parse ["L5", "X3"] == Err "expected L or R, got 'X3'"
 test "bad number" := parse ["Lx"] == Err "expected a whole number, got 'x'"
+
+-- An `if` with no `else`, on a line of its own, does its branch and carries
+-- on. When the branch fails it can't carry on, so the line leaves the
+-- function, and the lines below know the check passed: here that the column
+-- is in range, which `getLt` needs as a proof.
+def Row.at (tiles: List Char) (column: Nat): {Fail} Char :=
+  if column >= tiles.length then fail "column ${column} is off the row"
+  tiles.getLt column
+
+test "in the row" := toResult (() => Row.at ['a', 'b'] 1) == Ok 'b'
+test "off the row" := toResult (() => Row.at ['a', 'b'] 2) == Err "column 2 is off the row"

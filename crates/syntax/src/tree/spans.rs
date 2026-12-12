@@ -378,6 +378,23 @@ impl<'a> Walk<'a> {
                 self.expr(then);
                 self.expr(otherwise);
             }
+            Expr::IfLine {
+                binder,
+                cond,
+                then,
+                rest,
+                span,
+                line,
+            } => {
+                self.tagged(what, *span, why.or(Some(Synthetic::BlockRest)));
+                self.span("IfLine line", *line);
+                if let Some(binder) = binder {
+                    self.name("IfLine binder", binder);
+                }
+                self.expr(cond);
+                self.expr(then);
+                self.expr(rest);
+            }
             Expr::Ann(a, b, span) => {
                 self.tagged(what, *span, why);
                 self.expr(a);
@@ -905,6 +922,7 @@ fn expr_kind(expr: &Expr) -> &'static str {
         Expr::Neg(..) => "Expr::Neg",
         Expr::Interpolated(..) => "Expr::Interpolated",
         Expr::If { .. } => "Expr::If",
+        Expr::IfLine { .. } => "Expr::IfLine",
         Expr::Ann(..) => "Expr::Ann",
         Expr::List(..) => "Expr::List",
         Expr::Spread(..) => "Expr::Spread",

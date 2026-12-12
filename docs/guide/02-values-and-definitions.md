@@ -61,7 +61,18 @@ def describe (n: Nat): Text :=
   "${n} is ${parity}, and half of it is ${half}"
 ```
 
-`if` is an expression with both branches required, like Scala's `if` or TypeScript's `?:`. A chain of `else if`s goes one clause a line, and the formatter always lays it out that way; a plain `if … then … else …` stays on one line when it fits:
+`if` is an expression with both branches, like Scala's `if` or TypeScript's `?:`. The one place an `if` may leave out its `else` is a line of a block with more lines after it: there it does its branch only when the condition holds, and then carries on with the lines below either way, as an `if` statement does in most languages. The branch is then a step, such as printing (`IO` is in [chapter 8](08-abilities.md)):
+
+<!-- snippet: values.sw#if-line -->
+```stitchwort
+def describeAll (verbose: Bool) (n: Nat): {IO} () :=
+  if verbose then IO.print "describing ${n}"
+  IO.print (describe n)
+```
+
+A branch that gives a value, such as `if n == 0 then "zero"`, still needs its `else`: without one, the lines below would run after it anyway. A branch that never comes back, such as failing, is different; [chapter 8](08-abilities.md#failing-fail-and-abort) shows how such a line leaves the block, and what the lines below then know.
+
+A chain of `else if`s goes one clause a line, and the formatter always lays it out that way; a plain `if … then … else …` stays on one line when it fits:
 
 <!-- snippet: values.sw#if-chain -->
 ```stitchwort

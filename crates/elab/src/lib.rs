@@ -57,6 +57,7 @@ mod equation_notes;
 mod equations;
 mod families;
 mod goals;
+mod if_line;
 mod induct_match;
 mod interfaces;
 mod kernel;

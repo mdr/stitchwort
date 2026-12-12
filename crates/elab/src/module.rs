@@ -4824,6 +4824,14 @@ fn pattern_binders<'a>(pattern: &'a Pattern, out: &mut Vec<&'a str>) {
 
 /// A reference no declaration can have: a `[decreasing := …]` argument is
 /// here. Only [`names_and_proofs`] gives it.
+/// `Std.Empty`, which an `if` line's reading is tried against, and whose
+/// `absurd` a check's branch may be wrapped in (`if_line.rs`).
+pub(crate) static EMPTY_TYPE: std::sync::LazyLock<ast::Name> =
+    std::sync::LazyLock::new(|| ast::Name {
+        text: "Std.Empty".to_string(),
+        span: Span::NOWHERE,
+    });
+
 static DECREASING_PROOF: std::sync::LazyLock<ast::Name> = std::sync::LazyLock::new(|| ast::Name {
     text: "%decreasing".to_string(),
     span: Span::NOWHERE,
@@ -5296,6 +5304,22 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 let mut steps = vec![Work::Expr(cond)];
                 steps.extend(binder.iter().map(|b| Work::Bind(&b.text)));
                 steps.extend([Work::Expr(yes), Work::Expr(otherwise)]);
+                steps.extend(binder.iter().map(|b| Work::Unbind(&b.text)));
+                then(&mut stack, steps);
+            }
+            // As the `if` it is a check of, whichever its reading, and
+            // `Empty`, which the reading is tried against.
+            Expr::IfLine {
+                binder,
+                cond,
+                then: yes,
+                rest,
+                ..
+            } => {
+                out.push(Ref::Name(&EMPTY_TYPE));
+                let mut steps = vec![Work::Expr(cond)];
+                steps.extend(binder.iter().map(|b| Work::Bind(&b.text)));
+                steps.extend([Work::Expr(yes), Work::Expr(rest)]);
                 steps.extend(binder.iter().map(|b| Work::Unbind(&b.text)));
                 then(&mut stack, steps);
             }

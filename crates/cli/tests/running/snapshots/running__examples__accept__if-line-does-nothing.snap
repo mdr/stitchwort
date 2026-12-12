@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+   ╭─[ accept/if-line-does-nothing.sw:8:3 ]
+   │
+ 8 │   if done then ()
+   │   ───────┬───────  
+   │          ╰───────── performs nothing
+   │ 
+   │ Note: an `if` without `else` doesn't end the block: it does its branch and carries on, and this branch performs nothing; remove the line
+───╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/if-line-does-nothing.sw:17:5 ]
+    │
+ 17 │     if True then x
+    │     ───────┬──────  
+    │            ╰──────── performs nothing
+    │ 
+    │ Note: an `if` without `else` doesn't end the block: it does its branch and carries on, and this branch performs nothing; remove the line
+────╯
