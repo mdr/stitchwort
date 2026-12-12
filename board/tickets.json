@@ -1,5 +1,5 @@
 {
-  "next": 6760,
+  "next": 6761,
   "tickets": [
     {
       "id": 47,
@@ -56197,6 +56197,21 @@
       ],
       "epic": "proof-automation",
       "body": "Started 12 Dec 22:12, Sonnet, est. 20 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6760,
+      "title": "[Opus] cases stage 6 (docs/proposals/cases-closing.md §5; D4068): ↔ goals as two directions; an ∨ goal by a side that closes without a split; tests: day 6's Walk.sw:28 shape, an ∨ goal from a part of a fact",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6760",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "proof-automation",
+      "body": "Started 12 Dec 22:23, Opus, est. 25 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
