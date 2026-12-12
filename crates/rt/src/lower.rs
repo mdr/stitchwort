@@ -51,9 +51,10 @@ fn internal(message: impl Into<String>) -> Diagnostic {
 /// ([`MainRow`]), that `stitchwort run` runs (`Main`'s term and row in the
 /// driver), with every definition it uses. Uses at most
 /// `limits.stack` bytes of stack: a definition nested too deeply for that
-/// is an `E-RESOURCE` error. With `STITCHWORT_DUMP_IR_RAW=<name>` set, writes
-/// the named definition's IR, as the program is printed, to standard error
-/// before the optimiser passes run ([`crate::pretty`]).
+/// is an `E-RESOURCE` error. With `STITCHWORT_DUMP_IR_RAW=<definitions>` set,
+/// writes the definitions it asks for, as the program is printed, to standard
+/// error before the optimiser passes run ([`crate::pretty`]): comma-separated
+/// names, last parts, or `*` patterns.
 pub fn lower_main(g: &Ev, limits: Limits, main: &Term, row: MainRow) -> Result<Program> {
     if row.fail && g.env.registry().loaded_data(Builtin::Fail).is_none() {
         return Err(internal("a `main` that may fail, with `Fail` not loaded"));
@@ -220,8 +221,8 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
         main_row: MainRow::IO,
         shapes: shapes(g)?,
     };
-    if let Ok(name) = std::env::var("STITCHWORT_DUMP_IR_RAW") {
-        eprint!("{}", program.display_named(&name));
+    if let Ok(spec) = std::env::var("STITCHWORT_DUMP_IR_RAW") {
+        eprint!("{}", program.display_named(&spec));
     }
     optimize(&mut program, types);
     crate::sums::apply(&mut program);

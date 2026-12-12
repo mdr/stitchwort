@@ -30,12 +30,16 @@ impl fmt::Display for Program {
 }
 
 impl Program {
-    /// The globals called `name`, or ending in `.name`, written as the
-    /// whole program is (`STITCHWORT_DUMP_IR`); empty when there is none.
-    pub fn display_named(&self, name: &str) -> String {
+    /// The globals `spec` asks for, written as the whole program is
+    /// (`STITCHWORT_DUMP_IR`), in the program's order; empty when there
+    /// are none. `spec` is a comma-separated list of values: `*` asks for
+    /// every global, a value with `*` wildcards is matched against whole
+    /// names (`Std.List.map*`, `*%match1*`), and any other value is a
+    /// global's whole name or its last part (`bumpAll`, `Main.bumpAll`).
+    pub fn display_named(&self, spec: &str) -> String {
         let mut out = String::new();
-        let suffix = format!(".{name}");
-        self.write_globals(&mut out, |n| n == name || n.ends_with(&suffix));
+        let asked = select(spec);
+        self.write_globals(&mut out, |n| asked(n));
         out
     }
 
@@ -70,6 +74,53 @@ impl Program {
             out.push('\n');
         }
     }
+}
+
+/// Whether the global called `name` is one the comma-separated values of
+/// `spec` ask for; values are trimmed and empty ones ignored.
+fn select(spec: &str) -> impl Fn(&str) -> bool + '_ {
+    let values: Vec<&str> = spec
+        .split(',')
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .collect();
+    move |name| values.iter().any(|v| asks_for(v, name))
+}
+
+/// Whether one value asks for the global called `name`: with `*` wildcards
+/// it is a pattern over whole names, and otherwise it is the whole name or
+/// its last part.
+fn asks_for(value: &str, name: &str) -> bool {
+    if value.contains('*') {
+        wildcard(value.as_bytes(), name.as_bytes())
+    } else {
+        name == value || name.ends_with(&format!(".{value}"))
+    }
+}
+
+/// Whether `pattern` matches all of `name`, its `*`s matching any run of
+/// bytes: the greedy match, keeping the last `*` to give back to.
+fn wildcard(pattern: &[u8], name: &[u8]) -> bool {
+    let (mut p, mut n) = (0, 0);
+    let mut star = None;
+    let mut resume = 0;
+    while n < name.len() {
+        if p < pattern.len() && pattern[p] == b'*' {
+            star = Some(p);
+            p += 1;
+            resume = n;
+        } else if p < pattern.len() && pattern[p] == name[n] {
+            p += 1;
+            n += 1;
+        } else if let Some(s) = star {
+            p = s + 1;
+            resume += 1;
+            n = resume;
+        } else {
+            return false;
+        }
+    }
+    pattern[p..].iter().all(|&b| b == b'*')
 }
 
 thread_local! {
@@ -336,5 +387,80 @@ impl Program {
             self.operand(out, arg, indent);
         }
         out.push(')');
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_star_asks_for_every_name() {
+        let asked = select("*");
+        for name in [
+            "Main.main",
+            "Std.List.map[7]",
+            "Std.Map.insertWith.%match1[5]",
+        ] {
+            assert!(asked(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_prefix_pattern_matches_whole_names() {
+        let asked = select("Std.List.map*");
+        assert!(asked("Std.List.map"));
+        assert!(asked("Std.List.map[7]"));
+        assert!(!asked("Main.main"));
+        assert!(!asked("Other.Std.List.map"));
+    }
+
+    #[test]
+    fn an_infix_pattern_matches_between_the_stars() {
+        let asked = select("*%match1*");
+        assert!(asked("%match1"));
+        assert!(asked("Std.Map.insertWith.%match1[5]"));
+        assert!(!asked("Std.Map.insertWith.%match2"));
+        assert!(!asked("Std.Map.insertWith.match1[5]"));
+    }
+
+    #[test]
+    fn stars_match_across_name_parts() {
+        let asked = select("*List*map*[7]*");
+        assert!(asked("Std.List.map[7]"));
+        assert!(!asked("Std.List.map[3]"));
+        assert!(!asked("Std.Map.map[7]"));
+    }
+
+    #[test]
+    fn comma_separated_values_all_ask() {
+        let asked = select("Main.main, Std.List.map*,\t*%match1*");
+        assert!(asked("Main.main"));
+        assert!(asked("Std.List.map[7]"));
+        assert!(asked("A.%match1[2]"));
+        assert!(!asked("Main.other"));
+    }
+
+    #[test]
+    fn an_exact_name_asks_for_itself() {
+        let asked = select("Main.main");
+        assert!(asked("Main.main"));
+        assert!(!asked("Main.main2"));
+        assert!(!asked("Other.main"));
+    }
+
+    #[test]
+    fn a_last_part_asks_for_it_in_any_namespace() {
+        let asked = select("map");
+        assert!(asked("map"));
+        assert!(asked("Std.List.map"));
+        assert!(!asked("Std.List.map[7]"));
+        assert!(!asked("Std.List.mapper"));
+    }
+
+    #[test]
+    fn a_pattern_that_matches_nothing_asks_for_nothing() {
+        assert!(!select("Main.*x")("Main.main"));
+        assert!(!select("")("Main.main"));
     }
 }
