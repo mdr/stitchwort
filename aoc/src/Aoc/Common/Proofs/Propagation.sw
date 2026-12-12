@@ -82,8 +82,8 @@ theorem Network.everythingQueues ∀ [auto ordV: Ord v] [auto ordD: Ord d] (netw
             | False => Set.containsInsertMono acc.queue other key before)
     (acc => rewrite nonEmpty then Set.containsInsert key acc.queue)
 
---| Every propagator of a constraint with a variable has an entry in the network, and starts on
---| the agenda propagation starts from. Its entry is in `entries`, so some entry of the sorted list
+--| Every propagator of a constraint with a variable has an entry in the network, with the
+--| constraint's scope, and starts on the agenda propagation starts from. Its entry is in `entries`, so some entry of the sorted list
 --| has its place (sorting is a permutation, `List.anyPerm`), and that entry is it
 --| (`ConstraintProblem.sortedAt`); `everything` queues it (`Network.everythingQueues`).
 theorem ConstraintProblem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
@@ -94,7 +94,8 @@ theorem ConstraintProblem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Or
     ∃ (key: Nat) (entry: Aoc.Common.Propagation.Entry v d) => (problem.network numbering).propagators.get key
       = Some entry
       ∧ entry.propagator = p
-      ∧ key ∈ (problem.network numbering).everything.queue :=
+      ∧ key ∈ (problem.network numbering).everything.queue
+      ∧ entry.scope = c.scope :=
   let (place, got) := List.getOfMem problem.constraints c inConstraints
   let made: Aoc.Common.Propagation.Entry v d := { constraint = place, scope = c.scope, propagator = p }
   let inEntries: made ∈ problem.entries :=
@@ -133,7 +134,8 @@ theorem ConstraintProblem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Or
     made,
     found,
     byComputing,
-    Network.everythingQueues (problem.network numbering) key made found (List.notEmptyOfMem c.scope x inScope)
+    Network.everythingQueues (problem.network numbering) key made found (List.notEmptyOfMem c.scope x inScope),
+    byComputing
   )
 
 --| Every propagator the network runs keeps `a` within the store.
@@ -655,7 +657,7 @@ theorem ConstraintProblem.deduceRan ∀ [auto ordV: Ord v] [auto ordD: Ord d]
       ∧ Store.WellFormed v d final
       ∧ final.settled problem.variables.toList = known :=
   let network := problem.network problem.store.numbering
-  let (key, entry, found, isP, queued) :=
+  let (key, entry, found, isP, queued, _) :=
     ConstraintProblem.propagatorQueued problem problem.store.numbering c inConstraints p inPropagators x inScope
   let run := network.propagate network.everything problem.store
   match r: run with
