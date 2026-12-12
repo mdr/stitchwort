@@ -55230,7 +55230,7 @@
     {
       "id": 6699,
       "title": "[Sonnet] Rolling-check reds after stage 1b (SW-6662) at 38ea55d8e: run::memoise_once_calls_f_once_per_key finds no 250-call row for Main.slow.λ; nat_shaped::nat_shaped_types_agree_on_every_runner least steps 264 -> 258",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6699",
       "labels": [
