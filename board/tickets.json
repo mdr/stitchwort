@@ -54647,17 +54647,19 @@
     {
       "id": 6663,
       "title": "[DeepSeek] bench/compare/compare.py keeps all timings in memory and writes JSON/markdown only at the end, so a stop or crash loses a whole bench:compare run (SW-6653 nearly did at its stop point): write each program's results as it finishes and resume-or-merge on the next run",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6663",
       "labels": [
         "kind:improvement"
       ],
       "epic": "comparative-speed",
-      "body": "Overmind: the write is at compare.py lines ~458-462.\n\nStarted 12 Dec 15:16, DeepSeek, est. 20 min.",
+      "body": "Overmind: the write is at compare.py lines ~458-462.\n\nStarted 12 Dec 15:16, DeepSeek, est. 20 min.\n\nMerged 12 Dec. Stamp chosen at start; JSON rewritten atomically after each program with partial: true; --resume PATH skips timed (program, runner) pairs (commit must match unless --resume-any-commit); markdown at the end from merged results. 4 unittest tests with patched runners. Model result: DeepSeek, worked, ~12 min (est. 20).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "9fb931ed1"
+      ]
     },
     {
       "id": 6664,
