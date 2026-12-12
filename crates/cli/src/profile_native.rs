@@ -127,7 +127,8 @@ pub fn run(
     // high, say) has said why and saved nothing, and the program hasn't run.
     if !saved.exists() && !INTERRUPTED.load(std::sync::atomic::Ordering::SeqCst) {
         return Outcome::Cannot(vec![format!(
-            "samply recorded nothing (it ended with {status}; its message is above)"
+            "samply recorded nothing (it ended with {status}; its message is above; on Linux, \
+             if it names `perf_event_paranoid`, set /proc/sys/kernel/perf_event_paranoid to 1 or lower)"
         )]);
     }
     match summarise(&saved) {

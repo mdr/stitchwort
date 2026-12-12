@@ -1040,6 +1040,15 @@ fn profile_samples_native_code_by_definition() {
         eprintln!("skipped: no samply on the PATH");
         return;
     }
+    // samply refuses to record when perf events are restricted.
+    if let Some(level) = std::fs::read_to_string("/proc/sys/kernel/perf_event_paranoid")
+        .ok()
+        .and_then(|text| text.trim().parse::<i32>().ok())
+        .filter(|level| *level > 1)
+    {
+        eprintln!("skipped: samply needs perf_event_paranoid of 1 or lower, it is {level}");
+        return;
+    }
     let path = source_file("profile-native.sw", SPIN);
     let output = common::cli_plain("run")
         .args(["--cache-dir", CACHE, "--profile"])
