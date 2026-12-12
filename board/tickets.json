@@ -1,5 +1,5 @@
 {
-  "next": 6757,
+  "next": 6758,
   "tickets": [
     {
       "id": 47,
@@ -56094,14 +56094,14 @@
     {
       "id": 6753,
       "title": "[DeepSeek] Sweep L-IMPORT-SHADOW firings: 15 in tools/fmt (Fmt/Blank.sw import Syntax (..) vs Fmt/Rules.sw armLines, chainLinks, plainPattern …) and 1 in aoc (countFrom vs Aoc.Common.Proofs); rename or narrow the import, proofs unchanged (after SW-6713/6714 merge)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6753",
       "labels": [
         "kind:cleanup"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 12 Dec 21:37, DeepSeek, est. 25 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -56147,6 +56147,21 @@
       ],
       "epic": "std-library",
       "body": "Not needed: a ⊆ b is the term ∀ (x ∈ a) => x ∈ b (D3930, docs/syntax.md L-SUBSET row), so the pointwise premise can be passed to Set.subsetRemove as is. Told the AoC session.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6757,
+      "title": "[Opus] cases: open an ∃ that sits inside an ∧ (parts have no name for the opened-path list); §4.1 says wherever it sits; maybe with stage 8's single closing function (SW-6755 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "proof-automation",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
