@@ -475,6 +475,129 @@ def main(): {IO} () :=
 "#));
 }
 
+/// The text of function `name` in `ir`, up to the next definition.
+fn function<'a>(ir: &'a str, name: &str) -> &'a str {
+    ir.split("\nfn ")
+        .find(|f| f.starts_with(name) && f[name.len()..].starts_with('('))
+        .unwrap_or_else(|| panic!("no function {name}:\n{ir}"))
+}
+
+/// The name of the first function called in `text` whose name starts with
+/// `prefix`.
+fn callee<'a>(text: &'a str, prefix: &str) -> &'a str {
+    let at = text
+        .find(prefix)
+        .unwrap_or_else(|| panic!("no call of {prefix}:\n{text}"));
+    let name = &text[at..];
+    &name[..name.find('(').expect("a call")]
+}
+
+/// A `main` reading a number `k` from the input, so that nothing is
+/// specialised on it as a constant, then printing `body`.
+fn with_k(defs: &str, body: &str) -> String {
+    format!(
+        r#"
+import Std (Nat, Text, List)
+{defs}
+
+def main(): {{IO}} () :=
+  let k := match IO.readLine() with
+    | Some line => line.length
+    | None => 0
+  IO.print (Nat.toText ({body}))
+"#
+    )
+}
+
+/// A recursive function given a lambda that captures a variable gets a copy
+/// with the lambda's body in place of each apply, and the captured variable
+/// as a parameter: no closure is built and none applied (SW-2135, Lean's
+/// `specialize`).
+#[test]
+fn a_capturing_lambda_is_specialised_with_its_captures_as_parameters() {
+    let ir = ir(&with_k(
+        "def total (k: Nat) (xs: List Nat): Nat := xs.foldLeft 0 (acc x => acc + x * k)",
+        "total k [1, 2, 3]",
+    ));
+    let total = function(&ir, "Main.total");
+    assert!(
+        total.contains("Std.List.foldLeft[empty][") && !total.contains('λ'),
+        "{total}"
+    );
+    let name = callee(total, "Std.List.foldLeft[empty][");
+    let copy = function(&ir, name);
+    assert!(copy[name.len()..].starts_with("(v0, v1, v2)"), "{copy}");
+    assert!(
+        !copy.contains("apply") && copy.contains("%Nat.mul"),
+        "{copy}"
+    );
+}
+
+/// A partial application of a function to a variable is specialised the
+/// same way: the copy calls the function, with the variable passed on.
+#[test]
+fn a_partial_application_is_specialised() {
+    let ir = ir(&with_k(
+        "def step (k: Nat) (acc: Nat) (x: Nat): Nat := if x < k then acc + x else acc * 2 + x * k + 1\n\
+         def total (k: Nat) (xs: List Nat): Nat := xs.foldLeft 0 (step k)",
+        "total k [1, 2, 3]",
+    ));
+    let total = function(&ir, "Main.total");
+    assert!(
+        total.contains("Std.List.foldLeft[empty][") && !total.contains("Main.step"),
+        "{total}"
+    );
+    let copy = function(&ir, callee(total, "Std.List.foldLeft[empty]["));
+    assert!(!copy.contains("apply"), "{copy}");
+}
+
+/// A record of functions built from a variable, as an instance dictionary
+/// is, is specialised on: the copy takes the record apart where it's known
+/// and calls its methods directly.
+#[test]
+fn a_dictionary_built_from_a_variable_is_specialised() {
+    let ir = ir(&with_k(
+        "type Ops = { keep: Nat → Bool, weigh: Nat → Nat }\n\
+         def weighed (ops: Ops): List Nat → Nat\n\
+         \x20 | [] => 0\n\
+         \x20 | [x, ..rest] => (if ops.keep x then ops.weigh x else 0) + weighed ops rest\n\
+         def total (k: Nat) (xs: List Nat): Nat := weighed { keep = (x => x < k), weigh = (x => x * k + 1) } xs",
+        "total k [1, 2, 3]",
+    ));
+    let total = function(&ir, "Main.total");
+    assert!(
+        total.contains("Main.weighed[") && !total.contains('λ'),
+        "{total}"
+    );
+    let copy = function(&ir, callee(total, "Main.weighed["));
+    assert!(!copy.contains("apply"), "{copy}");
+}
+
+/// One function is copied at most 64 times; the calls past that call the
+/// original with the closure, as before.
+#[test]
+fn copies_of_one_function_stop_at_the_budget() {
+    let n = 70;
+    let defs: String = (0..n)
+        .map(|i| {
+            format!(
+                "def f{i} (k: Nat) (xs: List Nat): Nat := xs.foldLeft 0 (acc x => acc + x * k + {i})\n"
+            )
+        })
+        .collect();
+    let body = (0..n)
+        .map(|i| format!("f{i} k [1, 2]"))
+        .collect::<Vec<_>>()
+        .join(" + ");
+    let ir = ir(&with_k(&defs, &body));
+    let copies = ir.matches("\nfn Std.List.foldLeft[empty][").count();
+    assert_eq!(copies, 64, "{ir}");
+    let generic = (0..n)
+        .filter(|i| function(&ir, &format!("Main.f{i}")).contains("Std.List.foldLeft[empty]("))
+        .count();
+    assert_eq!(generic, n - 64, "{ir}");
+}
+
 /// A definition with `decreasing` runs the recursion as written: its fuel,
 /// the fuelled `%go` and the measure aren't part of the program
 /// (docs/proposals/well-founded-recursion.md §6.5).

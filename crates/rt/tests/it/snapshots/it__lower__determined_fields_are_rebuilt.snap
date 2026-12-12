@@ -42,22 +42,16 @@ fn Std.Show.list(v0, v1) {4 slots} =
   }, "]"))
 const Std.Nat.instShow {0 slots} = %mk(Std.Nat.toText, Std.Nat.toText)
 fn Std.List.instShow(v0) {2 slots} =
-  let v1 = λ1[c0 = v0](v0) {5 slots} =>
-    let v1 = λ0[c0 = c0](v0) {2 slots} =>
-      apply {
-        match c0: Show (record) {
-          %mk(toSource: v1) => v1
-        }
-      }(v0)
+  let v1 = λ1[c0 = v0](v0) {4 slots} =>
     %TextAppend("[", %TextAppend({
       match v0: List {
         Nil => ""
-        Cons(head: v2, tail: v3) =>
+        Cons(head: v1, tail: v2) =>
           %TextAppend(apply {
             match c0: Show (record) {
-              %mk(toSource: v4) => v4
+              %mk(toSource: v3) => v3
             }
-          }(v2), Std.Show.itemsAfter(v1, v3))
+          }(v1), Std.Show.itemsAfter[1](v2, c0))
       }
     }, "]"))
   %mk(v1, v1)
@@ -85,7 +79,7 @@ fn Main.main(v0) {4 slots} =
         %TextAppend("[", %TextAppend({
           match v0: List {
             Nil => ""
-            Cons(head: v1, tail: v2) => %TextAppend(%NatToText(v1), Std.Show.itemsAfter[1](v2))
+            Cons(head: v1, tail: v2) => %TextAppend(%NatToText(v1), Std.Show.itemsAfter[2](v2))
           }
         }, "]"))
       %mk(v2, v2)
@@ -99,10 +93,18 @@ fn Std.Vec.map[empty][0](v0, v1) {4 slots} =
   let v2 = %HoleNew()
   let v3 = Std.Vec.map[empty][0][cells](v0, v1, v2, 0)
   %HoleTake(v2)
-fn Std.Show.itemsAfter[1](v0) {3 slots} =
+fn Std.Show.itemsAfter[1](v0, v1) {5 slots} =
   match v0: List {
     Nil => ""
-    Cons(head: v1, tail: v2) => %TextAppend(", ", %TextAppend(%NatToText(v1), Std.Show.itemsAfter[1](v2)))
+    Cons(head: v2, tail: v3) =>
+      match v1: Show (record) {
+        %mk(toSource: v4) => %TextAppend(", ", %TextAppend(apply v4(v2), Std.Show.itemsAfter[1](v3, v1)))
+      }
+  }
+fn Std.Show.itemsAfter[2](v0) {3 slots} =
+  match v0: List {
+    Nil => ""
+    Cons(head: v1, tail: v2) => %TextAppend(", ", %TextAppend(%NatToText(v1), Std.Show.itemsAfter[2](v2)))
   }
 fn Std.Vec.map[empty][cells](v0, v1, v2, v3, v4) {10 slots} =
   match v1: Vec {

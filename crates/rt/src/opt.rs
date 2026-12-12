@@ -31,9 +31,18 @@
 //! - **Calls of known functions**: applying a global, a partial application
 //!   or a closure literal is a direct call; a closure capturing constants
 //!   (`sortBy Nat.compare`'s comparison) gets its own lambda with them
-//!   substituted, which the rules above can then simplify. A recursive
-//!   function called with known functions or known instance dictionaries
-//!   (`Map.insertWith` at `Nat.instOrd`) gets a copy with them substituted.
+//!   substituted, which the rules above can then simplify; one too big to
+//!   inline is a call of the lambda made a function ([`Simp::lifted`]).
+//!   A recursive function called with known functions or known instance
+//!   dictionaries (`Map.insertWith` at `Nat.instOrd`) gets a copy with them
+//!   substituted, and so does one that isn't recursive and isn't inlined,
+//!   such as a loop's entry (`Map.get`). As in Lean's `specialize`, a
+//!   function is known by its shape ([`Simp::shape`]): a closure that
+//!   captures variables, a partial application of them, or a dictionary
+//!   built from them is put in the copy with those variables as more
+//!   parameters, so `xs.foldLeft 0 (acc x => acc + x * k)` calls a loop
+//!   that adds `x * k` with no closure. Copies are bounded by their size
+//!   ([`COPY_BUDGET`]).
 //! - **Taking records apart first**: an expression that reads a record's
 //!   fields more than once (a record update) matches it once, before it
 //!   starts, so a record nothing else holds gives up its fields unshared
@@ -48,7 +57,7 @@
 use std::rc::Rc;
 
 use num_bigint::BigUint;
-use stitchwort_core::collections::HashMap;
+use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::native::Native;
 
 use crate::ir::{
@@ -74,10 +83,22 @@ const KNOWN_PUSH_SIZE: usize = 96;
 const FUEL: u32 = 200;
 /// How deeply inlined code may inline in turn.
 const DEPTH: u32 = 12;
-/// The largest recursive function copied for known arguments, and
-/// how many copies a program may have.
+/// The largest function copied for known arguments.
 const COPY_SIZE: usize = 200;
-const COPIES: usize = 64;
+/// How many copies may be made of one function (counting copies of its
+/// copies as its own), so that one generic loop called from everywhere
+/// can't spend the whole budget.
+const COPIES_PER_FUNCTION: u32 = 64;
+/// The code copies may add in all (in [`size`]), at least: a program
+/// may also grow by its own size ([`Cx::budget`]). Every copy spends its
+/// size, so copies of copies come to an end.
+const COPY_BUDGET: usize = 32_768;
+/// How many copies may be simplified as they're made, one inside another.
+const EARLY_DEPTH: u32 = 8;
+/// How deeply shapes of known arguments nest ([`Simp::shape`]): a closure
+/// capturing a closure capturing a partial application is three deep, as
+/// in a grid's `map` given a lambda that counts neighbours with a lookup.
+const SHAPE_DEPTH: u32 = 3;
 /// The deepest body the passes here take on.
 pub(crate) const MAX_NESTING: usize = 1000;
 
@@ -90,6 +111,16 @@ pub struct Types {
 /// Simplifies every body of `p`.
 pub fn optimize(p: &mut Program, types: Types) {
     let n = p.globals.len();
+    let program_size: usize = p
+        .globals
+        .iter()
+        .map(|g| match &g.kind {
+            GlobalKind::Function { body, .. } | GlobalKind::Constant { body } => size(&body.expr),
+            GlobalKind::Native(_) => 0,
+        })
+        .chain(p.lambdas.iter().map(|l| size(&l.body.expr)))
+        .chain([size(&p.entry.expr)])
+        .sum();
     let mut cx = Cx {
         inline: vec![None; n],
         context: vec![None; n],
@@ -116,6 +147,14 @@ pub fn optimize(p: &mut Program, types: Types) {
         globals: std::mem::take(&mut p.globals),
         busy: None,
         copies: HashMap::default(),
+        budget: COPY_BUDGET.max(program_size),
+        copies_of: HashMap::default(),
+        origin: HashMap::default(),
+        lifted: HashMap::default(),
+        open_copies: HashMap::default(),
+        early: HashSet::default(),
+        worse: HashSet::default(),
+        nested: 0,
     };
     // Globals first (in dependency order, so that a callee is simplified
     // before it's inlined), then lambdas, then the entry; each may make
@@ -160,6 +199,38 @@ struct Cx {
     /// Copies of recursive functions with known arguments substituted, by
     /// the function and the arguments.
     copies: HashMap<String, GlobalId>,
+    /// The code copies may still add, in [`size`]: the program's own size
+    /// or [`COPY_BUDGET`], whichever is more, to begin with.
+    budget: usize,
+    /// How many copies each function has, by the function copied first
+    /// ([`Cx::origin`]).
+    copies_of: HashMap<usize, u32>,
+    /// The function each copy was made from in the end: a copy of a copy
+    /// counts against the first one's [`COPIES_PER_FUNCTION`].
+    origin: HashMap<usize, usize>,
+    /// Lambdas made into global functions taking their captures as more
+    /// parameters, last ([`Simp::lifted`]).
+    lifted: HashMap<u32, GlobalId>,
+    /// Each copy that takes values its shapes leave open: the function it
+    /// was made from, the positions and shapes put in, and how many of the
+    /// original's parameters it kept ([`Simp::respecialise`]).
+    open_copies: HashMap<usize, Rc<OpenCopy>>,
+    /// Globals simplified as they were made, which the drain skips.
+    early: HashSet<usize>,
+    /// Copies left unused because they cost more than the original
+    /// ([`Simp::specialise`]).
+    worse: HashSet<usize>,
+    /// How many copies are being simplified as they're made, one inside
+    /// another.
+    nested: u32,
+}
+
+/// What [`Cx::open_copies`] records of a copy.
+struct OpenCopy {
+    of: GlobalId,
+    params: u32,
+    known: Vec<(usize, Expr)>,
+    kept: u32,
 }
 
 /// A function inlined only where that lets [`Simp::match_`] pick an arm
@@ -238,7 +309,9 @@ impl Cx {
     fn drain(&mut self, g: &mut usize, l: &mut usize) {
         loop {
             if *g < self.globals.len() {
-                self.global(*g);
+                if !self.early.contains(g) {
+                    self.global(*g);
+                }
                 *g += 1;
             } else if *l < self.lambdas.len() {
                 // A lambda's body stays readable while it's simplified:
@@ -1095,6 +1168,20 @@ impl Simp<'_> {
             self.env.remove(&slot);
             return out;
         }
+        // `let f = (let a = e; closure of a); body` is `let a = e; let f =
+        // closure of a; body`, so that `f` is known to be the closure
+        // ([`Simp::learn`]) and can be applied directly or specialised on.
+        // Slots are renamed apart, so `a` captures nothing in `body`.
+        if let Expr::Let(..) = &value
+            && makes_function(&value)
+        {
+            let Expr::Let(inner, v, b) = value else {
+                unreachable!("matched above")
+            };
+            let rest: Box<dyn FnOnce(&mut Self) -> Expr + '_> =
+                Box::new(move |s| s.let_with(slot, *b, simp_body));
+            return self.let_with(inner, *v, rest);
+        }
         // `let a = (match s { C(f…) => e }); body`, with one arm that can
         // happen (a projection out of a record or pair): the body moves into
         // the arm, where `s` is known to be `C(f…)`, so that a later match on
@@ -1702,57 +1789,221 @@ impl Simp<'_> {
         }
     }
 
-    /// A call of recursive global `g` with some arguments known
-    /// ([`Simp::known_argument`]: `map scramble xs`, `merge less xs ys`,
-    /// `insertWith Nat.instOrd f key value tree`): a call of a copy of `g`
-    /// with them substituted, whose own recursive calls that pass them on
-    /// call the copy. Then applying them is a direct call, which can be
-    /// inlined, and a method read from a dictionary is a known function.
+    /// The shape of argument `e` that a copy of a function can be made
+    /// for, with the values it leaves open added to `holes` (`Local(i)` in
+    /// the shape reads `holes[i]`), or `None`. A known argument ([`Simp::known_argument`]) is its own shape.
+    /// Otherwise, as Lean's `specialize` does: a closure, its captures
+    /// other than constants open (`xs.map (x => a * x + b)`); a partial
+    /// application, its arguments so (`leftAfterWith table.get`); a record
+    /// with a function among its fields, each field a shape or open (an
+    /// instance dictionary built from locals). Through a variable bound to
+    /// one, too.
+    fn shape(&self, e: &Expr, holes: &mut Vec<Expr>, depth: u32) -> Option<Expr> {
+        if let Some(f) = self.known_argument(e) {
+            return Some(f);
+        }
+        match e {
+            Expr::Local(s) => match self.env.get(s) {
+                Some(Known::Fun(f)) => self.shape(&f.clone(), holes, depth),
+                Some(Known::Ctor(t, c, fields)) => {
+                    let (t, c, fields) = (*t, *c, fields.clone());
+                    self.record_shape(t, c, &fields, holes, depth)
+                }
+                _ => None,
+            },
+            Expr::Closure(l, caps) if !self.cx.lambdas[l.0 as usize].dispatch => {
+                Some(Expr::Closure(
+                    *l,
+                    caps.iter().map(|x| self.open(x, holes, depth)).collect(),
+                ))
+            }
+            Expr::PartialApp(h, held) => Some(Expr::PartialApp(
+                *h,
+                held.iter().map(|x| self.open(x, holes, depth)).collect(),
+            )),
+            Expr::Ctor(t, c, fields) => self.record_shape(*t, *c, fields, holes, depth),
+            _ => None,
+        }
+    }
+
+    /// `x`, captured or held by a shape: a shape itself if it is a
+    /// function, as a closure captured by a closure, nested [`SHAPE_DEPTH`]
+    /// deep at most, else [`open`]. (A record stays open: put in a closure,
+    /// it would be built again wherever the closure is.)
+    fn open(&self, x: &Expr, holes: &mut Vec<Expr>, depth: u32) -> Expr {
+        if !fixed_value(x) && depth < SHAPE_DEPTH {
+            let start = holes.len();
+            match self.shape(x, holes, depth + 1) {
+                Some(shape) if !matches!(shape, Expr::Ctor(..)) => return shape,
+                _ => holes.truncate(start),
+            }
+        }
+        open(x, holes)
+    }
+
+    /// [`Simp::shape`] of a constructor `c` of `t` with `fields`: a shape
+    /// if `t` has one constructor and some field is a shape itself, as in
+    /// an instance dictionary.
+    fn record_shape(
+        &self,
+        t: TypeId,
+        c: u32,
+        fields: &[Expr],
+        holes: &mut Vec<Expr>,
+        depth: u32,
+    ) -> Option<Expr> {
+        if depth >= SHAPE_DEPTH || fields.is_empty() || self.cx.ctor_arity[t.0 as usize].len() != 1
+        {
+            return None;
+        }
+        let start = holes.len();
+        let mut any = false;
+        let shaped = fields
+            .iter()
+            .map(|f| match self.shape(f, holes, depth + 1) {
+                Some(x) => {
+                    any = true;
+                    x
+                }
+                None => open(f, holes),
+            })
+            .collect();
+        if any {
+            Some(Expr::Ctor(t, c, shaped))
+        } else {
+            holes.truncate(start);
+            None
+        }
+    }
+
+    /// A call of global `g` with some arguments of known shape
+    /// ([`Simp::shape`]: `map scramble xs`, `merge less xs ys`, `insertWith
+    /// Nat.instOrd f key value tree`, `xs.any (x => x > limit)`): a call of
+    /// a copy of `g` with them substituted, whose own recursive calls that
+    /// pass them on call the copy. Then applying them is a direct call,
+    /// which can be inlined, and a method read from a dictionary is a known
+    /// function. What a shape leaves open (a closure's captures, a partial
+    /// application's arguments) the copy takes as more parameters, last.
+    ///
+    /// An argument with something open is copied for only if its parameter
+    /// is fixed (every recursive call passes it on unchanged, Lean's rule)
+    /// and the body only applies it, takes it apart or passes it to a call
+    /// ([`only_applied`]), so that the copy never builds the closure again.
+    /// Copies are bounded by size ([`Cx::budget`], [`COPIES_PER_FUNCTION`]),
+    /// and one that would cost more when run than the original is left
+    /// unused ([`Cost`]).
     fn specialise(&mut self, g: GlobalId, args: &[Expr]) -> Option<Expr> {
         let i = g.0 as usize;
-        if self.cx.busy == Some(i) || self.cx.copies.len() >= COPIES {
+        if self.cx.busy == Some(i) {
             return None;
+        }
+        if let Some(call) = self.respecialise(g, args) {
+            return Some(call);
         }
         let GlobalKind::Function { params, body } = &self.cx.globals[i].kind else {
             return None;
         };
-        if !calls(&body.expr, i) || size(&body.expr) > COPY_SIZE {
+        // A function that doesn't recurse is copied only where it isn't
+        // inlined, as a library loop's entry (`Map.get` calling the loop
+        // `Map.Tree.get`), and only for what it passes on ([`passed_on`]):
+        // one that only applies its argument once would save an apply per
+        // call for a copy per call site.
+        let recursive = calls(&body.expr, i);
+        if size(&body.expr) > COPY_SIZE || (!recursive && self.cx.inline[i].is_some()) {
             return None;
         }
-        let known: Vec<(usize, Expr)> = args
-            .iter()
-            .enumerate()
-            .filter_map(|(k, a)| self.known_argument(a).map(|f| (k, f)))
-            .collect();
-        if known.is_empty() || known.len() == args.len() {
+        // Each known argument: its position, its shape, and the values the
+        // shape leaves open.
+        let mut known: Vec<(usize, Expr, Vec<Expr>)> = Vec::new();
+        for (k, a) in args.iter().enumerate() {
+            let mut holes = Vec::new();
+            let Some(shape) = self.shape(a, &mut holes, 0) else {
+                continue;
+            };
+            let slot = u32::try_from(k).expect("fits");
+            let arity = match &shape {
+                Expr::Closure(l, _) => self.cx.lambdas[l.0 as usize].params as usize,
+                _ => 0,
+            };
+            if (!holes.is_empty() || !recursive)
+                && !(fixed(&body.expr, g, k)
+                    && only_applied(
+                        &body.expr,
+                        slot,
+                        g,
+                        k,
+                        arity,
+                        matches!(shape, Expr::Ctor(..)),
+                    )
+                    && (recursive || passed_on(&body.expr, slot)))
+            {
+                continue;
+            }
+            known.push((k, shape, holes));
+        }
+        let open: usize = known.iter().map(|(_, _, h)| h.len()).sum();
+        if known.is_empty() || (known.len() == args.len() && open == 0) {
             return None;
         }
         let key = format!(
             "{i}:{}",
             known
                 .iter()
-                .map(|(k, f)| format!("{k}={f:?};"))
+                .map(|(k, f, _)| format!("{k}={f:?};"))
                 .collect::<String>()
         );
         let id = match self.cx.copies.get(&key) {
+            Some(id) if self.cx.worse.contains(&(id.0 as usize)) => return None,
             Some(id) => *id,
             None => {
+                // What the copy may cost at most when it runs: what the
+                // original allocates and applies, and what the functions
+                // put in it do.
+                let plain = recursive
+                    && open == 0
+                    && known
+                        .iter()
+                        .all(|(_, f, _)| self.known_argument(f).is_some());
+                let mut limit = cost_of(&body.expr);
+                for (_, shape, _) in &known {
+                    self.shape_cost(shape, &mut limit);
+                }
+                let origin = self.cx.origin.get(&i).copied().unwrap_or(i);
+                let made = self.cx.copies_of.get(&origin).copied().unwrap_or(0);
+                let cost = size(&body.expr);
+                if made >= COPIES_PER_FUNCTION || cost > self.cx.budget {
+                    return None;
+                }
                 let params = *params;
+                let kept = params - u32::try_from(known.len()).expect("fits");
+                let open = u32::try_from(open).expect("fits");
+                // The open values' parameters: slots past the original's
+                // frame, which nothing in its body uses, then the copy's
+                // last parameters.
+                let extra: Vec<Expr> = (0..open).map(|j| Expr::Local(body.frame + j)).collect();
                 let id = GlobalId(u32::try_from(self.cx.globals.len()).expect("fits"));
-                let positions: Vec<usize> = known.iter().map(|(k, _)| *k).collect();
-                let redirected = redirect(&body.expr, g, &positions, id);
+                let positions: Vec<usize> = known.iter().map(|(k, _, _)| *k).collect();
+                let redirected = redirect(&body.expr, g, &positions, id, &extra);
                 let mut map = HashMap::default();
-                let mut kept = 0;
+                let mut next_kept = 0;
+                let mut next_open = kept;
                 for p in 0..params {
-                    match known.iter().find(|(k, _)| *k == p as usize) {
-                        Some((_, f)) => map.insert(p, f.clone()),
+                    match known.iter().find(|(k, _, _)| *k == p as usize) {
+                        Some((_, f, holes)) => {
+                            let base = next_open;
+                            next_open += u32::try_from(holes.len()).expect("fits");
+                            map.insert(p, open_at(f, base))
+                        }
                         None => {
-                            kept += 1;
-                            map.insert(p, Expr::Local(kept - 1))
+                            next_kept += 1;
+                            map.insert(p, Expr::Local(next_kept - 1))
                         }
                     };
                 }
-                let mut next = kept;
+                for j in 0..open {
+                    map.insert(body.frame + j, Expr::Local(kept + j));
+                }
+                let mut next = kept + open;
                 let expr = Renamer {
                     map,
                     next: &mut next,
@@ -1764,7 +2015,7 @@ impl Simp<'_> {
                     name: format!("{}[{}]", original.name, self.cx.copies.len()).into(),
                     def: original.def,
                     kind: GlobalKind::Function {
-                        params: kept,
+                        params: kept + open,
                         body: Body { frame: next, expr },
                     },
                     reuse: crate::ir::Reuse::None,
@@ -1773,18 +2024,142 @@ impl Simp<'_> {
                 self.cx.context.push(None);
                 self.cx.consts.push(None);
                 self.cx.natives.push(None);
-                self.cx.params.push(kept);
+                self.cx.params.push(kept + open);
                 self.cx.copies.insert(key, id);
+                if open > 0 {
+                    let known = known.iter().map(|(k, f, _)| (*k, f.clone())).collect();
+                    let record = OpenCopy {
+                        of: g,
+                        params,
+                        known,
+                        kept,
+                    };
+                    self.cx.open_copies.insert(id.0 as usize, Rc::new(record));
+                }
+                self.cx.budget -= cost;
+                self.cx.copies_of.insert(origin, made + 1);
+                self.cx.origin.insert(id.0 as usize, origin);
+                // Simplified now, so that a call of it made before the
+                // drain reaches it sees its simplified body: a copy of it
+                // for a closure passed on then reads the closure's own
+                // applies, not the shape's ([`only_applied`]).
+                // Not too deeply, though: each level is a body being
+                // simplified on the stack.
+                if self.cx.nested < EARLY_DEPTH {
+                    let busy = self.cx.busy;
+                    self.cx.nested += 1;
+                    self.cx.global(id.0 as usize);
+                    self.cx.nested -= 1;
+                    self.cx.busy = busy;
+                    self.cx.early.insert(id.0 as usize);
+                    // A copy that builds more closures or applies more
+                    // functions than the original did, with what it was
+                    // given, is left unused: where a function put in it
+                    // is captured by a lambda that then isn't applied
+                    // where it's made, say, the lambda becomes a closure
+                    // holding values the original used once, so they're
+                    // shared and copied when updated (2021 day 15's
+                    // search ran for minutes).
+                    // Copies for known functions and dictionaries alone
+                    // (`map scramble xs`) are made as they always were.
+                    if !plain
+                        && let GlobalKind::Function { body, .. } =
+                            &self.cx.globals[id.0 as usize].kind
+                        && !cost_of(&body.expr).within(limit)
+                    {
+                        self.cx.worse.insert(id.0 as usize);
+                        return None;
+                    }
+                }
                 id
             }
         };
-        let rest = args
+        let mut rest: Vec<Expr> = args
             .iter()
             .enumerate()
-            .filter(|(k, _)| !known.iter().any(|(j, _)| j == k))
+            .filter(|(k, _)| !known.iter().any(|(j, _, _)| j == k))
             .map(|(_, a)| a.clone())
             .collect();
+        rest.extend(known.into_iter().flat_map(|(_, _, holes)| holes));
         Some(Expr::Call(id, rest))
+    }
+
+    /// Adds to `cost` what the functions in `shape` cost when applied: its
+    /// lambdas' bodies.
+    fn shape_cost(&self, shape: &Expr, cost: &mut Cost) {
+        if let Expr::Closure(l, _) = shape {
+            cost.add(cost_of(&self.cx.lambdas[l.0 as usize].body.expr));
+        }
+        for x in children(shape) {
+            self.shape_cost(x, cost);
+        }
+    }
+
+    /// A call of copy `g` that takes open values ([`Cx::open_copies`]),
+    /// some of which are constants here, as where a function calling it is
+    /// inlined with constant arguments: the original's call rebuilt with
+    /// them, specialised again, so that the constants are put in the copy
+    /// as they would have been in the closure (and a function or
+    /// dictionary among them called directly).
+    fn respecialise(&mut self, g: GlobalId, args: &[Expr]) -> Option<Expr> {
+        let record = self.cx.open_copies.get(&(g.0 as usize))?.clone();
+        let kept = record.kept as usize;
+        if !args[kept..].iter().any(fixed_value) {
+            return None;
+        }
+        let mut kept_args = args[..kept].iter();
+        let mut open = &args[kept..];
+        let mut rebuilt = Vec::with_capacity(record.params as usize);
+        for p in 0..record.params as usize {
+            match record.known.iter().find(|(k, _)| *k == p) {
+                Some((_, shape)) => {
+                    let n = holes(shape);
+                    rebuilt.push(fill(shape, &open[..n]));
+                    open = &open[n..];
+                }
+                None => rebuilt.push(kept_args.next()?.clone()),
+            }
+        }
+        self.specialise(record.of, &rebuilt)
+    }
+
+    /// Lambda `l` as a global function taking its captures as more
+    /// parameters, after its own, so that a closure of it applied where
+    /// it's made is a call, with no closure built: in a copy for a
+    /// capturing closure ([`Simp::specialise`]) that is every apply of
+    /// the closure. Named after the global being simplified; `None`
+    /// outside one, or for a handler's dispatch.
+    fn lifted(&mut self, l: LambdaId) -> Option<GlobalId> {
+        if let Some(id) = self.cx.lifted.get(&l.0) {
+            return Some(*id);
+        }
+        let owner = self.global?;
+        let lambda = &self.cx.lambdas[l.0 as usize];
+        if lambda.dispatch || lambda.params + lambda.captures == 0 {
+            return None;
+        }
+        let (params, captures) = (lambda.params, lambda.captures);
+        let substitute: Vec<Expr> = (0..captures).map(|c| Expr::Local(params + c)).collect();
+        let mut next = params + captures;
+        let expr = Renamer::new(&mut next, Some(&substitute)).expr(&lambda.body.expr);
+        let id = GlobalId(u32::try_from(self.cx.globals.len()).expect("fits"));
+        let owner = &self.cx.globals[owner];
+        self.cx.globals.push(Global {
+            name: format!("{}.λ{}", owner.name, l.0).into(),
+            def: owner.def,
+            kind: GlobalKind::Function {
+                params: params + captures,
+                body: Body { frame: next, expr },
+            },
+            reuse: crate::ir::Reuse::None,
+        });
+        self.cx.inline.push(None);
+        self.cx.context.push(None);
+        self.cx.consts.push(None);
+        self.cx.natives.push(None);
+        self.cx.params.push(params + captures);
+        self.cx.lifted.insert(l.0, id);
+        Some(id)
     }
 
     /// `body` (of a function or lambda) with its parameters bound to `args`
@@ -1860,6 +2235,24 @@ impl Simp<'_> {
                 self.fuel -= 1;
                 let body = self.cx.lambdas[l.0 as usize].body.expr.clone();
                 self.instantiate(&body, args, Some(l), &caps)
+            }
+            // Too big to inline: a call of the lambda as a function, which
+            // enters the one frame the apply would, without the closure.
+            Expr::Closure(l, caps)
+                if self.cx.lambdas[l.0 as usize].params as usize <= args.len() =>
+            {
+                let n = self.cx.lambdas[l.0 as usize].params as usize;
+                let Some(id) = self.lifted(l) else {
+                    return Expr::Apply(Box::new(Expr::Closure(l, caps)), args);
+                };
+                let rest = args.split_off(n);
+                args.extend(caps);
+                let call = self.call(id, args);
+                if rest.is_empty() {
+                    call
+                } else {
+                    self.apply(call, rest)
+                }
             }
             Expr::Local(s) => match self.env.get(&s) {
                 Some(Known::Fun(f)) => {
@@ -1950,10 +2343,11 @@ impl Simp<'_> {
 }
 
 /// `e` with each call of `g` that passes its own parameters `positions` on
-/// unchanged made a call of `copy` without them.
-fn redirect(e: &Expr, g: GlobalId, positions: &[usize], copy: GlobalId) -> Expr {
-    let all =
-        |a: &[Expr]| -> Vec<Expr> { a.iter().map(|x| redirect(x, g, positions, copy)).collect() };
+/// unchanged made a call of `copy` without them, and with `extra` after
+/// the rest.
+fn redirect(e: &Expr, g: GlobalId, positions: &[usize], copy: GlobalId, extra: &[Expr]) -> Expr {
+    let go = |x: &Expr| redirect(x, g, positions, copy, extra);
+    let all = |a: &[Expr]| -> Vec<Expr> { a.iter().map(go).collect() };
     match e {
         Expr::Call(h, a)
             if *h == g
@@ -1965,7 +2359,8 @@ fn redirect(e: &Expr, g: GlobalId, positions: &[usize], copy: GlobalId) -> Expr 
                 .iter()
                 .enumerate()
                 .filter(|(k, _)| !positions.contains(k))
-                .map(|(_, x)| redirect(x, g, positions, copy))
+                .map(|(_, x)| go(x))
+                .chain(extra.iter().cloned())
                 .collect();
             Expr::Call(copy, rest)
         }
@@ -1981,35 +2376,208 @@ fn redirect(e: &Expr, g: GlobalId, positions: &[usize], copy: GlobalId) -> Expr 
         Expr::PartialApp(h, a) => Expr::PartialApp(*h, all(a)),
         Expr::Closure(l, a) => Expr::Closure(*l, all(a)),
         Expr::Ctor(t, c, a) => Expr::Ctor(*t, *c, all(a)),
-        Expr::Apply(f, a) => Expr::Apply(Box::new(redirect(f, g, positions, copy)), all(a)),
-        Expr::Let(s, v, b) => Expr::Let(
-            *s,
-            Box::new(redirect(v, g, positions, copy)),
-            Box::new(redirect(b, g, positions, copy)),
-        ),
+        Expr::Apply(f, a) => Expr::Apply(Box::new(go(f)), all(a)),
+        Expr::Let(s, v, b) => Expr::Let(*s, Box::new(go(v)), Box::new(go(b))),
         Expr::Match(x, k, arms) => Expr::Match(
-            Box::new(redirect(x, g, positions, copy)),
+            Box::new(go(x)),
             *k,
             arms.iter()
                 .map(|arm| Arm {
                     ctor: arm.ctor,
                     fields: arm.fields.clone(),
-                    body: redirect(&arm.body, g, positions, copy),
+                    body: go(&arm.body),
                 })
                 .collect(),
         ),
         Expr::NumSwitch(x, arms, d) => Expr::NumSwitch(
-            Box::new(redirect(x, g, positions, copy)),
-            arms.iter()
-                .map(|(n, b)| (n.clone(), redirect(b, g, positions, copy)))
-                .collect(),
-            Box::new(redirect(d, g, positions, copy)),
+            Box::new(go(x)),
+            arms.iter().map(|(n, b)| (n.clone(), go(b))).collect(),
+            Box::new(go(d)),
         ),
-        Expr::If(c, t, f) => Expr::If(
-            Box::new(redirect(c, g, positions, copy)),
-            Box::new(redirect(t, g, positions, copy)),
-            Box::new(redirect(f, g, positions, copy)),
+        Expr::If(c, t, f) => Expr::If(Box::new(go(c)), Box::new(go(t)), Box::new(go(f))),
+    }
+}
+
+/// `x` as part of a shape ([`Simp::shape`]): itself if it's a constant,
+/// else a value left open, `Local(i)` for `holes[i]`. A variable already
+/// open is the same one.
+fn open(x: &Expr, holes: &mut Vec<Expr>) -> Expr {
+    if fixed_value(x) {
+        return x.clone();
+    }
+    let same = |h: &Expr| match (h, x) {
+        (Expr::Local(a), Expr::Local(b)) | (Expr::Captured(a), Expr::Captured(b)) => a == b,
+        _ => false,
+    };
+    let i = holes.iter().position(same).unwrap_or_else(|| {
+        holes.push(x.clone());
+        holes.len() - 1
+    });
+    Expr::Local(u32::try_from(i).expect("fits"))
+}
+
+/// A constant a shape keeps in place of leaving it open: one that's no
+/// work to make where it's used. A text or a character list is built
+/// wherever it's written, so put in a loop it would be built once per
+/// round: 2024 day 9's parser, given a message for its errors, made
+/// 10% more instructions so.
+fn fixed_value(x: &Expr) -> bool {
+    constant(x) && !matches!(x, Expr::Lit(Lit::Text(_) | Lit::Chars(_)))
+}
+
+/// `shape` ([`Simp::shape`]) with its open values, `Local(i)`, read from
+/// slot `base + i`.
+fn open_at(shape: &Expr, base: Slot) -> Expr {
+    match shape {
+        Expr::Local(i) => Expr::Local(base + i),
+        Expr::Closure(l, a) => Expr::Closure(*l, a.iter().map(|x| open_at(x, base)).collect()),
+        Expr::PartialApp(h, a) => {
+            Expr::PartialApp(*h, a.iter().map(|x| open_at(x, base)).collect())
+        }
+        Expr::Ctor(t, c, a) => Expr::Ctor(*t, *c, a.iter().map(|x| open_at(x, base)).collect()),
+        _ => shape.clone(),
+    }
+}
+
+/// Whether `e`, under its `let`s, is a closure or partial application of
+/// trivial values.
+fn makes_function(e: &Expr) -> bool {
+    match e {
+        Expr::Let(_, _, b) => makes_function(b),
+        Expr::Closure(_, a) | Expr::PartialApp(_, a) => a.iter().all(trivial),
+        _ => false,
+    }
+}
+
+/// How many values `shape` ([`Simp::shape`]) leaves open.
+fn holes(shape: &Expr) -> usize {
+    match shape {
+        Expr::Local(i) => *i as usize + 1,
+        _ => children(shape).map(holes).max().unwrap_or(0),
+    }
+}
+
+/// `shape` with its open values, `Local(i)`, made `values[i]`.
+fn fill(shape: &Expr, values: &[Expr]) -> Expr {
+    match shape {
+        Expr::Local(i) => values[*i as usize].clone(),
+        Expr::Closure(l, a) => Expr::Closure(*l, a.iter().map(|x| fill(x, values)).collect()),
+        Expr::PartialApp(h, a) => Expr::PartialApp(*h, a.iter().map(|x| fill(x, values)).collect()),
+        Expr::Ctor(t, c, a) => Expr::Ctor(*t, *c, a.iter().map(|x| fill(x, values)).collect()),
+        _ => shape.clone(),
+    }
+}
+
+/// Whether every call of `g` in `e` passes its own parameter `k` on
+/// unchanged, as argument `k`.
+fn fixed(e: &Expr, g: GlobalId, k: usize) -> bool {
+    match e {
+        Expr::Call(h, a) if *h == g && !matches!(a[k], Expr::Local(s) if s as usize == k) => false,
+        _ => children(e).all(|x| fixed(x, g, k)),
+    }
+}
+
+/// Whether `e` (the body of `g`) reads parameter `p` only to apply it to
+/// at least `arity` arguments, to take it apart (if `record`), to pass it
+/// on to `g` as argument `k`, or to pass it to another function, by
+/// itself or captured by a closure, which a copy for it can be made of in
+/// turn. Then a copy with a shape put in
+/// for `p` builds no closure of the shape's that `g` didn't (except where
+/// that other function isn't copied).
+fn only_applied(e: &Expr, p: Slot, g: GlobalId, k: usize, arity: usize, record: bool) -> bool {
+    let is_p = |x: &Expr| matches!(x, Expr::Local(s) if *s == p);
+    let go = |x: &Expr| only_applied(x, p, g, k, arity, record);
+    match e {
+        Expr::Local(s) => *s != p,
+        Expr::Apply(f, a) if is_p(f) => a.len() >= arity && a.iter().all(go),
+        Expr::Match(x, _, arms) if is_p(x) => record && arms.iter().all(|a| go(&a.body)),
+        Expr::Call(h, a) => a.iter().enumerate().all(|(j, x)| match x {
+            _ if is_p(x) => *h != g || j == k,
+            // A closure passed to a call, which a copy for it is made of.
+            Expr::Closure(_, caps) => caps.iter().all(|c| is_p(c) || go(c)),
+            _ => go(x),
+        }),
+        _ => children(e).all(go),
+    }
+}
+
+/// How many closures and partial applications an expression builds, and
+/// how many applies of function values it makes, counted where they're
+/// written.
+#[derive(Clone, Copy, Default)]
+struct Cost {
+    builds: usize,
+    applies: usize,
+}
+
+impl Cost {
+    fn add(&mut self, other: Cost) {
+        self.builds += other.builds;
+        self.applies += other.applies;
+    }
+
+    fn within(self, limit: Cost) -> bool {
+        self.builds <= limit.builds && self.applies <= limit.applies
+    }
+}
+
+/// The [`Cost`] of `e`.
+fn cost_of(e: &Expr) -> Cost {
+    let mut cost = Cost::default();
+    let mut todo = vec![e];
+    while let Some(e) = todo.pop() {
+        match e {
+            Expr::Closure(..) | Expr::PartialApp(..) => cost.builds += 1,
+            Expr::Apply(..) => cost.applies += 1,
+            _ => {}
+        }
+        todo.extend(children(e));
+    }
+    cost
+}
+
+/// Whether `e` passes parameter `p` to a call, as an argument or captured
+/// by a closure that is one.
+fn passed_on(e: &Expr, p: Slot) -> bool {
+    let is_p = |x: &Expr| matches!(x, Expr::Local(s) if *s == p);
+    match e {
+        Expr::Call(_, a)
+            if a.iter().any(|x| {
+                is_p(x) || matches!(x, Expr::Closure(_, caps) if caps.iter().any(is_p))
+            }) =>
+        {
+            true
+        }
+        _ => children(e).any(|x| passed_on(x, p)),
+    }
+}
+
+/// The expressions directly inside `e`.
+fn children(e: &Expr) -> Box<dyn Iterator<Item = &Expr> + '_> {
+    match e {
+        Expr::Local(_)
+        | Expr::Captured(_)
+        | Expr::Global(_)
+        | Expr::Erased
+        | Expr::Lit(_)
+        | Expr::DoneK
+        | Expr::Unreachable => Box::new(std::iter::empty()),
+        Expr::Call(_, a)
+        | Expr::Prim(_, a)
+        | Expr::PartialApp(_, a)
+        | Expr::Closure(_, a)
+        | Expr::Ctor(_, _, a) => Box::new(a.iter()),
+        Expr::Apply(f, a) => Box::new(std::iter::once(&**f).chain(a.iter())),
+        Expr::Let(_, v, b) => Box::new([&**v, &**b].into_iter()),
+        Expr::Match(x, _, arms) => {
+            Box::new(std::iter::once(&**x).chain(arms.iter().map(|a| &a.body)))
+        }
+        Expr::NumSwitch(x, arms, d) => Box::new(
+            std::iter::once(&**x)
+                .chain(arms.iter().map(|(_, b)| b))
+                .chain(std::iter::once(&**d)),
         ),
+        Expr::If(c, t, f) => Box::new([&**c, &**t, &**f].into_iter()),
     }
 }
 
