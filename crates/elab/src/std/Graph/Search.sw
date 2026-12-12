@@ -341,102 +341,69 @@ theorem Graph.Costs.getSetKeeps ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (
 
 -- Numbered vertices
 
---| Numbers some vertices from `0` to `size - 1`, each with its own number, so
---| that a search can keep their costs in an array: `graph.distances (index
---| := grid.index) sources`. `decode` gives a vertex's number back as the
---| vertex. Vertices without a number are allowed; their costs are kept in a
---| map. The two proofs are erased at run time, so an index is its size and
---| two functions.
-type Graph.Index (v: Type) = {
-  size: Nat,
-  number: v → Option Nat,
-  decode: Nat → Option v,
-  --| Every number is below `size`.
-  below: ∀ (vertex: v) (i: Nat) => number vertex = Some i → i < size,
-  --| Decoding a vertex's number gives the vertex back.
-  roundTrip: ∀ (vertex: v) (i: Nat) => number vertex = Some i → decode i = Some vertex
-}
-
---| The index that numbers no vertex, and so has size 0: [`Graph.distances`]
---| without an index keeps its costs in maps.
-def Graph.Index.none: Graph.Index v := {
-  size = 0,
-  number = _ => None,
-  decode = _ => None,
-  below = vertex i numbered => (Option.noneNotSome i numbered).impossible,
-  roundTrip = vertex i numbered => (Option.noneNotSome i numbered).impossible
-}
-
---| Two vertices with the same number are the same vertex.
-theorem Graph.Index.sameNumber ∀ (index: Graph.Index v) [a b: v] [i: Nat]
-    (numberA: index.number a = Some i)
-    (numberB: index.number b = Some i):
-    a = b :=
-  Option.someInjective (Eq.trans (index.roundTrip a i numberA).flipped (index.roundTrip b i numberB))
-
---| Costs by vertex for [`Graph.indexCosts`]: a cell for each number below
---| the index's size, holding the cost of the vertex with that number if it
+--| Costs by vertex for [`Graph.numberedCosts`]: a cell for each number below
+--| the numbering's size, holding the cost of the vertex with that number if it
 --| has one, and a map for the vertices without a number. The proofs are
 --| erased at run time.
-type Graph.IndexTable (v: Type) (index: Graph.Index v) [auto ord: Ord v] = {
+type Numbering.Table (v: Type) (numbering: Numbering v) [auto ord: Ord v] = {
   cells: Array (Option Nat),
   rest: Map v Nat,
   --| There is a cell for every number.
-  sized: cells.size = index.size,
+  sized: cells.size = numbering.size,
   --| A cell with a cost belongs to the vertex its number decodes to.
   numbered: ∀ (i cost: Nat) (vertex: v) => cells.getOr i None = Some cost
-    → index.decode i = Some vertex
-    → index.number vertex = Some i,
+    → numbering.decode i = Some vertex
+    → numbering.number vertex = Some i,
   --| The map has only vertices without a number.
-  unnumbered: ∀ (vertex: v) => rest.contains vertex = True → index.number vertex = None
+  unnumbered: ∀ (vertex: v) => rest.contains vertex = True → numbering.number vertex = None
 }
 
 --| The table with no costs.
-def Graph.IndexTable.empty [auto ord: Ord v] (index: Graph.Index v): Graph.IndexTable v index := {
-  cells = Array.replicate index.size None,
+def Numbering.Table.empty [auto ord: Ord v] (numbering: Numbering v): Numbering.Table v numbering := {
+  cells = Array.replicate numbering.size None,
   rest = Map.empty,
-  sized = Array.sizeReplicate index.size None,
+  sized = Array.sizeReplicate numbering.size None,
   numbered = i cost vertex there decoded =>
-    Void.impossible (Option.noneNotSome cost (rewrite Array.getOrReplicate index.size None i at there then there)),
+    Void.impossible (Option.noneNotSome cost (rewrite Array.getOrReplicate numbering.size None i at there then there)),
   unnumbered = vertex there => cases
 }
 
 --| The cost the table has for `vertex`: its cell's, or the map's for a vertex
 --| without a number.
 @[noReceiver]
-def Graph.IndexTable.get [auto ord: Ord v] (index: Graph.Index v)
-    (table: Graph.IndexTable v index) (vertex: v):
+def Numbering.Table.get [auto ord: Ord v] (numbering: Numbering v)
+    (table: Numbering.Table v numbering) (vertex: v):
     Option Nat :=
-  match index.number vertex with
+  match numbering.number vertex with
     | Some i => table.cells.getOr i None
     | None => table.rest.get vertex
 
 --| Setting a numbered vertex's cell keeps every cell with a cost belonging
 --| to its vertex.
-theorem Graph.IndexTable.setNumbered ∀ (index: Graph.Index v) (cells: Array (Option Nat))
+theorem Numbering.Table.setNumbered ∀ (numbering: Numbering v) (cells: Array (Option Nat))
     (kept: ∀ (i cost: Nat) (vertex: v) => cells.getOr i None = Some cost
-      → index.decode i = Some vertex
-      → index.number vertex = Some i)
+      → numbering.decode i = Some vertex
+      → numbering.number vertex = Some i)
     (vertex: v) (cost i: Nat)
-    (numbered: index.number vertex = Some i)
+    (numbered: numbering.number vertex = Some i)
     (j found: Nat) (other: v)
     (there: (cells.set i (Some cost)).getOr j None = Some found)
-    (decoded: index.decode j = Some other):
-    index.number other = Some j :=
+    (decoded: numbering.decode j = Some other):
+    numbering.number other = Some j :=
   if same: j = i then
     let isVertex: other = vertex :=
-      Option.someInjective (Eq.trans decoded.flipped (rewrite same then index.roundTrip vertex i numbered))
+      Option.someInjective (Eq.trans decoded.flipped (rewrite same then numbering.roundTrip vertex i numbered))
     rewrite isVertex, same then numbered
   else kept j found other (rewrite Array.getOrSetOther cells i (Some cost) j None same at there then there) decoded
 
 --| Putting a vertex without a number in the map keeps the map to such
 --| vertices.
-theorem Graph.IndexTable.insertUnnumbered ∀ [auto ord: Ord v] (index: Graph.Index v) (rest: Map v Nat)
-    (kept: ∀ (vertex ∈ rest) => index.number vertex = None)
+theorem Numbering.Table.insertUnnumbered ∀ [auto ord: Ord v] (numbering: Numbering v) (rest: Map v Nat)
+    (kept: ∀ (vertex ∈ rest) => numbering.number vertex = None)
     (vertex: v) (cost: Nat)
-    (unnumbered: index.number vertex = None) (other: v)
+    (unnumbered: numbering.number vertex = None) (other: v)
     (there: other ∈ rest.insert vertex cost):
-    index.number other = None :=
+    numbering.number other = None :=
   match same: other == vertex with
     | True => rewrite same.read then unnumbered
     | False => kept other (rewrite Map.getInsertOther vertex cost other same.read rest at there then there)
@@ -444,18 +411,18 @@ theorem Graph.IndexTable.insertUnnumbered ∀ [auto ord: Ord v] (index: Graph.In
 --| The table with `vertex` given `cost`. The array is changed in place when
 --| nothing else holds the table.
 @[noReceiver]
-def Graph.IndexTable.set [auto ord: Ord v] (index: Graph.Index v)
-    (table: Graph.IndexTable v index)
+def Numbering.Table.set [auto ord: Ord v] (numbering: Numbering v)
+    (table: Numbering.Table v numbering)
     (vertex: v) (cost: Nat):
-    Graph.IndexTable v index :=
-  Graph.IndexTable.setAt index table vertex cost (index.number vertex) byComputing
+    Numbering.Table v numbering :=
+  Numbering.Table.setAt numbering table vertex cost (numbering.number vertex) byComputing
 
 --| `set`, given the vertex's number.
 @[noReceiver]
-def Graph.IndexTable.setAt [auto ord: Ord v] (index: Graph.Index v)
-    (table: Graph.IndexTable v index)
+def Numbering.Table.setAt [auto ord: Ord v] (numbering: Numbering v)
+    (table: Numbering.Table v numbering)
     (vertex: v) (cost: Nat):
-    (number: Option Nat) → index.number vertex = number → Graph.IndexTable v index
+    (number: Option Nat) → numbering.number vertex = number → Numbering.Table v numbering
   | Some i, numbered =>
     -- Taken apart rather than projected, so that the array is moved out of
     -- the table and changed in place: projecting `cells` and then `rest`
@@ -465,7 +432,7 @@ def Graph.IndexTable.setAt [auto ord: Ord v] (index: Graph.Index v)
         cells = cells.set i (Some cost),
         rest,
         sized = rewrite Array.sizeSet cells i (Some cost) then sized,
-        numbered = Graph.IndexTable.setNumbered index cells kept vertex cost i numbered,
+        numbered = Numbering.Table.setNumbered numbering cells kept vertex cost i numbered,
         unnumbered
       }
   | None, numbered =>
@@ -475,101 +442,103 @@ def Graph.IndexTable.setAt [auto ord: Ord v] (index: Graph.Index v)
         rest = rest.insert vertex cost,
         sized,
         numbered = kept,
-        unnumbered = Graph.IndexTable.insertUnnumbered index rest restKept vertex cost numbered
+        unnumbered = Numbering.Table.insertUnnumbered numbering rest restKept vertex cost numbered
       }
 
 --| A vertex has the cost it was last set to.
-theorem Graph.IndexTable.getSetAt ∀ [auto ord: Ord v] (index: Graph.Index v)
-    (table: Graph.IndexTable v index)
+theorem Numbering.Table.getSetAt ∀ [auto ord: Ord v] (numbering: Numbering v)
+    (table: Numbering.Table v numbering)
     (vertex: v) (cost: Nat) (number: Option Nat)
-    (numbered: index.number vertex = number):
-    Graph.IndexTable.get index (Graph.IndexTable.setAt index table vertex cost number numbered) vertex = Some cost :=
+    (numbered: numbering.number vertex = number):
+    Numbering.Table.get numbering (Numbering.Table.setAt numbering table vertex cost number numbered) vertex
+      = Some cost :=
   match number with
     | Some i =>
       rewrite numbered then
-        Array.getOrSet table.cells i (Some cost) None (rewrite table.sized then index.below vertex i numbered)
+        Array.getOrSet table.cells i (Some cost) None (rewrite table.sized then numbering.below vertex i numbered)
     | None => rewrite numbered then Map.getInsert vertex cost table.rest
 
 --| Setting one vertex's cost leaves every other vertex's as it was.
-theorem Graph.IndexTable.getSetAtOther ∀ [auto ord: Ord v] (index: Graph.Index v)
-    (table: Graph.IndexTable v index)
+theorem Numbering.Table.getSetAtOther ∀ [auto ord: Ord v] (numbering: Numbering v)
+    (table: Numbering.Table v numbering)
     (vertex: v) (cost: Nat) (other: v)
     (apart: other ≠ vertex) (number: Option Nat)
-    (numbered: index.number vertex = number):
-    Graph.IndexTable.get index (Graph.IndexTable.setAt index table vertex cost number numbered) other
-      = Graph.IndexTable.get index table other :=
+    (numbered: numbering.number vertex = number):
+    Numbering.Table.get numbering (Numbering.Table.setAt numbering table vertex cost number numbered) other
+      = Numbering.Table.get numbering table other :=
   match number with
     | Some i =>
-      match otherNumbered: index.number other with
+      match otherNumbered: numbering.number other with
         | Some j => Array.getOrSetOther table.cells i (Some cost) j None (same =>
-          apart (Graph.Index.sameNumber index otherNumbered (rewrite <- same at numbered then numbered)))
+          apart (Numbering.distinct numbering otherNumbered (rewrite <- same at numbered then numbered)))
         | None => byComputing
     | None =>
-      match otherNumbered: index.number other with
+      match otherNumbered: numbering.number other with
         | Some j => byComputing
         | None => Map.getInsertOther vertex cost other apart table.rest
 
---| Costs kept by number in an array, for the vertices `index` numbers, and in
---| a `Map` for the rest: what [`Graph.distances`] uses when given an index.
-def Graph.indexCosts [auto ord: Ord v] (index: Graph.Index v): Graph.Costs v (Graph.IndexTable v index) := {
-  empty = Graph.IndexTable.empty index,
-  get = table vertex => Graph.IndexTable.get index table vertex,
-  set = table vertex cost => Graph.IndexTable.set index table vertex cost,
+--| Costs kept by number in an array, for the vertices `numbering` numbers, and in
+--| a `Map` for the rest: what [`Graph.distances`] uses when given a numbering.
+def Graph.numberedCosts [auto ord: Ord v] (numbering: Numbering v): Graph.Costs v (Numbering.Table v numbering) := {
+  empty = Numbering.Table.empty numbering,
+  get = table vertex => Numbering.Table.get numbering table vertex,
+  set = table vertex cost => Numbering.Table.set numbering table vertex cost,
   getEmpty = vertex =>
-    match numbered: index.number vertex with
-      | Some i => Array.getOrReplicate index.size None i
+    match numbered: numbering.number vertex with
+      | Some i => Array.getOrReplicate numbering.size None i
       | None => Map.getEmpty vertex,
-  getSet = table vertex cost => Graph.IndexTable.getSetAt index table vertex cost (index.number vertex) byComputing,
+  getSet = table vertex cost =>
+    Numbering.Table.getSetAt numbering table vertex cost (numbering.number vertex) byComputing,
   getSetOther = table vertex cost other apart =>
-    Graph.IndexTable.getSetAtOther index table vertex cost other apart (index.number vertex) byComputing
+    Numbering.Table.getSetAtOther numbering table vertex cost other apart (numbering.number vertex) byComputing
 }
 
 --| Cell `j` of the cells after the one numbered `start` is numbered
 --| `start + Succ j`.
-theorem Graph.Index.shift ∀ (start j: Nat): start + 1 + j = start + Succ j := arithmetic
+theorem Numbering.shift ∀ (start j: Nat): start + 1 + j = start + Succ j := arithmetic
 
 --| The vertex and cost of each cell with a cost, numbering the cells from
 --| `start`, in order.
-def Graph.Index.entries (index: Graph.Index v): (start: Nat) → (cells: List (Option Nat)) → List (v, Nat)
+def Numbering.entries (numbering: Numbering v): (start: Nat) → (cells: List (Option Nat)) → List (v, Nat)
   | _, [] => []
-  | start, [None, ..rest] => index.entries (start + 1) rest
+  | start, [None, ..rest] => numbering.entries (start + 1) rest
   | start, [Some cost, ..rest] =>
-    match index.decode start with
-      | Some vertex => [(vertex, cost), ..index.entries (start + 1) rest]
-      | None => index.entries (start + 1) rest
+    match numbering.decode start with
+      | Some vertex => [(vertex, cost), ..numbering.entries (start + 1) rest]
+      | None => numbering.entries (start + 1) rest
 
 --| The entries have no pair for a vertex whose number isn't a cell's, when
 --| each cell with a cost belongs to the vertex its number decodes to.
-theorem Graph.Index.lookupEntriesOff ∀ [auto ord: Ord v] (index: Graph.Index v) (vertex: v)
+theorem Numbering.lookupEntriesOff ∀ [auto ord: Ord v] (numbering: Numbering v) (vertex: v)
     (start: Nat) (cells: List (Option Nat))
     (numbered: ∀ (j cost: Nat) (other: v) => cells.getOr j None = Some cost
-      → index.decode (start + j) = Some other
-      → index.number other = Some (start + j))
-    (off: ∀ (j: Nat) => index.number vertex ≠ Some (start + j)):
-    Map.lookupLast vertex (index.entries start cells) = None :=
+      → numbering.decode (start + j) = Some other
+      → numbering.number other = Some (start + j))
+    (off: ∀ (j: Nat) => numbering.number vertex ≠ Some (start + j)):
+    Map.lookupLast vertex (numbering.entries start cells) = None :=
   match cells with
     | [] => byComputing
     | [None, ..rest] =>
-      index.lookupEntriesOff vertex
+      numbering.lookupEntriesOff vertex
         (start + 1)
         rest
         (j cost other there decoded =>
-          rewrite <- Graph.Index.shift start j then
-            numbered (Succ j) cost other there (rewrite Graph.Index.shift start j at decoded then decoded))
-        (j same => off (Succ j) (rewrite Graph.Index.shift start j at same then same))
+          rewrite <- Numbering.shift start j then
+            numbered (Succ j) cost other there (rewrite Numbering.shift start j at decoded then decoded))
+        (j same => off (Succ j) (rewrite Numbering.shift start j at same then same))
     | [Some cost, ..rest] =>
       let tail :=
-        index.lookupEntriesOff vertex
+        numbering.lookupEntriesOff vertex
           (start + 1)
           rest
           (j found other there decoded =>
-            rewrite <- Graph.Index.shift start j then
-              numbered (Succ j) found other there (rewrite Graph.Index.shift start j at decoded then decoded))
-          (j same => off (Succ j) (rewrite Graph.Index.shift start j at same then same))
-      match decoded: index.decode start with
+            rewrite <- Numbering.shift start j then
+              numbered (Succ j) found other there (rewrite Numbering.shift start j at decoded then decoded))
+          (j same => off (Succ j) (rewrite Numbering.shift start j at same then same))
+      match decoded: numbering.decode start with
         | None => tail
         | Some other =>
-          rewrite Map.lookupLastConsOther vertex other cost (index.entries (start + 1) rest) (same =>
+          rewrite Map.lookupLastConsOther vertex other cost (numbering.entries (start + 1) rest) (same =>
                 off 0
                   (rewrite same then numbered 0 cost other byComputing (rewrite Nat.addZero start then decoded))) then
             tail
@@ -577,58 +546,58 @@ theorem Graph.Index.lookupEntriesOff ∀ [auto ord: Ord v] (index: Graph.Index v
 --| The entries' pair for a vertex numbered `start + j` has the cost in cell
 --| `j`, when each cell with a cost belongs to the vertex its number decodes
 --| to.
-theorem Graph.Index.lookupEntriesAt ∀ [auto ord: Ord v] (index: Graph.Index v) (vertex: v) (start: Nat)
+theorem Numbering.lookupEntriesAt ∀ [auto ord: Ord v] (numbering: Numbering v) (vertex: v) (start: Nat)
     (cells: List (Option Nat)) (j: Nat)
     (numbered: ∀ (j cost: Nat) (other: v) => cells.getOr j None = Some cost
-      → index.decode (start + j) = Some other
-      → index.number other = Some (start + j))
-    (at: index.number vertex = Some (start + j)):
-    Map.lookupLast vertex (index.entries start cells) = cells.getOr j None :=
+      → numbering.decode (start + j) = Some other
+      → numbering.number other = Some (start + j))
+    (at: numbering.number vertex = Some (start + j)):
+    Map.lookupLast vertex (numbering.entries start cells) = cells.getOr j None :=
   match cells, j with
     | [], j => byComputing
     | [None, ..rest], Zero =>
-      index.lookupEntriesOff vertex
+      numbering.lookupEntriesOff vertex
         (start + 1)
         rest
         (j cost other there decoded =>
-          rewrite <- Graph.Index.shift start j then
-            numbered (Succ j) cost other there (rewrite Graph.Index.shift start j at decoded then decoded))
+          rewrite <- Numbering.shift start j then
+            numbered (Succ j) cost other there (rewrite Numbering.shift start j at decoded then decoded))
         (k same => arithmetic [Option.someInjective (Eq.trans at.flipped same)])
     | [Some cost, ..rest], Zero =>
-      let atStart: index.number vertex = Some start := rewrite Nat.addZero start at at then at
+      let atStart: numbering.number vertex = Some start := rewrite Nat.addZero start at at then at
       let tail :=
-        index.lookupEntriesOff vertex
+        numbering.lookupEntriesOff vertex
           (start + 1)
           rest
           (j found other there decoded =>
-            rewrite <- Graph.Index.shift start j then
-              numbered (Succ j) found other there (rewrite Graph.Index.shift start j at decoded then decoded))
+            rewrite <- Numbering.shift start j then
+              numbered (Succ j) found other there (rewrite Numbering.shift start j at decoded then decoded))
           (k same => arithmetic [Option.someInjective (Eq.trans atStart.flipped same)])
-      rewrite index.roundTrip vertex start atStart then
-        Map.lookupLastConsSame vertex cost (index.entries (start + 1) rest) tail
+      rewrite numbering.roundTrip vertex start atStart then
+        Map.lookupLastConsSame vertex cost (numbering.entries (start + 1) rest) tail
     | [None, ..rest], Succ k =>
-      index.lookupEntriesAt vertex
+      numbering.lookupEntriesAt vertex
         (start + 1)
         rest
         k
         (j cost other there decoded =>
-          rewrite <- Graph.Index.shift start j then
-            numbered (Succ j) cost other there (rewrite Graph.Index.shift start j at decoded then decoded))
-        (rewrite Graph.Index.shift start k then at)
+          rewrite <- Numbering.shift start j then
+            numbered (Succ j) cost other there (rewrite Numbering.shift start j at decoded then decoded))
+        (rewrite Numbering.shift start k then at)
     | [Some cost, ..rest], Succ k =>
       let tail :=
-        index.lookupEntriesAt vertex
+        numbering.lookupEntriesAt vertex
           (start + 1)
           rest
           k
           (j found other there decoded =>
-            rewrite <- Graph.Index.shift start j then
-              numbered (Succ j) found other there (rewrite Graph.Index.shift start j at decoded then decoded))
-          (rewrite Graph.Index.shift start k then at)
-      match decoded: index.decode start with
+            rewrite <- Numbering.shift start j then
+              numbered (Succ j) found other there (rewrite Numbering.shift start j at decoded then decoded))
+          (rewrite Numbering.shift start k then at)
+      match decoded: numbering.decode start with
         | None => tail
         | Some other =>
-          rewrite Map.lookupLastConsOther vertex other cost (index.entries (start + 1) rest) (same =>
+          rewrite Map.lookupLastConsOther vertex other cost (numbering.entries (start + 1) rest) (same =>
                 let otherAt := numbered 0 cost other byComputing (rewrite Nat.addZero start then decoded)
                 arithmetic [Option.someInjective (Eq.trans at.flipped (rewrite <- same at otherAt then otherAt))]) then
             tail
@@ -638,28 +607,28 @@ theorem Graph.Index.lookupEntriesAt ∀ [auto ord: Ord v] (index: Graph.Index v)
 --| number. When the numbers follow the vertices' order, as a grid's do row by
 --| row, the map is built in O(n).
 @[noReceiver]
-def Graph.IndexTable.toMap [auto ord: Ord v] (index: Graph.Index v) (table: Graph.IndexTable v index): Map v Nat :=
-  (index.entries 0 table.cells.toList ++ table.rest.toList).toMap
+def Numbering.Table.toMap [auto ord: Ord v] (numbering: Numbering v) (table: Numbering.Table v numbering): Map v Nat :=
+  (numbering.entries 0 table.cells.toList ++ table.rest.toList).toMap
 
 --| The map has what the table has.
-theorem Graph.IndexTable.getToMap ∀ [auto ord: Ord v] (index: Graph.Index v)
-    (table: Graph.IndexTable v index) (vertex: v):
-    (Graph.IndexTable.toMap index table).get vertex = Graph.IndexTable.get index table vertex :=
-  let entries := index.entries 0 table.cells.toList
+theorem Numbering.Table.getToMap ∀ [auto ord: Ord v] (numbering: Numbering v)
+    (table: Numbering.Table v numbering) (vertex: v):
+    (Numbering.Table.toMap numbering table).get vertex = Numbering.Table.get numbering table vertex :=
+  let entries := numbering.entries 0 table.cells.toList
   let restGot := Map.lookupLastToList table.rest vertex
   let cellsNumbered: ∀ (j cost: Nat) (other: v) => table.cells.toList.getOr j None = Some cost
-    → index.decode (0 + j) = Some other
-    → index.number other = Some (0 + j) :=
+    → numbering.decode (0 + j) = Some other
+    → numbering.number other = Some (0 + j) :=
     j cost other there decoded => table.numbered j cost other there decoded
   rewrite Map.getFromList vertex (entries ++ table.rest.toList) then
-    match numberedAs: index.number vertex with
+    match numberedAs: numbering.number vertex with
       | None =>
         match got: table.rest.get vertex with
           | Some cost => Map.lookupLastAppendRight vertex table.rest.toList (Eq.trans restGot got) entries
           | None =>
             Eq.trans
               (Map.lookupLastAppendLeft vertex table.rest.toList (Eq.trans restGot got) entries)
-              (index.lookupEntriesOff vertex 0 table.cells.toList cellsNumbered (j same =>
+              (numbering.lookupEntriesOff vertex 0 table.cells.toList cellsNumbered (j same =>
                 Option.noneNotSome (0 + j) (Eq.trans numberedAs.flipped same)))
       | Some i =>
         let restMissing: table.rest.get vertex = None := match got: table.rest.get vertex with
@@ -672,7 +641,7 @@ theorem Graph.IndexTable.getToMap ∀ [auto ord: Ord v] (index: Graph.Index v)
                   numberedAs))
         Eq.trans
           (Map.lookupLastAppendLeft vertex table.rest.toList (Eq.trans restGot restMissing) entries)
-          (index.lookupEntriesAt vertex 0 table.cells.toList i cellsNumbered numberedAs)
+          (numbering.lookupEntriesAt vertex 0 table.cells.toList i cellsNumbered numberedAs)
 
 -- Dijkstra's algorithm
 
@@ -1070,30 +1039,30 @@ def Graph.distancesWith [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v
     (Graph.queuedPop graph sources start.fst (Graph.startQueued graph costs sources))
 
 --| The least cost to each vertex reachable from one of the sources, each
---| given with the cost of starting there. With an `index` that numbers the
+--| given with the cost of starting there. With a `numbering` that numbers the
 --| vertices densely, such as a grid's positions row by row, the search keeps
 --| the numbered vertices' costs in arrays rather than maps, which is faster;
 --| [`Graph.distancesCorrect`] and [`Graph.distancesShortest`] hold for any
---| index, so the costs are the same. Without one (an index of size 0) every
+--| numbering, so the costs are the same. Without one (a numbering of size 0) every
 --| cost is kept in a map.
 def Graph.distances [auto ord: Ord v] (graph: Graph v)
-    (index: Graph.Index v := Graph.Index.none) (sources: List (v, Nat)):
+    (numbering: Numbering v := Numbering.none) (sources: List (v, Nat)):
     Map v Nat :=
   -- Kept small enough for the optimiser to inline at each call, so that
   -- the map branch's `Ord` is the caller's own instance and the tree's
-  -- lookups are specialised to it, as they were before there was an index
+  -- lookups are specialised to it, as they were before there was an numbering
   -- (6% of day 15's instructions otherwise). So the indexed branch is a
   -- call, of a definition too large to inline.
-  match index.size with
+  match numbering.size with
     | Zero => graph.distancesWith Graph.mapCosts sources
-    | Succ _ => graph.distancesByIndex index sources
+    | Succ _ => graph.distancesByNumbering numbering sources
 
---| `Graph.distances` with the costs of the vertices `index` numbers in arrays:
---| the search's table, as [`Graph.IndexTable.toMap`] reads it.
-def Graph.distancesByIndex [auto ord: Ord v] (graph: Graph v) (index: Graph.Index v) (sources: List (v, Nat)):
+--| `Graph.distances` with the costs of the vertices `numbering` numbers in arrays:
+--| the search's table, as [`Numbering.Table.toMap`] reads it.
+def Graph.distancesByNumbering [auto ord: Ord v] (graph: Graph v) (numbering: Numbering v) (sources: List (v, Nat)):
     Map v Nat :=
-  let table := graph.distancesWith (Graph.indexCosts index) sources
-  (index.entries 0 table.cells.toList ++ table.rest.toList).toMap
+  let table := graph.distancesWith (Graph.numberedCosts numbering) sources
+  (numbering.entries 0 table.cells.toList ++ table.rest.toList).toMap
 
 --| A cost the search still has to account for: the vertex is queued for no
 --| more, or settled for no more.
@@ -1414,32 +1383,32 @@ theorem Graph.searchResultBySame ∀ (graph: Graph v) (sources: List (v, Nat))
 
 --| Dijkstra's search returns what `SearchResult` says, for any `reach` that
 --| holds at each source for its starting cost and along each edge, with
---| any `index`.
-theorem Graph.distancesCorrect ∀ [auto ord: Ord v] (graph: Graph v) (index: Graph.Index v := Graph.Index.none)
+--| any `numbering`.
+theorem Graph.distancesCorrect ∀ [auto ord: Ord v] (graph: Graph v) (numbering: Numbering v := Numbering.none)
     (sources: List (v, Nat)) (reach: v → Nat → Prop)
     (sourcesReach: ∀ (source: v) (start: Nat) => (source, start) ∈ sources → reach source start)
     (edgesReach: ∀ (vertex: v) (cost: Nat) => reach vertex cost
       → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next (cost + weight)):
-    Graph.SearchResult graph sources reach (graph.distances (index := index) sources) :=
-  match empty: index.size with
+    Graph.SearchResult graph sources reach (graph.distances (numbering := numbering) sources) :=
+  match empty: numbering.size with
     | Zero => Graph.distancesWithCorrect graph Graph.mapCosts sources reach sourcesReach edgesReach
     | Succ _ =>
-      let table := graph.distancesWith (Graph.indexCosts index) sources
+      let table := graph.distancesWith (Graph.numberedCosts numbering) sources
       Graph.searchResultBySame graph sources reach
-        ((Graph.indexCosts index).get table)
-        (vertex => (Graph.IndexTable.toMap index table).get vertex)
-        (vertex => Graph.IndexTable.getToMap index table vertex)
-        (Graph.distancesWithCorrect graph (Graph.indexCosts index) sources reach sourcesReach edgesReach)
+        ((Graph.numberedCosts numbering).get table)
+        (vertex => (Numbering.Table.toMap numbering table).get vertex)
+        (vertex => Numbering.Table.getToMap numbering table vertex)
+        (Graph.distancesWithCorrect graph (Graph.numberedCosts numbering) sources reach sourcesReach edgesReach)
 
 --| Each cost Dijkstra's search finds is a walk's from a source, and no walk
---| from a source costs less, with any `index`.
+--| from a source costs less, with any `numbering`.
 theorem Graph.distancesShortest ∀ [auto ord: Ord v] (graph: Graph v)
-    (index: Graph.Index v := Graph.Index.none) (sources: List (v, Nat)):
-    Graph.Shortest graph sources (graph.distances (index := index) sources) :=
+    (numbering: Numbering v := Numbering.none) (sources: List (v, Nat)):
+    Graph.Shortest graph sources (graph.distances (numbering := numbering) sources) :=
   Graph.shortestOfResult graph sources
-    (graph.distances (index := index) sources)
+    (graph.distances (numbering := numbering) sources)
     (Graph.distancesCorrect graph
-      (index := index)
+      (numbering := numbering)
       sources
       (graph.Reached sources)
       (Graph.reachedSources graph sources)

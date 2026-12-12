@@ -9,7 +9,7 @@
 //! constructor), or a variable the definition owns that nothing uses again
 //! afterwards, in strict evaluation order, and no lambda captures. Uses in
 //! erased positions (proofs, types, arguments for proof parameters) don't
-//! count, so `Graph.IndexTable.setAt`, which names the old array only in
+//! count, so `Numbering.Table.setAt`, which names the old array only in
 //! proof fields, passes. Each call gets a [`Verdict`] with its reason;
 //! `f.time` charges 1 for one in place and `size + 1`, a copy, for any
 //! other (`crate::time`), and the reference counter charges the same at

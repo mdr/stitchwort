@@ -7,7 +7,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Bool, DecEq, Eq, Graph, Iff, List, Map, Nat, Option, Result, Set, Void)
+import Std (Bool, DecEq, Eq, Iff, List, Map, Nat, Numbering, Option, Result, Set, Void)
 
 -- The network's entries
 
@@ -28,8 +28,8 @@ def ConstraintProblem.runOrder [auto ordV: Ord v] [auto ordD: Ord d] (problem: C
   problem.sortedEntries.map Pair.snd
 
 theorem ConstraintProblem.networkPropagators ∀ [auto ordV: Ord v] [auto ordD: Ord d]
-    (problem: ConstraintProblem v d) (index: Graph.Index v):
-    (problem.network index).propagators = problem.runOrder.toArray :=
+    (problem: ConstraintProblem v d) (numbering: Numbering v):
+    (problem.network numbering).propagators = problem.runOrder.toArray :=
   byComputing
 
 --| Sorting keeps each entry beside its place in `entries`.
@@ -45,10 +45,10 @@ theorem ConstraintProblem.sortedAt ∀ [auto ordV: Ord v] [auto ordD: Ord d]
 
 --| An entry in the network belongs to one of the problem's constraints, and has its scope.
 theorem ConstraintProblem.networkEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
-    (index: Graph.Index v) (key: Nat) (entry: Aoc.Common.Propagation.Entry v d)
-    (found: (problem.network index).propagators.get key = Some entry):
+    (numbering: Numbering v) (key: Nat) (entry: Aoc.Common.Propagation.Entry v d)
+    (found: (problem.network numbering).propagators.get key = Some entry):
     ∃ (c: Constraint v d) => c ∈ problem.constraints ∧ entry.propagator ∈ c.propagators ∧ entry.scope = c.scope :=
-  let got: problem.runOrder.get key = Some entry := rewrite problem.networkPropagators index at found then found
+  let got: problem.runOrder.get key = Some entry := rewrite problem.networkPropagators numbering at found then found
   let inRun: entry ∈ problem.sortedEntries.map Pair.snd := List.memOfGet problem.runOrder key entry got
   let (pair, inSorted, isEntry) := List.memMapElim Pair.snd entry problem.sortedEntries inRun
   let at: problem.entries.get pair.fst = Some entry := rewrite <- isEntry then problem.sortedAt pair inSorted
@@ -87,13 +87,14 @@ theorem Network.everythingQueues ∀ [auto ordV: Ord v] [auto ordD: Ord d] (netw
 --| has its place (sorting is a permutation, `List.anyPerm`), and that entry is it
 --| (`ConstraintProblem.sortedAt`); `everything` queues it (`Network.everythingQueues`).
 theorem ConstraintProblem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
-    (index: Graph.Index v) (c: Constraint v d)
+    (numbering: Numbering v) (c: Constraint v d)
     (inConstraints: c ∈ problem.constraints) (p: Propagator v d)
     (inPropagators: p ∈ c.propagators) (x: v)
     (inScope: x ∈ c.scope):
-    ∃ (key: Nat) (entry: Aoc.Common.Propagation.Entry v d) => (problem.network index).propagators.get key = Some entry
+    ∃ (key: Nat) (entry: Aoc.Common.Propagation.Entry v d) => (problem.network numbering).propagators.get key
+      = Some entry
       ∧ entry.propagator = p
-      ∧ key ∈ (problem.network index).everything.queue :=
+      ∧ key ∈ (problem.network numbering).everything.queue :=
   let (place, got) := List.getOfMem problem.constraints c inConstraints
   let made: Aoc.Common.Propagation.Entry v d := { constraint = place, scope = c.scope, propagator = p }
   let inEntries: made ∈ problem.entries :=
@@ -125,14 +126,14 @@ theorem ConstraintProblem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Or
   let inRun: made ∈ problem.runOrder :=
     rewrite <- sameEntry then List.memMap problem.sortedEntries pair inSorted Pair.snd
   let (key, gotKey) := List.getOfMem problem.runOrder made inRun
-  let found: (problem.network index).propagators.get key = Some made :=
-    rewrite problem.networkPropagators index then gotKey
+  let found: (problem.network numbering).propagators.get key = Some made :=
+    rewrite problem.networkPropagators numbering then gotKey
   (
     key,
     made,
     found,
     byComputing,
-    Network.everythingQueues (problem.network index) key made found (List.notEmptyOfMem c.scope x inScope)
+    Network.everythingQueues (problem.network numbering) key made found (List.notEmptyOfMem c.scope x inScope)
   )
 
 --| Every propagator the network runs keeps `a` within the store.
@@ -148,12 +149,12 @@ def Network.Keeps [auto ordV: Ord v] [auto ordD: Ord d]
       = Ok (next, narrowed)
       ∧ next.Admits a
 
---| Lawful propagators keep a solution, so the problem's network keeps it, whatever the index.
+--| Lawful propagators keep a solution, so the problem's network keeps it, whatever the numbering.
 theorem ConstraintProblem.networkKeeps ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
-    (index: Graph.Index v) (a: Assignment v d) (lawful: problem.Lawful) (solution: problem.Solution a):
-    Network.Keeps (problem.network index) a :=
+    (numbering: Numbering v) (a: Assignment v d) (lawful: problem.Lawful) (solution: problem.Solution a):
+    Network.Keeps (problem.network numbering) a :=
   key entry store changed found wf within =>
-    let (c, inConstraints, inPropagators, _) := problem.networkEntry index key entry found
+    let (c, inConstraints, inPropagators, _) := problem.networkEntry numbering key entry found
     let holds := ((problem.solutionStoreIff a).forward solution).right c inConstraints
     lawful c entry.propagator inConstraints inPropagators store changed a wf within holds
 
@@ -273,23 +274,23 @@ theorem Network.propagateFrom ∀ [auto ordV: Ord v] [auto ordD: Ord d]
 --| `ConstraintProblem.networkKeeps` says each step keeps it; `Network.propagateFrom` carries that
 --| along the run.
 theorem Propagation.Network.propagateKeeps ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
-    (index: Graph.Index v) (agenda: Aoc.Common.Propagation.Agenda v) (store: Store v d)
+    (numbering: Numbering v) (agenda: Aoc.Common.Propagation.Agenda v) (store: Store v d)
     (a: Assignment v d) (lawful: problem.Lawful)
     (wf: Store.WellFormed v d store)
     (solution: problem.Solution a) (within: store.Admits a):
-    ∃ (next: Store v d) => (problem.network index).propagate agenda store = Ok next
+    ∃ (next: Store v d) => (problem.network numbering).propagate agenda store = Ok next
       ∧ next.Admits a
       ∧ Store.WellFormed v d next :=
   let (next, ran, admits, wfNext, _) :=
     Network.propagateFrom
-      (problem.network index)
+      (problem.network numbering)
       a
-      (problem.networkKeeps index a lawful solution)
+      (problem.networkKeeps numbering a lawful solution)
       agenda
       store
       wf
       within
-  (next, Network.propagateOk (problem.network index) agenda store next next.mark ran, admits, wfNext)
+  (next, Network.propagateOk (problem.network numbering) agenda store next next.mark ran, admits, wfNext)
 
 --| A propagation that ends well keeps settled variables settled, the store well formed and its
 --| variables, and returns the final store's mark. By induction along `propagateKeeping`, as
@@ -418,7 +419,7 @@ theorem Network.wakeKeepsQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d] (netwo
     (store: Store v d) (key: Nat) (agenda: Aoc.Common.Propagation.Agenda v) (variable: v)
     (queued: key ∈ agenda.queue):
     key ∈ (network.wake store agenda variable).queue :=
-  match n: store.index.number variable with
+  match n: store.numbering.number variable with
     | None => queued
     | Some number =>
       List.foldLeftKeeps
@@ -588,10 +589,10 @@ theorem ConstraintProblem.deduceRuns ∀ [auto ordV: Ord v] [auto ordD: Ord d] (
       ∧ Store.WellFormed v d next
       ∧ ∀ (x: v) => next.Has x ↔ x ∈ problem.variables :=
   let store := problem.store
-  let network := problem.network store.index
+  let network := problem.network store.numbering
   let (next, ranKeeping, admits, wfNext, has) :=
     Network.propagateFrom network a
-      (problem.networkKeeps store.index a lawful solution)
+      (problem.networkKeeps store.numbering a lawful solution)
       network.everything
       store
       (ConstraintProblem.storeWellFormed problem)
@@ -653,9 +654,9 @@ theorem ConstraintProblem.deduceRan ∀ [auto ordV: Ord v] [auto ordD: Ord d]
       ∧ next.KeepsSettled final
       ∧ Store.WellFormed v d final
       ∧ final.settled problem.variables = known :=
-  let network := problem.network problem.store.index
+  let network := problem.network problem.store.numbering
   let (key, entry, found, isP, queued) :=
-    ConstraintProblem.propagatorQueued problem problem.store.index c inConstraints p inPropagators x inScope
+    ConstraintProblem.propagatorQueued problem problem.store.numbering c inConstraints p inPropagators x inScope
   let run := network.propagate network.everything problem.store
   match r: run with
     | Ok final =>
@@ -674,7 +675,7 @@ theorem ConstraintProblem.deducedVariables ∀ [auto ordV: Ord v] [auto ordD: Or
     (x: v) (value: d)
     (got: known.get x = Some value):
     x ∈ problem.variables :=
-  let network := problem.network problem.store.index
+  let network := problem.network problem.store.numbering
   let run := network.propagate network.everything problem.store
   match r: run with
     | Ok final =>

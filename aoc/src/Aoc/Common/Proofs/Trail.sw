@@ -33,7 +33,7 @@ theorem unwindAdd ∀ [auto ordD: Ord d] (cells: Array (Cell d)) (trail: List (N
 --| `newer` is `older` after writes that logged themselves: unwinding the entries logged since
 --| gives `older`'s cells and trail back.
 def Store.Rewinds [auto ordV: Ord v] [auto ordD: Ord d] (older newer: Store v d): Prop :=
-  newer.index = older.index
+  newer.numbering = older.numbering
     ∧ ∃ (added: Nat) => newer.logged = older.logged + added
       ∧ Store.unwind newer.cells newer.trail added = (older.cells, older.trail)
 
@@ -55,13 +55,13 @@ theorem undoToRewound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (older newer: St
     newer.undoTo older.mark = older :=
   match older, newer with
     | {
-        index = oldIndex,
+        numbering = oldIndex,
         cells = oldCells,
         unbounded = oldUnbounded,
         size = oldSize,
         trail = oldTrail,
         logged = oldLogged
-      }, { index, cells, unbounded, size, trail, logged } =>
+      }, { numbering, cells, unbounded, size, trail, logged } =>
       let (sameIndex, (added, (moreLogged, unwound))) := rewinds
       let back: logged - oldLogged = added := arithmetic
       rewrite back, unwound, sameIndex
@@ -69,12 +69,12 @@ theorem undoToRewound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (older newer: St
 --| A pruning writes at most one cell, and logs what it overwrote.
 theorem stepRewinds ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (pruning: Pruning v d):
     store.Rewinds (store.step pruning).fst :=
-  match numbered: store.index.number pruning.variable with
+  match numbered: store.numbering.number pruning.variable with
     | None => rewindsRefl store
     | Some number =>
       match store with
-        | { index, cells, unbounded, size, trail, logged } =>
-          let same := rewindsRefl { index, cells, unbounded, size, trail, logged }
+        | { numbering, cells, unbounded, size, trail, logged } =>
+          let same := rewindsRefl { numbering, cells, unbounded, size, trail, logged }
           match oldIs: cells.getOr number Absent with
             | Absent => same
             | Open =>
@@ -106,10 +106,10 @@ theorem stepRewinds ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d)
 theorem stepEmptied ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (pruning: Pruning v d)
     (emptied: (store.step pruning).snd = Emptied):
     (store.step pruning).fst = store :=
-  match store.index.number pruning.variable with
+  match store.numbering.number pruning.variable with
     | Some number =>
       match store with
-        | { index, cells, unbounded, size, trail, logged } =>
+        | { numbering, cells, unbounded, size, trail, logged } =>
           match oldIs: cells.getOr number Absent with
             | Open =>
               match pruning.keeps Open with
@@ -261,17 +261,17 @@ theorem ConstraintProblem.searchFromIsCopy ∀ [auto ordV: Ord v] [auto ordD: Or
     (limit: Option Nat) (order: Branching v):
     problem.searchFrom limit (branchOn := order) = problem.searchFromCopy limit (branchOn := order) :=
   rewrite searchTrailCopies problem
-        (problem.network problem.store.index)
+        (problem.network problem.store.numbering)
         limit
         order
         problem.variables.toSet
-        (problem.network problem.store.index).everything
+        (problem.network problem.store.numbering).everything
         problem.store then
     match problem.searchCopy
-      (problem.network problem.store.index)
+      (problem.network problem.store.numbering)
       limit
       order
       problem.variables.toSet
-      (problem.network problem.store.index).everything
+      (problem.network problem.store.numbering).everything
       problem.store with
       | (found, unbounded) => byComputing

@@ -20,8 +20,8 @@
 --| `Aoc.Year2021.Day15.Tests` (Tests/); `run` checks neither.
 
 namespace Aoc.Year2021.Day15
-import Aoc.Common (Grid, Position, boxEnter, boxGraph, boxIndex, parseGrid)
-import Std (Fail, Fin, Graph, IO, Nat, Option, Text)
+import Aoc.Common (Grid, Position, boxEnter, boxGraph, boxNumbering, parseGrid)
+import Std (Fail, Fin, Graph, IO, Nat, Numbering, Option, Text)
 import Std.Parse (digit)
 
 def main(): {IO, Fail} () :=
@@ -57,7 +57,7 @@ def RiskMap.graph (risks: RiskMap): Graph Position := boxGraph risks.height risk
 
 --| The map's positions numbered row by row, for the search to keep their
 --| costs in arrays.
-def RiskMap.index (risks: RiskMap): Graph.Index Position := boxIndex risks.height risks.width
+def RiskMap.numbering (risks: RiskMap): Numbering Position := boxNumbering risks.height risks.width
 
 def RiskMap.start (risks: RiskMap): Position := { row = 0, column = 0 }
 
@@ -66,7 +66,7 @@ def RiskMap.target (risks: RiskMap): Position := { row = risks.height - 1, colum
 --| The lowest total risk from the top left to the bottom right: Dijkstra's
 --| search from the top left, starting at 0 (its level isn't counted).
 def RiskMap.lowestRisk (risks: RiskMap): Nat :=
-  risks.graph.distances (index := risks.index) [(risks.start, 0)] |> .getOr risks.target 0
+  risks.graph.distances (numbering := risks.numbering) [(risks.start, 0)] |> .getOr risks.target 0
 
 --| The levels, looked up in O(log n); 0 off the cave.
 def Cave.levels (cave: Cave): Position → Nat := (cave.grid.map (_ digit => digit.toNat)).lookupOr 0

@@ -5,7 +5,7 @@
 --| entered costs, are in `Aoc.Common.Proofs` (Proofs/GridGraph.sw).
 
 namespace Aoc.Common
-import Std (Bool, Eq, Exists, Graph, List, Nat, Option, Void)
+import Std (Bool, Eq, Exists, Graph, List, Nat, Numbering, Option, Void)
 
 --| The graph whose edges step from a position to each neighbour that can
 --| be entered, costing `enter next` (`None`: it can't be entered). The
@@ -115,19 +115,33 @@ theorem memCellsOfCellAt ∀ (rows: List (List a)) (position: Position) (x: a)
 
 --| Numbers the positions of the first `height` rows and `width` columns row
 --| by row, `row * width + column`, so that std's search keeps their costs
---| in an array: `(boxGraph height width cost).distances (index := boxIndex
---| height width) sources`. Positions outside the box have no number.
-def boxIndex (height width: Nat): Graph.Index Position := {
+--| in an array: `(boxGraph height width cost).distances (numbering :=
+--| boxNumbering height width) sources`. Positions outside the box have no number.
+def boxNumbering (height width: Nat): Numbering Position := {
   size = height * width,
   number = position => if position.within height width then Some (position.row * width + position.column) else None,
   decode = number => Some { row = number / width, column = number % width },
   below = position number numbered => boxIndexBelow height width position number numbered,
-  roundTrip = position number numbered => boxIndexRoundTrip height width position number numbered
+  roundTrip = position number numbered => boxIndexRoundTrip height width position number numbered,
+  onto = number small => boxIndexOnto height width number small
 }
 
---| `boxIndex` of the grid's rectangle: `(grid.graph enter).distances
---| (index := grid.index) sources`. Positions off the grid have no number.
-def Grid.index (grid: Grid a): Graph.Index Position := boxIndex grid.height grid.width
+--| `boxNumbering` of the grid's rectangle: `(grid.graph enter).distances
+--| (numbering := grid.numbering) sources`. Positions off the grid have no number.
+def Grid.numbering (grid: Grid a): Numbering Position := boxNumbering grid.height grid.width
+
+--| Every number below `height * width` is a position's within the box.
+theorem boxIndexOnto ∀ (height width i: Nat)
+    (small: i < height * width):
+    ∃ (position: Position) => (if position.within height width then Some (position.row * width + position.column)
+                               else None)
+      = Some i :=
+  let wide: width ≠ 0 := zero => (rewrite zero at small then arithmetic)
+  let rowBelow: i / width < height := Nat.divLtOfLtMul i width height (arithmetic)
+  let columnBelow: i % width < width := Nat.modLess i width wide
+  let inside: ({ row = i / width, column = i % width }: Position).within height width = True :=
+    Both rowBelow columnBelow
+  Witness { row = i / width, column = i % width } (rewrite inside, (Nat.divModEq i width).flipped)
 
 --| A position within the box is numbered below `height * width`.
 theorem boxIndexBelow ∀ (height width: Nat) (position: Position) (number: Nat)

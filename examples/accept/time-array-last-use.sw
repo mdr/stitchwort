@@ -37,7 +37,7 @@ def bumpShared (array: Array Nat): Nat := (bumpAt array 0).size + array.size
 theorem bumpSharedCopies: bumpShared.time hundred = 109 := byComputing
 
 -- A table taken apart and rebuilt around its changed array, the old array
--- named only in a proof field (`Graph.IndexTable.setAt`'s shape): in place.
+-- named only in a proof field (`Numbering.Table.setAt`'s shape): in place.
 -- It was `cells.size + 2`.
 type Sized = { cells: Array Nat, length: Nat, sized: cells.size = length }
 

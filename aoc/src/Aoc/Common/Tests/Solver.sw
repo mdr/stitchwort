@@ -14,7 +14,7 @@ import Aoc.Common (
   Uniqueness,
   Values,
   Wake,
-  boxIndex
+  boxNumbering
 )
 import Std (Int, List, Map, Nat, Option, Set, Text)
 
@@ -248,15 +248,15 @@ test "the reference search goes on past what it can't try" :=
   partlyBounded.searchFromCopy None == partlyBounded.solutions
 
 test "a grid's own index finds the Sudoku" :=
-  ({ sudoku puzzle | index = boxIndex (height := 9) (width := 9) }).only == (sudoku puzzle).only
+  ({ sudoku puzzle | numbering = boxNumbering (height := 9) (width := 9) }).only == (sudoku puzzle).only
 test "an index that misses a variable is replaced" :=
-  ({ sudoku puzzle | index = boxIndex (height := 3) (width := 3) }).only == (sudoku puzzle).only
+  ({ sudoku puzzle | numbering = boxNumbering (height := 3) (width := 3) }).only == (sudoku puzzle).only
 test "a constraint on a number that is no variable never holds" :=
   ({
     variables = [{ row = 0, column = 0 }],
     values = _ => Among bits,
     constraints = [Constraint.is { row = 1, column = 1 } 0],
-    index = boxIndex (height := 2) (width := 2)
+    numbering = boxNumbering (height := 2) (width := 2)
   }: ConstraintProblem Position Nat).solutions
     == Complete []
 
