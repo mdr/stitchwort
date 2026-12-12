@@ -42,24 +42,118 @@ theorem Numbering.distinct ∀ (numbering: Numbering v) [a b: v] [i: Nat]
     a = b :=
   Option.someInjective (Eq.trans (numbering.roundTrip a i numberA).flipped (numbering.roundTrip b i numberB))
 
--- Numbering a list
+-- Entries of a table's cells, in order
 
---| A list without repeats has each element at one position.
-theorem List.distinctGetInjective ∀ (xs: List a)
-    (d: List.Distinct xs)
-    (i j: Nat) (x: a)
-    (atI: List.get xs i = Some x)
-    (atJ: List.get xs j = Some x):
-    i = j :=
-  match xs, d, i, j with
-    | [y, ..ys], _, Zero, Zero => byComputing
-    | [y, ..ys], d, Zero, Succ j =>
-      let same: y = x := Option.someInjective atI
-      Void.impossible (d.left (rewrite same then List.memOfGet ys j x atJ))
-    | [y, ..ys], d, Succ i, Zero =>
-      let same: y = x := Option.someInjective atJ
-      Void.impossible (d.left (rewrite same then List.memOfGet ys i x atI))
-    | [y, ..ys], d, Succ i, Succ j => Eq.cong Succ (List.distinctGetInjective ys d.right i j x atI atJ)
+--| Cell `j` of the cells after the one numbered `start` is numbered
+--| `start + Succ j`.
+theorem Numbering.shift ∀ (start j: Nat): start + 1 + j = start + Succ j := arithmetic
+
+--| The vertex and cost of each cell with a cost, numbering the cells from
+--| `start`, in order.
+def Numbering.entries (numbering: Numbering v): (start: Nat) → (cells: List (Option Nat)) → List (v, Nat)
+  | _, [] => []
+  | start, [None, ..rest] => numbering.entries (start + 1) rest
+  | start, [Some cost, ..rest] =>
+    match numbering.decode start with
+      | Some vertex => [(vertex, cost), ..numbering.entries (start + 1) rest]
+      | None => numbering.entries (start + 1) rest
+
+--| The entries have no pair for a vertex whose number isn't a cell's, when
+--| each cell with a cost belongs to the vertex its number decodes to.
+theorem Numbering.lookupEntriesOff ∀ [auto ord: Ord v] (numbering: Numbering v) (vertex: v)
+    (start: Nat) (cells: List (Option Nat))
+    (numbered: ∀ (j cost: Nat) (other: v) => cells.getOr j None = Some cost
+      → numbering.decode (start + j) = Some other
+      → numbering.number other = Some (start + j))
+    (off: ∀ (j: Nat) => numbering.number vertex ≠ Some (start + j)):
+    Map.lookupLast vertex (numbering.entries start cells) = None :=
+  match cells with
+    | [] => byComputing
+    | [None, ..rest] =>
+      numbering.lookupEntriesOff vertex
+        (start + 1)
+        rest
+        (j cost other there decoded =>
+          rewrite <- Numbering.shift start j then
+            numbered (Succ j) cost other there (rewrite Numbering.shift start j at decoded then decoded))
+        (j same => off (Succ j) (rewrite Numbering.shift start j at same then same))
+    | [Some cost, ..rest] =>
+      let tail :=
+        numbering.lookupEntriesOff vertex
+          (start + 1)
+          rest
+          (j found other there decoded =>
+            rewrite <- Numbering.shift start j then
+              numbered (Succ j) found other there (rewrite Numbering.shift start j at decoded then decoded))
+          (j same => off (Succ j) (rewrite Numbering.shift start j at same then same))
+      match decoded: numbering.decode start with
+        | None => tail
+        | Some other =>
+          rewrite Map.lookupLastConsOther vertex other cost (numbering.entries (start + 1) rest) (same =>
+                off 0
+                  (rewrite same then numbered 0 cost other byComputing (rewrite Nat.addZero start then decoded))) then
+            tail
+
+--| The entries' pair for a vertex numbered `start + j` has the cost in cell
+--| `j`, when each cell with a cost belongs to the vertex its number decodes
+--| to.
+theorem Numbering.lookupEntriesAt ∀ [auto ord: Ord v] (numbering: Numbering v) (vertex: v) (start: Nat)
+    (cells: List (Option Nat)) (j: Nat)
+    (numbered: ∀ (j cost: Nat) (other: v) => cells.getOr j None = Some cost
+      → numbering.decode (start + j) = Some other
+      → numbering.number other = Some (start + j))
+    (at: numbering.number vertex = Some (start + j)):
+    Map.lookupLast vertex (numbering.entries start cells) = cells.getOr j None :=
+  match cells, j with
+    | [], j => byComputing
+    | [None, ..rest], Zero =>
+      numbering.lookupEntriesOff vertex
+        (start + 1)
+        rest
+        (j cost other there decoded =>
+          rewrite <- Numbering.shift start j then
+            numbered (Succ j) cost other there (rewrite Numbering.shift start j at decoded then decoded))
+        (k same => arithmetic [Option.someInjective (Eq.trans at.flipped same)])
+    | [Some cost, ..rest], Zero =>
+      let atStart: numbering.number vertex = Some start := rewrite Nat.addZero start at at then at
+      let tail :=
+        numbering.lookupEntriesOff vertex
+          (start + 1)
+          rest
+          (j found other there decoded =>
+            rewrite <- Numbering.shift start j then
+              numbered (Succ j) found other there (rewrite Numbering.shift start j at decoded then decoded))
+          (k same => arithmetic [Option.someInjective (Eq.trans atStart.flipped same)])
+      rewrite numbering.roundTrip vertex start atStart then
+        Map.lookupLastConsSame vertex cost (numbering.entries (start + 1) rest) tail
+    | [None, ..rest], Succ k =>
+      numbering.lookupEntriesAt vertex
+        (start + 1)
+        rest
+        k
+        (j cost other there decoded =>
+          rewrite <- Numbering.shift start j then
+            numbered (Succ j) cost other there (rewrite Numbering.shift start j at decoded then decoded))
+        (rewrite Numbering.shift start k then at)
+    | [Some cost, ..rest], Succ k =>
+      let tail :=
+        numbering.lookupEntriesAt vertex
+          (start + 1)
+          rest
+          k
+          (j found other there decoded =>
+            rewrite <- Numbering.shift start j then
+              numbered (Succ j) found other there (rewrite Numbering.shift start j at decoded then decoded))
+          (rewrite Numbering.shift start k then at)
+      match decoded: numbering.decode start with
+        | None => tail
+        | Some other =>
+          rewrite Map.lookupLastConsOther vertex other cost (numbering.entries (start + 1) rest) (same =>
+                let otherAt := numbered 0 cost other byComputing (rewrite Nat.addZero start then decoded)
+                arithmetic [Option.someInjective (Eq.trans at.flipped (rewrite <- same at otherAt then otherAt))]) then
+            tail
+
+-- Numbering a list
 
 --| `variable`'s number in `numbers`, if `names` has it back at that number.
 def Numbering.numberIn [auto ordV: Ord v] (names: Array v) (numbers: Map v Nat) (variable: v): Option Nat :=
