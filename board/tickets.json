@@ -1,5 +1,5 @@
 {
-  "next": 6738,
+  "next": 6740,
   "tickets": [
     {
       "id": 47,
@@ -55786,7 +55786,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 19:27, Opus, est. 60 min (the earlier build took a 90 min estimate; agent actuals run ~0.3x).",
+      "body": "Started 12 Dec 19:27, Opus, est. 60 min (the earlier build took a 90 min estimate; agent actuals run ~0.3x).\n\nLane round 1 (30 min, est. 60): built behind STITCHWORT_IN_PLACE, flag-on agrees with reference everywhere. Effect-loop steps 2.3x (expressions) / 3.2x (scan) fewer, but machine instructions +3-4% and time flat, likely the Consumed marker on every consuming call. Resumed: linked call variants as §12, flag-off cost vs main, skipped §12 tests. est. 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -55846,6 +55846,36 @@
         "kind:diagnostic"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6738,
+      "title": "[DeepSeek] bench/effect-runtime/{shapes,map}.sw don't type-check on today's std (List.map / Option.getOrElse argument order); fix, and add them to a check so they stay compiling (SW-6733 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6739,
+      "title": "bench/compare: a task to make a scaled input file (input repeated N times, newline-joined) for a single machine run (SW-6733 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:tooling"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
