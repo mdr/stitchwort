@@ -54647,14 +54647,14 @@
     {
       "id": 6663,
       "title": "[DeepSeek] bench/compare/compare.py keeps all timings in memory and writes JSON/markdown only at the end, so a stop or crash loses a whole bench:compare run (SW-6653 nearly did at its stop point): write each program's results as it finishes and resume-or-merge on the next run",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6663",
       "labels": [
         "kind:improvement"
       ],
       "epic": "comparative-speed",
-      "body": "Overmind: the write is at compare.py lines ~458-462.",
+      "body": "Overmind: the write is at compare.py lines ~458-462.\n\nStarted 12 Dec 15:16, DeepSeek, est. 20 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -54680,14 +54680,14 @@
     {
       "id": 6665,
       "title": "[DeepSeek] task test:example ignores UPDATE=1 (needs INSTA_UPDATE=always); make it honour UPDATE=1 like test:examples:mentioning, and say in docs/workflow.md to run stitchwort fmt on a new example before recording its snapshots (SW-6658 friction)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6665",
       "labels": [
         "kind:improvement"
       ],
       "epic": "test-infra",
-      "body": "Also (SW-6660): workflow.md's 'commit the regenerated prelude snapshot' points lanes at task snap:hashes NAME=prelude, which matches examples/accept/exists-in-prelude.sw and never runs hash_stability::prelude; give snap:hashes a way to update the prelude snapshot (or document the nextest command).",
+      "body": "Also (SW-6660): workflow.md's 'commit the regenerated prelude snapshot' points lanes at task snap:hashes NAME=prelude, which matches examples/accept/exists-in-prelude.sw and never runs hash_stability::prelude; give snap:hashes a way to update the prelude snapshot (or document the nextest command).\n\nStarted 12 Dec 15:16, DeepSeek, est. 20 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
