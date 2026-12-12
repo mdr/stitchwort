@@ -697,6 +697,12 @@ fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
     if !run.targets.is_empty() {
         return named_rest(cx, run, goal, failed_body);
     }
+    // Where the case would split: the facts inside the hypotheses' `∧`s
+    // that a closer or a split here reads, bound as facts of their own.
+    // Not before, so a case closed above keeps its proof.
+    if let Some(term) = open_parts(cx, run, goal)? {
+        return Ok(term);
+    }
     if run.or_first
         && let Some(level) = or_hypothesis(cx, run, goal)?
     {
@@ -3034,7 +3040,7 @@ impl<'a, 'e> Finder<'a, 'e> {
         // `rest` is taken apart needs none of the tests on `group`'s parts
         // that both sides make alike.
         if self.run.thrifty {
-            for (_, stuck_side) in stuck_sides(cx, self.run.thrifty)? {
+            for (_, stuck_side) in stuck_sides(cx, self.run.thrifty.then_some(true))? {
                 let found = self.walk(&stuck_side)?;
                 if let Some(atom) = found.or_else(|| self.single.take()) {
                     return Ok(Some(atom));
@@ -3061,7 +3067,11 @@ impl<'a, 'e> Finder<'a, 'e> {
             None => {}
         }
         self.in_goal = false;
-        for (_, stuck_side) in stuck_sides(cx, self.run.thrifty)? {
+        // Parts of hypotheses too, in both tries: a fact `x.kind = Minus`
+        // inside an `∧` is followed as it would be on its own. The first
+        // try leaves out what a test fact reads as, which splitting the
+        // test itself covers.
+        for (_, stuck_side) in stuck_sides(cx, Some(self.run.thrifty))? {
             if let Some(atom) = self.walk(&stuck_side)? {
                 return Ok(Some(atom));
             }
@@ -3086,7 +3096,7 @@ impl<'a, 'e> Finder<'a, 'e> {
         survey.in_goal = false;
         // The whole equation, so its stuck side counts as one that would be
         // split, as the goal's sides do.
-        for (equation, _) in stuck_sides(cx, self.run.thrifty)? {
+        for (equation, _) in stuck_sides(cx, self.run.thrifty.then_some(true))? {
             survey.walk(&equation)?;
         }
         let Survey { ends, .. } = survey.survey.take().expect("set above");
@@ -3702,10 +3712,11 @@ fn number_equality(g: &Ev, value: &Value) -> bool {
 
 /// The hypotheses that `cases` follows (D1318), latest first: each equation
 /// between a constructor and a stuck term, with the stuck term. With
-/// `parts`, for the second try, those that are a part of a hypothesis too
+/// `parts`, those that are a part of a hypothesis too (`Some(false)`: only
+/// the parts found without a reading)
 /// (a side of a conjunction, what a test fact reads as:
 /// `auto::hypothesis_parts`), after them.
-fn stuck_sides(cx: &Ctx, parts: bool) -> Result<Vec<(Value, Value)>> {
+fn stuck_sides(cx: &Ctx, parts: Option<bool>) -> Result<Vec<(Value, Value)>> {
     let g = cx.g();
     let mut sides = Vec::new();
     let levels: Vec<usize> = visible(cx)
@@ -3713,12 +3724,18 @@ fn stuck_sides(cx: &Ctx, parts: bool) -> Result<Vec<(Value, Value)>> {
         .filter(|&level| !is_equation(cx, level))
         .collect();
     let mut types: Vec<Value> = levels.iter().map(|&l| cx.types[l].clone()).collect();
-    if parts {
-        types.extend(
+    match parts {
+        Some(true) => types.extend(
             crate::auto::hypothesis_parts(cx, &levels)?
                 .into_iter()
                 .map(|(_, ty)| ty),
-        );
+        ),
+        Some(false) => types.extend(
+            crate::auto::hypothesis_parts_unread(cx, &levels)?
+                .into_iter()
+                .map(|(_, ty)| ty),
+        ),
+        None => {}
     }
     for ty in types {
         let equation = force(&g, ty)?;
@@ -4015,6 +4032,145 @@ fn split_on(cx: &mut Ctx, run: &Rc<Run>, atom: Atom, goal: &Value, fallback: boo
         run.span,
         goal,
     )
+}
+
+/// The facts inside the hypotheses that this case's closers and splits read
+/// as hypotheses of their own (docs/proposals/cases-closing.md §4.1, step
+/// 1): of the parts `auto::hypothesis_parts_unread` finds (the sides of an
+/// `∧` and the fields of a record of proofs, taken apart in turn; not what
+/// a test fact reads as, whose cases splitting the test already makes), an
+/// equation of different constructors, `e = True` beside `e = False`, and,
+/// in the first try, an `∨` neither of whose sides is known, which
+/// [`or_hypothesis`] then splits. Each is bound by a `let` to its proof, and
+/// the case is taken again under them. A part of the type of a variable
+/// already in scope isn't bound again: that is what keeps a case from
+/// opening the same part twice, whatever became of its name.
+///
+/// A part `x = C` is not bound: [`substitute`] would then replace `x` in
+/// cases that today close by a later step, such as an implication applied
+/// to that part, and change their proofs. Splitting an `∨` part puts its
+/// side's constructor in place of `x`, which is what the cases need.
+fn open_parts(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>> {
+    let levels = visible(cx);
+    let parts = crate::auto::hypothesis_parts_unread(cx, &levels)?;
+    if parts.is_empty() {
+        return Ok(None);
+    }
+    let g = cx.g();
+    let present = |cx: &Ctx, ty: &Value| -> Result<bool> {
+        for l in 0..cx.level() {
+            if conv(&g, cx.level(), &cx.types[l], ty)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
+    let known = |cx: &Ctx, side: &Value| {
+        trivial(cx, side)
+            || levels
+                .iter()
+                .any(|&k| conv(&g, cx.level(), &cx.types[k], side).unwrap_or(false))
+    };
+    let bool_data = builtin_data(cx, Builtin::Bool)?;
+    let tru = builtin_ctor(cx, Builtin::True)?.1;
+    // A Bool fact `e = C` as `(e, C is True)`.
+    let bool_fact = |ty: &Value| -> Result<Option<(Value, bool)>> {
+        let Value::Eq(a, l, r) = force(&g, ty.clone())? else {
+            return Ok(None);
+        };
+        if !matches!(force(&g, (*a).clone())?, Value::Data(d, _) if d == bool_data) {
+            return Ok(None);
+        }
+        let (l, r) = (force(&g, (*l).clone())?, force(&g, (*r).clone())?);
+        let ctor = |v: &Value| match v {
+            Value::Ctor(d, c, _) if *d == bool_data => Some(*c == tru),
+            _ => None,
+        };
+        Ok(match (ctor(&l), ctor(&r)) {
+            (None, Some(t)) => Some((l, t)),
+            (Some(t), None) => Some((r, t)),
+            _ => None,
+        })
+    };
+    let mut bool_known: Vec<(Value, bool)> = Vec::new();
+    for &l in &levels {
+        bool_known.extend(bool_fact(&cx.types[l])?);
+    }
+    for (_, ty) in &parts {
+        bool_known.extend(bool_fact(ty)?);
+    }
+    let mut chosen: Vec<(Term, Value)> = Vec::new();
+    for (proof, ty) in parts {
+        let useful = match force(&g, ty.clone())? {
+            Value::Data(d, args) if g.env.registry().is_data(Builtin::Or, d) && args.len() == 2 => {
+                run.or_first
+                    && is_proposition(cx, goal)?
+                    && !args.iter().any(|side| known(cx, side))
+            }
+            Value::Eq(_, l, r) => {
+                let (l, r) = (force(&g, (*l).clone())?, force(&g, (*r).clone())?);
+                let clash = match (
+                    ctor_side(&g, true, l.clone())?,
+                    ctor_side(&g, true, r.clone())?,
+                ) {
+                    (Some((d1, c1, _)), Some((d2, c2, _))) => d1 == d2 && c1 != c2,
+                    _ => false,
+                };
+                let bool_clash = match bool_fact(&ty)? {
+                    Some((e, t)) => {
+                        let mut found = false;
+                        for (other, u) in &bool_known {
+                            if *u != t && conv(&g, cx.level(), &e, other)? {
+                                found = true;
+                                break;
+                            }
+                        }
+                        found
+                    }
+                    None => false,
+                };
+                clash || bool_clash
+            }
+            _ => false,
+        };
+        if useful
+            && !present(cx, &ty)?
+            && !chosen
+                .iter()
+                .any(|(_, c)| conv(&g, cx.level(), c, &ty).unwrap_or(false))
+        {
+            chosen.push((proof, ty));
+        }
+    }
+    if chosen.is_empty() {
+        return Ok(None);
+    }
+    let mark = cx.mark();
+    let mut lets = Vec::new();
+    for (proof, ty) in chosen {
+        run.facts.set(run.facts.get() + 1);
+        let text = format!("{FACT}{}", run.facts.get());
+        let name = Name::from(text.as_str());
+        // Bound one after another, so each proof is shifted under the
+        // facts bound before it.
+        let proof = proof.shift(&g, lets.len(), 0)?;
+        let ty_term = cx.quote_folded(&ty)?;
+        cx.define(
+            Some(&text),
+            name.clone(),
+            ty,
+            ty_term.clone(),
+            proof.clone(),
+        )?;
+        lets.push((name, ty_term, proof));
+    }
+    let result = node(cx, run, goal);
+    cx.reset(mark);
+    let mut term = result?;
+    for (name, ty, value) in lets.into_iter().rev() {
+        term = Term::let_(name, ty, value, term);
+    }
+    Ok(Some(term))
 }
 
 /// The latest hypothesis `A ∨ B` worth splitting in this case, for the first
