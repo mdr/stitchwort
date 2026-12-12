@@ -7,7 +7,8 @@
 --|   $ cd aoc && stitchwort run Aoc.Year2020.Day07.main < inputs/2020/day07.txt
 --|
 --| Part 1 walks outward from shiny gold, from each bag to the bags that hold
---| it, with std's `Graph.reachable`; part 2 follows the rules inward.
+--| it, with std's `Graph.reachable`; part 2 follows the rules inward,
+--| working out each colour's count once (`Memo.fix`).
 --| The proofs, that the parser reads the puzzle's format and that both
 --| answers are the puzzle's, are in `Aoc.Year2020.Day07.Proofs` (Proofs/),
 --| and the tests in `Aoc.Year2020.Day07.Tests` (Tests/); `run` checks
@@ -15,6 +16,7 @@
 
 namespace Aoc.Year2020.Day07
 import Std (Char, Fail, Graph, IO, List, Map, NonEmptyList, Option, Pair, Parse, Set, Text)
+import Aoc.Year2020.Day07.Memo (Memo, Recall)
 
 def main(): {IO, Fail} () :=
   let rules := parseRules IO.readAll()
@@ -101,21 +103,16 @@ def RuleBook.contentsOf (book: RuleBook) (colour: Colour): List Content := match
   | Some found => found.toList.flatMap .contents
   | None => []
 
---| The bags inside a bag of `colour`, following the rules at most `depth`
---| bags deep: `None` if they go deeper.
-def RuleBook.bagsToDepth (book: RuleBook): (depth: Nat) → (colour: Colour) → Option Nat
-  | 0, _ => None
-  | Succ depth, colour =>
-    book.contentsOf colour
-      |> .map (content => book.bagsToDepth depth content.colour |> .map (inside => content.count * (1 + inside)))
-      |> List.allSome
-      |> .map List.sum
+--| The bags inside a bag of `colour`: for each of its contents, `count`
+--| bags, and the bags inside each of them, recalled.
+def RuleBook.bagsInsideStep (book: RuleBook) (colour: Colour): {Recall Colour Nat} Nat :=
+  book.contentsOf colour |> .sumBy (content => content.count * (1 + Recall.recall content.colour))
 
+--| Each colour's count is worked out once, however many bags hold it.
 --| Without a cycle, a chain of bags inward repeats no colour, so it has at
 --| most one bag more than there are rules.
 def Rules.bagsInside (rules: Rules) (colour: Colour): {Fail} Nat :=
-  match rules.book.bagsToDepth (rules.all.length + 1) colour with
-    | Some total => total
-    | None => Fail.fail "the rules for ${colour.name} bags go round in a cycle"
+  Memo.fix (depth := rules.all.length + 1) rules.book.bagsInsideStep colour
+    |> .orFail "the rules for ${colour.name} bags go round in a cycle"
 
 def solvePart2 (rules: Rules): {Fail} Nat := rules.bagsInside shinyGold
