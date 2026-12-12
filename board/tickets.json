@@ -1,5 +1,5 @@
 {
-  "next": 6664,
+  "next": 6666,
   "tickets": [
     {
       "id": 47,
@@ -54562,7 +54562,7 @@
     {
       "id": 6658,
       "title": "[Sonnet] W-ARRAY-COPY false alarms: { game | cells = game.cells.set i game.turn } warns when the array field comes first in the record but not second, and { cells = s.cells.set i m, mark = s.mark } warns too, while --machine --profile counts no copies in either (SW-6643 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6658",
       "labels": [
@@ -54570,10 +54570,12 @@
         "elab"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 13:40, Sonnet lane, est. 30 min.",
+      "body": "Started 12 Dec 13:40, Sonnet lane, est. 30 min.\n\nMerged 12 Dec. One cause: last_use treated a later read of another field as holding the changed array. Now skipped; same field or whole record later still warns (probes: profile counts copies there). New examples array-copy-other-field (no warning, two .time theorems now hold) and -same (warns); array-copy-field-call/record-call were the same false alarm and now read the changed field. Model result: Sonnet, worked, 14 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "18139283f"
+      ]
     },
     {
       "id": 6659,
@@ -54593,14 +54595,14 @@
     {
       "id": 6660,
       "title": "[DeepSeek] std: Set.find (set: Set k) (p: k → Bool): Option k, the first element in the set's order satisfying p, and Set.findMap, with API docs, lemmas tying them to toList.find / toList.findMap, tests; use it in aoc 2026 day 9 (Shape.all.toList.find) (AoC 2018 session request for Matt)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6660",
       "labels": [
         "kind:feature"
       ],
       "epic": "std-library",
-      "body": "AoC session, 12 Dec: Shape.joining moved up beside the other Shape methods in aoc Year2026 Day09 and reads Shape.all.toList.find (shape => shape.connects from && shape.connects to); switch that line.",
+      "body": "AoC session, 12 Dec: Shape.joining moved up beside the other Shape methods in aoc Year2026 Day09 and reads Shape.all.toList.find (shape => shape.connects from && shape.connects to); switch that line.\n\nStarted 12 Dec 13:55, DeepSeek, est. 25 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -54647,6 +54649,37 @@
       ],
       "epic": "comparative-speed",
       "body": "Overmind: the write is at compare.py lines ~458-462.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6664,
+      "title": "[Sonnet] W-ARRAY-COPY: the Own::Field path probably has the same false alarm SW-6658 fixed for projections: examples/accept/array-copy-live-record.sw matches { cells, total } out of the record then reads table.total; check its profile, fix if no copy, keep real copies warning",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "elab"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6665,
+      "title": "[DeepSeek] task test:example ignores UPDATE=1 (needs INSTA_UPDATE=always); make it honour UPDATE=1 like test:examples:mentioning, and say in docs/workflow.md to run stitchwort fmt on a new example before recording its snapshots (SW-6658 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "test-infra",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
