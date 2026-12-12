@@ -54580,14 +54580,14 @@
     {
       "id": 6659,
       "title": "[DeepSeek] docs/testing.md: document STITCHWORT_DUMP_IR and add a pre-optimisation dump switch (SW-6643 needed a temporary hack to see IR before opt.rs)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6659",
       "labels": [
         "kind:docs"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 12 Dec 15:07, DeepSeek, est. 20 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
