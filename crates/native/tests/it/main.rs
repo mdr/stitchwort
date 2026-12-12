@@ -20,6 +20,7 @@ mod relocatable;
 mod reuse;
 mod roots;
 mod s6;
+mod specialised;
 mod spike;
 
 use stitchwort_test_alloc as _;

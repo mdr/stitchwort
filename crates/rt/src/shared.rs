@@ -148,12 +148,41 @@ pub(crate) fn body_name<'a>(
     code: u32,
 ) -> String {
     if let Some(g) = global_code.iter().position(|c| *c == Some(code)) {
-        return format!("`{}`", name(g));
+        return source_name(name(g))
+            .map_or_else(|| "an anonymous function".to_string(), |n| format!("`{n}`"));
     }
     if code == entry_code {
         return "the program's entry".to_string();
     }
     "an anonymous function".to_string()
+}
+
+/// The name a global's source has: without the optimiser's copy
+/// numbers (`Std.List.map[empty][7][cells]` is `Std.List.map[empty][cells]`),
+/// or `None` for a lambda it lifted to a global (`Main.f.λ12`), which the
+/// source doesn't name.
+pub(crate) fn source_name(name: &str) -> Option<String> {
+    let mut out = String::with_capacity(name.len());
+    let mut rest = name;
+    while let Some(at) = rest.find('[') {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + 1..];
+        match after.find(']') {
+            Some(end) if end > 0 && after[..end].bytes().all(|b| b.is_ascii_digit()) => {
+                rest = &after[end + 1..];
+            }
+            _ => {
+                out.push('[');
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    let lifted = out.split('[').next().and_then(|n| n.rsplit_once(".λ"));
+    match lifted {
+        Some((_, n)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => None,
+        _ => Some(out),
+    }
 }
 
 /// The global whose body `code` is (`global_code`, by global), a copy
@@ -167,7 +196,7 @@ pub(crate) fn global_of_code(
     global_code.iter().position(|c| *c == Some(code))
 }
 
-/// The depth note for `deepest` ([`deepest`]): the three bodies with the
+/// The depth note for `deepest` ([`deepest`]): the three names with the
 /// most frames, most first, each named with `name` ([`body_name`]), a
 /// copy taking a reuse token counted as its original (`folds`, from a
 /// copy's code to its original's): `Machine::depth_report`, and native
@@ -183,15 +212,44 @@ pub(crate) fn depth_report(
             .entry(folds.get(&code).copied().unwrap_or(code))
             .or_insert(0) += count;
     }
-    let mut deepest: Vec<(u32, usize)> = counts.into_iter().collect();
-    deepest.sort_by_key(|&(code, count)| (std::cmp::Reverse(count), code));
-    deepest.truncate(3);
-    let &(_, most) = deepest.first()?;
-    let parts: Vec<String> = deepest
+    // Bodies with one name (an optimiser's copies of a function, say) are
+    // one entry, ordered by the first of their bodies on a tie.
+    let mut named: Vec<(String, u32, usize)> = Vec::new();
+    let mut codes: Vec<(u32, usize)> = counts.into_iter().collect();
+    codes.sort_unstable();
+    for (code, count) in codes {
+        let name = name(code);
+        match named.iter_mut().find(|(n, _, _)| *n == name) {
+            Some((_, _, total)) => *total += count,
+            None => named.push((name, code, count)),
+        }
+    }
+    named.sort_by_key(|&(_, code, count)| (std::cmp::Reverse(count), code));
+    named.truncate(3);
+    let &(_, _, most) = named.first()?;
+    let parts: Vec<String> = named
         .iter()
         // Only the ones with a real share (the entry has one frame).
-        .filter(|&&(_, count)| count * 10 >= most)
-        .map(|&(code, count)| format!("{} ({count} frames pending)", name(code)))
+        .filter(|&&(_, _, count)| count * 10 >= most)
+        .map(|(name, _, count)| format!("{name} ({count} frames pending)"))
         .collect();
     Some(parts.join(", "))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::source_name;
+
+    #[test]
+    fn copy_numbers_and_lifted_lambdas_are_not_source_names() {
+        assert_eq!(source_name("Main.count").as_deref(), Some("Main.count"));
+        assert_eq!(
+            source_name("Std.List.map[empty][7][cells]").as_deref(),
+            Some("Std.List.map[empty][cells]")
+        );
+        assert_eq!(source_name("Main.g[2][3]").as_deref(), Some("Main.g"));
+        assert_eq!(source_name("Main.f.λ12"), None);
+        assert_eq!(source_name("Main.f.λ12[3]"), None);
+        assert_eq!(source_name("Main.f[]").as_deref(), Some("Main.f[]"));
+    }
 }
