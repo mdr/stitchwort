@@ -1,5 +1,5 @@
 {
-  "next": 6668,
+  "next": 6669,
   "tickets": [
     {
       "id": 47,
@@ -54710,14 +54710,31 @@
     {
       "id": 6667,
       "title": "[Sonnet] L-GET-OR's fixer refused Linear.reduce's (acc.terms.get variable).getOrElse Add.zero as not convertible although the hand-written getOr checks (aoc/src/Aoc/Common/Linear.sw, before SW-6661): find why (implicit Ord instance, nested match?), fix the fixer; and test the record-key bracketing rule (SW-6661 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6667",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 14:53, Sonnet lane, est. 30 min.",
+      "body": "Started 12 Dec 14:53, Sonnet lane, est. 30 min.\n\nMerged 12 Dec. The fixer was right: the lint trial's congruence (value.rs congruent, used only by driver live/term_diff, never the kernel) returned false for two lets, so any rewrite inside a let value with a case after an outer match was refused, whatever the lint. Now lets compare values, then bodies under a fresh variable. Test lint_fix::get_or_is_applied_beside_a_let_with_a_case_and_for_a_record_key (failing first). Model result: Sonnet, worked, 12 min (est. 30).",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": [
+        "5aca962d6"
+      ]
+    },
+    {
+      "id": 6668,
+      "title": "[Sonnet] Lint trial congruence (core value.rs congruent) still returns false for other leaf shapes with a case inside: Ann under a let, bind chains, a let whose body has the case; each would refuse a convertible fix. Add them with tests if sweeps hit refusals (SW-6667 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
