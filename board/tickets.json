@@ -54560,7 +54560,7 @@
     {
       "id": 6658,
       "title": "[Sonnet] W-ARRAY-COPY false alarms: { game | cells = game.cells.set i game.turn } warns when the array field comes first in the record but not second, and { cells = s.cells.set i m, mark = s.mark } warns too, while --machine --profile counts no copies in either (SW-6643 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6658",
       "labels": [
