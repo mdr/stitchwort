@@ -279,8 +279,14 @@ fn listing_of(dir: &Path, targets: &[String], extra: &[(&str, &Path)]) -> Result
         .args(targets)
         .output()
         .map_err(|e| format!("can't run the lint: {e}"))?;
-    serde_json::from_slice(&output.stdout)
-        .map_err(|_| String::from_utf8_lossy(&output.stderr).trim().to_string())
+    // A library that doesn't load fails with an `{"ok": false, "error": …}`
+    // object on stdout whose message only points at standard error, where
+    // the report naming files and lines is.
+    let report = || String::from_utf8_lossy(&output.stderr).trim().to_string();
+    if !output.status.success() {
+        return Err(report());
+    }
+    serde_json::from_slice(&output.stdout).map_err(|_| report())
 }
 
 fn found_from(value: &Value) -> Result<Found, String> {
