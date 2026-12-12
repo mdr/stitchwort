@@ -55351,17 +55351,19 @@
     {
       "id": 6706,
       "title": "[DeepSeek] Std Map/Set lemmas from 2026 day 9 (AoC session, 8662764c8, local copies in aoc/src/Aoc/Year2026/Day09/Proofs/Loop.sw): Map.keySetSize (m.keySet.size = m.size), Map.minGet (m.min = Some (k, v) → m.get k = Some v), Map.minSome (a non-empty map has a min), Set.sizeOneOnly (a set of size 1 holds only its one key) and its converse",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6706",
       "labels": [
         "kind:proof"
       ],
       "epic": "std-library",
-      "body": "Add from the day 9 part 1 proof (aa7df2392; local in aoc/src/Aoc/Common/Proofs/Consistency.sw, Day09/Proofs/Correct.sw): Set.filterSizeKeeps (a filter that keeps the size keeps every member), Set.anyHeld (a Set.any that holds has a witness), Set.sizeOneOf (a set holding only x has size 1), Bool.eqIff ((a == b) = True ↔ (a = True ↔ b = True)).\n\nStarted 12 Dec 18:33, DeepSeek, est. 30 min.",
+      "body": "Add from the day 9 part 1 proof (aa7df2392; local in aoc/src/Aoc/Common/Proofs/Consistency.sw, Day09/Proofs/Correct.sw): Set.filterSizeKeeps (a filter that keeps the size keeps every member), Set.anyHeld (a Set.any that holds has a witness), Set.sizeOneOf (a set holding only x has size 1), Bool.eqIff ((a == b) = True ↔ (a = True ↔ b = True)).\n\nStarted 12 Dec 18:33, DeepSeek, est. 30 min.\n\nMerged 12 Dec, verified (Map/Set std tests 98, example 7/7, prelude+examples hashes). Added Map.keySetSize, Map.minGet, Map.minSome, Set.sizeOneOnly, Set.sizeOneOf, Set.filterSizeKeeps, Set.anyHeld, Bool.eqIff, Map.Spec.lengthMapValues. Model result: DeepSeek, worked, ~20 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "61eecee33"
+      ]
     },
     {
       "id": 6707,
