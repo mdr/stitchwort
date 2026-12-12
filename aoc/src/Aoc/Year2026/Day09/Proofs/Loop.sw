@@ -5,41 +5,9 @@ namespace Aoc.Year2026.Day09.Proofs.Loop
 import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (Connects, Joined, Linked, MeetsTowards)
 import Aoc.Common (Direction, Position)
-import Aoc.Common.Proofs (directionOfStep, directionTo, oppositeOpposite, stepAdjacent, stepOpposite)
+import Aoc.Year2026.Day09.Proofs.Shapes (..)
+import Aoc.Common.Proofs (directionOfStep, directionTo, oppositeOpposite, stepOpposite)
 import Std (Bool, DecEq, Eq, Map, Nat, Option, Relation, Set, Void)
-
-theorem oppositeDiffers ∀ (direction: Direction): direction.opposite ≠ direction := cases direction
-
-theorem connectsMeans ∀ (shape: Shape) (direction: Direction):
-    shape.connects direction = True ↔ Connects shape direction :=
-  cases
-
-theorem otherEndSome ∀ (shape: Shape) (arrivedFrom onward: Direction):
-    shape.otherEnd arrivedFrom = Some onward
-      ↔ Connects shape arrivedFrom ∧ Connects shape onward ∧ arrivedFrom ≠ onward :=
-  cases
-
-theorem otherEndOfConnects ∀ (shape: Shape) (arrivedFrom: Direction)
-    (connects: Connects shape arrivedFrom)
-    (none: shape.otherEnd arrivedFrom = None):
-    Void :=
-  cases shape then match connects with | Inl same | Inr same => rewrite same at none then cases
-
---| A shape connects towards exactly two directions: any two different ones it connects are all.
-theorem twoEnds ∀ (shape: Shape) (one other direction: Direction)
-    (connectsOne: Connects shape one)
-    (connectsOther: Connects shape other)
-    (different: one ≠ other)
-    (connects: Connects shape direction):
-    direction = one ∨ direction = other :=
-  cases shape then cases
-
-theorem stepNotSelf ∀ (position: Position) (direction: Direction)
-    (stepped: position.step direction = Some position):
-    Void :=
-  let near := stepAdjacent position direction position stepped
-  match near with
-    | Inl (_, Inl wider) | Inl (_, Inr wider) | Inr (_, Inl wider) | Inr (_, Inr wider) => arithmetic [wider.read]
 
 --| Each end of the trace at `position` meets a trace that connects back.
 def EndsMet (shapes: Map Position Shape) (position: Position): Prop :=
@@ -410,18 +378,6 @@ theorem linkedHeld ∀ (shapes: Map Position Shape) (position other: Position)
   let isOther: neighbour = other := Option.someInjective (Eq.trans step2.flipped step)
   Map.containsOfGet shapes other otherAs (rewrite <- isOther then got)
 
-theorem lengthMapValues ∀ (f: Shape → ()) (entries: List (Position, Shape)):
-    (Map.Spec.mapValues f entries).length = entries.length :=
-  match entries with
-    | [] => byComputing
-    | [(key, value), ..rest] => rewrite lengthMapValues f rest
-
-theorem keySetSize ∀ (shapes: Map Position Shape): shapes.keySet.size = shapes.size := calc shapes.keySet.size
-  _ = (Map.toList (Map.map shapes (value => ()))).length := Map.sizeToList (Map.map shapes (value => ()))
-  _ = (Map.Spec.mapValues (value => ()) (Map.toList shapes)).length := rewrite Map.toListMap (value => ()) shapes
-  _ = (Map.toList shapes).length := lengthMapValues (value => ()) (Map.toList shapes)
-  _ = shapes.size := (Map.sizeToList shapes).flipped
-
 theorem inKeySet ∀ (shapes: Map Position Shape) (position: Position)
     (held: position ∈ shapes):
     position ∈ shapes.keySet :=
@@ -432,54 +388,8 @@ theorem heldOfKeySet ∀ (shapes: Map Position Shape) (position: Position)
     position ∈ shapes :=
   rewrite Map.containsKeySet shapes position at held then held
 
-theorem minFound ∀ (shapes: Map Position Shape) (start: Position) (shape: Shape)
-    (least: shapes.min = Some (start, shape)):
-    shapes.get start = Some shape :=
-  match entries: Map.toList shapes with
-    | [] => rewrite Map.minToList shapes, entries at least then cases
-    | [first, ..rest] =>
-      let head: Some first = Some (start, shape) := rewrite Map.minToList shapes, entries at least then least
-      let isFirst := Option.someInjective head
-      (Map.memToList shapes start shape).forward (rewrite <- isFirst, entries then Inl byComputing)
-
-theorem minSome ∀ (shapes: Map Position Shape) (position: Position)
-    (held: position ∈ shapes):
-    ∃ (start: Position) (shape: Shape) => shapes.min = Some (start, shape) :=
-  let (value, found) := Map.getOfContains shapes position held
-  let member := (Map.memToList shapes position value).backward found
-  match entries: Map.toList shapes with
-    | [(start, shape), ..rest] => (start, shape, rewrite Map.minToList shapes, entries)
-
 theorem missingOf ∀ (set: Set Position) (key: Position) (left: set.contains key = False): key ∉ set := held =>
   Bool.falseNotTrue (Eq.trans left.flipped held)
-
---| A set of one key holds no other.
-theorem onlyMember ∀ (set: Set Position) (key other: Position)
-    (one: set.size = 1)
-    (held: key ∈ set)
-    (otherHeld: other ∈ set):
-    other = key :=
-  if same: other = key then same
-  else
-    let left: other ∈ set.remove key := rewrite Set.containsRemoveOther set key other same then otherHeld
-    Void.impossible (arithmetic [Set.sizeRemovePresent set key held, Set.sizePositive (set.remove key) other left])
-
---| A set holding a key and nothing else has one key.
-theorem sizeOne ∀ (set: Set Position) (key: Position)
-    (held: key ∈ set)
-    (only: ∀ (other ∈ set) => other = key):
-    set.size = 1 :=
-  let removed := Set.sizeRemovePresent set key held
-  let some := Set.sizePositive set key held
-  match left: (set.remove key).size with
-    | Zero => arithmetic
-    | Succ _ =>
-      let (other, inLeft) := Set.memOfNotEmpty (set.remove key) (rewrite left)
-      let isKey := only other (Set.containsOfRemove set key other inLeft)
-      Void.impossible (notInRemove set key (rewrite isKey at inLeft then inLeft))
-
---| A shape's first end is where the walk from it starts.
-theorem endsOneConnects ∀ (shape: Shape): Connects shape shape.ends.one := cases
 
 theorem isSingleLoopSound ∀ (shapes: Map Position Shape)
     (accepted: isSingleLoop shapes = True):
@@ -491,21 +401,21 @@ theorem isSingleLoopSound ∀ (shapes: Map Position Shape)
       match closes: follow shapes.get Map.empty start start startsAs.ends.one shapes.keySet with
         | Some (Loop length) =>
           let sized: Some length = Some shapes.size := DecEq.sound accepted
-          let found := minFound shapes start startsAs least
+          let found := Map.minGet shapes start startsAs least
           let startHeld := Map.containsOfGet shapes start startsAs found
           let (rest, walked) :=
             followLoop shapes start start startsAs.ends.one shapes.keySet length startsAs found
               (endsOneConnects startsAs)
               (Inl byComputing)
               closes
-          let one: rest.size = 1 := arithmetic [walked.counted, keySetSize shapes, Option.someInjective sized]
+          let one: rest.size = 1 := arithmetic [walked.counted, Map.keySetSize shapes, Option.someInjective sized]
           let startLeft: start ∈ rest := match left: rest.contains start with
             | True => left
             | False =>
               ((walked.visited start (inKeySet shapes start startHeld) (missingOf rest _ left)).notStart
                   byComputing).impossible
           let onlyStart: ∀ (position ∈ rest) => position = start := position held =>
-            onlyMember rest start position one startLeft held
+            Set.sizeOneOnly rest start position one startLeft held
           let (closer, startsAs2, closing) := walked.closing
           let sameShape: startsAs2 = startsAs := Option.someInjective (Eq.trans closing.found.flipped found)
           let startMet: EndsMet shapes start := shape direction got connects =>
@@ -539,8 +449,8 @@ theorem isSingleLoopComplete ∀ (shapes: Map Position Shape)
     (connected: ∀ (a b: Position) => a ∈ shapes → b ∈ shapes → Relation.Reaches (Linked shapes) a b):
     isSingleLoop shapes = True :=
   let (position, held) := someTrace
-  let (start, startsAs, least) := minSome shapes position held
-  let found := minFound shapes start startsAs least
+  let (start, startsAs, least) := Map.minSome shapes position held
+  let found := Map.minGet shapes start startsAs least
   let startHeld := Map.containsOfGet shapes start startsAs found
   let outOfKeys: ∀ (other ∈ shapes) => other ∉ shapes.keySet → Void := other otherHeld missing =>
     missing (inKeySet shapes other otherHeld)
@@ -596,8 +506,8 @@ theorem isSingleLoopComplete ∀ (shapes: Map Position Shape)
     match otherOut with
       | Inl missing => (missing left).impossible
       | Inr isStart => isStart
-  let one := sizeOne rest start startLeft onlyStart
-  let sized: length = shapes.size := arithmetic [walked.counted, keySetSize shapes]
+  let one := Set.sizeOneOf rest start startLeft onlyStart
+  let sized: length = shapes.size := arithmetic [walked.counted, Map.keySetSize shapes]
   rewrite least, closes, sized then DecEq.refl (Some shapes.size)
 --| `isSingleLoop` accepts exactly the joined traces, at least one, that form one connected circuit.
 --| Proof idea: `followLoop` says what a walk that closes shows: every tile it passes is taken out of
