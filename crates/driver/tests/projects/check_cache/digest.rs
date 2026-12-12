@@ -602,24 +602,33 @@ fn a_decreasing_theorem_is_not_marked_folded() {
 /// part A.)
 #[test]
 fn an_edited_walked_recursive_theorem_below_replays_what_uses_it() {
+    // A walk family of its own over `Fail`, as `examples/accept/walk-minimal-family.sw`
+    // has: std's `Parse.Gives` would load the parser library for every one of
+    // this test's runs, which was most of its time (SW-6352).
     let a = |proof: &str| {
         format!(
-            "namespace A\n\nimport Std (Parse, Nat, Option)\n\n\
-             def look(): {{Parse Nat}} Option Nat := Parse.next (n => True)\n\n\
-             @[walk]\ntheorem givesLook: Parse.Gives Parse.Invariant.any (() => look()) \
-             ((v: Option Nat) => True) :=\n  \
-             Parse.readsWeaken (Parse.readsNext (n => True)) (read value proved => byComputing)\n\n\
-             def down (fuel: Nat): {{Parse Nat}} Nat := match fuel with\n  | Zero => 0\n  \
+            "namespace A\n\nimport Std (Nat, Option, Fail)\n\n\
+             def Mine (p: () → {{Fail}} a) (post: a → Prop): Prop := (p, post) = (p, post)\n\n\
+             @[walk.done]\ntheorem mineDone ∀ [x: a] [holds: a → Prop]: Mine (() => x) holds := \
+             byComputing\n\n\
+             @[walk.weaken]\ntheorem mineWeaken ∀ [p: () → {{Fail}} a] [holds weaker: a → Prop] \
+             (m: Mine p holds): Mine p weaker := byComputing\n\n\
+             @[walk.bind]\ntheorem mineThen ∀ [p: () → {{Fail}} a] [j: a → {{Fail}} Nat] \
+             [first: a → Prop] [holds: Nat → Prop] (firstMine: Mine p first) \
+             (rest: ∀ (v: a) => first v → Mine (() => j v) holds): Mine (() => j (p())) holds := \
+             byComputing\n\n\
+             def look(): {{Fail}} Option Nat := Some 0\n\n\
+             @[walk]\ntheorem mineLook: Mine (() => look()) ((v: Option Nat) => True) := \
+             byComputing\n\n\
+             def down (fuel: Nat): {{Fail}} Nat := match fuel with\n  | Zero => 0\n  \
              | Succ more =>\n    let x := look()\n    down more\n\n\
-             theorem givesDown ∀ (fuel: Nat): \
-             Parse.Gives Parse.Invariant.any (() => down fuel) (n => True) :=\n  {proof}\n"
+             theorem givesDown ∀ (fuel: Nat): Mine (() => down fuel) (n => True) :=\n  {proof}\n"
         )
     };
     let b = (
         "src/B.sw",
-        "namespace B\n\nimport Std (Parse, Nat)\nimport A (down, givesDown)\n\n\
-         theorem downThree: Parse.Gives Parse.Invariant.any (() => down 3) (n => True) := \
-         givesDown 3\n",
+        "namespace B\n\nimport Std (Nat)\nimport A (Mine, down, givesDown)\n\n\
+         theorem downThree: Mine (() => down 3) (n => True) := givesDown 3\n",
     );
     let walked = "byWalking []";
     let matched = "match fuel with\n    | Zero => byWalking []\n    | Succ more => byWalking []";
@@ -629,7 +638,7 @@ fn an_edited_walked_recursive_theorem_below_replays_what_uses_it() {
         (
             "digest-walked-match-arm",
             matched,
-            "match fuel with\n    | Zero => byWalking []\n    | Succ more => byWalking [givesLook]",
+            "match fuel with\n    | Zero => byWalking []\n    | Succ more => byWalking [mineLook]",
         ),
         (
             "digest-walked-match-lifted",
