@@ -54434,15 +54434,17 @@
     {
       "id": 6650,
       "title": "[Fable] Survey: Stitchwort's native compilation strategy against other languages' (paper). Is the architecture right for performance; what alternatives exist; before committing to native optimisation work (Matt, 12 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-6650",
       "labels": [],
       "epic": "performance",
-      "body": "Paper lane started 12:35 12 Dec on Fable. Expected: 60 min.",
+      "body": "Paper lane started 12:35 12 Dec on Fable. Expected: 60 min.\n\nMerged 12 Dec: docs/proposals/native-strategy-survey.md. D4057-D4060 on the decisions page (stay on Cranelift; push at the middle layer: stage 0 measure then specialisation; effects stay closed; target 4.5x Lean, stop rule). Findings: SW-2135 impact likely wrong; backend-trust §2 Prepared unbuilt; no native comparison since 10 Nov. Model result: Fable, worked, 15 min (est. 60).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "54c470dd9"
+      ]
     },
     {
       "id": 6651,
