@@ -207,6 +207,9 @@ pub enum NodeKind {
     Block,
     /// `let p := e` or `let p : T := e`, a block's line.
     Let,
+    /// `let p := e else x`, a block's line: its `Let`, `else` and the value
+    /// when `p` doesn't match (docs/proposals/early-exit.md §6).
+    LetElse,
 
     // Expressions.
     /// `(e)`

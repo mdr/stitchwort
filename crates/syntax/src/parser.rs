@@ -2483,7 +2483,14 @@ impl<'t> Parser<'t> {
             // A statement that read nothing (R1 reporting a gap at a stop)
             // leaves the same line at the block's column, and reading it
             // again would report the same gap forever (SW-3285).
-            if self.pos == before || !(many && self.starts_line_at(column)) || self.ends_blocks() {
+            if self.pos == before
+                || !(many && self.starts_line_at(column))
+                || self.ends_blocks()
+                // A `let`'s value that starts below ends at an `else`
+                // lined up with it: the `let … else`'s.
+                || (let_value.is_some()
+                    && (self.tokens.get(self.pos)).is_some_and(|t| t.tok == Tok::KwElse))
+            {
                 break Ok(());
             }
         };
@@ -2530,6 +2537,9 @@ impl<'t> Parser<'t> {
                     self.let_body()?;
                     self.node(start, NodeKind::LetExpr);
                     Ok(Line::Expr)
+                } else if self.peek() == Some(&Tok::KwElse) {
+                    self.let_else(start)?;
+                    Ok(Line::Let(span))
                 } else {
                     Ok(Line::Let(span))
                 }
@@ -2604,6 +2614,40 @@ impl<'t> Parser<'t> {
             ).into());
         }
         Ok(Line::Def(start))
+    }
+
+    /// The `else x` of a block's `let p := e else x`, whose `let` is at
+    /// `start` (docs/proposals/early-exit.md §6), on the `let`'s line or
+    /// an indented line after it (also lined up with a value that starts
+    /// below the `let`, [`Self::block`]). A value that ends in an `if` without
+    /// brackets is refused: its own `else` would be read as this one.
+    fn let_else(&mut self, start: u32) -> Result<()> {
+        let ends_in_if = (self.marks.iter().rev())
+            .take_while(|mark| mark.end as usize == self.pos)
+            .any(|mark| mark.kind == NodeKind::If);
+        if ends_in_if {
+            return Err(error(
+                self.here(),
+                "a `let … else` whose value ends in an `if` needs brackets around the `if`",
+            )
+            .with_note(
+                "write `let p := (if c then a else b) else x`: without them, the `if`'s own \
+                 `else` reads as the `let`'s",
+            )
+            .into());
+        }
+        if self.bind_arrow(start as usize).is_some() {
+            return Err(error(self.here(), "a `let p <- e` can't have an `else`")
+                .with_note(
+                    "`<-` already says what happens when `e` holds nothing; to choose another \
+                 value, write `let p := e else x`, or a `match`",
+                )
+                .into());
+        }
+        self.bump();
+        self.expr()?;
+        self.node(start, NodeKind::LetElse);
+        Ok(())
     }
 
     /// After an expression `let`'s header and value (`let x := e`): the `;`

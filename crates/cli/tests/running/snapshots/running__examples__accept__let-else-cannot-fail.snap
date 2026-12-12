@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-REDUNDANT] Warning: this `else` can never happen: the pattern matches every value
+   ╭─[ accept/let-else-cannot-fail.sw:7:22 ]
+   │
+ 7 │   let (a, b) := pair else 0
+   │       ───┬──         ───┬──  
+   │          ╰─────────────────── matches every value
+   │                         │    
+   │                         ╰──── never happens
+   │ 
+   │ Note: remove the `else` and its value: a `let` binds a pattern that can't fail
+───╯

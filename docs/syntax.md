@@ -3180,6 +3180,24 @@ def Row.at (row: Row) (column: Nat): {Fail, IO} Tile :=
 
 (`examples/accept/if-line.sw`, `if-line-same-term.sw`, `if-line-does-nothing.sw`, `examples/reject/if-line-*.sw`.)
 
+### `let … else`: a pattern, or another way out
+
+A `let` line whose pattern may not match says what happens when it doesn't, after `else` (D4064, [proposals/early-exit.md](proposals/early-exit.md) §6):
+
+```
+def priceOf (prices: Map Text Nat) (item: Text): {Fail} Nat :=
+  let Some price := prices.get item else Fail.fail "no price for ${item}"
+  price * 2
+```
+
+- **Meaning.** `let p := e else x` followed by the rest of the block is `match e with | p => <the rest> | _ => x`: the same term, with the same hash, as that `match` written out, the pattern's arm first. The rest gets the pattern's names; `x` is the block's value when `e` doesn't match, so it may be a value (`let [x, .._] := xs else 0`) or a computation that can't return (`Fail.fail …`, `Abort.abort()`). `e` runs once, before either. `let p: T := e else x` annotates `e`, as `let p: T := e` does. In a proof the `match` refines the goal as any `match` does: below the line a variable `e` is the pattern.
+- **Only on a block's line.** An expression `let` (`(let p := e; body)`), a comprehension's `let` and `let p <- e` take no `else`: `let x <- o else 0` is `E-PARSE` ("a `let p <- e` can't have an `else`"), since `<-` already says what happens when `o` holds nothing.
+- **Layout.** The `else` goes on the `let`'s line, or on an indented line below it; a value that starts on the line below the `let` may have its `else` lined up with it. A value that ends in an `if` needs brackets, as in Rust: `let Some v := if c then a else b else 0` is `E-PARSE`, and `let Some v := (if c then a else b) else 0` is fine. An `if` in the value that has no second `else` keeps its own, as before: `let x := if c then 1` with `else 2` on the next line is a plain `let`.
+- **Warnings.** A pattern that matches every value (`let (a, b) := pair else 0`) can never take the `else`: `W-REDUNDANT`, "this `else` can never happen". Without `else`, a pattern that doesn't match every value stays `E-LET-REFUTABLE`, whose note now points at `else`.
+- **Formatting.** `stitchwort fmt` keeps the `else` on the `let`'s line when it fits, else puts it below at 2. The self-hosted formatter, `tools/fmt`, refuses a file with one: `let … else` is outside its proved slices (D4065).
+
+(`examples/accept/let-else.sw`, `let-else-same-term.sw`, `let-else-cannot-fail.sw`, `examples/goals/let-else-refines.sw`, `examples/reject/let-else-if-value.sw`, `let-arrow-else.sw`.)
+
 ### Logic notation: `in`, `<->` and `exists`
 
 ([proposals/logic-notation.md](proposals/logic-notation.md), D1200–D1211, D3458.) Four forms for statements about collections and logic, each with a Unicode spelling:
@@ -3683,7 +3701,7 @@ On a proof of `∃` or `∧` a tuple pattern is that proof's constructor, `Witne
 
 A thunk `() => e` doesn't match at all: its parameter is a `()`, and the lambda is the plain `_ => e` (with the parameter's type `()`), so the same thunk written twice is the same term, and a law about `() => xs.map f` in a theorem's statement applies to `() => xs.map f` written in its proof (`examples/accept/reify-thunk-in-proof.sw`). Only where the type after it mentions the parameter (`(u: ()) -> P u`) is it matched, so that the goal becomes `P ()`.
 
-The one-alternative `match` must cover every value of the type, or the `let` is `E-LET-REFUTABLE`: coverage is by the type, not the value, so `let Some x = Some 3` is rejected by design. Use `match` to say what happens otherwise. Elimination of proofs still applies (`E-PROP-ELIM`). In a block with abilities, the right-hand side runs once, in order, before the rest.
+The one-alternative `match` must cover every value of the type, or the `let` is `E-LET-REFUTABLE`: coverage is by the type, not the value, so `let Some x = Some 3` is rejected by design. On a block's line, add `else` and what happens otherwise ([`let … else`](#let--else-a-pattern-or-another-way-out)), or use `match`. Elimination of proofs still applies (`E-PROP-ELIM`). In a block with abilities, the right-hand side runs once, in order, before the rest.
 
 Limits:
 

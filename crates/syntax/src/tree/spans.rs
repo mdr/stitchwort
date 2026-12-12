@@ -484,7 +484,7 @@ impl<'a> Walk<'a> {
             } => {
                 let made = matches!(
                     kind,
-                    MatchKind::Let | MatchKind::Lambda | MatchKind::Generator
+                    MatchKind::Let | MatchKind::LetElse | MatchKind::Lambda | MatchKind::Generator
                 )
                 .then_some(Synthetic::PatternMatch);
                 self.tagged(what, *span, why.or(made));

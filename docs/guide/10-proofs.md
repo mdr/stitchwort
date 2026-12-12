@@ -1376,6 +1376,15 @@ theorem secondOf ∀ (p q: Prop) (h: p ∧ q): q := h.right
 
 `(7, byDecision, byComputing)` is short for `Witness 7 (Both byDecision byComputing)`: the same proof, with the same hash, without the constructor names and their brackets. `let (n, _, square) := h` opens `h`, naming the witness and the fact wanted and skipping the other with `_`; on an `∃` a pattern `let` is the one-arm `match`, so it works wherever `match h with | (n, _, square) => …` would. On a proof of `∧` (or a record of proofs) it takes the parts out with `.left` and `.right` (or the fields) instead, which is quicker, leaving the goal as it was; if the rest of the proof needs the goal refined as a `match` would, it is that `match`. The same pattern goes in a `match` arm, a lambda's parameter (`(a, b) => …`), a clause lambda (`match | (a, b) => …`) and an arm, as in `swapAnd`. Where a tuple stops early, its last part stands for the rest of the chain: on `p ∧ q ∧ r`, `let (a, rest) := h` gives `rest: q ∧ r`.
 
+A pattern that may not match takes an `else`, as in a program ([chapter 2](02-values-and-definitions.md#blocks)): `let Some x := o else p` is `match o with | Some x => … | _ => p`, so each side's goal is refined as that `match` refines it. Below the line `o` is `Some x`; in the `else` it is `None`, so `o = None` computes:
+
+<!-- snippet: proofs.sw#let-else-proof -->
+```stitchwort
+theorem someOrNone ∀ (o: Option Nat): o = None ∨ (∃ (x: Nat) => o = Some x) :=
+  let Some x := o else Inl byComputing
+  Inr (x, byComputing)
+```
+
 To pick one part of a `∧`, `.left` and `.right` are shorter still, as in `secondOf`. For a part deep in a chain, a pattern `let` with `_` for the rest usually reads better than `h.right.right.left`.
 
 A tuple of a value and a proof needs to know which `∃` it proves, since a witness and a proof fit many statements; use it where the goal is known, or give the type. A tuple whose first part is a proof is a `∧` even with nothing expected: `let both := (b, a)`. And too many parts is an error that counts them for you:

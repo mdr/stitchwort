@@ -601,3 +601,52 @@ fn an_if_without_else_anywhere_else_needs_its_else() {
         assert!(e.message.contains("expected `else`"), "{}", e.message);
     }
 }
+
+#[test]
+fn a_let_else_is_a_match_with_the_pattern_first() {
+    let e = rhs_of("def g (m : Option Nat) : Nat :=\n  let Some x := m else 0\n  x\n").unwrap();
+    let Expr::Match {
+        alts,
+        kind: MatchKind::LetElse,
+        ..
+    } = &e
+    else {
+        panic!("expected a `let … else`'s `match`, got {e:?}");
+    };
+    assert!(matches!(alts[0].patterns[..], [Pattern::Ctor(..)]));
+    assert!(matches!(alts[0].body, Some(Expr::Var(_))));
+    assert!(matches!(alts[1].patterns[..], [Pattern::Wildcard(_)]));
+    assert!(matches!(&alts[1].body, Some(e) if is_num(e, 0)));
+    // On an indented line, or lined up with a value that starts below.
+    for text in [
+        "def g (m : Option Nat) : Nat :=\n  let Some x := m\n    else 0\n  x\n",
+        "def g (m : Option Nat) : Nat :=\n  let Some x :=\n    m\n    else 0\n  x\n",
+    ] {
+        let e = rhs_of(text).unwrap();
+        assert!(
+            matches!(
+                e,
+                Expr::Match {
+                    kind: MatchKind::LetElse,
+                    ..
+                }
+            ),
+            "{e:?}"
+        );
+    }
+    // The value's own `if` keeps its `else`, as before.
+    let e = rhs_of("def g (c : Bool) : Nat :=\n  let x := if c then 1\n    else 2\n  x\n").unwrap();
+    assert!(matches!(e, Expr::Let { .. }), "{e:?}");
+}
+
+#[test]
+fn a_let_else_refuses_an_unbracketed_if_and_an_arrow() {
+    let e = rhs_of("def g (c : Bool) : Nat :=\n  let Some x := if c then a else b else 0\n  x\n")
+        .expect_err("the value ends in an `if`");
+    assert!(e.message.contains("needs brackets"), "{}", e.message);
+    rhs_of("def g (c : Bool) : Nat :=\n  let Some x := (if c then a else b) else 0\n  x\n")
+        .unwrap();
+    let e = rhs_of("def g (m : Option Nat) : Option Nat :=\n  let x <- m else 0\n  Some x\n")
+        .expect_err("`<-` takes no `else`");
+    assert!(e.message.contains("can't have an `else`"), "{}", e.message);
+}

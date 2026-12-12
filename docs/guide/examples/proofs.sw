@@ -478,6 +478,12 @@ theorem swapAnd ∀ (p q: Prop): p ∧ q → q ∧ p
 theorem secondOf ∀ (p q: Prop) (h: p ∧ q): q := h.right
 -- end tuples
 
+-- begin let-else-proof
+theorem someOrNone ∀ (o: Option Nat): o = None ∨ (∃ (x: Nat) => o = Some x) :=
+  let Some x := o else Inl byComputing
+  Inr (x, byComputing)
+-- end let-else-proof
+
 -- begin forall
 theorem zeroPlusAll ∀ (n: Nat): 0 + n = n := byComputing
 

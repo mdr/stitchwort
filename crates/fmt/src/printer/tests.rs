@@ -248,6 +248,24 @@ fn an_if_line_keeps_its_branch_on_its_line_or_breaks_it_below() {
 }
 
 #[test]
+fn a_let_else_keeps_its_else_on_its_line_or_breaks_it_below() {
+    let a = long(60);
+    check(
+        "def f (m: Option Nat): Nat :=\n  let Some x := m\n      else   0\n  x\n",
+        "def f (m: Option Nat): Nat :=\n  let Some x := m else 0\n  x\n",
+    );
+    check(
+        &format!("def f (m: Option Nat): Nat :=\n  let Some x := m.map {a} else {a}\n  x\n"),
+        &format!("def f (m: Option Nat): Nat :=\n  let Some x := m.map {a}\n    else {a}\n  x\n"),
+    );
+    // A comment after the value keeps the `else` below it, still the `let`'s.
+    check(
+        "def f (m: Option Nat): Nat :=\n  let Some x := m -- why\n    else 0\n  x\n",
+        "def f (m: Option Nat): Nat :=\n  let Some x := m -- why\n    else 0\n  x\n",
+    );
+}
+
+#[test]
 fn blocks_keep_one_statement_a_line_and_their_blank_lines() {
     // S17, E4.
     check(

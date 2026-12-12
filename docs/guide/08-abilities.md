@@ -235,6 +235,25 @@ test "off the row" := toResult (() => Row.at ['a', 'b'] 2) == Err "column 2 is o
 
 Whether an `if` line leaves the block is decided by its branch's type: a branch that can't return (`fail`, `Abort.abort()`, anything of the empty type `Empty`) makes it a check, the same as `if c then fail … else <the lines below>`; any other branch makes it a step, done when the condition holds, after which the lines below run either way (`if verbose then IO.print …`). `ensure c msg` returns `()`, so as the branch it makes a step, and the lines below learn nothing from it. A branch that gives a value can return, so `if xs.isEmpty then 0` with more lines below is an error: that exit keeps its `else`.
 
+A `let` whose pattern may not match leaves the same way, with `else` and a failure: the lines below run only when the pattern matches, with its names bound ([chapter 2](02-values-and-definitions.md#blocks) has the version that gives a value instead):
+
+<!-- snippet: abilities.sw#let-else-fail -->
+```stitchwort
+def priceOf (prices: Map Text Nat) (item: Text): {Fail} Nat :=
+  let Some price := prices.get item else fail "no price for ${item}"
+  price * 2
+
+def firstMove (lines: List Text): {Fail} Text :=
+  let [first, .._] := lines else fail "no moves"
+  first.trim
+
+test "a price" := toResult (() => priceOf (Map.fromList [("tea", 3)]) "tea") == Ok 6
+test "no price" := toResult (() => priceOf (Map.fromList [("tea", 3)]) "cake") == Err "no price for cake"
+test "no moves" := toResult (() => firstMove []) == Err "no moves"
+```
+
+For an `Option`, `need (prices.get item) "no price"` says the same in a call; `let … else` takes apart any pattern, a list's first item or a `Result`'s `Ok`, and can give a value instead of failing.
+
 `Fail.context` puts a label in front of a failure's message. Other handlers: `Fail.toOption`, `Fail.orElse` (a default) and `Fail.recover` (a function of the message). `Option.orFail` and `Text.toNatOrFail` are dot-notation forms.
 
 `Fail.require` is `ensure` that keeps the check's result: `require ok msg` fails with `msg` unless `ok`, and gives the lines after it the proof that `ok = True`, for a check the rest of the function needs to prove something, such as a recursive call's decreasing measure. Bind it with `let { proof = positive } := require (rounds != 0) "ran out"`; the proof comes in a `ProofBox`, since an effectful function can't return a proof itself. Where no proof is needed, `ensure` is simpler.
