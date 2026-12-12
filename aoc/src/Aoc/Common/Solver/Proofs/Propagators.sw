@@ -59,20 +59,6 @@ theorem candidatesOfAllows ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Sto
       let same: cs = candidates := Option.someInjective found
       rewrite <- same then allowed
 
---| A variable in `variables` that `settled` gives a value is settled to it.
-theorem settledGet ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variables: List v) (x: v) (value: d)
-    (found: (store.settled variables).get x = Some value):
-    x ∈ variables ∧ store.value x = Some value :=
-  let listed := Map.lookupLastMem x _ value (Eq.trans (Map.getFromList x _).flipped found)
-  let (variable, inVariables, reads) := (List.memFilterMap _ (x, value) variables).forward listed
-  match c: store.value variable with
-    | Some settledValue =>
-      let pair: (variable, settledValue) = (x, value) := Option.someInjective reads
-      (
-        rewrite <- Eq.cong Pair.fst pair then inVariables,
-        rewrite <- Eq.cong Pair.fst pair, <- Eq.cong Pair.snd pair then c
-      )
-
 -- Links
 
 --| What a `link` holding says of an assignment.
