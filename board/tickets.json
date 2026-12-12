@@ -1,5 +1,5 @@
 {
-  "next": 6769,
+  "next": 6771,
   "tickets": [
     {
       "id": 47,
@@ -56311,7 +56311,7 @@
     {
       "id": 6766,
       "title": "[Opus] Operations in place stage C: profile expressions and scan with STITCHWORT_IN_PLACE off/on on lane/SW-6733; where the time goes, cost of removed effect-loop steps vs the new path; predict stage D's native saving from today's numbers (D4073)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6766",
       "labels": [
@@ -56319,10 +56319,12 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 23:13, Opus, est. 30 min.",
+      "body": "Started 12 Dec 23:13, Opus, est. 30 min.\n\nMerged 12 Dec (report only). Rec: back C out; D ≈ 0 (±5%). Model result: Opus, worked, 17 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "5cff79cb0"
+      ]
     },
     {
       "id": 6767,
@@ -56351,6 +56353,38 @@
         "impact:internal"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6769,
+      "title": "[DeepSeek] Guide chapter 10: add checked examples for cases opening an ∃ hypothesis and proving an ↔ goal (docs/guide/examples/proofs.sw), prose only today (SW-6767 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:user"
+      ],
+      "epic": "docs-tutorials",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6770,
+      "title": "[Sonnet] Machine: the Unpack instruction is 7% of run time on both parsers (SW-6766 profile §8); look at why and what a cheaper form would save",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:internal"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
