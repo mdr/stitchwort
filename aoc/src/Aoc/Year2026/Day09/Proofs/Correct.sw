@@ -94,8 +94,7 @@ theorem part2Sound ∀ (grid: Grid Tile) (time: Nat)
     Part2Answer grid time :=
   ?
 
---| Part 2 answers whenever the board has exactly one single-loop repair. False for the code as it
---| stands: the pockets alone can get stuck (it needs the search fallback first).
+--| Part 2 answers whenever the board has exactly one single-loop repair.
 theorem part2Answers ∀ (grid: Grid Tile) (shapes: Map Position Shape)
     (loop: SingleLoop grid shapes)
     (only: ∀ (other: Map Position Shape) => SingleLoop grid other → other = shapes):
