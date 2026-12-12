@@ -61,9 +61,7 @@ def Shape.printTime (shape: Shape): Nat := match shape with
 
 type Tile = | Obstruction | Damaged | Trace (shape: Shape)
 
-def Tile.isUnobstructed (tile: Tile): Bool := match tile with
-  | Obstruction => False
-  | Damaged | Trace _ => True
+def Tile.isUnobstructed (tile: Tile): Bool := tile != Obstruction
 
 --| `tileAt` is `grid.at` through a table built once: the solver looks tiles up many times, and `grid.at`
 --| walks the rows as lists.
