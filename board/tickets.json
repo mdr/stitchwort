@@ -1,5 +1,5 @@
 {
-  "next": 6660,
+  "next": 6661,
   "tickets": [
     {
       "id": 47,
@@ -54583,6 +54583,21 @@
         "kind:docs"
       ],
       "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6660,
+      "title": "[DeepSeek] std: Set.find (set: Set k) (p: k → Bool): Option k, the first element in the set's order satisfying p, and Set.findMap, with API docs, lemmas tying them to toList.find / toList.findMap, tests; use it in aoc 2026 day 9 (Shape.all.toList.find) (AoC 2018 session request for Matt)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
