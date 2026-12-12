@@ -1,5 +1,5 @@
 {
-  "next": 6645,
+  "next": 6646,
   "tickets": [
     {
       "id": 47,
@@ -54340,6 +54340,19 @@
       "labels": [],
       "epic": "performance",
       "body": "Overmind standing lane, sent 10:39 12 Dec. Expected: 30 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6645,
+      "title": "[Sonnet] Red on main: lint_fix::lint_std_fix_blames_the_fix_a_failing_declaration_mentions now takes 5 rounds (round 1 tries 4 fixes, '0 of 4 fixes are in or reachable from the failing declarations') instead of 2; passed in Overmind's cycle at 5310f1e64, so likely from SW-6637/SW-6341/later; find the commit (read the test and recent commits first) and fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
