@@ -99,6 +99,8 @@ all() - (
 | (package(stitchwort-driver) & binary(projects) & test(=check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache))
 | (package(stitchwort-rt) & binary(it) & test(/^lower::(every_example_lowers|every_aoc_main_lowers)$/))
 | (package(stitchwort-driver) & binary(proofs) & test(=nested_oracle::nested_accepted_means_translation_accepted))
+| (package(stitchwort-rt) & binary(it) & test(/^machine::(examples_agree|aoc_agrees)$/))
+| (package(stitchwort-driver) & binary(library) & test(=search_bench::proof_uses_find_their_lemma_among_the_first_ten))
 | (package(stitchwort-bench) & (binary(baseline) | binary(repeat)))
 )
 """
@@ -136,6 +138,8 @@ default-filter = """
 | (package(stitchwort-driver) & binary(projects) & test(=check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache))
 | (package(stitchwort-rt) & binary(it) & test(/^lower::(every_example_lowers|every_aoc_main_lowers)$/))
 | (package(stitchwort-driver) & binary(proofs) & test(=nested_oracle::nested_accepted_means_translation_accepted))
+| (package(stitchwort-rt) & binary(it) & test(/^machine::(examples_agree|aoc_agrees)$/))
+| (package(stitchwort-driver) & binary(library) & test(=search_bench::proof_uses_find_their_lemma_among_the_first_ten))
 | (package(stitchwort-bench) & (binary(baseline) | binary(repeat)))
 )
 """

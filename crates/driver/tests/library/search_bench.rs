@@ -18,7 +18,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use stitchwort_core::{DataId, DefId, Term};
-use stitchwort_driver::driver::{Session, Tier, all_tier, tier, with_session};
+use stitchwort_driver::driver::{Progress, Session, Tier, all_tier, tier, with_session};
 use stitchwort_elab::search::{
     Candidate, Item, Kind, Mode, Opts, Pattern, SearchTier, Side, passes,
 };
@@ -144,8 +144,11 @@ fn run(
     make: &dyn Fn(&mut Session, usize) -> Option<Pattern>,
 ) -> Score {
     let mut score = Score::default();
+    // A heartbeat for the long proof-use run (docs/testing.md, "Progress").
+    let progress = Progress::new(queries.len());
     for (n, (wanted, owner)) in queries.iter().enumerate() {
         let Some(pattern) = make(session, n) else {
+            progress.item_done();
             continue;
         };
         score.queries += 1;
@@ -186,6 +189,7 @@ fn run(
                 .missed
                 .push(session.elab.kernel.def(*wanted).path().to_string()),
         }
+        progress.item_done();
     }
     score
 }

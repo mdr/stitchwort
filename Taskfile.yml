@@ -439,6 +439,7 @@ tasks:
       STITCHWORT_TIER: all
       # Two corpus sweeps run at once, each on a pool of 5 threads.
       STITCHWORT_TEST_THREADS: '5'
+      STITCHWORT_PROGRESS_DIR: '{{.ROOT_DIR}}/target/tier-progress'
     cmds:
       - '{{.REPORT}} run all -- task test:all:steps MEM_CAP_ALL={{.MEM_CAP_ALL}} -- {{.CLI_ARGS}}'
 
@@ -447,6 +448,7 @@ tasks:
     env:
       STITCHWORT_TIER: all
       STITCHWORT_TEST_THREADS: '5'
+      STITCHWORT_PROGRESS_DIR: '{{.ROOT_DIR}}/target/tier-progress'
     cmds:
       - '{{.STEP}} "nextest build" -- {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release --workspace --profile all --no-run {{.CLI_ARGS}}'
       - '{{.STEP}} "nextest run" -- {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release --workspace --profile all {{.TIER_THREADS}} {{.CLI_ARGS}}'
