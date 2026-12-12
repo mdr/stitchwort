@@ -1,5 +1,5 @@
 {
-  "next": 6626,
+  "next": 6627,
   "tickets": [
     {
       "id": 47,
@@ -53988,6 +53988,22 @@
       "body": "From the Opus review of SW-6607 (docs/reviews/SW-6607-run-twins-review.md), findings 5 and friction.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6626,
+      "title": "[DeepSeek] AoC sweep (D4044, after SW-6611): tests call Fail code directly (solve x == 42, not Fail.toResult wrappers == Ok 42); delete Result wrappers used only by tests; proofs untouched; skip Year2026 and Year2018. Pilot Year2021, then 2025, 2024, 2020",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6626",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "aoc-common",
+      "body": "Matt, 11 Dec ~23:15: 'It'd also be nice to do the fail in tests with the sweep.' Sizes (test lines comparing == Ok): 2021 50, 2025 60, 2024 121, 2020 184. Year2018 left out: the AoC session works there.\n\nPilot Year2021 started 00:14 12 Dec on DeepSeek. Expected: 25 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
       "commits": []
     }
   ]
