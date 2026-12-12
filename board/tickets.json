@@ -1,5 +1,5 @@
 {
-  "next": 6763,
+  "next": 6764,
   "tickets": [
     {
       "id": 47,
@@ -55405,14 +55405,14 @@
     {
       "id": 6709,
       "title": "[Sonnet] stitchwort fmt breaks a long header inside a parameter's type: (unvisited rest: Set\\n    Position); break between parameters instead (AoC session, 2026 day 9; both formatters must agree)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6709",
       "labels": [
         "kind:bug"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Started 12 Dec 22:55, Sonnet, est. 20 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -56251,6 +56251,21 @@
       ],
       "epic": "diagnostics",
       "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6763,
+      "title": "[Opus] cases stage 8 (docs/proposals/cases-closing.md §4.4, §5; D4068): one closing function for cases, auto and rewrite repeatedly; a refactor with hashes unchanged",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6763",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "proof-automation",
+      "body": "Started 12 Dec 22:55, Opus, est. 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
