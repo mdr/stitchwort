@@ -1,5 +1,5 @@
 {
-  "next": 6666,
+  "next": 6667,
   "tickets": [
     {
       "id": 47,
@@ -54682,6 +54682,21 @@
       ],
       "epic": "test-infra",
       "body": "Also (SW-6660): workflow.md's 'commit the regenerated prelude snapshot' points lanes at task snap:hashes NAME=prelude, which matches examples/accept/exists-in-prelude.sw and never runs hash_stability::prelude; give snap:hashes a way to update the prelude snapshot (or document the nextest command).",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6666,
+      "title": "[DeepSeek] std: Map.flatMapToList (m: Map k v) (f: k → v → List b): List b in key order, like Map.any/all take key and value as two parameters; API docs, lemma tying it to m.toList.flatMap ((k, v) => f k v), tests; use it in aoc 2026 day 9 chainEnds (known.toList.flatMap ((tile, shape) => looseEnds tile shape)). No Map-valued variant: no precedent (Set.flatMap gives a Set, Map has none) (AoC 2018 session request for Matt)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "std-library",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
