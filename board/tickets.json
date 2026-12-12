@@ -54556,7 +54556,7 @@
         "rt"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 15:28, Opus, est. 50 min.",
+      "body": "Started 12 Dec 15:28, Opus, est. 50 min.\n\nCause (12 Dec): elaborator, not evaluator. placeholder_call (elab queue.rs) replaced a let variable by quote_folded of its computed value when a postponed dot call resumed, so zonk_let couldn't fold it back; the unfolded value read the array after its set. Fix: use the let's elaborated value as the lambda case does; 500 copies -> none in SW-6643's V4.sw. Orchestrator's call: proceed, hashes change (D2303).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
