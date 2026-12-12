@@ -21,7 +21,7 @@ theorem Parse.readsText ∀ [inv: Parse.Invariant Char] (expected: Text):
           Parse.note (Literal expected)
           Empty.absurd Parse.stop()) _
       (found read u => found = True ∧ read = [])
-      (Parse.readsLiteral { items = expected.toList, same = Text.sameChar } Parse.sameCharExact)
+      (Parse.readsLiteral { items = expected.toList, same = Text.sameChar } Text.sameCharSound)
       (match
         | True => Parse.readsWeaken (Parse.readsPure ()) (read u both => Both byComputing both.left)
         | False => from fine total state value after here honest h => (Result.errNotOk h).impossible))
@@ -146,7 +146,7 @@ theorem Parse.readsLineBreak ∀ [inv: Parse.Invariant Char] (what: Text):
         else if Parse.literal { items = ['\r', '\n'], same = Text.sameChar } then ()
         else Parse.expected what) _
       (found read u => (found = True ∧ read = []) ∨ (found = False ∧ Parse.LineBreak read))
-      (Parse.readsLiteral { items = ['\n'], same = Text.sameChar } Parse.sameCharExact)
+      (Parse.readsLiteral { items = ['\n'], same = Text.sameChar } Text.sameCharSound)
       (match
         | True => Parse.readsWeaken (Parse.readsPure ()) (read u both => Inl (Both byComputing both.left))
         | False =>
@@ -155,7 +155,7 @@ theorem Parse.readsLineBreak ∀ [inv: Parse.Invariant Char] (what: Text):
               (() => Parse.literal { items = ['\r', '\n'], same = Text.sameChar })
               (found => if found then () else Parse.expected what) _
               (found read u => found = True ∧ read = [])
-              (Parse.readsLiteral { items = ['\r', '\n'], same = Text.sameChar } Parse.sameCharExact)
+              (Parse.readsLiteral { items = ['\r', '\n'], same = Text.sameChar } Text.sameCharSound)
               (match
                 | True => Parse.readsWeaken (Parse.readsPure ()) (read u both => Both byComputing both.left)
                 | False => Parse.readsExpected what))
@@ -236,7 +236,7 @@ theorem Parse.readsFindWord ∀ [inv: Parse.Invariant Char] (choices: List (Text
           (found read result =>
             (found = True ∧ read = [] ∧ result = Some choice)
               ∨ (found = False ∧ Parse.Maybe (Parse.Picked rest) read result))
-          (Parse.readsLiteral { items = choice.fst.toList, same = Text.sameChar } Parse.sameCharExact)
+          (Parse.readsLiteral { items = choice.fst.toList, same = Text.sameChar } Text.sameCharSound)
           (match
             | True =>
               Parse.readsWeaken (Parse.readsPure (Some choice)) (read result both => Inl (Both byComputing both))
@@ -574,7 +574,7 @@ theorem Parse.readsInt [inv: Parse.Invariant Char]: Parse.ReadsIn inv Parse.int 
             ∨ (negative = False
               ∧ ((read = ['+', ..digits] ∧ n = (Parse.digitsValue digits).toInt)
                 ∨ (read = digits ∧ n = (Parse.digitsValue digits).toInt)))))
-      (Parse.readsLiteral { items = ['-'], same = Text.sameChar } Parse.sameCharExact)
+      (Parse.readsLiteral { items = ['-'], same = Text.sameChar } Text.sameCharSound)
       (match
         | True =>
           Parse.readsWeaken
@@ -594,7 +594,7 @@ theorem Parse.readsInt [inv: Parse.Invariant Char]: Parse.ReadsIn inv Parse.int 
                   ∧ digits.all Parse.isDigit = True
                   ∧ read = digits
                   ∧ n = (Parse.digitsValue digits).toInt)
-              (Parse.readsLiteral { items = ['+'], same = Text.sameChar } Parse.sameCharExact)
+              (Parse.readsLiteral { items = ['+'], same = Text.sameChar } Text.sameCharSound)
               (match
                 | True => Parse.readsWeaken (Parse.readsMap Parse.nat (.toInt) _ Parse.readsNat) (read n h =>
                   match h with
