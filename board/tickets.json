@@ -54292,12 +54292,12 @@
     {
       "id": 6641,
       "title": "[Opus] Bug: a local def inside a decreasing function that recurses and also calls its owner fails with an internal error (E-DECREASING / E-MALFORMED '%respects … isn't finished'); repro docs/reviews/repro/SW-6615-localdef-decreasing.sw (tryEach) (SW-6615 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6641",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane started 10:46 12 Dec on Opus. Expected: 40 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
