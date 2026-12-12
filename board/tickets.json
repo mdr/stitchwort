@@ -54514,14 +54514,14 @@
     {
       "id": 6655,
       "title": "[Sonnet] Guide 11-running-and-shipping: regenerate the 2020 day 11 profile sample table (stale since the day's rewrite; no longer shows Map.Tree.get) and show a 'called from' line (SW-6652 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6655",
       "labels": [
         "kind:docs"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 12 Dec 15:23, DeepSeek, est. 20 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
