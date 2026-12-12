@@ -53937,7 +53937,7 @@
     {
       "id": 6623,
       "title": "Two new CLI tests fail on Overmind (Linux, musl target): build::a_copied_binary_finds_the_runtime_library_in_its_build_tree (SW-6596): the build-tree fallback looks only in target/release and target/debug, but Overmind's library is under target/x86_64-unknown-linux-musl/…: also search target/<triple>/<profile> and deps/ (or record the target dir the binary was built into); and run::profile_samples_native_code_by_definition (SW-6595): samply refuses when /proc/sys/kernel/perf_event_paranoid > 1: skip the test there (and check run --profile falls back to the machine with its warning, as designed)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6623",
       "labels": [
@@ -53945,10 +53945,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From Overmind's rolling check of b26dfac11 (11 Dec 2026).\n\nLane started 23:56 11 Dec on Sonnet. Expected: 20 min.",
+      "body": "From Overmind's rolling check of b26dfac11 (11 Dec 2026).\n\nLane started 23:56 11 Dec on Sonnet. Expected: 20 min.\n\nMerged 12 Dec: build.rs records the profile subdir (triple/profile) from OUT_DIR/TARGET; find_library also tries <tree>/target/<subdir> and CARGO_TARGET_DIR; samply test skips when perf_event_paranoid > 1; the fallback warning names it. Linux not reproduced here. Model result: Sonnet, worked, 5 min (est. 20).",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
-      "commits": []
+      "updated": "2026-12-12",
+      "commits": [
+        "16fbc18e4"
+      ]
     },
     {
       "id": 6624,
