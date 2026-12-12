@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-FUNCTION] Error: this isn't a function
+   ╭─[ reject/reading-needs-read-applied.sw:7:100 ]
+   │
+ 7 │ theorem applied ∀ (xs: List Nat) (p: Nat → Bool) (h: xs.all p) (y: Nat) (m: y ∈ xs): p y = True := h y m
+   │                                                                                                    ──┬──  
+   │                                                                                                      ╰──── it's applied to an argument, but its type is `xs.all p`
+   │ 
+   │ Note: this is the test fact `xs.all p`, whose reading `∀ (x ∈ xs) => p x` is a function: add `.read` before applying it
+───╯
