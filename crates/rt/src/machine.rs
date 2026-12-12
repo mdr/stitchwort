@@ -576,10 +576,28 @@ impl State {
         Ok(())
     }
 
+    /// [`State::apply_program`] by the runtime itself (an effect
+    /// continuation, a handler clause, a fold step, over-application),
+    /// counted by its caller's line under the `apply-sites` feature.
+    #[cfg_attr(feature = "apply-sites", track_caller)]
+    #[inline(always)]
+    fn apply(
+        &mut self,
+        program: &Program,
+        image: &Image,
+        f: Value,
+        n: usize,
+        ret: Ret,
+    ) -> Result<Pending> {
+        #[cfg(feature = "apply-sites")]
+        crate::apply_sites::hit_runtime(std::panic::Location::caller().line());
+        self.apply_program(program, image, f, n, ret)
+    }
+
     /// `f` applied to the `n` arguments on top of the registers
     /// (eval/apply), which it takes: a value for `ret` now, or a frame
     /// pushed that will return it there.
-    fn apply(
+    fn apply_program(
         &mut self,
         program: &Program,
         image: &Image,
@@ -601,7 +619,7 @@ impl State {
                 state: Value::Erased,
                 ret,
             }));
-            return self.apply(program, image, resume.rest, 1, after);
+            return self.apply_program(program, image, resume.rest, 1, after);
         }
         let fun = &*fun;
         let (head, held): (&Value, &[Value]) = match &**fun {
@@ -1248,6 +1266,7 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                     reg!(dst) = v;
                 }
                 Instr::Call { dst, g, args } => {
+                    crate::apply_sites::hit_site(top_code, pc - 1);
                     save!();
                     st.enter_frame()?;
                     let callee = image.global_code[g as usize].expect("a function has code");
@@ -1276,6 +1295,7 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                     continue 'outer;
                 }
                 Instr::TailCall { g, args } => {
+                    crate::apply_sites::hit_site(top_code, pc - 1);
                     let callee = image.global_code[g as usize].expect("a function has code");
                     let lends = &image.codes[callee as usize];
                     for (j, r) in ops!(args).iter().enumerate() {
@@ -1408,6 +1428,7 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                     }));
                 }
                 Instr::Apply { dst, f, args } => {
+                    crate::apply_sites::hit_apply(top_code, pc - 1);
                     save!();
                     let fv = get!(f);
                     let to = u32::try_from(base + dst as usize).expect("fits");
@@ -1438,10 +1459,12 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                         let v = get!(*r);
                         st.regs.push(v);
                     }
-                    pending = st.apply(program, image, fv, args.len as usize, Ret::Reg(to))?;
+                    pending =
+                        st.apply_program(program, image, fv, args.len as usize, Ret::Reg(to))?;
                     continue 'outer;
                 }
                 Instr::TailApply { f, args } => {
+                    crate::apply_sites::hit_apply(top_code, pc - 1);
                     let fv = get!(f);
                     if let Some((callee, env)) = exact(program, image, &fv, args.len) {
                         for r in ops!(args) {
@@ -1460,10 +1483,11 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                     let frame = st.frames.pop().expect("a frame");
                     release(&mut st.regs, base);
                     st.regs.append(&mut st.scratch);
-                    pending = st.apply(program, image, fv, args.len as usize, frame.ret)?;
+                    pending = st.apply_program(program, image, fv, args.len as usize, frame.ret)?;
                     continue 'outer;
                 }
                 Instr::Closure { dst, lambda, args } => {
+                    crate::apply_sites::hit_site(top_code, pc - 1);
                     let captures = args!(args);
                     reg!(dst) = Value::Fun(new_fun(Fun::Closure {
                         lambda,
