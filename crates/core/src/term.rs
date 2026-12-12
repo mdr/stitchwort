@@ -596,12 +596,6 @@ impl Term {
         term
     }
 
-    /// The number of leading lambdas, looking through locations: for a
-    /// definition's body, its *definition-entry arity* (`Def::arity`,
-    /// docs/proposals/mutual-recursion.md §5.3). Lambdas inside the case tree
-    /// are part of its result, not parameters. Implicit, type and proof
-    /// lambdas count. This, [`Term::peel_lams`] and [`Term::peel_lams_rc`]
-    /// strip exactly the same wrappers, and nothing else counts lambdas.
     /// Whether this type, after all its arrows, is a sort: the type of a
     /// type former (`Nat → Nat → Prop`). A program never computes one, since
     /// types are erased; the cost counter and `f.time` charge nothing for it.
@@ -613,6 +607,12 @@ impl Term {
         matches!(t, Term::Sort(_))
     }
 
+    /// The number of leading lambdas, looking through locations: for a
+    /// definition's body, its *definition-entry arity* (`Def::arity`,
+    /// docs/proposals/mutual-recursion.md §5.3). Lambdas inside the case tree
+    /// are part of its result, not parameters. Implicit, type and proof
+    /// lambdas count. This, [`Term::peel_lams`] and [`Term::peel_lams_rc`]
+    /// strip exactly the same wrappers, and nothing else counts lambdas.
     pub fn count_lams(&self) -> usize {
         let mut term = self.strip_loc();
         let mut n = 0;

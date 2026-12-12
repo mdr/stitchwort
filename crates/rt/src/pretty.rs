@@ -21,7 +21,26 @@ use crate::ir::{Body, Expr, GlobalKind, Lit, MatchKind, Program};
 impl fmt::Display for Program {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut out = String::new();
-        for global in &self.globals {
+        self.write_globals(&mut out, |_| true);
+        let _ = write!(out, "entry {} =", slots(&self.entry));
+        self.body(&mut out, &self.entry);
+        out.push('\n');
+        f.write_str(&out)
+    }
+}
+
+impl Program {
+    /// The globals called `name`, or ending in `.name`, written as the
+    /// whole program is (`STITCHWORT_DUMP_IR`); empty when there is none.
+    pub fn display_named(&self, name: &str) -> String {
+        let mut out = String::new();
+        let suffix = format!(".{name}");
+        self.write_globals(&mut out, |n| n == name || n.ends_with(&suffix));
+        out
+    }
+
+    fn write_globals(&self, out: &mut String, wanted: impl Fn(&str) -> bool) {
+        for global in self.globals.iter().filter(|g| wanted(&g.name)) {
             match &global.kind {
                 GlobalKind::Function { params, body } => {
                     let params: Vec<String> = (0..*params).map(|i| format!("v{i}")).collect();
@@ -32,11 +51,11 @@ impl fmt::Display for Program {
                         params.join(", "),
                         slots(body)
                     );
-                    self.body(&mut out, body);
+                    self.body(out, body);
                 }
                 GlobalKind::Constant { body } => {
                     let _ = write!(out, "const {} {} =", global.name, slots(body));
-                    self.body(&mut out, body);
+                    self.body(out, body);
                 }
                 GlobalKind::Native(op) => {
                     let _ = write!(
@@ -50,10 +69,6 @@ impl fmt::Display for Program {
             }
             out.push('\n');
         }
-        let _ = write!(out, "entry {} =", slots(&self.entry));
-        self.body(&mut out, &self.entry);
-        out.push('\n');
-        f.write_str(&out)
     }
 }
 

@@ -701,6 +701,7 @@ the source position and text of the innermost expressions being elaborated
 (`at:` the innermost, then `inside:` up to four enclosing ones: look for the
 `match`, `let` or `rewrite` line) and a backtrace; unset, nothing changes
 beyond one cached read (SW-4630).
+`STITCHWORT_DUMP_IR=<definition name>` does the same for the runtime's lowered IR (SW-6630): `stitchwort run` (and `build`) prints that definition's IR, as `Program`'s `Display` writes it, to standard error before running. The name is the definition's whole name or its last part (`bumpAll`, or `Main.bumpAll`); a definition the lowering dropped or inlined prints nothing. Comparing it with `run --machine --profile`'s copy counts shows whether an array operation works in place.
 Set `STITCHWORT_WORK_LIMIT=<steps>` to replace the 10-billion per-declaration
 evaluation-step limit; it is for tests and debugging, and a check with it set
 differs from a normal one only in where `E-RESOURCE` fires.

@@ -692,6 +692,9 @@ struct Occ {
     lam: usize,
     kind: Kind,
     span: Option<Span>,
+    /// The `case` arms it is inside, as (the `case`'s node, the arm): two
+    /// uses in different arms of one `case` never both happen.
+    arms: Vec<(usize, usize)>,
 }
 
 /// A leaf's uses, in strict evaluation order, and where each node's
@@ -703,6 +706,8 @@ struct Leaf {
     /// How many lambdas deep each lambda's body is, by the lambda's node.
     lams: HashMap<usize, usize>,
     last: usize,
+    /// The arms of the `case`s being ordered ([`Occ::arms`]).
+    arms: Vec<(usize, usize)>,
 }
 
 type Judged = Result<Vec<Root>, (Reason, Option<Span>)>;
@@ -736,9 +741,42 @@ fn lambdas(t: &Term) -> Option<(usize, &Term)> {
     (n > 0).then_some((n, t))
 }
 
+/// An `if`: the condition and its two arms, each a one-parameter lambda
+/// (node, body) whose parameter is the unit `_`.
+struct IfParts<'t> {
+    cond: &'t Term,
+    arms: [(&'t Term, &'t Term); 2],
+}
+
 impl An<'_> {
     fn kernel(&self) -> &stitchwort_core::Kernel {
         &self.e.kernel
+    }
+
+    /// `t` as an `if`, `Bool.ifThenElse cond (_ => then) (_ => otherwise)`.
+    /// Exactly one arm runs, once, in place, so the analysis reads it as a
+    /// `case` rather than as a call with callbacks (whose lambdas would
+    /// capture the variables the arms use).
+    fn if_parts<'t>(&self, t: &'t Term) -> Option<IfParts<'t>> {
+        let (head, args) = crate::time::spine(t);
+        let Term::Def(id) = head else { return None };
+        if !self
+            .kernel()
+            .env
+            .registry()
+            .is_def(Builtin::IfThenElse, *id)
+            || args.len() != 4
+        {
+            return None;
+        }
+        let arm = |a: &'t Rc<Term>| match lambdas(a) {
+            Some((1, body)) => Some((lambda_node(a), body)),
+            _ => None,
+        };
+        Some(IfParts {
+            cond: args[1].0,
+            arms: [arm(args[2].0)?, arm(args[3].0)?],
+        })
     }
 
     /// One level of a walk over a term: whether the operation has used the
@@ -894,7 +932,20 @@ impl An<'_> {
                         lam,
                         kind,
                         span,
+                        arms: lf.arms.clone(),
                     });
+                }
+                lf.last += 1;
+            }
+            Term::App(..) if self.if_parts(t).is_some() => {
+                let parts = self.if_parts(t).expect("checked");
+                self.order(parts.cond, lam, Kind::Plain, span, keys, lf);
+                for (i, (node, body)) in parts.arms.into_iter().enumerate() {
+                    keys.push(((ptr(node), 0), lam));
+                    lf.arms.push((ptr(t), i));
+                    self.order(body, lam, Kind::Plain, span, keys, lf);
+                    lf.arms.pop();
+                    keys.pop();
                 }
                 lf.last += 1;
             }
@@ -1021,6 +1072,7 @@ impl An<'_> {
                         lam,
                         kind: Kind::Plain,
                         span,
+                        arms: lf.arms.clone(),
                     });
                 }
                 lf.last += 1;
@@ -1029,7 +1081,9 @@ impl An<'_> {
                         for j in 0..branch.names.len() {
                             keys.push(((ptr(t), b << 16 | j), lam));
                         }
+                        lf.arms.push((ptr(t), b));
                         self.order(body, lam, Kind::Plain, span, keys, lf);
+                        lf.arms.pop();
                         keys.truncate(keys.len() - branch.names.len());
                     }
                 }
@@ -1043,13 +1097,18 @@ impl An<'_> {
                         lam,
                         kind: Kind::Plain,
                         span,
+                        arms: lf.arms.clone(),
                     });
                 }
                 lf.last += 1;
-                for arm in arms.iter() {
+                for (i, arm) in arms.iter().enumerate() {
+                    lf.arms.push((ptr(t), i));
                     self.order(&arm.body, lam, Kind::Plain, span, keys, lf);
+                    lf.arms.pop();
                 }
+                lf.arms.push((ptr(t), arms.len()));
                 self.order(default, lam, Kind::Plain, span, keys, lf);
+                lf.arms.pop();
             }
             _ => {}
         }
@@ -1127,7 +1186,21 @@ impl An<'_> {
                         self.visit(a, env, lam, span, false, lf);
                     }
                 }
-                None => self.visit_app(t, env, lam, span, lf),
+                None => match self.if_parts(t) {
+                    Some(parts) => {
+                        self.visit(parts.cond, env, lam, span, false, lf);
+                        for (node, body) in parts.arms {
+                            env.push(Slot {
+                                own: Own::No(Reason::NotOwned),
+                                lam,
+                                key: (ptr(node), 0),
+                            });
+                            self.visit(body, env, lam, span, false, lf);
+                            env.pop();
+                        }
+                    }
+                    None => self.visit_app(t, env, lam, span, lf),
+                },
             },
             // A lambda that isn't a known callee's callback.
             Term::Lam(..) => self.visit_lambda(t, Reason::UnknownCallback, env, lam, span, lf),
@@ -1676,8 +1749,49 @@ impl An<'_> {
                 }
                 Ok(out)
             }
+            // Whichever arm runs gives the result, so each must be unshared.
+            Term::Case(_, _, branches) => {
+                let mut out = Vec::new();
+                let mut env: Vec<Slot> = env.to_vec();
+                for (b, branch) in branches.iter().enumerate() {
+                    let Some(body) = &branch.body else { continue };
+                    let base = env.len();
+                    for j in 0..branch.names.len() {
+                        env.push(Slot {
+                            own: Own::No(Reason::NotOwned),
+                            lam: 0,
+                            key: (ptr(t), b << 16 | j),
+                        });
+                    }
+                    out.extend(self.judge(body, path, cut, &env, lf)?);
+                    env.truncate(base);
+                }
+                Ok(out)
+            }
+            Term::NumCase(_, arms, default) => {
+                let mut out = Vec::new();
+                for arm in arms.iter() {
+                    out.extend(self.judge(&arm.body, path, cut, env, lf)?);
+                }
+                out.extend(self.judge(default, path, cut, env, lf)?);
+                Ok(out)
+            }
             Term::Nat(_) | Term::Chars(_) => Ok(Vec::new()),
             Term::Def(id) if g.def(*id).arity() == 0 => Err((Reason::Constant, None)),
+            Term::App(..) if self.if_parts(t).is_some() => {
+                let parts = self.if_parts(t).expect("checked");
+                let mut out = Vec::new();
+                for (node, body) in parts.arms {
+                    let mut env: Vec<Slot> = env.to_vec();
+                    env.push(Slot {
+                        own: Own::No(Reason::NotOwned),
+                        lam: 0,
+                        key: (ptr(node), 0),
+                    });
+                    out.extend(self.judge(body, path, cut, &env, lf)?);
+                }
+                Ok(out)
+            }
             Term::App(..) => {
                 match self.glue(t) {
                     Some(Glue::Value(v)) => return self.judge(v, path, cut, env, lf),
@@ -1814,11 +1928,18 @@ impl An<'_> {
         } else {
             Reason::LiveRecord
         };
+        let here = lf.occs.iter().find(|o| o.ptr == at).map(|o| &o.arms);
         for o in lf.occs.iter().filter(|o| o.key == key) {
             if o.lam > bound_lam {
                 return Err((Reason::Captured, o.span));
             }
             if o.ptr == at {
+                continue;
+            }
+            if here.is_some_and(|a| {
+                a.iter()
+                    .any(|(c, i)| o.arms.iter().any(|(c2, i2)| c == c2 && i != i2))
+            }) {
                 continue;
             }
             let used = match o.kind {

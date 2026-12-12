@@ -144,6 +144,35 @@ fn the_example_prints_what_simulate_records() {
     }
 }
 
+/// `STITCHWORT_DUMP_IR=<name>` prints that definition's lowered IR to standard
+/// error before the run, and only that definition's (SW-6630).
+#[test]
+fn dump_ir_prints_the_named_definition() {
+    let path = source_file(
+        "dump-ir.sw",
+        "def countDown (n: Nat) (acc: Nat): Nat := match n with\n  \
+         | 0 => acc\n  \
+         | Succ k => countDown k (acc + 2)\n\n\
+         def main (): {IO} () := IO.print (Show.toText (countDown 3 0))\n",
+    );
+    let mut command = common::cli("run");
+    command
+        .args(["--cache-dir", CACHE])
+        .arg(&path)
+        .env("STITCHWORT_DUMP_IR", "countDown")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let output = spawn(&mut command)
+        .wait_with_output()
+        .expect("run stitchwort");
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "6\n");
+    let errors = stderr(&output);
+    assert!(errors.contains("countDown(v0, v1)"), "{errors}");
+    assert!(!errors.contains("entry"), "{errors}");
+}
+
 #[test]
 fn the_example_session() {
     assert_eq!(

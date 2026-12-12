@@ -2,7 +2,7 @@
 -- parameter at its last use, a `foldLeft` accumulator, a record taken apart
 -- and rebuilt, an old version named only in a proof, and a copy made on
 -- purpose with `Array.copy` (docs/codes/W-ARRAY-COPY.md).
-import Std (Array, List, Nat, Set)
+import Std (Array, Bool, List, Nat, Set)
 
 def freshSet (count: Nat): Array Nat := (Array.replicate count 0).set 0 1
 
@@ -50,3 +50,22 @@ def Agenda.add (agenda: Agenda) (key: Nat): Agenda := match agenda with
   | { queue, changed } => { queue = queue.insert key, changed = changed.set key 1 }
 
 def fill (keys: List Nat) (start: Agenda): Agenda := keys.foldLeft start (acc key => acc.add key)
+
+-- A `foldLeft` callback whose `match` arm holds an `if` that returns the
+-- accumulator in one branch and changes it in the other: the arms never both
+-- run, so the change is the array's last use (SW-6630).
+type Wake = | Always | Sometimes
+
+def bumpAll (wakes: List Wake) (flag: Bool) (start: Array Nat): Array Nat := wakes.foldLeft start (acc wake =>
+  match wake with
+    | Always => acc.set 0 1
+    | Sometimes => if flag then acc.set 1 1 else acc)
+
+def bumpSome (wakes: List Wake) (start: Array Nat): Array Nat := wakes.foldLeft start (acc wake =>
+  match wake with
+    | Always => acc.set 0 1
+    | Sometimes => acc.set 1 1)
+
+-- The same `if` directly in the callback.
+def bumpIf (flag: Bool) (xs: List Nat) (start: Array Nat): Array Nat :=
+  xs.foldLeft start (acc x => if flag then acc.set x 1 else acc)
