@@ -14596,17 +14596,17 @@
     {
       "id": 3110,
       "title": "[DeepSeek] .read hint gaps: no note when the fact is under the head (x8), when a fact was taken as a Bool equation (x2, x12: Eq.sym same against y = x), and on E-NOT-A-FUNCTION for an applied fact whose reading is a function (x7; 42 sites) (SW-3105; repros in docs/reviews/SW-3105-silent-read.md)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-3110",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): .read hint gaps at x2, x7, x8, x12 (42 sites in one). Size M. Evidence: repros in docs/reviews/SW-3105-silent-read.md",
+      "body": "Triage (D3799, 2026-11-29): .read hint gaps at x2, x7, x8, x12 (42 sites in one). Size M. Evidence: repros in docs/reviews/SW-3105-silent-read.md\n\nStarted 03:49 12 Dec on DeepSeek. Expected: 40 min.",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
