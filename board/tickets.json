@@ -56221,14 +56221,14 @@
     {
       "id": 6761,
       "title": "[Sonnet] cases stage 7, messages (docs/proposals/cases-closing.md §4.7; D4068): the notes §4.7 lists, incl. naming the ↔ direction that failed (SW-6760 left %hypN); reject examples for each note",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6761",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 22:35, Sonnet, est. 20 min.",
+      "body": "Started 12 Dec 22:35, Sonnet, est. 20 min.\n\nDone 22:54: five reject examples (cases-stuck-fact, -rule-fact, -exists-goal, -opened-fact, -iff-direction); unused-fact notes, origins for %fact names, named ↔ direction; cases-implication-chain snapshot gains the new notes; hashes unchanged. Commit 520bccd5a.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
