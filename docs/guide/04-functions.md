@@ -524,4 +524,19 @@ test "outside the keys it just calls the function" := squareOf 25 == slowSquare 
 
 Apply it once and keep the function. The table belongs to the function value, so `squareOf` above, a record field or an argument to a loop builds it once. `Function.memoiseOn keys f i` written fully applied where it runs again builds the table on every call, and that is slower than not memoising at all (10 times slower in a measurement). The library proves that the result is the function it wraps (`Function.memoiseOnSame keys f : Function.memoiseOn keys f = f`, and `memoiseSame`, `memoiseBelowSame`), so a proof about `f` carries over by one `rewrite`.
 
+A recursion that asks itself for the same answers (paths across a grid, Fibonacci numbers) doesn't know its keys beforehand, so there is no table to build up front. `Memo.fix` lets the table fill as it goes. Write the recursion as one step, asking for each answer it needs with `Recall.recall key`, and `Memo.fix (depth := n) step key` works every key out once, keeping the answers in a `Map`; `depth` bounds how deeply recalls may nest, and a step that needs more gives `None`, so a cycle can't run forever.
+
+<!-- snippet: functions.sw#memo-fix -->
+```stitchwort
+def pathsStep (cell: (Nat, Nat)): {Recall ((Nat, Nat)) Nat} Nat := match cell with
+  | (0, _) | (_, 0) => 1
+  | (Succ row, Succ column) => Recall.recall (row, Succ column) + Recall.recall (Succ row, column)
+
+def gridPaths: Option Nat := Memo.fix (depth := 40) pathsStep (18, 18)
+
+test "each cell is worked out once" := gridPaths == Some 9075135300
+```
+
+`Recall.unfold step depth key` is the same recursion with no table, which is what proofs talk about. The library proves the two agree: `Memo.fixSound` says a memoised answer is the plain one at some depth, and `Memo.fixComplete` says the memo finds every answer the plain recursion finds at its depth, so a proof about the plain recursion carries over to the memoised one.
+
 More: [syntax.md, Definitions in detail](../syntax.md#definitions-in-detail), [Named arguments](../syntax.md#named-arguments), [Pipe forward](../syntax.md#pipe-forward-), [Method sections](../syntax.md#method-sections), [Local definitions](../syntax.md#local-definitions).

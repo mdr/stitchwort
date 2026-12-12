@@ -6,8 +6,7 @@
 namespace Aoc.Year2020.Day07.Proofs
 import Aoc.Year2020.Day07 (..)
 import Aoc.Year2020.Day07 (Spec)
-import Aoc.Year2020.Day07.Memo (Memo, Recall)
-import Std (Eq, Exists, Fail, List, Map, Nat, Option, Result)
+import Std (Eq, Exists, Fail, List, Map, Memo, Nat, Option, Recall, Result)
 
 theorem contentsAgree ∀ (rules: List Rule) (colour: Colour):
     ({ all = rules }: Rules).book.contentsOf colour = Spec.contentsOf rules colour :=

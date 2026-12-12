@@ -1,5 +1,5 @@
 -- Chapter 4: functions.
-import Std (Function, List, Nat, Option, Set, Text)
+import Std (Function, List, Memo, Nat, Option, Recall, Set, Text)
 
 -- begin lambdas
 def increment: Nat → Nat := n => n + 1
@@ -248,3 +248,13 @@ def squaresBelow (limit: Nat): List Nat := (0 ..< limit).map (i => squareOf (i %
 test "a memoised function agrees with the plain one" := squaresBelow 12 == (0 ..< 12).map (i => slowSquare (i % 10))
 test "outside the keys it just calls the function" := squareOf 25 == slowSquare 25
 -- end memoise
+
+-- begin memo-fix
+def pathsStep (cell: (Nat, Nat)): {Recall ((Nat, Nat)) Nat} Nat := match cell with
+  | (0, _) | (_, 0) => 1
+  | (Succ row, Succ column) => Recall.recall (row, Succ column) + Recall.recall (Succ row, column)
+
+def gridPaths: Option Nat := Memo.fix (depth := 40) pathsStep (18, 18)
+
+test "each cell is worked out once" := gridPaths == Some 9075135300
+-- end memo-fix
