@@ -263,3 +263,52 @@ not look into why. The five largest symbols per program now:
 **matcher**: 16.0% `Std.List.flatMap[empty][23][32][cells]#299` (generated code); 15.4% `Std.Map.Tree.get.%match1[30]#262` (generated code); 8.7% `Aoc.Year2020.Day19.leftAfterWith.%match1[31][reuse]#311` (generated code); 8.3% `Std.List.flatMap[empty][22][33][reuse]#312` (generated code); 4.9% `_mi_theap_malloc_zero` (allocating)
 
 **dijkstra**: 8.5% `Std.Map.Tree.balance[reuse]#411` (generated code); 6.9% `Std.Map.Tree.insertWith.%match1[2][reuse]#397` (generated code); 5.9% `sw_apply_prepare` (apply/closures); 4.8% `Aoc.Year2021.Day15.Cave.tiles/lambda96#514` (generated code); 4.1% `Aoc.Common.Position.%compare#270` (generated code)
+
+
+## 6. After stage 1b (SW-6662), added 12 Dec 2026 18:40
+
+Stage 1b (known dictionaries in non-recursive functions, instances built in place) is on main at
+`93de3f761` (its review fixes `e09d963d7` included). Measured the same way as section 5 (`task
+bench:instructions -- --save stage1b --against stage1a` in the compare shell, 5 runs, deterministic,
+18:07-18:19) on `93de3f761`, against stage 1a at `23628d4c9`; the last column is against stage 0
+(`39a701661`, section 2).
+
+| Program | stage 0 | stage 1a | stage 1b | 1b vs 1a | 1b vs stage 0 |
+|---|---:|---:|---:|---:|---:|
+| pidigits | 9.44 G | 9.44 G | 9.44 G | -0.00% | +0.00% |
+| binary-trees | 21.27 G | 21.26 G | 21.26 G | -0.00% | -0.02% |
+| memory-game | 15.41 G | 14.10 G | 14.10 G | +0.00% | -8.44% |
+| dijkstra | 16.38 G | 15.61 G | 12.20 G | -21.83% | -25.48% |
+| octopus | 23.43 G | 11.38 G | 10.82 G | -4.88% | -53.81% |
+| disk | 49.65 G | 49.45 G | 46.76 G | -5.43% | -5.81% |
+| expressions | 159.02 G | 159.05 G | 159.05 G | +0.00% | +0.02% |
+| scan | 170.45 G | 170.77 G | 170.81 G | +0.02% | +0.21% |
+| matcher | 61.23 G | 27.69 G | 27.69 G | +0.01% | -54.77% |
+| bridge | 62.26 G | 54.75 G | 53.90 G | -1.56% | -13.42% |
+| spectral-norm | 74.41 G | 65.04 G | 65.04 G | +0.00% | -12.59% |
+| const-fold | 19.92 G | 19.91 G | 19.91 G | +0.00% | -0.02% |
+| rbmap | 25.59 G | 25.58 G | 25.58 G | +0.00% | -0.02% |
+| rbmap-ck | 10.01 G | 10.00 G | 10.00 G | -0.00% | -0.07% |
+| mapops | 9.62 G | 9.62 G | 9.62 G | +0.00% | -0.02% |
+
+Geometric mean of the medians, stage 1b against stage 1a: **all 15 -2.42%**, core ten
+**-3.61%**, wide five **+0.00%**. Against stage 0: all 15 -14.14%, core ten
+-19.35%, wide five -2.68%. Four programs moved by more than 0.1%: dijkstra (-21.83%), octopus (-4.88%), disk (-5.43%), bridge (-1.56%).
+Dijkstra gained most (-21.8%); expressions, scan and matcher did not move (their changes are
+under 0.03%), so stage 1b did nothing for the parsing programs.
+
+### Where the time goes now: dijkstra and octopus (perf, user space, 1999 Hz)
+
+Same method and caveats as section 3 and 5 (not samply; self time only; the machine was quiet).
+Each cell is stage 1a -> stage 1b:
+
+| Program | user s | generated code | allocating | freeing | apply/closures | effect runtime | other runtime |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| dijkstra | 2.1 -> 1.6 | 62.6% -> 68.9% | 6.2% -> 6.4% | 15.3% -> 15.5% | 11.1% -> 5.5% | 0.2% -> 0.2% | 4.6% -> 3.4% |
+| octopus | 1.1 -> 1.1 | 65.1% -> 65.1% | 6.0% -> 4.8% | 9.8% -> 11.3% | 8.2% -> 9.3% | 0.0% -> 0.0% | 10.9% -> 9.6% |
+
+The five largest symbols per program now:
+
+**dijkstra**: 11.0% `Std.Map.Tree.balance[reuse]#427` (generated code); 8.9% `Std.Map.Tree.insertWith.%match1[2][37][reuse]#422` (generated code); 5.9% `Aoc.Year2021.Day15.Cave.tiles/lambda96#530` (generated code); 4.1% `Aoc.Common.Position.%compare#270` (generated code); 4.0% `Aoc.Common.boxNumbering/lambda89#523` (generated code)
+
+**octopus**: 30.9% `Std.Nat.sumFrom[21][38][sum]#271` (generated code); 12.5% `Std.Nat.sumFrom[20][37][sum]#270` (generated code); 9.3% `sw_global` (apply/closures); 5.7% `Std.List.map[empty][2][23][36][cells]#308` (generated code); 4.6% `Std.List.withIndexFrom[cells]#283` (generated code)
