@@ -56012,17 +56012,20 @@
     {
       "id": 6748,
       "title": "[Opus] cases stage 3 (docs/proposals/cases-closing.md §5; D4068): a closed fact decided false closes the case; tests: gap B's probe, a reject example where the fact has a variable",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6748",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 20:14, Opus, est. 20 min.\n\nLane done (24 min, est. 20): decided_false closer; hash moves cases-inside-and, cases-waits-for, Nat.reverseBitsBelow. Waits for SW-6708's tools/fmt fix, then merged and verified with it (tools/fmt check --no-cache).\n\nFix a60c61629: decided_false runs only just before E-CASES (its per-hypothesis read-back cost blew doc1Hangs' budget); no existing hash moves. Orchestrator's call: fine as built (closes strictly more than before; not a narrowing). Earlier placement (§4.1 'before any split') needs a cheap 'mentions a variable' test: filed as a follow-up.",
+      "body": "Started 12 Dec 20:14, Opus, est. 20 min.\n\nLane done (24 min, est. 20): decided_false closer; hash moves cases-inside-and, cases-waits-for, Nat.reverseBitsBelow. Waits for SW-6708's tools/fmt fix, then merged and verified with it (tools/fmt check --no-cache).\n\nFix a60c61629: decided_false runs only just before E-CASES (its per-hypothesis read-back cost blew doc1Hangs' budget); no existing hash moves. Orchestrator's call: fine as built (closes strictly more than before; not a narrowing). Earlier placement (§4.1 'before any split') needs a cheap 'mentions a variable' test: filed as a follow-up.\n\nMerged 12 Dec, verified (all example kinds incl. soundness, all 20 hash snapshots, whole tools/fmt --no-cache clean). Model result: Opus, needed fixes (tools/fmt budget regression; placement moved to just before E-CASES), 24 + 16 + 20 min (est. 20).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "d132ec8b8",
+        "a60c61629"
+      ]
     },
     {
       "id": 6749,
@@ -56064,7 +56067,7 @@
         "kind:bug"
       ],
       "epic": "editor-playground",
-      "body": "Started 12 Dec 20:39, Sonnet, est. 30 min. Matt wants day 9 on the public playground.",
+      "body": "Started 12 Dec 20:39, Sonnet, est. 30 min. Matt wants day 9 on the public playground.\n\nRound 1 (43 min, est. 30): cause narrowed: Day09 and Day04.Periodicity namespace entries written after a late miss are refused on replay ('malformed core term: reference to an unknown definition'), likely a time function made apart in the miss missing from the written entry; native repro dbg_apart_day09. Resumed, est. 35.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": [
