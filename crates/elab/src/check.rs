@@ -7638,8 +7638,47 @@ pub fn check(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
             },
         )?;
         cx.e.note_expr(cx, span, expected, true);
+        note_value_subject(cx, expr, expected);
         Ok(Term::Loc(span, Rc::new(term)))
     })
+}
+
+/// Notes, for each unknown at the head of `expected`, that it is part of the
+/// type of the value `expr`: [`E-INSTANCE-UNKNOWN-TYPE`] then suggests
+/// annotating that value (`(Set.empty: Set _)`). Only the depth a value's
+/// type is read at is scanned, so every checked expression pays little.
+fn note_value_subject(cx: &Ctx, expr: &Expr, expected: &Value) {
+    let heads = head_unknowns(cx, expected);
+    if heads.is_empty() {
+        return;
+    }
+    let text = crate::queue::syntax(expr);
+    if text.is_empty() || text.contains('…') {
+        return;
+    }
+    for m in heads {
+        cx.metas()
+            .note_subject(m, text.clone().into(), expected.clone());
+    }
+}
+
+/// The unsolved unknowns `v` has at its head: `v` itself where it is one, or
+/// the arguments of the type it is.
+pub(crate) fn head_unknowns(cx: &Ctx, v: &Value) -> Vec<usize> {
+    let g = cx.g();
+    let mut out = Vec::new();
+    match force(&g, v.clone()) {
+        Ok(Value::Neutral(Head::Meta(m), _)) => out.push(m),
+        Ok(Value::Data(_, args)) => {
+            for arg in args.iter() {
+                if let Ok(Value::Neutral(Head::Meta(m), _)) = force(&g, arg.clone()) {
+                    out.push(m);
+                }
+            }
+        }
+        _ => {}
+    }
+    out
 }
 
 /// SW-1498: a type mismatch at a local variable whose name is also that of a
@@ -13968,7 +14007,7 @@ pub(crate) fn unknown_label(param: &str, earlier: usize) -> String {
 
 /// `text` with each unknown's label `from` replaced by its `to`, all at
 /// once, matching whole labels only.
-fn relabel_unknowns(text: &str, relabels: &[(String, String)]) -> String {
+pub(crate) fn relabel_unknowns(text: &str, relabels: &[(String, String)]) -> String {
     let word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'' || ('₀'..='₉').contains(&c);
     let mut out = String::new();
     let mut rest = text;

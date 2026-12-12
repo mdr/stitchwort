@@ -1592,14 +1592,18 @@ fn attempt_here(cx: &mut Ctx, ob: &Obligation, interface: DataId, arg: &Value) -
     step(cx, ob.tree, &goal)?;
     // 3. Wait while the type's head is unknown.
     let target = force(&g, arg.clone())?;
-    if let Value::Neutral(Head::Meta(_), _) = target {
+    if let Value::Neutral(Head::Meta(m), _) = target {
+        let note = match value_subject(cx, m).and_then(|s| annotation_note(cx, ob.span, m, &s)) {
+            Some(note) => note,
+            None => "annotate, so the type is known: e.g. `(xs: List Nat)`".to_string(),
+        };
         return Ok(Attempt::Wait(
             cx.error(
                 "E-INSTANCE-UNKNOWN-TYPE",
                 format!("can't tell which type's `{iface_name}` to use here"),
                 format!("this needs `{}`", cx.show(&goal)),
             )
-            .with_note("annotate, so the type is known: e.g. `(xs: List Nat)`"),
+            .with_note(note),
         ));
     }
     // 4. Dictionaries in scope.
@@ -1849,6 +1853,71 @@ fn solve(cx: &mut Ctx, placeholder: &Value, value: &Value) -> Result<Attempt> {
         ));
     }
     Ok(Attempt::Solved)
+}
+
+/// The value whose type unknown `m` is part of, if one was noted when it
+/// was checked ([`crate::state::MetaSubject`]): its text and type.
+fn value_subject(cx: &Ctx, m: usize) -> Option<crate::state::MetaSubject> {
+    if let Some(subject) = cx.metas().meta_subject(m) {
+        return Some(subject);
+    }
+    // The unknown may be an argument of the type that was checked: `[]`
+    // checked against `?a`, which is `List ?b` once the list is elaborated,
+    // leaves the subject noted on `?a`, not `?b`.
+    let count = cx.metas().metas.borrow().len();
+    (0..count).find_map(|other| {
+        let subject = cx.metas().meta_subject(other)?;
+        let heads = crate::check::head_unknowns(cx, &subject.ty);
+        heads.contains(&m).then_some(subject)
+    })
+}
+
+/// A note saying to annotate the value (or parameter) whose type has unknown
+/// `m` (`(Set.empty: Set _)`); `None` where nothing names a type or value.
+/// `at` is where the instance is needed: an unknown noted outside it is a
+/// parameter's type, annotated at the binder.
+fn annotation_note(
+    cx: &Ctx,
+    at: Span,
+    m: usize,
+    subject: &crate::state::MetaSubject,
+) -> Option<String> {
+    let g = cx.g();
+    let ty = force(&g, subject.ty.clone()).ok()?;
+    // `(_: _)` says nothing.
+    if matches!(ty, Value::Neutral(Head::Meta(_), _)) {
+        return None;
+    }
+    let known = cx.metas().metas.borrow()[m].span;
+    let overlaps = known.file == at.file && known.start <= at.end && at.start <= known.end;
+    let what = if overlaps { "value" } else { "parameter" };
+    let shown = underscore_unknowns(cx, &cx.show(&subject.ty));
+    let mut note = format!(
+        "annotate the {what}, so its type is known: `({}: {shown})`",
+        subject.text
+    );
+    if has_unsolved(cx, &subject.ty).unwrap_or(false) {
+        note.push_str(", filling in what `_` stands for");
+    }
+    Some(note)
+}
+
+/// `text` with every unknown's label (`_k`, `_k₁`) written `_`: the label is
+/// the elaborator's, not something to write in source.
+fn underscore_unknowns(cx: &Ctx, text: &str) -> String {
+    let count = cx.metas().metas.borrow().len();
+    let mut relabels = Vec::new();
+    for m in 0..count {
+        if cx.metas().metas.borrow()[m].solution.is_some() {
+            continue;
+        }
+        if let Some(label) = cx.metas().meta_param_label(m)
+            && label != "_"
+        {
+            relabels.push((label, "_".to_string()));
+        }
+    }
+    crate::check::relabel_unknowns(text, &relabels)
 }
 
 /// "`a`, `b` and `c`".

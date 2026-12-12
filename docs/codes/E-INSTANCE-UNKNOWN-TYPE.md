@@ -1,6 +1,6 @@
 # E-INSTANCE-UNKNOWN-TYPE: Can't tell which type's instance to use
 
-The type the instance is for isn't known yet: `[]` doesn't say what its elements are, and `Nil == Nil` doesn't say what the list holds. Resolution doesn't guess, so it waits and then reports this. Annotate the argument, as in `([]: List Nat)`.
+The type the instance is for isn't known yet: `[]` doesn't say what its elements are, and `Nil == Nil` doesn't say what the list holds. Resolution doesn't guess, so it waits and then reports this. Annotate the value, as in `([]: List Nat)` or `(Set.empty: Set Nat)`; if the unknown is a parameter's type, annotate the parameter, as in `(xs: List Nat)`.
 
 ```sw broken
 interface Pretty (a: Type) =

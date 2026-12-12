@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-UNKNOWN-TYPE] Error: can't tell which type's `Ord` to use here
+   ╭─[ reject/instance-unknown-type-value.sw:8:18 ]
+   │
+ 8 │ def main: Nat := Set.empty.size
+   │                  ────┬────  
+   │                      ╰────── this needs `Ord _k`
+   │ 
+   │ Note: annotate the value, so its type is known: `(Set.empty: Set _)`, filling in what `_` stands for
+───╯

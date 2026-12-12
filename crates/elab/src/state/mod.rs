@@ -52,6 +52,7 @@ pub(crate) use decl::{
 pub use journal::JournalStats;
 pub(crate) use journal::{Checkpoint, Journal, Logged, LoggedSet, Logs, Transaction};
 pub use metas::MetaStore;
+pub(crate) use metas::MetaSubject;
 pub use options::Options;
 pub(crate) use owners::UnitId;
 pub(crate) use presentation::Mark as PresentationMark;

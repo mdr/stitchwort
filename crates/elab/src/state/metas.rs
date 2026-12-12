@@ -65,6 +65,18 @@ pub struct Meta {
     /// unsolved: the argument of a call that its unfolding never read
     /// (`unify::fill_arguments`). Mentions no metavariable.
     pub fallback: Option<Value>,
+    /// The value this unknown is part of the type of, when one was checked
+    /// against it: a note for `E-INSTANCE-UNKNOWN-TYPE` says to annotate
+    /// that value (`(Set.empty: Set _)`).
+    pub subject: Option<MetaSubject>,
+}
+
+/// [`Meta::subject`]: the value as written, and the type it was checked
+/// against (which holds the unknown).
+#[derive(Clone)]
+pub struct MetaSubject {
+    pub text: Rc<str>,
+    pub ty: Value,
 }
 
 /// A [`MetaStore::lifted_calls`] entry: how many variables the call is a
@@ -168,6 +180,7 @@ impl MetaStore {
             instance: None,
             mark: std::cell::Cell::new(None),
             fallback: None,
+            subject: None,
         });
         metas.len() - 1
     }
@@ -212,6 +225,22 @@ impl MetaStore {
     /// See [`Meta::origin`].
     pub fn meta_origin(&self, m: usize) -> Option<Rc<str>> {
         self.metas.borrow()[m].origin.clone()
+    }
+
+    /// Records that unknown `m` is part of the type of the value `text`,
+    /// checked against `ty`. The first record stays: an inner check finishes
+    /// before the checks around it, and names the value more precisely.
+    pub fn note_subject(&self, m: usize, text: Rc<str>, ty: Value) {
+        let mut metas = self.metas.borrow_mut();
+        let Some(meta) = metas.get_mut(m) else { return };
+        if meta.subject.is_none() {
+            meta.subject = Some(MetaSubject { text, ty });
+        }
+    }
+
+    /// See [`Meta::subject`].
+    pub fn meta_subject(&self, m: usize) -> Option<MetaSubject> {
+        self.metas.borrow().get(m)?.subject.clone()
     }
 
     /// Records metavariable `m`'s type (see [`Meta::ty`]): `ty`, the type
