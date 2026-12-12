@@ -7,7 +7,7 @@ import Aoc.Common (..)
 import Aoc.Common (Propagation)
 import Aoc.Common.Proofs (..)
 import Aoc.Common.Proofs.Consistency (..)
-import Std (Bool, Eq, Iff, List, Nat, Option, Result, Set, Void)
+import Std (Bool, Eq, List, Nat, Option, Result, Set, Void)
 
 --| Every variable of the store has finite candidates.
 def Store.Bounded [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d): Prop :=
@@ -43,8 +43,8 @@ theorem Network.propagateBounded ∀ [auto ordV: Ord v] [auto ordD: Ord d] (netw
       (_ s => s.Shrinks store)
       (agenda s key queue popped found holds => holds)
       (agenda s next key queue entry narrowed wfS popped found applied holds =>
-        let ran := Store.applyAllKeepingShrinks s (entry.propagator.run s (agenda.changed.getOr key Set.empty)) []
-        Store.shrinksTrans next s store (rewrite applied at ran then ran) holds)
+        let shrunk := Store.applyAllKeepingShrinks s (entry.propagator.run s (agenda.changed.getOr key Set.empty)) []
+        Store.shrinksTrans next s store (rewrite applied at shrunk then shrunk) holds)
       agenda
       store
       final
@@ -63,7 +63,7 @@ theorem Store.applyBounded ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next
 
 --| At a leaf of a bounded store, no pending variable of the store is left without finite candidates.
 theorem atLeafBounded ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (store: Store v d)
-    (pending: Set v) (bounded: store.Bounded) (has: ∀ (x: v) => x ∈ pending → store.Has x) (x: v)
+    (pending: Set v) (bounded: store.Bounded) (has: ∀ (x ∈ pending) => store.Has x) (x: v)
     (found: x ∈ (problem.atLeaf store pending).snd):
     Void :=
   match e: (pending.filter (variable => store.count variable == None)).isEmpty with
@@ -81,7 +81,7 @@ theorem searchBounded ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constr
     (network: Propagation.Network v d) (limit: Option Nat) (order: Branching v) (pending: Set v)
     (agenda: Propagation.Agenda v) (store: Store v d)
     (wf: Store.WellFormed v d store)
-    (bounded: store.Bounded) (has: ∀ (x: v) => x ∈ pending → store.Has x) (x: v)
+    (bounded: store.Bounded) (has: ∀ (x ∈ pending) => store.Has x) (x: v)
     (found: x ∈ (problem.searchCopy network limit order pending agenda store).snd):
     Void
     decreasing pending.size
@@ -112,7 +112,7 @@ theorem searchBounded ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constr
                   found)
             | Some (chosen, later, candidates) =>
               let (present, _, _) := pickSome narrowed pending order chosen later candidates picked
-              let noneLeft := (acc: (List (Assignment v d), Set v)) => ∀ (y: v) => y ∈ acc.snd → Void
+              let noneLeft := (acc: (List (Assignment v d), Set v)) => ∀ (y ∈ acc.snd) => Void
               List.foldLeftKeepsMem
                 [q := noneLeft]
                 (searchStep problem network limit later pending narrowed chosen)
@@ -150,7 +150,7 @@ theorem searchBounded ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constr
 
 --| A problem that gives every variable finite candidates is bounded from the start.
 theorem ConstraintProblem.storeBounded ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
-    (finite: ∀ (x: v) => x ∈ problem.variables → ∃ (candidates: Set d) => problem.values x = Among candidates):
+    (finite: ∀ (x ∈ problem.variables) => ∃ (candidates: Set d) => problem.values x = Among candidates):
     problem.store.Bounded :=
   x has =>
     let member := (problem.storeHas x).forward has
@@ -161,7 +161,7 @@ theorem ConstraintProblem.storeBounded ∀ [auto ordV: Ord v] [auto ordD: Ord d]
 --| whatever the limit and the branching order.
 theorem ConstraintProblem.searchFromBounded ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (limit: Option Nat) (order: Branching v) (variables: Set v) (found: List (Assignment v d))
-    (finite: ∀ (x: v) => x ∈ problem.variables → ∃ (candidates: Set d) => problem.values x = Among candidates):
+    (finite: ∀ (x ∈ problem.variables) => ∃ (candidates: Set d) => problem.values x = Among candidates):
     problem.searchFrom limit (branchOn := order) ≠ Unbounded variables found :=
   rewrite Aoc.Common.Proofs.Trail.ConstraintProblem.searchFromIsCopy problem limit order then
     match r: problem.searchCopy

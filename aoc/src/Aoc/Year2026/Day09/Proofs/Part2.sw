@@ -113,7 +113,7 @@ theorem agreedMem ∀ (pocket: Set Position) (found: List (Map Position Shape)) 
       ∧ (∃ (completion ∈ found) => completion.get position = Some shape)
       ∧ ∀ (completion ∈ found) => completion.get position = Some shape :=
   let (tile, listed, picked) := (List.memFilterMap _ (position, shape) pocket.toList).forward agreed
-  match u: (found.map (completion => completion.get tile)).unique with
+  match u: (found.map (.get tile)).unique with
     | [Some settled] =>
       let pair: (tile, settled) = (position, shape) := Option.someInjective picked
       let tileIs: tile = position := Eq.cong Pair.fst pair
@@ -122,13 +122,13 @@ theorem agreedMem ∀ (pocket: Set Position) (found: List (Map Position Shape)) 
         (
           (Set.memToList pocket tile).forward listed,
           List.memMapElim
-            (completion => completion.get tile)
+            (.get tile)
             (Some settled)
             found
             ((List.memUnique (Some settled) _).forward (rewrite u then Inl byComputing)),
           completion member =>
             let there :=
-              (List.memUnique (completion.get tile) (found.map (completion => completion.get tile))).backward
+              (List.memUnique (completion.get tile) (found.map (.get tile))).backward
                 (List.memMap found completion member _)
             match rewrite u at there then there with
               | Inl same => same.flipped
@@ -305,7 +305,7 @@ theorem restrictOutside ∀ (shapes: Map Position Shape) (tiles: Set Position) (
 theorem loopNotEarly ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
     (loop: SingleLoop grid shapes)
     (within: Within known shapes)
-    (inOpen: ∀ (position ∈ pocket) => position ∈ (Board.ofGrid grid).openTiles known):
+    (inOpen: pocket ⊆ (Board.ofGrid grid).openTiles known):
     closesEarly (traceTiles grid) (chainEnds known) (restrict shapes pocket) = False :=
   ?
 
@@ -344,7 +344,7 @@ theorem loopFits ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (posit
 theorem loopSolvesPocket ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
     (loop: SingleLoop grid shapes)
     (within: Within known shapes)
-    (inOpen: ∀ (position ∈ pocket) => position ∈ (Board.ofGrid grid).openTiles known):
+    (inOpen: pocket ⊆ (Board.ofGrid grid).openTiles known):
     ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).Solution
       (restrict shapes pocket) :=
   let board := Board.ofGrid grid
@@ -630,7 +630,6 @@ theorem settleSound ∀ (grid: Grid Tile) (known result: Map Position Shape)
         settleSound grid next result
           (roundSettled grid known settled)
           (Eq.trans (settleProgress board (traceTiles grid) known notEmpty less).flipped ran)
-          [decreasing := less]
       else
         searchRestSound grid known result settled
           (Eq.trans (settleStuck board (traceTiles grid) known notEmpty less).flipped ran)
@@ -826,9 +825,7 @@ theorem settleAnswers ∀ (grid: Grid Tile) (known shapes: Map Position Shape)
       if less: (board.openTiles next).size < (board.openTiles known).size then
         let nextSettled := roundSettled grid known settled
         rewrite settleProgress board (traceTiles grid) known notEmpty less then
-          settleAnswers grid next shapes loop only nextSettled.held
-            (nextSettled.inEveryLoop shapes loop)
-            [decreasing := less]
+          settleAnswers grid next shapes loop only nextSettled.held (nextSettled.inEveryLoop shapes loop)
       else
         rewrite settleStuck board (traceTiles grid) known notEmpty less then
           searchRestAnswers grid known shapes loop only settled notEmpty
