@@ -55372,14 +55372,14 @@
     {
       "id": 6707,
       "title": "[Opus] functional induction: a decreasing definition whose body starts with let x <- … (not a match) gets no f.induct (day 9's follow; f.unfold works as a substitute) (AoC session finding)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6707",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 22:47, Opus, est. 30 min.",
+      "body": "Started 12 Dec 22:47, Opus, est. 30 min.\n\n12 Dec: lane stopped at naming (case names must come from source; <- doesn't say its type). D4074 on the decisions page (rec: bind/noBind). Workaround today: let Some x := e else None gets equations and f.induct. Lane branch has only a board note; dropped.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
