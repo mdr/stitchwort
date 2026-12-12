@@ -5,7 +5,7 @@ namespace Aoc.Year2026.Day09.Proofs
 import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (..)
 import Aoc.Common (Direction, Grid, Position)
-import Std (Fail, Map, Nat, Option, Relation, Result)
+import Std (Fail, Map, Nat, Option, Relation, Result, Text)
 
 -- Layer 1: the shapes
 
@@ -23,9 +23,37 @@ theorem joiningConnects ∀ (from to: Direction) (shape: Shape)
     Connects shape from ∧ Connects shape to :=
   ?
 
+--| For two different directions, the one shape that connects both.
+theorem joiningMeans ∀ (from to: Direction) (shape: Shape)
+    (different: from ≠ to):
+    Shape.joining from to = Some shape ↔ Connects shape from ∧ Connects shape to :=
+  ?
+
 theorem printTimeMeans ∀ (shapes: Map Position Shape): totalPrintTime shapes = printTime shapes := ?
 
+-- Parsing
+
+--| The grid `parseBoard` reads is the sketch the input draws.
+theorem parseSketched ∀ (input: Text) (grid: Grid Tile)
+    (parsed: Fail.toResult (() => parseBoard input) = Ok grid):
+    Sketches input grid :=
+  ?
+
+--| Input drawing a sketch is read as that grid.
+theorem parseComplete ∀ (input: Text) (grid: Grid Tile)
+    (sketched: Sketches input grid):
+    Fail.toResult (() => parseBoard input) = Ok grid :=
+  ?
+
 -- Layer 2: part 1
+
+--| A deduced shape is the shape in every valid repair: the local reasoning never rules out the
+--| repair's own shapes.
+theorem deducedInEveryRepair ∀ (grid: Grid Tile) (shapes: Map Position Shape) (position: Position) (shape: Shape)
+    (valid: ValidRepair grid shapes)
+    (deduced: Deduced grid position shape):
+    shapes.get position = Some shape :=
+  ?
 
 --| An answer from part 1 is the print time of the deduced traces.
 theorem part1Sound ∀ (grid: Grid Tile) (time: Nat)

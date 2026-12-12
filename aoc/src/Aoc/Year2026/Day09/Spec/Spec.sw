@@ -7,7 +7,23 @@
 namespace Aoc.Year2026.Day09.Spec
 import Aoc.Year2026.Day09 (Shape, Tile)
 import Aoc.Common (Direction, Grid, Position)
-import Std (Map, Nat, Option, Relation, Set)
+import Std (Char, List, Map, Nat, Option, Relation, Set, Text)
+
+--| How the sketch writes each tile: "# is an obstruction", ". is a damaged trace", "| is a vertical
+--| trace", and so on.
+def symbol (tile: Tile): Char := match tile with
+  | Obstruction => '#'
+  | Damaged => '.'
+  | Trace Vertical => '|'
+  | Trace Horizontal => '-'
+  | Trace DownRight => 'F'
+  | Trace DownLeft => '7'
+  | Trace UpRight => 'L'
+  | Trace UpLeft => 'J'
+
+--| The sketch: each line of the input is a row of the grid, every row as long as the first.
+def Sketches (input: Text) (grid: Grid Tile): Prop :=
+  List.All2 (line row => line = row.map symbol) (input.lines.map Text.toList) grid.rows ∧ grid.Rectangle
 
 --| "| is a vertical trace. It connects to the tiles above and below it", and so on for each shape.
 def Connects (shape: Shape) (direction: Direction): Prop := match shape with
