@@ -256,6 +256,20 @@ pub enum Expr {
         otherwise: Box<Expr>,
         span: Span,
     },
+    /// `if c then e` with no `else`, as a line of a block, followed by the
+    /// block's lines after it, `rest` (docs/proposals/early-exit.md §5).
+    /// The elaborator chooses its reading by `e`'s type: a step,
+    /// `(if c then e else ()); rest`, or, when `e` can't return, a check,
+    /// `if c then e else rest`. `span` runs from the `if` to the end of
+    /// `rest`, as the nested `if`'s would; `line` is the `if` line's own.
+    IfLine {
+        binder: Option<Name>,
+        cond: Box<Expr>,
+        then: Box<Expr>,
+        rest: Box<Expr>,
+        span: Span,
+        line: Span,
+    },
     /// `(e : T)`
     Ann(Box<Expr>, Box<Expr>, Span),
     /// `[a, b, c]`
@@ -744,6 +758,7 @@ impl Expr {
             | Expr::Pi { span, .. }
             | Expr::NamedArg(_, _, span, _)
             | Expr::If { span, .. }
+            | Expr::IfLine { span, .. }
             | Expr::Hole(span)
             | Expr::Goal(span)
             | Expr::Missing(span)
@@ -831,6 +846,9 @@ fn has_nested(expr: &Expr) -> bool {
             otherwise,
             ..
         } => nested(cond) || nested(then) || nested(otherwise),
+        Expr::IfLine {
+            cond, then, rest, ..
+        } => nested(cond) || nested(then) || nested(rest),
         Expr::Let {
             ty, value, body, ..
         } => ty.as_deref().is_some_and(nested) || nested(value) || nested(body),
@@ -937,6 +955,13 @@ fn take_children(expr: &mut Expr, pending: &mut Vec<Expr>) {
             take(cond);
             take(then);
             take(otherwise);
+        }
+        Expr::IfLine {
+            cond, then, rest, ..
+        } => {
+            take(cond);
+            take(then);
+            take(rest);
         }
         Expr::Let {
             ty, value, body, ..

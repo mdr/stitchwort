@@ -1,0 +1,14 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+data Main.Pick 854870028137c67a63fefcf8475fa3ce3caffc736e95599801bf47951fa8d413
+Main.Pick.%pick 377722071be67de2f05acf42aaf727c5a64077d66354f4dba42728c0e7b5c5e0
+Main.Pick.pick f90ade0ffba25df03f09f387dcd2aa34e519aded5d9a2ae57ce5993e4d805807
+Main.pickEmpty 4d0f219a5367f01bfa1153c27fe1858c71ffb692e6caea105940768e4dd2c341
+Main.pickNat 3b4fc87219496b3c5d36e9b2400ea794151c40bd1d00c9c0842f8ac9a0de7af7
+Main.choose c0c7458205742e4aef6c458b4205d780173b6df5f2b4c14e0ac91174282bfe7d
+Main.picked 74714044746237cc880ab414c2f8aacd5824cd8914b2472dd7a4e313cd37d1f5
+Main.test "the line fails, and never returns the branch's value" c93c1b6e8edd8f93a2301c1a91eafe651b30116cbe0824b55a1279db52020501
+Main.guarded a2c71f8a6c19d2a9940d2c87036078dd714332c333f140721c0e622a2baaf97a
+Main.test "a condition typing an earlier unknown" 2739aeb796b27ca9891ef27e44679760e15f2868086e2e0de21bf905a9db7428

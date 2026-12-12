@@ -2559,6 +2559,21 @@ impl Walk<'_> {
                     steps.extend(binder.iter().map(|b| Work::Unbind(&b.text)));
                     then(&mut stack, steps);
                 }
+                // The binder's scope as a check's; below a step a use of it
+                // is `E-UNKNOWN-NAME` anyway.
+                Expr::IfLine {
+                    binder,
+                    cond,
+                    then: yes,
+                    rest,
+                    ..
+                } => {
+                    let mut steps = vec![Work::Expr(cond)];
+                    steps.extend(binder.iter().map(Work::Bind));
+                    steps.extend([Work::Expr(yes), Work::Expr(rest)]);
+                    steps.extend(binder.iter().map(|b| Work::Unbind(&b.text)));
+                    then(&mut stack, steps);
+                }
                 Expr::Ann(e, t, _) | Expr::Tuple(e, t, _) => {
                     then(&mut stack, vec![Work::Expr(e), Work::Expr(t)]);
                 }

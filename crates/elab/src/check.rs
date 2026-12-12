@@ -3492,6 +3492,14 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         // Arithmetic and comparisons: typed a group at a time.
         Expr::Binary(..) => crate::numbers::group(cx, expr, None),
         Expr::If { .. } => infer_if(cx, expr),
+        // An `if` line's block has no type yet: its reading is chosen
+        // against an unknown, and its nested form inferred.
+        Expr::IfLine { .. } => {
+            let ty = cx.fresh_meta();
+            let ty = cx.eval(&ty)?;
+            let row = effects::Row::empty();
+            crate::if_line::elaborate(cx, expr, &row, &ty, infer)
+        }
         Expr::Ann(e, ty, _) => infer_annotated(cx, e, ty),
         Expr::Record {
             base: None, fields, ..
@@ -8742,6 +8750,13 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
             },
             _,
         ) => check_if(cx, binder.as_ref(), cond, then, otherwise, &expected, named),
+        // Elaborated as the nested form of its reading (`if_line.rs`).
+        (Expr::IfLine { .. }, _) => {
+            let row = effects::Row::empty();
+            crate::if_line::elaborate(cx, expr, &row, &expected, |cx, nested| {
+                check(cx, nested, named)
+            })
+        }
         (Expr::Lam(names, body, span), Value::Pi(_, Icit::Explicit, dom, cod, _)) => {
             if let [name] = &names[..] {
                 crate::membership::note_bounded(cx, name, body);
@@ -9943,7 +9958,7 @@ pub(crate) fn check_if_with(
 /// proposition's data type at once, or anything else whose type the kernel
 /// infers to be `Prop` (`x ∈ xs`, a `Prop`-valued definition stuck on a
 /// variable). Not when that can't be inferred yet (a metavariable).
-fn proof_expected(cx: &Ctx, expected: &Value) -> Result<bool> {
+pub(crate) fn proof_expected(cx: &Ctx, expected: &Value) -> Result<bool> {
     if let Some(known) = crate::omega::is_prop(cx, expected)? {
         return Ok(known);
     }

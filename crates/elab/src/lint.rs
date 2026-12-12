@@ -2492,13 +2492,26 @@ impl Elaborator {
                 ),
             );
         }
-        if let Expr::If {
-            binder: Some(h),
-            then,
-            otherwise,
-            span,
-            ..
-        } = expr
+        let named_if = match expr {
+            Expr::If {
+                binder: Some(h),
+                then,
+                otherwise,
+                span,
+                ..
+            } => Some((h, then, otherwise, span)),
+            // As on the nested form, whichever its reading: below a step
+            // the name isn't in scope, so it's unused there too.
+            Expr::IfLine {
+                binder: Some(h),
+                then,
+                rest,
+                span,
+                ..
+            } => Some((h, then, rest, span)),
+            _ => None,
+        };
+        if let Some((h, then, otherwise, span)) = named_if
             && self
                 .goals
                 .borrow()
@@ -2523,7 +2536,9 @@ impl Elaborator {
             found.push(d);
         }
         match expr {
-            Expr::If { cond, .. } => found.extend(self.nat_order_condition(cond)),
+            Expr::If { cond, .. } | Expr::IfLine { cond, .. } => {
+                found.extend(self.nat_order_condition(cond))
+            }
             Expr::Field(receiver, method, _)
                 if stitchwort_syntax::ast::generator_method(&method.text).is_some() =>
             {

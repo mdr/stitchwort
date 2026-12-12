@@ -2955,9 +2955,10 @@ pub(crate) fn explain_obligation(cx: &mut Ctx, goal: &Value, error: Diagnostic) 
         format!("can't show `{shown}` here, which `decreasing {old_shown}` needs for this call"),
     )
     .with_label(cx.span, "this recursive call");
-    in_scope(cx, d).with_note(format!(
+    let d = in_scope(cx, d).with_note(format!(
         "give a proof with `[decreasing := …]`, or test it with `if {shown} then … else …`"
-    ))
+    ));
+    crate::if_line::note_below_step(cx, cx.span, d)
 }
 
 /// The equations in scope, as a note on `d`.

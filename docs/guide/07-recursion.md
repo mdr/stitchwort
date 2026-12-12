@@ -142,6 +142,22 @@ test "gcd" := gcd 84 36 == 12
 
 Here the `else` runs only when `b` is 0 (`a % 0` is `a`, [chapter 2](02-values-and-definitions.md#dividing-by-zero)), where `gcd a 0` is `a` anyway; the test is there to give the compiler the fact. Proofs about `gcd` see the `if` as written, without the fact it gave the call.
 
+The fact comes from a check that fails as well. An `if` line whose branch fails ([chapter 8](08-abilities.md#failing-fail-and-abort)) leaves the function when its condition holds, so the lines below it know the condition is false, just as an `else` branch would; here that is `rounds ≠ 0`, so `rounds - 1 < rounds`:
+
+<!-- snippet: recursion.sw#countdown-check -->
+```stitchwort
+def countdown (rounds acc: Nat): {Fail} Nat
+    decreasing rounds
+:=
+  if rounds == 0 then Fail.fail "ran out"
+  let next := acc + 1
+  if next > 10 then next else countdown (rounds - 1) next
+
+test "countdown" := Fail.toOption (() => countdown 20 0) == Some 11
+```
+
+A branch that can return, such as `Fail.ensure` (which returns `()`), doesn't leave: the lines below run either way and know nothing new, and a recursive call there gets an `E-DECREASING` that points at the `if` line and says so.
+
 A `match` does the same for its arms: a recursive call in one has the `match`'s equation in scope, here `set.popMin = Some (least, rest)`. `arithmetic` can't read that one, but the library's `Set.sizePopMin` turns it into `rest.size < set.size`, so the `match` names it, `found:`, to pass it to the lemma:
 
 <!-- snippet: recursion.sw#match-fact -->

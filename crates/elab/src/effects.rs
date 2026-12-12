@@ -2733,6 +2733,17 @@ fn walk_from(
                 }
                 otherwise
             }
+            // As the `if` a check is: a step that performs nothing is pure
+            // too, and its nested form then goes the computation's way
+            // (`if_line.rs`).
+            Expr::IfLine {
+                cond, then, rest, ..
+            } => {
+                if may_perform(cx, cond)? || may_perform(cx, then)? {
+                    return Ok(true);
+                }
+                rest
+            }
             _ => return compound_performs(cx, expr, expected, live),
         };
         expected = None;
@@ -3375,6 +3386,10 @@ fn comp_check_in(
                 })
             })
         }
+        // Elaborated as the nested form of its reading (`if_line.rs`).
+        Expr::IfLine { .. } => crate::if_line::elaborate(cx, expr, row, t, |cx, nested| {
+            comp_check_in(cx, nested, row, t, as_written)
+        }),
         Expr::Match {
             scrutinees,
             alts,
@@ -3708,7 +3723,11 @@ pub fn comp_infer(cx: &mut Ctx, expr: &Expr, row: &Row) -> Result<(Term, Value)>
         Expr::LocalDefs { defs, body, .. } => {
             crate::local::around(cx, defs, |cx| comp_infer(cx, body, row))
         }
-        Expr::Let { .. } | Expr::Seq(..) | Expr::If { .. } | Expr::Handle { .. } => {
+        Expr::Let { .. }
+        | Expr::Seq(..)
+        | Expr::If { .. }
+        | Expr::IfLine { .. }
+        | Expr::Handle { .. } => {
             let t = cx.fresh_meta();
             let t = cx.eval(&t)?;
             let c = comp_check(cx, expr, row, &t)?;

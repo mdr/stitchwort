@@ -308,6 +308,10 @@ struct Modes {
     /// expression's parser doesn't mark the whole expression as the
     /// section.
     section_closed: Option<usize>,
+    /// The first token of the current line of a block that has lines after
+    /// it ([`Parser::block`] with `many`): an `if` starting there may leave
+    /// out its `else`, as an `if` line (docs/proposals/early-exit.md §5.1).
+    block_line: Option<usize>,
 }
 
 /// What a recovery point restores before it carries on past an error
@@ -2464,9 +2468,11 @@ impl<'t> Parser<'t> {
         let start = self.mark();
         let mut lines = 0;
         let mut last = Line::Expr;
+        let block_line = self.modes.block_line;
         let result = loop {
             let before = self.pos;
             self.modes.allow = Some(self.pos);
+            self.modes.block_line = many.then_some(self.pos);
             match self.statement() {
                 Ok(line) => {
                     last = line;
@@ -2483,6 +2489,7 @@ impl<'t> Parser<'t> {
         };
         (self.modes.limit, self.modes.allow) = saved;
         self.modes.let_value = let_value;
+        self.modes.block_line = block_line;
         result?;
         if lines > 1 {
             self.node(start, NodeKind::Block);
@@ -3502,19 +3509,49 @@ impl<'t> Parser<'t> {
                 _ => e,
             })?;
         self.expr()?;
+        if !item && self.at_if_line(start) {
+            self.node(start, NodeKind::IfLine);
+            return Ok(());
+        }
         self.expect_keyword(Tok::KwElse, "`else`", indent)
-            .map_err(|e| match item {
-                true => e
-                    .with_note(
+            .map_err(|e| -> Box<Diagnostic> {
+                // An `else` written too far left was not left out.
+                let misplaced = e.message.contains("enclosing block's column");
+                if item {
+                    e.with_note(
                         "an item that's there only when the condition holds is written with \
                          `=>`, not `then`: `[a, if c => x, b]`",
                     )
-                    .into(),
-                false => e,
+                    .into()
+                } else if misplaced {
+                    e
+                } else {
+                    e.with_note(
+                        "an `if` may leave out its `else` only as a line of a block with more \
+                         lines after it, where it does its branch and carries on; anywhere \
+                         else, including a block's last line, it needs its `else`",
+                    )
+                    .into()
+                }
             })?;
         self.expr()?;
         self.node(start, NodeKind::If);
         Ok(())
+    }
+
+    /// After the `then` branch of the `if` at token `start`, with no `else`:
+    /// whether it is an `if` line, the whole of a block's line with the
+    /// next line of the block after it, at the block's column and not an
+    /// `else` (which continues the `if` as today).
+    fn at_if_line(&self, start: u32) -> bool {
+        self.modes.block_line == Some(start as usize)
+            && self.peek().is_none()
+            && self
+                .modes
+                .limit
+                .is_some_and(|column| self.starts_line_at(column))
+            && !matches!(self.tokens.get(self.pos).map(|t| &t.tok), Some(Tok::KwElse))
+            && !self.ends_blocks()
     }
 
     /// The `=>` and the item of a guarded item `if c => x` or `if c => ..xs`,

@@ -298,6 +298,12 @@ theorem wordStartLetter ∀ (c: Char) (rest: List Char)
   cases
 -- end cases-guards
 
+-- begin if-line-split
+theorem zeroOrPositive ∀ (n: Nat): n = 0 ∨ n > 0 :=
+  if h: n = 0 then Inl h
+  Inr arithmetic
+-- end if-line-split
+
 -- begin guard-refines
 theorem capAtMost ∀ (limit n: Nat): cap limit n <= limit := match n with
   | n if n <= limit => arithmetic

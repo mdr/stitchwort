@@ -47,6 +47,17 @@ def gcd (a b: Nat): Nat
 test "gcd" := gcd 84 36 == 12
 -- end gcd
 
+-- begin countdown-check
+def countdown (rounds acc: Nat): {Fail} Nat
+    decreasing rounds
+:=
+  if rounds == 0 then Fail.fail "ran out"
+  let next := acc + 1
+  if next > 10 then next else countdown (rounds - 1) next
+
+test "countdown" := Fail.toOption (() => countdown 20 0) == Some 11
+-- end countdown-check
+
 -- begin match-fact
 def total (set: Set Nat): Nat
     decreasing set.size

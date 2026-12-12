@@ -271,7 +271,10 @@ fn has_branch(exprs: &[&Expr]) -> bool {
     let mut stack: Vec<&Expr> = exprs.to_vec();
     let mut children = Vec::new();
     while let Some(e) = stack.pop() {
-        if matches!(e, Expr::If { .. } | Expr::Match { .. }) {
+        if matches!(
+            e,
+            Expr::If { .. } | Expr::IfLine { .. } | Expr::Match { .. }
+        ) {
             return true;
         }
         children.clear();

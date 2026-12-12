@@ -231,6 +231,23 @@ fn an_if_breaks_one_clause_a_line() {
 }
 
 #[test]
+fn an_if_line_keeps_its_branch_on_its_line_or_breaks_it_below() {
+    let a = long(60);
+    check(
+        "def f (n: Nat): {Fail} Nat :=\n  if   n == 0 then Fail.fail \"zero\"\n  n\n",
+        "def f (n: Nat): {Fail} Nat :=\n  if n == 0 then Fail.fail \"zero\"\n  n\n",
+    );
+    check(
+        &format!("def f (n: Nat): {{Fail}} Nat :=\n  if {a} == 0 then Fail.fail {a}\n  n\n"),
+        &format!("def f (n: Nat): {{Fail}} Nat :=\n  if {a} == 0 then\n    Fail.fail {a}\n  n\n"),
+    );
+    // A comment after `then` keeps the branch below it.
+    let commented =
+        "def f (n: Nat): {Fail} Nat :=\n  if n == 0 then -- why\n    Fail.fail \"zero\"\n  n\n";
+    check(commented, commented);
+}
+
+#[test]
 fn blocks_keep_one_statement_a_line_and_their_blank_lines() {
     // S17, E4.
     check(

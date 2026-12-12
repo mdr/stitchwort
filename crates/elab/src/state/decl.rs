@@ -202,6 +202,10 @@ pub(crate) struct Decl {
     /// its bare arguments): one of them that means both a type and its
     /// constructor of the same name is the type (`check::type_names`).
     pub(crate) type_names: RefCell<Vec<String>>,
+    /// The `if` lines read as steps so far (`if_line.rs`): each line's span
+    /// and its rest's, so an error found later in the rest (`E-DECREASING`)
+    /// can say that the line gave it no fact.
+    pub(crate) step_lines: RefCell<Vec<(Span, Span)>>,
     /// While `logic::condition` tries the `Bool` reading of a condition `a
     /// && b`: the address of `a`, and the conjunction that reading decides
     /// with its decision, once `logic::as_bool` has found them. A guard.
@@ -514,6 +518,7 @@ impl Decl {
             condition,
             not_coerced,
             type_names,
+            step_lines,
             conjunction,
             app_expected,
             written_expected,
@@ -591,6 +596,7 @@ impl Decl {
             ("condition", condition.get() == 0),
             ("not_coerced", not_coerced.borrow().is_empty()),
             ("type_names", type_names.borrow().is_empty()),
+            ("step_lines", step_lines.borrow().is_empty()),
             ("conjunction", conjunction.borrow().is_none()),
             ("app_expected", app_expected.borrow().is_none()),
             ("written_expected", written_expected.borrow().is_none()),

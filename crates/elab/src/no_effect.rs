@@ -192,6 +192,13 @@ pub(crate) fn warn(cx: &Ctx, expr: &Expr, ty: &Value) -> Result<()> {
                 }
             }
         }
+        // A step's nested form (`if_line.rs`): its `else ()` is the one
+        // the compiler wrote, at no width.
+        _ if crate::if_line::is_step(expr) => {
+            "an `if` without `else` doesn't end the block: it does its branch and carries on, \
+             and this branch performs nothing; remove the line"
+                .to_string()
+        }
         _ => "remove the line, or bind its value with `let` if it's meant for later".to_string(),
     };
     let mut seen = cx.e.attempt.lambda_warnings.borrow_mut();
@@ -236,6 +243,7 @@ pub(crate) fn argument_on_its_own_line(e: Diagnostic, first: &Expr, rest: &Expr)
     }
     let next = match rest {
         Expr::Seq(next, _) => next.span(),
+        Expr::IfLine { line, .. } => *line,
         _ => rest.span(),
     };
     let Some(at) = e.primary_span() else {

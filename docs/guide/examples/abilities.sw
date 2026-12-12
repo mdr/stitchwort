@@ -108,6 +108,15 @@ test "context" :=
   toResult (() => Fail.context "line 2" (() => Turn.parse "R")) == Err "line 2: expected a whole number, got ''"
 -- end fail
 
+-- begin if-line-check
+def Row.at (tiles: List Char) (column: Nat): {Fail} Char :=
+  if column >= tiles.length then fail "column ${column} is off the row"
+  tiles.getLt column
+
+test "in the row" := toResult (() => Row.at ['a', 'b'] 1) == Ok 'b'
+test "off the row" := toResult (() => Row.at ['a', 'b'] 2) == Err "column 2 is off the row"
+-- end if-line-check
+
 -- begin abort
 def halfOf (n: Nat): {Abort} Nat :=
   Abort.ensure (n % 2 == 0)

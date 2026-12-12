@@ -28,6 +28,9 @@ pub(crate) enum Stmt {
     Bind(Pattern, Expr, Span),
     /// A local `def` or `theorem`; the span is where it starts.
     Def(LocalDef, Span),
+    /// `if c then e` with no `else`: its binder, condition and branch, and
+    /// the line's span ([`Expr::IfLine`]).
+    IfLine(Option<Name>, Expr, Expr, Span),
     Expr(Expr),
 }
 
@@ -154,6 +157,14 @@ pub(crate) fn lines(stmts: Vec<Stmt>, mut rest: Expr) -> Expr {
             }
             stmt @ (Stmt::LetPattern(..) | Stmt::Let(..) | Stmt::Bind(..)) => bind_let(stmt, rest),
             Stmt::Expr(e) => Expr::Seq(Box::new(e), Box::new(rest)),
+            Stmt::IfLine(binder, cond, then, line) => Expr::IfLine {
+                binder,
+                cond: Box::new(cond),
+                then: Box::new(then),
+                span: line.to(rest.span()),
+                rest: Box::new(rest),
+                line,
+            },
         };
     }
     rest
@@ -442,6 +453,7 @@ impl<'f> Lower<'f> {
             Element::Node(node) if matches!(node.kind(), NodeKind::Def | NodeKind::Theorem) => {
                 self.local_def(node)
             }
+            Element::Node(node) if node.kind() == NodeKind::IfLine => self.if_line(node),
             line => Ok(Stmt::Expr(self.expr(line)?)),
         }
     }
@@ -775,10 +787,17 @@ impl<'f> Lower<'f> {
         Ok(forall_of(groups, self.expr(body)?, body_end, keyword))
     }
 
-    /// `if c then a else b`, or `if h: c then …`, which binds a proof.
-    #[inline(never)]
-    pub(super) fn if_expr(&self, node: Node<'f>) -> Lowering<Expr> {
-        let kind = NodeKind::If;
+    /// `if c then e` with no `else`, a line of a block.
+    fn if_line(&self, node: Node<'f>) -> Lowering<Stmt> {
+        let (_, binder, cond) = self.if_head(node)?;
+        let then = self.expr(required(node.after(&Tok::KwThen), node.kind(), "`then`")?)?;
+        let line = required(node.span(), node.kind(), "tokens")?;
+        Ok(Stmt::IfLine(binder, cond, then, line))
+    }
+
+    /// The `if`'s span, binder and condition, of an `if` or an `if` line.
+    fn if_head(&self, node: Node<'f>) -> Lowering<(Span, Option<Name>, Expr)> {
+        let kind = node.kind();
         let start = required(node.first_leaf_is(&Tok::KwIf), kind, "`if`")?.span();
         let (binder, cond) = match node.leaf(&Tok::Colon) {
             Some(_) => {
@@ -792,6 +811,14 @@ impl<'f> Lower<'f> {
             None => (None, node.after(&Tok::KwIf)),
         };
         let cond = self.expr(required(cond, kind, "its condition")?)?;
+        Ok((start, binder, cond))
+    }
+
+    /// `if c then a else b`, or `if h: c then …`, which binds a proof.
+    #[inline(never)]
+    pub(super) fn if_expr(&self, node: Node<'f>) -> Lowering<Expr> {
+        let kind = NodeKind::If;
+        let (start, binder, cond) = self.if_head(node)?;
         let then = self.expr(required(node.after(&Tok::KwThen), kind, "`then`")?)?;
         let otherwise = self.expr(required(node.after(&Tok::KwElse), kind, "`else`")?)?;
         let span = start.to(otherwise.span());

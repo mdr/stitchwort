@@ -292,6 +292,10 @@ pub enum NodeKind {
     /// `if c then a else b`, `if h: c then …`; an `else if` is an `If` in
     /// the else branch.
     If,
+    /// `if c then e` with no `else`, `if h: c then e`: a line of a block
+    /// with lines after it (docs/proposals/early-exit.md §5.1). Only a
+    /// block's line is one; anywhere else an `if` needs its `else`.
+    IfLine,
     /// `(e : T)`
     Annotation,
     /// `{IO, State s} T`: a type with abilities.

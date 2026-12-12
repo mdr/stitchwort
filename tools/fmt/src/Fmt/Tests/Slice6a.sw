@@ -90,3 +90,7 @@ test "a long `¬∀` breaks as the Rust formatter's golden `not-quantifier` has 
   formats
       "theorem g: ¬∀ (someVeryLongName: Nat) (anotherVeryLongName: Nat) => someVeryLongName + anotherVeryLongName = anotherVeryLongName + someVeryLongName ∧ someVeryLongName = 0 := sorry\n"
       "theorem g: ¬∀ (someVeryLongName anotherVeryLongName: Nat) => someVeryLongName + anotherVeryLongName\n      = anotherVeryLongName + someVeryLongName\n      ∧ someVeryLongName = 0 :=\n  sorry\n"
+
+test "an `if` line, an `if` with no `else` followed by more lines of its block, is refused: no slice has it yet (D4065)" :=
+  fails "def a (b: Bool): {IO} () :=\n  if b then IO.print \"x\"\n  IO.print \"y\"\n"
+    && fails "def c (n: Nat): {Fail} Nat :=\n  if n == 0 then Fail.fail \"zero\"\n  n\n"

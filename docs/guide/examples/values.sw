@@ -1,5 +1,5 @@
 -- Chapter 2: values, definitions, blocks, text and numbers.
-import Std (Float, Int, Nat, Rat, SafeNat, Text)
+import Std (Float, Int, IO, Nat, Rat, SafeNat, Text)
 
 -- begin definitions
 def answer: Nat := 42
@@ -33,6 +33,12 @@ def grade (score: Nat): Text :=
   else if score ≥ 50 then "C"
   else "D"
 -- end if-chain
+
+-- begin if-line
+def describeAll (verbose: Bool) (n: Nat): {IO} () :=
+  if verbose then IO.print "describing ${n}"
+  IO.print (describe n)
+-- end if-line
 
 -- begin leading-operator
 def validBooking (age seat row: Nat) (name: Text): Bool :=

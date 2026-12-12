@@ -567,3 +567,37 @@ fn a_comprehension_refuses_a_let_arrow() {
         "{errors:?}"
     );
 }
+
+#[test]
+fn an_if_without_else_followed_by_lines_is_an_if_line() {
+    let e =
+        rhs_of("def g (n : Nat) : Nat :=\n  if h: n == 0 then f 1\n  let m := n\n  m\n").unwrap();
+    let Expr::IfLine {
+        binder: Some(h),
+        rest,
+        ..
+    } = &e
+    else {
+        panic!("expected an `if` line, got {e:?}");
+    };
+    assert_eq!(h.text, "h");
+    assert!(matches!(**rest, Expr::Let { .. }));
+    // A branch may be a block under the `if`; an `else` at the block's
+    // column still continues the `if`.
+    let e = rhs_of("def g (n : Nat) : Nat :=\n  if n == 0 then\n    f 1\n    f 2\n  n\n").unwrap();
+    assert!(matches!(e, Expr::IfLine { .. }));
+    let e = rhs_of("def g (n : Nat) : Nat :=\n  if n == 0 then f 1\n  else n\n").unwrap();
+    assert!(matches!(e, Expr::If { .. }));
+}
+
+#[test]
+fn an_if_without_else_anywhere_else_needs_its_else() {
+    for text in [
+        "def g (n : Nat) : Nat :=\n  let m := n\n  if n == 0 then m\n",
+        "def g (n : Nat) : Nat := f (if n == 0 then 1)\n",
+        "def g (n : Nat) : Nat :=\n  let m := if n == 0 then 1\n  m\n",
+    ] {
+        let e = rhs_of(text).expect_err("an `if` without `else` here doesn't parse");
+        assert!(e.message.contains("expected `else`"), "{}", e.message);
+    }
+}
