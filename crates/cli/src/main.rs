@@ -450,22 +450,20 @@ enum DevCommand {
         #[command(flatten)]
         cache: CacheArgs,
     },
-    /// Print the elaborated kernel term of a declaration, as the kernel is
-    /// given it (zonked, saturated), with `--type` its type too. NAME is a
-    /// full name (`Main.double`, `List.length`), also a derived one the
-    /// elaborator made (`List.length.time`, `Main.f.%step`). A project's
-    /// namespace is loaded, or the file given first and then the name in
-    /// it (`dev term hello.sw Main.double`, checked as `check FILE` is,
-    /// with no project). Without the check cache. An unknown name is an
-    /// error, exit status 1
+    /// Print the elaborated kernel terms of declarations, as the kernel is
+    /// given them (zonked, saturated), with `--type` their types too. Each
+    /// NAME is a full name (`Main.double`, `List.length`), also a derived
+    /// one the elaborator made (`List.length.time`, `Main.f.%step`). With
+    /// several names each is printed under its own `== NAME` heading. A
+    /// project's namespace is loaded, or the file given first and then the
+    /// names in it (`dev term hello.sw Main.double`, checked as `check FILE`
+    /// is, with no project). Without the check cache. An unknown name is an
+    /// error, exit status 1, after the other names are printed
     Term {
-        /// A declaration's full name, or a file (`.sw`, or a path with a
-        /// `/`) and then the name in it
-        #[arg(value_name = "NAME")]
-        name: String,
-        /// The declaration's name, when the first argument is a file
-        #[arg(value_name = "NAME")]
-        in_file: Option<String>,
+        /// Declarations' full names, or a file (`.sw`, or a path with a
+        /// `/`) and then the names in it
+        #[arg(value_name = "NAME", required = true)]
+        names: Vec<String>,
         /// Print the type as well, as `type: …` before `value: …`
         #[arg(long)]
         r#type: bool,
@@ -2501,22 +2499,13 @@ fn run(mut cli: Cli) -> ExitCode {
         Command::Dev(DevCommand::CacheCompare { a, b }) => cache_compare_command(&a, &b),
         Command::Dev(DevCommand::OverflowStack) => overflow_stack(),
         Command::Dev(DevCommand::Term {
-            name,
-            in_file,
+            names,
             r#type,
             full,
             run,
             std,
             project,
-        }) => term_command(
-            &name,
-            in_file.as_deref(),
-            r#type,
-            full,
-            run,
-            std,
-            project.as_deref(),
-        ),
+        }) => term_command(&names, r#type, full, run, std, project.as_deref()),
         Command::Dev(DevCommand::StdCache { out }) => std_cache_command(&out),
         Command::Dev(DevCommand::NativeSpike { rounds, memory }) => {
             native_spike(rounds, memory.as_deref())
@@ -8125,11 +8114,10 @@ fn tokens_command(paths: &[PathBuf]) -> ExitCode {
 
 /// `dev doc`: each declaration's layout document and printed text, per file.
 /// `dev keys`: the project's namespaces' check cache keys.
-/// `dev term`: the kernel term of the declaration `name` (or of `name` in
-/// the file given first).
+/// `dev term`: the kernel terms of the declarations named, or of the names in
+/// the file given first.
 fn term_command(
-    target: &str,
-    in_file: Option<&str>,
+    names: &[String],
     show_type: bool,
     cases: bool,
     run: bool,
@@ -8137,65 +8125,70 @@ fn term_command(
     project: Option<&Path>,
 ) -> ExitCode {
     let mut session = new_session(false);
-    // A file path, as `check FILE` takes it, and then the declaration in it:
+    // A file path, as `check FILE` takes it, and then the declarations in it:
     // no project is needed.
-    let name = match in_file {
-        Some(name) => {
-            if !is_file_target(target) {
-                eprintln!(
-                    "error: `{target}` isn't a file: give a declaration's name, or a file and then the name in it"
-                );
-                return ExitCode::FAILURE;
-            }
-            if std {
-                eprintln!("error: `--std` names a library declaration, not a file");
-                return ExitCode::FAILURE;
-            }
-            if project.is_some() {
-                eprintln!("error: a file is checked on its own, so don't also give `--project`");
-                return ExitCode::FAILURE;
-            }
-            if !load_file(&mut session, Path::new(target), Some("checked")) {
-                return ExitCode::FAILURE;
-            }
-            name
-        }
-        None => target,
-    };
-    // Library declarations are named `Std.List.length`; `List.length` is
-    // the same name.
-    let full = if std && !name.starts_with("Std.") {
-        format!("Std.{name}")
-    } else {
-        name.to_string()
-    };
-    if std {
-        // The core is always loaded; for the rest, load the longest prefix
-        // of the name that is a library file or folder.
-        let known = |session: &Session| {
-            let g = &session.elab.ev();
-            g.env.defs().iter().any(|d| d.path().to_string() == full)
-        };
-        if !known(&session) {
-            let parts: Vec<&str> = full.split('.').collect();
-            for n in (1..=parts.len()).rev() {
-                let target = parts[..n].join(".");
-                if session.elab.library_files_named(&target).is_ok() {
-                    if let Err(diagnostics) = session.elab.check_library_targets(&[target]) {
-                        report(&session.sources, &diagnostics);
-                        return ExitCode::FAILURE;
-                    }
-                    break;
-                }
-            }
-        }
-    } else if in_file.is_none() {
-        if is_file_target(target) {
+    let from_file = names.first().is_some_and(|first| is_file_target(first));
+    let lookups: &[String] = if from_file {
+        let first = &names[0];
+        if names.len() == 1 {
             eprintln!(
-                "error: `{target}` is a file: give the declaration's name in it too, as in `stitchwort dev term FILE NAME`"
+                "error: `{first}` is a file: give a declaration's name in it too, as in `stitchwort dev term FILE NAME`"
             );
             return ExitCode::FAILURE;
         }
+        if std {
+            eprintln!("error: `--std` names a library declaration, not a file");
+            return ExitCode::FAILURE;
+        }
+        if project.is_some() {
+            eprintln!("error: a file is checked on its own, so don't also give `--project`");
+            return ExitCode::FAILURE;
+        }
+        if !load_file(&mut session, Path::new(first), Some("checked")) {
+            return ExitCode::FAILURE;
+        }
+        &names[1..]
+    } else {
+        names
+    };
+    let several = lookups.len() > 1;
+    let mut status = ExitCode::SUCCESS;
+    // Each lookup's full name, or `None` for one already reported as being in
+    // no namespace of the project.
+    let mut full_names: Vec<Option<String>> = Vec::with_capacity(lookups.len());
+    if std {
+        for name in lookups {
+            // Library declarations are named `Std.List.length`; `List.length`
+            // is the same name.
+            let full = if name.starts_with("Std.") {
+                name.clone()
+            } else {
+                format!("Std.{name}")
+            };
+            // The core is always loaded; for the rest, load the longest prefix
+            // of the name that is a library file or folder.
+            let known = {
+                let g = &session.elab.ev();
+                g.env.defs().iter().any(|d| d.path().to_string() == full)
+            };
+            if !known {
+                let parts: Vec<&str> = full.split('.').collect();
+                for n in (1..=parts.len()).rev() {
+                    let target = parts[..n].join(".");
+                    if session.elab.library_files_named(&target).is_ok() {
+                        if let Err(diagnostics) = session.elab.check_library_targets(&[target]) {
+                            report(&session.sources, &diagnostics);
+                            return ExitCode::FAILURE;
+                        }
+                        break;
+                    }
+                }
+            }
+            full_names.push(Some(full));
+        }
+    } else if from_file {
+        full_names.extend(lookups.iter().cloned().map(Some));
+    } else {
         let Some(project) =
             locate_project(project, "print a term of", "dev term hello.sw Main.double")
         else {
@@ -8216,64 +8209,85 @@ fn term_command(
             report(&session.sources, &analysis.diagnostics);
             return ExitCode::FAILURE;
         }
-        let Some(namespace) = namespace_of(&analysis, name).map(str::to_string) else {
-            let d = run_unknown_namespace(&project.name, name, &analysis);
-            report(&session.sources, &[d]);
-            return ExitCode::FAILURE;
-        };
-        if let Err(diagnostics) = session.load_analysis(
-            &project.name,
-            analysis,
-            &Target::Namespaces(vec![namespace]),
-        ) {
+        // The names' namespaces are loaded together; a name in no namespace is
+        // reported, and the rest still print.
+        let mut namespaces: Vec<String> = Vec::new();
+        for name in lookups {
+            match namespace_of(&analysis, name).map(str::to_string) {
+                Some(namespace) => {
+                    if !namespaces.contains(&namespace) {
+                        namespaces.push(namespace);
+                    }
+                    full_names.push(Some(name.clone()));
+                }
+                None => {
+                    let d = run_unknown_namespace(&project.name, name, &analysis);
+                    report(&session.sources, &[d]);
+                    status = ExitCode::FAILURE;
+                    full_names.push(None);
+                }
+            }
+        }
+        if !namespaces.is_empty()
+            && let Err(diagnostics) =
+                session.load_analysis(&project.name, analysis, &Target::Namespaces(namespaces))
+        {
             report(&session.sources, &diagnostics);
             return ExitCode::FAILURE;
         }
     }
-    // A time function is made when something names it: make it as source
-    // naming `f.time` would.
-    if let Some(owner) = full.strip_suffix(".time")
-        && !session
-            .elab
-            .ev()
-            .env
-            .defs()
-            .iter()
-            .any(|d| d.path().to_string() == full)
-        && let Err(d) = session.elab.make_time(owner)
-    {
-        report(&session.sources, &[d]);
-        discard(session);
-        return ExitCode::FAILURE;
-    }
-    let g = &session.elab.ev();
-    let Some(def) = g.env.def_named(&full) else {
-        eprintln!("error: there's no declaration `{name}`");
-        discard(session);
-        return ExitCode::FAILURE;
-    };
-    let show = |term: &stitchwort_core::Term| {
-        if cases {
-            stitchwort_core::pretty::term_with_cases(g, &[], term)
-        } else {
-            stitchwort_core::pretty::term(g, &[], term)
+    for (name, full) in lookups.iter().zip(full_names) {
+        let Some(full) = full else {
+            continue;
+        };
+        // A time function is made when something names it: make it as source
+        // naming `f.time` would.
+        if let Some(owner) = full.strip_suffix(".time")
+            && !session
+                .elab
+                .ev()
+                .env
+                .defs()
+                .iter()
+                .any(|d| d.path().to_string() == full)
+            && let Err(d) = session.elab.make_time(owner)
+        {
+            report(&session.sources, &[d]);
+            status = ExitCode::FAILURE;
+            continue;
         }
-    };
-    if show_type {
-        println!("type: {}", show(def.ty()));
-    }
-    match def.body() {
-        Some(body) => println!("value: {}", show(body)),
-        None => println!("value: (no body)"),
-    }
-    if run {
-        match def.own_run_body() {
-            Some(body) => println!("run: {}", show(body)),
-            None => println!("run: (the value)"),
+        let g = &session.elab.ev();
+        let Some(def) = g.env.def_named(&full) else {
+            eprintln!("error: there's no declaration `{name}`");
+            status = ExitCode::FAILURE;
+            continue;
+        };
+        if several {
+            println!("== {name}");
+        }
+        let show = |term: &stitchwort_core::Term| {
+            if cases {
+                stitchwort_core::pretty::term_with_cases(g, &[], term)
+            } else {
+                stitchwort_core::pretty::term(g, &[], term)
+            }
+        };
+        if show_type {
+            println!("type: {}", show(def.ty()));
+        }
+        match def.body() {
+            Some(body) => println!("value: {}", show(body)),
+            None => println!("value: (no body)"),
+        }
+        if run {
+            match def.own_run_body() {
+                Some(body) => println!("run: {}", show(body)),
+                None => println!("run: (the value)"),
+            }
         }
     }
     discard(session);
-    ExitCode::SUCCESS
+    status
 }
 
 fn keys_command(project: Option<&Path>, cache: &CacheArgs) -> ExitCode {
