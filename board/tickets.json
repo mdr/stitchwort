@@ -55496,17 +55496,19 @@
     {
       "id": 6715,
       "title": "[Sonnet] W-MATCH-NOT-FOUND fires on a match over a proof of ∨, where splitting it is the point; don't warn there (AoC session, 2026 day 9)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6715",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 18:59, DeepSeek, est. 25 min.",
+      "body": "Started 12 Dec 18:59, DeepSeek, est. 25 min.\n\nMerged 12 Dec, verified (all example kinds, example hashes). Skips the warning per scrutinee whose type is a proposition; match-not-found-goal-as-written lost its warning (a proof scrutinee), comment updated. Model result: DeepSeek, worked, ~25 min (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "5707bc293"
+      ]
     },
     {
       "id": 6716,
