@@ -54450,12 +54450,12 @@
     {
       "id": 6651,
       "title": "[Sonnet] Grid.at (O(row+column) list walk) in hot loops: grep aoc/ and games/ for .grid.at / Grid.at inside recursive steps or folds, switch to Grid.lookup built once where it's hot (measure); consider a hint (SW-6648 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6651",
       "labels": [],
       "epic": "performance",
-      "body": "Started 12 Dec 13:20, Sonnet lane, est. 30 min. Hint part: report only, no new hint in this lane.",
+      "body": "Started 12 Dec 13:20, Sonnet lane, est. 30 min. Hint part: report only, no new hint in this lane.\n\nClosed 12 Dec, no change: only 3 Grid.at uses run (the rest are proofs/specs); the 2 hot ones (2021 D09 heightAt, 2024 D10 heightAt) save at most ~2% of wall (0.36 s fixed startup dominates), under the 5% bar; trials reverted. No hint: 0 measurably slow uses after SW-6648. Model result: Sonnet, worked, 4 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
