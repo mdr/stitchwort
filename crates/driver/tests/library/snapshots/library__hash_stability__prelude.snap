@@ -1,5 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
+assertion_line: 409
 expression: "sorted.join(\"\\n\") + \"\\n\""
 ---
 data Std.Abort 29fae61ff1a9a89d3da521536f7f1d2391fb366dab9e63d6d60cd097f1c04bd1
@@ -12175,8 +12176,9 @@ Std.Parse.startsWithBy 1c9c1e08361159f31b2ae6458afe53255abccb64eabde8c940871cbba
 Std.Parse.stepValues c404e76db8cd62f059a441b045b41991ad5023e3c82db54c1824fe610b2911fd
 Std.Parse.stepValuesSymbols e022e77b513cd6d538299968ff79aea32d6574a6782c5acc97de7bdcdd7e3431
 Std.Parse.stepsRunSymbols b6c0faadfc28f7b67ae4722615d24eb0b944754d2789febc728ec9d0295cd041
-Std.Parse.stripApart 5a2cabf52ca879ff31021289e059265b9817c0cb28d7b14dcf306e9b2a87b900
-Std.Parse.stripApart.%match1 b475cf7f396e555a1d24aac8051942c155a0ebded415c02b1dd54d08f4d00aef
+Std.Parse.stripApart faea7be60c754825cbcf1c479cdbef095112c775196d9df62a3c8ff5ddecd935
+Std.Parse.stripApart.%match1 35667ae79788d083ff079facf667f9fda1b32132ed28831365c1b07bcb185ae6
+Std.Parse.stripApart.%match3 63dcbd2f5cd3019e0f4ecbc8443cd532e6e322c754cdb3c064983aff1107f2e7
 Std.Parse.stripPrefixBySameChar 9be31d1015850e9bb4e794c78d9c319609ca5b83118daeb554cefa575b7c94eb
 Std.Parse.stripPrefixBySameChar.%match1 27ff139c21ab4f589f2b3d5afe5282ec7939f076e0fa9091b8760357692e9add
 Std.Parse.takeWhile ec7e2a9a35693f8b48e1fdf2e9b9b171dee801bea6b80ff70cd3e423cd4132a0
