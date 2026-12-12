@@ -48173,17 +48173,17 @@
     {
       "id": 6304,
       "title": "[DeepSeek] std Iso: add Iso.both (an iso on each half of a pair) and pair associativity to std/Iso/Iso.sw, with tests (SW-6302 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6304",
       "labels": [
         "kind:feature",
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 03:15 12 Dec on DeepSeek. Expected: 25 min.",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
