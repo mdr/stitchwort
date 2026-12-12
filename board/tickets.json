@@ -1,5 +1,5 @@
 {
-  "next": 6728,
+  "next": 6729,
   "tickets": [
     {
       "id": 47,
@@ -55494,14 +55494,14 @@
     {
       "id": 6715,
       "title": "[Sonnet] W-MATCH-NOT-FOUND fires on a match over a proof of ∨, where splitting it is the point; don't warn there (AoC session, 2026 day 9)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6715",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 12 Dec 18:59, DeepSeek, est. 25 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -55682,6 +55682,21 @@
       ],
       "epic": "diagnostics",
       "body": "Started 12 Dec 18:43, DeepSeek, est. 25 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6728,
+      "title": "Redundant brackets in std core by hand: Decidable.sw Prop.irrel ((byComputing: …)) and Result.sw's redundant brackets; lint --fix skips core (natives and pins not trial-checked). Hand edit + task snap:hashes PRELUDE=1 showing no change",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
