@@ -1,12 +1,13 @@
 --| Facts about linear elimination (`Aoc.Common.Linear`): putting in known values, scaling and
 --| subtracting keep an equation holding; every row `reduce` produces holds wherever its inputs do,
---| and `None` means they can't all hold; what `solve` fixes every satisfying assignment has; and
---| `Constraint.linearSystem`'s propagator is lawful. Statements from
+--| and `None` means they can't all hold; and what `solve` fixes every
+--| satisfying assignment has (`Constraint.linearSystem`'s propagator is proved lawful from these in
+--| `Propagators.sw`). Statements from
 --| docs/reviews/constraint-solver-proofs.md, section 2 ("Linear").
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Add, Bool, DecEq, Eq, Field, List, Map, Neg, Option, Ordering, Set, Sub, VectorSpace, Void)
+import Std (Add, Bool, DecEq, Eq, Field, List, Map, Neg, Option, Ordering, Sub, VectorSpace, Void)
 
 -- Scaling and adding, from the `VectorSpace` laws.
 
@@ -738,83 +739,6 @@ theorem Linear.solveNone ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: 
           (row member => Void.impossible member)
           r
           (sortedHold equations a holds)
-
--- `Constraint.linearSystem`
-
---| The values the propagator puts in are the assignment's, when every equation holds. A settled
---| variable of the scope is in some equation, so the assignment gives it a value
---| (`holdsMissing`); it is then a store variable, where its value is the settled one
---| (`Store.valueAdmits`).
-theorem linearSystemAgrees ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
-    (equations: List (LinearEquation v k d)) (store: Store v d) (a: Assignment v d) (x: v) (value: d)
-    (wf: Store.WellFormed v d store)
-    (within: store.Admits a) (holds: ∀ (e: LinearEquation v k d) => e ∈ equations → e.holds a)
-    (got: (store.settled (equations.flatMap (.terms.keys) |> .unique)).get x = Some value):
-    a.get x = Some value :=
-  let (inScope, settled) := settledGet store (equations.flatMap (.terms.keys) |> .unique) x value got
-  let (equation, inEquations, named) :=
-    (List.memFlatMap (.terms.keys) x equations).forward ((List.memUnique x _).forward inScope)
-  match g: a.get x with
-    | Some given =>
-      let declared := Store.memOfGet store a x given within g
-      Store.valueAdmits store a x value wf within declared settled
-    | None =>
-      Void.impossible
-        (Bool.falseNotTrue
-          (Eq.trans (LinearEquation.holdsMissing equation a x named g).flipped (holds equation inEquations)))
-
---| Every pruning of the propagator permits an assignment within the store under which every
---| equation holds. The values put in are the assignment's (`linearSystemAgrees`), so the equations
---| with them put in still hold (`givenHolds`): what `solve` fixes is the assignment's
---| (`solveForced`), and `solve` doesn't fail (`solveNone`).
-theorem linearSystemPermits ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
-    (equations: List (LinearEquation v k d)) (p: Propagator v d)
-    (member: p ∈ (Constraint.linearSystem equations: Constraint v d).propagators)
-    (store: Store v d) (changed: Set v) (a: Assignment v d)
-    (wf: Store.WellFormed v d store)
-    (within: store.Admits a) (held: (Constraint.linearSystem equations: Constraint v d).holds a) (q: Pruning v d)
-    (inPrunings: q ∈ p.narrow store changed):
-    q.Permits store a :=
-  match member with
-    | Inl same =>
-      let known := store.settled (equations.flatMap (.terms.keys) |> .unique)
-      let allHold: ∀ (e: LinearEquation v k d) => e ∈ equations → e.holds a :=
-        (List.allReads equations (.holds a)).forward held
-      let givenAll: ∀ (e: LinearEquation v k d) => e ∈ equations.map (.given known) → e.holds a := e inGiven =>
-        let (equation, inEquations, made) := List.memMapElim (.given known) e equations inGiven
-        rewrite <- made then
-          LinearEquation.givenHolds equation known a
-            (x value got => linearSystemAgrees equations store a x value wf within allHold got)
-            (allHold equation inEquations)
-      rewrite <- same at inPrunings then
-        match s: Aoc.Common.Linear.solve (equations.map (.given known)) with
-          | Some values =>
-            let listed: q ∈ values.toList.map (pair => Keep pair.fst (Set.singleton pair.snd)) := inPrunings
-            let ((y, w), inValues, made) :=
-              List.memMapElim (pair => Keep pair.fst (Set.singleton pair.snd)) q values.toList listed
-            let fixed: values.get y = Some w := (Map.memToList values y w).forward inValues
-            let forced: a.get y = Some w :=
-              Linear.solveForced (equations.map (.given known)) values a y w givenAll s fixed
-            rewrite <- made then
-              (declared given got =>
-                let sameGiven: w = given := Option.someInjective (Eq.trans forced.flipped got)
-                rewrite <- sameGiven then Set.containsInsert w Set.empty)
-          | None => Void.impossible (Linear.solveNone (equations.map (.given known)) a s givenAll)
-    | Inr none => Void.impossible none
-
---| `linearSystem`'s propagator is lawful for its `holds`.
-theorem Constraint.linearSystemLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
-    [auto space: VectorSpace d k] (equations: List (LinearEquation v k d)):
-    (Constraint.linearSystem equations: Constraint v d).Lawful :=
-  p member =>
-    lawfulOfPermits p (Constraint.linearSystem equations).holds (store changed a wf within held q inPrunings =>
-      linearSystemPermits equations p member store changed a wf within held q inPrunings)
-
---| `linear` is `linearSystem` of one equation.
-theorem Constraint.linearLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
-    [auto space: VectorSpace d k] (equation: LinearEquation v k d):
-    (Constraint.linear equation: Constraint v d).Lawful :=
-  Constraint.linearSystemLawful [equation]
 
 theorem totalInsertWith ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: VectorSpace d k] (a: Map v d)
     (terms: Map v k) (x: v) (c: k):

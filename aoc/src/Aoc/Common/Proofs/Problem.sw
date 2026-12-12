@@ -3,9 +3,8 @@
 --| that give the variables declared values; so `Solution` means the same for every index a problem
 --| gives. Pins P1, P2 and P6 of docs/reviews/SW-6614-array-solver-statements.md.
 
-namespace Aoc.Common.Solver.Proofs
-import Aoc.Common (Assignment, Values)
-import Aoc.Common.Solver (..)
+namespace Aoc.Common.Proofs
+import Aoc.Common (..)
 import Std (Array, Bool, DecEq, Eq, Graph, List, Map, Nat, Option, Set, Void)
 
 -- Numbering

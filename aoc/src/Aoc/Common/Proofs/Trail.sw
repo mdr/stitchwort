@@ -2,10 +2,9 @@
 --| equal as a record: P4 of docs/reviews/SW-6614-array-solver-statements.md. The theorems about
 --| search are proved for `searchCopy`; these carry them to the functions that run.
 
-namespace Aoc.Common.Solver.Trail
-import Aoc.Common.Solver (..)
-import Aoc.Common.Solver (Propagation)
-import Aoc.Common (Pruning)
+namespace Aoc.Common.Proofs.Trail
+import Aoc.Common (..)
+import Aoc.Common (Propagation)
 import Std (Array, Eq, List, Nat, Option, Set)
 
 -- Undoing a write

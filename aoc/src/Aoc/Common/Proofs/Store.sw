@@ -1,12 +1,11 @@
---| Facts about the array solver's store (`Aoc.Common.Solver`): what an assignment within the
+--| Facts about the solver's store (`Aoc.Common`, `Solver.sw`): what an assignment within the
 --| store is, the store's invariant, and what one pruning does: it keeps the invariant, keeps every
 --| assignment it permits, lowers the counters when it writes, and keeps settled variables settled.
 --| Stage S2 of docs/proposals/array-solver.md, with the statements pinned by
 --| docs/reviews/SW-6614-array-solver-statements.md (P1, P2, P6).
 
-namespace Aoc.Common.Solver.Proofs
-import Aoc.Common (Assignment, Pruning, Values)
-import Aoc.Common.Solver (..)
+namespace Aoc.Common.Proofs
+import Aoc.Common (..)
 import Std (Array, Bool, DecEq, Eq, Graph, List, Nat, Option, Result, Set, Void)
 
 -- Definitions
@@ -860,9 +859,8 @@ theorem Store.applyAllKeep ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next
 --| counters that grew is never reached. By `Store.applyAllKeepingOrder`, then the equation of the
 --| branch each case takes.
 theorem Network.propagateKeepingStep ∀ [auto ordV: Ord v] [auto ordD: Ord d]
-    (network: Aoc.Common.Solver.Propagation.Network v d) (agenda: Aoc.Common.Solver.Propagation.Agenda v)
-    (store next: Store v d) (key: Nat) (queue: Set Nat)
-    (entry: Aoc.Common.Solver.Propagation.Entry v d) (narrowed: List v)
+    (network: Aoc.Common.Propagation.Network v d) (agenda: Aoc.Common.Propagation.Agenda v) (store next: Store v d)
+    (key: Nat) (queue: Set Nat) (entry: Aoc.Common.Propagation.Entry v d) (narrowed: List v)
     (wf: Store.WellFormed v d store)
     (popped: agenda.queue.popMin = Some (key, queue))
     (found: network.propagators.get key = Some entry)
@@ -882,8 +880,8 @@ theorem Network.propagateKeepingStep ∀ [auto ordV: Ord v] [auto ordD: Ord d]
       let sameSize: next.size = store.size := Eq.cong (.size) same
       calc network.propagateKeeping agenda store store.mark
         _ = network.propagateKeeping { queue, changed = agenda.changed.remove key } next next.mark :=
-          Aoc.Common.Solver.Propagation.Network.propagateKeeping.eq.alt2.some.alt2.ifFalse.ifTrue.ifFalse.ifTrue network
-              agenda store store.mark key queue popped entry found next narrowed applied
+          Aoc.Common.Propagation.Network.propagateKeeping.eq.alt2.some.alt2.ifFalse.ifTrue.ifFalse.ifTrue network agenda
+              store store.mark key queue popped entry found next narrowed applied
               (fewer => arithmetic)
               sameUnbounded
               (smaller => arithmetic)
@@ -893,11 +891,11 @@ theorem Network.propagateKeepingStep ∀ [auto ordV: Ord v] [auto ordD: Ord d]
             next
             next.mark := rewrite nothing, same
     | Inr (Inl fewer) =>
-      Aoc.Common.Solver.Propagation.Network.propagateKeeping.eq.alt2.some.alt2.ifTrue network agenda store store.mark
-          key queue popped entry found next narrowed applied fewer
+      Aoc.Common.Propagation.Network.propagateKeeping.eq.alt2.some.alt2.ifTrue network agenda store store.mark key queue
+          popped entry found next narrowed applied fewer
     | Inr (Inr (equal, smaller)) =>
-      Aoc.Common.Solver.Propagation.Network.propagateKeeping.eq.alt2.some.alt2.ifFalse.ifTrue.ifTrue network agenda
-          store store.mark key queue popped entry found next narrowed applied
+      Aoc.Common.Propagation.Network.propagateKeeping.eq.alt2.some.alt2.ifFalse.ifTrue.ifTrue network agenda store
+          store.mark key queue popped entry found next narrowed applied
           (fewer => arithmetic)
           equal
           smaller

@@ -1,27 +1,77 @@
---| The constraint solver over arrays (docs/proposals/array-solver.md, D4051): give each variable
---| one of its values so that every constraint holds. Problems are written in their own terms, as
---| for `Aoc.Common`'s solver: variables are positions or names, and solutions are maps. Inside,
---| the solver numbers the variables once, through a `Graph.Index` (the problem's own, such as
---| `grid.index`, or one it builds), and keeps every variable's candidates in an array cell. Search
---| changes that one store in place and undoes its changes from a trail when it backtracks;
---| `searchCopy` is the same search carrying on from a saved store instead, the reference the
---| proofs are stated for. Partly proved (the store, `Aoc.Common.Solver.Proofs`): this stands beside
---| `Aoc.Common`'s solver until the rest is.
+--| The constraint solver (docs/proposals/array-solver.md, D4051): give each variable one of its
+--| values so that every constraint holds. A constraint is a value the solver runs, not a case it
+--| knows about: it names the variables it mentions and says when a complete assignment satisfies
+--| it, and its propagators say which candidates to prune on the way. Problems are written in their
+--| own terms: variables are positions or names, and solutions are maps. Inside, the solver numbers
+--| the variables once, through a `Graph.Index` (the problem's own, such as `grid.index`, or one it
+--| builds), and keeps every variable's candidates in an array cell. Search changes that one store
+--| in place and undoes its changes from a trail when it backtracks; `searchCopy` is the same search
+--| carrying on from a saved store instead, the reference the proofs (`Aoc.Common.Proofs`) are
+--| stated for.
 
-namespace Aoc.Common.Solver
+namespace Aoc.Common
 import Std (Array, DecEq, Eq, Field, Graph, List, Map, Nat, Option, Result, Set, VectorSpace, Void)
-import Aoc.Common (
-  Assignment,
-  Completeness,
-  Deduction,
-  Inference,
-  Linear,
-  LinearEquation,
-  Pruning,
-  Uniqueness,
-  Values,
-  Wake
-)
+
+--| A complete assignment: a value for every variable.
+type Assignment (v d: Type) [auto ordV: Ord v] = Map v d
+
+--| The values a variable may take: some, or any value of its type.
+type Values (d: Type) [auto ordD: Ord d] =
+  | Among (candidates: Set d)
+  | Unrestricted
+
+--| Candidates to rule out: those in `values`, those not in `values`, or those `keep` rejects.
+--| `Keep` costs the size of `values`, `KeepWhere` the variable's candidate count. A variable with
+--| no finite candidates yet is narrowed only by `Keep`: the others are told what to remove, and
+--| leaving a value in is always sound.
+type Pruning (v d: Type) [auto ordD: Ord d] =
+  | Remove (variable: v) (values: Set d)
+  | Keep (variable: v) (values: Set d)
+  | KeepWhere (variable: v) (keep: d → Bool)
+
+--| Which changes to a propagator's variables are worth running it again for: one becoming
+--| settled, or any narrowing.
+type Wake = | WhenSettled | WhenNarrowed
+
+--| One way to solve an equation: `target`'s value from the values of `sources`, in order; `None`
+--| when no value fits.
+type Deduction (v d: Type) = {
+  target: v,
+  sources: List v,
+  value: List d → Option d
+}
+
+--| What propagation alone settles: every settled variable's value, or a variable left no value,
+--| with the constraint that emptied it, by its place in the problem.
+type Inference (v d: Type) [auto ordV: Ord v] =
+  | Deduced (known: Assignment v d)
+  | Conflict (variable: v) (constraint: Nat)
+
+--| How search ended: `Complete` when it stopped, with its result, `Unbounded` when it reached
+--| variables it had no finite candidates to try, with the solutions it found elsewhere. Under a
+--| limit, `Complete` can mean the limit was reached: it is every solution only if fewer than the
+--| limit were found.
+type Completeness (v d r: Type) [auto ordV: Ord v] =
+  | Complete (result: r)
+  | Unbounded (variables: Set v) (found: List (Assignment v d))
+
+def Completeness.map [auto ordV: Ord v] (completeness: Completeness v d r) (f: r → s): Completeness v d s :=
+  match completeness with
+    | Complete result => Complete (f result)
+    | Unbounded variables found => Unbounded variables found
+
+--| The solutions search found, whether or not it finished.
+def Completeness.found [auto ordV: Ord v] (completeness: Completeness v d (List (Assignment v d))):
+    List (Assignment v d) :=
+  match completeness with
+    | Complete found => found
+    | Unbounded _ found => found
+
+--| Whether a problem has no solution, exactly one, or more: then the first two found.
+type Uniqueness (a: Type) =
+  | NoSolution
+  | OneSolution (solution: a)
+  | SeveralSolutions (first: a) (second: a)
 
 --| A numbered variable's cell: `Open` while it has no finite candidates, else `Within` them.
 --| `Absent` is a number that isn't a variable's, such as an obstructed tile under `grid.index`.
@@ -159,8 +209,8 @@ def Store.has [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variable
     | Absent => False
     | _ => True
 
---| `variable` is one of the store's: the notion the proofs use where the old store had
---| `store.variables` (P6 of docs/reviews/SW-6614-array-solver-statements.md).
+--| `variable` is one of the store's: a cell other than `Absent` (P6 of
+--| docs/reviews/SW-6614-array-solver-statements.md).
 def Store.Has [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variable: v): Prop := store.has variable = True
 
 --| `None` while the variable has no finite candidates, or isn't one of the store's.
@@ -188,7 +238,7 @@ def Store.allows [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (varia
     | Open => True
     | Absent => False
 
--- The store's invariant, which the proofs (`Aoc.Common.Solver.Proofs`) show every store the
+-- The store's invariant, which the proofs (`Aoc.Common.Proofs`) show every store the
 -- solver makes keeps.
 
 def Cell.unboundedOf [auto ordD: Ord d] (cell: Cell d): Nat := match cell with
@@ -205,7 +255,7 @@ def Store.Counted [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d): Prop
 
 --| A cell for every number of the index, a cell other than `Absent` only at a number some
 --| variable has, and the counters right. In a problem's store, the variables with a cell other
---| than `Absent` are exactly the problem's (`Aoc.Common.Solver.Proofs.ConstraintProblem.storeHas`).
+--| than `Absent` are exactly the problem's (`Aoc.Common.Proofs.ConstraintProblem.storeHas`).
 type Store.WellFormed (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d): Prop = {
   sized: store.cells.size = store.index.size,
   numbered: ∀ (number: Nat) (cell: Cell d) => store.cells.get number = Some cell

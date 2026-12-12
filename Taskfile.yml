@@ -893,6 +893,26 @@ tasks:
       - cargo build --release -p stitchwort-cli -p stitchwort-standalone {{.DEV_FEATURES}}
       - python3 -I bench/aoc/sweep.py --sw {{.BENCH_SW}} {{if .FILTER}}--filter '{{.FILTER}}'{{end}} {{.CLI_ARGS}}
 
+  bench:solver:
+    desc: 'The constraint solver on 2026 day 9 (P1, PK, RO): native, answers, best of ROUNDS (default 3) user CPU and peak memory (about a minute)'
+    summary: |
+      Builds `stitchwort` and its native runtime library non-incrementally into
+      target/bench (as `bench:aoc`), then bench/solver/bench.sh builds the
+      entries of Aoc.Year2026.Day09.Bench natively: part1 (P1, `deduce`),
+      part2 (PK, `deduce` then `solutions` per pocket) and readingOrder (RO,
+      the whole loop searched in reading order). Each runs on day 9's input;
+      it prints the answer, the best user CPU time and that run's peak memory.
+      Targets and history: docs/proposals/array-solver.md (section 7) and
+      docs/performance/log.md. A measurement, not a test.
+    vars:
+      ROUNDS: '{{.ROUNDS | default "3"}}'
+    env:
+      CARGO_TARGET_DIR: '{{.BENCH_TARGET}}'
+      CARGO_PROFILE_RELEASE_INCREMENTAL: 'false'
+    cmds:
+      - cargo build --release -p stitchwort-cli -p stitchwort-standalone {{.DEV_FEATURES}}
+      - bash bench/solver/bench.sh {{.BENCH_SW}} {{.ROUNDS}}
+
   bench:compare:check:
     desc: 'Run every bench/compare runner once and compare its output with expected.txt (no timing; args after -- name programs)'
     env:
