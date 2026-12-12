@@ -15,6 +15,7 @@
 use stitchwort_test_alloc as _;
 
 pub mod alloc_trace;
+pub mod apply_sites;
 pub mod borrow;
 pub mod call_counts;
 pub mod cell_cache;

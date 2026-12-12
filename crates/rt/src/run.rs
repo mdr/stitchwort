@@ -338,8 +338,12 @@ fn run_inner(
     terminal: &mut dyn Terminal,
 ) -> (Result<Outcome, RunError>, RouteCounts) {
     let image = crate::code::compile(program);
+    #[cfg(feature = "apply-sites")]
+    crate::apply_sites::activate();
     let machine = Machine::with_image(program, image, limits);
-    run_on(machine, limits, policy, input, output, terminal)
+    let result = run_on(machine, limits, policy, input, output, terminal);
+    crate::apply_sites::print_if_asked();
+    result
 }
 
 /// [`run_inner`] on `executor`.

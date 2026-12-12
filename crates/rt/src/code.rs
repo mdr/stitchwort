@@ -327,6 +327,8 @@ pub const DONE_K: u32 = 1;
 
 /// Compiles every body of `program`.
 pub fn compile(program: &Program) -> Image {
+    #[cfg(feature = "apply-sites")]
+    crate::apply_sites::CLASSES.with(|c| *c.borrow_mut() = crate::apply_sites::classify(program));
     let mut pool = vec![
         Value::Erased,
         Value::Fun(crate::value_census::new_fun(crate::value::Fun::DoneK)),
@@ -343,11 +345,15 @@ pub fn compile(program: &Program) -> Image {
                 };
                 let mut cx = Compiler::new(program, &mut pool, Copies::Made, *params, body.frame);
                 cx.compile(&body.expr, token);
+                #[cfg(feature = "apply-sites")]
+                crate::apply_sites::finish_code();
                 Some(cx.code)
             }
             GlobalKind::Constant { body } => {
                 let mut cx = Compiler::new(program, &mut pool, Copies::Made, 0, body.frame);
                 cx.compile(&body.expr, None);
+                #[cfg(feature = "apply-sites")]
+                crate::apply_sites::finish_code();
                 Some(cx.code)
             }
             GlobalKind::Native(_) => None,
@@ -367,11 +373,15 @@ pub fn compile(program: &Program) -> Image {
             lambda.body.frame,
         );
         cx.compile(&lambda.body.expr, None);
+        #[cfg(feature = "apply-sites")]
+        crate::apply_sites::finish_code();
         codes.push(cx.code);
         lambda_code.push(u32::try_from(codes.len() - 1).expect("codes fit"));
     }
     let mut cx = Compiler::new(program, &mut pool, Copies::Made, 0, program.entry.frame);
     cx.compile(&program.entry.expr, None);
+    #[cfg(feature = "apply-sites")]
+    crate::apply_sites::finish_code();
     codes.push(cx.code);
     let entry_code = u32::try_from(codes.len() - 1).expect("codes fit");
     let mut folds = HashMap::default();
@@ -391,7 +401,42 @@ pub fn compile(program: &Program) -> Image {
         folds,
     };
     crate::borrow::apply(program, &mut image);
+    #[cfg(feature = "apply-sites")]
+    record_apply_sites(&image);
     image
+}
+
+/// Matches the sites [`crate::apply_sites::note`] noted while compiling
+/// `image` to its instructions, for [`crate::apply_sites::activate`].
+#[cfg(feature = "apply-sites")]
+fn record_apply_sites(image: &Image) {
+    let mut starts = Vec::new();
+    let mut sites = Vec::new();
+    let per_code = crate::apply_sites::PER_CODE.with(|c| std::mem::take(&mut *c.borrow_mut()));
+    assert_eq!(per_code.len(), image.codes.len());
+    for (code, noted) in image.codes.iter().zip(per_code) {
+        starts.push(sites.len());
+        let mut queues: [std::collections::VecDeque<Option<crate::apply_sites::Site>>; 3] =
+            Default::default();
+        for (kind, site) in noted {
+            queues[kind as usize].push_back(site);
+        }
+        for instr in &code.instrs {
+            let kind = match instr {
+                Instr::Apply { .. } | Instr::TailApply { .. } => Some(0),
+                Instr::Call { .. } | Instr::TailCall { .. } => Some(1),
+                Instr::Closure { .. } => Some(2),
+                _ => None,
+            };
+            sites.push(kind.and_then(|k| queues[k].pop_front().flatten()));
+        }
+        assert!(
+            queues.iter().all(|q| q.is_empty()),
+            "apply sites: a code's noted sites and instructions differ"
+        );
+    }
+    *crate::apply_sites::PENDING.lock().unwrap() =
+        Some(crate::apply_sites::Table { starts, sites });
 }
 
 /// Where the code of `body` (with `params` parameters, and given a reuse
@@ -863,6 +908,10 @@ impl<'a> Compiler<'a> {
                 } else {
                     self.emit(Instr::Call { dst, g, args });
                 }
+                #[cfg(feature = "apply-sites")]
+                if matches!(self.copies, Copies::Made) {
+                    crate::apply_sites::note(e, 1);
+                }
             }
             // The effect runtime's natives call functions: in tail position
             // the call replaces the frame, as a tail call does.
@@ -915,12 +964,20 @@ impl<'a> Compiler<'a> {
                 } else {
                     self.emit(Instr::Apply { dst, f, args });
                 }
+                #[cfg(feature = "apply-sites")]
+                if matches!(self.copies, Copies::Made) {
+                    crate::apply_sites::note(e, 0);
+                }
             }
             Expr::Closure(l, captures) if captures.is_empty() => {
                 self.simple(Instr::StaticClosure { dst, lambda: l.0 }, dst, tail);
             }
             Expr::Closure(l, captures) => {
                 let args = self.operand_ops(captures, live, true);
+                #[cfg(feature = "apply-sites")]
+                if matches!(self.copies, Copies::Made) {
+                    crate::apply_sites::note(e, 2);
+                }
                 self.simple(
                     Instr::Closure {
                         dst,

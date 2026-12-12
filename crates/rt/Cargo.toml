@@ -24,6 +24,9 @@ alloc-trace = []
 # Counts of native code's calls into the runtime (`call_counts`), for a
 # profiling build of the runtime library; never on in shipped or test builds.
 call-counts = []
+# Applies of function values by call site, classified for specialisation
+# (`apply_sites`, SW-6654); never on in shipped or test builds.
+apply-sites = []
 # A census of the values a run makes (`value_census`), for a build of the
 # runtime apart; never on in shipped or test builds.
 value-census = []
