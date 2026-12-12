@@ -4,7 +4,17 @@
 namespace Aoc.Year2026.Day09.Proofs.Part2
 import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (..)
-import Aoc.Year2026.Day09.Proofs (candidateIff, deducedIff, printTimeMeans, problemLawful, repairSolution, variablesIff)
+import Aoc.Year2026.Day09.Proofs (
+  candidateIff,
+  meetsIff,
+  repairPossibleGet,
+  repairSide,
+  deducedIff,
+  printTimeMeans,
+  problemLawful,
+  repairSolution,
+  variablesIff
+)
 import Aoc.Year2026.Day09.Proofs.Loop (isSingleLoopMeans)
 import Aoc.Year2026.Day09.Proofs.Parse (parseComplete, parseSketched)
 import Aoc.Common (Direction, Grid, Position, directions)
@@ -191,7 +201,9 @@ theorem unionRestrictGet ∀ (grid: Grid Tile) (known shapes: Map Position Shape
 --| Every constraint `linksWithin` makes is a link to a neighbour.
 theorem linkShape ∀ (inPlay: Position → Bool) (position: Position) (c: Constraint Position Shape)
     (member: c ∈ linksWithin inPlay position):
-    ∃ (neighbour: Position) (direction: Direction) => c = makeConnectivityConstraint position neighbour direction :=
+    ∃ (neighbour: Position) (direction: Direction) => position.step direction = Some neighbour
+      ∧ inPlay neighbour = True
+      ∧ c = makeConnectivityConstraint position neighbour direction :=
   let link := (direction: Direction) =>
     position.step direction
       |> .filter inPlay
@@ -200,20 +212,25 @@ theorem linkShape ∀ (inPlay: Position → Bool) (position: Position) (c: Const
   match stepped: position.step direction with
     | Some neighbour =>
       match u: inPlay neighbour with
-        | True => (neighbour, direction, (Option.someInjective made).flipped)
+        | True => (neighbour, direction, byComputing, u, (Option.someInjective made).flipped)
 
 --| A pocket problem's constraints: its links, and `noEarlyLoop`.
 theorem pocketConstraint ∀ (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
     (chains: Map LooseEnd ChainEnd) (pocket: Set Position) (c: Constraint Position Shape)
     (member: c ∈ (board.pocketProblem loopTiles known chains pocket).constraints):
     (∃ (position neighbour: Position) (direction: Direction) => position ∈ pocket.toList
+      ∧ position.step direction = Some neighbour
+      ∧ neighbour ∈ pocket
       ∧ c = makeConnectivityConstraint position neighbour direction)
       ∨ c = noEarlyLoop loopTiles chains pocket :=
-  match List.memAppend c (pocket.toList.flatMap (linksWithin (∈ pocket))) [noEarlyLoop loopTiles chains pocket] member with
+  match List.memAppend c
+    (pocket.toList.flatMap (linksWithin (∈ pocket)))
+    [noEarlyLoop loopTiles chains pocket]
+    member with
     | Inl linked =>
       let (position, listed, inLinks) := (List.memFlatMap (linksWithin (∈ pocket)) c _).forward linked
-      let (neighbour, direction, made) := linkShape (∈ pocket) position c inLinks
-      Inl (position, neighbour, direction, listed, made)
+      let (neighbour, direction, step, inPocket, made) := linkShape (∈ pocket) position c inLinks
+      Inl (position, neighbour, direction, listed, step, inPocket, made)
     | Inr (Inl same) => Inr same.flipped
     | Inr (Inr none) => Void.impossible none
 
@@ -243,8 +260,85 @@ theorem pocketLawful ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (p
     ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).Lawful :=
   Constraint.lawfulOfProblem _ (c member =>
     match pocketConstraint (Board.ofGrid grid) (traceTiles grid) known (chainEnds known) pocket c member with
-      | Inl (position, neighbour, direction, _, made) => rewrite made then connectivityLawful position neighbour direction
+      | Inl (position, neighbour, direction, _, _, _, made) =>
+        rewrite made then connectivityLawful position neighbour direction
       | Inr same => rewrite same then earlyLoopLawful grid known shapes pocket loop within)
+
+--| Neighbouring traces of a valid repair meet.
+theorem repairMeets ∀ (grid: Grid Tile) (shapes: Map Position Shape) (position neighbour: Position)
+    (direction: Direction) (shape other: Shape)
+    (valid: ValidRepair grid shapes)
+    (found: shapes.get position = Some shape)
+    (step: position.step direction = Some neighbour)
+    (foundThere: shapes.get neighbour = Some other):
+    shape.meets other direction = True :=
+  let ((covers, _), joined) := valid
+  match repairSide grid shapes covers joined position shape direction found with
+    | Inl (met, metShape, stepMet, possible, agrees) =>
+      let sameTile: met = neighbour := Option.someInjective (Eq.trans stepMet.flipped step)
+      let sameShape: metShape = other :=
+        Option.someInjective
+          (Eq.trans (repairPossibleGet shapes met metShape possible).flipped (rewrite sameTile then foundThere))
+      (meetsIff shape other direction).backward (rewrite <- sameShape then agrees)
+    | Inr (_, noTrace) =>
+      Void.impossible
+        (noTrace neighbour step ((covers neighbour).forward (Map.containsOfGet shapes neighbour other foundThere)))
+
+theorem restrictInside ∀ (shapes: Map Position Shape) (tiles: Set Position) (position: Position)
+    (inside: position ∈ tiles):
+    (restrict shapes tiles).get position = shapes.get position :=
+  rewrite Map.getFilter shapes position (position _ => position ∈ tiles), inside then
+    (match shapes.get position with | Some _ | None => byComputing)
+
+theorem restrictOutside ∀ (shapes: Map Position Shape) (tiles: Set Position) (position: Position)
+    (outside: position ∉ tiles):
+    (restrict shapes tiles).get position = None :=
+  match c: tiles.contains position with
+    | True => Void.impossible (outside c)
+    | False =>
+      rewrite Map.getFilter shapes position (position _ => position ∈ tiles), c then
+        (match shapes.get position with
+          | Some _ | None => byComputing)
+
+--| No completion that a single-loop repair gives a pocket closes a loop shorter than every trace:
+--| a loop through it is the repair's own, which passes every trace.
+theorem loopNotEarly ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
+    (loop: SingleLoop grid shapes)
+    (within: Within known shapes)
+    (inOpen: ∀ (position ∈ pocket) => position ∈ (Board.ofGrid grid).openTiles known):
+    closesEarly (traceTiles grid) (chainEnds known) (restrict shapes pocket) = False :=
+  ?
+
+--| A single-loop repair's shape on an open tile meets every known neighbour, and is a candidate.
+theorem loopFits ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (position: Position) (shape: Shape)
+    (loop: SingleLoop grid shapes)
+    (within: Within known shapes)
+    (found: shapes.get position = Some shape):
+    shape ∈ (Board.ofGrid grid).getCandidateShapes position
+      ∧ directions.all (direction =>
+        position.step direction |> .flatMap known.get |> .all (neighbour => shape.meets neighbour direction))
+        = True :=
+  let valid := loop.left
+  let ((covers, keeps), joined) := valid
+  let meetsAll := (direction: Direction) =>
+    position.step direction |> .flatMap known.get |> .all (neighbour => shape.meets neighbour direction)
+  (
+    (candidateIff grid position shape).backward (
+      own traced => Option.someInjective (Eq.trans found.flipped (keeps position own traced)),
+      direction connects =>
+        let (neighbour, other, step, got, _) := (joined position shape direction found).forward connects
+        (neighbour, step, (covers neighbour).forward (Map.containsOfGet shapes neighbour other got))
+    ),
+    (List.allReads directions meetsAll).backward (direction _ =>
+      match step: position.step direction with
+        | None => byComputing
+        | Some neighbour =>
+          match there: known.get neighbour with
+            | None => byComputing
+            | Some other =>
+              repairMeets grid shapes position neighbour direction shape other valid found step
+                (within neighbour other there))
+  )
 
 --| A single-loop repair, cut down to a pocket of open tiles, completes the pocket.
 theorem loopSolvesPocket ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
@@ -253,7 +347,51 @@ theorem loopSolvesPocket ∀ (grid: Grid Tile) (known shapes: Map Position Shape
     (inOpen: ∀ (position ∈ pocket) => position ∈ (Board.ofGrid grid).openTiles known):
     ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).Solution
       (restrict shapes pocket) :=
-  ?
+  let board := Board.ofGrid grid
+  let problem := board.pocketProblem (traceTiles grid) known (chainEnds known) pocket
+  let valid := loop.left
+  let ((covers, _), _) := valid
+  let cut := restrict shapes pocket
+  let shapeAt := (position: Position) (inside: position ∈ pocket) =>
+    Map.getOfContains shapes position
+      ((covers position).backward ((openMeans grid known position).forward (inOpen position inside)).left)
+  (
+    position inside =>
+      let (shape, found) := shapeAt position inside
+      let (candidate, fits) := loopFits grid known shapes position shape loop within found
+      let fitsAll := (shape: Shape) =>
+        directions.all (direction =>
+          position.step direction |> .flatMap known.get |> .all (neighbour => shape.meets neighbour direction))
+      (
+        shape,
+        (rewrite restrictInside shapes pocket position inside, found),
+        all reads =>
+          let same: (board.getCandidateShapes position).filter fitsAll = all :=
+            amongInjective
+              (Eq.trans
+                (byComputing: problem.values position
+                  = Among ((board.getCandidateShapes position).filter fitsAll)).flipped
+                reads)
+          rewrite <- same then
+            (Set.containsFilterIff (board.getCandidateShapes position) shape fitsAll).backward (candidate, fits)
+      ),
+    position outside => restrictOutside shapes pocket position outside,
+    c member =>
+      match pocketConstraint board (traceTiles grid) known (chainEnds known) pocket c member with
+        | Inl (position, neighbour, direction, listed, step, inPocket, made) =>
+          let inside := (Set.memToList pocket position).forward listed
+          let (shape, found) := shapeAt position inside
+          let (other, foundThere) := shapeAt neighbour inPocket
+          rewrite made,
+              restrictInside shapes pocket position inside,
+              restrictInside shapes pocket neighbour inPocket,
+              found,
+              foundThere then
+            repairMeets grid shapes position neighbour direction shape other valid found step foundThere
+        | Inr same =>
+          let early := loopNotEarly grid known shapes pocket loop within inOpen
+          rewrite same then (rewrite early: (!closesEarly (traceTiles grid) (chainEnds known) cut) = True)
+  )
 
 --| A tile a pocket's completion gives a shape is in the pocket.
 theorem completionWithin ∀ (grid: Grid Tile) (known completion: Map Position Shape) (pocket: Set Position)
@@ -275,11 +413,13 @@ theorem completionCandidate ∀ (grid: Grid Tile) (known completion: Map Positio
     shape ∈ (Board.ofGrid grid).getCandidateShapes position :=
   let board := Board.ofGrid grid
   let problem := board.pocketProblem (traceTiles grid) known (chainEnds known) pocket
-  let inside := completionWithin grid known completion pocket position solution (Map.containsOfGet completion position shape got)
+  let inside :=
+    completionWithin grid known completion pocket position solution (Map.containsOfGet completion position shape got)
   let (value, gotValue, declared) := solution.left position inside
   let same: value = shape := Option.someInjective (Eq.trans gotValue.flipped got)
-  let fits := (shape: Shape) => directions.all (direction =>
-    position.step direction |> .flatMap known.get |> .all (neighbour => shape.meets neighbour direction))
+  let fits := (shape: Shape) =>
+    directions.all (direction =>
+      position.step direction |> .flatMap known.get |> .all (neighbour => shape.meets neighbour direction))
   let reads: problem.values position = Among ((board.getCandidateShapes position).filter fits) := byComputing
   let member := declared _ reads
   rewrite <- same then ((Set.containsFilterIff (board.getCandidateShapes position) value fits).forward member).left
