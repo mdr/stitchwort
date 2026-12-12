@@ -1,5 +1,5 @@
 {
-  "next": 6636,
+  "next": 6637,
   "tickets": [
     {
       "id": 47,
@@ -54195,6 +54195,19 @@
       "where": "",
       "labels": [],
       "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6636,
+      "title": "[DeepSeek] fmt sweep after SW-6341 part 1: run stitchwort fmt on the 24 files it reformats (aoc Year2018 Day04 Part2, eight Year2020 */Proofs/Parse, Year2024 Day06 Part2, Year2025 Day07 Part1, Year2026 Day04 Butterflies; std Args, Map, Parse/Chars; nine tools/fmt/src *Proofs/ElementsBlank) and check each namespace; std files need the prelude snapshot check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
