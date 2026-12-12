@@ -1,5 +1,5 @@
 {
-  "next": 6686,
+  "next": 6687,
   "tickets": [
     {
       "id": 47,
@@ -54921,7 +54921,7 @@
         "kind:design"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nStarted 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nMerged 12 Dec: docs/proposals/early-exit.md. Recommends the exit line (if c then e, no else, as a block line; pure sugar, same hashes), then let p := e else x. D4061-D4065 on the decisions page. Findings: Fail.require returning ProofBox; show an if's unnamed fact in goals.\n\nRevised 12 Dec to Matt's direction (fall-through step by default; check with ¬c when the branch fits Empty). D4061-D4066 replace the first draft's questions on the decisions page. Write-up: https://claude.ai/artifact/Hed5SRbq2rSTCF7FjGaUkj",
+      "body": "Started 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nStarted 12 Dec 16:19, Fable paper lane, est. 45 min.\n\nMerged 12 Dec: docs/proposals/early-exit.md. Recommends the exit line (if c then e, no else, as a block line; pure sugar, same hashes), then let p := e else x. D4061-D4065 on the decisions page. Findings: Fail.require returning ProofBox; show an if's unnamed fact in goals.\n\nRevised 12 Dec to Matt's direction (fall-through step by default; check with ¬c when the branch fits Empty). D4061-D4066 replace the first draft's questions on the decisions page. Write-up: https://claude.ai/artifact/Hed5SRbq2rSTCF7FjGaUkj\n\nD4061, D4062 answered: accept (Matt, 12 Dec). Stage 1 filed as SW-6686.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": [
@@ -55014,6 +55014,21 @@
       ],
       "epic": "performance",
       "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6686,
+      "title": "[Opus] if lines stage 1 (D4061, D4062): parser node, trial against Empty, step/check readings, proof case split, facts, messages, equation generator and Expr::If walkers, docs (syntax.md, guide ch 2/7/8/10, E-PARSE), Rust formatter rule + tools/fmt refusal test; docs/proposals/early-exit.md §5, §8, §9",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "syntax-language",
+      "body": "D4061 and D4062 answered yes (Matt, 12 Dec). Queued for the next build slot; est. 90 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
