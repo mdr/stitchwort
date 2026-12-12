@@ -513,6 +513,8 @@ mod tests {
         "is_if_glue",
         "row_glue",
         "is_effect_plumbing",
+        // A scan through `self.defs`, marked as one where it is called.
+        "def_named",
     ];
 
     #[test]
