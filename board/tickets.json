@@ -53947,17 +53947,17 @@
     {
       "id": 6620,
       "title": "[Opus] Array solver S6: trail search returns the same results as searchCopy and restores the store (after S1; may run beside S2-S5; rerun on Fable if stuck)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6620",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "aoc-common",
-      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 60 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P4: deduce = deduceCopy and searchFrom = searchFromCopy as whole-value equalities, unconditional; store returned equal as a record, failing branches too; the twelve stated about the run-time names.",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 60 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P4: deduce = deduceCopy and searchFrom = searchFromCopy as whole-value equalities, unconditional; store returned equal as a record, failing branches too; the twelve stated about the run-time names.\n\nLane started 11:01 12 Dec on Opus, beside S2 (Matt: parallel solver stages first). Expected: 60 min.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
@@ -54300,7 +54300,7 @@
       "where": ".claude/worktrees/SW-6641",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Lane started 10:46 12 Dec on Opus. Expected: 40 min.",
+      "body": "Lane started 10:46 12 Dec on Opus. Expected: 40 min.\n\nPaused 11:01 12 Dec for the solver chain (Matt's priority); WIP on lane/SW-6641, resume from the branch.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
