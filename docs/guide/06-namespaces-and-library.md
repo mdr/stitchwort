@@ -515,6 +515,8 @@ def withMove (board: Array Nat) (i: Nat): (Array Nat, Array Nat) := (board, boar
 test "a copy leaves the original as it was" := withMove [0, 0].toArray 1 == ([0, 0].toArray, [0, 1].toArray)
 ```
 
+**The rule in short.** A change is in place when it holds the only reference to the array. These keep another one: using the same variable again after the change; using the record the array came from again (reading `game.turn` after `game.seen.set …` copies; read what you need first, then change); a closure that captured the array and is still around; a `Map`, tuple or record that holds it. These don't: the array's last use, a number read from it (`array.getOr i 0` holds nothing of it), a parameter or closure capture nothing reads. `check`'s warning is the prediction; `stitchwort run --machine --profile` ends with `array copies: none`, or the count, which is what actually happened (details: docs/proposals/arrays.md §6.6).
+
 A run that makes many large copies says so when it ends:
 
 ```

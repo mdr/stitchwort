@@ -878,8 +878,27 @@ impl<'a> Compiler<'a> {
             // read for the last time is moved in, so an array nothing else
             // holds reaches it with a count of 1 and is changed in place.
             Expr::Prim(op, args) => {
-                let args = self.operand_ops(args, live, op.consumes());
+                let es: Vec<&Expr> = args.iter().collect();
+                let regs = self.operands(&es, live, op.consumes());
+                // A read of an array (`get`, `size`) borrows it, so a
+                // variable read for the last time would keep its reference
+                // until the frame ends, and a later change of the same array
+                // from another variable (a field copied out of a record
+                // that is passed on) would copy it (SW-6643).
+                let mut release = Vec::new();
+                if matches!(op, PrimOp::Array(_)) && !op.consumes() && !tail {
+                    for &r in &regs {
+                        let dead = r >= self.first_temp || !live.contains(r);
+                        if dead && r != dst && !release.contains(&r) {
+                            release.push(r);
+                        }
+                    }
+                }
+                let args = self.push_ops(regs);
                 self.simple(Instr::Prim { dst, op: *op, args }, dst, tail);
+                for reg in release {
+                    self.emit(Instr::Drop { reg });
+                }
             }
             Expr::PartialApp(g, args) => {
                 let args = self.operand_ops(args, live, true);
