@@ -1,6 +1,5 @@
 ---
 source: crates/rt/tests/it/lower.rs
-assertion_line: 957
 expression: "ir(r#\"\nimport Std (Fin, Nat, Text, Vec)\n\ntype Tower: Nat → Type =\n  | Ground: Tower 0\n  | Floor (label: Nat) (below: Tower n): Tower (Succ n)\n\ndef height: Tower n → Nat\n  | Ground => 0\n  | Floor [n := k] _ _ => Succ k\n\ndef main(): {IO} () :=\n  let v: Vec Nat 2 := Vec.map (VCons 1 (VCons 2 VNil)) (x => x + 1)\n  IO.print \"${Fin.toNat (FSucc FZero: Fin 3)} ${height (Floor 1 Ground)} ${Vec.toList v}\"\n\"#)"
 ---
 native Std.Nat.add = %Nat.add/2

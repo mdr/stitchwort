@@ -573,14 +573,50 @@ fn a_dictionary_built_from_a_variable_is_specialised() {
     assert!(!copy.contains("apply"), "{copy}");
 }
 
-/// A function too big to copy, taking a function argument: given a
-/// closure, it gets the closure built, so a copy that passes its function
-/// argument on to it rebuilds the closure on every call.
+/// A function too big to copy (over `COPY_SIZE`), taking a function
+/// argument: given a closure, it gets the closure built, so a copy that
+/// passes its function argument on to it rebuilds the closure on every
+/// call. (Smaller, as [`SMALL_BIG`], it is copied for the closure itself.)
 const BIG: &str = "def big (h: Nat → Nat) (x: Nat): Nat :=
   let a := h x
   let b := h (x + 1)
   let c := h (x + 2)
   if a < 10 then a * b + c * 3 - 1 else if b < 20 then b * c + a else if c < 30 then c * 7 + a * b - 2 else if a + b < 50 then (a + b) * (b + c) * (c + a) else if a * b > 1000 then a * b * c + h (a + b + c) else h (a * 3) + h (b * 5) + h (c * 7) + h (a * 11) + h (b * 13) + h (c * 17) + h (a + 19) + h (b + 23) + h (c + 29) + h (a * b + 31) + h (b * c + 37) + h (c * a + 41) + h (a * b * c + 43) + h (a + b + c + 47) + a * b * c * 11 + 1";
+
+/// [`BIG`] as it was before SW-6662: small enough to copy. Its `a * b >
+/// 1000` branch passes two closures capturing `h` to `Decidable.elim`;
+/// these are nested function values now, applied where they're made, so
+/// its copy for a closure builds nothing.
+const SMALL_BIG: &str = "def big (h: Nat → Nat) (x: Nat): Nat :=
+  let a := h x
+  let b := h (x + 1)
+  let c := h (x + 2)
+  if a < 10 then a * b + c * 3 - 1 else if b < 20 then b * c + a else if c < 30 then c * 7 + a * b - 2 else if a + b < 50 then (a + b) * (b + c) * (c + a) else if a * b > 1000 then a * b * c + h (a + b + c) else h (a * 3) + h (b * 5) + h (c * 7) + a * b * c * 11 + 1";
+
+/// With a helper that can be copied for the closure, the loop's copy for
+/// the closure and the known function together is accepted: neither copy
+/// builds a closure or applies one (SW-6662 review, M2).
+#[test]
+fn a_closure_passed_to_a_copyable_helper_is_copied_for_throughout() {
+    let ir = ir(&with_k(
+        &format!(
+            "def less (a: Nat) (b: Nat): Bool := a < b\n{SMALL_BIG}\n\
+             def g (f: Nat → Nat → Bool) (h: Nat → Nat) (acc: Nat): List Nat → Nat\n\
+             \x20 | [] => acc\n\
+             \x20 | [x, ..r] => if f x acc then g f h (acc + big h x) r else g f h (acc * 2 + 1) r\n\
+             def run (k: Nat) (xs: List Nat): Nat := g less (x => x + k) 0 xs"
+        ),
+        "run k [1, 2, 3, 50, 4]",
+    ));
+    let run = function(&ir, "Main.run");
+    assert!(run.contains("Main.g[") && !run.contains('λ'), "{run}");
+    let copy = function(&ir, callee(run, "Main.g["));
+    assert!(!copy.contains("apply") && !copy.contains('λ'), "{copy}");
+    let big = function(&ir, callee(copy, "Main.big["));
+    // (The last function printed runs on into the entry.)
+    let big = big.split("\nentry").next().expect("a function");
+    assert!(!big.contains("apply") && !big.contains('λ'), "{big}");
+}
 
 /// A copy for a closure that would build it on every round is refused, and
 /// the copy for the known function beside it is still made, as it was
@@ -701,6 +737,88 @@ fn derived_equality_of_nested_lists_is_specialised() {
         .unwrap_or_else(|| panic!("no inner copy:\n{outer}"));
     let inner = function(&ir, inner);
     assert!(!inner.contains("apply"), "{inner}");
+}
+
+/// Applying a variable bound to a nested function value (here `keep`
+/// partly applied to a closure) is tried and given up when it would build
+/// the inner closure again. A try given up spends no fuel: the 90 calls
+/// of `inc` after 60 such tries are all inlined, as they are without the
+/// tries (SW-6662 review, M1).
+#[test]
+fn a_nested_apply_given_up_spends_no_fuel() {
+    let tries = (1..=60)
+        .map(|i| format!("(g (k + {i})).length"))
+        .collect::<Vec<_>>()
+        .join(" + ");
+    let calls = (1..=90)
+        .map(|i| format!("inc (k + {i})"))
+        .collect::<Vec<_>>()
+        .join(" + ");
+    let ir = ir(&with_k(
+        &format!(
+            "def keep (f: Nat → Nat) (x: Nat): List (Nat → Nat) := if x == 0 then [f] else []\n\
+             def inc (x: Nat): Nat := x * 3 + 1\n\
+             def busy (k: Nat): Nat :=\n\
+             \x20 let g := keep (y => y + k)\n\
+             \x20 let a := {tries}\n\
+             \x20 a + {calls}"
+        ),
+        "busy k",
+    ));
+    let busy = function(&ir, "Main.busy");
+    assert!(busy.contains("apply"), "{busy}");
+    assert!(!busy.contains("Main.inc("), "{busy}");
+}
+
+/// `Map.insertIn` called with `Nat` keys and with `Text` keys gets two
+/// copies, one per pair of dictionaries (SW-6662 review).
+#[test]
+fn copies_for_different_dictionaries_are_different() {
+    let ir = ir(&with_k(
+        "import Std (Map, Set)\n\
+         def addNat (m: Map Nat (Set Nat)) (key: Nat) (x: Nat): Map Nat (Set Nat) := m.insertIn key x\n\
+         def addText (m: Map Text (Set Nat)) (key: Text) (x: Nat): Map Text (Set Nat) := m.insertIn key x",
+        "(addNat Map.empty k 3).size + (addText Map.empty \"a\" k).size",
+    ));
+    let nat = callee(function(&ir, "Main.addNat"), "Std.Map.insertIn[");
+    let text = callee(function(&ir, "Main.addText"), "Std.Map.insertIn[");
+    assert_ne!(nat, text, "{ir}");
+}
+
+/// A constant that is a partial application is still read as the
+/// constant, not built where it's used (SW-6662 review).
+#[test]
+fn a_constant_partial_application_is_read_as_the_constant() {
+    let ir = ir(&with_k(
+        "def add2: Nat → Nat := Nat.add 2\n\
+         def total (xs: List Nat): Nat := xs.foldLeft 0 (acc x => acc + add2 x)",
+        "total [k, 1, 2]",
+    ));
+    let built: Vec<&str> = ir
+        .lines()
+        .filter(|l| l.contains("pap Std.Nat.add") && !l.starts_with("const Main.add2 "))
+        .collect();
+    assert!(built.is_empty(), "{ir}");
+    assert!(ir.matches("Main.add2").count() >= 2, "{ir}");
+}
+
+/// A record of closures built in one branch of an `if` has its closures
+/// named where the record was, inside that branch: nothing is built on the
+/// other path (SW-6662 review).
+#[test]
+fn a_record_of_closures_built_in_a_branch_stays_in_it() {
+    let ir = ir(&with_k(
+        "type Ops = { f: Nat → Nat, g: Nat → Nat }\n\
+         def stash (o: Ops): List Ops := [o, o]\n\
+         def pick (k: Nat): Nat := if k > 3 then (stash { f = (x => x + k), g = (x => x * k) }).length else 0",
+        "pick k",
+    ));
+    let pick = function(&ir, "Main.pick");
+    let at = pick.find("if ").unwrap_or_else(|| panic!("no if:\n{pick}"));
+    assert!(
+        !pick[..at].contains('λ') && pick[at..].contains('λ'),
+        "{pick}"
+    );
 }
 
 /// One function is copied at most 64 times; the calls past that call the

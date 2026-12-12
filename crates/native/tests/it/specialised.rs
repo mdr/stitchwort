@@ -188,3 +188,40 @@ def main(): {IO} () :=
     assert_eq!(agrees(source), "[2, 2, 2, 2, 2, 2]\n");
     same_trace(source);
 }
+
+/// `(let a = e; f) x` is `let a = e; f x`: with the same name bound on
+/// both sides and both sides allocating, the results and allocations are
+/// as before (SW-6662 review).
+#[test]
+fn applying_through_a_let_keeps_both_sides() {
+    let source = r#"import Std (IO, Nat, List)
+
+def both (k: Nat): Nat := (let a := (k, k + 1); (y: Nat) => y + a.snd) (let a := [k, k, k]; a.length)
+
+def main(): {IO} () :=
+  IO.print "${List.map (1 ..< 5) both}"
+"#;
+    assert_eq!(agrees(source), "[5, 6, 7, 8]\n");
+    same_trace(source);
+}
+
+/// `Map.insertIn` with `Nat` keys and with `Text` keys in one program:
+/// two copies, each with its own comparisons (SW-6662 review).
+#[test]
+fn map_insert_in_at_two_key_types_agrees() {
+    let source = r#"import Std (IO, Nat, Text, List, Map, Set)
+
+def byNat (xs: List Nat): Map Nat (Set Nat) := xs.foldLeft Map.empty (m x => m.insertIn (x % 3) x)
+
+def byText (xs: List Nat): Map Text (Set Nat) := xs.foldLeft Map.empty (m x => m.insertIn (if x % 2 == 0 then "even" else "odd") x)
+
+def main(): {IO} () :=
+  let xs := [3, 1, 4, 1, 5, 9, 2, 6]
+  IO.print "${(byNat xs).toList.map (e => (e.fst, e.snd.toList))} ${(byText xs).toList.map (e => (e.fst, e.snd.toList))}"
+"#;
+    assert_eq!(
+        agrees(source),
+        "[(0, [3, 6, 9]), (1, [1, 4]), (2, [2, 5])] [(\"even\", [2, 4, 6]), (\"odd\", [1, 3, 5, 9])]\n"
+    );
+    same_trace(source);
+}

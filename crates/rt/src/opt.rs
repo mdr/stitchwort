@@ -1960,7 +1960,8 @@ impl Simp<'_> {
     /// only through a helper split off for a nested match
     /// (`Map.Tree.insertWith` and its `%match1`) is handled by the copies
     /// meeting in the cache: a copy of either calls the other's copy for
-    /// the same shapes, which calls the first back. Copies are bounded by size ([`Cx::budget`], [`COPIES_PER_FUNCTION`]).
+    /// the same shapes, which calls the first back. Copies are bounded by
+    /// size ([`Cx::budget`], [`COPIES_PER_FUNCTION`]).
     /// One for an argument of these kinds that would cost more when run
     /// than the original ([`Cost`]), or that builds the functions or
     /// records it was given ([`Own`]), is left unused, as is one too deep
@@ -2364,7 +2365,10 @@ impl Simp<'_> {
             // built from `a` (an instance for a compound type, as
             // `List.instDecEq (List.instDecEq d)`) is applied directly.
             // Slots are renamed apart, so `a` captures nothing in `x`.
-            Expr::Let(s, v, b) => self.let_with(s, *v, move |me| me.apply(*b, args)),
+            Expr::Let(s, v, b) => {
+                debug_assert!(args.iter().all(|a| reads(a, s) == 0), "slots renamed apart");
+                self.let_with(s, *v, move |me| me.apply(*b, args))
+            }
             Expr::Closure(l, caps)
                 if self.cx.lambdas[l.0 as usize].params as usize == args.len()
                     && size(&self.cx.lambdas[l.0 as usize].body.expr)
@@ -2409,10 +2413,14 @@ impl Simp<'_> {
                 Some(Known::Nested(f)) => {
                     let f = f.clone();
                     let given: usize = args.iter().map(|a| cost_of(a).builds).sum();
+                    // A try given up costs no fuel, so whatever the body
+                    // inlines after it, it inlines as it did without it.
+                    let fuel = self.fuel;
                     let out = self.apply(f, args.clone());
                     if cost_of(&out).builds <= given {
                         out
                     } else {
+                        self.fuel = fuel;
                         Expr::Apply(Box::new(Expr::Local(s)), args)
                     }
                 }
@@ -2771,18 +2779,15 @@ fn cost_of(e: &Expr) -> Cost {
 /// ([`passed_on`]): what a copy with a known function or dictionary put
 /// in for `p` makes direct.
 fn exploited(e: &Expr, p: Slot) -> bool {
-    let is_p = |x: &Expr| matches!(x, Expr::Local(s) if *s == p);
-    match e {
-        Expr::Apply(f, _) | Expr::Match(f, _, _) if is_p(f) => true,
-        Expr::Call(_, a)
-            if a.iter().any(|x| {
-                is_p(x) || matches!(x, Expr::Closure(_, caps) if caps.iter().any(is_p))
-            }) =>
-        {
-            true
+    fn applied_or_matched(e: &Expr, p: Slot) -> bool {
+        match e {
+            Expr::Apply(f, _) | Expr::Match(f, _, _) if matches!(**f, Expr::Local(s) if s == p) => {
+                true
+            }
+            _ => children(e).any(|x| applied_or_matched(x, p)),
         }
-        _ => children(e).any(|x| exploited(x, p)),
     }
+    applied_or_matched(e, p) || passed_on(e, p)
 }
 
 /// Whether `e` passes parameter `p` to a call, as an argument or captured
