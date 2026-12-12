@@ -2,8 +2,11 @@
 --| input.
 
 namespace Aoc.Year2020.Day02.Tests
+import Aoc.Year2020.Day02 (parseEntries)
 import Aoc.Year2020.Day02.Spec (..)
 import Std (Result)
 
-test "example, the spec" := exampleEntries.map (entries => (part1Answer entries, part2Answer entries)) == Ok (2, 1)
-test "real input, the spec" := inputEntries.map (entries => (part1Answer entries, part2Answer entries)) == Ok (603, 404)
+test "example, the spec" :=
+  let entries := parseEntries example
+  (part1Answer entries, part2Answer entries) == (2, 1)
+test "real input, the spec" := (part1Answer inputEntries.orFail, part2Answer inputEntries.orFail) == (603, 404)

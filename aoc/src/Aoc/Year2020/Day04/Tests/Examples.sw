@@ -58,19 +58,21 @@ def validExample: Text := """
 
 def parsed (input: Text): Result (List Passport) Text := Fail.toResult (() => parsePassports input)
 
-def exampleAnswers (input: Text): Result (Nat, Nat) Text :=
-  (parsed input).map (passports => (solvePart1 passports, solvePart2 passports))
+test "example" :=
+  let passports := parsePassports example
+  (solvePart1 passports, solvePart2 passports) == (2, 2)
+test "example, passport by passport" := (parsePassports example).map Passport.hasRequired == [True, False, True, False]
+test "part 2, the invalid passports" :=
+  let passports := parsePassports invalidExample
+  (solvePart1 passports, solvePart2 passports) == (4, 0)
+test "part 2, the valid passports" :=
+  let passports := parsePassports validExample
+  (solvePart1 passports, solvePart2 passports) == (4, 4)
 
-test "example" := exampleAnswers example == Ok (2, 2)
-test "example, passport by passport" :=
-  (parsed example).map (.map Passport.hasRequired) == Ok [True, False, True, False]
-test "part 2, the invalid passports" := exampleAnswers invalidExample == Ok (4, 0)
-test "part 2, the valid passports" := exampleAnswers validExample == Ok (4, 4)
-
-test "a passport parsed" := parsed """
+test "a passport parsed" := parsePassports """
   hcl:#ae17e1 iyr:2013
   eyr:2024"""
-  == Ok [
+  == [
     {
       fields = [
         { key = HairColor, value = "#ae17e1" },
@@ -79,7 +81,7 @@ test "a passport parsed" := parsed """
       ]
     }
   ]
-test "line breaks at the end" := (parsed "cid:1\n\ncid:2\n").map List.length == Ok 2
+test "line breaks at the end" := List.length (parsePassports "cid:1\n\ncid:2\n") == 2
 test "an unknown key" :=
   parsed "byr:1937 abc:1"
     == Err "line 1, column 10: expected 'byr', 'iyr', 'eyr', 'hgt', 'hcl', 'ecl', 'pid' or 'cid', got 'abc'"

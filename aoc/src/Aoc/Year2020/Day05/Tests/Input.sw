@@ -8,6 +8,6 @@ import Std (Fail, List, Option, Result, Text)
 def inputPasses: Result (List Pass) Text :=
   Fail.toResult (() => parsePasses (include "../../../../../inputs/2020/day05.txt"))
 
-test "real input, part 1" := inputPasses.map solvePart1 == Ok (Some 813)
-test "real input, part 2" := inputPasses.map solvePart2 == Ok (Some 612)
-test "real input, 807 passes" := inputPasses.map List.length == Ok 807
+test "real input, part 1" := solvePart1 inputPasses.orFail == Some 813
+test "real input, part 2" := solvePart2 inputPasses.orFail == Some 612
+test "real input, 807 passes" := List.length inputPasses.orFail == 807
