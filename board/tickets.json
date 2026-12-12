@@ -55490,7 +55490,7 @@
       "title": "[Sonnet] Diagnostics: a local theorem Network.* shadows imported Aoc.Common.Proofs.Network.* theorems without warning; warn on shadowing an imported name (AoC session, 2026 day 9)",
       "status": "doing",
       "agent": "Sonnet",
-      "where": ".claude/worktrees/SW-6713",
+      "where": ".claude/worktrees/SW-6714",
       "labels": [
         "kind:improvement"
       ],
