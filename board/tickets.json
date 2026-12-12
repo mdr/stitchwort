@@ -55772,14 +55772,14 @@
     {
       "id": 6733,
       "title": "[Opus] Operations in place stage C (docs/proposals/operations-in-place.md §6, tickets 3): entries, consumer link and in place on the machine behind a flag; rebuild (lane/SW-2350 901a93884 is gone, §12 is the record). D4072 gate passed (SW-6723: 38-48% expressions, 41-54% scan)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6733",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 12 Dec 19:27, Opus, est. 60 min (the earlier build took a 90 min estimate; agent actuals run ~0.3x).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
