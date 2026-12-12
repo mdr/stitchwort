@@ -19,6 +19,18 @@ theorem lawfulOfPermits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (p: Propagator
   store changed a wf within held =>
     Store.applyAllAdmits store (p.run store changed) a within (permits store changed a wf within held)
 
+--| `lawfulOfPermits` on the stores over `variables`.
+theorem lawfulOverOfPermits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (p: Propagator v d) (variables: Set v)
+    (holds: Assignment v d → Bool)
+    (permits: ∀ (store: Store v d) (changed: Set v) (a: Assignment v d) => Store.WellFormed v d store
+      → (∀ (x: v) => store.Has x ↔ x ∈ variables)
+      → store.Admits a
+      → holds a
+      → ∀ (q: Pruning v d) => q ∈ p.run store changed → q.Permits store a):
+    p.LawfulOver variables holds :=
+  store changed a wf over within held =>
+    Store.applyAllAdmits store (p.run store changed) a within (permits store changed a wf over within held)
+
 theorem lawfulOfSame ∀ [auto ordV: Ord v] [auto ordD: Ord d] (p q: Propagator v d) (holds: Assignment v d → Bool)
     (same: q = p) (lawful: q.Lawful holds):
     p.Lawful holds :=

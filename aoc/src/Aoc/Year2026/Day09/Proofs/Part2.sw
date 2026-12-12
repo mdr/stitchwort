@@ -245,34 +245,39 @@ theorem connectivityLawful ∀ (position neighbour: Position) (direction: Direct
         | Inl same => rewrite <- same then Propagator.fullLawful _ _ _ [Propagator.full]
         | Inr none => Void.impossible none)
 
---| `noEarlyLoop`'s pruning keeps every completion that closes no loop early: a loop it finds through
---| settled tiles is one every such completion closes, and a gap both ways reach would close one.
+--| `noEarlyLoop`'s pruning keeps every completion that closes no loop early, on the stores over the
+--| pocket's tiles: a loop it finds through settled tiles is one the completion closes, which is never
+--| longer than the board's traces, and a gap both ways reach would close one.
 --|
---| Open, and false as stated: `Lawful` asks this of every store, and a store whose variables include
---| tiles in `known` lets the walk step onto a chain's tiles as well as jump along it, counting them
---| twice. On the board `F--7` / `L--J`, with `known` the loop but (1,0) and (1,2) (row, column),
---| the store settled to (1,0) └, (1,2) └, (0,2) ┐, (0,1) ┌, (1,1) ┘ admits that assignment, which
---| closes no loop early (its walks close at 10 tiles, or not at all, and the board has 8 traces), yet
---| the pruning at (1,1) keeps no shape there. Searching a pocket only ever makes stores over the
---| pocket's tiles, where the claim is believed to hold; using it needs the solver's completeness
---| for problems lawful over such stores, or a pruning that consults only the pocket's tiles.
+--| Over every store this is false: a store whose variables include settled tiles lets the walk step
+--| onto a chain's tiles as well as jump along it, counting them twice. On the board `F--7` / `L--J`,
+--| with the loop but (1,0) and (1,2) settled (row, column), the store settled to (1,0) └, (1,2) └,
+--| (0,2) ┐, (0,1) ┌, (1,1) ┘ admits that assignment, which closes no loop early (its walks close at
+--| 10 tiles, or not at all, and the board has 8 traces), yet the pruning at (1,1) keeps no shape.
 theorem earlyLoopLawful ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
     (loop: SingleLoop grid shapes)
-    (within: Within known shapes):
-    (noEarlyLoop (traceTiles grid) (chainEnds known) pocket).Lawful :=
+    (within: Within known shapes)
+    (inOpen: pocket ⊆ (Board.ofGrid grid).openTiles known) (p: Propagator Position Shape)
+    (member: p ∈ (noEarlyLoop (traceTiles grid) (chainEnds known) pocket).propagators):
+    p.LawfulOver pocket (noEarlyLoop (traceTiles grid) (chainEnds known) pocket).holds :=
   ?
 
 --| A pocket problem's lawful: its links' `full` propagators, and `noEarlyLoop`'s pruning, keep every
 --| completion that closes no loop early.
 theorem pocketLawful ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
     (loop: SingleLoop grid shapes)
-    (within: Within known shapes):
+    (within: Within known shapes)
+    (inOpen: pocket ⊆ (Board.ofGrid grid).openTiles known):
     ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).Lawful :=
-  Constraint.lawfulOfProblem _ (c member =>
-    match pocketConstraint (Board.ofGrid grid) (traceTiles grid) known (chainEnds known) pocket c member with
+  c p inConstraints inPropagators =>
+    match pocketConstraint (Board.ofGrid grid) (traceTiles grid) known (chainEnds known) pocket c inConstraints with
       | Inl (position, neighbour, direction, _, _, _, made) =>
-        rewrite made then connectivityLawful position neighbour direction
-      | Inr same => rewrite same then earlyLoopLawful grid known shapes pocket loop within)
+        let lawful: c.Lawful := rewrite made then connectivityLawful position neighbour direction
+        Propagator.lawfulOver p pocket c.holds (lawful p inPropagators)
+      | Inr same =>
+        rewrite same then
+          earlyLoopLawful grid known shapes pocket loop within inOpen p
+            (rewrite same at inPropagators then inPropagators)
 
 --| Neighbouring traces of a valid repair meet.
 theorem repairMeets ∀ (grid: Grid Tile) (shapes: Map Position Shape) (position neighbour: Position)
@@ -1183,7 +1188,7 @@ theorem roundSettled ∀ (grid: Grid Tile) (known: Map Position Shape)
           let cut := restrict other pocket
           let member :=
             ConstraintProblem.solutionsComplete problem found cut
-              (pocketLawful grid known other pocket loop within)
+              (pocketLawful grid known other pocket loop within (inOpen pocket inPockets))
               solved
               (loopSolvesPocket grid known other pocket loop within (inOpen pocket inPockets))
           restrictGet other pocket position shape (all cut member)
@@ -1289,7 +1294,7 @@ theorem searchRestSound ∀ (grid: Grid Tile) (known result: Map Position Shape)
                 ConstraintProblem.solutionsUpToComplete problem 2
                   [rest]
                   cut
-                  (pocketLawful grid known other open loop within)
+                  (pocketLawful grid known other open loop within inOpen)
                   solved
                   (arithmetic)
                   (loopSolvesPocket grid known other open loop within inOpen)
@@ -1844,7 +1849,7 @@ theorem searchRestAnswers ∀ (grid: Grid Tile) (known shapes: Map Position Shap
   let open := board.openTiles known
   let problem := board.pocketProblem (traceTiles grid) known (chainEnds known) open
   let within := settled.inEveryLoop shapes loop
-  let lawful := pocketLawful grid known shapes open loop within
+  let lawful := pocketLawful grid known shapes open loop within (position inside => inside)
   let cut := restrict shapes open
   let cutSolution := loopSolvesPocket grid known shapes open loop within (position inside => inside)
   match solved: problem.solutionsUpTo 2 with
