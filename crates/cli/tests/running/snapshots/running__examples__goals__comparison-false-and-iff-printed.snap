@@ -1,5 +1,6 @@
 ---
 source: crates/cli/tests/running/examples.rs
+assertion_line: 638
 expression: output
 ---
 [GOAL] Goal: in `conditionMatch`
@@ -38,4 +39,8 @@ expression: output
     │                                            ┬  
     │                                            ╰── a: Bool
     │                                                ⊢ a ↔ (False = True)
+    │ 
+    │ Note: this statement is false; a counterexample:
+    │         a = True
+    │       `a ↔ (False = True)` is false
 ────╯
