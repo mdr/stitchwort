@@ -399,6 +399,13 @@ theorem Map.Raw.toListMapWithKey ∀ (f: k → v → w) (m: Map.Raw k v [ord := 
     Map.Raw.toList (Map.Raw.mapWithKey f m) = Map.Spec.mapWithKey f (Map.Raw.toList m) :=
   Map.Tree.mapWithKeyOnto f m.tree []
 
+--| Changing every value leaves as many entries.
+theorem Map.Spec.lengthMapValues ∀ (f: v → w) (entries: List (k, v)):
+    List.length (Map.Spec.mapValues f entries) = List.length entries :=
+  match entries with
+    | [] => byComputing
+    | [(key, value), ..rest] => rewrite Map.Spec.lengthMapValues f rest
+
 theorem Map.Raw.foldLeftToList ∀ (f: b → k → v → b) (z: b) (m: Map.Raw k v [ord := o]):
     Map.Raw.foldLeft f z m = Map.Spec.foldLeft f z (Map.Raw.toList m) :=
   Eq.flipped (Map.Tree.foldLeftOnto f z m.tree [])

@@ -52,6 +52,13 @@ theorem Set.ext ∀ [auto ord: Ord k] (s t: Set k) (h: ∀ (key: k) => Set.conta
 theorem Map.containsKeySet ∀ [auto ord: Ord k] (m: Map k v) (key: k): Set.contains (Map.keySet m) key = (key ∈ m) :=
   rewrite Map.getMap m key (value => ()) then match c: Map.get m key with | None | Some _ => byComputing
 
+--| A map's set of keys has as many keys as the map has entries.
+theorem Map.keySetSize ∀ [auto ord: Ord k] (m: Map k v): (Map.keySet m).size = m.size := calc (Map.keySet m).size
+  _ = List.length (Map.toList (Map.map m (value => ()))) := Map.sizeToList (Map.map m (value => ()))
+  _ = List.length (Map.Spec.mapValues (value => ()) (Map.toList m)) := rewrite Map.toListMap (value => ()) m
+  _ = List.length (Map.toList m) := Map.Spec.lengthMapValues (value => ()) (Map.toList m)
+  _ = m.size := (Map.sizeToList m).flipped
+
 theorem Map.getFromKeys ∀ [auto ord: Ord k] (ks: Set k) (f: k → v) (key: k):
     Map.get (Map.fromKeys ks f) key = (if key ∈ ks then Some (f key) else None) :=
   rewrite Map.getMapWithKey ks.items key (key2 u => f key2) then
@@ -443,6 +450,13 @@ theorem Set.anyOfMem ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (x: k)
   rewrite Map.anyToList s.items (key unit => p key) then
     (List.anyReads (Map.toList s.items) (e => p e.fst)).backward
       (((x, ()), (Set.containsToList s x).forward held, passes))
+
+--| A `Set.any` that holds has a member that passes.
+theorem Set.anyHeld ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (held: s.any p = True): ∃ (x ∈ s) => p x = True :=
+  let listed: (Map.toList s.items).any (e => p e.fst) = True :=
+    rewrite Map.anyToList s.items (key unit => p key) at held then held
+  let ((x, unit), inEntries, passes) := (List.anyReads (Map.toList s.items) (e => p e.fst)).forward listed
+  (x, (Set.containsToList s x).backward (match unit with | () => inEntries), passes)
 
 --| `find` is `List.find` over the keys in order.
 theorem Set.findEq ∀ (set: Set k [ord := o]) (p: k → Bool): set.find p = List.find set.toList p := byComputing
@@ -868,6 +882,30 @@ theorem Set.sizeOneOnlyMin ∀ [auto ord: Ord k] (s: Set k) (least key: k)
     Void.impossible
       (arithmetic [Set.sizeRemovePresent s least leastHeld, Set.sizePositive (Set.remove s least) key rest])
 
+--| A set of one key holds no other.
+theorem Set.sizeOneOnly ∀ [auto ord: Ord k] (s: Set k) (key other: k)
+    (one: Set.size s = 1)
+    (held: key ∈ s)
+    (otherHeld: other ∈ s):
+    other = key :=
+  if same: other = key then same
+  else
+    let left: other ∈ Set.remove s key := rewrite Set.containsRemoveOther s key other same then otherHeld
+    Void.impossible (arithmetic [Set.sizeRemovePresent s key held, Set.sizePositive (Set.remove s key) other left])
+
+--| A set holding a key and nothing else has one key.
+theorem Set.sizeOneOf ∀ [auto ord: Ord k] (s: Set k) (key: k)
+    (held: key ∈ s)
+    (only: ∀ (other ∈ s) => other = key):
+    Set.size s = 1 :=
+  let within: s ⊆ Set.singleton key := other inSet => rewrite only other inSet then Set.containsInsert key Set.empty
+  arithmetic [
+    Set.sizeSubset (Set.singleton key) s within,
+    Set.sizePositive s key held,
+    Set.sizeInsertNew Set.empty key byComputing,
+    Set.sizeEmpty [ord := ord]
+  ]
+
 --| Removing a key the set holds leaves strictly fewer keys: the measure that a loop removing a key per step
 --| decreases on ([`Set.sizeRemovePresent`]).
 theorem Set.removeSmaller ∀ [auto ord: Ord k] (set: Set k) (key: k)
@@ -1003,6 +1041,25 @@ theorem Set.sizeDifferenceSubset ∀ [auto ord: Ord k] (a b: Set k)
 --| A subset is no larger (Mathlib's `Finset.card_le_card`).
 theorem Set.sizeSubset ∀ [auto ord: Ord k] (a b: Set k) (subset: b ⊆ a): Set.size b ≤ Set.size a :=
   arithmetic [Set.sizeDifferenceSubset a b subset]
+
+--| A filter that keeps as many keys as the set has keeps every key.
+theorem Set.filterSizeKeeps ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (key: k)
+    (same: Set.size (Set.filter s p) = Set.size s)
+    (held: key ∈ s):
+    p key = True :=
+  match passes: p key with
+    | True => byComputing
+    | False =>
+      let subset: Set.filter s p ⊆ s := other inFilter => ((Set.containsFilterIff s other p).forward inFilter).left
+      let dropped: key ∉ Set.filter s p := inFilter =>
+        Bool.falseNotTrue (Eq.trans passes.flipped ((Set.containsFilterIff s key p).forward inFilter).right)
+      let out: key ∈ Set.difference s (Set.filter s p) :=
+        (Set.containsDifferenceIff s key (Set.filter s p)).backward (held, Bool.falseOfNotTrue _ dropped)
+      Void.impossible
+        (arithmetic [
+          Set.sizeDifferenceSubset s (Set.filter s p) subset,
+          Set.sizePositive (Set.difference s (Set.filter s p)) key out
+        ])
 
 --| An intersection is no larger than either side (Mathlib's
 --| `Finset.card_inter_le_left` and `card_inter_le_right`).

@@ -1615,6 +1615,25 @@ theorem Map.getOfContains ∀ [auto ord: Ord k] (m: Map k v) (key: k)
     Exists v (value => Map.get m key = Some value) :=
   match found: Map.get m key with | Some value => Witness value byComputing
 
+--| The smallest entry is the one `get` finds at its key.
+theorem Map.minGet ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v)
+    (least: m.min = Some (key, value)):
+    m.get key = Some value :=
+  match entries: Map.toList m with
+    | [] => rewrite Map.minToList m, entries at least then cases
+    | [first, ..rest] =>
+      let head: Some first = Some (key, value) := rewrite Map.minToList m, entries at least then least
+      let isFirst := Option.someInjective head
+      (Map.memToList m key value).forward (rewrite <- isFirst, entries then Inl byComputing)
+
+--| A map with a key has a smallest entry.
+theorem Map.minSome ∀ [auto ord: Ord k] (m: Map k v) (key: k)
+    (there: key ∈ m):
+    ∃ (least: k) (found: v) => m.min = Some (least, found) :=
+  let (value, found) := Map.getOfContains m key there
+  let member := (Map.memToList m key value).backward found
+  match entries: Map.toList m with | [(start, shape), ..rest] => (start, shape, rewrite Map.minToList m, entries)
+
 --| A map that isn't empty has a key.
 theorem Map.memOfNotEmpty ∀ [auto ord: Ord k] (m: Map k v) (notEmpty: m.isEmpty = False): ∃ (key: k) => key ∈ m :=
   let sizeNotZero: Map.size m ≠ 0 := notEmpty.read
