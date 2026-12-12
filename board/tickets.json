@@ -53997,7 +53997,7 @@
     {
       "id": 6626,
       "title": "[DeepSeek] AoC sweep (D4044, after SW-6611): tests call Fail code directly (solve x == 42, not Fail.toResult wrappers == Ok 42); delete Result wrappers used only by tests; proofs untouched; skip Year2026 and Year2018. Pilot Year2021, then 2025, 2024, 2020",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6626",
       "labels": [
@@ -54005,14 +54005,18 @@
         "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "Matt, 11 Dec ~23:15: 'It'd also be nice to do the fail in tests with the sweep.' Sizes (test lines comparing == Ok): 2021 50, 2025 60, 2024 121, 2020 184. Year2018 left out: the AoC session works there.\n\nPilot Year2021 started 00:14 12 Dec on DeepSeek. Expected: 25 min.\n\nYear2021 pilot merged 00:26 12 Dec (102b1917e, 4ecf1c649): 57 tests, counts unchanged on all 18 days; review fixes: no parse-hiding helpers, no == True. 2025 and 2024 running on DeepSeek; 2020 next.\n\n2025 (f8be52385: 89 tests, 6 wrapper defs gone) and 2024 (4753261ce: ~295 tests over 23 days, 16 defs gone, Fail.orElse fixtures replaced so parse errors fail tests) merged 00:37 12 Dec; per-day counts unchanged. 2020 running.",
+      "body": "Matt, 11 Dec ~23:15: 'It'd also be nice to do the fail in tests with the sweep.' Sizes (test lines comparing == Ok): 2021 50, 2025 60, 2024 121, 2020 184. Year2018 left out: the AoC session works there.\n\nPilot Year2021 started 00:14 12 Dec on DeepSeek. Expected: 25 min.\n\nYear2021 pilot merged 00:26 12 Dec (102b1917e, 4ecf1c649): 57 tests, counts unchanged on all 18 days; review fixes: no parse-hiding helpers, no == True. 2025 and 2024 running on DeepSeek; 2020 next.\n\n2025 (f8be52385: 89 tests, 6 wrapper defs gone) and 2024 (4753261ce: ~295 tests over 23 days, 16 defs gone, Fail.orElse fixtures replaced so parse errors fail tests) merged 00:37 12 Dec; per-day counts unchanged. 2020 running.\n\nDone 12 Dec: 2020 merged (4 commits, 197 tests, 31 wrapper defs gone). In all: 2021, 2025, 2024, 2020, about 640 tests now call Fail code directly; Err tests keep Fail.toResult (D4046); proofs untouched; per-day test counts unchanged; Year2018 and Year2026 left out. Model result: DeepSeek, worked (pilot needed two small fixes), ~20 min per year (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": [
         "102b1917e",
         "4ecf1c649",
         "f8be52385",
-        "4753261ce"
+        "4753261ce",
+        "69eba7d7a",
+        "8b1b25fd5",
+        "38c7e0d7b",
+        "dcf71868c"
       ]
     },
     {
