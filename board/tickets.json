@@ -55229,7 +55229,7 @@
         "kind:feature"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 17:42, Sonnet, est. 40 min (lint + quick fix; sweep is a separate step after).\n\nDocs: L-REDUNDANT-BRACKETS.md plus the guide/syntax.md list of hints (Matt, 12 Dec: keep guide current).\n\nMerged 12 Dec, verified (lints 49, all example kinds, codes, syntax 367, example hashes). Fires std 77 / aoc 83 / rogue 1, samples all true positives, fix keeps hashes. Sweep not yet run: waits for Matt's go and a note to the AoC session. Model result: Sonnet, worked, 32 min (est. 40).",
+      "body": "Started 12 Dec 17:42, Sonnet, est. 40 min (lint + quick fix; sweep is a separate step after).\n\nDocs: L-REDUNDANT-BRACKETS.md plus the guide/syntax.md list of hints (Matt, 12 Dec: keep guide current).\n\nMerged 12 Dec, verified (lints 49, all example kinds, codes, syntax 367, example hashes). Fires std 77 / aoc 83 / rogue 1, samples all true positives, fix keeps hashes. Sweep not yet run: waits for Matt's go and a note to the AoC session. Model result: Sonnet, worked, 32 min (est. 40).\n\nSweep: queued as the next build slot after SW-6692 or SW-6706 (DeepSeek), AoC session warned first.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": [
@@ -55611,14 +55611,14 @@
     {
       "id": 6723,
       "title": "[Sonnet] Speed push measurement lane (docs/research/speed-stage2.md §4): core-ten instruction counts after stage 1b; frees by kind and how many need the work list; rerun SW-2493's Tick/next loops on main; sw_global share on all ten; --by-instruction Check share",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Claude",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Given to Overmind 12 Dec 18:34, after its stage 1b measurement; result as §7 of docs/reviews/SW-6653-stage0-baseline.md.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
