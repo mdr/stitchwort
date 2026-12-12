@@ -67,12 +67,95 @@ theorem deduceSettled ∀ (grid: Grid Tile) (known: Map Position Shape)
 
 -- Settling the pockets
 
+-- One round of pocket solving
+
+theorem openMeans ∀ (grid: Grid Tile) (known: Map Position Shape) (position: Position):
+    position ∈ (Board.ofGrid grid).openTiles known ↔ HoldsTrace grid position ∧ position ∉ known :=
+  let traced := variablesIff grid position
+  calc (position ∈ (Board.ofGrid grid).openTiles known)
+    _ ↔ (position ∈ traceTiles grid ∧ (position ∉ known: Bool) = True) :=
+      Set.containsFilterIff (traceTiles grid) position (tile => tile ∉ known)
+    _ ↔ (HoldsTrace grid position ∧ position ∉ known) := {
+      forward = (listed, missing) => (traced.forward listed, held => cases),
+      backward = (holds, missing) =>
+        (
+          traced.backward holds,
+          match c: known.contains position with
+            | True => Void.impossible (missing c)
+            | False => byComputing
+        )
+    }
+
+--| The pockets are made of open tiles.
+theorem pocketWithin ∀ (open pocket: Set Position) (position: Position)
+    (member: pocket ∈ (Graph.fromNeighbours
+      (position => directions.filterMap position.step |> .filter (∈ open))
+      open.toList).components)
+    (inside: position ∈ pocket):
+    position ∈ open :=
+  (Set.memToList open position).forward (Graph.componentsListed _ pocket member position inside)
+
+--| A shape a pocket's completions agree on is in all of them, and there is one.
+theorem agreedMem ∀ (pocket: Set Position) (found: List (Map Position Shape)) (position: Position) (shape: Shape)
+    (agreed: (position, shape) ∈ agreedShapes pocket found):
+    position ∈ pocket
+      ∧ (∃ (completion ∈ found) => completion.get position = Some shape)
+      ∧ ∀ (completion ∈ found) => completion.get position = Some shape :=
+  let (tile, listed, picked) := (List.memFilterMap _ (position, shape) pocket.toList).forward agreed
+  match u: (found.map (completion => completion.get tile)).unique with
+    | [Some settled] =>
+      let pair: (tile, settled) = (position, shape) := Option.someInjective picked
+      let tileIs: tile = position := Eq.cong Pair.fst pair
+      let shapeIs: settled = shape := Eq.cong Pair.snd pair
+      rewrite <- tileIs, <- shapeIs then
+        (
+          (Set.memToList pocket tile).forward listed,
+          List.memMapElim
+            (completion => completion.get tile)
+            (Some settled)
+            found
+            ((List.memUnique (Some settled) _).forward (rewrite u then Inl byComputing)),
+          completion member =>
+            let there :=
+              (List.memUnique (completion.get tile) (found.map (completion => completion.get tile))).backward
+                (List.memMap found completion member _)
+            match rewrite u at there then there with
+              | Inl same => same.flipped
+              | Inr none => Void.impossible none
+        )
+
+theorem unionListGet ∀ (known: Map Position Shape) (agreed: List (Position, Shape)) (position: Position) (shape: Shape)
+    (got: (known.union agreed.toMap).get position = Some shape):
+    known.get position = Some shape ∨ (position, shape) ∈ agreed :=
+  let either: (known.get position).orElse (agreed.toMap.get position) = Some shape :=
+    rewrite Map.getUnion known position agreed.toMap at got then got
+  match k: known.get position with
+    | Some before => Inl either
+    | None =>
+      Inr (Map.lookupLastMem position agreed shape (rewrite Map.getFromList position agreed at either then either))
+
+--| What a round knows is what was known, or a shape every completion of a pocket agrees on.
+theorem roundGet ∀ (board: Board) (loopTiles: Set Position) (known: Map Position Shape) (open: Set Position)
+    (position: Position) (shape: Shape)
+    (got: (board.settleRound loopTiles known open).get position = Some shape):
+    known.get position = Some shape
+      ∨ ∃ (pocket: Set Position) (found: List (Map Position Shape)) => pocket ∈ (Graph.fromNeighbours
+        (position => directions.filterMap position.step |> .filter (∈ open))
+        open.toList).components
+        ∧ (board.pocketProblem loopTiles known (chainEnds known) pocket).solutions = Complete found
+        ∧ (position, shape) ∈ agreedShapes pocket found :=
+  match unionListGet known _ position shape got with
+    | Inl before => Inl before
+    | Inr listed =>
+      let (pocket, inPockets, inAgreed) := (List.memFlatMap _ (position, shape) _).forward listed
+      match e: (board.pocketProblem loopTiles known (chainEnds known) pocket).solutions with
+        | Complete found => Inr (pocket, found, inPockets, byComputing, inAgreed)
+        | Unbounded _ _ => Void.impossible inAgreed
+
 theorem ifLess ∀ (m n: Nat)
     (less: m < n) (x y: () → {Fail} b):
     Fail.toResult (() => if m < n then x () else y ()) = Fail.toResult x :=
-  match e: m < n with
-    | True => byComputing
-    | False => Void.impossible (arithmetic [less, e])
+  match e: m < n with | True => byComputing
 
 theorem ifNotLess ∀ (m n: Nat)
     (more: ¬(m < n)) (x y: () → {Fail} b):
