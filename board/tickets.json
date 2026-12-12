@@ -1,5 +1,5 @@
 {
-  "next": 6676,
+  "next": 6679,
   "tickets": [
     {
       "id": 47,
@@ -54855,6 +54855,51 @@
         "kind:perf"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6676,
+      "title": "[Sonnet] Std: move List.distinctGetInjective from Numbering/Numbering.sw to List/Distinct.sw; move Numbering.shift/entries/lookupEntries* from Graph/Search.sw beside Numbering.Table (SW-6671 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6677,
+      "title": "[Sonnet] Std: a Nat lemma that n < 0 is impossible (Nat.notLtZero), used instead of Void.impossible (arithmetic) (SW-6671 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6678,
+      "title": "[Sonnet] docs/testing.md says test(=name) but exact names include the module path, so it matches nothing; correct the advice to test(/name/) with the package (SW-6671 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "dev-loop-speed",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
