@@ -54525,14 +54525,14 @@
     {
       "id": 6656,
       "title": "[DeepSeek] run --profile: a self-recursive row lists itself as a caller (Std.List.map 50%); drop self-edges from 'called from' or show them as 'itself', and consider --profile-callers N for rows with more than 3 callers (SW-6652 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6656",
       "labels": [
         "kind:feature"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 12 Dec 13:15, DeepSeek, est. 20 min. Orchestrator's call: drop self-edges from 'called from' (a loop's own recursion says nothing about who calls it); no new flag.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
