@@ -55217,14 +55217,14 @@
     {
       "id": 6698,
       "title": "[Sonnet] Lint: redundant-brackets hint with a quick fix that drops them: brackets around an atom (a name, a literal, an argument-less constructor, an already-bracketed expression, a record or list literal) in argument or operand position, e.g. Parse.runsPick [] \"#\" (Obstruction) [...] rest (byComputing). Beside lambda-brackets/vec-brackets/nonempty-brackets in crates/elab/src/lint.rs. Hint, not warning; formatters unchanged (they keep the source's brackets). Sweep std/aoc/rogue/tools/fmt with the fix after (hints-swept rule). Request from Matt via the AoC session, 12 Dec; repro aoc Day09 Proofs/Parse.sw at 3ca579a5c",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6698",
       "labels": [
         "kind:feature"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 17:42, Sonnet, est. 40 min (lint + quick fix; sweep is a separate step after).",
+      "body": "Started 12 Dec 17:42, Sonnet, est. 40 min (lint + quick fix; sweep is a separate step after).\n\nProgress (lane): L-REDUNDANT-BRACKETS done. The lowering finds the pairs in the lossless tree (crates/syntax/src/lower/brackets.rs, Module.redundant_brackets); elab reports them module-level (lint_redundant_brackets.rs, honours @[allow]); fix in driver/fixes.rs. Fires: name, dotted name, literal, list, record, tuple, annotation, nested brackets, as an App argument or Binary/Chain/∈/range/↔/|> operand. Counts (not applied): std 77, aoc 83, rogue 1; two existing example snapshots gained a hint.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
