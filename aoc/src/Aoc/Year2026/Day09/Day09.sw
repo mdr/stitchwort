@@ -261,8 +261,8 @@ def Board.pocketProblem (board: Board) (loopTiles: Set Position) (known: Map Pos
 def agreedShapes (pocket: Set Position) (survivors: List (Map Position Shape)): List (Position, Shape) :=
   pocket.toList.filterMap (tile => survivors.map (.get tile) |> .unique |> match some | [Some shape] => (tile, shape))
 
-def Board.openTiles (board: Board) (known: Map Position Shape): List Position :=
-  board.unobstructedPositions.filter (∉ known)
+def Board.openTiles (board: Board) (known: Map Position Shape): Set Position :=
+  board.unobstructedPositions.toSet.filter (∉ known)
 
 def Board.searchRest (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
     (chains: Map LooseEnd ChainEnd) (open: Set Position):
@@ -274,22 +274,22 @@ def Board.searchRest (board: Board) (loopTiles: Set Position) (known: Map Positi
     | Unbounded _ _ => Fail.fail "the remaining tiles aren't bounded"
 
 def Board.settlePockets (board: Board) (loopTiles: Set Position) (known: Map Position Shape): {Fail} Map Position Shape
-    decreasing (board.openTiles known).length
+    decreasing (board.openTiles known).size
 :=
   let open := board.openTiles known
   if open.isEmpty then known
   else
-    let openSet := open.toSet
     let pockets :=
-      Graph.fromNeighbours (position => directions.filterMap position.step |> .filter (∈ openSet)) open |> .components
+      Graph.fromNeighbours (position => directions.filterMap position.step |> .filter (∈ open)) open.toList
+        |> .components
     let chains := chainEnds known
     let agreed := pockets.flatMap (pocket =>
       match (board.pocketProblem loopTiles known chains pocket).solutions with
         | Complete found => agreedShapes pocket found
         | Unbounded _ _ => [])
     let settled := known.union agreed.toMap
-    if (board.openTiles settled).length < (board.openTiles known).length then board.settlePockets loopTiles settled
-    else board.searchRest loopTiles known chains openSet
+    if (board.openTiles settled).size < open.size then board.settlePockets loopTiles settled
+    else board.searchRest loopTiles known chains open
 
 def solvePart2 (grid: Grid Tile): {Fail} Nat :=
   let board := Board.ofGrid grid
