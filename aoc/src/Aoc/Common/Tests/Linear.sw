@@ -19,7 +19,7 @@ test "a variable's terms are added up" := (equation [(0, 1), (0, -1), (1, 2)] 6)
 test "values can be fractions" := Linear.solve [equation [(0, 2)] 1] == Some [(0, 1 / 2)].toMap
 
 def linearProblem (constraints: List (Constraint Nat Rat)): ConstraintProblem Nat Rat :=
-  { variables = [0, 1], values = _ => Unrestricted, constraints }
+  { variables = [0, 1].toSet, values = _ => Unrestricted, constraints }
 
 test "one equation at a time settles nothing here" :=
   linearProblem (crossing.map Constraint.linear) |> .deduce == Deduced Map.empty

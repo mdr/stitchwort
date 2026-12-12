@@ -26,7 +26,7 @@ def path: ConstraintProblem Nat Nat :=
   let values := (_: Nat) => Among [0, 1, 2].toSet
   let step := (a b: Nat) => gap a b == 1
   {
-    variables = [0, 1, 2],
+    variables = [0, 1, 2].toSet,
     values,
     constraints = [
       Constraint.link 0 1 step [Propagator.forward],
@@ -50,7 +50,7 @@ def diagonals (size: Nat): List (Constraint Nat Nat) :=
 def queens (size: Nat): ConstraintProblem Nat Nat :=
   let columns := (0 ..< size).toSet
   let values := (_: Nat) => Among columns
-  { variables = 0 ..< size, values, constraints = [Constraint.allDifferent (0 ..< size), ..diagonals size] }
+  { variables = (0 ..< size).toSet, values, constraints = [Constraint.allDifferent (0 ..< size), ..diagonals size] }
 
 test "four queens have two placements" := (queens 4).solutions.map (.length) == Complete 2
 test "eight queens have 92 placements" := (queens 8).solutions.map (.length) == Complete 92
@@ -72,7 +72,7 @@ def sudoku (rows: List Text): ConstraintProblem Position Nat :=
           if char != '.' =>
       Constraint.is { row, column } (char.toNat - '0'.toNat) ]
   {
-    variables = cells,
+    variables = cells.toSet,
     values = _ => Among digits,
     constraints = [..units.concat.map Constraint.allDifferent, ..givens]
   }
@@ -96,12 +96,13 @@ test "two queens have no solution" := (queens 2).only |> matches | Complete NoSo
 def bits: Set Nat := [0, 1].toSet
 
 test "ten free bits have 1,024 solutions" :=
-  ({ variables = 0 ..< 10, values = _ => Among bits, constraints = [] }: ConstraintProblem Nat Nat).solutions.map
+  ({ variables = (0 ..< 10).toSet, values = _ => Among bits, constraints = [] }: ConstraintProblem Nat
+      Nat).solutions.map
     (.length)
     == Complete 1024
 
 def below: ConstraintProblem Nat Nat := {
-  variables = [0, 1],
+  variables = [0, 1].toSet,
   values = _ => Among [0, 1, 2].toSet,
   constraints = [Constraint.link 0 1 (one other => one < other) [Propagator.forward]]
 }
@@ -160,7 +161,7 @@ test "pairwise different finds the same placements" := (queensPairwise 8).soluti
 
 --| Three variables on 0 to 2 with nothing pruning: the check alone rules out repeats.
 def unpruned: ConstraintProblem Nat Nat := {
-  variables = [0, 1, 2],
+  variables = [0, 1, 2].toSet,
   values = (_: Nat) => Among [0, 1, 2].toSet,
   constraints = [(Constraint.allDifferent [0, 1, 2]).checkOnly]
 }
@@ -189,7 +190,7 @@ def offset (first second: Nat) (by: Int): Constraint Nat Int := Constraint.equat
 
 --| Integers with no bounds, the first three below the second.
 def unbounded (constraints: List (Constraint Nat Int)): ConstraintProblem Nat Int := {
-  variables = [0, 1],
+  variables = [0, 1].toSet,
   values = _ => Unrestricted,
   constraints = [offset (first := 0) (second := 1) (by := 3), ..constraints]
 }
@@ -215,7 +216,7 @@ def partlyBounded: ConstraintProblem Nat Int :=
     ]
   }
   {
-    variables = [0, 1],
+    variables = [0, 1].toSet,
     values = (variable: Nat) => if variable == 0 then Among [1, 2, 3].toSet else Unrestricted,
     constraints = [fixed]
   }
@@ -253,7 +254,7 @@ test "an index that misses a variable is replaced" :=
   ({ sudoku puzzle | numbering = boxNumbering (height := 3) (width := 3) }).only == (sudoku puzzle).only
 test "a constraint on a number that is no variable never holds" :=
   ({
-    variables = [{ row = 0, column = 0 }],
+    variables = [{ row = 0, column = 0 }].toSet,
     values = _ => Among bits,
     constraints = [Constraint.is { row = 1, column = 1 } 0],
     numbering = boxNumbering (height := 2) (width := 2)
@@ -262,7 +263,7 @@ test "a constraint on a number that is no variable never holds" :=
 
 --| Two variables, the first with no values at all.
 def empty: ConstraintProblem Nat Nat := {
-  variables = [0, 1],
+  variables = [0, 1].toSet,
   values = (variable: Nat) => if variable == 0 then Among Set.empty else Among bits,
   constraints = []
 }
@@ -270,6 +271,6 @@ def empty: ConstraintProblem Nat Nat := {
 test "a variable with no values has no solutions" := empty.solutions == Complete []
 test "a variable with no values is no conflict by itself" := empty.deduce == Deduced Map.empty
 test "a variable named twice counts once" :=
-  ({ variables = [0, 1, 0], values = _ => Among bits, constraints = [] }: ConstraintProblem Nat Nat).solutions.map
+  ({ variables = [0, 1, 0].toSet, values = _ => Among bits, constraints = [] }: ConstraintProblem Nat Nat).solutions.map
     (.length)
     == Complete 4

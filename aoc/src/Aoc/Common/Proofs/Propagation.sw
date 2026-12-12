@@ -584,7 +584,7 @@ theorem deducedNotConflict ∀ [auto ordV: Ord v] [known: Assignment v d] [x: v]
 --| over the problem's variables.
 theorem ConstraintProblem.deduceRuns ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (a: Assignment v d) (lawful: problem.Lawful) (solution: problem.Solution a):
-    ∃ (next: Store v d) => problem.deduce = Deduced (next.settled problem.variables)
+    ∃ (next: Store v d) => problem.deduce = Deduced (next.settled problem.variables.toList)
       ∧ next.Admits a
       ∧ Store.WellFormed v d next
       ∧ ∀ (x: v) => next.Has x ↔ x ∈ problem.variables :=
@@ -599,7 +599,7 @@ theorem ConstraintProblem.deduceRuns ∀ [auto ordV: Ord v] [auto ordD: Ord d] (
       (problem.solutionAdmits a solution)
   let ran: network.propagate network.everything store = Ok next :=
     Network.propagateOk network network.everything store next next.mark ranKeeping
-  let deduced: problem.deduce = Deduced (next.settled problem.variables) := rewrite ran
+  let deduced: problem.deduce = Deduced (next.settled problem.variables.toList) := rewrite ran
   (next, deduced, admits, wfNext, x => Iff.trans (has x) (problem.storeHas x))
 
 --| What `settled` reads off a store: a variable of the list, with its value.
@@ -624,8 +624,8 @@ theorem ConstraintProblem.deduceForced ∀ [auto ordV: Ord v] [auto ordD: Ord d]
     (settled: known.get x = Some value):
     a.get x = Some value :=
   let (next, ran, admits, _, _) := ConstraintProblem.deduceRuns problem a lawful solution
-  let same: next.settled problem.variables = known := deducedInjective (Eq.trans ran.flipped deduced)
-  let (_, reads) := settledGet next problem.variables x value (rewrite same then settled)
+  let same: next.settled problem.variables.toList = known := deducedInjective (Eq.trans ran.flipped deduced)
+  let (_, reads) := settledGet next problem.variables.toList x value (rewrite same then settled)
   Store.valueAdmits next a x value admits reads
 
 --| A conflict means no solution: propagation can't fail while one exists.
@@ -653,14 +653,14 @@ theorem ConstraintProblem.deduceRan ∀ [auto ordV: Ord v] [auto ordD: Ord d]
       ∧ s.Counted
       ∧ next.KeepsSettled final
       ∧ Store.WellFormed v d final
-      ∧ final.settled problem.variables = known :=
+      ∧ final.settled problem.variables.toList = known :=
   let network := problem.network problem.store.numbering
   let (key, entry, found, isP, queued) :=
     ConstraintProblem.propagatorQueued problem problem.store.numbering c inConstraints p inPropagators x inScope
   let run := network.propagate network.everything problem.store
   match r: run with
     | Ok final =>
-      let same: final.settled problem.variables = known := deducedInjective deduced
+      let same: final.settled problem.variables.toList = known := deducedInjective deduced
       let (_, wfFinal) :=
         Network.propagateSettled network network.everything problem.store final r
           (ConstraintProblem.storeWellFormed problem)
@@ -679,5 +679,5 @@ theorem ConstraintProblem.deducedVariables ∀ [auto ordV: Ord v] [auto ordD: Or
   let run := network.propagate network.everything problem.store
   match r: run with
     | Ok final =>
-      let same: final.settled problem.variables = known := deducedInjective deduced
-      (settledGet final problem.variables x value (rewrite same then got)).left
+      let same: final.settled problem.variables.toList = known := deducedInjective deduced
+      (settledGet final problem.variables.toList x value (rewrite same then got)).left

@@ -112,7 +112,7 @@ def Board.asConstraintProblem (board: Board): ConstraintProblem Position Shape :
   let unobstructedPositions := board.unobstructedPositions
   let candidateShapes := Map.fromKeys unobstructedPositions.toSet board.getCandidateShapes
   {
-    variables = unobstructedPositions,
+    variables = unobstructedPositions.toSet,
     values = position => Among (candidateShapes.getOr position Set.empty),
     constraints = unobstructedPositions.flatMap (linksWithin board.isUnobstructed),
     numbering = board.grid.numbering
@@ -236,7 +236,7 @@ def Board.pocketProblem (board: Board) (total: Nat) (known: Map Position Shape)
   def fitsKnown (position: Position) (shape: Shape): Bool := directions.all (direction =>
     position.step direction |> .flatMap known.get |> .all (neighbour => shape.meets neighbour direction))
   {
-    variables = pocket.toList,
+    variables = pocket,
     values = position => Among (board.getCandidateShapes position |> .filter (fitsKnown position)),
     constraints = [..pocket.toList.flatMap (linksWithin (∈ pocket)), noEarlyLoop total chains pocket]
   }

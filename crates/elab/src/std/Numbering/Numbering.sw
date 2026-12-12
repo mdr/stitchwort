@@ -3,7 +3,7 @@
 --| is what [`Graph.distances`] does with `(numbering := grid.numbering)`, and
 --| what a constraint solver does for its variables.
 --|
---| Build one with [`Numbering.ofList`] (the values of a list, in order),
+--| Build one with [`Numbering.ofList`] (the values of a list, in order), [`Numbering.ofSet`] (a set's, in set order),
 --| [`Numbering.none`] (no values) or, for a grid's positions, `Grid.numbering`.
 
 --| A one-to-one numbering of some values of `v` by `0 ..< size`: each numbered
@@ -135,6 +135,9 @@ def Numbering.ofList [auto ordV: Ord v] (values: List v): Numbering v :=
     onto = i small => Numbering.numberInOnto distinct (List.distinctUnique values) i small
   }
 
+--| Numbers the values of a set from 0 in set order (`Set.toList`), each once: for positions, reading order.
+def Numbering.ofSet [auto ordV: Ord v] (values: Set v): Numbering v := Numbering.ofList values.toList
+
 --| `numberIn` finds a value that `numbers` maps to a number where `names` has it.
 theorem Numbering.numberInSome ∀ [auto ordV: Ord v] (names: Array v) (numbers: Map v Nat) (variable: v) (number: Nat)
     (got: numbers.get variable = Some number)
@@ -166,6 +169,12 @@ theorem Numbering.ofListCovers ∀ [auto ordV: Ord v] (values: List v) (x: v)
         Numbering.numberInSome distinct.toArray pairs.toMap x j got ((List.memWithIndex distinct j x).forward indexed)
       )
 
+--| [`Numbering.ofSet`] numbers every value of the set.
+theorem Numbering.ofSetCovers ∀ [auto ordV: Ord v] (values: Set v) (x: v)
+    (member: x ∈ values):
+    ∃ (number: Nat) => (Numbering.ofSet values).number x = Some number :=
+  Numbering.ofListCovers values.toList x ((Set.memToList values x).backward member)
+
 test "Numbering.ofList numbers in order, each once" :=
   (Numbering.ofList [30, 10, 30, 20]).number 10 == Some 1
     ∧ (Numbering.ofList [30, 10, 30, 20]).decode 2 == Some 20
@@ -173,3 +182,7 @@ test "Numbering.ofList numbers in order, each once" :=
 test "Numbering.ofList leaves other values unnumbered" := (Numbering.ofList [3, 1]).number 7 == None
 test "Numbering.none numbers nothing" :=
   (Numbering.none: Numbering Nat).number 0 == None ∧ (Numbering.none: Numbering Nat).size == 0
+test "Numbering.ofSet numbers in set order" :=
+  (Numbering.ofSet (Set.fromList [30, 10, 30, 20])).number 20 == Some 1
+    ∧ (Numbering.ofSet (Set.fromList [30, 10, 30, 20])).decode 0 == Some 10
+    ∧ (Numbering.ofSet (Set.fromList [30, 10, 30, 20])).size == 3
