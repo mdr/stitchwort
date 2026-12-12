@@ -56119,14 +56119,14 @@
     {
       "id": 6755,
       "title": "[Opus] cases stage 4 (docs/proposals/cases-closing.md §5; D4068): ∃ facts opened; tests: gap E's two probes",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6755",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 21:16, Opus, est. 25 min.",
+      "body": "Started 12 Dec 21:16, Opus, est. 25 min.\n\nDone 21:37 (21 min): open_exists in cases.rs, at the failure point after decided_false (chosen and named forms). Gap E's probes pass (examples/accept/cases-exists-fact.sw; both E-CASES on main). No hash moves; DeclHangProofs 27.5 s (main 28.3). Commit 576da7e3a.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
