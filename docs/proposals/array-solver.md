@@ -2,7 +2,10 @@
 
 **Status:** design, 11 Dec 2026 (SW-6614, Opus paper lane). Matt decided the end state in
 D4051: rewrite `Aoc.Common`'s constraint solver over arrays, with an undo trail for search,
-and redo its proofs; the interim tweaks (SW-6600, SW-6610) are dropped. Nothing is built.
+and redo its proofs; the interim tweaks (SW-6600, SW-6610) are dropped. Matt answered D4053
+and D4054 yes (12 Dec). Fable's statement review is
+[SW-6614-array-solver-statements.md](../reviews/SW-6614-array-solver-statements.md); its pins
+P1-P9 bind the stages. Stage S1 is built (SW-6615; "S1 as built" in §9).
 Inputs: [SW-6601's measurements](../reviews/SW-6601-solver-speed.md) and its prototypes
 (`dev/prototypes/SW-6601-solver/`), the solver `aoc/src/Aoc/Common/Constraints.sw` (556
 lines) and its proofs, read at `592f49d4b`. Labels: **[measured]** in SW-6601, user CPU,
@@ -52,8 +55,12 @@ What changes:
   theorem gets a condition on the index.
 - **Propagators read the store by name**, as now (`store.candidates first`); a read is one
   `index.number` plus an array read, instead of today's three or four tree lookups. Their
-  prunings name variables, as now. Custom propagators in days (Spike09's `noEarlyLoop`) keep
-  their code.
+  prunings name variables, as now. Custom propagators in days (Spike09's `noEarlyLoop`,
+  `Tests/Constraints.sw`'s `partlyBounded`) keep their bodies but wrap them in `Whole` or
+  `OfChanged` (below).
+- **The `index` field** is `index: Graph.Index v := Graph.Index.none`, so every
+  `ConstraintProblem` literal that doesn't name one still checks; the empty index misses every
+  variable, so such a problem gets the built one.
 - **O3 by type.** `Propagator.narrow` becomes a choice:
   `| Whole (Store v d → List (Pruning v d))` or
   `| OfChanged (Store v d → Set v → List (Pruning v d))`. Only `allDifferent` among the
@@ -99,6 +106,17 @@ then place, as today's `(Nat, Nat)` keys), so a key is one `Nat` and `Pair.compa
 v) }`, the prototype's, with `changed` entries only for `OfChanged` keys. A bucket queue or
 bit set for `queue` is the implementer's call after profiling. `propagate` keeps its
 `decreasing (unbounded, size, queue.size)`.
+
+**Failure path (P5).** The functions that run return the store when they fail, since search
+must undo what it no longer has otherwise, and `applyAll` has written the earlier prunings of
+a list when a later one fails: `Store.step` gives `(Store, Narrowing)` (`Unchanged`,
+`Narrowed`, `Emptied`), `applyAllKeeping` gives `(Store, Result (List v) v)` and
+`propagateKeeping` gives the store with an `Option (v, Nat)` failure. A pruning that would
+empty its variable writes nothing. The names the statements use keep their types as
+projections of those: `Store.apply: … → Option (Store v d)`, `Store.applyAll: … → Result
+(Store v d, List v) v` and `Network.propagate: … → Result (Store v d) (v, Nat)`, so
+`Propagator.Lawful`, `deduceRan` and `linearSystemFree` keep their text. An unchanged pruning
+pushes nothing on the trail and returns the store it was given, as today's `narrowTo` does.
 
 ## 4. Search
 
@@ -193,9 +211,15 @@ constructor's `…IsLawful`/`…Lawful` and `…NeedsScope` in `PropagatorLaws` 
 `Constraint.linearSystemLawful`/`linearLawful` in `Linear.sw`, statements unchanged. With a
 branching order, the search theorems hold for every order: `solutionsComplete` gains no
 hypothesis, and `solutionsUpTo`'s take-theorem compares against `solutions` with the same
-order. `Propagator.Lawful` keeps its meaning; with `narrow` a choice its body reads
-`p.run store changed` where it read `p.narrow store changed` (the `Whole` form ignores
-`changed`), so it still quantifies over whatever the propagator is told changed.
+order. `Propagator.Lawful` keeps its text, but not quite its meaning: it quantifies over
+well-formed stores, and the new `WellFormed` adds `Counted` and the index's shape, so it
+quantifies over fewer stores and asks a little less of a propagator. That is safe: the top
+theorems take `lawful` as a hypothesis, so they get slightly stronger, and the constructors'
+`…Lawful` theorems, formally weaker, are only ever used as that hypothesis. The cost is on
+the other side: every store a propagator runs on must be proved `WellFormed` in the new sense,
+from `problem.store` on, with no new hypothesis on a top theorem (P2). With `narrow` a choice
+its body reads `p.run store changed` where it read `p.narrow store changed` (the `Whole` form
+ignores `changed`), so it still quantifies over whatever the propagator is told changed.
 
 The internal theorems (`propagateKeeps`, `deduceRuns`, `deduceRan`, `propagateSettled`,
 `storeWellFormed`) are restated over the new `Store`/`Network`/`Agenda` with the same
@@ -212,7 +236,7 @@ conclusions; they aren't top theorems, but the orchestrator checks each keeps it
 | `Propagation` (794) | half each | `propagateKeeps`' induction stays; network, watchers, agenda lemmas redone for arrays and O3 |
 | `Search` (1,431) | carries over to `searchCopy` | same recursion, plus the order |
 | new: trail equivalence | ~300 [estimated] | §4 |
-| day 7 `Correct.sw` | names only | uses `deduce*`, `settledValue` |
+| day 7 `Correct.sw` | real edits | `locationsSolution` unfolds `problem.store` and computes `allows`; three sites use `deduceRan`'s `s.variables = problem.store.variables`; one uses `Store.settledValue` and `settledGetOf`. P1's `solutionIff` and P6's `Store.Has` remove most of it |
 
 ## 6. Grid
 
@@ -258,9 +282,9 @@ Opus 44); and SW-6601 (Opus 43). Estimates in agent time.
 | # | Model | Est. | Delivers | Tests |
 |---|---|---|---|---|
 | S0 | Sonnet | 20 min | SW-6594: `Grid` caches height and width; `Grid.index`; lemmas kept | `Common.Tests` grid tests; check `Aoc.Common` |
-| S1 | Opus | 60 min | `Aoc.Common.Solver`: the array store, `Cell`, compile with index, network, O3 agenda, `searchCopy` and the trail search, `branchOn`; ported `Common.Tests.Constraints`; P1/PK/RO measured on scratch copies; zero copies in search | the ported tests; P1, PK, RO answers and times |
+| S1 | Opus | 60 min | `Aoc.Common.Solver`: the array store, `Cell`, compile with index, network, O3 agenda, `searchCopy` and the trail search, `branchOn`; the failure path (P5: the run-time functions return the store when they fail; the statement names are projections); ported `Common.Tests.Constraints`; P1/PK/RO measured on scratch copies; zero copies in search | the ported tests; P1, PK, RO answers and times |
 | S2 | Opus | 45 min | store proofs: `WellFormed`, `Admits`, `apply`/`applyAll` keep both, counters, settling | check `Aoc.Common` proof files |
-| S3 | Sonnet | 40 min | propagator laws for every constructor, `Linear.sw`'s part (after S2) | same |
+| S3 | Sonnet | 40 min | propagator laws for every constructor, `Linear.sw`'s part, and `Constraint.linearSystemFree` (`Proofs/LinearFree.sw`, P9: the completeness half of day 7) (after S2) | same |
 | S4 | Opus | 60 min | propagation: network/watchers/agenda lemmas with O3, `propagateKeeps`, the `deduce` theorems (after S2, beside S3) | same |
 | S5 | Opus | 60 min | search theorems on `searchCopy`, any order (after S4) | same |
 | S6 | Opus | 60 min | trail search = `searchCopy`, store restored (after S1; beside S2-S5) | same |
@@ -269,6 +293,56 @@ Opus 44); and SW-6601 (Opus 43). Estimates in agent time.
 S6 is the hard invariant: an Opus lane that reports itself stuck there is rerun on Fable
 (D3682). Statements are kept word for word, so the orchestrator checks them statement by
 statement (D2436); a Fable review is needed only if one has to change.
+
+
+### S1 as built (SW-6615, 12 Dec 2026)
+
+`aoc/src/Aoc/Common/Solver/Solver.sw` (namespace `Aoc.Common.Solver`), tests in
+`aoc/src/Aoc/Common/Tests/Solver.sw` (the 26 tests of `Tests/Constraints.sw`, same expected
+results, plus 14 for orders, the reference search, indexes, `Among ∅` and repeated variables).
+`Values`, `Pruning`, `Wake`, `Deduction`, `Inference`, `Completeness`, `Uniqueness` and
+`Assignment` are `Aoc.Common`'s, unchanged.
+
+**Measured** (day 9's input, native, user CPU, median of 3, answers checked; scratch copies of
+`solvePart1`, `solvePart2` and Spike09's reading order on the new solver, the old ones as
+built today):
+
+| Benchmark | Old | New | Target |
+|---|---|---|---|
+| P1 | 3.75 s, 112 MB | **0.92 s**, 93 MB | ≤ 1.1 s |
+| PK | 19.65 s, 136 MB | **1.90 s**, 117 MB | ≤ 3.5 s |
+| RO | 16.61 s, 145 MB | **7.07 s**, 142 MB | ≤ 6 s, ≤ 145 MB |
+
+Array copies (`run --machine --profile`): none in propagation or search, on RO's full input
+and the tests' problems. RO misses its time target by about a second; its profile is
+`noEarlyLoop`'s chain walks and the sets it builds (`Map.Tree.balance`/`insertWith` about 40%),
+not the store, so it's the propagator's to win.
+
+Where the code differs from the text above, all internal:
+
+- **Marks are passed, not read.** `propagateKeeping` takes the store's mark as an argument and
+  its `decreasing` is over that mark's counters, not the store's; `searchTrail` takes its
+  store's mark too. Reading `store.unbounded` after the store has been passed on keeps the old
+  store alive, and every write then copies the array (one copy per write before the change).
+  S4 proves the mark equals `store.mark` where it's needed.
+- **One match for a write.** `Store.step` reads and writes the cell under a single match on the
+  store; `narrowTo` is gone (`Pruning.keeps` says what a pruning keeps of a cell). Reading
+  `store.cells` in one function and writing in another held the array twice.
+- **`pick` returns the candidates** and search's branch test is a `match present: … with`, not
+  a dependent `if`: a read of `narrowed`, or an `if`'s arm closures, in `searchTrail` held the
+  store across the fold.
+- **Propagation stops on a counter that grows.** `propagateKeeping` recurses on the old store
+  when a write left the counters unchanged-or-larger in today's code; here, equal counters
+  recurse on the new store (nothing was written), and larger ones, which no write makes, stop
+  with the store as it is. S4 proves that case unreachable (or that stopping keeps
+  `propagateKeeps`).
+- **Order below a node.** `InOrder` carries the rest of the order down: the variables after
+  the one chosen, and before them the pending ones it skipped while `Open` (they may get
+  candidates later). The pick is still P3's, since the variables dropped are settled or no
+  longer pending, and stay so below.
+- A runtime fix came with it: `rt/src/dead_params.rs` now also passes `Erased` for a
+  closure's captures its lambda never reads, so a fold's callback in search doesn't hold the
+  store (SW-6615; test `a_closure_capturing_an_array_only_to_pass_it_on_keeps_no_copy`).
 
 ## 10. Decisions for Matt
 
