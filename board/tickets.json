@@ -55381,7 +55381,7 @@
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Overlaps SW-6696 (cases splitting a closed conjunction hypothesis): one Opus lane for both.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
