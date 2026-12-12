@@ -132,7 +132,7 @@ theorem agreedMem ∀ (pocket: Set Position) (found: List (Map Position Shape)) 
                 (List.memMap found completion member _)
             match rewrite u at there then there with
               | Inl same => same.flipped
-              | Inr none => Void.impossible none
+              | Inr none => cases
         )
 
 theorem unionListGet ∀ (known: Map Position Shape) (agreed: List (Position, Shape)) (position: Position) (shape: Shape)
@@ -182,7 +182,7 @@ theorem restrictGet ∀ (shapes: Map Position Shape) (tiles: Set Position) (posi
 theorem knownMissing ∀ (grid: Grid Tile) (known: Map Position Shape) (position: Position)
     (inside: position ∈ (Board.ofGrid grid).openTiles known):
     known.get position = None :=
-  getMissing known position ((openMeans grid known position).forward inside).right
+  Map.getNoneOfNotMem known position ((openMeans grid known position).forward inside).right
 
 --| Filling in the open tiles from any map that agrees with `known` elsewhere.
 theorem unionRestrictGet ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (position: Position):
@@ -232,7 +232,7 @@ theorem pocketConstraint ∀ (board: Board) (loopTiles: Set Position) (known: Ma
       let (neighbour, direction, step, inPocket, made) := linkShape (∈ pocket) position c inLinks
       Inl (position, neighbour, direction, listed, step, inPocket, made)
     | Inr (Inl same) => Inr same.flipped
-    | Inr (Inr none) => Void.impossible none
+    | Inr (Inr none) => cases
 
 theorem connectivityLawful ∀ (position neighbour: Position) (direction: Direction):
     (makeConnectivityConstraint position neighbour direction).Lawful :=
@@ -242,7 +242,7 @@ theorem connectivityLawful ∀ (position neighbour: Position) (direction: Direct
     (make listed =>
       match listed with
         | Inl same => rewrite <- same then Propagator.fullLawful _ _ _ [Propagator.full]
-        | Inr none => Void.impossible none)
+        | Inr none => cases)
 
 theorem notClosedEarly ∀ (loopTiles: Set Position) (chains: Map LooseEnd ChainEnd) (completion: Map Position Shape)
     (start: Position) (shape: Shape) (length: Nat)
@@ -294,7 +294,7 @@ theorem mergedTrace ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (po
     (got: (known.union a).get position = Some shape):
     position ∈ traceTiles grid :=
   let (((covers, _), _), _, _) := loop
-  match unionGet known a position shape got with
+  match Map.getUnionElim known a position shape got with
     | Inl inKnown =>
       (variablesIff grid position).backward
         ((covers position).forward (Map.containsOfGet shapes position shape (within position shape inKnown)))
@@ -367,7 +367,7 @@ theorem earlyPermits ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (p
                           length
                           knownIn
                           aIn
-                          (unionGet known a)
+                          (Map.getUnionElim known a)
                           tileOut
                           (Inr tileOut)
                           (Set.subsetRefl (traceTiles grid))
@@ -479,7 +479,7 @@ theorem earlyPermits ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (p
                                                   length
                                                   knownIn
                                                   aIn
-                                                  (unionGet known a)
+                                                  (Map.getUnionElim known a)
                                                   gapOut
                                                   (Inr gapOut)
                                                   (Set.subsetRefl (traceTiles grid))
@@ -862,15 +862,6 @@ theorem settleStuck ∀ (board: Board) (loopTiles: Set Position) (known: Map Pos
 
 theorem boolCases ∀ (b: Bool): b = True ∨ b = False := cases
 
-theorem unionGet ∀ (known rest: Map Position Shape) (position: Position) (shape: Shape)
-    (got: (known.union rest).get position = Some shape):
-    known.get position = Some shape ∨ rest.get position = Some shape :=
-  let either: (known.get position).orElse (rest.get position) = Some shape :=
-    rewrite Map.getUnion known position rest at got then got
-  match k: known.get position with
-    | Some before => Inl either
-    | None => Inr either
-
 theorem searchRestOk ∀ (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
     (chains: Map LooseEnd ChainEnd) (open: Set Position) (result: Map Position Shape)
     (ran: Fail.toResult (() => board.searchRest loopTiles known chains open) = Ok result):
@@ -897,21 +888,21 @@ theorem searchRestSound ∀ (grid: Grid Tile) (known result: Map Position Shape)
       {
         held = position member =>
           let (shape, got) := Map.getOfContains (known.union rest) position member
-          match unionGet known rest position shape got with
+          match Map.getUnionElim known rest position shape got with
             | Inl before => settled.held position (Map.containsOfGet known position shape before)
             | Inr there =>
               let inside :=
                 completionWithin grid known rest open position solution (Map.containsOfGet rest position shape there)
               ((openMeans grid known position).forward inside).left,
         kept = position shape own got traced =>
-          match unionGet known rest position shape got with
+          match Map.getUnionElim known rest position shape got with
             | Inl before => settled.kept position shape own before traced
             | Inr there =>
               candidateKept grid position shape own
                 (completionCandidate grid known rest open position shape solution there)
                 traced,
         inEveryLoop = other loop position shape got =>
-          match unionGet known rest position shape got with
+          match Map.getUnionElim known rest position shape got with
             | Inl before => settled.inEveryLoop other loop position shape before
             | Inr there =>
               let within := settled.inEveryLoop other loop
@@ -926,7 +917,7 @@ theorem searchRestSound ∀ (grid: Grid Tile) (known result: Map Position Shape)
                   (loopSolvesPocket grid known other open loop within inOpen)
               match member with
                 | Inl isRest => restrictGet other open position shape (rewrite <- isRest then there)
-                | Inr none => Void.impossible none
+                | Inr none => cases
       },
       position holds =>
         if inKnown: position ∈ known then
@@ -939,7 +930,7 @@ theorem searchRestSound ∀ (grid: Grid Tile) (known result: Map Position Shape)
             (known.union rest)
             position
             shape
-            (rewrite Map.getUnion known position rest, getMissing known position inKnown, got)
+            (rewrite Map.getUnion known position rest, Map.getNoneOfNotMem known position inKnown, got)
     )
 
 --| What `settlePockets` answers is settled and covers every tile that holds a trace.
@@ -1004,7 +995,7 @@ theorem coveredEqual ∀ (grid: Grid Tile) (known shapes: Map Position Shape)
     match found: known.get position with
       | Some shape => (within position shape found).flipped
       | None =>
-        (getMissing shapes position (inShapes =>
+        (Map.getNoneOfNotMem shapes position (inShapes =>
           let (shape, got) :=
             Map.getOfContains known position (covers position ((shapesCover position).forward inShapes))
           Option.noneNotSome shape (Eq.trans found.flipped got))).flipped)
@@ -1024,7 +1015,7 @@ theorem unionRestrict ∀ (grid: Grid Tile) (known shapes: Map Position Shape)
           match c: open.contains position with
             | True => byComputing
             | False =>
-              (getMissing shapes position (inShapes =>
+              (Map.getNoneOfNotMem shapes position (inShapes =>
                 let holds := (shapesCover position).forward inShapes
                 let inside := (openMeans grid known position).backward (
                   holds,
@@ -1155,24 +1146,6 @@ theorem completionMeets ∀ (grid: Grid Tile) (known completion: Map Position Sh
     | Left => flipped (Inl byComputing)
     | Up => flipped (Inr (Inl byComputing))
 
-theorem notHeld ∀ (shapes: Map Position Shape) (position: Position)
-    (missing: shapes.get position = None):
-    position ∉ shapes :=
-  held =>
-    let (shape, got) := Map.getOfContains shapes position held
-    Option.noneNotSome shape (Eq.trans missing.flipped got)
-
-theorem mergedKnown ∀ (known rest: Map Position Shape) (position: Position) (shape: Shape)
-    (got: known.get position = Some shape):
-    (known.union rest).get position = Some shape :=
-  rewrite Map.getUnion known position rest, got
-
-theorem mergedRest ∀ (known rest: Map Position Shape) (position: Position) (shape: Shape)
-    (missing: known.get position = None)
-    (got: rest.get position = Some shape):
-    (known.union rest).get position = Some shape :=
-  rewrite Map.getUnion known position rest, missing, got
-
 --| A completion of every open tile gives a trace to each tile not settled.
 theorem restFound ∀ (grid: Grid Tile) (known rest: Map Position Shape) (position: Position)
     (solution: ((Board.ofGrid grid).pocketProblem
@@ -1184,7 +1157,8 @@ theorem restFound ∀ (grid: Grid Tile) (known rest: Map Position Shape) (positi
     (holds: HoldsTrace grid position):
     ∃ (shape: Shape) => rest.get position = Some shape :=
   let (shape, got, _) :=
-    solution.left position ((openMeans grid known position).backward (holds, notHeld known position unsettled))
+    solution.left position
+      ((openMeans grid known position).backward (holds, Map.notMemOfGetNone known position unsettled))
   (shape, got)
 
 --| Settled tiles and a completion of every open tile make a joined repair: each settled tile is the
@@ -1210,7 +1184,7 @@ theorem mergedJoined ∀ (grid: Grid Tile) (known shapes rest: Map Position Shap
     match k: known.get position with
       | Some settledAs =>
         let sameShape: settledAs = shape :=
-          Option.someInjective (Eq.trans (mergedKnown known rest position settledAs k).flipped got)
+          Option.someInjective (Eq.trans (Map.getUnionLeft known rest position settledAs k).flipped got)
         let onLoop: shapes.get position = Some shape := within position shape (rewrite <- sameShape then k)
         let theirs :=
           (neighbour: Position) (other: Shape) (step: position.step direction = Some neighbour)
@@ -1227,7 +1201,13 @@ theorem mergedJoined ∀ (grid: Grid Tile) (known shapes rest: Map Position Shap
               | Some settledThere =>
                 let sameThere: settledThere = other :=
                   Option.someInjective (Eq.trans (within neighbour settledThere kn).flipped gotThere)
-                (neighbour, other, step, mergedKnown known rest neighbour other (rewrite <- sameThere then kn), back)
+                (
+                  neighbour,
+                  other,
+                  step,
+                  Map.getUnionLeft known rest neighbour other (rewrite <- sameThere then kn),
+                  back
+                )
               | None =>
                 let holds := (covers neighbour).forward (Map.containsOfGet shapes neighbour other gotThere)
                 let (completed, gotRest) := found neighbour kn holds
@@ -1236,11 +1216,11 @@ theorem mergedJoined ∀ (grid: Grid Tile) (known shapes rest: Map Position Shap
                   neighbour,
                   completed,
                   step,
-                  mergedRest known rest neighbour completed kn gotRest,
+                  Map.getUnionRight known rest neighbour completed kn gotRest,
                   agrees.backward (rewrite oppositeOpposite direction then connects)
                 ),
           backward = (neighbour, other, step, gotThere, back) =>
-            match unionGet known rest neighbour other gotThere with
+            match Map.getUnionElim known rest neighbour other gotThere with
               | Inl kn => (joined position shape direction onLoop).backward (
                 neighbour,
                 other,
@@ -1253,7 +1233,7 @@ theorem mergedJoined ∀ (grid: Grid Tile) (known shapes rest: Map Position Shap
                 rewrite <- oppositeOpposite direction then agrees.forward back
         }
       | None =>
-        let gotRest: rest.get position = Some shape := match unionGet known rest position shape got with
+        let gotRest: rest.get position = Some shape := match Map.getUnionElim known rest position shape got with
           | Inl kn => Void.impossible (Option.noneNotSome shape (Eq.trans k.flipped kn))
           | Inr rn => rn
         let towardsKnown :=
@@ -1277,7 +1257,7 @@ theorem mergedJoined ∀ (grid: Grid Tile) (known shapes rest: Map Position Shap
                 neighbour,
                 other,
                 step,
-                mergedKnown known rest neighbour other kn,
+                Map.getUnionLeft known rest neighbour other kn,
                 (towardsKnown neighbour other step kn).forward connects
               )
               | None =>
@@ -1286,11 +1266,11 @@ theorem mergedJoined ∀ (grid: Grid Tile) (known shapes rest: Map Position Shap
                   neighbour,
                   other,
                   step,
-                  mergedRest known rest neighbour other kn rn,
+                  Map.getUnionRight known rest neighbour other kn rn,
                   (towardsRest neighbour other step rn).forward connects
                 ),
           backward = (neighbour, other, step, gotThere, back) =>
-            match unionGet known rest neighbour other gotThere with
+            match Map.getUnionElim known rest neighbour other gotThere with
               | Inl kn => (towardsKnown neighbour other step kn).backward back
               | Inr rn => (towardsRest neighbour other step rn).backward back
         }
@@ -1312,7 +1292,7 @@ theorem mergedRepair ∀ (grid: Grid Tile) (known rest: Map Position Shape)
       {
         forward = held =>
           let (shape, got) := Map.getOfContains merged position held
-          match unionGet known rest position shape got with
+          match Map.getUnionElim known rest position shape got with
             | Inl kn => settled.held position (Map.containsOfGet known position shape kn)
             | Inr rn =>
               ((openMeans grid known position).forward
@@ -1320,25 +1300,27 @@ theorem mergedRepair ∀ (grid: Grid Tile) (known rest: Map Position Shape)
                   (Map.containsOfGet rest position shape rn))).left,
         backward = holds =>
           match k: known.get position with
-            | Some shape => Map.containsOfGet merged position shape (mergedKnown known rest position shape k)
+            | Some shape => Map.containsOfGet merged position shape (Map.getUnionLeft known rest position shape k)
             | None =>
               let (shape, got, _) :=
-                solution.left position ((openMeans grid known position).backward (holds, notHeld known position k))
-              Map.containsOfGet merged position shape (mergedRest known rest position shape k got)
+                solution.left position
+                  ((openMeans grid known position).backward (holds, Map.notMemOfGetNone known position k))
+              Map.containsOfGet merged position shape (Map.getUnionRight known rest position shape k got)
       },
     position own traced =>
       match k: known.get position with
         | Some shape =>
           let same := settled.kept position shape own k traced
-          mergedKnown known rest position own (rewrite <- same then k)
+          Map.getUnionLeft known rest position own (rewrite <- same then k)
         | None =>
-          let inOpen := (openMeans grid known position).backward (Inr (own, traced), notHeld known position k)
+          let inOpen :=
+            (openMeans grid known position).backward (Inr (own, traced), Map.notMemOfGetNone known position k)
           let (shape, got, _) := solution.left position inOpen
           let same :=
             candidateKept grid position shape own
               (completionCandidate grid known rest open position shape solution got)
               traced
-          mergedRest known rest position own k (rewrite <- same then got)
+          Map.getUnionRight known rest position own k (rewrite <- same then got)
   )
 
 --| no loop closes early, so the one through an open tile passes every tile.
@@ -1364,7 +1346,7 @@ theorem restLoop ∀ (grid: Grid Tile) (known shapes rest: Map Position Shape)
   let startOut := knownMissing grid known start startOpen
   let (startsAs, gotRest) :=
     restFound grid known rest start solution startOut ((openMeans grid known start).forward startOpen).left
-  let found := mergedRest known rest start startsAs startOut gotRest
+  let found := Map.getUnionRight known rest start startsAs startOut gotRest
   let startHeld := Map.containsOfGet merged start startsAs found
   let outOfKeys: ∀ (other ∈ merged) => other ∉ merged.keySet → Void := other otherHeld missing =>
     missing (inKeySet merged other otherHeld)
@@ -1391,9 +1373,9 @@ theorem restLoop ∀ (grid: Grid Tile) (known shapes rest: Map Position Shape)
       (traceTiles grid)
       merged.keySet
       length
-      (mergedKnown known rest)
-      (position shape got => mergedRest known rest position shape (fromRest position shape got) got)
-      (unionGet known rest)
+      (Map.getUnionLeft known rest)
+      (position shape got => Map.getUnionRight known rest position shape (fromRest position shape got) got)
+      (Map.getUnionElim known rest)
       startOut
       (Inr startOut)
       (position held => rewrite tiles then held)
@@ -1570,13 +1552,6 @@ theorem settledLoop ∀ (grid: Grid Tile) (shapes: Map Position Shape)
   )
   ((repair, joined), someTrace, connected)
 
-theorem getMissing ∀ (shapes: Map Position Shape) (position: Position)
-    (missing: position ∉ shapes):
-    shapes.get position = None :=
-  match found: shapes.get position with
-    | Some shape => Void.impossible (missing (Map.containsOfGet shapes position shape found))
-    | None => byComputing
-
 --| A settled repair covering every tile that holds a trace is the only single-loop repair there is.
 theorem settledOnly ∀ (grid: Grid Tile) (shapes other: Map Position Shape)
     (settled: Settled grid shapes)
@@ -1588,7 +1563,7 @@ theorem settledOnly ∀ (grid: Grid Tile) (shapes other: Map Position Shape)
   Map.ext other shapes (position =>
     match found: shapes.get position with
       | Some shape => within position shape found
-      | None => getMissing other position (inOther =>
+      | None => Map.getNoneOfNotMem other position (inOther =>
         let (shape, got) := Map.getOfContains shapes position (covers position ((otherCovers position).forward inOther))
         Option.noneNotSome shape (Eq.trans found.flipped got)))
 
