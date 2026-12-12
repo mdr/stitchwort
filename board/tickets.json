@@ -1,5 +1,5 @@
 {
-  "next": 6673,
+  "next": 6676,
   "tickets": [
     {
       "id": 47,
@@ -54645,7 +54645,7 @@
         "rt"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Stage 1b scope (from SW-2135, 12 Dec): (1) recursion through split-off %match helpers (Map.Tree.insertWith/remove) isn't seen as recursion, so those params stay generic: disk 8.1M+2.3M applies, dijkstra 1.5M; (2) Pair.compareWith applies its comparison once so isn't copied (dijkstra 2.5M+2.5M); (3) List.decEq with List.instDecEq (octopus 1.6M+1.6M). Measure with the apply-sites feature (SW-6654) and bench:instructions.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -54807,6 +54807,51 @@
       ],
       "epic": "performance",
       "body": "Blocked on SW-6671 (same files). Start when it merges.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6673,
+      "title": "[Opus] Native codegen: disk runs 10% more native instructions when a cold error-message function takes a text parameter instead of a constant, with identical hot-path IR; repro: remove the text exclusion in opt.rs fixed_value, build 2026 day 9 natively (SW-2135 F2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6674,
+      "title": "[Opus] Stage 1a follow-ups from the Opus review: F1 reserve budget for old-kind copies so steps can never rise, F3 charge copies their simplified size and note when the budget runs out, F4 sweep unreachable globals (refused copies) after optimising, F5 nested simplification depth in the wasm playground, F6 doc on %match helpers; review tests 3,4,6,7,8,11 and S2/S4 tests (docs/reviews/SW-2135-review.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6675,
+      "title": "[Sonnet] STITCHWORT_DUMP_IR=* (or a prefix/glob) to dump every lowered definition in one run, for diffing IR across a change (SW-2135 friction: ~2,600 single-name runs)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
