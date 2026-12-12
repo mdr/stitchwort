@@ -143,6 +143,9 @@ theorem Bool.beqTrue ∀ (b: Bool): (b == True) = b := match b with | True | Fal
 
 theorem Bool.beqFalse ∀ (b: Bool): (b == False) = !b := match b with | True | False => byComputing
 
+--| Two `Bool`s compare `==` exactly when each is `True` as the other is.
+theorem Bool.eqIff ∀ (a b: Bool): (a == b) = True ↔ (a = True ↔ b = True) := cases
+
 theorem Bool.ifTrueElseFalse ∀ (b: Bool): (if b then True else False) = b := match b with | True | False => byComputing
 
 theorem Bool.ifFalseElseTrue ∀ (b: Bool): (if b then False else True) = !b := match b with | True | False => byComputing
