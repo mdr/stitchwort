@@ -47,28 +47,31 @@ def Tile.isUnobstructed (tile: Tile): Bool := match tile with
   | Obstruction => False
   | Damaged | Trace _ => True
 
-type Board = { grid: Grid Tile }
+--| `tileAt` is `grid.at` through a table built once: the solver looks tiles up many times, and `grid.at`
+--| walks the rows as lists.
+type Board = { grid: Grid Tile, tileAt: Position → Option Tile }
 
-def Board.parse (input: Text): {Fail} Board := {
-  grid = input
-    |> parseGridWith [
-      ('#', Obstruction),
-      ('.', Damaged),
-      ('|', Trace Vertical),
-      ('-', Trace Horizontal),
-      ('F', Trace DownRight),
-      ('7', Trace DownLeft),
-      ('L', Trace UpRight),
-      ('J', Trace UpLeft)
-    ]
-}
+def Board.parse (input: Text): {Fail} Board :=
+  let grid :=
+    input
+      |> parseGridWith [
+        ('#', Obstruction),
+        ('.', Damaged),
+        ('|', Trace Vertical),
+        ('-', Trace Horizontal),
+        ('F', Trace DownRight),
+        ('7', Trace DownLeft),
+        ('L', Trace UpRight),
+        ('J', Trace UpLeft)
+      ]
+  { grid, tileAt = grid.lookup }
 
-def Board.isUnobstructed (board: Board) (position: Position): Bool := board.grid.at position |> .any (.isUnobstructed)
+def Board.isUnobstructed (board: Board) (position: Position): Bool := board.tileAt position |> .any (.isUnobstructed)
 
 def Board.findUnobstructedNeighbour (board: Board) (position: Position) (direction: Direction): Option Position :=
   board.grid.step position direction |> .filter board.isUnobstructed
 
-def Board.getCandidateShapes (board: Board) (position: Position): Set Shape := match board.grid.at position with
+def Board.getCandidateShapes (board: Board) (position: Position): Set Shape := match board.tileAt position with
   | Some (Trace shape) => Set.singleton shape
   | _ =>
     def Shape.fitsHere (shape: Shape): Bool :=

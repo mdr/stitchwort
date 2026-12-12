@@ -46,6 +46,13 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 12 Dec 2026
 
+### SW-6648: day 9's board reads tiles through a table, not list walks; part 1 on the machine 7.4 s to 4.9 s user, 29.7M `Std.List.get` calls gone
+
+- **Profile before** (`stitchwort run --machine --profile Aoc.Year2026.Day09.Bench.part1`): `Std.List.get` 32% self, 29,753,867 calls; next `Map.Tree.balance` 13%.
+- **Cause:** not the Array natives, which bind and are used (a test now says an `Array` read has no `List.get` frame). The calls were `Board.isUnobstructed` and `getCandidateShapes` using `Grid.at`, which walks the rows as lists, O(row + column) per read (its doc says to use `Grid.lookup` for many lookups).
+- **Change:** `Board` carries `tileAt := grid.lookup`, built once at parse; the two readers use it. No change to the runtime.
+- **After:** no `List.get` row; same answer (7991196083). User CPU 7.41 s to 4.89 s, one run each under load 50-100, so the time is rough; the call count is exact. Native code reads the same lists but each step is cheap there, so the saving is smaller.
+
 ### SW-6621: AoC's constraint solver switches to the array store; day 9 runs 9x faster, same answers
 
 - **Problem.** The old solver kept candidates in maps and copied stores in search: 2026 day 9
