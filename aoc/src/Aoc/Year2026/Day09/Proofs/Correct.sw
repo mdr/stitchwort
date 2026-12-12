@@ -322,14 +322,12 @@ theorem constraintIn ∀ (grid: Grid Tile) (position neighbour: Position) (direc
     List.memFilterMapIntro link direction _ [Right, Down] inDirections linked
   List.memFlatMapIntro (linksWithin board.isUnobstructed) position _ board.unobstructedPositions listed inLinks
 
-theorem boolEqIff ∀ (a b: Bool): (a == b) = True ↔ (a = True ↔ b = True) := cases
-
 --| Two shapes meet across a link exactly when they agree.
 theorem meetsIff ∀ (mine theirs: Shape) (direction: Direction):
     mine.meets theirs direction = True ↔ Agrees mine theirs direction :=
   let one := connectsMeans mine direction
   let two := connectsMeans theirs direction.opposite
-  let same := boolEqIff (mine.connects direction) (theirs.connects direction.opposite)
+  let same := Bool.eqIff (mine.connects direction) (theirs.connects direction.opposite)
   {
     forward = meets =>
       let both := same.forward meets
@@ -599,7 +597,7 @@ theorem deducedIff ∀ (grid: Grid Tile) (known: Map Position Shape) (final: Sto
             only other ((possible other).backward (rewrite found then otherIn))
           let (least, isLeast) := Set.minOfContains left shape inLeft
           let sameLeast: least = shape := onlyLeft least (Set.containsMin left least isLeast)
-          let sized: left.size = 1 := sizeOneOf left shape inLeft onlyLeft
+          let sized: left.size = 1 := Set.sizeOneOf left shape inLeft onlyLeft
           let value: final.value position = Some shape := rewrite found, sized, isLeast, sameLeast
           let member: position ∈ problem.variables.toList :=
             (Set.memToList problem.variables position).backward ((variablesIff grid position).backward holds)

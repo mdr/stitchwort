@@ -653,7 +653,7 @@ theorem loopNotEarly ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (p
           match lt: length < (traceTiles grid).size with
             | False => byComputing
             | True =>
-              Void.impossible (Nat.lessIrrefl shapes.size (rewrite same, tiles, keySetSize shapes at lt then lt)))
+              Void.impossible (Nat.lessIrrefl shapes.size (rewrite same, tiles, Map.keySetSize shapes at lt then lt)))
 
 --| A single-loop repair's shape on an open tile meets every known neighbour, and is a candidate.
 theorem loopFits ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (position: Position) (shape: Shape)
@@ -1425,7 +1425,8 @@ theorem restLoop ∀ (grid: Grid Tile) (known shapes rest: Map Position Shape)
   let fromStart: ∀ (position ∈ merged) => Relation.Reaches (Linked merged) start position := position held =>
     match left: restSet.contains position with
       | True =>
-        rewrite onlyMember restSet start position one startLeft left then Relation.reachesRefl (Linked merged) start
+        rewrite Set.sizeOneOnly restSet start position one startLeft left then
+          Relation.reachesRefl (Linked merged) start
       | False => (walked.visited position (inKeySet merged position held) (missingOf restSet _ left)).reached
   (
     (repairM, joinedM),

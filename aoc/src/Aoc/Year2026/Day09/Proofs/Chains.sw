@@ -534,8 +534,8 @@ theorem loopFromAny ∀ (shapes: Map Position Shape) (start: Position) (startsAs
     match otherOut with
       | Inl missing => (missing left).impossible
       | Inr isStart => isStart
-  let one := sizeOne rest start startLeft onlyStart
-  let sized: length = shapes.size := arithmetic [walked.counted, keySetSize shapes]
+  let one := Set.sizeOneOf rest start startLeft onlyStart
+  let sized: length = shapes.size := arithmetic [walked.counted, Map.keySetSize shapes]
   rewrite sized at closes then closes
 
 --| The converse of `chainedPlain`, for a repair made of the settled tiles and a completion: a walk with
