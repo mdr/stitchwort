@@ -1,5 +1,5 @@
 {
-  "next": 6749,
+  "next": 6751,
   "tickets": [
     {
       "id": 47,
@@ -55394,7 +55394,7 @@
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Overlaps SW-6696 (cases splitting a closed conjunction hypothesis): one Opus lane for both.\n\nStage 2 also takes from stage 1 (SW-6696): open test-fact readings ((a || b) = True as ∨) and x = C parts for replacement (§4.1), accepting the hash moves they make (12 prelude decls incl. Bool.orAndLeft, Float.ieeeLeTotal; cases-implication-on-part keeps closing); staleness by a mark rather than name.\n\nStarted 12 Dec 19:31, Opus, est. 45 min (stage 2 plus stage 1's carried items).",
+      "body": "Overlaps SW-6696 (cases splitting a closed conjunction hypothesis): one Opus lane for both.\n\nStage 2 also takes from stage 1 (SW-6696): open test-fact readings ((a || b) = True as ∨) and x = C parts for replacement (§4.1), accepting the hash moves they make (12 prelude decls incl. Bool.orAndLeft, Float.ieeeLeTotal; cases-implication-on-part keeps closing); staleness by a mark rather than name.\n\nStarted 12 Dec 19:31, Opus, est. 45 min (stage 2 plus stage 1's carried items).\n\nVerifier 12 Dec: tools/fmt check --no-cache E-CASES-BUDGET at Fmt/DeclHangProofs.sw:888 (16 dependants); examples, hashes, rogue pass. Merged locally, not pushed; lane resumed to fix (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -56011,7 +56011,37 @@
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 20:14, Opus, est. 20 min.",
+      "body": "Started 12 Dec 20:14, Opus, est. 20 min.\n\nLane done (24 min, est. 20): decided_false closer; hash moves cases-inside-and, cases-waits-for, Nat.reverseBitsBelow. Waits for SW-6708's tools/fmt fix, then merged and verified with it (tools/fmt check --no-cache).",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6749,
+      "title": "[DeepSeek] cases: \"ab\" = \"ac\" taken apart stops at 'b' = 'c' (not a constructor clash) though a lone 'a' = 'b' fact closes; use the numbers-aware clash for Char inside a taken-apart Text equation (SW-6748 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6750,
+      "title": "[DeepSeek] stitchwort --version prints the commit it was built from; docs/testing.md: per-file before/after timing (--no-project-cache, --cache-dir per binary); docs/syntax.md crib: byDecision needs import Std (byDecision) (SW-6748 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:tooling"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
