@@ -339,6 +339,15 @@ enum TailSplit<'a> {
         scrutinees: &'a [Scrutinee],
         alts: &'a [Alt],
     },
+    /// `let x <- e` (an arrow, [`ast::BIND`]): its ways are `continues`,
+    /// where `e` gave a value and the rest of the block runs on it, and
+    /// `stops`, where it short-circuited. Elaboration follows them only
+    /// on `Option` and `Result`, whose `flatMap` and `map` are the split;
+    /// on another type, every value of `e` is used (`List`) or the split
+    /// is the program's own, so the branches are skipped with that reason.
+    /// With `wrapped`, the rest was `Some r` or `Ok r` and is `e.map (x =>
+    /// r)`, so the way that continues has no split below it.
+    Bind { wrapped: bool },
 }
 
 /// One way through a split: the split, which way (`0` for `then`, or the
@@ -350,9 +359,34 @@ struct Taken<'a> {
     seg: String,
 }
 
-/// The split `e` is in tail position, and its ways, each with its body.
-fn tail_split(e: &Expr) -> Option<(TailSplit<'_>, Vec<(String, &Expr)>)> {
+/// A split's ways: each one's segment of the name and its body (none for a
+/// `<-`'s way that stops, which has none in the source).
+type Ways<'a> = Vec<(String, Option<&'a Expr>)>;
+
+/// The split `e` is in tail position, and its ways.
+fn tail_split(e: &Expr) -> Option<(TailSplit<'_>, Ways<'_>)> {
     match e {
+        Expr::App(head, function) => {
+            let Expr::Field(_, method, _) = &**head else {
+                return None;
+            };
+            let wrapped = match method.text.as_str() {
+                ast::BIND => false,
+                ast::BIND_SOME | ast::BIND_OK => true,
+                _ => return None,
+            };
+            let rest = match &**function {
+                Expr::Lam(_, rest, _) if !wrapped => Some(&**rest),
+                _ => None,
+            };
+            Some((
+                TailSplit::Bind { wrapped },
+                vec![
+                    (BIND_CONTINUES.to_string(), rest),
+                    (BIND_STOPS.to_string(), None),
+                ],
+            ))
+        }
         Expr::Bracketed(inner, _) => tail_split(inner),
         Expr::Let { body, .. } | Expr::LocalDefs { body, .. } => tail_split(body),
         // A destructuring `let` (`let (a, b) := e`, `let { x, y } := e`) is a
@@ -377,8 +411,8 @@ fn tail_split(e: &Expr) -> Option<(TailSplit<'_>, Vec<(String, &Expr)>)> {
                 line: false,
             },
             vec![
-                ("ifTrue".to_string(), &**then),
-                ("ifFalse".to_string(), &**otherwise),
+                ("ifTrue".to_string(), Some(&**then)),
+                ("ifFalse".to_string(), Some(&**otherwise)),
             ],
         )),
         Expr::IfLine {
@@ -389,8 +423,8 @@ fn tail_split(e: &Expr) -> Option<(TailSplit<'_>, Vec<(String, &Expr)>)> {
                 line: true,
             },
             vec![
-                ("ifTrue".to_string(), &**then),
-                ("ifFalse".to_string(), &**rest),
+                ("ifTrue".to_string(), Some(&**then)),
+                ("ifFalse".to_string(), Some(&**rest)),
             ],
         )),
         Expr::Match {
@@ -403,12 +437,23 @@ fn tail_split(e: &Expr) -> Option<(TailSplit<'_>, Vec<(String, &Expr)>)> {
             alt_names(alts)
                 .into_iter()
                 .zip(alts)
-                .filter_map(|(s, a)| Some((s, a.body.as_ref()?)))
+                .filter_map(|(s, a)| Some((s, Some(a.body.as_ref()?))))
                 .collect(),
         )),
         _ => None,
     }
 }
+
+/// The name of a `<-`'s way where its value was there and the rest ran on
+/// it (the hypothesis `e = Some x`, `e = Ok x`), whatever the type.
+const BIND_CONTINUES: &str = "continues";
+/// The name of a `<-`'s way where it short-circuited (`e = None`, `e = Err
+/// err`).
+const BIND_STOPS: &str = "stops";
+/// Why a `<-` on a type other than `Option` or `Result` gives no branches.
+const BIND_OTHER_TYPE: &str = "its `<-` is on a type other than `Option` or `Result`, so it has \
+     no `continues` and `stops` branches: on a `List` the rest runs on every element, and a \
+     program's own `flatMap` decides for itself whether to go on";
 
 /// The constructor an alternative is, when it's one constructor applied to
 /// variables or `_` (in one column): `Some`, `Cons`, `True`.
@@ -459,7 +504,7 @@ fn branch_paths(e: &Expr) -> Vec<Vec<Taken<'_>>> {
     let mut out = Vec::new();
     for (choice, (seg, body)) in ways.into_iter().enumerate() {
         let taken = Taken { split, choice, seg };
-        let below = branch_paths(body);
+        let below = body.map(branch_paths).unwrap_or_default();
         if below.is_empty() {
             out.push(vec![taken.clone()]);
         }
@@ -4059,6 +4104,122 @@ impl Elaborator {
                              the two stage 1b follows",
                         );
                     }
+                }
+                TailSplit::Bind { wrapped } => {
+                    let g = &self.ev();
+                    let method = if wrapped { "map" } else { "flatMap" };
+                    let ns = ["Option", "Result"].into_iter().find(|ns| {
+                        let found = self.lookup_def(&format!("Std.{ns}.{method}"));
+                        matches!(head.strip_loc(), Term::Def(m) if Some(*m) == found)
+                    });
+                    let Some(ns) = ns else {
+                        return skip(BIND_OTHER_TYPE);
+                    };
+                    let Term::Def(m) = head.strip_loc() else {
+                        return skip(BIND_OTHER_TYPE);
+                    };
+                    let m = *m;
+                    let explicit: Vec<usize> = (args.iter().enumerate())
+                        .filter(|(_, (_, icit))| *icit == Icit::Explicit)
+                        .map(|(k, _)| k)
+                        .collect();
+                    let [col, fun] = explicit[..] else {
+                        return skip(format!(
+                            "its `<-` isn't elaborated as `{ns}.{method}` of the value and the \
+                             rest"
+                        ));
+                    };
+                    let Term::Lam(x, _, rest, _) = args[fun].0.strip_loc() else {
+                        return skip("its `<-`'s rest isn't a function as elaborated");
+                    };
+                    let (hb, _) = split_pis(g.def(m).ty(), Some(args.len()));
+                    let at: Vec<(Term, usize)> = args[..col]
+                        .iter()
+                        .map(|(a, _)| (a.clone(), depth))
+                        .collect();
+                    let col_ty = instantiate(g, &hb[col].ty, col, &at, depth)?;
+                    let Term::Data(data, data_args) = col_ty.strip_loc() else {
+                        return skip(format!("its `<-`'s value isn't an `{ns}` as elaborated"));
+                    };
+                    let data = *data;
+                    let ctor = |name: &str| {
+                        (g.data(data).ctors().iter())
+                            .position(|c| &*c.name == name)
+                            .ok_or_else(|| Stop::Skip(format!("`{ns}` has no `{name}`")))
+                    };
+                    let continues = taken.choice == 0;
+                    let (ctor_name, field) = match (ns, continues) {
+                        ("Option", true) => ("Some", Some((&**x, 0))),
+                        ("Option", false) => ("None", None),
+                        (_, true) => ("Ok", Some((&**x, 0))),
+                        (_, false) => ("Err", Some(("err", 1))),
+                    };
+                    let c = ctor(ctor_name)?;
+                    // The value's variable (`x`, or `err` that stopped it),
+                    // then the hypothesis `e = Some x`, as a lifted `match`'s
+                    // alternative has them.
+                    let mut fields = Vec::new();
+                    if let Some((base, k)) = field {
+                        // `_`, or the parser's name for a pattern's value
+                        // (`let (a, b) <- e`).
+                        let base = if base == "_" || base.starts_with('%') {
+                            "value"
+                        } else {
+                            base
+                        };
+                        let ty = data_args.get(k).ok_or_else(|| {
+                            Stop::Skip("its `<-`'s type is missing a parameter".into())
+                        })?;
+                        let name: Name = fresh(&used, base).into();
+                        used.push(name.clone());
+                        binders.push((name, Icit::Explicit, (**ty).clone()));
+                        fields.push(Term::Var(0));
+                    }
+                    let here = binders.len();
+                    let e = args[col].0.shift(g, here - depth, 0)?;
+                    let ty = col_ty.shift(g, here - depth, 0)?;
+                    let pattern = Term::ctor(data, c, fields);
+                    let name: Name = fresh(&used, &format!("is{ctor_name}")).into();
+                    used.push(name.clone());
+                    binders.push((
+                        name,
+                        Icit::Explicit,
+                        Term::Eq(Some(Rc::new(ty)), Rc::new(e), Rc::new(pattern)),
+                    ));
+                    let after = binders.len();
+                    // `flatMap (Some x) (x => rest)` computes to `rest`, `map`'s
+                    // to `Some rest`; `flatMap None k` to `None`, `Err err`'s
+                    // to `Err err`.
+                    let mut result = if continues {
+                        let rest = rest.shift(g, after - here, 0)?;
+                        if wrapped {
+                            Term::ctor(data, c, vec![rest])
+                        } else {
+                            rest
+                        }
+                    } else if field.is_some() {
+                        Term::ctor(data, c, vec![Term::Var(1)])
+                    } else {
+                        Term::ctor(data, c, Vec::new())
+                    };
+                    if decreasing {
+                        result = beta_rec(g, result)?;
+                    }
+                    origin.resize(after, None);
+                    steps.push(Step::Helper {
+                        depth,
+                        after,
+                        head: head.clone(),
+                        args,
+                        cols: vec![col],
+                        col_tys: Vec::new(),
+                        eq: None,
+                        hyp: Some(here),
+                        alt_hyps: Vec::new(),
+                        proof: Term::Refl,
+                        result: result.clone(),
+                    });
+                    cur = result;
                 }
                 TailSplit::Match { scrutinees, alts } => {
                     // On several expressions (SW-1074), stated as on the

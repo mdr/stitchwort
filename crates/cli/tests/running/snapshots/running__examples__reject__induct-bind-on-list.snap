@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-ARROW-LIST] Hint: this block reads a `List` with `<-`; a list comprehension says it directly: `[for x in xs => ..if smaller: fuel - 1 < fuel then [x, ..repeat xs (fuel - 1)] else []]`
+    ╭─[ reject/induct-bind-on-list.sw:11:7 ]
+    │
+ 11 │ ╭─▶   let x <- xs
+ 12 │ ├─▶   if smaller: fuel - 1 < fuel then [x, ..repeat xs (fuel - 1)] else []
+    │ │                                                                            
+    │ ╰──────────────────────────────────────────────────────────────────────────── could be `[for x in xs => ..if smaller: fuel - 1 < fuel then [x, ..repeat xs (fuel - 1)] else []]`
+    │     
+    │     Note: each `let p <- xs` is a generator `p in xs`, and the list the block ends with is joined in as a spread result, `=> ..e` (docs/syntax.md, "List comprehensions")
+────╯
+[E-NO-INDUCT] Error: `match induct` needs `repeat.induct`, and `repeat` has none
+    ╭─[ reject/induct-bind-on-list.sw:14:99 ]
+    │
+ 14 │ theorem repeatSame ∀ (xs: List Nat) (fuel: Nat): repeat xs fuel = repeat xs fuel := match induct (repeat xs fuel) with
+    │                                                                                                   ───────┬──────  
+    │                                                                                                          ╰──────── this call
+    │ 
+    │ Note 1: why: its case `eqContinuesIfTrue` has no equation `repeat.eq.continues.ifTrue`: its `<-` is on a type other than `Option` or `Result`, so it has no `continues` and `stops` branches: on a `List` the rest runs on every element, and a program's own `flatMap` decides for itself whether to go on
+    │ 
+    │ Note 2: `f.induct` is generated for a recursive definition where it can be stated and proved (docs/proposals/function-equations.md §5); recurse in the proof instead, as the definition does, with its equations for the steps
+────╯

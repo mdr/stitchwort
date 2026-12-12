@@ -1680,7 +1680,13 @@ the kernel: use them like any lemma, `rewrite kind.eq3 n h1 h2 then …`.
 arguments or `&&`/`||`) gets an equation of its own, named by the arm's and
 one segment per split: `.ifTrue`/`.ifFalse` for an `if`, and for a `match`
 the constructor of the alternative in lower case (`.some`, `.none`, `.cons`,
-`.true`) where it is one constructor applied to variables, else `.altN`. A
+`.true`) where it is one constructor applied to variables, else `.altN`;
+for a `let x <- e` line on an `Option` or `Result`, `.continues` (with `e =
+Some x` or `e = Ok x`, the rest's own splits named below it) and `.stops`
+(`e = None`, `e = Err err`), whatever the type; on another type (`List`, a
+program's own monad) it doesn't split, those equations aren't made, and
+`stitchwort doc` says why (an arm that starts with one keeps its `f.eq2` and
+its case of `f.induct`; `examples/accept/function-induct-bind.sw`). A
 `:=` body that isn't a `match` on its parameters has no arm equation, only
 its branches, under `f.eq`: `gcd.eq.ifTrue`. Each branch takes the
 hypothesis it was taken under:
