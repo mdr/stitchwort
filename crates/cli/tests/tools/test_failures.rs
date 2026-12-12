@@ -298,6 +298,60 @@ fn partial_tests_pass_or_fail_on_both_runners_and_are_cached() {
     assert!(again.contains("(5 from the cache)"), "{again}");
 }
 
+/// Tests that call code that may fail or give up (D4044, D4045), with no
+/// wrapper: one that fails is a failed test, saying why.
+const MAY_FAIL: &str = r#"import Std (Abort, Fail)
+
+def digit (c: Text): {Fail} Nat := c.toNatOrFail
+def small (n: Nat): {Abort} Nat := if n > 9 then Abort.abort() else n
+def steps: Nat -> {Partial} Nat
+  | 0 => 0
+  | n => 1 + steps (n - 1)
+
+test "parses" := digit "7" == 7
+test "parses, but is wrong" := digit "7" == 8
+test "solves, but is wrong" :=
+  let d := digit "7"
+  d * 6 == 41
+test "doesn't parse" := digit "x" == 7
+test "gives up" := small 12 == 12
+test "partial too" := steps (digit "x") == 3
+test "partial, passes" := steps (digit "3") == 3
+test "expecting the failure" := Fail.toResult (() => digit "x") == Err "expected a whole number, got 'x'"
+"#;
+
+/// Every runner gives the same outcomes and messages, a cached failure
+/// keeps its message (D4044), and a test that is `False` shows its sides.
+#[test]
+fn tests_that_may_fail_fail_with_the_message_on_every_runner_and_from_the_cache() {
+    let dir = folder_with("may-fail", MAY_FAIL);
+    // A test that is `False` shows its sides, each computed on its own; one
+    // that failed shows the message instead.
+    let expected = "  ✓ parses                 ran
+  ✗ parses, but is wrong   ran  (`==` is False)
+      left:  7
+      right: 8
+  ✗ solves, but is wrong   ran  (`==` is False)
+      left:  42
+      right: 41
+      in: d * 6 == 41  (t.sw:13:3)
+  ✗ doesn't parse          ran  (failed: expected a whole number, got 'x')
+  ✗ gives up               ran  (failed: gave up (`Abort`))
+  ✗ partial too            ran  (failed: expected a whole number, got 'x')
+  ✓ partial, passes        ran
+  ✓ expecting the failure  ran
+8 test(s): 3 passed, 5 failed (0 from the cache)
+";
+    for runner in ["--native", "--machine", "--reference"] {
+        assert_eq!(run(&dir, &["--no-cache", runner]), expected, "{runner}");
+    }
+    run(&dir, &[]);
+    let cached = expected
+        .replace("  ran", "  cached")
+        .replace("(0 from the cache)", "(8 from the cache)");
+    assert_eq!(run(&dir, &[]), cached);
+}
+
 /// Checking never runs a test, so a test that loops forever (a bug, D1183)
 /// can't hang `stitchwort check`.
 #[test]

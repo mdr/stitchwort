@@ -22,6 +22,51 @@ pub fn modes(g: &Ev) -> String {
     )
 }
 
+/// A test's outcome as a run gives it, with why it failed if it failed with
+/// `Fail` or `Abort` (D4044, D4045): the message.
+type Ran = (Outcome, Option<String>);
+
+/// How a test's value reads: a `Bool`, or for a test that may fail, the
+/// `Result Bool Text` of `Std.Fail.testOutcome`.
+#[derive(Clone, Copy)]
+struct Reading {
+    /// The tag of `True`.
+    true_: u32,
+    may_fail: bool,
+}
+
+/// `Result` is `Ok | Err`: constructor 0 is `Ok`, and on the machine a
+/// constructor's tag is its index.
+const OK: u32 = 0;
+const ERR: u32 = 1;
+
+impl Reading {
+    /// The outcome a value of `stitchwort-rt` (the machine's, or native
+    /// code's) says, or `None` if it isn't one.
+    fn read(self, value: &stitchwort_rt::value::Value) -> Option<Ran> {
+        use stitchwort_rt::value::Value as V;
+        let truth = |v: &V| match v {
+            V::Tag(tag) => Some(if *tag == self.true_ {
+                Outcome::Passed
+            } else {
+                Outcome::Failed
+            }),
+            _ => None,
+        };
+        if !self.may_fail {
+            return truth(value).map(|o| (o, None));
+        }
+        match value {
+            V::Data(OK, fields) => truth(fields.0.first()?).map(|o| (o, None)),
+            V::Data(ERR, fields) => match fields.0.first()? {
+                V::Text(why) => Some((Outcome::Failed, Some(why.to_str().into_owned()))),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+}
+
 /// Which evaluator runs a test.
 #[derive(Clone, Copy)]
 enum Runner<'a> {
@@ -91,7 +136,8 @@ impl NativeTestRun {
         lowered: &TestMachine,
         def: stitchwort_core::DefId,
         partial: Option<stitchwort_rt::Limits>,
-    ) -> Result<Outcome, String> {
+        may_fail: bool,
+    ) -> Result<Ran, String> {
         use stitchwort_rt::Executor as _;
         let global = lowered
             .global(def)
@@ -119,13 +165,14 @@ impl NativeTestRun {
                 .map(|v| v.map_err(Into::into)),
         };
         let value = value.ok_or_else(|| "it wasn't compiled".to_string())?;
+        let reading = Reading {
+            true_: self.true_,
+            may_fail,
+        };
         match value {
-            Ok(stitchwort_rt::value::Value::Tag(tag)) => Ok(if tag == self.true_ {
-                Outcome::Passed
-            } else {
-                Outcome::Failed
-            }),
-            Ok(_) => Err("its value isn't a `Bool`".to_string()),
+            Ok(value) => reading
+                .read(&value)
+                .ok_or_else(|| "its value isn't a `Bool`, or a `Result` of one".to_string()),
             Err(e) => Err(e.to_string()),
         }
     }
@@ -198,7 +245,8 @@ impl TestMachine {
         machine: &mut stitchwort_rt::Machine,
         def: stitchwort_core::DefId,
         partial: Option<stitchwort_rt::Limits>,
-    ) -> Option<Outcome> {
+        may_fail: bool,
+    ) -> Option<Ran> {
         let global = self.global(def)?;
         machine.reset_steps();
         let value = match partial {
@@ -213,16 +261,11 @@ impl TestMachine {
             }
             None => machine.global(global).map_err(Into::into),
         };
-        match value {
-            Ok(stitchwort_rt::value::Value::Tag(tag)) => {
-                Some(if tag == self.program.shapes.true_ {
-                    Outcome::Passed
-                } else {
-                    Outcome::Failed
-                })
-            }
-            _ => None,
-        }
+        let reading = Reading {
+            true_: self.program.shapes.true_,
+            may_fail,
+        };
+        reading.read(&value.ok()?)
     }
 }
 
@@ -570,17 +613,21 @@ impl Session {
                 let unit = Cache::unit(&test.namespace, &test.name);
                 let key = self.result_key(test, hash);
                 if let Some(outcome) = cache.get(&unit, &key, &modes) {
+                    let message = match outcome {
+                        Outcome::Failed => cache.message(&unit, &key, &modes),
+                        _ => None,
+                    };
                     return TestResult {
                         name: test.name.clone(),
                         namespace: test.namespace.clone(),
                         outcome,
                         cached: true,
                         hash: Some(hash),
-                        detail: self.failure(test, outcome),
+                        detail: self.explain(test, outcome, message.as_deref()),
                         unfinished: None,
                         assuming: self.test_assuming(test),
                         not_run: false,
-                        stopped: None,
+                        stopped: message.map(failed_with),
                     };
                 }
                 if matches!(runner, Runner::CacheOnly) {
@@ -597,11 +644,16 @@ impl Session {
                         stopped: None,
                     };
                 }
-                // A test that runs partial code is a `Delay` (D1183).
-                // Out of resources, it can't be told, and a guess would run a
-                // partial test as total.
-                let partial = match self.elab.is_partial(test.def) {
-                    Ok(partial) => partial,
+                // A test that runs partial code is a `Delay` (D1183), and
+                // one that may fail a `Result` (D4044). Out of resources, it
+                // can't be told, and a guess would run a partial test as
+                // total.
+                let kind = self
+                    .elab
+                    .is_partial(test.def)
+                    .and_then(|partial| Ok((partial, self.elab.test_may_fail(test.def)?)));
+                let (partial, may_fail) = match kind {
+                    Ok(kind) => kind,
                     Err(why) => {
                         return TestResult {
                             name: test.name.clone(),
@@ -618,8 +670,8 @@ impl Session {
                     }
                 };
                 if self.elab.relies_on_goal(test.def) {
-                    let outcome = match self.run_relying(test, partial) {
-                        Ok(outcome) => outcome,
+                    let (outcome, message) = match self.run_relying(test, partial, may_fail) {
+                        Ok(ran) => ran,
                         Err(why) => {
                             let (unfinished, stopped) = match why {
                                 NoOutcome::NotRun(why) => (Some(why), None),
@@ -640,24 +692,24 @@ impl Session {
                         }
                     };
                     cache.verify_result(test, &key, &modes, outcome);
-                    cache.put(&unit, &key, &modes, outcome);
+                    cache.put(&unit, &key, &modes, outcome, message.as_deref());
                     return TestResult {
                         name: test.name.clone(),
                         namespace: test.namespace.clone(),
                         outcome,
                         cached: false,
                         hash: Some(hash),
-                        detail: self.failure(test, outcome),
+                        detail: self.explain(test, outcome, message.as_deref()),
                         unfinished: None,
                         assuming: self.test_assuming(test),
                         not_run: false,
-                        stopped: None,
+                        stopped: message.map(failed_with),
                     };
                 }
                 stitchwort_rt::reset_array_copies();
                 let on_native = match (&lowered, &mut native) {
                     (Some(lowered), Some(native)) => {
-                        match native.run(lowered, test.def, partial.then_some(limits)) {
+                        match native.run(lowered, test.def, partial.then_some(limits), may_fail) {
                             Ok(outcome) => {
                                 ran_natively += 1;
                                 Some(outcome)
@@ -682,10 +734,10 @@ impl Session {
                     let machine = machine.get_or_insert_with(|| {
                         stitchwort_rt::Machine::new(&lowered.program, limits)
                     });
-                    lowered.run(machine, test.def, partial.then_some(limits))
+                    lowered.run(machine, test.def, partial.then_some(limits), may_fail)
                 });
-                let outcome =
-                    on_machine.unwrap_or_else(|| self.run_on_reference(test.def, partial));
+                let (outcome, message) = on_machine
+                    .unwrap_or_else(|| self.run_on_reference(test.def, partial, may_fail));
                 // Per test, so the note says which test shares an array.
                 let note = match (&machine, &native) {
                     (_, Some(native)) if ran_native => {
@@ -702,18 +754,18 @@ impl Session {
                     eprintln!("test \"{}\": {note}", test.name);
                 }
                 cache.verify_result(test, &key, &modes, outcome);
-                cache.put(&unit, &key, &modes, outcome);
+                cache.put(&unit, &key, &modes, outcome, message.as_deref());
                 TestResult {
                     name: test.name.clone(),
                     namespace: test.namespace.clone(),
                     outcome,
                     cached: false,
                     hash: Some(hash),
-                    detail: self.failure(test, outcome),
+                    detail: self.explain(test, outcome, message.as_deref()),
                     unfinished: None,
                     assuming: Vec::new(),
                     not_run: false,
-                    stopped: None,
+                    stopped: message.map(failed_with),
                 }
             })
             .collect();
@@ -725,6 +777,21 @@ impl Session {
             ));
         }
         results
+    }
+
+    /// Why `test` failed, as [`Session::failure`] tells it, unless it
+    /// failed with `Fail` or `Abort` (with `message`, D4044): then the
+    /// message says why, and the sides would only repeat it.
+    fn explain(
+        &self,
+        test: &stitchwort_elab::TestDecl,
+        outcome: Outcome,
+        message: Option<&str>,
+    ) -> Option<crate::driver::Failure> {
+        match message {
+            Some(_) => None,
+            None => self.failure(test, outcome),
+        }
     }
 
     /// The value of the test `def` on the reference evaluator.
@@ -744,13 +811,42 @@ impl Session {
     }
 
     /// The outcome of the test `def` on the reference evaluator.
-    fn run_on_reference(&self, def: stitchwort_core::DefId, partial: bool) -> Outcome {
-        match self.reference_value(def, partial) {
-            // `Bool` is `False | True`: constructor 1 is `True`.
-            Ok(Value::Ctor(_, 1, _)) => Outcome::Passed,
-            Ok(_) => Outcome::Failed,
-            Err(e) => Outcome::OutOfResources(e),
+    fn run_on_reference(&self, def: stitchwort_core::DefId, partial: bool, may_fail: bool) -> Ran {
+        match self
+            .reference_value(def, partial)
+            .and_then(|value| self.read_reference(value, may_fail))
+        {
+            Ok(Some(ran)) => ran,
+            Ok(None) => (Outcome::Failed, None),
+            Err(e) => (Outcome::OutOfResources(e), None),
         }
+    }
+
+    /// The outcome a test's value on the reference evaluator says: a
+    /// `Bool`, or for a test that may fail, a `Result Bool Text`; `None` if
+    /// it isn't one of those (stuck).
+    fn read_reference(&self, value: Value, may_fail: bool) -> Result<Option<Ran>, ResourceError> {
+        let g = &self.elab.ev();
+        // `Bool` is `False | True`: constructor 1 is `True`.
+        let truth = |v: Value| match v {
+            Value::Ctor(_, tag @ (0 | 1), _) => Some(if tag == 1 {
+                Outcome::Passed
+            } else {
+                Outcome::Failed
+            }),
+            _ => None,
+        };
+        if !may_fail {
+            return Ok(truth(value).map(|o| (o, None)));
+        }
+        Ok(match value {
+            Value::Ctor(_, 0, fields) => truth(force(g, fields[0].clone())?).map(|o| (o, None)),
+            Value::Ctor(_, 1, fields) => Some((
+                Outcome::Failed,
+                Some(crate::run::text_to_string(g, &fields[0])?),
+            )),
+            _ => None,
+        })
     }
 
     /// The outcome of `test`, which relies on gaps that are proofs, or why
@@ -768,21 +864,19 @@ impl Session {
         &self,
         test: &stitchwort_elab::TestDecl,
         partial: bool,
-    ) -> Result<Outcome, NoOutcome> {
+        may_fail: bool,
+    ) -> Result<Ran, NoOutcome> {
         let g = &self.elab.ev();
         g.machine.erasure.take_transported();
         let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             self.reference_value(test.def, partial)
+                .and_then(|value| Ok((self.read_reference(value.clone(), may_fail)?, value)))
         }));
         let transported = g.machine.erasure.take_transported();
         let gaps = crate::reliance::describe_goals(&self.test_assuming(test), true);
         let not_run = |why: String| Err(NoOutcome::NotRun(why));
         match run {
-            Ok(Ok(Value::Ctor(_, tag @ (0 | 1), _))) if !transported => Ok(if tag == 1 {
-                Outcome::Passed
-            } else {
-                Outcome::Failed
-            }),
+            Ok(Ok((Some(ran), _))) if !transported => Ok(ran),
             Ok(Err(ResourceError::Unreachable)) if !transported => {
                 match g.machine.erasure.reached() {
                     Some(id) if self.elab.is_data_goal(id) => {
@@ -796,7 +890,7 @@ impl Session {
                     )),
                 }
             }
-            Ok(Err(e)) if !transported => Ok(Outcome::OutOfResources(e)),
+            Ok(Err(e)) if !transported => Ok((Outcome::OutOfResources(e), None)),
             // Not a `Bool`: a `case` on an erased proof of an empty type
             // has no branch to take, so the run is stuck there.
             Ok(Ok(_)) if !transported => not_run(format!(
@@ -840,4 +934,10 @@ impl Session {
             }
         }
     }
+}
+
+/// What a test that failed with `Fail` or `Abort` says, from `message`:
+/// "failed: line 3: expected a digit" (D4044).
+fn failed_with(message: String) -> String {
+    format!("failed: {message}")
 }

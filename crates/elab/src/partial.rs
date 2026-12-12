@@ -109,6 +109,29 @@ impl Elaborator {
         self.partial_after(id, usize::MAX)
     }
 
+    /// Whether the test `id` may fail or give up (D4044): it was checked as
+    /// `Std.Fail.testOutcome (…)`, so its value is a `Result Bool Text`, or
+    /// a `Delay` of one, rather than a `Bool`.
+    pub fn test_may_fail(&self, id: DefId) -> stitchwort_core::budget::Result<bool> {
+        let g = &self.ev();
+        let Some(result) = g.env.registry().data(Builtin::ResultData) else {
+            return Ok(false);
+        };
+        Ok(match force(g, g.def(id).ty_value().clone())? {
+            Value::Data(d, _) => d == result,
+            Value::Neutral(Head::Def(_), spine) => {
+                let mut found = false;
+                for elim in spine.iter() {
+                    if let Elim::App(arg, _) = elim {
+                        found |= matches!(force(g, arg.clone())?, Value::Data(d, _) if d == result);
+                    }
+                }
+                found
+            }
+            _ => false,
+        })
+    }
+
     /// Whether definition `id`'s result is a `Delay` once it has its first
     /// `n` parameters (or all of them): whether a definition with entry
     /// arity `n` is partial, as opposed to returning partial functions.

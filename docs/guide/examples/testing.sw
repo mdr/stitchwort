@@ -31,6 +31,6 @@ def parsePair (line: Text): {Fail} (Nat, Nat) := match line.split ',' with
   | [a, b] => (a.toNatOrFail, b.toNatOrFail)
   | _ => Fail.fail "expected two numbers, got '${line}'"
 
-test "a pair" := Fail.toResult (() => parsePair "3,4") == Ok (3, 4)
+test "a pair" := parsePair "3,4" == (3, 4)
 test "not a pair" := Fail.toResult (() => parsePair "3") == Err "expected two numbers, got '3'"
 -- end fail

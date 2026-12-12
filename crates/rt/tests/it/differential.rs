@@ -107,8 +107,11 @@ pub fn run_tests_where(
         };
         // A test that runs partial code (D1183) is a `Delay`, which
         // `stitchwort test` steps as `run` steps a partial `main`; `global`
-        // only evaluates it to that `Delay`.
-        if session.elab.is_partial(decl.def).unwrap_or(false) {
+        // only evaluates it to that `Delay`. A test that may fail (D4044) is
+        // a `Result`, read by `stitchwort test` itself on the machine.
+        if session.elab.is_partial(decl.def).unwrap_or(false)
+            || session.elab.test_may_fail(decl.def).unwrap_or(false)
+        {
             continue;
         }
         let Some(g) = program.globals.iter().position(|g| g.def == decl.def) else {

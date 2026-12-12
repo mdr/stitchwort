@@ -87,6 +87,104 @@ fn walk(expr: &Expr, found: &mut stitchwort_core::collections::HashSet<Span>, de
     }
 }
 
+/// For a test that may fail (D4044), checked as `Std.Fail.testOutcome
+/// (%test => expr)`: replaces what checking it noted with closed terms of
+/// its own. The terms noted are in the context of the effects' sequencing,
+/// whose bound results [`close`] can't give values to (it would compute a
+/// placeholder). So each side of a comparison, and each operand of `&&`, is
+/// checked again on its own, under the `let`s it is in, as
+/// `Std.Fail.testOutcome (%test => lets; side)`: a `Result` whose `Ok` is the
+/// side's value and whose `Err` is why computing it failed (the driver shows
+/// each so). What doesn't check is left out.
+pub(crate) fn fallible_sides(e: &mut Elaborator, expr: &Expr, span: Span) {
+    let wanted = std::mem::take(&mut e.decl.sides_capture.borrow_mut().wanted);
+    let arms = std::mem::take(&mut e.decl.sides_capture.borrow_mut().arm_bodies);
+    let mut sides = stitchwort_core::collections::HashMap::default();
+    let mut truths = stitchwort_core::collections::HashMap::default();
+    fallible_walk(e, expr, span, &mut Vec::new(), &mut sides, &mut truths, 0);
+    let mut capture = e.decl.sides_capture.borrow_mut();
+    capture.wanted = wanted;
+    capture.arm_bodies = arms;
+    capture.sides = sides;
+    capture.truths = truths;
+    capture.raw_sides.clear();
+}
+
+#[allow(clippy::too_many_arguments, reason = "the walk's state")]
+fn fallible_walk<'a>(
+    e: &mut Elaborator,
+    expr: &'a Expr,
+    span: Span,
+    lets: &mut Vec<&'a Expr>,
+    sides: &mut stitchwort_core::collections::HashMap<Span, (&'static str, Term, Term)>,
+    truths: &mut stitchwort_core::collections::HashMap<Span, Term>,
+    depth: usize,
+) {
+    if depth > DEPTH {
+        return;
+    }
+    // `side` under the `let`s, as its own `Result`.
+    let outcome = |e: &mut Elaborator, lets: &[&Expr], side: &Expr| -> Option<Term> {
+        let mut body = side.clone();
+        for l in lets.iter().rev() {
+            let Expr::Let {
+                name,
+                ty,
+                value,
+                span,
+                ..
+            } = l
+            else {
+                unreachable!("only `let`s are kept")
+            };
+            body = Expr::Let {
+                name: name.clone(),
+                ty: ty.clone(),
+                value: value.clone(),
+                body: Box::new(body),
+                span: *span,
+            };
+        }
+        let call = crate::test_outcome_call(&body, false, Some(Expr::Hole(side.span())));
+        let mut cx = Ctx::new(e, span);
+        crate::check::infer(&mut cx, &call)
+            .ok()
+            .map(|(term, _)| term)
+    };
+    match expr {
+        Expr::Let { body, .. } => {
+            lets.push(expr);
+            fallible_walk(e, body, span, lets, sides, truths, depth);
+            lets.pop();
+        }
+        Expr::Binary(BinOp::And, a, b, _) => {
+            for operand in [a, b] {
+                if let Some(term) = outcome(e, lets, operand) {
+                    truths.insert(operand.span(), term);
+                }
+                fallible_walk(e, operand, span, lets, sides, truths, depth + 1);
+            }
+        }
+        Expr::Binary(
+            op @ (BinOp::Eq | BinOp::Ne(_) | BinOp::EqEq | BinOp::Lt | BinOp::Le),
+            x,
+            y,
+            _,
+        ) => {
+            let flipped = x.span().start > y.span().start;
+            let (op, left, right) = match (op, flipped) {
+                (BinOp::Lt, true) => (">", y, x),
+                (BinOp::Le, true) => (">=", y, x),
+                (op, _) => (crate::numbers::op_text(*op), x, y),
+            };
+            if let (Some(left), Some(right)) = (outcome(e, lets, left), outcome(e, lets, right)) {
+                sides.insert(expr.span(), (op, left, right));
+            }
+        }
+        _ => {}
+    }
+}
+
 /// `term`, which is in the context of `cx`, as a closed term: with a `let`
 /// for each variable of the context, the value it was defined with (and for
 /// the variables that aren't `let`s, only the unused proofs `&&` binds, a

@@ -76,6 +76,17 @@ def Fail.context (label: Text) (prog: () → {Fail | e} a): {Fail | e} a :=
     | return x => x
     | Fail.stop msg, k => Fail.fail "${label}: ${msg}"
 
+--| A test's outcome, as `stitchwort test` runs a test that may fail or give
+--| up (D4044, D4045): `Ok` of its `Bool`, or `Err` of why it stopped. A
+--| test written `test "…" := solvePart1 (parse example) == 290521` is
+--| checked as `Fail.testOutcome (() => solvePart1 (parse example) == 290521)`,
+--| and fails with the message if the parse fails. A failure's explanation
+--| computes each side of the comparison the same way.
+def Fail.testOutcome (body: () → {Abort, Fail | e} a): {e} Result a Text := Fail.toResult (() =>
+  handle body() with
+    | return x => x
+    | Abort.stop u, k => Fail.fail "gave up (`Abort`)")
+
 -- `Abort` and `Fail`, each as the other.
 
 --| A computation that gave up fails with `msg`.
