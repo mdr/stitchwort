@@ -318,14 +318,28 @@ impl Elaborator {
             .flatten()
     }
 
-    /// Whether a saturated call of `id` with `n` arguments has a result whose
-    /// type cannot contain an array: no `Array` anywhere in it (through the
+    /// Whether a saturated call of `id` with `args` has a result whose type
+    /// cannot contain an array: no `Array` anywhere in it (through the
     /// fields of the data types it names), no type variable that could stand
     /// for one, no function type (a closure may capture one). Such a result
     /// holds nothing of the arguments, so passing a value to the call is a
     /// read, as `getOr` is: `let r := f game; game.say r` changes `game`'s
-    /// array in place when `f` returns a `Nat` (SW-6562).
-    fn result_holds_nothing(&self, id: DefId, n: usize) -> bool {
+    /// array in place when `f` returns a `Nat` (SW-6562). A type parameter
+    /// of `id` is read as the type passed for it, so `Set.insert` on a
+    /// `Set Nat` holds nothing (SW-6608); a data type's parameters that
+    /// aren't types (an `Ord` instance) and its indices hold nothing.
+    fn result_holds_nothing(&self, id: DefId, args: &[(&Rc<Term>, stitchwort_core::Icit)]) -> bool {
+        /// Where a type is read: `id`'s result type, under its parameters; a
+        /// type passed for one, in the caller's context, where a variable is
+        /// unknown; or a constructor's field `k`, whose context is the data
+        /// type's parameters then the `k` earlier fields.
+        #[derive(Clone, Copy)]
+        enum At {
+            Result,
+            Caller,
+            Field(usize),
+        }
+        let n = args.len();
         let mut ty = self.kernel.def(id).ty().strip_loc();
         for _ in 0..n {
             let Term::Pi(_, _, _, cod, _) = ty else {
@@ -335,28 +349,45 @@ impl Elaborator {
         }
         let registry = self.kernel.env.registry();
         let mut seen: HashSet<DataId> = HashSet::default();
-        // The second part: for the type of a constructor's field `k`, whose
-        // context is the data type's parameters then the `k` earlier fields.
-        // A variable reaching past the fields is a parameter, standing for
-        // an argument already checked; one naming an earlier field is
-        // unknown (`MkBox (t: Type) (v: t)`: `v` may be an array). No
-        // binder is entered (a function type is refused), so an index is
+        // In a field, a variable reaching past the fields is a parameter,
+        // standing for an argument already checked; one naming an earlier
+        // field is unknown (`MkBox (t: Type) (v: t)`: `v` may be an array).
+        // No binder is entered (a function type is refused), so an index is
         // read as it stands.
-        let mut work: Vec<(&Term, Option<usize>)> = vec![(ty, None)];
-        while let Some((t, field)) = work.pop() {
-            match t.strip_loc() {
-                Term::Sort(_) | Term::Nat(_) | Term::Chars(_) => {}
-                Term::Var(ix) if field.is_some_and(|k| *ix >= k) => {}
-                Term::Data(d, args) => {
+        let mut work: Vec<(&Term, At)> = vec![(ty, At::Result)];
+        while let Some((t, at)) = work.pop() {
+            match (t.strip_loc(), at) {
+                (Term::Sort(_) | Term::Nat(_) | Term::Chars(_), _) => {}
+                (Term::Var(ix), At::Field(k)) if *ix >= k => {}
+                (Term::Var(ix), At::Result) if *ix < n => {
+                    work.push((&**args[n - 1 - ix].0, At::Caller));
+                }
+                // A quotient's value is a representative (`Map`'s `raw`).
+                (Term::Quot(stitchwort_core::QuotForm::Type, quot_args, _, _), _) => {
+                    let Some(carrier) = quot_args.first() else {
+                        return false;
+                    };
+                    work.push((&**carrier, at));
+                }
+                (Term::Data(d, data_args), _) => {
                     if registry.is_data(Builtin::Array, *d) {
                         return false;
                     }
-                    work.extend(args.iter().map(|a| (&**a, field)));
+                    let data = self.kernel.env.data(*d);
+                    // Parameters only, and only those that are types.
+                    let types = data.params().iter().map(|(_, p)| p.is_type_former_type());
+                    work.extend(
+                        data_args
+                            .iter()
+                            .zip(types)
+                            .filter(|(_, ty)| *ty)
+                            .map(|(a, _)| (&**a, at)),
+                    );
                     if seen.insert(*d) {
-                        for ctor in self.kernel.env.data(*d).ctors() {
+                        for ctor in data.ctors() {
                             let kept = ctor.fields.iter().zip(&ctor.field_erased);
                             work.extend(kept.enumerate().filter_map(|(k, ((_, f), erased))| {
-                                (!*erased).then_some((f, Some(k)))
+                                (!*erased).then_some((f, At::Field(k)))
                             }));
                         }
                     }
@@ -763,6 +794,27 @@ impl An<'_> {
         None
     }
 
+    /// Whether `id` has a run body of its own that never reads its
+    /// parameter `k`: a lifted `match` given a `let` it would otherwise
+    /// re-create from the variables the `let` was computed from
+    /// (`Elaborator::run_body`), which it still takes. The runtimes pass
+    /// nothing for such a parameter when the argument is a variable, so
+    /// passing one isn't a use of it.
+    fn run_unread(&self, id: DefId, k: usize) -> bool {
+        let def = self.kernel().def(id);
+        let n = def.arity();
+        let Some(run) = def.own_run_body() else {
+            return false;
+        };
+        if k >= n || run.count_lams() < n {
+            return false;
+        }
+        let param = n - 1 - k;
+        !run.peel_lams(n)
+            .subterms()
+            .any(|(t, binders)| matches!(t, Term::Var(ix) if *ix == binders + param))
+    }
+
     /// `t`'s parts, if it is a call of a row eliminator.
     fn glue<'t>(&self, t: &'t Term) -> Option<Glue<'t>> {
         let (head, args) = crate::time::spine(t);
@@ -871,7 +923,13 @@ impl An<'_> {
                             let erased = self.e.erased_params(*id, args.len());
                             let borrow = self.e.reading_native(*id);
                             for (k, (a, _)) in args.iter().enumerate() {
-                                if erased[k] {
+                                // A variable for a parameter the callee's
+                                // run body never reads isn't passed at run
+                                // time (`stitchwort_rt::dead_params`).
+                                if erased[k]
+                                    || (matches!(a.strip_loc(), Term::Var(_))
+                                        && self.run_unread(*id, k))
+                                {
                                     continue;
                                 }
                                 let kind = if Some(k) == borrow {
@@ -880,7 +938,7 @@ impl An<'_> {
                                     Kind::Change
                                 } else if let Some(j) = self.projection_field(*id) {
                                     Kind::Field(j)
-                                } else if self.e.result_holds_nothing(*id, args.len()) {
+                                } else if self.e.result_holds_nothing(*id, &args) {
                                     Kind::Read(ptr(t))
                                 } else {
                                     Kind::Plain
@@ -1634,7 +1692,7 @@ impl An<'_> {
                             return Err((Reason::NotOwned, None));
                         }
                         // No array can be in the result (SW-6562).
-                        if self.e.result_holds_nothing(*id, args.len()) {
+                        if self.e.result_holds_nothing(*id, &args) {
                             return Ok(Vec::new());
                         }
                         // A field read with a dot, `table.cells`: held by

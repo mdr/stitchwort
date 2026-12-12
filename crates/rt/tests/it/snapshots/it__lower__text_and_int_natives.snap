@@ -17,7 +17,7 @@ native Std.Nat.equal = %Nat.equal/2
 fn Std.Decidable.holds(v0) {1 slots} = v0
 const Std.Decidable.yes {0 slots} = True
 const Std.Decidable.no {0 slots} = False
-fn Std.Decidable.elim(v0, v1, v2) {3 slots} = Std.Decidable.elim.%match1(v0, v1, v2, v0)
+fn Std.Decidable.elim(v0, v1, v2) {3 slots} = Std.Decidable.elim.%match1(erased, v1, v2, v0)
 fn Std.Decidable.elim.%match1(v0, v1, v2, v3) {4 slots} =
   if v3 then
     apply v1(erased)

@@ -2,7 +2,7 @@
 -- parameter at its last use, a `foldLeft` accumulator, a record taken apart
 -- and rebuilt, an old version named only in a proof, and a copy made on
 -- purpose with `Array.copy` (docs/codes/W-ARRAY-COPY.md).
-import Std (Array, List, Nat)
+import Std (Array, List, Nat, Set)
 
 def freshSet (count: Nat): Array Nat := (Array.replicate count 0).set 0 1
 
@@ -32,3 +32,21 @@ def double (n: Nat): Nat := n + n
 theorem copySame ∀ (array: Array Nat): array.copy = array := Array.copyEq array
 
 test "a copy leaves the original as it was" := beforeAndAfter [0, 0].toArray 1 == ([0, 0].toArray, [0, 1].toArray)
+
+-- Read first, then change, then a `match`: the `match`'s helper is given
+-- the read's value, not the array, so the change is the array's last use.
+def clearAt (array: Array Nat) (i: Nat) (rest: List Nat): Nat :=
+  let told := array.getOr i 0
+  let cleared := array.set i 0
+  match rest with
+    | [] => told
+    | _ => told + cleared.size
+
+-- A record holding a set beside its array, threaded through `foldLeft`: the
+-- set's insert holds no array, so the record `add` returns is unshared.
+type Agenda = { queue: Set Nat, changed: Array Nat }
+
+def Agenda.add (agenda: Agenda) (key: Nat): Agenda := match agenda with
+  | { queue, changed } => { queue = queue.insert key, changed = changed.set key 1 }
+
+def fill (keys: List Nat) (start: Agenda): Agenda := keys.foldLeft start (acc key => acc.add key)
