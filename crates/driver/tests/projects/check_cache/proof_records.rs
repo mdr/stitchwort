@@ -44,7 +44,7 @@ pub(super) fn drop_namespace_entries(cache: &Path) {
 /// [`fresh_and_cached`] without navigation, which proof records need.
 pub(super) fn checked(dir: &Path, cache: &Path) -> Stats {
     let source = Source::Project("p".to_string(), dir.to_path_buf());
-    let fresh = run(&source, false, None);
+    let fresh = run_baseline(&source, false);
     let cached = run(&source, false, Some(cache));
     assert!(
         cached.dump == fresh.dump,
@@ -59,7 +59,7 @@ pub(super) fn checked(dir: &Path, cache: &Path) -> Stats {
 /// gives.
 pub(super) fn assert_verifies(dir: &Path, cache: &Path) {
     let source = Source::Project("p".to_string(), dir.to_path_buf());
-    let fresh = run(&source, false, None);
+    let fresh = run_baseline(&source, false);
     let verified = run_with(dir, cache, |s| s.elab.set_verify_cache(true));
     assert!(
         !verified.dump.contains("E-CACHE-STALE"),
@@ -85,7 +85,7 @@ fn proofs(stats: &Stats) -> (usize, usize, usize) {
 #[test]
 fn appending_a_theorem_checks_only_its_proof() {
     let dir = project("append", PROOFS);
-    let cache = temp_dir("append-cache");
+    let cache = temp_cache("append-cache");
     let cold = checked(&dir, &cache);
     assert_eq!(proofs(&cold), (0, 4, 4), "{cold:?}");
     assert_eq!(cold.proof_uncacheable, 0);
@@ -107,7 +107,7 @@ fn appending_a_theorem_checks_only_its_proof() {
 #[test]
 fn editing_a_proof_checks_only_that_proof() {
     let dir = project("edit-proof", PROOFS);
-    let cache = temp_dir("edit-proof-cache");
+    let cache = temp_cache("edit-proof-cache");
     checked(&dir, &cache);
     let edited = PROOFS.replace(
         "doubleTwo: double 2 = 4 := byComputing",
@@ -127,7 +127,7 @@ fn editing_a_proof_checks_only_that_proof() {
 #[test]
 fn editing_a_statement_checks_only_it() {
     let dir = project("edit-statement", PROOFS);
-    let cache = temp_dir("edit-statement-cache");
+    let cache = temp_cache("edit-statement-cache");
     checked(&dir, &cache);
     let edited = PROOFS.replace("double 2 = 4", "double 2 = 2 + 2");
     write_file(&dir, "src/P/A.sw", &edited);
@@ -161,7 +161,7 @@ const FOREIGN: &[(&str, &str)] = &[
 #[test]
 fn a_proof_holding_a_position_in_another_file_is_replayed() {
     let dir = temp_project("proof-foreign", FOREIGN);
-    let cache = temp_dir("proof-foreign-cache");
+    let cache = temp_cache("proof-foreign-cache");
     let cold = checked(&dir, &cache);
     assert_eq!(proofs(&cold), (0, 1, 1), "{cold:?}");
     assert_eq!(cold.proof_uncacheable, 0, "{cold:?}");
@@ -219,7 +219,7 @@ theorem memPositionsWhere ∀ (cells: List (Nat, a)) (keep: a → Bool) (positio
 #[test]
 fn a_proof_whose_helper_types_depend_on_each_other_is_replayed() {
     let dir = project("proof-helpers", DEPENDENT_HELPERS);
-    let cache = temp_dir("proof-helpers-cache");
+    let cache = temp_cache("proof-helpers-cache");
     let cold = checked(&dir, &cache);
     assert_eq!(proofs(&cold), (0, 3, 3), "{cold:?}");
     assert_eq!(cold.proof_uncacheable, 0, "{cold:?}");
@@ -237,7 +237,7 @@ fn a_proof_whose_helper_types_depend_on_each_other_is_replayed() {
 #[test]
 fn undoing_an_edit_replays_the_records_from_before_it() {
     let dir = project("undo", PROOFS);
-    let cache = temp_dir("undo-cache");
+    let cache = temp_cache("undo-cache");
     checked(&dir, &cache);
     let edited = PROOFS.replace("double 2 = 4", "double 2 = 2 + 2");
     write_file(&dir, "src/P/A.sw", &edited);
@@ -258,7 +258,7 @@ fn undoing_an_edit_replays_the_records_from_before_it() {
 #[test]
 fn undoing_an_edit_is_a_whole_namespace_hit() {
     let dir = project("undo-namespace", PROOFS);
-    let cache = temp_dir("undo-namespace-cache");
+    let cache = temp_cache("undo-namespace-cache");
     checked(&dir, &cache);
     let edited = PROOFS.replace("double 2 = 4", "double 2 = 2 + 2");
     write_file(&dir, "src/P/A.sw", &edited);
@@ -283,7 +283,7 @@ fn undoing_an_edit_is_a_whole_namespace_hit() {
 #[test]
 fn undoing_a_definition_edit_replays_every_proof() {
     let dir = project("undo-definition", PROOFS);
-    let cache = temp_dir("undo-definition-cache");
+    let cache = temp_cache("undo-definition-cache");
     checked(&dir, &cache);
     let edited = PROOFS.replace("(n: Nat): Nat := n + n", "(m: Nat): Nat := m + m");
     write_file(&dir, "src/P/A.sw", &edited);
@@ -303,7 +303,7 @@ fn undoing_a_definition_edit_replays_every_proof() {
 #[test]
 fn editing_a_definition_checks_the_proofs_that_read_it() {
     let dir = project("edit-definition", PROOFS);
-    let cache = temp_dir("edit-definition-cache");
+    let cache = temp_cache("edit-definition-cache");
     checked(&dir, &cache);
     let edited = PROOFS.replace("(n: Nat): Nat := n + n", "(m: Nat): Nat := m + m");
     write_file(&dir, "src/P/A.sw", &edited);
@@ -327,7 +327,7 @@ fn with_unread(body: &str) -> String {
 #[test]
 fn editing_a_definition_no_proof_read_replays_every_proof() {
     let dir = project("edit-unread", &with_unread("n"));
-    let cache = temp_dir("edit-unread-cache");
+    let cache = temp_cache("edit-unread-cache");
     checked(&dir, &cache);
     write_file(&dir, "src/P/A.sw", &with_unread("n + 1"));
     let warm = checked(&dir, &cache);
@@ -352,7 +352,7 @@ fn a_definition_edit_that_changes_a_statement_checks_its_proof() {
         )
     };
     let dir = project("edit-meaning", &text("n + n"));
-    let cache = temp_dir("edit-meaning-cache");
+    let cache = temp_cache("edit-meaning-cache");
     checked(&dir, &cache);
     write_file(&dir, "src/P/A.sw", &text("2 * n"));
     let warm = checked(&dir, &cache);
@@ -381,7 +381,7 @@ fn an_edit_in_a_namespace_below_checks_only_the_proofs_that_read_it() {
         "edit-below",
         &[("src/P/A.sw", &below("n", "n + n")), ("src/P/B.sw", above)],
     );
-    let cache = temp_dir("edit-below-cache");
+    let cache = temp_cache("edit-below-cache");
     let cold = checked(&dir, &cache);
     assert_eq!(proofs(&cold), (0, 2, 2), "{cold:?}");
     write_file(&dir, "src/P/A.sw", &below("n + 1", "n + n"));
@@ -402,7 +402,7 @@ fn an_edit_in_a_namespace_below_checks_only_the_proofs_that_read_it() {
 fn a_file_with_an_error_elsewhere_records_and_replays_its_good_proofs() {
     let broken = format!("{PROOFS}\ntheorem wrong: double 2 = 5 := byComputing\n");
     let dir = project("error-elsewhere", &broken);
-    let cache = temp_dir("error-elsewhere-cache");
+    let cache = temp_cache("error-elsewhere-cache");
     let cold = checked(&dir, &cache);
     assert_eq!(proofs(&cold), (0, 5, 4), "{cold:?}");
     assert_eq!(cold.namespace_written, 0);
@@ -424,7 +424,7 @@ fn a_proof_using_a_failed_declaration_is_not_recorded() {
         "{PROOFS}\ndef broken: Nat := True\n\ntheorem usesBroken: broken = broken := byComputing\n"
     );
     let dir = project("uses-failed", &text);
-    let cache = temp_dir("uses-failed-cache");
+    let cache = temp_cache("uses-failed-cache");
     let cold = checked(&dir, &cache);
     assert_eq!(proofs(&cold), (0, 5, 4), "{cold:?}");
     let again = checked(&dir, &cache);
@@ -447,9 +447,9 @@ theorem within (xs: List Nat) (ys: List Nat) (h: ∀ (x ∈ xs) => x ∈ ys): 1 
   byComputing
 ";
     let dir = project("lints", text);
-    let cache = temp_dir("lints-cache");
+    let cache = temp_cache("lints-cache");
     let source = Source::Project("p".to_string(), dir.clone());
-    let fresh = run(&source, false, None);
+    let fresh = run_baseline(&source, false);
     assert!(fresh.dump.contains("L-SUBSET"), "{}", fresh.dump);
     checked(&dir, &cache);
     write_file(&dir, "src/P/A.sw", &format!("{text}\n-- a comment\n"));
@@ -485,7 +485,7 @@ fn including_project(name: &str) -> PathBuf {
 #[test]
 fn a_change_to_a_file_a_proof_included_is_a_miss() {
     let dir = including_project("include-proof");
-    let cache = temp_dir("include-proof-cache");
+    let cache = temp_cache("include-proof-cache");
     let cold = checked(&dir, &cache);
     assert_eq!(proofs(&cold), (0, 2, 2), "{cold:?}");
     write_file(&dir, "src/P/in.txt", "xy");
@@ -507,7 +507,7 @@ fn a_change_to_a_file_a_proof_included_is_a_miss() {
 #[test]
 fn an_entry_written_after_a_replay_keeps_the_proofs_includes() {
     let dir = including_project("include-replayed");
-    let cache = temp_dir("include-replayed-cache");
+    let cache = temp_cache("include-replayed-cache");
     checked(&dir, &cache);
     let edited = INCLUDING.replace(
         "2 = 2 := byComputing",
@@ -552,9 +552,9 @@ pub(super) fn run_with(dir: &Path, cache: &Path, set_up: impl FnOnce(&mut Sessio
 #[test]
 fn verifying_the_cache_finds_a_corrupt_record() {
     let dir = project("verify", PROOFS);
-    let cache = temp_dir("verify-cache");
+    let cache = temp_cache("verify-cache");
     let source = Source::Project("p".to_string(), dir.clone());
-    let fresh = run(&source, false, None);
+    let fresh = run_baseline(&source, false);
     let cold = run_with(&dir, &cache, |_| {});
     assert_eq!(proofs(&cold.stats), (0, 4, 4));
     let clean = run_with(&dir, &cache, |s| s.elab.set_verify_cache(true));
@@ -566,7 +566,7 @@ fn verifying_the_cache_finds_a_corrupt_record() {
         first_difference(&fresh.dump, &clean.dump)
     );
     // Records written by a session that corrupts them.
-    let corrupt_cache = temp_dir("verify-corrupt-cache");
+    let corrupt_cache = temp_cache("verify-corrupt-cache");
     run_with(&dir, &corrupt_cache, |s| s.elab.corrupt_proof_records());
     write_file(&dir, "src/P/A.sw", &format!("{PROOFS}\n-- a comment\n"));
     let used = run_with(&dir, &corrupt_cache, |_| {});
@@ -587,7 +587,7 @@ fn verifying_the_cache_finds_a_corrupt_record() {
 #[test]
 fn without_a_cache_no_record_is_read() {
     let dir = project("no-cache", PROOFS);
-    let cache = temp_dir("no-cache-cache");
+    let cache = temp_cache("no-cache-cache");
     checked(&dir, &cache);
     let source = Source::Project("p".to_string(), dir.clone());
     let fresh = run(&source, false, None);
@@ -685,7 +685,7 @@ fn run_reach(
 fn a_record_is_found_in_a_session_that_loaded_fewer_library_files() {
     let library = near_and_far(NEAR);
     let dir = reach_project("reach-fewer", REACH_PROOFS);
-    let cache = temp_dir("reach-fewer-cache");
+    let cache = temp_cache("reach-fewer-cache");
     let (dump, cold, loaded) = run_reach(&library, &dir, &[], Some(&cache));
     assert!(loaded.iter().any(|f| f == "Far.sw"), "{loaded:?}\n{dump}");
     assert_eq!(proofs(&cold), (0, 2, 2), "{cold:?}");
@@ -711,7 +711,7 @@ fn a_record_is_found_in_a_session_that_loaded_fewer_library_files() {
 #[test]
 fn a_comment_in_a_library_file_in_the_reach_replays_the_records() {
     let dir = reach_project("reach-change", REACH_PROOFS);
-    let cache = temp_dir("reach-change-cache");
+    let cache = temp_cache("reach-change-cache");
     let (_, cold, _) = run_reach(&near_and_far(NEAR), &dir, &["P.Proofs"], Some(&cache));
     assert_eq!(proofs(&cold), (0, 2, 2), "{cold:?}");
     let edited = format!("{REACH_PROOFS}\ntheorem eight: Nat.nearDouble 4 = 8 := byComputing\n");
@@ -733,7 +733,7 @@ fn a_comment_in_a_library_file_in_the_reach_replays_the_records() {
 #[test]
 fn a_change_to_a_library_definition_the_proofs_read_misses_the_records() {
     let dir = reach_project("reach-read", REACH_PROOFS);
-    let cache = temp_dir("reach-read-cache");
+    let cache = temp_cache("reach-read-cache");
     let (_, cold, _) = run_reach(&near_and_far(NEAR), &dir, &["P.Proofs"], Some(&cache));
     assert_eq!(proofs(&cold), (0, 2, 2), "{cold:?}");
     let library = near_and_far(&NEAR.replace("n + n", "2 * n"));
@@ -762,7 +762,7 @@ fn a_proof_whose_middle_helper_waits_for_the_first_is_replayed() {
     );
     assert_ne!(three, DEPENDENT_HELPERS);
     let dir = project("proof-three-helpers", &three);
-    let cache = temp_dir("proof-three-helpers-cache");
+    let cache = temp_cache("proof-three-helpers-cache");
     let cold = checked(&dir, &cache);
     assert_eq!(proofs(&cold), (0, 3, 3), "{cold:?}");
     write_file(&dir, "src/P/A.sw", &format!("{three}\n"));
