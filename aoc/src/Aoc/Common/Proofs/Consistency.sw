@@ -31,6 +31,16 @@ theorem filterSizeKeeps ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (x: k)
           Set.sizePositive (Set.difference s (s.filter p)) x out
         ])
 
+--| A set holding `x` and nothing else has one key.
+theorem sizeOneOf ∀ [auto ord: Ord k] (s: Set k) (x: k) (held: x ∈ s) (only: ∀ (y ∈ s) => y = x): s.size = 1 :=
+  let within: s ⊆ Set.singleton x := y inSet => rewrite only y inSet then Set.containsInsert x Set.empty
+  arithmetic [
+    Set.sizeSubset (Set.singleton x) s within,
+    Set.sizePositive s x held,
+    Set.sizeInsertNew Set.empty x byComputing,
+    Set.sizeEmpty [ord := ord]
+  ]
+
 --| A `Set.any` that holds has a member that passes.
 theorem anyHeld ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (held: s.any p = True): ∃ (x ∈ s) => p x = True :=
   let listed: (Map.toList s.items).any (e => p e.fst) = True :=
@@ -178,19 +188,19 @@ theorem Store.applyAllKeepingContains ∀ [auto ordV: Ord v] [auto ordD: Ord d] 
         | (next, Narrowed) => Store.applyAllKeepingContains next rest [p.variable, ..narrowed] family stepped later
         | (next, Unchanged) => Store.applyAllKeepingContains next rest narrowed family stepped later
 
---| `next` narrows `store`: a variable with candidates keeps some of them, and one that isn't the
---| store's stays so.
-def Store.Narrows [auto ordV: Ord v] [auto ordD: Ord d] (next store: Store v d): Prop :=
+--| `next` shrinks `store`: a variable with candidates still has candidates, some of the ones it
+--| had, and one that isn't the store's stays so.
+def Store.Shrinks [auto ordV: Ord v] [auto ordD: Ord d] (next store: Store v d): Prop :=
   (∀ (x: v) (before: Set d) => store.cell x = Within before
     → ∃ (after: Set d) => next.cell x = Within after ∧ after ⊆ before)
     ∧ ∀ (x: v) => store.cell x = Absent → next.cell x = Absent
 
-theorem Store.narrowsRefl ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d): store.Narrows store :=
+theorem Store.shrinksRefl ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d): store.Shrinks store :=
   (x before found => (before, found, value held => held), x absent => absent)
 
-theorem Store.narrowsTrans ∀ [auto ordV: Ord v] [auto ordD: Ord d] (a b c: Store v d)
-    (ab: a.Narrows b) (bc: b.Narrows c):
-    a.Narrows c :=
+theorem Store.shrinksTrans ∀ [auto ordV: Ord v] [auto ordD: Ord d] (a b c: Store v d)
+    (ab: a.Shrinks b) (bc: b.Shrinks c):
+    a.Shrinks c :=
   (
     x before found =>
       let (middle, atB, smaller) := bc.left x before found
@@ -199,11 +209,11 @@ theorem Store.narrowsTrans ∀ [auto ordV: Ord v] [auto ordD: Ord d] (a b c: Sto
     x absent => ab.right x (bc.right x absent)
   )
 
-theorem Store.stepNarrows ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (p: Pruning v d):
-    (store.step p).fst.Narrows store :=
+theorem Store.stepShrinks ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (p: Pruning v d):
+    (store.step p).fst.Shrinks store :=
   match Store.stepShape store p with
-    | Inl (_, same, _) => rewrite same then Store.narrowsRefl store
-    | Inr (Inl (_, same, _)) => rewrite same then Store.narrowsRefl store
+    | Inl (_, same, _) => rewrite same then Store.shrinksRefl store
+    | Inr (Inl (_, same, _)) => rewrite same then Store.shrinksRefl store
     | Inr (Inr (_, number, kept, n, k, _, wrote)) =>
       let next := (store.step p).fst
       let old := store.cells.getOr number Absent
@@ -227,18 +237,18 @@ theorem Store.stepNarrows ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Stor
             | Inr other => rewrite wroteCellOther store next number kept x wrote other then absent
       )
 
-theorem Store.applyAllKeepingNarrows ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d)
+theorem Store.applyAllKeepingShrinks ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d)
     (prunings: List (Pruning v d)) (narrowed: List v):
-    (store.applyAllKeeping prunings (narrowed := narrowed)).fst.Narrows store :=
+    (store.applyAllKeeping prunings (narrowed := narrowed)).fst.Shrinks store :=
   match prunings with
-    | [] => Store.narrowsRefl store
+    | [] => Store.shrinksRefl store
     | [p, ..rest] =>
-      let stepped := Store.stepNarrows store p
+      let stepped := Store.stepShrinks store p
       match s: store.step p with
         | (next, Emptied) => stepped
         | (next, Narrowed) =>
-          Store.narrowsTrans _ next store (Store.applyAllKeepingNarrows next rest [p.variable, ..narrowed]) stepped
-        | (next, Unchanged) => Store.narrowsTrans _ next store (Store.applyAllKeepingNarrows next rest narrowed) stepped
+          Store.shrinksTrans _ next store (Store.applyAllKeepingShrinks next rest [p.variable, ..narrowed]) stepped
+        | (next, Unchanged) => Store.shrinksTrans _ next store (Store.applyAllKeepingShrinks next rest narrowed) stepped
 
 -- Links
 
@@ -676,7 +686,7 @@ type Propagated (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] (problem: Cons
   --| What `deduce` answers is what this store settles.
   settles: final.settled problem.variables.toList = known,
   --| Each variable's candidates are some of those it started with.
-  narrows: final.Narrows problem.store,
+  shrinks: final.Shrinks problem.store,
   --| A family of candidates every propagator spares stays within the store.
   keepsSpared: ∀ (family: v → Set d) => problem.Spares family → problem.store.Contains family → final.Contains family,
   --| Every `full` link between variables of its constraint is arc consistent.
@@ -687,7 +697,7 @@ type Propagated (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] (problem: Cons
     → final.ArcConsistent first second related
 }
 
---| Where `deduce` answers, it read the answer off a store that narrows the starting one, keeps every
+--| Where `deduce` answers, it read the answer off a store that shrinks the starting one, keeps every
 --| family of candidates the propagators spare, and leaves every `full` link arc consistent. Each by
 --| `Network.propagateHolds`; for the links, the invariant is `Network.Quiet` (every `full` link not
 --| queued is consistent), which `everything` starts with vacuously and `ConstraintProblem.quietStep`
@@ -703,18 +713,18 @@ theorem ConstraintProblem.deducePropagated ∀ [auto ordV: Ord v] [auto ordD: Or
   match r: network.propagate network.everything store with
     | Ok final =>
       let settles: final.settled problem.variables.toList = known := deducedInjective deduced
-      let (_, _, narrows) :=
+      let (_, _, shrinks) :=
         Network.propagateHolds network
-          (_ s => s.Narrows store)
+          (_ s => s.Shrinks store)
           (agenda s key queue popped found holds => holds)
           (agenda s next key queue entry narrowed wfS popped found applied holds =>
-            let ran := Store.applyAllKeepingNarrows s (entry.propagator.run s (agenda.changed.getOr key Set.empty)) []
-            Store.narrowsTrans next s store (rewrite applied at ran then ran) holds)
+            let ran := Store.applyAllKeepingShrinks s (entry.propagator.run s (agenda.changed.getOr key Set.empty)) []
+            Store.shrinksTrans next s store (rewrite applied at ran then ran) holds)
           network.everything
           store
           final
           wf
-          (Store.narrowsRefl store)
+          (Store.shrinksRefl store)
           r
       let keepsSpared := (family: v → Set d) (spares: problem.Spares family) (within: store.Contains family) =>
         let (_, _, contains) :=
@@ -778,4 +788,4 @@ theorem ConstraintProblem.deducePropagated ∀ [auto ordV: Ord v] [auto ordD: Or
             (rewrite scoped then firstIn)
             (rewrite scoped then secondIn)
             notLeft
-      (final, { settles, narrows, keepsSpared, linksConsistent })
+      (final, { settles, shrinks, keepsSpared, linksConsistent })
