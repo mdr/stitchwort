@@ -54197,7 +54197,7 @@
       "where": ".claude/worktrees/SW-6635",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "Lane started 04:17 12 Dec on Sonnet. Expected: 35 min.",
+      "body": "Lane started 04:17 12 Dec on Sonnet. Expected: 35 min.\n\n04:33 12 Dec: merge 160dcb249 reverted (f049799b0, not pushed): the verifier's guard check_cache::shadow::default_dictionaries_remembered_in_the_component_are_no_scan failed: proof_records.rs:49 'the cache changed the result' at env line 18098, fresh def 4515 Bool.ifThenElse.time vs warm Map.raw: the seeded baseline loads std in another order, so declaration numbers differ. Rerun from 7fed18498.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
