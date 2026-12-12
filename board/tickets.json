@@ -1,5 +1,5 @@
 {
-  "next": 6716,
+  "next": 6719,
   "tickets": [
     {
       "id": 47,
@@ -55434,17 +55434,19 @@
     {
       "id": 6712,
       "title": "[Fable] Survey: generic lemmas proved locally in aoc/ and games/rogue Proofs that belong in std (and repeated logic that belongs in Aoc.Common); output a ranked list with names and target files, to file as tickets",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-6712",
       "labels": [
         "kind:docs"
       ],
       "epic": "std-library",
-      "body": "Started 12 Dec 17:58, Fable paper lane (spare usage, Matt).",
+      "body": "Started 12 Dec 17:58, Fable paper lane (spare usage, Matt).\n\nMerged 12 Dec: docs/reviews/std-candidates-2026-12.md. 5 lanes from the 7 Nov survey (SW-2170, 2172-2175, ~75 lemmas) still unrun; 28 new std candidates in batches A-D; 13 local copies of std lemmas to delete; 11 Aoc.Common candidates. D question: move 2026 day 4's transform into std. Fable, 9 min (est. 60).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "922169712"
+      ]
     },
     {
       "id": 6713,
@@ -55486,6 +55488,51 @@
         "kind:bug"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6716,
+      "title": "[Sonnet] Std batches from SW-6712 (docs/reviews/std-candidates-2026-12.md): A (Array.getOr lemmas, 2026 day 4), B (Nat/Mod lemmas, 2026 day 4), C (List: memTailOfNe, memSnocElim, …), D (Parse.NatWritten, Parse.runsNatWritten); also List.memSort, List.distinctSnocIntro; SW-2170's getMapRange rows are covered by List.getMapRangeFrom",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6717,
+      "title": "[DeepSeek] Delete local copies of lemmas std now has (SW-6712 table 2, 13 rows; also memDirections copy in 2024 day 12, bitSet = Nat.testBit in 2024 days 17/22, getOrBump via Array.getOrModify in 2018 day 3). Touches AoC days: coordinate with the AoC session first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup"
+      ],
+      "epic": "aoc-common",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6718,
+      "title": "[Opus] Language gap: per-record eta lemmas (17 in aoc, 16 by byComputing: colourEta, programEta, …); records should satisfy eta automatically (SW-6712 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
