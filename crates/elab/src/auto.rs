@@ -702,6 +702,22 @@ pub(crate) fn hypothesis_parts(cx: &Ctx, levels: &[usize]) -> Result<Vec<(Term, 
     Ok(hypothesis_parts_cut(cx, levels)?.0)
 }
 
+/// The [`hypothesis_parts`] found without a reading: the sides of
+/// conjunctions and the fields of records of proofs, taken apart in turn.
+pub(crate) fn hypothesis_parts_unread(cx: &Ctx, levels: &[usize]) -> Result<Vec<(Term, Value)>> {
+    let mut taking = Taking::default();
+    for &level in levels {
+        let proof = Term::Var(cx.level() - 1 - level);
+        take_apart(cx, proof, &cx.types[level], 1, false, &mut taking)?;
+    }
+    Ok(taking
+        .parts
+        .into_iter()
+        .filter(|(_, _, read)| !read)
+        .map(|(proof, ty, _)| (proof, ty))
+        .collect())
+}
+
 /// [`hypothesis_parts`], and whether taking them apart stopped at a bound
 /// ([`MAX_PART_DEPTH`], [`MAX_READS`]) with something left.
 pub(crate) fn hypothesis_parts_cut(
