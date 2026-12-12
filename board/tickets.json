@@ -1,5 +1,5 @@
 {
-  "next": 6632,
+  "next": 6635,
   "tickets": [
     {
       "id": 47,
@@ -54135,6 +54135,45 @@
       "commits": [
         "0be2e4872"
       ]
+    },
+    {
+      "id": 6632,
+      "title": "[Sonnet] Run-twin hardening: capture_seeds records values only for lets below base (as run_body relies on); recorded seed values, run_twins and pending_run_bodies rolled back by rewind_globals; widen RunTwin::members doc (whole lifting group) (SW-6625 review notes)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6633,
+      "title": "[Opus] Run twins: remaining recompute gaps (match on a variable the let depends on; let an outer helper doesn't use; group calls inside a member's lifted match; @[tailrec] def recursing through a match) (SW-6625 review); low priority, only if real code hits them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6634,
+      "title": "[DeepSeek] dev term: print several names in one call (or --run over a declaration's % helpers); docs/syntax.md probe crib says namespace Main is reserved (SW-6625 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
     }
   ]
 }
