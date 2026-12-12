@@ -55150,15 +55150,15 @@
     },
     {
       "id": 6694,
-      "title": "[Sonnet] Std/byDecision: a Decidable (p ↔ q) instance, so byDecision and cases decide an iff of decidable sides, e.g. (Up == Up) = True ↔ Up = Up ∨ Up = Down gives E-AUTO-NONE today (AoC session, 2026 day 9 shape lemmas, 2c1230361)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "title": "[Opus] Std/byDecision: a Decidable (p ↔ q) instance, so byDecision and cases decide an iff of decidable sides, e.g. (Up == Up) = True ↔ Up = Up ∨ Up = Down gives E-AUTO-NONE today (AoC session, 2026 day 9 shape lemmas, 2c1230361)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6694",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Std core (core/Decidable.sw), so Opus (D2506). Started 12 Dec 17:24, est. 25 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
