@@ -702,7 +702,11 @@ Import what you use: std's theorems live in namespaces that need an import
   ```
 
   The first case binds `p`, the second `p x xs`, the condition `h`, and
-  the induction hypothesis `ih`. Reach for it whenever you would write a
+  the induction hypothesis `ih`. A body that starts with `let next <- e`
+  on an `Option` or `Result` splits there too: cases `eqContinues…` (with
+  `next` and `isSome: e = Some next`, the rest's splits below) and
+  `eqStops` (`isNone: e = None`; on `Result`, `err` and `isErr: e = Err
+  err`), `examples/accept/function-induct-bind.sw`. Reach for it whenever you would write a
   `match` on `f`'s scrutinees plus a guard or step lemma to say what `f`
   does in each case (`examples/accept/match-induct-std.sw`,
   `examples/accept/match-induct.sw`). A recursive call inside a `match`

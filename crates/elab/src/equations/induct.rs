@@ -969,7 +969,22 @@ impl Elaborator {
                     ));
                 }
             };
-            let paths = row.rhs.as_ref().map(branch_paths).unwrap_or_default();
+            let mut paths = row.rhs.as_ref().map(branch_paths).unwrap_or_default();
+            // A row whose first split is a `<-` on a type without one (a
+            // `List`) has no branch equations, but has its own: it is one
+            // case, as it was before the arrow was a split.
+            if let Some(first) = paths.first()
+                && matches!(first[0].split, TailSplit::Bind { .. })
+                && let Some((Global::Def(_), _)) =
+                    self.scope.get(&format!("{}.{}", d.key, row.suffix))
+            {
+                let suffix = format!("{}.{}", row.suffix, path_suffix(first));
+                let other_type = (self.equation_skips_of(d.f))
+                    .any(|(_, t, why)| *t == suffix && why == BIND_OTHER_TYPE);
+                if other_type {
+                    paths.clear();
+                }
+            }
             if paths.is_empty() && row.arm == 0 && row.parent.is_none() {
                 return skip("its body has no `if` or `match` in tail position to split on");
             }
