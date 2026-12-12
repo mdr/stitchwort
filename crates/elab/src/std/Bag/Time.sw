@@ -16,7 +16,7 @@ theorem Bag.lengthEntriesIsSize ∀ (bag: Bag k [ord := o]): bag.entries.length 
 theorem Bag.entriesTimeIs ∀ (bag: Bag k [ord := o]): Bag.entries.time bag = 2 * bag.entries.length + 7 :=
   rewrite Bag.lengthEntriesIsSize bag then arithmetic
 
-theorem Bag.entriesTimeBound: Bag.entries.time ∈ O (d) where d := bag.entries.length :=
+theorem Bag.entriesTimeBound: Bag.entries.time ∈ O d where d := bag.entries.length :=
   Cost.ofLe _ _ 2 7 (bag => arithmetic [Bag.entriesTimeIs bag])
 
 --| Adding an item to a bag of `d` distinct items, with a comparison that
@@ -111,7 +111,7 @@ theorem Bag.fromListTimeAtMost ∀ [auto ord: Ord k] (xs: List k) (compareTime: 
 --| a b => c`, written out, since that form doesn't take an `auto`
 --| parameter.
 theorem Bag.fromListTimeBound ∀ [auto ord: Ord k] (c: Nat):
-    Cost.O ((xs: List k) => xs.length * (Nat.log2 (xs.toBag.entries.length) + 1)) ((xs: List k) =>
+    Cost.O ((xs: List k) => xs.length * (Nat.log2 xs.toBag.entries.length + 1)) ((xs: List k) =>
       Bag.fromList.time xs (a b => c)) :=
   let each := 6 * (c + 36) + 11
   let perItem: ∀ (d: Nat) => (3 * Nat.log2 (d + 1) + 3) * (c + 36) + 11 ≤ each * (Nat.log2 d + 1) := d =>

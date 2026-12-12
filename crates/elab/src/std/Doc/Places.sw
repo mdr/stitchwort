@@ -2215,7 +2215,7 @@ theorem Doc.Proofs.printPutsExample ∀ (width: Nat):
     (place trace => trace = [{ word = "f", start = Some 0 }, { word = "x", start = Some 2 }])
     (Concat [Chunk "f" 1, Nest 2 (Concat [HardLine, Chunk "x" 1])])
     width
-    ((byComputing, byComputing, (Inr ((byComputing, byComputing)))))
+    (byComputing, byComputing, (Inr (byComputing, byComputing)))
 
 --| A `Blank` right after a line break leaves a blank line: `f`, then
 --| a blank line, then `-- c` two columns in, on the line a `LineStart`
@@ -2227,7 +2227,7 @@ theorem Doc.Proofs.blankAfterBreakExample ∀ (width: Nat):
     (place trace => trace = [{ word = "f", start = Some 0 }, Event.blankLine, { word = "-- c", start = Some 2 }])
     (Concat [Chunk "f" 1, LineStart, Blank, Chunk "-- c" 4])
     width
-    ((byComputing, (byComputing, byComputing)))
+    (byComputing, (byComputing, byComputing))
 
 --| A closer after a trailing comment is printed before it: `x) -- c` at
 --| every width, the comment last in the trace.
@@ -2239,7 +2239,7 @@ theorem Doc.Proofs.closerPutsExample ∀ (width: Nat):
       trace = [{ word = "x", start = Some 0 }, { word = ")", start = None }, { word = "-- c", start = None }])
     (Concat [Chunk "x" 1, LineSuffix "-- c", Closing ")"])
     width
-    ((byComputing, byComputing, byComputing, byComputing))
+    (byComputing, byComputing, byComputing, byComputing)
 
 --| `putMid`'s and `putSpaces`' hypothesis can be met: after `f` at the
 --| start, the printer is in the middle of an unindented line.
@@ -2253,7 +2253,7 @@ theorem Doc.Proofs.midExample: Agrees ((Printer.start 80).put "f" 1) (Mid 0 Carr
     0
     Carry.none
     []
-    ((byComputing, byComputing, byComputing, byComputing, byComputing, byComputing, byComputing, byComputing))
+    (byComputing, byComputing, byComputing, byComputing, byComputing, byComputing, byComputing, byComputing)
     byComputing
 
 --| An instance of `putMid` with all its hypotheses met, so it isn't

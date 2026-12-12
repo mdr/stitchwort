@@ -2762,7 +2762,7 @@ theorem Parse.runFromLabelFromBack ∀ (what: Text) (q: () → {Parse t} a)
         | True =>
           let moved := Parse.runFromAt (() => k x) after (s.note (Expected what)) w rest2
           let moved2 := rewrite <- atSame at moved then moved
-          let noted: ({ s.note (Expected what) | at = s.at }) = s.note (Expected what) :=
+          let noted: { s.note (Expected what) | at = s.at } = s.note (Expected what) :=
             Eq.trans
               (Eq.cong (at => ({ s.note (Expected what) | at })) (Eq.flipped (Parse.noteAt s (Expected what))))
               (Parse.withAtSelf (s.note (Expected what)))
@@ -2830,7 +2830,7 @@ theorem Parse.runFromLabelFromBack ∀ (what: Text) (q: () → {Parse t} a)
           match c: s.at.offset == start.offset with
             | True =>
               let moved := Parse.runFromAt (() => (r (), Parse.mark())) (s.note problem) s _ ran
-              let noted: ({ s | at = (s.note problem).at }) = s :=
+              let noted: { s | at = (s.note problem).at } = s :=
                 Eq.trans (Eq.cong (at => ({ s | at })) (Parse.noteAt s problem)) (Parse.withAtSelf s)
               Parse.runFromLabelFromBack what
                 (() => r ())
@@ -2929,7 +2929,7 @@ theorem Parse.runFromOptionalLabelNone ∀ (what: Text) (q: () → {Parse t} a)
             | True =>
               let moved :=
                 Parse.runFromAt (() => (Parse.optionalFrom s0 (() => r ()), Parse.mark())) (s.note problem) s _ h
-              let noted: ({ s | at = (s.note problem).at }) = s :=
+              let noted: { s | at = (s.note problem).at } = s :=
                 Eq.trans (Eq.cong (at => ({ s | at })) (Parse.noteAt s problem)) (Parse.withAtSelf s)
               Parse.runFromOptionalLabelNone what (() => r ()) (later ()) s0 start s (rewrite noted at moved then moved)
             | False => Parse.runFromOptionalLabelNone what (() => r ()) (later ()) s0 start (s.note problem) h
@@ -3152,7 +3152,7 @@ theorem Parse.runFromLabelWholeFromBack ∀ (what: Text) (q: () → {Parse t} a)
       match tree with
         | AlwaysCall later =>
           let moved := Parse.runFromAt (() => (r (), Parse.mark())) (s.note problem) s _ ran
-          let noted: ({ s | at = (s.note problem).at }) = s :=
+          let noted: { s | at = (s.note problem).at } = s :=
             Eq.trans (Eq.cong (at => ({ s | at })) (Parse.noteAt s problem)) (Parse.withAtSelf s)
           rewrite Effect.translateNoOp _ then
             Parse.runFromLabelWholeFromBack what
@@ -3323,7 +3323,7 @@ theorem Parse.runFromOptionalLabelWholeNone ∀ (what: Text) (q: () → {Parse t
       match tree with
         | AlwaysCall later =>
           let moved := Parse.runFromAt (() => (Parse.optionalFrom s0 (() => r ()), Parse.mark())) (s.note problem) s _ h
-          let noted: ({ s | at = (s.note problem).at }) = s :=
+          let noted: { s | at = (s.note problem).at } = s :=
             Eq.trans (Eq.cong (at => ({ s | at })) (Parse.noteAt s problem)) (Parse.withAtSelf s)
           rewrite Effect.translateNoOp _ then
             Parse.runFromOptionalLabelWholeNone what

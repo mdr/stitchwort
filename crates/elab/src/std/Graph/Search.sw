@@ -634,8 +634,8 @@ theorem Graph.relaxKeeps ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (cost: N
 --| cost.
 theorem Graph.relaxAdded ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (cost: Nat) (edges: List (v, Nat))
     (queue: Set (Nat, v)) (best: t) (total: Nat) (vertex: v)
-    (there: ((total, vertex)) ∈ (Graph.relaxEdges costs cost edges queue best).fst):
-    (((total, vertex)) ∈ queue) ∨ (Exists Nat (weight => ((vertex, weight) ∈ edges) ∧ (total = cost + weight))) :=
+    (there: (total, vertex) ∈ (Graph.relaxEdges costs cost edges queue best).fst):
+    ((total, vertex) ∈ queue) ∨ (Exists Nat (weight => ((vertex, weight) ∈ edges) ∧ (total = cost + weight))) :=
   match edges with
     | [] => Inl there
     | [(next, weight), ..rest] =>
@@ -676,7 +676,7 @@ theorem Graph.relaxAdded ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (cost: N
 theorem Graph.relaxBest ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (cost: Nat) (edges: List (v, Nat))
     (queue: Set (Nat, v)) (best: t) (vertex: v) (found: Nat)
     (got: costs.get (Graph.relaxEdges costs cost edges queue best).snd vertex = Some found):
-    (costs.get best vertex = Some found) ∨ (((found, vertex)) ∈ (Graph.relaxEdges costs cost edges queue best).fst) :=
+    (costs.get best vertex = Some found) ∨ ((found, vertex) ∈ (Graph.relaxEdges costs cost edges queue best).fst) :=
   match edges with
     | [] => Inl got
     | [(next, weight), ..rest] =>
@@ -772,7 +772,7 @@ theorem Graph.notGreaterOfThen ∀ (first second: Ordering)
 theorem Graph.minLeast ∀ [auto ord: Ord v] (queue: Set (Nat, v)) (cost: Nat) (vertex: v)
     (found: queue.min = Some (cost, vertex))
     (other: Nat) (otherVertex: v)
-    (there: ((other, otherVertex)) ∈ queue):
+    (there: (other, otherVertex) ∈ queue):
     cost ≤ other :=
   match entries: Map.toList queue.items with
     | [] =>
@@ -798,7 +798,7 @@ def Graph.universe (graph: Graph v) (sources: List (v, Nat)): List v := sources.
 --| Every vertex queued at the start is in the universe.
 theorem Graph.startQueued ∀ [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v t) (sources: List (v, Nat))
     (cost: Nat) (vertex: v)
-    (there: ((cost, vertex)) ∈ (Graph.relaxEdges costs 0 sources Set.empty costs.empty).fst):
+    (there: (cost, vertex) ∈ (Graph.relaxEdges costs 0 sources Set.empty costs.empty).fst):
     vertex ∈ graph.universe sources :=
   match Graph.relaxAdded costs 0 sources Set.empty costs.empty cost vertex there with
     | Inl none => cases
@@ -812,9 +812,9 @@ theorem Graph.startQueued ∀ [auto ord: Ord v] (graph: Graph v) (costs: Graph.C
 theorem Graph.restQueued ∀ [auto ord: Ord v] (graph: Graph v) (sources: List (v, Nat)) (queue: Set (Nat, v))
     (popped: (Nat, v)) (rest: Set (Nat, v))
     (found: queue.popMin = Some (popped, rest))
-    (queued: ∀ (cost: Nat) (vertex: v) => ((cost, vertex)) ∈ queue → vertex ∈ graph.universe sources)
+    (queued: ∀ (cost: Nat) (vertex: v) => (cost, vertex) ∈ queue → vertex ∈ graph.universe sources)
     (cost: Nat) (vertex: v)
-    (there: ((cost, vertex)) ∈ rest):
+    (there: (cost, vertex) ∈ rest):
     vertex ∈ graph.universe sources :=
   let (Both least restIs) := Set.popMinSome queue popped rest found
   queued cost vertex (Set.containsOfRemove queue popped (cost, vertex) (rewrite restIs at there then there))
@@ -822,9 +822,9 @@ theorem Graph.restQueued ∀ [auto ord: Ord v] (graph: Graph v) (sources: List (
 --| Every vertex queued after relaxing a vertex's edges is in the universe.
 theorem Graph.relaxedQueued ∀ [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v t) (sources: List (v, Nat))
     (from: v) (fromCost: Nat) (rest: Set (Nat, v)) (best: t)
-    (queued: ∀ (cost: Nat) (vertex: v) => ((cost, vertex)) ∈ rest → vertex ∈ graph.universe sources)
+    (queued: ∀ (cost: Nat) (vertex: v) => (cost, vertex) ∈ rest → vertex ∈ graph.universe sources)
     (cost: Nat) (vertex: v)
-    (there: ((cost, vertex)) ∈ (Graph.relaxEdges costs fromCost (graph.edges from) rest best).fst):
+    (there: (cost, vertex) ∈ (Graph.relaxEdges costs fromCost (graph.edges from) rest best).fst):
     vertex ∈ graph.universe sources :=
   match Graph.relaxAdded costs fromCost (graph.edges from) rest best cost vertex there with
     | Inl inRest => queued cost vertex inRest
@@ -838,11 +838,11 @@ theorem Graph.relaxedQueued ∀ [auto ord: Ord v] (graph: Graph v) (costs: Graph
 def Graph.Queued [auto ord: Ord v] (graph: Graph v) (sources: List (v, Nat)) (popped: Option ((Nat, v), Set (Nat, v))):
     Prop :=
   ∃ (queue: Set (Nat, v)) => (queue.popMin = popped)
-    ∧ (∀ (cost: Nat) (vertex: v) => ((cost, vertex)) ∈ queue → vertex ∈ graph.universe sources)
+    ∧ (∀ (cost: Nat) (vertex: v) => (cost, vertex) ∈ queue → vertex ∈ graph.universe sources)
 
 --| Popping a queue whose vertices are all in the universe.
 theorem Graph.queuedPop ∀ [auto ord: Ord v] (graph: Graph v) (sources: List (v, Nat)) (queue: Set (Nat, v))
-    (queued: ∀ (cost: Nat) (vertex: v) => ((cost, vertex)) ∈ queue → vertex ∈ graph.universe sources):
+    (queued: ∀ (cost: Nat) (vertex: v) => (cost, vertex) ∈ queue → vertex ∈ graph.universe sources):
     Graph.Queued graph sources queue.popMin :=
   Witness queue (Both byComputing queued)
 
@@ -851,7 +851,7 @@ theorem Graph.queuedRest ∀ [auto ord: Ord v] (graph: Graph v) (sources: List (
     (popped: (Nat, v)) (rest: Set (Nat, v))
     (queued: Graph.Queued graph sources (Some (popped, rest)))
     (cost: Nat) (vertex: v)
-    (there: ((cost, vertex)) ∈ rest):
+    (there: (cost, vertex) ∈ rest):
     vertex ∈ graph.universe sources :=
   Exists.elim queued (queue facts =>
     Graph.restQueued graph sources queue popped rest facts.left facts.right cost vertex there)
@@ -959,7 +959,7 @@ def Graph.distancesByNumbering [auto ord: Ord v] (graph: Graph v) (numbering: Nu
 --| more, or settled for no more.
 def Graph.Pending [auto ord: Ord v] (costs: Graph.Costs v t) (queue: Set (Nat, v)) (settled: t) (cost: Nat) (vertex: v):
     Prop :=
-  (Exists Nat (found => (found ≤ cost) ∧ (((found, vertex)) ∈ queue))) ∨ (Graph.BoundBy (costs.get settled) cost vertex)
+  (Exists Nat (found => (found ≤ cost) ∧ ((found, vertex) ∈ queue))) ∨ (Graph.BoundBy (costs.get settled) cost vertex)
 
 --| A pending cost is pending for any larger one.
 theorem Graph.pendingWeaken ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (queue: Set (Nat, v)) (settled: t)
@@ -978,14 +978,14 @@ theorem Graph.pendingWeaken ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (queu
 def Graph.SearchState [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v t) (sources: List (v, Nat))
     (reach: v → Nat → Prop) (queue: Set (Nat, v)) (settled best: t):
     Prop :=
-  (∀ (cost: Nat) (vertex: v) => ((cost, vertex)) ∈ queue → reach vertex cost)
+  (∀ (cost: Nat) (vertex: v) => (cost, vertex) ∈ queue → reach vertex cost)
     ∧ ((∀ (vertex: v) (cost: Nat) => costs.get settled vertex = Some cost → reach vertex cost)
       ∧ ((∀ (source: v) (start: Nat) => (source, start) ∈ sources → Graph.Pending costs queue settled start source)
         ∧ ((∀ (vertex: v) (cost: Nat) => costs.get settled vertex = Some cost
           → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex
             → Graph.Pending costs queue settled (cost + weight) next)
           ∧ ((∀ (vertex: v) (cost: Nat) => costs.get settled vertex = Some cost
-            → ∀ (other: Nat) (otherVertex: v) => ((other, otherVertex)) ∈ queue → cost ≤ other)
+            → ∀ (other: Nat) (otherVertex: v) => (other, otherVertex) ∈ queue → cost ≤ other)
             ∧ (∀ (vertex: v) (cost: Nat) => costs.get best vertex = Some cost
               → Graph.Pending costs queue settled cost vertex)))))
 
@@ -1101,7 +1101,7 @@ theorem Graph.settleKeeps ∀ [auto ord: Ord v] (graph: Graph v) (costs: Graph.C
       (other value got => costs.getSetKeeps settled vertex cost fresh got)
       poppedGot
       (Nat.leRefl cost)
-  let atLeast: ∀ (other: Nat) (otherVertex: v) => ((other, otherVertex)) ∈ relaxed.fst → cost ≤ other :=
+  let atLeast: ∀ (other: Nat) (otherVertex: v) => (other, otherVertex) ∈ relaxed.fst → cost ≤ other :=
     other otherVertex there =>
       match Graph.relaxAdded costs cost (graph.edges vertex) rest best other otherVertex there with
         | Inl inRest =>

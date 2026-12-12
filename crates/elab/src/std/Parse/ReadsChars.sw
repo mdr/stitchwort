@@ -7,7 +7,7 @@ import Effect.AlwaysTreeOf (AlwaysCall)
 theorem Parse.readsChar ∀ [inv: Parse.Invariant Char] (expected: Char):
     Parse.ReadsIn inv (() => Parse.char expected) (read u => read = [expected]) :=
   Parse.readsWeaken
-    (Parse.readsMap (() => Parse.satisfy "'${expected}'" (== expected)) (char => ()) _ (Parse.readsSatisfy))
+    (Parse.readsMap (() => Parse.satisfy "'${expected}'" (== expected)) (char => ()) _ Parse.readsSatisfy)
     (read u h => match h with | Witness char (Both (Both one same) unit) => rewrite one, same.read)
 
 theorem Parse.readsText ∀ [inv: Parse.Invariant Char] (expected: Text):
@@ -73,7 +73,7 @@ theorem Parse.readsDigit [inv: Parse.Invariant Char]:
       (() => Parse.satisfy "a digit" Parse.isDigit)
       (char => Parse.need char.toDigit "expected a digit") _
       (char read d => read = [] ∧ char.toDigit = Some d)
-      (Parse.readsSatisfy)
+      Parse.readsSatisfy
       (char => Parse.readsNeed char.toDigit _))
     (read d h =>
       match h with
@@ -89,7 +89,7 @@ theorem Parse.readsSpaces [inv: Parse.Invariant Char]:
 theorem Parse.readsSpaces1 [inv: Parse.Invariant Char]:
     Parse.ReadsIn inv Parse.spaces1 (read u => read ≠ [] ∧ read.all Parse.isSpace = True) :=
   Parse.readsWeaken
-    (Parse.readsMap (() => Parse.takeWhile1 "a space" Parse.isSpace) (skipped => ()) _ (Parse.readsTakeWhile1))
+    (Parse.readsMap (() => Parse.takeWhile1 "a space" Parse.isSpace) (skipped => ()) _ Parse.readsTakeWhile1)
     (read u h => match h with | Witness skipped (Both (Both some (Both all made)) unit) => Both some all)
 
 --| What `token` reads: spaces, what `p` read, spaces.
