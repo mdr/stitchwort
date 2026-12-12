@@ -177,17 +177,19 @@ fn coverage(decls: &Decls, names: &[String], program: bool, args: &Args) -> Exit
         }
         decls.coverage(&found)
     };
-    emit(args, || render_coverage(&report, args.list), &report);
+    emit(args, || render_coverage(&report, args.list), &report, true);
     ExitCode::SUCCESS
 }
 
-/// Prints a report as JSON, or as the text made from it.
-fn emit<T: Serialize>(args: &Args, text: impl FnOnce() -> String, value: &T) {
+/// Prints a report as JSON, with `ok` (whether the run succeeds) added, or
+/// as the text made from it.
+fn emit<T: Serialize>(args: &Args, text: impl FnOnce() -> String, value: &T, ok: bool) {
     if args.json {
-        println!(
-            "{}",
-            serde_json::to_string(value).expect("a doc report serialises")
-        );
+        let mut value = serde_json::to_value(value).expect("a doc report serialises");
+        if let Some(object) = value.as_object_mut() {
+            object.insert("ok".into(), ok.into());
+        }
+        println!("{value}");
     } else {
         print!("{}", text());
     }
@@ -228,13 +230,18 @@ fn answer(
             namespaces: namespaces.clone(),
             closest: Vec::new(),
         };
-        emit(args, || render_matches(args.name, &matches), &matches);
+        emit(
+            args,
+            || render_matches(args.name, &matches),
+            &matches,
+            false,
+        );
         return ExitCode::from(2);
     }
     let Some(&index) = entries.first() else {
         if let Some(ns) = namespaces.first() {
             let listing = decls.namespace(ns);
-            emit(args, || render_namespace(&listing), &listing);
+            emit(args, || render_namespace(&listing), &listing, true);
             return ExitCode::SUCCESS;
         }
         let matches = Matches {
@@ -245,7 +252,12 @@ fn answer(
                 .map(|i| decls.found(i))
                 .collect(),
         };
-        emit(args, || render_matches(args.name, &matches), &matches);
+        emit(
+            args,
+            || render_matches(args.name, &matches),
+            &matches,
+            false,
+        );
         return ExitCode::FAILURE;
     };
 
@@ -305,7 +317,7 @@ fn answer(
             let name = format!("{}{suffix}", entry.path);
             return match session.equation_named(&name) {
                 Ok(Some(found)) => {
-                    emit(args, || render_equation(&found), &found);
+                    emit(args, || render_equation(&found), &found, true);
                     ExitCode::SUCCESS
                 }
                 Ok(None) => {
@@ -354,7 +366,12 @@ fn answer(
     {
         result.namespace = Some(decls.namespace(ns));
     }
-    emit(args, || render_text(&result, args.theorems > 0), &result);
+    emit(
+        args,
+        || render_text(&result, args.theorems > 0),
+        &result,
+        true,
+    );
     ExitCode::SUCCESS
 }
 

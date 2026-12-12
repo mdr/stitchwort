@@ -90,6 +90,7 @@ fn refused(json: bool, mode: &str, messages: Vec<String>) -> ExitCode {
     if json {
         let refusals: Vec<Value> = messages.iter().map(|m| json!({ "message": m })).collect();
         print_json(json!({
+            "ok": false,
             "version": 1,
             "mode": mode,
             "status": "refused",
@@ -294,6 +295,7 @@ pub(super) fn trial_edits(args: &TrialArgs) -> ExitCode {
             })
             .collect();
         print_json(json!({
+            "ok": clean,
             "version": 1,
             "mode": mode,
             "promise": promise_name(&promise(args)),
@@ -539,6 +541,7 @@ fn std_report(
             .map(|m| json!({ "severity": "error", "message": m }))
             .collect();
         print_json(json!({
+            "ok": clean,
             "version": 1,
             "mode": "std",
             "promise": promise_name(&promise(args)),
@@ -666,6 +669,7 @@ pub(super) fn hash(args: &HashArgs) -> ExitCode {
         .collect();
     if args.json {
         let mut out = json!({
+            "ok": missing.is_empty(),
             "version": 1,
             "declarations": shown.iter().map(|d| decl_json(d, args.uses)).collect::<Vec<_>>(),
             "missing": missing,
