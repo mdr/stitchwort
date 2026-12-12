@@ -54660,7 +54660,7 @@
     {
       "id": 6664,
       "title": "[Sonnet] W-ARRAY-COPY: the Own::Field path probably has the same false alarm SW-6658 fixed for projections: examples/accept/array-copy-live-record.sw matches { cells, total } out of the record then reads table.total; check its profile, fix if no copy, keep real copies warning",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6664",
       "labels": [
@@ -54668,10 +54668,12 @@
         "elab"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 14:42, Sonnet lane, est. 25 min.",
+      "body": "Started 12 Dec 14:42, Sonnet lane, est. 25 min.\n\nMerged 12 Dec. Real: the match (Own::Field) path returned LiveRecord for any later use of the record; now a different field read in the same closure is skipped, as in SW-6658. Same field, whole record, capture still warn. array-copy-live-record now reads the changed field (1 real copy); new array-copy-match-other-field (no warning, no copy). Model result: Sonnet, worked, 11 min (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "d72a9020a"
+      ]
     },
     {
       "id": 6665,
@@ -54708,14 +54710,14 @@
     {
       "id": 6667,
       "title": "[Sonnet] L-GET-OR's fixer refused Linear.reduce's (acc.terms.get variable).getOrElse Add.zero as not convertible although the hand-written getOr checks (aoc/src/Aoc/Common/Linear.sw, before SW-6661): find why (implicit Ord instance, nested match?), fix the fixer; and test the record-key bracketing rule (SW-6661 findings)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6667",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 12 Dec 14:53, Sonnet lane, est. 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
