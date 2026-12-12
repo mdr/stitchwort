@@ -1471,6 +1471,8 @@ fn goal_sides(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
 /// hypothesis or a part of one, or as a conjunction of such parts
 /// ([`by_parts`]); a side that is an `∨` in turn is tried the same way.
 /// Nothing is split or searched: each side gets those closers once.
+///
+/// Depth: one frame for each nested `∨`, at most `MAX_CONJUNCTS_DEPTH`.
 fn or_side(
     cx: &Ctx,
     goal: &Value,
@@ -1578,6 +1580,9 @@ fn fact_label(cx: &Ctx, run: &Run, level: usize, name: &str) -> String {
 /// Where the proof `term` of a fact `cases` took apart comes from, as a
 /// path from a hypothesis: `held`, `held.right` (`And.right held`, or the
 /// accessor of a record of proofs). `None` for a proof of another shape.
+///
+/// Depth: one frame for each projection in the part's proof, as deep as the
+/// nesting of `∧`s and records that `cases` took apart to reach the part.
 fn part_source(cx: &Ctx, run: &Run, term: &Term) -> Option<String> {
     match term {
         Term::Var(i) => {
