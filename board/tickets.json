@@ -55385,14 +55385,14 @@
     {
       "id": 6708,
       "title": "[Opus] cases: doesn't refute from a definition that unfolds to an ∨ of equalities (Connects shape d) plus shape.otherEnd d = None after splitting shape; a bare cases on direction.opposite ≠ direction doesn't split direction (AoC session, 2026 day 9 Loop.sw)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6708",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Overlaps SW-6696 (cases splitting a closed conjunction hypothesis): one Opus lane for both.\n\nStage 2 also takes from stage 1 (SW-6696): open test-fact readings ((a || b) = True as ∨) and x = C parts for replacement (§4.1), accepting the hash moves they make (12 prelude decls incl. Bool.orAndLeft, Float.ieeeLeTotal; cases-implication-on-part keeps closing); staleness by a mark rather than name.",
+      "body": "Overlaps SW-6696 (cases splitting a closed conjunction hypothesis): one Opus lane for both.\n\nStage 2 also takes from stage 1 (SW-6696): open test-fact readings ((a || b) = True as ∨) and x = C parts for replacement (§4.1), accepting the hash moves they make (12 prelude decls incl. Bool.orAndLeft, Float.ieeeLeTotal; cases-implication-on-part keeps closing); staleness by a mark rather than name.\n\nStarted 12 Dec 19:31, Opus, est. 45 min (stage 2 plus stage 1's carried items).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
