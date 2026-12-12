@@ -55151,14 +55151,14 @@
     {
       "id": 6694,
       "title": "[Opus] Std/byDecision: a Decidable (p ↔ q) instance, so byDecision and cases decide an iff of decidable sides, e.g. (Up == Up) = True ↔ Up = Up ∨ Up = Down gives E-AUTO-NONE today (AoC session, 2026 day 9 shape lemmas, 2c1230361)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6694",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Std core (core/Decidable.sw), so Opus (D2506). Started 12 Dec 17:24, est. 25 min.",
+      "body": "Std core (core/Decidable.sw), so Opus (D2506). Started 12 Dec 17:24, est. 25 min.\n\nLane (Opus), 17:31: done in ~7 min. Std core only: instance Decidable.iff + iffSound/iffComplete (test: the sides' tests agree); no elaborator change, the instance search finds it as it finds Decidable.and. byDecision proves the brief's iff, refutes a false one via Decidable.not, and cases closes (a == b) = True ↔ a = b on an enum. examples/accept/decide-iff.sw fails before (E-AUTO-NONE x2, E-CASES), passes after. Prelude hash snapshot: 3 new lines, none moved; pinned_hashes::every_binding_by_hash_applies_to_the_library passes. syntax.md's Iff sentence names Decidable.iff. Commit 26380186f.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
