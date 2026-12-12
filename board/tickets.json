@@ -1,5 +1,5 @@
 {
-  "next": 6748,
+  "next": 6749,
   "tickets": [
     {
       "id": 47,
@@ -55997,6 +55997,21 @@
       ],
       "epic": "proof-automation",
       "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6748,
+      "title": "[Opus] cases stage 3 (docs/proposals/cases-closing.md §5; D4068): a closed fact decided false closes the case; tests: gap B's probe, a reject example where the fact has a variable",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6748",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "proof-automation",
+      "body": "Started 12 Dec 20:14, Opus, est. 20 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
