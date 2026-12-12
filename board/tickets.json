@@ -55191,14 +55191,14 @@
     {
       "id": 6696,
       "title": "[Opus] cases stage 1: facts inside ∧ (docs/proposals/cases-closing.md §5; D4068) — split a closed conjunction hypothesis and refute a false side, e.g. held: (Up = Up ∨ Up = Down) ∧ (Right = Up ∨ Right = Down) (AoC session, 2026 day 9)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6696",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 19:02, Opus, est. 25 min (cases stage 1).",
+      "body": "Started 12 Dec 19:02, Opus, est. 25 min (cases stage 1).\n\n19:32 done (ba12b2ec4): cases binds the conjunction parts (not readings) a closer or split reads (constructor clash, Bool clash, unknown ∨ in the first try) where the case would split, and the first try's stuck-fact search reads unread parts. Gap A's three probes pass (examples/accept/cases-inside-and.sw; all three fail on main). No existing hash moves (prelude, cases examples). Left out to keep today's proofs: x = C parts (moved cases-implication-on-part) and test-fact readings (moved 12 prelude theorems). Staleness by a mark not done: kept the name-based visible(); see report.\n",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
