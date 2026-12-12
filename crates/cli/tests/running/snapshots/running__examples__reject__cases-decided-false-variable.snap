@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
+    ╭─[ reject/cases-decided-false-variable.sw:11:78 ]
+    │
+ 11 │ theorem mentionsVariable ∀ (n: Nat) (held: ¬(Up = Up ∧ four n = 4)): Void := cases
+    │                                                                              ──┬──  
+    │                                                                                ╰──── this `cases`
+    │ 
+    │ Note 1: goal: Void
+    │ 
+    │ Note 2: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+    │ 
+    │ Note 3: the goal's decision procedure says it is false
+────╯
