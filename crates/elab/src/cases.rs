@@ -142,6 +142,13 @@
 //! mentions (not a field of a recursive type). Nothing else is split: no
 //! atom, last resort or fallback, and there is one try, not three.
 //!
+//! A named value is classified when its turn comes, not before the first
+//! split: `cases shape, connects` splits `shape`, and `connects: Connects
+//! shape d`, now an `∨`, after it ([`named_kind`], [`stranded_target`]). One
+//! whose type mentions no other named value, and isn't splittable, is
+//! refused at once; one that mentions one and never becomes splittable gives
+//! that error in the case nothing else closes.
+//!
 //! In `t`, each named value split on the way is a local definition of what
 //! the case says it is ([`named_aliases`]), as the goal has it. There, a
 //! hypothesis as written that equates a variable with a
@@ -365,7 +372,7 @@ fn cases_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     // differently a second time.
     if !targets.is_empty() {
         for target in targets {
-            named_kind(cx, target)?;
+            named_kind(cx, target, targets)?;
         }
         let unused = Cell::new(false);
         return attempt(
@@ -855,8 +862,11 @@ struct Planned {
 }
 
 /// What `target` names, checked before the first case: a variable or
-/// hypothesis in scope, of a type `cases` can split.
-fn named_kind(cx: &Ctx, target: &ast::Name) -> Result<NamedSplit> {
+/// hypothesis in scope, of a type `cases` can split, or whose type mentions
+/// another of `targets`, so that it may become one once that is split
+/// (`connects: Connects shape d` in `cases shape, connects`); where it still
+/// isn't, the error is the one a case gives ([`unsplittable_target`]).
+fn named_kind(cx: &Ctx, target: &ast::Name, targets: &[ast::Name]) -> Result<()> {
     let Some(level) = cx.lookup(&target.text) else {
         return Err(Diagnostic::error(
             "E-CASES",
@@ -868,21 +878,54 @@ fn named_kind(cx: &Ctx, target: &ast::Name) -> Result<NamedSplit> {
              computed from them, write `match e with`",
         ));
     };
-    let split = classify(cx, level).map_err(|why| {
-        Diagnostic::error(
-            "E-CASES",
-            format!("`{}` can't be split: {why}", target.text),
-        )
-        .with_label(target.span, "named here")
-        .with_note(
-            "`cases x then t` splits data into its constructors (a `Bool` into `True` and \
-                 `False`) and an `∨` hypothesis into its two sides",
-        )
-    })?;
-    if let NamedSplit::Data(_, d) = split {
-        cx.e.check_abstract(d, target.span, crate::abstract_types::Use::Match)?;
+    match classify(cx, level) {
+        Ok(NamedSplit::Data(_, d)) => {
+            cx.e.check_abstract(d, target.span, crate::abstract_types::Use::Match)
+        }
+        Ok(NamedSplit::Or(_)) => Ok(()),
+        Err(why) => {
+            if depends_on_target(cx, level, targets)? {
+                return Ok(());
+            }
+            Err(unsplittable(target, &why))
+        }
     }
-    Ok(split)
+}
+
+/// `E-CASES` for a named target that can't be split, `why` with the type it
+/// has.
+fn unsplittable(target: &ast::Name, why: &str) -> Diagnostic {
+    Diagnostic::error(
+        "E-CASES",
+        format!("`{}` can't be split: {why}", target.text),
+    )
+    .with_label(target.span, "named here")
+    .with_note(
+        "`cases x then t` splits data into its constructors (a `Bool` into `True` and \
+         `False`) and an `∨` hypothesis into its two sides",
+    )
+}
+
+/// Whether the type of the value at `level` mentions another named target,
+/// whose split may change it.
+fn depends_on_target(cx: &Ctx, level: usize, targets: &[ast::Name]) -> Result<bool> {
+    let mentioned = crate::matching::free_levels(&cx.quote_folded(&cx.types[level])?, cx.level());
+    Ok(targets.iter().any(|t| {
+        cx.lookup(&t.text)
+            .is_some_and(|other| other != level && mentioned.contains(&other))
+    }))
+}
+
+/// A target no split made splittable, in a case nothing else closes: the
+/// error it would have given before the first case, with its type as the
+/// case has it.
+fn stranded_target(cx: &Ctx, run: &Run) -> Option<Diagnostic> {
+    run.targets.iter().find_map(|target| {
+        let level = cx.lookup(&target.text)?;
+        classify(cx, level)
+            .err()
+            .map(|why| unsplittable(target, &why))
+    })
 }
 
 /// How the value at `level` splits, or why it can't.
@@ -1207,6 +1250,9 @@ fn named_rest(
     // Then an `∃` hypothesis opened, there for the same reason.
     if let Some(term) = open_exists(cx, run, goal)? {
         return Ok(term);
+    }
+    if let Some(error) = stranded_target(cx, run) {
+        return Err(error);
     }
     let error = open_case(cx, run, goal, None, failed_body);
     Err(match decided {
