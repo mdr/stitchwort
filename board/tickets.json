@@ -1,5 +1,5 @@
 {
-  "next": 6635,
+  "next": 6636,
   "tickets": [
     {
       "id": 47,
@@ -54169,6 +54169,19 @@
     {
       "id": 6634,
       "title": "[DeepSeek] dev term: print several names in one call (or --run over a declaration's % helpers); docs/syntax.md probe crib says namespace Main is reserved (SW-6625 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6635,
+      "title": "[Sonnet] check_cache tests: seed each temporary cache with a pre-checked std (or share one read-only std cache) so the set stops loading std from source in every run(.., None); SW-6352 found that is where its 7 min goes",
       "status": "backlog",
       "agent": "",
       "where": "",
