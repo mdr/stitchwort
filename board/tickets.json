@@ -55757,17 +55757,19 @@
     {
       "id": 6732,
       "title": "Fix rolling-check reds at ab9254a2e: fmt api/golden tree mismatch (`]` vs `_`, f(x) glued calls) likely SW-6698 brackets lowering or SW-6686; recursion guard for if_line.rs:elaborate and lower/brackets.rs:is_atom_node; undo snapshot 232 > 224 bytes (SW-6686 state); std unreachable arms Parse/RunsChars.sw:392-393 (SW-6697/6701)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6732",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "Also: fmt fuzz::the_formatter_never_panics_and_is_idempotent fails on main after SW-6692 merge (check whether let-else or earlier).\n\nStarted 12 Dec 19:14, Sonnet, est. 30 min.",
+      "body": "Also: fmt fuzz::the_formatter_never_panics_and_is_idempotent fails on main after SW-6692 merge (check whether let-else or earlier).\n\nStarted 12 Dec 19:14, Sonnet, est. 30 min.\n\nMerged 12 Dec, verified (fmt+syntax 540, recursion, undo, unreachable arms, hashes; prelude re-recorded for stripApart only). Causes: SW-6698's spacing-dependent redundant_brackets list in Module broke equivalence::shape (fixed by clearing it); if_line closure param name false positive; is_atom_node now a loop; undo bound 224->232 for an 8-byte count; two impossible arms in Parse.stripApart. Model result: Sonnet, worked, 25 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "f904bb207"
+      ]
     },
     {
       "id": 6733,
