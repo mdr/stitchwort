@@ -55468,14 +55468,14 @@
     {
       "id": 6713,
       "title": "[Sonnet] Diagnostics: an imported constructor (e.g. Deduced from Aoc.Common (Inference)) silently shadows a same-named definition from another import, surfacing only as E-NOT-A-TYPE at a use; name the clash (AoC session, 2026 day 9)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6713",
       "labels": [
         "kind:improvement"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 20:08, Sonnet, with SW-6713/6714 as one lane, est. 35 min.",
+      "body": "Started 12 Dec 20:08, Sonnet, with SW-6713/6714 as one lane, est. 35 min.\n\nDone 12 Dec 20:45 (37 min): E-NOT-A-TYPE now notes what a name means and what it hides (imported ctor over a (..) type); reject project import-constructor-hides-wildcard-type. Commit 37cf3b614.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -55483,14 +55483,14 @@
     {
       "id": 6714,
       "title": "[Sonnet] Diagnostics: a local theorem Network.* shadows imported Aoc.Common.Proofs.Network.* theorems without warning; warn on shadowing an imported name (AoC session, 2026 day 9)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6713",
       "labels": [
         "kind:improvement"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 20:08, Sonnet, with SW-6713/6714 as one lane, est. 35 min.",
+      "body": "Started 12 Dec 20:08, Sonnet, with SW-6713/6714 as one lane, est. 35 min.\n\nDone 12 Dec 20:45: new warning L-IMPORT-SHADOW (a module declaration hiding a name an import (..) of the same file brings); accept/lint-import-shadow.sw; docs/codes page. Firings: std 0, tools/fmt 15, rogue 0, aoc 1 (countFrom; a namespace with open goals is skipped). Named imports already give E-IMPORT-CLASH. Commit 37cf3b614.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
