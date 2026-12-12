@@ -397,6 +397,26 @@ index.
   entry of the network is found from the problem's constraint through the sort (a permutation,
   `List.anyPerm` on the entry's place, then `List.allSortWith` for which entry is at that place).
 
+### S5 as built (SW-6619, 12 Dec 2026)
+
+`aoc/src/Aoc/Common/Solver/Proofs/Search.sw` (same namespace). Each search theorem is proved of
+`searchCopy` for every order, carried to `searchFrom` by S6's `searchFromIsCopy`, and stated once
+with the order quantified and no hypothesis on it (P3): `searchFromSoundBy`, `solutionsDistinctBy`,
+`solutionsUpToTakeBy`, `solutionsCompleteBy`, `solutionsUpToCompleteBy`, `onlyOneBy`,
+`onlySeveralBy`, `onlyNoneBy`, `onlyUnboundedBy` (order right after `problem`). The nine top
+theorems without `By` are their instances at `FewestCandidates`, their text byte for byte the old
+solver's.
+
+- **What the order needs:** only `pickSome` (the pick is pending, has more than one candidate, and
+  search tries its candidates) and `pickNone` (no pick means no pending variable has more than one).
+  `fewestOf` names the fewest-candidates pick through `pick`'s own lifted `Store.pick.choices`, since
+  a `match` on a copy written with another function doesn't find it in the hypothesis.
+- **Narrowing** (`Store.NarrowedTo`: allows no new value) is proved here for a step, `applyAll` and
+  propagation (`Network.propagateNarrows`, the induction of `propagateTrace`); the old store had it
+  in `Search.sw` too.
+- **"Settled off the pending set"** is now `Store.Settled` (count one), kept by S2's and S4's
+  `KeepsSettled` lemmas; the old store's "`Within` domain allowing only `a`'s value" is gone.
+
 ## 10. Decisions for Matt
 
 **D4053: day code keeps writing problems in its own terms (`Position`-keyed variables,
