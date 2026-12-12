@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `h` can't be split: its type `0 = m` isn't data, an `∨` or a `Bool`
+   ╭─[ reject/cases-named-never-splittable.sw:7:60 ]
+   │
+ 7 │ theorem isSeven ∀ (n m: Nat) (h: n = m): n = 7 := cases n, h
+   │                                                            ┬  
+   │                                                            ╰── named here
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           n = 0
+   │           m = 0
+   │         `n = m` holds
+   │         `n = 7` is false:
+   │           left:  0
+   │           right: 7
+   │ 
+   │ Note 2: `cases x then t` splits data into its constructors (a `Bool` into `True` and `False`) and an `∨` hypothesis into its two sides
+   │ 
+   │ Note 3: 1 other case couldn't be closed either
+───╯
