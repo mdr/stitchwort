@@ -1,5 +1,5 @@
 {
-  "next": 6771,
+  "next": 6772,
   "tickets": [
     {
       "id": 47,
@@ -56303,7 +56303,7 @@
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "Started 12 Dec 23:03, Opus, est. 35 min.",
+      "body": "Started 12 Dec 23:03, Opus, est. 35 min.\n\n12 Dec: cause = rewrite deduced searches the fully unfolded goal; 1000 * column unfolds to a 1001-deep sum (Nat.mul on the numeral). lift::Replace made iterative (1b43a8a51) but saturate is next (~618 KB native). Resumed on option 1: keep non-matching subterms folded in rewrite's search (unfold_path), est. 45 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -56388,6 +56388,22 @@
         "impact:internal"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6771,
+      "title": "[DeepSeek] web/bundle-aoc-cache.mjs (and bundle-std-cache): report namespaces that failed to check under a guard (count + names) instead of silently writing no entry; the live 320 KiB cache lacks Day09 Proofs and Part2, WebKit's also Parse, Loop, Chains, Fresh (SW-6765 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:tooling",
+        "impact:user"
+      ],
+      "epic": "editor-playground",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
