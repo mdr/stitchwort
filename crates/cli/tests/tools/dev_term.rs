@@ -65,6 +65,31 @@ fn prints_a_derived_step_declaration() {
     assert!(stdout.contains("value: n rec => "), "{stdout}");
 }
 
+/// `--run` prints the run body: `counted`'s calls `lookup` through its
+/// run twin (SW-6607), passing the `let`, which `double` has none of.
+#[test]
+fn prints_a_run_body() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-dev-term-run-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("src")).expect("create src");
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").expect("write config");
+    std::fs::write(
+        dir.join("src/main.sw"),
+        "namespace Demo\n\nimport Std (List, Nat)\n\ndef double (n: Nat): Nat := n + n\n\ndef counted (n: Nat): Nat :=\n  let table := (0 ..< n).map (i => i * i)\n  def lookup (i: Nat): Nat := table.getOr i 0\n  lookup 1 + lookup 2\n",
+    )
+    .expect("write source");
+    let out = run(&dir, &["--run", "Demo.counted"]);
+    let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+    assert!(out.status.success(), "{stderr}");
+    assert!(stdout.starts_with("value: "), "{stdout}");
+    assert!(
+        stdout.contains("\nrun: ") && stdout.contains("Demo.counted.lookup%run n table 1"),
+        "{stdout}"
+    );
+    let out = run(&dir, &["--run", "Demo.double"]);
+    let stdout = text(&out.stdout);
+    assert!(stdout.ends_with("\nrun: (the value)\n"), "{stdout}");
+}
+
 #[test]
 fn an_unknown_name_fails() {
     let out = run(&project(), &["Demo.nothing"]);

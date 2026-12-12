@@ -13,7 +13,9 @@
 //! A call `owner.f a…` finds each `let` by its value: a `let` in scope
 //! whose value is the twin's for those captures `a…`, spelled the same.
 //! A `match` helper that calls one gets a twin too, taking the `let`s to
-//! pass on. A call where one isn't found (from outside the owner, say)
+//! pass on; one that takes a `let` as a capture is known to be given its
+//! value. Mutually recursive local definitions each take the `let`s any of
+//! them uses. A call where one isn't found (from outside the owner, say)
 //! stays a call of `owner.f`, which is slower but the same.
 
 use std::rc::Rc;
@@ -42,6 +44,10 @@ pub(crate) struct RunTwin {
     /// a helper that calls it is given the same ones to pass on.
     pub levels: Vec<usize>,
     pub lets: Vec<Rc<crate::check::LetDef>>,
+    /// The helpers of the local definition's mutually recursive group, it
+    /// among them: their calls of each other in their own run bodies stay
+    /// calls of them.
+    pub members: Vec<DefId>,
 }
 
 impl Elaborator {
@@ -57,6 +63,10 @@ impl Elaborator {
                 .into_iter()
                 .partition(|t| within(self.kernel.def(t.helper).path()));
         self.decl.run_twins = others;
+        let (seeds, others): (Vec<_>, Vec<_>) = std::mem::take(&mut self.decl.run_seeds)
+            .into_iter()
+            .partition(|(h, _)| within(self.kernel.def(*h).path()));
+        self.decl.run_seeds = others;
         let twins: Vec<RunTwin> = twins
             .into_iter()
             .filter(|t| {
@@ -72,6 +82,7 @@ impl Elaborator {
         let first = twins
             .iter()
             .map(|t| t.helper.0)
+            .chain(seeds.iter().map(|(h, _)| h.0))
             .chain([owner.0])
             .min()
             .expect("at least the owner");
@@ -92,20 +103,29 @@ impl Elaborator {
                 continue;
             };
             let own = def.own_run_body().cloned();
-            // A twin's `let` parameters are known to hold those values.
-            let seed: Vec<Option<Term>> = match twins.iter().find(|t| t.twin == id) {
-                Some(t) => (0..t.caps)
-                    .map(|_| None)
-                    .chain(t.values.iter().cloned().map(Some))
-                    .collect(),
-                None => Vec::new(),
+            // A twin's `let` parameters are known to hold those values, as
+            // are a helper's captures that are `let`s (and its twin's).
+            let twin = twins.iter().find(|t| t.twin == id);
+            let helper = twin.map_or(id, |t| t.helper);
+            let captured = seeds.iter().find(|(h, _)| *h == helper).map(|(_, s)| s);
+            let mut seed: Vec<Option<Term>> = captured.cloned().unwrap_or_default();
+            if let Some(t) = twin {
+                seed.resize(t.caps, None);
+                seed.extend(t.values.iter().cloned().map(Some));
+            }
+            // A local definition's calls of its own group stay calls of it
+            // in its own run body: they are where a `@[tailrec]` one loops,
+            // and its twin takes its place only where it's called.
+            let stay: Vec<DefId> = match twins.iter().find(|t| t.members.contains(&id)) {
+                Some(t) => t.members.clone(),
+                None => vec![id],
             };
             let routed = {
                 let g = &self.ev();
                 let mut router = Router {
                     g,
                     twins: &twins,
-                    within: id,
+                    stay: &stay,
                     changed: false,
                 };
                 let routed = router.leading(&body, &seed)?;
@@ -132,10 +152,9 @@ impl Elaborator {
 struct Router<'a> {
     g: &'a Ev<'a>,
     twins: &'a [RunTwin],
-    /// The definition whose run body this is. A local definition's own
-    /// recursive calls stay calls of it: they are where a `@[tailrec]`
-    /// one loops, and its twin takes its place only where it's called.
-    within: DefId,
+    /// The definitions whose calls aren't routed: the one whose run body
+    /// this is, and its mutually recursive group.
+    stay: &'a [DefId],
     changed: bool,
 }
 
@@ -185,7 +204,7 @@ impl Router<'_> {
                     new_args.push((self.go(a, scope)?, i));
                 }
                 let routed = match head.strip_loc() {
-                    Term::Def(f) if *f == self.within => None,
+                    Term::Def(f) if self.stay.contains(f) => None,
                     Term::Def(f) => match self.twins.iter().find(|t| t.helper == *f) {
                         Some(twin) if new_args.len() >= twin.caps => {
                             self.find(twin, &new_args, scope)?.map(|vars| {

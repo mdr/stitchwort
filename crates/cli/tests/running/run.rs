@@ -1167,9 +1167,12 @@ fn machine_profile_counts_array_copies() {
 }
 
 /// SW-6607: a local definition that uses a `let` of its owner's body runs
-/// with the value the owner computed. Each of the example's four
+/// with the value the owner computed. Each of the example's six
 /// definitions run builds its 200-element table once, so `List.map` is
-/// called 4 × 202 times; computing the `let` again in each call was 181,800.
+/// called 6 × 202 times; computing the `let` again in each call was 181,800
+/// for the first four, and 61,610 for all six with the twins of SW-6607
+/// alone (SW-6625: one in a `match`'s alternative, and mutually recursive
+/// ones).
 #[test]
 fn machine_profile_counts_a_let_once() {
     let path = concat!(
@@ -1184,10 +1187,11 @@ fn machine_profile_counts_a_let_once() {
         .expect("run stitchwort");
     let err = stderr(&output);
     assert!(output.status.success(), "{err}");
-    assert_eq!(stdout(&output), "2646700 20100 79600 29800\n");
+    assert_eq!(stdout(&output), "2646700 20100 79600 29800 79604 10000\n");
     assert!(
-        err.lines().any(|line| line.ends_with(" 808  Std.List.map")),
-        "no row of 808 calls for Std.List.map:\n{err}"
+        err.lines()
+            .any(|line| line.ends_with(" 1,212  Std.List.map")),
+        "no row of 1,212 calls for Std.List.map:\n{err}"
     );
 }
 
@@ -1241,6 +1245,38 @@ fn tailrec_local_def_with_a_let_loops_from_outside() {
             .expect("run stitchwort");
         assert!(output.status.success(), "{runtime:?}: {}", stderr(&output));
         assert_eq!(stdout(&output), "900000 1800006\n", "{runtime:?}");
+    }
+}
+
+/// SW-6625: the same, recursing through a `match`: its run twin calls the
+/// `match`'s helper, which calls `go`, where the loop is, so the twin isn't
+/// a loop of its own (JavaScript refused to build it as one).
+#[test]
+fn tailrec_local_def_with_a_let_loops_through_a_match() {
+    let path = source_file(
+        "tailrec-let-match.sw",
+        "def walked (n: Nat): Nat :=\n  \
+           let step := (0 ..< 3).map (i => i + n % 2) |> .sum\n  \
+           @[tailrec]\n  \
+           def go: Nat → Nat → Nat\n    \
+             | 0, acc => acc\n    \
+             | Succ k, acc =>\n      \
+               match k % 2 with\n        \
+                 | 0 => go k (acc + step)\n        \
+                 | _ => go k (acc + step + 1)\n  \
+           go n 0\n\n\
+         def outside (n: Nat): Nat := walked.go n n 0\n\n\
+         def main(): {IO} () := IO.print \"${walked 300000} ${outside 300001}\"\n",
+    );
+    for runtime in [&["--machine"][..], &[], &["--js"]] {
+        let output = common::cli_with("run", runtime)
+            .args(["--cache-dir", CACHE])
+            .arg(&path)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        assert!(output.status.success(), "{runtime:?}: {}", stderr(&output));
+        assert_eq!(stdout(&output), "1050000 1950006\n", "{runtime:?}");
     }
 }
 
