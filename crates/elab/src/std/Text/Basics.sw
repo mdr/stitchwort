@@ -278,6 +278,10 @@ theorem Text.trimLast ∀ (text: Text) (front: List Char) (last: Char)
 --| Whether two characters are the same.
 def Text.sameChar (a b: Char): Bool := Nat.equal (Char.toNat a) (Char.toNat b)
 
+--| `Text.sameChar` holds only of equal characters.
+theorem Text.sameCharSound ∀ (x y: Char) (same: Text.sameChar x y = True): x = y :=
+  Char.ext x y (Nat.equalSound (Char.toNat x) (Char.toNat y) same)
+
 --| Whether the second list of characters starts with the first.
 @[tailrec]
 def Text.startsWithChars: (prefix: List Char) → (chars: List Char) → Bool

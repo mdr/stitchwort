@@ -338,9 +338,6 @@ theorem Parse.runFromTextThere ∀ (state: Parse.State Char) (expected: Text) (r
 
 theorem Parse.sameChar ∀ (char: Char): (char == char) = True := DecEq.refl char
 
---| `Text.sameChar` holds only of equal characters.
-theorem Parse.sameCharExact ∀ (x y: Char) (same: Text.sameChar x y = True): x = y := Char.ext x y same.read
-
 --| `Parse.literal` on characters strips its items as `Text.stripPrefixChars` does.
 theorem Parse.stripPrefixBySameChar ∀ (input prefix: List Char):
     List.stripPrefixBy input prefix Text.sameChar = Text.stripPrefixChars prefix input :=

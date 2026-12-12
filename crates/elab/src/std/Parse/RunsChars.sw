@@ -395,7 +395,7 @@ theorem Parse.stripApart ∀ (word other rest: List Char)
       match same: Text.sameChar x y with
         | False => byComputing
         | True =>
-          let equal: x = y := Char.ext x y (Nat.equalSound (Char.toNat x) (Char.toNat y) same)
+          let equal: x = y := Text.sameCharSound x y same
           let back: Text.sameChar y x = True := rewrite equal then Text.sameCharRefl y
           Parse.stripApart xs ys rest notStart (rewrite back at notStarted then notStarted)
 
@@ -482,7 +482,7 @@ theorem Parse.wordAbsentBy ∀ (canStart: Char → Bool) (chars input: List Char
       match same: Text.sameChar c d with
         | False => byComputing
         | True =>
-          let equal: c = d := Char.ext c d (Nat.equalSound (Char.toNat c) (Char.toNat d) same)
+          let equal: c = d := Text.sameCharSound c d same
           let accepted: canStart d = True := rewrite <- equal then starts
           (Bool.falseNotTrue (Eq.trans (stops d more byComputing).flipped accepted)).impossible
 
@@ -741,7 +741,7 @@ theorem Parse.digitNotSign ∀ (sign d: Char) (more: List Char)
   match same: Text.sameChar sign d with
     | False => byComputing
     | True =>
-      let equal: sign = d := Char.ext sign d same.read
+      let equal: sign = d := Text.sameCharSound sign d same
       cases
 
 --| Digits don't start with a sign character that is not a digit.

@@ -472,7 +472,7 @@ theorem Text.sameCharEq ∀ (c d: Char): Text.sameChar c d = (c == d) := match s
 theorem Text.stripPrefixCharsForward ∀ (p ys: List Char) [rest: List Char]
     (h: Text.stripPrefixChars p ys = Some rest):
     ys = List.append p rest :=
-  List.stripPrefixByForward Text.sameChar (x y same => Char.ext x y same.read) ys p h
+  List.stripPrefixByForward Text.sameChar Text.sameCharSound ys p h
 
 --| The characters after the prefix `p` are `rest` exactly when the list is
 --| `p` followed by `rest`: `Text.stripPrefixChars p ys = Some rest ↔ ys = p ++ rest`.
