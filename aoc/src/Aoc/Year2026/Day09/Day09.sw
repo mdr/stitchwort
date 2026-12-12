@@ -6,10 +6,14 @@ import Aoc.Common (
   Direction,
   Grid,
   Inference,
+  Narrow,
   Position,
   ConstraintProblem,
   Propagator,
+  Pruning,
+  Store,
   Values,
+  Wake,
   directions,
   parseGridWith
 )
@@ -192,7 +196,73 @@ def closesEarly (total: Nat) (ends: Map LooseEnd ChainEnd) (completion: Map Posi
           | None => False
       | [] => False)
 
-def Board.pocketProblem (board: Board) (known: Map Position Shape) (pocket: Set Position):
+def Shape.joining (from to: Direction): Option Shape :=
+  Shape.all.toList.find (shape => from ∈ shape.ends && to ∈ shape.ends)
+
+type Trail =
+  | Loop (length: Nat)
+  | OpenAt (gap: Position) (side: Direction) (length: Nat)
+
+def Trail.longer (trail: Trail) (by: Nat): Trail := match trail with
+  | Loop length => Loop (length + by)
+  | OpenAt gap side length => OpenAt gap side (length + by)
+
+def follow (store: Store Position Shape) (ends: Map LooseEnd ChainEnd) (start at: Position)
+    (leaving: Direction) (fuel: Nat):
+    Option Trail :=
+  match fuel with
+    | Zero => None
+    | Succ rest =>
+      let next <- at.step leaving
+      if next == start then Some (Loop 1)
+      else
+        match ends.get { tile = next, towards = leaving.opposite } with
+          | Some far =>
+            let trail <- follow store ends start far.tile far.towards rest
+            Some (trail.longer far.length)
+          | None =>
+            match store.value next with
+              | Some shape =>
+                let onward <- shape.otherEnd leaving.opposite
+                let trail <- follow store ends start next onward rest
+                Some (trail.longer 1)
+              | None => Some (OpenAt next leaving.opposite 0)
+
+def earlyLoopPrunings (total: Nat) (ends: Map LooseEnd ChainEnd) (pocket: Set Position)
+    (store: Store Position Shape) (tile: Position):
+    List (Pruning Position Shape) :=
+  def prunings: Option (List (Pruning Position Shape)) :=
+    let shape <- store.value tile
+    let (one, other) <- match shape.ends with
+      | [one, other] => Some (one, other)
+      | _ => None
+    let oneWay <- follow store ends tile tile one total
+    match oneWay with
+      | Loop length => Some (if length == total then [] else [Keep tile Set.empty])
+      | OpenAt gap side length =>
+        let otherWay <- follow store ends tile tile other total
+        match otherWay with
+          | OpenAt otherGap otherSide otherLength =>
+            let closing <- Shape.joining side otherSide
+            if gap == otherGap && gap ∈ pocket && length + otherLength + 2 < total then
+              Some [Remove gap (Set.singleton closing)]
+            else Some []
+          | Loop _ => Some []
+  prunings.getOrElse []
+
+def noEarlyLoop (total: Nat) (ends: Map LooseEnd ChainEnd) (pocket: Set Position): Constraint Position Shape := {
+  scope = pocket.toList,
+  holds = completion => !closesEarly total ends completion,
+  propagators = [
+    {
+      wake = WhenSettled,
+      narrow = OfChanged (store changed => changed.toList.flatMap (earlyLoopPrunings total ends pocket store))
+    }
+  ]
+}
+
+def Board.pocketProblem (board: Board) (total: Nat) (known: Map Position Shape)
+    (ends: Map LooseEnd ChainEnd) (pocket: Set Position):
     ConstraintProblem Position Shape :=
   def fitsKnown (position: Position) (shape: Shape): Bool := directions.all (direction =>
     match position.step direction |> .flatMap known.get with
@@ -205,7 +275,7 @@ def Board.pocketProblem (board: Board) (known: Map Position Shape) (pocket: Set 
   {
     variables = pocket.toList,
     values = position => Among (board.getCandidateShapes position |> .filter (fitsKnown position)),
-    constraints = pocket.toList.flatMap pocketLinks
+    constraints = [..pocket.toList.flatMap pocketLinks, noEarlyLoop total ends pocket]
   }
 
 def agreedShapes (pocket: Set Position) (survivors: List (Map Position Shape)): List (Position, Shape) :=
@@ -231,8 +301,8 @@ def Board.settlePockets (board: Board) (total: Nat) (known: Map Position Shape) 
             |> .components
         let ends := chainEnds known
         let agreed := pockets.flatMap (pocket =>
-          match (board.pocketProblem known pocket).solutions with
-            | Complete found => agreedShapes pocket (found.filter (completion => !closesEarly total ends completion))
+          match (board.pocketProblem total known ends pocket).solutions with
+            | Complete found => agreedShapes pocket found
             | Unbounded _ _ => [])
         if agreed.isEmpty then Fail.fail "no pocket could be settled"
         else board.settlePockets total (known.union agreed.toMap) rest
