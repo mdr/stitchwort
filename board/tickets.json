@@ -14596,7 +14596,7 @@
     {
       "id": 3110,
       "title": "[DeepSeek] .read hint gaps: no note when the fact is under the head (x8), when a fact was taken as a Bool equation (x2, x12: Eq.sym same against y = x), and on E-NOT-A-FUNCTION for an applied fact whose reading is a function (x7; 42 sites) (SW-3105; repros in docs/reviews/SW-3105-silent-read.md)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-3110",
       "labels": [
@@ -14604,10 +14604,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): .read hint gaps at x2, x7, x8, x12 (42 sites in one). Size M. Evidence: repros in docs/reviews/SW-3105-silent-read.md\n\nStarted 03:49 12 Dec on DeepSeek. Expected: 40 min.",
+      "body": "Triage (D3799, 2026-11-29): .read hint gaps at x2, x7, x8, x12 (42 sites in one). Size M. Evidence: repros in docs/reviews/SW-3105-silent-read.md\n\nStarted 03:49 12 Dec on DeepSeek. Expected: 40 min.\n\nMerged 12 Dec: three new notes in crates/elab/src/reading.rs: under_head_note (same head and arity, each differing argument a fact/reading pair), bool_equation_note (a fact still a variable in the compared term, expected an equation at the reading's type; names the fact as written, e.g. e), applied_fact_note on E-NOT-A-FUNCTION (reading is a function: add .read). Four reject examples; no other reject/soundness example's output changed (scanned). Error paths only. Model result: DeepSeek, worked, ~45 min (est. 40).",
       "created": "2026-11-13",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "a41dc73ca"
+      ]
     },
     {
       "id": 3112,
