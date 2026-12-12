@@ -1,5 +1,5 @@
 //! `stitchwort dev term NAME`: a declaration's elaborated kernel term,
-//! from a std library file or a project.
+//! from a std library file, a project, or a file given first.
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -47,6 +47,24 @@ fn prints_a_project_definition() {
     assert!(out.status.success(), "{stderr}");
     assert!(stdout.starts_with("value: "), "{stdout}");
     assert!(!stdout.contains("type: "), "{stdout}");
+}
+
+/// A file can be given first, and then the declaration in it: the file is
+/// checked on its own, as `check FILE` does, so no project is needed.
+#[test]
+fn prints_a_declaration_from_a_file_with_no_project() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-dev-term-file-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    std::fs::write(
+        dir.join("probe.sw"),
+        "namespace Probe\n\ndef double (n: Nat): Nat := n + n\n",
+    )
+    .expect("write source");
+    let out = run(&dir, &["probe.sw", "Probe.double"]);
+    let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+    assert!(out.status.success(), "{stderr}");
+    assert_eq!(stdout, "value: n => n + n\n");
+    assert!(!dir.join("stitchwort.yaml").exists());
 }
 
 #[test]

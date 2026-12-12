@@ -8,6 +8,7 @@ use stitchwort_core::ProofMark;
 
 use crate::common::*;
 use stitchwort_core::check::{self, infer_closed};
+use stitchwort_core::globals::State;
 use stitchwort_core::hash::{data_hash, def_hash};
 use stitchwort_core::{DataId, DefId, Icit, Limits, Sort, Term};
 
@@ -522,4 +523,36 @@ fn a_parameter_type_cannot_hold_a_case() {
     assert_eq!(code(r), "E-MALFORMED");
     let r = check::admit_trusted_data_decls(&mut p.g, params(), Sort::Type(0), decl());
     assert_eq!(code(r), "E-MALFORMED");
+}
+
+/// A failed attempt can leave a bodiless declaration of a name in the
+/// environment in front of the one a retry got admitted; [`Env::def_named`]
+/// finds the admitted one (SW-6322).
+#[test]
+fn a_name_left_by_a_failed_attempt_is_passed_over_for_the_admitted_one() {
+    let mut p = Prelude::new();
+    let nat = p.nat_ty();
+    // The attempt that failed declared `probe` and its body was refused.
+    let failed = declare(&mut p.g, "probe", nat.clone());
+    assert!(check::define_def(&mut p.g, failed, &v(5)).is_err());
+    assert_eq!(p.g.def(failed).state(), State::Failed);
+    assert!(p.g.def(failed).body().is_none());
+    // The retry declared and defined the same name, and the kernel admitted
+    // that one.
+    let zero = p.num(0);
+    let admitted = define(&mut p.g, "probe", nat, zero).expect("admitted");
+    let found = p.g.ev().env.def_named("probe").expect("a definition");
+    assert_eq!(found.state(), State::Final);
+    assert!(found.body().is_some());
+    assert_eq!(found.path().as_ref(), "probe");
+    // The first declaration of the name is still the failed one, which a
+    // plain first-match search would have shown.
+    let first =
+        p.g.env
+            .defs()
+            .iter()
+            .find(|d| d.path().as_ref() == "probe")
+            .expect("the failed one");
+    assert_eq!(first.state(), State::Failed);
+    assert_ne!(admitted, failed);
 }

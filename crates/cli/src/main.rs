@@ -453,12 +453,19 @@ enum DevCommand {
     /// Print the elaborated kernel term of a declaration, as the kernel is
     /// given it (zonked, saturated), with `--type` its type too. NAME is a
     /// full name (`Main.double`, `List.length`), also a derived one the
-    /// elaborator made (`List.length.time`, `Main.f.%step`). Loads, without
-    /// the check cache, the namespace (in the project) or library file or
-    /// folder (`--std`) the name is in. An unknown name is an error, exit
-    /// status 1
+    /// elaborator made (`List.length.time`, `Main.f.%step`). A project's
+    /// namespace is loaded, or the file given first and then the name in
+    /// it (`dev term hello.sw Main.double`, checked as `check FILE` is,
+    /// with no project). Without the check cache. An unknown name is an
+    /// error, exit status 1
     Term {
+        /// A declaration's full name, or a file (`.sw`, or a path with a
+        /// `/`) and then the name in it
+        #[arg(value_name = "NAME")]
         name: String,
+        /// The declaration's name, when the first argument is a file
+        #[arg(value_name = "NAME")]
+        in_file: Option<String>,
         /// Print the type as well, as `type: …` before `value: …`
         #[arg(long)]
         r#type: bool,
@@ -2489,11 +2496,19 @@ fn run(mut cli: Cli) -> ExitCode {
         Command::Dev(DevCommand::OverflowStack) => overflow_stack(),
         Command::Dev(DevCommand::Term {
             name,
+            in_file,
             r#type,
             full,
             std,
             project,
-        }) => term_command(&name, r#type, full, std, project.as_deref()),
+        }) => term_command(
+            &name,
+            in_file.as_deref(),
+            r#type,
+            full,
+            std,
+            project.as_deref(),
+        ),
         Command::Dev(DevCommand::StdCache { out }) => std_cache_command(&out),
         Command::Dev(DevCommand::NativeSpike { rounds, memory }) => {
             native_spike(rounds, memory.as_deref())
@@ -8102,15 +8117,42 @@ fn tokens_command(paths: &[PathBuf]) -> ExitCode {
 
 /// `dev doc`: each declaration's layout document and printed text, per file.
 /// `dev keys`: the project's namespaces' check cache keys.
-/// `dev term`: the kernel term of the declaration `name`.
+/// `dev term`: the kernel term of the declaration `name` (or of `name` in
+/// the file given first).
 fn term_command(
-    name: &str,
+    target: &str,
+    in_file: Option<&str>,
     show_type: bool,
     cases: bool,
     std: bool,
     project: Option<&Path>,
 ) -> ExitCode {
     let mut session = new_session(false);
+    // A file path, as `check FILE` takes it, and then the declaration in it:
+    // no project is needed.
+    let name = match in_file {
+        Some(name) => {
+            if !is_file_target(target) {
+                eprintln!(
+                    "error: `{target}` isn't a file: give a declaration's name, or a file and then the name in it"
+                );
+                return ExitCode::FAILURE;
+            }
+            if std {
+                eprintln!("error: `--std` names a library declaration, not a file");
+                return ExitCode::FAILURE;
+            }
+            if project.is_some() {
+                eprintln!("error: a file is checked on its own, so don't also give `--project`");
+                return ExitCode::FAILURE;
+            }
+            if !load_file(&mut session, Path::new(target), Some("checked")) {
+                return ExitCode::FAILURE;
+            }
+            name
+        }
+        None => target,
+    };
     // Library declarations are named `Std.List.length`; `List.length` is
     // the same name.
     let full = if std && !name.starts_with("Std.") {
@@ -8138,8 +8180,15 @@ fn term_command(
                 }
             }
         }
-    } else {
-        let Some(project) = locate_project(project, "print a term of", "dev term --project DIR")
+    } else if in_file.is_none() {
+        if is_file_target(target) {
+            eprintln!(
+                "error: `{target}` is a file: give the declaration's name in it too, as in `stitchwort dev term FILE NAME`"
+            );
+            return ExitCode::FAILURE;
+        }
+        let Some(project) =
+            locate_project(project, "print a term of", "dev term hello.sw Main.double")
         else {
             return ExitCode::FAILURE;
         };
@@ -8189,7 +8238,7 @@ fn term_command(
         return ExitCode::FAILURE;
     }
     let g = &session.elab.ev();
-    let Some(def) = g.env.defs().iter().find(|d| d.path().to_string() == full) else {
+    let Some(def) = g.env.def_named(&full) else {
         eprintln!("error: there's no declaration `{name}`");
         discard(session);
         return ExitCode::FAILURE;
