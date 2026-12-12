@@ -54788,17 +54788,19 @@
     {
       "id": 6671,
       "title": "[Sonnet] Std: replace Graph.Index with a top-level Numbering v (size, number, decode, below, roundTrip, onto; Numbering.distinct/none/ofList, Grid.numbering); solver field index -> numbering; migrate Graph/Search, Aoc.Common solver and proofs, 2021 day 15, 2026 day 9, guide and syntax.md (AoC session request; design decisions reported as Matt's)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6671",
       "labels": [
         "kind:improvement"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 15:58, Sonnet, est. 45 min.\n\nStarted 12 Dec 15:58, Sonnet, est. 45 min.\n\nAmendment (AoC session, reported as Matt's): solver default numbering := Numbering.ofList variables (not none); coverage check kept (a numbering missing a variable replaced by ofList at compile, since record updates keep the old numbering); Numbering.none stays for graph search only. Passed to the lane.",
+      "body": "Started 12 Dec 15:58, Sonnet, est. 45 min.\n\nStarted 12 Dec 15:58, Sonnet, est. 45 min.\n\nAmendment (AoC session, reported as Matt's): solver default numbering := Numbering.ofList variables (not none); coverage check kept (a numbering missing a variable replaced by ofList at compile, since record updates keep the old numbering); Numbering.none stays for graph search only. Passed to the lane.\n\nMerged 12 Dec, verified (std check, aoc test Common+2021 d15+2026 d9 179/179, prelude+examples hashes, rt arrays::, time-array-last-use). Statements checked by the orchestrator: Numbering = Graph.Index fields + onto; distinct = sameNumber verbatim. Table renamed Numbering.Table. Model result: Sonnet, worked, 15 min (est. 45).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "5a51f210b"
+      ]
     },
     {
       "id": 6672,
