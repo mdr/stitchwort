@@ -1,5 +1,5 @@
 {
-  "next": 6723,
+  "next": 6727,
   "tickets": [
     {
       "id": 47,
@@ -55404,17 +55404,19 @@
     {
       "id": 6710,
       "title": "[Fable] Research: speed push stage 2 plan. From the stage 0/1a profiles (generated code 62-65%, effect runtime ~23%, freeing ~25% on expressions/scan), compare how Koka (Perceus, evidence passing), OCaml 5, Lean 4 and GHC compile effects, closures and reference counting; rank the next changes by predicted gain on the core ten with evidence",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-6710",
       "labels": [
         "kind:docs"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 17:58, Fable paper lane (spare usage, Matt).",
+      "body": "Started 12 Dec 17:58, Fable paper lane (spare usage, Matt).\n\nMerged 12 Dec: docs/research/speed-stage2.md. Ranking: 1 cheaper freeing (3.5-6% est.), 2 operations in place + closure-free binds (6-14% est.; D4072), 3 inline global reads, 4 per-call checks, 5 stage 1c, 6 unboxed results. First: a measurement lane (~45-60 min), then change 1 step 1. Nothing started (Matt decides). Fable, 13 min (est. 60).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "b6f6b514a"
+      ]
     },
     {
       "id": 6711,
@@ -55595,6 +55597,66 @@
         "kind:bug"
       ],
       "epic": "board-grooming",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6723,
+      "title": "[Sonnet] Speed push measurement lane (docs/research/speed-stage2.md §4): core-ten instruction counts after stage 1b; frees by kind and how many need the work list; rerun SW-2493's Tick/next loops on main; sw_global share on all ten; --by-instruction Check share",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6724,
+      "title": "[Opus] Cheaper freeing (speed-stage2 change 1): free without allocating a Vec work list per free (thread it through the cells, keeping free order), freed cells back to the cell cache; then one-allocation closures. crates/rt/src/value.rs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6725,
+      "title": "[Sonnet] Inline global reads in native code (speed-stage2 change 3): Gen::global in crates/native/src/n1.rs calls sw_global + clone each read (8% of octopus)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6726,
+      "title": "[Sonnet] Docs fixes from SW-6710: stage 0 baseline says expressions is 29x CPython, its table gives 10.7x; SW-2322's text out of date (both counters already in registers); D3445/D3446 recorded only in memory and SW-2529, add them to a decisions index in docs/",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "docs-tutorials",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
