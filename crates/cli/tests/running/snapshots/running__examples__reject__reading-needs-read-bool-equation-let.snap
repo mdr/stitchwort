@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/reading-needs-read-bool-equation-let.sw:9:3 ]
+   │
+ 9 │   Eq.flipped e
+   │   ──────┬─────  
+   │         ╰─────── expected `y = x`, but this has type `True = (x == y)`
+   │ 
+   │ Note: `e` is a test fact, used here as an equation between `Bool`s; `e.read` is `x = y`
+───╯

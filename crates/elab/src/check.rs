@@ -1782,6 +1782,18 @@ impl<'e> Ctx<'e> {
     }
 
     pub(crate) fn mismatch(&self, expected: &Value, found: &Value) -> Diagnostic {
+        self.mismatch_of(None, expected, found)
+    }
+
+    /// [`Ctx::mismatch`], with the term being compared where the caller has
+    /// it: a note names the fact a term was taken as a `Bool` equation
+    /// (`Eq.flipped same`), which the types alone don't.
+    pub(crate) fn mismatch_of(
+        &self,
+        term: Option<&Term>,
+        expected: &Value,
+        found: &Value,
+    ) -> Diagnostic {
         let expected_shown = self.show_expected(expected);
         let found_shown = self.show(found);
         if let (Ok(Value::Sort(e)), Ok(Value::Sort(f))) = (
@@ -1962,6 +1974,14 @@ impl<'e> Ctx<'e> {
             d
         };
         let d = match crate::reading::read_note(self, expected, found) {
+            Ok(Some(note)) => d.with_note(note),
+            _ => d,
+        };
+        let d = match crate::reading::under_head_note(self, expected, found) {
+            Ok(Some(note)) => d.with_note(note),
+            _ => d,
+        };
+        let d = match crate::reading::bool_equation_note(self, term, expected, found) {
             Ok(Some(note)) => d.with_note(note),
             _ => d,
         };
@@ -6882,9 +6902,12 @@ pub(crate) fn function_parts(cx: &mut Ctx, ty: &Value) -> Result<(Value, Closure
                         cx.show(&other)
                     ),
                 );
-                Err(match crate::reading::cons_step_note(cx, &other)? {
+                Err(match crate::reading::applied_fact_note(cx, &other)? {
                     Some(note) => error.with_note(note),
-                    None => error,
+                    None => match crate::reading::cons_step_note(cx, &other)? {
+                        Some(note) => error.with_note(note),
+                        None => error,
+                    },
                 })
             }
         };
@@ -11481,7 +11504,8 @@ fn compare_failed(cx: &mut Ctx, term: Term, found: &Value, expected: &Value) -> 
     if let Some(d) = effects::partial_mismatch(cx, found, expected)? {
         return Err(d);
     }
-    let d = crate::numbers::explain_default(cx, cx.mismatch(expected, found), &[found]);
+    let d =
+        crate::numbers::explain_default(cx, cx.mismatch_of(Some(&term), expected, found), &[found]);
     Err(match site {
         crate::build::Site::At(at, fact) => d.with_build(at, fact),
         crate::build::Site::Note(note) => d.with_note(note),

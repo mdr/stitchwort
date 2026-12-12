@@ -2070,44 +2070,239 @@ impl Elaborator {
     }
 }
 
+/// What a test fact type `ty` reads as (§5.4): the proposition `ty`'s test
+/// reads as, with the leaf's `¬e` for an `e = False` fact. `None` where
+/// `ty` isn't a test fact, or its test has no reading.
+fn reading_prop(cx: &Ctx, ty: &Value) -> Result<Option<Value>> {
+    let g = &cx.g();
+    let Some((test, polarity)) = test_fact(cx, ty)? else {
+        return Ok(None);
+    };
+    Ok(match lookup(g, cx.e, &test, polarity)? {
+        Lookup::Found(theorem, info, args) => {
+            Some(statement(g, theorem, &info, &args, |_, _| Ok(()))?.1[1].clone())
+        }
+        Lookup::Decision(p, _) => Some(decision_reads(g, &p, polarity)?),
+        Lookup::Leaf(_) if !polarity => {
+            let h = Term::Var(0);
+            Some(refutes(cx, &h, &test)?.1)
+        }
+        _ => None,
+    })
+}
+
+/// Whether `prop` reads as `expected`: the same type, or one that
+/// unification solves. `expected` may still hold an unknown where `prop`
+/// has the actual type: a lemma's implicit type parameter not solved yet
+/// when the argument failed (the `ne: other ≠ key` of `Map.getInsertOther`
+/// has `?k` for the equation's type). Solve it for the check, and take back
+/// whatever that solved: a note changes nothing else.
+fn reads_as(cx: &Ctx, prop: &Value, expected: &Value) -> Result<bool> {
+    let g = &cx.g();
+    if stitchwort_core::value::conv(g, cx.level(), prop, expected)? {
+        return Ok(true);
+    }
+    let mark = cx.e.attempt.mark();
+    let unified = cx.unify(prop, expected);
+    cx.e.attempt.restore(mark);
+    // A failure here only means no note: the mismatch is reported as is.
+    Ok(matches!(unified, Ok(true)))
+}
+
 /// For a type mismatch where `found` is a test fact and `expected` is what
 /// it reads as (§6.7): the note saying so, and that `.read` gives it.
 pub(crate) fn read_note(cx: &Ctx, expected: &Value, found: &Value) -> Result<Option<String>> {
-    let g = &cx.g();
-    let Some((test, polarity)) = test_fact(cx, found)? else {
+    let Some(prop) = reading_prop(cx, found)? else {
         return Ok(None);
     };
-    let prop = match lookup(g, cx.e, &test, polarity)? {
-        Lookup::Found(theorem, info, args) => {
-            statement(g, theorem, &info, &args, |_, _| Ok(()))?.1[1].clone()
-        }
-        Lookup::Decision(p, _) => decision_reads(g, &p, polarity)?,
-        Lookup::Leaf(_) if !polarity => {
-            let h = Term::Var(0);
-            refutes(cx, &h, &test)?.1
-        }
-        _ => return Ok(None),
-    };
-    // `expected` may still hold an unknown where `prop` has the actual
-    // type: a lemma's implicit type parameter not solved yet when the
-    // argument failed (the `ne: other ≠ key` of `Map.getInsertOther` has
-    // `?k` for the equation's type). Solve it for the check, and take back
-    // whatever that solved: a note changes nothing else.
-    let reads_as = if stitchwort_core::value::conv(g, cx.level(), &prop, expected)? {
-        true
-    } else {
-        let mark = cx.e.attempt.mark();
-        let unified = cx.unify(&prop, expected);
-        cx.e.attempt.restore(mark);
-        // A failure here only means no note: the mismatch is reported as is.
-        matches!(unified, Ok(true))
-    };
-    if !reads_as {
+    if !reads_as(cx, &prop, expected)? {
         return Ok(None);
     }
     Ok(Some(format!(
         "this is the test fact `{}`, which reads as `{}`: add `.read` to use it as that",
         cx.show(found),
+        cx.show(&prop)
+    )))
+}
+
+/// The head of a proposition and its arguments, for matching up the parts
+/// of two propositions with the same head: `And`'s two propositions, or a
+/// definition's arguments. `None` for an equation, a function type, or a
+/// spine with anything but applications.
+fn head_and_args(value: &Value) -> Option<(PropHead, Vec<Value>)> {
+    match value {
+        Value::Data(d, args) => Some((PropHead::Data(*d), args.to_vec())),
+        Value::Call(f, spine, _) | Value::Neutral(Head::Def(f), spine) => {
+            let mut args = Vec::new();
+            for e in spine.iter() {
+                let Elim::App(v, _) = e else {
+                    return None;
+                };
+                args.push(v.clone());
+            }
+            Some((PropHead::Def(*f), args))
+        }
+        _ => None,
+    }
+}
+
+/// For a type mismatch of two propositions with the same head, where the
+/// parts that differ are test facts that read as their counterparts
+/// (`xs.contains x ∧ x < 3` against `x ∈ xs ∧ x < 3`): the note naming each
+/// such part, and that `.read` gives it. `None` where a part differs for
+/// another reason, since `.read` wouldn't be the whole fix.
+pub(crate) fn under_head_note(cx: &Ctx, expected: &Value, found: &Value) -> Result<Option<String>> {
+    let g = &cx.g();
+    let (expected, found) = (force(g, expected.clone())?, force(g, found.clone())?);
+    let Some((expected_head, expected_args)) = head_and_args(&expected) else {
+        return Ok(None);
+    };
+    let Some((found_head, found_args)) = head_and_args(&found) else {
+        return Ok(None);
+    };
+    if expected_head != found_head
+        || expected_args.len() != found_args.len()
+        || expected_args.is_empty()
+    {
+        return Ok(None);
+    }
+    let mut reads = Vec::new();
+    for (expected, found) in expected_args.iter().zip(&found_args) {
+        if conv(g, cx.level(), expected, found)? {
+            continue;
+        }
+        let Some(prop) = reading_prop(cx, found)? else {
+            return Ok(None);
+        };
+        if !reads_as(cx, &prop, expected)? {
+            return Ok(None);
+        }
+        reads.push((cx.show(found), cx.show(&prop)));
+    }
+    Ok(match reads.as_slice() {
+        [] => None,
+        [(fact, prop)] => Some(format!(
+            "this has the test fact `{fact}` in it, which reads as `{prop}`: add `.read` to it"
+        )),
+        many => Some(format!(
+            "this has test facts in it, which read as its parts: {}: add `.read` to each",
+            many.iter()
+                .map(|(fact, prop)| format!("`{fact}` as `{prop}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )),
+    })
+}
+
+/// For a type mismatch where `found` is an equation between `Bool`s whose
+/// non-literal side is a test (`True = (x == y)`, which `Eq.flipped same`
+/// gives for `same: (x == y) = True`): the note saying the fact was taken as
+/// a `Bool` equation, and what its reading is. Only where `expected` is an
+/// equation at the reading's type, the same one either way round: then
+/// reading the fact instead gives the goal. The fact's name comes from the
+/// term, a variable whose type is it.
+pub(crate) fn bool_equation_note(
+    cx: &Ctx,
+    term: Option<&Term>,
+    expected: &Value,
+    found: &Value,
+) -> Result<Option<String>> {
+    let Some(term) = term else {
+        return Ok(None);
+    };
+    let g = &cx.g();
+    let reg = g.env.registry();
+    let Some(bool_data) = reg.data(Builtin::Bool) else {
+        return Ok(None);
+    };
+    let Value::Eq(ty, lhs, rhs) = force(g, found.clone())? else {
+        return Ok(None);
+    };
+    if !matches!(force(g, (**ty.rc()).clone())?, Value::Data(d, _) if d == bool_data) {
+        return Ok(None);
+    }
+    // The direct note already says it where the fact is the whole side.
+    if let Some(prop) = reading_prop(cx, found)?
+        && reads_as(cx, &prop, expected)?
+    {
+        return Ok(None);
+    }
+    let literal = |v: &Value| match force(g, v.clone()) {
+        Ok(Value::Ctor(d, c, _)) => {
+            Some((d, c)) == reg.ctor(Builtin::True) || Some((d, c)) == reg.ctor(Builtin::False)
+        }
+        _ => false,
+    };
+    let (test, side) = if literal(&lhs) {
+        ((*rhs).clone(), (*lhs).clone())
+    } else if literal(&rhs) {
+        ((*lhs).clone(), (*rhs).clone())
+    } else {
+        return Ok(None);
+    };
+    let bool_ty = Value::Data(bool_data, Vec::new().into());
+    let fact = Value::Eq(
+        Rc::new(bool_ty).into(),
+        Rc::new(test).into(),
+        Rc::new(side).into(),
+    );
+    let Some(prop) = reading_prop(cx, &fact)? else {
+        return Ok(None);
+    };
+    let (Value::Eq(expected_ty, expected_l, expected_r), Value::Eq(prop_ty, prop_l, prop_r)) =
+        (force(g, expected.clone())?, force(g, prop.clone())?)
+    else {
+        return Ok(None);
+    };
+    // Not where the expected equation is itself a `Bool` test: the fact
+    // read is an equation at a data type, which is what reading gives.
+    if matches!(force(g, (**expected_ty.rc()).clone())?, Value::Data(d, _) if d == bool_data) {
+        return Ok(None);
+    }
+    let either_way = (conv(g, cx.level(), &prop_l, &expected_l)?
+        && conv(g, cx.level(), &prop_r, &expected_r)?)
+        || (conv(g, cx.level(), &prop_l, &expected_r)?
+            && conv(g, cx.level(), &prop_r, &expected_l)?);
+    if !conv(g, cx.level(), &prop_ty, &expected_ty)? || !either_way {
+        return Ok(None);
+    }
+    let fact_conv = |level: usize| conv(g, cx.level(), &cx.types[level], &fact).unwrap_or(false);
+    let name = term
+        .subterms()
+        .filter_map(|(t, binders)| {
+            let Term::Var(ix) = t else {
+                return None;
+            };
+            let level = (cx.level() + binders).checked_sub(1 + ix)?;
+            (level < cx.level() && fact_conv(level)).then(|| (level, cx.names[level].to_string()))
+        })
+        // The most recent binding is the name the user just wrote.
+        .max_by_key(|(level, _)| *level)
+        .map(|(_, name)| name);
+    let Some(name) = name else {
+        return Ok(None);
+    };
+    Ok(Some(format!(
+        "`{name}` is a test fact, used here as an equation between `Bool`s; `{name}.read` is `{}`",
+        cx.show(&prop)
+    )))
+}
+
+/// For `E-NOT-A-FUNCTION` on `h` applied to an argument, where `h`'s type is
+/// a test fact whose reading is a function (`h: xs.all p`, read as `∀ x ∈
+/// xs, p x`): the note saying so, and that `.read` gives it.
+pub(crate) fn applied_fact_note(cx: &Ctx, ty: &Value) -> Result<Option<String>> {
+    let Some(prop) = reading_prop(cx, ty)? else {
+        return Ok(None);
+    };
+    let g = &cx.g();
+    if !matches!(force(g, prop.clone())?, Value::Pi(..)) {
+        return Ok(None);
+    }
+    Ok(Some(format!(
+        "this is the test fact `{}`, whose reading `{}` is a function: add `.read` before \
+         applying it",
+        cx.show(ty),
         cx.show(&prop)
     )))
 }

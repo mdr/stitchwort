@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/reading-needs-read-under-head.sw:9:93 ]
+   │
+ 9 │ theorem goal ∀ (x: Nat) (xs: List Nat) (found: xs.contains x) (k: x < 3): x ∈ xs ∧ x < 3 := pair found k
+   │                                                                                             ──────┬─────  
+   │                                                                                                   ╰─────── expected `x ∈ xs ∧ x < 3`, but this has type `xs.contains x ∧ x < 3`
+   │ 
+   │ Note: this has the test fact `xs.contains x` in it, which reads as `x ∈ xs`: add `.read` to it
+───╯
