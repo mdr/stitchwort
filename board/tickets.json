@@ -1,5 +1,5 @@
 {
-  "next": 6713,
+  "next": 6716,
   "tickets": [
     {
       "id": 47,
@@ -55351,7 +55351,7 @@
         "kind:proof"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Add from the day 9 part 1 proof (aa7df2392; local in aoc/src/Aoc/Common/Proofs/Consistency.sw, Day09/Proofs/Correct.sw): Set.filterSizeKeeps (a filter that keeps the size keeps every member), Set.anyHeld (a Set.any that holds has a witness), Set.sizeOneOf (a set holding only x has size 1), Bool.eqIff ((a == b) = True ↔ (a = True ↔ b = True)).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -55442,6 +55442,51 @@
       ],
       "epic": "std-library",
       "body": "Started 12 Dec 17:58, Fable paper lane (spare usage, Matt).",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6713,
+      "title": "[Sonnet] Diagnostics: an imported constructor (e.g. Deduced from Aoc.Common (Inference)) silently shadows a same-named definition from another import, surfacing only as E-NOT-A-TYPE at a use; name the clash (AoC session, 2026 day 9)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6714,
+      "title": "[Sonnet] Diagnostics: a local theorem Network.* shadows imported Aoc.Common.Proofs.Network.* theorems without warning; warn on shadowing an imported name (AoC session, 2026 day 9)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6715,
+      "title": "[Sonnet] W-MATCH-NOT-FOUND fires on a match over a proof of ∨, where splitting it is the point; don't warn there (AoC session, 2026 day 9)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
