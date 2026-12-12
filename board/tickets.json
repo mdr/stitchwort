@@ -1,5 +1,5 @@
 {
-  "next": 6759,
+  "next": 6760,
   "tickets": [
     {
       "id": 47,
@@ -56179,6 +56179,21 @@
       ],
       "epic": "syntax-language",
       "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6759,
+      "title": "[Sonnet] cases stage 5 (docs/proposals/cases-closing.md §5; D4068): named targets classified in turn (cases shape, connects); opening and closing in named cases; tests: gap F's probe, today's error kept for a target never splittable",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6759",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "proof-automation",
+      "body": "Started 12 Dec 22:12, Sonnet, est. 20 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
