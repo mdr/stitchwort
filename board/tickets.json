@@ -55385,14 +55385,14 @@
     {
       "id": 6708,
       "title": "[Opus] cases: doesn't refute from a definition that unfolds to an ∨ of equalities (Connects shape d) plus shape.otherEnd d = None after splitting shape; a bare cases on direction.opposite ≠ direction doesn't split direction (AoC session, 2026 day 9 Loop.sw)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6708",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Overlaps SW-6696 (cases splitting a closed conjunction hypothesis): one Opus lane for both.\n\nStage 2 also takes from stage 1 (SW-6696): open test-fact readings ((a || b) = True as ∨) and x = C parts for replacement (§4.1), accepting the hash moves they make (12 prelude decls incl. Bool.orAndLeft, Float.ieeeLeTotal; cases-implication-on-part keeps closing); staleness by a mark rather than name.\n\nStarted 12 Dec 19:31, Opus, est. 45 min (stage 2 plus stage 1's carried items).",
+      "body": "Overlaps SW-6696 (cases splitting a closed conjunction hypothesis): one Opus lane for both.\n\nStage 2 also takes from stage 1 (SW-6696): open test-fact readings ((a || b) = True as ∨) and x = C parts for replacement (§4.1), accepting the hash moves they make (12 prelude decls incl. Bool.orAndLeft, Float.ieeeLeTotal; cases-implication-on-part keeps closing); staleness by a mark rather than name.\n\nStarted 12 Dec 19:31, Opus, est. 45 min (stage 2 plus stage 1's carried items).\n\nLane (12 Dec, ~45 min, est. 45): commit 144cd2241. Step 2.3: stuck propositions and equations with no constructor side are split sources, before `stuck = C` equations (order measured: otherEndOfConnects 12 cases vs 44 when split only where the case is otherwise open; twoEnds 48 either way; oppositeDiffers 4, after making a variable side of such an equation the split rather than the index arithmetic inside `after`). Day 9's three lemmas pass as bare `cases` (examples/accept/cases-waits-for.sw; all three fail on main's binary). Readings and x = C parts done; hash moves: 11 prelude decls (the stage-1 family), examples cases-argument/bool/implication-on-part/inside-and/number-patterns, reject cases-open-case message (one case fewer). Not done: staleness by a mark. Tried: a Ctx mark set by rebind and substitute, `visible` = not marked (unnamed hypotheses become facts): breaks atMostNine (cases-number-patterns), wordStarts (cases-hypotheses-first) and cases-bool with E-MATCH-MOTIVE, also with the old name rule kept for the generalisation's skip. Reverted; needs its own lane. Timing (cases-* accept, --no-project-cache, median of 3): total 4832 -> 5077 ms on existing files; median file unchanged; cases-bool 160 -> 252 ms, cases-hypotheses-first 644 -> 850 ms.\n",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
