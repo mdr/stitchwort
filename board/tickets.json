@@ -55021,14 +55021,14 @@
     {
       "id": 6686,
       "title": "[Opus] if lines stage 1 (D4061, D4062): parser node, trial against Empty, step/check readings, proof case split, facts, messages, equation generator and Expr::If walkers, docs (syntax.md, guide ch 2/7/8/10, E-PARSE), Rust formatter rule + tools/fmt refusal test; docs/proposals/early-exit.md §5, §8, §9",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6686",
       "labels": [
         "kind:feature"
       ],
       "epic": "syntax-language",
-      "body": "D4061 and D4062 answered yes (Matt, 12 Dec). Queued for the next build slot; est. 90 min.\n\nD4065 answered yes: tools/fmt refuses if lines for now (refusal test in this lane); slice extension filed separately.",
+      "body": "D4061 and D4062 answered yes (Matt, 12 Dec). Queued for the next build slot; est. 90 min.\n\nD4065 answered yes: tools/fmt refuses if lines for now (refusal test in this lane); slice extension filed separately.\n\nStarted 12 Dec 16:52, Opus, est. 90 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
