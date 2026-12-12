@@ -241,6 +241,10 @@ fn an_if_line_keeps_its_branch_on_its_line_or_breaks_it_below() {
         &format!("def f (n: Nat): {{Fail}} Nat :=\n  if {a} == 0 then Fail.fail {a}\n  n\n"),
         &format!("def f (n: Nat): {{Fail}} Nat :=\n  if {a} == 0 then\n    Fail.fail {a}\n  n\n"),
     );
+    // A comment after `then` keeps the branch below it.
+    let commented =
+        "def f (n: Nat): {Fail} Nat :=\n  if n == 0 then -- why\n    Fail.fail \"zero\"\n  n\n";
+    check(commented, commented);
 }
 
 #[test]

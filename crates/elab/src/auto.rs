@@ -374,6 +374,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             if let Some(note) = hidden_name_note(&shown) {
                 error = error.with_note(note);
             }
+            let error = crate::if_line::note_below_step(cx, cx.span, error);
             Err(cx.with_opaque_notes(error, &[&goal]))
         }
     }

@@ -14,8 +14,8 @@
 //! for it. The trial against `Empty` is undone whole, and elaborated with
 //! nothing noted for navigation.
 
-use stitchwort_core::Value;
 use stitchwort_core::registry::Builtin;
+use stitchwort_core::{Sort, Value};
 use stitchwort_syntax::ast::{Expr, Name as AstName};
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -27,8 +27,9 @@ use crate::effects::{Row, comp_check};
 pub(crate) enum Reading {
     /// `(if c then e else ()); rest`.
     Step,
-    /// `if c then e else rest`; with `absurd`, `e` has type `Empty` and
-    /// nothing else, so it is `Empty.absurd e`.
+    /// `if c then e else rest`; with `absurd`, `e` fits `Empty` but not a
+    /// type it knows nothing about, so it is `Empty.absurd e`, checked at
+    /// `Empty`: the block's type can't steer it into returning.
     Check { absurd: bool },
 }
 
@@ -92,7 +93,7 @@ pub(crate) fn elaborate<T>(
 /// `e`, an error from the lines below a step: with a note where what it
 /// misses is what a check would have given them (§5.6).
 fn below_step(e: Diagnostic, p: &Parts) -> Diagnostic {
-    if crate::undo::fatal(&e) {
+    if crate::undo::fatal(&e) || already_noted(&e) {
         return e;
     }
     let below = e
@@ -116,8 +117,8 @@ fn below_step(e: Diagnostic, p: &Parts) -> Diagnostic {
             e,
             p.line,
             &format!(
-                "`{h}` is in scope only in its branch; it would be below too if the branch \
-                 couldn't return"
+                "`{h}` is in scope only in its branch; below a check (a branch that can't \
+                 return) `{h}` would name the condition being false"
             ),
         ),
         _ => step_note(e, p.line, FACT_MISSING),
@@ -127,20 +128,29 @@ fn below_step(e: Diagnostic, p: &Parts) -> Diagnostic {
 const FACT_MISSING: &str =
     "the lines below don't know its condition is false; they would if the branch couldn't return";
 
+const STEP_LABEL: &str = "this `if` does its branch and carries on";
+
+/// Whether `e` already has a step's note: the innermost step adds it, and
+/// the steps it is below leave it.
+fn already_noted(e: &Diagnostic) -> bool {
+    e.labels.iter().any(|l| l.message == STEP_LABEL)
+}
+
 /// `e` with a label on the step `line` above it and a note saying `what`.
 fn step_note(e: Diagnostic, line: Span, what: &str) -> Diagnostic {
-    e.with_label(line, "this `if` does its branch and carries on")
-        .with_note(format!(
-            "an `if` without `else` whose branch can return does its branch and then carries on \
-             with the lines below whether or not the condition held, so {what} (as \
-             `Fail.fail` or `Abort.abort` can't)"
-        ))
+    e.with_label(line, STEP_LABEL).with_note(format!(
+        "an `if` without `else` whose branch can return (as `Fail.fail` can't) does its branch \
+         and then carries on with the lines below whether or not the condition held, so {what}"
+    ))
 }
 
 /// `d`, an error at `at` found once the lines were elaborated (a recursive
 /// call's `E-DECREASING`): if `at` is below an `if` line read as a step,
 /// with the note that the line gave it no fact (§5.6).
 pub(crate) fn note_below_step(cx: &Ctx, at: Span, d: Diagnostic) -> Diagnostic {
+    if already_noted(&d) {
+        return d;
+    }
     let steps = cx.e.decl.step_lines.borrow();
     let above = steps
         .iter()
@@ -155,22 +165,36 @@ pub(crate) fn note_below_step(cx: &Ctx, at: Span, d: Diagnostic) -> Diagnostic {
 /// The `if` line `expr`'s reading (§5.2, §5.5).
 pub(crate) fn reading(cx: &mut Ctx, expr: &Expr, row: &Row, expected: &Value) -> Result<Reading> {
     let p = parts(expr);
+    // In a proof there is nothing to carry on from: always the split, even
+    // with its branch still a `?`.
+    if crate::check::proof_expected(cx, expected)? {
+        return Ok(Reading::Check { absurd: false });
+    }
     // An unfinished branch is a step, so the goal display still shows the
     // lines below.
     if matches!(p.then, Expr::Goal(_)) {
         return Ok(Reading::Step);
     }
-    // In a proof there is nothing to carry on from: always the split.
-    if crate::check::proof_expected(cx, expected)? {
-        return Ok(Reading::Check { absurd: false });
-    }
+    // A branch that fits a type nothing is known about fits any type
+    // without returning (`Fail.fail`): checked at the block's type, as the
+    // nested form is. One that fits only `Empty` (`Fail.stop`, or a result
+    // an instance picks by its type) is checked at `Empty`, so the block's
+    // type can't make it a program that returns.
+    let any_type = fits_any_type(cx, &p, row)?;
+    // What the trial at `Empty` may decide about earlier unknowns: what the
+    // condition decides, and what the branch decides whatever its type (the
+    // abilities it performs). Not a type made `Empty`, as `x` would be in
+    // `x => (if c then x; …)`.
+    let mut allowed = condition_solves(cx, &p, row)?;
+    allowed.extend(any_type.iter().flatten().copied());
     let empty = empty_type(cx, p.line)?;
-    if fits(cx, &p, row, &empty, true)? {
-        let absurd = !fits(cx, &p, row, expected, false)?;
-        return Ok(Reading::Check { absurd });
+    if fits(cx, &p, row, &empty, Some(&allowed))? {
+        return Ok(Reading::Check {
+            absurd: any_type.is_none(),
+        });
     }
     let unit = Value::Data(builtin_data(cx, Builtin::UnitType)?, Vec::new().into());
-    if !fits(cx, &p, row, &unit, false)? {
+    if !fits(cx, &p, row, &unit, None)? {
         return Err(value_exit(cx, &p, row, &unit));
     }
     Ok(Reading::Step)
@@ -241,28 +265,97 @@ fn library_name(path: &str, at: Span) -> Expr {
 }
 
 /// Whether the branch checks against `ty` in `row`, as the `then` branch of
-/// the `if`, its `else` left open. Everything the trial did is undone. With
-/// `fresh_only`, a trial that solved an unknown made before it doesn't count
-/// (§5.2): checking `x` against `Empty` would make an `x` of unknown type an
-/// `Empty`.
-fn fits(cx: &mut Ctx, p: &Parts, row: &Row, ty: &Value, fresh_only: bool) -> Result<bool> {
-    let trial = if_with(p, Expr::Hole(Span::point(p.line.file, p.line.end)));
+/// the `if` (whose condition is part of the trial), its `else` left open.
+/// Everything the trial did is undone. With `allowed`, a trial that solved an
+/// unknown made before it doesn't count unless `allowed` has it, being what
+/// the condition alone solves (§5.2): checking `x` against `Empty` would
+/// make an `x` of unknown type an `Empty`.
+fn fits(cx: &mut Ctx, p: &Parts, row: &Row, ty: &Value, allowed: Option<&[usize]>) -> Result<bool> {
+    let hole = Expr::Hole(Span::point(p.line.file, p.line.end));
+    let solved = trial(cx, &if_with(p, hole), row, ty, false)?;
+    Ok(match (solved, allowed) {
+        (None, _) => false,
+        (Some(_), None) => true,
+        (Some(solved), Some(allowed)) => solved.iter().all(|m| allowed.contains(m)),
+    })
+}
+
+/// The unknowns made before the line that its condition solves: checked as
+/// the `if`'s, both branches left open. The condition is elaborated the
+/// same way in either reading, so what it solves isn't the branch's doing.
+fn condition_solves(cx: &mut Ctx, p: &Parts, row: &Row) -> Result<Vec<usize>> {
+    let hole = || Expr::Hole(Span::point(p.line.file, p.line.end));
+    let open = Expr::If {
+        binder: p.binder.cloned(),
+        cond: Box::new(p.cond.clone()),
+        then: Box::new(hole()),
+        otherwise: Box::new(hole()),
+        span: p.line,
+    };
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let ty = cx.fresh_meta();
+    let ty = cx.eval(&ty);
+    let solved = match ty {
+        Ok(ty) => trial(cx, &open, row, &ty, false),
+        Err(e) => Err(e),
+    };
+    snapshot.restore(cx);
+    Ok(solved?.unwrap_or_default())
+}
+
+/// Whether the branch fits a type nothing is known about, a variable of
+/// type `Type` bound for the trial, with no values and no instances: the
+/// unknowns made before the line that the trial solved, if it fits. None
+/// of them can be solved to that type, which is out of their scope.
+fn fits_any_type(cx: &mut Ctx, p: &Parts, row: &Row) -> Result<Option<Vec<usize>>> {
+    let mark = cx.mark();
+    let opaque = cx.fresh_var(&Value::Sort(Sort::Type(0)));
+    cx.bind_hidden("%result".into(), Value::Sort(Sort::Type(0)));
+    let hole = Expr::Hole(Span::point(p.line.file, p.line.end));
+    let solved = trial(cx, &if_with(p, hole), row, &opaque, true);
+    cx.reset(mark);
+    solved
+}
+
+/// Checks `trial` against `ty` in `row`, then undoes everything: the
+/// unknowns made before it that it solved, if it checked. With `settled`,
+/// it checked only if no instance it asked for is left waiting: one
+/// waiting on the type the branch is checked at would be chosen by it.
+fn trial(
+    cx: &mut Ctx,
+    trial: &Expr,
+    row: &Row,
+    ty: &Value,
+    settled: bool,
+) -> Result<Option<Vec<usize>>> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let before = snapshot.metas();
     let checked = crate::Elaborator::unnoted_in(cx, |cx| {
         if row.is_empty() {
-            check(cx, &trial, ty).map(drop)
+            check(cx, trial, ty).map(drop)
         } else {
-            comp_check(cx, &trial, row, ty).map(drop)
+            comp_check(cx, trial, row, ty).map(drop)
         }
     });
-    let fits = match checked {
-        Ok(()) => !fresh_only || snapshot.solved_since(cx).iter().all(|m| *m >= before),
+    let waiting = || {
+        let store = cx.metas();
+        let made = store.metas.borrow().len();
+        (before..made).any(|m| store.meta_instance(m).is_some() && store.meta_solution(m).is_none())
+    };
+    let solved = match checked {
+        Ok(()) if settled && waiting() => None,
+        Ok(()) => Some(
+            snapshot
+                .solved_since(cx)
+                .into_iter()
+                .filter(|m| *m < before)
+                .collect(),
+        ),
         Err(e) if crate::undo::fatal(&e) => return Err(e),
-        Err(_) => false,
+        Err(_) => None,
     };
     snapshot.restore(cx);
-    Ok(fits)
+    Ok(solved)
 }
 
 /// The nested form of `expr`'s `reading`, written at the line's spans.

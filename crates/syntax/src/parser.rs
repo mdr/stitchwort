@@ -3515,19 +3515,24 @@ impl<'t> Parser<'t> {
         }
         self.expect_keyword(Tok::KwElse, "`else`", indent)
             .map_err(|e| -> Box<Diagnostic> {
-                match item {
-                true => e
-                    .with_note(
+                // An `else` written too far left was not left out.
+                let misplaced = e.message.contains("enclosing block's column");
+                if item {
+                    e.with_note(
                         "an item that's there only when the condition holds is written with \
                          `=>`, not `then`: `[a, if c => x, b]`",
                     )
-                    .into(),
-                false => e.with_note(
-                    "an `if` may leave out its `else` only as a line of a block with more lines \
-                     after it, where it does its branch and carries on; anywhere else, \
-                     including a block's last line, it needs its `else`",
-                ).into(),
-            }
+                    .into()
+                } else if misplaced {
+                    e
+                } else {
+                    e.with_note(
+                        "an `if` may leave out its `else` only as a line of a block with more \
+                         lines after it, where it does its branch and carries on; anywhere \
+                         else, including a block's last line, it needs its `else`",
+                    )
+                    .into()
+                }
             })?;
         self.expr()?;
         self.node(start, NodeKind::If);

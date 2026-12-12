@@ -4822,8 +4822,6 @@ fn pattern_binders<'a>(pattern: &'a Pattern, out: &mut Vec<&'a str>) {
     }
 }
 
-/// A reference no declaration can have: a `[decreasing := …]` argument is
-/// here. Only [`names_and_proofs`] gives it.
 /// `Std.Empty`, which an `if` line's reading is tried against, and whose
 /// `absurd` a check's branch may be wrapped in (`if_line.rs`).
 pub(crate) static EMPTY_TYPE: std::sync::LazyLock<ast::Name> =
@@ -4832,6 +4830,8 @@ pub(crate) static EMPTY_TYPE: std::sync::LazyLock<ast::Name> =
         span: Span::NOWHERE,
     });
 
+/// A reference no declaration can have: a `[decreasing := …]` argument is
+/// here. Only [`names_and_proofs`] gives it.
 static DECREASING_PROOF: std::sync::LazyLock<ast::Name> = std::sync::LazyLock::new(|| ast::Name {
     text: "%decreasing".to_string(),
     span: Span::NOWHERE,

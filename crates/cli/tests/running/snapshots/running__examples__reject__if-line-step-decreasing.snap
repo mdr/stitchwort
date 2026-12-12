@@ -14,5 +14,5 @@ expression: output
     │ 
     │ Note 1: give a proof with `[decreasing := …]`, or test it with `if rounds - 1 < rounds then … else …`
     │ 
-    │ Note 2: an `if` without `else` whose branch can return does its branch and then carries on with the lines below whether or not the condition held, so the lines below don't know its condition is false; they would if the branch couldn't return (as `Fail.fail` or `Abort.abort` can't)
+    │ Note 2: an `if` without `else` whose branch can return (as `Fail.fail` can't) does its branch and then carries on with the lines below whether or not the condition held, so the lines below don't know its condition is false; they would if the branch couldn't return
 ────╯
