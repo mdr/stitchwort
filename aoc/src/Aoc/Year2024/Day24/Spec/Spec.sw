@@ -52,7 +52,7 @@ def inputsFor (bits x y: Nat): List (Wire, Bool) :=
 --| with y, the sum of the two numbers those bits represent should be
 --| produced as a binary number on the wires starting with z".
 def Adds (bits: Nat) (gates: List Gate): Prop :=
-  ∀ (x y: Nat) => x < Nat.pow 2 bits → y < Nat.pow 2 bits → Outputs ({ initial = inputsFor bits x y, gates }) (x + y)
+  ∀ (x y: Nat) => x < Nat.pow 2 bits → y < Nat.pow 2 bits → Outputs { initial = inputsFor bits x y, gates } (x + y)
 
 --| "Each wire is connected to at most one gate output", and the wires that
 --| start with a value aren't: they are "inputs to the entire system".

@@ -292,11 +292,11 @@ theorem atInBlock ∀ (centre: Position): centre ∈ aroundBlock centre.row cent
       r
       { row = r, column = c }
       (r - 1 ..= r + 1)
-      (((List.memRange r (r - 1) (r + 1 + 1)).backward (Both (arithmetic) (Nat.leLessSucc r (r + 1) (arithmetic)))))
+      ((List.memRange r (r - 1) (r + 1 + 1)).backward (Both (arithmetic) (Nat.leLessSucc r (r + 1) (arithmetic))))
       (List.memMap
         (c - 1 ..= c + 1)
         c
-        (((List.memRange c (c - 1) (c + 1 + 1)).backward (Both (arithmetic) (Nat.leLessSucc c (c + 1) (arithmetic)))))
+        ((List.memRange c (c - 1) (c + 1 + 1)).backward (Both (arithmetic) (Nat.leLessSucc c (c + 1) (arithmetic))))
         (column => ({ row = r, column }: Position)))
 
 theorem blockAtMost9 ∀ (r c: Nat): (aroundBlock r c).length ≤ 9 :=

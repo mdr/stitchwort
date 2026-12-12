@@ -58,9 +58,9 @@ theorem containsTwice ∀ (listed: List Point) (p: Point):
   let counted: listed.toBag.toMap.getOr p 0 = listed.count (== p) :=
     rewrite Bag.getOrToMap listed.toBag p then Bag.countFromList listed p
   rewrite <- counted then
-    match e: Map.get (listed.toBag.toMap) p with
-      | None => rewrite Map.getFilter (listed.toBag.toMap) p (_ times => 2 ≤ times), e
-      | Some times => rewrite Map.getFilter (listed.toBag.toMap) p (_ times => 2 ≤ times), e then cases
+    match e: Map.get listed.toBag.toMap p with
+      | None => rewrite Map.getFilter listed.toBag.toMap p (_ times => 2 ≤ times), e
+      | Some times => rewrite Map.getFilter listed.toBag.toMap p (_ times => 2 ≤ times), e then cases
 
 --| The points listed at least twice in `listed`: the keys of the counts
 --| that are at least 2.
@@ -72,7 +72,7 @@ theorem countedTwice ∀ (listed: List Point):
       (Map.keysDistinct twice)
       (Both
         (p => rewrite <- containsTwice listed p then Map.memKeys twice p)
-        (rewrite <- Map.sizeFilter (listed.toBag.toMap) (_ times => 2 ≤ times) then
+        (rewrite <- Map.sizeFilter listed.toBag.toMap (_ times => 2 ≤ times) then
           Eq.flipped (Eq.trans (Map.sizeToList twice) (Eq.flipped (List.lengthMap (Map.toList twice) Pair.fst))))))
 
 -- Each line's points.

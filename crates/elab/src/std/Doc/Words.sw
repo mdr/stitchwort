@@ -1028,7 +1028,7 @@ theorem Doc.Proofs.stepQuiet ∀ (closer suffix: Text → Prop) (printer: Printe
         | Displaced inner, steps, _ => rewrite steps then displaceQuiet suffix printer indent waits
         | OneLineBelow _ | Flatten _, steps, _ => rewrite steps then waits
         | LineSuffix comment, steps, isSuffix =>
-          rewrite steps then everyAppend suffix printer.suffixes [comment] waits ((isSuffix, byComputing))
+          rewrite steps then everyAppend suffix printer.suffixes [comment] waits (isSuffix, byComputing)
         | Group _ _ | NarrowGroup _ _ _ | IdGroup _ _ _, Inl (Both _ flat) | Inr (Both _ flat), _ =>
           rewrite flat then waits
         | IfBroken _ _ _ | Concat _ | Fill [], steps, _ => rewrite steps then waits

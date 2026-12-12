@@ -342,7 +342,7 @@ def middleOf (rooms: List Area) (index: Nat): Position := roomOf rooms index |> 
 --| Each pair of rooms `roomLinks` names is joined, on a level with those corridors.
 theorem linkJoins ∀ (level: Level) (rooms: List Area) (extra: Nat)
     (wired: level.corridors = corridorsOf rooms extra) (first second: Nat)
-    (linked: ((first, second)) ∈ roomLinks extra):
+    (linked: (first, second) ∈ roomLinks extra):
     Joined level (middleOf rooms first) (middleOf rooms second) :=
   corridorJoins level (middleOf rooms first) (middleOf rooms second) (area leg =>
     let corridorsFor: (Nat, Nat) → List Area := (one, other) =>

@@ -476,7 +476,7 @@ theorem givesLeft: Parse.Gives GoodItems (() => left()) (found => True) :=
 
 theorem givesSuffixCalled ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) => expr.grammar1 = False → holds expr)
     (target: Expr) (callable paren: Bool) (parsed: holds target):
-    Parse.Gives GoodItems (() => suffixCalled target callable paren) (holds) :=
+    Parse.Gives GoodItems (() => suffixCalled target callable paren) holds :=
   Parse.givesThen givesLeft (seen found =>
     match unitCall seen with
       | False => Parse.givesDone parsed
@@ -492,8 +492,8 @@ theorem givesSuffixCalled ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) 
 theorem givesSuffixesOn ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) => expr.grammar1 = False → holds expr)
     (more: Nat) (modes: Modes) (called: Expr) (paren: Bool) (items: List Item) (parsed: holds called)
     (next: ∀ (target: Expr) (callable: Bool) => holds target
-      → Parse.Gives GoodItems (() => suffixes more modes target callable paren) (holds)):
-    Parse.Gives GoodItems (() => suffixesOn more modes called paren items) (holds) :=
+      → Parse.Gives GoodItems (() => suffixes more modes target callable paren) holds):
+    Parse.Gives GoodItems (() => suffixesOn more modes called paren items) holds :=
   match items with
     | [dot, field, ..later] =>
       match dot.kind == Dot && !modes.stops dot && !sectionAt [dot, field, ..later] with
@@ -518,7 +518,7 @@ theorem givesSuffixesOn ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) =>
 --| Proof idea: by induction on the fuel; each round is `suffixCalled`, then `suffixesOn` with the round after it.
 theorem givesSuffixes ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) => expr.grammar1 = False → holds expr) (fuel: Nat)
     (modes: Modes) (target: Expr) (callable paren: Bool) (parsed: holds target):
-    Parse.Gives GoodItems (() => suffixes fuel modes target callable paren) (holds) :=
+    Parse.Gives GoodItems (() => suffixes fuel modes target callable paren) holds :=
   match fuel with
     | Zero => Parse.givesDone parsed
     | Succ more =>
@@ -555,7 +555,7 @@ theorem givesAtomRecord ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) =>
 theorem givesAtomAfter ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) => expr.grammar1 = False → holds expr)
     (self: Goal → {Parse Item} Expr) (modes: Modes) (head: Bool) (first: Option Tok) (base: Expr) (parsed: holds base)
     (recordGives: Parse.Gives GoodItems (() => recordExpr self modes) (fields => True)):
-    Parse.Gives GoodItems (() => atomAfter self modes head first base) (holds) :=
+    Parse.Gives GoodItems (() => atomAfter self modes head first base) holds :=
   Parse.givesThen
     (givesAtomRecord holds outside self modes head
       (isSome Upper first)
@@ -576,9 +576,9 @@ theorem givesAtomAfter ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) => 
 --| `atom`, from what `atom_base` and a record's fields give.
 theorem givesAtom ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) => expr.grammar1 = False → holds expr)
     (self: Goal → {Parse Item} Expr) (modes: Modes) (head: Bool)
-    (baseGives: Parse.Gives GoodItems (() => atomBase self modes) (holds))
+    (baseGives: Parse.Gives GoodItems (() => atomBase self modes) holds)
     (recordGives: Parse.Gives GoodItems (() => recordExpr self modes) (fields => True)):
-    Parse.Gives GoodItems (() => atom self modes head) (holds) :=
+    Parse.Gives GoodItems (() => atom self modes head) holds :=
   Parse.givesThen (givesPeek modes) (first _ =>
     Parse.givesThen baseGives (base baseParsed =>
       givesAtomAfter holds outside self modes head first base baseParsed recordGives))

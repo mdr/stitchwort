@@ -451,7 +451,7 @@ theorem Map.getToList ∀ [auto ord: Ord k] (m: Map k v) (key: k):
 
 --| An entry is in `toList` exactly when `get` finds it.
 theorem Map.memToList ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v):
-    (((key, value)) ∈ Map.toList m) ↔ (Map.get m key = Some value) :=
+    ((key, value) ∈ Map.toList m) ↔ (Map.get m key = Some value) :=
   {
     forward = mem =>
       Eq.trans (Map.getToList m key) (Map.Spec.lookupOfMem key value None (Map.toList m) (Map.toListSorted m) mem),

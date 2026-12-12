@@ -126,7 +126,7 @@ theorem allRedOrGreenKeys ∀ (tiles: List Point) (first second: Corner)
                 rowSum
                 zero
                 r
-                (((List.memRange r top (lastRow + 1)).backward (Both rlo (Nat.leLessSucc r lastRow rhi))))
+                ((List.memRange r top (lastRow + 1)).backward (Both rlo (Nat.leLessSucc r lastRow rhi)))
             List.allBetweenIntro (c clo chi =>
               let cellZero: PrefixSums.cell cells r c = 0 :=
                 List.sumByZeroElim
@@ -134,7 +134,7 @@ theorem allRedOrGreenKeys ∀ (tiles: List Point) (first second: Corner)
                   (c => PrefixSums.cell cells r c)
                   rowZero
                   c
-                  (((List.memRange c left (lastColumn + 1)).backward (Both clo (Nat.leLessSucc c lastColumn chi))))
+                  ((List.memRange c left (lastColumn + 1)).backward (Both clo (Nat.leLessSucc c lastColumn chi)))
               outsideFlagZero
                 (redOrGreen tiles (keyTile floor c r))
                 (rewrite cellAt tiles r c (arithmetic) (arithmetic) at cellZero))))

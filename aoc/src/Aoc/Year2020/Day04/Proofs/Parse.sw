@@ -23,7 +23,7 @@ def PassportWritten (read: List Char) (passport: Passport): Prop :=
 theorem readsField: Parse.Reads field FieldWritten :=
   Parse.readsThen (Parse.readsPickBy keys Key.code) (keyRead key (Both member keyIs) =>
     Parse.readsThen (Parse.readsChar ':') (colonRead u colon =>
-      Parse.readsThen (Parse.readsTakeWhile1) (valueRead value (Both nonEmpty (Both chars made)) =>
+      Parse.readsThen Parse.readsTakeWhile1 (valueRead value (Both nonEmpty (Both chars made)) =>
         Parse.readsDone
           { key, value }
           (rewrite made then Both (rewrite keyIs, colon, List.appendNil valueRead) (Both nonEmpty chars)))))

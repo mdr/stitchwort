@@ -26,7 +26,7 @@ theorem readsHalf ∀ (lower upper: Char):
     (Parse.readsMap
       (() => Parse.satisfy "'${lower}' or '${upper}'" (letter => letter == lower || letter == upper))
       (char => char == upper) _
-      (Parse.readsSatisfy))
+      Parse.readsSatisfy)
     (read bit h =>
       match h with
         | Witness char (Both (Both one allowed) made) => rewrite made, one, letterOf lower upper char allowed)

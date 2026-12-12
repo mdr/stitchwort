@@ -109,7 +109,7 @@ test "a gate missing an input never fires" := onDevice """
   x00: 1
 
   x00 AND y00 -> z00
-  """ solvePart1 == (None)
+  """ solvePart1 == None
 
 --| Two gates feeding each other wait for ever, and the rest still settle.
 test "a loop settles nothing in it" := onDevice """
@@ -125,7 +125,7 @@ test "a loop through a z wire" := onDevice """
 
   z01 AND x00 -> z00
   z00 OR x00 -> z01
-  """ solvePart1 == (None)
+  """ solvePart1 == None
 
 test "a missing z wire counts as 0" := onDevice """
   x00: 1

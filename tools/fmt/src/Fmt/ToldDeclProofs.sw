@@ -1463,8 +1463,7 @@ theorem shapeUnnoted ∀ (expr: Expr)
     (unnoted: expr.noted = False):
     expr.shape False False = expr.shape False True :=
   rewrite shapeLead expr False within,
-      unnotedToldAbove expr.lead
-        (False)
+      unnotedToldAbove expr.lead False
         (isCloserText expr.lead.text)
         (rewrite <- firstWordLead expr within then unnoted)
         byComputing

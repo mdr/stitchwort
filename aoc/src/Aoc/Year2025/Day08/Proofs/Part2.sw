@@ -322,7 +322,7 @@ theorem memPairs ∀ (a b: Nat)
     (ab: a < b) (c s: Nat)
     (h1: s ≤ a)
     (h2: b < s + c):
-    ((a, b)) ∈ List.pairs (List.rangeFrom c s) :=
+    (a, b) ∈ List.pairs (List.rangeFrom c s) :=
   match c with
     | Zero => arithmetic
     | Succ c =>
@@ -350,7 +350,7 @@ theorem memPairs ∀ (a b: Nat)
 theorem memOrder ∀ (points: List Point) (a b: Nat)
     (ab: a < b)
     (bn: b < points.length):
-    ((a, b)) ∈ connectionOrder points :=
+    (a, b) ∈ connectionOrder points :=
   List.memPerm
     (allPairs points.length)
     (connectionOrder points)

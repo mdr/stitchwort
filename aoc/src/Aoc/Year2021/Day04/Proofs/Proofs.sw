@@ -63,7 +63,7 @@ theorem drawOn ∀ (number: Nat) (later drawn: List Nat): (drawn ++ [number, ..l
 --| `List.length drawn`, is the program's.
 theorem scoreAt ∀ (drawn: List Nat) (number: Nat) (later: List Nat) (board: Board):
     finalScore (drawn ++ [number]) number board = board.score (drawn ++ [number, ..later]) drawn.length :=
-  rewrite List.filterCongMem (board.numbers) _ _ (x inBoard => unmarkedAfter drawn number later x),
+  rewrite List.filterCongMem board.numbers _ _ (x inBoard => unmarkedAfter drawn number later x),
       drawOn number later drawn
 
 --| A board wins on the draw of `number` when its winning turn is no later.

@@ -30,7 +30,7 @@ theorem containsFromList ∀ (letters: List Char) (question: Char):
     (Set.containsFromListIff letters question).backward found.read)
 
 theorem readsPerson: Parse.Reads person PersonWritten :=
-  Parse.readsThen (Parse.readsMany1 _ _ (Parse.readsSatisfy)) (lettersRead letters each =>
+  Parse.readsThen (Parse.readsMany1 _ _ Parse.readsSatisfy) (lettersRead letters each =>
     match eachLetters lettersRead letters.toList each with
       | Both same questions =>
         Parse.readsDone

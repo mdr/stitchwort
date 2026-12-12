@@ -27,7 +27,7 @@ theorem symbolOfChar ∀ (char: Char) (allowed: isSquare char = True): symbol (S
 theorem readsSquare: Parse.Reads square (read square => read = [symbol square]) :=
   Parse.readsWeaken
     [p := square]
-    (Parse.readsMap (() => Parse.satisfy "'.' or '#'" isSquare) Square.ofChar _ (Parse.readsSatisfy))
+    (Parse.readsMap (() => Parse.satisfy "'.' or '#'" isSquare) Square.ofChar _ Parse.readsSatisfy)
     (read square h =>
       match h with | Witness char (Both (Both one allowed) made) => rewrite made, one, symbolOfChar char allowed)
 

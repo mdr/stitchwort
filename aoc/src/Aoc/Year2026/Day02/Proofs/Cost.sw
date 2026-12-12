@@ -10,7 +10,7 @@ import Std.Nat (log2)
 
 theorem distanceToAtMost ∀ (here target: Color): distanceTo.time here target ≤ 8 := cases here, target
 
-theorem distanceToConstant: distanceTo.time ∈ O (1) :=
+theorem distanceToConstant: distanceTo.time ∈ O 1 :=
   Cost.ofLe _ _ 1 8 (args => arithmetic [distanceToAtMost args.fst args.snd])
 
 --| One move of the program (`distanceTo` through `uncurry`) takes at most 11 calls.
@@ -32,7 +32,7 @@ theorem part1AtMost ∀ (program: Program): solvePart1.time program ≤ 15 * pro
   let size := List.lengthZipWithNext [Red, ..program]
   arithmetic
 
-theorem part1Linear: solvePart1.time ∈ O (n) where n := program.length :=
+theorem part1Linear: solvePart1.time ∈ O n where n := program.length :=
   Cost.ofLe _ _ 15 6 (program => part1AtMost program)
 
 theorem backAtMost ∀ (c: Color): Color.backFromRed.time c ≤ 8 := cases c
@@ -79,7 +79,7 @@ theorem parseProgramAtMost ∀ (input: Text): parseProgram.time input ≤ 165 * 
   let mapped := List.mapFailTimeAtMost input.trim.chars Color.fromLetter Color.fromLetter.time 100 fromLetterAtMost
   arithmetic
 
-theorem parseProgramLinear: parseProgram.time ∈ O (m) where m := input.length :=
+theorem parseProgramLinear: parseProgram.time ∈ O m where m := input.length :=
   Cost.ofLe _ _ 165 170 (input => parseProgramAtMost input)
 
 theorem furthestFirstLength ∀ (program: Program): (furthestFirst program).length = program.length :=

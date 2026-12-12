@@ -203,11 +203,11 @@ theorem followsDefinitionParts ∀ [self selfTwin: Goal → {Parse Item} Expr]
             Parse.followsThen (followsHeaderParams knot modes.sealed) (params paramsTwin paramses =>
               Parse.followsThen followsFixedFrom (colon colonTwin colons =>
                 Parse.followsThen
-                  (followsResultType knot ({ modes | lines = [{ column = 0, many = False, kind = DefHeaderLine }] }))
+                  (followsResultType knot { modes | lines = [{ column = 0, many = False, kind = DefHeaderLine }] })
                   (result resultTwin results =>
                     Parse.followsThen
                       (followsDecreasingPart knot modes
-                        ({ modes | lines = [{ column = 0, many = False, kind = DefHeaderLine }] })
+                        { modes | lines = [{ column = 0, many = False, kind = DefHeaderLine }] }
                         (kind == DefInstance))
                       (clause clauseTwin clauses =>
                         followsThenEq (followsAfterDecreasingOf modes clause clauseTwin clauses) (afterDecreasing =>

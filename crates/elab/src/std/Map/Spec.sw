@@ -855,7 +855,7 @@ theorem Map.Spec.lookupFilter ∀ [auto ord: Ord k] (p: k → v → Bool) (key: 
 --| its value.
 theorem Map.Spec.lookupOfMem ∀ [auto ord: Ord k] (key: k) (value: v) (lo: Option k) (xs: List (k, v))
     (asc: Map.Spec.Ascending ord lo xs)
-    (mem: ((key, value)) ∈ xs):
+    (mem: (key, value) ∈ xs):
     Map.Tree.lookupList key xs = Some value :=
   match xs, asc, mem with
     | [], asc, mem => mem.impossible
@@ -874,7 +874,7 @@ theorem Map.Spec.lookupOfMem ∀ [auto ord: Ord k] (key: k) (value: v) (lo: Opti
 
 theorem Map.Spec.memOfLookup ∀ [auto ord: Ord k] (key: k) (value: v) (xs: List (k, v))
     (h: Map.Tree.lookupList key xs = Some value):
-    ((key, value)) ∈ xs :=
+    (key, value) ∈ xs :=
   match xs with
     | [(kk, vv), ..rest] =>
       match d: Ord.compare key kk with

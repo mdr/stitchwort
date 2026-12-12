@@ -24,7 +24,7 @@ theorem memAfterFirst ∀ (c a: Char) (rest: List Char)
     ∃ (pair: ElementPair) => pair ∈ pairsOf [a, ..rest] ∧ pair.second = c :=
   match rest, h with
     | [], member => member.impossible
-    | [b, ..more], Inl same => Witness ({ first = a, second = b }) (Both (Inl byComputing) same)
+    | [b, ..more], Inl same => Witness { first = a, second = b } (Both (Inl byComputing) same)
     | [b, ..more], Inr member =>
       match memAfterFirst c b more member with
         | Witness pair (Both inPairs ends) => Witness pair (Both (Inr inPairs) ends)

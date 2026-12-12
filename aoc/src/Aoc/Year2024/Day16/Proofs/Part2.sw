@@ -180,7 +180,7 @@ theorem tileScoring ∀ (fromStart toEnd: Map Reindeer Nat) (best: Nat) (tile: P
         let got := (Map.memToList fromStart reindeer first).forward kept
         match after: toEnd.get reindeer with
           | Some second =>
-            Witness reindeer (Witness first (Witness second (Both got (Both after (Both (passed.read) both.right))))))
+            Witness reindeer (Witness first (Witness second (Both got (Both after (Both passed.read both.right))))))
 
 --| ...and every such tile is counted.
 theorem scoringTile ∀ (fromStart toEnd: Map Reindeer Nat) (best: Nat) (reindeer: Reindeer) (first second: Nat)

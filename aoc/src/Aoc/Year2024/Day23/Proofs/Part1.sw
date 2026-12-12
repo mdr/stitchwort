@@ -54,7 +54,7 @@ theorem madeElim ∀ (network: Network) (party: Party)
           fromFirst)
         (second secondListed fromSecond =>
           List.anyElim
-            (third => ({ members = Set.fromList [first, second, third] }) = party)
+            (third => { members = Set.fromList [first, second, third] } = party)
             goal
             (network.links.neighbours second |> .intersect firstNeighbours |> .toList)
             (List.memMapAny
@@ -187,7 +187,7 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
                   firstThirdLinked)
           let made: { members = Set.fromList [first, second, third] } ∈ madeSets network.links :=
             List.memFlatMapIntro network.links.setsWith first
-              ({ members = Set.fromList [first, second, third] })
+              { members = Set.fromList [first, second, third] }
               network.links.vertices.toList
               firstKeyed
               (List.memFlatMapIntro
@@ -197,7 +197,7 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
                     |> .toList
                     |> .map (third => ({ members = Set.fromList [first, second, third] })))
                 second
-                ({ members = Set.fromList [first, second, third] })
+                { members = Set.fromList [first, second, third] }
                 (network.links.neighbours first).toList
                 ((Set.memToList (network.links.neighbours first) second).backward firstSecondLinked)
                 (List.memMap
@@ -205,15 +205,15 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
                   third
                   thirdCommon
                   (third => ({ members = Set.fromList [first, second, third] }))))
-          let isParty: party = ({ members = Set.fromList [first, second, third] }) :=
-            Party.ext party ({ members = Set.fromList [first, second, third] }) isSet
+          let isParty: party = { members = Set.fromList [first, second, third] } :=
+            Party.ext party { members = Set.fromList [first, second, third] } isSet
           let sizeKept: (party.members.size == 3) = True := rewrite three
           rewrite Set.containsFilter ((madeSets network.links).toSet) party (.size == 3),
               sizeKept,
               isParty,
-              (Set.containsFromListIff
-                    (madeSets network.links)
-                    ({ members = Set.fromList [first, second, third] })).backward made)
+              (Set.containsFromListIff (madeSets network.links) {
+                    members = Set.fromList [first, second, third]
+                  }).backward made)
   }
 
 --| "How many contain at least one computer with a name that starts with t?"

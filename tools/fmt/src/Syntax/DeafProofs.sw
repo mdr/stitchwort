@@ -1036,7 +1036,7 @@ theorem deafItem ∀ (read: Item → r)
 theorem stopsSame ∀ (modes: Modes) (item other: Item)
     (same: SameCode item other):
     modes.stops item = modes.stops other :=
-  deafItem (modes.stops) (stopsDeaf modes) item other same
+  deafItem modes.stops (stopsDeaf modes) item other same
 
 theorem lambdaAheadSame ∀ (modes: Modes) (fuel: Nat) (items others: List Item)
     (same: List.All2 SameCode items others):

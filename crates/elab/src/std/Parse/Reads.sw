@@ -350,7 +350,7 @@ theorem Parse.runFromOptionalFromOkTree ∀ (q: () → {Parse t} a)
     | Parse.note problem, r =>
       match tree with
         | AlwaysCall later => Parse.runFromOptionalFromOkTree (() => r ()) (later ()) start (s.note problem) k w h
-    | Parse.stop u, r => Inr (Witness ({ s | at = start }) (Both byComputing h))
+    | Parse.stop u, r => Inr (Witness { s | at = start } (Both byComputing h))
     | Parse.fatal message, r => (Result.errNotOk h).impossible
 
 theorem Parse.runFromOptionalFromOk ∀ (q: () → {Parse t} a) (start: Parse.Mark t) (s: Parse.State t)
@@ -417,7 +417,7 @@ theorem Parse.runFromOptionalFromOk2Tree ∀ (q: () → {Parse t} a)
     | Parse.note problem, r =>
       match tree with
         | AlwaysCall later => Parse.runFromOptionalFromOk2Tree (() => r ()) (later ()) start (s.note problem) j k w h
-    | Parse.stop u, r => Inr (Witness ({ s | at = start }) (Both byComputing h))
+    | Parse.stop u, r => Inr (Witness { s | at = start } (Both byComputing h))
     | Parse.fatal message, r => (Result.errNotOk h).impossible
 
 theorem Parse.runFromOptionalFromOk2 ∀ (q: () → {Parse t} a) (start: Parse.Mark t) (s: Parse.State t)
@@ -1500,14 +1500,14 @@ theorem Parse.runnerOk ∀ (chars: List t) (parser: () → {Parse t} a) (message
 -- So a run that succeeded from `s` gives the same from any state at the
 -- same point.
 
-theorem Parse.withAtSelf ∀ (other: Parse.State t): ({ other | at = other.at }) = other := match other with
+theorem Parse.withAtSelf ∀ (other: Parse.State t): { other | at = other.at } = other := match other with
   | { at, furthest, expected, messages } => byComputing
 
 theorem Parse.runFromAtTree ∀ (c: () → {Parse t} b)
     (tree: Effect.AlwaysTree (x => Unit) (c ()))
     (s other: Parse.State t) (w: b)
     (h: Parse.runFrom s c = Ok w):
-    Parse.runFrom ({ other | at = s.at }) c = Ok w :=
+    Parse.runFrom { other | at = s.at } c = Ok w :=
   match reify c with
     | return x => h
     | Parse.span passes, r =>
@@ -1539,9 +1539,9 @@ theorem Parse.runFromAtTree ∀ (c: () → {Parse t} b)
     | Parse.note problem, r =>
       match tree with
         | AlwaysCall later =>
-          let noted := Parse.State.note ({ other | at = s.at }) problem
+          let noted := Parse.State.note { other | at = s.at } problem
           let same: (s.note problem).at = noted.at :=
-            Eq.trans (Parse.noteAt s problem) (Eq.flipped (Parse.noteAt ({ other | at = s.at }) problem))
+            Eq.trans (Parse.noteAt s problem) (Eq.flipped (Parse.noteAt { other | at = s.at } problem))
           let ran := Parse.runFromAtTree (() => r ()) (later ()) (s.note problem) noted w h
           rewrite same, Parse.withAtSelf noted at ran then ran
     | Parse.stop u, r => (Result.errNotOk h).impossible
@@ -1549,7 +1549,7 @@ theorem Parse.runFromAtTree ∀ (c: () → {Parse t} b)
 
 theorem Parse.runFromAt ∀ (c: () → {Parse t} b) (s other: Parse.State t) (w: b)
     (h: Parse.runFrom s c = Ok w):
-    Parse.runFrom ({ other | at = s.at }) c = Ok w :=
+    Parse.runFrom { other | at = s.at } c = Ok w :=
   Parse.runFromAtTree c (Effect.Always.tree (x => Unit) (c ()) (Effect.alwaysUnit (c ()))) s other w h
 
 --| `labelFrom what start q` that let the rest succeed: `q` succeeded on its
@@ -1615,7 +1615,7 @@ theorem Parse.runFromLabelFromOkTree ∀ (what: Text) (q: () → {Parse t} a)
               match Parse.runFromLabelFromOkTree what (() => r ()) (later ()) start s k w h with
                 | Witness v (Witness after (Both ran rest)) =>
                   let moved := Parse.runFromAt (() => (r (), Parse.mark())) s (s.note problem) _ ran
-                  let noted: ({ s.note problem | at = s.at }) = s.note problem :=
+                  let noted: { s.note problem | at = s.at } = s.note problem :=
                     Eq.trans
                       (Eq.cong (at => ({ s.note problem | at })) (Parse.noteAt s problem).flipped)
                       (Parse.withAtSelf (s.note problem))
@@ -1893,7 +1893,7 @@ theorem Parse.runFromLabelWholeFromOkTree ∀ (what: Text) (q: () → {Parse t} 
             (rewrite Effect.translateNoOp _ at h then h) with
             | Witness v (Witness after (Both ran rest)) =>
               let moved := Parse.runFromAt (() => (r (), Parse.mark())) s (s.note problem) _ ran
-              let noted: ({ s.note problem | at = s.at }) = s.note problem :=
+              let noted: { s.note problem | at = s.at } = s.note problem :=
                 Eq.trans
                   (Eq.cong (at => ({ s.note problem | at })) (Parse.noteAt s problem).flipped)
                   (Parse.withAtSelf (s.note problem))
@@ -2133,7 +2133,7 @@ theorem Parse.runFromAttemptFromOkTree ∀ (q: () → {Parse t} a)
     | Parse.note problem, r =>
       match tree with
         | AlwaysCall later => Parse.runFromAttemptFromOkTree (() => r ()) (later ()) start (s.note problem) k w h
-    | Parse.stop u, r => Inr (Witness ({ s | at = start }) (Both byComputing h))
+    | Parse.stop u, r => Inr (Witness { s | at = start } (Both byComputing h))
     | Parse.fatal message, r => (Result.errNotOk h).impossible
 
 --| `attempt p` reads what `p` read, or nothing for `None`.

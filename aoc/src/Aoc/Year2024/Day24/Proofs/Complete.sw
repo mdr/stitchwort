@@ -126,12 +126,10 @@ theorem containsComplete ∀ (device: Device) (wire: Wire) (value: Bool):
   | Starts given =>
     match lookupLastFound wire value device.initial given with
       | Witness found isFound =>
-        settleKeeps wire
-          (device.initial.toMap)
-          device.gates
-          (Map.containsOfGet (device.initial.toMap) wire found (Eq.trans (Map.getFromList wire device.initial) isFound))
+        settleKeeps wire device.initial.toMap device.gates
+          (Map.containsOfGet device.initial.toMap wire found (Eq.trans (Map.getFromList wire device.initial) isFound))
   | Fires gate wired onto left right leftCarries rightCarries output =>
-    let covered := settleCovers device (device.initial.toMap) device.gates (other member => Inl member) gate wired
+    let covered := settleCovers device device.initial.toMap device.gates (other member => Inl member) gate wired
     match covered with
       | Inl there => rewrite <- onto then there
       | Inr notReady =>

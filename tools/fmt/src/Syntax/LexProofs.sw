@@ -283,7 +283,7 @@ theorem lexemesOfSteps ∀ (source: Text) (steps: List (List Char, Lexeme))
       (Parse.runsFromBindAt
         (Parse.State.start source.toList)
         (() =>
-          Parse.many (() => item (inner => Parse.recursiveWithFuel (source.toList.length) body inner) source TopLevel))
+          Parse.many (() => item (inner => Parse.recursiveWithFuel source.toList.length body inner) source TopLevel))
         (x => List.concat x)
         (Parse.joinReads steps)
         []
@@ -293,11 +293,11 @@ theorem lexemesOfSteps ∀ (source: Text) (steps: List (List Char, Lexeme))
         (Parse.locatedSteps 0 steps)
         (rewrite reads then (List.appendNil (Parse.joinReads steps)).flipped)
         (runsItems
-          (inner => Parse.recursiveWithFuel (source.toList.length) body inner)
+          (inner => Parse.recursiveWithFuel source.toList.length body inner)
           source
           steps
           []
-          (rounds (inner => Parse.recursiveWithFuel (source.toList.length) body inner))
+          (rounds (inner => Parse.recursiveWithFuel source.toList.length body inner))
           (Parse.State.start source.toList))
         (middle atRest honest3 offset =>
           rewrite concatRounds 0 steps then Parse.runsPure (Parse.locatedSteps 0 steps) [] middle))
@@ -1045,7 +1045,7 @@ theorem runsFromWordKind ∀ (state: Parse.State Char) (first: Char) (others res
       (middle atRest honest offset =>
         Parse.runsFromBind middle
           (() =>
-            match qualified (state.at.left + 1) (first.isAsciiUppercase) None with
+            match qualified (state.at.left + 1) first.isAsciiUppercase None with
               | Some lastUpper => if lastUpper then Upper else Lower
               | None => wordKind False (Text.fromList read))
           (kind => located (TokenLexeme kind) state.at)
@@ -1057,7 +1057,7 @@ theorem runsFromWordKind ∀ (state: Parse.State Char) (first: Char) (others res
           value
           byComputing
           (Parse.runsBind
-            (() => qualified (state.at.left + 1) (first.isAsciiUppercase) None)
+            (() => qualified (state.at.left + 1) first.isAsciiUppercase None)
             (match
               | Some lastUpper => if lastUpper then Upper else Lower
               | None => wordKind False (Text.fromList read))
@@ -1308,7 +1308,7 @@ theorem runsFromWordQualified ∀ (state: Parse.State Char) (first: Char) (other
           (middle atRest honest offset =>
             Parse.runsFromBind middle
               (() =>
-                match qualified (state.at.left + 1) (first.isAsciiUppercase) None with
+                match qualified (state.at.left + 1) first.isAsciiUppercase None with
                   | Some lastUpper => if lastUpper then Upper else Lower
                   | None => wordKind False (Text.fromList [first, ..others]))
               (kind3 => located (TokenLexeme kind3) state.at)
@@ -1320,7 +1320,7 @@ theorem runsFromWordQualified ∀ (state: Parse.State Char) (first: Char) (other
               value
               (List.appendNil (qualChars comps)).flipped
               (Parse.runsBind
-                (() => qualified (state.at.left + 1) (first.isAsciiUppercase) None)
+                (() => qualified (state.at.left + 1) first.isAsciiUppercase None)
                 (match
                   | Some lastUpper => if lastUpper then Upper else Lower
                   | None => wordKind False (Text.fromList [first, ..others]))

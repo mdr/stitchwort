@@ -91,7 +91,7 @@ theorem allFlashOfZeros ∀ (cavern: Cavern) (k: Nat)
     AllFlashIn cavern (Succ k) :=
   let before := Nat.iterate k Cavern.step cavern
   let spec := flashersCorrect before
-  let all := rewrite allZeroCorrect before (before.flashers.has) spec at zeros then zeros
+  let all := rewrite allZeroCorrect before before.flashers.has spec at zeros then zeros
   let each := List.allToAll (cell => before.flashers.has cell.fst) before.grid.cells all
   Both
     (arithmetic)
@@ -100,8 +100,7 @@ theorem allFlashOfZeros ∀ (cavern: Cavern) (k: Nat)
         (cavern.flashesIn k)
         (Both
           (programRun k cavern)
-          (Witness
-            (before.flashers.has)
+          (Witness before.flashers.has
             (Both spec (at level member =>
               List.allMem (cell => before.flashers.has cell.fst = True) (at, level) before.grid.cells each member))))))
 

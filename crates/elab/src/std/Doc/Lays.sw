@@ -684,7 +684,7 @@ theorem Doc.Proofs.waitsClose ∀ (laid printed: List Event) (text: Text)
         fits,
         spaced,
         ends,
-        ((unstarted, isComment, (closersSnoc closers closer closing ((byComputing, closes))))),
+        ((unstarted, isComment, (closersSnoc closers closer closing (byComputing, closes)))),
         (rewrite sameLaid then List.appendAssoc (laidOf stretches) [comment, ..closers] [closer]),
         (rewrite samePrinted then
           calc tucked closer (printedOf stretches ++ (closers ++ [comment]))
@@ -744,14 +744,14 @@ theorem Doc.Proofs.writeLaysPuts ∀ (indent: Nat) (text: Text) (place: Place) (
         | False, Both oneLine lays =>
           match place, tracks, lays with
             | AtStart at _ | Broken at _, tracks, lays =>
-              (oneLine, (onward _ _ _ (tucksSnoc laid printed _ tracks (Inl ((at, byComputing)))) lays))
+              (oneLine, (onward _ _ _ (tucksSnoc laid printed _ tracks (Inl (at, byComputing))) lays))
             | Mid at carry, tracks, lays => (oneLine, (onward _ _ _ (settlesSnoc laid printed _ tracks) lays))
             | Held at carry, tracks, lays => (
               oneLine,
               (onward _ _ _
                 (tucksSnoc laid printed _
                   (waitsTucks laid printed tracks)
-                  (Inl (((floored carry (Nat.max indent (at + 2))), byComputing))))
+                  (Inl ((floored carry (Nat.max indent (at + 2))), byComputing)))
                 lays)
             )
 
@@ -1068,7 +1068,7 @@ theorem Doc.Proofs.printLays ∀ (spec: Place → List Event → Prop) (doc: Doc
       spec
       put
       (after later written tracked holds => (later, holds, (tracksTucks after later written tracked)))
-      (([], (), byComputing, byComputing, byComputing))
+      ([], (), byComputing, byComputing, byComputing)
       lays
   match printPuts put doc width puts with | (place, laid, holds, tucks) => (place, laid, holds, tucks)
 
@@ -1084,4 +1084,4 @@ theorem Doc.Proofs.blankAfterLineExample ∀ (width: Nat):
         ∨ laid = [{ word = "f", start = Some 0 }, Event.blankLine, { word = "x", start = Some 0 }])
     (Concat [Chunk "f" 1, Line, Blank, Chunk "x" 1])
     width
-    ((byComputing, ((byComputing, (Inl byComputing)), (byComputing, (Inr byComputing)))))
+    (byComputing, ((byComputing, (Inl byComputing)), (byComputing, (Inr byComputing))))

@@ -408,7 +408,7 @@ theorem Set.foldAll ∀ (q: k → Bool) (z: Bool) (xs: List (k, ())):
 
 theorem Set.allEntriesElim ∀ (q: k → Bool) (key: k) (xs: List (k, ()))
     (h: List.all xs (e => q e.fst) = True)
-    (mem: ((key, ())) ∈ xs):
+    (mem: (key, ()) ∈ xs):
     q key = True :=
   match xs with
     | [(kk, u), ..rest] =>
@@ -419,7 +419,7 @@ theorem Set.allEntriesElim ∀ (q: k → Bool) (key: k) (xs: List (k, ()))
             | Inr later => Set.allEntriesElim q key rest h later
 
 theorem Set.allEntriesIntro ∀ (q: k → Bool) (xs: List (k, ()))
-    (h: ∀ (key: k) => ((key, ())) ∈ xs → q key = True):
+    (h: ∀ (key: k) => (key, ()) ∈ xs → q key = True):
     List.all xs (e => q e.fst) = True :=
   match xs with
     | [] => byComputing
@@ -435,7 +435,7 @@ theorem Set.isSubsetToList ∀ [auto ord: Ord k] (a b: Set k):
   Map.allToList a.items (key unit => key ∈ b)
 
 --| A set has `key` exactly when its map's entries have `(key, ())`.
-theorem Set.containsToList ∀ [auto ord: Ord k] (s: Set k) (key: k): (key ∈ s) ↔ (((key, ())) ∈ Map.toList s.items) := {
+theorem Set.containsToList ∀ [auto ord: Ord k] (s: Set k) (key: k): (key ∈ s) ↔ ((key, ()) ∈ Map.toList s.items) := {
   forward = h =>
     match c: Map.get s.items key with
       | Some u => (Map.memToList s.items key ()).backward (Eq.trans c (Eq.cong Some (Set.unitEq u ()))),
@@ -448,8 +448,11 @@ theorem Set.anyOfMem ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (x: k)
     (passes: p x = True):
     s.any p = True :=
   rewrite Map.anyToList s.items (key unit => p key) then
-    (List.anyReads (Map.toList s.items) (e => p e.fst)).backward
-      (((x, ()), (Set.containsToList s x).forward held, passes))
+    (List.anyReads (Map.toList s.items) (e => p e.fst)).backward (
+      (x, ()),
+      (Set.containsToList s x).forward held,
+      passes
+    )
 
 --| A `Set.any` that holds has a member that passes.
 theorem Set.anyHeld ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (held: s.any p = True): ∃ (x ∈ s) => p x = True :=

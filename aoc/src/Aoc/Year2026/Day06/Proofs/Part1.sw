@@ -58,8 +58,7 @@ theorem gridGet ∀ (light: Position → LightId) (side: Nat)
   let lights := grid.get row
   let lightsList: lights.toList = rowOf light side row.toNat := calc lights.toList
     _ = (List.getOr grid.toList row.toNat lights).toList := rewrite Vec.getToList grid row lights
-    _ = List.getOr (grid.rows) row.toNat lights.toList :=
-      (List.getOrMap grid.toList row.toNat lights Vec.toList).flipped
+    _ = List.getOr grid.rows row.toNat lights.toList := (List.getOrMap grid.toList row.toNat lights Vec.toList).flipped
     _ = rowOf light side row.toNat :=
       rewrite rows,
           List.getOrMapRange (rowOf light side) lights.toList side 0 row.toNat (Fin.toNatLt row),

@@ -1343,7 +1343,7 @@ theorem Doc.Proofs.printedJoins ∀ (follows: Text → Text → Prop) (holds: Te
       [Print 0 Break doc]
       ran
       (runIsReading (Printer.start width) fuel fuel [Print 0 Break doc])
-      ((uniform, byComputing))
+      (uniform, byComputing)
       (rewrite List.appendNil doc.words then all)
   let sound: Sound follows ran :=
     readingJoins follows
@@ -1379,8 +1379,8 @@ theorem Doc.Proofs.printedWords ∀ (keep: Text → Bool) (closer suffix: Text �
       [Print 0 Break doc]
       ran
       (runIsReading (Printer.start width) fuel fuel [Print 0 Break doc])
-      ((uniform, byComputing))
-      ((marked, byComputing))
+      (uniform, byComputing)
+      (marked, byComputing)
       byComputing
       apart
       (arithmetic)
@@ -1403,6 +1403,6 @@ theorem Doc.Proofs.printedWordsExample ∀ (width: Nat):
     (comment => True)
     (Concat [Chunk "x" 1, LineSuffix "-- c", Closing ")"])
     width
-    ((byComputing, byComputing, byComputing, byComputing))
-    ((byComputing, byComputing, byComputing, byComputing))
+    (byComputing, byComputing, byComputing, byComputing)
+    (byComputing, byComputing, byComputing, byComputing)
     (Inl (word isCloser => rewrite isCloser))

@@ -94,26 +94,26 @@ theorem Doc.Proofs.stepIsReading ∀ (printer: Printer) (total: Nat) (cmd: Cmd) 
             (printer.left - 1)
             printer.lineIndent
             Clear with
-            | True => Inl ((byComputing, byComputing))
+            | True => Inl (byComputing, byComputing)
             | False => Inr byComputing
     | Print indent mode doc =>
       match doc with
         | Group inner hard =>
           match mode with
-            | Flat => Inl (((Inl byComputing), byComputing))
+            | Flat => Inl ((Inl byComputing), byComputing)
             | Break =>
               match hard with
-                | True => Inr ((byComputing, byComputing))
+                | True => Inr (byComputing, byComputing)
                 | False =>
                   match fit: printer.fitsHere total [(indent, Flat, inner)] rest with
-                    | True => Inl (((Inr byComputing), byComputing))
-                    | False => Inr ((byComputing, byComputing))
+                    | True => Inl ((Inr byComputing), byComputing)
+                    | False => Inr (byComputing, byComputing)
         | NarrowGroup max inner hard =>
           match mode with
-            | Flat => Inl (((Inl byComputing), byComputing))
+            | Flat => Inl ((Inl byComputing), byComputing)
             | Break =>
               match hard with
-                | True => Inr ((byComputing, byComputing))
+                | True => Inr (byComputing, byComputing)
                 | False =>
                   match fit: fitsFrom total printer.width printer.modes
                     [(indent, Flat, inner)]
@@ -121,22 +121,22 @@ theorem Doc.Proofs.stepIsReading ∀ (printer: Printer) (total: Nat) (cmd: Cmd) 
                     (Nat.min printer.left (max - printer.owed.getOrElse printer.column))
                     printer.lineIndent
                     printer.waiting with
-                    | True => Inl (((Inr byComputing), byComputing))
-                    | False => Inr ((byComputing, byComputing))
+                    | True => Inl ((Inr byComputing), byComputing)
+                    | False => Inr (byComputing, byComputing)
         | IdGroup id inner hard =>
           match mode with
-            | Flat => Inl (((Inl byComputing), byComputing))
+            | Flat => Inl ((Inl byComputing), byComputing)
             | Break =>
               match hard with
-                | True => Inr ((byComputing, byComputing))
+                | True => Inr (byComputing, byComputing)
                 | False =>
                   match fit: printer.fitsHere total [(indent, Flat, inner)] rest with
-                    | True => Inl (((Inr byComputing), byComputing))
-                    | False => Inr ((byComputing, byComputing))
+                    | True => Inl ((Inr byComputing), byComputing)
+                    | False => Inr (byComputing, byComputing)
         | Fill [] => byComputing
         | Fill [first, ..others] =>
           match mode with
-            | Flat => Inl ((byComputing, byComputing))
+            | Flat => Inl (byComputing, byComputing)
             | Break =>
               Inr
                 ((
@@ -147,7 +147,7 @@ theorem Doc.Proofs.stepIsReading ∀ (printer: Printer) (total: Nat) (cmd: Cmd) 
                 ))
         | Choice options =>
           match mode with
-            | Flat => Inl ((byComputing, byComputing))
+            | Flat => Inl (byComputing, byComputing)
             | Break =>
               Inr
                 ((

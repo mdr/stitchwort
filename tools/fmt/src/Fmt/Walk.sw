@@ -489,15 +489,15 @@ type Keeps (s m: Pure) = {
 -- (`seqNk` for a node built and then given to a step, `seqNj` for a step
 -- applied in the arm's own `let`s).
 
-def runExpr (on: Steps) (input: Expr): Result (Expr) Text := Fail.toResult (() => input.traverse on)
+def runExpr (on: Steps) (input: Expr): Result Expr Text := Fail.toResult (() => input.traverse on)
 
 def runStatements (on: Steps) (input: List Statement): Result (List Statement) Text :=
   Fail.toResult (() => traverseStatements on input)
 
-def runStatement (on: Steps) (input: Statement): Result (Statement) Text :=
+def runStatement (on: Steps) (input: Statement): Result Statement Text :=
   Fail.toResult (() => traverseStatement on input)
 
-def runLet (on: Steps) (input: Let): Result (Let) Text := Fail.toResult (() => traverseLet on input)
+def runLet (on: Steps) (input: Let): Result Let Text := Fail.toResult (() => traverseLet on input)
 
 def runClauses (on: Steps) (input: List HandlerClause): Result (List HandlerClause) Text :=
   Fail.toResult (() => traverseClauses on input)
@@ -508,14 +508,14 @@ def runInductArms (on: Steps) (input: List InductArm): Result (List InductArm) T
 def runCalcSteps (on: Steps) (input: List CalcStep): Result (List CalcStep) Text :=
   Fail.toResult (() => traverseSteps on input)
 
-def runRules (on: Steps) (input: Rules): Result (Rules) Text := Fail.toResult (() => traverseRules on input)
+def runRules (on: Steps) (input: Rules): Result Rules Text := Fail.toResult (() => traverseRules on input)
 
-def runRuleSet (on: Steps) (input: RuleSet): Result (RuleSet) Text := Fail.toResult (() => traverseRuleSet on input)
+def runRuleSet (on: Steps) (input: RuleSet): Result RuleSet Text := Fail.toResult (() => traverseRuleSet on input)
 
 def runRuleList (on: Steps) (input: List RewriteRule): Result (List RewriteRule) Text :=
   Fail.toResult (() => traverseRuleList on input)
 
-def runRow (on: Steps) (input: Row): Result (Row) Text := Fail.toResult (() => traverseRow on input)
+def runRow (on: Steps) (input: Row): Result Row Text := Fail.toResult (() => traverseRow on input)
 
 def runExprs (on: Steps) (input: List Expr): Result (List Expr) Text := Fail.toResult (() => traverseExprs on input)
 
@@ -531,9 +531,9 @@ def runArms (on: Steps) (input: List Arm): Result (List Arm) Text := Fail.toResu
 
 def runParams (on: Steps) (input: List Param): Result (List Param) Text := Fail.toResult (() => traverseParams on input)
 
-def runGroup (on: Steps) (input: Group): Result (Group) Text := Fail.toResult (() => input.traverse on)
+def runGroup (on: Steps) (input: Group): Result Group Text := Fail.toResult (() => input.traverse on)
 
-def runPattern (on: Steps) (input: Pattern): Result (Pattern) Text := Fail.toResult (() => input.traverse on)
+def runPattern (on: Steps) (input: Pattern): Result Pattern Text := Fail.toResult (() => input.traverse on)
 
 def runPatterns (on: Steps) (input: List Pattern): Result (List Pattern) Text :=
   Fail.toResult (() => traversePatterns on input)
@@ -541,24 +541,24 @@ def runPatterns (on: Steps) (input: List Pattern): Result (List Pattern) Text :=
 def runPatternLinks (on: Steps) (input: List (Word, Pattern)): Result (List (Word, Pattern)) Text :=
   Fail.toResult (() => traversePatternLinks on input)
 
-def runFieldsPattern (on: Steps) (input: FieldsPattern): Result (FieldsPattern) Text :=
+def runFieldsPattern (on: Steps) (input: FieldsPattern): Result FieldsPattern Text :=
   Fail.toResult (() => traverseFields on input)
 
 def runFieldPatterns (on: Steps) (input: List FieldPattern): Result (List FieldPattern) Text :=
   Fail.toResult (() => traverseFieldPatterns on input)
 
-def runDecl (on: Steps) (input: Decl): Result (Decl) Text := Fail.toResult (() => input.traverse on)
+def runDecl (on: Steps) (input: Decl): Result Decl Text := Fail.toResult (() => input.traverse on)
 
-def runHeader (on: Steps) (input: Header): Result (Header) Text := Fail.toResult (() => traverseHeader on input)
+def runHeader (on: Steps) (input: Header): Result Header Text := Fail.toResult (() => traverseHeader on input)
 
-def runDefBody (on: Steps) (input: DefBody): Result (DefBody) Text := Fail.toResult (() => traverseDefBody on input)
+def runDefBody (on: Steps) (input: DefBody): Result DefBody Text := Fail.toResult (() => traverseDefBody on input)
 
 def runGroups (on: Steps) (input: List Group): Result (List Group) Text := Fail.toResult (() => traverseGroups on input)
 
 def runIndices (on: Steps) (input: List (Index, Word)): Result (List (Index, Word)) Text :=
   Fail.toResult (() => traverseIndices on input)
 
-def runFields (on: Steps) (input: Fields): Result (Fields) Text := Fail.toResult (() => input.traverse on)
+def runFields (on: Steps) (input: Fields): Result Fields Text := Fail.toResult (() => input.traverse on)
 
 def runFieldList (on: Steps) (input: List Field): Result (List Field) Text :=
   Fail.toResult (() => traverseFieldList on input)
@@ -716,7 +716,7 @@ theorem ruleSetOk ∀ (on: Steps) (p: Pure)
   match input with
     | { open, rules, trailingComma, close } =>
       rewrite Fail.toResultSeq1Let [k := on.ruleSet] (ruleListOk on p agree rules),
-          agree.ruleSet ({ open, rules = (walkRuleList p rules), trailingComma, close })
+          agree.ruleSet { open, rules = (walkRuleList p rules), trailingComma, close }
 
 --| The traversal finishes, with the pure copy's result. By induction
 --| alongside the traversal: in each arm the children's computations
@@ -1030,7 +1030,7 @@ theorem fieldsOk ∀ (on: Steps) (p: Pure) (agree: Agrees on p) (input: Fields):
   match input with
     | { open, fields, trailingComma, close } =>
       rewrite Fail.toResultSeq1Let [k := on.fields] (fieldListOk on p agree fields),
-          agree.fields ({ open, fields = (walkFieldList p fields), trailingComma, close })
+          agree.fields { open, fields = (walkFieldList p fields), trailingComma, close }
 
 --| The traversal finishes, with the pure copy's result. By induction
 --| alongside the traversal: in each arm the children's computations
@@ -1270,7 +1270,7 @@ theorem ruleSetTwice ∀ (s m: Pure)
     walkRuleSet m (walkRuleSet s input) = walkRuleSet m input :=
   match input with
     | { open, rules, trailingComma, close } =>
-      rewrite keeps.ruleSet ({ open, rules = (walkRuleList s rules), trailingComma, close }),
+      rewrite keeps.ruleSet { open, rules = (walkRuleList s rules), trailingComma, close },
           ruleListTwice s m keeps rules
 
 --| Walking with `s` then `m` is walking with `m`. By induction: in each
@@ -1561,7 +1561,7 @@ theorem indicesTwice ∀ (s m: Pure)
 theorem fieldsTwice ∀ (s m: Pure) (keeps: Keeps s m) (input: Fields): (input.walk s).walk m = input.walk m :=
   match input with
     | { open, fields, trailingComma, close } =>
-      rewrite keeps.fields ({ open, fields = (walkFieldList s fields), trailingComma, close }),
+      rewrite keeps.fields { open, fields = (walkFieldList s fields), trailingComma, close },
           fieldListTwice s m keeps fields
 
 --| Walking with `s` then `m` is walking with `m`. By induction: in each

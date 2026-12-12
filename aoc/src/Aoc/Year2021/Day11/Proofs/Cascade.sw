@@ -179,7 +179,7 @@ theorem flashersStable ∀ (cavern: Cavern): ∃ (j: Nat) => cavern.flashers = f
             stableAbove cavern (positions cavern).length (stableAtSize cavern) j (arithmetic))))
 
 --| The program's flashers are the spec's: the least closed set.
-theorem flashersCorrect ∀ (cavern: Cavern): Flashers cavern (cavern.flashers.has) :=
+theorem flashersCorrect ∀ (cavern: Cavern): Flashers cavern cavern.flashers.has :=
   Exists.elim (flashersStable cavern) (j both =>
     let (Both found stable) := both
     rewrite found then

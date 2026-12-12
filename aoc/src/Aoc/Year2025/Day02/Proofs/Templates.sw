@@ -110,7 +110,7 @@ theorem writtenIdTemplateListed ∀ (range: Range) (x: Nat)
     (inRange: x ∈ range.ids) (blockLength copies: Nat)
     (written: writtenAs x.digits.toList blockLength copies = True)
     (atLeastTwo: 2 ≤ copies):
-    (({ blockLength, copies }: RepetitionTemplate)) ∈ allTemplatesForRange range :=
+    ({ blockLength, copies }: RepetitionTemplate) ∈ allTemplatesForRange range :=
   -- An x in the range is at most the range's end,
   let notAfterEnd: x ≤ range.to := match List.memRangeFrom x range.size range.from inRange with
     | Both afterStart beforeEnd => arithmetic

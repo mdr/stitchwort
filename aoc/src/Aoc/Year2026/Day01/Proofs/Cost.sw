@@ -112,7 +112,7 @@ theorem part2AtMost ∀ (ids: List ContainerId): solvePart2.time ids ≤ 343 * (
 theorem idCountsBound: idCounts.time ∈ O (n * log2 n) where n := ids.length :=
   Cost.ofLe _ _ 550 290 (ids => arithmetic [idCountsAtMost ids, Nat.mulLog2SuccLe ids.length])
 
-theorem productOfFirstThreeLinear: productOfFirstThree.time ∈ O (d) where d := ranked.length :=
+theorem productOfFirstThreeLinear: productOfFirstThree.time ∈ O d where d := ranked.length :=
   Cost.ofLe _ _ 4 20 (ranked => productOfFirstThreeAtMost ranked)
 
 theorem part1Bound: solvePart1.time ∈ O (n * log2 n) where n := ids.length :=
@@ -197,7 +197,7 @@ theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (inpu
         (x => part2AtMost ids)
     arithmetic [part1AtMost ids])
 
-theorem parseIdsLinear: parseIds.time ∈ O (m) where m := input.length :=
+theorem parseIdsLinear: parseIds.time ∈ O m where m := input.length :=
   Cost.ofLe _ _ 73 66 (input => parseIdsAtMost input)
 
 theorem dayBound: solve.time ∈ O (m * log2 m) where m := input.length :=
