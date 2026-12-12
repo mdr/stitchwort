@@ -454,13 +454,16 @@ theorem connectedNextSome ∀ (known: Map Position Shape) (at next: Position) (l
               let sameShape: there = shape := Eq.cong (pair => pair.snd) same
               rewrite <- sameTile, <- sameShape then (byComputing, got, backs)
 
-theorem connectsEnds ∀ (shape: Shape) (direction: Direction) (connects: Connects shape direction):
+theorem connectsEnds ∀ (shape: Shape) (direction: Direction)
+    (connects: Connects shape direction):
     direction ∈ shape.ends.toList :=
-  cases shape then match connects with | Inl same => rewrite same then Inl byComputing | Inr same => rewrite same then Inr (Inl byComputing)
+  cases shape then match connects with
+    | Inl same => rewrite same then Inl byComputing
+    | Inr same => rewrite same then Inr (Inl byComputing)
 
 --| A settled tile's end that no settled neighbour connects to, with a chain beyond, is recorded.
-theorem chainPresent ∀ (known: Map Position Shape) (tile: Position) (towards other: Direction) (shape: Shape)
-    (far: ChainEnd)
+theorem chainPresent ∀ (known: Map Position Shape) (tile: Position) (towards other: Direction)
+    (shape: Shape) (far: ChainEnd)
     (got: known.get tile = Some shape)
     (connects: Connects shape towards)
     (loose: connectedNext known tile towards = None)
@@ -474,11 +477,17 @@ theorem chainPresent ∀ (known: Map Position Shape) (tile: Position) (towards o
         (farEnd known tile other (known.keySet.remove tile)).map (end => ({ tile, towards = direction }, end)))
   let made: endOf towards = Some ({ tile, towards }, far) := rewrite loose, ends, chain
   let inLoose: ({ tile, towards }, far) ∈ shape.ends.toList.filterMap endOf :=
-    (List.memFilterMap endOf ({ tile, towards }, far) shape.ends.toList).backward
-      (towards, connectsEnds shape towards connects, made)
+    (List.memFilterMap endOf ({ tile, towards }, far) shape.ends.toList).backward (
+      towards,
+      connectsEnds shape towards connects,
+      made
+    )
   let listed: ({ tile, towards }, far) ∈ known.flatMapToList (chainEnds.looseEnds known) :=
-    (List.memFlatMap _ ({ tile, towards }, far) known.toList).backward
-      ((tile, shape), (Map.memToList known tile shape).backward got, inLoose)
+    (List.memFlatMap _ ({ tile, towards }, far) known.toList).backward (
+      (tile, shape),
+      (Map.memToList known tile shape).backward got,
+      inLoose
+    )
   let (found, last) := Map.lookupLastSome { tile, towards } _ far listed
   let lookedUp: (chainEnds known).get { tile, towards } = Some found :=
     Eq.trans (Map.getFromList { tile, towards } _) last
@@ -574,23 +583,36 @@ theorem plainFarEnd ∀ (shapes known: Map Position Shape) (start at: Position) 
 :=
   rewrite farEnd.unfold then
     match c: connectedNext known at leaving with
-      | None => ({ tile = at, towards = leaving, length = 1 }, unvisited, length, byComputing, c, plain, (_ held => held), arithmetic, arithmetic)
+      | None => (
+        { tile = at, towards = leaving, length = 1 },
+        unvisited,
+        length,
+        byComputing,
+        c,
+        plain,
+        (_ held => held),
+        arithmetic,
+        arithmetic
+      )
       | Some (next, shape) =>
         let (stepped, got, _) := connectedNextSome known at next leaving shape c
-        let notStart: next ≠ start :=
-          isStart => Option.noneNotSome shape (Eq.trans (rewrite <- isStart at startOut then startOut).flipped got)
+        let notStart: next ≠ start := isStart =>
+          Option.noneNotSome shape (Eq.trans (rewrite <- isStart at startOut then startOut).flipped got)
         let (presentU, onward, innerLength, ends, rest, counted) :=
-          followTile shapes.get Map.empty start at next leaving unvisited shape length stepped notStart
-            byComputing
+          followTile shapes.get Map.empty start at next leaving unvisited shape length stepped notStart byComputing
             (within next shape got)
             plain
         let presentV := inVisit next shape got presentU
         rewrite presentV, ends then
           let (far, later, n, farOk, loose, plainFar, sub, shorter, farCounted) :=
-            plainFarEnd shapes known start next onward (visit.remove next) (unvisited.remove next) innerLength
+            plainFarEnd shapes known start next onward
+              (visit.remove next)
+              (unvisited.remove next)
+              innerLength
               within
               startOut
-              (position other found held => removeKeeps unvisited visit next position (inVisit position other found) held)
+              (position other found held =>
+                removeKeeps unvisited visit next position (inVisit position other found) held)
               rest
               [decreasing := Set.removeSmaller visit next presentV]
           rewrite farOk then
@@ -828,7 +850,8 @@ theorem plainChained ∀ (merged known completion: Map Position Shape) (start at
           let same: next = start := DecEq.sound isStart
           let toStart: at.step leaving = Some start := rewrite <- same then stepped
           let one := followClose merged.get Map.empty start at leaving visit length toStart plain
-          let (startsAs, got, backs) := followCloseShape merged.get Map.empty start at leaving visit length toStart plain
+          let (startsAs, got, backs) :=
+            followCloseShape merged.get Map.empty start at leaving visit length toStart plain
           let completed: completion.get start = Some startsAs := match split start startsAs got with
             | Inl settled => Void.impossible (Option.noneNotSome startsAs (Eq.trans startOut.flipped settled))
             | Inr completed => completed
@@ -839,8 +862,7 @@ theorem plainChained ∀ (merged known completion: Map Position Shape) (start at
           match k: known.get next with
             | Some shape =>
               let (presentV, onward, inner, ends, rest, counted) :=
-                followTile merged.get Map.empty start at next leaving visit shape length stepped notStart
-                  byComputing
+                followTile merged.get Map.empty start at next leaving visit shape length stepped notStart byComputing
                   (knownIn next shape k)
                   plain
               let (connectsBack, _, _) := (otherEndSome shape leaving.opposite onward).forward ends
@@ -849,10 +871,12 @@ theorem plainChained ∀ (merged known completion: Map Position Shape) (start at
               let looseNext: connectedNext known next leaving.opposite = None := match loose with
                 | Inr atOut => rewrite back, atOut
                 | Inl atLoose =>
-                  Void.impossible
-                    (Option.someNotNone (next, shape) (rewrite backs at atLoose then atLoose))
+                  Void.impossible (Option.someNotNone (next, shape) (rewrite backs at atLoose then atLoose))
               let (far, later, n, farOk, farLoose, plainFar, laterSub, shorter, farCounted) :=
-                plainFarEnd merged known start next onward (known.keySet.remove next) (visit.remove next) inner
+                plainFarEnd merged known start next onward
+                  (known.keySet.remove next)
+                  (visit.remove next)
+                  inner
                   knownIn
                   startOut
                   (position other found held =>
@@ -862,7 +886,10 @@ theorem plainChained ∀ (merged known completion: Map Position Shape) (start at
                   rest
               let key := chainPresent known next leaving.opposite onward shape far k connectsBack looseNext ends farOk
               let jumped :=
-                plainChained merged known completion start far.tile far.towards (unvisited.remove next) later n
+                plainChained merged known completion start far.tile far.towards
+                  (unvisited.remove next)
+                  later
+                  n
                   knownIn
                   completionIn
                   split
@@ -872,7 +899,17 @@ theorem plainChained ∀ (merged known completion: Map Position Shape) (start at
                   plainFar
                   [decreasing := arithmetic [counted, shorter]]
               let whole :=
-                followJumpBack completion.get (chainEnds known) start at next leaving unvisited far n stepped notStart
+                followJumpBack completion.get
+                  (chainEnds known)
+                  start
+                  at
+                  next
+                  leaving
+                  unvisited
+                  far
+                  n
+                  stepped
+                  notStart
                   key
                   (sub next presentV)
                   jumped
@@ -888,18 +925,19 @@ theorem plainChained ∀ (merged known completion: Map Position Shape) (start at
               match m: merged.get next with
                 | None =>
                   Void.impossible
-                    (followGap merged.get Map.empty start at next leaving visit length stepped notStart byComputing m plain)
+                    (followGap merged.get Map.empty start at next leaving visit length stepped notStart byComputing m
+                        plain)
                 | Some shape =>
                   let completed: completion.get next = Some shape := match split next shape m with
                     | Inl settled => Void.impossible (Option.noneNotSome shape (Eq.trans k.flipped settled))
                     | Inr completed => completed
                   let (presentV, onward, inner, ends, rest, counted) :=
                     followTile merged.get Map.empty start at next leaving visit shape length stepped notStart
-                      byComputing
-                      m
-                      plain
+                        byComputing m plain
                   let stepped2 :=
-                    plainChained merged known completion start next onward (unvisited.remove next) (visit.remove next)
+                    plainChained merged known completion start next onward
+                      (unvisited.remove next)
+                      (visit.remove next)
                       inner
                       knownIn
                       completionIn
@@ -910,7 +948,16 @@ theorem plainChained ∀ (merged known completion: Map Position Shape) (start at
                       rest
                       [decreasing := arithmetic [counted]]
                   rewrite counted then
-                    followTileBack completion.get (chainEnds known) start at next leaving onward unvisited shape inner
+                    followTileBack completion.get
+                      (chainEnds known)
+                      start
+                      at
+                      next
+                      leaving
+                      onward
+                      unvisited
+                      shape
+                      inner
                       stepped
                       notStart
                       noJump
@@ -1373,12 +1420,11 @@ theorem restRestrict ∀ (grid: Grid Tile) (known rest: Map Position Shape)
               | Some _ | None => byComputing))
 
 --| A completion of every open tile around traces of a single-loop repair is itself a single loop:
-theorem inDirections ∀ (direction: Direction): direction ∈ directions :=
-  match direction with
-    | Up => Inl byComputing
-    | Right => Inr (Inl byComputing)
-    | Down => Inr (Inr (Inl byComputing))
-    | Left => Inr (Inr (Inr (Inl byComputing)))
+theorem inDirections ∀ (direction: Direction): direction ∈ directions := match direction with
+  | Up => Inl byComputing
+  | Right => Inr (Inl byComputing)
+  | Down => Inr (Inr (Inl byComputing))
+  | Left => Inr (Inr (Inr (Inl byComputing)))
 
 --| A completion's shape meets each settled neighbour.
 theorem completionMeetsKnown ∀ (grid: Grid Tile) (known completion: Map Position Shape) (pocket: Set Position)
@@ -1417,7 +1463,9 @@ theorem pocketLinkHolds ∀ (grid: Grid Tile) (known completion: Map Position Sh
     (gotThere: completion.get neighbour = Some other):
     shape.meets other direction = True :=
   let link := makeConnectivityConstraint position neighbour direction
-  let made: (position.step direction |> .filter (∈ pocket) |> .map (neighbour => makeConnectivityConstraint position neighbour direction))
+  let made: (position.step direction
+    |> .filter (∈ pocket)
+    |> .map (neighbour => makeConnectivityConstraint position neighbour direction))
     = Some link :=
     rewrite step, neighbourInside
   let inLinks: link ∈ linksWithin (∈ pocket) position :=
@@ -1446,20 +1494,31 @@ theorem completionMeets ∀ (grid: Grid Tile) (known completion: Map Position Sh
   let flipped := (backwards: direction.opposite ∈ [Right, Down]) =>
     let theirs :=
       pocketLinkHolds grid known completion pocket neighbour position direction.opposite other shape solution backwards
-        neighbourInside
-        inside
-        back
-        gotThere
-        got
+          neighbourInside inside back gotThere got
     (meetsIff shape other direction).backward
       ((agreesFlip shape other direction).backward ((meetsIff other shape direction.opposite).forward theirs))
   match direction with
-    | Right => pocketLinkHolds grid known completion pocket position neighbour Right shape other solution (Inl byComputing) inside neighbourInside step got gotThere
-    | Down => pocketLinkHolds grid known completion pocket position neighbour Down shape other solution (Inr (Inl byComputing)) inside neighbourInside step got gotThere
+    | Right =>
+      pocketLinkHolds grid known completion pocket position neighbour Right shape other solution
+        (Inl byComputing)
+        inside
+        neighbourInside
+        step
+        got
+        gotThere
+    | Down =>
+      pocketLinkHolds grid known completion pocket position neighbour Down shape other solution
+        (Inr (Inl byComputing))
+        inside
+        neighbourInside
+        step
+        got
+        gotThere
     | Left => flipped (Inl byComputing)
     | Up => flipped (Inr (Inl byComputing))
 
-theorem notHeld ∀ (shapes: Map Position Shape) (position: Position) (missing: shapes.get position = None):
+theorem notHeld ∀ (shapes: Map Position Shape) (position: Position)
+    (missing: shapes.get position = None):
     position ∉ shapes :=
   held =>
     let (shape, got) := Map.getOfContains shapes position held
@@ -1512,21 +1571,24 @@ theorem mergedJoined ∀ (grid: Grid Tile) (known shapes rest: Map Position Shap
   position shape direction got =>
     match k: known.get position with
       | Some settledAs =>
-        let sameShape: settledAs = shape := Option.someInjective (Eq.trans (mergedKnown known rest position settledAs k).flipped got)
+        let sameShape: settledAs = shape :=
+          Option.someInjective (Eq.trans (mergedKnown known rest position settledAs k).flipped got)
         let onLoop: shapes.get position = Some shape := within position shape (rewrite <- sameShape then k)
-        let theirs := (neighbour: Position) (other: Shape) (step: position.step direction = Some neighbour)
-            (gotThere: rest.get neighbour = Some other) =>
-          (meetsIff other shape direction.opposite).forward
-            (completionMeetsKnown grid known rest open neighbour position direction.opposite other shape solution
-              gotThere
-              (stepOpposite position direction neighbour step)
-              (rewrite <- sameShape then k))
+        let theirs :=
+          (neighbour: Position) (other: Shape) (step: position.step direction = Some neighbour)
+              (gotThere: rest.get neighbour = Some other) =>
+            (meetsIff other shape direction.opposite).forward
+              (completionMeetsKnown grid known rest open neighbour position direction.opposite other shape solution
+                  gotThere
+                  (stepOpposite position direction neighbour step)
+                  (rewrite <- sameShape then k))
         {
           forward = connects =>
             let (neighbour, other, step, gotThere, back) := (joined position shape direction onLoop).forward connects
             match kn: known.get neighbour with
               | Some settledThere =>
-                let sameThere: settledThere = other := Option.someInjective (Eq.trans (within neighbour settledThere kn).flipped gotThere)
+                let sameThere: settledThere = other :=
+                  Option.someInjective (Eq.trans (within neighbour settledThere kn).flipped gotThere)
                 (neighbour, other, step, mergedKnown known rest neighbour other (rewrite <- sameThere then kn), back)
               | None =>
                 let holds := (covers neighbour).forward (Map.containsOfGet shapes neighbour other gotThere)
@@ -1541,7 +1603,13 @@ theorem mergedJoined ∀ (grid: Grid Tile) (known shapes rest: Map Position Shap
                 ),
           backward = (neighbour, other, step, gotThere, back) =>
             match unionGet known rest neighbour other gotThere with
-              | Inl kn => (joined position shape direction onLoop).backward (neighbour, other, step, within neighbour other kn, back)
+              | Inl kn => (joined position shape direction onLoop).backward (
+                neighbour,
+                other,
+                step,
+                within neighbour other kn,
+                back
+              )
               | Inr rn =>
                 let agrees := theirs neighbour other step rn
                 rewrite <- oppositeOpposite direction then agrees.forward back
@@ -1550,25 +1618,39 @@ theorem mergedJoined ∀ (grid: Grid Tile) (known shapes rest: Map Position Shap
         let gotRest: rest.get position = Some shape := match unionGet known rest position shape got with
           | Inl kn => Void.impossible (Option.noneNotSome shape (Eq.trans k.flipped kn))
           | Inr rn => rn
-        let towardsKnown := (neighbour: Position) (other: Shape) (step: position.step direction = Some neighbour)
-            (kn: known.get neighbour = Some other) =>
-          (meetsIff shape other direction).forward
-            (completionMeetsKnown grid known rest open position neighbour direction shape other solution gotRest step kn)
-        let towardsRest := (neighbour: Position) (other: Shape) (step: position.step direction = Some neighbour)
-            (rn: rest.get neighbour = Some other) =>
-          (meetsIff shape other direction).forward
-            (completionMeets grid known rest open position neighbour direction shape other solution step gotRest rn)
+        let towardsKnown :=
+          (neighbour: Position) (other: Shape) (step: position.step direction = Some neighbour)
+              (kn: known.get neighbour = Some other) =>
+            (meetsIff shape other direction).forward
+              (completionMeetsKnown grid known rest open position neighbour direction shape other solution gotRest step
+                  kn)
+        let towardsRest :=
+          (neighbour: Position) (other: Shape) (step: position.step direction = Some neighbour)
+              (rn: rest.get neighbour = Some other) =>
+            (meetsIff shape other direction).forward
+              (completionMeets grid known rest open position neighbour direction shape other solution step gotRest rn)
         {
           forward = connects =>
             let candidate := completionCandidate grid known rest open position shape solution gotRest
             let (_, toward) := (candidateIff grid position shape).forward candidate
             let (neighbour, step, holds) := toward direction connects
             match kn: known.get neighbour with
-              | Some other =>
-                (neighbour, other, step, mergedKnown known rest neighbour other kn, (towardsKnown neighbour other step kn).forward connects)
+              | Some other => (
+                neighbour,
+                other,
+                step,
+                mergedKnown known rest neighbour other kn,
+                (towardsKnown neighbour other step kn).forward connects
+              )
               | None =>
                 let (other, rn) := found neighbour kn holds
-                (neighbour, other, step, mergedRest known rest neighbour other kn rn, (towardsRest neighbour other step rn).forward connects),
+                (
+                  neighbour,
+                  other,
+                  step,
+                  mergedRest known rest neighbour other kn rn,
+                  (towardsRest neighbour other step rn).forward connects
+                ),
           backward = (neighbour, other, step, gotThere, back) =>
             match unionGet known rest neighbour other gotThere with
               | Inl kn => (towardsKnown neighbour other step kn).backward back
@@ -1596,7 +1678,8 @@ theorem mergedRepair ∀ (grid: Grid Tile) (known rest: Map Position Shape)
             | Inl kn => settled.held position (Map.containsOfGet known position shape kn)
             | Inr rn =>
               ((openMeans grid known position).forward
-                (completionWithin grid known rest open position solution (Map.containsOfGet rest position shape rn))).left,
+                (completionWithin grid known rest open position solution
+                  (Map.containsOfGet rest position shape rn))).left,
         backward = holds =>
           match k: known.get position with
             | Some shape => Map.containsOfGet merged position shape (mergedKnown known rest position shape k)
@@ -1614,7 +1697,8 @@ theorem mergedRepair ∀ (grid: Grid Tile) (known rest: Map Position Shape)
           let inOpen := (openMeans grid known position).backward (Inr (own, traced), notHeld known position k)
           let (shape, got, _) := solution.left position inOpen
           let same :=
-            candidateKept grid position shape own (completionCandidate grid known rest open position shape solution got)
+            candidateKept grid position shape own
+              (completionCandidate grid known rest open position shape solution got)
               traced
           mergedRest known rest position own k (rewrite <- same then got)
   )
@@ -1630,7 +1714,86 @@ theorem restLoop ∀ (grid: Grid Tile) (known shapes rest: Map Position Shape)
           (chainEnds known)
           ((Board.ofGrid grid).openTiles known)).Solution rest):
     SingleLoop grid (known.union rest) :=
-  ?
+  let open := (Board.ofGrid grid).openTiles known
+  let merged := known.union rest
+  let joinedM := mergedJoined grid known shapes rest loop settled solution
+  let repairM := mergedRepair grid known rest settled solution
+  let (covers, _) := repairM
+  let fromRest := (position: Position) (shape: Shape) (got: rest.get position = Some shape) =>
+    knownMissing grid known position
+      (completionWithin grid known rest open position solution (Map.containsOfGet rest position shape got))
+  let (start, startOpen) := Set.memOfNotEmpty open someOpen
+  let startOut := knownMissing grid known start startOpen
+  let (startsAs, gotRest) :=
+    restFound grid known rest start solution startOut ((openMeans grid known start).forward startOpen).left
+  let found := mergedRest known rest start startsAs startOut gotRest
+  let startHeld := Map.containsOfGet merged start startsAs found
+  let outOfKeys: ∀ (other ∈ merged) => other ∉ merged.keySet → Void := other otherHeld missing =>
+    missing (inKeySet merged other otherHeld)
+  let (length, closes) :=
+    followCloses merged start start startsAs.ends.one merged.keySet startsAs joinedM found
+      (endsOneConnects startsAs)
+      (Inl byComputing)
+      (other next otherHeld missing _ => (outOfKeys other otherHeld missing).impossible)
+      (other otherHeld missing _ => (outOfKeys other otherHeld missing).impossible)
+  let (restSet, walked) :=
+    followLoop merged start start startsAs.ends.one merged.keySet length startsAs found
+      (endsOneConnects startsAs)
+      (Inl byComputing)
+      closes
+  let tiles: traceTiles grid = merged.keySet := Set.extIff (traceTiles grid) merged.keySet (position =>
+    {
+      forward = listed =>
+        inKeySet merged position ((covers position).backward ((variablesIff grid position).forward listed)),
+      backward = keyed =>
+        (variablesIff grid position).backward ((covers position).forward (heldOfKeySet merged position keyed))
+    })
+  let chained :=
+    plainChained merged known rest start start startsAs.ends.one
+      (traceTiles grid)
+      merged.keySet
+      length
+      (mergedKnown known rest)
+      (position shape got => mergedRest known rest position shape (fromRest position shape got) got)
+      (unionGet known rest)
+      startOut
+      (Inr startOut)
+      (position held => rewrite tiles then held)
+      closes
+  let early: noEarlyLoop (traceTiles grid) (chainEnds known) open ∈ ((Board.ofGrid grid).pocketProblem
+    (traceTiles grid)
+    known
+    (chainEnds known)
+    open).constraints :=
+    List.memAppendRight _ _ _ (Inl byComputing)
+  let holds := solution.right.right _ early
+  let noEarly: closesEarly (traceTiles grid) (chainEnds known) rest = False :=
+    match c: closesEarly (traceTiles grid) (chainEnds known) rest with | False => byComputing
+  let atStart := Map.anyFalseGet rest _ noEarly start startsAs gotRest
+  let notShort: ¬(length < (traceTiles grid).size) := short =>
+    Bool.falseNotTrue (rewrite chained, short at atStart then atStart).flipped
+  let sizes: (traceTiles grid).size = merged.keySet.size := Eq.cong Set.size tiles
+  let startLeft: start ∈ restSet := match left: restSet.contains start with
+    | True => left
+    | False =>
+      ((walked.visited start (inKeySet merged start startHeld) (missingOf restSet _ left)).notStart
+          byComputing).impossible
+  let positive := Set.sizePositive restSet start startLeft
+  let one: restSet.size = 1 := arithmetic [walked.counted, positive, notShort, sizes]
+  let fromStart: ∀ (position ∈ merged) => Relation.Reaches (Linked merged) start position := position held =>
+    match left: restSet.contains position with
+      | True =>
+        rewrite onlyMember restSet start position one startLeft left then Relation.reachesRefl (Linked merged) start
+      | False => (walked.visited position (inKeySet merged position held) (missingOf restSet _ left)).reached
+  (
+    (repairM, joinedM),
+    (start, startHeld),
+    a b aHeld bHeld =>
+      Relation.reachesTrans
+        (Linked merged)
+        (Relation.reachesSymmetric (Linked merged) (linkedSymmetric merged) start a (fromStart a aHeld))
+        (fromStart b bHeld)
+  )
 
 --| Search over the open tiles never runs into a tile without finite candidates: each starts with
 --| the shapes that fit it.
