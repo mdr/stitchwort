@@ -53319,7 +53319,7 @@
     {
       "id": 6586,
       "title": "E-ABILITY in a test body (calling {Fail} code) suggests adding Fail to 'the function's type', but a test has no type to change: say what to do in a test (wrap with Fail.toResult, or, after SW-6583, nothing); also guide ch. 9 says tests can't perform abilities, already off since partial tests (D1183)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -53327,9 +53327,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6583's design note (11 Dec 2026).",
+      "body": "From SW-6583's design note (11 Dec 2026).\n\nDone in SW-6611 (12 Dec): E-ABILITY in a test says only Fail and Abort are allowed and suggests a handler.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
@@ -53643,7 +53643,7 @@
     {
       "id": 6605,
       "title": "stitchwort-web tests fail on 5d3b1d743 (all tier): partial_tests_run_only_in_the_tests_tab (lib.rs:1010), reports_success_errors_tests_values_and_extracted_code (lib.rs:989), tests_run_beside_an_error_that_they_dont_use (lib.rs:1049): the answer JSON now carries \"notRun\" and \"added\" fields the starts_with/contains asserts don't expect; the_playground_examples_check_and_pass_their_tests (lib.rs:1594): ex-division now gets L-IF-NAME-UNUSED (if h: d != 0 with h unused): fix the example, not the hint. Find the commits that added the fields; update the asserts (and the playground's JS if it reads these answers)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -53651,10 +53651,12 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From D4039's last all-tier part on Overmind (11 Dec 2026, 541 tests, 45 min).",
+      "body": "From D4039's last all-tier part on Overmind (11 Dec 2026, 541 tests, 45 min).\n\nDone in SW-6611's lane (12 Dec): expected JSON gained line fields; ex-division drops the unused h:, ex-main uses == instead of a hand-written eqTexts (L-GUARD-REPEAT). Web tests pass.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
-      "commits": []
+      "updated": "2026-12-12",
+      "commits": [
+        "34607af0a"
+      ]
     },
     {
       "id": 6606,
@@ -53743,7 +53745,7 @@
     {
       "id": 6611,
       "title": "[Opus] Fail in tests (D4044 yes): a test may call {Fail} code; on a Fail error the test fails and shows the message ('(failed: line 3: expected a digit)'); built like partial tests (D1183): checked as a Bool first so existing tests keep term, hash and cache; only on a Fail error checked again as code that may fail. Abort too only if D4045 says yes; D4046 (expected-failure tests keep Fail.toResult … == Err) open. Guide, syntax.md, E-ABILITY wording in tests (SW-6586); then AoC sweep of wrappers and Oks (orchestrator's call, DeepSeek)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6611",
       "labels": [
@@ -53751,10 +53753,14 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From docs/proposals/fail-in-tests.md (SW-6583). D4044 answered yes by Matt on the page, 11 Dec 2026 23:02. Estimate ~45 min Opus.\n\nNot approved: the D4044 'accept' at 23:02 was an accidental click (Matt, 11 Dec 23:05); D4044 back to open. Don't start until it is answered.\n\nCorrection of the correction: D4044 yes is Matt's real answer (23:02); the accidental click was D4047, which stays open. D4045 yes (Fail and Abort only, 23:03). Ready to start.\n\nD4046 yes (23:04): expected-failure tests keep Fail.toResult (…) == Err \"…\"; no new matcher.\n\nLane started 23:17 11 Dec on Opus. Expected: 45 min.\n\nWorktree made; waits for a build slot (solver S0 goes first, D4052).\n\nLane started 23:25 11 Dec on Opus. Expected: 45 min.\n\nFirst pass 23:55: built (403f7127c): re-check on E-ABILITY wrapped as Fail.testOutcome (a Result Bool Text), runners read data; E-ABILITY wording for other abilities (SW-6586); cache keeps the message; prelude gains one hash line (testOutcome), others unchanged. Orchestrator: the comparison probe (show both sides of a false may-fail test) goes in before merge, so the AoC sweep (463 == Ok lines, 121 files) loses no output; web test fixes (SW-6605) folded in if quick.",
+      "body": "From docs/proposals/fail-in-tests.md (SW-6583). D4044 answered yes by Matt on the page, 11 Dec 2026 23:02. Estimate ~45 min Opus.\n\nNot approved: the D4044 'accept' at 23:02 was an accidental click (Matt, 11 Dec 23:05); D4044 back to open. Don't start until it is answered.\n\nCorrection of the correction: D4044 yes is Matt's real answer (23:02); the accidental click was D4047, which stays open. D4045 yes (Fail and Abort only, 23:03). Ready to start.\n\nD4046 yes (23:04): expected-failure tests keep Fail.toResult (…) == Err \"…\"; no new matcher.\n\nLane started 23:17 11 Dec on Opus. Expected: 45 min.\n\nWorktree made; waits for a build slot (solver S0 goes first, D4052).\n\nLane started 23:25 11 Dec on Opus. Expected: 45 min.\n\nFirst pass 23:55: built (403f7127c): re-check on E-ABILITY wrapped as Fail.testOutcome (a Result Bool Text), runners read data; E-ABILITY wording for other abilities (SW-6586); cache keeps the message; prelude gains one hash line (testOutcome), others unchanged. Orchestrator: the comparison probe (show both sides of a false may-fail test) goes in before merge, so the AoC sweep (463 == Ok lines, 121 files) loses no output; web test fixes (SW-6605) folded in if quick.\n\nMerged 12 Dec: tests may perform Fail and Abort (D4044, D4045); re-checked as Fail.testOutcome (a Result) only on E-ABILITY, so existing tests keep terms and hashes; message shown and cached; a False result shows both sides (probe re-checks each side under testOutcome); other abilities get the new E-ABILITY wording (SW-6586); D4046 form kept. Model result: Opus, worked (probe added on request), ~47 min (est. 45+25).",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
-      "commits": []
+      "updated": "2026-12-12",
+      "commits": [
+        "403f7127c",
+        "e47552d9f",
+        "34607af0a"
+      ]
     },
     {
       "id": 6612,
