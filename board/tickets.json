@@ -53602,7 +53602,7 @@
     {
       "id": 6602,
       "title": "Lint trial: every rewrite inside a match on a Nat with number patterns is refused (match n with | 0 => 0 | _ => let (a, b) := (n, n); a, renaming b → _), even without a let before; likely walk_tree returns TreeEnd::Other for Term::NumCase and two Other ends never compare equal (unconfirmed); give NumCase a walk rule",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6602",
       "labels": [
@@ -53610,10 +53610,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6560 (11 Dec 2026).\n\nLane started 02:30 12 Dec on Sonnet. Expected: 30 min.",
+      "body": "From SW-6560 (11 Dec 2026).\n\nLane started 02:30 12 Dec on Sonnet. Expected: 30 min.\n\nMerged 12 Dec: walk_tree takes NumCase on a literal Nat to its arm, stops at StuckNum on a neutral one; conv_open_bodies (lint trial only) compares two StuckNum ends arm by arm. Kernel's same_trees_of unchanged. Left: k + x scrutinees, and same_trees_of for NumCase (kernel path). Model result: Sonnet, worked, 8 min (est. 30).",
       "created": "2026-12-11",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "81294edd0"
+      ]
     },
     {
       "id": 6603,
