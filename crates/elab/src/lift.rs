@@ -2901,7 +2901,7 @@ impl Elaborator {
         }
         // Its body for the kernel: `id` applied to the captures and the
         // parameters, the `let`s unused.
-        let Some(body) = def.body() else {
+        let Some(body) = def.computing_body() else {
             return Ok(());
         };
         let mut binders = Vec::new();
