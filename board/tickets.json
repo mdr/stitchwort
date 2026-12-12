@@ -56062,18 +56062,19 @@
     {
       "id": 6751,
       "title": "[Sonnet] Playground build fails (CI run 49020628585 and locally): (1) std::time::Instant in elab/module.rs and driver Progress panics on wasm (fixed by the orchestrator: web_time Instant); (2) then bundle-aoc-cache.mjs: 'std.cache.gz: the entries still change after 4 checks from them' — the check cache's entries don't converge in the wasm build",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6751",
       "labels": [
         "kind:bug"
       ],
       "epic": "editor-playground",
-      "body": "Started 12 Dec 20:39, Sonnet, est. 30 min. Matt wants day 9 on the public playground.\n\nRound 1 (43 min, est. 30): cause narrowed: Day09 and Day04.Periodicity namespace entries written after a late miss are refused on replay ('malformed core term: reference to an unknown definition'), likely a time function made apart in the miss missing from the written entry; native repro dbg_apart_day09. Resumed, est. 35.",
+      "body": "Started 12 Dec 20:39, Sonnet, est. 30 min. Matt wants day 9 on the public playground.\n\nRound 1 (43 min, est. 30): cause narrowed: Day09 and Day04.Periodicity namespace entries written after a late miss are refused on replay ('malformed core term: reference to an unknown definition'), likely a time function made apart in the miss missing from the written entry; native repro dbg_apart_day09. Resumed, est. 35.\n\nMerged 12 Dec. Cause: a group's replay checked its run body before the run twin it calls (owner.f%run, SW-6607) was final, so entries with run twins were refused and rewritten on every read (CLI cache too, since SW-6607). Fix: needs_defs include run-body references. Local nix build .#playground passed; check_cache tests pass. Model result: Sonnet, worked after a slow start, 43 + 50 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": [
-        "619356325"
+        "619356325",
+        "445c7c00b"
       ]
     },
     {
