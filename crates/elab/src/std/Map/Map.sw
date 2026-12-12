@@ -397,6 +397,16 @@ theorem Map.allToList ∀ (m: Map k v [ord := o]) (p: k → v → Bool):
     Map.all m p = List.all (Map.toList m) (e => p e.fst e.snd) :=
   Map.indRaw [p := m' => Map.all m' p = List.all (Map.toList m') (e => p e.fst e.snd)] (r => Map.Raw.allToList p r) m
 
+--| The lists `f` makes from each entry, joined in key order: `f k1 v1 ++
+--| f k2 v2 ++ ...`. `f` sees the key and the value.
+--| `Map.example.flatMapToList (key text => [key, key])` is `[1, 1, 2, 2, 3, 3]`.
+def Map.flatMapToList (m: Map k v [ord := o]) (f: k → v → List b): List b := m.toList.flatMap (e => f e.fst e.snd)
+
+--| `flatMapToList` is `List.flatMap` over the entries.
+theorem Map.flatMapToListEq ∀ (m: Map k v [ord := o]) (f: k → v → List b):
+    Map.flatMapToList m f = List.flatMap (Map.toList m) ((key, value) => f key value) :=
+  byComputing
+
 --| The number of entries satisfying `p`.
 def Map.count (m: Map k v [ord := o]) (p: k → v → Bool): Nat := m.toList.count (e => p e.fst e.snd)
 
@@ -2301,6 +2311,9 @@ test "map: sumBy" :=
   Map.sumBy Map.example (key text => key * text.length) == 6
     ∧ Map.sumBy (Map.empty: Map Nat Nat) (key value => key + value) == 0
     ∧ Map.sumBy (Map.fromList [(1, 10), (2, 20), (1, 5)]) (key value => key + value) == 28
+test "map: flatMapToList" :=
+  Map.flatMapToList Map.example (key text => if key == 2 then [] else [text, text]) == ["a", "a", "c", "c"]
+test "map: flatMapToList empty" := Map.flatMapToList (Map.empty: Map Nat Text) (key text => [text]) == []
 test "map: map" := Map.values (Map.map Map.example Text.length) == [1, 1, 1]
 test "map: get after map" :=
   Map.get (Map.map Map.example Text.length) 2 == Some 1 ∧ Map.get (Map.map Map.example Text.length) 4 == None
