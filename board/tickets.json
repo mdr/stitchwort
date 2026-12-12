@@ -54548,15 +54548,15 @@
     {
       "id": 6657,
       "title": "[Opus] Array copy from the evaluator: a foldLeft over a list literal (or sitting in main) is unrolled and a let read from an array is substituted into each use, so its second read comes after the first set and the array copies; seen before optimisation, so a kernel-term or erasure question (SW-6643 shape 3; workaround in arrays.md §6.6)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6657",
       "labels": [
         "kind:perf",
         "rt"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 12 Dec 15:28, Opus, est. 50 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
