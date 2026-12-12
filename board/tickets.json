@@ -55939,14 +55939,14 @@
     {
       "id": 6743,
       "title": "[DeepSeek] rewrite … start at leaving …: 'at' read as the keyword gives a confusing 'needs a local name after at'; when the word after at isn't a name in scope, say so / suggest renaming (AoC session, 2026 day 9)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6743",
       "labels": [
         "kind:diagnostic"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 12 Dec 22:16, DeepSeek, SW-6743+6744 as one run, est. 25 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -55954,14 +55954,14 @@
     {
       "id": 6744,
       "title": "[DeepSeek] Proving guide: q ∈ [x] unfolds to x = q, not q = x; one line where membership in a one-element list is discussed (AoC session, 2026 day 9)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6743",
       "labels": [
         "kind:docs"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Started 12 Dec 22:16, DeepSeek, SW-6743+6744 as one run, est. 25 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
