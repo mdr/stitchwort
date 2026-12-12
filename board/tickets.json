@@ -56224,7 +56224,8 @@
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": [
-        "7ab6076c9"
+        "7ab6076c9",
+        "2be236c04"
       ]
     },
     {
@@ -56262,17 +56263,19 @@
     {
       "id": 6763,
       "title": "[Opus] cases stage 8 (docs/proposals/cases-closing.md §4.4, §5; D4068): one closing function for cases, auto and rewrite repeatedly; a refactor with hashes unchanged",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6763",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 22:55, Opus, est. 30 min.",
+      "body": "Started 12 Dec 22:55, Opus, est. 30 min.\n\nMerged 12 Dec, verified (all example kinds, 20 hashes, tools/fmt --no-cache). Shared closers inside cases only; auto keeps its own order (orchestrator's call, reversible; SW-6768 measures the switch). Model result: Opus, worked (partial by design), 17 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "aa170e01f"
+      ]
     },
     {
       "id": 6764,
