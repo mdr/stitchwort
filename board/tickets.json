@@ -54028,15 +54028,15 @@
     {
       "id": 6627,
       "title": "L-MEMO-APPLIED hint: Function.memoiseOn/memoiseBelow/memoise applied to all its arguments at once (memoiseOn keys f x) rebuilds the table every call (5.22 s vs 0.70 s plain native, 102 s vs 7.9 s machine); suggest binding the memoised function once. Also memoiseOn's build- and read-time .time lemmas (docs/proposals/memoise.md)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6627",
       "labels": [
         "kind:feature",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6612's report.",
+      "body": "From SW-6612's report.\n\nLane started 01:14 12 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
