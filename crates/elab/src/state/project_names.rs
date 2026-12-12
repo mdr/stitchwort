@@ -282,9 +282,19 @@ impl ProjectNames {
     }
 
     /// Starts recording the questions a proof asks, for its record
-    /// (`cache::proof_record`), dropping any being recorded.
+    /// (`cache::proof_record`). One recording is open at a time, from a
+    /// component's start to its finish: a nested unit (a library file
+    /// loaded part way through a proof) pauses the namespace's recording
+    /// but not this one, so a component of its own starting here would wipe
+    /// the outer component's questions, and its record would miss them
+    /// (SW-6350, SW-6352).
     pub(crate) fn start_proof_recording(&self) {
-        *self.proof_recording.borrow_mut() = Some(BTreeSet::new());
+        let mut recording = self.proof_recording.borrow_mut();
+        debug_assert!(
+            recording.is_none(),
+            "a proof recording starts while another component's is open"
+        );
+        *recording = Some(BTreeSet::new());
     }
 
     /// Stops recording a proof's questions: those asked since
