@@ -9,6 +9,7 @@ import argparse
 import datetime
 import json
 import math
+import os
 import platform
 import shlex
 import shutil
@@ -282,15 +283,23 @@ def build_lean(programs, built):
     return seconds, None
 
 
-def check_all(programs, runners, sw):
-    """Run every runner once; returns {(program, runner): (status, seconds, note)}."""
+def check_all(programs, runners, sw, skip=frozenset()):
+    """Run every runner once; returns {(program, runner): (status, seconds, note)}.
+
+    `skip` names (program, runner) pairs an earlier partial result already
+    timed; they are taken as ok without being run again.
+    """
     results = {}
     builds = {}
-    lean_seconds, lean_error = build_lean(programs, builds)
+    pending = [p for p in programs if any((p.name, r) not in skip for r in runners)]
+    lean_seconds, lean_error = build_lean(pending, builds)
     for program in programs:
         for runner in runners:
-            command = program.command(runner, sw)
             key = (program.name, runner)
+            if key in skip:
+                results[key] = ("ok", 0.0, "")
+                continue
+            command = program.command(runner, sw)
             if command is None:
                 results[key] = ("SKIP", 0, "no port")
                 continue
@@ -371,6 +380,58 @@ def table(timings, startup, order, shown):
     return "\n".join(lines), ratios
 
 
+def git_commit():
+    return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+
+
+def gather_versions():
+    versions = {}
+    for tool, flag in [("python3", "--version"), ("pypy3", "--version"), ("lean", "--version"), ("hyperfine", "--version")]:
+        if have(tool):
+            versions[tool] = subprocess.run([tool, flag], capture_output=True, text=True).stdout.strip().splitlines()[0]
+    return versions
+
+
+def save_json(path, data):
+    """Write `data` as JSON atomically: a temp file beside the target, then a
+    rename, so a stop mid-write never leaves a truncated result behind."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(json.dumps(data, indent=1))
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def load_partial(path, commit, any_commit):
+    """(timings, instructions, builds) of an earlier partial result.
+
+    Only a partial result from this commit describes this code, so another
+    commit's numbers are refused unless `any_commit`: they would mix runs of
+    different builds. A finished result is refused too, since it has nothing
+    left to continue.
+    """
+    if not path.exists():
+        sys.exit(f"--resume: no such file: {path}")
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as error:
+        sys.exit(f"--resume: cannot read {path}: {error}")
+    if not isinstance(data, dict) or not data.get("partial"):
+        sys.exit(f'--resume: {path} is not a partial result (no "partial": true)')
+    meta = data.get("meta", {})
+    old = meta.get("commit")
+    if old != commit and not any_commit:
+        sys.exit(
+            f"--resume: {path} was made at commit {old or 'unknown'}, but this checkout is at {commit}; "
+            "numbers from another commit describe other code (pass --resume-any-commit to use them anyway)"
+        )
+    return data.get("timings", {}), data.get("instructions", {}), meta.get("builds", {})
+
+
 SW = [None]
 
 
@@ -382,9 +443,16 @@ def main():
     parser.add_argument("--all", action="store_true", help="also time run --js and run --native (the JIT)")
     parser.add_argument("--instructions", action="store_true", help="also report instructions retired, one run per program and runner after timing (macOS /usr/bin/time -l, Linux perf stat); steadier than wall time on a busy machine")
     parser.add_argument("--runners", help="comma-separated runners to use, e.g. native,cpython,pypy,lean (default: all but js and jit)")
+    parser.add_argument("--resume", type=Path, metavar="PATH", help="continue a stopped run from its partial JSON (a target/compare/*.json with \"partial\": true); programs and runner pairs already timed there are kept")
+    parser.add_argument("--resume-any-commit", action="store_true", help="with --resume, accept a partial result made at a different commit")
     parser.add_argument("names", nargs="*", help="programs to run (default: all)")
     opts = parser.parse_args()
     SW[0] = opts.sw.resolve()
+    # Chosen now, not at the end: a run that stops still leaves its partial
+    # result under the name the finished one would have.
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H%M%S") + "-" + platform.node().split(".")[0]
+    commit = git_commit()
+    load = list(os.getloadavg())
 
     config = tomllib.loads((HERE / "programs.toml").read_text())
     unknown = [n for n in opts.names if n not in config]
@@ -402,8 +470,26 @@ def main():
             sys.exit(f"unknown runner(s) {bad}; known: {', '.join(RUNNERS)}")
         runners = [r for r in RUNNERS if r in wanted]
 
+    if opts.resume:
+        resumed_timings, resumed_counts, resumed_builds = load_partial(opts.resume, commit, opts.resume_any_commit)
+        resumed_timings = {
+            n: {r: t for r, t in rs.items() if r in runners}
+            for n, rs in resumed_timings.items() if n in names
+        }
+        resumed_timings = {n: rs for n, rs in resumed_timings.items() if rs}
+        resumed_counts = {
+            n: {r: c for r, c in rs.items() if r in resumed_timings.get(n, {})}
+            for n, rs in resumed_counts.items()
+        } if opts.instructions else {}
+        resumed_counts = {n: rs for n, rs in resumed_counts.items() if rs}
+    else:
+        resumed_timings, resumed_counts, resumed_builds = {}, {}, {}
+    done = {(n, r) for n, rs in resumed_timings.items() for r in rs}
+
     print("Checking answers against expected.txt:")
-    results, builds = check_all(programs, runners, SW[0])
+    if done:
+        print(f"{len(done)} runner pair(s) already timed in {opts.resume}: keeping them, checking and timing the rest")
+    results, builds = check_all(programs, runners, SW[0], skip=done)
     failed = [k for k, v in results.items() if v[0] == "FAIL"]
     print(f"{sum(v[0] == 'ok' for v in results.values())} ok, "
           f"{sum(v[0] == 'SKIP' for v in results.values())} skipped, {len(failed)} failed")
@@ -413,30 +499,42 @@ def main():
     if not have("hyperfine"):
         sys.exit("hyperfine is not on PATH: run inside `nix develop .#compare`")
     OUT.mkdir(parents=True, exist_ok=True)
-    timings = {}
-    counts = {}
+    # A resumed program's native build was not remade, so its time is the
+    # one recorded in the partial's meta.
+    builds = {k: v for k, v in {**resumed_builds, **builds}.items() if k == "lean" or k.removeprefix("native:") in names}
+    meta = {"commit": commit, "host": platform.node(), "versions": gather_versions(), "load": load, "builds": builds}
+    if opts.instructions:
+        meta["instructions_note"] = "instructions retired by one run, startup not subtracted"
+    timings = {n: dict(rs) for n, rs in resumed_timings.items()}
+    counts = {n: dict(rs) for n, rs in resumed_counts.items()}
+    out_json = OUT / f"{stamp}.json"
+    print(f"Partial results go to {out_json} as each program finishes", flush=True)
     with tempfile.TemporaryDirectory() as scratch:
         for program in programs:
-            ok = [r for r in runners if results[(program.name, r)][0] == "ok"]
+            timed = timings.setdefault(program.name, {})
+            ok = [r for r in runners if results[(program.name, r)][0] == "ok" and (program.name, r) not in done]
             wrong = [r for r in runners if results[(program.name, r)][0] == "FAIL"]
             if wrong:
                 print(f"{program.name}: not timing {', '.join(wrong)} (wrong answer or failed)")
-            timings[program.name] = {}
             for runner in ok:
                 # One hyperfine call per runner: a slow one gets fewer runs.
                 runs = 3 if results[(program.name, runner)][1] > 30 else opts.runs
                 print(f"timing {program.name} / {runner} ({runs} runs)", flush=True)
-                timings[program.name].update(hyperfine(program, [runner], runs, Path(scratch)))
+                timed.update(hyperfine(program, [runner], runs, Path(scratch)))
                 if opts.instructions:
                     counts.setdefault(program.name, {})[runner] = count_instructions(program, program.command(runner, SW[0]))
+            if ok:
+                save_json(out_json, {"meta": meta, "timings": timings, **({"instructions": counts} if opts.instructions else {}), "partial": True})
 
-    startup = {r: t["median"] for r, t in timings["null"].items()}
+    startup = {r: t["median"] for r, t in timings.get("null", {}).items()}
     shown = [r for r in runners if any(r in timings[n] for n in timings)]
     order = [n for n in names if n != "null"]
     sets = {p.name: p.set for p in programs}
     md, time_ratios = table(timings, startup, order, shown)
     md += "\n\n" + geomean_lines(time_ratios, sets)
     if opts.instructions:
+        for name in order:
+            counts.setdefault(name, {})
         if instructions_wrapper(platform.system()) is None:
             md += "\n\nInstructions retired: n/a (needs macOS /usr/bin/time or Linux perf)"
         else:
@@ -446,20 +544,11 @@ def main():
         md += "\n\nBuild times (not in the run times): " + ", ".join(f"{k} {v:.1f} s" for k, v in builds.items())
     if failed:
         md += "\n\nNot timed: " + ", ".join(f"{p}/{r}" for p, r in failed)
-    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H%M%S") + "-" + platform.node().split(".")[0]
-    versions = {}
-    for tool, flag in [("python3", "--version"), ("pypy3", "--version"), ("lean", "--version"), ("hyperfine", "--version")]:
-        if have(tool):
-            versions[tool] = subprocess.run([tool, flag], capture_output=True, text=True).stdout.strip().splitlines()[0]
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    meta = {"commit": commit, "host": platform.node(), "versions": versions, "load": list(__import__("os").getloadavg()), "builds": builds}
-    if opts.instructions:
-        meta["instructions_note"] = "instructions retired by one run, startup not subtracted"
-    (OUT / f"{stamp}.json").write_text(json.dumps({"meta": meta, "timings": timings, **({"instructions": counts} if opts.instructions else {})}, indent=1))
+    save_json(out_json, {"meta": meta, "timings": timings, **({"instructions": counts} if opts.instructions else {})})
     (OUT / f"{stamp}.md").write_text(md + "\n")
     print()
     print(md)
-    print(f"\nWrote {OUT / (stamp + '.json')} and .md")
+    print(f"\nWrote {out_json} and .md")
     sys.exit(1 if failed else 0)
 
 
