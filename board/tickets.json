@@ -53304,7 +53304,7 @@
     {
       "id": 6585,
       "title": "W-ARRAY-COPY: a dot field read of an owned record parameter (game.lastSeen.set …) warns even at the record's last use; only match-destructuring avoids it. Treat a projection at the record's last use as a take; also a bare Var of a Nat-typed parameter is still a root in summaries (harmless, imprecise)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6585",
       "labels": [
@@ -53312,10 +53312,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From SW-6562 (11 Dec 2026).\n\nLane started 01:35 12 Dec on Sonnet. Expected: 30 min.",
+      "body": "From SW-6562 (11 Dec 2026).\n\nLane started 01:35 12 Dec on Sonnet. Expected: 30 min.\n\nMerged 12 Dec: the analysis was wrong, not the runtime (rt test: no copy for the projection forms). judge treats a dot field read like Term::Proj: the record's own liveness decides. Nat-parameter-root point left (harmless). Model result: Sonnet, worked, 13 min (est. 30).",
       "created": "2026-12-11",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "b11127543"
+      ]
     },
     {
       "id": 6586,
