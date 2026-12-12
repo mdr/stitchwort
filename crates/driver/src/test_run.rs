@@ -623,7 +623,7 @@ impl Session {
                         outcome,
                         cached: true,
                         hash: Some(hash),
-                        detail: self.failure(test, outcome),
+                        detail: self.explain(test, outcome, message.as_deref()),
                         unfinished: None,
                         assuming: self.test_assuming(test),
                         not_run: false,
@@ -699,7 +699,7 @@ impl Session {
                         outcome,
                         cached: false,
                         hash: Some(hash),
-                        detail: self.failure(test, outcome),
+                        detail: self.explain(test, outcome, message.as_deref()),
                         unfinished: None,
                         assuming: self.test_assuming(test),
                         not_run: false,
@@ -761,7 +761,7 @@ impl Session {
                     outcome,
                     cached: false,
                     hash: Some(hash),
-                    detail: self.failure(test, outcome),
+                    detail: self.explain(test, outcome, message.as_deref()),
                     unfinished: None,
                     assuming: Vec::new(),
                     not_run: false,
@@ -777,6 +777,21 @@ impl Session {
             ));
         }
         results
+    }
+
+    /// Why `test` failed, as [`Session::failure`] tells it, unless it
+    /// failed with `Fail` or `Abort` (with `message`, D4044): then the
+    /// message says why, and the sides would only repeat it.
+    fn explain(
+        &self,
+        test: &stitchwort_elab::TestDecl,
+        outcome: Outcome,
+        message: Option<&str>,
+    ) -> Option<crate::driver::Failure> {
+        match message {
+            Some(_) => None,
+            None => self.failure(test, outcome),
+        }
     }
 
     /// The value of the test `def` on the reference evaluator.

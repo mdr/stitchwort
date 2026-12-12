@@ -114,7 +114,7 @@ test "a pair" := parsePair "3,4" == (3, 4)
 test "not a pair" := Fail.toResult (() => parsePair "3") == Err "expected two numbers, got '3'"
 ```
 
-A test that is `False` without failing says only "(evaluated to False)", not the two sides: they may fail, so they can't be computed apart from the run. When you need the sides, compare `Fail.toResult (() => …)` with `Ok …`.
+A test that is `False` without failing shows its sides as any test does, each computed on its own: `solvePart1 (parse example) == 290521` shows what `solvePart1` gave. A side that fails on its own is shown as `failed: ` and its message.
 
 No other ability can go unhandled in a test (`E-ABILITY`): `State` needs a starting state, `Each` a choice of which branches must hold, `IO` and `Files` aren't repeatable. A test runs them through a handler, which turns the computation into a value to compare. For `IO`, `IO.simulate` runs a computation against a list of input lines, and gives the lines it printed and its result:
 

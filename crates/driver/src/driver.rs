@@ -2487,10 +2487,12 @@ impl Session {
         if outcome != Outcome::Failed {
             return None;
         }
+        // A test that may fail has each part as a `Result` of it (D4044).
+        let may_fail = self.elab.test_may_fail(test.def).unwrap_or(false);
         let mut probe = test.probe.as_ref()?;
         while let ProbeKind::And(a, b) = &probe.kind {
             // `a && b` is false when `a` is, and otherwise when `b` is.
-            match self.holds(a) {
+            match self.holds(a, may_fail) {
                 Some(true) => probe = b,
                 Some(false) => probe = a,
                 None => break,
@@ -2501,7 +2503,7 @@ impl Session {
         {
             return Some(Failure {
                 part: self.part(at),
-                comparison: Some(self.compare(op, &left, &right)),
+                comparison: Some(self.compare(op, &left, &right, false)),
                 notes: test.hidden_imports.clone(),
             });
         }
@@ -2511,7 +2513,7 @@ impl Session {
             self.part(probe.span)
         };
         let comparison = match &probe.kind {
-            ProbeKind::Compare { op, left, right } => Some(self.compare(op, left, right)),
+            ProbeKind::Compare { op, left, right } => Some(self.compare(op, left, right, may_fail)),
             _ => None,
         };
         if part.is_none() && comparison.is_none() {
@@ -2552,14 +2554,24 @@ impl Session {
         Some((op, at, side(&sides[0])?, side(&sides[1])?))
     }
 
-    /// Whether the operand `probe` is `True`, if it can be told.
-    fn holds(&self, probe: &stitchwort_elab::Probe) -> Option<bool> {
+    /// Whether the operand `probe` is `True`, if it can be told; in a test
+    /// that may fail, its truth is a `Result Bool Text`, which holds if it
+    /// is `Ok True`.
+    fn holds(&self, probe: &stitchwort_elab::Probe, may_fail: bool) -> Option<bool> {
         let g = &self.elab.ev();
         let term = probe.truth.as_ref()?;
         let _op = g.machine.budget.operation(self.elab.options.limits);
         let _erasing = g.machine.erasure.running();
-        match eval(g, &[], term).and_then(|v| force(g, v)) {
-            Ok(Value::Ctor(_, c, _)) => Some(c == 1),
+        let mut value = eval(g, &[], term).and_then(|v| force(g, v)).ok()?;
+        if may_fail {
+            // `Result` is `Ok | Err`.
+            value = match value {
+                Value::Ctor(_, 0, fields) => force(g, fields[0].clone()).ok()?,
+                _ => return Some(false),
+            };
+        }
+        match value {
+            Value::Ctor(_, c, _) => Some(c == 1),
             _ => None,
         }
     }
@@ -2698,7 +2710,10 @@ impl Session {
     }
 
     /// The values of the sides of a comparison.
-    fn compare(&self, op: &'static str, left: &Term, right: &Term) -> Comparison {
+    /// The comparison's sides, shown. In a test that may fail (`may_fail`),
+    /// each is a `Result` of the side (D4044): an `Ok` is shown as its value,
+    /// an `Err` as `failed: ` and its message.
+    fn compare(&self, op: &'static str, left: &Term, right: &Term, may_fail: bool) -> Comparison {
         let g = &self.elab.ev();
         // Each side is shown in an operation of its own, with a small limit
         // on the size of the value: a value too big to show is a marker, and
@@ -2711,9 +2726,22 @@ impl Session {
         let show = |term: &Term| -> (String, Option<Term>) {
             let _op = g.machine.budget.operation(limits);
             let _erasing = g.machine.erasure.running();
-            let Ok(v) = eval(g, &[], term) else {
+            let Ok(mut v) = eval(g, &[], term) else {
                 return ("…".to_string(), None);
             };
+            if may_fail {
+                // `Result` is `Ok | Err`.
+                match force(g, v) {
+                    Ok(Value::Ctor(_, 0, fields)) => v = fields[0].clone(),
+                    Ok(Value::Ctor(_, 1, fields)) => {
+                        return match crate::run::text_to_string(g, &fields[0]) {
+                            Ok(message) => (format!("failed: {message}"), None),
+                            Err(_) => ("…".to_string(), None),
+                        };
+                    }
+                    _ => return ("…".to_string(), None),
+                }
+            }
             // Too large to read back: shown as `…`, below.
             #[allow(clippy::disallowed_methods)]
             let read = stitchwort_core::value::quote(g, 0, &v);

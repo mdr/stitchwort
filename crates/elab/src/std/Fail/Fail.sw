@@ -80,10 +80,11 @@ def Fail.context (label: Text) (prog: () → {Fail | e} a): {Fail | e} a :=
 --| up (D4044, D4045): `Ok` of its `Bool`, or `Err` of why it stopped. A
 --| test written `test "…" := solvePart1 (parse example) == 290521` is
 --| checked as `Fail.testOutcome (() => solvePart1 (parse example) == 290521)`,
---| and fails with the message if the parse fails.
-def Fail.testOutcome (body: () → {Abort, Fail | e} Bool): {e} Result Bool Text := Fail.toResult (() =>
+--| and fails with the message if the parse fails. A failure's explanation
+--| computes each side of the comparison the same way.
+def Fail.testOutcome (body: () → {Abort, Fail | e} a): {e} Result a Text := Fail.toResult (() =>
   handle body() with
-    | return b => b
+    | return x => x
     | Abort.stop u, k => Fail.fail "gave up (`Abort`)")
 
 -- `Abort` and `Fail`, each as the other.
