@@ -140,9 +140,7 @@ theorem unplacedTokens ∀ (expr: Expr)
   match expr, grammar, inner, unplaced with
     | ListOf open [one, ..others] trailing close, grammar, inner, unplaced =>
       let rest: (one.autoPlaced True && autoPlacedAll True others) = True := inner
-      let lead: autoLead True one = False := match isLead: autoLead True one with
-        | False => byComputing
-        | True => (Bool.falseNotTrue (Eq.trans unplaced.flipped rest)).impossible
+      let lead: autoLead True one = False := cases
       let (auto, kinds, words, isKinds, isWords, isAuto) :=
         autoCallTokens one (Bool.andLeft grammar) (autoLeadCall one lead)
       (
@@ -155,9 +153,7 @@ theorem unplacedTokens ∀ (expr: Expr)
         isAuto
       )
     | App head arguments, grammar, inner, unplaced =>
-      let headUnplaced: head.autoPlaced True = False := match isHead: head.autoPlaced True with
-        | False => byComputing
-        | True => (Bool.falseNotTrue (Eq.trans unplaced.flipped (Bool.andRight inner))).impossible
+      let headUnplaced: head.autoPlaced True = False := cases
       let (open, auto, kinds, words, isKinds, isWords, isAuto) :=
         unplacedTokens head (Bool.andLeft grammar) (Bool.andLeft inner) headUnplaced
       (
@@ -170,9 +166,7 @@ theorem unplacedTokens ∀ (expr: Expr)
         isAuto
       )
     | Infix InfixBinary left operator right, grammar, inner, unplaced =>
-      let leftUnplaced: left.autoPlaced True = False := match isLeft: left.autoPlaced True with
-        | False => byComputing
-        | True => (Bool.falseNotTrue (Eq.trans unplaced.flipped (Bool.andRight inner))).impossible
+      let leftUnplaced: left.autoPlaced True = False := cases
       let (open, auto, kinds, words, isKinds, isWords, isAuto) :=
         unplacedTokens left (Bool.andLeft grammar) (Bool.andLeft inner) leftUnplaced
       (
@@ -185,9 +179,7 @@ theorem unplacedTokens ∀ (expr: Expr)
         isAuto
       )
     | Infix InfixArrow left operator right, grammar, inner, unplaced =>
-      let leftUnplaced: left.autoPlaced True = False := match isLeft: left.autoPlaced True with
-        | False => byComputing
-        | True => (Bool.falseNotTrue (Eq.trans unplaced.flipped (Bool.andRight inner))).impossible
+      let leftUnplaced: left.autoPlaced True = False := cases
       let (open, auto, kinds, words, isKinds, isWords, isAuto) :=
         unplacedTokens left (Bool.andLeft grammar) (Bool.andLeft inner) leftUnplaced
       (
@@ -199,8 +191,7 @@ theorem unplacedTokens ∀ (expr: Expr)
         (rewrite isWords),
         isAuto
       )
-    | Paren _ _ _ | Tuple _ _ _ _ | Prefix _ _, _, inner, unplaced =>
-      (Bool.falseNotTrue (Eq.trans unplaced.flipped inner)).impossible
+    | Paren _ _ _ | Tuple _ _ _ _ | Prefix _ _, _, inner, unplaced => cases
 
 --| Items whose kinds and words start `[auto Upper` are what `namelessAutoAt` tests for.
 theorem autoItemsAhead ∀ (read rest: List Item) (kinds: List Tok) (open auto: Word) (words: List Word)
