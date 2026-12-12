@@ -54399,12 +54399,12 @@
     {
       "id": 6648,
       "title": "[Sonnet] Machine: Array cell reads go through Std.List.get (32% of day 9 P1 on --machine, 29.7M calls, linear per read); native unaffected. Profile and make array get constant-time on the machine (SW-6621 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6648",
       "labels": [],
       "epic": "performance",
-      "body": "",
+      "body": "Lane started 12:33 12 Dec on Sonnet. Expected: 35 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
