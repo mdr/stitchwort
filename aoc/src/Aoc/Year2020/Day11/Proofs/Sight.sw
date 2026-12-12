@@ -10,7 +10,7 @@ import Aoc.Year2020.Day11 (..)
 import Aoc.Year2020.Day11 (Spec)
 import Aoc.Common (Offset, Position)
 import Aoc.Common.Proofs (lookupAt, mapWidth)
-import Std (Bool, List, Nat, Option)
+import Std (List, Nat, Option)
 
 --| The walk depends only on what `find` says at each position.
 theorem firstSeatCong ∀ (f g: Position → Option Seat)

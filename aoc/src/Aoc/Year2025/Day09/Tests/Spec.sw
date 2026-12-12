@@ -5,7 +5,7 @@ namespace Aoc.Year2025.Day09.Tests
 import Aoc.Common (Point)
 import Aoc.Year2025.Day09 (..)
 import Aoc.Year2025.Day09.Spec (..)
-import Std (Fail, List, Nat)
+import Std (List, Nat)
 
 --| The largest area the spec allows, worked out tile by tile (slow: only
 --| for small floors).

@@ -3,7 +3,6 @@
 namespace Aoc.Year2025.Day04.Tests
 import Aoc.Year2025.Day04 (..)
 import Aoc.Year2025.Day04.Spec (..)
-import Std (Fail)
 
 test "spec on the example" :=
   let grid := (parseGrid example).orFail

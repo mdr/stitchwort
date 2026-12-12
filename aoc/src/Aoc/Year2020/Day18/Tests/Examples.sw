@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day18.Tests
 import Aoc.Year2020.Day18 (..)
 import Aoc.Year2020.Day18 (Spec)
-import Std (Fail, List, Nat, Result, Text)
+import Std (Fail, Result, Text)
 
 def parsed (input: Text) (precedence: Precedence): Result Homework Text :=
   Fail.toResult (() => parseHomework input precedence)
