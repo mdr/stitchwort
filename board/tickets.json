@@ -54641,7 +54641,7 @@
     {
       "id": 6662,
       "title": "[Opus] Native push stage 1 candidates from SW-6654: Std.Pair.compareWith built as a partial application (dijkstra, 2.5M generic applies), and Std.Parse.runFrom clause lambdas applying their continuation (~15% of the parsers' generic applies: evidence for D4059 after stage 1)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6662",
       "labels": [
@@ -54649,10 +54649,13 @@
         "rt"
       ],
       "epic": "performance",
-      "body": "Stage 1b scope (from SW-2135, 12 Dec): (1) recursion through split-off %match helpers (Map.Tree.insertWith/remove) isn't seen as recursion, so those params stay generic: disk 8.1M+2.3M applies, dijkstra 1.5M; (2) Pair.compareWith applies its comparison once so isn't copied (dijkstra 2.5M+2.5M); (3) List.decEq with List.instDecEq (octopus 1.6M+1.6M). Measure with the apply-sites feature (SW-6654) and bench:instructions.\n\nStarted 12 Dec 16:08, Opus, est. 60 min.\n\nLane done 12 Dec ~16:37 (35 min, est. 60): core ten -3.6% native instructions (dijkstra -21.8%, disk -5.4%, octopus -4.8%). %match recursion already worked; real causes were constant dictionaries in non-recursive insertIn, Pair.instOrd inlined as a let-wrapped record of closures, apply through let, Bool.instDecEq alias. Held for Opus review.",
+      "body": "Stage 1b scope (from SW-2135, 12 Dec): (1) recursion through split-off %match helpers (Map.Tree.insertWith/remove) isn't seen as recursion, so those params stay generic: disk 8.1M+2.3M applies, dijkstra 1.5M; (2) Pair.compareWith applies its comparison once so isn't copied (dijkstra 2.5M+2.5M); (3) List.decEq with List.instDecEq (octopus 1.6M+1.6M). Measure with the apply-sites feature (SW-6654) and bench:instructions.\n\nStarted 12 Dec 16:08, Opus, est. 60 min.\n\nLane done 12 Dec ~16:37 (35 min, est. 60): core ten -3.6% native instructions (dijkstra -21.8%, disk -5.4%, octopus -4.8%). %match recursion already worked; real causes were constant dictionaries in non-recursive insertIn, Pair.instOrd inlined as a let-wrapped record of closures, apply through let, Bool.instDecEq alias. Held for Opus review.\n\nMerged 12 Dec, verified (rt 63, native 26, cli frames/steps 2). Opus review (docs/reviews/SW-6662-review.md): M1 fuel restore and M2 BIG explained, both fixed. Core ten -3.6% (dijkstra -21.8%, disk -5.2%, octopus -4.8%). Model result: Opus, worked after review fixes, 35 + 11 min (est. 60 + 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "b81149087",
+        "e09d963d7"
+      ]
     },
     {
       "id": 6663,
@@ -54961,17 +54964,19 @@
     {
       "id": 6682,
       "title": "[Sonnet] Std: Fail.require (ok: Bool) (msg: Text): {Fail} ProofBox (ok = True), a flat failing guard usable today (SW-6679 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6682",
       "labels": [
         "kind:feature"
       ],
       "epic": "std-library",
-      "body": "Started 12 Dec 16:37, DeepSeek, est. 20 min.",
+      "body": "Started 12 Dec 16:37, DeepSeek, est. 20 min.\n\nMerged 12 Dec, verified (Fail.sw tests 21/21, prelude+examples hashes, example). Model result: DeepSeek, worked, ~15 min (est. 20).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "69646dcc8"
+      ]
     },
     {
       "id": 6683,
