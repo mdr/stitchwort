@@ -23,7 +23,7 @@ theorem otherEndOfConnects ∀ (shape: Shape) (arrivedFrom: Direction)
     (connects: Connects shape arrivedFrom)
     (none: shape.otherEnd arrivedFrom = None):
     Void :=
-  cases shape then match connects with | Inl same | Inr same => rewrite same at none then cases
+  cases
 
 --| A shape connects towards exactly two directions: any two different ones it connects are all.
 theorem twoEnds ∀ (shape: Shape) (one other direction: Direction)
@@ -62,9 +62,7 @@ theorem connectsEnds ∀ (shape: Shape) (direction: Direction):
 theorem connectsMemEnds ∀ (shape: Shape) (direction: Direction)
     (connects: Connects shape direction):
     direction ∈ shape.ends.toList :=
-  cases shape then match connects with
-    | Inl same => rewrite same then Inl byComputing
-    | Inr same => rewrite same then Inr (Inl byComputing)
+  cases
 
 theorem otherEndFlip ∀ (shape: Shape) (one other: Direction)
     (ends: shape.otherEnd one = Some other):
