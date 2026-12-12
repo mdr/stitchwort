@@ -736,7 +736,8 @@ theorem pocketBounded ∀ (grid: Grid Tile) (known: Map Position Shape) (pocket 
     (n: Nat) (found: List (Map Position Shape)):
     ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).solutionsUpTo n
       ≠ Unbounded variables found :=
-  ?
+  Aoc.Common.Proofs.Bounded.ConstraintProblem.searchFromBounded _ (Some n) FewestCandidates variables found (x member =>
+    (_, byComputing))
 
 --| A completion of the open tiles, with the traces known, is the only single-loop repair.
 theorem restIsLoop ∀ (grid: Grid Tile) (known shapes rest: Map Position Shape)
