@@ -7,9 +7,10 @@ import Std (List, Nat, Bool)
 
 type Op = | Add | Multiply
 
-def costs (operators: List Op): List Nat := operators.map (match
-  | Add => 1
-  | Multiply => 2)
+def costs (operators: List Op): List Nat :=
+  operators.map (match
+    | Add => 1
+    | Multiply => 2)
 
 def adds (operators: List Op): List Op := operators.filter (matches | Add)
 
