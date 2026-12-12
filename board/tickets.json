@@ -53935,7 +53935,7 @@
     {
       "id": 6619,
       "title": "[Opus] Array solver S5: search theorems on searchCopy, for any branching order (after S4)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6619",
       "labels": [
@@ -53946,7 +53946,9 @@
       "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 60 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P3: each search theorem stated once with the order quantified, no hypothesis on it; the twelve are default instances.\n\nLane started 11:29 12 Dec on Opus. Expected: 40 min.",
       "created": "2026-12-11",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "6fd82414c"
+      ]
     },
     {
       "id": 6620,
@@ -53967,17 +53969,17 @@
     {
       "id": 6621,
       "title": "[Sonnet] Array solver S7: move day 9, day 7 and its proofs, day 6 Tests/Solving.sw, Common.Tests.Constraints to the new solver; delete the old; add task bench:solver with the three day 9 targets",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6621",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "aoc-common",
-      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 45 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: F8: day 7 is not names-only (Correct.sw unfolds Admits, uses s.variables, settledValue); re-scoped to Opus, ~60 min; diff day 7's theorem statements: none may change.",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 45 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: F8: day 7 is not names-only (Correct.sw unfolds Admits, uses s.variables, settledValue); re-scoped to Opus, ~60 min; diff day 7's theorem statements: none may change.\n\nLane started 11:42 12 Dec on Opus (F8 re-scope). Expected: 45 min.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
