@@ -54231,12 +54231,12 @@
     {
       "id": 6637,
       "title": "[Sonnet] Lint hint L-LENGTH-IN-LOOP: .length / List.length of a recursive argument or accumulator inside a recursive step or foldLeft step is quadratic (SW-3838 found it feasible; guide 11 'Two quiet quadratic traps'); run it across aoc/std/rogue/tools/fmt and fix firings",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6637",
       "labels": [],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Lane started 10:21 12 Dec on Sonnet. Expected: 45 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
