@@ -54101,15 +54101,15 @@
     {
       "id": 6631,
       "title": "After SW-6630 (W-ARRAY-COPY now reads if as a case): check crates/elab/src/time.rs's .time counter for the same Bool.ifThenElse thunk shape in callbacks (mischarged?); look for .copy workarounds in aoc/std written for the old false alarm; and a copy-count section in run --profile",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6631",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6630's report (12 Dec).",
+      "body": "From SW-6630's report (12 Dec).\n\nLane started 01:49 12 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
