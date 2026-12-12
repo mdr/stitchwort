@@ -1,5 +1,5 @@
 {
-  "next": 6706,
+  "next": 6710,
   "tickets": [
     {
       "id": 47,
@@ -55336,6 +55336,66 @@
         "kind:improvement"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6706,
+      "title": "[DeepSeek] Std Map/Set lemmas from 2026 day 9 (AoC session, 8662764c8, local copies in aoc/src/Aoc/Year2026/Day09/Proofs/Loop.sw): Map.keySetSize (m.keySet.size = m.size), Map.minGet (m.min = Some (k, v) → m.get k = Some v), Map.minSome (a non-empty map has a min), Set.sizeOneOnly (a set of size 1 holds only its one key) and its converse",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6707,
+      "title": "[Opus] functional induction: a decreasing definition whose body starts with let x <- … (not a match) gets no f.induct (day 9's follow; f.unfold works as a substitute) (AoC session finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6708,
+      "title": "[Opus] cases: doesn't refute from a definition that unfolds to an ∨ of equalities (Connects shape d) plus shape.otherEnd d = None after splitting shape; a bare cases on direction.opposite ≠ direction doesn't split direction (AoC session, 2026 day 9 Loop.sw)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6709,
+      "title": "[Sonnet] stitchwort fmt breaks a long header inside a parameter's type: (unvisited rest: Set\\n    Position); break between parameters instead (AoC session, 2026 day 9; both formatters must agree)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "syntax-language",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
