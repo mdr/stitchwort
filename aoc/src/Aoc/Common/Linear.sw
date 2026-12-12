@@ -53,7 +53,7 @@ def LinearEquation.minus [auto ordV: Ord v] [auto field: Field k] [auto space: V
     LinearEquation v k d :=
   {
     terms = other.terms.foldLeft equation.terms (acc variable coefficient =>
-      acc.insert variable ((acc.get variable).getOrElse Add.zero - factor * coefficient))
+      acc.insert variable (acc.getOr variable Add.zero - factor * coefficient))
       |> .filter (_ coefficient => coefficient != Add.zero),
     constant = equation.constant - space.scale factor other.constant
   }
@@ -82,7 +82,7 @@ def Linear.reduce [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [a
       -- A solved row brings in only variables that are no row's pivot, so one pass clears them all.
       let reduced := equation.terms.foldLeft equation (acc variable _ =>
         match solved.get variable with
-          | Some row => acc.minus ((acc.terms.get variable).getOrElse Add.zero) row
+          | Some row => acc.minus (acc.terms.getOr variable Add.zero) row
           | None => acc)
       match Linear.pivotOf reduced.terms.toList with
         | None => if reduced.constant == Add.zero then Linear.reduce solved rest else None

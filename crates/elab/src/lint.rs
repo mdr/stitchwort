@@ -202,6 +202,7 @@ pub const IF_NAME_UNUSED: &str = "L-IF-NAME-UNUSED";
 pub const ARITHMETIC_REDUNDANT: &str = "L-ARITHMETIC-REDUNDANT";
 pub const BOOL_FALSE_PROP: &str = "L-BOOL-FALSE-PROP";
 pub const SUM_BY: &str = "L-SUM-BY";
+pub const GET_OR: &str = "L-GET-OR";
 pub const MEMO_APPLIED: &str = "L-MEMO-APPLIED";
 pub const LENGTH_IN_LOOP: &str = "L-LENGTH-IN-LOOP";
 
@@ -775,6 +776,19 @@ pub const LINTS: &[Lint] = &[
               `xs.sumBy f`: one pass, no intermediate list. Not a `Set`'s (`set.map f` \
               collapses duplicates, so the sum differs from `set.sumBy f`), nor a `map` with \
               more arguments, nor one whose result is named and used elsewhere",
+    },
+    Lint {
+        name: "get-or",
+        code: GET_OR,
+        level: Level::Hint,
+        class: FixClass::Convertible,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write `.getOr`"),
+        doc: "`m.get key |> .getOrElse fallback`, `(m.get key).getOrElse fallback` and \
+              `Option.getOrElse (Map.get m key) fallback`, on a `Map`, with `get` and \
+              `getOrElse` the library's, is `m.getOr key fallback`: `Map.getOr` is defined as \
+              exactly that, so the fix is convertible. Not another type's `get` (an `Array`'s \
+              or a `Vec`'s `getOr` is defined through `List.getOr`, not through `get`)",
     },
     Lint {
         name: "memo-applied",
@@ -2561,6 +2575,7 @@ impl Elaborator {
                     found.push(to_set_diagnostic(what, expr.span()));
                 }
                 found.extend(self.sum_by(expr, statement));
+                found.extend(self.get_or(expr, statement));
                 found.extend(self.memo_applied(expr, 0, statement));
             }
             Expr::Pipe(lhs, rhs) => {
@@ -2574,6 +2589,7 @@ impl Elaborator {
                     found.push(d);
                 }
                 found.extend(self.sum_by(expr, statement));
+                found.extend(self.get_or(expr, statement));
                 found.extend(self.memo_applied(rhs, 1, statement));
             }
             Expr::Field(..) => {
@@ -2861,6 +2877,28 @@ impl Elaborator {
             }
         });
         ok.then(|| sum_by_diagnostic(expr.span(), container))
+    }
+
+    /// `m.get key |> .getOrElse fallback`, `(m.get key).getOrElse fallback`
+    /// or `Option.getOrElse (Map.get m key) fallback`, with `get` and
+    /// `getOrElse` the library's and `get` a `Map`'s: `Map.getOr` is defined
+    /// as the first. `statement` is as for `sum_by`.
+    fn get_or(&self, expr: &Expr, statement: bool) -> Option<Diagnostic> {
+        if statement {
+            return None;
+        }
+        let call = get_or_parts(expr)?;
+        let or_ok = if call.dotted_or {
+            self.field_is_library_def(call.or.span, "Option.getOrElse")
+        } else {
+            self.names_library_def(&call.or.text, "Option.getOrElse")
+        };
+        let get_ok = if call.dotted_get {
+            self.field_is_library_def(call.get.span, "Map.get")
+        } else {
+            self.names_library_def(&call.get.text, "Map.get")
+        };
+        (or_ok && get_ok).then(|| get_or_diagnostic(expr.span()))
     }
 
     /// `Function.memoiseOn keys f x`, `Function.memoiseBelow n f x` or
@@ -4900,6 +4938,85 @@ pub fn sum_by_parts(expr: &Expr) -> Option<SumByCall<'_>> {
     })
 }
 
+/// `expr` as a `get` followed by a `getOrElse`, by its syntax alone: the
+/// names, the map, the key and the fallback. Whether the names are the
+/// library's is for the checker's facts to say.
+pub fn get_or_parts(expr: &Expr) -> Option<GetOrCall<'_>> {
+    // The option and the `getOrElse` step: piped, a field call or applied.
+    let (option, or, dotted_or, fallback) = match expr {
+        Expr::Pipe(value, section) => {
+            let Expr::Lam(names, body, _) = &**section else {
+                return None;
+            };
+            let [param] = &names[..] else {
+                return None;
+            };
+            if param.text != stitchwort_syntax::ast::SECTION {
+                return None;
+            }
+            let Expr::App(f, fallback) = strip_brackets(body) else {
+                return None;
+            };
+            let Expr::Field(receiver, or, _) = &**f else {
+                return None;
+            };
+            if !matches!(&**receiver, Expr::Var(v) if v.text == param.text) {
+                return None;
+            }
+            (&**value, or, true, &**fallback)
+        }
+        Expr::App(f, fallback) => match &**f {
+            Expr::Field(option, or, _) => (&**option, or, true, &**fallback),
+            Expr::App(g, option) => {
+                let Expr::Var(or) = &**g else { return None };
+                (&**option, or, false, &**fallback)
+            }
+            _ => return None,
+        },
+        _ => return None,
+    };
+    if or.text.rsplit('.').next() != Some("getOrElse") {
+        return None;
+    }
+    let (head, args) = call_parts(strip_brackets(option));
+    match (head, &args[..]) {
+        (Expr::Field(map, get, _), [key]) if get.text == "get" => Some(GetOrCall {
+            get,
+            or,
+            dotted_get: true,
+            dotted_or,
+            map,
+            key,
+            fallback,
+        }),
+        (Expr::Var(get), [map, key]) if get.text.rsplit('.').next() == Some("get") => {
+            Some(GetOrCall {
+                get,
+                or,
+                dotted_get: false,
+                dotted_or,
+                map,
+                key,
+                fallback,
+            })
+        }
+        _ => None,
+    }
+}
+
+/// The parts of a `get` followed by a `getOrElse`, as written.
+pub struct GetOrCall<'a> {
+    pub get: &'a stitchwort_syntax::ast::Name,
+    pub or: &'a stitchwort_syntax::ast::Name,
+    /// `get` written as `m.get key`, not `Map.get m key`.
+    pub dotted_get: bool,
+    /// `getOrElse` written after a dot or a `|> .`, not `Option.getOrElse`.
+    pub dotted_or: bool,
+    pub map: &'a Expr,
+    pub key: &'a Expr,
+    pub fallback: &'a Expr,
+}
+
 /// The parts of a `map` followed by a `sum`, as written.
 pub struct SumByCall<'a> {
     /// Written `.sum` after the map, not as `List.sum` applied to it.
@@ -5592,6 +5709,19 @@ fn sum_by_diagnostic(span: Span, container: Option<SumByContainer>) -> Diagnosti
          `.sumBy`\" does it, and `stitchwort lint --fix=sum-by` applies it only where the \
          check afterwards is clean{own}"
     ))
+}
+
+fn get_or_diagnostic(span: Span) -> Diagnostic {
+    Diagnostic::hint(
+        GET_OR,
+        "a `get` straight into a `getOrElse`: write `m.getOr key fallback`".to_string(),
+    )
+    .with_label(span, "write `m.getOr key fallback`")
+    .with_note(
+        "`Map.getOr` is defined as `m.get key |> .getOrElse fallback`, so the two are \
+         convertible; the quick fix \"Write `.getOr`\" does it, and `stitchwort lint \
+         --fix=get-or` applies it only where the check afterwards is clean",
+    )
 }
 
 fn memo_applied_diagnostic(span: Span, key: &str) -> Diagnostic {

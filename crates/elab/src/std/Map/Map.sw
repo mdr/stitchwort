@@ -66,7 +66,13 @@ def Map.get [auto ord: Ord k] (m: Map k v) (key: k): Option v :=
   Quot.lift (Map.Raw.get key) (a b same => Map.Raw.getRespects key a b same) m.raw
 
 --| The value at `key`, or `fallback`.
+@[allow "get-or"]
 def Map.getOr [auto ord: Ord k] (m: Map k v) (key: k) (fallback: v): v := m.get key |> .getOrElse fallback
+
+--| `m.get key |> .getOrElse fallback` is `m.getOr key fallback`: what the `get-or` lint's fix relies on.
+theorem Map.getOrElseGet ∀ [auto ord: Ord k] (m: Map k v) (key: k) (fallback: v):
+    Option.getOrElse (m.get key) fallback = m.getOr key fallback :=
+  byComputing
 
 --| Whether the map has an entry at `key`.
 def Map.contains [auto ord: Ord k] (m: Map k v) (key: k): Bool := match Map.get m key with

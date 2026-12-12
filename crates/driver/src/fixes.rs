@@ -430,6 +430,7 @@ fn lint_edits(
         stitchwort_elab::lint::VEC_BRACKETS => vec_brackets(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::SET_OPERATOR => set_operator_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::SUM_BY => sum_by_edit(text, from, to).map(|e| vec![e]),
+        stitchwort_elab::lint::GET_OR => get_or_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::CONDITIONAL_ITEM => {
             conditional_item_edit(text, from, to).map(|e| vec![e])
         }
@@ -1495,6 +1496,51 @@ fn sum_by_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     Some(Edit {
         range: span(text, from, to),
         new_text: format!("{receiver}.sumBy {function}"),
+    })
+}
+
+/// `m.getOr key fallback` for the `m.get key |> .getOrElse fallback`,
+/// `(m.get key).getOrElse fallback` or `Option.getOrElse (Map.get m key)
+/// fallback` written at `from..to`: each piece as written, in brackets
+/// unless it is a name, a field, a literal or already bracketed.
+fn get_or_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_syntax::ast::Expr;
+    // A `(m.get key).getOrElse fb` is reported from inside its brackets.
+    let (from, to) = bracket_range(text, from, to)?;
+    let written = text.get(from..to)?;
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.to_string());
+    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    let call = stitchwort_elab::lint::get_or_parts(&expr)?;
+    let piece = |e: &Expr| -> Option<String> {
+        let (a, b) = (e.span().start as usize, e.span().end as usize);
+        let (a, b) = bracket_range(written, a, b)?;
+        let t = written.get(a..b)?;
+        let plain = matches!(
+            e,
+            Expr::Var(_)
+                | Expr::Field(..)
+                | Expr::Bracketed(..)
+                | Expr::List(..)
+                | Expr::Num(..)
+                | Expr::Str(..)
+                | Expr::Char(..)
+                | Expr::Record { .. }
+        ) || wholly_bracketed(t);
+        Some(if plain {
+            t.to_string()
+        } else {
+            format!("({t})")
+        })
+    };
+    Some(Edit {
+        range: span(text, from, to),
+        new_text: format!(
+            "{}.getOr {} {}",
+            piece(call.map)?,
+            piece(call.key)?,
+            piece(call.fallback)?
+        ),
     })
 }
 
