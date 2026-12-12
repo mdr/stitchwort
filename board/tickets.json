@@ -54040,15 +54040,15 @@
     {
       "id": 6628,
       "title": "[DeepSeek] Clear L-UNUSED-IMPORT hints in AoC 2020 (38), 2021 (4), 2024 (4), 2025 (6), many left by the SW-6626 sweep (Result no longer used in Tests files)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6628",
       "labels": [
         "kind:cleanup",
         "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "Counted with stitchwort lint Aoc.YearNNNN, 12 Dec 00:50.",
+      "body": "Counted with stitchwort lint Aoc.YearNNNN, 12 Dec 00:50.\n\nStarted 01:01 12 Dec on DeepSeek. Expected: 15 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
