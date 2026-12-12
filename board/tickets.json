@@ -1,5 +1,5 @@
 {
-  "next": 6690,
+  "next": 6691,
   "tickets": [
     {
       "id": 47,
@@ -55074,6 +55074,21 @@
       ],
       "epic": "test-infra",
       "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6690,
+      "title": "[DeepSeek] Std: Option.flatMapCong beside Option.flatMap (shape of List.flatMapCong / Option.mapCong) so decreasing definitions can recurse inside let x <- on an Option (AoC session request, blocks 2026 day 9)",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6690",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "std-library",
+      "body": "Started 12 Dec 16:54, DeepSeek, est. 15 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
