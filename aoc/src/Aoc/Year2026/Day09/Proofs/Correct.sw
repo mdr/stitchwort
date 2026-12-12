@@ -4,6 +4,7 @@
 namespace Aoc.Year2026.Day09.Proofs
 import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (..)
+import Aoc.Year2026.Day09.Proofs.Loop (isSingleLoopMeans)
 import Aoc.Year2026.Day09.Proofs.Parse (parseComplete, parseSketched)
 import Aoc.Common (Direction, Grid, Position)
 import Std (DecEq, Eq, Fail, Map, Nat, Option, Relation, Result, Set, Text)
@@ -150,15 +151,7 @@ theorem part1Answers ∀ (grid: Grid Tile) (shapes: Map Position Shape)
     ∃ (time: Nat) => Fail.toResult (() => solvePart1 grid) = Ok time :=
   ?
 
--- Layer 3: the loop check
-
---| `isSingleLoop` accepts exactly the joined traces, at least one, that form one connected circuit.
-theorem isSingleLoopMeans ∀ (shapes: Map Position Shape):
-    isSingleLoop shapes = True
-      ↔ Joined shapes
-        ∧ (∃ (position: Position) => position ∈ shapes)
-        ∧ ∀ (a b: Position) => a ∈ shapes → b ∈ shapes → Relation.Reaches (Linked shapes) a b :=
-  ?
+-- Layer 3: the loop check is `isSingleLoopMeans`, in `Proofs/Loop.sw`
 
 -- Layer 4: part 2
 
