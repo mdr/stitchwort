@@ -54257,15 +54257,17 @@
     {
       "id": 6639,
       "title": "[Sonnet] JSON error objects: one shape ({ok:false,error:{code,message}} or agreed form) for the older {version:1,error:{code,message}} and the SW-1952 fallback {ok:false,error:text}; dev breaks refuses a missing path as oracle/sweep do (SW-6638 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6639",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "Lane started 05:05 12 Dec on Sonnet. Expected: 25 min.",
+      "body": "Lane started 05:05 12 Dec on Sonnet. Expected: 25 min.\n\nMerged 12 Dec: every --json error object is {ok:false, error:{code,message}} (E-CLI for the fallback, E-REFUSED for refusals; version kept where it was); sw_files refuses a missing path, so dev breaks/oracle/sweep exit 2. agent-guide §4 and syntax.md updated. Left: version present on some errors only. Model result: Sonnet, worked, 11 min (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "20dbbd555"
+      ]
     }
   ]
 }
