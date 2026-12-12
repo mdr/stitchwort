@@ -54345,28 +54345,33 @@
     {
       "id": 6644,
       "title": "[Sonnet] False W-ARRAY-COPY on a fold callback written ((acc, k) v => … acc.set …) that makes no copies at run time (SW-6615 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind: lane/SW-6644",
       "labels": [],
       "epic": "performance",
-      "body": "Overmind standing lane, sent 10:39 12 Dec. Expected: 30 min.\n\nOvermind lane done 11:50 (70 min, est. 30): f46eb94d2, consume.rs projection_field any arity + Own::Proj; tests examples array-copy-none/tallyPairs, array-copy-tuple-accumulator (negative). Opus review running before merge (verdicts feed f.time costs).\n\nOpus review (docs/reviews/SW-6644-tuple-projection-review.md): no undercharge found (no in-place verdict where the runtime copies). Fix before merge: the lane makes useTally.time (a tuple built at the call holding an array the caller reuses) E-NO-TIME where main computes it: copy_cost in time.rs should step into field j of a record built at the call. Plus projection_of_var arity check. Fix lane from lane/SW-6644 at the next free slot.\n\nFix lane on Speedwell from 12:17 (worktree re-added from lane/SW-6644 f46eb94d2), Sonnet, est. 30 min.",
+      "body": "Overmind standing lane, sent 10:39 12 Dec. Expected: 30 min.\n\nOvermind lane done 11:50 (70 min, est. 30): f46eb94d2, consume.rs projection_field any arity + Own::Proj; tests examples array-copy-none/tallyPairs, array-copy-tuple-accumulator (negative). Opus review running before merge (verdicts feed f.time costs).\n\nOpus review (docs/reviews/SW-6644-tuple-projection-review.md): no undercharge found (no in-place verdict where the runtime copies). Fix before merge: the lane makes useTally.time (a tuple built at the call holding an array the caller reuses) E-NO-TIME where main computes it: copy_cost in time.rs should step into field j of a record built at the call. Plus projection_of_var arity check. Fix lane from lane/SW-6644 at the next free slot.\n\nFix lane on Speedwell from 12:17 (worktree re-added from lane/SW-6644 f46eb94d2), Sonnet, est. 30 min.\n\nMerged 12 Dec after review fixes. Verifier: array-copy/time examples 7/7, hash_stability 20/20, rt arrays 11/11. Model result: Sonnet (Overmind), needed fixes (review: .time regression for records built at the call), 70 + 45 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "f46eb94d2",
+        "385d4d482"
+      ]
     },
     {
       "id": 6645,
       "title": "[Sonnet] Red on main: lint_fix::lint_std_fix_blames_the_fix_a_failing_declaration_mentions now takes 5 rounds (round 1 tries 4 fixes, '0 of 4 fixes are in or reachable from the failing declarations') instead of 2; passed in Overmind's cycle at 5310f1e64, so likely from SW-6637/SW-6341/later; find the commit (read the test and recent commits first) and fix",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind: lane/SW-6645",
       "labels": [],
       "epic": "diagnostics",
-      "body": "Overmind standing lane, sent 11:52 12 Dec. Expected: 30 min.",
+      "body": "Overmind standing lane, sent 11:52 12 Dec. Expected: 30 min.\n\nMerged 12 Dec. Cause SW-6639's --json error object. Model result: Sonnet (Overmind), worked, 26 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "4ea8338f3"
+      ]
     },
     {
       "id": 6646,
