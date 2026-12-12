@@ -53698,17 +53698,17 @@
     {
       "id": 6608,
       "title": "[Opus] Unexplained array copy: an Array (Set Nat) inside a record, taken apart and passed on in a tail-recursive loop, is copied every step (21,524 copies on a 30-row input, propagateParts.%match1[reuse]); a smaller probe of the same shape copies nothing. Reproducer: dev/prototypes/SW-6601-solver/SolverArrCopies/Solver.sw. Also W-ARRAY-COPY false alarms at foldLeft callbacks threading a record holding an array (no copies at run time); see SW-6585",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6608",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "From SW-6601 (11 Dec 2026), findings 2 and 4.",
+      "body": "From SW-6601 (11 Dec 2026), findings 2 and 4.\n\nLane started 00:38 12 Dec on Opus. Expected: 45 min.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
