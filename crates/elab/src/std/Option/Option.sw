@@ -10,6 +10,17 @@ def Option.flatMap: (option: Option a) → (f: a → {e} Option b) → {e} Optio
   | None, _ => None
   | Some x, f => f x
 
+--| Flat-mapping with functions that agree everywhere gives the same result.
+-- Here, beside `Option.flatMap`, not in Option/Lemmas.sw: `rewrite` and
+-- `decreasing` look it up by name wherever `Option.flatMap` is loaded
+-- (crates/elab/src/congruence.rs). Its shape is `List.flatMapCong`'s.
+theorem Option.flatMapCong ∀ (x: Option a) (f1 f2: a → Option b)
+    (ef: ∀ (y: a) => f1 y = f2 y):
+    Option.flatMap x f1 = Option.flatMap x f2 :=
+  match x with
+    | None => byComputing
+    | Some y => ef y
+
 --| `f` of the value, if there is one: `(Some 3).map (n => n + 1)` is `Some 4`, and `None` stays `None`
 --| ([`Option.mapEqNone`]).
 def Option.map: (option: Option a) → (f: a → {e} b) → {e} Option b
