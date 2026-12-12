@@ -54959,7 +54959,7 @@
     {
       "id": 6682,
       "title": "[Sonnet] Std: Fail.require (ok: Bool) (msg: Text): {Fail} ProofBox (ok = True), a flat failing guard usable today (SW-6679 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6682",
       "labels": [
