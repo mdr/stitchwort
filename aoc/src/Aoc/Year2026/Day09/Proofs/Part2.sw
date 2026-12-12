@@ -15,7 +15,7 @@ import Aoc.Year2026.Day09.Proofs (
   repairSolution,
   variablesIff
 )
-import Aoc.Year2026.Day09.Proofs.Loop (isSingleLoopMeans)
+import Aoc.Year2026.Day09.Proofs.Loop (..)
 import Aoc.Year2026.Day09.Proofs.Parse (parseComplete, parseSketched)
 import Aoc.Common (Direction, Grid, Position, directions)
 import Aoc.Common (
@@ -412,7 +412,8 @@ theorem chainLookup ∀ (known: Map Position Shape) (tile: Position) (towards: D
     if (connectedNext known position direction).isSome then None
     else
       (shape.otherEnd direction).flatMap (other =>
-        (farEnd known position other (known.keySet.remove position)).map (end => ({ tile = position, towards = direction }, end)))
+        (farEnd known position other (known.keySet.remove position)).map (end =>
+          ({ tile = position, towards = direction }, end)))
   let (direction, _, made) := (List.memFilterMap loose ({ tile, towards }, far) shape.ends.toList).forward inLoose
   let got := (Map.memToList known position shape).forward entry
   match c: (connectedNext known position direction).isSome with
@@ -468,15 +469,20 @@ theorem chainPlain ∀ (shapes known: Map Position Shape) (start at: Position) (
                   | Some end =>
                     let same := Option.someInjective chain
                     let (stepped, got, _) := connectedNextSome known at next leaving shape c
-                    let notStart: next ≠ start := isStart => Option.noneNotSome shape (Eq.trans (rewrite <- isStart at startOut then startOut).flipped got)
+                    let notStart: next ≠ start := isStart =>
+                      Option.noneNotSome shape (Eq.trans (rewrite <- isStart at startOut then startOut).flipped got)
                     let (_, onward2, innerLength, ends, rest, counted) :=
                       followTile shapes.get Map.empty start at next leaving unvisited shape length stepped notStart
-                        byComputing
-                        (within next shape got)
-                        plain
+                          byComputing
+                          (within next shape got)
+                          plain
                     let sameOnward: onward2 = onward := Option.someInjective (Eq.trans ends.flipped o)
                     let (later, n, plainFar, farCounted) :=
-                      chainPlain shapes known start next onward (visit.remove next) (unvisited.remove next) end innerLength
+                      chainPlain shapes known start next onward
+                        (visit.remove next)
+                        (unvisited.remove next)
+                        end
+                        innerLength
                         within
                         startOut
                         r
@@ -507,7 +513,8 @@ theorem chainedPlain ∀ (shapes known completion: Map Position Shape) (start at
     decreasing unvisited.size
 :=
   match stepped: at.step leaving with
-    | None => Void.impossible (followNoStep completion.get (chainEnds known) start at leaving unvisited length stepped chained)
+    | None =>
+      Void.impossible (followNoStep completion.get (chainEnds known) start at leaving unvisited length stepped chained)
     | Some next =>
       match isStart: next == start with
         | True =>
@@ -521,24 +528,42 @@ theorem chainedPlain ∀ (shapes known completion: Map Position Shape) (start at
           match jump: (chainEnds known).get { tile = next, towards = leaving.opposite } with
             | Some far =>
               let (present, inner, rest, counted) :=
-                followJump completion.get (chainEnds known) start at next leaving unvisited far length stepped notStart
+                followJump completion.get
+                  (chainEnds known)
+                  start
+                  at
+                  next
+                  leaving
+                  unvisited
+                  far
+                  length
+                  stepped
+                  notStart
                   jump
                   chained
               let (shape, other, got, ends, chain) := chainLookup known next leaving.opposite far jump
               let (_, onward, plainInner, plainEnds, plainRest, plainCounted) :=
                 followTile shapes.get Map.empty start at next leaving visit shape plainLength stepped notStart
-                  byComputing
-                  (within next shape got)
-                  plain
+                    byComputing
+                    (within next shape got)
+                    plain
               let sameOnward: onward = other := Option.someInjective (Eq.trans plainEnds.flipped ends)
               let (later, n, plainFar, farCounted) :=
-                chainPlain shapes known start next other (known.keySet.remove next) (visit.remove next) far plainInner
+                chainPlain shapes known start next other
+                  (known.keySet.remove next)
+                  (visit.remove next)
+                  far
+                  plainInner
                   within
                   startOut
                   chain
                   (rewrite <- sameOnward then plainRest)
               let same :=
-                chainedPlain shapes known completion start far.tile far.towards (unvisited.remove next) later inner n
+                chainedPlain shapes known completion start far.tile far.towards
+                  (unvisited.remove next)
+                  later
+                  inner
+                  n
                   within
                   completionWithin
                   startOut
@@ -550,25 +575,45 @@ theorem chainedPlain ∀ (shapes known completion: Map Position Shape) (start at
               match found: completion.get next with
                 | None =>
                   Void.impossible
-                    (followGap completion.get (chainEnds known) start at next leaving unvisited length stepped notStart
+                    (followGap completion.get
+                      (chainEnds known)
+                      start
+                      at
+                      next
+                      leaving
+                      unvisited
+                      length
+                      stepped
+                      notStart
                       jump
                       found
                       chained)
                 | Some shape =>
                   let (present, onward, inner, ends, rest, counted) :=
-                    followTile completion.get (chainEnds known) start at next leaving unvisited shape length stepped
+                    followTile completion.get
+                      (chainEnds known)
+                      start
+                      at
+                      next
+                      leaving
+                      unvisited
+                      shape
+                      length
+                      stepped
                       notStart
                       jump
                       found
                       chained
                   let (_, onward2, plainInner, plainEnds, plainRest, plainCounted) :=
                     followTile shapes.get Map.empty start at next leaving visit shape plainLength stepped notStart
-                      byComputing
-                      (completionWithin next shape found)
-                      plain
+                        byComputing
+                        (completionWithin next shape found)
+                        plain
                   let sameOnward: onward2 = onward := Option.someInjective (Eq.trans plainEnds.flipped ends)
                   let same :=
-                    chainedPlain shapes known completion start next onward (unvisited.remove next) (visit.remove next)
+                    chainedPlain shapes known completion start next onward
+                      (unvisited.remove next)
+                      (visit.remove next)
                       inner
                       plainInner
                       within
@@ -579,6 +624,74 @@ theorem chainedPlain ∀ (shapes known completion: Map Position Shape) (start at
                       [decreasing := Set.removeSmaller unvisited next present]
                   arithmetic [counted, plainCounted, same]
 
+--| Round a single loop, the walk with no chains from any trace closes after passing every trace. As
+--| `isSingleLoopComplete`, from any trace instead of the least: the walk closes (`followCloses`), and
+--| what it leaves unvisited is the start alone, since the start reaches every trace and the walk's
+--| tiles link only to each other (`followLoop`).
+theorem loopFromAny ∀ (shapes: Map Position Shape) (start: Position) (startsAs: Shape)
+    (joined: Joined shapes)
+    (connected: ∀ (a b: Position) => a ∈ shapes → b ∈ shapes → Relation.Reaches (Linked shapes) a b)
+    (found: shapes.get start = Some startsAs):
+    follow shapes.get Map.empty start start startsAs.ends.one shapes.keySet = Some (Loop shapes.size) :=
+  let startHeld := Map.containsOfGet shapes start startsAs found
+  let outOfKeys: ∀ (other ∈ shapes) => other ∉ shapes.keySet → Void := other otherHeld missing =>
+    missing (inKeySet shapes other otherHeld)
+  let (length, closes) :=
+    followCloses shapes start start startsAs.ends.one shapes.keySet startsAs joined found
+      (endsOneConnects startsAs)
+      (Inl byComputing)
+      (other next otherHeld missing _ => (outOfKeys other otherHeld missing).impossible)
+      (other otherHeld missing _ => (outOfKeys other otherHeld missing).impossible)
+  let (rest, walked) :=
+    followLoop shapes start start startsAs.ends.one shapes.keySet length startsAs found
+      (endsOneConnects startsAs)
+      (Inl byComputing)
+      closes
+  let (closer, startsAs2, closing) := walked.closing
+  let sameShape: startsAs2 = startsAs := Option.someInjective (Eq.trans closing.found.flipped found)
+  let startLeft: start ∈ rest := match left: rest.contains start with
+    | True => left
+    | False =>
+      ((walked.visited start (inKeySet shapes start startHeld) (missingOf rest _ left)).notStart byComputing).impossible
+  let keeps: ∀ (from to: Position) => Linked shapes from to
+    → from ∈ shapes ∧ (from ∉ rest ∨ from = start)
+    → to ∈ shapes ∧ (to ∉ rest ∨ to = start) :=
+    from to link (fromHeld, fromOut) =>
+      (
+        linkedHeld shapes from to link,
+        match fromOut with
+          | Inl fromMissing => (walked.visited from (inKeySet shapes from fromHeld) fromMissing).linksOut to link
+          | Inr fromStart =>
+            let (direction, shape, step, got, towards, _) := link
+            let isStartsAs: shape = startsAs :=
+              Option.someInjective (Eq.trans got.flipped (rewrite fromStart then found))
+            match twoEnds startsAs startsAs.ends.one closer direction
+              (endsOneConnects startsAs)
+              (rewrite <- sameShape then closing.connects)
+              (same => closing.turns byComputing same.flipped)
+              (rewrite <- isStartsAs then towards) with
+              | Inl isOne => walked.onward to (rewrite <- isOne, <- fromStart then step)
+              | Inr isCloser =>
+                match closing.closedBy to (rewrite <- isCloser, <- fromStart then step) with
+                  | Inl (isStart, _) => Inr isStart
+                  | Inr (_, missing) => Inl missing
+      )
+  let onlyStart: ∀ (other ∈ rest) => other = start := other left =>
+    let otherHeld := heldOfKeySet shapes other (walked.within other left)
+    let (_, otherOut) :=
+      Relation.reachesKeeps
+        (Linked shapes)
+        (to => to ∈ shapes ∧ (to ∉ rest ∨ to = start))
+        keeps
+        (connected start other startHeld otherHeld)
+        (startHeld, Inr byComputing)
+    match otherOut with
+      | Inl missing => (missing left).impossible
+      | Inr isStart => isStart
+  let one := sizeOne rest start startLeft onlyStart
+  let sized: length = shapes.size := arithmetic [walked.counted, keySetSize shapes]
+  rewrite sized at closes then closes
+
 --| No completion that a single-loop repair gives a pocket closes a loop shorter than every trace:
 --| a loop through it is the repair's own, which passes every trace.
 theorem loopNotEarly ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
@@ -586,7 +699,45 @@ theorem loopNotEarly ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (p
     (within: Within known shapes)
     (inOpen: pocket ⊆ (Board.ofGrid grid).openTiles known):
     closesEarly (traceTiles grid) (chainEnds known) (restrict shapes pocket) = False :=
-  ?
+  let (((covers, _), joined), _, connected) := loop
+  let completion := restrict shapes pocket
+  let tiles: traceTiles grid = shapes.keySet := Set.extIff (traceTiles grid) shapes.keySet (position =>
+    {
+      forward = listed =>
+        inKeySet shapes position ((covers position).backward ((variablesIff grid position).forward listed)),
+      backward = keyed =>
+        (variablesIff grid position).backward ((covers position).forward (heldOfKeySet shapes position keyed))
+    })
+  rewrite Map.anyToList then
+    (List.anyReadsFalse _ _).backward ((start, shape) member =>
+      let got := (Map.memToList completion start shape).forward member
+      let inPocket: start ∈ pocket := match c: pocket.contains start with
+        | True => c
+        | False =>
+          Void.impossible
+            (Option.noneNotSome shape
+              (Eq.trans (restrictOutside shapes pocket start (missingOf pocket start c)).flipped got))
+      let startOut := knownMissing grid known start (inOpen start inPocket)
+      let plain := loopFromAny shapes start shape joined connected (restrictGet shapes pocket start shape got)
+      match r: follow completion.get (chainEnds known) start start shape.ends.one (traceTiles grid) with
+        | None => byComputing
+        | Some (OpenAt _ _ _) => byComputing
+        | Some (Loop length) =>
+          let same :=
+            chainedPlain shapes known completion start start shape.ends.one
+              (traceTiles grid)
+              shapes.keySet
+              length
+              shapes.size
+              within
+              (restrictGet shapes pocket)
+              startOut
+              r
+              plain
+          match lt: length < (traceTiles grid).size with
+            | False => byComputing
+            | True =>
+              Void.impossible (Nat.lessIrrefl shapes.size (rewrite same, tiles, keySetSize shapes at lt then lt)))
 
 --| A single-loop repair's shape on an open tile meets every known neighbour, and is a candidate.
 theorem loopFits ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (position: Position) (shape: Shape)
