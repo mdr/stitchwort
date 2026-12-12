@@ -32,7 +32,7 @@ theorem totalScale ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field 
       rewrite VectorSpace.scaleZeroRight factor
     _ = target.scale factor (total a e.terms) := termsTotalScale a factor Add.zero e.terms.toList
 
-def coef [auto ordV: Ord v] [auto field: Field k] (terms: Map v k) (x: v): k := (terms.get x).getOrElse Add.zero
+def coef [auto ordV: Ord v] [auto field: Field k] (terms: Map v k) (x: v): k := terms.getOr x Add.zero
 
 def indicator [auto ordV: Ord v] [auto field: Field k] (x: v): Map v k := Map.empty.insert x Mul.one
 

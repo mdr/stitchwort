@@ -85,8 +85,7 @@ def answer: List Text :=
   ["534678912", "672195348", "198342567", "859761423", "426853791", "713924856", "961537284", "287419635", "345286179"]
 
 def gridRows (solution: Map Position Nat): List Text :=
-  [ for row in 0 ..< 9 =>
-    [for column in 0 ..< 9 => (solution.get { row, column }).getOrElse 0].map (.toText) |> Text.concat ]
+  [for row in 0 ..< 9 => [for column in 0 ..< 9 => solution.getOr { row, column } 0].map (.toText) |> Text.concat]
 
 test "the Sudoku has one solution, the published one" := match (sudoku puzzle).only with
   | Complete (OneSolution solution) => gridRows solution == answer

@@ -1,0 +1,54 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-GET-OR] Hint: a `get` straight into a `getOrElse`: write `m.getOr key fallback`
+   ╭─[ accept/lint-get-or.sw:7:47 ]
+   │
+ 7 │ def piped (m: Map Nat Nat) (key: Nat): Nat := m.get key |> .getOrElse 0
+   │                                               ────────────┬────────────  
+   │                                                           ╰────────────── write `m.getOr key fallback`
+   │ 
+   │ Note: `Map.getOr` is defined as `m.get key |> .getOrElse fallback`, so the two are convertible; the quick fix "Write `.getOr`" does it, and `stitchwort lint --fix=get-or` applies it only where the check afterwards is clean
+───╯
+try: write `.getOr`
+[L-GET-OR] Hint: a `get` straight into a `getOrElse`: write `m.getOr key fallback`
+   ╭─[ accept/lint-get-or.sw:9:49 ]
+   │
+ 9 │ def dotted (m: Map Nat Nat) (key: Nat): Nat := (m.get key).getOrElse 7
+   │                                                 ───────────┬──────────  
+   │                                                            ╰──────────── write `m.getOr key fallback`
+   │ 
+   │ Note: `Map.getOr` is defined as `m.get key |> .getOrElse fallback`, so the two are convertible; the quick fix "Write `.getOr`" does it, and `stitchwort lint --fix=get-or` applies it only where the check afterwards is clean
+───╯
+try: write `.getOr`
+[L-GET-OR] Hint: a `get` straight into a `getOrElse`: write `m.getOr key fallback`
+    ╭─[ accept/lint-get-or.sw:11:49 ]
+    │
+ 11 │ def applied (m: Map Nat Nat) (key: Nat): Nat := Option.getOrElse (Map.get m key) 1
+    │                                                 ─────────────────┬────────────────  
+    │                                                                  ╰────────────────── write `m.getOr key fallback`
+    │ 
+    │ Note: `Map.getOr` is defined as `m.get key |> .getOrElse fallback`, so the two are convertible; the quick fix "Write `.getOr`" does it, and `stitchwort lint --fix=get-or` applies it only where the check afterwards is clean
+────╯
+try: write `.getOr`
+[L-GET-OR] Hint: a `get` straight into a `getOrElse`: write `m.getOr key fallback`
+    ╭─[ accept/lint-get-or.sw:13:50 ]
+    │
+ 13 │ def computed (m: Map Nat Nat) (key: Nat): Nat := m.get (key + 1) |> .getOrElse (key * 2)
+    │                                                  ───────────────────┬──────────────────  
+    │                                                                     ╰──────────────────── write `m.getOr key fallback`
+    │ 
+    │ Note: `Map.getOr` is defined as `m.get key |> .getOrElse fallback`, so the two are convertible; the quick fix "Write `.getOr`" does it, and `stitchwort lint --fix=get-or` applies it only where the check afterwards is clean
+────╯
+try: write `.getOr`
+[L-GET-OR] Hint: a `get` straight into a `getOrElse`: write `m.getOr key fallback`
+    ╭─[ accept/lint-get-or.sw:15:51 ]
+    │
+ 15 │ def pipedFull (m: Map Nat Nat) (key: Nat): Nat := Map.get m key |> .getOrElse 3
+    │                                                   ──────────────┬──────────────  
+    │                                                                 ╰──────────────── write `m.getOr key fallback`
+    │ 
+    │ Note: `Map.getOr` is defined as `m.get key |> .getOrElse fallback`, so the two are convertible; the quick fix "Write `.getOr`" does it, and `stitchwort lint --fix=get-or` applies it only where the check afterwards is clean
+────╯
+try: write `.getOr`

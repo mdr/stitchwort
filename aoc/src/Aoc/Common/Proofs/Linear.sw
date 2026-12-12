@@ -15,7 +15,7 @@ import Std (Add, Bool, DecEq, Eq, Field, List, Map, Neg, Option, Ordering, Sub, 
 
 --| `x`'s value, or zero where `a` has none.
 def valueOr [auto ordV: Ord v] [auto field: Field k] [auto space: VectorSpace d k] (a: Map v d) (x: v): d :=
-  (a.get x).getOrElse Add.zero
+  a.getOr x Add.zero
 
 --| `z` plus each term's coefficient times its variable's value (zero where it has none).
 def termsTotal [auto ordV: Ord v] [auto field: Field k] [auto space: VectorSpace d k] (a: Map v d)
@@ -367,7 +367,7 @@ theorem coversFilter ∀ [auto ordV: Ord v] (a: Map v d) (entries: List (v, k)) 
 --| `LinearEquation.minus`'s step, inserting one of `other`'s terms.
 def minusStep [auto field: Field k] (factor: k) [auto ordV: Ord v] (acc: Map v k) (variable: v) (coefficient: k):
     Map v k :=
-  acc.insert variable ((acc.get variable).getOrElse Add.zero - factor * coefficient)
+  acc.insert variable (acc.getOr variable Add.zero - factor * coefficient)
 
 --| What `minus`'s fold takes off: `factor` times the folded terms. By induction on the entries:
 --| each insert trades the old coefficient for the new (`totalInsert`), and the two differ by
@@ -465,7 +465,7 @@ def reduceStep [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto
     (solved: Map v (LinearEquation v k d)) (acc: LinearEquation v k d) (variable: v) (coefficient: k):
     LinearEquation v k d :=
   match solved.get variable with
-    | Some row => acc.minus ((acc.terms.get variable).getOrElse Add.zero) row
+    | Some row => acc.minus (acc.terms.getOr variable Add.zero) row
     | None => acc
 
 --| A solved row with the new pivot's variable cleared.
