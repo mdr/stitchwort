@@ -628,7 +628,8 @@ def Constraint.Lawful [auto ordV: Ord v] [auto ordD: Ord d] (c: Constraint v d):
 theorem Constraint.lawfulOfProblem ∀ [auto ordV: Ord v] [auto ordD: Ord d]
     (problem: ConstraintProblem v d) (lawful: ∀ (c: Constraint v d) => c ∈ problem.constraints → c.Lawful):
     problem.Lawful :=
-  c p inConstraints inPropagators => lawful c inConstraints p inPropagators
+  c p inConstraints inPropagators =>
+    Propagator.lawfulOver p problem.variables c.holds (lawful c inConstraints p inPropagators)
 
 --| A `link` is lawful when each propagator `enforcedBy` makes is.
 theorem Constraint.linkLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (first second: v) (related: d → d → Bool)

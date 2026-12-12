@@ -41,9 +41,31 @@ def Propagator.Lawful [auto ordV: Ord v] [auto ordD: Ord d] (p: Propagator v d) 
     → ∃ (next: Store v d) (narrowed: List v) => store.applyAll (p.run store changed) = Ok (next, narrowed)
       ∧ next.Admits a
 
---| Every propagator of every constraint is lawful for its constraint's `holds`.
+--| The propagator law on the stores a problem's search makes: those whose variables are exactly
+--| `variables`. Weaker than `Propagator.Lawful`, which asks it of every store
+--| (`Propagator.lawfulOver`); it is all the solver's theorems need, since a store that admits a
+--| solution has the solution's variables.
+def Propagator.LawfulOver [auto ordV: Ord v] [auto ordD: Ord d] (p: Propagator v d)
+    (variables: Set v) (holds: Assignment v d → Bool):
+    Prop :=
+  ∀ (store: Store v d) (changed: Set v) (a: Assignment v d) => Store.WellFormed v d store
+    → (∀ (x: v) => store.Has x ↔ x ∈ variables)
+    → store.Admits a
+    → holds a
+    → ∃ (next: Store v d) (narrowed: List v) => store.applyAll (p.run store changed) = Ok (next, narrowed)
+      ∧ next.Admits a
+
+theorem Propagator.lawfulOver ∀ [auto ordV: Ord v] [auto ordD: Ord d] (p: Propagator v d) (variables: Set v)
+    (holds: Assignment v d → Bool) (lawful: p.Lawful holds):
+    p.LawfulOver variables holds :=
+  store changed a wf _ within held => lawful store changed a wf within held
+
+--| Every propagator of every constraint is lawful for its constraint's `holds`, on stores over the
+--| problem's variables.
 def ConstraintProblem.Lawful [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d): Prop :=
-  ∀ (c: Constraint v d) (p: Propagator v d) => c ∈ problem.constraints → p ∈ c.propagators → p.Lawful c.holds
+  ∀ (c: Constraint v d) (p: Propagator v d) => c ∈ problem.constraints
+    → p ∈ c.propagators
+    → p.LawfulOver problem.variables c.holds
 
 --| Whether the pruning leaves `value` among its variable's candidates.
 def Pruning.keepsValue [auto ordD: Ord d] (pruning: Pruning v d) (value: d): Bool := match pruning with
