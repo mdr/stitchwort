@@ -3,7 +3,6 @@
 namespace Aoc.Year2025.Day08.Tests
 import Aoc.Year2025.Day08 (..)
 import Aoc.Year2025.Day08.Spec (..)
-import Std (Fail)
 
 test "the example's first connections" :=
   let boxes := example.orFail

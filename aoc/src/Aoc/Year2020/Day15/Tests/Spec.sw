@@ -4,7 +4,6 @@
 namespace Aoc.Year2020.Day15.Tests
 import Aoc.Year2020.Day15 (..)
 import Aoc.Year2020.Day15 (Spec)
-import Std (Result)
 
 test "the spec's first ten turns of the example" := Spec.spoken [0, 3, 6] 10 == [0, 4, 0, 1, 3, 3, 0, 6, 3, 0]
 test "the spec, the example's 2020th number" := Spec.numberSpoken [0, 3, 6] 2020 == 436

@@ -5,7 +5,7 @@
 namespace Aoc.Year2021.Day16.Proofs
 import Aoc.Year2021.Day16 (..)
 import Aoc.Year2021.Day16.Spec (..)
-import Std (Bool, Eq, Exists, Fail, List, Nat, NonEmptyList, Option, Result, Text)
+import Std (Bool, Eq, Exists, Fail, List, Nat, NonEmptyList, Result, Text)
 
 theorem versionSumTotal ∀ (packet: Packet): versionSum packet = (packetsIn packet).sumBy versionOf := match packet with
   | Literal version groups => byComputing

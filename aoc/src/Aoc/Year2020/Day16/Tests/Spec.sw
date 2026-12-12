@@ -3,7 +3,7 @@
 namespace Aoc.Year2020.Day16.Tests
 import Aoc.Year2020.Day16 (..)
 import Aoc.Year2020.Day16 (Spec)
-import Std (Option, Result)
+import Std (Option)
 
 test "the spec's error rate on the example" := Spec.errorRate (parseNotes example) == 71
 test "the spec's error rate on the input" := Spec.errorRate (parseNotes input) == 21071

@@ -3,7 +3,7 @@
 --| the input reruns exactly these tests.
 namespace Aoc.Year2020.Day12.Tests
 import Aoc.Year2020.Day12 (..)
-import Std (Result, Text)
+import Std (Text)
 
 def input: Text := include "../../../../../inputs/2020/day12.txt"
 

@@ -7,7 +7,7 @@
 namespace Aoc.Year2021.Day14.Proofs
 import Aoc.Year2021.Day14 (..)
 import Aoc.Year2021.Day14.Spec (..)
-import Std (Bool, DecEq, Eq, Exists, List, Map, Nat, Option, Void)
+import Std (Bool, DecEq, Eq, Exists, List, Map, Nat, Void)
 
 --| A sum with a positive term has a member that gives it.
 theorem sumByPositive ∀ (f: a → Nat) (xs: List a) (positive: 0 < xs.sumBy f): ∃ (x: a) => x ∈ xs ∧ 0 < f x :=

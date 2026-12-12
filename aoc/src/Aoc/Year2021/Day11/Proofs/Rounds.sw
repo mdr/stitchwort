@@ -6,7 +6,7 @@
 namespace Aoc.Year2021.Day11.Proofs
 import Aoc.Year2021.Day11 (..)
 import Aoc.Year2021.Day11.Spec (..)
-import Aoc.Common (Grid, Position, mapCells, touching)
+import Aoc.Common (Position, mapCells, touching)
 import Aoc.Common.Proofs (gridSameRows, cellAtMapCells, countAroundIsAround, lookupOrAt, mapCellsCong, memCells)
 import Std (Bool, Eq, Exists, List, Nat, Option, Void)
 

@@ -4,7 +4,6 @@
 namespace Aoc.Year2020.Day02.Tests
 import Aoc.Year2020.Day02 (parseEntries)
 import Aoc.Year2020.Day02.Spec (..)
-import Std (Result)
 
 test "example, the spec" :=
   let entries := parseEntries example

@@ -3,7 +3,6 @@
 --| the input reruns exactly these tests.
 namespace Aoc.Year2025.Day04.Tests
 import Aoc.Year2025.Day04 (..)
-import Std (Fail)
 
 test "real input, part 1" :=
   let grid := (parseGrid (include "../../../../../inputs/2025/day04.txt").lines).orFail

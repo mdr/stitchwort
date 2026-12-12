@@ -2,9 +2,8 @@
 --| real input.
 
 namespace Aoc.Year2020.Day04.Tests
-import Aoc.Year2020.Day04 (Passport, parsePassports)
+import Aoc.Year2020.Day04 (parsePassports)
 import Aoc.Year2020.Day04.Spec (..)
-import Std (List, Result, Text)
 
 test "example, the spec" :=
   let passports := parsePassports example

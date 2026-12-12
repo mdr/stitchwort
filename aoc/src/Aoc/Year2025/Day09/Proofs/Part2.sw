@@ -9,7 +9,7 @@ namespace Aoc.Year2025.Day09.Proofs
 import Aoc.Common (Point)
 import Aoc.Year2025.Day09 (..)
 import Aoc.Year2025.Day09.Spec (..)
-import Std (Eq, List, Nat)
+import Std (Eq, List)
 
 --| A red tile's key positions are inside the floor.
 theorem cornerInside ∀ (tiles: List Point) (a b: Point)

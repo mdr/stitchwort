@@ -4,7 +4,6 @@
 namespace Aoc.Year2020.Day01.Tests
 import Aoc.Year2020.Day01 (parseEntries)
 import Aoc.Year2020.Day01.Spec (..)
-import Std (Result)
 
 test "example, every pair and triple" :=
   let entries := parseEntries example

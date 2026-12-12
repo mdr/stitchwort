@@ -17,7 +17,7 @@
 namespace Aoc.Year2025.Day08.Proofs
 import Aoc.Year2025.Day08 (..)
 import Aoc.Year2025.Day08.Spec (..)
-import Std (And, Bool, Eq, List, Nat, Ordering)
+import Std (And, Bool, Eq, List, Nat)
 
 -- The program's order is the spec's ----------------------------------------
 

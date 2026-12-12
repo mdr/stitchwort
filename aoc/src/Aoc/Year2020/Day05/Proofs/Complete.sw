@@ -6,7 +6,7 @@
 
 namespace Aoc.Year2020.Day05.Proofs
 import Aoc.Year2020.Day05 (..)
-import Std (Bool, Char, DecEq, Eq, Fail, List, Nat, Parse, Result, Text)
+import Std (Bool, Char, DecEq, Eq, Fail, List, Parse, Result, Text)
 
 theorem passEta ∀ (pass: Pass): { row = pass.row, column = pass.column } = pass := match pass with
   | { row, column } => byComputing
