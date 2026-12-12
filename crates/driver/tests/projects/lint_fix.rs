@@ -1663,6 +1663,65 @@ fn the_convertible_trial_reads_a_match_helper_under_a_let() {
     })
 }
 
+const NUM_MATCH: &str = "\
+namespace Count
+
+import Std (Nat)
+
+def pick (n: Nat): Nat :=
+  match n with
+    | 0 => 0
+    | 5 => 1
+    | _ =>
+      let (a, b) := (n, n + 1)
+      a
+";
+
+/// A `match` on a `Nat` with number patterns is a `NumCase` in the
+/// definition's tree, so renaming an unused part of a pair in an arm to `_`
+/// is accepted, and a rewrite that changes what the definition gives is
+/// still refused (SW-6602).
+#[test]
+fn the_convertible_trial_reads_a_match_on_number_patterns() {
+    run(|| {
+        let mut live = project(&[("src/count.sw", NUM_MATCH)], CONFIG);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("unused-pattern"), &|_| true).expect("fixed");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert_eq!(
+            applied(&report),
+            [("unused-pattern", Some("pick"))],
+            "{report:?}"
+        );
+        let text = live.text("src/count.sw").expect("the file");
+        assert!(text.contains("let (a, _) := (n, n + 1)"), "{text}");
+        let mut wrong = Vec::new();
+        for (from, to) in [
+            ("let (a, b) := (n, n + 1)", "let (b, a) := (n, n + 1)"),
+            ("| 5 => 1", "| 5 => 2"),
+            ("| 0 => 0", "| 1 => 0"),
+        ] {
+            let mut live = project(&[("src/count.sw", NUM_MATCH)], CONFIG);
+            let find = rewrite(
+                "test-convertible",
+                FixClass::Convertible,
+                "src/count.sw",
+                from,
+                to,
+            );
+            let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+            let refused = report.applied.is_empty()
+                && report.refused.len() == 1
+                && report.refused[0].reason == "its new term isn't convertible with the old"
+                && live.text("src/count.sw") == Some(NUM_MATCH);
+            if !refused {
+                wrong.push(format!("{to}: {report:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    })
+}
+
 /// SW-6542: a refused batch is blamed through what the failing declaration
 /// uses, as the library's is, not by halving the batch: here the theorem
 /// `doubleIsFour` fails, only `limit`'s fix is upstream of it, so it is

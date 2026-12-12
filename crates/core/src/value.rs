@@ -7238,7 +7238,7 @@ fn stuck_on_neutral(g: &Ev, value: &Value) -> Result<Option<(Head, Spine)>> {
             }
         }
         let tree = Term::peel_lams_rc(body, def.arity);
-        value = match walk_tree(g, tree, args, eta_held(g, *id))? {
+        value = match walk_tree(g, tree, args, eta_held(g, *id), false)? {
             TreeEnd::Stuck(_, _, Value::Neutral(head @ (Head::Var(..) | Head::Meta(_)), spine)) => {
                 return Ok(Some((head, spine)));
             }
@@ -7288,7 +7288,7 @@ pub fn stuck_on_proof_index(g: &Ev, value: &Value) -> Option<(Value, Value, Valu
     }
     let tree = Term::peel_lams_rc(body, def.arity);
     let TreeEnd::Stuck(node, env, proof @ Value::Neutral(..)) =
-        walk_tree(g, tree, args, eta_held(g, *id)).ok()?
+        walk_tree(g, tree, args, eta_held(g, *id), false).ok()?
     else {
         return None;
     };
@@ -7328,6 +7328,9 @@ pub fn stuck_on_proof_index(g: &Ev, value: &Value) -> Option<(Value, Value, Valu
 enum TreeEnd {
     /// A `case` stuck on the (forced) neutral scrutinee.
     Stuck(Rc<Term>, Vec<Value>, Value),
+    /// A `NumCase` stuck on the (forced) neutral scrutinee; only
+    /// [`walk_open`]'s walks, the lint trial's, end here.
+    StuckNum(Rc<Term>, Vec<Value>, Value),
     /// A leaf, to evaluate in the environment.
     Leaf(Rc<Term>, Vec<Value>),
     /// Anything else: not compared.
@@ -7337,7 +7340,13 @@ enum TreeEnd {
 /// Walks case tree `tree` in `env`, taking every branch a constructor
 /// selects, to the first `case` that's stuck or to a leaf. `held` is
 /// [`eta_held`] of the tree's definition, as for [`branch`].
-fn walk_tree(g: &Ev, mut tree: Rc<Term>, mut env: Vec<Value>, held: bool) -> Result<TreeEnd> {
+fn walk_tree(
+    g: &Ev,
+    mut tree: Rc<Term>,
+    mut env: Vec<Value>,
+    held: bool,
+    numbers: bool,
+) -> Result<TreeEnd> {
     loop {
         g.machine.budget.step()?;
         let node = Term::strip_loc_rc(&tree);
@@ -7381,6 +7390,24 @@ fn walk_tree(g: &Ev, mut tree: Rc<Term>, mut env: Vec<Value>, held: bool) -> Res
                     }
                     Value::Neutral(..) if !folded_call(g, &scrutinee) => {
                         return Ok(TreeEnd::Stuck(node, env, scrutinee));
+                    }
+                    _ => return Ok(TreeEnd::Other),
+                }
+            }
+            // A `match` on number patterns: with a number, its arm or the
+            // default, as evaluation takes it; on a neutral value, stuck.
+            // Any other scrutinee (`k + x`) is left as it is.
+            Term::NumCase(ix, arms, default) if numbers => {
+                let scrutinee = tree_scrutinee(g, env[env.len() - 1 - ix].clone())?;
+                match &scrutinee {
+                    Value::Nat(k) => {
+                        tree = match arms.binary_search_by(|a| (*a.value).cmp(k)) {
+                            Ok(i) => arms[i].body.clone(),
+                            Err(_) => default.clone(),
+                        };
+                    }
+                    Value::Neutral(..) if !folded_call(g, &scrutinee) => {
+                        return Ok(TreeEnd::StuckNum(node, env, scrutinee));
                     }
                     _ => return Ok(TreeEnd::Other),
                 }
@@ -7438,7 +7465,7 @@ fn walk_open(
     open: bool,
 ) -> Result<(TreeEnd, bool)> {
     let mut held = held;
-    let mut end = walk_tree(g, tree, env, held)?;
+    let mut end = walk_tree(g, tree, env, held, true)?;
     loop {
         let TreeEnd::Leaf(term, env) = &end else {
             return Ok((end, held));
@@ -7511,7 +7538,7 @@ fn walk_open(
                 inner.push(eval(g, env, arg)?);
             }
             let tree = Term::peel_lams_rc(&Rc::new(head.clone()), args.len());
-            end = walk_tree(g, tree, inner, held)?;
+            end = walk_tree(g, tree, inner, held, true)?;
             continue;
         }
         if !open || has_case_inside(term) {
@@ -7523,7 +7550,7 @@ fn walk_open(
         }
         let (tree, args, h) = call_tree(g, &value);
         held = h;
-        end = walk_tree(g, tree, args, held)?;
+        end = walk_tree(g, tree, args, held, true)?;
     }
 }
 
@@ -7854,6 +7881,32 @@ pub fn conv_open_bodies(g: &Ev, k: usize, a: &Rc<Term>, b: &Rc<Term>) -> Result<
                     }
                 }
             }
+            // Two `match`es on number patterns with the same numbers: equal
+            // when their scrutinees and every arm and default are. An arm
+            // binds nothing, so each pair is walked in the same
+            // environments.
+            (TreeEnd::StuckNum(n1, e1, s1), TreeEnd::StuckNum(n2, e2, s2)) => {
+                let (Term::NumCase(_, a1, d1), Term::NumCase(_, a2, d2)) = (&*n1, &*n2) else {
+                    unreachable!("a stuck `NumCase`")
+                };
+                if a1.len() != a2.len()
+                    || a1.iter().zip(a2.iter()).any(|(x, y)| x.value != y.value)
+                    || !same(level, &s1, &s2)?
+                {
+                    return Ok(false);
+                }
+                for (x, y) in a1.iter().zip(a2.iter()) {
+                    pending.push((
+                        level,
+                        fuel,
+                        x.body.clone(),
+                        e1.clone(),
+                        y.body.clone(),
+                        e2.clone(),
+                    ));
+                }
+                pending.push((level, fuel, d1.clone(), e1, d2.clone(), e2));
+            }
             _ => return Ok(false),
         }
     }
@@ -7980,7 +8033,10 @@ fn same_trees_of(
     // Pairs of subtrees still to compare, each with its level.
     let mut pending = vec![(level, t1, e1, t2, e2)];
     while let Some((level, t1, e1, t2, e2)) = pending.pop() {
-        match (walk_tree(g, t1, e1, h1)?, walk_tree(g, t2, e2, h2)?) {
+        match (
+            walk_tree(g, t1, e1, h1, false)?,
+            walk_tree(g, t2, e2, h2, false)?,
+        ) {
             (TreeEnd::Leaf(t1, e1), TreeEnd::Leaf(t2, e2)) => {
                 if !same(level, &eval(g, &e1, &t1)?, &eval(g, &e2, &t2)?)? {
                     return Ok(false);
