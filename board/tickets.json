@@ -55202,17 +55202,19 @@
     {
       "id": 6697,
       "title": "[Opus] Std Parse: Parse.runsPickBy and Parse.declinesPickBy, the run-side partners of Parse.readsPickBy for a pick over values.map (value => (word value, value)) with prefix-free (e.g. single distinct character) words: (1) value ∈ values runs (word value).toList ++ rest to value; (2) input starting with no value's word declines. Replaces ~110-line runsTile/declinesTile boilerplate (AoC session request; 2026 day 9 Proofs/Parse.sw, 2020 day 11 Proofs/Complete.sw)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6697",
       "labels": [
         "kind:proof"
       ],
       "epic": "std-library",
-      "body": "Started 12 Dec 17:33, Opus, est. 30 min.",
+      "body": "Started 12 Dec 17:33, Opus, est. 30 min.\n\nMerged 12 Dec, verified (example 7/7, prelude+examples hashes). Statements checked: runsPickBy needs prefixFree words (byComputing for a fixed legend); declinesPickBy needs each word to start with a canStart char. Opus, 8 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "24b7915f1"
+      ]
     },
     {
       "id": 6698,
