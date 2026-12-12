@@ -1,5 +1,5 @@
 {
-  "next": 6637,
+  "next": 6638,
   "tickets": [
     {
       "id": 47,
@@ -19135,7 +19135,7 @@
     {
       "id": 3838,
       "title": "[DeepSeek] Proving guide / style notes: List.length used as fuel at every step, and text built by nested interpolation, are silent quadratic traps (SW-3819 hit both: 3,000-item list took 10.7 s); a line in the guide, and consider a lint",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-3838",
       "labels": [
@@ -19143,10 +19143,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): Guide note on quadratic traps Size S. Evidence: no guide line on fuel or nested interpolation traps\n\nStarted 04:17 12 Dec on DeepSeek. Expected: 25 min.",
+      "body": "Triage (D3799, 2026-11-29): Guide note on quadratic traps Size S. Evidence: no guide line on fuel or nested interpolation traps\n\nStarted 04:17 12 Dec on DeepSeek. Expected: 25 min.\n\nMerged 12 Dec: docs/guide/11-running-and-shipping.md 'Two quiet quadratic traps' with checked examples (docs/guide/examples/performance.sw); measured at 30,000 items: length each step 1.45 s vs counter 0.06 s; text copied 6.99 s vs joined 0.06 s. Lint judged feasible as a hint for .length on a recursive argument/accumulator inside the step; not filed yet. Found the stale 09-testing quote (fixed on main). Model result: DeepSeek, worked, ~30 min (est. 25).",
       "created": "2026-11-17",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "3bc0bb7ae"
+      ]
     },
     {
       "id": 3841,
@@ -54216,6 +54218,19 @@
       "commits": [
         "2fb2dbd54"
       ]
+    },
+    {
+      "id": 6637,
+      "title": "[Sonnet] Lint hint L-LENGTH-IN-LOOP: .length / List.length of a recursive argument or accumulator inside a recursive step or foldLeft step is quadratic (SW-3838 found it feasible; guide 11 'Two quiet quadratic traps'); run it across aoc/std/rogue/tools/fmt and fix firings",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
     }
   ]
 }
