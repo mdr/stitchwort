@@ -54300,7 +54300,7 @@
       "where": ".claude/worktrees/SW-6641",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Lane started 10:46 12 Dec on Opus. Expected: 40 min.\n\nPaused 11:01 12 Dec for the solver chain (Matt's priority); WIP on lane/SW-6641, resume from the branch.",
+      "body": "Lane started 10:46 12 Dec on Opus. Expected: 40 min.\n\nPaused 11:01 12 Dec for the solver chain (Matt's priority); WIP on lane/SW-6641, resume from the branch.\n\nPaused WIP f3a24b3ad (--no-verify): fix written (mutually referring %respects lemmas defined as one group in decreasing.rs); left: fmt/clippy, fail-before run, snap:hashes, named examples, squash. ~15-20 min. Repro files in scratchpad SW-6641/p.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
