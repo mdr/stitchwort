@@ -1889,9 +1889,14 @@ impl Simp<'_> {
     /// is fixed (every recursive call passes it on unchanged, Lean's rule)
     /// and the body only applies it, takes it apart or passes it to a call
     /// ([`only_applied`]), so that the copy never builds the closure again.
-    /// Copies are bounded by size ([`Cx::budget`], [`COPIES_PER_FUNCTION`]),
-    /// and one that would cost more when run than the original is left
-    /// unused ([`Cost`]).
+    /// Copies are bounded by size ([`Cx::budget`], [`COPIES_PER_FUNCTION`]).
+    /// One for an argument of these kinds that would cost more when run
+    /// than the original ([`Cost`]), or that builds the functions or
+    /// records it was given ([`Own`]), is left unused, as is one too deep
+    /// in copies of copies to be checked ([`EARLY_DEPTH`]); the call then
+    /// gets the copy for its known functions and dictionaries alone, as
+    /// before these kinds were copied for, so no call costs more steps
+    /// than it did.
     fn specialise(&mut self, g: GlobalId, args: &[Expr]) -> Option<Expr> {
         let i = g.0 as usize;
         if self.cx.busy == Some(i) {
@@ -1900,7 +1905,7 @@ impl Simp<'_> {
         if let Some(call) = self.respecialise(g, args) {
             return Some(call);
         }
-        let GlobalKind::Function { params, body } = &self.cx.globals[i].kind else {
+        let GlobalKind::Function { body, .. } = &self.cx.globals[i].kind else {
             return None;
         };
         // A function that doesn't recurse is copied only where it isn't
@@ -1925,7 +1930,12 @@ impl Simp<'_> {
                 Expr::Closure(l, _) => self.cx.lambdas[l.0 as usize].params as usize,
                 _ => 0,
             };
-            if (!holes.is_empty() || !recursive)
+            // A known function or dictionary given to a recursive
+            // function is copied for as it always was; anything else only
+            // under Lean's rule, holes or not: a record built from
+            // functions alone (`%mk(Nat.compare, Nat.toText)`) used other
+            // than taken apart would be built again in the copy.
+            if (!holes.is_empty() || !recursive || self.known_argument(&shape).is_none())
                 && !(fixed(&body.expr, g, k)
                     && only_applied(
                         &body.expr,
@@ -1941,6 +1951,36 @@ impl Simp<'_> {
             }
             known.push((k, shape, holes));
         }
+        if let Some(call) = self.copy_for(g, args, &known) {
+            return Some(call);
+        }
+        // A copy for the new kinds of argument (with something open, or
+        // a record) that is refused still leaves the copy for the known
+        // functions and dictionaries among them, as made before those
+        // kinds were, so no call costs more steps than it did then.
+        if known
+            .iter()
+            .any(|(_, f, _)| self.known_argument(f).is_none())
+        {
+            known.retain(|(_, f, _)| self.known_argument(f).is_some());
+            return self.copy_for(g, args, &known);
+        }
+        None
+    }
+
+    /// [`Simp::specialise`] for the `known` arguments of `args`, each with
+    /// its position, shape and open values.
+    fn copy_for(
+        &mut self,
+        g: GlobalId,
+        args: &[Expr],
+        known: &[(usize, Expr, Vec<Expr>)],
+    ) -> Option<Expr> {
+        let i = g.0 as usize;
+        let GlobalKind::Function { params, body } = &self.cx.globals[i].kind else {
+            return None;
+        };
+        let recursive = calls(&body.expr, i);
         let open: usize = known.iter().map(|(_, _, h)| h.len()).sum();
         if known.is_empty() || (known.len() == args.len() && open == 0) {
             return None;
@@ -1964,10 +2004,18 @@ impl Simp<'_> {
                     && known
                         .iter()
                         .all(|(_, f, _)| self.known_argument(f).is_some());
-                let mut limit = cost_of(&body.expr);
-                for (_, shape, _) in &known {
-                    self.shape_cost(shape, &mut limit);
+                // Unchecked deeper down (it isn't simplified now), so not
+                // made there.
+                if !plain && self.cx.nested >= EARLY_DEPTH {
+                    return None;
                 }
+                let mut limit = cost_of(&body.expr);
+                let mut own = Own::default();
+                for (_, shape, _) in known {
+                    self.shape_cost(shape, &mut limit);
+                    own.add(shape);
+                }
+                let own_before = own.builds(&body.expr);
                 let origin = self.cx.origin.get(&i).copied().unwrap_or(i);
                 let made = self.cx.copies_of.get(&origin).copied().unwrap_or(0);
                 let cost = size(&body.expr);
@@ -2062,10 +2110,15 @@ impl Simp<'_> {
                     // search ran for minutes).
                     // Copies for known functions and dictionaries alone
                     // (`map scramble xs`) are made as they always were.
+                    // Nor may it build the functions or records it was
+                    // given (more often than the original did): one built
+                    // per round would pass the count above whenever the
+                    // functions' own bodies build something.
                     if !plain
                         && let GlobalKind::Function { body, .. } =
                             &self.cx.globals[id.0 as usize].kind
-                        && !cost_of(&body.expr).within(limit)
+                        && (!cost_of(&body.expr).within(limit)
+                            || own.builds(&body.expr) > own_before)
                     {
                         self.cx.worse.insert(id.0 as usize);
                         return None;
@@ -2080,7 +2133,7 @@ impl Simp<'_> {
             .filter(|(k, _)| !known.iter().any(|(j, _, _)| j == k))
             .map(|(_, a)| a.clone())
             .collect();
-        rest.extend(known.into_iter().flat_map(|(_, _, holes)| holes));
+        rest.extend(known.iter().flat_map(|(_, _, holes)| holes.iter().cloned()));
         Some(Expr::Call(id, rest))
     }
 
@@ -2416,11 +2469,13 @@ fn open(x: &Expr, holes: &mut Vec<Expr>) -> Expr {
     Expr::Local(u32::try_from(i).expect("fits"))
 }
 
-/// A constant a shape keeps in place of leaving it open: one that's no
-/// work to make where it's used. A text or a character list is built
-/// wherever it's written, so put in a loop it would be built once per
-/// round: 2024 day 9's parser, given a message for its errors, made
-/// 10% more instructions so.
+/// A constant a shape keeps in place of leaving it open. Not a text or a
+/// character list: loading one costs no more than reading a parameter
+/// (both runners clone it from the constant pool), but with texts kept,
+/// 2024 day 9 ran 10% more instructions in native code (51.2G against
+/// 46.4G, 12 Dec 2026), though its IR differed only in an error
+/// message's path and the machine's count only by 0.1%. The cause is in
+/// native code generation and not yet known.
 fn fixed_value(x: &Expr) -> bool {
     constant(x) && !matches!(x, Expr::Lit(Lit::Text(_) | Lit::Chars(_)))
 }
@@ -2518,6 +2573,57 @@ impl Cost {
 
     fn within(self, limit: Cost) -> bool {
         self.builds <= limit.builds && self.applies <= limit.applies
+    }
+}
+
+/// The lambdas, partial applications' heads and records in a copy's
+/// shapes, whose builds a copy may not add to ([`Simp::specialise`]): one
+/// built on every round, from what the original was given built once,
+/// would cost an allocation a round.
+#[derive(Default)]
+struct Own {
+    lambdas: HashSet<u32>,
+    heads: HashSet<u32>,
+    records: HashSet<(u32, u32)>,
+}
+
+impl Own {
+    fn add(&mut self, shape: &Expr) {
+        match shape {
+            Expr::Closure(l, _) => {
+                self.lambdas.insert(l.0);
+            }
+            Expr::PartialApp(h, _) => {
+                self.heads.insert(h.0);
+            }
+            Expr::Ctor(t, c, _) => {
+                self.records.insert((t.0, *c));
+            }
+            _ => {}
+        }
+        for x in children(shape) {
+            self.add(x);
+        }
+    }
+
+    /// How many of them `e` builds, counted where written.
+    fn builds(&self, e: &Expr) -> usize {
+        let mut count = 0;
+        let mut todo = vec![e];
+        while let Some(e) = todo.pop() {
+            match e {
+                Expr::Closure(l, _) if self.lambdas.contains(&l.0) => count += 1,
+                Expr::PartialApp(h, _) if self.heads.contains(&h.0) => count += 1,
+                Expr::Ctor(t, c, fields)
+                    if !fields.is_empty() && self.records.contains(&(t.0, *c)) =>
+                {
+                    count += 1;
+                }
+                _ => {}
+            }
+            todo.extend(children(e));
+        }
+        count
     }
 }
 

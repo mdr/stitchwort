@@ -168,3 +168,53 @@ New, in `crates/rt/tests/it/lower.rs`: `a_capturing_lambda_is_specialised_with_i
 `a_dictionary_built_from_a_variable_is_specialised`,
 `copies_of_one_function_stop_at_the_budget` (70 call sites, 64 copies, 6 generic
 calls).
+
+## Review fixes (12 Dec)
+
+From `docs/reviews/SW-2135-review.md`:
+
+- **S1.** A refused copy for the new kinds of argument falls back to the copy
+  for the known functions and dictionaries among them (`Simp::copy_for`,
+  called twice from `specialise`). Test:
+  `a_refused_closure_copy_keeps_the_copy_for_a_known_function`.
+- **S2.** At `EARLY_DEPTH`, a copy that isn't plain is refused instead of
+  made unchecked. No test: a chain of eight nested copies is hard to build
+  small.
+- **S3.** Lean's rule now applies to every argument that isn't a known
+  function or dictionary, holes or not. A copy may not build a record of
+  the shape's own type and constructor more often than the original
+  (`Own`). Counting every constructor in `Cost` instead made memory-game 17%
+  worse than before: its copies inline functions that build records the
+  original only called. Test: `a_record_passed_on_is_not_rebuilt_in_a_loop`.
+- **S4.** `Own` also counts the shape's own lambdas and partial
+  applications' heads: a copy may build them no more often than the
+  original (normally never).
+- **S5.** The depth note strips copy numbers (`Std.List.map[empty][7]` is
+  `Std.List.map[empty]`), names lifted lambdas "an anonymous function", and
+  merges bodies of one name into one entry. Test:
+  `the_depth_note_names_source_functions_not_copies` (native `it`), and a
+  unit test of `shared::source_name`.
+
+Running tests (native `it`, `specialised::`, machine against native, with
+allocation traces): two captures used non-commutatively, two specialised
+arguments each with a capture, and a captured array updated after the loop
+(no array copies).
+
+Instructions after the fixes (native, three runs, against before stage 1a):
+
+| Program | Change |
+|---|--:|
+| memory-game | −8.9% |
+| octopus | −52.1% |
+| matcher | −54.1% |
+| dijkstra | −4.5% |
+| disk | −0.2% |
+| bridge | −11.7% |
+| geomean (six) | −25.7% |
+
+**Text literals (F2).** Re-measured on disk. With texts kept in shapes,
+native code ran 51.2G instructions against 46.4G. The IR of every global on
+the hot path was the same, apart from an error message's path, and the
+machine's count differed by 0.1%. So the 10% comes from native code
+generation, and its cause isn't known. The exclusion stays, with the comment
+saying so.

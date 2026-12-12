@@ -573,6 +573,72 @@ fn a_dictionary_built_from_a_variable_is_specialised() {
     assert!(!copy.contains("apply"), "{copy}");
 }
 
+/// A function too big to copy, taking a function argument: given a
+/// closure, it gets the closure built, so a copy that passes its function
+/// argument on to it rebuilds the closure on every call.
+const BIG: &str = "def big (h: Nat → Nat) (x: Nat): Nat :=
+  let a := h x
+  let b := h (x + 1)
+  let c := h (x + 2)
+  if a < 10 then a * b + c * 3 - 1 else if b < 20 then b * c + a else if c < 30 then c * 7 + a * b - 2 else if a + b < 50 then (a + b) * (b + c) * (c + a) else if a * b > 1000 then a * b * c + h (a + b + c) else h (a * 3) + h (b * 5) + h (c * 7) + a * b * c * 11 + 1";
+
+/// A copy for a closure that would build it on every round is refused, and
+/// the copy for the known function beside it is still made, as it was
+/// before closures were copied for: its comparisons are direct.
+#[test]
+fn a_refused_closure_copy_keeps_the_copy_for_a_known_function() {
+    let ir = ir(&with_k(
+        &format!(
+            "def less (a: Nat) (b: Nat): Bool := a < b\n{BIG}\n\
+             def g (f: Nat → Nat → Bool) (h: Nat → Nat) (acc: Nat): List Nat → Nat\n\
+             \x20 | [] => acc\n\
+             \x20 | [x, ..r] => if f x acc then g f h (acc + big h x) r else g f h (acc * 2 + 1) r\n\
+             def run (k: Nat) (xs: List Nat): Nat := g less (x => x + k) 0 xs"
+        ),
+        "run k [1, 2, 3, 50, 4]",
+    ));
+    let run = function(&ir, "Main.run");
+    assert!(run.contains("Main.g[") && run.contains('λ'), "{run}");
+    let name = callee(run, "Main.g[");
+    let copy = function(&ir, name);
+    assert!(
+        !copy.contains("apply") && !copy.contains('λ') && copy.contains("%Nat.leq"),
+        "{copy}"
+    );
+}
+
+/// A record of known functions built where it's passed, to a loop that
+/// hands it on to a function too big to copy, isn't copied for: the copy
+/// would build the record on every round, where the original is given one.
+#[test]
+fn a_record_passed_on_is_not_rebuilt_in_a_loop() {
+    let ir = ir(&with_k(
+        &format!(
+            "type Ops = {{ keep: Nat → Bool, weigh: Nat → Nat }}\n\
+             def odd (x: Nat): Bool := x % 2 == 1\n\
+             def triple (x: Nat): Nat := x * 3 + 1\n\
+             def big (d: Ops) (x: Nat): Nat :=\n{}\n\
+             def go (d: Ops) (xs: List Nat): Nat := match xs with\n\
+             \x20 | [] => 0\n\
+             \x20 | [x, ..r] => big d x + go d r\n\
+             def run (xs: List Nat): Nat := go {{ keep = odd, weigh = triple }} xs",
+            BIG.split_once(":=\n")
+                .expect("a body")
+                .1
+                .replace("h (", "d.weigh (")
+                .replace(":= h x", ":= d.weigh x")
+        ),
+        "run [1, 2, k, 50, 4]",
+    ));
+    // (A copy refused stays in the program, uncalled.)
+    for f in ir.split("\nfn ").filter(|f| !f.starts_with("Main.go")) {
+        let copied = f
+            .match_indices("Main.go[")
+            .any(|(at, _)| f[at + 8..].starts_with(|c: char| c.is_ascii_digit()));
+        assert!(!copied, "{f}");
+    }
+}
+
 /// One function is copied at most 64 times; the calls past that call the
 /// original with the closure, as before.
 #[test]
