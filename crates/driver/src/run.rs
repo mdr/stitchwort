@@ -562,16 +562,22 @@ impl Session {
     }
 
     /// Lowers `main` for the machine of `stitchwort-rt`, as
-    /// [`Session::run_main_fast`] does before running it.
+    /// [`Session::run_main_fast`] does before running it. With
+    /// `STITCHWORT_DUMP_IR=<name>` set, writes the lowered definition
+    /// `name` (as the program is printed) to standard error.
     pub fn lower_fast(&self, main: &Main) -> Result<stitchwort_rt::Program, RunError> {
         let _stops = self.register_goal_messages(&Self::main_roots(main));
-        stitchwort_rt::lower_main(
+        let program = stitchwort_rt::lower_main(
             &self.elab.ev(),
             self.elab.options.limits,
             main.term(),
             main.row,
         )
-        .map_err(RunError::Lowering)
+        .map_err(RunError::Lowering)?;
+        if let Ok(name) = std::env::var("STITCHWORT_DUMP_IR") {
+            eprint!("{}", program.display_named(&name));
+        }
+        Ok(program)
     }
 
     /// Runs `main` on the machine of `stitchwort-rt` (docs/proposals/fast-runtime.md)

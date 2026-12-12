@@ -114,6 +114,26 @@ fn natives_as_function_values() {
     assert_eq!(copies.count, 0, "{copies:?}");
 }
 
+/// A `foldLeft` callback whose `match` arm holds an `if` returning the
+/// accumulator in one branch and changing it in the other copies nothing:
+/// the arms never both run (SW-6630; `array-copy-none.sw` is its check that
+/// `W-ARRAY-COPY` agrees).
+#[test]
+fn an_if_in_a_callback_arm_changes_in_place() {
+    let (out, copies) = run("type Wake = | Always | Sometimes\n\n\
+         def bumpAll (wakes: List Wake) (flag: Bool) (start: Array Nat): Array Nat :=\n  \
+           wakes.foldLeft start (acc wake =>\n    \
+             match wake with\n      \
+               | Always => acc.set 0 1\n      \
+               | Sometimes => if flag then acc.set 1 1 else acc)\n\n\
+         def main (): {IO} () :=\n  \
+           let a := bumpAll [Always, Sometimes, Always, Sometimes] True (Array.replicate 4 0)\n  \
+           let b := bumpAll [Always, Sometimes] False (Array.replicate 4 0)\n  \
+           IO.print (Show.toText a.toList ++ \" \" ++ Show.toText b.toList)\n");
+    assert_eq!(out, "[1, 1, 0, 0] [1, 0, 0, 0]");
+    assert_eq!(copies.count, 0, "{copies:?}");
+}
+
 /// An array kept in a record and changed as the record is rebuilt, as 2020
 /// day 15's `Game.say` does (arrays.md §5, item 2): the field's read is the
 /// record's last use, so the array is moved out of it and changed in place.
