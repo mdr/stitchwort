@@ -1315,7 +1315,11 @@ impl An<'_> {
                 let (head, args) = crate::time::spine(app);
                 let Term::Def(id) = head else { return None };
                 let j = self.projection_field(*id)?;
-                (j, args.get(self.e.kernel.def(*id).arity() - 1)?.0)
+                let arity = self.e.kernel.def(*id).arity();
+                if args.len() != arity {
+                    return None;
+                }
+                (j, args[arity - 1].0)
             }
             _ => return None,
         };
@@ -1868,7 +1872,9 @@ impl An<'_> {
                         // A field read with a dot, `table.cells`, takes the
                         // field as a projection does: the runtime moves it
                         // out of a record at its last use (SW-6585).
-                        if let Some(j) = self.projection_field(*id) {
+                        if let Some(j) = self.projection_field(*id)
+                            && args.len() == def.arity()
+                        {
                             let mut p = vec![j];
                             p.extend_from_slice(path);
                             return self.judge(args[def.arity() - 1].0, &p, cut, env, lf);

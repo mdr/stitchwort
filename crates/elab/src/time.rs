@@ -2676,6 +2676,14 @@ impl Walk<'_> {
         let registry = self.e.kernel.env.registry();
         let mut target = arg.clone();
         for &j in path {
+            // A record built at the call: its field is the argument there,
+            // which has a type of its own (the record's type isn't named).
+            if let Term::Ctor(_, _, fields) = target.strip_loc()
+                && let Some(field) = fields.get(j)
+            {
+                target = (**field).clone();
+                continue;
+            }
             let Some(Value::Data(data, _)) = self.type_value(&target, d)? else {
                 return Err(
                     "it passes an array that is used again to a definition that changes it, \
