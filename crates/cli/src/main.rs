@@ -921,8 +921,8 @@ enum Command {
         reference: bool,
         /// Run on the machine (the bytecode runtime) instead of native code.
         /// With --profile, profile the machine's run, which also counts each
-        /// definition's calls, and the array copies the run made and which
-        /// definitions made them
+        /// definition's calls, who called each of the top five rows most, and
+        /// the array copies the run made and which definitions made them
         #[arg(long, conflicts_with_all = ["js", "reference", "native"])]
         machine: bool,
         /// Native code is already the default. With this, don't fall back to
