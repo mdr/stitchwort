@@ -49022,17 +49022,17 @@
     {
       "id": 6352,
       "title": "[Sonnet] check_cache::digest::an_edited_walked_recursive_theorem_below_replays_what_uses_it takes over 60 s (most of the check_cache set's 7 min); shrink its fixture; and assert in proof_record_start that no nested unit wipes an outer component's pending record (SW-6350 findings)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6352",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane started 03:16 12 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
