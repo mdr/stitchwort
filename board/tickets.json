@@ -56186,7 +56186,7 @@
     {
       "id": 6759,
       "title": "[Sonnet] cases stage 5 (docs/proposals/cases-closing.md §5; D4068): named targets classified in turn (cases shape, connects); opening and closing in named cases; tests: gap F's probe, today's error kept for a target never splittable",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6759",
       "labels": [
