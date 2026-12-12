@@ -9,4 +9,4 @@ def inputMap: Result HeightMap Text :=
 
 test "real input, part 1" := solvePart1 inputMap.orFail == 494
 test "real input, part 2" := solvePart2 inputMap.orFail == 1048128
-test "the real input keeps the promise" := eachInOneBasin inputMap.orFail == True
+test "the real input keeps the promise" := eachInOneBasin inputMap.orFail

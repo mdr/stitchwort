@@ -51,8 +51,8 @@ def tiledAgreeOn (cave: Cave) (rows columns: Nat): Bool :=
     |> .all (row =>
       0 ..< columns |> .all (column => tiledLevelAt cave (at row column) == cave.tiled.levelAt (at row column)))
 
-test "the example's levels" := agreeOn (parseCave exampleText) (rows := 12) (columns := 12) == True
-test "the full example's levels" := tiledAgreeOn (parseCave exampleText) (rows := 52) (columns := 52) == True
+test "the example's levels" := agreeOn (parseCave exampleText) (rows := 12) (columns := 12)
+test "the full example's levels" := tiledAgreeOn (parseCave exampleText) (rows := 52) (columns := 52)
 
 --| The puzzle's own illustration: a single 8, tiled, raises to 9, then
 --| wraps to 1, 2 and 3 along the top row; the bottom right tile is 8 + 8,
