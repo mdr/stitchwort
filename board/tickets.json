@@ -55405,17 +55405,19 @@
     {
       "id": 6709,
       "title": "[Sonnet] stitchwort fmt breaks a long header inside a parameter's type: (unvisited rest: Set\\n    Position); break between parameters instead (AoC session, 2026 day 9; both formatters must agree)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6709",
       "labels": [
         "kind:bug"
       ],
       "epic": "syntax-language",
-      "body": "Started 12 Dec 22:55, Sonnet, est. 20 min.",
+      "body": "Started 12 Dec 22:55, Sonnet, est. 20 min.\n\nMerged 12 Dec; 4 files reformatted (std Doc.Joins, 2 tools/fmt, Aoc.Common Consistency); verified (golden, 20 hashes, tools/fmt --no-cache, Aoc.Common). Loop.sw left to the AoC session. Model result: Sonnet, worked, 8 min (est. 20).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "19bb50f43"
+      ]
     },
     {
       "id": 6710,
