@@ -300,6 +300,133 @@ theorem restrictOutside ∀ (shapes: Map Position Shape) (tiles: Set Position) (
         (match shapes.get position with
           | Some _ | None => byComputing)
 
+-- Following trails
+
+theorem loopLongerBy ∀ (trail: Trail) (by length: Nat)
+    (longer: Some (trail.longer by) = Some (Loop length)):
+    ∃ (inner: Nat) => trail = Loop inner ∧ length = inner + by :=
+  match trail with | Loop inner => (inner, byComputing, cases)
+
+--| A walk that steps back onto its start closes there, at length one.
+theorem followClose ∀ (shapeAt: Position → Option Shape) (chains: Map LooseEnd ChainEnd) (start at: Position)
+    (leaving: Direction) (unvisited: Set Position) (length: Nat)
+    (stepped: at.step leaving = Some start)
+    (closes: follow shapeAt chains start at leaving unvisited = Some (Loop length)):
+    length = 1 :=
+  rewrite follow.unfold, stepped, DecEq.refl start at closes then
+    match startShape: shapeAt start with
+      | Some startsAs =>
+        match backs: startsAs.connects leaving.opposite with
+          | True => cases
+
+theorem followCloseBack ∀ (shapeAt: Position → Option Shape) (chains: Map LooseEnd ChainEnd) (start at: Position)
+    (leaving: Direction) (unvisited: Set Position) (startsAs: Shape)
+    (stepped: at.step leaving = Some start)
+    (startShape: shapeAt start = Some startsAs)
+    (backs: startsAs.connects leaving.opposite = True):
+    follow shapeAt chains start at leaving unvisited = Some (Loop 1) :=
+  rewrite follow.unfold, stepped, DecEq.refl start, startShape, backs
+
+--| A walk that reaches a loose end jumps along its chain, counting the chain's tiles.
+theorem followJump ∀ (shapeAt: Position → Option Shape) (chains: Map LooseEnd ChainEnd) (start at next: Position)
+    (leaving: Direction) (unvisited: Set Position) (far: ChainEnd) (length: Nat)
+    (stepped: at.step leaving = Some next)
+    (notStart: next ≠ start)
+    (jump: chains.get { tile = next, towards = leaving.opposite } = Some far)
+    (closes: follow shapeAt chains start at leaving unvisited = Some (Loop length)):
+    next ∈ unvisited
+      ∧ ∃ (inner: Nat) => follow shapeAt chains start far.tile far.towards (unvisited.remove next) = Some (Loop inner)
+        ∧ length = inner + far.length :=
+  rewrite follow.unfold, stepped, DecEq.falseOfNe notStart, jump at closes then
+    match present: unvisited.contains next with
+      | True =>
+        match rest: follow shapeAt chains start far.tile far.towards (unvisited.remove next) with
+          | Some trail =>
+            let (inner, isLoop, longer) := loopLongerBy trail far.length length closes
+            (present, inner, rewrite <- isLoop then byComputing, longer)
+
+theorem followJumpBack ∀ (shapeAt: Position → Option Shape) (chains: Map LooseEnd ChainEnd) (start at next: Position)
+    (leaving: Direction) (unvisited: Set Position) (far: ChainEnd) (inner: Nat)
+    (stepped: at.step leaving = Some next)
+    (notStart: next ≠ start)
+    (jump: chains.get { tile = next, towards = leaving.opposite } = Some far)
+    (present: next ∈ unvisited)
+    (rest: follow shapeAt chains start far.tile far.towards (unvisited.remove next) = Some (Loop inner)):
+    follow shapeAt chains start at leaving unvisited = Some (Loop (inner + far.length)) :=
+  rewrite follow.unfold, stepped, DecEq.falseOfNe notStart, jump, present, rest
+
+--| A walk that reaches a tile with no loose end there passes through the tile.
+theorem followTile ∀ (shapeAt: Position → Option Shape) (chains: Map LooseEnd ChainEnd) (start at next: Position)
+    (leaving: Direction) (unvisited: Set Position) (shape: Shape) (length: Nat)
+    (stepped: at.step leaving = Some next)
+    (notStart: next ≠ start)
+    (noJump: chains.get { tile = next, towards = leaving.opposite } = None)
+    (found: shapeAt next = Some shape)
+    (closes: follow shapeAt chains start at leaving unvisited = Some (Loop length)):
+    next ∈ unvisited
+      ∧ ∃ (onward: Direction) (inner: Nat) => shape.otherEnd leaving.opposite = Some onward
+        ∧ follow shapeAt chains start next onward (unvisited.remove next) = Some (Loop inner)
+        ∧ length = inner + 1 :=
+  rewrite follow.unfold, stepped, DecEq.falseOfNe notStart, noJump, found at closes then
+    match present: unvisited.contains next with
+      | True =>
+        match ends: shape.otherEnd leaving.opposite with
+          | Some onward =>
+            match rest: follow shapeAt chains start next onward (unvisited.remove next) with
+              | Some trail =>
+                let (inner, isLoop, longer) := loopLongerBy trail 1 length closes
+                (present, onward, inner, ends, rewrite <- isLoop then byComputing, longer)
+
+theorem followTileBack ∀ (shapeAt: Position → Option Shape) (chains: Map LooseEnd ChainEnd) (start at next: Position)
+    (leaving onward: Direction) (unvisited: Set Position) (shape: Shape) (inner: Nat)
+    (stepped: at.step leaving = Some next)
+    (notStart: next ≠ start)
+    (noJump: chains.get { tile = next, towards = leaving.opposite } = None)
+    (found: shapeAt next = Some shape)
+    (present: next ∈ unvisited)
+    (ends: shape.otherEnd leaving.opposite = Some onward)
+    (rest: follow shapeAt chains start next onward (unvisited.remove next) = Some (Loop inner)):
+    follow shapeAt chains start at leaving unvisited = Some (Loop (inner + 1)) :=
+  rewrite follow.unfold, stepped, DecEq.falseOfNe notStart, noJump, found, present, ends, rest
+
+--| A walk that reaches a tile with no shape and no loose end stops open there.
+theorem followGap ∀ (shapeAt: Position → Option Shape) (chains: Map LooseEnd ChainEnd) (start at next: Position)
+    (leaving: Direction) (unvisited: Set Position) (length: Nat)
+    (stepped: at.step leaving = Some next)
+    (notStart: next ≠ start)
+    (noJump: chains.get { tile = next, towards = leaving.opposite } = None)
+    (missing: shapeAt next = None)
+    (closes: follow shapeAt chains start at leaving unvisited = Some (Loop length)):
+    Void :=
+  rewrite follow.unfold, stepped, DecEq.falseOfNe notStart, noJump, missing at closes then cases
+
+--| A chain recorded for a loose end starts at a settled tile, through its other end.
+theorem chainLookup ∀ (known: Map Position Shape) (tile: Position) (towards: Direction) (far: ChainEnd)
+    (found: (chainEnds known).get { tile, towards } = Some far):
+    ∃ (shape: Shape) (other: Direction) => known.get tile = Some shape
+      ∧ shape.otherEnd towards = Some other
+      ∧ farEnd known tile other (known.keySet.remove tile) = Some far :=
+  let listed := Map.getFromListMem _ { tile, towards } far found
+  let ((position, shape), entry, inLoose) := (List.memFlatMap _ ({ tile, towards }, far) known.toList).forward listed
+  let loose := (direction: Direction) =>
+    if (connectedNext known position direction).isSome then None
+    else
+      (shape.otherEnd direction).flatMap (other =>
+        (farEnd known position other (known.keySet.remove position)).map (end => ({ tile = position, towards = direction }, end)))
+  let (direction, _, made) := (List.memFilterMap loose ({ tile, towards }, far) shape.ends.toList).forward inLoose
+  let got := (Map.memToList known position shape).forward entry
+  match c: (connectedNext known position direction).isSome with
+    | False =>
+      match o: shape.otherEnd direction with
+        | Some other =>
+          match e: farEnd known position other (known.keySet.remove position) with
+            | Some end =>
+              let same := Option.someInjective made
+              let sameTile: position = tile := Eq.cong (pair => pair.fst.tile) same
+              let sameTowards: direction = towards := Eq.cong (pair => pair.fst.towards) same
+              let sameEnd: end = far := Eq.cong (pair => pair.snd) same
+              rewrite <- sameTile, <- sameTowards, <- sameEnd then (shape, other, got, o, e)
+
 --| No completion that a single-loop repair gives a pocket closes a loop shorter than every trace:
 --| a loop through it is the repair's own, which passes every trace.
 theorem loopNotEarly ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
