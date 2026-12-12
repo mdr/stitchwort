@@ -1,6 +1,6 @@
 namespace Aoc.Year2026.Day09.Tests
 import Aoc.Year2026.Day09 (..)
-import Aoc.Common (Position)
+import Aoc.Common (Grid, Position)
 import Std (Fail, Map, Nat, Result, Text)
 
 def example: Text := """
@@ -59,3 +59,9 @@ def sideways: Map Position Shape :=
   ].toMap
 
 test "a ring that doesn't close at its start isn't a loop" := !isSingleLoop sideways
+
+def ragged: Grid Tile :=
+  Grid.of [[Obstruction], [Obstruction, Damaged, Trace DownLeft], [Obstruction, Trace UpRight, Trace UpLeft]]
+
+test "rows longer than the first still count" :=
+  Fail.toResult (() => solvePart1 ragged) == Ok 56096 ∧ Fail.toResult (() => solvePart2 ragged) == Ok 56096

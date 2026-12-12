@@ -4,6 +4,7 @@
 namespace Aoc.Year2026.Day09.Proofs
 import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (..)
+import Aoc.Year2026.Day09.Proofs.Parse (parseComplete, parseSketched)
 import Aoc.Common (Direction, Grid, Position)
 import Std (Fail, Map, Nat, Option, Relation, Result, Text)
 
@@ -39,20 +40,6 @@ theorem joiningMeans ∀ (from to: Direction) (shape: Shape)
     | _, _, _ => { forward = held => cases, backward = (onFrom, onTo) => cases }
 
 theorem printTimeMeans ∀ (shapes: Map Position Shape): totalPrintTime shapes = printTime shapes := byComputing
-
--- Parsing
-
---| The grid `parseBoard` reads is the sketch the input draws.
-theorem parseSketched ∀ (input: Text) (grid: Grid Tile)
-    (parsed: Fail.toResult (() => parseBoard input) = Ok grid):
-    Sketches input grid :=
-  ?
-
---| Input drawing a sketch is read as that grid.
-theorem parseComplete ∀ (input: Text) (grid: Grid Tile)
-    (sketched: Sketches input grid):
-    Fail.toResult (() => parseBoard input) = Ok grid :=
-  ?
 
 -- Layer 2: part 1
 
@@ -94,10 +81,44 @@ theorem part2Sound ∀ (grid: Grid Tile) (time: Nat)
     Part2Answer grid time :=
   ?
 
---| Part 2 answers whenever the board has exactly one single-loop repair. False for the code as it
---| stands: the pockets alone can get stuck (it needs the search fallback first).
+--| Part 2 answers whenever the board has exactly one single-loop repair.
 theorem part2Answers ∀ (grid: Grid Tile) (shapes: Map Position Shape)
     (loop: SingleLoop grid shapes)
     (only: ∀ (other: Map Position Shape) => SingleLoop grid other → other = shapes):
     Fail.toResult (() => solvePart2 grid) = Ok (printTime shapes) :=
   ?
+
+-- From the input text
+
+--| An answer part 1 gives for the input is the print time of the deduced traces of the board it
+--| sketches.
+theorem part1SoundFromInput ∀ (input: Text) (time: Nat)
+    (solved: Fail.toResult (() => parseBoard input |> solvePart1) = Ok time):
+    ∃ (grid: Grid Tile) => Sketches input grid ∧ Part1Answer grid time :=
+  Fail.thenEqOk [t := () => parseBoard input] [k := solvePart1] solved (grid parsed answered =>
+    (grid, parseSketched input grid parsed, part1Sound grid time answered))
+
+--| Part 1 answers for any input sketching a board that can be repaired.
+theorem part1AnswersFromInput ∀ (input: Text) (grid: Grid Tile) (shapes: Map Position Shape)
+    (sketched: Sketches input grid)
+    (valid: ValidRepair grid shapes):
+    ∃ (time: Nat) => Fail.toResult (() => parseBoard input |> solvePart1) = Ok time :=
+  rewrite Fail.toResultThen (() => parseBoard input) solvePart1, parseComplete input grid sketched then
+    part1Answers grid shapes valid
+
+--| An answer part 2 gives for the input is the print time of the only single-loop repair of the board
+--| it sketches.
+theorem part2SoundFromInput ∀ (input: Text) (time: Nat)
+    (solved: Fail.toResult (() => parseBoard input |> solvePart2) = Ok time):
+    ∃ (grid: Grid Tile) => Sketches input grid ∧ Part2Answer grid time :=
+  Fail.thenEqOk [t := () => parseBoard input] [k := solvePart2] solved (grid parsed answered =>
+    (grid, parseSketched input grid parsed, part2Sound grid time answered))
+
+--| Part 2 answers for any input sketching a board with exactly one single-loop repair.
+theorem part2AnswersFromInput ∀ (input: Text) (grid: Grid Tile) (shapes: Map Position Shape)
+    (sketched: Sketches input grid)
+    (loop: SingleLoop grid shapes)
+    (only: ∀ (other: Map Position Shape) => SingleLoop grid other → other = shapes):
+    Fail.toResult (() => parseBoard input |> solvePart2) = Ok (printTime shapes) :=
+  rewrite Fail.toResultThen (() => parseBoard input) solvePart2, parseComplete input grid sketched then
+    part2Answers grid shapes loop only

@@ -69,7 +69,9 @@ def Agrees (shape other: Shape) (direction: Direction): Prop :=
 --| Shapes `possible` leaves at each tile, none of them ruled out by the puzzle's reasoning: an
 --| undamaged trace keeps its shape, and towards each direction a shape either agrees with some shape
 --| still possible next door, or connects nowhere where no trace can be ("there is no trace above it
---| or to its left", "nor can it connect to an obstruction").
+--| or to its left", "nor can it connect to an obstruction"). A tile left with no shape leaves its
+--| trace neighbours none either, so a contradiction anywhere leaves nothing possible in its group of
+--| adjacent traces.
 def Supported (grid: Grid Tile) (possible: Position → Set Shape): Prop :=
   ∀ (position: Position) (shape ∈ possible position) => HoldsTrace grid position
     ∧ (∀ (kept: Shape) => grid.at position = Some (Trace kept) → shape = kept)
@@ -109,7 +111,8 @@ def positionFactor (position: Position): Nat := 1 + position.row + 1000 * positi
 def printTime (shapes: Map Position Shape): Nat :=
   shapes.sumBy (position shape => basePrintTime shape * positionFactor position)
 
---| Part 1's answer: the print time of every undamaged trace and every deduced damaged one.
+--| Part 1's answer: the print time of every trace whose shape is deduced (an undamaged trace's is its
+--| own, unless it can't fit).
 def Part1Answer (grid: Grid Tile) (time: Nat): Prop :=
   ∃ (known: Map Position Shape) => (∀ (position: Position) (shape: Shape) => known.get position = Some shape
     ↔ Deduced grid position shape)
@@ -117,7 +120,8 @@ def Part1Answer (grid: Grid Tile) (time: Nat): Prop :=
 
 -- Part 2
 
---| Neighbouring traces that connect to each other.
+--| Neighbouring traces that connect to each other. Asking both ends to connect makes it symmetric even
+--| for traces that aren't `Joined`.
 def Linked (shapes: Map Position Shape) (position other: Position): Prop :=
   ∃ (direction: Direction) (shape: Shape) => position.step direction = Some other
     ∧ shapes.get position = Some shape
