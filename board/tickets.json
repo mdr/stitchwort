@@ -1,5 +1,5 @@
 {
-  "next": 6650,
+  "next": 6651,
   "tickets": [
     {
       "id": 47,
@@ -54418,6 +54418,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "Lane started 12:28 12 Dec on Sonnet. Expected: 35 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6650,
+      "title": "[Fable] Survey: Stitchwort's native compilation strategy against other languages' (paper). Is the architecture right for performance; what alternatives exist; before committing to native optimisation work (Matt, 12 Dec)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
