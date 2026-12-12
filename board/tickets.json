@@ -1,5 +1,5 @@
 {
-  "next": 6630,
+  "next": 6631,
   "tickets": [
     {
       "id": 47,
@@ -53698,7 +53698,7 @@
     {
       "id": 6608,
       "title": "[Opus] Unexplained array copy: an Array (Set Nat) inside a record, taken apart and passed on in a tail-recursive loop, is copied every step (21,524 copies on a 30-row input, propagateParts.%match1[reuse]); a smaller probe of the same shape copies nothing. Reproducer: dev/prototypes/SW-6601-solver/SolverArrCopies/Solver.sw. Also W-ARRAY-COPY false alarms at foldLeft callbacks threading a record holding an array (no copies at run time); see SW-6585",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6608",
       "labels": [
@@ -53706,10 +53706,12 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "From SW-6601 (11 Dec 2026), findings 2 and 4.\n\nLane started 00:38 12 Dec on Opus. Expected: 45 min.",
+      "body": "From SW-6601 (11 Dec 2026), findings 2 and 4.\n\nLane started 00:38 12 Dec on Opus. Expected: 45 min.\n\nMerged 12 Dec: cause: a match helper took the array (its checked body rebuilds a let from it) though its run body never reads it, so the array was still held at the set and copied each step. New rt pass dead_params.rs passes Erased for parameters nothing reads; consume.rs counts such passes as no use; generic result types counted by their actual type argument (foldLeft false alarm). Reproducer: 21,524 copies → 0, native 1.32 → 0.53 s. Follow-up SW-6630. Model result: Opus, worked, 30 min (est. 45).",
       "created": "2026-12-11",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "bcd208b94"
+      ]
     },
     {
       "id": 6609,
@@ -54040,7 +54042,7 @@
     {
       "id": 6628,
       "title": "[DeepSeek] Clear L-UNUSED-IMPORT hints in AoC 2020 (38), 2021 (4), 2024 (4), 2025 (6), many left by the SW-6626 sweep (Result no longer used in Tests files)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6628",
       "labels": [
@@ -54048,10 +54050,12 @@
         "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "Counted with stitchwort lint Aoc.YearNNNN, 12 Dec 00:50.\n\nStarted 01:01 12 Dec on DeepSeek. Expected: 15 min.",
+      "body": "Counted with stitchwort lint Aoc.YearNNNN, 12 Dec 00:50.\n\nStarted 01:01 12 Dec on DeepSeek. Expected: 15 min.\n\nMerged 12 Dec: 52 unused imports removed (lint --fix plus 14 by hand in Proofs/ files the fix declined); 0 left in the four years. Model result: DeepSeek, worked (also edited the board in its clone; dropped), ~10 min (est. 15).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "ac8802b66"
+      ]
     },
     {
       "id": 6629,
@@ -54065,6 +54069,22 @@
       ],
       "epic": "proof-automation",
       "body": "From SW-6613's report (12 Dec).",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6630,
+      "title": "W-ARRAY-COPY false alarm: a foldLeft callback whose match arm contains an if warns 'callback's parameter' though nothing is copied at run time (Network.wake in the solver); reproducer bumpAll vs bumpSome in SW-6608's report; also core term.rs count_lams doc comment sits above is_type_former_type; and STITCHWORT_DUMP_IR=Name on run to print lowered IR",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6608 (12 Dec). Reproducer:\ndef bumpAll (wakes: List Wake) (flag: Bool) (start: Array Nat): Array Nat :=\n  wakes.foldLeft start (acc wake =>\n    match wake with\n      | Always => acc.set 0 1\n      | Sometimes => if flag then acc.set 1 1 else acc)",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
