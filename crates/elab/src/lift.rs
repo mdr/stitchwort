@@ -1804,8 +1804,28 @@ impl Elaborator {
                     self.opaque_helper_admitted(*id);
                 }
                 self.set_run_bodies()?;
+                // Mutually recursive helpers each reach every other, so
+                // each twin takes the `let`s any of them uses, whichever
+                // is made first. Like a twin, what can't be worked out
+                // only leaves calls unrouted.
+                let mut group = Vec::new();
+                if members.len() > 1 {
+                    for &(i, _) in &members {
+                        match self.lets_used(&drafts[i]) {
+                            Ok(lets) => group.extend(lets),
+                            Err(e) if crate::undo::fatal(&e) => return Err(e),
+                            Err(_) => {}
+                        }
+                    }
+                }
+                let ids: Vec<DefId> = members.iter().map(|(_, id)| *id).collect();
                 for &(i, id) in &members {
-                    self.run_twin(&drafts[i], &keys[i], id, &ordered[i])?;
+                    if let Err(e) = self.capture_seeds(&drafts[i], id, &ordered[i])
+                        && crate::undo::fatal(&e)
+                    {
+                        return Err(e);
+                    }
+                    self.run_twin(&drafts[i], &keys[i], id, &ordered[i], &group, &ids)?;
                 }
                 reusing.made.extend(members.iter().map(|(_, id)| *id));
             }
@@ -2762,22 +2782,35 @@ impl Elaborator {
     /// calls a twin and so must pass them on. `d` is admitted as `id` under
     /// `key`, taking `caps`. A twin that can't be made is no error: the
     /// calls stay calls of `id`, which computes those `let`s itself.
-    fn run_twin(&mut self, d: &Draft, key: &str, id: DefId, caps: &[usize]) -> Result<()> {
+    /// `group` is the `let`s that the helpers in `id`'s mutually recursive
+    /// group (`members`) use, for each to pass on to the others.
+    fn run_twin(
+        &mut self,
+        d: &Draft,
+        key: &str,
+        id: DefId,
+        caps: &[usize],
+        group: &[Rc<LetDef>],
+        members: &[DefId],
+    ) -> Result<()> {
         // Once the twin is declared, it must be defined: an error then is
         // the declaration's.
         let mut declared = false;
-        match self.try_run_twin(d, key, id, caps, &mut declared) {
+        match self.try_run_twin(d, key, id, caps, group, members, &mut declared) {
             Err(e) if !declared && !crate::undo::fatal(&e) => Ok(()),
             other => other,
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn try_run_twin(
         &mut self,
         d: &Draft,
         key: &str,
         id: DefId,
         caps: &[usize],
+        group: &[Rc<LetDef>],
+        members: &[DefId],
         declared: &mut bool,
     ) -> Result<()> {
         if d.proof
@@ -2831,6 +2864,14 @@ impl Elaborator {
         let mut work = passed_on;
         if d.local.is_some() {
             lets_in(&plain, &mut work);
+        }
+        for (l, slot) in d.lets.iter().enumerate() {
+            if slot
+                .as_ref()
+                .is_some_and(|m| group.iter().any(|def| Rc::ptr_eq(m, def)))
+            {
+                work.push(l);
+            }
         }
         while let Some(l) = work.pop() {
             if defs.contains_key(&l) || caps.contains(&l) {
@@ -2964,8 +3005,12 @@ impl Elaborator {
         }
         let twin = self.declare_helper(d, &format!("{key}%run"), &ty)?;
         *declared = true;
-        // Its recursive calls are tail calls where `d`'s are.
-        if tailrec {
+        // Its recursive calls are tail calls where `d`'s are, if they are
+        // its own: one that recurses through a `match` lifted out of it
+        // calls that helper, which calls `d`, where the loop is.
+        let alone =
+            (self.kernel.def(id).group().as_deref()).is_none_or(|g| g.iter().all(|m| *m == id));
+        if tailrec && alone {
             kernel::mark_tailrec(&mut self.kernel, twin);
         }
         kernel::define_group(&mut self.kernel, &self.tables, &[(twin, kernel_body)])?;
@@ -2990,7 +3035,80 @@ impl Elaborator {
                 .collect(),
             levels,
             values,
+            members: members.to_vec(),
         });
+        Ok(())
+    }
+
+    /// The `let`s of its context that local definition `d`'s body uses
+    /// itself.
+    fn lets_used(&self, d: &Draft) -> Result<Vec<Rc<LetDef>>> {
+        if d.proof || d.local.is_none() || d.lets.iter().all(Option::is_none) {
+            return Ok(Vec::new());
+        }
+        let n = d.env.len();
+        let plain = self.unrefine_as(d, &d.body, n, &|_| false, true)?;
+        let mut out: Vec<Rc<LetDef>> = Vec::new();
+        for (t, binders) in plain.subterms() {
+            if let Term::Var(ix) = t
+                && let Some(ix) = ix.checked_sub(binders)
+                && let Some(level) = n.checked_sub(ix + 1)
+                && let Some(Some(def)) = d.lets.get(level)
+                && !out.iter().any(|m| Rc::ptr_eq(m, def))
+            {
+                out.push(def.clone());
+            }
+        }
+        Ok(out)
+    }
+
+    /// Records which of the helper `id`'s parameters, the captures `caps`
+    /// of `d`, are `let`s of `d`'s context, with their values over the
+    /// parameters before them. Every call passes those `let`s themselves
+    /// (as [`Elaborator::run_body`] relies on), so the routing of its run
+    /// body ([`crate::run_lets`]) knows they hold those values: a local
+    /// definition in a `match`'s alternative that uses a `let` from before
+    /// the `match` is then called through its twin there.
+    fn capture_seeds(&mut self, d: &Draft, id: DefId, caps: &[usize]) -> Result<()> {
+        if d.proof
+            || !caps
+                .iter()
+                .any(|l| d.lets.get(*l).is_some_and(Option::is_some))
+        {
+            return Ok(());
+        }
+        let g = &self.ev();
+        let n = d.env.len();
+        let keep = |_| false;
+        let mut seeds = Vec::with_capacity(caps.len());
+        for (j, l) in caps.iter().enumerate() {
+            let Some(def) = d.lets.get(*l).and_then(Option::as_ref) else {
+                seeds.push(None);
+                continue;
+            };
+            let value = match self.unrefine_let(d, *l, &def.value, &keep) {
+                Ok(value) => value,
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(_) => {
+                    seeds.push(None);
+                    continue;
+                }
+            };
+            let missing = std::cell::Cell::new(false);
+            let moved = replace(g, &value, n, &|m| {
+                Ok(match caps[..j].iter().position(|c| *c == m) {
+                    Some(p) => Term::Var(j - 1 - p),
+                    None => {
+                        missing.set(true);
+                        Term::Var(0)
+                    }
+                })
+            })?;
+            seeds.push((!missing.get()).then_some(moved));
+        }
+        if seeds.iter().any(Option::is_some) {
+            self.decl.run_seeds.push((id, seeds));
+        }
         Ok(())
     }
 

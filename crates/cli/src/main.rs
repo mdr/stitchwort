@@ -472,6 +472,12 @@ enum DevCommand {
         /// Print case trees with their arms, not as `case x of …`
         #[arg(long)]
         full: bool,
+        /// Print, after `value: …`, what the runtimes run for it as
+        /// `run: …`, or `run: (the value)` when it has no run body of its
+        /// own. Run bodies (a local definition's calls routed through run
+        /// twins, say) are trusted, not checked against the value
+        #[arg(long)]
+        run: bool,
         /// NAME is in the standard library, not the project
         #[arg(long)]
         std: bool,
@@ -2499,6 +2505,7 @@ fn run(mut cli: Cli) -> ExitCode {
             in_file,
             r#type,
             full,
+            run,
             std,
             project,
         }) => term_command(
@@ -2506,6 +2513,7 @@ fn run(mut cli: Cli) -> ExitCode {
             in_file.as_deref(),
             r#type,
             full,
+            run,
             std,
             project.as_deref(),
         ),
@@ -8124,6 +8132,7 @@ fn term_command(
     in_file: Option<&str>,
     show_type: bool,
     cases: bool,
+    run: bool,
     std: bool,
     project: Option<&Path>,
 ) -> ExitCode {
@@ -8256,6 +8265,12 @@ fn term_command(
     match def.body() {
         Some(body) => println!("value: {}", show(body)),
         None => println!("value: (no body)"),
+    }
+    if run {
+        match def.own_run_body() {
+            Some(body) => println!("run: {}", show(body)),
+            None => println!("run: (the value)"),
+        }
     }
     discard(session);
     ExitCode::SUCCESS

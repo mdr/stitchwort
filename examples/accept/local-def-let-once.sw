@@ -56,6 +56,32 @@ def walked (n: Nat): Nat :=
 
 test "walked 3" := walked 3 == 18
 
+-- One in a `match`'s alternative, using a `let` from before the `match`
+-- that the alternative uses too, reads the value the `match` is given.
+def armed (n: Nat): Nat :=
+  let table := (0 ..< n).map (i => i * 4)
+  match n % 2 with
+    | 0 =>
+      def lookup (i: Nat): Nat := table.getOr i 0
+      (0 ..< n).foldLeft (table.getOr 1 0) (total i => total + lookup i)
+    | _ => 0
+
+test "armed 4" := armed 4 == 28
+
+-- Mutually recursive ones pass it to each other, even the one that
+-- doesn't use it itself.
+def parity (n: Nat): Nat :=
+  let table := (0 ..< n).map (i => i + 1)
+  def isEven: Nat -> Nat
+    | 0 => 0
+    | Succ k => isOdd k
+  def isOdd: Nat -> Nat
+    | 0 => 1
+    | Succ k => table.getOr k 0 + isEven k
+  isEven n
+
+test "parity 4" := parity 4 == 4
+
 theorem countedTwo: counted 2 = 1 := byComputing
 
-def main(): {IO} () := IO.print "${counted 200} ${summed 200} ${doubled 200} ${picked 200}"
+def main(): {IO} () := IO.print "${counted 200} ${summed 200} ${doubled 200} ${picked 200} ${armed 200} ${parity 200}"

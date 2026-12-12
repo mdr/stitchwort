@@ -248,6 +248,10 @@ pub(crate) struct Decl {
     /// The run twins of this declaration's local definitions
     /// (`run_lets.rs`), for its final pass to route calls through.
     pub(crate) run_twins: Vec<crate::run_lets::RunTwin>,
+    /// For this declaration's helpers that take `let`s as captures: each
+    /// parameter's value, if it is a `let`'s, over the parameters before
+    /// it (`lift.rs`), for the same final pass.
+    pub(crate) run_seeds: Vec<(DefId, Vec<Option<Term>>)>,
     /// While a declaration is elaborated: its key, then the names of the
     /// local definitions being elaborated inside it, for their keys
     /// (`local.rs`).
@@ -520,6 +524,7 @@ impl Decl {
             arounds,
             pending_run_bodies,
             run_twins,
+            run_seeds,
             owner,
             body_type,
             preadmitted,
@@ -596,6 +601,7 @@ impl Decl {
             ("arounds", arounds.borrow().is_empty()),
             ("pending_run_bodies", pending_run_bodies.is_empty()),
             ("run_twins", run_twins.is_empty()),
+            ("run_seeds", run_seeds.is_empty()),
             ("owner", owner.borrow().is_empty()),
             ("body_type", body_type.borrow().is_none()),
             ("preadmitted", preadmitted.borrow().is_empty()),
