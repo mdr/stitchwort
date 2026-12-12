@@ -7,6 +7,6 @@ import Std (Result, Text)
 
 def input: Text := include "../../../../../inputs/2020/day14.txt"
 
-test "real input, 572 instructions" := (parsed input).map (.instructions.length) == Ok 572
-test "real input, part 1" := part1 input == Ok 13496669152158
-test "real input, part 2" := part2 input == Ok 3278997609887
+test "real input, 572 instructions" := (parseProgram input).instructions.length == 572
+test "real input, part 1" := (parseProgram input).valueSum == 13496669152158
+test "real input, part 2" := (parseProgram input).decodedSum == 3278997609887

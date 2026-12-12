@@ -6,10 +6,6 @@ import Std (Fail, Result, Text)
 
 def parsed (input: Text): Result Program Text := Fail.toResult (() => parseProgram input)
 
-def part1 (input: Text): Result Nat Text := (parsed input).map (.valueSum)
-
-def part2 (input: Text): Result Nat Text := (parsed input).map (.decodedSum)
-
 --| Part 1's example. Its mask has 34 Xs, so part 2 would write each value
 --| to 2 ^ 34 addresses: the puzzle gives no part 2 answer for it.
 def example: Text := """
@@ -33,13 +29,13 @@ def mask (symbols: Text): Mask := {
     else Off)
 }
 
-test "the example, part 1" := part1 example == Ok 165
-test "the example 2, part 1" := part1 example2 == Ok 51
-test "the example 2, part 2" := part2 example2 == Ok 208
+test "the example, part 1" := (parseProgram example).valueSum == 165
+test "the example 2, part 1" := (parseProgram example2).valueSum == 51
+test "the example 2, part 2" := (parseProgram example2).decodedSum == 208
 
 test "the example's instructions" :=
-  (parsed example).map (.instructions)
-    == Ok [SetMask (mask "XXXXXXXXXXXXXXXXXXXXXXXXXXXXX1XXXX0X"), Write 8 11, Write 7 101, Write 8 0]
+  (parseProgram example).instructions
+    == [SetMask (mask "XXXXXXXXXXXXXXXXXXXXXXXXXXXXX1XXXX0X"), Write 8 11, Write 7 101, Write 8 0]
 
 test "11 masked is 73" := (mask "XXXXXXXXXXXXXXXXXXXXXXXXXXXXX1XXXX0X").applyTo 11 == 73
 test "101 masked is unchanged" := (mask "XXXXXXXXXXXXXXXXXXXXXXXXXXXXX1XXXX0X").applyTo 101 == 101
@@ -52,7 +48,8 @@ test "address 26 decodes to eight addresses" :=
   (mask "00000000000000000000000000000000X0XX").decode 26 == [16, 17, 18, 19, 24, 25, 26, 27]
 test "a mask without Xs decodes to one address" := (mask "0101").decode 9 == [13]
 
-test "a later write wins" := part1 "mask = XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\nmem[3] = 5\nmem[3] = 7" == Ok 7
+test "a later write wins" :=
+  (parseProgram "mask = XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\nmem[3] = 5\nmem[3] = 7").valueSum == 7
 test "a program must start with a mask" := not (parsed "mem[3] = 5").isOk
 test "a mask has 36 bits" := not (parsed "mask = XX01\nmem[3] = 5").isOk
 test "a mask has only 0, 1 and X" := not (parsed "mask = XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX2\nmem[3] = 5").isOk

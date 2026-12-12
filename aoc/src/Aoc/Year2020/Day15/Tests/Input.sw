@@ -8,5 +8,5 @@ import Std (Result, Text)
 
 def input: Text := include "../../../../../inputs/2020/day15.txt"
 
-test "real input, its starting numbers" := (parsed input).map (.numbers.toList) == Ok [15, 12, 0, 14, 3, 1]
-test "real input, part 1" := spoken input 2020 == Ok 249
+test "real input, its starting numbers" := (parseStarting input).numbers.toList == [15, 12, 0, 14, 3, 1]
+test "real input, part 1" := (parseStarting input).numberSpoken 2020 == 249

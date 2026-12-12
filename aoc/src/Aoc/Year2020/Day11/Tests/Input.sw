@@ -8,6 +8,9 @@ import Std (Option, Result, Text)
 def input: Text := include "../../../../../inputs/2020/day11.txt"
 
 test "real input, 91 rows of 99" :=
-  (parsed input).map (layout => (layout.grid.height, layout.grid.width)) == Ok (91, 99)
-test "real input, part 1" := part1 input == Ok (Some 2354)
-test "real input, part 2" := part2 input == Ok (Some 2072)
+  let layout := parseLayout input
+  (layout.grid.height, layout.grid.width) == (91, 99)
+test "real input, part 1" := (parseLayout input).settledOccupied adjacentRule == Some 2354
+test "real input, part 2" :=
+  let layout := parseLayout input
+  layout.settledOccupied layout.sightRule == Some 2072

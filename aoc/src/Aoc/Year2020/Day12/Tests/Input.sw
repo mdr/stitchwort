@@ -7,6 +7,6 @@ import Std (Result, Text)
 
 def input: Text := include "../../../../../inputs/2020/day12.txt"
 
-test "real input, 783 instructions" := (parsed input).map (.instructions.length) == Ok 783
-test "real input, part 1" := part1 input == Ok 415
-test "real input, part 2" := part2 input == Ok 29401
+test "real input, 783 instructions" := (parseRoute input).instructions.length == 783
+test "real input, part 1" := (parseRoute input).shipDistance == 415
+test "real input, part 2" := (parseRoute input).waypointDistance == 29401
