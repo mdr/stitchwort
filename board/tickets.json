@@ -55892,17 +55892,19 @@
     {
       "id": 6740,
       "title": "[DeepSeek] Std lemmas from 2026 day 9 part 2 (AoC session): Map.unionGet (key in a.union b is in a or b), lookups in a union (mergedKnown/mergedRest), Map.getMissing/notHeld (∉ ↔ get = None), Map restrict-by-key-set lemmas (restrictGet/Inside/Outside) from aoc/src/Aoc/Year2026/Day09/Proofs/Part2.sw; Set.remove membership (inRemoved, inRemove, outRemove from Proofs/Fresh.sw) and removeKeeps (⊆). Skip any std already has",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6740",
       "labels": [
         "kind:improvement"
       ],
       "epic": "std-library",
-      "body": "Started 12 Dec 21:08, DeepSeek, est. 30 min.",
+      "body": "Started 12 Dec 21:08, DeepSeek, est. 30 min.\n\nMerged 12 Dec, verified (Map/Set std tests, example, prelude+examples hashes). Added Map.getNoneOfNotMem, notMemOfGetNone, getUnionLeft/Right/Elim; Set.memRemoveOfMem, notMemRemove, subsetRemove. Skipped restrict* (aoc-local restrict). Model result: DeepSeek, worked, ~25 min (est. 30).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "115f69a62"
+      ]
     },
     {
       "id": 6741,
