@@ -1,5 +1,5 @@
 {
-  "next": 6697,
+  "next": 6698,
   "tickets": [
     {
       "id": 47,
@@ -55192,6 +55192,21 @@
         "kind:improvement"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6697,
+      "title": "[Opus] Std Parse: Parse.runsPickBy and Parse.declinesPickBy, the run-side partners of Parse.readsPickBy for a pick over values.map (value => (word value, value)) with prefix-free (e.g. single distinct character) words: (1) value ∈ values runs (word value).toList ++ rest to value; (2) input starting with no value's word declines. Replaces ~110-line runsTile/declinesTile boilerplate (AoC session request; 2026 day 9 Proofs/Parse.sw, 2020 day 11 Proofs/Complete.sw)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
