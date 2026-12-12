@@ -54805,17 +54805,19 @@
     {
       "id": 6672,
       "title": "[Sonnet] Solver: ConstraintProblem.variables a Set v instead of List v; default numbering Numbering.ofSet variables; report what depends on list order (branchOn InOrder, ties on equal candidate counts); proofs over List variables move to Set; call sites Aoc.Common tests, 2026 days 6, 7, 9, Bench (AoC session request, reported as Matt's; after SW-6671)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6672",
       "labels": [
         "kind:improvement"
       ],
       "epic": "performance",
-      "body": "Blocked on SW-6671 (same files). Start when it merges.\n\nStarted 12 Dec 16:15, Sonnet, est. 40 min.",
+      "body": "Blocked on SW-6671 (same files). Start when it merges.\n\nStarted 12 Dec 16:15, Sonnet, est. 40 min.\n\nMerged 12 Dec, verified (std Numbering tests 4/4, aoc Common + 2026 d6/d7/d9 199/199, prelude hash). Same answers days 6, 7, 9. Only the default numbering followed list order. Model result: Sonnet, worked, 20 min (est. 40).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "4c6a6c386"
+      ]
     },
     {
       "id": 6673,
