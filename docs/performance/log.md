@@ -70,6 +70,11 @@ in [../proposals/README.md](../proposals/README.md).
   bridge −1.6%, memory-game −0.4%, the rest within ±0.03%; geomean −3.6%.
   Applies at program sites: disk 17.9M → 3.6M, dijkstra 15.4M → 7.5M,
   octopus 3.27M → 2.2K. Outputs unchanged.
+- **Steps** (SW-6699): the `nat_shaped` example's least step limit went 264
+  → 258 (frames unchanged at 11), outputs and traces the same; the copies
+  remove calls. A non-recursive helper such as `slow` in
+  `examples/accept/memoise-once.sw` is now inlined into its caller, so its
+  lambda has no profile row; that test counts `Std.List.map` (362) instead.
 
 ### SW-6648: day 9's board reads tiles through a table, not list walks; part 1 on the machine 7.4 s to 4.9 s user, 29.7M `Std.List.get` calls gone
 

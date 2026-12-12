@@ -1226,7 +1226,11 @@ fn machine_profile_counts_a_let_once() {
 
 /// SW-6612: a function bound to `Function.memoiseOn keys slow` runs `slow`
 /// once per key, not once per call: 100 calls on 5 keys of 50 steps each are
-/// 250 calls of `slow`'s lambda (5,000 without the table).
+/// 250 element calls of the `map` in `slow` (5,000 without the table).
+/// Since stage 1b (SW-6662) `slow` is inlined into the memo table's builder,
+/// so its lambda has no profile row of its own; the `Std.List.map` row is
+/// 250 (`slow`, 5 keys of 50) + 100 (`total`'s map) + 12 (building the
+/// table), against 5,100 + 12 without memoising.
 #[test]
 fn memoise_once_calls_f_once_per_key() {
     let path = concat!(
@@ -1243,8 +1247,8 @@ fn memoise_once_calls_f_once_per_key() {
     assert!(output.status.success(), "{err}");
     assert_eq!(stdout(&output), "132500\n");
     assert!(
-        err.lines().any(|line| line.ends_with(" 250  Main.slow.λ")),
-        "no row of 250 calls for Main.slow.λ:\n{err}"
+        err.lines().any(|line| line.ends_with(" 362  Std.List.map")),
+        "no row of 362 calls for Std.List.map:\n{err}"
     );
 }
 
