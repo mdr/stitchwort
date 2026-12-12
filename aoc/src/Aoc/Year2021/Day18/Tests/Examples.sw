@@ -12,14 +12,12 @@ import Aoc.Year2021.Day18.Proofs (
   splitSome,
   splitSomeLeaves
 )
-import Std (Fail, List, Option, Parse, Result, Text)
+import Std (Fail, List, Option, Parse, Text)
 
 --| One number from its text, or `Regular 0` if it doesn't parse.
 def numberOf (text: Text): Number := match Fail.toResult (() => Parse.line text (() => number text.length)) with
   | Ok read => read
   | Err _ => Regular 0
-
-def numberResult (text: Text): Result Number Text := Fail.toResult (() => Parse.line text (() => number text.length))
 
 def exploded (text: Text): Option Number := explode 0 (numberOf text) |> .map .number
 
@@ -30,8 +28,7 @@ test "explode, the leftmost pair first" :=
   exploded "[[3,[2,[1,[7,3]]]],[6,[5,[4,[3,2]]]]]" == Some (numberOf "[[3,[2,[8,0]]],[9,[5,[4,[3,2]]]]]")
 test "explode, then the next" :=
   exploded "[[3,[2,[8,0]]],[9,[5,[4,[3,2]]]]]" == Some (numberOf "[[3,[2,[8,0]]],[9,[5,[7,0]]]]")
-test "nothing to explode" :=
-  numberResult "[[3,[2,[8,0]]],[9,[5,[7,0]]]]" |> .map (number => explode 0 number |> .map .number) == Ok None
+test "nothing to explode" := explode 0 (numberOf "[[3,[2,[8,0]]],[9,[5,[7,0]]]]") |> .map .number == None
 
 test "split 15" :=
   split (numberOf "[[[[0,7],4],[15,[0,13]]],[1,1]]") == Some (numberOf "[[[[0,7],4],[[7,8],[0,13]]],[1,1]]")

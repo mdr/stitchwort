@@ -11,7 +11,7 @@ def exampleTimers: List Nat := [3, 4, 3, 1, 2]
 
 def parsed (input: Text): Result (List Nat) Text := Fail.toResult (() => parseTimers input)
 
-test "parse the example" := parsed "3,4,3,1,2\n" == Ok exampleTimers
+test "parse the example" := parseTimers "3,4,3,1,2\n" == exampleTimers
 test "a timer above 8" := parsed "3,9,1" == Err "timer 2 is above 8"
 test "a space after a comma" := parsed "3, 4" == Err "column 3: expected a number, got ' '"
 test "no timers" := parsed "" == Err "column 1: expected a number, got the end of the line"

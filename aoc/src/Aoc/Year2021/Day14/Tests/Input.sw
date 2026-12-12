@@ -7,5 +7,5 @@ import Std (Fail, Text)
 def inputManual: Result Manual Text :=
   Fail.toResult (() => parseManual (include "../../../../../inputs/2021/day14.txt"))
 
-test "real input, part 1" := inputManual.map solvePart1 == Ok 2712
-test "real input, part 2" := inputManual.map solvePart2 == Ok 8336623059567
+test "real input, part 1" := solvePart1 inputManual.orFail == 2712
+test "real input, part 2" := solvePart2 inputManual.orFail == 8336623059567

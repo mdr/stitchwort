@@ -7,5 +7,5 @@ import Std (Fail, Text)
 def inputCrabs: Result (List Nat) Text :=
   Fail.toResult (() => parseCrabs (include "../../../../../inputs/2021/day07.txt"))
 
-test "real input, part 1" := inputCrabs.map solvePart1 == Ok 340052
-test "real input, part 2" := inputCrabs.map solvePart2 == Ok 92948968
+test "real input, part 1" := solvePart1 inputCrabs.orFail == 340052
+test "real input, part 2" := solvePart2 inputCrabs.orFail == 92948968

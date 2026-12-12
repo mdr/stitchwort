@@ -7,8 +7,7 @@ import Std (Fail, List, Text)
 def inputLines: Result (List (List Token)) Text :=
   Fail.toResult (() => parseLines (include "../../../../../inputs/2021/day10.txt"))
 
-test "real input, part 1" := inputLines.map solvePart1 == Ok 364389
-test "real input, part 2" := inputLines.map solvePart2 == Ok 2870201088
+test "real input, part 1" := solvePart1 inputLines.orFail == 364389
+test "real input, part 2" := solvePart2 inputLines.orFail == 2870201088
 --| The puzzle's promise: an odd number of incomplete lines.
-test "an odd number of incomplete lines" :=
-  inputLines.map (lines => (lines.filterMap autocompleteScore).length % 2) == Ok 1
+test "an odd number of incomplete lines" := (inputLines.orFail.filterMap autocompleteScore).length % 2 == 1

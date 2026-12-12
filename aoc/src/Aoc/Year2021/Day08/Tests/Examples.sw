@@ -29,8 +29,8 @@ def entriesOf (input: Text): List Entry := Fail.orElse [] (() => parseEntries in
 def p (letters: Text): Pattern := Pattern.ofLetters letters
 
 test "parse the single entry" :=
-  parsed single
-    == Ok [
+  parseEntries single
+    == [
       {
         patterns = ["acedgfb", "cdfbe", "gcdfa", "fbcad", "dab", "cefabd", "cdfgeb", "eafb", "cagedb", "ab"].map p,
         outputs = ["cdfeb", "fcadb", "cdfeb", "cdbaf"].map p

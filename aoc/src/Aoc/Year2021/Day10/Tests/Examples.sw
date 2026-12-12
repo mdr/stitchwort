@@ -32,7 +32,7 @@ test "parse the example" := example.length == 10 ∧ example.headOr [] == tokens
 test "a stray character" :=
   parsed "()\n(x)\n" == Err "line 2, column 2: expected a bracket or the end of the line, got 'x'"
 test "an empty line is no tokens" :=
-  parsed "()\n\n[]\n" == Ok [[Opener Round, Closer Round], [], [Opener Square, Closer Square]]
+  parseLines "()\n\n[]\n" == [[Opener Round, Closer Round], [], [Opener Square, Closer Square]]
 
 test "the example's first illegal characters" :=
   example.map (scan []) |> .filterMap (match some | Corrupted illegal => illegal)

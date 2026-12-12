@@ -100,11 +100,11 @@ test "a pair without a rule stays" := solvePart1 (manualOf """
   CD -> E
   """) == ['A', 'B']
 
-test "a one-element template" := parsed """
+test "a one-element template" := solvePart2 (parseManual """
   A
 
   AA -> B
-  """ |> .map solvePart2 == Ok 0
+  """) == 0
 
 test "two rules for one pair" := parsed """
   AB

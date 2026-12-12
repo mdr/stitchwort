@@ -7,5 +7,5 @@ import Std (Fail, Text)
 def inputCavern: Result Cavern Text :=
   Fail.toResult (() => parseCavern (include "../../../../../inputs/2021/day11.txt"))
 
-test "real input, part 1" := inputCavern.map Cavern.solvePart1 == Ok 1773
-test "real input, part 2" := inputCavern.map Cavern.solvePart2 == Ok (Some 494)
+test "real input, part 1" := Cavern.solvePart1 inputCavern.orFail == 1773
+test "real input, part 2" := Cavern.solvePart2 inputCavern.orFail == Some 494
