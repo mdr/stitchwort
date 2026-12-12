@@ -54274,15 +54274,18 @@
     {
       "id": 6640,
       "title": "[Sonnet] Memo in std (D4055): move the SW-6613 pilot (aoc/src/Aoc/Year2020/Day07/Memo/Memo.sw: Recall ability, Memo.fix (depth) step key, Recall.unfold, Memo.fixSound, Memo.fixComplete) into std as Function/Memo.sw with full API docs; Day07 imports it; guide passage beside memoiseOn",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6640",
       "labels": [],
       "epic": "std-library",
-      "body": "Lane started 10:02 12 Dec on Sonnet. Expected: 35 min.",
+      "body": "Lane started 10:02 12 Dec on Sonnet. Expected: 35 min.\n\nMerged 12 Dec: std Function/Memo.sw (Recall ability, Memo.fix, Recall.unfold, fixSound and fixComplete with the pilot's statements verbatim); import Std (Memo, Recall); 2020 day 7 uses it, pilot deleted; guide 04 passage (grid paths). Also public Memo.fibonacciStep for std tests. Verifier: hash_stability 20/20, guide 4/4, day 7 20/20; guard eta_hold needed Recall added (one-operation ability, eta by shape like Fail/Emit), done by the orchestrator. Model result: Sonnet, worked (missed one guard), 10 min (est. 35).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "80f01c691",
+        "51fa2289b"
+      ]
     }
   ]
 }
