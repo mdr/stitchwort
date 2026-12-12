@@ -344,6 +344,38 @@ Where the code differs from the text above, all internal:
   closure's captures its lambda never reads, so a fold's callback in search doesn't hold the
   store (SW-6615; test `a_closure_capturing_an_array_only_to_pass_it_on_keeps_no_copy`).
 
+### S2 as built (SW-6616, 12 Dec 2026)
+
+`aoc/src/Aoc/Common/Solver/Proofs/` (namespace `Aoc.Common.Solver.Proofs`): `Store.sw` (one
+pruning, many prunings, settling, propagation's marks) and `Problem.sw` (the starting store,
+`Solution`). `Store.WellFormed` and `Store.Counted` live in `Solver.sw`, since another namespace
+can't add a type to `Store`.
+
+- **`Store.WellFormed`** is `sized` (`cells.size = index.size`), `numbered` (a cell other than
+  `Absent` only at a number some `x` has) and `counted` (`Counted`: `unbounded` and `size` are
+  `sumBy` over `cells.toList`). Which numbered values are the problem's variables is not a
+  property of the store alone (under `grid.index` an obstructed tile is numbered but `Absent`), so
+  it is `ConstraintProblem.storeHas`: `problem.store.Has x ↔ x ∈ problem.variables` (P6).
+- **`Solution`** is defined as P1's right side, so `solutionIff` holds by definition;
+  `solutionStoreIff` gives the old definition back (`store.Admits a ∧` the constraints).
+  `Propagator.Lawful` is P2's text with `p.run`; `Store.Admits` reads `Has` where the old store
+  read `variables`, and so does `Pruning.Permits`.
+- **`storeWellFormed`** has no hypotheses; it rests on `indexOfCovers` (the built index numbers
+  every listed variable) and S1's `numberInBelow`/`numberInRoundTrip`, through `numberingCovers`.
+- **One step:** `Store.stepShape` is the one place `step`'s matches are replayed; `stepIndex`,
+  `stepHas`, `stepAdmits` (no `WellFormed` needed), `stepWellFormed`, `stepOrder` (a step that
+  writes is `Smaller`, one that doesn't returns the store), `stepKeepsSettled`,
+  `stepKeepSettles`. `apply*` and `applyAllKeeping*` lift them; `Store.applyAllCounted` says a
+  successful `applyAll` returns the store with nothing narrowed, or a `Smaller` one.
+- **Marks (for S4):** `Network.propagateKeepingStep`: from `store.mark`, a propagator that
+  succeeds hands on to `next.mark`, whichever branch runs, so the mark is always the store's and
+  the "counters grew" stop is unreachable.
+- Run-time change: the starting store's two fold callbacks became named functions
+  (`ConstraintProblem.placeCell`, `Cell.tally`) so lemmas can name them. Same results; the
+  copy count of eight queens under `run --machine --profile` is the same before and after (931,
+  all in `Store.step`, so S1's "none in search" doesn't hold on that program: see SW-6616's
+  report).
+
 ## 10. Decisions for Matt
 
 **D4053: day code keeps writing problems in its own terms (`Position`-keyed variables,

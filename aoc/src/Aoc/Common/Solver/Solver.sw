@@ -5,7 +5,8 @@
 --| `grid.index`, or one it builds), and keeps every variable's candidates in an array cell. Search
 --| changes that one store in place and undoes its changes from a trail when it backtracks;
 --| `searchCopy` is the same search carrying on from a saved store instead, the reference the
---| proofs are stated for. Not yet proved: this stands beside `Aoc.Common`'s solver until it is.
+--| proofs are stated for. Partly proved (the store, `Aoc.Common.Solver.Proofs`): this stands beside
+--| `Aoc.Common`'s solver until the rest is.
 
 namespace Aoc.Common.Solver
 import Std (Array, DecEq, Eq, Field, Graph, List, Map, Nat, Option, Result, Set, VectorSpace, Void)
@@ -187,6 +188,32 @@ def Store.allows [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (varia
     | Open => True
     | Absent => False
 
+-- The store's invariant, which the proofs (`Aoc.Common.Solver.Proofs`) show every store the
+-- solver makes keeps.
+
+def Cell.unboundedOf [auto ordD: Ord d] (cell: Cell d): Nat := match cell with
+  | Open => 1
+  | _ => 0
+
+def Cell.sizeOf [auto ordD: Ord d] (cell: Cell d): Nat := match cell with
+  | Within candidates => candidates.size
+  | _ => 0
+
+--| `unbounded` counts the `Open` cells, and `size` the candidates of the `Within` ones.
+def Store.Counted [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d): Prop :=
+  store.unbounded = store.cells.toList.sumBy Cell.unboundedOf ∧ store.size = store.cells.toList.sumBy Cell.sizeOf
+
+--| A cell for every number of the index, a cell other than `Absent` only at a number some
+--| variable has, and the counters right. In a problem's store, the variables with a cell other
+--| than `Absent` are exactly the problem's (`Aoc.Common.Solver.Proofs.ConstraintProblem.storeHas`).
+type Store.WellFormed (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d): Prop = {
+  sized: store.cells.size = store.index.size,
+  numbered: ∀ (number: Nat) (cell: Cell d) => store.cells.get number = Some cell
+    → cell ≠ Absent
+    → ∃ (x: v) => store.index.number x = Some number,
+  counted: store.Counted
+}
+
 --| The variables propagation settled, with their values.
 def Store.settled [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variables: List v): Assignment v d :=
   variables.filterMap (variable => (store.value variable).map (value => (variable, value))) |> .toMap
@@ -307,17 +334,25 @@ def Values.cell [auto ordD: Ord d] (values: Values d): Cell d := match values wi
   | Among candidates => Within candidates
   | Unrestricted => Open
 
+--| `cells` with `variable`'s cell holding its declared values, if `index` numbers it.
+def ConstraintProblem.placeCell [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
+    (index: Graph.Index v) (cells: Array (Cell d)) (variable: v):
+    Array (Cell d) :=
+  match index.number variable with
+    | Some number => cells.set number (problem.values variable).cell
+    | None => cells
+
+--| `counts` (the `Open` cells, and the candidates of the others) with `cell` counted.
+@[noReceiver]
+def Cell.tally [auto ordD: Ord d] (counts: (Nat, Nat)) (cell: Cell d): (Nat, Nat) := match cell with
+  | Open => (counts.fst + 1, counts.snd)
+  | Within candidates => (counts.fst, counts.snd + candidates.size)
+  | Absent => counts
+
 def ConstraintProblem.store [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d): Store v d :=
   let index := problem.numbering
-  let cells := problem.variables.foldLeft (Array.replicate index.size Absent) (cells variable =>
-    match index.number variable with
-      | Some number => cells.set number (problem.values variable).cell
-      | None => cells)
-  let (unbounded, size) := cells.foldLeft (0, 0) ((unbounded, size) cell =>
-    match cell with
-      | Open => (unbounded + 1, size)
-      | Within candidates => (unbounded, size + candidates.size)
-      | Absent => (unbounded, size))
+  let cells := problem.variables.foldLeft (Array.replicate index.size Absent) (problem.placeCell index)
+  let (unbounded, size) := cells.foldLeft (0, 0) Cell.tally
   { index, cells, unbounded, size, trail = [], logged = 0 }
 
 -- Constraints
