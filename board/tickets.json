@@ -1,5 +1,5 @@
 {
-  "next": 6772,
+  "next": 6773,
   "tickets": [
     {
       "id": 47,
@@ -56166,14 +56166,14 @@
     {
       "id": 6757,
       "title": "[Opus] cases: open an ∃ that sits inside an ∧ (parts have no name for the opened-path list); §4.1 says wherever it sits; maybe with stage 8's single closing function (SW-6755 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6757",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 12 Dec 23:57, Opus, SW-6757+6764 together, est. 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -56280,14 +56280,14 @@
     {
       "id": 6764,
       "title": "[DeepSeek] cases: after opening an ∃ hypothesis, its stale copy (held: ∃ m => m = m✝ ∧ …) still shows in the E-CASES context; hide the opened hypothesis (SW-6761 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6757",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 12 Dec 23:57, Opus, SW-6757+6764 together, est. 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -56404,6 +56404,22 @@
         "impact:user"
       ],
       "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6772,
+      "title": "[Sonnet] std: Result.flatMapCong (like Option's), so a decreasing function recursing after a Result <- passes E-DECREASING and gets f.induct (SW-6707 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:user"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
