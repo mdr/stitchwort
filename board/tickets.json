@@ -53883,17 +53883,17 @@
     {
       "id": 6616,
       "title": "[Opus] Array solver S2: store proofs: WellFormed, Admits, apply/applyAll, counters, settling",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6616",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "aoc-common",
-      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 45 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P1 (Solution defined with no store or index: solutionIff, better as the definition), P2 (storeWellFormed unconditional; Propagator.Lawful exactly as quoted; no new hypotheses, else stop: D3688).",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 45 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).\n\nFable statement review: docs/reviews/SW-6614-array-solver-statements.md — the brief quotes these pins verbatim: P1 (Solution defined with no store or index: solutionIff, better as the definition), P2 (storeWellFormed unconditional; Propagator.Lawful exactly as quoted; no new hypotheses, else stop: D3688).\n\nLane started 10:58 12 Dec on Opus (Matt: prioritise the solver chain). Expected: 45 min.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-12",
       "commits": []
     },
     {
