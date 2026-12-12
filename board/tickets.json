@@ -1,5 +1,5 @@
 {
-  "next": 6647,
+  "next": 6648,
   "tickets": [
     {
       "id": 47,
@@ -54366,11 +54366,24 @@
     {
       "id": 6646,
       "title": "[Sonnet] Red (heavy rt test): lower::every_example_lowers fails on examples/accept/tests-that-may-fail.sw (SW-6611, 11 Dec 23:54): test 'a move parses' gives false on the test harness's IR interpreter (crates/rt/tests/it/lower.rs:95, interp::Interp) while native, --machine and --reference all pass it; likely the interp's handling of a test that may Fail. Find whether the interp or the lowering of Fail-in-tests is wrong; fix with the example as the test",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6646",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "Lane started 11:50 12 Dec on Sonnet. Expected: 30 min.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6647,
+      "title": "[Opus] Check: decreasing.rs caches %respects lemmas by helper only (st.respects); a helper reached with the recursive call passed at two different positions may reuse the wrong lemma. Unobserved hunch from SW-6641; write a probe, fix if real",
       "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [],
-      "epic": "test-infra",
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
