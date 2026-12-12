@@ -4,11 +4,8 @@
 namespace Aoc.Year2026.Day09.Proofs.Shapes
 import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (Connects)
-import Aoc.Common (Direction, Position)
-import Aoc.Common.Proofs (stepAdjacent)
+import Aoc.Common (Direction)
 import Std (Bool, Option, Void)
-
-theorem oppositeDiffers ∀ (direction: Direction): direction.opposite ≠ direction := cases direction
 
 theorem connectsMeans ∀ (shape: Shape) (direction: Direction):
     shape.connects direction = True ↔ Connects shape direction :=
@@ -33,13 +30,6 @@ theorem twoEnds ∀ (shape: Shape) (one other direction: Direction)
     (connects: Connects shape direction):
     direction = one ∨ direction = other :=
   cases shape then cases
-
-theorem stepNotSelf ∀ (position: Position) (direction: Direction)
-    (stepped: position.step direction = Some position):
-    Void :=
-  let near := stepAdjacent position direction position stepped
-  match near with
-    | Inl (_, Inl wider) | Inl (_, Inr wider) | Inr (_, Inl wider) | Inr (_, Inr wider) => arithmetic [wider.read]
 
 --| A shape's first end is where the walk from it starts.
 theorem endsOneConnects ∀ (shape: Shape): Connects shape shape.ends.one := cases

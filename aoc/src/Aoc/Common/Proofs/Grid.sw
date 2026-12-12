@@ -23,6 +23,8 @@ theorem oppositeTwoTurns ∀ (direction: Direction): direction.turnRight.turnRig
 theorem oppositeOpposite ∀ (direction: Direction): direction.opposite.opposite = direction :=
   Eq.trans (Direction.afterAfter direction 2 2) (Direction.afterCount direction)
 
+theorem oppositeDiffers ∀ (direction: Direction): direction.opposite ≠ direction := cases direction
+
 theorem memDirections ∀ (direction: Direction): direction ∈ directions := match direction with
   | Up => Inl byComputing
   | Right => Inr (Inl byComputing)
@@ -52,6 +54,14 @@ theorem stepAdjacent ∀ (position: Position) (direction: Direction) (next: Posi
     | { row, column }, Right => rewrite <- Option.someInjective stepped then rightAdjacent row column
     | { row, column }, Down => rewrite <- Option.someInjective stepped then downAdjacent row column
     | { row, column = Succ column }, Left => rewrite <- Option.someInjective stepped then leftAdjacent row column
+
+--| A step always leaves its tile.
+theorem stepNotSelf ∀ (position: Position) (direction: Direction)
+    (stepped: position.step direction = Some position):
+    Void :=
+  let near := stepAdjacent position direction position stepped
+  match near with
+    | Inl (_, Inl wider) | Inl (_, Inr wider) | Inr (_, Inl wider) | Inr (_, Inr wider) => arithmetic [wider.read]
 
 --| A step back the opposite way returns to where it started.
 theorem stepOpposite ∀ (position: Position) (direction: Direction) (next: Position)

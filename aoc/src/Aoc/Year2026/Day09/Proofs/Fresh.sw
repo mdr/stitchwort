@@ -10,7 +10,7 @@ import Aoc.Year2026.Day09.Proofs.Loop (..)
 import Aoc.Year2026.Day09.Proofs.Shapes (..)
 import Aoc.Year2026.Day09.Proofs.Chains (..)
 import Aoc.Common (Direction, Position)
-import Aoc.Common.Proofs (directionOfStep, oppositeOpposite, stepOpposite)
+import Aoc.Common.Proofs (directionOfStep, oppositeOpposite, stepNotSelf, stepOpposite)
 import Std (Bool, DecEq, Eq, Map, Nat, Option, Set, Void)
 
 --| A plain walk from `start`, now at `at` and leaving towards `leaving` with `unvisited` left:
