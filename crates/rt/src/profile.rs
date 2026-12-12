@@ -19,7 +19,8 @@
 //!
 //! - **Callers.** Each frame entry also counts the edge from the row that
 //!   called it (the row current in the frame below; for a tail call, the
-//!   one it replaces), so a report can say who called a hot definition.
+//!   one it replaces), so a report can say who called a hot definition. A
+//!   row's calls from itself are left out: recursion is not a caller.
 //!   A row remembers [`CALLERS`] distinct callers; calls from any further
 //!   ones are counted together as "others".
 //!
@@ -267,8 +268,9 @@ impl Profile {
 
 impl Profile {
     /// `called from: A 60%, B 40%` under a row: the callers with the most
-    /// calls, as shares of the row's calls that came from another row
-    /// (not a loop's own steps); empty for a row nobody called.
+    /// calls, as shares of the row's calls that came from another row (a
+    /// row's calls from itself are left out); empty for a row nobody else
+    /// called.
     fn caller_line(&self, name: &str) -> String {
         let (callers, other) = self.callers(name);
         let calls = callers.iter().map(|c| c.1).sum::<u64>() + other;
@@ -430,12 +432,14 @@ impl Profiler {
             self.chains.resize_with(depth + 1, SmallVec::new);
         }
         // The caller: the row current in the frame below, or, for a tail
-        // call, in the frame it replaces (a loop is not its own caller).
+        // call, in the frame it replaces. A row calling itself (a loop, or
+        // recursion that isn't a tail call) is not its own caller.
         let caller = if !tail {
             depth.checked_sub(1).and_then(|d| self.chains[d].last())
         } else {
-            self.chains[depth].last().filter(|r| **r != row)
-        };
+            self.chains[depth].last()
+        }
+        .filter(|r| **r != row);
         if let Some(&caller) = caller {
             self.shared.call_from(row, caller);
         }

@@ -245,3 +245,39 @@ def main(): {IO} () := IO.print (viaA 1 1 + viaA 2 2 + viaA 0 3 + viaB 1 4).toTe
         "{text}"
     );
 }
+
+/// A row's calls from itself are not callers (SW-6656): `fact` recurses
+/// without a tail call, but its line names its caller (`main` is inlined
+/// into the entry) alone.
+#[test]
+fn a_row_does_not_name_itself_a_caller() {
+    let source = r#"import Std (IO, Nat, Text)
+
+def fact (n: Nat): Nat :=
+  match n with
+    | 0 => 1
+    | Succ m => n * fact m
+
+def main(): {IO} () := IO.print (fact 5).toText
+"#
+    .to_string();
+    let (callers, text) = with_stack(STACK, move || {
+        let mut session = Session::for_stack(STACK);
+        session.load("test.sw", &source).expect("checks");
+        let main = session.main().expect("`main` has the right type");
+        let (result, profile) = session.run_main_fast_profiling_on(
+            &main,
+            Sampling::EachEntry,
+            &mut "".as_bytes(),
+            &mut Vec::new(),
+            &mut NoTerminal,
+            |_| {},
+        );
+        result.expect("runs");
+        let profile = profile.expect("lowered");
+        let callers = profile.callers("Main.fact");
+        (callers, profile.report(0))
+    });
+    assert_eq!(callers, (vec![("(entry)".to_string(), 1)], 0));
+    assert!(text.contains("called from: (entry) 100%\n"), "{text}");
+}
