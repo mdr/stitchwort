@@ -1118,6 +1118,30 @@ fn machine_profile_counts_a_let_once() {
     );
 }
 
+/// SW-6612: a function bound to `Function.memoiseOn keys slow` runs `slow`
+/// once per key, not once per call: 100 calls on 5 keys of 50 steps each are
+/// 250 calls of `slow`'s lambda (5,000 without the table).
+#[test]
+fn memoise_once_calls_f_once_per_key() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/accept/memoise-once.sw"
+    );
+    let output = common::cli_plain("run")
+        .args(["--cache-dir", CACHE, "--machine", "--profile"])
+        .arg(path)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let err = stderr(&output);
+    assert!(output.status.success(), "{err}");
+    assert_eq!(stdout(&output), "132500\n");
+    assert!(
+        err.lines().any(|line| line.ends_with(" 250  Main.slow.λ")),
+        "no row of 250 calls for Main.slow.λ:\n{err}"
+    );
+}
+
 /// SW-6607: a `@[tailrec]` local definition that uses a `let` of its
 /// owner, called from outside the owner (where its own body computes the
 /// `let`), still loops on every runtime: its recursive calls stay its own.

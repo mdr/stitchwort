@@ -506,4 +506,22 @@ def applyAll (functions: List (Nat → Nat)) (start: Nat): Nat := functions.fold
 test "functions are values" := applyAll [increment, add 10, n => n * 2] 1 == 24
 ```
 
+### Remembering a function's answers
+
+A function stored in a record or handed to a loop may be called again and again on the same few arguments, and each call does the work again. `Function.memoiseOn keys f` does `f`'s work for every key in the set `keys` once, up front, keeps the answers in a `Map`, and returns a function that reads them; a key that isn't in `keys` just calls `f`. `Function.memoise f` does it for every value of a type with a `Finite` instance (`Bool`, a record of such types), and `Function.memoiseBelow n f` for the `Nat`s below `n`, read in a constant time from an `Array`.
+
+<!-- snippet: functions.sw#memoise -->
+```stitchwort
+def slowSquare (n: Nat): Nat := (0 ..< n).foldLeft 0 (total _ => total + n)
+
+def squareOf: Nat → Nat := Function.memoiseOn (0 ..< 10).toSet slowSquare
+
+def squaresBelow (limit: Nat): List Nat := (0 ..< limit).map (i => squareOf (i % 10))
+
+test "a memoised function agrees with the plain one" := squaresBelow 12 == (0 ..< 12).map (i => slowSquare (i % 10))
+test "outside the keys it just calls the function" := squareOf 25 == slowSquare 25
+```
+
+Apply it once and keep the function. The table belongs to the function value, so `squareOf` above, a record field or an argument to a loop builds it once. `Function.memoiseOn keys f i` written fully applied where it runs again builds the table on every call, and that is slower than not memoising at all (10 times slower in a measurement). The library proves that the result is the function it wraps (`Function.memoiseOnSame keys f : Function.memoiseOn keys f = f`, and `memoiseSame`, `memoiseBelowSame`), so a proof about `f` carries over by one `rewrite`.
+
 More: [syntax.md, Definitions in detail](../syntax.md#definitions-in-detail), [Named arguments](../syntax.md#named-arguments), [Pipe forward](../syntax.md#pipe-forward-), [Method sections](../syntax.md#method-sections), [Local definitions](../syntax.md#local-definitions).

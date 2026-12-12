@@ -1,5 +1,5 @@
 -- Chapter 4: functions.
-import Std (List, Nat, Option, Text)
+import Std (Function, List, Nat, Option, Set, Text)
 
 -- begin lambdas
 def increment: Nat → Nat := n => n + 1
@@ -237,3 +237,14 @@ def applyAll (functions: List (Nat → Nat)) (start: Nat): Nat := functions.fold
 
 test "functions are values" := applyAll [increment, add 10, n => n * 2] 1 == 24
 -- end higher-order
+
+-- begin memoise
+def slowSquare (n: Nat): Nat := (0 ..< n).foldLeft 0 (total _ => total + n)
+
+def squareOf: Nat → Nat := Function.memoiseOn (0 ..< 10).toSet slowSquare
+
+def squaresBelow (limit: Nat): List Nat := (0 ..< limit).map (i => squareOf (i % 10))
+
+test "a memoised function agrees with the plain one" := squaresBelow 12 == (0 ..< 12).map (i => slowSquare (i % 10))
+test "outside the keys it just calls the function" := squareOf 25 == slowSquare 25
+-- end memoise
