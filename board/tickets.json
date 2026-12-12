@@ -54486,7 +54486,7 @@
         "rt"
       ],
       "epic": "performance",
-      "body": "D4058 (Matt, 12 Dec): stage 0 of docs/proposals/native-strategy-survey.md §6. If generated code is now over ~65% of most programs, the backend case is stronger than the survey says: report that explicitly. Output: docs/reviews/SW-N-stage0-baseline.md. One Overmind idle-gap job (~35 min for bench:compare, per the 10 Nov run's 2,018 s).\n\nSent to Overmind 12 Dec 12:58 as an idle-gap job after its rolling cycle on 0a5acf051; bench:compare stop at 60 min.",
+      "body": "D4058 (Matt, 12 Dec): stage 0 of docs/proposals/native-strategy-survey.md §6. If generated code is now over ~65% of most programs, the backend case is stronger than the survey says: report that explicitly. Output: docs/reviews/SW-N-stage0-baseline.md. One Overmind idle-gap job (~35 min for bench:compare, per the 10 Nov run's 2,018 s).\n\nSent to Overmind 12 Dec 12:58 as an idle-gap job after its rolling cycle on 0a5acf051; bench:compare stop at 60 min.\n\nOvermind: step 1 bench:compare started 13:07:23 on 29d2f6244, rolling loop paused for quiet timings; expected end ~13:45, stop 14:07. Then loop resumes and steps 2-3 (perf record user-space, not samply: perf_event_paranoid=2) run beside it.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -54494,15 +54494,15 @@
     {
       "id": 6654,
       "title": "[Opus] Native push stage 0b: count, per core-ten program, the applies of function values whose call sites capturing-closure specialisation (SW-2135 widened) would make direct, from the call-counts build; plus ceiling test B: Lean's generated C for our ports at -O0/-O1/-O3 (compile and run times). Go/no-go for stage 1",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6654",
       "labels": [
         "kind:perf",
         "rt"
       ],
       "epic": "performance",
-      "body": "D4058 (Matt, 12 Dec): stage 0 of docs/proposals/native-strategy-survey.md §6. Stage 1 is go if specialisation would remove at least half the applies on at least half the programs. Ceiling B: if -O1 is within 1.2x of -O3, code-generator quality isn't the lever. Ceiling test A (set_nat vs October's hand translation) too if cheap. Output: docs/reviews/SW-N-stage0-specialisable.md.",
+      "body": "D4058 (Matt, 12 Dec): stage 0 of docs/proposals/native-strategy-survey.md §6. Stage 1 is go if specialisation would remove at least half the applies on at least half the programs. Ceiling B: if -O1 is within 1.2x of -O3, code-generator quality isn't the lever. Ceiling test A (set_nat vs October's hand translation) too if cheap. Output: docs/reviews/SW-N-stage0-specialisable.md.\n\nStarted 12 Dec 13:15, Opus lane, est. 40 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
