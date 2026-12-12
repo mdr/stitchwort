@@ -1,5 +1,5 @@
 {
-  "next": 6662,
+  "next": 6663,
   "tickets": [
     {
       "id": 47,
@@ -8276,17 +8276,17 @@
     },
     {
       "id": 2135,
-      "title": "[Opus] Interpreter speed stage 4b: copies of recursive functions for the capturing lambdas they're given (opt.rs); absorbs SW-1672; one after the other with SW-1812",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "title": "[Opus] Native push stage 1a: copies of recursive functions (and library loops) for the capturing lambdas, partial applications and dictionaries they're given, in opt.rs, with a size budget instead of the cap of 64 (D4058; SW-6654 go)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-2135",
       "labels": [
         "rt",
         "kind:perf",
         "impact:high"
       ],
       "epic": "performance",
-      "body": "From docs/proposals/interpreter-speed.md. After SW-2131. 90 min. Stages 5 (pre-processed form) and 6 (validator + unchecked registers, needs D3060 reopened) only if 0b's profile supports them.\n\nAudit note (22 Nov): Audit 22 Nov: open; after SW-2131.\n\nTriage (D3799, 2026-11-29): copies of recursive functions for capturing lambdas Size M. Evidence: after SW-2131; crates opt.rs\n\nD4058 (Matt, 12 Dec): accepted. Re-rated high: SW-6650's native strategy survey names this the largest general speed lever (stage 1 of the push, widened to Lean's scope: capturing closures, partial applications, dictionaries built from locals, a size budget instead of the 64 cap). Waits for stage 0's measurement ticket.",
+      "body": "From docs/proposals/interpreter-speed.md. After SW-2131. 90 min. Stages 5 (pre-processed form) and 6 (validator + unchecked registers, needs D3060 reopened) only if 0b's profile supports them.\n\nAudit note (22 Nov): Audit 22 Nov: open; after SW-2131.\n\nTriage (D3799, 2026-11-29): copies of recursive functions for capturing lambdas Size M. Evidence: after SW-2131; crates opt.rs\n\nD4058 (Matt, 12 Dec): accepted. Re-rated high: SW-6650's native strategy survey names this the largest general speed lever (stage 1 of the push, widened to Lean's scope: capturing closures, partial applications, dictionaries built from locals, a size budget instead of the 64 cap). Waits for stage 0's measurement ticket.\n\nStarted 12 Dec 13:51, Opus lane, est. 90 min. Gate from SW-6654 met.",
       "created": "2026-11-07",
       "updated": "2026-12-12",
       "commits": []
@@ -54496,7 +54496,7 @@
     {
       "id": 6654,
       "title": "[Opus] Native push stage 0b: count, per core-ten program, the applies of function values whose call sites capturing-closure specialisation (SW-2135 widened) would make direct, from the call-counts build; plus ceiling test B: Lean's generated C for our ports at -O0/-O1/-O3 (compile and run times). Go/no-go for stage 1",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6654",
       "labels": [
@@ -54504,10 +54504,12 @@
         "rt"
       ],
       "epic": "performance",
-      "body": "D4058 (Matt, 12 Dec): stage 0 of docs/proposals/native-strategy-survey.md §6. Stage 1 is go if specialisation would remove at least half the applies on at least half the programs. Ceiling B: if -O1 is within 1.2x of -O3, code-generator quality isn't the lever. Ceiling test A (set_nat vs October's hand translation) too if cheap. Output: docs/reviews/SW-N-stage0-specialisable.md.\n\nStarted 12 Dec 13:15, Opus lane, est. 40 min.",
+      "body": "D4058 (Matt, 12 Dec): stage 0 of docs/proposals/native-strategy-survey.md §6. Stage 1 is go if specialisation would remove at least half the applies on at least half the programs. Ceiling B: if -O1 is within 1.2x of -O3, code-generator quality isn't the lever. Ceiling test A (set_nat vs October's hand translation) too if cheap. Output: docs/reviews/SW-N-stage0-specialisable.md.\n\nStarted 12 Dec 13:15, Opus lane, est. 40 min.\n\nMerged 12 Dec. Stage 1 GO: widened specialisation would make >=50% of applies direct on 5/10 core programs (memory-game 100%, octopus 100%, matcher 97%, dijkstra 67%, disk 63%; bridge 40%, expressions 10%, scan 9%); the rest is mostly the effect runtime (65-86% of generic applies). Ceiling B: Lean's C at -O1 is 1.07x of -O3 (geomean; only octopus >1.2x): code-generator quality isn't the lever. Counting build: cargo feature apply-sites (off by default). docs/reviews/SW-6654-stage0-specialisable.md. Model result: Opus, worked, 36 min (est. 40).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "87b719bc8"
+      ]
     },
     {
       "id": 6655,
@@ -54613,6 +54615,22 @@
         "kind:feature"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6662,
+      "title": "[Opus] Native push stage 1 candidates from SW-6654: Std.Pair.compareWith built as a partial application (dijkstra, 2.5M generic applies), and Std.Parse.runFrom clause lambdas applying their continuation (~15% of the parsers' generic applies: evidence for D4059 after stage 1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "rt"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
