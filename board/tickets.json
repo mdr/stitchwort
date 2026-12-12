@@ -54171,12 +54171,12 @@
     {
       "id": 6634,
       "title": "[DeepSeek] dev term: print several names in one call (or --run over a declaration's % helpers); docs/syntax.md probe crib says namespace Main is reserved (SW-6625 friction)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6634",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 03:37 12 Dec on DeepSeek. Expected: 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
