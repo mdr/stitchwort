@@ -1,5 +1,5 @@
 {
-  "next": 6751,
+  "next": 6752,
   "tickets": [
     {
       "id": 47,
@@ -56045,6 +56045,23 @@
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
+    },
+    {
+      "id": 6751,
+      "title": "[Sonnet] Playground build fails (CI run 49020628585 and locally): (1) std::time::Instant in elab/module.rs and driver Progress panics on wasm (fixed by the orchestrator: web_time Instant); (2) then bundle-aoc-cache.mjs: 'std.cache.gz: the entries still change after 4 checks from them' — the check cache's entries don't converge in the wasm build",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6751",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "editor-playground",
+      "body": "Started 12 Dec 20:39, Sonnet, est. 30 min. Matt wants day 9 on the public playground.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": [
+        "619356325"
+      ]
     }
   ]
 }
