@@ -1,0 +1,77 @@
+//! `L-IMPORT-SHADOW`: a declaration of the module that takes the name an
+//! `import N (..)` of the same file also brings.
+//!
+//! The module's own names come before a `(..)` import's (docs/proposals/
+//! namespaces.md §4.4), so the import's name is out of reach in this file
+//! with nothing to say so, though what the file calls `name` may have been
+//! meant for the other one. A named import (`import N (x)`)
+//! beside such a declaration is `E-IMPORT-CLASH` already; this is the
+//! wildcard's counterpart, which must stay accepted (it may be on purpose).
+//! A library file is not looked at: its "module" is the prelude's root, which
+//! every library file shares, so its names are not the file's own.
+//! The warning is at the declaration when it is in the file with the
+//! `import`, at the `import` when another file of the namespace declares it.
+
+use stitchwort_syntax::Diagnostic;
+
+use crate::Elaborator;
+use crate::lint::IMPORT_SHADOW;
+use crate::project::SourceUnit;
+use crate::scope::{Level, Resolved, display};
+
+impl Elaborator {
+    /// The `L-IMPORT-SHADOW` warnings of a module's files, once everything
+    /// in them has been checked.
+    pub(crate) fn import_shadows(&mut self, files: &[SourceUnit]) -> Vec<Diagnostic> {
+        let mut found = Vec::new();
+        if !self.lints_on()
+            || self.unit.loading_prelude
+            || files.iter().any(|f| !f.module.failed.is_empty())
+        {
+            return found;
+        }
+        for file in 0..files.len() {
+            let saved = self.unit.module.file.replace(file);
+            for (name, key, import) in self.scope.wildcard_brought(file) {
+                let Resolved::Found {
+                    level: Level::Module,
+                    key: own,
+                    span,
+                    ..
+                } = self.resolve_short(&name, true)
+                else {
+                    continue;
+                };
+                if own == key {
+                    continue;
+                }
+                let from = display(crate::scope::parent(&key).unwrap_or(&key));
+                // The warning is put at the declaration when it is in the
+                // `import`'s file, and at the `import` when it isn't.
+                let declaration = (span, format!("`{name}` means this declaration"));
+                let brings = (import, format!("`{from}` also declares `{name}`"));
+                let (first, second) = if span.file == import.file {
+                    (declaration, brings)
+                } else {
+                    (brings, declaration)
+                };
+                let d = Diagnostic::warning(
+                    IMPORT_SHADOW,
+                    format!(
+                        "`{name}` is declared in this module, so `{}` from `import {from} (..)` is out of reach",
+                        display(&key),
+                    ),
+                )
+                .with_label(first.0, first.1)
+                .with_label(second.0, second.1)
+                .with_note(format!(
+                    "write `{}` in full to mean the imported one, or rename this declaration",
+                    display(&key)
+                ));
+                found.push(d);
+            }
+            self.unit.module.file = saved;
+        }
+        found
+    }
+}

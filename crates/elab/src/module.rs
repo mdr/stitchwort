@@ -926,6 +926,7 @@ impl Elaborator {
                 && !namespace.is_some_and(|ns| self.interface_pass_of(ns))
             {
                 diagnostics.extend(self.unused_imports(files));
+                diagnostics.extend(self.import_shadows(files));
                 diagnostics.extend(self.arbitrary_fuel(files));
                 diagnostics.extend(self.redundant_brackets(files));
             }

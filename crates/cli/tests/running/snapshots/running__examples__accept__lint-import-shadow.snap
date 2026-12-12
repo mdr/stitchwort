@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-IMPORT-SHADOW] Warning: `map` is declared in this module, so `List.map` from `import List (..)` is out of reach
+   ╭─[ accept/lint-import-shadow.sw:9:5 ]
+   │
+ 7 │ import Std.List (..)
+   │ ──────────┬─────────  
+   │           ╰─────────── `List` also declares `map`
+   │ 
+ 9 │ def map (n: Nat): Nat := n + 1
+   │     ─┬─  
+   │      ╰─── `map` means this declaration
+   │ 
+   │ Note: write `List.map` in full to mean the imported one, or rename this declaration
+───╯

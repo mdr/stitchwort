@@ -13320,12 +13320,11 @@ pub(crate) fn check_type_defaulting(
         Err(error) => match ctor_head(cx, written)? {
             Some((d, c, _)) => {
                 let name = cx.g().data(d).ctors()[c].name.clone();
-                return Err(
-                    Diagnostic::error("E-NOT-A-TYPE", "expected a type").with_label(
-                        span,
-                        format!("`{name}` is a constructor, so it isn't a type"),
-                    ),
+                let error = Diagnostic::error("E-NOT-A-TYPE", "expected a type").with_label(
+                    span,
+                    format!("`{name}` is a constructor, so it isn't a type"),
                 );
+                return Err(hidden_note(cx, written, error));
             }
             None => return Err(error),
         },
@@ -13349,8 +13348,24 @@ pub(crate) fn check_type_defaulting(
         }
         other => match bool_as_prop(cx, expr, &term, &other)? {
             Some(prop) => Ok((prop, Sort::Prop)),
-            None => Err(not_a_type(cx, span, &other)),
+            None => Err(hidden_note(cx, written, not_a_type(cx, span, &other))),
         },
+    }
+}
+
+/// `error` for the name a written type starts with, with a note if that name
+/// hides another meaning (an imported constructor over an imported type of
+/// the same name): the type may be the one meant.
+fn hidden_note(cx: &Ctx, written: &Expr, error: Diagnostic) -> Diagnostic {
+    let mut head = written;
+    while let Expr::App(f, _) = head {
+        head = f;
+    }
+    match head {
+        Expr::Var(name) if cx.lookup(&name.text).is_none() => {
+            cx.e.with_hidden_note(error, &name.text)
+        }
+        _ => error,
     }
 }
 

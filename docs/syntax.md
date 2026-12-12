@@ -814,6 +814,7 @@ A lint is a style suggestion the checker makes about a declaration once it check
 | `rewrite-unneeded` | `L-REWRITE-UNNEEDED` | warning, faded | a `rewrite` step the refined guard makes unnecessary | the step dropped; same statement |
 | `proof-chain` | `L-PROOF-CHAIN` | hint | an equality or `↔` chained by nesting `trans` (`Eq.trans`, `Iff.trans`) | none (write a `calc`) |
 | `receiver-first` | `L-RECEIVER-FIRST` | warning (error in the library) | a function meant to be called with `.` whose main value isn't first | none |
+| `import-shadow` | `L-IMPORT-SHADOW` | warning | a declaration of the module with a name an `import N (..)` of the same file also brings: the module's own comes first, so the imported one needs its full name. Not a name imported by listing (`import N (x)`: `E-IMPORT-CLASH`) | none |
 | `import-twice` | `L-IMPORT-TWICE` | warning, faded | a name imported twice | none |
 | `decreasing-unused` | `L-DECREASING-UNUSED` | warning, faded | a `decreasing` annotation the definition doesn't need | none |
 | `facts-unused` | `L-FACTS-UNUSED` | warning, faded | an item of `facts` no step uses | none |

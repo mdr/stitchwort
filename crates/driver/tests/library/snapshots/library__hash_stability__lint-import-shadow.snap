@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.map b64f3067c458c3ff8187530de2e4f55b191a8a8c57eb859b4b8cc9c7ec3e214c
+Main.one 9478b02d9ff66f923df09b605c6e734484c8d592ac7cf70f6a46b9cc0b566ec3
+Main.test "own map" 40b7934ba9ba1bd7dd5a650d28b3fcf5f1c5b327ec5552d71a48abeb69b42497
