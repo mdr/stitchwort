@@ -36,6 +36,25 @@ def Option.orFail (option: Option a) (msg: Text): {Fail} a := Fail.need option m
 --| Fail with `msg` unless `ok`.
 def Fail.ensure (ok: Bool) (msg: Text): {Fail} () := if ok then () else Fail.fail msg
 
+--| Fail with `msg` unless `ok`, giving the lines after it the proof that `ok`
+--| is `True`: a check that both stops the computation and proves a fact the
+--| rest needs, such as a recursive call's decreasing measure. Bind the proof
+--| by pattern, or read the box's `proof` field.
+--|
+--|   def countdown (rounds: Nat): {Fail} Nat
+--|       decreasing rounds
+--|   :=
+--|     let { proof = positive } := Fail.require (rounds != 0) "ran out"
+--|     match rounds with
+--|       | 1 => 0
+--|       | _ => 1 + countdown (rounds - 1)
+--|
+--| It proves only the passing case: a failed check stops the computation, so
+--| nothing after it runs, and there is no failure branch for a proof to reach.
+--| Where no proof is needed, `Fail.ensure` (which only stops) is simpler.
+def Fail.require (ok: Bool) (msg: Text): {Fail} ProofBox (ok = True) :=
+  if h: ok = True then { proof = h } else Fail.fail msg
+
 --| The value in a `Result`, or fail with its error: `Fail.toResult` undone.
 def Result.orFail: (result: Result a Text) → {Fail} a
   | Ok x => x
@@ -217,6 +236,9 @@ test "Fail: need Some" := Fail.toResult (() => Fail.need (Some 3) "none") == Ok 
 test "Fail: need None" := Fail.toResult (() => Fail.need (None: Option Nat) "none") == Err "none"
 test "Fail: orFail" := Fail.toResult (() => Option.orFail (None: Option Nat) "none") == Err "none"
 test "Fail: ensure" := Result.errorOrElse (Fail.toResult (() => Fail.ensure (1 > 2) "not bigger")) "" == "not bigger"
+test "Fail: require" := Fail.toResult (() => (let { proof = _ } := Fail.require True "not true"; ())) == Ok ()
+test "Fail: require false" :=
+  Fail.toResult (() => (let { proof = _ } := Fail.require False "not true"; ())) == Err "not true"
 test "Fail: toOption" := Fail.toOption (() => (Fail.fail "x": Nat)) == None
 test "Fail: orElse" := Fail.orElse 0 (() => Fail.need (None: Option Nat) "none") == 0
 test "Fail: recover" := Fail.recover (m => Text.length m) (() => Fail.fail "four") == 4

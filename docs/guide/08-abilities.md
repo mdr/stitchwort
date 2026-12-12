@@ -223,6 +223,8 @@ test "context" :=
 
 `Fail.context` puts a label in front of a failure's message. Other handlers: `Fail.toOption`, `Fail.orElse` (a default) and `Fail.recover` (a function of the message). `Option.orFail` and `Text.toNatOrFail` are dot-notation forms.
 
+`Fail.require` is `ensure` that keeps the check's result: `require ok msg` fails with `msg` unless `ok`, and gives the lines after it the proof that `ok = True`, for a check the rest of the function needs to prove something, such as a recursive call's decreasing measure. Bind it with `let { proof = positive } := require (rounds != 0) "ran out"`; the proof comes in a `ProofBox`, since an effectful function can't return a proof itself. Where no proof is needed, `ensure` is simpler.
+
 `Abort` is the same without a message, for code where the reason doesn't matter:
 
 <!-- snippet: abilities.sw#abort -->

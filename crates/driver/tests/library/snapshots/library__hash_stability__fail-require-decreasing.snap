@@ -1,0 +1,17 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.countdown 19d1ef24706f6646515ccfdb638255de9aa043a526c7461c2e76015bcb0690df
+Main.countdown.%step a29bc56b95074835c67d0cfe64d0455ad740e928152e9d7b925ee2a1571dca4a
+Main.countdown.%step.%proof1 878d4daf51041cf9cddf021c47041a02109220103329b06e6f1652e7f73089ee
+Main.countdown.%step.%match1 0002c9606e397a4a8ca47e7ed1f30a9efd91bd780a32c2389192309ae6a5c562
+Main.countdown.%go 4ad72abeb2324a360993d81b6dfb1693f0a96bb3b5f666e559ac1797928949c3
+Main.countdown.%step.%respects d3f58f6a7a5fb07160a5906c06ff027a12ec2a7012bcaa05d4f74c229d86dd01
+Main.countdown.%step.%match1.%respects f33c43970bd8e905d1fb2a0981350f4dba36f12e1fff47c24450edcc1f21909c
+Main.countdown.%irrel a41086801c83c00c02dc69e7a7ee59ccfaa5c81063f46a03c12a41c5078b48fb
+Main.countdown.%step.%match1.%plain 47f68413093f9588a291eb23c5b107472c4a56a1fef14599c6e81fe15d21543e
+Main.countdown.%step.%match1.%plain.%same cdb6094b9e1a4fb418113af7f30743e66f38f61b6abd872d051c2177e7b82b9b
+Main.countdown.unfold 088922bbe106a43207a9797645e7c5ad77f35d49dbf56c3e4b7db4e64f78997e
+Main.test "counts down" fcd36ebee5150b219173893e53cddad1e5a225edd844d7b13667d07869657acb
+Main.test "no rounds" b44e94d2d6a4feaf884b17d21c5ac344f1a15855ce7071f91096d968f70f0e8b
