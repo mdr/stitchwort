@@ -427,6 +427,158 @@ theorem chainLookup ∀ (known: Map Position Shape) (tile: Position) (towards: D
               let sameEnd: end = far := Eq.cong (pair => pair.snd) same
               rewrite <- sameTile, <- sameTowards, <- sameEnd then (shape, other, got, o, e)
 
+theorem connectedNextSome ∀ (known: Map Position Shape) (at next: Position) (leaving: Direction) (shape: Shape)
+    (connected: connectedNext known at leaving = Some (next, shape)):
+    at.step leaving = Some next ∧ known.get next = Some shape ∧ shape.connects leaving.opposite = True :=
+  match stepped: at.step leaving with
+    | Some stepTo =>
+      match got: known.get stepTo with
+        | Some there =>
+          match backs: there.connects leaving.opposite with
+            | True =>
+              let same := Option.someInjective connected
+              let sameTile: stepTo = next := Eq.cong (pair => pair.fst) same
+              let sameShape: there = shape := Eq.cong (pair => pair.snd) same
+              rewrite <- sameTile, <- sameShape then (byComputing, got, backs)
+
+--| A walk with no chains through a chain of settled tiles, the walk's own, comes out at the chain's far
+--| end, having counted the chain's tiles.
+theorem chainPlain ∀ (shapes known: Map Position Shape) (start at: Position) (leaving: Direction)
+    (visit unvisited: Set Position) (far: ChainEnd) (length: Nat)
+    (within: Within known shapes)
+    (startOut: known.get start = None)
+    (chain: farEnd known at leaving visit = Some far)
+    (plain: follow shapes.get Map.empty start at leaving unvisited = Some (Loop length)):
+    ∃ (later: Set Position) (inner: Nat) => follow shapes.get Map.empty start far.tile far.towards later
+      = Some (Loop inner)
+      ∧ length + 1 = inner + far.length
+    decreasing visit.size
+:=
+  rewrite farEnd.unfold at chain then
+    match c: connectedNext known at leaving with
+      | None =>
+        let same := Option.someInjective chain
+        rewrite <- same then (unvisited, length, plain, byComputing)
+      | Some (next, shape) =>
+        match present: visit.contains next with
+          | True =>
+            match o: shape.otherEnd leaving.opposite with
+              | Some onward =>
+                match r: farEnd known next onward (visit.remove next) with
+                  | Some end =>
+                    let same := Option.someInjective chain
+                    let (stepped, got, _) := connectedNextSome known at next leaving shape c
+                    let notStart: next ≠ start := isStart => Option.noneNotSome shape (Eq.trans (rewrite <- isStart at startOut then startOut).flipped got)
+                    let (_, onward2, innerLength, ends, rest, counted) :=
+                      followTile shapes.get Map.empty start at next leaving unvisited shape length stepped notStart
+                        byComputing
+                        (within next shape got)
+                        plain
+                    let sameOnward: onward2 = onward := Option.someInjective (Eq.trans ends.flipped o)
+                    let (later, n, plainFar, farCounted) :=
+                      chainPlain shapes known start next onward (visit.remove next) (unvisited.remove next) end innerLength
+                        within
+                        startOut
+                        r
+                        (rewrite <- sameOnward then rest)
+                        [decreasing := Set.removeSmaller visit next present]
+                    rewrite <- same then (later, n, plainFar, arithmetic [counted, farCounted])
+
+theorem followNoStep ∀ (shapeAt: Position → Option Shape) (chains: Map LooseEnd ChainEnd) (start at: Position)
+    (leaving: Direction) (unvisited: Set Position) (length: Nat)
+    (stepped: at.step leaving = None)
+    (closes: follow shapeAt chains start at leaving unvisited = Some (Loop length)):
+    Void :=
+  rewrite follow.unfold, stepped at closes then cases
+
+--| A walk through a completion that jumps along the chains of settled tiles, and one with no chains
+--| through a repair holding both, close at the same length: each jump counts the tiles the plain walk
+--| passes. By induction on the chained walk, as `follow` recurs: a tile with no loose end is a step of
+--| both (`followTile`), and a jump is a step into the chain's first tile and then the walk along it
+--| (`chainLookup`, `chainPlain`).
+theorem chainedPlain ∀ (shapes known completion: Map Position Shape) (start at: Position) (leaving: Direction)
+    (unvisited visit: Set Position) (length plainLength: Nat)
+    (within: Within known shapes)
+    (completionWithin: Within completion shapes)
+    (startOut: known.get start = None)
+    (chained: follow completion.get (chainEnds known) start at leaving unvisited = Some (Loop length))
+    (plain: follow shapes.get Map.empty start at leaving visit = Some (Loop plainLength)):
+    length = plainLength
+    decreasing unvisited.size
+:=
+  match stepped: at.step leaving with
+    | None => Void.impossible (followNoStep completion.get (chainEnds known) start at leaving unvisited length stepped chained)
+    | Some next =>
+      match isStart: next == start with
+        | True =>
+          let same: next = start := DecEq.sound isStart
+          let toStart: at.step leaving = Some start := rewrite <- same then stepped
+          Eq.trans
+            (followClose completion.get (chainEnds known) start at leaving unvisited length toStart chained)
+            (followClose shapes.get Map.empty start at leaving visit plainLength toStart plain).flipped
+        | False =>
+          let notStart: next ≠ start := DecEq.soundFalse next start isStart
+          match jump: (chainEnds known).get { tile = next, towards = leaving.opposite } with
+            | Some far =>
+              let (present, inner, rest, counted) :=
+                followJump completion.get (chainEnds known) start at next leaving unvisited far length stepped notStart
+                  jump
+                  chained
+              let (shape, other, got, ends, chain) := chainLookup known next leaving.opposite far jump
+              let (_, onward, plainInner, plainEnds, plainRest, plainCounted) :=
+                followTile shapes.get Map.empty start at next leaving visit shape plainLength stepped notStart
+                  byComputing
+                  (within next shape got)
+                  plain
+              let sameOnward: onward = other := Option.someInjective (Eq.trans plainEnds.flipped ends)
+              let (later, n, plainFar, farCounted) :=
+                chainPlain shapes known start next other (known.keySet.remove next) (visit.remove next) far plainInner
+                  within
+                  startOut
+                  chain
+                  (rewrite <- sameOnward then plainRest)
+              let same :=
+                chainedPlain shapes known completion start far.tile far.towards (unvisited.remove next) later inner n
+                  within
+                  completionWithin
+                  startOut
+                  rest
+                  plainFar
+                  [decreasing := Set.removeSmaller unvisited next present]
+              arithmetic [counted, plainCounted, farCounted, same]
+            | None =>
+              match found: completion.get next with
+                | None =>
+                  Void.impossible
+                    (followGap completion.get (chainEnds known) start at next leaving unvisited length stepped notStart
+                      jump
+                      found
+                      chained)
+                | Some shape =>
+                  let (present, onward, inner, ends, rest, counted) :=
+                    followTile completion.get (chainEnds known) start at next leaving unvisited shape length stepped
+                      notStart
+                      jump
+                      found
+                      chained
+                  let (_, onward2, plainInner, plainEnds, plainRest, plainCounted) :=
+                    followTile shapes.get Map.empty start at next leaving visit shape plainLength stepped notStart
+                      byComputing
+                      (completionWithin next shape found)
+                      plain
+                  let sameOnward: onward2 = onward := Option.someInjective (Eq.trans plainEnds.flipped ends)
+                  let same :=
+                    chainedPlain shapes known completion start next onward (unvisited.remove next) (visit.remove next)
+                      inner
+                      plainInner
+                      within
+                      completionWithin
+                      startOut
+                      rest
+                      (rewrite <- sameOnward then plainRest)
+                      [decreasing := Set.removeSmaller unvisited next present]
+                  arithmetic [counted, plainCounted, same]
+
 --| No completion that a single-loop repair gives a pocket closes a loop shorter than every trace:
 --| a loop through it is the repair's own, which passes every trace.
 theorem loopNotEarly ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
