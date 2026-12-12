@@ -1867,6 +1867,10 @@ pub struct Module {
     /// resolved after the namespace is checked
     /// (docs/proposals/documentation.md §7).
     pub doc_links: Vec<crate::docs::DocLink>,
+    /// Pairs of brackets round an atom that could be dropped, `f (x) y`: the
+    /// brackets leave no trace in the expressions, so the lowering notes
+    /// them for the hint `redundant-brackets`.
+    pub redundant_brackets: Vec<Span>,
 }
 
 /// How a [`Expr::Neg`] was written. Only the elaborator's messages read it;

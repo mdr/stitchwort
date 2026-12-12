@@ -80,6 +80,7 @@ use std::fmt;
 
 mod access;
 mod binding;
+mod brackets;
 mod comprehension;
 #[cfg(test)]
 mod coverage;
@@ -205,7 +206,10 @@ impl<'f> Lower<'f> {
             match self.decl(root) {
                 Ok(LoweredDecl::Namespace(namespace)) => module.namespace = Some(namespace),
                 Ok(LoweredDecl::Import(import)) => module.imports.push(import),
-                Ok(LoweredDecl::Decls(decls)) => module.decls.extend(decls),
+                Ok(LoweredDecl::Decls(decls)) => {
+                    self.redundant_brackets(root, &mut module.redundant_brackets);
+                    module.decls.extend(decls);
+                }
                 Ok(LoweredDecl::Failed(names)) => module.failed.extend(names),
                 Err(what) => {
                     module.decls.extend(self.signature_despite(root, &what));

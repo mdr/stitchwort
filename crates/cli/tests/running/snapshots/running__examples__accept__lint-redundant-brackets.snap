@@ -1,0 +1,184 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:12:48 ]
+    │
+ 12 │ def names (n: Nat) (xs: List Nat): Nat := add3 (n) (xs.length) (n)
+    │                                                ─┬─  
+    │                                                 ╰─── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:12:52 ]
+    │
+ 12 │ def names (n: Nat) (xs: List Nat): Nat := add3 (n) (xs.length) (n)
+    │                                                    ─────┬─────  
+    │                                                         ╰─────── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:12:64 ]
+    │
+ 12 │ def names (n: Nat) (xs: List Nat): Nat := add3 (n) (xs.length) (n)
+    │                                                                ─┬─  
+    │                                                                 ╰─── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:14:36 ]
+    │
+ 14 │ def literals (n: Nat): Nat := add3 (1) (n) (n)
+    │                                    ─┬─  
+    │                                     ╰─── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:14:40 ]
+    │
+ 14 │ def literals (n: Nat): Nat := add3 (1) (n) (n)
+    │                                        ─┬─  
+    │                                         ╰─── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:14:44 ]
+    │
+ 14 │ def literals (n: Nat): Nat := add3 (1) (n) (n)
+    │                                            ─┬─  
+    │                                             ╰─── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:16:46 ]
+    │
+ 16 │ def operands (n: Nat) (xs: List Nat): Nat := (n) + (xs.length) * (2)
+    │                                              ─┬─  
+    │                                               ╰─── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:16:52 ]
+    │
+ 16 │ def operands (n: Nat) (xs: List Nat): Nat := (n) + (xs.length) * (2)
+    │                                                    ─────┬─────  
+    │                                                         ╰─────── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:16:66 ]
+    │
+ 16 │ def operands (n: Nat) (xs: List Nat): Nat := (n) + (xs.length) * (2)
+    │                                                                  ─┬─  
+    │                                                                   ╰─── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:18:44 ]
+    │
+ 18 │ def text (name: Text): Text := "hello " ++ (name) ++ (" there")
+    │                                            ───┬──  
+    │                                               ╰──── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:18:54 ]
+    │
+ 18 │ def text (name: Text): Text := "hello " ++ (name) ++ (" there")
+    │                                                      ─────┬────  
+    │                                                           ╰────── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:20:37 ]
+    │
+ 20 │ def bracketed (n: Nat): Nat := add3 ((n)) n n
+    │                                     ──┬──  
+    │                                       ╰──── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:22:51 ]
+    │
+ 22 │ def lists (xs: List Nat): List Nat := List.append ([1, 2]) (xs)
+    │                                                   ────┬───  
+    │                                                       ╰───── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:22:60 ]
+    │
+ 22 │ def lists (xs: List Nat): List Nat := List.append ([1, 2]) (xs)
+    │                                                            ──┬─  
+    │                                                              ╰─── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:24:38 ]
+    │
+ 24 │ def records (n: Nat): Nat := Point.x ({ x = n, y = 0 })
+    │                                      ─────────┬────────  
+    │                                               ╰────────── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:26:38 ]
+    │
+ 26 │ def tuples (n: Nat): Nat := Pair.fst ((n, 2))
+    │                                      ────┬───  
+    │                                          ╰───── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:28:37 ]
+    │
+ 28 │ def annotated (n: Nat): Nat := add3 ((n: Nat)) n n
+    │                                     ─────┬────  
+    │                                          ╰────── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-redundant-brackets.sw:30:62 ]
+    │
+ 30 │ def constructors (xs: List Nat): List (Option Nat) := xs.map (Option.Some)
+    │                                                              ──────┬──────  
+    │                                                                    ╰──────── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets

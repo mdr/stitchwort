@@ -927,6 +927,7 @@ impl Elaborator {
             {
                 diagnostics.extend(self.unused_imports(files));
                 diagnostics.extend(self.arbitrary_fuel(files));
+                diagnostics.extend(self.redundant_brackets(files));
             }
         }
         // A body that didn't parse is reported by the parser, not here; it

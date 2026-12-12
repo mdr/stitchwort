@@ -20,3 +20,13 @@ expression: warnings
     │ 
     │ Note: the proof `auto` finds from the guard or facts in scope is another term than the one written, so there is no quick fix: dropping the annotation changes the definition's hash
 ────╯
+[L-REDUNDANT-BRACKETS] Hint: these brackets change nothing: drop them
+    ╭─[ accept/lint-decreasing-redundant.sw:15:42 ]
+    │
+ 15 │   if big: 9 < n then digitsOnto (n / 10) ([n % 10, ..acc]) [decreasing := Nat.divTenLess n big] else [n, ..acc]
+    │                                          ────────┬────────  
+    │                                                  ╰────────── brackets round a single name, literal or bracketed form
+    │ 
+    │ Note: an argument or operand that is one piece needs no brackets, and with them gone the term is the same; the quick fix "Drop the brackets" does it
+────╯
+try: drop the brackets
