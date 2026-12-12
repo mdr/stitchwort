@@ -312,3 +312,119 @@ The five largest symbols per program now:
 **dijkstra**: 11.0% `Std.Map.Tree.balance[reuse]#427` (generated code); 8.9% `Std.Map.Tree.insertWith.%match1[2][37][reuse]#422` (generated code); 5.9% `Aoc.Year2021.Day15.Cave.tiles/lambda96#530` (generated code); 4.1% `Aoc.Common.Position.%compare#270` (generated code); 4.0% `Aoc.Common.boxNumbering/lambda89#523` (generated code)
 
 **octopus**: 30.9% `Std.Nat.sumFrom[21][38][sum]#271` (generated code); 12.5% `Std.Nat.sumFrom[20][37][sum]#270` (generated code); 9.3% `sw_global` (apply/closures); 5.7% `Std.List.map[empty][2][23][36][cells]#308` (generated code); 4.6% `Std.List.withIndexFrom[cells]#283` (generated code)
+
+
+## 7. Measurements for the speed push's stage 2 (SW-6723), added 12 Dec 2026 19:20
+
+Four measurements for `docs/research/speed-stage2.md` §4, on `origin/main` at `69911169c` (stage 1b
+included). Items 1 and 2 were done by a Sonnet lane on Overmind, items 3 and 4 by me. The
+instruction counts the note asked for as its fifth row are section 6.
+
+### 7.1 D4072's gate: operations in place on the two parsers
+
+SW-2493's `Tick` and `next` scratch loops, rerun (`perf stat -e instructions:u`, native builds,
+(I(N) - I(0)) / N at N = 1 M, checked at 3 M; `tick` gave 3,232 at both, `next` 5,586 and 5,686, a 2%
+drift from the 3 M-character input list). Instructions per operation:
+
+| | today | SW-2493 (Nov) |
+|---|---:|---:|
+| `Tick.tick`, one-clause Nat state handler, as written | 3,232 | 5,680 |
+| `Tick` in place (clause through a function value, record returned) | 137 | 342 |
+| the same, the rest of the loop a closure applied by an unknown function | 1,081 | 1,595 |
+| `Parse.next` as written, under `Parse.run` | 5,587 | 8,915 |
+| `next` in place (`Parse.State.next` direct, four-capture closure for the rest) | 3,018 | 3,651 |
+| one forward through `optional` (two and four deep agree: 1,185 and 1,173) | 1,180 | 1,430 to 2,070 |
+| one extra bind of a sub-parser | 550 | 1,230 |
+
+The `next` rows include 323 per character for building the input list, the same in both. The
+first "closure" emulation compiled to the direct one (the optimiser inlined the closure), so the
+applier was made to depend on a run-time value.
+
+The saving, the way speed-stage2.md §2.2 computes it: per operation at `runFrom`, as written minus
+in place, 2.15 K (`Tick` with the closure) to 3.10 K (`Tick` bare; `next` gives 2.57 K); per forward 0.9
+to 1.0 of today's cost, 1.06 to 1.18 K; per extra bind 0.6 to 0.73 of today's, 0.33 to 0.40 K (the
+fractions SW-2493 measured). Operation counts, re-measured with `call-counts` on a tenth of the
+input, times ten: expressions 13.32 M operations and 23.24 M forwards (SW-2493: 13.55 M, 23.66 M),
+scan 20.53 M and 19.35 M (22.43 M, 21.25 M). **Extra binds are carried over from SW-2493**
+(21.2 M and 14.65 M); that term is at most 5 points.
+
+| | operations | forwards | binds | total | of today's total |
+|---|---:|---:|---:|---:|---:|
+| expressions, low | 28.6 G | 24.6 G | 7.0 G | 60.3 G | **37.9%** of 159.05 G |
+| expressions, high | 41.3 G | 27.4 G | 8.5 G | 77.2 G | **48.5%** |
+| scan, low | 44.1 G | 20.5 G | 4.8 G | 69.5 G | **40.7%** of 170.81 G |
+| scan, high | 63.6 G | 22.8 G | 5.9 G | 92.3 G | **54.0%** |
+
+**The gate (25% or more on both) passes**, with a lower saving than SW-2493's 42 to 62%, because the
+floor itself is lower now. Margin notes:
+- **Expressions' margin rests on skipping the forwards too.** Operations alone at the low end give
+  18.0% on expressions (25.8% on scan); operations plus forwards at the low end give 33.5% on
+  expressions.
+- The emulations have no handler-stack lookup or consumer-link check. Adding 0.5 K per operation for
+  them costs about 4 points; both parsers stay at 34% or more.
+- The in-place figures are hand-written emulations, not a built stage C and D (as in November); the
+  prediction is in instructions, not time, and assumes the same instructions per cycle. `Parse.next`
+  stands in for `mark`, `literal`, `note` and `reset`, which were not re-measured.
+
+### 7.2 Frees by kind and the work list (speed-stage2.md §2.1)
+
+New counters behind `call-counts` (`crates/rt/src/call_counts.rs`, hooks in `value.rs`; no
+behaviour change). They count drops of a last reference through `Drop`; a "walk" is a free that had a
+deep child, so one work-list `Vec` is allocated even if the child is shared. They miss cells the
+native code recycles inline through the cell cache (disk has 12.3 M of those) and arrays.
+
+| | frees | with a work list | share | values per walk | walks of one value | walks over 4 |
+|---|---:|---:|---:|---:|---:|---:|
+| disk | 53.57 M | 5.54 M | 10.3% | 6.45 | 56% | 415 K |
+| expressions (tenth) | 23.72 M | 3.67 M | 15.5% | 3.24 | 48% | 180 K |
+| scan (tenth) | 27.07 M | 3.90 M | 14.4% | 3.78 | 39% | 382 K |
+| dijkstra | 8.23 M | 0.89 M | 10.8% | 6.72 | 65% | 0.4 K |
+| matcher | 19.60 M | 6.93 M | 35.4% | 1.40 | 92% | 7.7 K |
+| octopus | 5.14 M | 0.45 M | 8.7% | 6.66 | 96% | 9.0 K |
+
+Expressions and scan are at a tenth of the input, so compare ratios only. By kind: disk's frees are
+mostly two-field cells (24.5 M, almost none with a child), five-or-more-field cells (11.1 M) and
+one-field cells (9.9 M, 2.2 M with a child); 632 K walks take off nine or more values (probably list
+tails). Expressions: closures 3.2 M (2.58 M with a child), `StateK` and `Jumped` 1.33 M each, never a
+child. Matcher: 11.0 M one-field cells, 6.07 M with a child (single-child chains). So the work list
+is under a sixth of frees on disk and expressions, which puts step 1 of §2.1 under 2% there and step 2
+first; matcher is the exception, and a fast path for a single deep child with no `Vec` would remove
+most of its work lists (and covers 48 to 96% of the walks elsewhere).
+
+### 7.3 `sw_global`'s share, and 7.4 the by-instruction split
+
+`dev/perf_parts.py` (new: `perf record -e cpu-clock:u -F 1999` of the native build with `--pc-map`,
+each sample's offset in its body folded into the parts of `dev/profile_top.py`'s `--by-instruction`).
+All ten core programs, unmodified `bench/compare` inputs, run at nice 19 beside a rolling check, so
+the sample counts (and seconds) are higher than section 6's quiet runs (octopus 5,018 samples against
+2,157) but the shares are what matter. Parts are shares of all samples; the last column is the
+`check` part's share of compiled-body samples only.
+
+| Program | `sw_global` | compiled bodies | work | inc | dec | call | check | prologue | return | untagged | check, of bodies |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| pidigits | 0.0% | 0.7% | 0.4% | 0.0% | 0.2% | 0.0% | 0.0% | 0.1% | 0.0% | 0.1% | 0.0% |
+| binary-trees | 0.0% | 98.5% | 50.5% | 0.4% | 7.5% | 5.2% | 11.8% | 10.1% | 4.9% | 8.3% | 12.0% |
+| memory-game | 0.0% | 89.2% | 61.9% | 4.2% | 5.6% | 3.6% | 2.6% | 3.9% | 0.8% | 6.7% | 2.9% |
+| dijkstra | 0.7% | 70.4% | 35.6% | 6.4% | 6.6% | 4.6% | 2.1% | 6.0% | 1.0% | 7.9% | 3.0% |
+| octopus | 7.8% | 67.6% | 26.0% | 3.6% | 7.6% | 3.9% | 2.3% | 3.7% | 0.7% | 19.9% | 3.4% |
+| disk | 0.1% | 44.3% | 21.3% | 3.9% | 3.2% | 2.8% | 1.5% | 4.4% | 0.4% | 6.6% | 3.4% |
+| expressions | 0.2% | 20.4% | 10.3% | 1.1% | 1.3% | 0.8% | 0.8% | 3.3% | 0.3% | 2.4% | 4.0% |
+| scan | 0.2% | 17.9% | 8.8% | 1.3% | 1.3% | 0.7% | 0.4% | 2.9% | 0.2% | 2.3% | 2.5% |
+| matcher | 0.2% | 67.0% | 26.0% | 6.3% | 4.8% | 6.5% | 3.4% | 10.0% | 1.0% | 8.6% | 5.1% |
+| bridge | 0.4% | 37.3% | 15.9% | 2.1% | 2.8% | 2.7% | 1.6% | 5.6% | 0.6% | 5.9% | 4.4% |
+
+- **`sw_global`** is 7.8% on octopus (the only program where it matters; section 6 had it at 9.3%),
+  0.7% on dijkstra, 0.4% on bridge and 0.2% or less on the other seven. Inlining a global read
+  would be worth about 8% on octopus and nothing measurable elsewhere. Which global octopus's hot
+  copy reads was not looked into.
+- **`check`** (the per-call checks in generated code, speed-stage2.md candidate 4) is 11.8% of
+  binary-trees (12.0% of its compiled bodies), 2.6% of memory-game, 3.4% of matcher, 2.3% of octopus
+  and 2.1% of dijkstra, under 2% on disk, bridge, expressions and scan. Only binary-trees would gain
+  noticeably, and it is not one of the programs the push is aimed at.
+- `inc` and `dec` together are 3 to 10% of samples; `prologue` is 10% of binary-trees and matcher.
+- Samples inside compiled bodies are only 18 to 20% of expressions and scan (their time is in the
+  runtime), so a part's share there is small by construction; pidigits runs almost entirely in the
+  big-number runtime (0.7% in bodies).
+- Method limits: user-space `cpu-clock` sampling at 1999 Hz, skid of a few instructions, self
+  time only; parts are the pc-map's own classification, and `untagged` (up to 20% on octopus) is
+  code the map doesn't attribute to a part.
