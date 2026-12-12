@@ -593,6 +593,7 @@ impl LiveProject {
                 let mut listed = DeclHash::from_decl(decl);
                 if let Some(i) = def {
                     listed.uses = crate::declhash::def_uses(g, i);
+                    listed.statement_uses = crate::declhash::def_statement_uses(g, i);
                 }
                 out.push(listed);
             }

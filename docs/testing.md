@@ -341,6 +341,14 @@ HASH_DUMP=/tmp/rogue.txt HASH_DUMP_PROJECT=games/rogue cargo test --release -p s
 - It runs on a thread with the command line's 64 MB stack, so a project loads as `stitchwort check` loads it (on the harness's default stack AoC ran out with `E-RESOURCE`, SW-906).
 - The accepted examples' and extract examples' hashes are the `hashes` area's snapshots: `STITCHWORT_TIER=all` with `cargo insta test` shows every one that changed. The quick tier asserts a fixed quarter of them and leaves the rest untouched; the broad and all tiers assert every one, so a new example's snapshot is missing, and noticed, there.
 
+`hash --json --uses NAME` (or all declarations, with no NAME) lists what each declaration mentions by full name, in two lists: `uses` is every declaration in its statement and its body, and `statementUses` only those in its statement (its type), so a theorem that cites a lemma only in its proof has it in `uses` but not in `statementUses`. A data type has both empty. From a project folder:
+
+```sh
+target/release/stitchwort hash --json --uses Probe.double
+# {"version":1,"declarations":[{"kind":"def","name":"Probe.double",…,
+#   "uses":["Probe.add"],"statementUses":["Probe.add"]}],"missing":[]}
+```
+
 ### Debugging environment variables
 
 These make the compiler print what it decided, to standard error, without a temporary `eprintln!` and a rebuild. Each is off unless it is set, and most are read once, so an unset one costs a load. (The kernel's refusals, the cache's decisions, and resource and derivation failures are `STITCHWORT_KERNEL_DEBUG`, `STITCHWORT_CACHE_DEBUG`, `STITCHWORT_TRACE_RESOURCE` and `STITCHWORT_TRACE_DERIVE`, in their own sections below.) The sections below have the details.

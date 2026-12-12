@@ -587,6 +587,7 @@ mod tests {
             proofless: parse_hash(proofless),
             ran_out: false,
             uses: Vec::new(),
+            statement_uses: Vec::new(),
         }
     }
 
