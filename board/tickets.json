@@ -56290,7 +56290,7 @@
     {
       "id": 6765,
       "title": "[Opus] Playground: 2026 day 9 Correct.sw fails with E-RESOURCE 'nested too deeply for the elaborator' at 587:3 (rewrite deduced, solvePart1Deduced) and at its users 591:1, 655:1; native CLI checks it cleanly (Matt via AoC session, 12 Dec)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6765",
       "labels": [
@@ -56298,7 +56298,7 @@
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "Started 12 Dec 23:03, Opus, est. 35 min.",
+      "body": "Started 12 Dec 23:03, Opus, est. 35 min.\n\nCause (23:43, Opus): Firefox, 320 KiB guard. The deployed aoc.cache (320 KiB) has no entry for Aoc.Year2026.Day09.Proofs (Correct.sw) or Proofs.Part2; aoc.cache.webkit also lacks Parse, Loop, Chains, Fresh. So the bundler's check failed there too and the browser checks live and fails. The rewrite at 587 searches the goal read back fully unfolded (visited 10,168 nodes, no partial unfold), and `totalPrintTime known` unfolds `positionFactor`'s `1000 * position.column` (Nat.mul recursing on the numeral) into `column + (column + …)`, 1,001 deep. Native probe: lift::Replace::go 1,014 frames x 720 B = 730 KB, the deepest point. Fixed that in 1b43a8a51 (chains through last arguments loop; unit tests fail before, pass after). Next deepest is saturate (Saturator::expand 416 B + spine_args 192 B a level, 618 KB natively), then likely more passes: flattening each one is a sweep. Better fixes: make the rewrite's partial unfold (unfold_path) keep totalPrintTime folded here, since it can't hold the left side, or stop the readback unfolding a numeral product. Prelude hashes unchanged. Not done: the browser fix itself.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
