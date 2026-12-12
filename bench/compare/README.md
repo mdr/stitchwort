@@ -22,6 +22,16 @@ Both tasks build `stitchwort` and its native runtime library, then run
 hyperfine and PyPy). Output goes to `target/compare/<YYYY-MM-DD>T<HHMMSS>-<host>.json` and
 `.md`.
 
+The stamps are chosen when the run starts, and the JSON is rewritten with
+`"partial": true` after each program finishes (a temp file renamed over it, so
+a stop never leaves half a file). If a run stops, crash or is killed, restart
+it with `--resume target/compare/<stamp>.json`: the programs and runner pairs
+already timed there are kept, the rest are checked and timed, and the markdown
+is written at the end from the merged numbers. A partial result from another
+commit is refused, since it describes other code; `--resume-any-commit`
+overrides that. The `.md` is only written when a run completes. Partial writes
+and `--resume` are tested by `python3 -I bench/compare/test_compare_partial.py`.
+
 On Linux the `compare` shell also carries `perf` (nixpkgs' top-level `perf`,
 the kernel's perf tool; its version need not match the running kernel for
 `perf stat` of hardware counters). It needs `kernel.perf_event_paranoid` of
