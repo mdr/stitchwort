@@ -594,7 +594,9 @@ fn link(object: &[u8], out: &Path) -> Result<(), String> {
 /// of cargo's own copies in `deps/` beside it (the CLI depends on the
 /// runtime crate, so every cargo build of the CLI makes a current one). A
 /// copy of the binary moved out of `target/` also tries the same places in
-/// its build tree's `target/release/` (`target/debug/` for a debug build),
+/// its build tree's `target/release/` (`target/debug/` for a debug build,
+/// `target/<triple>/release/` for a build for an explicit target, or under
+/// `CARGO_TARGET_DIR`),
 /// the tree it records for finding std, if that is still on disk.
 ///
 /// Only a library built from the same runtime sources as this `stitchwort`
@@ -631,15 +633,15 @@ fn find_library() -> Result<PathBuf, String> {
     ];
     let mut cargo_folders = vec![dir.to_path_buf()];
     if let Some(tree) = stitchwort_elab::build_tree() {
-        let profile = if cfg!(debug_assertions) {
-            "debug"
-        } else {
-            "release"
-        };
-        let target = tree.join("target").join(profile);
-        if target != dir {
-            places.push(target.clone());
-            cargo_folders.push(target);
+        for target in tree_folders(
+            tree,
+            env!("STITCHWORT_PROFILE_SUBDIR"),
+            std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from),
+        ) {
+            if target != dir && !places.contains(&target) {
+                places.push(target.clone());
+                cargo_folders.push(target);
+            }
         }
     }
     let mut candidates: Vec<PathBuf> = places.iter().map(|place| place.join(LIBRARY)).collect();
@@ -673,6 +675,19 @@ fn find_library() -> Result<PathBuf, String> {
          note: build it with `task build` (it goes beside `target/release/stitchwort`), or set {LIBRARY_VARIABLE} to its path\n",
         tried.join(", ")
     ))
+}
+
+/// The folders of a build tree where cargo may have put this binary's
+/// siblings: `profile_subdir` (this build's own place under the target
+/// folder, which includes the triple of an explicit `--target`) under the
+/// tree's `target/` and under `CARGO_TARGET_DIR` if that is set.
+fn tree_folders(tree: &Path, profile_subdir: &str, target_dir: Option<PathBuf>) -> Vec<PathBuf> {
+    let mut folders = vec![tree.join("target").join(profile_subdir)];
+    if let Some(target_dir) = target_dir {
+        folders.push(tree.join(target_dir).join(profile_subdir));
+    }
+    folders.dedup();
+    folders
 }
 
 /// Cargo's copies of the runtime library in `deps`, named with a hash of
@@ -742,6 +757,26 @@ impl Drop for TempDir {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A copy of the binary finds the library under `target/<triple>/<profile>`
+    /// when cargo built for an explicit target, and under `CARGO_TARGET_DIR`.
+    #[test]
+    fn a_build_tree_is_searched_under_the_triple_and_the_target_dir() {
+        let tree = Path::new("/tree");
+        assert_eq!(
+            tree_folders(tree, "x86_64-unknown-linux-musl/release", None),
+            [PathBuf::from(
+                "/tree/target/x86_64-unknown-linux-musl/release"
+            )]
+        );
+        assert_eq!(
+            tree_folders(tree, "release", Some(PathBuf::from("/elsewhere"))),
+            [
+                PathBuf::from("/tree/target/release"),
+                PathBuf::from("/elsewhere/release")
+            ]
+        );
+    }
 
     #[test]
     fn a_function_builds_to_its_namespaces_name() {
