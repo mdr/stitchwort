@@ -362,7 +362,7 @@ pub struct Progress {
     done: std::sync::atomic::AtomicUsize,
     /// Milliseconds since `start` of the last line, or `None` with reporting off.
     last: Option<std::sync::atomic::AtomicU64>,
-    start: std::time::Instant,
+    start: stitchwort_core::budget::Instant,
 }
 
 impl Progress {
@@ -376,7 +376,7 @@ impl Progress {
             total,
             done: std::sync::atomic::AtomicUsize::new(0),
             last: on.then(|| std::sync::atomic::AtomicU64::new(0)),
-            start: std::time::Instant::now(),
+            start: stitchwort_core::budget::Instant::now(),
         }
     }
 
