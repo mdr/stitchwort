@@ -1,5 +1,5 @@
 {
-  "next": 6749,
+  "next": 6752,
   "tickets": [
     {
       "id": 47,
@@ -55394,7 +55394,7 @@
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Overlaps SW-6696 (cases splitting a closed conjunction hypothesis): one Opus lane for both.\n\nStage 2 also takes from stage 1 (SW-6696): open test-fact readings ((a || b) = True as ∨) and x = C parts for replacement (§4.1), accepting the hash moves they make (12 prelude decls incl. Bool.orAndLeft, Float.ieeeLeTotal; cases-implication-on-part keeps closing); staleness by a mark rather than name.\n\nStarted 12 Dec 19:31, Opus, est. 45 min (stage 2 plus stage 1's carried items).",
+      "body": "Overlaps SW-6696 (cases splitting a closed conjunction hypothesis): one Opus lane for both.\n\nStage 2 also takes from stage 1 (SW-6696): open test-fact readings ((a || b) = True as ∨) and x = C parts for replacement (§4.1), accepting the hash moves they make (12 prelude decls incl. Bool.orAndLeft, Float.ieeeLeTotal; cases-implication-on-part keeps closing); staleness by a mark rather than name.\n\nStarted 12 Dec 19:31, Opus, est. 45 min (stage 2 plus stage 1's carried items).\n\nVerifier 12 Dec: tools/fmt check --no-cache E-CASES-BUDGET at Fmt/DeclHangProofs.sw:888 (16 dependants); examples, hashes, rogue pass. Merged locally, not pushed; lane resumed to fix (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -56011,10 +56011,57 @@
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 20:14, Opus, est. 20 min.\n\n20:38 done (d132ec8b8): decided_false in cases.rs, after apply_guarded and before named_rest/open_parts; closed = no free variable or unknown in the type as written; decided once a try. Tests: accept cases-decided-false (failed on main, passes), reject cases-decided-false-variable, test:example NAME=cases passes. Hashes moved: cases-inside-and (3), cases-waits-for twoEnds, prelude Nat.reverseBitsBelow; statements unchanged. Timing of cases-* accept examples: none >20% slower (total 7.02 s vs 7.10 s).\n",
+      "body": "Started 12 Dec 20:14, Opus, est. 20 min.\n\nLane done (24 min, est. 20): decided_false closer; hash moves cases-inside-and, cases-waits-for, Nat.reverseBitsBelow. Waits for SW-6708's tools/fmt fix, then merged and verified with it (tools/fmt check --no-cache).\n\n20:38 done (d132ec8b8): decided_false in cases.rs, after apply_guarded and before named_rest/open_parts; closed = no free variable or unknown in the type as written; decided once a try. Tests: accept cases-decided-false (failed on main, passes), reject cases-decided-false-variable, test:example NAME=cases passes. Hashes moved: cases-inside-and (3), cases-waits-for twoEnds, prelude Nat.reverseBitsBelow; statements unchanged. Timing of cases-* accept examples: none >20% slower (total 7.02 s vs 7.10 s).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
+    },
+    {
+      "id": 6749,
+      "title": "[DeepSeek] cases: \"ab\" = \"ac\" taken apart stops at 'b' = 'c' (not a constructor clash) though a lone 'a' = 'b' fact closes; use the numbers-aware clash for Char inside a taken-apart Text equation (SW-6748 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6750,
+      "title": "[DeepSeek] stitchwort --version prints the commit it was built from; docs/testing.md: per-file before/after timing (--no-project-cache, --cache-dir per binary); docs/syntax.md crib: byDecision needs import Std (byDecision) (SW-6748 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:tooling"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6751,
+      "title": "[Sonnet] Playground build fails (CI run 49020628585 and locally): (1) std::time::Instant in elab/module.rs and driver Progress panics on wasm (fixed by the orchestrator: web_time Instant); (2) then bundle-aoc-cache.mjs: 'std.cache.gz: the entries still change after 4 checks from them' — the check cache's entries don't converge in the wasm build",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6751",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "editor-playground",
+      "body": "Started 12 Dec 20:39, Sonnet, est. 30 min. Matt wants day 9 on the public playground.",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": [
+        "619356325"
+      ]
     }
   ]
 }

@@ -55,12 +55,12 @@
 //! and so on), the innermost value whose type is *splittable* (data with two
 //! or more constructors, not recursive, not an indexed family, not a
 //! proposition). A one-constructor type (a record) is split only when
-//! nothing else is stuck. The goal is searched first, then what a fact
-//! waits for: a hypothesis whose own type is a stuck proposition
-//! (`Connects shape d`), or an equation with no constructor side
-//! (`d.opposite = d`, which splits `d`) ([`Finder::waited_for`], SW-6708),
-//! then the hypotheses that are an equation between a constructor and a
-//! stuck term (D1318), latest first. Unfolding doesn't make a new atom: the atom is the value
+//! nothing else is stuck. The goal is searched first, then the hypotheses
+//! that are an equation between a constructor and a stuck term (D1318),
+//! latest first; only if none of them has an atom, what a fact waits for:
+//! a hypothesis whose own type is a stuck proposition (`Connects shape
+//! d`), or an equation with no constructor side (`d.opposite = d`, which
+//! splits `d`) ([`Finder::waited_for`], SW-6708). Unfolding doesn't make a new atom: the atom is the value
 //! the case tree tested, so `Float.isNaN x`, not its body.
 //!
 //! Before that, a survey of the same chains (SW-939): when two or more of
@@ -3156,14 +3156,6 @@ impl<'a, 'e> Finder<'a, 'e> {
             None => {}
         }
         self.in_goal = false;
-        // What a fact waits for (cases-closing.md §4.1, step 2.3), before
-        // what an equation `stuck = C` waits for: `connects: Connects shape
-        // d` beside `none: shape.otherEnd d = None` splits `shape` (12 cases)
-        // where following `none` first splits `d` and then the tests of
-        // `shape.ends` (44, SW-6708).
-        if let Some(atom) = Finder::new(cx, self.run).waited_for()? {
-            return Ok(Some(atom));
-        }
         // Parts of hypotheses too, in both tries: a fact `x.kind = Minus`
         // inside an `∧` is followed as it would be on its own. The first
         // try leaves out what a test fact reads as, which splitting the
@@ -3173,7 +3165,16 @@ impl<'a, 'e> Finder<'a, 'e> {
                 return Ok(Some(atom));
             }
         }
-        Ok(side.or_else(|| self.single.take()))
+        if let Some(atom) = side.or_else(|| self.single.take()) {
+            return Ok(Some(atom));
+        }
+        // What a fact waits for (cases-closing.md §4.1, step 2.3), only
+        // where nothing above is found: split before what an equation
+        // `stuck = C` waits for, it sent a `cases` in tools/fmt
+        // (`doc1Hangs`, `facts: DeclHangs kinds decl` beside `within:
+        // decl.within1 = True`) into the comments its definition tests, past
+        // the step budget (SW-6708).
+        Finder::new(cx, self.run).waited_for()
     }
 
     /// A value of a recursive type that two or more chains of stuck calls

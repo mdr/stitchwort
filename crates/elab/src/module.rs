@@ -624,7 +624,7 @@ impl Elaborator {
             let (shadow, def_record) = if failed_already {
                 (None, None)
             } else {
-                let started = std::time::Instant::now();
+                let started = stitchwort_core::budget::Instant::now();
                 let members: Vec<(usize, &Decl, &[Decl])> = (component.iter())
                     .map(|&i| (i, items[i].decl, items[i].equations))
                     .collect();
@@ -708,7 +708,7 @@ impl Elaborator {
             if !self.unit.loading_prelude {
                 crate::timings::component(replayed);
             }
-            let started = std::time::Instant::now();
+            let started = stitchwort_core::budget::Instant::now();
             let list = self.shadow_finish(
                 shadow,
                 gathered,
