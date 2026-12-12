@@ -11,6 +11,8 @@ import Aoc.Year2026.Day09.Proofs (
   repairPossibleGet,
   repairSide,
   deducedIff,
+  inSingleton,
+  joiningConnects,
   printTimeMeans,
   problemLawful,
   repairSolution,
@@ -29,12 +31,15 @@ import Aoc.Common (
   FewestCandidates,
   Conflict,
   Propagator,
+  Pruning,
+  Store,
   Unbounded
 )
 import Aoc.Common.Proofs (..)
 import Aoc.Common.Proofs.Consistency (..)
-import Std (Bool, DecEq, Eq, Fail, Graph, Iff, List, Map, Nat, Option, Relation, Result, Set, Text, Void)
+import Std (Bool, DecEq, Eq, Fail, Graph, List, Map, Nat, Option, Relation, Result, Set, Text, Void)
 import Aoc.Year2026.Day09.Proofs.Chains (..)
+import Aoc.Year2026.Day09.Proofs.Fresh (..)
 
 --| What `settlePockets` keeps true of what it knows, round after round.
 type Settled (grid: Grid Tile) (known: Map Position Shape): Prop = {
@@ -239,6 +244,295 @@ theorem connectivityLawful ∀ (position neighbour: Position) (direction: Direct
         | Inl same => rewrite <- same then Propagator.fullLawful _ _ _ [Propagator.full]
         | Inr none => Void.impossible none)
 
+theorem otherEndOfOne ∀ (shape: Shape): shape.otherEnd shape.ends.one = Some shape.ends.other := cases
+
+theorem otherEndOfOther ∀ (shape: Shape): shape.otherEnd shape.ends.other = Some shape.ends.one := cases
+
+theorem notClosedEarly ∀ (loopTiles: Set Position) (chains: Map LooseEnd ChainEnd) (completion: Map Position Shape)
+    (start: Position) (shape: Shape) (length: Nat)
+    (none: closesEarly loopTiles chains completion = False)
+    (got: completion.get start = Some shape)
+    (walk: follow completion.get chains start start shape.ends.one loopTiles = Some (Loop length))
+    (shorter: length < loopTiles.size):
+    Void :=
+  let missed := Map.anyFalseGet completion _ none start shape got
+  rewrite walk, shorter at missed then cases
+
+theorem storeHasOf ∀ (store: Store Position Shape) (a: Map Position Shape) (position: Position)
+    (shape: Shape) (admits: store.Admits a)
+    (got: a.get position = Some shape):
+    store.Has position :=
+  match has: store.has position with
+    | True => has
+    | False =>
+      Void.impossible (Option.noneNotSome shape (Eq.trans (admits.right position Bool.falseNotTrue).flipped got))
+
+--| A completion over the pocket's tiles gives no settled tile a shape.
+theorem completionOut ∀ (grid: Grid Tile) (known: Map Position Shape) (pocket: Set Position)
+    (store: Store Position Shape) (a: Map Position Shape) (position: Position) (shape: Shape)
+    (inOpen: pocket ⊆ (Board.ofGrid grid).openTiles known)
+    (over: ∀ (x: Position) => store.Has x ↔ x ∈ pocket) (admits: store.Admits a)
+    (got: a.get position = Some shape):
+    known.get position = None :=
+  knownMissing grid known position
+    (inOpen position ((over position).forward (storeHasOf store a position shape admits got)))
+
+theorem completionIn ∀ (grid: Grid Tile) (known: Map Position Shape) (pocket: Set Position)
+    (store: Store Position Shape) (a: Map Position Shape)
+    (inOpen: pocket ⊆ (Board.ofGrid grid).openTiles known)
+    (over: ∀ (x: Position) => store.Has x ↔ x ∈ pocket) (admits: store.Admits a):
+    Within a (known.union a) :=
+  position shape got =>
+    rewrite Map.getUnion known position a,
+        completionOut grid known pocket store a position shape inOpen over admits got,
+        got
+
+--| The settled tiles and a completion over the pocket's tiles hold traces.
+theorem mergedTrace ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
+    (store: Store Position Shape) (a: Map Position Shape)
+    (loop: SingleLoop grid shapes)
+    (within: Within known shapes)
+    (inOpen: pocket ⊆ (Board.ofGrid grid).openTiles known)
+    (over: ∀ (x: Position) => store.Has x ↔ x ∈ pocket)
+    (admits: store.Admits a) (position: Position) (shape: Shape)
+    (got: (known.union a).get position = Some shape):
+    position ∈ traceTiles grid :=
+  let (((covers, _), _), _, _) := loop
+  match unionGet known a position shape got with
+    | Inl inKnown =>
+      (variablesIff grid position).backward
+        ((covers position).forward (Map.containsOfGet shapes position shape (within position shape inKnown)))
+    | Inr inCompletion =>
+      let inside := inOpen position ((over position).forward (storeHasOf store a position shape admits inCompletion))
+      (variablesIff grid position).backward ((openMeans grid known position).forward inside).left
+
+--| Each of `noEarlyLoop`'s prunings keeps a completion that closes no loop early, on a store over the
+--| pocket's tiles that admits it.
+--| Proof idea: the settled tiles and the completion together make one map, over which a walk from
+--| a tile or the gap is a plain walk that never revisits a tile (`Fresh`). A loop the store's walk
+--| closes is then one the completion closes, no longer than the board's traces (`loopBound`); and
+--| with the joining shape at a gap both of a tile's walks reach, the walk from the gap goes back
+--| along one walk and on along the other, closing a loop that short (`loopThroughGap`).
+theorem earlyPermits ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
+    (store: Store Position Shape) (a: Map Position Shape) (tile: Position) (q: Pruning Position Shape)
+    (loop: SingleLoop grid shapes)
+    (within: Within known shapes)
+    (inOpen: pocket ⊆ (Board.ofGrid grid).openTiles known)
+    (over: ∀ (x: Position) => store.Has x ↔ x ∈ pocket) (admits: store.Admits a)
+    (held: (!closesEarly (traceTiles grid) (chainEnds known) a) = True)
+    (inTile: q ∈ earlyLoopPrunings (traceTiles grid) (chainEnds known) pocket store tile):
+    q.Permits store a :=
+  let none: closesEarly (traceTiles grid) (chainEnds known) a = False :=
+    match early: closesEarly (traceTiles grid) (chainEnds known) a with | False => byComputing
+  let knownIn: Within known (known.union a) := position shape got => rewrite Map.getUnion known position a, got
+  let aIn := completionIn grid known pocket store a inOpen over admits
+  let shapeIn: ∀ (position: Position) (shape: Shape) => store.value position = Some shape
+    → (known.union a).get position = Some shape :=
+    position shape settled => aIn position shape (Store.valueAdmits store a position shape admits settled)
+  let inside := mergedTrace grid known shapes pocket store a loop within inOpen over admits
+  match settled: store.value tile with
+    | Some shape =>
+      let aTile := Store.valueAdmits store a tile shape admits settled
+      let tileShape := aIn tile shape aTile
+      let tileOut := completionOut grid known pocket store a tile shape inOpen over admits aTile
+      match oneWay: follow store.value (chainEnds known) tile tile shape.ends.one (traceTiles grid) with
+        | Some (Loop length) =>
+          match full: length == (traceTiles grid).size with
+            | False =>
+              match inTile with
+                | Inl same =>
+                  rewrite <- same then
+                    (_ _ _ =>
+                      let (bounded, plain) :=
+                        loopBound
+                          (known.union a)
+                          known
+                          store.value
+                          tile
+                          shape
+                          length
+                          (traceTiles grid)
+                          knownIn
+                          shapeIn
+                          tileOut
+                          inside
+                          tileShape
+                          oneWay
+                      let aLoop :=
+                        plainChained
+                          (known.union a)
+                          known
+                          a
+                          tile
+                          tile
+                          shape.ends.one
+                          (traceTiles grid)
+                          (traceTiles grid)
+                          length
+                          knownIn
+                          aIn
+                          (unionGet known a)
+                          tileOut
+                          (Inr tileOut)
+                          (Set.subsetRefl (traceTiles grid))
+                          plain
+                      let differs: length ≠ (traceTiles grid).size :=
+                        DecEq.soundFalse length (traceTiles grid).size full
+                      (notClosedEarly
+                        (traceTiles grid)
+                        (chainEnds known)
+                        a
+                        tile
+                        shape
+                        length
+                        none
+                        aTile
+                        aLoop
+                        arithmetic).impossible)
+                | Inr nothing => nothing.impossible
+        | Some (OpenAt gap side length) =>
+          match otherWay: follow store.value (chainEnds known) tile tile shape.ends.other (traceTiles grid) with
+            | Some (OpenAt otherGap otherSide otherLength) =>
+              match joined: Shape.joining side otherSide with
+                | Some closing =>
+                  match sameGap: gap == otherGap with
+                    | True =>
+                      match inPocket: gap ∈ pocket with
+                        | True =>
+                          match short: length + otherLength + 2 < (traceTiles grid).size with
+                            | True =>
+                              match inTile with
+                                | Inl same =>
+                                  rewrite <- same then
+                                    (_ value got =>
+                                      match isClosing: (Set.singleton closing).contains value with
+                                        | False => byComputing
+                                        | True =>
+                                          let isValue: value = closing := (inSingleton value closing).forward isClosing
+                                          let gotGap: a.get gap = Some closing := rewrite <- isValue then got
+                                          let gapIs: gap = otherGap := DecEq.sound sameGap
+                                          let otherWayGap: follow store.value
+                                            (chainEnds known)
+                                            tile
+                                            tile
+                                            shape.ends.other
+                                            (traceTiles grid)
+                                            = Some (OpenAt gap otherSide otherLength) :=
+                                            rewrite gapIs then otherWay
+                                          let gapOut := knownMissing grid known gap (inOpen gap inPocket)
+                                          let (connectsSide, connectsOther) :=
+                                            joiningConnects side otherSide closing joined
+                                          let gapShape := aIn gap closing gotGap
+                                          let (oneLoop, differ) :=
+                                            loopThroughGap
+                                              (known.union a)
+                                              known
+                                              store.value
+                                              tile
+                                              gap
+                                              shape
+                                              closing
+                                              shape.ends.one
+                                              shape.ends.other
+                                              side
+                                              otherSide
+                                              length
+                                              otherLength
+                                              (traceTiles grid)
+                                              (traceTiles grid)
+                                              (traceTiles grid)
+                                              knownIn
+                                              shapeIn
+                                              gapOut
+                                              inside
+                                              settled
+                                              (otherEndOfOne shape)
+                                              gapShape
+                                              connectsSide
+                                              connectsOther
+                                              oneWay
+                                              otherWayGap
+                                          let closesAt :=
+                                            (length: Nat)
+                                                (plain: follow
+                                                  (known.union a).get
+                                                  Map.empty
+                                                  gap
+                                                  gap
+                                                  closing.ends.one
+                                                  (traceTiles grid)
+                                                  = Some (Loop length)) (shorter: length < (traceTiles grid).size) =>
+                                              notClosedEarly
+                                                (traceTiles grid)
+                                                (chainEnds known)
+                                                a
+                                                gap
+                                                closing
+                                                length
+                                                none
+                                                gotGap
+                                                (plainChained
+                                                  (known.union a)
+                                                  known
+                                                  a
+                                                  gap
+                                                  gap
+                                                  closing.ends.one
+                                                  (traceTiles grid)
+                                                  (traceTiles grid)
+                                                  length
+                                                  knownIn
+                                                  aIn
+                                                  (unionGet known a)
+                                                  gapOut
+                                                  (Inr gapOut)
+                                                  (Set.subsetRefl (traceTiles grid))
+                                                  plain)
+                                                shorter
+                                          match twoEnds closing side otherSide closing.ends.one connectsSide
+                                              connectsOther differ
+                                              (endsOneConnects closing) with
+                                            | Inl isSide =>
+                                              (closesAt
+                                                (otherLength + 1 + 1 + length)
+                                                (rewrite isSide then oneLoop)
+                                                arithmetic).impossible
+                                            | Inr isOther =>
+                                              let (otherLoop, _) :=
+                                                loopThroughGap
+                                                  (known.union a)
+                                                  known
+                                                  store.value
+                                                  tile
+                                                  gap
+                                                  shape
+                                                  closing
+                                                  shape.ends.other
+                                                  shape.ends.one
+                                                  otherSide
+                                                  side
+                                                  otherLength
+                                                  length
+                                                  (traceTiles grid)
+                                                  (traceTiles grid)
+                                                  (traceTiles grid)
+                                                  knownIn
+                                                  shapeIn
+                                                  gapOut
+                                                  inside
+                                                  settled
+                                                  (otherEndOfOther shape)
+                                                  gapShape
+                                                  connectsOther
+                                                  connectsSide
+                                                  otherWayGap
+                                                  oneWay
+                                              (closesAt
+                                                (length + 1 + 1 + otherLength)
+                                                (rewrite isOther then otherLoop)
+                                                arithmetic).impossible)
+                                | Inr nothing => nothing.impossible
+
 --| `noEarlyLoop`'s pruning keeps every completion that closes no loop early, on the stores over the
 --| pocket's tiles: a loop it finds through settled tiles is one the completion closes, which is never
 --| longer than the board's traces, and a gap both ways reach would close one.
@@ -254,7 +548,13 @@ theorem earlyLoopLawful ∀ (grid: Grid Tile) (known shapes: Map Position Shape)
     (inOpen: pocket ⊆ (Board.ofGrid grid).openTiles known) (p: Propagator Position Shape)
     (member: p ∈ (noEarlyLoop (traceTiles grid) (chainEnds known) pocket).propagators):
     p.LawfulOver pocket (noEarlyLoop (traceTiles grid) (chainEnds known) pocket).holds :=
-  ?
+  match member with
+    | Inl same =>
+      rewrite <- same then
+        lawfulOverOfPermits _ pocket _ (store changed a _ over admits held q inPrunings =>
+          let (tile, _, inTile) := List.anyMember _ _ (List.memFlatMapElim _ q changed.toList inPrunings)
+          earlyPermits grid known shapes pocket store a tile q loop within inOpen over admits held inTile)
+    | Inr nothing => nothing.impossible
 
 --| A pocket problem's lawful: its links' `full` propagators, and `noEarlyLoop`'s pruning, keep every
 --| completion that closes no loop early.
