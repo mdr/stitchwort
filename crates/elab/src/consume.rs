@@ -648,6 +648,18 @@ enum Own {
     /// Field `j` of a `case` on the variable with key `scrutinee`, of data
     /// `d`.
     Field(Key, usize, DataId),
+    /// Field `j` of the variable with key `src`, bound by a `let` that
+    /// projects it (`let a := %p.fst`, which is how a tuple pattern in a
+    /// lambda's parameters or a `let` binds): `at` is the projection's
+    /// variable. The record's other uses, which take other fields, may come
+    /// after the `let`; what matters is that its last use is past before the
+    /// change that uses this field.
+    Proj {
+        src: Key,
+        src_lam: usize,
+        at: usize,
+        j: usize,
+    },
     /// Function parameter `k` of the definition.
     Function(usize),
     No(Reason),
@@ -798,15 +810,17 @@ impl An<'_> {
     }
 
     /// The field `j` that the definition `id` projects, if it is a record's
-    /// field function (`Table.cells`).
+    /// field function (`Table.cells`), from its last argument: a record with
+    /// type parameters has them first, as `Pair.fst`'s are (SW-6644).
     fn projection_field(&self, id: DefId) -> Option<usize> {
         let g = self.kernel();
         let def = g.def(id);
-        if def.arity() != 1 || !self.e.analysable(id) {
+        if def.arity() == 0 || !self.e.analysable(id) {
             return None;
         }
         // A `case` on the record, its one branch returning a field.
-        let Term::Case(0, d, branches) = def.computing_body()?.peel_lams(1).strip_loc() else {
+        let Term::Case(0, d, branches) = def.computing_body()?.peel_lams(def.arity()).strip_loc()
+        else {
             return None;
         };
         let [branch] = &**branches else { return None };
@@ -995,7 +1009,9 @@ impl An<'_> {
                                     Kind::Borrow
                                 } else if Some(k) == self.e.consuming_native(*id) {
                                     Kind::Change
-                                } else if let Some(j) = self.projection_field(*id) {
+                                } else if let Some(j) = self.projection_field(*id)
+                                    && k + 1 == def.arity()
+                                {
                                     Kind::Field(j)
                                 } else if self.e.result_holds_nothing(*id, &args) {
                                     Kind::Read(ptr(t))
@@ -1151,9 +1167,12 @@ impl An<'_> {
                     Own::No(Reason::NotOwned)
                 } else {
                     self.visit(v, env, lam, span, false, lf);
-                    match self.judge(v, &[], self.end(v, lf), env, lf) {
-                        Ok(roots) => Own::Roots(roots),
-                        Err((reason, _)) => Own::No(reason),
+                    match self.projection_of_var(v, env) {
+                        Some(own) => own,
+                        None => match self.judge(v, &[], self.end(v, lf), env, lf) {
+                            Ok(roots) => Own::Roots(roots),
+                            Err((reason, _)) => Own::No(reason),
+                        },
                     }
                 };
                 env.push(Slot {
@@ -1280,6 +1299,35 @@ impl An<'_> {
             let old = std::mem::replace(&mut self.result, Res::Fresh);
             self.result = old.join(r);
         }
+    }
+
+    /// `v` as a field of a variable, `x.fst` or `x.cells` on a record, as
+    /// [`Own::Proj`].
+    fn projection_of_var(&self, v: &Term, env: &[Slot]) -> Option<Own> {
+        let g = &self.e.kernel;
+        let (j, x) = match peel(v) {
+            Term::Proj(d, j, x)
+                if !g.env.registry().is_data(Builtin::Array, *d) && record(g, *d) =>
+            {
+                (*j, x)
+            }
+            app @ Term::App(..) => {
+                let (head, args) = crate::time::spine(app);
+                let Term::Def(id) = head else { return None };
+                let j = self.projection_field(*id)?;
+                (j, args.get(self.e.kernel.def(*id).arity() - 1)?.0)
+            }
+            _ => return None,
+        };
+        let var = peel(x);
+        let Term::Var(ix) = var else { return None };
+        let slot = &env[env.len().checked_sub(ix + 1)?];
+        Some(Own::Proj {
+            src: slot.key,
+            src_lam: slot.lam,
+            at: ptr(var),
+            j,
+        })
     }
 
     /// The lambda `t`, its parameters not owned, for `reason`.
@@ -1717,7 +1765,7 @@ impl An<'_> {
                     .len()
                     .checked_sub(ix + 1)
                     .ok_or((Reason::NotOwned, None))?;
-                let roots = self.owned(level, env, lf)?;
+                let roots = self.owned(level, cut, env, lf)?;
                 self.last_use(env[level].key, env[level].lam, ptr(t), path, cut, lf)?;
                 let mut out = Vec::new();
                 for root in roots {
@@ -1823,7 +1871,7 @@ impl An<'_> {
                         if let Some(j) = self.projection_field(*id) {
                             let mut p = vec![j];
                             p.extend_from_slice(path);
-                            return self.judge(args[0].0, &p, cut, env, lf);
+                            return self.judge(args[def.arity() - 1].0, &p, cut, env, lf);
                         }
                         if self.e.fresh_native(*id) || g.env.builtins().has_native(*id) {
                             return Ok(Vec::new());
@@ -1874,6 +1922,7 @@ impl An<'_> {
     fn owned(
         &self,
         level: usize,
+        cut: usize,
         env: &[Slot],
         lf: &Leaf,
     ) -> Result<Vec<Root>, (Reason, Option<Span>)> {
@@ -1884,6 +1933,29 @@ impl An<'_> {
             Own::Roots(r) => Ok(r.clone()),
             Own::No(reason) => Err((*reason, None)),
             Own::Function(_) => Err((Reason::NotOwned, None)),
+            Own::Proj {
+                src,
+                src_lam,
+                at,
+                j,
+            } => {
+                let at_level = env
+                    .iter()
+                    .position(|s| s.key == *src)
+                    .ok_or((Reason::NotOwned, None))?;
+                let roots = self.owned(at_level, cut, env, lf)?;
+                self.last_use(*src, *src_lam, *at, &[*j], cut, lf)?;
+                roots
+                    .into_iter()
+                    .map(|r| match r {
+                        Root::Param(i, mut p) => {
+                            p.push(*j);
+                            Ok(Root::Param(i, p))
+                        }
+                        Root::Result(_) => Err((Reason::NotOwned, None)),
+                    })
+                    .collect()
+            }
             Own::Field(scrutinee, j, d) => {
                 if !record(&self.e.kernel, *d) {
                     return Err((Reason::NotOwned, None));
@@ -1895,7 +1967,7 @@ impl An<'_> {
                     .iter()
                     .position(|s| s.key == *scrutinee)
                     .ok_or((Reason::NotOwned, None))?;
-                let roots = self.owned(at, env, lf)?;
+                let roots = self.owned(at, cut, env, lf)?;
                 roots
                     .into_iter()
                     .map(|r| match r {

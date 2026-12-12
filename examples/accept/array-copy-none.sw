@@ -77,3 +77,8 @@ type Game = { turn: Nat, seen: Array Nat }
 def Game.mark (game: Game) (i: Nat): Game := { game | seen = game.seen.set i game.turn }
 
 def Game.marks (game: Game) (i: Nat): Array Nat := game.seen.set i 1
+
+-- A `foldLeft` callback whose accumulator is a tuple pattern: the array is
+-- taken out of the pair at its last use, as the runtime does (SW-6644).
+def tallyPairs (xs: List (Nat, Nat)) (start: (Array Nat, Nat)): (Array Nat, Nat) :=
+  xs.foldLeft start ((acc, count) x => (acc.set x.fst x.snd, count + 1))

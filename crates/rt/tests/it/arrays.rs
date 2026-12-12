@@ -292,3 +292,19 @@ fn a_projection_at_a_records_last_use_changes_in_place() {
     assert_eq!(out, "[0, 3, 3, 0] [3, 0, 0, 1]");
     assert_eq!(copies.count, 1, "{copies:?}");
 }
+
+/// A `foldLeft` callback with a tuple-pattern accumulator changes the array
+/// in place (SW-6644; `array-copy-none.sw` is its check that `W-ARRAY-COPY`
+/// agrees).
+#[test]
+fn a_tuple_pattern_accumulator_changes_in_place() {
+    let (out, copies) = run(
+        "def tally (xs: List (Nat, Nat)) (start: (Array Nat, Nat)): (Array Nat, Nat) :=\n  \
+           xs.foldLeft start ((acc, count) x => (acc.set x.fst x.snd, count + 1))\n\n\
+         def main (): {IO} () :=\n  \
+           let r := tally [(0, 5), (2, 7)] (Array.replicate 3 0, 0)\n  \
+           IO.print (Show.toText r.fst.toList ++ \" \" ++ Show.toText r.snd)\n",
+    );
+    assert_eq!(out, "[5, 0, 7] 2");
+    assert_eq!(copies, ArrayCopies::default());
+}
