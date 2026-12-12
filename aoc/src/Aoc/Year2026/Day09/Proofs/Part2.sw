@@ -12,13 +12,13 @@ import Aoc.Year2026.Day09.Proofs (
   repairSide,
   deducedIff,
   inSingleton,
-  joiningConnects,
   printTimeMeans,
   problemLawful,
   repairSolution,
   variablesIff
 )
 import Aoc.Year2026.Day09.Proofs.Loop (..)
+import Aoc.Year2026.Day09.Proofs.Shapes (..)
 import Aoc.Year2026.Day09.Proofs.Parse (parseComplete, parseSketched)
 import Aoc.Common (Direction, Grid, Position, directions)
 import Aoc.Common (
@@ -243,10 +243,6 @@ theorem connectivityLawful ∀ (position neighbour: Position) (direction: Direct
       match listed with
         | Inl same => rewrite <- same then Propagator.fullLawful _ _ _ [Propagator.full]
         | Inr none => Void.impossible none)
-
-theorem otherEndOfOne ∀ (shape: Shape): shape.otherEnd shape.ends.one = Some shape.ends.other := cases
-
-theorem otherEndOfOther ∀ (shape: Shape): shape.otherEnd shape.ends.other = Some shape.ends.one := cases
 
 theorem notClosedEarly ∀ (loopTiles: Set Position) (chains: Map LooseEnd ChainEnd) (completion: Map Position Shape)
     (start: Position) (shape: Shape) (length: Nat)

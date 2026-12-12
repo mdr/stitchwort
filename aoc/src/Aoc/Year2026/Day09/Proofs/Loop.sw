@@ -5,41 +5,9 @@ namespace Aoc.Year2026.Day09.Proofs.Loop
 import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (Connects, Joined, Linked, MeetsTowards)
 import Aoc.Common (Direction, Position)
-import Aoc.Common.Proofs (directionOfStep, directionTo, oppositeOpposite, stepAdjacent, stepOpposite)
+import Aoc.Year2026.Day09.Proofs.Shapes (..)
+import Aoc.Common.Proofs (directionOfStep, directionTo, oppositeOpposite, stepOpposite)
 import Std (Bool, DecEq, Eq, Map, Nat, Option, Relation, Set, Void)
-
-theorem oppositeDiffers ∀ (direction: Direction): direction.opposite ≠ direction := cases direction
-
-theorem connectsMeans ∀ (shape: Shape) (direction: Direction):
-    shape.connects direction = True ↔ Connects shape direction :=
-  cases
-
-theorem otherEndSome ∀ (shape: Shape) (arrivedFrom onward: Direction):
-    shape.otherEnd arrivedFrom = Some onward
-      ↔ Connects shape arrivedFrom ∧ Connects shape onward ∧ arrivedFrom ≠ onward :=
-  cases
-
-theorem otherEndOfConnects ∀ (shape: Shape) (arrivedFrom: Direction)
-    (connects: Connects shape arrivedFrom)
-    (none: shape.otherEnd arrivedFrom = None):
-    Void :=
-  cases shape then match connects with | Inl same | Inr same => rewrite same at none then cases
-
---| A shape connects towards exactly two directions: any two different ones it connects are all.
-theorem twoEnds ∀ (shape: Shape) (one other direction: Direction)
-    (connectsOne: Connects shape one)
-    (connectsOther: Connects shape other)
-    (different: one ≠ other)
-    (connects: Connects shape direction):
-    direction = one ∨ direction = other :=
-  cases shape then cases
-
-theorem stepNotSelf ∀ (position: Position) (direction: Direction)
-    (stepped: position.step direction = Some position):
-    Void :=
-  let near := stepAdjacent position direction position stepped
-  match near with
-    | Inl (_, Inl wider) | Inl (_, Inr wider) | Inr (_, Inl wider) | Inr (_, Inr wider) => arithmetic [wider.read]
 
 --| Each end of the trace at `position` meets a trace that connects back.
 def EndsMet (shapes: Map Position Shape) (position: Position): Prop :=
@@ -422,9 +390,6 @@ theorem heldOfKeySet ∀ (shapes: Map Position Shape) (position: Position)
 
 theorem missingOf ∀ (set: Set Position) (key: Position) (left: set.contains key = False): key ∉ set := held =>
   Bool.falseNotTrue (Eq.trans left.flipped held)
-
---| A shape's first end is where the walk from it starts.
-theorem endsOneConnects ∀ (shape: Shape): Connects shape shape.ends.one := cases
 
 theorem isSingleLoopSound ∀ (shapes: Map Position Shape)
     (accepted: isSingleLoop shapes = True):

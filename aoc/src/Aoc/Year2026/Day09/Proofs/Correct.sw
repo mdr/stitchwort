@@ -5,6 +5,7 @@ namespace Aoc.Year2026.Day09.Proofs
 import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (..)
 import Aoc.Year2026.Day09.Proofs.Loop (isSingleLoopMeans)
+import Aoc.Year2026.Day09.Proofs.Shapes (..)
 import Aoc.Year2026.Day09.Proofs.Parse (parseComplete, parseSketched)
 import Aoc.Common (Direction, Grid, Position)
 import Aoc.Common (Absent, Among, Constraint, ConstraintProblem, Propagator, Store, Within)
@@ -14,26 +15,6 @@ import Aoc.Year2026.Day09.Spec (Agrees)
 import Std (Bool, DecEq, Eq, Fail, Iff, List, Map, Nat, Option, Relation, Result, Set, Text, Void)
 
 -- Layer 1: the shapes
-
-theorem connectsMeans ∀ (shape: Shape) (direction: Direction):
-    shape.connects direction = True ↔ Connects shape direction :=
-  cases
-
-theorem otherEndSome ∀ (shape: Shape) (arrivedFrom onward: Direction):
-    shape.otherEnd arrivedFrom = Some onward
-      ↔ Connects shape arrivedFrom ∧ Connects shape onward ∧ arrivedFrom ≠ onward :=
-  cases
-
-theorem joiningConnects ∀ (from to: Direction) (shape: Shape)
-    (joined: Shape.joining from to = Some shape):
-    Connects shape from ∧ Connects shape to :=
-  cases
-
---| For two different directions, the one shape that connects both.
-theorem joiningMeans ∀ (from to: Direction) (shape: Shape)
-    (different: from ≠ to):
-    Shape.joining from to = Some shape ↔ Connects shape from ∧ Connects shape to :=
-  cases
 
 theorem printTimeMeans ∀ (shapes: Map Position Shape): totalPrintTime shapes = printTime shapes := byComputing
 
@@ -213,10 +194,6 @@ theorem neighbourIff ∀ (grid: Grid Tile) (position: Position) (direction: Dire
         }
 
 theorem inSingleton ∀ (shape kept: Shape): shape ∈ Set.singleton kept ↔ shape = kept := cases
-
-theorem connectsEnds ∀ (shape: Shape) (direction: Direction):
-    Connects shape direction ↔ direction = shape.ends.one ∨ direction = shape.ends.other :=
-  cases
 
 --| The shapes a tile starts with: an undamaged trace keeps its own, and every end of the shape leads
 --| to a tile that holds a trace.

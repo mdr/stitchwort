@@ -7,6 +7,7 @@ namespace Aoc.Year2026.Day09.Proofs.Fresh
 import Aoc.Year2026.Day09 (..)
 import Aoc.Year2026.Day09.Spec (Connects, Linked)
 import Aoc.Year2026.Day09.Proofs.Loop (..)
+import Aoc.Year2026.Day09.Proofs.Shapes (..)
 import Aoc.Year2026.Day09.Proofs.Chains (..)
 import Aoc.Common (Direction, Position)
 import Aoc.Common.Proofs (directionOfStep, oppositeOpposite, stepOpposite)
@@ -165,12 +166,6 @@ theorem longerTwice ∀ (trail: Trail) (first second: Nat):
     | OpenAt _ _ length =>
       let sum: length + first + second = length + (first + second) := arithmetic
       rewrite sum
-
-theorem otherEndFlip ∀ (shape: Shape) (one other: Direction)
-    (ends: shape.otherEnd one = Some other):
-    shape.otherEnd other = Some one :=
-  let (connectsOne, connectsOther, different) := (otherEndSome shape one other).forward ends
-  (otherEndSome shape other one).backward (connectsOther, connectsOne, same => different same.flipped)
 
 theorem followStep ∀ (shapeAt: Position → Option Shape) (chains: Map LooseEnd ChainEnd) (start at next: Position)
     (leaving onward: Direction) (unvisited: Set Position) (shape: Shape) (trail: Trail)
