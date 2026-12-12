@@ -8170,7 +8170,7 @@ pub(crate) fn to_list_by_instance(
     }
     let params = [ty.clone(), item.clone()];
     crate::undo::attempt(cx, |cx| {
-        crate::interfaces::method_call_at(cx, to_list, "toList", &params, vec![term])
+        crate::interfaces::method_call_at(cx, to_list, "toList", &params, vec![term], None)
     })
 }
 

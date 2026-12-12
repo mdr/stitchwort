@@ -2905,32 +2905,38 @@ pub(crate) fn method_call(
     field: &str,
     ty: &Value,
     args: Vec<Term>,
+    at: Option<Span>,
 ) -> Result<Term> {
-    method_call_at(cx, interface, field, std::slice::from_ref(ty), args)
+    method_call_at(cx, interface, field, std::slice::from_ref(ty), args, at)
 }
 
 /// [`method_call`] for an interface of any number of parameters, at the
 /// types `params`: the first finds the instance, which determines the rest
-/// (a placeholder among them is solved by it).
+/// (a placeholder among them is solved by it). `at`, for an operation, is
+/// where its function is shown for hover.
 pub(crate) fn method_call_at(
     cx: &mut Ctx,
     interface: DataId,
     field: &str,
     params: &[Value],
     args: Vec<Term>,
+    at: Option<Span>,
 ) -> Result<Term> {
     let goal = Value::Data(interface, params.to_vec().into());
     let meta = implicit_arg(cx, Icit::Auto, &goal);
     cx.e.solve_tree(&meta, true)?;
-    let g = cx.g();
-    let index = g.data(interface).ctors()[0]
+    let index = cx.g().data(interface).ctors()[0]
         .fields
         .iter()
         .position(|(n, _)| &**n == field)
         .expect("the interface has the field");
     // A global instance is found by name; its record is what's projected.
-    let found = force(&g, cx.eval(&meta)?)?;
-    let found = unfold_folded(&g, &found)?.unwrap_or(found);
+    let found = {
+        let g = cx.g();
+        let found = force(&g, cx.eval(&meta)?)?;
+        unfold_folded(&g, &found)?.unwrap_or(found)
+    };
+    let auto_params: Vec<bool> = cx.g().data(interface).auto_params().to_vec();
     let head = match found {
         Value::Ctor(_, 0, fields) if matches!(fields[index], Value::Neutral(Head::Def(_), _)) => {
             let head = cx.quote_folded(&fields[index])?;
@@ -2942,10 +2948,17 @@ pub(crate) fn method_call_at(
         _ => {
             let method = cx.e.tables.interfaces[&interface].methods[index];
             note_operator_dictionary(cx, &meta, method, index, params.len());
+            // A dictionary that is a supplied instance's name is the path a
+            // module writes to reach this field, so the operation shows it
+            // instead of the interface's method (SW-6409).
+            if let Some(at) = at
+                && let Some(shown) = instance_supplier(cx, interface, params, field, &meta)
+            {
+                cx.e.note_operator_key(at, method, Some(shown));
+            }
             let mut head = Term::Def(method);
-            let data = g.data(interface);
             for (k, param) in params.iter().enumerate() {
-                let icit = match data.auto_params().get(k) {
+                let icit = match auto_params.get(k) {
                     Some(true) => Icit::Auto,
                     _ => Icit::Implicit,
                 };
@@ -2955,6 +2968,38 @@ pub(crate) fn method_call_at(
         }
     };
     Ok(args.into_iter().fold(head, Term::app))
+}
+
+/// The name to show for an operation whose dictionary `meta` is the global
+/// instance `(interface, params[0])`: the instance's own name, which for a
+/// supplied parent is the record path to the field
+/// (`Place.instVectorSpace.neg.sub.add`), and otherwise the instance and
+/// the field (`Point.instAdd.add`). `None` for a dictionary that isn't
+/// that instance, such as a parameter's.
+fn instance_supplier(
+    cx: &Ctx,
+    interface: DataId,
+    params: &[Value],
+    field: &str,
+    meta: &Term,
+) -> Option<String> {
+    let head = match force(&cx.g(), params.first()?.clone()).ok()? {
+        Value::Data(head, _) => head,
+        _ => return None,
+    };
+    let info = cx.e.tables.instances.get(&(interface, head))?;
+    let dictionary = force(&cx.g(), cx.eval(meta).ok()?).ok()?;
+    let Value::Neutral(Head::Def(id), _) = dictionary else {
+        return None;
+    };
+    if id != info.def {
+        return None;
+    }
+    Some(if info.supplier.is_some() {
+        info.name.clone()
+    } else {
+        format!("{}.{field}", info.name)
+    })
 }
 
 /// `head`, the field `field` of the dictionary `meta` found for an operator,

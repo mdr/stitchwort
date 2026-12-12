@@ -941,6 +941,35 @@ fn hover_and_semantic_tokens_work_outside_a_declaration_with_an_unclosed_string(
     });
 }
 
+/// The hover on `+` where the `Add` dictionary is supplied by an instance
+/// names the supplier a module can write (`Place.instVectorSpace.neg.sub.add`,
+/// D4017), not the generated `%instAdd` helper or the interface's method
+/// (SW-6409).
+#[test]
+fn hover_on_an_instance_supplied_add_names_the_supplier() {
+    big_stack(|| {
+        let text = "namespace Demo\n\
+                    import Std (Add, Rat, VectorSpace)\n\
+                    \n\
+                    type Place = { x: Rat, y: Rat }\n\
+                    \n\
+                    instance Place.instVectorSpace: VectorSpace Place Rat := VectorSpace.transport Place.iso\n\
+                    \n\
+                    def Place.of (x y: Rat): Place := { x = x, y = y }\n\
+                    \n\
+                    def sum (a b: Place): Place := a + b\n";
+        let mut s = Session::open(text);
+        let hover = hover_at(&mut s, text, "a + b");
+        let shown = hover["contents"]["value"].as_str().unwrap_or_default();
+        assert!(
+            shown.contains("`Place.instVectorSpace.neg.sub.add`"),
+            "{hover}"
+        );
+        assert!(!shown.contains("%instAdd"), "{hover}");
+        assert!(!shown.contains("Std.Add.add"), "{hover}");
+    });
+}
+
 #[test]
 fn hover_on_an_open_goal_shows_the_goal_once() {
     big_stack(|| {

@@ -942,6 +942,7 @@ fn ring_literal(
         "ofNat",
         expected,
         vec![Term::Nat(Rc::new(k.clone()))],
+        None,
     )?;
     if let Some(size) = mod_size(cx, expected)?
         && k >= &size
@@ -2940,15 +2941,16 @@ fn negation(cx: &mut Ctx, t: &Value, kind: Option<Kind>, x: Term) -> Result<Term
             }
         };
         if dictionary {
-            return crate::interfaces::method_call(cx, interface, "neg", t, vec![x]).map_err(|e| {
-                if e.code == "E-INSTANCE-NONE" {
-                    e.with_note(
+            return crate::interfaces::method_call(cx, interface, "neg", t, vec![x], Some(cx.span))
+                .map_err(|e| {
+                    if e.code == "E-INSTANCE-NONE" {
+                        e.with_note(
                         "prefix `-` is `Neg.neg`, from the `Neg` instance for its operand's type",
                     )
-                } else {
-                    e
-                }
-            });
+                    } else {
+                        e
+                    }
+                });
         }
     }
     if kind.is_none() {
@@ -3036,8 +3038,15 @@ fn operator(
             }
         };
         if dictionary {
-            return crate::interfaces::method_call(cx, interface, field, t, vec![a, b]).map_err(
-                |e| {
+            return crate::interfaces::method_call(
+                cx,
+                interface,
+                field,
+                t,
+                vec![a, b],
+                Some(cx.span),
+            )
+            .map_err(|e| {
                     if e.code == "E-INSTANCE-NONE" {
                         let name = path.trim_start_matches("Std.");
                         e.with_note(format!(
