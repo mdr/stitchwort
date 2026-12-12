@@ -21,8 +21,8 @@ use stitchwort_driver::project::{DiskFiles, Target};
 use stitchwort_elab::cache::Stats;
 
 use super::{
-    STACK, Source, entries, entry_of, first_difference, fresh_and_cached, run, run_baseline,
-    temp_cache, temp_project, write_file,
+    STACK, Source, entries, entry_of, first_difference, fresh_and_cached, run, temp_dir,
+    temp_project, write_file,
 };
 
 /// `A` has a definition, a theorem about it and a `def` whose type is a
@@ -60,7 +60,7 @@ fn after_edit_holding(
     helpers: &[&str],
 ) -> Stats {
     let dir = temp_project(name, files);
-    let cache = temp_cache(&format!("{name}-cache"));
+    let cache = temp_dir(&format!("{name}-cache"));
     let cold = fresh_and_cached(&dir, &cache);
     assert_eq!(cold.namespace_written, files.len(), "{cold:?}");
     let warm = fresh_and_cached(&dir, &cache);
@@ -103,7 +103,7 @@ fn after_edit_holding(
 /// broke the proof could pass as a cache digest change.
 fn fresh_and_cached_after_edit(name: &str, dir: &Path, cache: &Path) -> Stats {
     let source = Source::Project("p".to_string(), dir.to_path_buf());
-    let fresh = run_baseline(&source, true);
+    let fresh = run(&source, true, None);
     let cached = run(&source, true, Some(cache));
     assert!(
         cached.dump == fresh.dump,
@@ -142,7 +142,7 @@ fn assert_entries_match_fresh(name: &str, dir: &Path, cache: &Path) {
     // the checksum is the last 32 bytes.
     const SALT: std::ops::Range<usize> = 44..60;
     const CHECKSUM: usize = 32;
-    let fresh = temp_cache(&format!("{name}-fresh-cache"));
+    let fresh = temp_dir(&format!("{name}-fresh-cache"));
     std::fs::create_dir_all(fresh.join("check")).unwrap();
     std::fs::copy(cache.join("check/header"), fresh.join("check/header")).unwrap();
     let source = Source::Project("p".to_string(), dir.to_path_buf());
@@ -580,7 +580,7 @@ fn a_decreasing_theorem_is_not_marked_folded() {
          match n with\n    | 0 => 0\n    | Succ k => count k\n"
     );
     let dir = temp_project("digest-decreasing-fold", &[("src/A.sw", &a)]);
-    let cache = temp_cache("digest-decreasing-fold-cache");
+    let cache = temp_dir("digest-decreasing-fold-cache");
     let (theorem, def) = with_loaded(&dir, &cache, false, |s, ok| {
         assert!(ok, "the project checks");
         let g = s.elab.ev();
@@ -883,7 +883,7 @@ fn goals_of_still_one(session: &Session) -> Vec<String> {
 #[test]
 fn a_goal_in_a_proof_below_checks_what_uses_it_and_is_relied_on() {
     let dir = temp_project("digest-goal", BASE);
-    let cache = temp_cache("digest-goal-cache");
+    let cache = temp_dir("digest-goal-cache");
     let cold = with_loaded(&dir, &cache, false, |s, ok| {
         assert!(ok);
         s.elab.check_cache_stats()
@@ -932,7 +932,7 @@ fn an_axiom_a_proof_below_starts_using_is_found_above_it() {
     let b = "namespace B\n\nimport A (Q, same)\n\n\
              theorem stillSame: (Quot.mk False: Q) = Quot.mk False := same\n";
     let dir = temp_project("digest-axiom", &[("src/A.sw", a), ("src/B.sw", b)]);
-    let cache = temp_cache("digest-axiom-cache");
+    let cache = temp_dir("digest-axiom-cache");
     let axioms_of_still_same = |s: &mut Session| {
         let id = s.elab.lookup_def("B.stillSame").expect("B.stillSame");
         stitchwort_driver::axioms::axioms(&s.elab.ev(), id)
@@ -994,7 +994,7 @@ fn resealed(mut bytes: Vec<u8>) -> Vec<u8> {
 #[test]
 fn recheck_refuses_an_entry_whose_digest_was_altered() {
     let dir = temp_project("digest-altered", BASE);
-    let cache = temp_cache("digest-altered-cache");
+    let cache = temp_dir("digest-altered-cache");
     with_loaded(&dir, &cache, false, |_, ok| assert!(ok));
     let clean = with_loaded(&dir, &cache, true, |s, ok| {
         assert!(ok, "a re-check of untouched entries passes");
@@ -1052,7 +1052,7 @@ fn recheck_refuses_an_entry_whose_digest_was_altered() {
 #[test]
 fn the_digest_of_a_fixed_project_is_pinned() {
     let dir = temp_project("digest-pin", BASE);
-    let cache = temp_cache("digest-pin-cache");
+    let cache = temp_dir("digest-pin-cache");
     with_loaded(&dir, &cache, false, |_, ok| assert!(ok));
     let digest = |unit: &str| {
         let bytes = std::fs::read(entry_of(&cache, unit)).unwrap();
@@ -1103,7 +1103,7 @@ fn a_warning_pointing_into_the_edited_file_checks_what_holds_it_again() {
 #[test]
 fn a_replay_refuses_an_entry_whose_dependency_statement_changed() {
     let dir = temp_project("digest-dependency", BASE);
-    let cache = temp_cache("digest-dependency-cache");
+    let cache = temp_dir("digest-dependency-cache");
     with_loaded(&dir, &cache, false, |_, ok| assert!(ok));
     let old_b = std::fs::read(entry_of(&cache, "ns.B")).unwrap();
     // `one = 0 + 1` computes to `one = 1`, so `B` still checks.
@@ -1180,7 +1180,7 @@ fn every_proof_edit_below_gives_what_a_check_without_the_cache_gives() {
     ];
     let files = [("src/A.sw", a), ("src/B.sw", b), ("src/C.sw", c)];
     let dir = temp_project("digest-differential", &files);
-    let cache = temp_cache("digest-differential-cache");
+    let cache = temp_dir("digest-differential-cache");
     fresh_and_cached(&dir, &cache);
     for (from, to) in edits {
         assert!(a.contains(from), "{from}");
@@ -1189,7 +1189,7 @@ fn every_proof_edit_below_gives_what_a_check_without_the_cache_gives() {
         assert!(s.namespace_hits >= 1, "`{to}`: {s:?}");
         assert_eq!((s.refused, s.late_misses), (0, 0), "{s:?}");
         let source = Source::Project("p".to_string(), dir.clone());
-        let fresh = run_baseline(&source, false);
+        let fresh = run(&source, false, None);
         let cached = run(&source, false, Some(&cache));
         assert!(
             fresh.dump == cached.dump,

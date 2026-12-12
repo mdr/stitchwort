@@ -57,7 +57,7 @@ fn defs(stats: &Stats) -> (usize, usize, usize) {
 /// A cold check of [`DEFS`], into a new cache: every component recorded.
 fn cold(name: &str) -> (PathBuf, PathBuf) {
     let dir = project(name, DEFS);
-    let cache = temp_cache(&format!("{name}-cache"));
+    let cache = temp_dir(&format!("{name}-cache"));
     let cold = checked(&dir, &cache);
     assert_eq!(defs(&cold), (0, COMPONENTS, COMPONENTS), "{cold:?}");
     assert_eq!(cold.def_uncacheable, 0, "{cold:?}");
@@ -78,7 +78,7 @@ fn clean(dir: &Path, cache: &Path) {
 /// dump (diagnostics included) to look for a message in.
 fn checked_dump(dir: &Path, cache: &Path) -> String {
     let source = Source::Project("p".to_string(), dir.to_path_buf());
-    let fresh = run_baseline(&source, false);
+    let fresh = run(&source, false, None);
     let cached = run(&source, false, Some(cache));
     assert!(
         cached.dump == fresh.dump,
@@ -198,7 +198,7 @@ test \"at\" := valueAt 0 [1, 2] [10, 20] 2 == 20
 #[test]
 fn a_recursive_definition_records_a_position_in_another_file() {
     let dir = project("def-foreign", RECURSIVE);
-    let cache = temp_cache("def-foreign-cache");
+    let cache = temp_dir("def-foreign-cache");
     let cold = checked(&dir, &cache);
     assert_eq!(defs(&cold), (0, 3, 3), "{cold:?}");
     assert_eq!(cold.def_uncacheable, 0, "{cold:?}");
@@ -267,7 +267,7 @@ instance Colour.instDecEq: DecEq Colour := { decide = anyColour }
 #[test]
 fn adding_its_own_instance_elaborates_the_data_type_again() {
     let dir = project("def-own-added", COLOUR);
-    let cache = temp_cache("def-own-added-cache");
+    let cache = temp_dir("def-own-added-cache");
     checked(&dir, &cache);
     write_file(&dir, "src/P/A.sw", &format!("{COLOUR}{OWN_DEC_EQ}"));
     let warm = checked(&dir, &cache);
@@ -281,7 +281,7 @@ fn adding_its_own_instance_elaborates_the_data_type_again() {
 #[test]
 fn removing_its_own_instance_elaborates_the_data_type_again() {
     let dir = project("def-own-removed", &format!("{COLOUR}{OWN_DEC_EQ}"));
-    let cache = temp_cache("def-own-removed-cache");
+    let cache = temp_dir("def-own-removed-cache");
     checked(&dir, &cache);
     write_file(&dir, "src/P/A.sw", COLOUR);
     let warm = checked(&dir, &cache);
@@ -310,7 +310,7 @@ fn a_file_added_first_does_not_redirect_an_import_question() {
             ("src/P/A/z.sw", &z("P.X")),
         ],
     );
-    let cache = temp_cache("def-file-added-cache");
+    let cache = temp_dir("def-file-added-cache");
     checked(&dir, &cache);
     write_file(
         &dir,
@@ -336,7 +336,7 @@ type Shade = | Light | Dark
 def other (n: Nat): Nat := n + 1
 ";
     let dir = project("def-name-taken", text);
-    let cache = temp_cache("def-name-taken-cache");
+    let cache = temp_dir("def-name-taken-cache");
     checked(&dir, &cache);
     let taken = text.replace("type Shade", "def Light: Nat := 1\n\ntype Shade");
     write_file(&dir, "src/P/A.sw", &taken);
@@ -362,7 +362,7 @@ def b (x: Option Nat): Nat := 1
 #[test]
 fn a_record_holds_the_imports_an_earlier_component_also_used() {
     let dir = project("def-shared-import", SHARED_IMPORT);
-    let cache = temp_cache("def-shared-import-cache");
+    let cache = temp_dir("def-shared-import-cache");
     let cold = checked(&dir, &cache);
     assert_eq!(defs(&cold), (0, 2, 2), "{cold:?}");
     let edited = SHARED_IMPORT.replace("(x: Option Nat): Nat := 0", "(x: Nat): Nat := 0");
@@ -380,7 +380,7 @@ fn a_record_holds_the_imports_an_earlier_component_also_used() {
 #[test]
 fn a_line_added_above_the_imports_does_not_unmark_them() {
     let dir = project("def-import-moved", SHARED_IMPORT);
-    let cache = temp_cache("def-import-moved-cache");
+    let cache = temp_dir("def-import-moved-cache");
     checked(&dir, &cache);
     // Imports can't move above the namespace line; a line after it.
     let moved = SHARED_IMPORT.replace("import Std", "-- a note\n-- another\nimport Std");
@@ -407,7 +407,7 @@ test \"a/b\" := double 1 == 2
 test \"c\" := double 2 == 4
 ";
     let dir = project("def-label-slash", text);
-    let cache = temp_cache("def-label-slash-cache");
+    let cache = temp_dir("def-label-slash-cache");
     let cold = checked(&dir, &cache);
     assert_eq!(defs(&cold), (0, 3, 3), "{cold:?}");
     assert_eq!(cold.def_uncacheable, 0, "{cold:?}");
@@ -443,7 +443,7 @@ fn removing_the_declaration_that_writes_the_hidden_constructor_drops_the_warning
         "def-ctor-hides-removed",
         &format!("{HIDING_NONE}{WRITES_NONE}"),
     );
-    let cache = temp_cache("def-ctor-hides-removed-cache");
+    let cache = temp_dir("def-ctor-hides-removed-cache");
     let cold = checked_dump(&dir, &cache);
     assert!(cold.contains("W-CTOR-HIDES"), "{cold}");
     write_file(&dir, "src/P/A.sw", HIDING_NONE);
@@ -457,7 +457,7 @@ fn removing_the_declaration_that_writes_the_hidden_constructor_drops_the_warning
 #[test]
 fn adding_the_declaration_that_writes_the_hidden_constructor_adds_the_warning() {
     let dir = project("def-ctor-hides-added", HIDING_NONE);
-    let cache = temp_cache("def-ctor-hides-added-cache");
+    let cache = temp_dir("def-ctor-hides-added-cache");
     let cold = checked_dump(&dir, &cache);
     assert!(!cold.contains("W-CTOR-HIDES"), "{cold}");
     write_file(&dir, "src/P/A.sw", &format!("{HIDING_NONE}{WRITES_NONE}"));
