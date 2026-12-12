@@ -90,7 +90,7 @@ def Board.isUnobstructed (board: Board) (position: Position): Bool := board.tile
 def Board.unobstructedPositions (board: Board): List Position := board.grid.positionsWhere (.isUnobstructed)
 
 def Board.findUnobstructedNeighbour (board: Board) (position: Position) (direction: Direction): Option Position :=
-  board.grid.step position direction |> .filter board.isUnobstructed
+  position.step direction |> .filter board.isUnobstructed
 
 def Board.getCandidateShapes (board: Board) (position: Position): Set Shape :=
   def Shape.fitsHere (shape: Shape): Bool :=
