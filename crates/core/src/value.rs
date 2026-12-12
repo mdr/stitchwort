@@ -7574,7 +7574,8 @@ const RECURSIVE_OPENINGS: usize = 2;
 /// Whether leaves `t1` in `e1` and `t2` in `e2`, at least one with a `case`
 /// inside that evaluation can't run, can be equal by congruence: two
 /// lambdas passed alike, whose bodies are compared under one fresh
-/// variable, or two applications of equal heads (each without a `case`
+/// variable, two `let`s (values compared, bodies under a fresh variable),
+/// or two applications of equal heads (each without a `case`
 /// inside) to as many arguments passed alike, compared pair by pair. The
 /// pairs go on `pending`, and the leaves are equal if every pair is. Any
 /// other shape is `false`. These are conversion's own rules for lambdas
@@ -7600,6 +7601,23 @@ fn congruent(
             }
             let next = fresh_past(g, level, 1)?;
             let var = Value::var_marked(level, ProofMark::Unknown);
+            let (mut e1, mut e2) = (e1, e2);
+            e1.push(var.clone());
+            e2.push(var);
+            pending.push((next, fuel, b1.clone(), e1, b2.clone(), e2));
+            Ok(true)
+        }
+        // A `let` whose value has the `case` (a lambda with a `match` in it,
+        // passed to a fold): the values are compared as they stand, and the
+        // bodies under one fresh variable standing for the value, which is
+        // how the two lets agree whatever the value is.
+        (Term::Let(_, _, v1, b1, s1, _), Term::Let(_, _, v2, b2, s2, _)) => {
+            if s1 != s2 {
+                return Ok(false);
+            }
+            let next = fresh_past(g, level, 1)?;
+            let var = Value::var_marked(level, ProofMark::Unknown);
+            pending.push((level, fuel, v1.clone(), e1.clone(), v2.clone(), e2.clone()));
             let (mut e1, mut e2) = (e1, e2);
             e1.push(var.clone());
             e2.push(var);

@@ -1762,3 +1762,45 @@ fn a_fix_found_through_what_a_failing_theorem_uses_is_refused_without_halving() 
         assert!(text.contains("def limit: Nat := 1 + 1") && text.contains("def spare: Nat := 7"));
     })
 }
+
+const GET_OR: &str = "\
+namespace Lookups
+
+import Std (List, Map, Nat, Option)
+
+type Cell = { row: Nat, column: Nat }
+
+-- The `getOrElse` is in a lambda with a `match`, passed to a fold bound by a
+-- `let`, after a `match` on a parameter: the `let` is a leaf with a `case`
+-- inside it, which the trial compares by congruence (SW-6667).
+def total (solved: Map Nat Nat) (xs: List Nat): Nat :=
+  match xs with
+    | [] => 0
+    | [_, ..rest] =>
+      let sum := xs.foldLeft 0 (acc y =>
+        match solved.get y with
+          | Some row => acc + row + (solved.get y).getOrElse 0
+          | None => acc)
+      sum + rest.length
+
+-- A record key is written without brackets.
+def solution (grid: Map Cell Nat) (row: Nat) (column: Nat): Nat :=
+  grid.get { row, column } |> .getOrElse 0
+";
+
+/// `get-or` is a convertible fix whose trial must read a `let` around a
+/// `case` on both sides, and whose text for a record key is `m.getOr { row,
+/// column } 0`, which checks again.
+#[test]
+fn get_or_is_applied_beside_a_let_with_a_case_and_for_a_record_key() {
+    run(|| {
+        let mut live = project(&[("src/lookups.sw", GET_OR)], CONFIG);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("get-or"), &|_| true).expect("fixed");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert_eq!(report.applied.len(), 2, "{report:?}");
+        let text = live.text("src/lookups.sw").expect("the file");
+        assert!(text.contains("acc + row + solved.getOr y 0"), "{text}");
+        assert!(text.contains("grid.getOr { row, column } 0"), "{text}");
+    })
+}
