@@ -91,20 +91,20 @@ test "a box's distances" :=
 
 test "a box's distances with its index" :=
   let graph := boxGraph (height := 3) (width := 4) (p => p.row + p.column)
-  graph.distances (index := boxIndex (height := 3) (width := 4)) [(at 0 0, 0)] |> .toList
+  graph.distances (numbering := boxNumbering (height := 3) (width := 4)) [(at 0 0, 0)] |> .toList
     == (graph.distances [(at 0 0, 0)] |> .toList)
 
 test "a box numbers its positions row by row" :=
-  (boxIndex (height := 3) (width := 4)).number (at 2 1) == Some 9
-    ∧ (boxIndex (height := 3) (width := 4)).number (at 1 4) == None
-    ∧ (boxIndex (height := 3) (width := 4)).decode 9 == Some (at 2 1)
+  (boxNumbering (height := 3) (width := 4)).number (at 2 1) == Some 9
+    ∧ (boxNumbering (height := 3) (width := 4)).number (at 1 4) == None
+    ∧ (boxNumbering (height := 3) (width := 4)).decode 9 == Some (at 2 1)
 
-test "Grid.index numbers positions row by row" :=
-  small.index.number (at 1 2) == Some 5
-    ∧ small.index.number (at 0 0) == Some 0
-    ∧ small.index.number (at 2 0) == None
-    ∧ small.index.number (at 0 3) == None
-    ∧ small.index.size == 6
+test "Grid.numbering numbers positions row by row" :=
+  small.numbering.number (at 1 2) == Some 5
+    ∧ small.numbering.number (at 0 0) == Some 0
+    ∧ small.numbering.number (at 2 0) == None
+    ∧ small.numbering.number (at 0 3) == None
+    ∧ small.numbering.size == 6
 
 test "a mapped grid keeps its cached size" :=
   (small.map (_ n => n + 1)).height == 2 ∧ (small.map (_ n => n + 1)).width == 3

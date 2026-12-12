@@ -115,7 +115,7 @@ def Board.asConstraintProblem (board: Board): ConstraintProblem Position Shape :
     variables = unobstructedPositions,
     values = position => Among (candidateShapes.getOr position Set.empty),
     constraints = unobstructedPositions.flatMap (linksWithin board.isUnobstructed),
-    index = board.grid.index
+    numbering = board.grid.numbering
   }
 
 def positionFactor (position: Position): Nat := 1 + position.row + 1000 * position.column

@@ -10,7 +10,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Array, Bool, Eq, Graph, Iff, List, Map, Nat, Option, Result, Set, Void)
+import Std (Array, Bool, Eq, Iff, List, Map, Nat, Numbering, Option, Result, Set, Void)
 
 -- Narrowing
 
@@ -38,7 +38,7 @@ theorem Store.stepNarrows ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Stor
       let present := Pruning.keepsPresent p old kept k
       let inside := Array.ltSizeOfGetOr store.cells number Absent present
       x value allowed =>
-        match numberCases store.index x number with
+        match numberCases store.numbering x number with
           | Inl atNumber =>
             let inKept: value ∈ kept :=
               rewrite Store.allowsCell next x value,
@@ -603,22 +603,22 @@ def ConstraintProblem.searchStart [auto ordV: Ord v] [auto ordD: Ord d] (problem
     (limit: Option Nat) (order: Branching v):
     (List (Assignment v d), Set v) :=
   problem.searchCopy
-    (problem.network problem.store.index)
+    (problem.network problem.store.numbering)
     limit
     order
     problem.variables.toSet
-    (problem.network problem.store.index).everything
+    (problem.network problem.store.numbering).everything
     problem.store
 
 theorem searchFromCopyFound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (limit: Option Nat) (order: Branching v):
     (problem.searchFromCopy limit (branchOn := order) |> Completeness.found) = (problem.searchStart limit order).fst :=
   match r: problem.searchCopy
-    (problem.network problem.store.index)
+    (problem.network problem.store.numbering)
     limit
     order
     problem.variables.toSet
-    (problem.network problem.store.index).everything
+    (problem.network problem.store.numbering).everything
     problem.store with
     | (found, unbounded) =>
       match e: unbounded.isEmpty with
@@ -639,11 +639,11 @@ theorem ConstraintProblem.searchFromSoundBy ∀ [auto ordV: Ord v] [auto ordD: O
     (found: a ∈ problem.searchFrom limit (branchOn := order) |> Completeness.found):
     problem.Solution a :=
   searchAll problem
-    (problem.network problem.store.index)
+    (problem.network problem.store.numbering)
     limit
     order
     problem.variables.toSet
-    (problem.network problem.store.index).everything
+    (problem.network problem.store.numbering).everything
     problem.store
     problem.Solution
     (ConstraintProblem.storeWellFormed problem)
@@ -984,17 +984,17 @@ theorem reachesBranch ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constr
 --| (`leafComplete`); else the pick is pending with candidates (`pickSome`), the branch at the
 --| solution's value keeps it and settles the variable branched on, and its search reaches it
 --| (`reachesBranch`).
-theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (index: Graph.Index v)
+theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (numbering: Numbering v)
     (a: Assignment v d) (lawful: problem.Lawful) (solution: problem.Solution a) (limit: Option Nat) (order: Branching v)
     (pending: Set v) (agenda: Aoc.Common.Propagation.Agenda v) (store: Store v d)
     (wf: Store.WellFormed v d store) (within: store.Admits a)
     (has: ∀ (x: v) => store.Has x ↔ x ∈ problem.variables)
     (declared: ∀ (x: v) => x ∈ pending → x ∈ problem.variables)
     (off: SettledOff problem pending store):
-    Reaches a limit (problem.searchCopy (problem.network index) limit order pending agenda store)
+    Reaches a limit (problem.searchCopy (problem.network numbering) limit order pending agenda store)
     decreasing pending.size
 :=
-  let network := problem.network index
+  let network := problem.network numbering
   match zero: limit == Some 0 with
     | True =>
       rewrite Aoc.Common.ConstraintProblem.searchCopy.eq.ifTrue problem network limit order pending agenda store
@@ -1002,7 +1002,7 @@ theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Const
         Inr (Inr (0, Option.eqSomeOfBeq limit 0 zero, arithmetic))
     | False =>
       let (next, ranKeeping, admits, wfNext, hasNext) :=
-        Network.propagateFrom network a (problem.networkKeeps index a lawful solution) agenda store wf within
+        Network.propagateFrom network a (problem.networkKeeps numbering a lawful solution) agenda store wf within
       let ran := Network.propagateOk network agenda store next next.mark ranKeeping
       let keeps := (Network.propagateSettled network agenda store next ran wf).left
       let offNext: SettledOff problem pending next := x listed out => keeps x (off x listed out)
@@ -1067,7 +1067,7 @@ theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Const
               (acc other reached => reachesStep problem network limit later pending next chosen a acc other reached)
               (acc =>
                 reachesBranch problem network limit later pending next child chosen a acc value applied (inner =>
-                  searchComplete problem index a lawful solution inner later
+                  searchComplete problem numbering a lawful solution inner later
                     (pending.remove chosen)
                     (network.wake child Aoc.Common.Propagation.Agenda.empty chosen)
                     child
@@ -1087,8 +1087,8 @@ theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Const
 theorem searchStartReaches ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (a: Assignment v d)
     (lawful: problem.Lawful) (solution: problem.Solution a) (limit: Option Nat) (order: Branching v):
     Reaches a limit (problem.searchStart limit order) :=
-  searchComplete problem problem.store.index a lawful solution limit order problem.variables.toSet
-    (problem.network problem.store.index).everything
+  searchComplete problem problem.store.numbering a lawful solution limit order problem.variables.toSet
+    (problem.network problem.store.numbering).everything
     problem.store
     (ConstraintProblem.storeWellFormed problem)
     (problem.solutionAdmits a solution)
@@ -1112,11 +1112,11 @@ theorem searchFromComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: C
   let copied: problem.searchFromCopy limit (branchOn := order) = Complete found :=
     Eq.trans (Aoc.Common.Proofs.Trail.ConstraintProblem.searchFromIsCopy problem limit order).flipped finished
   match r: problem.searchCopy
-    (problem.network problem.store.index)
+    (problem.network problem.store.numbering)
     limit
     order
     problem.variables.toSet
-    (problem.network problem.store.index).everything
+    (problem.network problem.store.numbering).everything
     problem.store with
     | (result, unbounded) =>
       match e: unbounded.isEmpty with
@@ -1158,11 +1158,11 @@ theorem ConstraintProblem.solutionsDistinctBy ∀ [auto ordV: Ord v] [auto ordD:
     searchFromFound problem None order
   rewrite same then
     searchDistinct problem
-      (problem.network problem.store.index)
+      (problem.network problem.store.numbering)
       None
       order
       problem.variables.toSet
-      (problem.network problem.store.index).everything
+      (problem.network problem.store.numbering).everything
       problem.store
       (ConstraintProblem.storeWellFormed problem)
       (x member => (Set.containsFromListIff problem.variables x).forward member)
@@ -1179,11 +1179,11 @@ theorem ConstraintProblem.solutionsUpToTakeBy ∀ [auto ordV: Ord v] [auto ordD:
     searchFromFound problem None order
   rewrite limited, unlimited then
     searchTake problem
-      (problem.network problem.store.index)
+      (problem.network problem.store.numbering)
       n
       order
       problem.variables.toSet
-      (problem.network problem.store.index).everything
+      (problem.network problem.store.numbering).everything
       problem.store
 
 -- `only`
@@ -1217,11 +1217,11 @@ theorem upToDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constra
     searchFromFound problem (Some n) order
   rewrite same then
     searchDistinct problem
-      (problem.network problem.store.index)
+      (problem.network problem.store.numbering)
       (Some n)
       order
       problem.variables.toSet
-      (problem.network problem.store.index).everything
+      (problem.network problem.store.numbering).everything
       problem.store
       (ConstraintProblem.storeWellFormed problem)
       (x member => (Set.containsFromListIff problem.variables x).forward member)

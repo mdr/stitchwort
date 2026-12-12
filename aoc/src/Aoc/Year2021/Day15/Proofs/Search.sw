@@ -65,7 +65,7 @@ theorem lowestRiskCorrect ∀ (risks: RiskMap)
     LowestRisk risks.levelAt (bottomRight risks.height risks.width) risks.lowestRisk :=
   let target := bottomRight risks.height risks.width
   let sources := [(risks.start, 0)]
-  let shortest := Graph.distancesShortest risks.graph (index := risks.index) sources
+  let shortest := Graph.distancesShortest risks.graph (numbering := risks.numbering) sources
   let routeWalk := pathWalk risks topLeft (route risks.height risks.width) target (routeOnMap risks tall wide)
   Exists.elim (And.right shortest risks.start 0 (Inl byComputing) _ target routeWalk) (found both =>
     let got := both.left
@@ -75,11 +75,11 @@ theorem lowestRiskCorrect ∀ (risks: RiskMap)
 
 --| The cost the search finds is some path's total risk...
 theorem cheapestPath ∀ (risks: RiskMap) (target: Position) (found: Nat)
-    (got: (risks.graph.distances (index := risks.index) [(risks.start, 0)]).get target = Some found):
+    (got: (risks.graph.distances (numbering := risks.numbering) [(risks.start, 0)]).get target = Some found):
     ∃ (steps: List Position) => isPath risks.levelAt topLeft steps target = True
       ∧ totalRisk risks.levelAt steps = found :=
   Exists.elim
-    (And.left (Graph.distancesShortest risks.graph (index := risks.index) [(risks.start, 0)]) target found got)
+    (And.left (Graph.distancesShortest risks.graph (numbering := risks.numbering) [(risks.start, 0)]) target found got)
     (source rest =>
       Exists.elim rest (start rest2 =>
         Exists.elim rest2 (path parts =>
@@ -94,14 +94,14 @@ theorem cheapestPath ∀ (risks: RiskMap) (target: Position) (found: Nat)
 
 --| ...and no path costs less.
 theorem noCheaperPath ∀ (risks: RiskMap) (target: Position) (found: Nat)
-    (got: (risks.graph.distances (index := risks.index) [(risks.start, 0)]).get target = Some found)
+    (got: (risks.graph.distances (numbering := risks.numbering) [(risks.start, 0)]).get target = Some found)
     (steps: List Position)
     (path: isPath risks.levelAt topLeft steps target = True):
     found ≤ totalRisk risks.levelAt steps :=
   let walked := pathWalk risks topLeft steps target path
   Exists.elim
     (And.right
-      (Graph.distancesShortest risks.graph (index := risks.index) [(risks.start, 0)])
+      (Graph.distancesShortest risks.graph (numbering := risks.numbering) [(risks.start, 0)])
       risks.start
       0
       (Inl byComputing) _

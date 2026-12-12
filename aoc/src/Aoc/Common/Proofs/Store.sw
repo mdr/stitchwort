@@ -6,7 +6,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Array, Bool, DecEq, Eq, Graph, Iff, List, Nat, Option, Result, Set, Void)
+import Std (Array, Bool, DecEq, Eq, Iff, List, Nat, Numbering, Option, Result, Set, Void)
 
 -- Definitions
 
@@ -22,7 +22,7 @@ def Store.Admits [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (a: As
     ∧ (∀ (x: v) => ¬store.Has x → a.get x = None)
 
 --| A solution: exactly the variables, each at a declared value, every constraint holding. It
---| names no store and no index, so it means the same whatever index the problem gives; the store
+--| names no store and no numbering, so it means the same whatever numbering the problem gives; the store
 --| admits exactly these assignments (`ConstraintProblem.solutionStoreIff`).
 def ConstraintProblem.Solution [auto ordV: Ord v] [auto ordD: Ord d]
     (problem: ConstraintProblem v d) (a: Assignment v d):
@@ -69,7 +69,7 @@ def Store.Smaller [auto ordV: Ord v] [auto ordD: Ord d] (next store: Store v d):
 --| What a write by `Store.step` makes of the store: the variable numbered `number` keeps `kept`,
 --| the old cell goes on the trail, and the counters move by the candidates it lost.
 def Store.Wrote [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (number: Nat) (kept: Set d): Prop :=
-  next.index = store.index
+  next.numbering = store.numbering
     ∧ next.cells = store.cells.set number (Within kept)
     ∧ next.trail = [(number, store.cells.getOr number Absent), ..store.trail]
     ∧ next.logged = store.logged + 1
@@ -84,12 +84,12 @@ def Store.Wrote [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (n
 -- Reading cells
 
 theorem Store.cellOf ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (x: v) (number: Nat)
-    (numbered: store.index.number x = Some number):
+    (numbered: store.numbering.number x = Some number):
     store.cell x = store.cells.getOr number Absent :=
   rewrite numbered
 
 theorem Store.cellUnnumbered ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (x: v)
-    (unnumbered: store.index.number x = None):
+    (unnumbered: store.numbering.number x = None):
     store.cell x = Absent :=
   rewrite unnumbered
 
@@ -112,13 +112,6 @@ theorem Store.hasOfCell ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store 
 theorem Store.cellOfHas ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (x: v) (has: store.Has x):
     store.cell x ≠ Absent :=
   absent => Bool.falseNotTrue (rewrite absent at has then has)
-
---| Two variables with one number are one variable: the index's `roundTrip`.
-theorem indexSameNumber ∀ [auto ordV: Ord v] (index: Graph.Index v) (x y: v) (number: Nat)
-    (first: index.number x = Some number)
-    (second: index.number y = Some number):
-    x = y :=
-  Option.someInjective (Eq.trans (index.roundTrip x number first).flipped (index.roundTrip y number second))
 
 -- What a pruning keeps
 
@@ -177,8 +170,8 @@ theorem Pruning.keepsPresent ∀ [auto ordV: Ord v] [auto ordD: Ord d] (p: Pruni
 theorem Store.stepShape ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (p: Pruning v d):
     ((store.step p).snd = Unchanged
       ∧ (store.step p).fst = store
-      ∧ (store.index.number p.variable = None
-        ∨ ∃ (number: Nat) => store.index.number p.variable = Some number
+      ∧ (store.numbering.number p.variable = None
+        ∨ ∃ (number: Nat) => store.numbering.number p.variable = Some number
           ∧ (p.keeps (store.cells.getOr number Absent) = None
             ∨ ∃ (kept before: Set d) => p.keeps (store.cells.getOr number Absent) = Some kept
               ∧ kept.isEmpty = False
@@ -186,17 +179,17 @@ theorem Store.stepShape ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store 
               ∧ kept.size = before.size)))
       ∨ ((store.step p).snd = Emptied
         ∧ (store.step p).fst = store
-        ∧ ∃ (number: Nat) (kept: Set d) => store.index.number p.variable = Some number
+        ∧ ∃ (number: Nat) (kept: Set d) => store.numbering.number p.variable = Some number
           ∧ p.keeps (store.cells.getOr number Absent) = Some kept
           ∧ kept.isEmpty = True)
       ∨ ((store.step p).snd = Narrowed
-        ∧ ∃ (number: Nat) (kept: Set d) => store.index.number p.variable = Some number
+        ∧ ∃ (number: Nat) (kept: Set d) => store.numbering.number p.variable = Some number
           ∧ p.keeps (store.cells.getOr number Absent) = Some kept
           ∧ kept.isEmpty = False
           ∧ Store.Wrote store (store.step p).fst number kept) :=
   match store with
-    | { index, cells, unbounded, size, trail, logged } =>
-      match n: index.number p.variable with
+    | { numbering, cells, unbounded, size, trail, logged } =>
+      match n: numbering.number p.variable with
         | None => Inl (byComputing, byComputing, Inl n)
         | Some number =>
           match k: p.keeps (cells.getOr number Absent) with
@@ -258,9 +251,9 @@ theorem Store.stepShape ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store 
                           )
                         ))
 
-theorem numberCases ∀ [auto ordV: Ord v] (index: Graph.Index v) (x: v) (number: Nat):
-    index.number x = Some number ∨ index.number x ≠ Some number :=
-  match nx: index.number x with
+theorem numberCases ∀ [auto ordV: Ord v] (numbering: Numbering v) (x: v) (number: Nat):
+    numbering.number x = Some number ∨ numbering.number x ≠ Some number :=
+  match nx: numbering.number x with
     | Some m => if same: m = number then Inl (rewrite same) else Inr (e => same (Option.someInjective e))
     | None => Inr (e => Option.noneNotSome number e)
 
@@ -283,7 +276,7 @@ theorem emptiedNotNarrowed ∀ (same: Emptied = Narrowed): Void := cases
 theorem wroteCellAt ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (number: Nat) (kept: Set d) (x: v)
     (wrote: Store.Wrote store next number kept)
     (inside: number < store.cells.size)
-    (numbered: store.index.number x = Some number):
+    (numbered: store.numbering.number x = Some number):
     next.cell x = Within kept :=
   let (sameIndex, sameCells, _) := wrote
   calc next.cell x
@@ -293,10 +286,10 @@ theorem wroteCellAt ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store
 theorem wroteCellOther ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (number: Nat)
     (kept: Set d) (x: v)
     (wrote: Store.Wrote store next number kept)
-    (other: store.index.number x ≠ Some number):
+    (other: store.numbering.number x ≠ Some number):
     next.cell x = store.cell x :=
   let (sameIndex, sameCells, _) := wrote
-  let numbering := optionCases (store.index.number x)
+  let numbering := optionCases (store.numbering.number x)
   match numbering with
     | Inl nx =>
       calc next.cell x
@@ -329,7 +322,7 @@ theorem wroteSums ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v
 -- One step
 
 theorem Store.stepIndex ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (p: Pruning v d):
-    (store.step p).fst.index = store.index :=
+    (store.step p).fst.numbering = store.numbering :=
   match Store.stepShape store p with
     | Inl (_, same, _) => rewrite same
     | Inr (Inl (_, same, _)) => rewrite same
@@ -345,7 +338,7 @@ theorem Store.stepHas ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v 
     | Inr (Inr (_, number, kept, n, k, e, wrote)) =>
       let present := Pruning.keepsPresent p (store.cells.getOr number Absent) kept k
       let inside := Array.ltSizeOfGetOr store.cells number Absent present
-      match numberCases store.index x number with
+      match numberCases store.numbering x number with
         | Inl atNumber =>
           let after := wroteCellAt store (store.step p).fst number kept x wrote inside atNumber
           {
@@ -382,9 +375,9 @@ theorem Store.stepAdmits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store
           x hasNext =>
             let hasBefore := (Store.stepHas store p x).forward hasNext
             let (value, got, allowed) := within.left x hasBefore
-            match numberCases store.index x number with
+            match numberCases store.numbering x number with
               | Inl atNumber =>
-                let same: x = p.variable := indexSameNumber store.index x p.variable number atNumber n
+                let same: x = p.variable := Numbering.distinct store.numbering atNumber n
                 let allowsOld: old.allows value :=
                   rewrite Store.allowsCell store x value, Store.cellOf store x number atNumber at allowed then allowed
                 let keeps := permits (rewrite <- same then hasBefore) value (rewrite <- same then got)
@@ -493,7 +486,7 @@ theorem Store.stepKeepsSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store:
       let present := Pruning.keepsPresent p (store.cells.getOr number Absent) kept k
       let inside := Array.ltSizeOfGetOr store.cells number Absent present
       x settled =>
-        match numberCases store.index x number with
+        match numberCases store.numbering x number with
           | Inl atNumber =>
             let one: store.count x = Some 1 := settled
             let cellBefore := Store.cellOf store x number atNumber
@@ -574,7 +567,7 @@ theorem Store.applyAllKeepingWellFormed ∀ [auto ordV: Ord v] [auto ordD: Ord d
 
 theorem Store.applyAllKeepingIndex ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d)
     (prunings: List (Pruning v d)) (narrowed: List v):
-    (store.applyAllKeeping prunings (narrowed := narrowed)).fst.index = store.index :=
+    (store.applyAllKeeping prunings (narrowed := narrowed)).fst.numbering = store.numbering :=
   match prunings with
     | [] => byComputing
     | [p, ..rest] =>
@@ -699,7 +692,7 @@ theorem Store.applyAllHas ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next:
 theorem Store.applyAllIndex ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d)
     (prunings: List (Pruning v d)) (narrowed: List v)
     (applied: store.applyAll prunings = Ok (next, narrowed)):
-    next.index = store.index :=
+    next.numbering = store.numbering :=
   let kept := Store.applyAllKeepingIndex store prunings []
   rewrite Store.applyAllKeepingOk store next prunings narrowed applied at kept then kept
 

@@ -3,14 +3,14 @@
 --| knows about: it names the variables it mentions and says when a complete assignment satisfies
 --| it, and its propagators say which candidates to prune on the way. Problems are written in their
 --| own terms: variables are positions or names, and solutions are maps. Inside, the solver numbers
---| the variables once, through a `Graph.Index` (the problem's own, such as `grid.index`, or one it
+--| the variables once, through a `Numbering` (the problem's own, such as `grid.numbering`, or one it
 --| builds), and keeps every variable's candidates in an array cell. Search changes that one store
 --| in place and undoes its changes from a trail when it backtracks; `searchCopy` is the same search
 --| carrying on from a saved store instead, the reference the proofs (`Aoc.Common.Proofs`) are
 --| stated for.
 
 namespace Aoc.Common
-import Std (Array, DecEq, Eq, Field, Graph, List, Map, Nat, Option, Result, Set, VectorSpace, Void)
+import Std (Array, DecEq, Eq, Field, List, Map, Nat, Numbering, Option, Result, Set, VectorSpace, Void)
 
 --| A complete assignment: a value for every variable.
 type Assignment (v d: Type) [auto ordV: Ord v] = Map v d
@@ -74,20 +74,20 @@ type Uniqueness (a: Type) =
   | SeveralSolutions (first: a) (second: a)
 
 --| A numbered variable's cell: `Open` while it has no finite candidates, else `Within` them.
---| `Absent` is a number that isn't a variable's, such as an obstructed tile under `grid.index`.
+--| `Absent` is a number that isn't a variable's, such as an obstructed tile under `grid.numbering`.
 type Cell (d: Type) [auto ordD: Ord d] =
   | Absent
   | Open
   | Within (candidates: Set d)
 
---| Every variable's candidates, by its number under `index`. Propagators read it through
+--| Every variable's candidates, by its number under `numbering`. Propagators read it through
 --| `candidates`, `count`, `value` and `allows`, and change it only through prunings, so
 --| candidates only ever shrink. `unbounded` counts the `Open` cells and `size` the candidates
 --| of the others: together they measure how much is left to decide. `trail` holds each
 --| overwritten cell, newest first, with its number, and `logged` is its length, so that
 --| `undoTo` can put a marked store back.
 type Store (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
-  index: Graph.Index v,
+  numbering: Numbering v,
   cells: Array (Cell d),
   unbounded: Nat,
   size: Nat,
@@ -125,14 +125,17 @@ type Constraint (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
 }
 
 --| A constraint naming a variable outside `variables` should never hold, so such a problem has
---| no solutions. `index` numbers the variables for the store: a grid day passes `grid.index`, so
---| a number is arithmetic. If it leaves a variable without a number, the solver numbers them
---| itself instead, so the index never changes what the problem means.
+--| no solutions. `numbering` numbers the variables for the store: a grid day passes `grid.numbering`, so
+--| a number is arithmetic, and may number more than the variables (the extra slots stay `Absent`).
+--| Left out, it is `Numbering.ofList variables`, an exact numbering of the variables. If a given
+--| numbering leaves a variable without a number (a record update of `variables` keeps the old
+--| one), the solver numbers them itself instead, so the numbering never changes what the
+--| problem means.
 type ConstraintProblem (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
   variables: List v,
   values: v → Values d,
   constraints: List (Constraint v d),
-  index: Graph.Index v := Graph.Index.none
+  numbering: Numbering v := Numbering.ofList variables
 }
 
 --| Which variable search branches on: the unsettled one with the fewest candidates, or the first
@@ -150,56 +153,17 @@ def Propagator.run [auto ordV: Ord v] [auto ordD: Ord d] (propagator: Propagator
 
 -- Numbering
 
---| `variable`'s number in `numbers`, if `names` has it back at that number.
-def numberIn [auto ordV: Ord v] (names: Array v) (numbers: Map v Nat) (variable: v): Option Nat :=
-  (numbers.get variable).flatMap (number =>
-    (names.get number).flatMap (name => if name == variable then Some number else None))
-
---| A number `numberIn` gives decodes to the variable: `indexOf`'s `roundTrip`.
-theorem numberInRoundTrip ∀ [auto ordV: Ord v] (names: Array v) (numbers: Map v Nat) (variable: v) (number: Nat)
-    (numbered: numberIn names numbers variable = Some number):
-    names.get number = Some variable :=
-  match got: numbers.get variable with
-    | Some first =>
-      match at: names.get first with
-        | Some name =>
-          match same: name == variable with
-            | True =>
-              let one: first = number := Option.someInjective numbered
-              rewrite <- one, at, DecEq.sound same
-
---| A number `numberIn` gives is below the array's size: `indexOf`'s `below`.
-theorem numberInBelow ∀ [auto ordV: Ord v] (names: Array v) (numbers: Map v Nat) (variable: v) (number: Nat)
-    (numbered: numberIn names numbers variable = Some number):
-    number < names.size :=
-  if lt: number < names.size then lt
-  else
-    let past := Array.getPast names number (Nat.leOfNotLt number names.size lt)
-    Void.impossible
-      (Option.noneNotSome variable (Eq.trans past.flipped (numberInRoundTrip names numbers variable number numbered)))
-
---| Numbers `variables` from 0 in their order, each once.
-def indexOf [auto ordV: Ord v] (variables: List v): Graph.Index v :=
-  let distinct := variables.unique
-  let names := distinct.toArray
-  let numbers := distinct.withIndex.map ((number, variable) => (variable, number)) |> .toMap
-  {
-    size = names.size,
-    number = numberIn names numbers,
-    decode = names.get,
-    below = variable number numbered => numberInBelow names numbers variable number numbered,
-    roundTrip = variable number numbered => numberInRoundTrip names numbers variable number numbered
-  }
-
---| The problem's index if it numbers every variable, else one numbering them in order.
-def ConstraintProblem.numbering [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d): Graph.Index v :=
-  if problem.variables.all (variable => (problem.index.number variable).isSome) then problem.index
-  else indexOf problem.variables
+--| The problem's numbering if it numbers every variable, else `Numbering.ofList` of the variables.
+--| A record update that changes `variables` keeps the old numbering, which may miss some.
+def ConstraintProblem.storeNumbering [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
+    Numbering v :=
+  if problem.variables.all (variable => (problem.numbering.number variable).isSome) then problem.numbering
+  else Numbering.ofList problem.variables
 
 -- Reading the store
 
 def Store.cell [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variable: v): Cell d :=
-  match store.index.number variable with
+  match store.numbering.number variable with
     | Some number => store.cells.getOr number Absent
     | None => Absent
 
@@ -253,14 +217,14 @@ def Cell.sizeOf [auto ordD: Ord d] (cell: Cell d): Nat := match cell with
 def Store.Counted [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d): Prop :=
   store.unbounded = store.cells.toList.sumBy Cell.unboundedOf ∧ store.size = store.cells.toList.sumBy Cell.sizeOf
 
---| A cell for every number of the index, a cell other than `Absent` only at a number some
+--| A cell for every number of the numbering, a cell other than `Absent` only at a number some
 --| variable has, and the counters right. In a problem's store, the variables with a cell other
 --| than `Absent` are exactly the problem's (`Aoc.Common.Proofs.ConstraintProblem.storeHas`).
 type Store.WellFormed (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d): Prop = {
-  sized: store.cells.size = store.index.size,
+  sized: store.cells.size = store.numbering.size,
   numbered: ∀ (number: Nat) (cell: Cell d) => store.cells.get number = Some cell
     → cell ≠ Absent
-    → ∃ (x: v) => store.index.number x = Some number,
+    → ∃ (x: v) => store.numbering.number x = Some number,
   counted: store.Counted
 }
 
@@ -290,13 +254,13 @@ def Pruning.keeps [auto ordV: Ord v] [auto ordD: Ord d] (pruning: Pruning v d) (
 -- caller still holds would be shared at the write, and copied.
 def Store.step [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (pruning: Pruning v d):
     (Store v d, Narrowing) :=
-  match store.index.number pruning.variable with
+  match store.numbering.number pruning.variable with
     | None => (store, Unchanged)
     | Some number =>
       match store with
-        | { index, cells, unbounded, size, trail, logged } =>
+        | { numbering, cells, unbounded, size, trail, logged } =>
           let old := cells.getOr number Absent
-          let same: Store v d := { index, cells, unbounded, size, trail, logged }
+          let same: Store v d := { numbering, cells, unbounded, size, trail, logged }
           match pruning.keeps old with
             | None => (same, Unchanged)
             | Some kept =>
@@ -308,7 +272,7 @@ def Store.step [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (pruning
                     else
                       (
                         {
-                          index,
+                          numbering,
                           cells = cells.set number (Within kept),
                           unbounded,
                           size = size - (before.size - kept.size),
@@ -319,7 +283,7 @@ def Store.step [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (pruning
                       )
                   | Open => (
                     {
-                      index,
+                      numbering,
                       cells = cells.set number (Within kept),
                       unbounded = unbounded - 1,
                       size = size + kept.size,
@@ -374,21 +338,27 @@ def Store.unwind [auto ordD: Ord d] (cells: Array (Cell d)) (trail: List (Nat, C
 --| The store as it was at `mark`, which an earlier `store.mark` gave.
 def Store.undoTo [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (mark: Store.Mark): Store v d :=
   match store with
-    | { index, cells, unbounded = _, size = _, trail, logged } =>
+    | { numbering, cells, unbounded = _, size = _, trail, logged } =>
       match Store.unwind cells trail (logged - mark.logged) with
-        | (restored, left) =>
-          { index, cells = restored, unbounded = mark.unbounded, size = mark.size, trail = left, logged = mark.logged }
+        | (restored, left) => {
+          numbering,
+          cells = restored,
+          unbounded = mark.unbounded,
+          size = mark.size,
+          trail = left,
+          logged = mark.logged
+        }
 
 --| The cell a variable starts with: its declared values, which may be none.
 def Values.cell [auto ordD: Ord d] (values: Values d): Cell d := match values with
   | Among candidates => Within candidates
   | Unrestricted => Open
 
---| `cells` with `variable`'s cell holding its declared values, if `index` numbers it.
+--| `cells` with `variable`'s cell holding its declared values, if `numbering` numbers it.
 def ConstraintProblem.placeCell [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
-    (index: Graph.Index v) (cells: Array (Cell d)) (variable: v):
+    (numbering: Numbering v) (cells: Array (Cell d)) (variable: v):
     Array (Cell d) :=
-  match index.number variable with
+  match numbering.number variable with
     | Some number => cells.set number (problem.values variable).cell
     | None => cells
 
@@ -400,10 +370,10 @@ def Cell.tally [auto ordD: Ord d] (counts: (Nat, Nat)) (cell: Cell d): (Nat, Nat
   | Absent => counts
 
 def ConstraintProblem.store [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d): Store v d :=
-  let index := problem.numbering
-  let cells := problem.variables.foldLeft (Array.replicate index.size Absent) (problem.placeCell index)
+  let numbering := problem.storeNumbering
+  let cells := problem.variables.foldLeft (Array.replicate numbering.size Absent) (problem.placeCell numbering)
   let (unbounded, size) := cells.foldLeft (0, 0) Cell.tally
-  { index, cells, unbounded, size, trail = [], logged = 0 }
+  { numbering, cells, unbounded, size, trail = [], logged = 0 }
 
 -- Constraints
 
@@ -599,7 +569,7 @@ def Propagator.tellsChanged [auto ordV: Ord v] [auto ordD: Ord d] (propagator: P
   propagator.narrow |> matches | OfChanged _
 
 def ConstraintProblem.network [auto ordV: Ord v] [auto ordD: Ord d]
-    (problem: ConstraintProblem v d) (index: Graph.Index v):
+    (problem: ConstraintProblem v d) (numbering: Numbering v):
     Propagation.Network v d :=
   let entries :=
     [ for (place, constraint) in problem.constraints.withIndex,
@@ -610,10 +580,10 @@ def ConstraintProblem.network [auto ordV: Ord v] [auto ordD: Ord d]
       |> .map Pair.snd
   {
     propagators = entries.toArray,
-    watchers = entries.withIndex.foldLeft (Array.replicate index.size []) (acc (key, entry) =>
+    watchers = entries.withIndex.foldLeft (Array.replicate numbering.size []) (acc (key, entry) =>
       let watcher: Propagation.Watcher := { key, wake = entry.propagator.wake, told = entry.propagator.tellsChanged }
       entry.scope.foldLeft acc (watched variable =>
-        match index.number variable with
+        match numbering.number variable with
           | Some number => watched.modify number (old => [watcher, ..old])
           | None => watched))
   }
@@ -643,7 +613,7 @@ def Propagation.Network.everything [auto ordV: Ord v] [auto ordD: Ord d] (networ
 def Propagation.Network.wake [auto ordV: Ord v] [auto ordD: Ord d] (network: Propagation.Network v d) (store: Store v d)
     (agenda: Propagation.Agenda v) (variable: v):
     Propagation.Agenda v :=
-  match store.index.number variable with
+  match store.numbering.number variable with
     | None => agenda
     | Some number =>
       let settled := match store.cells.getOr number Absent with
@@ -702,7 +672,7 @@ def Propagation.Network.propagate [auto ordV: Ord v] [auto ordD: Ord d] (network
 --| only equations solved together give.
 def ConstraintProblem.deduce [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d): Inference v d :=
   let store := problem.store
-  let network := problem.network store.index
+  let network := problem.network store.numbering
   match network.propagate network.everything store with
     | Ok propagated => Deduced (propagated.settled problem.variables)
     | Err (variable, constraint) => Conflict variable constraint
@@ -839,7 +809,7 @@ def ConstraintProblem.searchFrom [auto ordV: Ord v] [auto ordD: Ord d] (problem:
     (limit: Option Nat) (branchOn: Branching v := FewestCandidates):
     Completeness v d (List (Assignment v d)) :=
   let store := problem.store
-  let network := problem.network store.index
+  let network := problem.network store.numbering
   match problem.searchTrail network limit branchOn problem.variables.toSet network.everything store store.mark with
     | (_, found, unbounded) => if unbounded.isEmpty then Complete found else Unbounded unbounded found
 
@@ -848,7 +818,7 @@ def ConstraintProblem.searchFromCopy [auto ordV: Ord v] [auto ordD: Ord d] (prob
     (limit: Option Nat) (branchOn: Branching v := FewestCandidates):
     Completeness v d (List (Assignment v d)) :=
   let store := problem.store
-  let network := problem.network store.index
+  let network := problem.network store.numbering
   match problem.searchCopy network limit branchOn problem.variables.toSet network.everything store with
     | (found, unbounded) => if unbounded.isEmpty then Complete found else Unbounded unbounded found
 
