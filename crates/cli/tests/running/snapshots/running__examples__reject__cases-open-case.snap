@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-CASES] Error: `cases` couldn't close the case it reached by the splits a = True, (n <= 2) = False
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits (n <= 2) = False
    ╭─[ reject/cases-open-case.sw:6:79 ]
    │
  6 │ theorem atMostTwo (a: Bool) (n: Nat) (h: (a ∧ Nat.leq n 3) = True): n <= 2 := cases
@@ -17,9 +17,11 @@ expression: output
    │ 
    │ Note 2: h: n ≤ 3
    │ 
-   │ Note 3: goal: False = True
+   │ Note 3: `a` is replaced by `True`: an equation `cases` took apart says they are equal
    │ 
-   │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ Note 4: goal: False = True
    │ 
-   │ Note 5: 2 other cases were closed (1 by computation, 1 by contradiction)
+   │ Note 5: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ 
+   │ Note 6: 1 other case was closed (1 by computation)
 ───╯

@@ -51,9 +51,12 @@
 //! and so on), the innermost value whose type is *splittable* (data with two
 //! or more constructors, not recursive, not an indexed family, not a
 //! proposition). A one-constructor type (a record) is split only when
-//! nothing else is stuck. The goal is searched first, then the hypotheses
-//! that are an equation between a constructor and a stuck term (D1318),
-//! latest first. Unfolding doesn't make a new atom: the atom is the value
+//! nothing else is stuck. The goal is searched first, then what a fact
+//! waits for: a hypothesis whose own type is a stuck proposition
+//! (`Connects shape d`), or an equation with no constructor side
+//! (`d.opposite = d`, which splits `d`) ([`Finder::waited_for`], SW-6708),
+//! then the hypotheses that are an equation between a constructor and a
+//! stuck term (D1318), latest first. Unfolding doesn't make a new atom: the atom is the value
 //! the case tree tested, so `Float.isNaN x`, not its body.
 //!
 //! Before that, a survey of the same chains (SW-939): when two or more of
@@ -3067,6 +3070,14 @@ impl<'a, 'e> Finder<'a, 'e> {
             None => {}
         }
         self.in_goal = false;
+        // What a fact waits for (cases-closing.md §4.1, step 2.3), before
+        // what an equation `stuck = C` waits for: `connects: Connects shape
+        // d` beside `none: shape.otherEnd d = None` splits `shape` (12 cases)
+        // where following `none` first splits `d` and then the tests of
+        // `shape.ends` (44, SW-6708).
+        if let Some(atom) = Finder::new(cx, self.run).waited_for()? {
+            return Ok(Some(atom));
+        }
         // Parts of hypotheses too, in both tries: a fact `x.kind = Minus`
         // inside an `∧` is followed as it would be on its own. The first
         // try leaves out what a test fact reads as, which splitting the
@@ -3531,6 +3542,68 @@ impl<'a, 'e> Finder<'a, 'e> {
             side: false,
             numbers: None,
         }))
+    }
+
+    /// What a fact waits for (docs/proposals/cases-closing.md §4.1, step
+    /// 2.3): a hypothesis, or a part of one, whose own type is a proposition
+    /// stuck on a value (`Connects shape d`, a `match` on `shape`), or an
+    /// equation with no constructor side, stuck on one side or both
+    /// (`d.opposite = d`). The atom is the innermost splittable value on its
+    /// chain, as for the goal; but an equation one of whose sides is a
+    /// variable of a splittable type splits that variable, which makes the
+    /// side a constructor: the chain of `d.opposite` runs through `d`'s
+    /// index arithmetic, whose innermost test is a comparison of numbers. A
+    /// hypothesis `stuck = C` is [`stuck_sides`]', followed already.
+    fn waited_for(&mut self) -> Result<Option<Atom>> {
+        let cx = self.cx;
+        let g = cx.g();
+        let levels: Vec<usize> = visible(cx)
+            .into_iter()
+            .filter(|&level| !is_equation(cx, level))
+            .collect();
+        let mut types: Vec<Value> = levels.iter().map(|&l| cx.types[l].clone()).collect();
+        types.extend(
+            crate::auto::hypothesis_parts_unread(cx, &levels)?
+                .into_iter()
+                .map(|(_, ty)| ty),
+        );
+        self.in_goal = false;
+        for ty in types {
+            let fact = force(&g, ty.clone())?;
+            let waits = match &fact {
+                Value::Eq(a, l, r) => {
+                    let (l, r) = (force(&g, (**l).clone())?, force(&g, (**r).clone())?);
+                    let waits = !is_ctor_form(&l)
+                        && !is_ctor_form(&r)
+                        && (matches!(l, Value::Neutral(Head::Def(_), _))
+                            || matches!(r, Value::Neutral(Head::Def(_), _)));
+                    if waits
+                        && let Value::Data(d, _) = force(&g, (**a).clone())?
+                        && self.ctors(d).is_some_and(|n| n >= 2)
+                    {
+                        for side in [&l, &r] {
+                            if matches!(side, Value::Neutral(Head::Var(..), spine) if spine.is_empty())
+                                && !self.is_known(side)?
+                            {
+                                return Ok(Some(Atom {
+                                    value: side.clone(),
+                                    d,
+                                    side: false,
+                                    numbers: None,
+                                }));
+                            }
+                        }
+                    }
+                    waits
+                }
+                Value::Neutral(Head::Def(_), _) => is_proposition(cx, &fact)?,
+                _ => false,
+            };
+            if waits && let Some(atom) = self.walk(&fact)? {
+                return Ok(Some(atom));
+            }
+        }
+        Ok(None)
     }
 
     /// The fallback's split, after [`Finder::find`] found nothing
@@ -4036,23 +4109,19 @@ fn split_on(cx: &mut Ctx, run: &Rc<Run>, atom: Atom, goal: &Value, fallback: boo
 
 /// The facts inside the hypotheses that this case's closers and splits read
 /// as hypotheses of their own (docs/proposals/cases-closing.md §4.1, step
-/// 1): of the parts `auto::hypothesis_parts_unread` finds (the sides of an
-/// `∧` and the fields of a record of proofs, taken apart in turn; not what
-/// a test fact reads as, whose cases splitting the test already makes), an
-/// equation of different constructors, `e = True` beside `e = False`, and,
-/// in the first try, an `∨` neither of whose sides is known, which
+/// 1): of the parts `auto::hypothesis_parts` finds (the sides of an `∧`, the
+/// fields of a record of proofs and what a test fact reads as, `(a || b) =
+/// True` as `a = True ∨ b = True`, taken apart in turn), an equation of
+/// different constructors, `e = True` beside `e = False`, an equation `x =
+/// C` of a variable and a constructor form, which [`substitute`] then uses,
+/// and, in the first try, an `∨` neither of whose sides is known, which
 /// [`or_hypothesis`] then splits. Each is bound by a `let` to its proof, and
 /// the case is taken again under them. A part of the type of a variable
 /// already in scope isn't bound again: that is what keeps a case from
 /// opening the same part twice, whatever became of its name.
-///
-/// A part `x = C` is not bound: [`substitute`] would then replace `x` in
-/// cases that today close by a later step, such as an implication applied
-/// to that part, and change their proofs. Splitting an `∨` part puts its
-/// side's constructor in place of `x`, which is what the cases need.
 fn open_parts(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>> {
     let levels = visible(cx);
-    let parts = crate::auto::hypothesis_parts_unread(cx, &levels)?;
+    let parts = crate::auto::hypothesis_parts(cx, &levels)?;
     if parts.is_empty() {
         return Ok(None);
     }
@@ -4099,8 +4168,10 @@ fn open_parts(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
     for (_, ty) in &parts {
         bool_known.extend(bool_fact(ty)?);
     }
-    let mut chosen: Vec<(Term, Value)> = Vec::new();
+    // Each part to bind, with whether [`substitute`] may use it.
+    let mut chosen: Vec<(Term, Value, bool)> = Vec::new();
     for (proof, ty) in parts {
+        let mut replaces = false;
         let useful = match force(&g, ty.clone())? {
             Value::Data(d, args) if g.env.registry().is_data(Builtin::Or, d) && args.len() == 2 => {
                 run.or_first
@@ -4129,7 +4200,16 @@ fn open_parts(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
                     }
                     None => false,
                 };
-                clash || bool_clash
+                let variable = |v: &Value| {
+                    matches!(v, Value::Neutral(Head::Var(x, _, _), spine)
+                        if spine.is_empty()
+                            && crate::matching::is_var(&cx.env[*x], *x)
+                            && cx.lets[*x].is_none())
+                };
+                replaces = !clash
+                    && !bool_clash
+                    && (variable(&l) && is_ctor_form(&r) || variable(&r) && is_ctor_form(&l));
+                clash || bool_clash || replaces
             }
             _ => false,
         };
@@ -4137,9 +4217,9 @@ fn open_parts(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
             && !present(cx, &ty)?
             && !chosen
                 .iter()
-                .any(|(_, c)| conv(&g, cx.level(), c, &ty).unwrap_or(false))
+                .any(|(_, c, _)| conv(&g, cx.level(), c, &ty).unwrap_or(false))
         {
-            chosen.push((proof, ty));
+            chosen.push((proof, ty, replaces));
         }
     }
     if chosen.is_empty() {
@@ -4147,10 +4227,13 @@ fn open_parts(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
     }
     let mark = cx.mark();
     let mut lets = Vec::new();
-    for (proof, ty) in chosen {
+    for (proof, ty, replaces) in chosen {
         run.facts.set(run.facts.get() + 1);
         let text = format!("{FACT}{}", run.facts.get());
         let name = Name::from(text.as_str());
+        if replaces {
+            run.injected.borrow_mut().push(name.clone());
+        }
         // Bound one after another, so each proof is shifted under the
         // facts bound before it.
         let proof = proof.shift(&g, lets.len(), 0)?;
