@@ -55471,17 +55471,19 @@
     {
       "id": 6713,
       "title": "[Sonnet] Diagnostics: an imported constructor (e.g. Deduced from Aoc.Common (Inference)) silently shadows a same-named definition from another import, surfacing only as E-NOT-A-TYPE at a use; name the clash (AoC session, 2026 day 9)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6713",
       "labels": [
         "kind:improvement"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 20:08, Sonnet, with SW-6713/6714 as one lane, est. 35 min.",
+      "body": "Started 12 Dec 20:08, Sonnet, with SW-6713/6714 as one lane, est. 35 min.\n\nMerged 12 Dec (E-NOT-A-TYPE names which import hid the type). Model result: Sonnet, worked, 37 min (est. 35).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "37cf3b614"
+      ]
     },
     {
       "id": 6714,
@@ -55493,7 +55495,7 @@
         "kind:improvement"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 20:08, Sonnet, with SW-6713/6714 as one lane, est. 35 min.",
+      "body": "Started 12 Dec 20:08, Sonnet, with SW-6713/6714 as one lane, est. 35 min.\n\nVerifier: L-IMPORT-SHADOW fires on std (..) imports (lint-unused-import-not-firing: size, below vs Std.Map), and 'out of reach' overstates; lane resumed to skip std imports and reword (est. 15).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
