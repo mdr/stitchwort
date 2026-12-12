@@ -54347,7 +54347,7 @@
       "where": "Overmind: lane/SW-6644",
       "labels": [],
       "epic": "performance",
-      "body": "Overmind standing lane, sent 10:39 12 Dec. Expected: 30 min.\n\nOvermind lane done 11:50 (70 min, est. 30): f46eb94d2, consume.rs projection_field any arity + Own::Proj; tests examples array-copy-none/tallyPairs, array-copy-tuple-accumulator (negative). Opus review running before merge (verdicts feed f.time costs).",
+      "body": "Overmind standing lane, sent 10:39 12 Dec. Expected: 30 min.\n\nOvermind lane done 11:50 (70 min, est. 30): f46eb94d2, consume.rs projection_field any arity + Own::Proj; tests examples array-copy-none/tallyPairs, array-copy-tuple-accumulator (negative). Opus review running before merge (verdicts feed f.time costs).\n\nOpus review (docs/reviews/SW-6644-tuple-projection-review.md): no undercharge found (no in-place verdict where the runtime copies). Fix before merge: the lane makes useTally.time (a tuple built at the call holding an array the caller reuses) E-NO-TIME where main computes it: copy_cost in time.rs should step into field j of a record built at the call. Plus projection_of_var arity check. Fix lane from lane/SW-6644 at the next free slot.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
