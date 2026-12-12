@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-LET-REFUTABLE] Error: this pattern doesn't match every `Vec Nat 1`: it doesn't match `VCons _ _`
@@ -9,5 +9,5 @@ expression: output
    │       ──┬─  
    │         ╰─── doesn't match `VCons _ _`
    │ 
-   │ Note: use `match` to say what happens otherwise
+   │ Note: add `else` and the value for the other cases, `let p := e else x` on a line of a block, or use `match` to say what happens otherwise
 ───╯

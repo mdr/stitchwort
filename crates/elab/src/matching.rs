@@ -256,7 +256,7 @@ fn compile<'a>(
         .collect::<crate::check::Result<_>>()?;
     let tree = (cx.e.compile_top(cx, &rows, columns, &types, 0, span))
         .map_err(|d| in_context(cx, d, kind, first_patterns(alts), columns))?;
-    cx.e.warn_redundant(&rows[..alts.len()], &tree);
+    cx.e.warn_redundant(&rows[..alts.len()], &tree, kind == MatchKind::LetElse);
     Ok(Compiled { tree, rows, types })
 }
 
@@ -311,7 +311,7 @@ fn in_context(
         return d;
     }
     match kind {
-        MatchKind::Match | MatchKind::Clause => {
+        MatchKind::Match | MatchKind::Clause | MatchKind::LetElse => {
             let reword =
                 |s: &str| s.replace("no arm matches", "no alternative of this `match` matches");
             let mut d = d;
@@ -375,9 +375,17 @@ fn refutable(
                  `[for some (Some x) in xs => x]`",
             );
     }
+    let note = match kind {
+        // docs/proposals/early-exit.md §6.
+        MatchKind::Let => {
+            "add `else` and the value for the other cases, `let p := e else x` on a line of a \
+             block, or use `match` to say what happens otherwise"
+        }
+        _ => "use `match` to say what happens otherwise",
+    };
     Diagnostic::error("E-LET-REFUTABLE", message)
         .with_label(span, format!("doesn't match {what}"))
-        .with_generic_note("use `match` to say what happens otherwise")
+        .with_generic_note(note)
 }
 
 /// A `match` that is the whole right-hand side of an equation, in its case

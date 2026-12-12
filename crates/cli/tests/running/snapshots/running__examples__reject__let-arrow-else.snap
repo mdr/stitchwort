@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: a `let p <- e` can't have an `else`
+   ╭─[ reject/let-arrow-else.sw:7:14 ]
+   │
+ 7 │   let x <- o else 0
+   │              ──┬─  
+   │                ╰─── here
+   │ 
+   │ Note: `<-` already says what happens when `e` holds nothing; to choose another value, write `let p := e else x`, or a `match`
+───╯

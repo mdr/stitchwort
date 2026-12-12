@@ -31,3 +31,12 @@ def Row.at (tiles: List Char) (column: Nat): {Fail} Char :=
 
 test "in the row" := toResult (() => Row.at ['a', 'b'] 1) == Ok 'b'
 test "off the row" := toResult (() => Row.at ['a', 'b'] 2) == Err "column 2 is off the row"
+
+-- `let … else` takes a value apart with a pattern that may not match, and
+-- says after `else` what happens when it doesn't: here, fail.
+def Row.first (tiles: List Char): {Fail} Char :=
+  let [tile, .._] := tiles else fail "the row is empty"
+  tile
+
+test "a first tile" := toResult (() => Row.first ['a', 'b']) == Ok 'a'
+test "an empty row" := toResult (() => Row.first []) == Err "the row is empty"

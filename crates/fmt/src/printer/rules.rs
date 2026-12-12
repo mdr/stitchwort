@@ -575,6 +575,7 @@ impl<'a> Rules<'a> {
             Lambda => self.lambda(node),
             If => self.if_(node),
             IfLine => self.if_line(node),
+            LetElse => self.let_else(node),
             Match | Handle | Reify | Induct | ClauseLambda => self.alternatives(node),
             Arm | HandlerClause | InductArm => self.arm(node),
             List | Tuple | Record | Fields | PatternList | PatternTuple | PatternRecord
@@ -2321,6 +2322,26 @@ impl<'a> Rules<'a> {
         Doc::group(Doc::concat([
             head,
             Doc::nest(2, Doc::concat([Doc::Line, branch])),
+        ]))
+    }
+
+    /// `let p := e else x` (docs/proposals/early-exit.md §8): on one line if
+    /// it fits, otherwise `else x` on the line below at 2, where it still
+    /// continues the `let`.
+    fn let_else(&mut self, node: Node<'_>) -> Doc {
+        let children: Vec<Element> = node.children().collect();
+        let Some(keyword) = children
+            .iter()
+            .position(|&el| self.is_tok(el, &Tok::KwElse))
+            .filter(|&k| k == 1 && children.len() == 3)
+        else {
+            return self.unexpected(node, "a `let … else`: a `let`, `else`, a value");
+        };
+        let line = self.join(&children[..keyword]);
+        let otherwise = self.join(&children[keyword..]);
+        Doc::group(Doc::concat([
+            line,
+            Doc::nest(2, Doc::concat([Doc::Line, otherwise])),
         ]))
     }
 

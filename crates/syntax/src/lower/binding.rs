@@ -31,6 +31,9 @@ pub(crate) enum Stmt {
     /// `if c then e` with no `else`: its binder, condition and branch, and
     /// the line's span ([`Expr::IfLine`]).
     IfLine(Option<Name>, Expr, Expr, Span),
+    /// `let p := e else x`: the `let` (a `Let` or `LetPattern`), the span
+    /// of the `else`, and `x` ([`MatchKind::LetElse`]).
+    LetElse(Box<Stmt>, Span, Expr),
     Expr(Expr),
 }
 
@@ -126,6 +129,42 @@ pub(crate) fn bind_let(stmt: Stmt, rest: Expr) -> Expr {
     }
 }
 
+/// `let p := e else x` followed by `rest`: `match e with | p => rest | _ =>
+/// x`, the `_` at the `else`, whose span is `keyword`.
+fn let_else(stmt: Stmt, keyword: Span, otherwise: Expr, rest: Expr) -> Expr {
+    let (pattern, ty, value, span) = match stmt {
+        Stmt::Let(name, ty, value, span) => (Pattern::Var(name), ty, value, span),
+        Stmt::LetPattern(pattern, ty, value, span) => (pattern, ty, value, span),
+        _ => unreachable!("an `else` follows a `let p := e`"),
+    };
+    let expr = match ty {
+        Some(ty) => {
+            let ann_span = value.span().to(ty.span());
+            Expr::Ann(Box::new(value), Box::new(ty), ann_span)
+        }
+        None => value,
+    };
+    let end = rest.span();
+    let first = Alt {
+        guard: None,
+        span: pattern.span().to(end),
+        patterns: vec![pattern],
+        body: Some(rest),
+    };
+    let second = Alt {
+        guard: None,
+        span: keyword.to(otherwise.span()),
+        patterns: vec![Pattern::Wildcard(keyword)],
+        body: Some(otherwise),
+    };
+    Expr::Match {
+        scrutinees: vec![Scrutinee { name: None, expr }],
+        alts: vec![first, second],
+        span: span.to(end),
+        kind: MatchKind::LetElse,
+    }
+}
+
 /// A block's lines before its last, `stmts`, in front of the last, `rest`:
 /// nested `Let`s (or one-alternative `match`es), `Seq`s and `LocalDefs`,
 /// each spanning to the block's end. Consecutive local definitions are one
@@ -157,6 +196,7 @@ pub(crate) fn lines(stmts: Vec<Stmt>, mut rest: Expr) -> Expr {
             }
             stmt @ (Stmt::LetPattern(..) | Stmt::Let(..) | Stmt::Bind(..)) => bind_let(stmt, rest),
             Stmt::Expr(e) => Expr::Seq(Box::new(e), Box::new(rest)),
+            Stmt::LetElse(stmt, keyword, otherwise) => let_else(*stmt, keyword, otherwise, rest),
             Stmt::IfLine(binder, cond, then, line) => Expr::IfLine {
                 binder,
                 cond: Box::new(cond),
@@ -454,6 +494,7 @@ impl<'f> Lower<'f> {
                 self.local_def(node)
             }
             Element::Node(node) if node.kind() == NodeKind::IfLine => self.if_line(node),
+            Element::Node(node) if node.kind() == NodeKind::LetElse => self.let_else(node),
             line => Ok(Stmt::Expr(self.expr(line)?)),
         }
     }
@@ -508,6 +549,20 @@ impl<'f> Lower<'f> {
             Pattern::Var(ref name) => Stmt::Let(name.clone(), ty, value, keyword.span()),
             pattern => Stmt::LetPattern(pattern, ty, value, keyword.span()),
         })
+    }
+
+    /// `let p := e else x`, a block's line.
+    fn let_else(&self, node: Node<'f>) -> Lowering<Stmt> {
+        let kind = NodeKind::LetElse;
+        at_most(node, 3)?;
+        let line = required(node.child(NodeKind::Let), kind, "its `let`")?;
+        let keyword = required(node.leaf(&Tok::KwElse), kind, "`else`")?;
+        let otherwise = required(node.after(&Tok::KwElse), kind, "its value")?;
+        Ok(Stmt::LetElse(
+            Box::new(self.let_line(line)?),
+            keyword.span(),
+            self.expr(otherwise)?,
+        ))
     }
 
     /// `let x := e; body`: the same tree as a block's `let` line and the

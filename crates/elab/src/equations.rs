@@ -396,7 +396,7 @@ fn tail_split(e: &Expr) -> Option<(TailSplit<'_>, Vec<(String, &Expr)>)> {
         Expr::Match {
             scrutinees,
             alts,
-            kind: MatchKind::Match,
+            kind: MatchKind::Match | MatchKind::LetElse,
             ..
         } if alts.iter().all(|a| a.body.is_some()) => Some((
             TailSplit::Match { scrutinees, alts },
@@ -495,7 +495,7 @@ fn alternative_rows(parent: &Row, at: usize) -> std::result::Result<Vec<Row>, &'
              which a tail `match` or `if` can be stated below",
         );
     }
-    if !matches!(kind, MatchKind::Match) {
+    if !matches!(kind, MatchKind::Match | MatchKind::LetElse) {
         return Err("its `match` compiled into the case tree isn't its whole right side");
     }
     if parent.or.is_some() {
@@ -547,7 +547,7 @@ fn probe_body(rhs: Option<&Expr>, span: Span, known: &[String]) -> Expr {
         scrutinees,
         alts,
         span: at,
-        kind: MatchKind::Match,
+        kind: MatchKind::Match | MatchKind::LetElse,
     }) = rhs
     else {
         return probe;
@@ -782,7 +782,7 @@ fn source_arms(equations: &[Decl]) -> Option<SourceArms> {
     let Expr::Match {
         scrutinees,
         alts,
-        kind: MatchKind::Match,
+        kind: MatchKind::Match | MatchKind::LetElse,
         ..
     } = body
     else {

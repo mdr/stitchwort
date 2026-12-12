@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: a `let … else` whose value ends in an `if` needs brackets around the `if`
+   ╭─[ reject/let-else-if-value.sw:7:36 ]
+   │
+ 7 │   let Some v := if c then a else b else 0
+   │                                    ──┬─  
+   │                                      ╰─── here
+   │ 
+   │ Note: write `let p := (if c then a else b) else x`: without them, the `if`'s own `else` reads as the `let`'s
+───╯

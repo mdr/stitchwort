@@ -14,8 +14,10 @@ impl Elaborator {
     /// Warns about each of `rows` (the arms as written, before or-patterns
     /// are expanded), and each alternative of their or-patterns, that no
     /// node of `tree` comes from. Arms that share a span were made by the
-    /// compiler, which can't point at them, and are left alone.
-    pub(crate) fn warn_redundant(&self, rows: &[Row], tree: &Tree) {
+    /// compiler, which can't point at them, and are left alone. With
+    /// `let_else`, the rows are a `let p := e else x`'s, whose second is
+    /// the `else`.
+    pub(crate) fn warn_redundant(&self, rows: &[Row], tree: &Tree, let_else: bool) {
         let mut chosen = Vec::new();
         arm_spans(tree, &mut chosen);
         let reached = |outer: Span| chosen.iter().any(|&span| within(span, outer));
@@ -27,6 +29,10 @@ impl Elaborator {
                 continue;
             }
             if !reached(row.span) {
+                if let_else && i == 1 {
+                    found.push(else_never_reached(rows, row));
+                    continue;
+                }
                 if let Some(warning) = never_reached_rest(row) {
                     found.push(warning);
                     continue;
@@ -121,6 +127,20 @@ fn never_reached_rest(row: &Row) -> Option<Diagnostic> {
 }
 
 /// The span from an arm's first pattern to its last, or the arm's own.
+/// `W-REDUNDANT` for the `else` of a `let p := e else x` whose pattern
+/// matches every value.
+fn else_never_reached(rows: &[Row], row: &Row) -> Diagnostic {
+    let mut warning = Diagnostic::warning(
+        "W-REDUNDANT",
+        "this `else` can never happen: the pattern matches every value",
+    )
+    .with_label(row.span, "never happens");
+    if let Some(first) = rows.first() {
+        warning = warning.with_label(patterns_span(first), "matches every value");
+    }
+    warning.with_note("remove the `else` and its value: a `let` binds a pattern that can't fail")
+}
+
 fn patterns_span(row: &Row) -> Span {
     match (row.pats.first(), row.pats.last()) {
         (Some(first), Some(last)) if first.span().file == last.span().file => {

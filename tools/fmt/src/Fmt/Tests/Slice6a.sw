@@ -94,3 +94,7 @@ test "a long `¬∀` breaks as the Rust formatter's golden `not-quantifier` has 
 test "an `if` line, an `if` with no `else` followed by more lines of its block, is refused: no slice has it yet (D4065)" :=
   fails "def a (b: Bool): {IO} () :=\n  if b then IO.print \"x\"\n  IO.print \"y\"\n"
     && fails "def c (n: Nat): {Fail} Nat :=\n  if n == 0 then Fail.fail \"zero\"\n  n\n"
+
+test "a `let … else`, a `let` whose pattern may not match with what happens otherwise, is refused: no slice has it yet (D4065)" :=
+  fails "def a (m: Option Nat): Nat :=\n  let Some x := m else 0\n  x\n"
+    && fails "def b (m: Option Nat): Nat :=\n  let Some x := m\n    else 0\n  x\n"

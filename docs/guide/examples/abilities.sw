@@ -1,5 +1,5 @@
 -- Chapter 8: abilities and handlers.
-import Std (Abort, Char, Each, Fail, IO, List, Nat, Option, Parse, Random, Result, State, Text)
+import Std (Abort, Char, Each, Fail, IO, List, Map, Nat, Option, Parse, Random, Result, State, Text)
 import Std.Effect (Effects)
 import Std.Fail (fail, need, ensure, toResult)
 import Std.Parse (char, nat)
@@ -116,6 +116,20 @@ def Row.at (tiles: List Char) (column: Nat): {Fail} Char :=
 test "in the row" := toResult (() => Row.at ['a', 'b'] 1) == Ok 'b'
 test "off the row" := toResult (() => Row.at ['a', 'b'] 2) == Err "column 2 is off the row"
 -- end if-line-check
+
+-- begin let-else-fail
+def priceOf (prices: Map Text Nat) (item: Text): {Fail} Nat :=
+  let Some price := prices.get item else fail "no price for ${item}"
+  price * 2
+
+def firstMove (lines: List Text): {Fail} Text :=
+  let [first, .._] := lines else fail "no moves"
+  first.trim
+
+test "a price" := toResult (() => priceOf (Map.fromList [("tea", 3)]) "tea") == Ok 6
+test "no price" := toResult (() => priceOf (Map.fromList [("tea", 3)]) "cake") == Err "no price for cake"
+test "no moves" := toResult (() => firstMove []) == Err "no moves"
+-- end let-else-fail
 
 -- begin abort
 def halfOf (n: Nat): {Abort} Nat :=

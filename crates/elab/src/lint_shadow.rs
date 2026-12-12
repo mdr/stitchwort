@@ -279,7 +279,7 @@ impl Elaborator {
                 let named: Vec<&Name> = scrutinees.iter().filter_map(|s| s.name.as_ref()).collect();
                 let scope = self.bind(scopes, scope, &named, "match arm", found);
                 let what = match kind {
-                    MatchKind::Let => "`let`",
+                    MatchKind::Let | MatchKind::LetElse => "`let`",
                     MatchKind::Lambda => "lambda",
                     MatchKind::Generator => "comprehension",
                     _ => "match arm",

@@ -562,6 +562,11 @@ pub enum MatchKind {
     Match,
     /// `let p = e`, followed by the rest of the block.
     Let,
+    /// `let p := e else x`, followed by the rest of the block: the
+    /// alternatives `p => rest` and `_ => x`, elaborated as a written
+    /// `match`'s (docs/proposals/early-exit.md §6). The second's pattern
+    /// spans the `else`.
+    LetElse,
     /// `p => body`: the lambda's parameters are generated variables
     /// matched against its patterns.
     Lambda,

@@ -1,0 +1,20 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `someOrNone`
+   ╭─[ goals/let-else-refines.sw:8:24 ]
+   │
+ 8 │   let Some x := o else ?
+   │                        ┬  
+   │                        ╰── o: Option Nat
+   │                            ⊢ o = None ∨ (∃ (x: Nat) => o = Some x)
+───╯
+[GOAL] Goal: in `someOrNone`
+   ╭─[ goals/let-else-refines.sw:9:3 ]
+   │
+ 9 │   ?
+   │   ┬  
+   │   ╰── x: Nat
+   │       ⊢ Some x = None ∨ (∃ (x1: Nat) => Some x = Some x1)
+───╯

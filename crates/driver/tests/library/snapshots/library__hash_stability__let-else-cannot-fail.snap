@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.total e23b4e94d8fe5f6c63a15f53780ffe4fca5fd2dec37d7669699885be8fb9c45a
+Main.total.eq1 45145f54737593d8ab9fcb1945630c057be39d1cf3cf646c53c8df2eecc383fa
+Main.test "total" 25a7a0054b743a05d21703491102e6044c295e19cf6e011daf86017c26c628e0

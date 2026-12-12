@@ -391,7 +391,7 @@ def both (x y: Option Nat): Option Nat := match x, y with
 
 `Ord.compare` gives `Less`, `Equal` or `Greater`, a variant type of the library.
 
-A `let` and a lambda's parameter can be patterns, as long as the pattern can't fail: a tuple or a record, not `Some x`:
+A `let` and a lambda's parameter can be patterns, as long as the pattern can't fail: a tuple or a record, not `Some x`. (A `let` line may use one that can, `let Some x := o else 0`, saying after `else` what happens otherwise; [chapter 2](02-values-and-definitions.md#blocks) shows it.)
 
 <!-- snippet: data.sw#let-patterns -->
 ```stitchwort

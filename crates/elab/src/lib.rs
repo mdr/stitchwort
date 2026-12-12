@@ -5509,7 +5509,7 @@ impl Elaborator {
                 header.unwrap_or(0),
                 span,
             )?;
-            self.warn_redundant(&rows, &tree);
+            self.warn_redundant(&rows, &tree, false);
             tree
         };
         let root = self.decl.leaf_log.borrow_mut().enter_root(def_name.span);

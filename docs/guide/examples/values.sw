@@ -40,6 +40,15 @@ def describeAll (verbose: Bool) (n: Nat): {IO} () :=
   IO.print (describe n)
 -- end if-line
 
+-- begin let-else
+def firstWord (line: Text): Text :=
+  let [word, .._] := line.words else "(blank)"
+  "starts with ${word}"
+
+test "a word" := firstWord "tea for two" == "starts with tea"
+test "no words" := firstWord "  " == "(blank)"
+-- end let-else
+
 -- begin leading-operator
 def validBooking (age seat row: Nat) (name: Text): Bool :=
   18 <= age

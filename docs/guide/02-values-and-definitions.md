@@ -72,6 +72,20 @@ def describeAll (verbose: Bool) (n: Nat): {IO} () :=
 
 A branch that gives a value, such as `if n == 0 then "zero"`, still needs its `else`: without one, the lines below would run after it anyway. A branch that never comes back, such as failing, is different; [chapter 8](08-abilities.md#failing-fail-and-abort) shows how such a line leaves the block, and what the lines below then know.
 
+A `let` line has the same kind of way out. Its name may be a pattern that takes the value apart ([chapter 3](03-data.md#patterns)), and a pattern that may not match, such as a list with at least one item, says after `else` what the block gives when it doesn't. Below the line, the pattern's names are bound:
+
+<!-- snippet: values.sw#let-else -->
+```stitchwort
+def firstWord (line: Text): Text :=
+  let [word, .._] := line.words else "(blank)"
+  "starts with ${word}"
+
+test "a word" := firstWord "tea for two" == "starts with tea"
+test "no words" := firstWord "  " == "(blank)"
+```
+
+It is the `match` with the pattern's case first and `_ => "(blank)"` second, written flat. The `else` may also fail instead of giving a value ([chapter 8](08-abilities.md#failing-fail-and-abort)).
+
 A chain of `else if`s goes one clause a line, and the formatter always lays it out that way; a plain `if … then … else …` stays on one line when it fits:
 
 <!-- snippet: values.sw#if-chain -->
