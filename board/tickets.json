@@ -1,5 +1,5 @@
 {
-  "next": 6758,
+  "next": 6759,
   "tickets": [
     {
       "id": 47,
@@ -56163,6 +56163,21 @@
         "kind:improvement"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-12",
+      "updated": "2026-12-12",
+      "commits": []
+    },
+    {
+      "id": 6758,
+      "title": "Imports: extension methods such as Fmt.Tok.within1 can only be reached through a wildcard import (..), not by name in an import list; let an import list name them (SW-6753 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "syntax-language",
       "body": "",
       "created": "2026-12-12",
       "updated": "2026-12-12",
