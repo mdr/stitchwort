@@ -55130,7 +55130,7 @@
         "kind:feature"
       ],
       "epic": "syntax-language",
-      "body": "D4064 answered yes (Matt, 12 Dec). Est. 45 min Opus. Starts once SW-6686 merges (shares parser and formatter files).",
+      "body": "D4064 answered yes (Matt, 12 Dec). Est. 45 min Opus. Starts once SW-6686 merges (shares parser and formatter files).\n\nBrief must include: guide (ch 2 blocks, ch 8 failing, ch 10 proofs: a let-else beside the if line sections SW-6686 adds), docs/syntax.md, E-LET-REFUTABLE doc, and a feature-tour line on web/guide 19-fail.sw beside Row.at if it reads well (Matt, 12 Dec: keep guide and tour current).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -55226,7 +55226,7 @@
         "kind:feature"
       ],
       "epic": "diagnostics",
-      "body": "Started 12 Dec 17:42, Sonnet, est. 40 min (lint + quick fix; sweep is a separate step after).",
+      "body": "Started 12 Dec 17:42, Sonnet, est. 40 min (lint + quick fix; sweep is a separate step after).\n\nDocs: L-REDUNDANT-BRACKETS.md plus the guide/syntax.md list of hints (Matt, 12 Dec: keep guide current).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
