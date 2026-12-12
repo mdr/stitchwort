@@ -499,45 +499,44 @@ Import what you use: std's theorems live in namespaces that need an import
   `+` recurses on its first argument, so `1 + c` computes to `Succ c` and
   `c + 1` doesn't (aoc/NOTES-2024.md:824–836). A goal stuck on a variable
   needs a `match`, `cases` or a lemma.
-- **`cases`** finds what the goal is stuck on (a variable or call of a type
-  with two or more constructors), splits it as a `match` would, and closes
-  each case by computation, a contradictory hypothesis, a hypothesis of the
-  goal's type, a conjunction whose parts each close so (the pair, before any
-  split: a goal `rewrite` has already proved takes `then cases` 2 ms, not
-  the 46 of splitting hypotheses it used to), `arithmetic`, or by running
-  the goal's decision procedure (as `byDecision` does). It splits a
-  hypothesis `A ∨ B` before what the goal is stuck on, so `sign: kind =
-  Minus ∨ kind = Bang` makes two cases instead of one per token kind; a
-  `cases` that fails that way tries again without it. Where a case would
-  otherwise stay open, it applies an implication `h: P → Q` once to a
-  hypothesis, or part of one, that says `P` (`implies (ended.1)` in
-  `endedWeaker`), never chained. It introduces a goal's leading binders itself
-  (`theorem t: (x: Bool) → P x := cases`). When nothing is stuck and nothing
-  closes it, it falls back to splitting a variable the goal mentions, the
-  one that makes the fewest cases. In its second try only (after
-  `arithmetic`, within the 256-case budget), a case still open with no
-  fallback split left splits a value of a finite type that an earlier
-  split's equation is still stuck on. A comparison of numbers is split
-  whole, true or false, so `(5 <= level tok) = False`, with `level` a
-  table by `tok`'s constructors, splits `tok` in the case where the
-  comparison is `True`, and each value contradicts it
-  (`examples/accept/cases-under-comparison.sw`). `cases then t` tries `t`
-  in every case first, and splits the condition of an `if` the goal shows before what it
-  is stuck on inside definitions, so each case's goal keeps the calls `t`
-  names. A hypothesis `h: Some x = Some y` (any one constructor on both
-  sides) gives `x = y`, and `cases` then replaces `y` by `x` in the goal and
-  the hypotheses, so `f x = f y` needs no `rewrite` or `Eq.cong`; in
-  `cases then t`, `t` may still name `y`. Inside a `cases then …`
-  continuation a constructor's fields have hygienic names (shown as
-  `record✝`) that a proof can't write, so `match` on the constructor first
-  to name them. `cases then (lemma inner)` doesn't refine `inner` in the
-  lemma's type: bind the lemma's result with a `let` first (`let step :=
-  lemma inner`), and `cases` refines `step`'s type. An equation with no variable side (`f x =
-  f y`) is only kept as a fact, not rewritten with. An `Int` `==` that a test depends on (`if x + 1 == y then …`) is
-  split as one `Bool`, true or false, and `arithmetic` reads it in each case;
-  `cases` doesn't take the `Int` apart into `OfNat` and `NegSucc`. At most
-  **64 cases** (or 20 million evaluation steps), then `E-CASES-BUDGET`. It doesn't do
-  induction (`List`, `Nat`). Examples: `examples/accept/cases-*.sw`.
+- **`cases`** proves what holds because every case works out. At each case
+  it does three things, in order (docs/proposals/cases-closing.md §4):
+  1. **Opens the facts**, with no branching. Every hypothesis is a fact,
+     named or not. A conjunction, a record of proofs or a test fact
+     (`(a && b) = True`) gives its parts; `∃ x => P x` gives a witness `x✝`
+     (a name you can't write) and `P x✝`; `Some x = Some y` gives `x = y`,
+     and an equation with a variable side replaces the variable (`f x = f y`
+     needs no `rewrite`).
+  2. **Splits**, only where nothing closes the case: an `A ∨ B` fact; what the goal is
+     stuck on (a variable or call of a type with two or more constructors,
+     innermost first); what a fact waits for (`connects: Connects shape d`
+     splits `shape`, `d.opposite = d` splits `d`); then a recursive
+     value once (the last resort) and a goal variable (the fallback).
+  3. **Closes**, before each split: computation; a contradiction (two
+     constructors, `e = True` beside `e = False`, or a fact with no
+     variables that its decision procedure says is false); a fact of the
+     goal's type; `then t`; the pair of proofs for a conjunction; `arithmetic`;
+     the goal's own decision procedure; an implication applied once to a
+     fact that is its premise. A goal `A ↔ B` is its two directions, each
+     `cases` under its hypothesis; `A ∨ B` takes the first side a closer
+     proves; a `Π` goal has its binders introduced.
+
+  What it never does, and what to write instead: use a lemma it wasn't
+  given (`cases then byFacts [lemma]`); choose a witness for an `∃` goal
+  (`(w, cases)`); unfold what doesn't compute, an opaque definition or one
+  stuck on a list (`rewrite f.unfold at h then cases`); do induction, or
+  split a recursive value twice (recursion, `match induct`); chain
+  implications or apply a `∀` fact (`byFacts`); rewrite with an equation with
+  no variable side (`rewrite h then cases`).
+
+  `cases x, y then t` splits only what it names, in turn (`cases shape,
+  connects`: `connects` is an `∨` once `shape` is split), then `t` and the
+  closers; it is the way past `E-CASES-BUDGET` when plain `cases` splits
+  what the proof doesn't need. At most **64 cases** (256 on the second
+  try) or 20 million evaluation steps. A failure shows the path in your
+  words, the hypotheses, and a note for each fact it couldn't use and why.
+  In `cases then …`, a constructor's fields are hygienic (`record✝`):
+  `match` first to name them. Examples: `examples/accept/cases-*.sw`.
 - **`arithmetic`** proves `<=`, `<`, `=` on `Nat` and `Int` (and contradictions)
   from every arithmetic fact in scope: parameters, pattern variables, a
   plain `if`'s condition and a `match`'s equation in a `decreasing`
@@ -781,6 +780,7 @@ what SW-4472's `cases` and `rewrite repeatedly` close today (SW-4473's pilot in
 |---|---|---|
 | A conjunction, or `(a && b) = True`, whose parts follow from facts you hold by rewriting | `rewrite repeatedly [h1, h2, …]` | `(Both a b, Both c d, …)`, `Bool.andIntro` |
 | Every case of a small finite type closes the same way, or by a hypothesis | `cases` | a `match` of arms that repeat, ending `(Bool.falseNotTrue h).impossible` |
+| A case two of your facts contradict, or an `∨` fact whose sides each give the goal (`match is: e with \| False => byComputing \| True => (Bool.falseNotTrue (Eq.trans h.flipped g)).impossible`, or `\| Inl same \| Inr same` arms) | `cases` (SW-6767's pilot: `unplacedTokens`, `andLevels`) | the `match`, one `cases` for each |
 | The same, but `cases` splits something else and runs out of cases | `cases x then t` | a `match x, h with` whose arms are closers and one term |
 | A hypothesis `A ∨ B`, each side giving the same proof by `rewrite` | `match h with \| Inl is \| Inr is => rewrite is` | one lemma per side and an arm calling each |
 | An argument the goal or another argument fixes | `_` | spelling out a long type or term |

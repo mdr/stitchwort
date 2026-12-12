@@ -417,7 +417,11 @@ A field is a commutative ring where you can also divide by anything but 0: a typ
 
 ## Proof by cases: `cases`
 
-Many facts about `Bool`s, `Option`s and `if`s hold because every case works out: check `a = True` and `a = False`, and each side computes to the same thing. `cases` does that for you. It finds what the goal is stuck on (`a` in `a ∨ b`, the `x < lo` in `clamp`'s `if`), splits on it as a `match` would, and keeps going until each case is closed: by computation, by a hypothesis that can't hold in that case (`h: (a ∧ b) = True` when `a = False`), by a hypothesis that is the goal, or, when nothing is left to split, by `arithmetic`:
+Many facts about `Bool`s, `Option`s and `if`s hold because every case works out: check `a = True` and `a = False`, and each side computes to the same thing. `cases` does that for you. At each case it does three things:
+
+1. **Opens the facts.** Every hypothesis, named or not, is a fact. A conjunction gives its parts, an `∃` gives a witness and what it says, and `Some x = Some y` gives `x = y`.
+2. **Splits**, only where nothing closes the case: a hypothesis `A ∨ B` into its sides, then what the goal is stuck on (`a` in `a ∨ b`, the `x < lo` in `clamp`'s `if`) as a `match` would, then what a hypothesis waits for.
+3. **Closes** each case: by computation, by a hypothesis that can't hold in that case (`h: (a ∧ b) = True` when `a = False`, or one whose decision procedure says it is false), by a hypothesis that is the goal, or, when nothing is left to split, by `arithmetic`.
 
 <!-- snippet: proofs.sw#cases -->
 ```stitchwort
@@ -440,7 +444,7 @@ Two values made by the same constructor are equal only when their fields are, so
 theorem someSame ∀ (f: Nat → Nat) (x y: Nat) (h: Some x = Some y): f x = f y := cases
 ```
 
-A goal that is a conjunction, or a record of proofs, is closed part by part, and a hypothesis `f: a → b` is applied to a hypothesis `a` (or a part of one) where that closes the case, each premise in turn for `a → b → c`. It applies each implication once, never one to what another gave; a chain of them is `byFacts` (below):
+A goal that is a conjunction or a record of proofs is closed part by part, an `↔` as its two directions and an `∨` by a side that closes without a split. A hypothesis `f: a → b` is applied once to a hypothesis `a`, each premise in turn for `a → b → c`; a chain of them is `byFacts` (below):
 
 <!-- snippet: proofs.sw#cases-parts -->
 ```stitchwort
@@ -460,7 +464,7 @@ theorem atMostTwo ∀ (a: Bool) (n: Nat) (h: (a ∧ n ≤ 3) = True): n ≤ 2 :=
 
 <!-- output: check errors/cases.sw -->
 ```
-[E-CASES] Error: `cases` couldn't close the case it reached by the splits a = True, (n <= 2) = False
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits (n <= 2) = False
    ╭─[ errors/cases.sw:1:74 ]
    │
  1 │ theorem atMostTwo ∀ (a: Bool) (n: Nat) (h: (a ∧ n ≤ 3) = True): n ≤ 2 := cases
@@ -475,18 +479,20 @@ theorem atMostTwo ∀ (a: Bool) (n: Nat) (h: (a ∧ n ≤ 3) = True): n ≤ 2 :=
    │
    │ Note 2: h: n ≤ 3
    │
-   │ Note 3: goal: False = True
+   │ Note 3: `a` is replaced by `True`: an equation `cases` took apart says they are equal
    │
-   │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ Note 4: goal: False = True
    │
-   │ Note 5: 2 other cases were closed (1 by computation, 1 by contradiction)
+   │ Note 5: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │
+   │ Note 6: 1 other case was closed (1 by computation)
 ───╯
 1 error: in `atMostTwo`
 ```
 
-Here the case `a = True` with `n ≤ 2` false is a real counterexample, `n = 3`: the hypothesis should say `n ≤ 2`.
+Here the case with `a` true and `n ≤ 2` false is a real counterexample, `n = 3`: the hypothesis should say `n ≤ 2`.
 
-When nothing else is left, `cases` takes apart a list (or another recursive type) that the goal waits for, once, and splits a number that a definition matches against numbers into those numbers and the rest. A character pattern is a number pattern on the character's code, so it is split the same way:
+When nothing else is left, `cases` takes apart a list that the goal waits for, once, and splits a number that a definition matches against numbers into those numbers and the rest (a character pattern is one, on the character's code):
 
 <!-- snippet: proofs.sw#cases-once -->
 ```stitchwort
@@ -507,9 +513,9 @@ def isSpace: Char → Bool := matches
 theorem spaceIsSmall ∀ (c: Char) (space: isSpace c = True): c.toNat ≤ 32 := cases
 ```
 
-It never takes apart a part of what it took apart (`rest` after `xs = [x, ..rest]`): that would be induction, written as recursion (above), and the error says so. It stops at 64 cases. A `cases` that fails tries once more, splitting the hypotheses before the goal and trying `arithmetic` before each split, with up to 256 cases: that is how it proves `isOperatorChar c = False` from `isWordStart c = True`, ten comparisons against a hypothesis of four, or inverts a hypothesis about a function with many arms. A proof the first try finds is kept as it was.
+What `cases` never does: use a lemma it wasn't given (`cases then byFacts [lemma]`), choose a witness for an `∃` goal (`(w, cases)`), unfold a definition that doesn't compute, chain implications (`byFacts`), or do induction: it never takes apart a part of what it took apart (`rest` after `xs = [x, ..rest]`), and the error says so. It stops at 64 cases; a `cases` that fails tries once more, splitting hypotheses first, with up to 256.
 
-When you know what the proof splits, say so: `cases x then t` splits exactly `x` (and `cases x, y then t` splits `x`, then `y`), closes each case as `cases then t` does, and splits nothing else. Data is split into its constructors and a hypothesis `A ∨ B` into its two sides, with `n = 1` a fact in its case. Where the goal is still stuck on a field of a split (`o` once `edge` is `Plain o`), that field is split too. In `t`, the named value stands for the case's constructor, so `t` may mention it. Only data and `∨` hypotheses can be named (not `A ∧ B` or an equation), and a field of a recursive type, such as a list's tail, is never split: that would be induction. It is the way out when plain `cases` splits something the proof doesn't need and runs out of cases:
+When you know what the proof splits, say so: `cases x then t` splits exactly `x` (and `cases x, y then t` splits `x`, then `y`), and nothing else. Data is split into its constructors and a hypothesis `A ∨ B` into its two sides. Each name is looked at when its turn comes, so `cases shape, connects` splits `connects` once `shape` has made it an `∨`. Where the goal is still stuck on a field of a split (`o` once `edge` is `Plain o`), that field is split too, and in `t` the named value stands for the case's constructor. It is the way out when plain `cases` splits something the proof doesn't need and runs out of cases:
 
 <!-- snippet: proofs.sw#cases-named -->
 ```stitchwort
