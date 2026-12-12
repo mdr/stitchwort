@@ -23,8 +23,15 @@
 //!   replaced: evaluating one does nothing but read it. Any other argument
 //!   is still evaluated, as it may do more (fail to end, ask for an
 //!   operation).
-//! - **Calls only.** A partial application, or a function value, still
-//!   passes what it's given.
+//! - **Captures too.** A closure's captures are treated as a call's
+//!   arguments: one its lambda never reads, except to pass on to an unread
+//!   parameter or capture, is made `Erased`. A lambda inside a function
+//!   whose lifted `match` helpers take every variable in scope captures
+//!   them all; without this, a fold's callback in a search held the store
+//!   it was folding over, and the store's array was copied at the first
+//!   write of every branch (SW-6615).
+//! - **Otherwise calls only.** A partial application, or a function value,
+//!   still passes what it's given.
 //!
 //! Nothing a program computes changes: the parameter is never read, so its
 //! value is never seen. Steps and frames are the same, since no call is
@@ -35,18 +42,23 @@ use crate::trmc::each;
 
 /// Passes `Erased` for every parameter nothing reads, at every call.
 pub fn apply(program: &mut Program) {
-    let dead = unread(program);
-    if dead.iter().all(|d| d.iter().all(|&x| !x)) {
+    let Dead {
+        params: dead,
+        captures,
+    } = unread(program);
+    if dead.iter().chain(&captures).all(|d| d.iter().all(|&x| !x)) {
         return;
     }
     let mut erase = |e: &mut Expr| {
-        if let Expr::Call(g, args) = e {
-            let unread = &dead[g.0 as usize];
-            if args.len() == unread.len() {
-                for (arg, &unread) in args.iter_mut().zip(unread) {
-                    if unread && trivial(arg) {
-                        *arg = Expr::Erased;
-                    }
+        let (unread, args) = match e {
+            Expr::Call(g, args) => (&dead[g.0 as usize], args),
+            Expr::Closure(l, caps) => (&captures[l.0 as usize], caps),
+            _ => return,
+        };
+        if args.len() == unread.len() {
+            for (arg, &unread) in args.iter_mut().zip(unread) {
+                if unread && trivial(arg) {
+                    *arg = Expr::Erased;
                 }
             }
         }
@@ -63,10 +75,15 @@ pub fn apply(program: &mut Program) {
     each_mut(&mut program.entry.expr, &mut erase);
 }
 
-/// For each global, which of its parameters nothing reads (none for a
-/// constant or a native).
-fn unread(program: &Program) -> Vec<Vec<bool>> {
-    let mut dead: Vec<Vec<bool>> = program
+/// What nothing reads: for each global, which of its parameters (none for
+/// a constant or a native), and for each lambda, which of its captures.
+struct Dead {
+    params: Vec<Vec<bool>>,
+    captures: Vec<Vec<bool>>,
+}
+
+fn unread(program: &Program) -> Dead {
+    let params: Vec<Vec<bool>> = program
         .globals
         .iter()
         .map(|g| match &g.kind {
@@ -77,17 +94,35 @@ fn unread(program: &Program) -> Vec<Vec<bool>> {
             _ => Vec::new(),
         })
         .collect();
+    let captures = program
+        .lambdas
+        .iter()
+        .map(|l| vec![true; l.captures as usize])
+        .collect();
+    let mut dead = Dead { params, captures };
     loop {
         let mut changed = false;
         for (i, global) in program.globals.iter().enumerate() {
             let GlobalKind::Function { params, body } = &global.kind else {
                 continue;
             };
-            let mut read = Vec::new();
+            let mut read = Read::default();
             reads(&body.expr, *params, &dead, &mut read);
-            for p in read {
-                if dead[i][p as usize] {
-                    dead[i][p as usize] = false;
+            for p in read.locals {
+                if dead.params[i][p as usize] {
+                    dead.params[i][p as usize] = false;
+                    changed = true;
+                }
+            }
+        }
+        for (i, lambda) in program.lambdas.iter().enumerate() {
+            let mut read = Read::default();
+            reads(&lambda.body.expr, 0, &dead, &mut read);
+            for c in read.captured {
+                if let Some(d) = dead.captures[i].get_mut(c as usize)
+                    && *d
+                {
+                    *d = false;
                     changed = true;
                 }
             }
@@ -98,25 +133,34 @@ fn unread(program: &Program) -> Vec<Vec<bool>> {
     }
 }
 
-/// Adds to `read` the parameters (slots below `params`) that `e` reads,
-/// other than as an argument passed on to a parameter `dead` says is
-/// unread.
-fn reads(e: &Expr, params: u32, dead: &[Vec<bool>], read: &mut Vec<Slot>) {
+/// The parameters (slots below a bound) and captures an expression reads.
+#[derive(Default)]
+struct Read {
+    locals: Vec<Slot>,
+    captured: Vec<u32>,
+}
+
+/// Adds to `read` the parameters (slots below `params`) and the captures
+/// that `e` reads, other than as an argument passed on to a parameter or
+/// capture `dead` says is unread.
+fn reads(e: &Expr, params: u32, dead: &Dead, read: &mut Read) {
+    let passing = |unread: &[bool], args: &[Expr], read: &mut Read| {
+        for (j, arg) in args.iter().enumerate() {
+            let passed_on = args.len() == unread.len() && unread[j];
+            if !(passed_on && matches!(arg, Expr::Local(_) | Expr::Captured(_))) {
+                reads(arg, params, dead, read);
+            }
+        }
+    };
     match e {
         Expr::Local(s) => {
             if *s < params {
-                read.push(*s);
+                read.locals.push(*s);
             }
         }
-        Expr::Call(g, args) => {
-            let unread = &dead[g.0 as usize];
-            for (j, arg) in args.iter().enumerate() {
-                let passed_on = args.len() == unread.len() && unread[j];
-                if !(passed_on && matches!(arg, Expr::Local(_))) {
-                    reads(arg, params, dead, read);
-                }
-            }
-        }
+        Expr::Captured(c) => read.captured.push(*c),
+        Expr::Call(g, args) => passing(&dead.params[g.0 as usize], args, read),
+        Expr::Closure(l, caps) => passing(&dead.captures[l.0 as usize], caps, read),
         _ => children(e, &mut |c| reads(c, params, dead, read)),
     }
 }
