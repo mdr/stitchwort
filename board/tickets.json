@@ -56258,14 +56258,14 @@
     {
       "id": 6763,
       "title": "[Opus] cases stage 8 (docs/proposals/cases-closing.md §4.4, §5; D4068): one closing function for cases, auto and rewrite repeatedly; a refactor with hashes unchanged",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6763",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 22:55, Opus, est. 30 min.",
+      "body": "Started 12 Dec 22:55, Opus, est. 30 min.\n\n12 Dec 23:12 (lane): aa170e01f. Shared now: `close_by_hypotheses` (contradiction, hypothesis, part) is the one \"closes from the facts in scope\" for rewrite repeatedly, the walk's leaves and now apply_to_part; a new `by_fact` (computing, hypothesis, part) is the leaf closer of by_parts and or_side. node keeps its own sequence (take_apart sits between contradiction and hypothesis). +27/-32 lines. Zero hash moves (prelude, cases/decide/auto/rewrite examples); examples pass; Fmt.DeclHangProofs 27.8 s vs main 27.7 s. Not done: auto calling the same function — it would change auto's behaviour (unify vs conv, every level vs visible, contradiction oldest-first and after parts/rules), so hashes would move: a D question for Matt. SW-6757, SW-6746 left as filed.\n",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
