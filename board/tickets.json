@@ -55372,14 +55372,14 @@
     {
       "id": 6707,
       "title": "[Opus] functional induction: a decreasing definition whose body starts with let x <- … (not a match) gets no f.induct (day 9's follow; f.unfold works as a substitute) (AoC session finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6707",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 12 Dec 22:47, Opus, est. 30 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
