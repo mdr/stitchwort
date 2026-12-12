@@ -151,7 +151,10 @@
 //! A case nothing closes, with nothing left to split, is closed if a
 //! hypothesis with no variables is one its decision procedure says is false
 //! ([`decided_false`], SW-6748); only there, so no proof `cases` gave before
-//! changes, and a proof that splits a lot pays nothing for it.
+//! changes, and a proof that splits a lot pays nothing for it. Then, there
+//! too, a hypothesis `∃ x => P x` is opened: a witness, `P x` and its
+//! `∧`'s sides as facts, which [`substitute`] may use, and the case starts
+//! again ([`open_exists`]).
 //!
 //! A case nothing closes, with nothing left to split, is `E-CASES`, showing
 //! the path of choices to it and the hypotheses in scope (only the latest
@@ -274,6 +277,9 @@ pub(crate) struct Run {
     /// didn't say they are false ([`decided_false`]): a fact with no
     /// variables is the same in every case, so it is decided once a try.
     undecided: RefCell<Vec<Value>>,
+    /// The names of the `∃` hypotheses opened on the way to this case (a
+    /// copy keeps the name), each opened once ([`open_exists`]).
+    opened: RefCell<Vec<Name>>,
 }
 
 impl Run {
@@ -509,6 +515,7 @@ fn attempt_once(
         targets: targets.to_vec(),
         named_facts: RefCell::new(Vec::new()),
         undecided: RefCell::new(Vec::new()),
+        opened: RefCell::new(Vec::new()),
         splitting: RefCell::new(None),
     });
     let saved = cx.cases.replace(run.clone());
@@ -814,6 +821,10 @@ fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
     // proof that splits a lot pays nothing at the cases it closes.
     if let Some(term) = decided_false(cx, run, goal)? {
         run.closed.borrow_mut().contradiction += 1;
+        return Ok(term);
+    }
+    // Then an `∃` hypothesis opened, there for the same reason.
+    if let Some(term) = open_exists(cx, run, goal)? {
         return Ok(term);
     }
     let error = open_case(cx, run, goal, stuck, failed_body);
@@ -1191,6 +1202,10 @@ fn named_rest(
     // proof that splits a lot pays nothing at the cases it closes.
     if let Some(term) = decided_false(cx, run, goal)? {
         run.closed.borrow_mut().contradiction += 1;
+        return Ok(term);
+    }
+    // Then an `∃` hypothesis opened, there for the same reason.
+    if let Some(term) = open_exists(cx, run, goal)? {
         return Ok(term);
     }
     let error = open_case(cx, run, goal, None, failed_body);
@@ -4350,6 +4365,122 @@ fn open_parts(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
         term = Term::let_(name, ty, value, term);
     }
     Ok(Some(term))
+}
+
+/// The most `∃` facts opened on the way to one case
+/// (docs/proposals/cases-closing.md §4.5): each one opened may hold another.
+const MAX_OPENED: usize = 8;
+
+/// A hypothesis `∃ x => P x`, when the goal is a proposition, opened
+/// (docs/proposals/cases-closing.md §4.1, step 1): its witness is bound
+/// under a name the proof can't write (shown `x✝`), `P x` as a fact, and
+/// the parts of that fact found without a reading (the sides of an `∧`,
+/// taken apart in turn) as facts of their own, all of which [`substitute`]
+/// may use, so `x✝ = Up` puts `Up` in the witness's place. The case is then
+/// taken again under them; the proof is `Exists.elim h (x fact => …)`. The
+/// latest such hypothesis not opened on the way here is opened, one at a
+/// time, at most [`MAX_OPENED`] on one path.
+///
+/// Only in a case that would otherwise fail, so every proof `cases` gave
+/// before keeps its term, and a proof that splits a lot pays nothing for
+/// it. An `∃` inside an `∧` isn't opened.
+fn open_exists(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>> {
+    if run.opened.borrow().len() >= MAX_OPENED || !is_proposition(cx, goal)? {
+        return Ok(None);
+    }
+    let g = cx.g();
+    let reg = g.env.registry();
+    let mut found = None;
+    for level in visible(cx) {
+        if let Value::Data(d, args) = force(&g, cx.types[level].clone())?
+            && reg.is_data(Builtin::Exists, d)
+            && args.len() == 2
+            && !run.opened.borrow().contains(&cx.names[level])
+        {
+            found = Some((level, args));
+            break;
+        }
+    }
+    let Some((level, args)) = found else {
+        return Ok(None);
+    };
+    let Some(elim) = crate::facts::lookup_def(cx, "Exists.elim") else {
+        return Ok(None);
+    };
+    // `Exists.elim h : (∀ x => p x → goal) → goal`, its implicit arguments
+    // fixed by `h` and the goal.
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let h = Term::Var(cx.level() - 1 - level);
+    let applied = crate::facts::apply_global(cx, elim, vec![(h, cx.types[level].clone())], None)?;
+    let fits = match &applied {
+        Some((_, rest)) => match force(&g, rest.clone())? {
+            Value::Pi(_, Icit::Explicit, dom, cod, _) => {
+                let result = cod.apply(&g, cx.fresh_var(&dom))?;
+                crate::undo::unify(cx, &result, goal)?
+            }
+            _ => false,
+        },
+        None => false,
+    };
+    let Some((head, _)) = applied.filter(|_| fits) else {
+        snapshot.restore(cx);
+        return Ok(None);
+    };
+    let shown = match force(&g, args[1].clone())? {
+        Value::Lam(name, ..) if &*name != "_" && !name.is_empty() => name,
+        _ => Name::from("x"),
+    };
+    let mark = cx.mark();
+    let x = cx.level();
+    cx.bind_hidden(Name::from(format!("{shown}✝").as_str()), args[0].clone());
+    let fact_ty = stitchwort_core::value::apply(&g, args[1].clone(), Value::var(x))?;
+    run.facts.set(run.facts.get() + 1);
+    let fact = Name::from(format!("{FACT}{}", run.facts.get()).as_str());
+    run.injected.borrow_mut().push(fact.clone());
+    cx.bind(&fact, fact_ty);
+    let mut lets = Vec::new();
+    for (proof, ty) in crate::auto::hypothesis_parts_unread(cx, &[cx.level() - 1])? {
+        // A side that is an `∧` itself is there through its own sides.
+        if matches!(force(&g, ty.clone())?, Value::Data(d, _) if reg.is_data(Builtin::And, d)) {
+            continue;
+        }
+        run.facts.set(run.facts.get() + 1);
+        let text = format!("{FACT}{}", run.facts.get());
+        let name = Name::from(text.as_str());
+        run.injected.borrow_mut().push(name.clone());
+        // Bound one after another, so each proof is shifted under the
+        // parts bound before it.
+        let proof = proof.shift(&g, lets.len(), 0)?;
+        let ty_term = cx.quote_folded(&ty)?;
+        cx.define(
+            Some(&text),
+            name.clone(),
+            ty,
+            ty_term.clone(),
+            proof.clone(),
+        )?;
+        lets.push((name, ty_term, proof));
+    }
+    run.opened.borrow_mut().push(cx.names[level].clone());
+    let result = node(cx, run, goal);
+    run.opened.borrow_mut().pop();
+    cx.reset(mark);
+    let mut body = result?;
+    for (name, ty, value) in lets.into_iter().rev() {
+        body = Term::let_(name, ty, value, body);
+    }
+    let body = Term::Lam(
+        shown,
+        Icit::Explicit,
+        Rc::new(Term::Lam(
+            fact,
+            Icit::Explicit,
+            Rc::new(body),
+            ProofMark::Unknown,
+        )),
+        ProofMark::Unknown,
+    );
+    Ok(Some(Term::app(head, body)))
 }
 
 /// The latest hypothesis `A ∨ B` worth splitting in this case, for the first
