@@ -54710,7 +54710,7 @@
     {
       "id": 6667,
       "title": "[Sonnet] L-GET-OR's fixer refused Linear.reduce's (acc.terms.get variable).getOrElse Add.zero as not convertible although the hand-written getOr checks (aoc/src/Aoc/Common/Linear.sw, before SW-6661): find why (implicit Ord instance, nested match?), fix the fixer; and test the record-key bracketing rule (SW-6661 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6667",
       "labels": [
