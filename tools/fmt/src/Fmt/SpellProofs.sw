@@ -909,7 +909,7 @@ theorem frontRestSpells ∀ (id keep: Nat) (fillFront: Bool) (docs: List Doc) (t
   let kept := spellsOfOwn (ownTake docs keep own)
   let rest := spellsConcat (ownConcatMap (docs.drop keep) (ownDrop docs keep own))
   let words: wordsAll (docs.take keep) ++ wordsAll (docs.drop keep) = texts :=
-    Eq.trans (wordsTakeDrop docs keep) (spells.right.right)
+    Eq.trans (wordsTakeDrop docs keep) spells.right.right
   rewrite <- words then
     spellsConcat
       (spellsCons

@@ -1443,7 +1443,7 @@ theorem followsThenBodyOn ∀ [self selfTwin: Goal → {Parse Item} Expr]
     | [], [] => exprs modes
     | [next, ..rest], [other, ..restTwin] =>
       let ends: modes.endsConstruct next = modes.endsConstruct other :=
-        deafItem (modes.endsConstruct) (endsConstructDeaf modes) next other same.left
+        deafItem modes.endsConstruct (endsConstructDeaf modes) next other same.left
       let guards: (next.leaf.token.lineStart
         && modes.allow != Some next.index
         && !modes.endsConstruct next

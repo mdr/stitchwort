@@ -66,7 +66,7 @@ theorem allAlikeReverseOnto ∀ (before after front back: List Word)
   match before, after, alike with
     | [], [], _ => fronts
     | [first, ..more], [second, ..others], (same, rest) =>
-      allAlikeReverseOnto more others [first, ..front] [second, ..back] rest ((same, fronts))
+      allAlikeReverseOnto more others [first, ..front] [second, ..back] rest (same, fronts)
 
 theorem allAlikeReverse ∀ (before after: List Word)
     (alike: AllAlike before after):
@@ -157,24 +157,24 @@ theorem wordsCalm ∀ (expr: Expr) (item: Bool)
         [open.kept item False, ..(inner.calm False).words]
         [close]
         [close.kept False True]
-        ((keptAlike open item False, wordsCalm inner False within))
-        ((keptAlike close False True, byComputing))
+        (keptAlike open item False, wordsCalm inner False within)
+        (keptAlike close False True, byComputing)
     | Tuple open items comma close =>
       allAlikeAppend
         [open, ..itemsWords items]
         [open.kept item False, ..itemsWords (calmAll True items)]
         [close]
         [close.kept False True]
-        ((keptAlike open item False, itemsWordsAll items True within))
-        ((keptAlike close False True, byComputing))
+        (keptAlike open item False, itemsWordsAll items True within)
+        (keptAlike close False True, byComputing)
     | ListOf open items comma close =>
       allAlikeAppend
         [open, ..itemsWords items]
         [open.kept item False, ..itemsWords (calmItems items)]
         [close]
         [close.kept False True]
-        ((keptAlike open item False, itemsWordsPick (items.all Expr.plainItem) items within))
-        ((keptAlike close False True, byComputing))
+        (keptAlike open item False, itemsWordsPick (items.all Expr.plainItem) items within)
+        (keptAlike close False True, byComputing)
     | App head arguments =>
       allAlikeAppend head.words
         (head.calm item).words
@@ -190,14 +190,14 @@ theorem wordsCalm ∀ (expr: Expr) (item: Bool)
             [operator, ..right.words]
             [operator.kept False False, ..(right.calm False).words]
             (wordsCalm left item (Bool.andLeft within))
-            ((keptAlike operator False False, wordsCalm right False (Bool.andLeft (Bool.andRight within))))
+            (keptAlike operator False False, wordsCalm right False (Bool.andLeft (Bool.andRight within)))
         | InfixArrow =>
           allAlikeAppend left.words
             (left.calm item).words
             [operator, ..right.words]
             [operator.kept False False, ..(right.calm False).words]
             (wordsCalm left item (Bool.andLeft within))
-            ((keptAlike operator False False, wordsCalm right False (Bool.andLeft (Bool.andRight within))))
+            (keptAlike operator False False, wordsCalm right False (Bool.andLeft (Bool.andRight within)))
     | Prefix operator operand => ((keptAlike operator item False, wordsCalm operand False (Bool.andLeft within)))
 
 -- What the rules read of a token's flags.
@@ -666,13 +666,10 @@ theorem bracketAlike ∀ (open open' close close': Word) (items items': List Exp
     (opens: open.alike open') (closes: close.alike close')
     (inside: AllAlike (itemsWords items) (itemsWords items')):
     AllAlike (ListOf open items False close).words (ListOf open' items' False close').words :=
-  allAlikeAppend
-    [open, ..itemsWords items]
-    [open', ..itemsWords items']
-    [close]
-    [close']
-    ((opens, inside))
-    ((closes, byComputing))
+  allAlikeAppend [open, ..itemsWords items] [open', ..itemsWords items'] [close] [close'] (opens, inside) (
+    closes,
+    byComputing
+  )
 
 --| The filled cells and the broken lines of a bracket, as the items' elements make them.
 --|
@@ -697,7 +694,7 @@ theorem cellsKept ∀ (bare arm before: Bool) (at: Nat) (items: List Expr)
         (rewrite calmAllList rest,
             sizeCalm (!bare) (goodWithin item (allGoodHead rest good)),
             trailsCalm (!bare) (goodWithin item (allGoodHead rest good)) then
-          cellsKept False arm item.trails (at + item.size) (rest) others (allGoodTail rest good))
+          cellsKept False arm item.trails (at + item.size) rest others (allGoodTail rest good))
 
 --| A broken bracket's lines are the same for the calm items.
 --|

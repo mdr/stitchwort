@@ -166,7 +166,7 @@ theorem ruleSetBlanks ∀ (on: Steps)
       Fail.toResultAlike1Let
         [g2 := v1 => { open = Comments.none, rules = v1, trailingComma, close = Comments.none }]
         (ruleListBlanks on deaf rules)
-        (v1 => deaf.ruleSet ({ open, rules = v1, trailingComma, close }))
+        (v1 => deaf.ruleSet { open, rules = v1, trailingComma, close })
 
 theorem ruleListBlanks ∀ (on: Steps)
     (deaf: Blanks on) (input: List RewriteRule):
@@ -469,7 +469,7 @@ theorem fieldsBlanks ∀ [on: Steps]
       Fail.toResultAlike1Let
         [g2 := v1 => { open = Comments.none, fields = v1, trailingComma, close = Comments.none }]
         (fieldListBlanks on deaf fields)
-        (v1 => deaf.fields ({ open, fields = v1, trailingComma, close }))
+        (v1 => deaf.fields { open, fields = v1, trailingComma, close })
 
 theorem fieldListBlanks ∀ (on: Steps)
     (deaf: Blanks on) (input: List Field):
