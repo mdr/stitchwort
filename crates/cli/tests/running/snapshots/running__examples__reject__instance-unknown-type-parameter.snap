@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-UNKNOWN-TYPE] Error: can't tell which type's `Pretty` to use here
+    ╭─[ reject/instance-unknown-type-parameter.sw:14:49 ]
+    │
+ 14 │ def shown: Text := (let each := (xs: List _) => Pretty.pretty xs; each [])
+    │                                                 ────────┬───────  
+    │                                                         ╰───────── this needs `Pretty _`
+    │ 
+    │ Note: annotate the parameter, so its type is known: `(xs: List _)`, filling in what `_` stands for
+────╯
