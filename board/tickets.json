@@ -54595,29 +54595,31 @@
     {
       "id": 6660,
       "title": "[DeepSeek] std: Set.find (set: Set k) (p: k → Bool): Option k, the first element in the set's order satisfying p, and Set.findMap, with API docs, lemmas tying them to toList.find / toList.findMap, tests; use it in aoc 2026 day 9 (Shape.all.toList.find) (AoC 2018 session request for Matt)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6660",
       "labels": [
         "kind:feature"
       ],
       "epic": "std-library",
-      "body": "AoC session, 12 Dec: Shape.joining moved up beside the other Shape methods in aoc Year2026 Day09 and reads Shape.all.toList.find (shape => shape.connects from && shape.connects to); switch that line.\n\nStarted 12 Dec 13:55, DeepSeek, est. 25 min.",
+      "body": "AoC session, 12 Dec: Shape.joining moved up beside the other Shape methods in aoc Year2026 Day09 and reads Shape.all.toList.find (shape => shape.connects from && shape.connects to); switch that line.\n\nStarted 12 Dec 13:55, DeepSeek, est. 25 min.\n\nMerged 12 Dec. Set.find / Set.findMap (via toList, key order), lemmas Set.findEq, findMapEq, findSomeMem; tests; day 9 Shape.joining and Bench use Shape.all.find. Prelude snapshot additions only. Model result: DeepSeek, worked, ~12 min (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
-      "commits": []
+      "commits": [
+        "ca445b7d8"
+      ]
     },
     {
       "id": 6661,
       "title": "[Sonnet] Hint: m.get key |> .getOrElse fallback, (m.get key).getOrElse fallback and Option.getOrElse (Map.get m key) fallback suggest m.getOr key fallback (Map.getOr is defined as exactly that, Map.sw:69, so --fix-safe); also any other X.getOr defined the same way (check List/Array/Text get vs getOr definitions; only where convertible); like the sumBy hint; sweep and fix firings across aoc/std/rogue/tools/fmt (AoC 2018 session request for Matt)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6661",
       "labels": [
         "kind:feature"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 12 Dec 14:04, Sonnet lane, est. 40 min.",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
@@ -54679,7 +54681,7 @@
         "kind:improvement"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Also (SW-6660): workflow.md's 'commit the regenerated prelude snapshot' points lanes at task snap:hashes NAME=prelude, which matches examples/accept/exists-in-prelude.sw and never runs hash_stability::prelude; give snap:hashes a way to update the prelude snapshot (or document the nextest command).",
       "created": "2026-12-12",
       "updated": "2026-12-12",
       "commits": []
