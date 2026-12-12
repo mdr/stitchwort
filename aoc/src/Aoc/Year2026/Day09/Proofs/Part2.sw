@@ -7,11 +7,21 @@ import Aoc.Year2026.Day09.Spec (..)
 import Aoc.Year2026.Day09.Proofs (candidateIff, deducedIff, printTimeMeans, problemLawful, repairSolution, variablesIff)
 import Aoc.Year2026.Day09.Proofs.Loop (isSingleLoopMeans)
 import Aoc.Year2026.Day09.Proofs.Parse (parseComplete, parseSketched)
-import Aoc.Common (Direction, Grid, Position)
-import Aoc.Common (Among, Complete, Constraint, ConstraintProblem, Deduced, Conflict, Propagator, Unbounded)
+import Aoc.Common (Direction, Grid, Position, directions)
+import Aoc.Common (
+  Among,
+  Complete,
+  Completeness,
+  Constraint,
+  ConstraintProblem,
+  Deduced,
+  Conflict,
+  Propagator,
+  Unbounded
+)
 import Aoc.Common.Proofs (..)
 import Aoc.Common.Proofs.Consistency (..)
-import Std (Bool, DecEq, Eq, Fail, Iff, List, Map, Nat, Option, Relation, Result, Set, Text, Void)
+import Std (Bool, DecEq, Eq, Fail, Graph, Iff, List, Map, Nat, Option, Relation, Result, Set, Text, Void)
 
 --| The tiles that hold a trace, as `solvePart2` lists them.
 def traceTiles (grid: Grid Tile): Set Position := (Board.ofGrid grid).unobstructedPositions.toSet
@@ -37,9 +47,67 @@ type Settled (grid: Grid Tile) (known: Map Position Shape): Prop = {
 theorem deduceSettled ∀ (grid: Grid Tile) (known: Map Position Shape)
     (deduced: (Board.ofGrid grid).asConstraintProblem.deduce = Deduced known):
     Settled grid known :=
-  ?
+  let problem := (Board.ofGrid grid).asConstraintProblem
+  let (final, run) := ConstraintProblem.deducePropagated problem known deduced
+  {
+    held = position member =>
+      let (shape, got) := Map.getOfContains known position member
+      (variablesIff grid position).forward
+        (ConstraintProblem.deducedVariables problem known deduced position shape got),
+    kept = position shape own got traced =>
+      let ((_, supported, possible), _) := (deducedIff grid known final position shape run).forward got
+      (supported position shape possible).right.left own traced,
+    inEveryLoop = other loop position shape got =>
+      ConstraintProblem.deduceForced problem known other position shape
+        (problemLawful grid)
+        deduced
+        (repairSolution grid other loop.left)
+        got
+  }
 
 -- Settling the pockets
+
+theorem ifLess ∀ (m n: Nat)
+    (less: m < n) (x y: () → {Fail} b):
+    Fail.toResult (() => if m < n then x () else y ()) = Fail.toResult x :=
+  match e: m < n with
+    | True => byComputing
+    | False => Void.impossible (arithmetic [less, e])
+
+theorem ifNotLess ∀ (m n: Nat)
+    (more: ¬(m < n)) (x y: () → {Fail} b):
+    Fail.toResult (() => if m < n then x () else y ()) = Fail.toResult y :=
+  match e: m < n with
+    | True => Void.impossible (more e)
+    | False => byComputing
+
+theorem settleEmpty ∀ (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
+    (empty: (board.openTiles known).isEmpty = True):
+    Fail.toResult (() => board.settlePockets loopTiles known) = Ok known :=
+  rewrite Board.settlePockets.unfold board loopTiles known, empty
+
+theorem settleProgress ∀ (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
+    (empty: (board.openTiles known).isEmpty = False)
+    (less: (board.openTiles (board.settleRound loopTiles known (board.openTiles known))).size
+      < (board.openTiles known).size):
+    Fail.toResult (() => board.settlePockets loopTiles known)
+      = Fail.toResult (() =>
+        board.settlePockets loopTiles (board.settleRound loopTiles known (board.openTiles known))) :=
+  let settled := board.settleRound loopTiles known (board.openTiles known)
+  rewrite Board.settlePockets.unfold board loopTiles known, empty then
+    ifLess _ _ less (() => board.settlePockets loopTiles settled) (() =>
+      board.searchRest loopTiles known (chainEnds known) (board.openTiles known))
+
+theorem settleStuck ∀ (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
+    (empty: (board.openTiles known).isEmpty = False)
+    (more: ¬((board.openTiles (board.settleRound loopTiles known (board.openTiles known))).size
+      < (board.openTiles known).size)):
+    Fail.toResult (() => board.settlePockets loopTiles known)
+      = Fail.toResult (() => board.searchRest loopTiles known (chainEnds known) (board.openTiles known)) :=
+  let settled := board.settleRound loopTiles known (board.openTiles known)
+  rewrite Board.settlePockets.unfold board loopTiles known, empty then
+    ifNotLess _ _ more (() => board.settlePockets loopTiles settled) (() =>
+      board.searchRest loopTiles known (chainEnds known) (board.openTiles known))
 
 --| What `settlePockets` answers is settled and covers every tile that holds a trace.
 theorem settleSound ∀ (grid: Grid Tile) (known result: Map Position Shape)
@@ -62,14 +130,19 @@ theorem settleAnswers ∀ (grid: Grid Tile) (known shapes: Map Position Shape)
 theorem solvePart2Conflict ∀ (grid: Grid Tile) (position: Position) (place: Nat)
     (conflict: (Board.ofGrid grid).asConstraintProblem.deduce = Conflict position place):
     ∃ (message: Text) => Fail.toResult (() => solvePart2 grid) = Err message :=
-  ?
+  (_, rewrite conflict)
 
 theorem solvePart2Deduced ∀ (grid: Grid Tile) (known: Map Position Shape)
     (deduced: (Board.ofGrid grid).asConstraintProblem.deduce = Deduced known):
     Fail.toResult (() => solvePart2 grid)
       = Result.flatMap (Fail.toResult (() => (Board.ofGrid grid).settlePockets (traceTiles grid) known)) (shapes =>
         if isSingleLoop shapes then Ok (totalPrintTime shapes) else Err "the repaired board isn't a single loop") :=
-  ?
+  rewrite deduced then
+    match reify (() => (Board.ofGrid grid).settlePockets (traceTiles grid) known) with
+      | return shapes =>
+        (match isSingleLoop shapes with
+          | True | False => byComputing)
+      | Fail.stop message, _ => byComputing
 
 --| A repair that covers every tile holding a trace, keeps every undamaged one and passes the loop
 --| check is a single loop.
