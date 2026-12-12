@@ -43,7 +43,8 @@ test "not a question" :=
   parsed "ab\nA"
     == Err "line 2, column 1: expected a question, 'a' to 'z', a blank line or the end of the input, got 'A'"
 test "a blank line of spaces and tabs between groups, blank lines after" :=
-  (parsed "ab\n \t\nac\n\n\n").map (groups => (groups.length, solvePart1 groups)) == Ok (2, 4)
+  let groups := parseGroups "ab\n \t\nac\n\n\n"
+  (groups.length, solvePart1 groups) == (2, 4)
 test "a blank line before the first group" :=
   parsed "\nab" == Err "line 1, column 1: expected a question, 'a' to 'z', got the end of the line"
 test "two blank lines between groups" :=

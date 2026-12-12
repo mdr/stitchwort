@@ -7,6 +7,6 @@ import Std (Result, Text)
 
 def input: Text := include "../../../../../inputs/2020/day18.txt"
 
-test "real input, 372 lines" := (parsed input samePrecedence).map (.expressions.length) == Ok 372
-test "real input, part 1" := (parsed input samePrecedence).map .sum == Ok 15285807527593
-test "real input, part 2" := (parsed input additionFirst).map .sum == Ok 461295257566346
+test "real input, 372 lines" := (parseHomework input samePrecedence).expressions.length == 372
+test "real input, part 1" := (parseHomework input samePrecedence).sum == 15285807527593
+test "real input, part 2" := (parseHomework input additionFirst).sum == 461295257566346

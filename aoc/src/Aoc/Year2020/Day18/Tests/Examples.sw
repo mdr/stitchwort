@@ -9,9 +9,6 @@ import Std (Fail, List, Nat, Result, Text)
 def parsed (input: Text) (precedence: Precedence): Result Homework Text :=
   Fail.toResult (() => parseHomework input precedence)
 
-def values (input: Text) (precedence: Precedence): Result (List Nat) Text :=
-  (parsed input precedence).map (.expressions.map .value)
-
 def examples: Text := """
   1 + 2 * 3 + 4 * 5 + 6
   1 + (2 * 3) + (4 * (5 + 6))
@@ -21,28 +18,29 @@ def examples: Text := """
   ((2 + 4 * 9) * (6 + 9 * 8 + 6) + 6) + 2 + 4 * 2
   """
 
-test "the examples, part 1" := values examples samePrecedence == Ok [71, 51, 26, 437, 12240, 13632]
-test "the examples, part 2" := values examples additionFirst == Ok [231, 51, 46, 1445, 669060, 23340]
+test "the examples, part 1" :=
+  (parseHomework examples samePrecedence).expressions.map .value == [71, 51, 26, 437, 12240, 13632]
+test "the examples, part 2" :=
+  (parseHomework examples additionFirst).expressions.map .value == [231, 51, 46, 1445, 669060, 23340]
 
-test "the examples summed, part 1" := (parsed examples samePrecedence).map .sum == Ok 26457
-test "the examples summed, part 2" := (parsed examples additionFirst).map .sum == Ok 694173
+test "the examples summed, part 1" := (parseHomework examples samePrecedence).sum == 26457
+test "the examples summed, part 2" := (parseHomework examples additionFirst).sum == 694173
 
 test "part 1 groups from the left" :=
-  (parsed "1 + 2 * 3" samePrecedence).map .expressions
-    == Ok [Operation Times (Operation Plus (Number 1) (Number 2)) (Number 3)]
+  (parseHomework "1 + 2 * 3" samePrecedence).expressions
+    == [Operation Times (Operation Plus (Number 1) (Number 2)) (Number 3)]
 
 test "part 2 adds first" :=
-  (parsed "1 * 2 + 3" additionFirst).map .expressions
-    == Ok [Operation Times (Number 1) (Operation Plus (Number 2) (Number 3))]
+  (parseHomework "1 * 2 + 3" additionFirst).expressions
+    == [Operation Times (Number 1) (Operation Plus (Number 2) (Number 3))]
 
 test "parentheses stay in the tree" :=
-  (parsed "(1 + 2)" samePrecedence).map .expressions == Ok [Parenthesised (Operation Plus (Number 1) (Number 2))]
+  (parseHomework "(1 + 2)" samePrecedence).expressions == [Parenthesised (Operation Plus (Number 1) (Number 2))]
 
 test "the spec's value agrees on the examples" := [samePrecedence, additionFirst].all (precedence =>
-  (parsed examples precedence).map (.expressions.all (expression => expression.value == Spec.value expression))
-    == Ok True)
+  (parseHomework examples precedence).expressions.all (expression => expression.value == Spec.value expression))
 
-test "numbers can have several digits" := values "12 * 10 + 1" additionFirst == Ok [132]
+test "numbers can have several digits" := (parseHomework "12 * 10 + 1" additionFirst).expressions.map .value == [132]
 test "an operator needs a space either side" := not (parsed "1+2" samePrecedence).isOk
 test "a parenthesis must close" := not (parsed "(1 + 2" samePrecedence).isOk
 test "no spaces inside parentheses" := not (parsed "( 1 + 2 )" samePrecedence).isOk

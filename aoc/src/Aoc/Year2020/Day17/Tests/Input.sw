@@ -7,6 +7,8 @@ import Std (Result, Text)
 
 def input: Text := include "../../../../../inputs/2020/day17.txt"
 
-test "real input, 8 rows of 8" := (parsed input).map (slice => (slice.grid.height, slice.grid.width)) == Ok (8, 8)
-test "real input, part 1" := (parsed input).map (slice => slice.pocket 3 |> .boot |> .activeCount) == Ok 289
-test "real input, part 2" := (parsed input).map (slice => slice.pocket 4 |> .boot |> .activeCount) == Ok 2084
+test "real input, 8 rows of 8" :=
+  let slice := parseSlice input
+  (slice.grid.height, slice.grid.width) == (8, 8)
+test "real input, part 1" := ((parseSlice input).pocket 3 |> .boot |> .activeCount) == 289
+test "real input, part 2" := ((parseSlice input).pocket 4 |> .boot |> .activeCount) == 2084

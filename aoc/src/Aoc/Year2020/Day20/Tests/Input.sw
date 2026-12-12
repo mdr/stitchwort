@@ -7,7 +7,7 @@ import Std (Result, Text)
 
 def input: Text := include "../../../../../inputs/2020/day20.txt"
 
-test "real input, 144 tiles" := (parsed input).map (.tiles.length) == Ok 144
-test "real input, part 1" := (parsed input).map (.cornerProduct) == Ok 66020135789767
-test "real input, part 2" := (assembled input).map (.roughness) == Ok 1537
-test "real input, the tiles are rectangles" := (parsed input).map (.rectangular) == Ok True
+test "real input, 144 tiles" := (parseJigsaw input).tiles.length == 144
+test "real input, part 1" := (parseJigsaw input).cornerProduct == 66020135789767
+test "real input, part 2" := ((parseJigsaw input).assemble).roughness == 1537
+test "real input, the tiles are rectangles" := (parseJigsaw input).rectangular

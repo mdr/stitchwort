@@ -8,7 +8,8 @@ import Std (Option, Result, Text)
 def input: Text := include "../../../../../inputs/2020/day16.txt"
 
 test "real input, 20 fields and 236 nearby tickets" :=
-  (parsed input).map (notes => (notes.rules.length, notes.nearby.length)) == Ok (20, 236)
-test "real input, 190 valid tickets" := (parsed input).map (.validTickets.length) == Ok 190
-test "real input, part 1" := errorRate input == Ok 21071
-test "real input, part 2" := (parsed input).map (.departureProduct) == Ok (Some 3429967441937)
+  let notes := parseNotes input
+  (notes.rules.length, notes.nearby.length) == (20, 236)
+test "real input, 190 valid tickets" := (parseNotes input).validTickets.length == 190
+test "real input, part 1" := (parseNotes input).errorRate == 21071
+test "real input, part 2" := (parseNotes input).departureProduct == Some 3429967441937
