@@ -57732,7 +57732,7 @@
     {
       "id": 6846,
       "title": "[Sonnet] Lint fixers (SW-6843 T-O3, T-M1, T-M2): option-map fix on block-bodied arms (writes unparseable text; lint shouldn't suggest flatMap past a let); method-section fix for the pipe form x => x |> .f args; fix trial accepts a result that raises a new hint with its own fix and applies it next round (orchestrator's call: yes). Failing test first each. See docs/reviews/allow-audit-2026-12-13.md (SW-6843)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6846",
       "labels": [
@@ -57740,10 +57740,14 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 17:47, Sonnet, est. 60 min; SW-6850 folded in.",
+      "body": "Started 13 Dec 17:47, Sonnet, est. 60 min; SW-6850 folded in.\n\nProgress 18:33: all five fixer items done in 375da7a52 (SW-6850 folded in). Driver lints:: 67/67, cli tools lint_fix+codes 36/36, hash_stability 20/20, accepted examples pass but redundant-arms (fixed on main by 4a4bd5c33). Stale on main, not mine: five driver projects lint_fix tests (every_option_map_hint_is_accounted_for, option_map_is_a_convertible_fix_the_trial_decides_by_the_case_trees, a_definitions_clause_lambda_fixes_are_same_term_and_convertible, the_convertible_trial_opens_a_helper_that_joins_a_recursive_group, the_convertible_trial_reads_a_match_on_a_library_call_in_a_fail_definition) expect hints SW-6839's whole-body rule silenced. Model result: Sonnet, worked, ~40 min (est. 60).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "fb5512c25",
+        "375da7a52",
+        "0de9b1b44"
+      ]
     },
     {
       "id": 6847,
@@ -57800,7 +57804,7 @@
     {
       "id": 6850,
       "title": "[Sonnet] named-arguments fixer gaps (SW-6844): no fix for calls inside a Prop definition's ∃ body, a multi-line call, or a call in a let after a list literal; a hint with no fix is skipped without saying why. Also: --fix=conditional-item's 'same term' fails where the list is a rewrite target (ElementsParen.sw:89; correct the audit entry and the lint's fix class or docs) (SW-6844)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -57808,10 +57812,13 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Done with SW-6846 (375da7a52): named-arguments fix takes a call whose last argument is bracketed (the span stops before the bracket; this covers the let-after-list, multi-line and exists-body cases); conditional-item's ++-left-of-++ fix is Convertible (ElementsParen.sw:89 keeps its allow; --fix refuses it).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "375da7a52",
+        "0de9b1b44"
+      ]
     },
     {
       "id": 6851,
