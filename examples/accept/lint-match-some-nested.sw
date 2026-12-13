@@ -24,3 +24,10 @@ def illegal (scan: Scan): Option Nat := match scan with
   | Incomplete => None
   | Corrupted illegal => Some illegal
   | Fine => None
+
+-- A definition's own arms need no last `_ => None`: the `None` arm may come
+-- first, and the fix (convertible) writes `:= match some`.
+def Scan.corruption: (scan: Scan) → Option Nat
+  | Incomplete => None
+  | Corrupted illegal => Some illegal
+  | _ => None

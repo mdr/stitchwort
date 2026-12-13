@@ -337,9 +337,9 @@ def score (readings: List Reading): List Nat := readings.map (reading =>
    ┆ ┆
  6 │ ├─▶     | _ => None)
    │ │
-   │ ╰────────────────────── write `match some | p => e`, without the `Some`s and the last `_ => None`
+   │ ╰────────────────────── write `match some | p => e`, without the `Some`s and the `None` arms
    │
-   │     Note: `match some | p => e` is the lambda `x => match x with | p => Some e | _ => None`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match some |`" does it
+   │     Note: `match some | p => e` is the lambda `x => match x with | p => Some e | _ => None`, the same term when `_ => None` is the only `None` arm and the last one, and otherwise a convertible term, so the hash may change (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match some |`" does it
 ───╯
 try: write `match some |`
 [L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`

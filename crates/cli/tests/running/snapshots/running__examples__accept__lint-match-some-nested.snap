@@ -26,3 +26,15 @@ try: write `match some |`
     │     Note: `x |> match some | p => e` is `match x with | p => Some e | _ => None` with the match lifted into a helper, and the `None` arms left to its last arm: a convertible term, not the same one, so the hash may change (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match some |`" does it, and `stitchwort lint --fix` applies it when its trial finds the new term convertible with the old
 ────╯
 try: write `match some |`
+[L-MATCH-SOME] Warning: this definition's arms only match: write `:= match some |`
+    ╭─[ accept/lint-match-some-nested.sw:30:1 ]
+    │
+ 30 │ ╭─▶ def Scan.corruption: (scan: Scan) → Option Nat
+    ┆ ┆   
+ 33 │ ├─▶   | _ => None
+    │ │                   
+    │ ╰─────────────────── write `:= match some | p => e`, without the `Some`s and the `None` arms
+    │     
+    │     Note: `def f: A → Option B := match some | p => e` is `def f: A → Option B | p => Some e | _ => None`, the same term when `_ => None` is the only `None` arm and the last one, and otherwise a convertible term, so the hash may change (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match some |`" does it
+────╯
+try: write `match some |`
