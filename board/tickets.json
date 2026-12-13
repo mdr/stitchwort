@@ -57855,7 +57855,7 @@
     {
       "id": 6853,
       "title": "[Sonnet] deep_nesting_lowers_within_the_parsers_stack red on Overmind after SW-6849: shape (.f …) fails at depth 982 (exprs.rs:1159; Speedwell builds measured parse=lower=860, so Overmind's build kind differs). Shrink the method-section/dot path's lowering frame the SW-6849 way (or box), measure all 8 shapes in both local build kinds, and leave margin (SW-6849)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6853",
       "labels": [
@@ -57863,10 +57863,12 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 13 Dec 18:40, Sonnet, est. 30 min.",
+      "body": "Started 13 Dec 18:40, Sonnet, est. 30 min.\n\nLowering frames shrunk (method-section head boxed out of line, section_attach, forall binders, list_of/tuple_of); test demands lowering 15% deeper than the parser. min margin 23% (-(1 + ). Model result: Sonnet, worked, 35 min (est. 30).\n",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "1ee948c3e"
+      ]
     }
   ]
 }
