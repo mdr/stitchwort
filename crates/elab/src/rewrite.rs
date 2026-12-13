@@ -3070,6 +3070,123 @@ fn check_motive(
     }
 }
 
+/// Whether `x _ => body`, which holds unknowns, is a motive whatever they
+/// turn out to be: [`check_motive`]'s check, with each unknown taken as a
+/// variable of its type bound before `x`. A term that type-checks with a
+/// variable `y: T` in place of the unknown does with anything of type `T`
+/// there, so `true` means the `J` checks once they are solved. `false`
+/// where that can't be said: an unknown with no recorded type or scope, one
+/// applied to anything but the variables in scope where it was made (its
+/// type is a value in that context), a type that itself holds an unknown,
+/// or a body that only checks for some values of them.
+///
+/// For the search as written ([`as_written`]), which otherwise can't keep a
+/// motive with an unknown: `(_, rewrite h)` proving an `∃`, whose goal
+/// holds the witness's unknown. The usual search's motive is the goal read
+/// back unfolded, where a `1000 * c` is a sum a thousand deep (SW-6774).
+pub(super) fn motive_checks_for_any_unknowns(
+    cx: &Ctx,
+    motive: &Term,
+    carrier: &Value,
+    rhs: &Value,
+) -> Result<bool> {
+    let Term::Lam(_, _, inner, _) = motive else {
+        return Ok(false);
+    };
+    let Term::Lam(_, _, body, _) = &**inner else {
+        return Ok(false);
+    };
+    let g = cx.g();
+    let level = cx.level();
+    // Each unknown in the body, with its type and the levels it is applied to.
+    let mut unknowns: Vec<(usize, Value, Rc<[usize]>)> = Vec::new();
+    for (t, _) in body.subterms() {
+        let Term::Meta(m) = t else {
+            continue;
+        };
+        if unknowns.iter().any(|(n, ..)| n == m) {
+            continue;
+        }
+        let (Some((ty, arity)), Some(scope)) =
+            (cx.metas().meta_type(*m), cx.metas().meta_scope(*m))
+        else {
+            return Ok(false);
+        };
+        if arity != scope.len() || scope.iter().any(|&l| l >= level) {
+            return Ok(false);
+        }
+        let ty = cx.eval(&cx.quote_folded(&ty)?)?;
+        if crate::matching::holds_unknown(&ty) {
+            return Ok(false);
+        }
+        unknowns.push((*m, ty, scope));
+    }
+    if unknowns.is_empty() {
+        return Ok(false);
+    }
+    let count = unknowns.len();
+    // The body's context, `level` variables then `x` and `_`, becomes the
+    // context, the unknowns' variables, then `x` and `_`.
+    let depth = level + 2;
+    let new_depth = depth + count;
+    let at = |l: usize| Term::Var(new_depth - 1 - l);
+    let failed = Cell::new(false);
+    let generalised = replace_with(
+        &g,
+        body,
+        depth,
+        &|l| Ok(at(if l < level { l } else { l + count })),
+        &|t, under| {
+            let (Term::Meta(m), args) = t.spine() else {
+                return None;
+            };
+            let (k, (_, _, scope)) = unknowns.iter().enumerate().find(|(_, (n, ..))| n == m)?;
+            let applied_to_scope = args.len() == scope.len()
+                && args.iter().zip(scope.iter()).all(|(a, &l)| {
+                    matches!(a.strip_loc(), Term::Var(ix)
+                        if *ix >= under && depth - 1 - (ix - under) == l)
+                });
+            if !applied_to_scope {
+                failed.set(true);
+                return Some(t.clone());
+            }
+            Some(Term::Var(under + new_depth - 1 - (level + k)))
+        },
+    )?;
+    if failed.get()
+        || generalised
+            .subterms()
+            .any(|(t, _)| matches!(t, Term::Meta(_)))
+    {
+        return Ok(false);
+    }
+    let zonked = |v: &Value| cx.eval(&cx.quote_folded(v)?);
+    let (carrier, rhs) = (zonked(carrier)?, zonked(rhs)?);
+    if crate::matching::holds_unknown(&carrier) || crate::matching::holds_unknown(&rhs) {
+        return Ok(false);
+    }
+    let mut kcx = kernel_context(cx)?;
+    for (_, ty, _) in &unknowns {
+        kcx.bind("y'".into(), ty.clone(), cx.mark_of_type(ty));
+    }
+    kcx.bind("x'".into(), carrier.clone(), cx.mark_of_type(&carrier));
+    let x = kcx.last_var();
+    kcx.bind(
+        "_".into(),
+        Value::Eq(
+            Rc::new(carrier).into(),
+            Rc::new(rhs).into(),
+            Rc::new(x).into(),
+        ),
+        ProofMark::Proof,
+    );
+    match kernel::check_type(&mut kcx, &generalised) {
+        Ok(_) => Ok(true),
+        Err(e) if fatal(&e) => Err(e),
+        Err(_) => Ok(false),
+    }
+}
+
 /// Whether the motive applied to the left side and the proof computes back to
 /// the goal. The result of the `J` is what the motive gives there, so this is
 /// what makes it prove the goal. `None`: out of search budget.
