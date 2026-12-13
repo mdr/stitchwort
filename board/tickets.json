@@ -57881,7 +57881,7 @@
     {
       "id": 6854,
       "title": "[Opus] Why are folds/maps slower than direct recursion? text-split-join bench red after SW-6837 (steps +126%, allocations +154%, peak heap +266%; f7ba765d0 made Text.foldChars/splitChars/textsOf/charListsOf folds and maps). Profile and explain the gap first; fix the cause generally (evaluator, fold/map definitions, natives) if it's addressable, so fold-form code is as cheap; only restore direct recursion if the gap is inherent. Bench within 10% of 91ae35fb3 (SW-6837)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6854",
       "labels": [
@@ -57889,10 +57889,13 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Matt, 13 Dec: 'If there is a performance problem with folds, that itself might be worth understanding and seeing if we might address.' So: understand first, general fix preferred over reverting. Moved to Opus (tricky evaluator perf).\n\nStarted 13 Dec 18:52, Opus, est. 60 min.",
+      "body": "Matt, 13 Dec: 'If there is a performance problem with folds, that itself might be worth understanding and seeing if we might address.' So: understand first, general fix preferred over reverting. Moved to Opus (tricky evaluator perf).\n\nStarted 13 Dec 18:52, Opus, est. 60 min.\n\nMerged 13 Dec, verified: hash+pins+unreachable 26, natives 16, examples 4, extraction, Text check. text-split-join back to baseline (1,392,370 steps). Cause: row eliminators ~59% + closure calls ~22%; proposal docs/proposals/pure-row-evaluation.md; D4080 on the page (rec A). Model result: Opus, worked, 23 min (est. 60).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "563e70289",
+        "7a1a1e351"
+      ]
     },
     {
       "id": 6855,
