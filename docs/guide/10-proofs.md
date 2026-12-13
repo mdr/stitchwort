@@ -1064,7 +1064,7 @@ test "one that doesn't" := !bo.fits 4
 
 Write a `Bool` when the program has to run the question: in an `if`, a `filter`, a `test`. Write a statement when you want to prove something: a theorem's type, or the `∧`, `∨` and `¬` of a hypothesis. They share their symbols (`<=` and `≤`, `&&` and `∧`, `==` and `=`), and where a statement is expected a `Bool` is read as "it computes to `True`", as the previous section showed. So a theorem can take `booking.fits capacity` as a hypothesis: it says that the test came out `True`, and the rest of this section is about getting at what that tells you.
 
-In a theorem's statement the same reading catches `False` and `True`: they are `Bool`s, so a theorem that concludes `False` states `False = True`, which says nothing about the hypotheses contradicting each other. The empty proposition is `Void` and the trivially true one is `Unit`; the hint `L-BOOL-FALSE-PROP` points at a `False` or `True` written in a statement.
+In a theorem's statement the same reading catches `False` and `True`: they are `Bool`s, so a theorem that concludes `False` states `False = True`, which says nothing about the hypotheses contradicting each other. The empty proposition is `Void` and the trivially true one is `Unit`; the hint `L-BOOL-FALSE-PROP` points at a `False` or `True` written in a statement. `()` proves `Unit`, and so does `byComputing`, also where the goal only computes to `Unit` (an arm of a definition returning a `Prop`), so one closer finishes the arms whether they leave an equation or `Unit`.
 
 ### A proposition as a test
 
