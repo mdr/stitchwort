@@ -56446,15 +56446,15 @@
     {
       "id": 6773,
       "title": "[DeepSeek] recursion guard test: count passing a function to itself by name (body.map(branch_paths)) as self-recursion; it called equations.rs:branch_paths stale though it recurses (SW-6757 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6773",
       "labels": [
         "kind:tooling",
         "impact:internal"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Started 13 Dec 04:39, DeepSeek, est. 20 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
