@@ -634,7 +634,6 @@ def cells (bare arm before: Bool) (at: Nat): List Expr → List Doc
   ]
 
 --| A broken bracket's items: each starts a line, with its comma after it.
-@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def brokenItems (bare arm first before: Bool) (at: Nat): List Expr → List Doc
   | [] => []
   | [item] => [if first then SoftLine else Line, item.el (firstAround bare arm before at)]
@@ -642,7 +641,7 @@ def brokenItems (bare arm first before: Bool) (at: Nat): List Expr → List Doc
     if first then SoftLine else Line,
     item.el (firstAround bare arm before at),
     Closing ",",
-    ..brokenItems False arm False item.trails (at + item.size) rest
+    ..brokenItems (bare := False) arm (first := False) item.trails (at + item.size) rest
   ]
 
 -- Calls.
@@ -975,7 +974,6 @@ def groupHoldsComment (group: Syntax.Group): Bool :=
 --| A header with parameters (`header`, S6 to S8, D3564): on one line if it
 --| fits; else the parameters fill lines at 4, each premise on a line of
 --| its own, the type after the `:` on a line of its own at 4.
-@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def paramsHeader (headDoc: Doc) (around: Around) (params: List Syntax.Group) (colon: Word)
     (colonAround: Around) (typeDoc: Doc):
     Doc :=
@@ -983,7 +981,7 @@ def paramsHeader (headDoc: Doc) (around: Around) (params: List Syntax.Group) (co
   let colonBelow := colon.noted
   let docs := groupDocs around params
   let joined := if colonBelow then docs else attachLast docs colonDoc
-  let runs := headerRuns [] [headDoc] True False (joined.zip (premisesOf [] params))
+  let runs := headerRuns [] [headDoc] (first := True) (previous := False) (joined.zip (premisesOf [] params))
   let colonApart := colonBelow || colonAround.before
   let gap :=
     if !colonApart then Line
@@ -1077,7 +1075,6 @@ def valueEl (value: Expr) (around: Around) (semi: Bool): Doc := match value with
 def Expr.isSort: Expr → Bool := matches | Atom TypeU _ | Atom PropU _ | Universe _ _
 
 --| Whether a type reads as a proposition (`is_proposition`).
-@[allow "membership-list"] -- the test is read through `contains`; `∈` is the same value but not the same term
 def propositionIn (earlier: List Text): Expr → Bool
   | Infix InfixBinary _ operator _ => (operatorTok operator.text).any Tok.relation
   | Infix InfixArrow _ _ right => propositionIn earlier right
@@ -1085,8 +1082,7 @@ def propositionIn (earlier: List Text): Expr → Bool
   | Binding BindsForall _ _ _ body => propositionIn earlier body
   | Prefix operator _ => operatorTok operator.text == Some Bang
   | Paren _ inner _ => propositionIn earlier inner
-  | App (Atom _ head) arguments =>
-    capitalised head.text && arguments.any (.words.any (word => earlier.contains word.text))
+  | App (Atom _ head) arguments => capitalised head.text && arguments.any (.words.any (.text ∈ earlier))
   | _ => False
 
 --| The operators whose application is a proposition.
@@ -1527,18 +1523,16 @@ def patternBracket (tuple: Bool) (open: Word) (items: List Pattern) (rest: List 
 def Pattern.plainName: Pattern → Bool := matches | PatternWord Lower word | PatternWord Underscore word => !word.noted
 
 --| A filled tuple pattern's cells: each item with its comma.
-@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def patternCells (bare arm before: Bool) (at: Nat): List Pattern → List Doc
   | [] => []
   | [item] => [item.el (firstAround bare arm before at)]
   | [item, ..rest] => [
     Doc.concat [item.el (firstAround bare arm before at), Closing ","],
-    ..patternCells False arm False (at + item.words.length) rest
+    ..patternCells (bare := False) arm (before := False) (at + item.words.length) rest
   ]
 
 --| A broken tuple or list pattern's items, as `brokenItems`, then a list's
 --| `..rest`.
-@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def brokenPatterns (bare arm first before: Bool) (at: Nat) (items: List Pattern) (tail: Option Doc): List Doc :=
   match items with
     | [] =>
@@ -1549,7 +1543,7 @@ def brokenPatterns (bare arm first before: Bool) (at: Nat) (items: List Pattern)
       let more := !rest.isEmpty || tail.isSome
       [if first then SoftLine else Line, item.el (firstAround bare arm before at)]
         ++ (if more then [Closing ","] else [])
-        ++ brokenPatterns False arm False False (at + item.words.length) rest tail
+        ++ brokenPatterns (bare := False) arm (first := False) (before := False) (at + item.words.length) rest tail
 
 --| `(name := value)`, a named argument (`join`: no rule of its own).
 def namedArgDoc (open name colonEq: Word) (value: Expr) (close: Word) (around: Around): Doc := Doc.concat [
@@ -1728,7 +1722,6 @@ def testDoc (keyword: Comments) (name: Word) (colonEq: Comments) (value: Expr): 
 --| flat if it fits, else one item a line at 2, the `)` on its own line.
 --| Each item is a node in Rust's tree, so a comment before it displaces
 --| it.
-@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def importDoc (keyword: Comments) (path: Word) (open: Comments) (imported: Imported) (close: Comments): Doc :=
   let keywordWord := fixedWord "import" keyword
   let openWord := fixedWord "(" open
@@ -1746,7 +1739,7 @@ def importDoc (keyword: Comments) (path: Word) (open: Comments) (imported: Impor
   ]
   let items := match imported with
     | ImportAll dots => [SoftLine, (fixedWord ".." dots).leaf (itemAround False openWord.trails 3) 3]
-    | ImportItems list => importItemDocs True openWord.trails 3 list
+    | ImportItems list => importItemDocs (first := True) openWord.trails (at := 3) list
   let closer := closeWord.leaf (start.next (trailsBack [openWord, ..inner].reverse) (3 + inner.length)) 2
   let parts := [prefix, Nest 2 (Doc.concat items), SoftLine, closer]
   Doc.group (Doc.concat (if holds then parts ++ [BreakParent] else parts))

@@ -49,32 +49,29 @@ def debugEscaped (char: Char): Text := match char with
 --| than U+0020, private use) and those that extend a grapheme. An
 --| approximation of Rust's tables, covering the blocks that turn up in
 --| source text.
-@[allow "named-arguments"] -- a range of code points reads best as its two ends
 def escapedAbove (code: Nat): Bool :=
-  within code 128 160
+  code in 128 ..< 160
     || code == 173
-    || within code 768 880
-    || within code 1536 1542
+    || code in 768 ..< 880
+    || code in 1536 ..< 1542
     || code == 1564
     || code == 1757
     || code == 1807
     || code == 5760
     || code == 6158
-    || within code 6832 6912
-    || within code 7616 7680
-    || within code 8192 8208
-    || within code 8232 8240
-    || within code 8287 8304
-    || within code 8400 8448
+    || code in 6832 ..< 6912
+    || code in 7616 ..< 7680
+    || code in 8192 ..< 8208
+    || code in 8232 ..< 8240
+    || code in 8287 ..< 8304
+    || code in 8400 ..< 8448
     || code == 12288
-    || within code 57344 63744
-    || within code 65024 65040
-    || within code 65056 65072
+    || code in 57344 ..< 63744
+    || code in 65024 ..< 65040
+    || code in 65056 ..< 65072
     || code == 65279
-    || within code 65529 65532
-    || within code 917504 918000
-
-def within (code low high: Nat): Bool := low <= code && code < high
+    || code in 65529 ..< 65532
+    || code in 917504 ..< 918000
 
 -- Numbers in hexadecimal.
 
@@ -107,19 +104,18 @@ def shown (char: Char): Text := match invisibleName char.toNat with
 --| The Unicode name of a character that shows as nothing or as a space
 --| (empty when the Rust lexer's table has none), as `crates/syntax`'s
 --| `invisible` gives it.
-@[allow "named-arguments"] -- a range of code points reads best as its two ends
 def invisibleName (code: Nat): Option Text := match namedInvisible code with
   | Some name => Some name
   | None =>
-    if within code 8289 8293
+    if code in 8289 ..< 8293
       || code == 1564
-      || within code 8234 8239
-      || within code 8294 8298
-      || within code 65529 65532
+      || code in 8234 ..< 8239
+      || code in 8294 ..< 8298
+      || code in 65529 ..< 65532
       || code == 917505
-      || within code 917536 917632
+      || code in 917536 ..< 917632
       || code < 32
-      || within code 127 160 then
+      || code in 127 ..< 160 then
       Some ""
     else None
 

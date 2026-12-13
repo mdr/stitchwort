@@ -1251,14 +1251,13 @@ def constructorsAt (modes: Modes): Bool → {Parse Item} List Constructor
   | True => Parse.loop (() => constructorStep modes (modes.at Pipe))
   | False => modes.fail "`|` and a constructor, or `{` and a record's fields"
 
-@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def constructorStep (modes: Modes): Bool → {Parse Item} Option Constructor
   | True =>
     let bar := fixedFrom()
     let attributes := attributesOf modes
     let name := modes.upper "a constructor name (starting with an uppercase letter)"
     let here := Parse.mark()
-    let fields := constructorParts (here.left + 1) modes name False False []
+    let fields := constructorParts (here.left + 1) modes name (bracketed := False) (braced := False) []
     let result := constructorResult modes (modes.at Colon)
     Some { bar, attributes, name, fields, result }
   | False => None

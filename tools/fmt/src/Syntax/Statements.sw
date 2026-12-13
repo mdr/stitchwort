@@ -314,10 +314,10 @@ def calcAfter (self: Goal → {Parse Item} Expr) (inner: Modes) (indent: Nat) (k
     else calcBody self inner indent keyword first
   | None => calcBody self inner indent keyword first
 
-@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def calcBody (self: Goal → {Parse Item} Expr) (inner: Modes) (indent: Nat) (keyword: Comments) (first: Expr):
     {Parse Item} Expr :=
-  let (steps, ascending, descending) := calcSteps (Parse.mark().left + 1) self inner indent None [] False False
+  let (steps, ascending, descending) :=
+    calcSteps (Parse.mark().left + 1) self inner indent None [] (ascending := False) (descending := False)
   calcEnd inner keyword first steps ascending descending
 
 def calcEnd (inner: Modes) (keyword: Comments) (first: Expr) (steps: List CalcStep) (ascending descending: Bool):

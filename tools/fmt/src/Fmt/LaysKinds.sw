@@ -44,17 +44,14 @@ def writeKinds (text: Text) (kinds: Kinds): Option Kinds :=
 --| `kinds`, or `None` if a condition may fail. A `HardLine` is taken to leave `Broken`, which every later condition
 --| allows where it allows `AtStart`. A trailing comment is asked to be one comment placement leaves (`commentText`), which is
 --| a comment to `Lays` (`commentIs`).
-@[allow "option-map"] -- the arms are what the definition's equations and proofs case on; `.flatMap` would change them
+@[allow "option-map"] -- the `Fill` arm calls back into `laysSepsKinds`, in the same recursion group, so it stays a match
 def laysKinds (doc: Doc) (kinds: Kinds): Option Kinds := match doc with
   | Doc.Nothing | BreakParent | Mark _ => Some kinds
   | Blank => if kinds.start then None else Some { kinds | start = kinds.broken, broken = False }
   | Chunk text _ => writeKinds text kinds
   | Closing text =>
     if kinds.held && !closesText text then None
-    else
-      match writeKinds text { kinds | held = False } with
-        | None => None
-        | Some after => Some (after.union { Kinds.none | held = kinds.held })
+    else (writeKinds text { kinds | held = False }).map (.union { Kinds.none | held = kinds.held })
   | Line | SoftLine => if kinds.midLine then Some { kinds | broken = kinds.mid || kinds.held } else None
   | HardLine => if kinds.midLine then Some { Kinds.none | broken = True } else None
   | LineStart | LineStartHere | CloserLine _ => Some kinds.started
