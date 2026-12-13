@@ -1,5 +1,5 @@
 {
-  "next": 6822,
+  "next": 6825,
   "tickets": [
     {
       "id": 47,
@@ -57297,6 +57297,54 @@
         "impact:user"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6822,
+      "title": "[Opus] hash::def_hash_in / interface_hash_in recurse once per chained %match helper, 4.6 KiB a level in wasm: 40 nested cases need 197 KiB of linear stack, over WebKit's guard(192), and hashing doesn't check the guard (no clean error). Make the walk iterative or shallower; hashes must not change (verify all hash_stability). crates/core: Fable review after (SW-6814 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6823,
+      "title": "[Opus review] SW-6814's cases::split_alternative fallback conditions (when a cases arm skips check: implicit Π, computation goals, divergence bodies, lift::may_lift) — confirm each check-only behaviour is either kept or falls back; terms are unchanged by the hash snapshots, so the risk is a missed note/diagnostic or a case that would have lifted (SW-6814)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:review",
+        "impact:internal"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6824,
+      "title": "[DeepSeek] task stack:wasm: accept a probe project folder (--dir PATH), or document that probes go under target/stack-wasm/site/projects/NAME/ with a manifest.json; today a non-bundled dir reports 'crash, 0 KiB' with no reason (SW-6814 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
