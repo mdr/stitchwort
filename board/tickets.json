@@ -1,5 +1,5 @@
 {
-  "next": 6805,
+  "next": 6807,
   "tickets": [
     {
       "id": 47,
@@ -57005,6 +57005,38 @@
       "commits": [
         "87ddcc117"
       ]
+    },
+    {
+      "id": 6805,
+      "title": "[Opus] algebra: (k + t) * (k + t) style products still reflect k deep (the right operand's Succs interleave with the copies, breaking the run SW-6792 recognises); Int-sided products untouched (SW-6792 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6806,
+      "title": "[DeepSeek] docs: task test:example NAME=algebra matches only rat-algebra (the algebra examples are ring-*); say so in docs/testing.md and point the Stack notes at --timings=all's nodes/steps columns for seeing a term's shape (SW-6792 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:internal"
+      ],
+      "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
     }
   ]
 }
