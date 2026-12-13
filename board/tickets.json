@@ -1,5 +1,5 @@
 {
-  "next": 6874,
+  "next": 6875,
   "tickets": [
     {
       "id": 47,
@@ -58167,15 +58167,15 @@
     {
       "id": 6870,
       "title": "[Sonnet] NonEmptyList query gap: add NonEmptyList.find (xs) (p: a → {e} Bool): {e} Option a, with a lemma that it equals List.find on xs.toList (like productByToList); survey List's common queries (findMap, filter, count, firstIndex, filterMap, partition, takeWhile…) for missing NonEmptyList counterparts and add the natural ones with toList lemmas; consider an L-… hint suggesting the NonEmptyList method for xs.toList.f … where one exists (hint swept across code, proofs adjusted not allowed). Requested by the AoC session for Matt, 13 Dec (AoC 2026 day 10 writes robots.toList.find)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6870",
       "labels": [
         "kind:feature",
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Add too (AoC session, 13 Dec): List.findNone — xs.find p = None ↔ xs.any p = False (as Map.findNone), plus the ∀ x ∈ xs → p x = False form (day 10's local findNoneFalse, 260646033); NonEmptyList twin with find.",
+      "body": "Add too (AoC session, 13 Dec): List.findNone — xs.find p = None ↔ xs.any p = False (as Map.findNone), plus the ∀ x ∈ xs → p x = False form (day 10's local findNoneFalse, 260646033); NonEmptyList twin with find.\n\nStarted 13 Dec 21:42, Sonnet, est. 40 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -58223,6 +58223,22 @@
         "impact:internal"
       ],
       "epic": "docs-tutorials",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6874,
+      "title": "[Sonnet] Lint trial blame: when several fixes in a batch are blamed for E-STD cascades, halve the group to find the bad one instead of refusing every fix (crates/driver/src/lint_fix.rs blame); also walk_open's other NumCase-as-different shapes in same_trees_of (SW-6869 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:internal"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
