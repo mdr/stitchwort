@@ -1,5 +1,5 @@
 {
-  "next": 6863,
+  "next": 6864,
   "tickets": [
     {
       "id": 47,
@@ -58031,7 +58031,23 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 20:06, Sonnet, est. 50 min.",
+      "body": "Started 13 Dec 20:06, Sonnet, est. 50 min.\n\nAoC 2021 Day18 site done by the AoC session (803e4c14f); off this ticket.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6863,
+      "title": "[Sonnet] L-OPTION-MAP says .flatMap where the Some arm's result is Some {…} (so .map fits), and lint --fix=option-map applied nothing at that site. Repro: aoc/src/Aoc/Year2021/Day18/Day18.sw at 803e4c14f^ without its @[allow \"option-map\"] (explode's inner match). Failing test first (reported by the AoC session, 13 Dec)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
