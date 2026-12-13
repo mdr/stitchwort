@@ -11,13 +11,11 @@ expression: output
    │ 
    │ Note 1: held.right: (m✝ ≤ 3) = False
    │ 
-   │ Note 2: held: ∃ (m: Nat) => m = m✝ ∧ (m ≤ 3) = False
+   │ Note 2: held (opened; its witness is `m✝`): m✝ = m✝ ∧ (m✝ ≤ 3) = False
    │ 
-   │ Note 3: held (opened; its witness is `m✝`): m✝ = m✝ ∧ (m✝ ≤ 3) = False
+   │ Note 3: `n` is replaced by `m✝`: an equation `cases` took apart says they are equal
    │ 
-   │ Note 4: `n` is replaced by `m✝`: an equation `cases` took apart says they are equal
+   │ Note 4: goal: m✝ = 99
    │ 
-   │ Note 5: goal: m✝ = 99
-   │ 
-   │ Note 6: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ Note 5: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
 ───╯

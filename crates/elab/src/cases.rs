@@ -159,9 +159,10 @@
 //! hypothesis with no variables is one its decision procedure says is false
 //! ([`decided_false`], SW-6748); only there, so no proof `cases` gave before
 //! changes, and a proof that splits a lot pays nothing for it. Then, there
-//! too, a hypothesis `∃ x => P x` is opened: a witness, `P x` and its
-//! `∧`'s sides as facts, which [`substitute`] may use, and the case starts
-//! again ([`open_exists`]). Then, there too, the goal's shape
+//! too, a hypothesis `∃ x => P x`, or one inside a hypothesis's `∧`, is
+//! opened: a witness, `P x` and its `∧`'s sides as facts, which
+//! [`substitute`] may use, and the case starts again ([`open_exists`]).
+//! Then, there too, the goal's shape
 //! ([`goal_sides`], SW-6760): an `∨` is proved by a side that a closer
 //! that doesn't split proves, left first; an `↔` by its two directions,
 //! each this `cases` again under its premise, sharing the budget.
@@ -288,7 +289,9 @@ pub(crate) struct Run {
     /// variables is the same in every case, so it is decided once a try.
     undecided: RefCell<Vec<Value>>,
     /// The names of the `∃` hypotheses opened on the way to this case (a
-    /// copy keeps the name), each opened once ([`open_exists`]).
+    /// copy keeps the name), and the [`part_key`]s of the `∃` parts, each
+    /// opened once ([`open_exists`]). `E-CASES` doesn't show an opened
+    /// hypothesis: its witness and facts stand in for it.
     opened: RefCell<Vec<Name>>,
     /// How `E-CASES` shows the hypotheses `cases` bound under names a
     /// program can't write (`%factN`, `%hypN`), by name: where each came
@@ -1612,6 +1615,33 @@ fn part_source(cx: &Ctx, run: &Run, term: &Term) -> Option<String> {
     }
 }
 
+/// What names a part of a hypothesis in [`Run::opened`]: the hypothesis's
+/// name and the projections to the part, `held.right`, the same on every
+/// path through the case (unlike [`part_source`], which shows a fact
+/// `cases` bound by where it came from). `None` for a proof of another
+/// shape.
+///
+/// Depth: one frame for each projection in the part's proof, as deep as the
+/// nesting of `∧`s and records that `cases` took apart to reach the part.
+fn part_key(cx: &Ctx, term: &Term) -> Option<Name> {
+    match term {
+        Term::Var(i) => Some(cx.names[cx.level().checked_sub(1 + i)?].clone()),
+        Term::App(f, x, _) => {
+            let mut head = &**f;
+            while let Term::App(inner, _, _) = head {
+                head = inner;
+            }
+            let Term::Def(id) = head else {
+                return None;
+            };
+            let name = cx.g().def(*id).name().to_string();
+            let field = name.rsplit('.').next()?.to_string();
+            Some(Name::from(format!("{}.{field}", part_key(cx, x)?).as_str()))
+        }
+        _ => None,
+    }
+}
+
 /// What `cases` doesn't do with the facts of a case it couldn't close, one
 /// note each (docs/proposals/cases-closing.md §4.2, §4.7): a proposition
 /// stuck on a value `cases` doesn't split, a rule it doesn't apply, and an
@@ -1783,6 +1813,10 @@ fn open_case(
             .iter()
             .any(|(n, _)| *n == cx.names[level])
         {
+            continue;
+        }
+        // An `∃` opened on the way here is shown by its witness and facts.
+        if run.opened.borrow().contains(&cx.names[level]) {
             continue;
         }
         if is_fact(cx, &cx.types[level]) && !trivial(cx, &cx.types[level]) {
@@ -4681,27 +4715,61 @@ const MAX_OPENED: usize = 8;
 /// latest such hypothesis not opened on the way here is opened, one at a
 /// time, at most [`MAX_OPENED`] on one path.
 ///
+/// An `∃` that is a part of a hypothesis (`held: A ∧ ∃ x => P x`) is
+/// opened the same way, after every hypothesis that is one; it is told
+/// apart from the others by its path from the hypothesis ([`part_key`]).
+///
 /// Only in a case that would otherwise fail, so every proof `cases` gave
 /// before keeps its term, and a proof that splits a lot pays nothing for
-/// it. An `∃` inside an `∧` isn't opened.
+/// it.
 fn open_exists(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>> {
     if run.opened.borrow().len() >= MAX_OPENED || !is_proposition(cx, goal)? {
         return Ok(None);
     }
     let g = cx.g();
     let reg = g.env.registry();
+    let exists = |ty: &Value| -> Result<Option<stitchwort_core::value::DataArgs>> {
+        Ok(match force(&g, ty.clone())? {
+            Value::Data(d, args) if reg.is_data(Builtin::Exists, d) && args.len() == 2 => {
+                Some(args)
+            }
+            _ => None,
+        })
+    };
+    let levels = visible(cx);
     let mut found = None;
-    for level in visible(cx) {
-        if let Value::Data(d, args) = force(&g, cx.types[level].clone())?
-            && reg.is_data(Builtin::Exists, d)
-            && args.len() == 2
+    for &level in &levels {
+        if let Some(args) = exists(&cx.types[level])?
             && !run.opened.borrow().contains(&cx.names[level])
         {
-            found = Some((level, args));
+            let h = Term::Var(cx.level() - 1 - level);
+            found = Some((h, cx.types[level].clone(), args, cx.names[level].clone()));
             break;
         }
     }
-    let Some((level, args)) = found else {
+    // Then a part of one (`held.right`), taken apart only when no hypothesis
+    // is an `∃` to open. A part some hypothesis already states, as the parts
+    // of an opened fact are, is opened as that hypothesis.
+    if found.is_none() {
+        for (proof, ty) in crate::auto::hypothesis_parts_unread(cx, &levels)? {
+            let Some(args) = exists(&ty)? else {
+                continue;
+            };
+            let Some(key) = part_key(cx, &proof) else {
+                continue;
+            };
+            if run.opened.borrow().contains(&key)
+                || levels
+                    .iter()
+                    .any(|&k| conv(&g, cx.level(), &cx.types[k], &ty).unwrap_or(false))
+            {
+                continue;
+            }
+            found = Some((proof, ty, args, key));
+            break;
+        }
+    }
+    let Some((h, h_ty, args, key)) = found else {
         return Ok(None);
     };
     let Some(elim) = crate::facts::lookup_def(cx, "Exists.elim") else {
@@ -4710,9 +4778,8 @@ fn open_exists(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>
     // `Exists.elim h : (∀ x => p x → goal) → goal`, its implicit arguments
     // fixed by `h` and the goal.
     let snapshot = crate::undo::Snapshot::take(cx);
-    let h = Term::Var(cx.level() - 1 - level);
     let source = part_source(cx, run, &h);
-    let applied = crate::facts::apply_global(cx, elim, vec![(h, cx.types[level].clone())], None)?;
+    let applied = crate::facts::apply_global(cx, elim, vec![(h, h_ty)], None)?;
     let fits = match &applied {
         Some((_, rest)) => match force(&g, rest.clone())? {
             Value::Pi(_, Icit::Explicit, dom, cod, _) => {
@@ -4777,7 +4844,7 @@ fn open_exists(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>
         )?;
         lets.push((name, ty_term, proof));
     }
-    run.opened.borrow_mut().push(cx.names[level].clone());
+    run.opened.borrow_mut().push(key);
     let result = node(cx, run, goal);
     run.opened.borrow_mut().pop();
     cx.reset(mark);
