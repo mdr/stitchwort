@@ -479,10 +479,11 @@ theorem hangsOneLineBelow ∀ [kinds: Text → Tok] [inner: Doc] (indent: Nat)
 
 --| Where a word written at `place` starts its line, if it does: at the line's indentation if nothing is on the
 --| line, and on a new line, a comment break, after a waiting comment.
-def wordStart (indent: Nat) (place: Place): Option Nat := match place with
-  | AtStart at _ | Broken at _ => Some at
-  | Mid _ _ => None
-  | Held at carry => Some (floored carry (Nat.max indent (at + 2)))
+def wordStart (indent: Nat) (place: Place): Option Nat :=
+  place
+    |> match some
+      | AtStart at _ | Broken at _ => at
+      | Held at carry => floored carry (Nat.max indent (at + 2))
 
 --| Where the printer is after the word `text`.
 def wordAfter (indent: Nat) (text: Text) (place: Place): Place := match place with

@@ -179,15 +179,11 @@ def Store.Has [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variable
 
 --| `None` while the variable has no finite candidates, or isn't one of the store's.
 def Store.candidates [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variable: v): Option (Set d) :=
-  match store.cell variable with
-    | Within candidates => Some candidates
-    | _ => None
+  store.cell variable |> match some | Within candidates => candidates
 
 --| `None` while the variable has no finite candidates, or isn't one of the store's.
 def Store.count [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variable: v): Option Nat :=
-  match store.cell variable with
-    | Within candidates => Some candidates.size
-    | _ => None
+  store.cell variable |> match some | Within candidates => candidates.size
 
 --| The variable's value, once it has a single candidate.
 def Store.value [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variable: v): Option d :=
