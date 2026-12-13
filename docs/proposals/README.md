@@ -178,6 +178,7 @@ status line now says the wrong thing; the details are in
 | [partial-tests.md](partial-tests.md) | Tests that run partial code with a tick limit | built | SW-449, SW-452 |
 | [errors.md](errors.md) | Errors with messages: `Fail` and `Result` | built: `crates/elab/src/std/Fail/`, `crates/elab/src/std/Result/` | SW-367, SW-419 |
 | [effect-polymorphism.md](effect-polymorphism.md) | One function for pure and effectful callbacks (`{e}` rows) | built, stages 0-3; stage 4 is effect-runtime.md | SW-369 |
+| [pure-row-evaluation.md](pure-row-evaluation.md) | Pure uses of `{e}` functions cost 2 to 3 times hand recursion in the checker's evaluator: shortcut the row eliminators | proposed: D question in §4 | SW-6854 |
 | [effectful-map.md](effectful-map.md) | Two experiments with an effect-polymorphic `List.map` | parked: neither kept; superseded by effect-polymorphism.md | SW-396 |
 | [effect-polymorphic-list.md](effect-polymorphic-list.md) | The other list functions, effect-polymorphic like `map` | built, lane 1 (`cd8863d99`); lanes 2-3 (D1242, D1243) have no tickets | SW-553 |
 | [effect-runtime.md](effect-runtime.md) | A linear-time, stack-safe runtime for effectful code | built, 4a-4f: `crates/rt/src/run.rs`; option B open | SW-396, SW-551; open SW-555 |

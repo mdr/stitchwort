@@ -46,6 +46,36 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 13 Dec 2026
 
+### SW-6854: four `Text` helpers back to hand recursion; folds and maps cost 2 to 3 times in the checker's evaluator (accepted, explained, general fix proposed)
+
+- **Status:** kept (Opus). `crates/elab/src/std/Text/Basics.sw`
+  (`Text.foldChars`, `splitChars`, `textsOf`, `charListsOf`, each with
+  `@[allow "fold"]` and its measured cost), `crates/rt/src/natives.rs` (the
+  four text pins back to their old hashes). Proposal:
+  [../proposals/pure-row-evaluation.md](../proposals/pure-row-evaluation.md).
+- **Problem.** SW-6837 (`f7ba765d0`) wrote the four as `foldRight` and
+  `map`; `text-split-join` went from 1,392,370 to 3,150,608 steps (+126%),
+  586,605 to 1,488,697 allocations (+154%), 5.4 to 19.8 MB peak heap.
+- **Measured** (`stitchwort-bench --no-time`, one helper restored at a
+  time): `splitChars` +1,010,088 steps and all 14.4 MB of the extra heap;
+  `textsOf` and `charListsOf` +374,075 steps each (about 190 a list
+  element). `Text.foldChars` on its own (a scratch benchmark, `Text.fold big
+  0 (c n => Succ n)`, 10,000 characters): 360,226 to 1,110,306 steps, 1.8 to
+  11.4 MB.
+- **Why.** `map` and `foldRight` are effect-polymorphic, and the checker's
+  evaluator runs them through the row eliminators (`bindDv Total Empty` to
+  `bindIn Empty` to `k c`) that the runtimes specialise away. Emulated in
+  std (the proposal's §2): eliminators 59% of the extra steps and nearly all
+  the extra heap, bind continuations 9%, calling `f` through a closure 22%,
+  the rest 10%. Not a native that stopped firing, nor an intermediate list.
+- **After.** `text-split-join` 1,392,370 steps, 586,608 allocations,
+  5.4 MB: the baseline. Only this row was run; the change restores the definitions every row had before SW-6837.
+- **Rejected here:** keeping the folds and re-recording the baseline.
+  The general fix (proposal option A, a kernel shortcut for the eliminators
+  at the pure row) is estimated to take `text-split-join` to about 2.0 to
+  2.1 M steps written as folds, still over the 10% bar, and needs Matt's
+  decision, so it is not built here.
+
 ### SW-6770: `Unpack` empties its token cell without a drop call per field; 0.2% fewer instructions (not worth much)
 
 - **Status:** kept (Sonnet), though it barely pays. `crates/rt/src/value.rs`
