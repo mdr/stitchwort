@@ -57897,15 +57897,15 @@
     {
       "id": 6855,
       "title": "[Sonnet] std: List.productBy and NonEmptyList.productBy, the product counterparts of sumBy (std/List/Toolkit.sw:116, std/NonEmptyList/NonEmptyList.sw:33): [auto mul: Mul b], effect-polymorphic like sumBy (AoC 2026 day 10's f performs Fail), full API docs, lemmas tying each to .map f |> .product as sumBy has, time bounds if sumBy has them, guide/syntax mention where sumBy is. Requested by the AoC session for Matt (13 Dec)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6855",
       "labels": [
         "kind:feature",
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Scope added (via the AoC session, for Matt, 13 Dec): an L-PRODUCT-BY hint mirroring L-SUM-BY — suggests xs.productBy f for xs.map f |> .product and (xs.map f).product, List and NonEmptyList, with a --fix, docs/codes entry, tests incl. must-not-fire; same spec-only quiet rule as sum-by (SW-6839); sweep std/aoc/rogue/tools/fmt and fix the firings.",
+      "body": "Scope added (via the AoC session, for Matt, 13 Dec): an L-PRODUCT-BY hint mirroring L-SUM-BY — suggests xs.productBy f for xs.map f |> .product and (xs.map f).product, List and NonEmptyList, with a --fix, docs/codes entry, tests incl. must-not-fire; same spec-only quiet rule as sum-by (SW-6839); sweep std/aoc/rogue/tools/fmt and fix the firings.\n\nStarted 13 Dec 19:16, Sonnet, est. 45 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
