@@ -57423,7 +57423,7 @@
     {
       "id": 6828,
       "title": "[Opus] 40 nested cases under guard(192) pass in lane worktrees (kache builds) but fail in the main checkout's build (E-RESOURCE), even after SW-6825's margin: find why the builds differ in stack (profile, features, codegen units, kache, env), then get a real margin: shrink check's 816 B frame chain (check, check_value_against, check_value, check_inner, ~2.1 KiB a level on the arithmetic leaves; see SW-6815) so 40 levels pass with ≥16 KiB to spare in both builds; then un-ignore both nesting tests. Terms unchanged (SW-6814, SW-6825)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6828",
       "labels": [
@@ -57431,10 +57431,12 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 13 Dec 15:15, Opus, est. 50 min. SW-6815 (check's frame) folded in.",
+      "body": "Started 13 Dec 15:15, Opus, est. 50 min. SW-6815 (check's frame) folded in.\n\nMerged 13 Dec, verified in main's build: nesting 37 (all three 40-level tests pass), hash_stability 20, examples 7, core opaque+recursion 39, fmt api 12. Cause: devShell's incremental release (256 CGUs) vs kache (16). Diagnostic boxed. Model result: Opus, worked, 40 min (est. 50).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "a7b288e8c"
+      ]
     },
     {
       "id": 6829,
