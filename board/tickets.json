@@ -1,5 +1,5 @@
 {
-  "next": 6888,
+  "next": 6889,
   "tickets": [
     {
       "id": 47,
@@ -58295,15 +58295,15 @@
     {
       "id": 6877,
       "title": "[Sonnet] Move AoC 2026 day 10's generic lemmas into std (aoc/src/Aoc/Year2026/Day10/Proofs/Lemmas.sw): foldLeftToResult, sumByToResult, productByToResult (fallible sum/product = Result.map over Result.traverse), traverseErr, all2GetLeft/Right, all2Zip, setSame, setSet, getOfLt, countFromSplit, sumIndexedLe, sumByRangeGetOr; check std for existing equivalents first; add Nat.subZero; day 10 then imports them (coordinate with the AoC session). Also review Aoc.Common GridGraph lemmas (isPathReverse, adjacentSymmetric, isPathPrefix) for std's Graph",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6877",
       "labels": [
         "kind:feature",
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 13 Dec 23:29, Sonnet, est. 40 min (D4084).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -58465,6 +58465,22 @@
         "impact:user"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6888,
+      "title": "[Sonnet] Named extension imports follow-ups (SW-6758): E-UNKNOWN-FIELD hint (dot.rs ~2194) also suggests import ns (Type.method); hidden_extenders and the editor quick fix learn the named form; tools/fmt's type-initial check is ASCII-only where Rust accepts any Unicode capital (the formatters should agree)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "syntax-language",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
