@@ -20,9 +20,18 @@ test "four lights in a square have no middle" :=
   trySolve1 "1-2,3\n4-2,3\n" == Err "a square of side 2 has no middle light"
 test "three lights don't make a square" := trySolve1 "1-2\n2-3\n" == Err "3 lights don't make a square"
 
+def lightWithNothingUnderIt: Text := """
+  1-2,4
+  3-2,4
+  5-6
+  6-7
+  7-8
+  8-9
+  """
+
 --| Nine lights: a loop of four, whose top row is 1, 4 and 3, and a path of five wired to nothing on it.
 test "a light with nothing under it fails" :=
-  trySolve1 "1-2,4\n3-2,4\n5-6\n6-7\n7-8\n8-9\n" == Err "light 4 doesn't have one light under it"
+  trySolve1 lightWithNothingUnderIt == Err "light 4 doesn't have one light under it"
 
 def exampleTargets: NonEmptyList LightTarget := [
   { light = LightId 1, at = { x = 11, y = 20 } },
@@ -38,13 +47,31 @@ def trySolve2 (input: Text) (targets: NonEmptyList LightTarget) (light: LightId)
 test "the example puts light 7 at 12,22" := trySolve2 example exampleTargets (LightId 7) == Ok (12, 22)
 test "the example puts its lights at their targets" := trySolve2 example exampleTargets (LightId 2) == Ok (10, 22)
 
+def wireAcrossASide: Text := """
+  7-8
+  6-9,8
+  1-4,6
+  5-7,6,2
+  9-2,4
+  3-1
+  8-3
+  7-3
+  """
+
 --| The example with one more wire, between two corners on the same side: no grid has it.
-test "a wire across a side fails" :=
-  trySolve1 "7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3\n7-3\n" == Err "the wires don't make a grid"
+test "a wire across a side fails" := trySolve1 wireAcrossASide == Err "the wires don't make a grid"
+
+def lightUnderTwoLights: Text := """
+  1-2,4
+  2-4,8,3
+  4-7
+  7-8
+  8-9
+  5-6
+  """
 
 --| The top row is 1, 4 and 7, and 1 and 4 both have only 2 under them.
-test "a light under two lights fails" :=
-  trySolve1 "1-2,4\n2-4,8,3\n4-7\n7-8\n8-9\n5-6\n" == Err "a light is placed twice"
+test "a light under two lights fails" := trySolve1 lightUnderTwoLights == Err "a light is placed twice"
 
 --| Targets all at one point would need the lights spaced 0 apart.
 test "targets at a single point fail" :=

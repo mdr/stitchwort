@@ -126,8 +126,15 @@ test "combo operands agree with the spec" :=
 
 --| Parsing.
 test "parse" := parseDebugger example == debuggerOf 729 0 0 [0, 1, 5, 4, 3, 0]
-test "parse without a final line break" :=
-  parseDebugger "Register A: 1\nRegister B: 2\nRegister C: 3\n\nProgram: 7,0" == debuggerOf 1 2 3 [7, 0]
+
+def programWithoutFinalLineBreak: Text := """
+  Register A: 1
+  Register B: 2
+  Register C: 3
+
+  Program: 7,0"""
+
+test "parse without a final line break" := parseDebugger programWithoutFinalLineBreak == debuggerOf 1 2 3 [7, 0]
 test "a number above 7" := parsed """
   Register A: 1
   Register B: 2

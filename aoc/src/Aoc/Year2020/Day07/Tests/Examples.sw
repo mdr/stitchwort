@@ -53,17 +53,26 @@ test "second example, part 1" := solvePart1 (parseRules example2) == 0
 test "second example, part 2" := solvePart2 (parseRules example2) == 126
 
 test "a bag with no rule holds nothing" := solvePart2 (parseRules "shiny gold bags contain 3 faded blue bags.") == 3
-test "a cycle below shiny gold" :=
-  part2
-      "shiny gold bags contain 1 dark red bag.\ndark red bags contain 2 dark blue bags.\ndark blue bags contain 1 dark red bag."
-    == Err "the rules for shiny gold bags go round in a cycle"
-test "a cycle through shiny gold counts it for part 1" :=
-  solvePart1 (parseRules "shiny gold bags contain 1 dark red bag.\ndark red bags contain 2 shiny gold bags.") == 2
-test "a cycle elsewhere is fine for part 2" :=
-  solvePart2
-    (parseRules
-        "shiny gold bags contain 2 faded blue bags.\ndark red bags contain 1 dark blue bag.\ndark blue bags contain 1 dark red bag.")
-    == 2
+
+def cycleBelowShinyGold: Text := """
+  shiny gold bags contain 1 dark red bag.
+  dark red bags contain 2 dark blue bags.
+  dark blue bags contain 1 dark red bag."""
+
+test "a cycle below shiny gold" := part2 cycleBelowShinyGold == Err "the rules for shiny gold bags go round in a cycle"
+
+def cycleThroughShinyGold: Text := """
+  shiny gold bags contain 1 dark red bag.
+  dark red bags contain 2 shiny gold bags."""
+
+test "a cycle through shiny gold counts it for part 1" := solvePart1 (parseRules cycleThroughShinyGold) == 2
+
+def cycleAwayFromShinyGold: Text := """
+  shiny gold bags contain 2 faded blue bags.
+  dark red bags contain 1 dark blue bag.
+  dark blue bags contain 1 dark red bag."""
+
+test "a cycle elsewhere is fine for part 2" := solvePart2 (parseRules cycleAwayFromShinyGold) == 2
 
 test "one bag must be singular" :=
   parsed "light red bags contain 1 bright white bags." == Err "line 1, column 42: expected ', ' or '.', got 's.'"

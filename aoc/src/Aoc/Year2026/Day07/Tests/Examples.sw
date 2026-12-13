@@ -41,8 +41,15 @@ test "a location shared by two routes is no loop" :=
   trySolve1 "SHOVEL is between A and B\nB is +2,+0 from A\nA is at 0,0\n" == Ok { x = 1, y = 0 }
 test "a missing location fails" :=
   trySolve1 "SHOVEL is +1,+1 from A\n" == Err "the instructions don't fix where SHOVEL is"
-test "a location described twice alike is fine" :=
-  trySolve1 "SHOVEL is +1,+1 from A\nA is at 0,0\nA is +0,+0 from B\nB is at 0,0\n" == Ok { x = 1, y = 1 }
+
+def locationDescribedTwiceAlike: Text := """
+  SHOVEL is +1,+1 from A
+  A is at 0,0
+  A is +0,+0 from B
+  B is at 0,0
+  """
+
+test "a location described twice alike is fine" := trySolve1 locationDescribedTwiceAlike == Ok { x = 1, y = 1 }
 test "a location described twice differently fails" :=
   trySolve1 "SHOVEL is +1,+1 from A\nA is at 0,0\nA is at 1,1\n" == Err "instruction 3 leaves A nowhere"
 test "a contradiction off the way still fails" :=
@@ -53,18 +60,32 @@ test "a location offset from itself by nothing is fine" :=
   trySolve1 "SHOVEL is at 0,0\nA is +0,+0 from A\n" == Ok { x = 0, y = 0 }
 test "a shovel at a half point is found" :=
   trySolve1 "SHOVEL is between A and B\nA is at 0,0\nB is at 1,0\n" == Ok { x = 0.5, y = 0 }
-test "half points on the way are fine" :=
-  trySolve1
-      "A is at 0,0\nB is at 1,0\nC is at 2,0\nM is between A and B\nN is between B and C\nSHOVEL is between M and N\n"
-    == Ok { x = 1, y = 0 }
+
+def halfPointsOnTheWay: Text := """
+  A is at 0,0
+  B is at 1,0
+  C is at 2,0
+  M is between A and B
+  N is between B and C
+  SHOVEL is between M and N
+  """
+
+test "half points on the way are fine" := trySolve1 halfPointsOnTheWay == Ok { x = 1, y = 0 }
 
 def trySolve2 (input: Text): Result Place Text := Fail.toResult (() => parseInstructions input |> solvePart2)
 
 test "X is found from instructions taken together" :=
   trySolve2 "A is at 0,0\nM is between A and X\nX is +2,+2 from M\n" == Ok { x = 4, y = 4 }
-test "a half point elsewhere doesn't matter" :=
-  trySolve2 "A is at 0,0\nM is between A and X\nX is +2,+2 from M\nQ is at 1,1\nH is between A and Q\n"
-    == Ok { x = 4, y = 4 }
+
+def halfPointElsewhere: Text := """
+  A is at 0,0
+  M is between A and X
+  X is +2,+2 from M
+  Q is at 1,1
+  H is between A and Q
+  """
+
+test "a half point elsewhere doesn't matter" := trySolve2 halfPointElsewhere == Ok { x = 4, y = 4 }
 test "X at a half point is found" :=
   trySolve2 "A is at 0,0\nB is at 1,0\nX is between A and B\n" == Ok { x = 0.5, y = 0 }
 test "X left free fails" :=

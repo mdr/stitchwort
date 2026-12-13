@@ -55,10 +55,24 @@ theorem smallParses: Fail.toResult (() => parsePaper """
 
 test "parse the example" := example.dots.length == 18 && example.folds == [AlongY 7, AlongX 5]
 test "example, part 1" := solvePart1 example == 17
-test "example, after both folds: a square" := showPicture (solvePart2 example) == "#####\n#...#\n#...#\n#...#\n#####"
-test "example, the first fold's picture" :=
-  showPicture (render (foldAll [AlongY 7] example.dots))
-    == "#.##..#..#.\n#...#......\n......#...#\n#...#......\n.#.#..#.###"
+
+def squarePicture: Text := """
+  #####
+  #...#
+  #...#
+  #...#
+  #####"""
+
+test "example, after both folds: a square" := showPicture (solvePart2 example) == squarePicture
+
+def firstFoldPicture: Text := """
+  #.##..#..#.
+  #...#......
+  ......#...#
+  #...#......
+  .#.#..#.###"""
+
+test "example, the first fold's picture" := showPicture (render (foldAll [AlongY 7] example.dots)) == firstFoldPicture
 
 test "a dot on a fold line" := parsed """
   1,2
