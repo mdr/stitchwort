@@ -666,193 +666,13 @@ impl Elaborator {
                 let label = current.unwrap_or_else(|| self.component_label(&items, &component));
                 crate::timings::decl_end(frame, &self.ev(), label);
             }
-            let ran_out = diagnostics[before..]
-                .iter()
-                .any(|(_, d)| crate::undo::fatal(d));
-            self.blame_failed_dependency(&component, before, diagnostics.as_mut_slice());
-            let ran_out = ran_out || self.blamed_on_ran_out(&component, &diagnostics[before..]);
-            for &i in &component {
-                self.unit.module.items[i].ran_out = ran_out;
-            }
-            // The open goals, printed while their metavariables are solved.
-            // Printing reaches stack guards, and the component's operation
-            // has ended.
-            let goals = stitchwort_core::budget::within(self, |elab| elab.take_goals());
-            let errors: Vec<&str> = diagnostics[before..]
-                .iter()
-                .filter(|(_, d)| d.severity == Severity::Error)
-                .map(|(_, d)| d.code)
-                .collect();
-            let failed = !errors.is_empty()
-                || component
-                    .iter()
-                    .any(|i| self.unit.module.items[*i].status.failed());
-            // Unfinished, not wrong: the only errors stand for open goals
-            // (`goals::UNFINISHED`), which aren't reported as errors (D636).
-            let unfinished = !errors.is_empty() && errors.iter().all(|c| *c == goals::UNFINISHED);
-            // Checked by the kernel assuming its goals, or those of what it
-            // uses, hold: still not finished (`assume.rs`).
-            let relying = !failed && self.mark_relying(&component, defs_before, datas_before);
-            for &i in &component {
-                self.unit.module.items[i].status = match (failed, unfinished) {
-                    (false, _) if relying => Status::Unfinished,
-                    (false, _) => Status::Checked,
-                    (true, true) => Status::Unfinished,
-                    (true, false) => Status::Failed,
-                };
-            }
-            // Its proof record, written as soon as it is checked, whatever
-            // the rest of the namespace does (D4022).
-            // The read list first: the record is filed under its hash.
-            let replayed =
-                self.proofs_replayed() || def_record.as_ref().is_some_and(|p| p.replayed());
-            if !self.unit.loading_prelude {
-                crate::timings::component(replayed);
-            }
-            let started = stitchwort_core::budget::Instant::now();
-            let list = self.shadow_finish(
-                shadow,
-                gathered,
+            self.finish_component(
+                (&items, &decl_spans),
                 &component,
-                &diagnostics[before..],
-                (!failed && !relying, replayed),
+                &mut diagnostics,
+                (before, defs_before, datas_before),
+                (shadow, gathered, def_record),
             );
-            self.session.cache_stats.shadow_micros += started.elapsed().as_micros() as u64;
-            if let Some(d) = self.finish_proof_record(!failed && !relying, list) {
-                diagnostics.push((items[component[0]].position, d));
-            }
-            if let Some(d) = self.finish_def_record(
-                def_record,
-                !failed && !relying,
-                list,
-                &diagnostics[before..],
-            ) {
-                diagnostics.push((items[component[0]].position, d));
-            }
-            self.note_checked_component(&items, &component);
-            let rest = diagnostics.split_off(before);
-            diagnostics.extend(
-                rest.into_iter()
-                    .filter(|(_, d)| d.code != goals::UNFINISHED),
-            );
-            let used_failed = take_failed_used();
-            if failed && !unfinished {
-                self.note_error_source(&items, &component, &diagnostics[before..], &used_failed);
-                self.note_hidden_imports(&component, &mut diagnostics[before..]);
-                // Waiting for another namespace's error, which is reported
-                // there, and once per file here (`E-USES-FAILED`).
-                if component
-                    .iter()
-                    .all(|i| self.unit.module.waits_elsewhere.contains_key(i))
-                {
-                    let rest = diagnostics.split_off(before);
-                    diagnostics.extend(
-                        rest.into_iter()
-                            .filter(|(_, d)| d.severity != Severity::Error),
-                    );
-                }
-            }
-            let position = items[component[0]].position;
-            diagnostics.extend(goals.into_iter().map(|d| (position, d)));
-            let used_unfinished = goals::take_used_unfinished();
-            if unfinished {
-                // Stuck on a goal, or using what waits for one: waiting
-                // for the same goals, so a chain of uses names the goal at
-                // its end.
-                let mut blocked = self.decl.stuck_on_goal.borrow().clone();
-                for id in used_unfinished {
-                    if self.kernel.def(id).assumption().is_some() {
-                        blocked.push(id);
-                    } else {
-                        blocked.extend(self.blocked_on(id));
-                    }
-                }
-                blocked.sort_by_key(|id| id.0);
-                blocked.dedup();
-                // Waiting for another namespace's declaration with an error,
-                // reported there: said once per file here (`E-USES-FAILED`),
-                // as for one with no stand-in.
-                // (A stand-in made before this module is another
-                // namespace's, whose path is its key.)
-                let elsewhere = (blocked.iter())
-                    .find(|id| id.0 < self.unit.module.first_def && self.is_error_stand_in(**id))
-                    .map(|id| self.kernel.def(*id).path().to_string());
-                if let Some(key) = elsewhere {
-                    for &i in &component {
-                        self.unit.module.waits_elsewhere.insert(i, key.clone());
-                    }
-                }
-                let blocked: Rc<[DefId]> = blocked.into();
-                if !blocked.is_empty() {
-                    for &i in &component {
-                        self.unit.module.waiting.insert(i, blocked.clone());
-                    }
-                }
-                self.mark_unfinished(&component, defs_before, datas_before, &blocked);
-            }
-            // A component that failed leaves nothing behind for the next,
-            // and anything it left declared is failed, so later uses fail
-            // too.
-            if failed {
-                self.clear_metas();
-                kernel::abandon_pending(&mut self.kernel);
-                // Running out of resources is reported where it happened
-                // only as precisely as the declaration.
-                let too_large = self.kernel.machine.budget.take_too_large();
-                let ran_out_in = self.kernel.machine.budget.take_ran_out_in();
-                for (position, d) in &mut diagnostics[before..] {
-                    if crate::undo::fatal(d) {
-                        let notes =
-                            self.ran_out_notes(&component, &d.message, too_large, ran_out_in);
-                        // Where, before any advice the error came with.
-                        let at = usize::from(d.notes.first().is_some_and(|n| n == NO_ANSWER));
-                        d.notes.splice(at..at, notes);
-                    }
-                    if d.labels.is_empty() {
-                        let span = decl_spans[*position];
-                        *d = d.clone().with_label(span, "while checking this");
-                    }
-                }
-                // A theorem whose statement checked but whose proof didn't
-                // (or is wholly `?`): is the statement false? Said as a note
-                // on its first error, or on its goal (D1154, D1158).
-                // Not one that ran out of resources, or used what did:
-                // nothing found on a spent budget says anything about its
-                // statement, and the reader needs the resource error, not a
-                // search (SW-1730).
-                if component.len() == 1 && !ran_out {
-                    self.note_counterexample(&items[component[0]], &mut diagnostics[before..]);
-                }
-                if !unfinished {
-                    self.stand_in_for_failed(&items, &component, &diagnostics[before..]);
-                }
-            } else if relying && component.len() == 1 && !ran_out {
-                // A proof that is wholly `?`, checked assuming its goal.
-                self.note_counterexample(&items[component[0]], &mut diagnostics[before..]);
-            }
-            // A refusal of a whole group is held by each member (so each
-            // is blamed for it), and reported once.
-            if component.len() > 1 {
-                let mut kept: Vec<(usize, Diagnostic)> = Vec::new();
-                for (p, d) in diagnostics.split_off(before) {
-                    let once = d.severity == Severity::Error
-                        && kept.iter().any(|(q, k)| *q != p && *k == d);
-                    if !once {
-                        kept.push((p, d));
-                    }
-                }
-                diagnostics.extend(kept);
-            }
-            // A data type's `Ord`, waiting for its module's own `DecEq`
-            // instance, once that instance is checked.
-            if !self.unit.module.ord_after_dec_eq.is_empty() {
-                let saved = self.kernel.machine.budget.start(self.options.limits);
-                if let Err(d) = self.glued(|e| e.derive_pending_ord(&component)) {
-                    diagnostics.push((position, d));
-                }
-                self.kernel.machine.budget.restore(saved);
-                self.clear_metas();
-            }
         }
         self.clear_metas();
         self.unit.module.current.clear();
@@ -3205,6 +3025,211 @@ impl Elaborator {
                     _ => prefix.update(b"none"),
                 };
             }
+        }
+    }
+
+    /// What follows the check of one component of a namespace: its
+    /// diagnostics gathered and judged, its status and records set, and its
+    /// failures explained. Out of line from the loop over components, so
+    /// that the loop's frame, which every check runs on top of, doesn't
+    /// hold what this needs (SW-6781).
+    #[inline(never)]
+    fn finish_component(
+        &mut self,
+        (items, decl_spans): (&[Item], &[Span]),
+        component: &[usize],
+        diagnostics: &mut Vec<(usize, Diagnostic)>,
+        (before, defs_before, datas_before): (usize, usize, usize),
+        (shadow, gathered, def_record): (
+            Option<crate::cache::shadow::ShadowPending>,
+            Option<(stitchwort_core::env::Reads, crate::reads::Reads)>,
+            Option<crate::cache::def_record::DefPending>,
+        ),
+    ) {
+        let ran_out = diagnostics[before..]
+            .iter()
+            .any(|(_, d)| crate::undo::fatal(d));
+        self.blame_failed_dependency(component, before, diagnostics.as_mut_slice());
+        let ran_out = ran_out || self.blamed_on_ran_out(component, &diagnostics[before..]);
+        for &i in component {
+            self.unit.module.items[i].ran_out = ran_out;
+        }
+        // The open goals, printed while their metavariables are solved.
+        // Printing reaches stack guards, and the component's operation
+        // has ended.
+        let goals = stitchwort_core::budget::within(self, |elab| elab.take_goals());
+        let errors: Vec<&str> = diagnostics[before..]
+            .iter()
+            .filter(|(_, d)| d.severity == Severity::Error)
+            .map(|(_, d)| d.code)
+            .collect();
+        let failed = !errors.is_empty()
+            || component
+                .iter()
+                .any(|i| self.unit.module.items[*i].status.failed());
+        // Unfinished, not wrong: the only errors stand for open goals
+        // (`goals::UNFINISHED`), which aren't reported as errors (D636).
+        let unfinished = !errors.is_empty() && errors.iter().all(|c| *c == goals::UNFINISHED);
+        // Checked by the kernel assuming its goals, or those of what it
+        // uses, hold: still not finished (`assume.rs`).
+        let relying = !failed && self.mark_relying(component, defs_before, datas_before);
+        for &i in component {
+            self.unit.module.items[i].status = match (failed, unfinished) {
+                (false, _) if relying => Status::Unfinished,
+                (false, _) => Status::Checked,
+                (true, true) => Status::Unfinished,
+                (true, false) => Status::Failed,
+            };
+        }
+        // Its proof record, written as soon as it is checked, whatever
+        // the rest of the namespace does (D4022).
+        // The read list first: the record is filed under its hash.
+        let replayed = self.proofs_replayed() || def_record.as_ref().is_some_and(|p| p.replayed());
+        if !self.unit.loading_prelude {
+            crate::timings::component(replayed);
+        }
+        let started = stitchwort_core::budget::Instant::now();
+        let list = self.shadow_finish(
+            shadow,
+            gathered,
+            component,
+            &diagnostics[before..],
+            (!failed && !relying, replayed),
+        );
+        self.session.cache_stats.shadow_micros += started.elapsed().as_micros() as u64;
+        if let Some(d) = self.finish_proof_record(!failed && !relying, list) {
+            diagnostics.push((items[component[0]].position, d));
+        }
+        if let Some(d) = self.finish_def_record(
+            def_record,
+            !failed && !relying,
+            list,
+            &diagnostics[before..],
+        ) {
+            diagnostics.push((items[component[0]].position, d));
+        }
+        self.note_checked_component(items, component);
+        let rest = diagnostics.split_off(before);
+        diagnostics.extend(
+            rest.into_iter()
+                .filter(|(_, d)| d.code != goals::UNFINISHED),
+        );
+        let used_failed = take_failed_used();
+        if failed && !unfinished {
+            self.note_error_source(items, component, &diagnostics[before..], &used_failed);
+            self.note_hidden_imports(component, &mut diagnostics[before..]);
+            // Waiting for another namespace's error, which is reported
+            // there, and once per file here (`E-USES-FAILED`).
+            if component
+                .iter()
+                .all(|i| self.unit.module.waits_elsewhere.contains_key(i))
+            {
+                let rest = diagnostics.split_off(before);
+                diagnostics.extend(
+                    rest.into_iter()
+                        .filter(|(_, d)| d.severity != Severity::Error),
+                );
+            }
+        }
+        let position = items[component[0]].position;
+        diagnostics.extend(goals.into_iter().map(|d| (position, d)));
+        let used_unfinished = goals::take_used_unfinished();
+        if unfinished {
+            // Stuck on a goal, or using what waits for one: waiting
+            // for the same goals, so a chain of uses names the goal at
+            // its end.
+            let mut blocked = self.decl.stuck_on_goal.borrow().clone();
+            for id in used_unfinished {
+                if self.kernel.def(id).assumption().is_some() {
+                    blocked.push(id);
+                } else {
+                    blocked.extend(self.blocked_on(id));
+                }
+            }
+            blocked.sort_by_key(|id| id.0);
+            blocked.dedup();
+            // Waiting for another namespace's declaration with an error,
+            // reported there: said once per file here (`E-USES-FAILED`),
+            // as for one with no stand-in.
+            // (A stand-in made before this module is another
+            // namespace's, whose path is its key.)
+            let elsewhere = (blocked.iter())
+                .find(|id| id.0 < self.unit.module.first_def && self.is_error_stand_in(**id))
+                .map(|id| self.kernel.def(*id).path().to_string());
+            if let Some(key) = elsewhere {
+                for &i in component {
+                    self.unit.module.waits_elsewhere.insert(i, key.clone());
+                }
+            }
+            let blocked: Rc<[DefId]> = blocked.into();
+            if !blocked.is_empty() {
+                for &i in component {
+                    self.unit.module.waiting.insert(i, blocked.clone());
+                }
+            }
+            self.mark_unfinished(component, defs_before, datas_before, &blocked);
+        }
+        // A component that failed leaves nothing behind for the next,
+        // and anything it left declared is failed, so later uses fail
+        // too.
+        if failed {
+            self.clear_metas();
+            kernel::abandon_pending(&mut self.kernel);
+            // Running out of resources is reported where it happened
+            // only as precisely as the declaration.
+            let too_large = self.kernel.machine.budget.take_too_large();
+            let ran_out_in = self.kernel.machine.budget.take_ran_out_in();
+            for (position, d) in &mut diagnostics[before..] {
+                if crate::undo::fatal(d) {
+                    let notes = self.ran_out_notes(component, &d.message, too_large, ran_out_in);
+                    // Where, before any advice the error came with.
+                    let at = usize::from(d.notes.first().is_some_and(|n| n == NO_ANSWER));
+                    d.notes.splice(at..at, notes);
+                }
+                if d.labels.is_empty() {
+                    let span = decl_spans[*position];
+                    *d = d.clone().with_label(span, "while checking this");
+                }
+            }
+            // A theorem whose statement checked but whose proof didn't
+            // (or is wholly `?`): is the statement false? Said as a note
+            // on its first error, or on its goal (D1154, D1158).
+            // Not one that ran out of resources, or used what did:
+            // nothing found on a spent budget says anything about its
+            // statement, and the reader needs the resource error, not a
+            // search (SW-1730).
+            if component.len() == 1 && !ran_out {
+                self.note_counterexample(&items[component[0]], &mut diagnostics[before..]);
+            }
+            if !unfinished {
+                self.stand_in_for_failed(items, component, &diagnostics[before..]);
+            }
+        } else if relying && component.len() == 1 && !ran_out {
+            // A proof that is wholly `?`, checked assuming its goal.
+            self.note_counterexample(&items[component[0]], &mut diagnostics[before..]);
+        }
+        // A refusal of a whole group is held by each member (so each
+        // is blamed for it), and reported once.
+        if component.len() > 1 {
+            let mut kept: Vec<(usize, Diagnostic)> = Vec::new();
+            for (p, d) in diagnostics.split_off(before) {
+                let once =
+                    d.severity == Severity::Error && kept.iter().any(|(q, k)| *q != p && *k == d);
+                if !once {
+                    kept.push((p, d));
+                }
+            }
+            diagnostics.extend(kept);
+        }
+        // A data type's `Ord`, waiting for its module's own `DecEq`
+        // instance, once that instance is checked.
+        if !self.unit.module.ord_after_dec_eq.is_empty() {
+            let saved = self.kernel.machine.budget.start(self.options.limits);
+            if let Err(d) = self.glued(|e| e.derive_pending_ord(component)) {
+                diagnostics.push((position, d));
+            }
+            self.kernel.machine.budget.restore(saved);
+            self.clear_metas();
         }
     }
 

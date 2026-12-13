@@ -1041,7 +1041,7 @@ fn a_changed_builtin_isnt_bound() {
     );
     let mut session = Session {
         sources: SourceMap::new(),
-        elab: stitchwort_elab::Elaborator::new(),
+        elab: Box::new(stitchwort_elab::Elaborator::new()),
         warnings: Vec::new(),
     };
     session.elab.set_loading_prelude(true);

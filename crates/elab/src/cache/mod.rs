@@ -84,13 +84,13 @@
 
 pub(crate) mod codec;
 mod core_entry;
-mod def_record;
+pub(crate) mod def_record;
 mod deferral;
 mod dump;
 mod equations_entry;
 mod proof_record;
 mod rows;
-mod shadow;
+pub(crate) mod shadow;
 mod type_index_entry;
 
 use std::collections::BTreeSet;
@@ -1578,13 +1578,75 @@ impl Elaborator {
         // Before the replay, so that if it fails part way, the namespace's
         // write-set holds what it did as well as what elaborating does.
         let transaction = self.with_journal(|journal, logs| journal.begin(logs));
+        if let Some(warnings) =
+            self.replay_namespace_if_held(ns, files, closure, cache_key, &*store, &transaction)
+        {
+            self.commit(transaction);
+            return (warnings, true);
+        }
+        // Also when no entry has its key, which says nothing above: a key
+        // seen for the first time (a dependency with an error has no digest,
+        // so it is keyed by its source instead) is still a fresh check.
+        if self.options.replay_only {
+            let held = self.hold(ns);
+            self.commit(transaction);
+            return (vec![held], false);
+        }
+        debug(&format!("{ns}: elaborated"));
+        for input in inputs {
+            debug(&format!("  {input}"));
+        }
+        self.session.cache_stats.namespace_misses += 1;
+        self.unit.include_trace.borrow_mut().clear();
+        self.unit.namespace_capture = Some(Capture {
+            transaction,
+            unit: self.session.owners.current(),
+            early: None,
+            needs: None,
+            before: None,
+            library_loaded: 0,
+            segments: 0,
+        });
+        let unfinished = self.tables.unfinished_count();
+        self.session.project.start_recording();
+        let diagnostics = self.elaborate_namespace_untimed(Some(ns), files, Some(closure));
+        let diagnostics = self.finish_namespace_check(
+            ns,
+            files,
+            closure,
+            cache_key,
+            &*store,
+            unfinished,
+            diagnostics,
+        );
+        (diagnostics, false)
+    }
+
+    /// Replays project namespace `ns` from its entry, if there is one that
+    /// fits: its diagnostics. `None` if it is to be elaborated, whether
+    /// because there is no entry or because the replay missed. Out of line
+    /// from [`Self::elaborate_namespace_cached`], so that the frame the
+    /// namespace's check runs on top of doesn't hold what a replay needs
+    /// (SW-6781).
+    #[inline(never)]
+    fn replay_namespace_if_held(
+        &mut self,
+        ns: &str,
+        files: &[SourceUnit],
+        closure: &[String],
+        cache_key: &NamespaceCacheKey,
+        store: &dyn Store,
+        transaction: &Transaction,
+    ) -> Option<Vec<Diagnostic>> {
+        let NamespaceCacheKey { unit, key, .. } = cache_key;
+        let known = |digest| NamespaceKey { key: *key, digest };
         // A namespace with the probed position in it is checked, not
         // replayed: only checking notes the context.
         if !self.probes_one_of(files)
             && !self.options.verify_cache
             && stitchwort_core::registry::check_complete_core(&self.ev()).is_ok()
-            && let Some((bytes, hit)) = (self.cache_read(&*store, unit, key))
-                .or_else(|| self.interface_read(&*store, unit, key))
+            && let Some((bytes, hit)) = (self.cache_read(store, unit, key))
+                .or_else(|| self.interface_read(store, unit, key))
         {
             let replayed = self.replay_namespace(
                 ns,
@@ -1594,7 +1656,7 @@ impl Elaborator {
                 key,
                 store.salt(),
                 hit,
-                &transaction,
+                transaction,
             );
             match replayed {
                 Ok((mut warnings, digest)) => {
@@ -1626,7 +1688,7 @@ impl Elaborator {
                             // `--carry-over`, which labels it.)
                             store.write(unit, key, &[]);
                         } else {
-                            keep_rechecked(&*store, unit, key, &bytes, hit);
+                            keep_rechecked(store, unit, key, &bytes, hit);
                         }
                     }
                     // Doc links aren't cached: they may point into other
@@ -1645,8 +1707,7 @@ impl Elaborator {
                     self.add_file_imports(files, &vec![0; files.len()], false, &mut Vec::new());
                     self.add_file_imports(files, &vec![0; files.len()], true, &mut Vec::new());
                     warnings.extend(self.doc_link_warnings(files));
-                    self.commit(transaction);
-                    return (warnings, true);
+                    return Some(warnings);
                 }
                 Err(Miss::Early(why)) => debug(&format!("{ns}: a miss: {why}")),
                 Err(Miss::Late(why)) => {
@@ -1663,32 +1724,27 @@ impl Elaborator {
                 }
             }
         }
-        // Also when no entry has its key, which says nothing above: a key
-        // seen for the first time (a dependency with an error has no digest,
-        // so it is keyed by its source instead) is still a fresh check.
-        if self.options.replay_only {
-            let held = self.hold(ns);
-            self.commit(transaction);
-            return (vec![held], false);
-        }
-        debug(&format!("{ns}: elaborated"));
-        for input in inputs {
-            debug(&format!("  {input}"));
-        }
-        self.session.cache_stats.namespace_misses += 1;
-        self.unit.include_trace.borrow_mut().clear();
-        self.unit.namespace_capture = Some(Capture {
-            transaction,
-            unit: self.session.owners.current(),
-            early: None,
-            needs: None,
-            before: None,
-            library_loaded: 0,
-            segments: 0,
-        });
-        let unfinished = self.tables.unfinished_count();
-        self.session.project.start_recording();
-        let mut diagnostics = self.elaborate_namespace_untimed(Some(ns), files, Some(closure));
+        None
+    }
+
+    /// What follows the check of project namespace `ns` that wasn't
+    /// replayed: its recording ended and its entry written, if it is one
+    /// to keep. Its diagnostics, with `--verify-cache`'s added. Out of line
+    /// for the reason [`Self::replay_namespace_if_held`] is (SW-6781).
+    #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
+    fn finish_namespace_check(
+        &mut self,
+        ns: &str,
+        files: &[SourceUnit],
+        closure: &[String],
+        cache_key: &NamespaceCacheKey,
+        store: &dyn Store,
+        unfinished: usize,
+        mut diagnostics: Vec<Diagnostic>,
+    ) -> Vec<Diagnostic> {
+        let NamespaceCacheKey { unit, key, .. } = cache_key;
+        let known = |digest| NamespaceKey { key: *key, digest };
         let questions = self.finish_recording();
         let capture = self
             .unit
@@ -1792,7 +1848,7 @@ impl Elaborator {
             );
         }
         self.commit(capture.transaction);
-        (diagnostics, false)
+        diagnostics
     }
 
     /// Checks project namespace `ns` as an interface pass

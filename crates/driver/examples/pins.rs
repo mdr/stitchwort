@@ -94,7 +94,7 @@ fn rows() -> (Vec<Row>, Vec<NativeRow>) {
             eprintln!("the core doesn't check; its pins are hashed regardless\n");
             let mut session = Session {
                 sources: SourceMap::new(),
-                elab: Elaborator::new(),
+                elab: Box::new(Elaborator::new()),
                 warnings: Vec::new(),
             };
             session.elab.options.stale_pins_fall_back = true;
