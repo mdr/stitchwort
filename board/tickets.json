@@ -58091,7 +58091,7 @@
     {
       "id": 6866,
       "title": "[Sonnet] Counting kit for search bounds (D4081): List.AtMost, atMostMem, atMostWeaken, atMostPairs, atMostLists (count ^ length), full API docs, a test per lemma (docs/proposals/astar-termination.md §8 item 2; Opus if atMostPairs stalls)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6866",
       "labels": [
@@ -58099,7 +58099,7 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 20:54, Sonnet, est. 40 min (D4081).",
+      "body": "Started 13 Dec 20:54, Sonnet, est. 40 min (D4081).\n\nDone 13 Dec 21:19 on lane/SW-6866: std/List/AtMost.sw (AtMost, atMostMem, atMostWeaken, atMostPairs with atMostPairsOver, atMostLists with atMostListsStep, examples, 4 tests); prelude snapshot +24 lines. Statement uses Nat.pow (no ^ operator).\n",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
