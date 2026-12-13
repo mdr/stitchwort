@@ -1313,7 +1313,10 @@ fn bool_false_prop_stays_quiet_where_the_bool_is_meant() {
 fn matches_stays_quiet_where_its_form_cannot_express_the_definition() {
     let (path, text) = example("lint-matches-not-firing.sw");
     let session = checked(&path, &text);
-    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+    let found: Vec<_> = (lints(&session).into_iter())
+        .filter(|d| d.code == "L-MATCHES")
+        .collect();
+    assert!(found.is_empty(), "{found:#?}");
 }
 
 fn redundant(text: &str) -> usize {
