@@ -56792,7 +56792,7 @@
         "impact:internal"
       ],
       "epic": "proof-automation",
-      "body": "Started 13 Dec 09:47, Opus, est. 35 min.",
+      "body": "Started 13 Dec 09:47, Opus, est. 35 min.\n\nOpus review (docs/reviews/SW-6792-algebra-products.md): merge with fixes; F1 retry must restore state (D3688), F2-F5 minor. Sent back to the lane 13 Dec 10:42.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
