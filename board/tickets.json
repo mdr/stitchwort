@@ -56684,7 +56684,7 @@
     {
       "id": 6786,
       "title": "[DeepSeek] Native nesting test: nested cases with arithmetic splitting disjunctions under guard(192), like nested_matches_under_webkits_guard; and make SW-6776's stack attribution scripts take worktree/scratch as arguments (SW-6782 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6806",
       "labels": [
@@ -56692,7 +56692,7 @@
         "impact:internal"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 10:36, DeepSeek (paired 6806+6786), est. 25 min.",
+      "body": "Started 13 Dec 10:36, DeepSeek (paired 6806+6786), est. 25 min.\n\nDone: nesting::nested_cases_of_arithmetic_disjunctions_under_webkits_guard (40 nested cases on a disjunction chain, each leaf closed by arithmetic on n < k ∨ n ≥ k, guard(192)). It runs out on main (E-RESOURCE; even 15 levels do, while 10 pass, the deep disjunction type costing more per level than 2018 day 6's shape), so it is marked #[ignore = \"SW-6786: runs out under guard(192)\"] and reports the error when unignored. The full nesting:: run: 31 passed. dev/stack-wasm takes --root DIR (default: the current directory) and checks for dev/stack-wasm.mjs there; usage and the Taskfile line updated; dev/stack-wasm.mjs already took its paths as arguments. The SW-6776 scratch scripts (attr.sh, frames.py, report.py) are not in the repo (SW-6803 adds them). cargo fmt and clippy -p stitchwort-driver --all-targets clean. Commit bbdc7fa24. Model result: DeepSeek, worked, 19 min (est. 25).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -57025,7 +57025,7 @@
     {
       "id": 6806,
       "title": "[DeepSeek] docs: task test:example NAME=algebra matches only rat-algebra (the algebra examples are ring-*); say so in docs/testing.md and point the Stack notes at --timings=all's nodes/steps columns for seeing a term's shape (SW-6792 friction)",
-      "status": "doing",
+      "status": "review",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6806",
       "labels": [
@@ -57033,7 +57033,7 @@
         "impact:internal"
       ],
       "epic": "test-infra",
-      "body": "Started 13 Dec 10:36, DeepSeek (paired 6806+6786), est. 25 min.",
+      "body": "Started 13 Dec 10:36, DeepSeek (paired 6806+6786), est. 25 min.\n\nDone: docs/testing.md now says NAME matches example file names (the algebra tactic's examples are ring-* and rat-algebra, so NAME=algebra finds only rat-algebra), and the Stack notes point at stitchwort check --timings=all's nodes/steps (and read-back/frames) for seeing a term's shape without a debug build. Commit 1a7b4176a. Model result: DeepSeek, worked, 19 min (est. 25).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
