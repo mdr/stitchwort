@@ -25,7 +25,10 @@ def Text.uncons: (text: Text) → Option (Pair Char Text)
   | MkText [char, ..chars] => Some (MkPair char (MkText chars))
 
 --| Right fold over a list of characters, as `Text.fold` does it.
-def Text.foldChars (f: Char → b → b) (initial: b) (chars: List Char): b := chars.foldRight initial f
+@[allow "fold"] -- kept recursive: the checker's evaluator runs a `foldRight` with its effect-row plumbing, 3.1 times the steps and 6 times the heap on 10,000 characters (SW-6854)
+def Text.foldChars (f: Char → b → b) (initial: b): (chars: List Char) → b
+  | [] => initial
+  | [char, ..chars] => f char (Text.foldChars f initial chars)
 
 --| Right fold over the characters: `Text.fold "abc" initial f` is `f 'a' (f 'b' (f 'c' initial))`.
 def Text.fold (text: Text) (initial: b) (f: Char → b → b): b := Text.foldChars f initial text.toList
@@ -156,9 +159,11 @@ def Text.splitCons (separator char: Char):
   | False, MkPair field fields => MkPair [char, ..field] fields
 
 --| The first field of the characters and the fields after it, split at each `separator`.
-def Text.splitChars (separator: Char) (chars: List Char): Pair (List Char) (List (List Char)) :=
-  chars.foldRight (MkPair [] []) (char fields =>
-    Text.splitCons separator char (Decidable.holds (Char.decEq char separator)) fields)
+@[allow "fold"] -- kept recursive: as a `foldRight` the checker's evaluator takes about 100 more steps per character, and `text-split-join` 14 MB more heap (SW-6854)
+def Text.splitChars (separator: Char): (chars: List Char) → Pair (List Char) (List (List Char))
+  | [] => MkPair [] []
+  | [char, ..chars] =>
+    Text.splitCons separator char (Decidable.holds (Char.decEq char separator)) (Text.splitChars separator chars)
 
 --| The fields joined into one list of characters, `separator` between each two.
 def Text.joinChars (separator: Char) (field: List Char): (fields: List (List Char)) → List Char
@@ -166,10 +171,16 @@ def Text.joinChars (separator: Char) (field: List Char): (fields: List (List Cha
   | [nextField, ..laterFields] => List.append field [separator, ..Text.joinChars separator nextField laterFields]
 
 --| Each list of characters as a text.
-def Text.textsOf (fields: List (List Char)): List Text := fields.map (field => MkText field)
+@[allow "fold"] -- kept recursive: as a `map` the checker's evaluator takes about 190 more steps per field, a quarter more for `text-split-join` (SW-6854)
+def Text.textsOf: (fields: List (List Char)) → List Text
+  | [] => []
+  | [field, ..fields] => [MkText field, ..Text.textsOf fields]
 
 --| Each text as its list of characters.
-def Text.charListsOf (texts: List Text): List (List Char) := texts.map (text => Text.toList text)
+@[allow "fold"] -- kept recursive: as a `map` the checker's evaluator takes about 190 more steps per text, a quarter more for `text-split-join` (SW-6854)
+def Text.charListsOf: (texts: List Text) → List (List Char)
+  | [] => []
+  | [text, ..texts] => [Text.toList text, ..Text.charListsOf texts]
 
 --| The fields `Text.splitChars` found, as texts.
 def Text.splitTexts: (state: Pair (List Char) (List (List Char))) → List Text
