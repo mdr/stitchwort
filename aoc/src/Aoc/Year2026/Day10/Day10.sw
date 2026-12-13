@@ -1,6 +1,6 @@
 namespace Aoc.Year2026.Day10
-import Std (Fail, Graph, IO, List, Nat, Option, Parse, Text)
-import Aoc.Common (Grid, Position, checkGrid)
+import Std (Fail, Graph, IO, List, Nat, NonEmptyList, Option, Parse, Text)
+import Aoc.Common (Grid, Position)
 
 def main(): {IO, Fail} () :=
   let regions := IO.readAll() |> parseRegions
@@ -12,10 +12,9 @@ def Tile.isOpen (tile: Tile): Bool := tile != Crystal
 
 type Region = { tiles: Grid Tile }
 
-def parseRegions (input: Text): {Fail} List Region :=
+def parseRegions (input: Text): {Fail} NonEmptyList Region :=
   def parseTile(): {Parse Char} Tile := Parse.pick [("#", Crystal), (".", Path), ("@", Robot), ("S", Shelter)]
-  Parse.all input (() => Parse.sections (() => Parse.grid parseTile) |> .toList)
-    |> .map (rows => { tiles = rows.toList.map (.toList) |> checkGrid })
+  Parse.all input (() => Parse.sections (() => Parse.grid parseTile)) |> .map (rows => { tiles = Grid.fromRows rows })
 
 def Region.robots (region: Region): List Position := region.tiles.positionsWhere (== Robot)
 
@@ -42,4 +41,4 @@ def Region.fewestInstructions (region: Region): {Fail} Nat :=
   let graph := region.graph
   region.robots.sumBy (region.fewestFor graph)
 
-def solvePart1 (regions: List Region): {Fail} Nat := regions.map (.fewestInstructions) |> .product
+def solvePart1 (regions: NonEmptyList Region): {Fail} Nat := regions.map (.fewestInstructions) |> .product

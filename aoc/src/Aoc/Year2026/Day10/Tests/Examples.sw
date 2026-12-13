@@ -1,6 +1,6 @@
 namespace Aoc.Year2026.Day10.Tests
 import Aoc.Year2026.Day10 (..)
-import Std (Fail, List, Nat, Result, Text)
+import Std (Fail, NonEmptyList, Nat, Result, Text)
 
 def example: Text := """
   ###################
@@ -32,7 +32,7 @@ def example: Text := """
 
 def trySolve1 (input: Text): Result Nat Text := Fail.toResult (() => parseRegions input |> solvePart1)
 
-def fewestPerRegion (input: Text): Result (List Nat) Text :=
+def fewestPerRegion (input: Text): Result (NonEmptyList Nat) Text :=
   Fail.toResult (() => parseRegions input |> .map (.fewestInstructions))
 
 test "the example's regions" := fewestPerRegion example == Ok [28, 36, 48]
