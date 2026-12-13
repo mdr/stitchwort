@@ -88,6 +88,11 @@ def cellsGraph (rows: List (List a)) (enter: Position → a → Option Nat): Gra
   stepGraph (cellsEnter rows enter) ((cells rows).map Pair.fst) (position c found =>
     cellsEnterListed rows enter position c found)
 
+--| The grid as a graph of steps between neighbouring cells (up, down, left
+--| and right). `enter position cell` is the cost of stepping onto `position`,
+--| whose cell is `cell`: `Some cost`, or `None` if it can't be stepped onto,
+--| such as a wall. Positions off the grid can't be entered. The vertices are
+--| worked out when the graph is built, so build it once and reuse it.
 def Grid.graph (grid: Grid a) (enter: Position → a → Option Nat): Graph Position := cellsGraph grid.rows enter
 
 --| What entering a position of the rows costs.
