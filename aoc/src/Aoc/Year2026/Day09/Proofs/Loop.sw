@@ -35,8 +35,8 @@ type Visited (shapes: Map Position Shape) (start at: Position) (rest: Set Positi
 
 --| How a walk closes at `start`: the start's trace connects towards `closer`, where it meets the
 --| walk's last tile.
-type Closing (shapes: Map Position Shape) (start at: Position) (leaving: Direction) (unvisited rest: Set
-    Position) (closer: Direction) (startsAs: Shape): Prop = {
+type Closing (shapes: Map Position Shape) (start at: Position) (leaving: Direction) (unvisited rest: Set Position)
+    (closer: Direction) (startsAs: Shape): Prop = {
   found: shapes.get start = Some startsAs,
   connects: Connects startsAs closer,
   meets: MeetsTowards shapes start closer,
@@ -49,8 +49,8 @@ type Closing (shapes: Map Position Shape) (start at: Position) (leaving: Directi
 
 --| What a walk from `at` that `follow` closes into a loop of `length` tiles shows, where `rest` is
 --| what it leaves of `unvisited`.
-type Walked (shapes: Map Position Shape) (start at: Position) (leaving: Direction) (unvisited: Set
-    Position) (length: Nat) (rest: Set Position): Prop = {
+type Walked (shapes: Map Position Shape) (start at: Position) (leaving: Direction) (unvisited: Set Position)
+    (length: Nat) (rest: Set Position): Prop = {
   meets: MeetsTowards shapes at leaving,
   counted: rest.size + length = unvisited.size + 1,
   within: rest ⊆ unvisited,
