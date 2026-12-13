@@ -19,7 +19,14 @@ def parseRegions (input: Text): {Fail} NonEmptyList Region :=
   def parseRegion (section: Text): {Fail} Region :=
     let tiles := section |> parseGridWith [('#', Crystal), ('.', Path), ('@', Robot), ('S', Shelter)]
     let robots := tiles.positionsWhere (== Robot) |> .nonEmpty |> .orFail "a region has no robots"
-    { tiles, robots }
+    let region: Region := { tiles, robots }
+    let graph := region.graph
+    def reachesAnother (robot: Position): Bool :=
+      let reached := graph.reachable [robot]
+      robots.any (other => other != robot && other ∈ reached)
+    match robots.toList.find reachesAnother with
+      | Some robot => Fail.fail "the robot at ${robot} can reach another robot"
+      | None => region
   input.splitOn "\n\n" |> .map parseRegion
 
 def Region.shelters (region: Region): List Position := region.tiles.positionsWhere (== Shelter)

@@ -104,3 +104,12 @@ def noRobots: Text := """
   """
 
 test "a region with no robots fails" := trySolve1 noRobots == Err "a region has no robots"
+
+def twoRobots: Text := """
+  #####
+  #@@S#
+  #####
+  """
+
+test "two robots that can meet fail" :=
+  trySolve1 twoRobots == Err "the robot at { row = 1, column = 1 } can reach another robot"
