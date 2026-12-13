@@ -474,33 +474,12 @@ impl<'f> Lower<'f> {
     /// parser reads it ([`argument_minus`]).
     #[inline(never)]
     fn prefix(&self, node: Node<'f>, argument: bool) -> Lowering<Expr> {
-        let kind = NodeKind::Prefix;
-        let op = required(node.own_leaves().next(), kind, "its operator")?;
-        let operand = required(node.after(op.tok()), kind, "its operand")?;
-        match op.tok() {
-            Tok::Bang => Ok(prefix_op(true, op.span(), self.expr(operand)?)),
-            Tok::Minus => {
-                let tokens = self.tree.tokens();
-                let numeral = matches!(operand, Element::Leaf(leaf)
-                    if matches!(leaf.tok(), Tok::Num(_) | Tok::Float(_)))
-                    && negative_numeral(tokens, op.index());
-                let form = if numeral {
-                    if argument_minus(tokens, op.index()) {
-                        NegForm::Argument
-                    } else {
-                        NegForm::Operand
-                    }
-                } else if argument {
-                    NegForm::Argument
-                } else {
-                    return Ok(prefix_op(false, op.span(), self.expr(operand)?));
-                };
-                let operand = self.expr(operand)?;
-                let span = op.span().to(operand.span());
-                Ok(Expr::Neg(Box::new(operand), span, form))
-            }
-            _ => Err(Unsupported::Missing(kind, "its operator")),
-        }
+        let (form, start, operand) = self.prefix_parts(node, argument)?;
+        let operand = self.expr(operand)?;
+        Ok(match form {
+            Some(form) => negated(start, operand, form),
+            None => prefix_op(true, start, operand),
+        })
     }
 
     /// `a + b`, `a && b`, `a = b` and the other binary operators; `a > b`
@@ -510,39 +489,33 @@ impl<'f> Lower<'f> {
     fn binary(&self, node: Node<'f>) -> Lowering<Expr> {
         let (lhs, op, rhs) = operation(node)?;
         let at = op.span();
-        let (op, flip) = match op.tok() {
-            Tok::Plus => (BinOp::Add, false),
-            Tok::Minus => (BinOp::Sub, false),
-            Tok::Star => (BinOp::Mul, false),
-            Tok::Slash => (BinOp::Div, false),
-            Tok::Percent => (BinOp::Mod, false),
-            Tok::PlusPlus => (BinOp::Append, false),
-            Tok::AndAnd => (BinOp::And, false),
-            Tok::OrOr => (BinOp::Or, false),
-            Tok::Equals => (BinOp::Eq, false),
-            Tok::NotEq => (BinOp::Ne(ne_form(op.span())), false),
-            Tok::EqEq => (BinOp::EqEq, false),
-            Tok::Lt => (BinOp::Lt, false),
-            Tok::Le => (BinOp::Le, false),
-            Tok::Gt => (BinOp::Lt, true),
-            Tok::Ge => (BinOp::Le, true),
-            Tok::Subset => (BinOp::Subset, false),
-            Tok::Superset => (BinOp::Subset, true),
-            Tok::Union => (BinOp::Union, false),
-            Tok::Intersect => (BinOp::Intersect, false),
-            Tok::Compose | Tok::ComposeForward => {
-                let rhs = self.part_or_missing(rhs, node, "its right operand")?;
-                let lhs = self.expr(lhs)?;
-                return Ok(if op.tok() == &Tok::Compose {
-                    compose(op.span(), lhs, rhs)
-                } else {
-                    compose(op.span(), rhs, lhs)
-                });
-            }
-            _ => return Err(Unsupported::Missing(NodeKind::Binary, "its operator")),
-        };
+        if matches!(op.tok(), Tok::Compose | Tok::ComposeForward) {
+            return self.composition(node, lhs, op.tok() == &Tok::Compose, at, rhs);
+        }
+        let (operator, flip) =
+            binary_operator(&op).ok_or(Unsupported::Missing(NodeKind::Binary, "its operator"))?;
         let rhs = self.part_or_missing(rhs, node, "its right operand")?;
-        Ok(binary(op, flip, at, self.expr(lhs)?, rhs))
+        Ok(binary(operator, flip, at, self.expr(lhs)?, rhs))
+    }
+
+    /// `f ∘ g` and `f >> g` (the operands the other way round), which
+    /// compose the operands' lowerings.
+    #[inline(never)]
+    fn composition(
+        &self,
+        node: Node<'f>,
+        lhs: Element<'f>,
+        backward: bool,
+        at: Span,
+        rhs: Option<Element<'f>>,
+    ) -> Lowering<Expr> {
+        let rhs = self.part_or_missing(rhs, node, "its right operand")?;
+        let lhs = self.expr(lhs)?;
+        Ok(if backward {
+            compose(at, lhs, rhs)
+        } else {
+            compose(at, rhs, lhs)
+        })
     }
 
     /// `a <= b < c …`: the links joined with `&&`, its middle operands
@@ -742,6 +715,77 @@ fn items<'f>(node: Node<'f>, punctuation: &[Tok]) -> Vec<Element<'f>> {
     node.children()
         .filter(|child| !matches!(child, Element::Leaf(leaf) if punctuation.contains(leaf.tok())))
         .collect()
+}
+
+/// The operator a binary node's token stands for, and whether its operands
+/// are swapped (`a > b` is `b < a`); `None` for composition and for a token
+/// that isn't a binary operator. Out of line, so that [`Lower::binary`]'s
+/// frame, which every level of a nested operation goes through, stays small.
+#[inline(never)]
+fn binary_operator(op: &Leaf<'_>) -> Option<(BinOp, bool)> {
+    Some(match op.tok() {
+        Tok::Plus => (BinOp::Add, false),
+        Tok::Minus => (BinOp::Sub, false),
+        Tok::Star => (BinOp::Mul, false),
+        Tok::Slash => (BinOp::Div, false),
+        Tok::Percent => (BinOp::Mod, false),
+        Tok::PlusPlus => (BinOp::Append, false),
+        Tok::AndAnd => (BinOp::And, false),
+        Tok::OrOr => (BinOp::Or, false),
+        Tok::Equals => (BinOp::Eq, false),
+        Tok::NotEq => (BinOp::Ne(ne_form(op.span())), false),
+        Tok::EqEq => (BinOp::EqEq, false),
+        Tok::Lt => (BinOp::Lt, false),
+        Tok::Le => (BinOp::Le, false),
+        Tok::Gt => (BinOp::Lt, true),
+        Tok::Ge => (BinOp::Le, true),
+        Tok::Subset => (BinOp::Subset, false),
+        Tok::Superset => (BinOp::Subset, true),
+        Tok::Union => (BinOp::Union, false),
+        Tok::Intersect => (BinOp::Intersect, false),
+        _ => return None,
+    })
+}
+
+/// A prefix node's parts: the form of its minus (`None` for `!`), its
+/// operator's span and its operand. Out of line, so that [`Lower::prefix`]'s
+/// frame, which every level of a nested prefix goes through, stays small.
+impl<'f> Lower<'f> {
+    #[inline(never)]
+    fn prefix_parts(
+        &self,
+        node: Node<'f>,
+        argument: bool,
+    ) -> Lowering<(Option<NegForm>, Span, Element<'f>)> {
+        let kind = NodeKind::Prefix;
+        let op = required(node.own_leaves().next(), kind, "its operator")?;
+        let operand = required(node.after(op.tok()), kind, "its operand")?;
+        match op.tok() {
+            Tok::Bang => Ok((None, op.span(), operand)),
+            Tok::Minus => {
+                let tokens = self.tree.tokens();
+                let numeral = matches!(operand, Element::Leaf(leaf)
+                if matches!(leaf.tok(), Tok::Num(_) | Tok::Float(_)))
+                    && negative_numeral(tokens, op.index());
+                let form = if numeral && !argument_minus(tokens, op.index()) {
+                    NegForm::Operand
+                } else if numeral || argument {
+                    NegForm::Argument
+                } else {
+                    NegForm::Operand
+                };
+                Ok((Some(form), op.span(), operand))
+            }
+            _ => Err(Unsupported::Missing(kind, "its operator")),
+        }
+    }
+}
+
+/// `-operand` in the given form.
+#[inline(never)]
+fn negated(start: Span, operand: Expr, form: NegForm) -> Expr {
+    let span = start.to(operand.span());
+    Expr::Neg(Box::new(operand), span, form)
 }
 
 /// A binary operation's three parts: its left operand, its operator and
