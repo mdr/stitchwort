@@ -56168,17 +56168,19 @@
     {
       "id": 6757,
       "title": "[Opus] cases: open an ∃ that sits inside an ∧ (parts have no name for the opened-path list); §4.1 says wherever it sits; maybe with stage 8's single closing function (SW-6755 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6757",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 23:57, Opus, SW-6757+6764 together, est. 30 min.",
+      "body": "Started 12 Dec 23:57, Opus, SW-6757+6764 together, est. 30 min.\n\nMerged 13 Dec, verified. Model result: Opus, worked, 20 min (est. 30).",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
-      "commits": []
+      "updated": "2026-12-13",
+      "commits": [
+        "0858f2137"
+      ]
     },
     {
       "id": 6758,
@@ -56282,7 +56284,7 @@
     {
       "id": 6764,
       "title": "[DeepSeek] cases: after opening an ∃ hypothesis, its stale copy (held: ∃ m => m = m✝ ∧ …) still shows in the E-CASES context; hide the opened hypothesis (SW-6761 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6757",
       "labels": [
@@ -56291,13 +56293,15 @@
       "epic": "proof-automation",
       "body": "Started 12 Dec 23:57, Opus, SW-6757+6764 together, est. 30 min.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
-      "commits": []
+      "updated": "2026-12-13",
+      "commits": [
+        "0858f2137"
+      ]
     },
     {
       "id": 6765,
       "title": "[Opus] Playground: 2026 day 9 Correct.sw fails with E-RESOURCE 'nested too deeply for the elaborator' at 587:3 (rewrite deduced, solvePart1Deduced) and at its users 591:1, 655:1; native CLI checks it cleanly (Matt via AoC session, 12 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6765",
       "labels": [
@@ -56305,10 +56309,13 @@
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "Started 12 Dec 23:03, Opus, est. 35 min.\n\n12 Dec: cause = rewrite deduced searches the fully unfolded goal; 1000 * column unfolds to a 1001-deep sum (Nat.mul on the numeral). lift::Replace made iterative (1b43a8a51) but saturate is next (~618 KB native). Resumed on option 1: keep non-matching subterms folded in rewrite's search (unfold_path), est. 45 min.",
+      "body": "Started 12 Dec 23:03, Opus, est. 35 min.\n\n12 Dec: cause = rewrite deduced searches the fully unfolded goal; 1000 * column unfolds to a 1001-deep sum (Nat.mul on the numeral). lift::Replace made iterative (1b43a8a51) but saturate is next (~618 KB native). Resumed on option 1: keep non-matching subterms folded in rewrite's search (unfold_path), est. 45 min.\n\nMerged 13 Dec, verified (examples, hashes incl. 3 more match/cases snapshots re-recorded, nesting, tools/fmt, Day09 Proofs clean). Firefox OK at 314/320 KiB; WebKit still fails -> SW-6774. Model result: Opus, worked (two rounds), 39 + 42 min (est. 35 + 45).",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
-      "commits": []
+      "updated": "2026-12-13",
+      "commits": [
+        "1b43a8a51",
+        "d67946b81"
+      ]
     },
     {
       "id": 6766,
