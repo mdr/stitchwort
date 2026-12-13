@@ -1,5 +1,5 @@
 {
-  "next": 6781,
+  "next": 6784,
   "tickets": [
     {
       "id": 47,
@@ -56569,6 +56569,54 @@
       ],
       "epic": "std-library",
       "body": "Started 13 Dec 03:12, Sonnet, est. 35 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6781,
+      "title": "[Sonnet] Playground stack: box the Session in Session::start_cached / Session::start / library_session (28 KB frames each, ~93 KB under every namespace's setup) and trim the one-off frames under every check (check_prepared 6 KB, check_project_namespace_inner 6 KB, elaborate_namespace_untimed 6.4 KB, elaborate_namespace_cached 4.3 KB) (SW-6776 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6782,
+      "title": "[Opus] Playground stack, remaining WebKit failures: 2021 D16 Proofs 196 KiB (generalised_now 1,408 B x12, check_value 480 B x34), 2018 D06 Proofs 250 KiB (cases::node 1,440 B x24, omega::split_first 1,088 B x18, linear_split 752 B x18), 2024 D22 Proofs 2 MiB (probably deep evaluation, not frames) (SW-6776 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6783,
+      "title": "[DeepSeek] stack:wasm --attribute: build without wasm-opt's one-caller inlining (-ocimfs 0) so every frame shows in the peak report; scripts in SW-6776's scratch (attr.sh, frames.py, report.py) (SW-6776 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:tooling",
+        "impact:internal"
+      ],
+      "epic": "editor-playground",
+      "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
