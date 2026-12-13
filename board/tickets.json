@@ -56640,7 +56640,7 @@
     {
       "id": 6784,
       "title": "[DeepSeek] stitchwort-web project::tests::evaluates_with_full_names_and_extracts_a_namespace fails: it evaluates Aoc.Year2025.Day02.Tests.exampleRanges, which SW-6626 (f8be52385, 12 Dec) removed; point the test at names that exist",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6784",
       "labels": [
@@ -56648,10 +56648,12 @@
         "impact:internal"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 04:04, DeepSeek, est. 15 min.",
+      "body": "Started 13 Dec 04:04, DeepSeek, est. 15 min.\n\nMerged 13 Dec; the web test passes on main. Also fixed Day 2's default Evaluate input in web/index.html (dead name since SW-6626) and its browser test (1/1 in the clone). Model result: DeepSeek, worked, 25 min (est. 15).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "53bf9476f"
+      ]
     },
     {
       "id": 6785,
