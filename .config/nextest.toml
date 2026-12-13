@@ -45,6 +45,24 @@
 test-threads = "num-cpus"
 fail-fast = false
 slow-timeout = { period = "60s", terminate-after = 10 }
+#
+# The two memory-heavy nesting tests are in the heavy set (below: the all
+# tier's two halves), at 5.8 GB and past 3 GB (SW-6557), which one lane's run
+# must not take: a filter for `nesting::` (or for the whole elaboration
+# binary) would otherwise start them, and they are never the test a lane
+# wants. They are the only tests left out, so a lane's `-E` filter selects
+# what it used to. `--ignore-default-filter` runs one that the filter leaves
+# out (`-E 'test(=nesting::long_blocks)' --ignore-default-filter`): nextest
+# intersects every command-line filter with this one, so naming a test alone
+# does not bring it back. The tiers and the lane profiles each set their own
+# `default-filter`, so this one is the default profile's alone (`task
+# test:one`, and `cargo nextest run` without a profile).
+default-filter = """
+all() - (
+(package(stitchwort-driver) & binary(elaboration) & test(=nesting::long_blocks))
+| (package(stitchwort-driver) & binary(elaboration) & test(=nesting::long_pattern_blocks))
+)
+"""
 
 [profile.broad]
 # Memory, more than cores, is the limit. The corpus sweeps, which run pools of
