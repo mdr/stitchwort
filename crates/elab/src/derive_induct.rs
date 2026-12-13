@@ -2559,6 +2559,9 @@ fn names_at(k: usize) -> &'static str {
     ["p", "q", "r", "s", "t", "u", "v", "w"][k]
 }
 
+/// Whether the shape holds a recursive argument.
+///
+/// Depth: one frame for each sub-shape of the shape, as deep as it nests.
 fn has_rec(shape: &Shape) -> bool {
     match shape {
         Shape::Param(_) => false,

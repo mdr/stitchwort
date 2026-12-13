@@ -142,6 +142,8 @@ pub(crate) fn prove(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
 
 /// A value built only from numbers, characters, texts and constructors
 /// applied to such (and erased proofs).
+///
+/// Depth: one frame for each constructor field of the value, as deep as it nests.
 fn closed_literal(value: &Value) -> bool {
     match value {
         Value::Nat(_) | Value::Chars(_) | Value::Refl => true,

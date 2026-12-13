@@ -3,13 +3,16 @@
 //!
 //! It reads the source as text, not as a parser. A function's body is found by
 //! brace matching. A call is `name(` for a free function, and `self.name(` or
-//! `Self::name(` for a method; a call on another receiver is not counted. A
-//! same-named local or method still gives a false positive, and mutual
-//! recursion (`a` calling `b` calling `a`) is missed. Braces or calls inside
-//! strings and comments do not count, while braces in a macro body are read as
-//! ordinary braces; a guard anywhere in the body, even in a nested function,
-//! counts for the outer one. A `// Depth:` (or doc `/// Depth:`) comment in the function or
-//! immediately above it (past attributes) states a bound instead of a guard.
+//! `Self::name(` for a method; a call on another receiver is not counted. The
+//! function passed by name as a value counts too: `map(name)`, `&name`,
+//! `map(Self::name)`, `map(self::name)`. A bare `name` that a local of the same
+//! name shadows, a field access (`x.name`), a binding (`let name = ...`) and a
+//! struct field name do not count. Mutual recursion (`a` calling `b` calling
+//! `a`) is missed. Braces or calls inside strings and comments do not count,
+//! while braces in a macro body are read as ordinary braces; a guard anywhere
+//! in the body, even in a nested function, counts for the outer one. A
+//! `// Depth:` (or doc `/// Depth:`) comment in the function or immediately
+//! above it (past attributes) states a bound instead of a guard.
 //!
 //! The allowlist below is to shrink: remove an entry when its function gains
 //! a guard or a `// Depth:` reason.
@@ -432,6 +435,7 @@ fn body_open(code: &[u8], mut j: usize) -> Option<usize> {
 struct Function {
     name: String,
     start: usize,
+    params: (usize, usize),
     body: (usize, usize),
 }
 
@@ -461,6 +465,7 @@ fn functions(code: &[u8]) -> Vec<Function> {
                     out.push(Function {
                         name,
                         start: i,
+                        params: (j, open),
                         body: (open, close + 1),
                     });
                     i = j;
@@ -557,13 +562,16 @@ fn preceded_by_self_dot(code: &[u8], i: usize) -> bool {
     j > 0 && code[j - 1] == b'.' && preceded_by_word(code, j - 1, b"self")
 }
 
-/// Whether the occurrence at `i` is `Self::name`, with any whitespace.
+/// Whether the occurrence at `i` is `Self::name` or `self::name`, with any
+/// whitespace.
 fn preceded_by_self_path(code: &[u8], i: usize) -> bool {
     let mut j = i;
     while j > 0 && is_space(code[j - 1]) {
         j -= 1;
     }
-    j >= 2 && &code[j - 2..j] == b"::" && preceded_by_word(code, j - 2, b"Self")
+    j >= 2
+        && &code[j - 2..j] == b"::"
+        && (preceded_by_word(code, j - 2, b"Self") || preceded_by_word(code, j - 2, b"self"))
 }
 
 fn calls_itself(code: &[u8], body: (usize, usize), name: &str) -> bool {
@@ -612,6 +620,285 @@ fn calls_itself(code: &[u8], body: (usize, usize), name: &str) -> bool {
                 }
             }
             if (free || method) && code.get(j) == Some(&b'(') && !preceded_by_fn(code, i) {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Whether `word` occurs in `code` as a whole identifier.
+fn has_word(code: &[u8], word: &[u8]) -> bool {
+    let mut i = 0;
+    while i + word.len() <= code.len() {
+        if &code[i..i + word.len()] == word
+            && (i == 0 || !is_ident(code[i - 1]))
+            && (i + word.len() == code.len() || !is_ident(code[i + word.len()]))
+        {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Whether the `|` at `i` opens a closure's parameter list, judged by what
+/// precedes it; otherwise it is a bitwise or.
+fn starts_closure(code: &[u8], i: usize) -> bool {
+    let mut j = i;
+    while j > 0 && is_space(code[j - 1]) {
+        j -= 1;
+    }
+    j == 0
+        || matches!(
+            code[j - 1],
+            b'(' | b',' | b'=' | b'>' | b'{' | b';' | b'[' | b'|'
+        )
+}
+
+/// Whether the pattern in `code[from..]` binds `name`, read up to a
+/// top-level `=` (a `let`) or the `in` of a `for`.
+fn pattern_binds(code: &[u8], from: usize, end: usize, needle: &[u8], for_loop: bool) -> bool {
+    let (mut parens, mut brackets, mut braces) = (0usize, 0usize, 0usize);
+    let mut i = from;
+    while i < end {
+        match code[i] {
+            b'(' => parens += 1,
+            b')' => parens = parens.saturating_sub(1),
+            b'[' => brackets += 1,
+            b']' => brackets = brackets.saturating_sub(1),
+            b'{' => braces += 1,
+            b'}' => braces = braces.saturating_sub(1),
+            b'=' if parens == 0 && brackets == 0 && braces == 0 && !for_loop => return false,
+            b';' if parens == 0 && brackets == 0 && braces == 0 => return false,
+            _ => {}
+        }
+        if is_ident_start(code[i]) {
+            let wstart = i;
+            let mut j = i + 1;
+            while j < end && is_ident(code[j]) {
+                j += 1;
+            }
+            let word = &code[wstart..j];
+            if for_loop && word == b"in" && parens == 0 && brackets == 0 && braces == 0 {
+                return false;
+            }
+            if word == needle {
+                let mut k = j;
+                while k < end && is_space(code[k]) {
+                    k += 1;
+                }
+                // `name:` is a field name in a struct pattern, not a binder;
+                // `field: name` binds, and `Foo::name` is a path.
+                let field =
+                    braces > 0 && code.get(k) == Some(&b':') && code.get(k + 1) != Some(&b':');
+                let mut before = wstart;
+                while before > 0 && is_space(code[before - 1]) {
+                    before -= 1;
+                }
+                let prev = code.get(before.wrapping_sub(1));
+                let path = matches!(prev, Some(b'.' | b'$'))
+                    || (prev == Some(&b':') && code.get(before.wrapping_sub(2)) == Some(&b':'));
+                if !field && !path {
+                    return true;
+                }
+            }
+            i = j;
+            continue;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Whether the pattern `code` binds `name`: the identifier appears other than
+/// as a field name (`name:`) or as a path segment (`Foo::name`, `$name`).
+fn pattern_mentions_binding(code: &[u8], needle: &[u8]) -> bool {
+    let mut i = 0;
+    while i + needle.len() <= code.len() {
+        if &code[i..i + needle.len()] == needle
+            && (i == 0 || !is_ident(code[i - 1]))
+            && (i + needle.len() == code.len() || !is_ident(code[i + needle.len()]))
+        {
+            let mut k = i + needle.len();
+            while k < code.len() && is_space(code[k]) {
+                k += 1;
+            }
+            let field = code.get(k) == Some(&b':') && code.get(k + 1) != Some(&b':');
+            let mut before = i;
+            while before > 0 && is_space(code[before - 1]) {
+                before -= 1;
+            }
+            let prev = code.get(before.wrapping_sub(1));
+            let path = matches!(prev, Some(b'.' | b'$'))
+                || (prev == Some(&b':') && code.get(before.wrapping_sub(2)) == Some(&b':'));
+            if !field && !path {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Whether a `match` arm's pattern in the body binds `name`.
+fn arm_binds_name(code: &[u8], body: (usize, usize), needle: &[u8]) -> bool {
+    let (start, end) = body;
+    let mut i = start;
+    while i + 2 <= end {
+        if &code[i..i + 2] == b"=>" {
+            let (mut parens, mut brackets, mut braces) = (0usize, 0usize, 0usize);
+            let mut from = start;
+            let mut j = i;
+            while j > start {
+                j -= 1;
+                match code[j] {
+                    b')' => parens += 1,
+                    b'(' => {
+                        if parens == 0 {
+                            from = j + 1;
+                            break;
+                        }
+                        parens -= 1;
+                    }
+                    b']' => brackets += 1,
+                    b'[' => {
+                        if brackets == 0 {
+                            from = j + 1;
+                            break;
+                        }
+                        brackets -= 1;
+                    }
+                    b'}' => braces += 1,
+                    b'{' => {
+                        if braces == 0 {
+                            from = j + 1;
+                            break;
+                        }
+                        braces -= 1;
+                    }
+                    b',' | b';' if parens == 0 && brackets == 0 && braces == 0 => {
+                        from = j + 1;
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            if pattern_mentions_binding(&code[from..i], needle) {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Whether the function shadows `name` with a local: a parameter, a `let`,
+/// `for` or match-arm binder, a closure parameter, or a nested function. A
+/// bare `name` in the body then means that local, not the function.
+fn rebinds_name(code: &[u8], params: (usize, usize), body: (usize, usize), name: &str) -> bool {
+    let needle = name.as_bytes();
+    if has_word(&code[params.0..params.1], needle) {
+        return true;
+    }
+    if arm_binds_name(code, body, needle) {
+        return true;
+    }
+    let (start, end) = body;
+    let mut i = start;
+    while i < end {
+        if code[i] == b'|' && starts_closure(code, i) {
+            let (mut parens, mut brackets, mut braces) = (0usize, 0usize, 0usize);
+            let mut j = i + 1;
+            while j < end {
+                match code[j] {
+                    b'(' => parens += 1,
+                    b')' => parens = parens.saturating_sub(1),
+                    b'[' => brackets += 1,
+                    b']' => brackets = brackets.saturating_sub(1),
+                    b'{' => braces += 1,
+                    b'}' => braces = braces.saturating_sub(1),
+                    b'|' if parens == 0 && brackets == 0 && braces == 0 => break,
+                    _ => {}
+                }
+                j += 1;
+            }
+            if j < end {
+                if j > i + 1 && pattern_mentions_binding(&code[i + 1..j], needle) {
+                    return true;
+                }
+                i = j + 1;
+                continue;
+            }
+        }
+        if !is_ident_start(code[i]) {
+            i += 1;
+            continue;
+        }
+        let wstart = i;
+        let mut j = i + 1;
+        while j < end && is_ident(code[j]) {
+            j += 1;
+        }
+        if &code[wstart..j] == b"let" {
+            if pattern_binds(code, j, end, needle, false) {
+                return true;
+            }
+        } else if &code[wstart..j] == b"for" {
+            if pattern_binds(code, j, end, needle, true) {
+                return true;
+            }
+        } else if &code[wstart..j] == b"fn" {
+            let mut k = j;
+            while k < end && is_space(code[k]) {
+                k += 1;
+            }
+            if code[k..].starts_with(needle)
+                && (k + needle.len() == code.len() || !is_ident(code[k + needle.len()]))
+            {
+                return true;
+            }
+        }
+        i = j;
+    }
+    false
+}
+
+/// Whether the body passes the function itself as a value: a bare `name` or a
+/// `Self::name` / `self::name` path in an argument or operand position. Calls
+/// are `calls_itself`'s job. A local of the same name hides the bare form,
+/// and field access, bindings, struct field names, paths into other items and
+/// macro uses are not values.
+fn passes_itself(code: &[u8], params: (usize, usize), body: (usize, usize), name: &str) -> bool {
+    let needle = name.as_bytes();
+    let shadowed = rebinds_name(code, params, body, name);
+    let (start, end) = body;
+    let mut i = start;
+    while i + needle.len() <= end {
+        if &code[i..i + needle.len()] == needle
+            && (i == 0 || !is_ident(code[i - 1]))
+            && (i + needle.len() == code.len() || !is_ident(code[i + needle.len()]))
+        {
+            let path = preceded_by_self_path(code, i);
+            let mut before = i;
+            while before > 0 && is_space(code[before - 1]) {
+                before -= 1;
+            }
+            let field = matches!(code.get(before.wrapping_sub(1)), Some(b'.' | b':'));
+            let macro_var = matches!(code.get(before.wrapping_sub(1)), Some(b'$' | b'@'));
+            let free = !path && !field && !macro_var && !shadowed && !preceded_by_fn(code, i);
+            let mut j = i + needle.len();
+            while j < end && is_space(code[j]) {
+                j += 1;
+            }
+            // A call, macro use, field or binding name, path, or a match-arm
+            // pattern is not the bare item.
+            let not_value = matches!(code.get(j), Some(b'(' | b'!' | b':'))
+                || (code.get(j) == Some(&b'=') && code.get(j + 1) != Some(&b'='))
+                || code.get(j..j + 2) == Some(b"=>")
+                || code.get(j..j + 2) == Some(b"::");
+            if (path || free) && !not_value {
                 return true;
             }
         }
@@ -682,7 +969,9 @@ fn offenders(root: &Path, found: &mut BTreeSet<String>) {
                 {
                     continue;
                 }
-                if !calls_itself(&code, f.body, &f.name) || has_guard(&code, &text, f.body, f.start)
+                if !(calls_itself(&code, f.body, &f.name)
+                    || passes_itself(&code, f.params, f.body, &f.name))
+                    || has_guard(&code, &text, f.body, f.start)
                 {
                     continue;
                 }
@@ -766,4 +1055,55 @@ impl T {
     assert!(calls("self_call"));
     assert!(calls("path_call"));
     assert!(calls("free"));
+}
+
+/// Whether the named function in `text` passes itself as a value.
+fn passes(text: &str, name: &str) -> bool {
+    let code = strip_code(text);
+    let f = functions(&code)
+        .into_iter()
+        .find(|f| f.name == name)
+        .expect("the function");
+    passes_itself(&code, f.params, f.body, &f.name)
+}
+
+/// The function passed by name, in each form, is self-recursion.
+#[test]
+fn a_name_passed_as_a_value_is_self_reference() {
+    let text = r#"
+fn mapped(v: Vec<usize>) -> Vec<usize> {
+    v.into_iter().map(mapped).collect()
+}
+fn chained(v: Option<usize>) -> Option<usize> {
+    v.and_then(chained)
+}
+fn by_path(v: Option<usize>) -> Option<usize> {
+    v.map(Self::by_path)
+}
+fn by_self_path(v: Option<usize>) -> Option<usize> {
+    v.map(self::by_self_path)
+}
+fn borrowed(v: usize) -> &'static str {
+    &borrowed
+}
+"#;
+    assert!(passes(text, "mapped"));
+    assert!(passes(text, "chained"));
+    assert!(passes(text, "by_path"));
+    assert!(passes(text, "by_self_path"));
+    assert!(passes(text, "borrowed"));
+}
+
+/// A field access, a local that hides the name, and a struct field name are
+/// not the function passed as a value.
+#[test]
+fn field_access_and_locals_are_not_self_reference() {
+    let field = "struct S { probe: usize }\nfn probe(s: &S) -> usize { s.probe }\n";
+    assert!(!passes(field, "probe"));
+
+    let local = "fn probe() -> usize { let probe = 3; probe }\n";
+    assert!(!passes(local, "probe"));
+
+    let struct_field = "struct S { probe: usize }\nfn probe() -> S { S { probe: 1 } }\n";
+    assert!(!passes(struct_field, "probe"));
 }
