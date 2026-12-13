@@ -56567,7 +56567,7 @@
     {
       "id": 6780,
       "title": "[Sonnet] std sweep: …Cong lemmas for std functions taking a function argument that lack one (Result.mapError, Result.traverse, Either.*, others), so decreasing can recurse inside them; list found by grepping definitions vs congruence lookup (SW-6772 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6780",
       "labels": [
@@ -56575,10 +56575,12 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 03:12, Sonnet, est. 35 min.",
+      "body": "Started 13 Dec 03:12, Sonnet, est. 35 min.\n\nMerged 13 Dec, verified (21 hashes + std congruence test, accepted examples, std tests Option 18, Result 8, Either 7, List 151). Skipped list in the lane report: partitionMap, span, zipWith, findIndex, mapAccumLeft, unfold, Option.map2-4, Nat.partitionPoint/firstFrom, [auto ord] ones, Vec/NonEmptyList/Array/Set/Map/Text. Model result: Sonnet, worked, 25 min (est. 35).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "34ff8b13c"
+      ]
     },
     {
       "id": 6781,
