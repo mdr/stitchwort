@@ -56848,7 +56848,7 @@
     {
       "id": 6796,
       "title": "[DeepSeek] std: List.filterFlatMap ∀ xs f p, List.filter (List.flatMap xs f) p = List.flatMap xs (x => List.filter (f x) p), proved locally in aoc/src/Aoc/Common/Proofs/Grid.sw (7014fa737) by induction with List.filterAppend; add to std beside filterAppend with API docs; the AoC session removes its local copy after (AoC 2018 session finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6796",
       "labels": [
@@ -56856,10 +56856,12 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 08:26, DeepSeek, est. 15 min.",
+      "body": "Started 13 Dec 08:26, DeepSeek, est. 15 min.\n\nMerged 13 Dec; prelude hash + std congruence tests pass on main; test --std List 151/151 in the clone. Model result: DeepSeek, worked, 5 min (est. 15).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "569ec34c3"
+      ]
     }
   ]
 }
