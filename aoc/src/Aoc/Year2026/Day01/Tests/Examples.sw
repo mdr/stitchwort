@@ -4,7 +4,29 @@ import Std (Fail, Result, Text)
 
 --| The worked example: the three most common IDs are 76, 57 and 43, whose
 --| product is 186276.
-def example: Text := "57\n57\n55\n57\n76\n78\n57\n45\n43\n78\n43\n76\n43\n78\n57\n45\n57\n76\n43\n43\n76\n"
+def example: Text := """
+  57
+  57
+  55
+  57
+  76
+  78
+  57
+  45
+  43
+  78
+  43
+  76
+  43
+  78
+  57
+  45
+  57
+  76
+  43
+  43
+  76
+  """
 
 def trySolve1 (input: Text): Result Nat Text := Fail.toResult (() => parseIds input |> solvePart1)
 

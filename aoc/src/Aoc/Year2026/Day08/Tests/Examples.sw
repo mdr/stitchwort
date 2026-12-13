@@ -2,7 +2,11 @@ namespace Aoc.Year2026.Day08.Tests
 import Aoc.Year2026.Day08 (..)
 import Std (Fail, Nat, Result, Text)
 
-def example: Text := "Seed: abcde\nPassword start: 60\nPassword length: 8\n"
+def example: Text := """
+  Seed: abcde
+  Password start: 60
+  Password length: 8
+  """
 
 def abcde: Seed := { letters = ['a', 'b', 'c', 'd', 'e'], long = byComputing }
 

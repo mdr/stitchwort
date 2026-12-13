@@ -2,19 +2,86 @@ namespace Aoc.Year2026.Day03.Tests
 import Aoc.Year2026.Day03 (..)
 import Std (Fail, Result, Text)
 
-def oneCorners: Text := "#...#\n.....\n.....\n.....\n#...#\n"
-def oneOffset: Text := ".#..#\n.....\n.....\n.#..#\n.....\n"
-def oneSmall: Text := ".....\n.....\n.##..\n.##..\n.....\n"
-def oneAmongMany: Text := "#.###\n.##.#\n##.##\n.#.#.\n.##.#\n"
+def oneCorners: Text := """
+  #...#
+  .....
+  .....
+  .....
+  #...#
+  """
 
-def twoNested: Text := "#..#\n.##.\n.##.\n#..#\n"
-def twoSharingCorner: Text := "#...#\n.....\n..#.#\n.....\n#.#.#\n"
-def twoApart: Text := "#...#..\n.......\n..#...#\n.......\n#...#..\n.......\n..#...#\n"
-def twoSmall: Text := ".##..\n.##.#\n.....\n#.##.\n..##.\n"
+def oneOffset: Text := """
+  .#..#
+  .....
+  .....
+  .#..#
+  .....
+  """
 
-def fiveLattice: Text := "#.#.#\n.....\n#.#.#\n.....\n#.#.#\n"
+def oneSmall: Text := """
+  .....
+  .....
+  .##..
+  .##..
+  .....
+  """
 
-def thirtyFull: Text := "#####\n#####\n#####\n#####\n#####\n"
+def oneAmongMany: Text := """
+  #.###
+  .##.#
+  ##.##
+  .#.#.
+  .##.#
+  """
+
+def twoNested: Text := """
+  #..#
+  .##.
+  .##.
+  #..#
+  """
+
+def twoSharingCorner: Text := """
+  #...#
+  .....
+  ..#.#
+  .....
+  #.#.#
+  """
+
+def twoApart: Text := """
+  #...#..
+  .......
+  ..#...#
+  .......
+  #...#..
+  .......
+  ..#...#
+  """
+
+def twoSmall: Text := """
+  .##..
+  .##.#
+  .....
+  #.##.
+  ..##.
+  """
+
+def fiveLattice: Text := """
+  #.#.#
+  .....
+  #.#.#
+  .....
+  #.#.#
+  """
+
+def thirtyFull: Text := """
+  #####
+  #####
+  #####
+  #####
+  #####
+  """
 
 def trySolve1 (input: Text): Result Nat Text := Fail.toResult (() => parseTrees input |> solvePart1)
 
@@ -30,12 +97,61 @@ test "five squares on a lattice" := trySolve1 fiveLattice == Ok 5
 test "thirty squares in a full map" := trySolve1 thirtyFull == Ok 30
 test "a spot that isn't a tree or ground fails" := !(trySolve1 "#x\n").isOk
 
-def tilted: Text := ".#...\n....#\n.....\n#....\n...#.\n"
-def diamond: Text := "..#..\n.....\n#...#\n.....\n..#..\n"
-def tiltedWide: Text := "....#..\n.......\n#......\n.......\n......#\n.......\n..#....\n"
-def latticeOfNine: Text := "#..#..#\n.......\n.......\n#..#..#\n.......\n.......\n#..#..#\n"
-def tiltedLattice: Text := "..#....\n....#..\n.#....#\n...#...\n#....#.\n..#....\n....#..\n"
-def fullSeven: Text := "#######\n#######\n#######\n#######\n#######\n#######\n#######\n"
+def tilted: Text := """
+  .#...
+  ....#
+  .....
+  #....
+  ...#.
+  """
+
+def diamond: Text := """
+  ..#..
+  .....
+  #...#
+  .....
+  ..#..
+  """
+
+def tiltedWide: Text := """
+  ....#..
+  .......
+  #......
+  .......
+  ......#
+  .......
+  ..#....
+  """
+
+def latticeOfNine: Text := """
+  #..#..#
+  .......
+  .......
+  #..#..#
+  .......
+  .......
+  #..#..#
+  """
+
+def tiltedLattice: Text := """
+  ..#....
+  ....#..
+  .#....#
+  ...#...
+  #....#.
+  ..#....
+  ....#..
+  """
+
+def fullSeven: Text := """
+  #######
+  #######
+  #######
+  #######
+  #######
+  #######
+  #######
+  """
 
 def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => parseTrees input |> solvePart2)
 
@@ -48,10 +164,29 @@ test "part 2, a tilted lattice" := trySolve2 tiltedLattice == Ok 6
 test "part 2, among many trees" := trySolve2 oneAmongMany == Ok 5
 test "part 2, a full seven by seven" := trySolve2 fullSeven == Ok 196
 
-def rectangle: Text := "#..#\n....\n#..#\n"
-def rhombus: Text := "..#..\n#...#\n..#..\n"
-def threeCorners: Text := "#..#\n....\n....\n#...\n"
-def noTrees: Text := "....\n....\n"
+def rectangle: Text := """
+  #..#
+  ....
+  #..#
+  """
+
+def rhombus: Text := """
+  ..#..
+  #...#
+  ..#..
+  """
+
+def threeCorners: Text := """
+  #..#
+  ....
+  ....
+  #...
+  """
+
+def noTrees: Text := """
+  ....
+  ....
+  """
 
 test "a rectangle isn't a square" := trySolve1 rectangle == Ok 0 && trySolve2 rectangle == Ok 0
 test "a rhombus isn't a square" := trySolve2 rhombus == Ok 0
