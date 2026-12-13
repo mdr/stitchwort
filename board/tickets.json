@@ -1,5 +1,5 @@
 {
-  "next": 6873,
+  "next": 6874,
   "tickets": [
     {
       "id": 47,
@@ -58117,7 +58117,7 @@
     {
       "id": 6867,
       "title": "[Opus] InfiniteGraph.Bounded and 'a consistent search never passes it' (D4081): Bounded, boundedOfListed, boundedOfInvariant, aStarGaveUp, aStarOfBound, reachableAtMostOfBound's Bounded form; orchestrator checks the four statements against §3.2 (docs/proposals/astar-termination.md §8 item 3; after SW-6865)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6867",
       "labels": [
@@ -58125,10 +58125,12 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 21:20, Opus, est. 45 min (D4081).",
+      "body": "Started 13 Dec 21:20, Opus, est. 45 min (D4081).\n\nMerged 13 Dec, verified: hash+pins+unreachable 26, guide test, InfiniteGraph checks + 10 tests, day 10 check. Statements checked against §3.2 (Bounded, boundedOfListed, boundedOfInvariant, aStarGaveUp, aStarOfBound, reachableAtMostOfBounded); loop unchanged. Model result: Opus, worked, 13 min (est. 45).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "a227cb40c"
+      ]
     },
     {
       "id": 6868,
@@ -58205,6 +58207,22 @@
         "impact:user"
       ],
       "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6873,
+      "title": "[Sonnet] Proving guide 'Behaviours lanes rediscover': x ∈ [y, ..ys] gives y = x (not x = y) in its first case (SW-6867); docs/syntax.md crib: Nat has no ^ (Nat.pow), 'test' is a keyword (SW-6866), Void.absurd (not .impossible) produces data (SW-6864); formatter layout of a long statement with a lambda breaks oddly (aStarBoundedExample) — file separately if real",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:internal"
+      ],
+      "epic": "docs-tutorials",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
