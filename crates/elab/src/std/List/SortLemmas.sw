@@ -27,6 +27,27 @@ theorem List.sumFrom ∀ [auto add: Add a] (xs: List a) (z: a): List.foldLeft xs
 theorem List.sumCons ∀ [auto add: Add a] (x: a) (xs: List a): List.sum [x, ..xs] = x + List.sum xs :=
   Eq.trans (Eq.cong (t => List.foldLeft xs t Add.add) (add.zeroAdd x)) (List.sumFrom xs x)
 
+--| Numbers each at most how many pairs have their index (counting from
+--| `s`) sum to at most how many pairs have an index from `s` on: if the
+--| `i`th number is at most the count of pairs with first part `s + i`, the
+--| sum is at most the count of pairs with first part at least `s`. Proof
+--| idea: by induction on the numbers, splitting off index `s` with
+--| [`List.countFromSplit`].
+theorem List.sumIndexedLe ∀ (ds: List Nat) (s: Nat) (xs: List (Nat, b))
+    (each: ∀ (i d: Nat) => ds.get i = Some d → d ≤ xs.count (x => x.fst == s + i)):
+    ds.sum ≤ xs.count (x => s ≤ x.fst) :=
+  match ds with
+    | [] => byComputing
+    | [d, ..rest] =>
+      let first := each 0 d byComputing
+      let later := List.sumIndexedLe rest (s + 1) xs (i e got =>
+        let le := each (Succ i) e got
+        let same: s + Succ i = s + 1 + i := arithmetic
+        rewrite <- same then le)
+      let split := List.countFromSplit xs s
+      let zero: s + 0 = s := arithmetic
+      rewrite List.sumCons d rest then (rewrite zero at first then arithmetic)
+
 theorem List.sumAppend ∀ [auto add: Add a] (xs ys: List a): List.sum (List.append xs ys) = List.sum xs + List.sum ys :=
   match xs with
     | [] => Eq.flipped (add.zeroAdd (List.sum ys))

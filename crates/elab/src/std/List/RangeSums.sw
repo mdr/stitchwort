@@ -147,6 +147,31 @@ theorem List.sumByRangeSingle ∀ [auto add: Add c] (f: Nat → c) (from until i
     _ = Add.zero + f i := add.comm (f i) Add.zero
     _ = f i := add.zeroAdd (f i)
 
+--| Summing a list's elements by their indices: the sum over the `ds.length`
+--| positions from `s` of the element at that position (counting from `s`,
+--| `0` past the end) is the list's sum. Proof idea: by induction on the list,
+--| shifting the range up one with `List.sumByCongRangeFrom`.
+theorem List.sumByRangeGetOr ∀ (ds: List Nat) (s: Nat):
+    (List.rangeFrom ds.length s).sumBy (i => ds.getOr (i - s) 0) = ds.sum :=
+  match ds with
+    | [] => byComputing
+    | [d, ..rest] =>
+      let shifted :=
+        List.sumByCongRangeFrom
+          (i => [d, ..rest].getOr (i - s) 0)
+          (i => rest.getOr (i - (s + 1)) 0)
+          rest.length
+          (s + 1)
+          (i low high =>
+            let step: i - s = Succ (i - (s + 1)) := arithmetic
+            rewrite step)
+      let head: s - s = 0 := arithmetic
+      rewrite List.sumByCons (List.rangeFrom rest.length (Succ s)) s (i => [d, ..rest].getOr (i - s) 0),
+          List.sumCons d rest,
+          head,
+          shifted,
+          List.sumByRangeGetOr rest (s + 1)
+
 test "List.sumByRangeHalves and List.sumByRangeEvensOdds" :=
   let f := (j: Nat) => j * j + 3
   (0 ..< 10).sumBy f == (0 ..< 5).sumBy f + (0 ..< 5).sumBy (j => f (5 + j))

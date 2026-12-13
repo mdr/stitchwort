@@ -231,6 +231,39 @@ theorem Fail.toResultMap ∀ (f: a → {Fail} b) (xs: List a):
           | return y => rewrite Fail.toResultThen (() => xs.map f) (ys => [y, ..ys]), Fail.toResultMap f xs
           | Fail.stop msg, _ => byComputing
 
+--| A fold whose steps may fail: it fails as the first failing step does, or
+--| folds every step's value. Proof idea: by induction on the list, as
+--| [`Fail.toResultMap`] does, with the accumulator moved on by the first step.
+theorem Fail.toResultFoldLeft ∀ (f: a → {Fail} b) (step: c → b → c) (xs: List a) (acc: c):
+    Fail.toResult (() => List.foldLeft xs acc (acc x => step acc (f x)))
+      = Result.map (Result.traverse xs (x => Fail.toResult (() => f x))) (ys => List.foldLeft ys acc step) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      rewrite Result.traverseCons (z => Fail.toResult (() => f z)) x rest then
+        match reify (() => f x) with
+          | return y =>
+            rewrite Fail.toResultFoldLeft f step rest (step acc y),
+                Result.mapMap
+                  (Cons y)
+                  (ys => List.foldLeft ys acc step)
+                  (Result.traverse rest (z => Fail.toResult (() => f z)))
+          | Fail.stop msg, _ => byComputing
+
+--| A sum of terms that may fail fails as the first failing term does, or is
+--| the sum of every term's value.
+theorem Fail.toResultSumBy ∀ (f: a → {Fail} Nat) (xs: List a):
+    Fail.toResult (() => xs.sumBy f)
+      = Result.map (Result.traverse xs (x => Fail.toResult (() => f x))) (ys => ys.sum) :=
+  Fail.toResultFoldLeft f (acc y => acc + y) xs 0
+
+--| A product of terms that may fail fails as the first failing term does, or
+--| is the product of every term's value.
+theorem Fail.toResultProductBy ∀ (f: a → {Fail} Nat) (xs: List a):
+    Fail.toResult (() => xs.productBy f)
+      = Result.map (Result.traverse xs (x => Fail.toResult (() => f x))) (ys => ys.product) :=
+  Fail.toResultFoldLeft f (acc y => acc * y) xs 1
+
 test "Fail: need Some" := Fail.toResult (() => Fail.need (Some 3) "none") == Ok 3
 test "Fail: need None" := Fail.toResult (() => Fail.need (None: Option Nat) "none") == Err "none"
 test "Fail: orFail" := Fail.toResult (() => Option.orFail (None: Option Nat) "none") == Err "none"
