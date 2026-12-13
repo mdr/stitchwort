@@ -663,7 +663,7 @@ theorem bodyAfterHangs ∀ (kinds: Text → Tok) (value: Expr) (assign: Word) (a
             let unnoted: value.noted = False := Bool.orFalseLeft value.noted value.isBlock plain
             let low := belowHangs kinds doc False trails value.noted below
             let (onLine, hugs) := quietly byComputing unnoted
-            let below: ElHangs kinds doc 2 2 False trails wordStart := rewrite unnoted at below then below
+            let belowHere: ElHangs kinds doc 2 2 False trails wordStart := rewrite unnoted at below then below
             rewrite lambda then
               match opens: value.opensBracket with
                 | True => (
@@ -675,7 +675,7 @@ theorem bodyAfterHangs ∀ (kinds: Text → Tok) (value: Expr) (assign: Word) (a
                       Doc.concat [Doc.text " ", doc],
                       Nest 2 (Doc.concat [HardLine, doc])
                     ]
-                    (openChoiceHangs kinds doc trails below onLine)
+                    (openChoiceHangs kinds doc trails belowHere onLine)
                     keeps
                 )
                 | False => (
@@ -685,7 +685,7 @@ theorem bodyAfterHangs ∀ (kinds: Text → Tok) (value: Expr) (assign: Word) (a
                       ++ (if (value.callHug inside).isSome then [OneLineBelow doc] else [])
                       ++ optionList ((value.callHug inside).map (open => Doc.concat [Doc.text " ", open]))
                       ++ [Nest 2 (Doc.concat [HardLine, doc])])
-                    (plainChoiceHangs kinds doc (value.callHug inside) trails below onLine hugs)
+                    (plainChoiceHangs kinds doc (value.callHug inside) trails belowHere onLine hugs)
                     keeps
                 )
 

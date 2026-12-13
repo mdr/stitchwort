@@ -285,19 +285,19 @@ theorem markedBareR ∀ (behind rest: List Leaf)
     withMarkedR (markRev behind) rest = markRev (withBareR behind rest) :=
   match induct (withBareR behind rest) with
     | eq1 _ => byComputing
-    | eq2 behind comma closer after guard ih =>
-      let pair: lastPair closer.token.kind comma behind = True :=
+    | eq2 rear comma closer after guard ih =>
+      let pair: lastPair closer.token.kind comma rear = True :=
         let (isComma, isCloser, item) := guard
         (isComma, Bool.andIntro isCloser item)
-      let pairM: lastPair closer.token.kind comma (markRev behind) = True :=
-        rewrite fwdPairMark behind comma [closer, ..after] then pair
-      let moved := commaMoved comma closer behind
+      let pairM: lastPair closer.token.kind comma (markRev rear) = True :=
+        rewrite fwdPairMark rear comma [closer, ..after] then pair
+      let moved := commaMoved comma closer rear
       let bare := { comma | trivia = Trivia.empty }
-      let (fstTok, sndToks) := commaMovedTokens comma closer behind
+      let (fstTok, sndToks) := commaMovedTokens comma closer rear
       let isComma: (comma.token.kind == Comma) = True := Bool.andLeft pair
       let isCloser: closer.token.kind.isCloser = True := Bool.andLeft (Bool.andRight pair)
-      let item: hasItem behind = True := Bool.andRight (Bool.andRight pair)
-      let itemMoved: hasItem moved.snd = True := rewrite hasItemT moved.snd, sndToks, <- hasItemT behind then item
+      let item: hasItem rear = True := Bool.andRight (Bool.andRight pair)
+      let itemMoved: hasItem moved.snd = True := rewrite hasItemT moved.snd, sndToks, <- hasItemT rear then item
       let pair2: lastPair moved.fst.token.kind bare moved.snd = True :=
         rewrite fstTok, itemMoved then Bool.andIntro isComma (Bool.andIntro isCloser byComputing)
       let barePlain: bare.markedOn moved.snd = bare :=
@@ -322,27 +322,26 @@ theorem markedBareR ∀ (behind rest: List Leaf)
               | True, False => byComputing
               | False, True => byComputing
               | False, False => byComputing)
-      let fstEq: (commaDeleted comma closer (markRev behind)).fst = moved.fst.markedOn [bare, ..moved.snd] :=
-        rewrite commaMovedFstAny comma closer (markRev behind) behind then
+      let fstEq: (commaDeleted comma closer (markRev rear)).fst = moved.fst.markedOn [bare, ..moved.snd] :=
+        rewrite commaMovedFstAny comma closer (markRev rear) rear then
           Eq.cong (start => moved.fst.startingLine start) startsMoved.flipped
       let accEq: [
-        (commaDeleted comma closer (markRev behind)).fst,
+        (commaDeleted comma closer (markRev rear)).fst,
         bare,
-        ..(commaDeleted comma closer (markRev behind)).snd
+        ..(commaDeleted comma closer (markRev rear)).snd
       ]
         = markRev [moved.fst, bare, ..moved.snd] :=
-        rewrite fstEq, barePlain, commaMovedSndMark comma closer behind
-      rewrite withMarkedR.eq2 (markRev behind) comma closer after pairM then
+        rewrite fstEq, barePlain, commaMovedSndMark comma closer rear
+      rewrite withMarkedR.eq2 (markRev rear) comma closer after pairM then
         Eq.trans (Eq.cong (acc => withMarkedR acc after) accEq) (ih (gapAfterPair bare moved.fst moved.snd after pair2))
-    | eq3 behind leaf after notArm2 ih =>
-      let pair := fwdPairOfNotArm leaf behind after notArm2
-      let pairM: fwdPair (markRev behind) leaf after = False := rewrite fwdPairMark behind leaf after then pair
-      let same: leaf.markedOn behind = leaf := markedGap leaf behind after gap
-      let swap: withMarkedR [leaf, ..markRev behind] after
-        = withMarkedR [leaf.markedOn behind, ..markRev behind] after :=
-        Eq.cong (x => withMarkedR [x, ..markRev behind] after) same.flipped
-      rewrite withMarkedR.eq3 (markRev behind) leaf after (notArmOfFwdPair leaf (markRev behind) after pairM) then
-        Eq.trans swap (ih (gapAfterNop leaf behind after pair))
+    | eq3 rear leaf after notArm2 ih =>
+      let pair := fwdPairOfNotArm leaf rear after notArm2
+      let pairM: fwdPair (markRev rear) leaf after = False := rewrite fwdPairMark rear leaf after then pair
+      let same: leaf.markedOn rear = leaf := markedGap leaf rear after gap
+      let swap: withMarkedR [leaf, ..markRev rear] after = withMarkedR [leaf.markedOn rear, ..markRev rear] after :=
+        Eq.cong (x => withMarkedR [x, ..markRev rear] after) same.flipped
+      rewrite withMarkedR.eq3 (markRev rear) leaf after (notArmOfFwdPair leaf (markRev rear) after pairM) then
+        Eq.trans swap (ih (gapAfterNop leaf rear after pair))
 
 theorem markedOfBare ∀ (leaves: List Leaf):
     withMarkedLastCommas [] leaves = markFwd [] (withBareLastCommas [] leaves) :=

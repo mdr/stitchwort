@@ -285,11 +285,11 @@ theorem heldFits ∀ (low key indent line outside: Nat) (held final: Carry)
       let lowered := { old | least = Some (lowest old.least (floored held column)) }
       let lowerFound: (held.breakTo column).marks.find (.key == key) = Some lowered :=
         rewrite findLower (floored held column) key held.marks, was
-      let below := kept key lowered below lowerFound
+      let belowLowered := kept key lowered below lowerFound
       let atMost: ∀ (least: Nat) => (least <= lowest old.least (floored held column)) = True
         → (least <= column) = True :=
         least under =>
-          let under: (least <= lowest old.least column) = True := rewrite landed at under then under
+          let underColumn: (least <= lowest old.least column) = True := rewrite landed at under then under
           let bound := lowestBelow old.least column
           arithmetic
       laterFits key indent line outside final lowered
@@ -297,7 +297,7 @@ theorem heldFits ∀ (low key indent line outside: Nat) (held final: Carry)
         (final.marks.find (.key == key))
         byComputing
         byComputing
-        below
+        belowLowered
         (Eq.trans byComputing same)
         atMost
         atOpener
@@ -442,9 +442,9 @@ theorem heldInner ∀ (kinds: Text → Tok) (doc: Doc) (indent key: Nat) (entry:
         let (kept, line) := cond byComputing
         match place, ended with
           | Mid at carry, ended =>
-            let seat := endedSeat indent True state (Mid at carry) byComputing ended bound
-            let entered: Entered indent indent True state (Mid at carry) None (Mid at carry) (hangOf kinds trace) :=
-              (byComputing, folded, seat)
+            let seatHere := endedSeat indent True state (Mid at carry) byComputing ended bound
+            let enteredHere: Entered indent indent True state (Mid at carry) None (Mid at carry) (hangOf kinds trace) :=
+              (byComputing, folded, seatHere)
             framed low origin indent
               (Mid at carry)
               trace
@@ -457,7 +457,7 @@ theorem heldInner ∀ (kinds: Text → Tok) (doc: Doc) (indent key: Nat) (entry:
                 trace
                 (later laid => MarksKept low origin later.carry → next later laid)
                 byComputing
-                entered
+                enteredHere
                 (hangsAfter (later laid (done, landed) keptEnd =>
                   after later laid (
                     None,
@@ -476,15 +476,15 @@ theorem heldInner ∀ (kinds: Text → Tok) (doc: Doc) (indent key: Nat) (entry:
                   ))))
           | Held at carry, (waits, floor, left) =>
             let column := Nat.max indent (at + 2)
-            let seat := endedSeat indent True state (Held at carry) byComputing (waits, floor, left) bound
-            let (seated, _, _, _) := seat
-            let deep := seatDeep (Held at carry) seated
-            let entered: Entered indent indent True state
+            let seatHere := endedSeat indent True state (Held at carry) byComputing (waits, floor, left) bound
+            let (seatedHere, _, _, _) := seatHere
+            let deepHere := seatDeep (Held at carry) seatedHere
+            let enteredHere: Entered indent indent True state
               (Held at carry)
               (wordStart indent (Held at carry))
               (Held at carry)
               (hangOf kinds trace) :=
-              (byComputing, folded, seat)
+              (byComputing, folded, seatHere)
             let onLine: at = entry.indent := line
             let landed: floored carry column = column := rewrite floor
             let opened := kept key { key, marked = entry.indent, least = None } arithmetic (markedFound key entry)
@@ -504,11 +504,11 @@ theorem heldInner ∀ (kinds: Text → Tok) (doc: Doc) (indent key: Nat) (entry:
                       → MarksKept low (carry.breakTo column) later.carry
                       → next later laid)
                   byComputing
-                  entered
+                  enteredHere
                   (hangsAfter (later laid (done, folds) _ lowered =>
                     after later laid (
                       Some (floored carry column),
-                      deep,
+                      deepHere,
                       (done, folds),
                       _ =>
                         rewrite landed, onLine then

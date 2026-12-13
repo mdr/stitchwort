@@ -760,18 +760,14 @@ theorem bareQuietR ∀ (behind rest: List Leaf)
     gluesQuietBack (withBareR behind rest) = True :=
   match induct (withBareR behind rest) with
     | eq1 _ => back
-    | eq2 behind comma closer after guard ih =>
+    | eq2 rear comma closer after guard ih =>
       let (isCommaGuard, closerGuard, _) := guard
       let isComma: comma.token.kind = Comma := DecEq.sound isCommaGuard
-      let movedSign: (commaMoved comma closer behind).fst.kind.signLike = False :=
-        rewrite movedKind comma closer behind then closerNotSign closer.token.kind closerGuard
+      let movedSign: (commaMoved comma closer rear).fst.kind.signLike = False :=
+        rewrite movedKind comma closer rear then closerNotSign closer.token.kind closerGuard
       let afterQuiet := tailQuiet closer after (tailQuiet comma [closer, ..after] quiet)
       let edge2: edgeQuiet
-        [
-          (commaMoved comma closer behind).fst,
-          { comma | trivia = Trivia.empty },
-          ..(commaMoved comma closer behind).snd
-        ]
+        [(commaMoved comma closer rear).fst, { comma | trivia = Trivia.empty }, ..(commaMoved comma closer rear).snd]
         after
         = True :=
         match after with
@@ -779,25 +775,25 @@ theorem bareQuietR ∀ (behind rest: List Leaf)
           | [next, ..more] =>
             rewrite movedSign then
               quietNotSign next.token.lineStart next.kind.opensAtom
-                (commaMoved comma closer behind).fst.trivia.trailing.isNone
+                (commaMoved comma closer rear).fst.trivia.trailing.isNone
                 next.trivia.leading.isEmpty
       ih
         (bareBack
-          (commaMoved comma closer behind).fst
+          (commaMoved comma closer rear).fst
           comma
-          (commaMoved comma closer behind).snd
+          (commaMoved comma closer rear).snd
           isComma
-          (movedBack comma closer behind back))
+          (movedBack comma closer rear back))
         afterQuiet
         edge2
-    | eq3 behind leaf after _ ih =>
+    | eq3 rear leaf after _ ih =>
       ih
-        (pushQuiet leaf behind back
-          (match behind with
+        (pushQuiet leaf rear back
+          (match rear with
             | [] => byComputing
             | [newest, ..older] => edge))
         (tailQuiet leaf after quiet)
-        (edgeHead leaf behind after quiet)
+        (edgeHead leaf rear after quiet)
 
 theorem bareQuiet ∀ (leaves: List Leaf)
     (quiet: gluesQuiet leaves = True):

@@ -276,12 +276,12 @@ theorem blankItemHangs ∀ (expr: Expr) (around: Around) (indent: Nat) (state: H
         fresh
         hoistedHangs
     | Infix InfixBinary left operator right, within =>
-      let expr := Infix InfixBinary left operator right
-      let node: Around → Doc := at => chain expr.chainLevel left operator right { at | hoisted = True }
+      let infix := Infix InfixBinary left operator right
+      let node: Around → Doc := at => chain infix.chainLevel left operator right { at | hoisted = True }
       blankNodeAt node
         (at =>
-          let unfolded: expr.el at = framedBy expr.firstWord at (node at) := byComputing
-          Eq.trans unfolded (Eq.cong (word => framedBy word at (node at)) (firstWordLead expr within)))
+          let unfolded: infix.el at = framedBy infix.firstWord at (node at) := byComputing
+          Eq.trans unfolded (Eq.cong (word => framedBy word at (node at)) (firstWordLead infix within)))
         byComputing
         hoisted
         item
@@ -290,12 +290,12 @@ theorem blankItemHangs ∀ (expr: Expr) (around: Around) (indent: Nat) (state: H
         fresh
         hoistedHangs
     | Infix InfixArrow left operator right, within =>
-      let expr := Infix InfixArrow left operator right
-      let node: Around → Doc := at => chain expr.chainLevel left operator right { at | hoisted = True }
+      let infix := Infix InfixArrow left operator right
+      let node: Around → Doc := at => chain infix.chainLevel left operator right { at | hoisted = True }
       blankNodeAt node
         (at =>
-          let unfolded: expr.el at = framedBy expr.firstWord at (node at) := byComputing
-          Eq.trans unfolded (Eq.cong (word => framedBy word at (node at)) (firstWordLead expr within)))
+          let unfolded: infix.el at = framedBy infix.firstWord at (node at) := byComputing
+          Eq.trans unfolded (Eq.cong (word => framedBy word at (node at)) (firstWordLead infix within)))
         byComputing
         hoisted
         item

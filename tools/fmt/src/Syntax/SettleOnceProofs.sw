@@ -228,14 +228,14 @@ theorem laidWithout ∀ (behind rest: List Leaf)
     laidBack (withoutR behind rest) = True :=
   match induct (withoutR behind rest) with
     | eq1 _ => back
-    | eq2 behind comma closer after guard ih =>
-      match behind with
+    | eq2 rear comma closer after guard ih =>
+      match rear with
         | [previous, ..tail] =>
           let (b, f) := laidMoved comma closer previous tail after back fwd
           ih b f
         | [] => cases
-    | eq3 behind leaf after _ ih =>
-      let (b, f) := laidNop leaf behind after back fwd
+    | eq3 rear leaf after _ ih =>
+      let (b, f) := laidNop leaf rear after back fwd
       ih b f
 
 -- Plain, read newest first.
@@ -363,8 +363,8 @@ theorem plainWithout ∀ (behind rest: List Leaf)
     sourceJoin (withoutR behind rest) [] = True :=
   match induct (withoutR behind rest) with
     | eq1 _ => join
-    | eq2 behind comma closer after guard ih =>
-      match behind with
+    | eq2 rear comma closer after guard ih =>
+      match rear with
         | [previous, ..tail] =>
           let (isComma, isCloser, item) := guard
           let kind := commaDeletedKind comma closer [previous, ..tail]
@@ -383,10 +383,10 @@ theorem plainWithout ∀ (behind rest: List Leaf)
                   kind then
               tailPlain)
         | [] => cases
-    | eq3 behind leaf after notArm2 ih =>
+    | eq3 rear leaf after notArm2 ih =>
       ih
-        (sourceNop leaf behind after join plain (fwdPairOfNotArm leaf behind after notArm2))
-        (sourceTail (hasItem behind) leaf after plain)
+        (sourceNop leaf rear after join plain (fwdPairOfNotArm leaf rear after notArm2))
+        (sourceTail (hasItem rear) leaf after plain)
 
 -- What the leaves hold stays what they hold.
 
@@ -399,13 +399,13 @@ theorem allTokensWithout ∀ (q: Token → Bool)
     (tokens (withoutR behind rest)).all q = True :=
   match induct (withoutR behind rest) with
     | eq1 _ => kept
-    | eq2 behind comma closer after guard ih =>
-      let (tok, sndToks) := commaDeletedToken comma closer behind
-      let qfst: q (commaDeleted comma closer behind).fst.token = True :=
+    | eq2 rear comma closer after guard ih =>
+      let (tok, sndToks) := commaDeletedToken comma closer rear
+      let qfst: q (commaDeleted comma closer rear).fst.token = True :=
         rewrite tok, blind closer.token (comma.token.lineStart || closer.token.lineStart) then
           Bool.andLeft (Bool.andRight coming)
       ih (rewrite sndToks then Bool.andIntro qfst kept) (Bool.andRight (Bool.andRight coming))
-    | eq3 behind leaf after _ ih => ih (Bool.andIntro (Bool.andLeft coming) kept) (Bool.andRight coming)
+    | eq3 rear leaf after _ ih => ih (Bool.andIntro (Bool.andLeft coming) kept) (Bool.andRight coming)
 
 theorem textsCons ∀ (leaf: Leaf) (rest: List Leaf):
     leafTexts [leaf, ..rest] = triviaTexts leaf.trivia ++ leafTexts rest :=
@@ -640,20 +640,20 @@ theorem textsWithout ∀ (q: Text → Bool) (behind rest: List Leaf)
     (leafTexts (withoutR behind rest)).all q = True :=
   match induct (withoutR behind rest) with
     | eq1 _ => kept
-    | eq2 behind comma closer after guard ih =>
-      match behind with
+    | eq2 rear comma closer after guard ih =>
+      match rear with
         | [previous, ..tail] =>
           let (b, f) := laidMoved comma closer previous tail after back fwd
           let (keptNew, comingNew) := textsMoved q comma closer previous tail after back fwd kept coming
           ih b f keptNew comingNew
         | [] => cases
-    | eq3 behind leaf after _ ih =>
-      let (b, f) := laidNop leaf behind after back fwd
+    | eq3 rear leaf after _ ih =>
+      let (b, f) := laidNop leaf rear after back fwd
       let split :=
         rewrite textsCons leaf after, List.allAppendAnd (triviaTexts leaf.trivia) (leafTexts after) q at coming then
           coming
       ih b f
-        (rewrite textsCons leaf behind, List.allAppendAnd (triviaTexts leaf.trivia) (leafTexts behind) q then
+        (rewrite textsCons leaf rear, List.allAppendAnd (triviaTexts leaf.trivia) (leafTexts rear) q then
           Bool.andIntro (Bool.andLeft split) kept)
         (Bool.andRight split)
 

@@ -517,13 +517,13 @@ theorem spacingFree ∀ (expr: Expr)
     | Paren open inner close => (inner.spacing False ++ [Free], byComputing)
     | Tuple _ items _ _ | ListOf _ items _ _ => (commaSpacing items ++ [Free], byComputing)
     | App head arguments =>
-      let (rest, head) := spacingFree head (Bool.andLeft within)
-      (rest ++ argumentsSpacing arguments, rewrite head)
+      let (rest, headFree) := spacingFree head (Bool.andLeft within)
+      (rest ++ argumentsSpacing arguments, rewrite headFree)
     | Infix kind left operator right =>
       match kind with
         | InfixBinary | InfixArrow =>
-          let (rest, left) := spacingFree left (Bool.andLeft within)
-          (rest ++ [Free, ..spacedFirst Apart (right.spacing False)], rewrite left)
+          let (rest, leftFree) := spacingFree left (Bool.andLeft within)
+          (rest ++ [Free, ..spacedFirst Apart (right.spacing False)], rewrite leftFree)
     | Prefix operator operand =>
       match operandSpacing False operator operand with
         | Some spacing => (spacedFirst spacing (operand.spacing False), byComputing)

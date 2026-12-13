@@ -559,8 +559,8 @@ theorem numberLead ∀ (expr: Expr)
         | Paren _ _ _, _, never => (Bool.falseNotTrue never).impossible
         | Tuple _ _ _ _, _, never => (Bool.falseNotTrue never).impossible
         | ListOf _ _ _ _, _, never => (Bool.falseNotTrue never).impossible
-        | Prefix operator _, head, number =>
-          (Bool.falseNotTrue (rewrite DecEq.sound (Bool.andLeft head) at number then number)).impossible
+        | Prefix operator _, headEq, number =>
+          (Bool.falseNotTrue (rewrite DecEq.sound (Bool.andLeft headEq) at number then number)).impossible
 
 --| An operand at a sign's level is no infix.
 theorem unaryOfLevel ∀ (expr: Expr)

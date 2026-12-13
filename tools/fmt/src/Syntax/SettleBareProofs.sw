@@ -1147,21 +1147,21 @@ def withoutR (behind rest: List Leaf): List Leaf := match rest with
 theorem withBareFromR ∀ (behind rest: List Leaf): withBareLastCommas behind rest = (withBareR behind rest).reverse :=
   match induct (withBareLastCommas behind rest) with
     | eq1 _ => byComputing
-    | eq2 behind comma closer after guard ih => rewrite withBareR.eq2 behind comma closer after guard then ih
-    | eq3 behind leaf after notArm2 ih => rewrite withBareR.eq3 behind leaf after notArm2 then ih
+    | eq2 rear comma closer after guard ih => rewrite withBareR.eq2 rear comma closer after guard then ih
+    | eq3 rear leaf after notArm2 ih => rewrite withBareR.eq3 rear leaf after notArm2 then ih
 
 theorem withMarkedFromR ∀ (behind rest: List Leaf):
     withMarkedLastCommas behind rest = (withMarkedR behind rest).reverse :=
   match induct (withMarkedLastCommas behind rest) with
     | eq1 _ => byComputing
-    | eq2 behind comma closer after guard ih => rewrite withMarkedR.eq2 behind comma closer after guard then ih
-    | eq3 behind leaf after notArm2 ih => rewrite withMarkedR.eq3 behind leaf after notArm2 then ih
+    | eq2 rear comma closer after guard ih => rewrite withMarkedR.eq2 rear comma closer after guard then ih
+    | eq3 rear leaf after notArm2 ih => rewrite withMarkedR.eq3 rear leaf after notArm2 then ih
 
 theorem withoutFromR ∀ (behind rest: List Leaf): withoutLastCommas behind rest = (withoutR behind rest).reverse :=
   match induct (withoutLastCommas behind rest) with
     | eq1 _ => byComputing
-    | eq2 behind comma closer after guard ih => rewrite withoutR.eq2 behind comma closer after guard then ih
-    | eq3 behind leaf after notArm2 ih => rewrite withoutR.eq3 behind leaf after notArm2 then ih
+    | eq2 rear comma closer after guard ih => rewrite withoutR.eq2 rear comma closer after guard then ih
+    | eq3 rear leaf after notArm2 ih => rewrite withoutR.eq3 rear leaf after notArm2 then ih
 
 --| Moving a last comma's comments off the leaves with the commas in, then
 --| dropping the commas, is moving them off the leaves without.
@@ -1227,35 +1227,35 @@ theorem buildDrop ∀ (behind rest: List Leaf)
     withoutR (dropRev behind) rest = dropRev (withMarkedR behind rest) ∧ barishTop (withMarkedR behind rest) = True :=
   match induct (withMarkedR behind rest) with
     | eq1 _ => (byComputing, okB)
-    | eq2 behind comma closer after guard ih =>
+    | eq2 rear comma closer after guard ih =>
       let (isComma, isCloser, item) := guard
-      let pair: lastPair closer.token.kind comma behind = True := (isComma, Bool.andIntro isCloser item)
-      let (hFst, hSnd, hItem, hBar) := commaDeletedDrop comma closer behind pair
-      let (kindEq, startEq) := commaDeletedFst comma closer behind
-      let pairA: lastPair closer.token.kind comma (dropRev behind) = True := rewrite hasItemDropRev behind then pair
-      let itemE: hasItem (commaDeleted comma closer behind).snd = True := rewrite hItem then item
+      let pair: lastPair closer.token.kind comma rear = True := (isComma, Bool.andIntro isCloser item)
+      let (hFst, hSnd, hItem, hBar) := commaDeletedDrop comma closer rear pair
+      let (kindEq, startEq) := commaDeletedFst comma closer rear
+      let pairA: lastPair closer.token.kind comma (dropRev rear) = True := rewrite hasItemDropRev rear then pair
+      let itemE: hasItem (commaDeleted comma closer rear).snd = True := rewrite hItem then item
       let pair2: lastPair
-        (commaDeleted comma closer behind).fst.token.kind
+        (commaDeleted comma closer rear).fst.token.kind
         { comma | trivia = Trivia.empty }
-        (commaDeleted comma closer behind).snd
+        (commaDeleted comma closer rear).snd
         = True :=
         rewrite kindEq, itemE then Bool.andIntro isComma (Bool.andIntro isCloser byComputing)
-      let lineOk: (!comma.token.lineStart || (commaDeleted comma closer behind).fst.token.lineStart) = True :=
+      let lineOk: (!comma.token.lineStart || (commaDeleted comma closer rear).fst.token.lineStart) = True :=
         rewrite startEq then
           match s: comma.token.lineStart with
             | True => byComputing
             | False => byComputing
-      let okE: barishTop (commaDeleted comma closer behind).snd = True := hBar okB
+      let okE: barishTop (commaDeleted comma closer rear).snd = True := hBar okB
       let okB2: barishTop [
-        (commaDeleted comma closer behind).fst,
+        (commaDeleted comma closer rear).fst,
         { comma | trivia = Trivia.empty },
-        ..(commaDeleted comma closer behind).snd
+        ..(commaDeleted comma closer rear).snd
       ]
         = True :=
         barishPairTop
           { comma | trivia = Trivia.empty }
-          (commaDeleted comma closer behind).fst
-          (commaDeleted comma closer behind).snd
+          (commaDeleted comma closer rear).fst
+          (commaDeleted comma closer rear).snd
           pair2
           byComputing
           byComputing
@@ -1264,27 +1264,27 @@ theorem buildDrop ∀ (behind rest: List Leaf)
       let gap2 :=
         gapAfterPair
           { comma | trivia = Trivia.empty }
-          (commaDeleted comma closer behind).fst
-          (commaDeleted comma closer behind).snd
+          (commaDeleted comma closer rear).fst
+          (commaDeleted comma closer rear).snd
           after
           pair2
       let claim := ih gap2 okB2
       let top :=
         drPairTop
-          (commaDeleted comma closer behind).fst
+          (commaDeleted comma closer rear).fst
           { comma | trivia = Trivia.empty }
-          (commaDeleted comma closer behind).snd
+          (commaDeleted comma closer rear).snd
           pair2
-      rewrite withoutR.eq2 (dropRev behind) comma closer after pairA, hFst, hSnd then rewrite top at claim then claim
-    | eq3 behind leaf after notArm2 ih =>
-      let pair := fwdPairOfNotArm leaf behind after notArm2
-      let claim := ih (gapAfterNop leaf behind after pair) (barishAfterNop leaf behind after gap okB)
+      rewrite withoutR.eq2 (dropRev rear) comma closer after pairA, hFst, hSnd then rewrite top at claim then claim
+    | eq3 rear leaf after notArm2 ih =>
+      let pair := fwdPairOfNotArm leaf rear after notArm2
+      let claim := ih (gapAfterNop leaf rear after pair) (barishAfterNop leaf rear after gap okB)
       rewrite withoutR.eq3
-            (dropRev behind)
+            (dropRev rear)
             leaf
             after
-            (notArmOfFwdPair leaf (dropRev behind) after (rewrite fwdPairDrop behind leaf after then pair)) then
-        rewrite drNopTop leaf behind gap at claim then claim
+            (notArmOfFwdPair leaf (dropRev rear) after (rewrite fwdPairDrop rear leaf after then pair)) then
+        rewrite drNopTop leaf rear gap at claim then claim
 
 -- Making the last commas bare moves no token: `commaMoved` leaves the closer's token as it was.
 
@@ -1314,13 +1314,13 @@ theorem plainTail ∀ (x: Leaf) (xs: List Leaf)
 theorem withBareRTokens ∀ (behind rest: List Leaf): tokens (withBareR behind rest) = tokens (rest.reverseOnto behind) :=
   match induct (withBareR behind rest) with
     | eq1 _ => byComputing
-    | eq2 behind comma closer after _ ih =>
-      let (fstTok, sndToks) := commaMovedTokens comma closer behind
-      rewrite tokensReverseOnto after [closer, comma, ..behind] then
+    | eq2 rear comma closer after _ ih =>
+      let (fstTok, sndToks) := commaMovedTokens comma closer rear
+      rewrite tokensReverseOnto after [closer, comma, ..rear] then
         rewrite tokensReverseOnto after [
-              (commaMoved comma closer behind).fst,
+              (commaMoved comma closer rear).fst,
               { comma | trivia = Trivia.empty },
-              ..(commaMoved comma closer behind).snd
+              ..(commaMoved comma closer rear).snd
             ],
             fstTok,
             sndToks at ih then
@@ -1498,22 +1498,22 @@ theorem withMarkedRFlat ∀ (behind rest: List Leaf):
     (tokens (withMarkedR behind rest)).map flatToken = (tokens (rest.reverseOnto behind)).map flatToken :=
   match induct (withMarkedR behind rest) with
     | eq1 _ => byComputing
-    | eq2 behind comma closer after _ ih =>
-      let (movedToken, movedTokens) := commaDeletedToken comma closer behind
+    | eq2 rear comma closer after _ ih =>
+      let (movedToken, movedTokens) := commaDeletedToken comma closer rear
       let accSame: (tokens [
-            (commaDeleted comma closer behind).fst,
+            (commaDeleted comma closer rear).fst,
             { comma | trivia = Trivia.empty },
-            ..(commaDeleted comma closer behind).snd
+            ..(commaDeleted comma closer rear).snd
           ]).map flatToken
-        = (tokens [closer, comma, ..behind]).map flatToken :=
-        rewrite commaDeletedFlat comma closer behind, movedTokens
+        = (tokens [closer, comma, ..rear]).map flatToken :=
+        rewrite commaDeletedFlat comma closer rear, movedTokens
       rewrite ih,
           tokensReverseOnto after [
-            (commaDeleted comma closer behind).fst,
+            (commaDeleted comma closer rear).fst,
             { comma | trivia = Trivia.empty },
-            ..(commaDeleted comma closer behind).snd
+            ..(commaDeleted comma closer rear).snd
           ],
-          tokensReverseOnto after [closer, comma, ..behind] then
+          tokensReverseOnto after [closer, comma, ..rear] then
         flatReverseOnto (tokens after) _ _ accSame
     | eq3 _ _ _ _ ih => ih
 
@@ -1577,9 +1577,9 @@ theorem withBareRNone ∀ (behind rest: List Leaf)
     withBareR behind rest = rest.reverseOnto behind :=
   match induct (withBareR behind rest) with
     | eq1 _ => byComputing
-    | eq2 behind comma closer after guard ih =>
+    | eq2 rear comma closer after guard ih =>
       let (isComma, isCloser, item) := guard
-      let pair: lastPair closer.token.kind comma behind = True := (isComma, Bool.andIntro isCloser item)
+      let pair: lastPair closer.token.kind comma rear = True := (isComma, Bool.andIntro isCloser item)
       rewrite pair at none then cases
     | eq3 _ _ _ _ ih => ih (Bool.andRight none)
 

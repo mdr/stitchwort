@@ -118,11 +118,11 @@ theorem remarkSpelled ∀ (text: Text)
           match secondDash: Text.sameChar '-' second with
             | True =>
               let firstDash: '-' = first := DecEq.sound (rewrite Text.sameCharEq '-' first at dash then dash)
-              let secondDash: '-' = second :=
+              let secondSame: '-' = second :=
                 DecEq.sound (rewrite Text.sameCharEq '-' second at secondDash then secondDash)
               (
                 ((same => cases), chars),
-                (rest, (rewrite <- firstDash, <- secondDash), Bool.andRight (Bool.andRight chars))
+                (rest, (rewrite <- firstDash, <- secondSame), Bool.andRight (Bool.andRight chars))
               )
 
 --| A good printed piece reads as a plain, spelled lexer piece.

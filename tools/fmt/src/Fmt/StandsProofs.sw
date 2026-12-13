@@ -293,8 +293,9 @@ theorem keptFrontTold ∀ (told more: List Told) (stretches: List Stretch)
           (blankNotComment comment blank isComment).impossible
         | [Tucked comment closers, ..later], ((unstarted, isComment, _), _), Said text starts follows, moves, (word,
             start, _) =>
-          let follows: follows = True := rewrite unstarted at start then start
-          let code: text.startsWith "--" = False := rewrite follows at moves then Bool.notTrue _ (Bool.andLeft moves)
+          let followsTrue: follows = True := rewrite unstarted at start then start
+          let code: text.startsWith "--" = False :=
+            rewrite followsTrue at moves then Bool.notTrue _ (Bool.andLeft moves)
           (codeNotComment text code (rewrite word at isComment then isComment)).impossible
 
 --| The view of a token heard with `above` waiting and `blank` before it.

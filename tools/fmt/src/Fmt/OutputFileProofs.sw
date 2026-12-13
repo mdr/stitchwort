@@ -803,9 +803,9 @@ theorem declLeaves ∀ [decl: Decl]
       let filtered: Scan.start.run (decl.spelt.filter notComment) = Some { previous = Some last, open = 0 } :=
         Eq.trans (runFilter decl.spelt Scan.start).flipped run
       let plain: (tokenTexts decl.leaves).all notComment = True := rewrite texts then filterNotComment decl.spelt
-      let (within, pairs, head) :=
+      let (inside, pairs, head) :=
         leafScan decl.leaves Scan.start { previous = Some last, open = 0 } kinded plain (rewrite texts then filtered)
-      (within, pairs)
+      (inside, pairs)
 
 theorem leafWithinAppend ∀ (xs ys: List Leaf): leafWithin (xs ++ ys) = (leafWithin xs && leafWithin ys) := match xs with
   | [] => byComputing

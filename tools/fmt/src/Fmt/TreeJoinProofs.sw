@@ -267,7 +267,7 @@ theorem minusFollows ∀ (text: Text)
 theorem leadsNotEquals ∀ (text: Text) (leads: Leads text): text.toList.head ≠ Some '=' := match dash: text == "-" with
   | True => rewrite DecEq.sound dash then byDecision
   | False =>
-    let (first, others, split, dash, greater, equals) := leadsHead text leads dash
+    let (first, others, split, dashed, greater, equals) := leadsHead text leads dash
     List.headNeOfHead text.toList first '=' (rewrite split) (Char.neOfBeqFalse first '=' equals)
 
 theorem bangFollows ∀ (text: Text) (leads: Leads text): MayFollow Bang "!" text.toList := same =>

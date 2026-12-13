@@ -594,12 +594,12 @@ theorem printedFinish1 ∀ (decl: Decl)
             decreasingClause = None,
             unfoldingClause = None
           }, _ =>
-          let decl := Definition [] header (Assigned colonEq value)
-          let operators := declOperators decl within
-          let sound := declSoundOfSettled decl within settled (declReal decl within lexical operators)
-          let joins := declJoins decl within shaped sound lexical operators
+          let defined := Definition [] header (Assigned colonEq value)
+          let operators := declOperators defined within
+          let sound := declSoundOfSettled defined within settled (declReal defined within lexical operators)
+          let joins := declJoins defined within shaped sound lexical operators
           let doc := defDoc header colonEq value
-          let spelled := doc1Spells decl doc within sound byComputing
+          let spelled := doc1Spells defined doc within sound byComputing
           docFinishes doc
             (defFinishes lexKind keyword name colon result colonEq value
               (Bool.andRight within)
