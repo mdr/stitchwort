@@ -56183,14 +56183,14 @@
     {
       "id": 6758,
       "title": "Imports: extension methods such as Fmt.Tok.within1 can only be reached through a wildcard import (..), not by name in an import list; let an import list name them (SW-6753 finding)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6758",
       "labels": [
         "kind:improvement"
       ],
       "epic": "syntax-language",
-      "body": "Started 13 Dec 00:18, Sonnet, est. 30 min.",
+      "body": "Started 13 Dec 00:18, Sonnet, est. 30 min.\n\n13 Dec: needs new syntax (import Fmt (Tok.within1) is E-PARSE; design says only (..) brings extensions). D4077 on the decisions page, rec: qualified item. Lane branch had only a board commit; dropped.",
       "created": "2026-12-12",
       "updated": "2026-12-13",
       "commits": []
