@@ -28,11 +28,11 @@ def blockModes (modes: Modes) (column: Nat) (many: Bool): Modes :=
 
 theorem runsOffset ∀ (state: Parse.State Item) (rest: List Item):
     Parse.RunsFrom state (() => offset()) [] rest state.at.offset :=
-  Parse.runsFromMark state (here => here.offset) [] rest state.at.offset (Parse.runsPure state.at.offset rest state)
+  Parse.runsFromMark state (.offset) [] rest state.at.offset (Parse.runsPure state.at.offset rest state)
 
 theorem runsLeft ∀ (state: Parse.State Item) (rest: List Item):
     Parse.RunsFrom state (() => left()) [] rest state.at.rest :=
-  Parse.runsFromMark state (here => here.rest) [] rest state.at.rest (Parse.runsPure state.at.rest rest state)
+  Parse.runsFromMark state (.rest) [] rest state.at.rest (Parse.runsPure state.at.rest rest state)
 
 --| `blockLines` runs one round: from `state`, where the line's statement runs reading `read`, and what follows it
 --| doesn't continue the block.

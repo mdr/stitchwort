@@ -94,8 +94,8 @@ theorem walkDeclsMap ∀ (p: Pure) (decls: List Decl): walkDecls p decls = decls
 
 theorem walkDeclsReverse ∀ (p: Pure) (decls: List Decl): walkDecls p decls.reverse = (walkDecls p decls).reverse :=
   calc walkDecls p decls.reverse
-    _ = decls.reverse.map (decl => decl.walk p) := walkDeclsMap p decls.reverse
-    _ = (decls.map (decl => decl.walk p)).reverse := List.mapReverse decls (decl => decl.walk p)
+    _ = decls.reverse.map (.walk p) := walkDeclsMap p decls.reverse
+    _ = (decls.map (.walk p)).reverse := List.mapReverse decls (.walk p)
     _ = (walkDecls p decls).reverse := rewrite walkDeclsMap p decls
 
 theorem reversedCons ∀ (decl: Decl) (found more: List Decl):
@@ -150,8 +150,8 @@ theorem groupsKeepTokens1 ∀ (seen: Seen) (groups others: List (List Leaf)) (fo
           _ = walkDecls blankPure decls := rewrite isDecls
       (founds.reverse, byComputing, alike, List.allReverseTrue Decl.grammar1 founds foundsGrammar)
     | [group, ..rest], [other, ..later] =>
-      let headSame: tokens group = tokens other := Eq.cong (all => all.headOr (tokens group)) same
-      let tailSame: groupTokens rest = groupTokens later := Eq.cong (all => all.drop 1) same
+      let headSame: tokens group = tokens other := Eq.cong (.headOr (tokens group)) same
+      let tailSame: groupTokens rest = groupTokens later := Eq.cong (.drop 1) same
       let stepped: groupRan seen rest found (groupRun seen group) = Ok decls :=
         rewrite <- parseGroupsStep seen group rest found then runs
       match ran: groupRun seen group with
@@ -194,7 +194,7 @@ theorem refusalTokens ∀ (leaves others: List Leaf)
   match leaves, others with
     | [], [] => byComputing
     | [first, .._], [twin, .._] =>
-      let headSame: first.token = twin.token := Eq.cong (all => all.headOr first.token) same
+      let headSame: first.token = twin.token := Eq.cong (.headOr first.token) same
       rewrite headSame
 
 theorem parseFileGroups1 ∀ (lexed: Lexed)
@@ -358,7 +358,7 @@ def lowersOn (source: Text): Bool := match lex source with
   | Err _ => False
   | Ok lexed =>
     match parseFile lexed with
-      | Ok file => file.grammar1 && file.decls.all (decl => decl.loweringError == None)
+      | Ok file => file.grammar1 && file.decls.all (.loweringError == None)
       | Err _ => False
 
 theorem declLowers1Example: lowersOn

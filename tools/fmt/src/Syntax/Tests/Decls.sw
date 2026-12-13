@@ -19,13 +19,13 @@ test "a header's parameters, result type and body" :=
     == "Def\n  def\n  f\n  Param\n    (\n    x\n    :\n    Nat\n    Default\n      :=\n      1\n    )\n  ResultType\n    :\n    Nat\n  Body\n    :=\n    x\n"
 
 test "a theorem's ∀ is kept as written" := match file "theorem t forall (a: Nat): a = a := rfl" with
-  | Ok { decls = [Definition _ header _], end = _ } => header.forallKeyword.map (word => word.text) == Some "forall"
+  | Ok { decls = [Definition _ header _], end = _ } => header.forallKeyword.map (.text) == Some "forall"
   | _ => False
 
 test "header, binder and lambda groups are one shape with a kind" :=
   match file "def f [auto o: Ord a]: (x: Nat) -> ((y: Nat) => y) x = x := rfl" with
     | Ok { decls = [Definition _ { params = [param], .. } _], end = _ } =>
-      param.kind == GroupParam && param.auto.isSome && param.names.map (name => name.text) == ["o"]
+      param.kind == GroupParam && param.auto.isSome && param.names.map (.text) == ["o"]
     | _ => False
 
 test "an effect row is its own node before the result" :=
@@ -38,8 +38,7 @@ test "a record, a synonym and a sum" :=
 
 test "an ability's first operation may share its `where` line; the rest line up with it" :=
   match file "ability A where op: Nat\n                next: Bool" with
-    | Ok { decls = [Ability _ _ _ _ operations], end = _ } =>
-      operations.map (operation => operation.name.text) == ["op", "next"]
+    | Ok { decls = [Ability _ _ _ _ operations], end = _ } => operations.map (.name.text) == ["op", "next"]
     | _ => False
 
 test "the first error in file order wins" :=

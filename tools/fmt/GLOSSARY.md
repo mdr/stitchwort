@@ -64,7 +64,7 @@ output parses to the same program), `formatIdempotent1` (formatting the output c
 `slice1Formats`, which joins the three in one statement about the language's own lexer and parser.
 **Defined:** `formatAccepts1` (Fmt/Accepts1.sw:26), `formatKeepsProgram1` (Fmt/TopStatements.sw:378),
 `formatIdempotent1` (Fmt/TopStatements.sw:408), `slice1Formats` (Fmt/TopStatements.sw:482). `slice1KeepsComments`
-(Fmt/CommentsKeptProof.sw:601) is a fourth statement beside them: no comment is lost or moved to where it
+(Fmt/CommentsKeptProof.sw:599) is a fourth statement beside them: no comment is lost or moved to where it
 doesn't belong.
 
 **Twin (the harness).** The comparison harness `fmt-twin` (`task fmt:twin`), which runs this formatter and the Rust one on
@@ -148,7 +148,7 @@ starts `--`, no line break, no trailing space). **Defined:** `Decl.settled` (Fmt
 **`settledOnce`, `settledBare`.** What the driver actually parses: comment placement run once on a source
 whose last commas have been made bare (`settledWith True`). `settledOnce` and the plain `settled` agree when a
 file has no last comma, which the printer's output never has. **Defined:** `Lexed.settledOnce`
-(Syntax/Settle.sw:372), `Lexed.settledWith` (Syntax/Settle.sw:281). `settledOnceNone` (Syntax/SettleBareProofs.sw:1745).
+(Syntax/Settle.sw:372), `Lexed.settledWith` (Syntax/Settle.sw:281). `settledOnceNone` (Syntax/SettleBareProofs.sw:1743).
 
 **Homed.** A comment is homed when comment placement would leave it where it is: a closer holds a trailing
 comment only if it has own-line comments above it, or the code before it (closers aside) ends its line with a
@@ -191,7 +191,7 @@ there. **Defined:** `Expr.autoPlaced` (Syntax/AutoPlaced.sw:30).
 
 **Comments kept.** The formatter keeps every comment's text and the place it belongs, up to the blank lines the
 printer sets by rule. **Defined:** `CommentsKept` (Fmt/Meaning.sw:292), proved for slice 1 by
-`slice1KeepsComments` (Fmt/CommentsKeptProof.sw:601).
+`slice1KeepsComments` (Fmt/CommentsKeptProof.sw:599).
 
 ## Layout and the line rule
 
@@ -281,8 +281,8 @@ built from: the tree has the words of the items read (Syntax/ParseCarries.sw:1).
 
 **Shapes, plain.** `sourcePlain1` is the driver's test on a source's tokens: no `->` before a comma, closer or
 `->`; no comma starting a line except a last comma; the first token no comma or closer. `plain1` is the same
-for a settled output (no comma ever starts a line). **Defined:** `sourcePlain1` (Syntax/SettleProofs.sw:1594),
-`plain1` (Syntax/SettleProofs.sw:1252). A *shape* (`SourceFile.shapes`, Fmt/SourcePlainProofs.sw:126) is the
+for a settled output (no comma ever starts a line). **Defined:** `sourcePlain1` (Syntax/SettleProofs.sw:1591),
+`plain1` (Syntax/SettleProofs.sw:1249). A *shape* (`SourceFile.shapes`, Fmt/SourcePlainProofs.sw:126) is the
 kind of token for these tests.
 
 **Call head, call argument.** Which expressions may stand as a call's head or argument, including a `-` glued

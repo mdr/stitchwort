@@ -156,7 +156,7 @@ def SourceFile.grammar1 (file: SourceFile): Bool := file.decls.all Decl.grammar1
 def inGrammar1 (source: Text): Bool := match lex source with
   | Err _ => False
   | Ok lexed =>
-    lexed.leaves.all (leaf => leaf.token.kind.alphabet1)
+    lexed.leaves.all .token.kind.alphabet1
       && match parseFile lexed with
         | Err _ => False
         | Ok file => file.grammar1

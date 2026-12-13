@@ -33,7 +33,7 @@ def leavesWithin1 (leaves: List Leaf): Bool := alphabet1 leaves && sourcePlain1 
 
 --| The first token outside slice 1's alphabet, in the text of its source.
 def firstOutsideAlphabet1 (leaves: List Leaf): Option Text :=
-  (tokens leaves).find (token => !token.kind.within1) |> .map (token => token.text)
+  (tokens leaves).find (token => !token.kind.within1) |> .map .text
 
 --| What `sourcePlain1` objects to, from `item` (whether an item is before the first token): the first misplaced `->`
 --| or comma, mirroring `sourcePlainFrom`. `None` when the objection is to the first token or isn't found.

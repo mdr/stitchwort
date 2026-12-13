@@ -312,7 +312,7 @@ def Group.mergeable (group: Group): Bool :=
     && group.colon.isSome
     && group.default.isNone
     && !group.names.isEmpty
-    && group.names.all (name => name.text != "auto")
+    && group.names.all (.text != "auto")
     && group.annotation.isSome
 
 --| The tokens of a group's type, as its dump's lines show them.

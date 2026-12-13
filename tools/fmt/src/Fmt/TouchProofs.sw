@@ -1359,7 +1359,7 @@ theorem argumentsSteps ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments: Li
         (first, rewrite List.appendAssoc seen argument.words (itemsWords [next, ..more]) at seq then seq),
         (first, frontSeq),
         rewrite List.appendAssoc seen argument.words (itemsWords [next, ..more]) at hugs then hugs,
-        arithmetic [length]
+        arithmetic
       )
 
 theorem appFirstWord ∀ (head: Expr) (arguments: List Expr)
@@ -1435,7 +1435,7 @@ theorem appSteps ∀ (head: Expr) (arguments: List Expr) (around: Around) (first
       each
       headEl
   let short: 1 + keptFront head arguments ≤ ([head.el inside, ..front] ++ [lastDoc]).length :=
-    rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments, length]
+    rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments]
   let (rest, free) := spacingFree head headWithin
   let same: joinSpacing ([headSpacing, ..initSpacings arguments] ++ [lastSpacing arguments])
     = spacedFirst first ((App head arguments).spacing argument) :=

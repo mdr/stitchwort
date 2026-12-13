@@ -173,12 +173,11 @@ theorem wordRun ∀ (word: Word) (hoisted: Bool) (scan next: Scan)
     (sound: word.sound = True)
     (step: scan.step word.text = Some next):
     scan.run (word.spelledAt hoisted) = Some next :=
-  let front: scan.run (if hoisted then [] else word.comments.above.map (note => note.text)) = Some scan :=
-    match hoisted with
-      | True => byComputing
-      | False => runNotes word.comments.above scan (Bool.andLeft (Bool.andRight sound))
+  let front: scan.run (if hoisted then [] else word.comments.above.map .text) = Some scan := match hoisted with
+    | True => byComputing
+    | False => runNotes word.comments.above scan (Bool.andLeft (Bool.andRight sound))
   rewrite runAppend
-        (if hoisted then [] else word.comments.above.map (note => note.text))
+        (if hoisted then [] else word.comments.above.map .text)
         ([word.text] ++ word.comments.after.toList)
         scan
         scan
@@ -760,7 +759,7 @@ def leafPairs: List Leaf → Bool
   | [first, second, ..rest] => pairOk first.token.kind second.token.kind && leafPairs [second, ..rest]
   | _ => True
 
-def leafWithin (leaves: List Leaf): Bool := leaves.all (leaf => leaf.token.kind.within1)
+def leafWithin (leaves: List Leaf): Bool := leaves.all .token.kind.within1
 
 --| What a successful scan of the leaves' texts says of the leaves, whose kinds are the lexer's.
 theorem leafScan ∀ (leaves: List Leaf) (scan end: Scan)
@@ -1503,7 +1502,7 @@ theorem printedAlphabet1 ∀ (file: SourceFile)
     (lexical: file.lexical = True):
     alphabet1 file.lexed.leaves = True :=
   Eq.trans
-    (List.allMapBool file.lexed.leaves (token => token.kind.within1) (leaf => leaf.token))
+    (List.allMapBool file.lexed.leaves (.kind.within1) .token)
     (groupsWithin True file.decls within shaped (Bool.andLeft settled) lexical)
 
 --| `printedPlain1`: the output is `plain1`, which comment placement's theorems ask and the driver tests: its first token is a

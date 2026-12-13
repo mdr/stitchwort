@@ -259,7 +259,7 @@ theorem argumentsFinish ∀ (kinds: Text → Tok) (arm: Bool) (previous: Expr) (
           (List.consNotNil next more)
           (Bool.andRight within)
           rest
-      (lastEnds, hugEnds, arithmetic [length])
+      (lastEnds, hugEnds, arithmetic)
 
 --| A call finishes with its last argument, in each layout and its hug.
 theorem appFinishes ∀ (kinds: Text → Tok) (head: Expr) (arguments: List Expr) (around: Around)
@@ -273,7 +273,7 @@ theorem appFinishes ∀ (kinds: Text → Tok) (head: Expr) (arguments: List Expr
   let (lastEnds, hugEnds, length) :=
     argumentsFinish kinds around.inArm head (around.at + head.size) arguments filled within joinable
   let short: 1 + keptFront head arguments ≤ ([head.el around, ..front] ++ [lastDoc]).length :=
-    rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments, length]
+    rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments]
   rewrite appDocsIsOneFirst head arguments around then
     appFromFinishes
       (around.at + 1)

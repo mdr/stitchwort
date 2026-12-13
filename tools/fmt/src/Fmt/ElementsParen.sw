@@ -54,8 +54,7 @@ theorem notedFramedLowers ∀ (first: Word) (around: Around) (doc: Doc) (indent 
     (closer: isCloserText first.text = False)
     (keys: keysFrom low (framedBy first around doc) = True):
     StartLowers (framedBy first around doc) indent low :=
-  let notes :=
-    (notesAbove [note, ..rest] ++ (if first.comments.blankBefore then [Blank] else [])).filter (doc => not doc.isEmpty)
+  let notes := ([..notesAbove [note, ..rest], if first.comments.blankBefore => Blank]).filter (doc => not doc.isEmpty)
   let after: Doc := Concat [Concat notes, Displaced doc]
   let afterKeys: keysFrom low after = True := rewrite hoisted, noted, closer at keys then keys
   rewrite hoisted, noted, closer then

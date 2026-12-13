@@ -98,7 +98,7 @@ theorem hangCommaStep ∀ (state next: HangState) (leaf: Leaf) (block: Option Na
   match state with | { blocks, top, start, glue } => rewrite inside, comma, notCloser at stepped then cases
 
 theorem leavesOfAppend ∀ (xs ys: List Item): leavesOf (xs ++ ys) = leavesOf xs ++ leavesOf ys :=
-  List.mapAppend xs ys (item => item.leaf)
+  List.mapAppend xs ys .leaf
 
 --| `HangState.after` of what comes after a state that may have broken the rule.
 def thenAfter (state: Option HangState) (leaves: List Leaf): Option HangState := match state with

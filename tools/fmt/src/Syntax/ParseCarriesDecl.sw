@@ -145,7 +145,7 @@ theorem readsAtParamStep ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
           (givesHeaderGroup self modes nested GroupParam None after (Parse.Fits.after fine starts))
           (taken group afterGroup startsGroup holds =>
             Parse.readsAtDone afterGroup (Some group) (equal =>
-              (Bool.falseNotTrue (Eq.cong (option => option.isSome) equal).flipped).impossible)))
+              (Bool.falseNotTrue (Eq.cong (.isSome) equal).flipped).impossible)))
 
 --| `headerParams` gives `[]` only at a `:`, having read nothing.
 theorem readsAtParams ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
@@ -259,8 +259,7 @@ theorem readsDefinitionName ∀ (modes: Modes): Parse.ReadsIn GoodItems (() => d
 theorem readsForallEnd ∀ (modes: Modes) (word: Word) (paren bracket: Bool):
     Parse.ReadsIn GoodItems (() => forallEnd modes word paren bracket) (read found => found = None → False) :=
   match paren || bracket with
-    | True =>
-      Parse.readsDone _ (equal => (Bool.falseNotTrue (Eq.cong (option => option.isSome) equal).flipped).impossible)
+    | True => Parse.readsDone _ (equal => (Bool.falseNotTrue (Eq.cong (.isSome) equal).flipped).impossible)
     | False => readsFail modes _
 
 theorem readsForallBump ∀ (modes: Modes):
@@ -290,8 +289,7 @@ theorem readsDecreasingPart ∀ (self: Goal → {Parse Item} Expr) (modes header
         | True => Parse.readsFatal
         | False => Parse.readsThen givesFixedFrom (r1 keyword _ =>
           Parse.readsThen (nested { modes = headerModes, level = LevelFull }) (r2 tail _ =>
-            Parse.readsDone _ (equal =>
-              (Bool.falseNotTrue (Eq.cong (option => option.isSome) equal).flipped).impossible)))
+            Parse.readsDone _ (equal => (Bool.falseNotTrue (Eq.cong (.isSome) equal).flipped).impossible)))
     | False => Parse.readsDone _ (equal => byComputing))
 
 theorem readsUnfoldingPart ∀ (modes afterDecreasing: Modes) (isInstance: Bool):
@@ -304,8 +302,7 @@ theorem readsUnfoldingPart ∀ (modes afterDecreasing: Modes) (isInstance: Bool)
         | False => Parse.readsThen givesFixedFrom (r1 keyword _ =>
           Parse.readsThen Parse.readsMark (r2 here _ =>
             Parse.readsThen (givesUnfoldingNames (here.left + 1) afterDecreasing []) (r3 names _ =>
-              Parse.readsDone _ (equal =>
-                (Bool.falseNotTrue (Eq.cong (option => option.isSome) equal).flipped).impossible))))
+              Parse.readsDone _ (equal => (Bool.falseNotTrue (Eq.cong (.isSome) equal).flipped).impossible))))
     | False => Parse.readsDone _ (equal => byComputing))
 
 -- What the clauses leave for the body: modes, found by reading nothing.
@@ -547,7 +544,7 @@ theorem readsAtColon ∀ (params: List Group) (start: Parse.Mark Item)
       Parse.readsAtWeaken (readsAtFixed start item later shape fine) (read colon (single, same) =>
         (item, single, same, equal => (isColon, textOfGood item Colon (goodHead fine shape) isColon byComputing)))
     | [group, ..others] => Parse.readsAtWeaken (readsFixed start fine) (read colon (item, single, same) =>
-      (item, single, same, equal => Std.Void.impossible (arithmetic [Eq.cong (list => list.length) equal])))
+      (item, single, same, equal => Std.Void.impossible (arithmetic [Eq.cong (.length) equal])))
 
 theorem restSame ∀ [start after: Parse.Mark Item] [read: List Item]
     (starts: start.rest = read ++ after.rest)
@@ -722,8 +719,7 @@ theorem readsAttributeGroupSome ∀ (modes: Modes):
           match pair with
             | (items, trailingComma) =>
               Parse.readsThen (givesExpectFixed modes RBracket "`,` or `]` after the attribute") (r5 close _ =>
-                Parse.readsDone _ (equal =>
-                  (Bool.falseNotTrue (Eq.cong (option => option.isSome) equal).flipped).impossible))))))
+                Parse.readsDone _ (equal => (Bool.falseNotTrue (Eq.cong (.isSome) equal).flipped).impossible))))))
 
 --| No attributes means nothing was read for them.
 theorem readsAttributesOf ∀ (modes: Modes):

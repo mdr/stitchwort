@@ -27,7 +27,7 @@ def Decl.leaves (decl: Decl): List Leaf := match decl.doc1 with
   | Some doc => (laidOf doc).leaves.reverse
   | None => []
 
-def tokenTexts (leaves: List Leaf): List Text := leaves.map (leaf => leaf.token.text)
+def tokenTexts (leaves: List Leaf): List Text := leaves.map .token.text
 
 --| The leaf's kind is the one the lexer gives its text alone.
 def Leaf.kinded (leaf: Leaf): Bool := leaf.token.kind == lexKind leaf.token.text
@@ -208,7 +208,7 @@ def holdsOn (source: Text): Bool := match tidiedOf source with
           && file.lexical
           && file.hung
           && file.decls.all (decl => tokenTexts decl.leaves == decl.spelt.filter notComment)
-          && file.decls.all (decl => decl.leaves.all Leaf.kinded)
+          && file.decls.all (.leaves.all Leaf.kinded)
           && file.decls.all (decl => spacingAdmits decl.spacing (items decl.leaves))
           && sameLexed lexed file.lexed
           && alphabet1 lexed.leaves

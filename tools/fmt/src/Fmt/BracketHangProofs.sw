@@ -622,18 +622,14 @@ theorem closerStep ∀ (kinds: Text → Tok) (close: Word) (closeAround: Around)
     let fits: (close.noted || close.lone closeAround) = True
       → CloserFits key indent block (inForce outer top) place.carry :=
       line =>
-        let was: MarkBelow (place.carry.marks.find (found => found.key == key)) {
-          key,
-          marked = entry.indent,
-          least = None
-        } :=
+        let was: MarkBelow (place.carry.marks.find (.key == key)) { key, marked = entry.indent, least = None } :=
           marked
             (loneMarks close closeAround line)
             key
             { key, marked = entry.indent, least = None }
             arithmetic
             (markedFound key entry)
-        match found: place.carry.marks.find (found => found.key == key) with
+        match found: place.carry.marks.find (.key == key) with
           | Some mark =>
             let (same, _) := was
             closerFitsOf key indent block

@@ -184,7 +184,7 @@ theorem readsBackHung ∀ (seen: Seen) (group: List Leaf) (keyword name colon co
   let (first, more, isType, starts) := speltStarts result typeRead typeSpelt
   let typeLeaves: hangsAfter (HangState.atTop.after (leavesOf typeRead)) (leavesOf after) = True :=
     rewrite <- hangsFromAppend HangState.atTop (leavesOf typeRead) (leavesOf after),
-        <- List.mapAppend typeRead after (item => item.leaf) then
+        <- List.mapAppend typeRead after (.leaf) then
       fromColon
   let valueHung: hangsFrom HangState.atTop (leavesOf (valueRead ++ [])) = True :=
     match typed: HangState.atTop.after (leavesOf typeRead) with

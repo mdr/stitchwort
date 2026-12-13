@@ -746,7 +746,7 @@ theorem dropRelOfRev ∀ (leaves dropped: List Leaf)
 
 --| `commasFrom` with the leaves done left newest first.
 def commasR (done: List Leaf) (carried: Option Carried) (rest: List Leaf) (end: Trivia): Lexed :=
-  let receive := (trivia: Trivia) => carried.map (carry => carry.into trivia) |> .getOrElse trivia
+  let receive := (trivia: Trivia) => carried.map (.into trivia) |> .getOrElse trivia
   match rest with
     | [] => { leaves = done, end = receive end }
     | [leaf, ..after] =>
@@ -761,11 +761,10 @@ theorem commasFromR ∀ (done: List Leaf) (carried: Option Carried) (rest: List 
   match rest with
     | [] => byComputing
     | [leaf, ..after] =>
-      match cc: commaCarries
-        { leaf | trivia = (carried.map (carry => carry.into leaf.trivia) |> .getOrElse leaf.trivia) }.trivia with
+      match cc: commaCarries { leaf | trivia = (carried.map (.into leaf.trivia) |> .getOrElse leaf.trivia) }.trivia with
         | None =>
           commasFromR
-            [{ leaf | trivia = (carried.map (carry => carry.into leaf.trivia) |> .getOrElse leaf.trivia) }, ..done]
+            [{ leaf | trivia = (carried.map (.into leaf.trivia) |> .getOrElse leaf.trivia) }, ..done]
             None
             after
             end
@@ -774,7 +773,7 @@ theorem commasFromR ∀ (done: List Leaf) (carried: Option Carried) (rest: List 
             | True =>
               commasFromR
                 [
-                  { { leaf | trivia = (carried.map (carry => carry.into leaf.trivia) |> .getOrElse leaf.trivia) } |
+                  { { leaf | trivia = (carried.map (.into leaf.trivia) |> .getOrElse leaf.trivia) } |
                     trivia = Trivia.empty
                   },
                   ..done
@@ -784,7 +783,7 @@ theorem commasFromR ∀ (done: List Leaf) (carried: Option Carried) (rest: List 
                 end
             | False =>
               commasFromR
-                [{ leaf | trivia = (carried.map (carry => carry.into leaf.trivia) |> .getOrElse leaf.trivia) }, ..done]
+                [{ leaf | trivia = (carried.map (.into leaf.trivia) |> .getOrElse leaf.trivia) }, ..done]
                 None
                 after
                 end
@@ -875,10 +874,10 @@ theorem stepNormal2 ∀ (leaf: Leaf) (done after: List Leaf) (carried: Option Ca
         = (commasR done carried [leaf, ..after] end).end
       ∧ barishTop (commasR done carried [leaf, ..after] end).leaves = True :=
   rewrite dropFNop leaf done after nop then
-    match cc: commaCarries (carried.map (carry => carry.into leaf.trivia) |> .getOrElse leaf.trivia) with
+    match cc: commaCarries (carried.map (.into leaf.trivia) |> .getOrElse leaf.trivia) with
       | None =>
         stepGo leaf
-          (carried.map (carry => carry.into leaf.trivia) |> .getOrElse leaf.trivia)
+          (carried.map (.into leaf.trivia) |> .getOrElse leaf.trivia)
           done
           after
           None
@@ -903,7 +902,7 @@ theorem stepNormal2 ∀ (leaf: Leaf) (done after: List Leaf) (carried: Option Ca
               ih
           | False =>
             stepGo leaf
-              (carried.map (carry => carry.into leaf.trivia) |> .getOrElse leaf.trivia)
+              (carried.map (.into leaf.trivia) |> .getOrElse leaf.trivia)
               done
               after
               None
@@ -1352,8 +1351,7 @@ theorem backWalkDrop ∀ (leaves dropped: List Leaf)
     (within: leaves.all (leaf => leaf.kind.within1) = True):
     DropRel (homeFrom False [] None dropped) (homeFrom False [] None leaves) :=
   let (same, bare) := rel
-  let withinDropped: dropped.all (leaf => leaf.kind.within1) = True :=
-    rewrite same then dropFAll (leaf => leaf.kind.within1) [] leaves within
+  let withinDropped: dropped.all (.kind.within1) = True := rewrite same then dropFAll (.kind.within1) [] leaves within
   let (result, barished) := home1Drop [] leaves byComputing byComputing bare
   let result': home1 [] dropped = dropRev (home1 [] leaves) := rewrite same then result
   rewrite homeFromHome1 [] leaves byComputing within, homeFromHome1 [] dropped byComputing withinDropped then
@@ -1444,9 +1442,9 @@ theorem passesDrop ∀ (leaves dropped: List Leaf) (end: Trivia)
   let (arrowsEq, arrowsBare) := r3
   let tokArrows: tokens (arrows cB) = tokens leaves := Eq.trans (arrowsTokens cB) tokCommas
   let withinArrows: alphabet1 (arrows cB) = True := rewrite tokArrows then within
-  let withinArrowsB: (arrows cB).all (leaf => leaf.kind.within1) = True := alphabet1Leaves (arrows cB) withinArrows
-  let withinArrowsA: (arrows cA).all (leaf => leaf.kind.within1) = True :=
-    rewrite arrowsEq then dropFAll (leaf => leaf.kind.within1) [] (arrows cB) withinArrowsB
+  let withinArrowsB: (arrows cB).all (.kind.within1) = True := alphabet1Leaves (arrows cB) withinArrows
+  let withinArrowsA: (arrows cA).all (.kind.within1) = True :=
+    rewrite arrowsEq then dropFAll (.kind.within1) [] (arrows cB) withinArrowsB
   let letsB: letsFrom [] (arrows cB) = arrows cB := letsQuiet1 [] (arrows cB) byComputing withinArrowsB
   let letsA: letsFrom [] (arrows cA) = arrows cA := letsQuiet1 [] (arrows cA) byComputing withinArrowsA
   (rewrite letsB, letsA, arrowsEq then dropFTrim [] [] (arrows cB) byComputing, endEq)
@@ -1563,7 +1561,7 @@ theorem markedSettles ∀ (lexed: Lexed)
       (withoutLastCommas [] lexed.leaves)
       lexed.end
       (relBare lexed.leaves)
-      (rewrite allFlat (token => token.kind.within1) (token => rewrite flatKind token) _ _ tokB then within)
+      (rewrite allFlat (.kind.within1) (token => rewrite flatKind token) _ _ tokB then within)
       (rewrite arrowFromFlat _ _ tokB then arrowF)
   (leavesEq, rewrite endEq)
 

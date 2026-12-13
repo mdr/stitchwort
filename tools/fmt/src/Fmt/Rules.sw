@@ -1056,7 +1056,7 @@ def premisesOf (earlier: List Text): List Syntax.Group → List Bool
   | [group, ..rest] =>
     match group.annotation with
       | Some annotation =>
-        let names := group.names.filter (name => name.text != "_") |> .map (name => name.text)
+        let names := group.names.filter (.text != "_") |> .map .text
         [propositionIn earlier annotation, ..premisesOf (if annotation.isSort then earlier else earlier ++ names) rest]
       | None => [False, ..premisesOf earlier rest]
 
@@ -1083,7 +1083,7 @@ def propositionIn (earlier: List Text): Expr → Bool
   | Prefix operator _ => operatorTok operator.text == Some Bang
   | Paren _ inner _ => propositionIn earlier inner
   | App (Atom _ head) arguments =>
-    capitalised head.text && arguments.any (argument => argument.words.any (word => earlier.contains word.text))
+    capitalised head.text && arguments.any (.words.any (word => earlier.contains word.text))
   | _ => False
 
 --| The operators whose application is a proposition.
@@ -1109,7 +1109,7 @@ def bodyAfter (value: Expr) (assign: Word) (around: Around) (semi: Bool): (Doc, 
     let hug := value.callHug inside
     let opens := value.opensBracket
     let lambda := value.lambdaHug semi inside doc
-    let matchHug := matched.map (parts => parts.hug)
+    let matchHug := matched.map .hug
     let oneLineBelow := if opens || hug.isSome then [OneLineBelow doc] else []
     let onLine :=
       if opens then [Doc.concat [Doc.text " ", doc]]

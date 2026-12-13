@@ -80,18 +80,13 @@ def laysKinds (doc: Doc) (kinds: Kinds): Option Kinds := match doc with
 
 def laysAllKinds (docs: List Doc) (kinds: Kinds): Option Kinds := match docs with
   | [] => Some kinds
-  | [doc, ..rest] =>
-    match laysKinds doc kinds with
-      | None => None
-      | Some after => laysAllKinds rest after
+  | [doc, ..rest] => (laysKinds doc kinds).flatMap (after => laysAllKinds rest after)
 
 def laysSepsKinds (items: List Doc) (kinds: Kinds): Option Kinds := match items with
   | [] => Some kinds
   | [item, ..more] =>
     if kinds.midLine then
-      match laysKinds item { kinds | broken = kinds.mid || kinds.held } with
-        | None => None
-        | Some after => laysSepsKinds more after
+      (laysKinds item { kinds | broken = kinds.mid || kinds.held }).flatMap (after => laysSepsKinds more after)
     else None
 
 def laysOptionsKinds (options: List Doc) (kinds: Kinds): Option Kinds := match options with

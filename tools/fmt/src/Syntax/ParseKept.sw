@@ -210,7 +210,7 @@ theorem autoItemsAhead ∀ (read rest: List Item) (kinds: List Tok) (open auto: 
             itemWordsCons second [third, ..more] (codeAs secondKind byComputing)
       let secondWord: second.leaf.word = auto :=
         List.consInjectiveHead (Eq.cong (.drop 1) (Eq.trans wordsAre.flipped readWords))
-      let secondText: second.text = "auto" := Eq.trans (Eq.cong (word => word.text) secondWord) isAuto
+      let secondText: second.text = "auto" := Eq.trans (Eq.cong (.text) secondWord) isAuto
       rewrite secondKind, secondText, thirdKind
 
 --| The items of `[auto Ord]`: `autoItemsAhead`'s hypotheses hold of them.
@@ -689,7 +689,7 @@ theorem readsTupleRest ∀ (self: Goal → {Parse Item} Expr) (inner: Modes) (op
     (fine: Parse.Fits Item GoodItems start.rest):
     Parse.ReadsAt start (() => tupleRest self inner open.leaf.word first) (read value =>
       KeptTree [open, ..inside ++ read] value) :=
-  Parse.readsAtAfter0 (Parse.reads0Mark (here => here.left)) fine (fuel after same fits =>
+  Parse.readsAtAfter0 (Parse.reads0Mark .left) fine (fuel after same fits =>
     readsAtBumpRead (rewrite same then shape) fits (after2 tail fits2 =>
       Parse.readsAtThen (nested { modes = inner, level = LevelFull } after2 fits2) (r2 second after3 starts2 kept2 =>
         let fits3 := Parse.Fits.after fits2 starts2

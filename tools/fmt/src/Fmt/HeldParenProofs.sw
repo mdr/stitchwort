@@ -280,10 +280,10 @@ theorem heldFits ∀ (low key indent line outside: Nat) (held final: Carry)
     CloserFits key indent (Some (Nat.max indent (line + 2))) outside final :=
   let column := Nat.max indent (line + 2)
   let landed: floored held column = column := rewrite floor
-  match was: held.marks.find (mark => mark.key == key), opened with
+  match was: held.marks.find (.key == key), opened with
     | Some old, (same, _) =>
       let lowered := { old | least = Some (lowest old.least (floored held column)) }
-      let lowerFound: (held.breakTo column).marks.find (mark => mark.key == key) = Some lowered :=
+      let lowerFound: (held.breakTo column).marks.find (.key == key) = Some lowered :=
         rewrite findLower (floored held column) key held.marks, was
       let below := kept key lowered below lowerFound
       let atMost: ∀ (least: Nat) => (least <= lowest old.least (floored held column)) = True
@@ -294,7 +294,7 @@ theorem heldFits ∀ (low key indent line outside: Nat) (held final: Carry)
           arithmetic
       laterFits key indent line outside final lowered
         (lowest old.least (floored held column))
-        (final.marks.find (mark => mark.key == key))
+        (final.marks.find (.key == key))
         byComputing
         byComputing
         below
@@ -394,7 +394,7 @@ theorem keptFits ∀ (low key indent line outside: Nat) (entry: Place) (carry: C
     (clear: (outside <= indent) = True):
     CloserFits key indent None outside carry :=
   let was := kept key { key, marked = entry.indent, least = None } below (markedFound key entry)
-  match found: carry.marks.find (found => found.key == key) with
+  match found: carry.marks.find (.key == key) with
     | Some mark =>
       let (same, _) := was
       closerFitsOf key indent None outside line carry mark found (Eq.trans same onLine) atOpener clear byComputing

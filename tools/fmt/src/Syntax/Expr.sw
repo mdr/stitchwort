@@ -37,11 +37,7 @@ def Leaf.word (leaf: Leaf): Word :=
   let above := leaf.trivia.leading.map (comment => { text = comment.text, blankBefore = comment.blankLines > 0 })
   {
     text = leaf.token.text,
-    comments = {
-      above,
-      after = leaf.trivia.trailing.map (comment => comment.text),
-      blankBefore = leaf.trivia.blankLines > 0
-    }
+    comments = { above, after = leaf.trivia.trailing.map .text, blankBefore = leaf.trivia.blankLines > 0 }
   }
 
 --| The "left, operator, right" kinds.
@@ -502,7 +498,7 @@ def paramLines (depth: Nat): List Param → List Text
     node depth "PatternTyped" (open.line d ++ pattern.lines d ++ colon.line d ++ annotation.lines d ++ close.line d)
       ++ paramLines depth rest
 
-def wordsLines (depth: Nat) (words: List Word): List Text := words.flatMap (word => word.line depth)
+def wordsLines (depth: Nat) (words: List Word): List Text := words.flatMap (.line depth)
 
 --| Scrutinees, a `,` line between each two.
 def scrutineeLines (depth: Nat): List Scrutinee → List Text

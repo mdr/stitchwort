@@ -1820,7 +1820,7 @@ theorem argumentsSeq ∀ (kinds: Text → Tok) (arm: Bool) (previous: Expr) (at:
           (rewrite List.appendAssoc seen argument.words (itemsWords [next, ..more]) at seq then seq)
           (List.snocNotNil later.fst (later.snd.getOrElse (Nothing, None)).fst),
         rewrite List.appendAssoc seen argument.words (itemsWords [next, ..more]) at hugs then hugs,
-        arithmetic [length]
+        arithmetic
       )
 
 --| A call: its function and arguments in one of `appFrom`'s layouts.
@@ -1842,7 +1842,7 @@ theorem appPasses ∀ (kinds: Text → Tok) (head: Expr) (arguments: List Expr) 
   let (seq, hugs, length) :=
     argumentsSeq kinds around.inArm head (around.at + head.size) arguments head.words filled within joinable
   let short: 1 + keptFront head arguments ≤ ([head.el around, ..front] ++ [lastDoc]).length :=
-    rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments, length]
+    rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments]
   rewrite appDocsIsOneFirst head arguments around then
     appFromPasses kinds
       (around.at + 1)

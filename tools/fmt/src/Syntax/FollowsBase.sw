@@ -110,7 +110,7 @@ def PairAlike (left: a → b → Prop) (right: c → d → Prop) (pair: (a, c)) 
 -- Words of related items.
 
 theorem wordsAlikeOfSame ∀ (item other: Item) (same: SameCode item other): WordsAlike item.leaf.word other.leaf.word :=
-  let tokens: item.leaf.token = other.leaf.token := Eq.cong (found => found.leaf.token) same
+  let tokens: item.leaf.token = other.leaf.token := Eq.cong (.leaf.token) same
   calc item.leaf.word.blank
     _ = { text = item.leaf.token.text, comments = Comments.none } := byComputing
     _ = { text = other.leaf.token.text, comments = Comments.none } := rewrite tokens

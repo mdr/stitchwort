@@ -249,7 +249,7 @@ def runBatch (stage: Text) (list: Path): {Files, IO} ExitStatus := match Files.r
     IO.printError "${list}: ${error}"
     ExitStatus.of 2
   | Ok text =>
-    let paths := text.lines.filter (line => !line.trim.isEmpty) |> .map (line => line.toPath)
+    let paths := text.lines.filter (line => !line.trim.isEmpty) |> .map .toPath
     paths.forEach (batchAnswer stage)
     ExitStatus.success
 

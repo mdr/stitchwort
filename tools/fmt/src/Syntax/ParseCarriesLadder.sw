@@ -1105,7 +1105,7 @@ theorem readsBlockResult ∀ (statements: List Statement) (read: List Item)
   match statements, got with
     | [ExprStatement value], got =>
       match got with
-        | Inl (empty, same) => Std.Void.impossible (arithmetic [Eq.cong (list => list.length) same])
+        | Inl (empty, same) => Std.Void.impossible (arithmetic [Eq.cong (.length) same])
         | Inr (Inl (line, same, carried)) =>
           Parse.readsDone value
             (rewrite List.appendNil read then (rewrite <- List.consInjectiveHead same at carried then carried))

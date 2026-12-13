@@ -209,8 +209,7 @@ theorem homeMark ∀ (behind rest: List Leaf)
       let afterWithin := Bool.andRight within
       let next :=
         (pushed marked: List Leaf) (markedEq: marked = markRev pushed)
-            (sameTokens: tokens pushed = tokens [leaf, ..behind])
-            (pushedWithin: pushed.all (leaf => leaf.kind.within1) = True) =>
+            (sameTokens: tokens pushed = tokens [leaf, ..behind]) (pushedWithin: pushed.all (.kind.within1) = True) =>
           let fwd: markFwd [leaf, ..behind] after = markFwd pushed after :=
             markFwdTokens [leaf, ..behind] pushed after sameTokens.flipped
           let claim: homeFrom False marked None (markFwd [leaf, ..behind] after)
@@ -218,7 +217,7 @@ theorem homeMark ∀ (behind rest: List Leaf)
             rewrite markedEq, fwd then homeMark pushed after pushedWithin afterWithin
           claim
       let marked := leaf.markedOn behind
-      let pushedWithin: [leaf, ..behind].all (leaf => leaf.kind.within1) = True := Bool.andIntro leafWithin behindWithin
+      let pushedWithin: [leaf, ..behind].all (.kind.within1) = True := Bool.andIntro leafWithin behindWithin
       match trailing: leaf.trivia.trailing with
         | None => next [leaf, ..behind] [marked, ..markRev behind] byComputing byComputing pushedWithin
         | Some comment =>
@@ -512,7 +511,7 @@ theorem onceMarked ∀ (lexed: Lexed)
     lexed.settledOnce.leaves.map Leaf.unstarted = lexed.settledMarked.leaves.map Leaf.unstarted
       ∧ lexed.settledOnce.end = lexed.settledMarked.end :=
   let bare := withBareLastCommas [] lexed.leaves
-  let bareWithin: bare.all (leaf => leaf.kind.within1) = True :=
+  let bareWithin: bare.all (.kind.within1) = True :=
     withinOfTokens bare lexed.leaves (tokensBare lexed.leaves) (alphabet1Leaves lexed.leaves within)
   let homedNew := homeFrom True [] None bare
   let homedOld := homeFrom False [] None (withMarkedLastCommas [] lexed.leaves)
@@ -521,7 +520,7 @@ theorem onceMarked ∀ (lexed: Lexed)
   let homedSame: homedNew.map Leaf.unstarted = homedOld.map Leaf.unstarted :=
     rewrite homedEq, markFwdUnstarted [] homedNew
   let (leavesEq, endEq) := passesUnstarted homedNew homedOld lexed.end homedSame
-  (leavesEq, Eq.cong (trivia => trivia.trimmed) endEq)
+  (leavesEq, Eq.cong (.trimmed) endEq)
 
 --| Comment placement on the leaves with their last commas made bare, then the last commas dropped, is comment placement on the leaves
 --| without them (`settledBare`), up to line starts: the leaves the formatter parses, less the commas the P2 pass

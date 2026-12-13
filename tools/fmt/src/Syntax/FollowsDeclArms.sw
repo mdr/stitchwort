@@ -20,7 +20,7 @@ import Syntax.FollowsDeclBinders (..)
 -- Arms.
 
 theorem itemToken ∀ (item other: Item) (same: SameCode item other): item.leaf.token = other.leaf.token :=
-  Eq.cong (found => found.leaf.token) same
+  Eq.cong (.leaf.token) same
 
 theorem anyAbsurdAlike ∀ (patterns twins: List Pattern)
     (alike: List.All2 PatternsAlike patterns twins):
@@ -64,7 +64,7 @@ theorem followsDefinitionArmStep ∀ [self selfTwin: Goal → {Parse Item} Expr]
       let lines: (next.kind == Pipe && next.leaf.token.column == column)
         = (nextTwin.kind == Pipe && nextTwin.leaf.token.column == column) :=
         Eq.cong (token => token.kind == Pipe && token.column == column) tokens
-      let pipes: (next.kind == Pipe) = (nextTwin.kind == Pipe) := Eq.cong (token => token.kind == Pipe) tokens
+      let pipes: (next.kind == Pipe) = (nextTwin.kind == Pipe) := Eq.cong (.kind == Pipe) tokens
       match first: !next.leaf.token.lineStart, firstTwin: !nextTwin.leaf.token.lineStart with
         | True, True => followsFail modes "the end of the arm" (() => modes.fail "the end of the arm")
         | False, False =>

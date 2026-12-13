@@ -201,7 +201,7 @@ def commaCarries (trivia: Trivia): Option Carried := match trivia.leading, trivi
 --| The comma carry over `rest`, `done` newest first, then the end of the file's
 --| trivia with anything still carried.
 def commasFrom (done: List Leaf) (carried: Option Carried) (rest: List Leaf) (end: Trivia): Lexed :=
-  let receive := (trivia: Trivia) => carried.map (carry => carry.into trivia) |> .getOrElse trivia
+  let receive := (trivia: Trivia) => carried.map (.into trivia) |> .getOrElse trivia
   match rest with
     | [] => { leaves = done.reverse, end = receive end }
     | [leaf, ..after] =>

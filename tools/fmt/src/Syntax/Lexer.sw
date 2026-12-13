@@ -173,7 +173,7 @@ def word (afterDot: Bool): {Parse Char} Parse.Located Lexeme := wordFrom afterDo
 --| `word` from the mark where it starts (a function of its own so that the proofs can name it).
 def wordFrom (afterDot: Bool) (from: Parse.Mark Char): {Parse Char} Parse.Located Lexeme :=
   let first := Parse.span isWordChar
-  let firstUpper := first.head.map (char => char.isAsciiUppercase) |> .getOrElse False
+  let firstUpper := first.head.map (.isAsciiUppercase) |> .getOrElse False
   let kind := match qualified (from.left + 1) firstUpper None with
     | Some lastUpper => if lastUpper then Upper else Lower
     | None => wordKind afterDot (Text.fromList first)
@@ -530,7 +530,7 @@ def Assembly.add (assembly: Assembly) (source: Text) (lexeme: Parse.Located Lexe
         let comment: Comment := { text = withoutReturn text, column, blankLines = 0 }
         { assembly | leaves = withTrailing assembly.leaves comment, bytes }
     | TokenLexeme kind =>
-      let width := if text.all (char => char.toNat < 128) then lexeme.length else text.utf8Length
+      let width := if text.all (.toNat < 128) then lexeme.length else text.utf8Length
       let token: Token := { kind, text, column = assembly.bytes - assembly.lineStart, lineStart = assembly.freshLine }
       let trivia: Trivia := { leading = assembly.pending.reverse, blankLines = assembly.blankRun, trailing = None }
       let bytes := assembly.bytes + width

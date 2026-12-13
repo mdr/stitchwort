@@ -463,7 +463,7 @@ def HeardFrom (kinds: Text → Tok) (bits: List Bit): Prop :=
     → heard.blank = False
     → ∃ (views: List View) => ((nowPrinted owe pending stretches).foldLeft heard (hearOn kinds)).views
       = views ++ heard.views
-      ∧ Heard (owe.map (comment => comment.word)) bits views.reverse
+      ∧ Heard (owe.map .word) bits views.reverse
 
 --| A comma or closer printed while `comment` waits: its view, holding the comment if it is the last before it.
 theorem tuckedStep ∀ (kinds: Text → Tok) (rest: List Bit) (comment closer: Event) (closers: List Event)

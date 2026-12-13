@@ -29,7 +29,7 @@ theorem formatAccepts1 ∀ (source: Text)
   match lexes: lex source, inGrammar with
     | Err message, inGrammar => (Bool.falseNotTrue inGrammar).impossible
     | Ok lexed, inGrammar =>
-      let alphabetAll: lexed.leaves.all (leaf => leaf.token.kind.alphabet1) = True := Bool.andLeft inGrammar
+      let alphabetAll: lexed.leaves.all (.token.kind.alphabet1) = True := Bool.andLeft inGrammar
       match parses: parseFile lexed, inGrammar with
         | Err message, inGrammar => (Bool.falseNotTrue (Bool.andRight inGrammar)).impossible
         | Ok file, inGrammar =>

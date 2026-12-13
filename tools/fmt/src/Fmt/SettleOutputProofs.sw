@@ -60,7 +60,7 @@ def Leaf.agrees (leaf: Leaf): Bool := leaf.kind.isCloser == isCloserText leaf.to
 
 --| The leaf is the word: `headedAs` it, with the same trailing comment, and of a closer's kind if a closer.
 def Leaf.fits (leaf: Leaf) (word: Word): Bool :=
-  leaf.headedAs word && leaf.trivia.trailing.map (comment => comment.text) == word.comments.after && leaf.agrees
+  leaf.headedAs word && leaf.trivia.trailing.map (.text) == word.comments.after && leaf.agrees
 
 --| No comment on the leaf.
 def Leaf.bare (leaf: Leaf): Bool := leaf.trivia.trailing.isNone && leaf.trivia.leading.isEmpty
@@ -592,7 +592,7 @@ def Note.unreturned (note: Note): Bool := !note.text.endsWith "\r" && !note.text
 
 --| No own-line comment the file loop prints ends in a carriage return: those above each declaration and at the end.
 def SourceFile.unreturned (file: SourceFile): Bool :=
-  file.decls.all (decl => decl.firstComments.above.all Note.unreturned) && file.end.above.all Note.unreturned
+  file.decls.all (.firstComments.above.all Note.unreturned) && file.end.above.all Note.unreturned
 
 --| The words the output's tree has, all declarations' in a row.
 def SourceFile.words (file: SourceFile): List Word := (file.calmTop.decls.map Decl.words).concat
@@ -916,7 +916,7 @@ theorem wordsSettled1 ∀ (file: SourceFile)
           (
             homedConcat pieces (declsWordsOpen _) (Bool.andIntro (rewrite <- same then Bool.andLeft own) restHomed),
             allConcat pieces
-              (word => word.comments.texts.all commentText)
+              (.comments.texts.all commentText)
               (Bool.andIntro
                 (textsAlike
                   (Definition [] header (Assigned colonEq value)).words
@@ -1434,7 +1434,7 @@ theorem groupsBack ∀ (file: SourceFile)
     Eq.trans
       (splitTokens Splitter.start [] [] [] [] homed leaves tokensSame byComputing byComputing)
       (Eq.cong groupTokens (printedGroups1 file within shaped settled lexical hung))
-  let lengths: (groupsOf homed).map codeLength = (file.calmTop.decls.map Decl.words).map (all => all.length) :=
+  let lengths: (groupsOf homed).map codeLength = (file.calmTop.decls.map Decl.words).map (.length) :=
     Eq.trans
       (codeLengthsTokens _ _ groupsSame)
       (standsLengths _ _ (standsEachFile file within shaped settled lexical stood unreturned))
@@ -1465,7 +1465,7 @@ theorem endBack ∀ (file: SourceFile)
                   let restSame := notesBack rest (Bool.andRight plain) (Bool.andRight texts)
                   match first with
                     | { text, blankBefore = firstBlank } =>
-                      let textSame: trimEnd (withoutReturn text) = text := Eq.cong (note => note.text) firstSame
+                      let textSame: trimEnd (withoutReturn text) = text := Eq.cong (.text) firstSame
                       rewrite textSame, restSame
             | [first, ..rest] =>
               match first with
@@ -1605,8 +1605,7 @@ theorem leadingClean ∀ (comments: List Comment) (rest: List Text)
       (Bool.andIntro (Bool.andLeft texts) moreClean, restClean)
 
 theorem leafCleanOfTexts ∀ (leaf: Leaf) (texts: leaf.word.comments.texts.all commentText = True): leaf.clean = True :=
-  let (leading, trailing) :=
-    leadingClean leaf.trivia.leading (leaf.trivia.trailing.map (comment => comment.text)).toList texts
+  let (leading, trailing) := leadingClean leaf.trivia.leading (leaf.trivia.trailing.map .text).toList texts
   match leaf.trivia.trailing with
     | None => Bool.andIntro leading byComputing
     | Some comment => Bool.andIntro leading (Bool.andLeft trailing)
@@ -1684,8 +1683,7 @@ theorem printedSettle1 ∀ (file: SourceFile)
     arrowsIdleAll homed (homedArrowsBare file within shaped settled lexical hung m) plainHomed
   let letsSame: letsFrom [] homed = homed := letsQuiet1 [] homed byComputing homedWithin
   let trimSame: homed.map (leaf => { leaf | trivia = leaf.trivia.trimmed }) = homed :=
-    let wordsTexts :=
-      List.allReverseOntoTrue (word => word.comments.texts.all commentText) file.words [] texts byComputing
+    let wordsTexts := List.allReverseOntoTrue (.comments.texts.all commentText) file.words [] texts byComputing
     let clean: homed.all Leaf.clean = True :=
       rewrite <- List.reverseReverse homed then
         List.allReverseOntoTrue Leaf.clean homed.reverse [] (matchedClean _ _ m wordsTexts) byComputing
@@ -1880,11 +1878,11 @@ theorem splitTokens ∀ (state: Splitter) (current other: List Leaf)
       calc groupTokens (flush current groups).reverse
         _ = (groupTokens (flush current groups)).reverse := List.mapReverse (flush current groups) tokens
         _ = (groupTokens (flush other others)).reverse :=
-          Eq.cong (all => all.reverse) (flushTokens current other groups others sameCurrent sameGroups)
+          Eq.cong (.reverse) (flushTokens current other groups others sameCurrent sameGroups)
         _ = groupTokens (flush other others).reverse := Eq.flipped (List.mapReverse (flush other others) tokens)
     | [leaf, ..after], [twin, ..beyond] =>
-      let headSame: twin.token = leaf.token := Eq.flipped (Eq.cong (tokens => tokens.headOr leaf.token) same)
-      let tailSame: tokens after = tokens beyond := Eq.cong (tokens => tokens.drop 1) same
+      let headSame: twin.token = leaf.token := Eq.flipped (Eq.cong (.headOr leaf.token) same)
+      let tailSame: tokens after = tokens beyond := Eq.cong (.drop 1) same
       let token := leaf.token
       let inside := state.depth > 0 || state.opening
       let continues := state.openBrackets > 0 && (token.kind == Comma || token.kind.isCloser)
@@ -1928,7 +1926,7 @@ theorem flushTokens ∀ (current other: List Leaf) (groups others: List (List Le
       let reversed: tokens [first, ..more].reverse = tokens [second, ..later].reverse :=
         calc tokens [first, ..more].reverse
           _ = (tokens [first, ..more]).reverse := tokensReverse [first, ..more]
-          _ = (tokens [second, ..later]).reverse := Eq.cong (all => all.reverse) sameCurrent
+          _ = (tokens [second, ..later]).reverse := Eq.cong (.reverse) sameCurrent
           _ = tokens [second, ..later].reverse := Eq.flipped (tokensReverse [second, ..later])
       List.consEqOfEq _ _ _ _ reversed sameGroups
 
@@ -1999,9 +1997,9 @@ theorem codeLengthTokens ∀ (xs ys: List Leaf) (same: tokens xs = tokens ys): c
   match xs, ys with
     | [], [] => byComputing
     | [x, ..xr], [y, ..yr] =>
-      let headSame: y.token = x.token := Eq.flipped (Eq.cong (all => all.headOr x.token) same)
-      let rest := codeLengthTokens xr yr (Eq.cong (all => all.drop 1) same)
-      let kindSame: y.kind = x.kind := Eq.cong (token => token.kind) headSame
+      let headSame: y.token = x.token := Eq.flipped (Eq.cong (.headOr x.token) same)
+      let rest := codeLengthTokens xr yr (Eq.cong (.drop 1) same)
+      let kindSame: y.kind = x.kind := Eq.cong (.kind) headSame
       match comma: x.kind == Comma with
         | True =>
           let twin: (y.kind == Comma) = True := rewrite kindSame then comma
@@ -2017,8 +2015,8 @@ theorem codeLengthsTokens ∀ (xs ys: List (List Leaf))
     | [], [] => byComputing
     | [x, ..xr], [y, ..yr] =>
       List.consEqOfEq _ _ _ _
-        (codeLengthTokens x y (Eq.cong (all => all.headOr []) same))
-        (codeLengthsTokens xr yr (Eq.cong (all => all.drop 1) same))
+        (codeLengthTokens x y (Eq.cong (.headOr []) same))
+        (codeLengthsTokens xr yr (Eq.cong (.drop 1) same))
 
 theorem standsLengths ∀ (words: List (List Word)) (groups: List (List Leaf))
     (each: standsEach words groups = True):
@@ -2047,8 +2045,8 @@ theorem piecesWords ∀ (pieces: List (List Leaf)) (words: List (List Word))
           (codeWords rest.concat)
           more.concat
           split
-          (Eq.cong (all => all.headOr 0) lengths)
-      List.consEqOfEq _ _ _ _ pieceSame (piecesWords rest more restSame (Eq.cong (all => all.drop 1) lengths))
+          (Eq.cong (.headOr 0) lengths)
+      List.consEqOfEq _ _ _ _ pieceSame (piecesWords rest more restSame (Eq.cong (.drop 1) lengths))
 
 -- Witnesses for the narrow hypotheses.
 

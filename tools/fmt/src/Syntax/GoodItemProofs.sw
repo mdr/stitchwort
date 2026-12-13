@@ -220,7 +220,7 @@ theorem reversedFixed ∀ (leaves: List Leaf)
     (fixed: (tokens leaves).all Token.fixed1 = True):
     (tokens leaves.reverse).all Token.fixed1 = True :=
   let each := List.allReverse _ (tokens leaves) (List.allToAll Token.fixed1 (tokens leaves) fixed)
-  rewrite List.mapReverse leaves (leaf => leaf.token) then List.allOfAll Token.fixed1 _ each
+  rewrite List.mapReverse leaves (.token) then List.allOfAll Token.fixed1 _ each
 
 -- The statement.
 
@@ -574,8 +574,8 @@ def KindScanned (first read: List Char) (kind: Tok): Prop :=
   (read = [] ∧ kind = wordKind False (Text.fromList first))
     ∨ (((∃ (rest: List Char) => read = ['.', ..rest])
       ∧ qualScan1
-        (first.head.map (char => char.isAsciiUppercase) |> .getOrElse False)
-        (first.head.map (char => char.isAsciiUppercase) |> .getOrElse False)
+        (first.head.map (.isAsciiUppercase) |> .getOrElse False)
+        (first.head.map (.isAsciiUppercase) |> .getOrElse False)
         read
         = Some (kind == Upper))
       ∧ (kind = Upper ∨ kind = Lower))
@@ -636,7 +636,7 @@ theorem wordFine ∀ (source: Text) (from: Parse.Mark Char) (c: Char) (more: Lis
     (starts: isWordStart c = True):
     Parse.ReadsAt from (() => wordFrom False from) (read lexeme => lexemeFixed source lexeme = True) :=
   readsAtThenMoved (Parse.readsAtSpan from isWordChar) (read1 first after1 starts1 moved1 spanned =>
-    let upper := first.head.map (char => char.isAsciiUppercase) |> .getOrElse False
+    let upper := first.head.map (.isAsciiUppercase) |> .getOrElse False
     readsAtThenMoved
       [p := () =>
         match qualified (from.left + 1) upper None with
@@ -1162,9 +1162,7 @@ theorem itemFixed ∀ (self: Place → {Parse Char} List (Parse.Located Lexeme))
 --| A round from `offset`, where `rest` is left: when `rest` is the source from `offset` and the round gave only
 --| tokens of the alphabet, its lexemes are spelled as their kinds are.
 def FixedAt (source: Text) (offset: Nat) (rest read: List Char) (values: List (Parse.Located Lexeme)): Prop :=
-  rest = source.toList.drop offset
-    → values.all (lexeme => lexeme.value.within) = True
-    → lexemesFine source values = True
+  rest = source.toList.drop offset → values.all (.value.within) = True → lexemesFine source values = True
 
 --| A round of `item` at the top level, from any mark: `itemFixed` when the mark is in step.
 theorem itemFixedAt ∀ (self: Place → {Parse Char} List (Parse.Located Lexeme)) (source: Text) (start: Parse.Mark Char):
@@ -1247,9 +1245,8 @@ theorem lexemesFixed ∀ (source: Text) (found: List (Parse.Located Lexeme))
                 (Parse.manyFrom (m.left + 1) (() => item self0 source TopLevel) [] m, Parse.mark()))).flipped
               ranMany
           let honest: Parse.Honest source.toList.length first.at := Both byComputing (arithmetic [])
-          let all: rounds.concat.all (lexeme => lexeme.value.within) = True := rewrite <- foundIs then within
-          let roundsWithin: rounds.all (round => round.all (lexeme => lexeme.value.within)) = True :=
-            rewrite concatWithin rounds at all then all
+          let all: rounds.concat.all (.value.within) = True := rewrite <- foundIs then within
+          let roundsWithin: rounds.all (.all .value.within) = True := rewrite concatWithin rounds at all then all
           match atManyFromOr
             (() => item self0 source TopLevel)
             (FixedAt source)

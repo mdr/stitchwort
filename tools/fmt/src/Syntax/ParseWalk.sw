@@ -299,7 +299,7 @@ theorem prefixParsed ∀ (operator: Word) (operand: Expr)
 
 -- Application.
 
-theorem reads0Offset: Reads0 (() => offset()) := Parse.reads0Mark (here => here.offset)
+theorem reads0Offset: Reads0 (() => offset()) := Parse.reads0Mark .offset
 
 theorem argsParsed ∀ (args: List Expr)
     (parsed: List.All ArgParsed args)
@@ -720,7 +720,7 @@ theorem readsPrefixAtom ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
   match negates, prefixes with
     | True, prefixes =>
       let (signItem, next, rest, split, signs, opens) := argumentPrefixOpens start.rest (prefixes byComputing)
-      let tailSame: later = [next, ..rest] := Eq.cong (items => items.drop 1) (Eq.trans shape.flipped split)
+      let tailSame: later = [next, ..rest] := Eq.cong (.drop 1) (Eq.trans shape.flipped split)
       Parse.readsAtWeaken
         (readsAtBumpFirst [holds := ArgParsed] shape fine (after tail fits =>
           Parse.readsAtThen (nested { modes, level = LevelArgument } after fits) (read operand after2 starts found =>

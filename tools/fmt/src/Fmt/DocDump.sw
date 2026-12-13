@@ -132,7 +132,7 @@ def parseNode (line: Text): (Node, Option Text) :=
     | "LineStartHere" => (Leaf LineStartHere, None)
     | "LineSuffix" => (Leaf (LineSuffix (unescape argument)), None)
     | "Nest" => numbered tag line argument (indent inner => Nest indent inner)
-    | "Group" => (Open 1 (docs => Doc.group (first docs)), None)
+    | "Group" => (Open 1 (Doc.group ∘ first), None)
     | "Flat" => (Open 1 (docs => Flatten (first docs)), None)
     | "OneLineBelow" => (Open 1 (docs => OneLineBelow (first docs)), None)
     | "Concat" => counted tag line argument Doc.concat

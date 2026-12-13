@@ -64,10 +64,10 @@ def arrowsBare: List Word → Bool
 --| break, no space at its end (trim).
 def commentText (text: Text): Bool := text.startsWith "--" && !text.contains "\n" && !text.endsWith " "
 
-def Comments.texts (comments: Comments): List Text := comments.above.map (note => note.text) ++ comments.after.toList
+def Comments.texts (comments: Comments): List Text := comments.above.map (.text) ++ comments.after.toList
 
 def Decl.settled (decl: Decl): Bool :=
-  homedBack decl.words.reverse && arrowsBare decl.words && decl.words.all (word => word.comments.texts.all commentText)
+  homedBack decl.words.reverse && arrowsBare decl.words && decl.words.all (.comments.texts.all commentText)
 
 def SourceFile.settled (file: SourceFile): Bool :=
   file.decls.all Decl.settled && file.end.texts.all commentText && file.end.after.isNone

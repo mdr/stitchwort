@@ -25,7 +25,7 @@ def hereOn (items: List Item): {Parse Item} (Nat, Nat) := match items with
 --| The next item's column, or 0 at the end.
 def columnHere(): {Parse Item} Nat := columnOn left()
 
-def columnOn (items: List Item): Nat := items.head.map (item => item.leaf.token.column) |> .getOrElse 0
+def columnOn (items: List Item): Nat := items.head.map (.leaf.token.column) |> .getOrElse 0
 
 -- Statements.
 

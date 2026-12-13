@@ -1606,7 +1606,7 @@ theorem findLower ∀ (line key: Nat) (marks: List OpenMark):
 
 --| A `CloserLine` lands at the construct's indentation or left of it.
 theorem closerAtMost ∀ (carry: Carry) (key indent: Nat): (carry.closerAt key indent <= indent) = True :=
-  match found: carry.marks.find (mark => mark.key == key) with
+  match found: carry.marks.find (.key == key) with
     | None => Nat.leRefl indent
     | Some { key = marked_key, marked, least = None } => Nat.leRefl indent
     | Some { key = marked_key, marked, least = Some least } =>
@@ -1620,7 +1620,7 @@ theorem closerAtLower ∀ (carry: Carry) (key indent line: Nat)
     (deep: indent < line):
     { carry | marks = lowerMarks line carry.marks }.closerAt key indent = carry.closerAt key indent :=
   rewrite findLower line key carry.marks then
-    match found: carry.marks.find (mark => mark.key == key) with
+    match found: carry.marks.find (.key == key) with
       | None => byComputing
       | Some { key = marked_key, marked, least = None } =>
         let high: (line <= indent) = False := (Nat.leqReadsFalse line indent).backward arithmetic

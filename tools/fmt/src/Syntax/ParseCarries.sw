@@ -14,7 +14,7 @@ import Fmt.Grammar1 (..)
 -- The spec.
 
 --| The words the tree keeps of some leaves: every token's but a comma's, in order, each with its comments.
-def codeWords (leaves: List Leaf): List Word := leaves.filter (leaf => leaf.kind != Comma) |> .map Leaf.word
+def codeWords (leaves: List Leaf): List Word := leaves.filter (.kind != Comma) |> .map Leaf.word
 
 --| The words of the items a parser read.
 def itemWords (read: List Item): List Word := codeWords (read.map Item.leaf)
@@ -25,10 +25,10 @@ theorem itemWordsAppend ∀ (first rest: List Item): itemWords (first ++ rest) =
   calc itemWords (first ++ rest)
     _ = codeWords (first.map Item.leaf ++ rest.map Item.leaf) := rewrite List.mapAppend first rest Item.leaf
     _ = itemWords first ++ itemWords rest :=
-      rewrite List.filterAppend (first.map Item.leaf) (rest.map Item.leaf) (leaf => leaf.kind != Comma),
+      rewrite List.filterAppend (first.map Item.leaf) (rest.map Item.leaf) (.kind != Comma),
           List.mapAppend
-            (List.filter (first.map Item.leaf) (leaf => leaf.kind != Comma))
-            (List.filter (rest.map Item.leaf) (leaf => leaf.kind != Comma))
+            (List.filter (first.map Item.leaf) (.kind != Comma))
+            (List.filter (rest.map Item.leaf) (.kind != Comma))
             Leaf.word
 
 --| An item that is no comma gives its word.

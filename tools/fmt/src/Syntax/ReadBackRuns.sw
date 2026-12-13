@@ -39,14 +39,7 @@ theorem runsSame ∀ (p: () → {Parse t} a) (read rest: List t) (v w: a)
   rewrite <- same then runs
 
 theorem runsLeftOn ∀ (rest: List Item): Parse.Runs (() => left()) [] rest rest := state starts honest =>
-  Parse.runsFromMark state
-    (here => here.rest)
-    []
-    rest
-    rest
-    (Parse.runsFromPureEq state _ rest rest starts)
-    starts
-    honest
+  Parse.runsFromMark state (.rest) [] rest rest (Parse.runsFromPureEq state _ rest rest starts) starts honest
 
 theorem runsPeekOn ∀ (modes: Modes) (rest: List Item): Parse.Runs (() => modes.peek) [] rest (peekIn modes 0 rest) :=
   state starts honest =>
@@ -2135,7 +2128,7 @@ theorem runsBlockLine ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (col
 
 theorem runsFixedFrom ∀ (item: Item) (rest: List Item):
     Parse.Runs (() => fixedFrom()) [item] rest item.leaf.word.comments :=
-  Parse.runsMap (() => bump()) (word => word.comments) [item] rest item.leaf.word (runsBump item rest)
+  Parse.runsMap (() => bump()) (.comments) [item] rest item.leaf.word (runsBump item rest)
 
 --| `:=` and the value, at the end of the declaration's items: `Assigned`.
 theorem runsDefinitionBody ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (result: Expr) (colonEq: Item)

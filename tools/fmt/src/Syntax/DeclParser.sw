@@ -235,7 +235,7 @@ def closerOf (implicit: Bool): Tok := if implicit then RBracket else RParen
 def closeMessage (implicit: Bool) (auto: Option Comments) (named: List Word): Text :=
   let opener := if implicit then "[" else "("
   let closeText := if implicit then "]" else ")"
-  let written := "${opener}${if auto.isSome then "auto " else ""}${(named.map (name => name.text)).joinWith " "}: …"
+  let written := "${opener}${if auto.isSome then "auto " else ""}${(named.map .text).joinWith " "}: …"
   "`${closeText}` to close the parameter `${written}`"
 
 def headerGroupColon (self: Goal → {Parse Item} Expr) (inner: Modes) (kind: GroupKind) (refused: Option Text)
@@ -1461,7 +1461,7 @@ def groupLowered (seen: Seen) (rest: List (List Leaf)) (found: List Decl) (decl:
 --| Trivia's comments, without layout.
 def Trivia.comments (trivia: Trivia): Comments :=
   let above := trivia.leading.map (comment => { text = comment.text, blankBefore = comment.blankLines > 0 })
-  { above, after = trivia.trailing.map (comment => comment.text), blankBefore = trivia.blankLines > 0 }
+  { above, after = trivia.trailing.map .text, blankBefore = trivia.blankLines > 0 }
 
 --| The diagnostic code the Rust side gives a message, for `fmt`'s first
 --| line: `E-PARSE` but for the few messages with codes of their own.

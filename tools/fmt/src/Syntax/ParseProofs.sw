@@ -435,7 +435,7 @@ theorem readsInPeeked ∀ (modes: Modes) (k: Option Tok → {Parse Item} a) (spe
 --| A parser that reads nothing, from every mark where the items left are good.
 def Reads0 (p: () → {Parse Item} a): Prop := Parse.Reads0 GoodItems p
 
-theorem reads0Left: Reads0 (() => left()) := Parse.reads0Mark (here => here.rest)
+theorem reads0Left: Reads0 (() => left()) := Parse.reads0Mark .rest
 
 theorem reads0Peek ∀ (modes: Modes): Reads0 (() => modes.peek) := Parse.reads0Mark (here => peekIn modes 0 here.rest)
 
@@ -472,7 +472,7 @@ theorem givesBump: Parse.Gives GoodItems (() => bump()) (word => True) :=
 
 @[walk]
 theorem givesLeft: Parse.Gives GoodItems (() => left()) (found => True) :=
-  Parse.readsInMark (here => here.rest) _ (start fine => Parse.readsAtDone _ start.rest byComputing)
+  Parse.readsInMark (.rest) _ (start fine => Parse.readsAtDone _ start.rest byComputing)
 
 theorem givesSuffixCalled ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) => expr.grammar1 = False → holds expr)
     (target: Expr) (callable paren: Bool) (parsed: holds target):

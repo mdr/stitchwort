@@ -56,8 +56,8 @@ def itemsAfter (before: Option Token) (index depth lineIndent: Nat): List Leaf �
     let glued := match before with
       | Some previous => !token.lineStart && endColumn previous == token.column
       | None => False
-    let afterOperand := before.map (previous => previous.kind.closesOperand) |> .getOrElse False
-    let afterDot := before.map (previous => previous.kind == Dot) |> .getOrElse False
+    let afterOperand := before.map (.kind.closesOperand) |> .getOrElse False
+    let afterDot := before.map (.kind == Dot) |> .getOrElse False
     let indent := if token.lineStart then token.column else lineIndent
     let after :=
       if token.kind.isOpener then depth + 1
@@ -572,13 +572,10 @@ def unitCall: List Item → Bool := matches
 --| The number of items inside a `(k +)` section's brackets, if its last is
 --| a section's operator.
 def rightOperator (items: List Item): Option Nat := match items with
-  | [_, ..rest] =>
-    match groupInside [LParen] [] rest with
-      | Some inside =>
-        match inside.reverse with
-          | [last, .._] => if last.kind.isSectionOperator then Some inside.length else None
-          | [] => None
-      | None => None
+  | [_, ..rest] => (groupInside [LParen] [] rest).flatMap (inside =>
+    match inside.reverse with
+      | [last, .._] => if last.kind.isSectionOperator then Some inside.length else None
+      | [] => None)
   | [] => None
 
 -- Expressions.
@@ -769,7 +766,7 @@ def endsBlocks: Tok → Bool := matches | Pipe | KwWhere | ColonEq | KwDecreasin
 --| The column of the first token on the line of the next token.
 def headIndent(): {Parse Item} Nat := headIndentOn left()
 
-def headIndentOn (items: List Item): Nat := items.head.map (item => item.lineIndent) |> .getOrElse 0
+def headIndentOn (items: List Item): Nat := items.head.map (.lineIndent) |> .getOrElse 0
 
 def exprInline (self: Goal → {Parse Item} Expr) (modes: Modes): {Parse Item} Expr := exprInlineOn self modes modes.peek
 

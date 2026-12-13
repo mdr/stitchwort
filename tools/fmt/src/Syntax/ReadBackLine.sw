@@ -958,7 +958,7 @@ theorem noAutoCall ∀ (head: Expr) (arguments: List Expr) (item: Item) (read la
       let tail := argRead ++ Parse.loopReads [] steps
       match head, headSpelt, headAtomic with
         | Atom headKind word, (second, isHead, isKind, isWord, _), _ =>
-          let textIs: second.text = word.text := Eq.cong (found => found.text) isWord
+          let textIs: second.text = word.text := Eq.cong (.text) isWord
           match argument, argSpelt, argAtomic with
             | Atom argumentKind _, (third, isArgument, isThird, _), _ =>
               rewrite isRead, isHead, isArgument, isKind, isThird, textIs then notAuto

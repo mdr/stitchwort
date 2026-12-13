@@ -78,8 +78,7 @@ def asmDone (asm: Assembly): Bool :=
 --| The comments' texts of reversed comments, all fine as the comments are.
 theorem textsReversed ∀ (comments: List Comment) (q: Text → Bool):
     (comments.reverse.map (comment => comment.text)).all q = comments.all (comment => q comment.text) :=
-  rewrite List.allMapBool comments.reverse q (comment => comment.text),
-      List.allReverseOntoAnd comments [] (comment => q comment.text) then
+  rewrite List.allMapBool comments.reverse q .text, List.allReverseOntoAnd comments [] (comment => q comment.text) then
     cases
 
 theorem withTrailingLaid ∀ (leaves: List Leaf) (comment: Comment):
@@ -102,7 +101,7 @@ theorem withTrailingRaw ∀ (leaves: List Leaf) (comment: Comment)
   match leaves with
     | [] => byComputing
     | [last, ..earlier] =>
-      let leading := last.trivia.leading.map (comment => comment.text)
+      let leading := last.trivia.leading.map .text
       let oldSplit: (leafTexts [last, ..earlier]).all rawText
         = ((leading ++ optionText last.trivia.trailing).all rawText && (leafTexts earlier).all rawText) :=
         List.allAppendAnd (leading ++ optionText last.trivia.trailing) (leafTexts earlier) rawText
@@ -198,13 +197,10 @@ theorem addTokenFine ∀ (asm: Assembly) (source: Text) (kind: Tok) (offset leng
     rewrite List.isEmptyReverseOnto asm.pending [] then (rewrite Bool.andTrue asm.pending.isEmpty then waiting)
   let textsOld := Bool.andLeft (Bool.andRight (Bool.andRight (Bool.andRight (Bool.andRight fine))))
   let pendingRaw := Bool.andRight (Bool.andRight (Bool.andRight (Bool.andRight (Bool.andRight fine))))
-  let leadRaw: (asm.pending.reverse.map (comment => comment.text) ++ []).all rawText = True :=
-    rewrite List.appendNil (asm.pending.reverse.map (comment => comment.text)), textsReversed asm.pending rawText then
-      pendingRaw
-  let textsNew: ((asm.pending.reverse.map (comment => comment.text) ++ []) ++ leafTexts asm.leaves).all rawText
-    = True :=
-    rewrite List.allAppendAnd (asm.pending.reverse.map (comment => comment.text) ++ []) (leafTexts asm.leaves) rawText,
-        leadRaw then
+  let leadRaw: (asm.pending.reverse.map (.text) ++ []).all rawText = True :=
+    rewrite List.appendNil (asm.pending.reverse.map .text), textsReversed asm.pending rawText then pendingRaw
+  let textsNew: ((asm.pending.reverse.map (.text) ++ []) ++ leafTexts asm.leaves).all rawText = True :=
+    rewrite List.allAppendAnd (asm.pending.reverse.map (.text) ++ []) (leafTexts asm.leaves) rawText, leadRaw then
       textsOld
   Bool.andIntro
     (Bool.andIntro leadOk (Bool.andIntro pendingOk (Bool.andLeft fine)))
@@ -248,7 +244,7 @@ theorem assembleLaid ∀ (source: Text) (lexemes: List (Parse.Located Lexeme))
         List.allAppendAnd (leafTexts done.leaves.reverse) (triviaTexts (assemble source lexemes).end) rawText
       _ = True :=
         rewrite textsReverseOnto rawText done.leaves [],
-            List.appendNil (done.pending.reverse.map (comment => comment.text)),
+            List.appendNil (done.pending.reverse.map .text),
             textsReversed done.pending rawText then
           Bool.andIntro
             (Bool.andIntro (Bool.andLeft (Bool.andRight (Bool.andRight ok))) byComputing)
@@ -276,28 +272,26 @@ theorem addWithin ∀ (asm: Assembly) (source: Text) (lexeme: Parse.Located Lexe
         | CommentLexeme =>
           match asm.freshLine with
             | True => byComputing
-            | False => withTrailingMarked asm.leaves _ (leaf => leaf.kind.within1) (leaf => byComputing)
+            | False => withTrailingMarked asm.leaves _ (.kind.within1) (leaf => byComputing)
 
 theorem foldWithin ∀ (source: Text) (lexemes: List (Parse.Located Lexeme)) (asm: Assembly):
     (lexemes.foldLeft asm (assembly lexeme => assembly.add source lexeme)).leaves.all (leaf => leaf.kind.within1)
       = (asm.leaves.all (leaf => leaf.kind.within1) && lexemes.all (lexeme => lexeme.value.within)) :=
   match lexemes with
-    | [] => rewrite Bool.andTrue (asm.leaves.all (leaf => leaf.kind.within1))
+    | [] => rewrite Bool.andTrue (asm.leaves.all .kind.within1)
     | [lexeme, ..rest] =>
       rewrite foldWithin source rest (asm.add source lexeme), addWithin asm source lexeme then
-        Bool.andShuffle lexeme.value.within
-          (asm.leaves.all (leaf => leaf.kind.within1))
-          (rest.all (lexeme => lexeme.value.within))
+        Bool.andShuffle lexeme.value.within (asm.leaves.all .kind.within1) (rest.all .value.within)
 
 --| Leaves in the alphabet were made of lexemes in it.
 theorem assembleWithin ∀ (source: Text) (lexemes: List (Parse.Located Lexeme))
     (within: alphabet1 (assemble source lexemes).leaves = True):
     lexemes.all (lexeme => lexeme.value.within) = True :=
   let done := lexemes.foldLeft Assembly.start (assembly lexeme => assembly.add source lexeme)
-  let leaves: done.leaves.reverse.all (leaf => leaf.kind.within1) = True :=
-    rewrite List.allMapBool done.leaves.reverse (token => token.kind.within1) (leaf => leaf.token) at within then within
-  let forward: done.leaves.all (leaf => leaf.kind.within1) = True :=
-    Bool.andLeft (rewrite List.allReverseOntoAnd done.leaves [] (leaf => leaf.kind.within1) at leaves then leaves)
+  let leaves: done.leaves.reverse.all (.kind.within1) = True :=
+    rewrite List.allMapBool done.leaves.reverse (.kind.within1) (.token) at within then within
+  let forward: done.leaves.all (.kind.within1) = True :=
+    Bool.andLeft (rewrite List.allReverseOntoAnd done.leaves [] (.kind.within1) at leaves then leaves)
   rewrite foldWithin source lexemes Assembly.start at forward then forward
 
 -- The lexemes' reading: rounds of `item` that are fine make fine lexemes.
@@ -327,8 +321,8 @@ theorem nextBreak ∀ (next read tail: List Char) (offset: Nat) (rounds: List (L
   match rounds, each with
     | [], each => byComputing
     | [round, ..more], Witness first (Witness later (Both split (Both fine rest))) =>
-      let both: (round.all (lexeme => lexeme.value.within) && more.concat.all (lexeme => lexeme.value.within)) = True :=
-        rewrite List.allAppendAnd round more.concat (lexeme => lexeme.value.within) at within then within
+      let both: (round.all (.value.within) && more.concat.all .value.within) = True :=
+        rewrite List.allAppendAnd round more.concat (.value.within) at within then within
       match fine (Bool.andLeft both) with
         | Witness value (Both isRound chunk) =>
           match first with
@@ -364,8 +358,8 @@ theorem roundsFine ∀ (source: Text) (before rest read tail: List Char) (rounds
   match rounds, each with
     | [], each => byComputing
     | [round, ..more], Witness first (Witness later (Both split (Both fine rest1))) =>
-      let both: (round.all (lexeme => lexeme.value.within) && more.concat.all (lexeme => lexeme.value.within)) = True :=
-        rewrite List.allAppendAnd round more.concat (lexeme => lexeme.value.within) at within then within
+      let both: (round.all (.value.within) && more.concat.all .value.within) = True :=
+        rewrite List.allAppendAnd round more.concat (.value.within) at within then within
       match fine (Bool.andLeft both) with
         | Witness value (Both isRound chunk) =>
           let restIs: rest = first ++ (later ++ tail) := rewrite cover, split then List.appendAssoc first later tail
@@ -429,8 +423,7 @@ theorem lexLaidProved ∀ (source: Text) (lexed: Lexed)
       let lexWithin := assembleWithin source found within2
       match lexemesRounds source found r lexWithin with
         | Witness rounds (Witness read (Witness tail (Both foundIs (Both cover each)))) =>
-          let roundsWithin: rounds.concat.all (lexeme => lexeme.value.within) = True :=
-            rewrite <- foundIs then lexWithin
+          let roundsWithin: rounds.concat.all (.value.within) = True := rewrite <- foundIs then lexWithin
           let fine: lexemesFine source found = True :=
             rewrite foundIs then roundsFine source [] source.toList read tail rounds byComputing cover each roundsWithin
           match assembleLaid source found fine with
