@@ -57089,15 +57089,15 @@
     {
       "id": 6809,
       "title": "[Opus] 40 nested cases on a right-nested disjunction, each leaf closed by arithmetic on n < k ∨ n ≥ k, runs out (E-RESOURCE) under guard(192), so the Playground's WebKit can't check such a proof; find which pass recurses per level (cases::node? arithmetic?) and make it iterative or shallower; unignore nesting::nested_cases_of_arithmetic_disjunctions_under_webkits_guard (SW-6786 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6809",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 13 Dec 11:23, est. 40 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -57105,15 +57105,15 @@
     {
       "id": 6810,
       "title": "[Sonnet] L-MATCH-SOME's fix on a definition's whole body (def f … := match x with … → x |> match some | …) drops the definition's equations (f.eq.true etc.): SW-6799's std sweep broke examples/projects/reject/branch-note-visibility (List.maxUniqueByResult.eq.true unknown) and was reverted for std (List.maxBy/minBy/maxUniqueByResult/minUniqueByResult, Map/Raw, Array, NonEmptyList, Args). Decide: don't fire on a top-level body (only nested matches and lambdas), or keep equations through the fix; then re-sweep std (annotate with @[allow \"match-some\"] -- kept: proofs use its equations, as Show.sw does for fold, where needed). Check aoc's swept bodies too (Day08 repaired, Day21 digit, Day07, Day16 errorOf, Common/Solver) (SW-6799 regression)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6810",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "SW-6807 adds: the own-arms fix also rewrites equations when a None arm isn't last (std List.maximum lost eq1; Result.toOption, Either.left changed); its std sweep (12 sites) was not kept. The lint-fix trial judges by hash/convertibility only; it should also refuse a fix that changes or drops generated equations. aoc Year2024/Day03/Spec setting stays a warning (trial refused).",
+      "body": "SW-6807 adds: the own-arms fix also rewrites equations when a None arm isn't last (std List.maximum lost eq1; Result.toOption, Either.left changed); its std sweep (12 sites) was not kept. The lint-fix trial judges by hash/convertibility only; it should also refuse a fix that changes or drops generated equations. aoc Year2024/Day03/Spec setting stays a warning (trial refused).\n\nStarted 13 Dec 11:23, est. 35 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
