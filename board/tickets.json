@@ -55995,16 +55995,16 @@
     {
       "id": 6746,
       "title": "[Sonnet] cases speed: cases-bool 160->252 ms and cases-hypotheses-first 644->850 ms after stage 2; cache each case's hypothesis parts instead of re-reading them every pass (SW-6708 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6746",
       "labels": [
         "kind:perf"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 13 Dec 04:55, Sonnet, est. 35 min.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-13",
       "commits": []
     },
     {
