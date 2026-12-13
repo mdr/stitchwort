@@ -58114,7 +58114,7 @@
     {
       "id": 6867,
       "title": "[Opus] InfiniteGraph.Bounded and 'a consistent search never passes it' (D4081): Bounded, boundedOfListed, boundedOfInvariant, aStarGaveUp, aStarOfBound, reachableAtMostOfBound's Bounded form; orchestrator checks the four statements against §3.2 (docs/proposals/astar-termination.md §8 item 3; after SW-6865)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6867",
       "labels": [
@@ -58122,7 +58122,7 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 21:20, Opus, est. 45 min (D4081).",
+      "body": "Started 13 Dec 21:20, Opus, est. 45 min (D4081).\n\nProgress 21:30: Bounded (on List.AtMost), boundedOfListed, boundedOfInvariant, reachableAtMostOfBounded in InfiniteGraph.sw; aStarGaveUp and aStarOfBound in AStar.sw, statements as in §3.2, proved over the unchanged loop with a proof-only invariant AStarExpanded (a floor on queued keys, the expanded vertices distinct and reachable, each in best for a cost plus heuristic at most the floor, with no current queue entry). Example theorem on a 3x3 wrapping grid (Bounded 9, aStar never GaveUp) and a test with expansions := 9. Guide paragraph extended. Prelude hash snapshot: 38 additions, no moves.\n\nDone 21:33: commit a227cb40c. Checks: check --std --no-cache of both files clean; test --std 10/10; lint 0 hints (one L-RANGE from my first draft fixed); snap:hashes (prelude +38, no moves); library hash_stability/pinned_hashes/unreachable arms 26/26; projects navigation 23/23.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
