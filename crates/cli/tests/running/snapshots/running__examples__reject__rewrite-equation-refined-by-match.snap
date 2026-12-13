@@ -2,18 +2,6 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[L-MATCH-SOME] Warning: this `match` only gives `Some`s and `None`s: write `x |> match some |`
-    ╭─[ reject/rewrite-equation-refined-by-match.sw:8:41 ]
-    │
-  8 │ ╭─▶ def first (xs: List Nat): Option Nat := match xs with
-    ┆ ┆   
- 10 │ ├─▶   | [x, ..rest] => Some x
-    │ │                               
-    │ ╰─────────────────────────────── write `x |> match some | p => e`, without the `Some`s and the `None` arms
-    │     
-    │     Note: `x |> match some | p => e` is `match x with | p => Some e | _ => None` with the match lifted into a helper, and the `None` arms left to its last arm: a convertible term, not the same one, so the hash may change (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match some |`" does it, and `stitchwort lint --fix` applies it when its trial finds the new term convertible with the old
-────╯
-try: write `match some |`
 [L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
     ╭─[ reject/rewrite-equation-refined-by-match.sw:10:11 ]
     │

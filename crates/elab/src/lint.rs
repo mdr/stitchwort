@@ -1017,11 +1017,10 @@ fn clause_lambda_kind(e: &Elaborator, expr: &Expr) -> Option<&'static str> {
 
 /// Which of `match-some` and `matches` the alternatives `(patterns, guard,
 /// body)` of a definition are, if either. `matches`: each but the last is any
-/// result, the last is `_ => False`. `match-some`: each is `p => Some e` or
-/// `None`, with some of each, the `None` arms anywhere but none above a
-/// `Some` arm it overlaps (`some_none_arm_list`); a definition over an
-/// `Option`'s own constructors is `L-OPTION-MAP`'s, unless the last arm is
-/// `_ => None`. None has a guard, and each matches on one value. A clause
+/// result, the last is `_ => False`. `match-some`: each is `p => Some e`,
+/// the last `_ => None`: the one shape whose clause form keeps the
+/// definition's equations (a `None` arm elsewhere changes them). None has a
+/// guard, and each matches on one value. A clause
 /// lambda written as a definition's body has the same alternatives, but the
 /// `Some`s and the last one have no text there (empty spans): those are left
 /// alone.
@@ -1049,13 +1048,6 @@ fn definition_alts_kind(
         && is_ctor(last_body, Builtin::None)
         && init.iter().all(|(_, _, body)| some(*body));
     if trailing {
-        return Some(MATCH_SOME);
-    }
-    let arms: Vec<_> = alts
-        .iter()
-        .map(|(pattern, guarded, body)| (std::slice::from_ref(*pattern), *guarded, *body))
-        .collect();
-    if e.some_none_arm_list(&arms) && !e.patterns_name_option(alts.iter().map(|(p, ..)| *p)) {
         return Some(MATCH_SOME);
     }
     if matches!(last_pattern, Pattern::Wildcard(_))
@@ -3142,6 +3134,10 @@ impl Elaborator {
     fn lints_found(&self, site: &Site, bodies: &[&Expr]) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         let mut stack: Vec<&Expr> = bodies.to_vec();
+        // A definition's whole body (or one equation's): rewriting it into a
+        // clause form changes the equations `f.eq.*` that proofs rewrite with.
+        let whole_bodies: stitchwort_core::collections::HashSet<*const Expr> =
+            bodies.iter().map(|b| *b as *const Expr).collect();
         let mut children = Vec::new();
         let set_params = self.set_params(site);
         let mut inner_calls: stitchwort_core::collections::HashSet<*const Expr> =
@@ -3197,6 +3193,7 @@ impl Elaborator {
             if !statement
                 && !site.instance
                 && !lambda_bodies.contains(&(expr as *const Expr))
+                && !whole_bodies.contains(&(expr as *const Expr))
                 && !proof_terms.contains(&(expr as *const Expr))
                 && self.match_some_expr(expr)
                 && !self.match_calls(site, expr)
