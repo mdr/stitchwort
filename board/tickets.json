@@ -57878,7 +57878,7 @@
     {
       "id": 6854,
       "title": "[Opus] Why are folds/maps slower than direct recursion? text-split-join bench red after SW-6837 (steps +126%, allocations +154%, peak heap +266%; f7ba765d0 made Text.foldChars/splitChars/textsOf/charListsOf folds and maps). Profile and explain the gap first; fix the cause generally (evaluator, fold/map definitions, natives) if it's addressable, so fold-form code is as cheap; only restore direct recursion if the gap is inherent. Bench within 10% of 91ae35fb3 (SW-6837)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6854",
       "labels": [
@@ -57886,7 +57886,7 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Matt, 13 Dec: 'If there is a performance problem with folds, that itself might be worth understanding and seeing if we might address.' So: understand first, general fix preferred over reverting. Moved to Opus (tricky evaluator perf).\n\nStarted 13 Dec 18:52, Opus, est. 60 min.",
+      "body": "Matt, 13 Dec: 'If there is a performance problem with folds, that itself might be worth understanding and seeing if we might address.' So: understand first, general fix preferred over reverting. Moved to Opus (tricky evaluator perf).\n\nStarted 13 Dec 18:52, Opus, est. 60 min.\n\n19:10 Opus: cause found and measured. The checker's evaluator (which `test`, `eval` and proofs by computation use) runs effect-polymorphic map/foldRight through the row eliminators (bindDv Total Empty -> bindIn Empty -> k c), which the runtimes specialise away: 59% of the extra steps and nearly all the extra heap; bind continuations 9%, calling f through a closure 22%. Natives and intermediate lists ruled out. Per function: splitChars +1.01 M steps and +14.4 MB, textsOf and charListsOf +374 k steps each, foldChars 3.1x steps / 6.3x heap. The general fix (a kernel shortcut for the eliminators at the pure row) would reach only about +45-50% on text-split-join, so the four helpers are hand-recursive again with @[allow \"fold\"] and their costs; bench back to 1,392,370 steps / 586,608 allocations / 5.4 MB. Proposal with a D question: docs/proposals/pure-row-evaluation.md. Hash snapshots back to pre-SW-6837 values.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
