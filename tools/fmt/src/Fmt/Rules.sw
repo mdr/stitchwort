@@ -112,14 +112,14 @@ def closerNotes: List Note → List Doc
   | [] => []
   | [note, ..rest] => (if note.blankBefore then [Blank] else []) ++ [Doc.text note.text] ++ laterCloserNotes rest
 
-@[allow "fold"] -- `flatMap` would bracket each note's docs before the rest, which its proofs don't compute through
+@[allow "fold"] -- kept recursive: as a `foldRight`, `Fmt.DeclHangProofs.doc1Hangs` runs out of `cases` budget (20M steps); as a `flatMap` the rest sits outside each note's docs and the proofs that build its list piece by piece don't fit
 def laterCloserNotes: List Note → List Doc
   | [] => []
   | [note, ..rest] =>
     [HardLine] ++ (if note.blankBefore then [Blank] else []) ++ [Doc.text note.text] ++ laterCloserNotes rest
 
 --| Own-line comments, each on its line, with the blank lines above them.
-@[allow "fold"] -- `flatMap` would bracket each note's docs before the rest, which its proofs don't compute through
+@[allow "fold"] -- kept recursive: as a `foldRight`, `Fmt.DeclHangProofs.doc1Hangs` runs out of `cases` budget (20M steps); as a `flatMap` the rest sits outside each note's docs and the proofs that build its list piece by piece don't fit
 def notesAbove: List Note → List Doc
   | [] => []
   | [note, ..rest] => (if note.blankBefore then [Blank] else []) ++ [Doc.text note.text, HardLine] ++ notesAbove rest

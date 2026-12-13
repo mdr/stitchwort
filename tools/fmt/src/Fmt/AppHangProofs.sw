@@ -550,10 +550,7 @@ def argAround (arm: Bool) (previous: Expr) (at: Nat): Around :=
   { before = previous.trails, hoisted = False, item = False, at, inArm = arm }
 
 --| A call's last argument.
-@[allow "fold"] -- "the last one" reads plainer than a fold that drops its accumulator
-def lastArg (argument: Expr): List Expr → Expr
-  | [] => argument
-  | [next, ..rest] => lastArg next rest
+def lastArg (argument: Expr) (rest: List Expr): Expr := rest.foldLeft argument (_ next => next)
 
 --| An element that hangs wherever it is laid, seated at its indentation, its first word where `startFor noted` says:
 --| on the line after the comments above it, if it writes any (`noted`).

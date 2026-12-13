@@ -27,10 +27,13 @@ theorem resolveQuit ∀ (dice: Dice) (state: State)
 
 --| The most the monsters next to `player` could do in one turn: each one's
 --| strength.
-@[allow "fold"] -- `actAllDamage` splits on each monster's `if` inside its cons case, which a `sumBy` doesn't reduce to
-def threat (player: Position): List Monster → Nat
-  | [] => 0
-  | [monster, ..rest] => (if monster.position.isNextTo player then monster.kind.strength else 0) + threat player rest
+def threat (player: Position) (monsters: List Monster): Nat :=
+  monsters.sumBy (monster => if monster.position.isNextTo player then monster.kind.strength else 0)
+
+theorem threatCons ∀ (player: Position) (monster: Monster) (rest: List Monster):
+    threat player [monster, ..rest]
+      = (if monster.position.isNextTo player then monster.kind.strength else 0) + threat player rest :=
+  List.sumByCons rest monster (monster => if monster.position.isNextTo player then monster.kind.strength else 0)
 
 theorem upToAtMost ∀ (dice: Dice) (index most: Nat): dice.upTo index most ≤ most unfolding Dice.upTo :=
   arithmetic [Nat.modLt (lcg (lcg (dice.seed + index * 7919)) / 65536) (most + 1)]
@@ -46,17 +49,18 @@ theorem actAllDamage ∀ (dice: Dice) (level: Level) (player: Position) (index: 
   match waiting with
     | [] => arithmetic
     | [monster, ..waiting] =>
-      match next: monster.position.isNextTo player with
-        | True =>
-          let rest := actAllDamage dice level player (index + 1) (outcome.add monster _) waiting
-          arithmetic [blowAtMost dice (3 * index + 1) monster.kind]
-        | False =>
-          let destination :=
-            pickFree level (monsterChoices dice index player monster) player (outcome.moved ++ waiting)
-              |> .getOrElse monster.position
-          let rest :=
-            actAllDamage dice level player (index + 1) (outcome.add { monster | position = destination } 0) waiting
-          arithmetic
+      rewrite threatCons player monster waiting then
+        match next: monster.position.isNextTo player with
+          | True =>
+            let rest := actAllDamage dice level player (index + 1) (outcome.add monster _) waiting
+            arithmetic [blowAtMost dice (3 * index + 1) monster.kind]
+          | False =>
+            let destination :=
+              pickFree level (monsterChoices dice index player monster) player (outcome.moved ++ waiting)
+                |> .getOrElse monster.position
+            let rest :=
+              actAllDamage dice level player (index + 1) (outcome.add { monster | position = destination } 0) waiting
+            arithmetic
 
 theorem monstersTurnHurt ∀ (dice: Dice) (state: State):
     state.hitPoints ≤ (monstersTurn dice state).hitPoints + threat state.player state.monsters :=
@@ -69,7 +73,7 @@ theorem threatNone ∀ (player: Position) (monsters: List Monster)
     threat player monsters = 0 :=
   match monsters, none with
     | [], none => byComputing
-    | [monster, ..rest], Both far others => rewrite far, threatNone player rest others
+    | [monster, ..rest], Both far others => rewrite threatCons player monster rest, far, threatNone player rest others
 
 theorem monstersTurnNoHeal ∀ (dice: Dice) (state: State): (monstersTurn dice state).hitPoints ≤ state.hitPoints :=
   match phase: state.phase with | Playing | Won | Died | GaveUp => arithmetic
