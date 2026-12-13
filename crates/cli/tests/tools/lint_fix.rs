@@ -1239,3 +1239,37 @@ def weights (operators: List Op): List Nat := operators.map (op =>
     let out = stitchwort(&dir, &["fmt", "--check", "src/main.sw"]);
     assert!(out.status.success(), "{}", read(&dir, "src/main.sw"));
 }
+
+/// SW-6833: `set-operator` stays quiet where the library's `∪`/`∩` instances
+/// aren't declared yet: the laws in `Set/Operators.sw` that make them, and
+/// `Set/Spec.sw`, which the instances build on. `List/Sort.sw`'s
+/// `List.rangeFrom` call is no `range` hint either, since no fix writes it.
+#[test]
+fn lint_std_is_quiet_before_the_set_operators_exist_and_on_range_from() {
+    let out = stitchwort(
+        &repository(),
+        &[
+            "lint",
+            "--std",
+            "Set/Operators.sw",
+            "Set/Spec.sw",
+            "List/Sort.sw",
+        ],
+    );
+    let table = String::from_utf8_lossy(&out.stdout);
+    let report = String::from_utf8_lossy(&out.stderr);
+    for code in ["L-SET-OPERATOR", "L-RANGE"] {
+        assert!(!table.contains(code), "{code}:\n{table}\n{report}");
+    }
+}
+
+/// SW-6833: a core file is a target of `check --std`: the core is checked
+/// as the session starts, so it is counted, not refused as E-STD-TARGET.
+#[test]
+fn check_std_accepts_a_core_file() {
+    let out = stitchwort(&repository(), &["check", "--std", "core/Show.sw"]);
+    let report = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{report}");
+    assert!(report.contains("checked 1 core file"), "{report}");
+    assert!(!report.contains("E-STD-TARGET"), "{report}");
+}

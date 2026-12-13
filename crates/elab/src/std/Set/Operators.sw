@@ -30,7 +30,6 @@ interface Intersect (s: Type) = {
 }
 
 --| Grouping a union of sets differently gives the same set.
-@[allow "set-operator"] -- the instance's own law fields: `∪` and `∩` on a set are defined by these, so the proofs can't use them
 theorem Set.unionAssoc ∀ (a b c: Set k [ord := o]): Set.union (Set.union a b) c = Set.union a (Set.union b c) :=
   Set.ext (Set.union (Set.union a b) c) (Set.union a (Set.union b c)) (key =>
     rewrite Set.containsUnion (Set.union a b) key c,
@@ -40,18 +39,15 @@ theorem Set.unionAssoc ∀ (a b c: Set k [ord := o]): Set.union (Set.union a b) 
       Bool.orAssoc (key ∈ a) (key ∈ b) (key ∈ c))
 
 --| The union of two sets in either order is the same set.
-@[allow "set-operator"] -- the instance's own law fields: `∪` and `∩` on a set are defined by these, so the proofs can't use them
 theorem Set.unionComm ∀ (a b: Set k [ord := o]): Set.union a b = Set.union b a :=
   Set.ext (Set.union a b) (Set.union b a) (key =>
     rewrite Set.containsUnion a key b, Set.containsUnion b key a then Bool.orComm (key ∈ a) (key ∈ b))
 
 --| The union of a set with itself is the set.
-@[allow "set-operator"] -- the instance's own law fields: `∪` and `∩` on a set are defined by these, so the proofs can't use them
 theorem Set.unionSelf ∀ (a: Set k [ord := o]): Set.union a a = a :=
   Set.ext (Set.union a a) a (key => rewrite Set.containsUnion a key a then Bool.orSelf (key ∈ a))
 
 --| Grouping an intersection of sets differently gives the same set.
-@[allow "set-operator"] -- the instance's own law fields: `∪` and `∩` on a set are defined by these, so the proofs can't use them
 theorem Set.intersectAssoc ∀ (a b c: Set k [ord := o]):
     Set.intersect (Set.intersect a b) c = Set.intersect a (Set.intersect b c) :=
   Set.ext (Set.intersect (Set.intersect a b) c) (Set.intersect a (Set.intersect b c)) (key =>
@@ -62,20 +58,17 @@ theorem Set.intersectAssoc ∀ (a b c: Set k [ord := o]):
       Bool.andAssoc (key ∈ a) (key ∈ b) (key ∈ c))
 
 --| The intersection of two sets in either order is the same set.
-@[allow "set-operator"] -- the instance's own law fields: `∪` and `∩` on a set are defined by these, so the proofs can't use them
 theorem Set.intersectComm ∀ (a b: Set k [ord := o]): Set.intersect a b = Set.intersect b a :=
   Set.ext (Set.intersect a b) (Set.intersect b a) (key =>
     rewrite Set.containsIntersect a key b, Set.containsIntersect b key a then Bool.andComm (key ∈ a) (key ∈ b))
 
 --| Adding to `a` the keys it shares with `b` adds nothing.
-@[allow "set-operator"] -- the instance's own law fields: `∪` and `∩` on a set are defined by these, so the proofs can't use them
 theorem Set.unionAbsorbs ∀ (a b: Set k [ord := o]): Set.union a (Set.intersect a b) = a :=
   Set.ext (Set.union a (Set.intersect a b)) a (key =>
     rewrite Set.containsUnion a key (Set.intersect a b), Set.containsIntersect a key b then
       Bool.orAndSelf (key ∈ a) (key ∈ b))
 
 --| Keeping the keys of `a` that are in `a ∪ b` keeps all of `a`.
-@[allow "set-operator"] -- the instance's own law fields: `∪` and `∩` on a set are defined by these, so the proofs can't use them
 theorem Set.intersectAbsorbs ∀ (a b: Set k [ord := o]): Set.intersect a (Set.union a b) = a :=
   Set.ext (Set.intersect a (Set.union a b)) a (key =>
     rewrite Set.containsIntersect a key (Set.union a b), Set.containsUnion a key b then

@@ -3290,10 +3290,30 @@ fn check_std(targets: &[String], warnings: bool, cache: &CacheArgs) -> ExitCode 
     if !warnings {
         use_cache(&mut session, cache, Path::new("."));
     }
-    match session.elab.check_library_targets(targets) {
+    // The core is checked as every session starts, so a core target needs
+    // nothing loaded: it is only counted, and its warnings (`--warnings`)
+    // are in the report, which always has the core's.
+    let core: Vec<&str> = targets
+        .iter()
+        .filter(|t| t.as_str() != "Std")
+        .flat_map(|t| stitchwort_elab::core_files_named(t))
+        .collect();
+    let library_targets: Vec<String> = targets
+        .iter()
+        .filter(|t| t.as_str() == "Std" || stitchwort_elab::core_files_named(t).is_empty())
+        .cloned()
+        .collect();
+    match session.elab.check_library_targets(&library_targets) {
         Ok(files) => {
             let plural = if files.len() == 1 { "" } else { "s" };
             eprintln!("checked {} standard library file{plural}", files.len());
+            if !core.is_empty() {
+                let plural = if core.len() == 1 { "" } else { "s" };
+                eprintln!(
+                    "checked {} core file{plural} (the core is checked as every session starts)",
+                    core.len()
+                );
+            }
             if warnings {
                 report_library_warnings(&session, &files);
             } else {

@@ -286,7 +286,6 @@ def List.replicate: (count: Nat) → (x: a) → List a
   | Succ n, x => [x, ..List.replicate n x]
 
 --| `n` numbers counting up from `i`: `List.rangeFrom 3 5` is `[5, 6, 7]` ([`List.lengthRangeFrom`]).
-@[allow "range"] -- `List.rangeFrom` is the range's own definition
 def List.rangeFrom (count start: Nat): List Nat := match count with
   | Zero => []
   | Succ n => [start, ..List.rangeFrom n (Succ start)]
@@ -296,7 +295,6 @@ def List.rangeFrom (count start: Nat): List Nat := match count with
 --| `from ..= last` is `List.range from (last + 1)`. Its facts are [`List.memRange`], [`List.lengthRange`]
 --| and [`List.rangeAppend`]; recursion and induction go through
 --| [`List.rangeFrom`], which this unfolds to.
-@[allow "range"] -- `List.range` is the range's own definition
 def List.range (from until: Nat): List Nat := List.rangeFrom (until - from) from
 test "List.range, empty and single" :=
   List.range 5 1 == [] ∧ List.range 3 3 == [] ∧ List.range 0 1 == [0] ∧ List.range 7 8 == [7]

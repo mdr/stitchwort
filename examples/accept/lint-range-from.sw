@@ -1,8 +1,7 @@
--- expect-warning: L-RANGE
--- A written `List.rangeFrom count start` is `start ..< start + count`: the
--- lint `range` (a hint) says so, since the count comes first and is easy to
--- misread. It has no fix: `List.range a b` is `List.rangeFrom (b - a) a`, so
--- the range is the call only for literal numbers, not the same term.
+-- A written `List.rangeFrom count start` is not flagged by `range`: `List.range
+-- a b` is `List.rangeFrom (b - a) a`, so `start ..< start + count` is the same
+-- term only for literal numbers, and no fix could write it. A hint with no
+-- fix was only noise (SW-6833).
 import Std (List, Nat)
 
 def window (start count: Nat): List Nat := List.rangeFrom count start

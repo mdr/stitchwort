@@ -12,6 +12,7 @@
 //! - a prefix operator's operand stays bracketed (`-(5)` is not the numeral
 //!   `-5`), and so does a receiver (`(x).f`), a list item, a head (`(f) x`);
 //! - a method section `(.f)` takes the arguments after it if unbracketed;
+//! - `(at)` in a rewrite rule stays: `at` is reserved there;
 //! - the pair must be written on one line with only blanks inside, and stand
 //!   between blanks or other brackets, so that dropping it joins no tokens.
 
@@ -28,11 +29,11 @@ impl<'f> Lower<'f> {
         if root.kind() == NodeKind::Error || !root.recoveries().is_empty() {
             return;
         }
-        let mut stack = vec![root];
+        let mut stack = vec![(root, false)];
         // One buffer for every node's children: a fresh `Vec` per node cost
         // an allocation per level of a deeply nested expression.
         let mut children: Vec<Element<'f>> = Vec::new();
-        while let Some(node) = stack.pop() {
+        while let Some((node, in_rule)) = stack.pop() {
             if node.kind() == NodeKind::Error {
                 continue;
             }
@@ -53,14 +54,16 @@ impl<'f> Lower<'f> {
                     if let Element::Node(paren) = child
                         && paren.kind() == NodeKind::Paren
                         && let Some(span) = self.redundant_pair(*paren)
+                        && !(in_rule && is_at(*paren))
                     {
                         found.push(span);
                     }
                 }
             }
+            let in_rule = in_rule || node.kind() == NodeKind::RewriteRule;
             for child in children.iter().rev() {
                 if let Element::Node(child) = child {
-                    stack.push(*child);
+                    stack.push((*child, in_rule));
                 }
             }
         }
@@ -104,6 +107,14 @@ impl<'f> Lower<'f> {
         let close_after = after.is_none_or(|c| c.is_whitespace() || ")]},".contains(c));
         (open_before && close_after).then_some(span)
     }
+}
+
+/// Whether `paren` is `(at)`. After a rewrite rule `at` introduces the
+/// location, so the brackets are what keep it an argument.
+fn is_at(paren: Node<'_>) -> bool {
+    paren
+        .children()
+        .any(|c| matches!(c, Element::Leaf(l) if matches!(l.tok(), Tok::Lower(n) if n == "at")))
 }
 
 /// Whether a node is an expression of one piece: a dotted name, or something

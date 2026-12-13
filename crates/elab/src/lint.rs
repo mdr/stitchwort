@@ -533,8 +533,7 @@ pub const LINTS: &[Lint] = &[
         looks: "definitions' and theorems' bodies, and tests",
         fix: Some("Write a range"),
         doc: "a written `List.range a b` is the range `a ..< b`, and `List.range a (b + 1)` \
-              is `a ..= b`; `List.rangeFrom count start` is `start ..< start + count` (no fix; program \
-              code only, not theorems, `Prop` definitions or proof terms)",
+              is `a ..= b`; not as the right side of `in`",
     },
     Lint {
         name: "shadow",
@@ -2072,6 +2071,25 @@ impl Elaborator {
         }
     }
 
+    /// Whether the library's instance `key` can be used where this is
+    /// checked: declared before, or in a library file not loaded yet that
+    /// doesn't itself need the file being loaded (the instance's own file
+    /// and the files it builds on come first).
+    fn library_instance_declared(&self, key: &str) -> bool {
+        match self.scope.entry(&format!("{}.{key}", crate::scope::STD)) {
+            Some((_, Global::Def(_), _)) => true,
+            Some((_, Global::Pending(file, _), _)) => {
+                let (Some(lib), Some(loading)) = (&self.session.library, self.scope.loading) else {
+                    return true;
+                };
+                !lib.index
+                    .closure(&std::collections::BTreeSet::from([file]), &|_| false)
+                    .contains(&loading)
+            }
+            _ => false,
+        }
+    }
+
     /// `a.union b`, `Set.union a b` or their `intersect` forms, checked
     /// against a `Set` and naming the library's: `a ∪ b` is the same term.
     fn set_operator_call(&self, expr: &Expr) -> Option<Diagnostic> {
@@ -2079,11 +2097,16 @@ impl Elaborator {
         if !(self.goals.borrow().lint_facts.set_expected).contains(&expr.span()) {
             return None;
         }
-        let (key, symbol, written) = if call.union {
-            ("Set.union", "∪", "a.union b")
+        let (key, symbol, written, instance) = if call.union {
+            ("Set.union", "∪", "a.union b", "Set.instUnion")
         } else {
-            ("Set.intersect", "∩", "a.intersect b")
+            ("Set.intersect", "∩", "a.intersect b", "Set.instIntersect")
         };
+        // Before the library's instance is declared (the laws that make it,
+        // and the files it builds on) `∪` has nothing to go through.
+        if !self.library_instance_declared(instance) {
+            return None;
+        }
         let names_set = if call.dotted {
             self.field_is_library_def(call.head.span, key)
         } else {
@@ -3275,9 +3298,11 @@ impl Elaborator {
             if !statement
                 && !proof_terms.contains(&(expr as *const Expr))
                 && !not_ranges.contains(&(expr as *const Expr))
-                && let Some((count, start)) = self.range_from_call(expr)
+                && self.range_from_call(expr).is_some()
             {
-                found.push(range_from_diagnostic(expr.span(), count, start));
+                // No range hint: `start ..< start + count` is the same term only
+                // for literal numbers, so no fix could write it. The call still
+                // keeps `named-arguments` quiet, as a range does.
                 ranged = true;
             }
             // A receiver is checked after its type is found, but `[x]` written
@@ -5443,18 +5468,6 @@ pub fn range_args(expr: &Expr) -> Option<(&Expr, &Expr)> {
     matches!(&**head, Expr::Var(n) if n.text.ends_with("range")).then_some((&**start, &**end))
 }
 
-/// The count and start of a written `List.rangeFrom count start`, whatever
-/// the name.
-pub fn range_from_args(expr: &Expr) -> Option<(&Expr, &Expr)> {
-    let Expr::App(f, start) = expr else {
-        return None;
-    };
-    let Expr::App(head, count) = &**f else {
-        return None;
-    };
-    matches!(&**head, Expr::Var(n) if n.text.ends_with("rangeFrom")).then_some((&**count, &**start))
-}
-
 /// Whether `end` is `b + 1`, and so `List.range a end` is `a ..= b`.
 pub fn range_through_of(end: &Expr) -> bool {
     matches!(end, Expr::Binary(BinOp::Add, _, one, _) if matches!(&**one, Expr::Num(n, _) if n.bits() == 1))
@@ -5472,24 +5485,6 @@ fn range_diagnostic(span: Span, _start: &Expr, end: &Expr) -> Diagnostic {
             "`a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term \
          (docs/syntax.md, \"Ranges\"); the quick fix \"Write a range\" does it",
         )
-}
-
-/// `List.rangeFrom count start` is `start ..< start + count`, but not the
-/// same term: `List.range a b` is `List.rangeFrom (b - a) a`, so the range
-/// is `rangeFrom ((start + count) - start) start`, equal to the call for
-/// literal numbers only. A hint without a fix.
-fn range_from_diagnostic(span: Span, _count: &Expr, _start: &Expr) -> Diagnostic {
-    Diagnostic::hint(
-        RANGE,
-        "write `List.rangeFrom count start` as the range `start ..< start + count`",
-    )
-    .with_label(span, "the count comes first here, the start second")
-    .with_note(
-        "`a ..< b` is `List.range a b`, which is `List.rangeFrom (b - a) a`; the range \
-         `start ..< start + count` is the call only for literal numbers, since \
-         `(start + count) - start` is `count` by computing only then, so there is no quick fix \
-         (docs/syntax.md, \"Ranges\")",
-    )
 }
 
 /// A block that reads a `List` with `<-` (`arrow-list`).

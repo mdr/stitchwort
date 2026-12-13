@@ -254,7 +254,6 @@ theorem List.splitGroupsOpen ∀ (p: a → Bool) (f: Nat → a) (sep: Nat → Bo
 
 --| The run of positions from `lo` up to the first separator, looking no
 --| further than `n`.
-@[allow "range"] -- the count is a computed run length; the range form would repeat `lo`
 def List.runAt (f: Nat → a) (sep: Nat → Bool) (n lo: Nat): List a :=
   List.map (List.rangeFrom (Nat.firstFrom sep (Succ (n - lo)) lo - lo) lo) f
 
@@ -338,7 +337,6 @@ theorem List.splitByStarts ∀ (p: a → Bool) (f: Nat → a) (sep: Nat → Bool
 --| That is, the one before it is a separator (or lo is 0), it isn't empty,
 --| none in it is a separator, and hi is one.
 @[noReceiver]
-@[allow "range"] -- the count `hi - lo` is the natural reading; the range form would repeat `lo`
 def Nat.isRun (sep: Nat → Bool) (lo hi: Nat): Bool :=
   (lo == 0 ∨ sep (lo - 1)) ∧ (lo < hi ∧ (List.all (List.rangeFrom (hi - lo) lo) (i => ¬(sep i)) ∧ sep hi))
 
