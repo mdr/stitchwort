@@ -724,6 +724,61 @@ pub(crate) fn hypothesis_parts_cut(
     cx: &Ctx,
     levels: &[usize],
 ) -> Result<(Vec<(Term, Value)>, bool)> {
+    let store = cx.metas();
+    let key = PartsKey {
+        identity: cx.identity(),
+        epoch: store.meta_epoch.get(),
+        trail: store.meta_trail.borrow().len(),
+        levels: levels.to_vec(),
+    };
+    if let Some(hit) = PARTS_MEMO.with(|memo| {
+        memo.borrow()
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map(|(_, found)| found.clone())
+    }) {
+        return Ok(hit);
+    }
+    let found = hypothesis_parts_cut_unmemoised(cx, levels)?;
+    PARTS_MEMO.with(|memo| {
+        let mut memo = memo.borrow_mut();
+        if memo.len() == PARTS_MEMO_SIZE {
+            memo.remove(0);
+        }
+        memo.push((key, found.clone()));
+    });
+    Ok(found)
+}
+
+/// What [`hypothesis_parts_cut`] was asked: the context ([`Ctx::identity`]
+/// names its variables, types and values), what the metavariables are
+/// solved to (a solution is only added within a `meta_epoch`, and taking
+/// one back starts a new one) and the levels read.
+#[derive(PartialEq)]
+struct PartsKey {
+    identity: u64,
+    epoch: u64,
+    trail: usize,
+    levels: Vec<usize>,
+}
+
+/// The answers of [`hypothesis_parts_cut`] last given, so the closers and
+/// splits of one case, which each ask for the same hypotheses' parts of the
+/// same context, read them once.
+type PartsMemo = Vec<(PartsKey, (Vec<(Term, Value)>, bool))>;
+
+/// How many answers [`PARTS_MEMO`] keeps: the readings of one case (all
+/// the hypotheses, and those that aren't equations).
+const PARTS_MEMO_SIZE: usize = 4;
+
+thread_local! {
+    static PARTS_MEMO: std::cell::RefCell<PartsMemo> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn hypothesis_parts_cut_unmemoised(
+    cx: &Ctx,
+    levels: &[usize],
+) -> Result<(Vec<(Term, Value)>, bool)> {
     let mut taking = Taking::default();
     for &level in levels {
         let proof = Term::Var(cx.level() - 1 - level);
