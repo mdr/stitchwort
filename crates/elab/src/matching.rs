@@ -2160,7 +2160,7 @@ fn bind_usual(
     // A decision's test, generalised where the decision is, takes
     // the decision's proofs with it ([`Transport`]). Tried second, so
     // nothing that checks the usual way changes.
-    let first = match first {
+    match first {
         Err(e) if e.code == "E-MATCH-MOTIVE" && skip.is_none() => {
             retry.restore(cx);
             let named: Vec<Scrut> = (exprs.iter())
@@ -2192,13 +2192,12 @@ fn bind_usual(
                     *exprs = named;
                     Ok(found)
                 }
-                Err(again) if crate::undo::fatal(&again) => return Err(again),
+                Err(again) if crate::undo::fatal(&again) => Err(again),
                 Err(_) => Err(e),
             }
         }
         other => other,
-    };
-    first
+    }
 }
 
 /// [`generalised_now`]'s binding as written, `w`, if its motive checks now;
