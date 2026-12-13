@@ -1,6 +1,6 @@
 namespace Aoc.Year2026.Day10
-import Std (Fail, Graph, IO, List, Nat, NonEmptyList, Option, Parse, Text)
-import Aoc.Common (Grid, Position)
+import Std (Fail, Graph, IO, List, Nat, NonEmptyList, Option, Text)
+import Aoc.Common (Grid, Position, parseGridWith)
 
 def main(): {IO, Fail} () :=
   let regions := IO.readAll() |> parseRegions
@@ -13,8 +13,9 @@ def Tile.isOpen (tile: Tile): Bool := tile != Crystal
 type Region = { tiles: Grid Tile }
 
 def parseRegions (input: Text): {Fail} NonEmptyList Region :=
-  def parseTile(): {Parse Char} Tile := Parse.pick [("#", Crystal), (".", Path), ("@", Robot), ("S", Shelter)]
-  Parse.all input (() => Parse.sections (() => Parse.grid parseTile)) |> .map (rows => { tiles = Grid.fromRows rows })
+  input.splitOn "\n\n"
+    |> .map (section =>
+      { tiles = section |> parseGridWith [('#', Crystal), ('.', Path), ('@', Robot), ('S', Shelter)] })
 
 def Region.robots (region: Region): List Position := region.tiles.positionsWhere (== Robot)
 

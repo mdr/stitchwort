@@ -244,9 +244,6 @@ def checkGrid (rows: List (List a)): {Fail} Grid a :=
         Fail.fail "line ${index + 1}: expected ${firstWidth rows} cells, as on the first line, got ${row.length}"
       | None => Grid.of rows [nonEmpty := Decidable.toBoolOfNot (DecEq.decide (firstWidth rows) 0) empty]
 
---| `checkGrid` for rows read by `Parse.grid`.
-def Grid.fromRows (rows: NonEmptyList (NonEmptyList a)): {Fail} Grid a := checkGrid (rows.toList.map (.toList))
-
 --| The first row not as long as the first, with its index.
 def firstRagged (rows: List (List a)): Option (Nat, List a) :=
   rows.withIndex.find ((_, row) => row.length != firstWidth rows)
