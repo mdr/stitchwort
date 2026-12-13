@@ -57698,7 +57698,7 @@
     {
       "id": 6844,
       "title": "[Sonnet] tools/fmt allow sweep (SW-6843 T-F1): Dump.sw within code a b → code in a ..< b (delete within), 13 walk helpers via --fix=named-arguments, DocDump.sw:173, Rules.sw:1080, ElementsParen.sw:89, LaysKinds Closing arm; no top theorem or MustAccept change. See docs/reviews/allow-audit-2026-12-13.md (SW-6843)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6844",
       "labels": [
@@ -57706,10 +57706,12 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 17:13, Sonnet, est. 30 min.",
+      "body": "Started 13 Dec 17:13, Sonnet, est. 30 min.\n\n17:40 Sonnet: Dump, 11+3 walk-helper named-arguments, DocDump:173, Rules:1080, LaysKinds Closing done; ElementsParen:89 kept (the fix is not same-term for the proof's rewrite: notedLeafLowers fails to check). LaysKinds allow stays for the Fill arm. 47 -> 34 allows. Check Fmt/Syntax 0 hints; twin 76 of 190.\n",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "2cbf2b49f"
+      ]
     },
     {
       "id": 6845,
