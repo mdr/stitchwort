@@ -60,6 +60,7 @@ status line now says the wrong thing; the details are in
 | [decreasing-with-hypothesis.md](decreasing-with-hypothesis.md) | A decrease proof that can use what a `match` or `if` just learned | proposed (design item for SW-199) | SW-2013, SW-2029-SW-2032 |
 | [proof-check-speed.md](proof-check-speed.md) | Why AoC 2025 day 2 and day 4 proofs checked slowly | record (led to folded-calls.md) | SW-163, SW-252 |
 | [enough-fuel.md](enough-fuel.md) | "Enough fuel finishes": a termination argument for recursion that runs out of fuel | proposed: D3080, D3081 | SW-2137 |
+| [astar-termination.md](astar-termination.md) | How A* and the `InfiniteGraph` searches end without arbitrary fuel: a computed bound with std's proof that it is enough, a three-way result, and total searches that take the bound's proof | proposed: D4081 to D4083 | SW-6864 |
 | [equality-in-the-round.md](equality-in-the-round.md) | One rule for the five ways a call is kept unevaluated, checked against an evaluator with no shortcuts | proposed: D3250 | SW-2236 |
 | [recursion-through-map.md](recursion-through-map.md) | Recursion through `map`, and on a text's rest | in progress: rule 3 built (SW-3376, D3612); rules 1-2 parked (D3611) | SW-3359, SW-3365 |
 | [stuck-field-calls.md](stuck-field-calls.md) | Stuck field calls `(f x).i` remember their call | proposed: D3020, D3021 | SW-1914 |
