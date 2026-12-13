@@ -1,5 +1,5 @@
 {
-  "next": 6784,
+  "next": 6785,
   "tickets": [
     {
       "id": 47,
@@ -56585,7 +56585,7 @@
     {
       "id": 6781,
       "title": "[Sonnet] Playground stack: box the Session in Session::start_cached / Session::start / library_session (28 KB frames each, ~93 KB under every namespace's setup) and trim the one-off frames under every check (check_prepared 6 KB, check_project_namespace_inner 6 KB, elaborate_namespace_untimed 6.4 KB, elaborate_namespace_cached 4.3 KB) (SW-6776 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6781",
       "labels": [
@@ -56593,10 +56593,12 @@
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 03:15, Sonnet, est. 30 min.",
+      "body": "Started 13 Dec 03:15, Sonnet, est. 30 min.\n\nMerged 13 Dec, verified (all-targets build of driver/web/elab/cli, example kinds, 20 hashes, nesting 27, web 39/40, tools/fmt, aoc Common + 2021 D16 Proofs). The web failure is unrelated: a test still evaluates Day02.Tests.exampleRanges, removed by SW-6626 on 12 Dec. Model result: Sonnet, worked, 33 min (est. 30).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "ba337a92e"
+      ]
     },
     {
       "id": 6782,
@@ -56622,6 +56624,22 @@
       "where": "",
       "labels": [
         "kind:tooling",
+        "impact:internal"
+      ],
+      "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6784,
+      "title": "[DeepSeek] stitchwort-web project::tests::evaluates_with_full_names_and_extracts_a_namespace fails: it evaluates Aoc.Year2025.Day02.Tests.exampleRanges, which SW-6626 (f8be52385, 12 Dec) removed; point the test at names that exist",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
         "impact:internal"
       ],
       "epic": "editor-playground",
