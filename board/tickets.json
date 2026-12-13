@@ -56425,7 +56425,7 @@
     {
       "id": 6772,
       "title": "[Sonnet] std: Result.flatMapCong (like Option's), so a decreasing function recursing after a Result <- passes E-DECREASING and gets f.induct (SW-6707 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6772",
       "labels": [
@@ -56433,10 +56433,12 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 03:04, Opus (std core), est. 25 min.",
+      "body": "Started 13 Dec 03:04, Opus (std core), est. 25 min.\n\nMerged 13 Dec, verified (all 20 hashes + std congruence test, accepted examples, stitchwort test --std Result 8/8). Model result: Opus, worked, 7 min (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "86253efce"
+      ]
     },
     {
       "id": 6773,
