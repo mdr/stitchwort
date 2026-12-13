@@ -19,6 +19,7 @@ import Std (
   Vec
 )
 import Std (Graph, InfiniteGraph, UndirectedGraph)
+import Std.InfiniteGraph.Search (Found, GaveUp)
 import Std.Each (each)
 
 -- begin lists
@@ -254,7 +255,8 @@ test "within two presses" := (presses.reachableWithin [0] (steps := 2)).toList =
 test "fewest presses" := (presses.breadthFirstWithin [1] (steps := 2)).get 9 == Some 2
 
 -- A* to one value, expanding at most 1,000: no heuristic, so it is Dijkstra's search.
-test "fewest presses to 30" := presses.aStarTo [0] (heuristic := _ => 0) 30 (expansions := 1000) == Some 5
+test "fewest presses to 30" := presses.aStarTo [0] (heuristic := _ => 0) 30 (expansions := 1000) == Found 5
+test "gives up when 30 is too far" := presses.aStarTo [0] (heuristic := _ => 0) 30 (expansions := 3) == GaveUp
 
 -- Halving and counting down from 4 meets five values in all.
 def halving: InfiniteGraph Nat := InfiniteGraph.fromNeighbours (n => if n == 0 then [] else [n / 2, n - 1])
