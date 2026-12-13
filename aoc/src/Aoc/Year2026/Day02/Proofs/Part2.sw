@@ -84,7 +84,9 @@ theorem furthestUnique ∀ (position: Nat) (a b: Program)
         _ = colorAt (nextOf position x) := (moveFrom position x).right.flipped
         _ = colorAt (nextOf position y) := rewrite sameStop
         _ = y := (moveFrom position y).right
-      let tails: List.Perm xs ys := p => rewrite heads at same then arithmetic [same p]
+      let tails: List.Perm xs ys := p =>
+        let both := same p
+        rewrite heads, List.occurrencesCons, List.occurrencesCons at both then arithmetic
       rewrite heads, furthestUnique (nextOf position y) xs ys tails (rewrite heads at xsFurthest) ysFurthest
 
 theorem part2Correct ∀ (program arranged: Program)
