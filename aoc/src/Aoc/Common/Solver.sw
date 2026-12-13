@@ -250,45 +250,40 @@ def Pruning.keeps [auto ordV: Ord v] [auto ordD: Ord d] (pruning: Pruning v d) (
 -- caller still holds would be shared at the write, and copied.
 def Store.step [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (pruning: Pruning v d):
     (Store v d, Narrowing) :=
-  match store.numbering.number pruning.variable with
-    | None => (store, Unchanged)
-    | Some number =>
-      match store with
-        | { numbering, cells, unbounded, size, trail, logged } =>
-          let old := cells.getOr number Absent
-          let same: Store v d := { numbering, cells, unbounded, size, trail, logged }
-          match pruning.keeps old with
-            | None => (same, Unchanged)
-            | Some kept =>
-              if kept.isEmpty then (same, Emptied)
-              else
-                match old with
-                  | Within before =>
-                    if kept.size == before.size then (same, Unchanged)
-                    else
-                      (
-                        {
-                          numbering,
-                          cells = cells.set number (Within kept),
-                          unbounded,
-                          size = size - (before.size - kept.size),
-                          trail = [(number, old), ..trail],
-                          logged = logged + 1
-                        },
-                        Narrowed
-                      )
-                  | Open => (
-                    {
-                      numbering,
-                      cells = cells.set number (Within kept),
-                      unbounded = unbounded - 1,
-                      size = size + kept.size,
-                      trail = [(number, old), ..trail],
-                      logged = logged + 1
-                    },
-                    Narrowed
-                  )
-                  | Absent => (same, Unchanged)
+  let Some number := store.numbering.number pruning.variable else (store, Unchanged)
+  let { numbering, cells, unbounded, size, trail, logged } := store
+  let old := cells.getOr number Absent
+  let same: Store v d := { numbering, cells, unbounded, size, trail, logged }
+  let Some kept := pruning.keeps old else (same, Unchanged)
+  if kept.isEmpty then (same, Emptied)
+  else
+    match old with
+      | Within before =>
+        if kept.size == before.size then (same, Unchanged)
+        else
+          (
+            {
+              numbering,
+              cells = cells.set number (Within kept),
+              unbounded,
+              size = size - (before.size - kept.size),
+              trail = [(number, old), ..trail],
+              logged = logged + 1
+            },
+            Narrowed
+          )
+      | Open => (
+        {
+          numbering,
+          cells = cells.set number (Within kept),
+          unbounded = unbounded - 1,
+          size = size + kept.size,
+          trail = [(number, old), ..trail],
+          logged = logged + 1
+        },
+        Narrowed
+      )
+      | Absent => (same, Unchanged)
 
 --| `None` when the pruning leaves the variable no candidate.
 def Store.apply [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (pruning: Pruning v d): Option (Store v d) :=
