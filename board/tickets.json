@@ -1,5 +1,5 @@
 {
-  "next": 6821,
+  "next": 6822,
   "tickets": [
     {
       "id": 47,
@@ -57276,6 +57276,22 @@
       "labels": [
         "kind:cleanup",
         "impact:internal"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6821,
+      "title": "[Sonnet] L-LET-ELSE for the other shapes: None/Err _ written out, or the way out first (e.g. Aoc.Common Solver Store.step). let … else lowers to | p => rest | _ => x, so these change the term and the equations (f.eq.none → f.eq.alt2). Options: a hint with no automatic fix that says the equations change; or let … else lowering to the written constructor when the pattern's type has two constructors so the term stays the same. Orchestrator's call after a short look; never a refusal (SW-6812 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:user"
       ],
       "epic": "diagnostics",
       "body": "",
