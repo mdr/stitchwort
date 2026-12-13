@@ -81,8 +81,9 @@ theorem Float.bitsExt ∀ (x y: Float) (e: x.bits = y.bits): x = y := match x, y
 theorem Float.bitsNe ∀ (x y: Float) (h: x.bits ≠ y.bits): x ≠ y := e => h (Eq.cong (.bits) e)
 
 --| A decision whether two doubles are equal, from one on their bits.
+@[allow "method-section"] -- `Float.decEq` is pinned to this term; kept as the site lint_fix's refusal tests plant (`PINNED_METHOD_SECTION`)
 def Float.decEqFrom (x y: Float) (bitsEq: Decidable (x.bits = y.bits)): Decidable (x = y) :=
-  Decidable.map bitsEq (Float.bitsExt x y) (e => Eq.cong .bits e)
+  Decidable.map bitsEq (Float.bitsExt x y) (e => Eq.cong (k => k.bits) e)
 
 --| `==`: the same double. Its test is [`Nat.equal`] on the bits; the runtimes
 --| replace it with a native comparison.

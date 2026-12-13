@@ -21,7 +21,7 @@ Main.test "loose" 337bd367d4af2d16eeb34bad6173ec2d2c86093d6e9ff6f17530dadf4aa87e
 Main.test "spaced after" 337bd367d4af2d16eeb34bad6173ec2d2c86093d6e9ff6f17530dadf4aa87e39
 Main.test "natAbs" 94fa996ca4208bd4e8a99a573ebcc3ac01dc6609553dd5efcd6cf5ba13802041
 Main.test "sub" 8fb29129d83d1613ac971c7066c6466960f4da77095cf853db8f1984203ffb85
-Main.test "float floor" 6cfa7e73a7d9b91715e3dcc88e94edb8b124cd1219a1c0ef03d6719b272b96b7
+Main.test "float floor" cf81a8a34e21c13e953e711434991f5998a5fbfeafac5c49f5fbfd09c14a9602
 Main.test "-2.5.den is (-2.5).den" a5e9bf7e4d52cdbe4fbc42af8ba6aa39fa7e1f8932e114a1ca0d048ccf94ad6e
 Main.test "an argument's method" 5afcc7288fbdf5d4a127b24102461a1272c926f08fa554a673f150874c70282e
 Main.isMinusOne 3d622b614a298fe1f51f6df7f5caeaf4e9b21d1d8641b8ddd3ee3f9bf4bd112b

@@ -126,7 +126,7 @@ pub const PINS: &[Pin] = &[
     ),
     kernel(
         Builtin::FloatDecEq,
-        "c470bbde6659d3b03f9718ffcb9462d4c177bf1c23f8ddc76d901163a8c8b94b",
+        "6ff801d851b5fdc26df7cf6321ab1652c9850b8028262d78581706f91046504a",
     ),
     kernel(
         Builtin::FloatIsFinite,

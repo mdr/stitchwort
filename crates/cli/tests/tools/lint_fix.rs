@@ -552,7 +552,7 @@ fn lint_std_fix_writes_a_fix_that_keeps_every_hash() {
 }
 
 /// SW-5356, SW-5424, SW-6848: one site the library's trial refuses (`Float.decEqFrom`'s method
-/// section, written back as a lambda in the copy, which breaks what the kernel's natives were written for; the
+/// section, its allow removed in the copy, which breaks what the kernel's natives were written for; the
 /// `List.decMem` site this once used was fixed by SW-6443) is skipped and
 /// listed, and a run still writes the other fixes; it says what each round is doing on stderr. A
 /// copy plants a theorem with a `List.Mem` that is safe to fix, so the
@@ -576,7 +576,7 @@ fn lint_std_fix_skips_a_refused_site_and_writes_the_rest() {
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     let progress = String::from_utf8_lossy(&out.stderr).to_string();
     let after = std::fs::read_to_string(copy.join("List/Toolkit.sw")).unwrap();
-    // The refusal: `Float.decEqFrom`'s method section (written back as a lambda in
+    // The refusal: `Float.decEqFrom`'s method section (its allow removed in
     // the copy) breaks what the kernel's natives were written for (dry run,
     // nothing written).
     let refused = stitchwort(
@@ -930,14 +930,13 @@ const METHOD_SECTIONS: Edit = (
     "Parse.nat (m => m.toInt)",
 );
 
-/// Writes `Float.decEqFrom`'s method section back as the lambda it was before
-/// SW-6842 converted it (and re-pinned `Float.decEq`), so the hint fires in
-/// the copy whatever std's own state: its fix is refused, because the natives
-/// are pinned to the term of `Float.decEq`, which mentions it.
+/// Removes the allow from `Float.decEqFrom`'s method section, so the hint
+/// fires in the copy whatever std's own state: its fix is refused, because
+/// the natives are pinned to the term of `Float.decEq`, which mentions it.
 const PINNED_METHOD_SECTION: Edit = (
     "Float/Float.sw",
-    "(e => Eq.cong .bits e)",
-    "(e => Eq.cong (k => k.bits) e)",
+    "@[allow \"method-section\"] -- `Float.decEq` is pinned to this term\n",
+    "",
 );
 
 /// A `membership` hint in `List.Toolkit` whose fix is accepted: `List.Mem`
