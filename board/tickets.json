@@ -1,5 +1,5 @@
 {
-  "next": 6777,
+  "next": 6778,
   "tickets": [
     {
       "id": 47,
@@ -56497,6 +56497,22 @@
       ],
       "epic": "editor-playground",
       "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6777,
+      "title": "[Opus] Regression: aoc 2026 day 6 Proofs/Forcing.sw:34:70 'cases then arithmetic' now fails E-ARITHMETIC (column✝ + 1 = side); passed at 213176b3c, fails from 3be2601f9; suspects SW-6765 (partial unfold reachability, d67946b81) and SW-6757 (∃ in ∧, 0858f2137) (Overmind rolling check)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6777",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
+      "body": "Started 13 Dec 01:43, Opus, est. 30 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
