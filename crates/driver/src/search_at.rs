@@ -629,7 +629,7 @@ impl Checker<'_> {
             Ok(Checked::Goals(goals)) => Outcome::Goals(
                 goals
                     .into_iter()
-                    .filter_map(|d| d.detail.and_then(|x| x.goal))
+                    .filter_map(|d| d.into_data().detail.and_then(|x| x.goal))
                     .collect(),
             ),
             Err(_) => Outcome::Failed,

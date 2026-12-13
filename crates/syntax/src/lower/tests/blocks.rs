@@ -268,7 +268,7 @@ fn an_expression_let_is_a_block_let() {
 
 #[test]
 fn an_expression_let_needs_a_semicolon_and_a_body() {
-    let message = |text: &str| rhs_of(text).unwrap_err().message;
+    let message = |text: &str| rhs_of(text).unwrap_err().into_data().message;
     let m = message("def f (n : Nat) : Nat := (let x := n in x)\n");
     assert!(m.contains("expected `;` after the value of `let`"), "{m}");
     let m = message("def f (n : Nat) : Nat := (let x := n)\n");
@@ -335,7 +335,7 @@ fn a_sequence_needs_an_expression_after_the_semicolon() {
         // A `;` ending a block's line: the next line is a new statement.
         "def f (n : Nat) : Nat :=\n  a;\n  b\n",
     ] {
-        let m = rhs_of(text).unwrap_err().message;
+        let m = rhs_of(text).unwrap_err().into_data().message;
         assert!(
             m.contains("`;` needs an expression after it"),
             "{text}: {m}"

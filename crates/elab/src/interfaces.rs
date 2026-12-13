@@ -1150,7 +1150,7 @@ impl Elaborator {
                         ),
                     )
                     .with_label(span, "this instance")
-                    .with_note(e.message));
+                    .with_note(e.into_data().message));
                 }
             };
             let want = cx.eval(&found)?;
@@ -1312,7 +1312,7 @@ impl Elaborator {
                         ),
                     )
                     .with_label(span, "this instance");
-                    d = d.with_note(e.message);
+                    d = d.with_note(e.into_data().message);
                     if !has_entry {
                         d = d.with_note(format!(
                             "an instance supplies the parents its type has no instance of only \

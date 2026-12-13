@@ -19,7 +19,10 @@ fn link_warnings(text: &str) -> Vec<Diagnostic> {
 }
 
 fn messages(text: &str) -> Vec<String> {
-    link_warnings(text).into_iter().map(|w| w.message).collect()
+    link_warnings(text)
+        .into_iter()
+        .map(|w| w.into_data().message)
+        .collect()
 }
 
 /// The library's docs have no broken link: loading every library file (which

@@ -4032,7 +4032,7 @@ pub fn with_syntax_errors(
                 && let Some(error) = all.iter_mut().find(|e| e.primary_span() == Some(at))
             {
                 let counterexample = d.counterexample_data().cloned();
-                error.notes.extend(d.notes);
+                error.notes.extend(d.into_data().notes);
                 if let Some(counterexample) = counterexample {
                     error.detail_mut().counterexample = Some(counterexample);
                 }

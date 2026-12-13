@@ -18,8 +18,9 @@ pub mod stack;
 pub mod tree;
 
 pub use diagnostic::{
-    AlternativeError, BuildSite, COMPUTES_TO_LIMIT, Counterexample, Detail, Diagnostic, GoalData,
-    Hypothesis, Label, MissingCases, Severity, SuggestedImport, computes_to_shown,
+    AlternativeError, BuildSite, COMPUTES_TO_LIMIT, Counterexample, Detail, Diagnostic,
+    DiagnosticData, GoalData, Hypothesis, Label, MissingCases, Severity, SuggestedImport,
+    computes_to_shown,
 };
 /// The token stream, for tools that edit source text at token spans.
 pub use lexer::{

@@ -5,7 +5,10 @@ use stitchwort_fmt::{Error, format};
 
 fn refused(text: &str) -> Vec<String> {
     match format(text) {
-        Err(Error::Refused(diagnostics)) => diagnostics.into_iter().map(|d| d.message).collect(),
+        Err(Error::Refused(diagnostics)) => diagnostics
+            .into_iter()
+            .map(|d| d.into_data().message)
+            .collect(),
         other => panic!("expected a refusal, got {other:?}"),
     }
 }

@@ -1051,7 +1051,7 @@ fn a_replay_reads_a_type_through_an_opaque_nickname_it_unfolds() {
     let f = submit(&mut p.g, "f", how, Term::Def(fun), lam("n", v(0))).unwrap();
     let _op = p.g.machine.budget.operation(Limits::default());
     let replay = stitchwort_core::determined::Replay::of_def(&p.g.ev(), f)
-        .map_err(|d| d.message)
+        .map_err(|d| d.into_data().message)
         .expect("a parameter for the lambda");
     assert_eq!(replay.level(), 1);
 }

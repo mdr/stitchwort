@@ -3342,7 +3342,7 @@ impl Elaborator {
             Ok(Some(c)) => Ok((shape, Some(c))),
             Ok(None) => skip(reason(None)),
             Err(e) if crate::undo::fatal(&e) => Err(Stop::Error(e)),
-            Err(e) => skip(reason(Some(e.message))),
+            Err(e) => skip(reason(Some(e.into_data().message))),
         }
     }
 

@@ -318,7 +318,7 @@ fn step_error(cx: &mut Ctx, proof: &Expr, line: &str, e: Diagnostic) -> Diagnost
                 Diagnostic::error("E-CALC-STEP", "this step doesn't prove what its line says")
                     .with_label(proof.span(), label)
                     .with_note(format!("the line says `{line}`"));
-            for note in e.notes {
+            for note in e.into_data().notes {
                 error = error.with_note(note);
             }
             error

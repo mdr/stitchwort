@@ -148,7 +148,7 @@ impl Elaborator {
                     Ok(_) => {}
                     Err(e) if crate::undo::fatal(&e) => return Err(e),
                     Err(e) => {
-                        why = Some(e.message);
+                        why = Some(e.into_data().message);
                         break;
                     }
                 }

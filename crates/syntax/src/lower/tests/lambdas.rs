@@ -494,8 +494,10 @@ fn list_spreads_are_items_anywhere_in_a_list_expression() {
         .collect();
     assert_eq!(shape, [false, true, false, true]);
     assert!(matches!(rhs("def f : Nat := [..xs]\n"), Expr::List(..)));
-    let message = parse_error("def f : Nat := [a, ..]\n").message;
+    let message = parse_error("def f : Nat := [a, ..]\n").into_data().message;
     assert!(message.contains("a list after `..`"), "{message}");
-    let message = parse_error("def f : Nat := arithmetic [h, ..xs]\n").message;
+    let message = parse_error("def f : Nat := arithmetic [h, ..xs]\n")
+        .into_data()
+        .message;
     assert!(message.contains("list of facts"), "{message}");
 }

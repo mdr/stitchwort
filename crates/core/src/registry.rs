@@ -1078,7 +1078,7 @@ mod tests {
         let all = check_library_declares_all(|_| Some(1));
         assert!(all.is_ok());
         let without = check_library_declares_all(|n| (n != "Int.tdiv").then_some(1));
-        let message = without.unwrap_err().message;
+        let message = without.unwrap_err().into_data().message;
         assert!(message.contains("`Int.tdiv`"), "{message}");
         // A core declaration doesn't stand in for a library one.
         assert!(check_library_declares_all(|_| Some(0)).is_err());
