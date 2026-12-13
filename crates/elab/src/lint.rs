@@ -995,6 +995,9 @@ fn clause_lambda_kind(e: &Elaborator, expr: &Expr) -> Option<&'static str> {
     if used_elsewhere || alts.iter().any(|a| a.body.is_none()) {
         return None;
     }
+    if e.some_none_arms(alts) {
+        return Some(MATCH_SOME);
+    }
     let (last, init) = alts.split_last()?;
     let catch_all = last.guard.is_none()
         && last
@@ -1005,13 +1008,6 @@ fn clause_lambda_kind(e: &Elaborator, expr: &Expr) -> Option<&'static str> {
         |expr: &Expr, b: Builtin| matches!(expr, Expr::Var(n) if e.names_builtin_ctor(&n.text, b));
     if catch_all && !init.is_empty() {
         let last_body = last.body.as_ref()?;
-        if is_ctor(last_body, Builtin::None)
-            && init.iter().all(
-                |a| matches!(a.body.as_ref(), Some(Expr::App(f, _)) if is_ctor(f, Builtin::Some)),
-            )
-        {
-            return Some(MATCH_SOME);
-        }
         if is_ctor(last_body, Builtin::False) {
             return Some(MATCHES);
         }
@@ -1093,13 +1089,14 @@ fn definition_clause_diagnostic(code: &'static str, span: Span, whole: bool) -> 
              \"Write `match some |`\" does it",
         ),
         (MATCH_SOME, false) => (
-            "this definition's body only matches on its parameter: write `x |> match some |`",
-            "write `x |> match some | p => e`, without the `Some`s and the last `_ => None`",
-            "`x |> match some | p => e` is `match x with | p => Some e | _ => None` with the match lifted \
-             into a helper: a convertible term, not the same one, so the hash may change \
-             (docs/syntax.md, \"Clause lambdas\"); the quick fix \"Write `match some |`\" does \
-             it, and `stitchwort lint --fix` applies it when its trial finds the new term \
-             convertible with the old",
+            "this `match` only gives `Some`s and `None`s: write `x |> match some |`",
+            "write `x |> match some | p => e`, without the `Some`s and the `None` arms",
+            "`x |> match some | p => e` is `match x with | p => Some e | _ => None` with the \
+             match lifted into a helper, and the `None` arms left to its last arm: a \
+             convertible term, not the same one, so the hash may change (docs/syntax.md, \
+             \"Clause lambdas\"); the quick fix \"Write `match some |`\" does it, and \
+             `stitchwort lint --fix` applies it when its trial finds the new term convertible \
+             with the old",
         ),
         (_, true) => (
             "this definition's arms only match: write `:= matches |`",
@@ -1455,7 +1452,9 @@ impl Elaborator {
             };
             written.push((pattern, alt.guard.is_some(), alt.body.as_ref()));
         }
-        match definition_alts_kind(self, &written).filter(|&code| !(prop && code == MATCHES)) {
+        // A body that is `Some`s and `None`s is reported with the other
+        // `match … with` expressions (`match_some_expr`).
+        match definition_alts_kind(self, &written).filter(|&code| code == MATCHES && !prop) {
             Some(code) => vec![definition_clause_diagnostic(code, *span, false)],
             None => Vec::new(),
         }
@@ -3141,6 +3140,9 @@ impl Elaborator {
         // replaces alone.
         let mut chained: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         let mut vec_tails: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
+        // The bodies of lambdas, whose `match … with` is reported with the lambda.
+        let mut lambda_bodies: stitchwort_core::collections::HashSet<*const Expr> =
+            Default::default();
         // The proof forms inside a program (`calc`, `rewrite`, …) and what
         // they contain: `range` leaves them alone like a theorem's body.
         let mut proof_terms: stitchwort_core::collections::HashSet<*const Expr> =
@@ -3167,10 +3169,23 @@ impl Elaborator {
             {
                 bind_rests.insert(&**rest as *const Expr);
             }
+            // A lambda's own `match` is the lambda's to report, as `match some |`.
+            if let Expr::Lam(_, body, _) = expr {
+                lambda_bodies.insert(&**body as *const Expr);
+            }
             if !bind_rests.contains(&(expr as *const Expr))
                 && let Some(code) = clause_lambda_kind(self, expr)
             {
                 found.push(clause_lambda_diagnostic(code, expr.span()));
+            }
+            if !statement
+                && !site.instance
+                && !lambda_bodies.contains(&(expr as *const Expr))
+                && !proof_terms.contains(&(expr as *const Expr))
+                && self.match_some_expr(expr)
+                && !self.match_calls(site, expr)
+            {
+                found.push(definition_clause_diagnostic(MATCH_SOME, expr.span(), false));
             }
             if !covered.contains(&(expr as *const Expr))
                 && let Some(nest) = self.comprehension_nest(expr)
