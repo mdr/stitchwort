@@ -81,7 +81,8 @@ test "broadcasting the third region's example sequence shelters every robot" :=
 
 test "the example's robots start far from sheltered" :=
   Fail.toResult (() =>
-    parseRegions example |> .map (region => region.fewestStillNeeded region.distancesToShelter region.robots))
+    parseRegions example
+      |> .map (region => region.fewestStillNeeded region.calculateShortestDistancesToShelter region.robots))
     == Ok [12, 12, 24]
 
 test "one instruction short of the first region's sequence leaves a robot out" :=

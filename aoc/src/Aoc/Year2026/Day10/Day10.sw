@@ -48,14 +48,15 @@ def Region.broadcastGraph (region: Region): InfiniteGraph (List Position) :=
 def Region.allSheltered (region: Region) (robots: List Position): Bool :=
   robots.all (robot => region.tiles.at robot == Some Shelter)
 
-def Region.distancesToShelter (region: Region): Map Position Nat := region.graph.breadthFirst region.shelters
+def Region.calculateShortestDistancesToShelter (region: Region): Map Position Nat :=
+  region.graph.breadthFirst region.shelters
 
 def Region.fewestStillNeeded (region: Region) (shortestDistancesToShelter: Map Position Nat) (robots: List Position):
     Nat :=
   robots.map (robot => shortestDistancesToShelter.getOr robot 0) |> .maximum |> .getOrElse 0
 
 def Region.fewestBroadcasts (region: Region): {Fail} Nat :=
-  let shortestDistancesToShelter := region.distancesToShelter
+  let shortestDistancesToShelter := region.calculateShortestDistancesToShelter
   let maxPossibleStatesBound := (region.tiles.positionsWhere (.isOpen)).length.pow region.robots.length
   region.broadcastGraph.aStar
     (sources := [region.robots])
