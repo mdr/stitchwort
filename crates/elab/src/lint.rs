@@ -686,7 +686,9 @@ pub const LINTS: &[Lint] = &[
         fix: Some("Write `if c => x`"),
         doc: "`..(if c then [x] else [])` in a list literal, and `xs ++ (if c then [x] else [])` \
               with a list that is not a literal, are the \
-              guarded item `if c => x`; the same term. Not an `else` that is not `[]`, a \
+              guarded item `if c => x`; the same term, except that the list a `++` makes is a \
+              convertible term where it is the left side of another `++` (`--fix` offers that as \
+              a convertible fix). Not an `else` that is not `[]`, a \
               `then` of other than one item, an `if h: P` binder, or a `++` next to a list \
               literal, which would be a different term",
     },
@@ -3081,7 +3083,9 @@ impl Elaborator {
         }) {
             return None;
         }
-        Some(!matches!(body, Expr::App(f, _) if self.is_ctor_expr(f, Builtin::Some)))
+        // The value a block gives is its last line: `let y := …` then
+        // `Some e` is `.map`'s `e`.
+        Some(!matches!(block_last(body), Expr::App(f, _) if self.is_ctor_expr(f, Builtin::Some)))
     }
 
     /// For a `match` that is `.orFail`: whether it is on a `Result`. Its
@@ -4183,8 +4187,9 @@ fn conditional_item_diagnostic(span: Span) -> Diagnostic {
     )
     .with_label(span, "write `if c => x` in the list")
     .with_note(
-        "`[a, if c => x, b]` is `[a, ..(if c then [x] else []), b]`, the same term; the quick \
-         fix \"Write `if c => x`\" does it",
+        "`[a, if c => x, b]` is `[a, ..(if c then [x] else []), b]`, the same term (the list \
+         that `xs ++ (if c then [x] else [])` becomes is a convertible one where it is the left \
+         side of another `++`); the quick fix \"Write `if c => x`\" does it",
     )
 }
 
@@ -5769,6 +5774,17 @@ fn literal_zero_divisor_diagnostic(divisor: &Expr, op: BinOp) -> Option<Diagnost
             .with_label(divisor.span(), "the divisor is zero")
             .with_note(note),
     )
+}
+
+/// The expression a block gives: what follows its `let`s, local definitions
+/// and effect lines, or the expression itself if it is no block.
+pub fn block_last(expr: &Expr) -> &Expr {
+    match expr {
+        Expr::Let { body, .. } | Expr::LocalDefs { body, .. } | Expr::Seq(_, body) => {
+            block_last(body)
+        }
+        _ => expr,
+    }
 }
 
 fn option_map_diagnostic(flat: bool, span: Span) -> Diagnostic {

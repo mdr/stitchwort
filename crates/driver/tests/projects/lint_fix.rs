@@ -1318,6 +1318,81 @@ fn same_term_fixes_in_a_theorem_statement_are_applied() {
     })
 }
 
+const FOLLOW_ON: &str = "\
+namespace Follow
+
+import Std (Bool, List, Nat, Text)
+
+type Word = { text: Text, line: Nat }
+
+def seenBefore (words: List Word) (earlier: List Text): Bool :=
+  words.any (word => earlier.contains word.text)
+";
+
+/// A fix whose result raises a hint with a fix of its own is kept: the
+/// membership fix writes `.text ∈ earlier` where the lambda `word => word.text
+/// ∈ earlier` is a method-section site; the next fix of that lint takes it
+/// (SW-6846).
+#[test]
+fn a_fix_that_raises_a_fixable_hint_is_kept_and_the_hint_fixed_next() {
+    run(|| {
+        let mut live = project(&[("src/follow.sw", FOLLOW_ON)], CONFIG);
+        let report = lint_fix::fix(&mut live, Selection::Named("membership-list"), &|_| true)
+            .expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert_eq!(applied(&report), [("membership-list", Some("seenBefore"))]);
+        let text = &report.after["src/follow.sw"];
+        assert!(
+            text.contains("words.any (word => word.text ∈ earlier)"),
+            "{text}"
+        );
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("method-section"), &|_| true).expect("fixed");
+        assert!(report.refused.is_empty(), "{report:?}");
+        let text = &report.after["src/follow.sw"];
+        assert!(text.contains("words.any (.text ∈ earlier)"), "{text}");
+    })
+}
+
+const GUARDED: &str = "\
+namespace Guarded
+
+import Std (Bool, List, Nat)
+
+def plain (c: Bool) (xs: List Nat) (n: Nat): List Nat := xs ++ (if c then [n] else [])
+
+def leftOfAppend (c: Bool) (xs: List Nat) (n: Nat): List Nat :=
+  ((xs ++ (if c then [n] else []))
+    ++ [n + 1]).filter (m => m > 0)
+";
+
+/// `xs ++ (if c then [x] else [])` as `[..xs, if c => x]` is the same term,
+/// but not where the list is the left side of another `++`: that fix is
+/// convertible, and a proof that rewrites with the `++` form is refused
+/// rather than broken (SW-6850).
+#[test]
+fn a_conditional_item_that_is_the_left_of_an_append_is_a_convertible_fix() {
+    run(|| {
+        let mut live = project(&[("src/guarded.sw", GUARDED)], CONFIG);
+        let report = lint_fix::fix(&mut live, Selection::Named("conditional-item"), &|_| true)
+            .expect("fixed");
+        assert!(report.refused.is_empty(), "{report:?}");
+        let classes: Vec<_> = report
+            .applied
+            .iter()
+            .map(|f| (f.declaration.as_deref(), f.class))
+            .collect();
+        assert_eq!(
+            classes,
+            [
+                (Some("plain"), FixClass::SameTerm),
+                (Some("leftOfAppend"), FixClass::Convertible)
+            ]
+        );
+    })
+}
+
 const SUBSET_CASES: &str = "\
 namespace Subsets
 
@@ -1408,29 +1483,26 @@ fn every_membership_hint_is_accounted_for() {
             "{text}"
         );
         // `nothingSeen`'s membership is the conclusion of a bounded
-        // quantifier, `∀ (y: Nat) => y ∈ Set.empty → y ∈ []` once fixed, which
-        // `L-BOUNDED-FORALL` wants written `∀ ((y: Nat) ∈ Set.empty) => y ∈ []`.
-        // A fix may not leave a new diagnostic in the declaration, so this one
-        // is refused with that reason and the statement stays as written.
-        assert!(text.contains("Set.contains Set.empty y = True"), "{text}");
+        // quantifier, `∀ (y: Nat) => y ∈ Set.empty → y ∈ []` once fixed,
+        // which `L-BOUNDED-FORALL` wants written `∀ ((y: Nat) ∈ Set.empty) =>
+        // y ∈ []`. That hint has a fix of its own, so the fix is kept and the
+        // other lint's fix takes the statement next (SW-6846).
+        assert!(
+            text.contains("∀ (y: Nat) => y ∈ Set.empty → y ∈ []"),
+            "{text}"
+        );
+        assert!(report.refused.is_empty(), "{report:?}");
         let accounted = report.applied.len() + report.skipped.len() + report.refused.len();
         assert_eq!(accounted, hints, "{report:?}");
         assert_eq!(
             applied(&report),
             [
+                ("membership", Some("nothingSeen")),
                 ("membership", Some("spread")),
                 ("membership", Some("inProof")),
                 ("membership", Some("bagged")),
                 ("membership", Some("seenBag")),
             ]
-        );
-        let refused: Vec<(&str, Option<&str>)> = (report.refused.iter())
-            .map(|f| (f.lint, f.declaration.as_deref()))
-            .collect();
-        assert_eq!(refused, [("membership", Some("nothingSeen"))]);
-        assert!(
-            report.refused[0].reason.contains("L-BOUNDED-FORALL"),
-            "{report:?}"
         );
     })
 }

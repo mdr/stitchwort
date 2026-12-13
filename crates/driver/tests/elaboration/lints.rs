@@ -1444,6 +1444,122 @@ fn import_shadow_warns_for_a_project_import_and_not_a_library_one() {
     );
 }
 
+/// `option-map` on an arm that is a block (`let`s, then `Some e` or an
+/// `Option`): the lambda keeps the block's lines, `Some` comes off the last
+/// one and the hint says `.map`; the fixed text parses and checks (SW-6846).
+#[test]
+fn option_map_fix_keeps_a_block_arm() {
+    let text = r#"import Std (Nat, Option)
+
+def pairUp (equals: Option Nat) (k: Nat): Option (Nat, Nat) :=
+  let r :=
+    match equals with
+      | Some word =>
+        let value := word + k
+        Some (word, value)
+      | None => None
+  r
+
+def chain (o: Option Nat) (k: Nat): Option Nat :=
+  let r :=
+    match o with
+      | Some x =>
+        let y := x + k
+        if y > 3 then Some y else None
+      | None => None
+  r
+"#;
+    let before = checked("block-arm.sw", text);
+    let found = lints(&before);
+    assert_eq!(found.len(), 2, "{found:#?}");
+    assert!(found[0].message.contains(".map"), "{found:#?}");
+    assert!(found[1].message.contains(".flatMap"), "{found:#?}");
+    let fixed = with_fixes("block-arm.sw", text, &before);
+    let expected = r#"def pairUp (equals: Option Nat) (k: Nat): Option (Nat, Nat) :=
+  let r :=
+    equals.map (word =>
+        let value := word + k
+        (word, value))
+  r"#;
+    assert!(fixed.contains(expected), "{fixed}");
+    assert!(
+        fixed.contains(
+            "o.flatMap (x =>\n        let y := x + k\n        if y > 3 then Some y else None)"
+        ),
+        "{fixed}"
+    );
+    let after = checked("block-arm.sw", &fixed);
+    assert!(lints(&after).is_empty(), "{fixed}");
+}
+
+/// `method-section` on the pipe form, `x |> .f args` and `x.f |> .g`: the
+/// section is the receiver's fields then the piped one's, `.f.g`, not the
+/// section `.f` piped into `.g` (SW-6846).
+#[test]
+fn method_section_fix_takes_the_pipe_form() {
+    let text = r#"import Std (List, Nat, Option)
+
+def a (xs: List (Option Nat)): List Nat := xs.map (o => o |> .getOrElse 0)
+
+def b (xs: List (List Nat)): List Nat := xs.map (o => o |> .sum)
+
+def c (xs: List (Nat, List Nat)): List Nat := xs.map (o => o.snd |> .sum)
+
+def d (xs: List (Nat, Option Nat)): List Nat := xs.map (o => o.snd |> .getOrElse 0)
+"#;
+    let before = checked("pipe.sw", text);
+    assert_eq!(lints(&before).len(), 4, "{:#?}", lints(&before));
+    let fixed = with_fixes("pipe.sw", text, &before);
+    for piece in [
+        "xs.map (.getOrElse 0)",
+        "xs.map .sum",
+        "xs.map .snd.sum",
+        "xs.map (.snd.getOrElse 0)",
+    ] {
+        assert!(fixed.contains(piece), "no `{piece}` in\n{fixed}");
+    }
+    let after = checked("pipe.sw", &fixed);
+    assert!(lints(&after).is_empty(), "{fixed}");
+}
+
+/// `named-arguments` on a call whose last argument is in brackets (a span
+/// stops before that bracket), in a `let` block, a `Prop` definition's `∃`
+/// body and over several lines: each is named, as the call at the top of a
+/// definition is (SW-6850).
+#[test]
+fn named_arguments_fix_takes_a_call_ending_in_a_bracket() {
+    let text = r#"import Std (List, Nat)
+
+def area (width: Nat) (height: Nat) (depth: Nat): Nat := width * height * depth
+
+def inList: Nat := area 3 4 (List.length [1, 2])
+
+def afterList: Nat :=
+  let xs := [1, 2, 3]
+  area 3 4 (xs.length + 1)
+
+def isArea (n: Nat): Prop := ∃ (k: Nat) => area 3 4 (k + 1) = n
+
+def spread: Nat :=
+  area 3 4
+    (List.length
+      [1, 2])
+"#;
+    let before = checked("named.sw", text);
+    assert_eq!(lints(&before).len(), 4, "{:#?}", lints(&before));
+    let fixed = with_fixes("named.sw", text, &before);
+    for piece in [
+        "area (width := 3) (height := 4) (List.length [1, 2])",
+        "area (width := 3) (height := 4) (xs.length + 1)",
+        "area (width := 3) (height := 4) (k + 1) = n",
+        "area (width := 3) (height := 4)\n    (List.length\n      [1, 2])",
+    ] {
+        assert!(fixed.contains(piece), "no `{piece}` in\n{fixed}");
+    }
+    let after = checked("named.sw", &fixed);
+    assert!(lints(&after).is_empty(), "{fixed}");
+}
+
 /// A fix reads pieces of the written text by the spans the parser gives, which
 /// stop before the bracket closing a last argument. These are the cases where
 /// the text a fix wrote used not to parse, so the fix wasn't applied
