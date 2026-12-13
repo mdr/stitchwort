@@ -2491,6 +2491,7 @@ theorem List.takeRightReverse ∀ (xs: List a) (n: Nat):
       let past: List.length xs ≤ n := Nat.lessLe (List.length xs) n e.read
       let size := List.lengthReverse xs
       let whole: List.take (List.reverse xs) n = List.reverse xs := List.takeAll (List.reverse xs) n (arithmetic)
-      Eq.trans
-        (List.takeRightAll xs n past)
-        (Eq.trans (List.reverseReverse xs).flipped (Eq.cong List.reverse whole.flipped)))
+      calc List.takeRight xs n
+        _ = xs := List.takeRightAll xs n past
+        _ = List.reverse (List.reverse xs) := (List.reverseReverse xs).flipped
+        _ = List.reverse (List.take (List.reverse xs) n) := Eq.cong List.reverse whole.flipped)

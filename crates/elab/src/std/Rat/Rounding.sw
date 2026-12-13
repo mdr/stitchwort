@@ -89,9 +89,10 @@ theorem Rat.absNeg ∀ (x: Rat): Rat.abs (Rat.neg x) = Rat.abs x :=
   Rat.ext
     (Rat.abs (Rat.neg x))
     (Rat.abs x)
-    (Eq.trans
-      (Int.absNatAbs (0 - x.num))
-      (Eq.trans (Eq.cong Nat.toInt (Int.natAbsNegate x.num)) (Int.absNatAbs x.num).flipped))
+    (calc (0 - x.num).abs
+      _ = (0 - x.num).natAbs.toInt := Int.absNatAbs (0 - x.num)
+      _ = x.num.natAbs.toInt := Eq.cong Nat.toInt (Int.natAbsNegate x.num)
+      _ = x.num.abs := (Int.absNatAbs x.num).flipped)
     byComputing
 
 test "rat: floor, ceil, trunc and round" :=

@@ -65,10 +65,10 @@ theorem Rat.ofIntNeg ∀ (n: Int): Rat.ofInt (0 - n) = -Rat.ofInt n :=
   Rat.ext (Rat.ofInt (0 - n)) (-Rat.ofInt n) byComputing byComputing
 
 --| Whole numbers subtract as `Int`s do.
-theorem Rat.ofIntSub ∀ (m n: Int): Rat.ofInt (m - n) = Rat.ofInt m - Rat.ofInt n :=
-  Eq.trans
-    (Eq.cong Rat.ofInt (algebra: m - n = m + (0 - n)))
-    (Eq.trans (Rat.ofIntAdd m (0 - n)) (Eq.cong (r => Rat.ofInt m + r) (Rat.ofIntNeg n)))
+theorem Rat.ofIntSub ∀ (m n: Int): Rat.ofInt (m - n) = Rat.ofInt m - Rat.ofInt n := calc Rat.ofInt (m - n)
+  _ = Rat.ofInt (m + (0 - n)) := Eq.cong Rat.ofInt (algebra: m - n = m + (0 - n))
+  _ = Rat.ofInt m + Rat.ofInt (0 - n) := Rat.ofIntAdd m (0 - n)
+  _ = Rat.ofInt m - Rat.ofInt n := Eq.cong (r => Rat.ofInt m + r) (Rat.ofIntNeg n)
 
 -- Order
 

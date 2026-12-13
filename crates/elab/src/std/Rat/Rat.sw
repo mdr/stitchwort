@@ -427,6 +427,7 @@ theorem Rat.addComm ∀ (x y: Rat): Rat.add x y = Rat.add y x :=
     (Nat.mulPos y.den x.den y.denPos x.denPos)
     algebra
 
+@[allow "proof-chain"] -- the middle step is a cross-multiplied fraction a page wide; a `calc` would write it out twice
 theorem Rat.addAssoc ∀ (x y z: Rat): Rat.add (Rat.add x y) z = Rat.add x (Rat.add y z) :=
   let left :=
     Rat.fractionAdd
@@ -456,6 +457,7 @@ theorem Rat.oneMul ∀ (x: Rat): Rat.mul Rat.one x = x :=
 theorem Rat.mulOne ∀ (x: Rat): Rat.mul x Rat.one = x :=
   Rat.fractionOf (x.num * 1) (x.den * 1) (Nat.mulPos x.den 1 x.denPos byComputing) x algebra
 
+@[allow "proof-chain"] -- the middle step is a cross-multiplied fraction a page wide; a `calc` would write it out twice
 theorem Rat.mulAssoc ∀ (x y z: Rat): Rat.mul (Rat.mul x y) z = Rat.mul x (Rat.mul y z) :=
   let left := Rat.fractionMul (x.num * y.num) (x.den * y.den) (Nat.mulPos x.den y.den x.denPos y.denPos) z
   let right := Rat.mulFraction x (y.num * z.num) (y.den * z.den) (Nat.mulPos y.den z.den y.denPos z.denPos)
@@ -612,6 +614,7 @@ theorem Rat.mulComm ∀ (x y: Rat): Rat.mul x y = Rat.mul y x :=
     algebra
 
 --| Multiplying distributes over adding, from the left.
+@[allow "proof-chain"] -- the middle step is a cross-multiplied fraction a page wide; a `calc` would write it out twice
 theorem Rat.mulAdd ∀ (x y z: Rat): Rat.mul x (Rat.add y z) = Rat.add (Rat.mul x y) (Rat.mul x z) :=
   let sum :=
     Rat.mulFraction x
@@ -676,16 +679,21 @@ theorem Rat.invOfNonzero ∀ (x: Rat)
 theorem Rat.mulInv ∀ (x: Rat) (nonzero: x ≠ Rat.zero): x * x.inv = Rat.one :=
   let sign := Int.natAbsSign x.num
   let positive := Int.natAbsPos x.num (Rat.numNonzero x nonzero)
-  Eq.trans
-    (Eq.cong (t => Rat.mul x t) (Rat.invOfNonzero x nonzero))
-    (Eq.trans
-      (Rat.mulFraction x (x.num.sign * x.den.toInt) x.num.natAbs positive)
-      (Rat.fractionOf
+  calc Rat.mul x x.inv
+    _ = Rat.mul x (Rat.fraction (x.num.sign * x.den.toInt) x.num.natAbs [positive := positive]) :=
+      Eq.cong (t => Rat.mul x t) (Rat.invOfNonzero x nonzero)
+    _ = Rat.fraction
+        (x.num * (x.num.sign * x.den.toInt))
+        (x.den * x.num.natAbs)
+        [positive := Nat.mulPos x.den x.num.natAbs x.denPos positive] :=
+      Rat.mulFraction x (x.num.sign * x.den.toInt) x.num.natAbs positive
+    _ = Rat.one :=
+      Rat.fractionOf
         (x.num * (x.num.sign * x.den.toInt))
         (x.den * x.num.natAbs)
         (Nat.mulPos x.den x.num.natAbs x.denPos positive)
         Rat.one
-        (algebra [x.den.toInt * sign])))
+        (algebra [x.den.toInt * sign])
 
 test "rat: pow" := Rat.pow (Rat.fraction 2 3) 3 == Rat.fraction 8 27 ∧ Rat.pow (Rat.fraction 2 3) 0 == Rat.one
 

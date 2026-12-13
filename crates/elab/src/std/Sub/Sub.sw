@@ -65,8 +65,9 @@ theorem Neg.subAdd ∀ [auto neg: Neg a] (x y: a): (x - y) + y = x := calc x - y
 theorem Neg.negOfAddEqZero ∀ [auto neg: Neg a] (x y: a) (h: x + y = Add.zero): y = -x := calc y
   _ = Add.zero + y := (Add.zeroAdd y).flipped
   _ = x + -x + y := Eq.cong (t => t + y) (Neg.addNeg x).flipped
-  _ = x + y + -x :=
-    Eq.trans (Add.assoc x (-x) y) (Eq.trans (Eq.cong (t => x + t) (Add.comm (-x) y)) (Add.assoc x y (-x)).flipped)
+  _ = x + (-x + y) := Add.assoc x (-x) y
+  _ = x + (y + -x) := Eq.cong (t => x + t) (Add.comm (-x) y)
+  _ = x + y + -x := (Add.assoc x y (-x)).flipped
   _ = Add.zero + -x := Eq.cong (t => t + -x) h
   _ = -x := Add.zeroAdd (-x)
 
