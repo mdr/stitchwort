@@ -216,6 +216,44 @@ pub(super) fn at_is_keyword_note(target: &Expr) -> Option<String> {
     ))
 }
 
+/// The note for a `rewrite R at h` that found nothing to rewrite in `h`, when
+/// the author may have meant `at` as an argument of `R`: `h` is a bare word,
+/// a variable named `at` is in scope, and `R` is still a function whose next
+/// argument is of `at`'s type. `None` otherwise, where the reading as the
+/// keyword is the only one that fits.
+fn at_argument_note(cx: &mut Ctx, rule: &RewriteRule, target: &Expr) -> Option<String> {
+    let Expr::Var(word) = target else {
+        return None;
+    };
+    let snapshot = Snapshot::take(cx);
+    let at = Expr::Var(AstName {
+        text: "at".into(),
+        span: word.span,
+    });
+    let Ok((_, at_ty)) = infer(cx, &at) else {
+        snapshot.restore(cx);
+        return None;
+    };
+    let next = infer(cx, &rule.proof)
+        .and_then(|(proof, ty)| insert(cx, proof, ty))
+        .and_then(|(_, ty)| Ok(force(&cx.g(), ty)?));
+    let fits = match next {
+        Ok(Value::Pi(_, Icit::Explicit, domain, _, _)) => {
+            crate::undo::unify(cx, &domain, &at_ty).unwrap_or(false)
+        }
+        _ => false,
+    };
+    snapshot.restore(cx);
+    fits.then(|| {
+        format!(
+            "`at` is the rewrite keyword, so `{0}` after it is read as the hypothesis to rewrite, \
+             not as an argument of the rule, which could take the variable `at` as its next \
+             argument. To pass it, bracket the rule together with `at {0}`, or rename the variable",
+            word.text
+        )
+    })
+}
+
 /// `rewrite p at h then t` and `rewrite p at h`: the rules rewrite the type
 /// of `h`, and `t` (if any) is checked with `h` rebound to the result.
 fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Term, Value)> {
@@ -331,7 +369,14 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
                 }
             }
             Err(e) => {
-                outcome = Err(e);
+                let note = match e.code == "E-REWRITE-NOTHING" {
+                    true => at_argument_note(cx, rule, target),
+                    false => None,
+                };
+                outcome = Err(match note {
+                    Some(note) => e.with_note(note),
+                    None => e,
+                });
                 break;
             }
         }

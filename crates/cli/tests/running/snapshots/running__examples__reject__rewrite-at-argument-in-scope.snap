@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REWRITE-NOTHING] Error: `rewrite` found no `start + _` in the type of `closes`
+    ╭─[ reject/rewrite-at-argument-in-scope.sw:11:11 ]
+    │
+ 11 │   rewrite step start at closes
+    │           ─────┬────  
+    │                ╰────── looking for `start + _`
+    │ 
+    │ Note 1: `closes`: `0 = 0`
+    │ 
+    │ Note 2: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+    │ 
+    │ Note 3: to replace the right side by the left, write `rewrite <- …`
+    │ 
+    │ Note 4: `at` is the rewrite keyword, so `closes` after it is read as the hypothesis to rewrite, not as an argument of the rule, which could take the variable `at` as its next argument. To pass it, bracket the rule together with `at closes`, or rename the variable
+────╯
