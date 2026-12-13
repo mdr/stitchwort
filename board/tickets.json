@@ -58133,7 +58133,7 @@
     {
       "id": 6868,
       "title": "[Sonnet] Total searches taking the bound's proof (D4083): aStarBounded, aStarBoundedSpec, aStarBoundedNone, reachableBounded + membership theorem; guide paragraph (docs/proposals/astar-termination.md §8 item 4; after SW-6866 and SW-6867)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6868",
       "labels": [
@@ -58144,7 +58144,9 @@
       "body": "Started 13 Dec 21:34, Sonnet, est. 20 min (D4083).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "bed02a924"
+      ]
     },
     {
       "id": 6869,
