@@ -56660,7 +56660,7 @@
     {
       "id": 6785,
       "title": "[Opus] Unifier: compare two call chains by their arguments with a work list, not recursion (2024 Day22 Proofs part1Correct: ~2,000 levels x 7 unifier functions, ~1 KiB/level, 2 MiB linear stack; fails in every browser) (SW-6782 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6785",
       "labels": [
@@ -56668,10 +56668,12 @@
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 04:23, Opus, est. 50 min.",
+      "body": "Started 13 Dec 04:23, Opus, est. 50 min.\n\nMerged 13 Dec, verified (example kinds, 20 hashes, nesting 28, unify 48, tools/fmt, aoc 2024 D22 + 2026 D06/D09 Proofs). Smaller alternative chosen (alike check before argument comparison, every 32 levels); full work list was >300 lines. Kernel part: SW-6787. Model result: Opus, worked, 39 min (est. 50).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "907160f27"
+      ]
     },
     {
       "id": 6786,
