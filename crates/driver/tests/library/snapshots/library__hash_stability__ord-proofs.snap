@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.textsSorted d2713110f903c6e1c7a145c76693f63e67ef1d5bc59cc3431a03202f02e34dc6
 Main.keepsLength 7021c3ae626b59bf34635028e8840940d2f439163c41e713ced2f6d389435e94
@@ -13,4 +13,4 @@ Main.maxIsOne.%match1 91afa8971908f611258b64ea5b5a95833c985442333b06940e4360c011
 Main.textOrderTransitive 9b015f7f831ac54e500d7c55a3de3d9f94fc663eeae3b5cd93794a924258036d
 Main.appleFirst 23b314b19d9f02b0fd5fbfb9cb54e8bfb62da4b4a452bf4bf844a85f0cba9892
 Main.chain 1581a844d7d36cf8f444e7993e28655fa3a369b598279039f5d54cbc49c23e46
-Main.timesInOrder 68f114b9271bc8c9fbafbaeed8147845802c68fd71835e7594dbda4b07ea153a
+Main.timesInOrder 6120e1e68bdb865e863699dbbe930643a58b6cf3c898a806e31403d9c8d6b800

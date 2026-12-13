@@ -19,14 +19,14 @@ Main.permitted.eq.ifTrue ecd1d4dc8004fac7beb9d5e0781edc7f9019de5a866ff2a53eb6c82
 Main.permitted.eq.ifFalse 35a7c21464cf2a0f94d0683d03f0e01dd161d718d8ca5321a355c1b768f70bf8
 Main.test "⊆ on sets is a test" 500ba17039bd4cf0f61e7ced712e0b883331c93ca1e75efb88f573a6e04de204
 Main.test "⊇ on sets" 8a7baf857bbcdd692ac7044ae6a93c8cb4f5e9ca2512caeeea0ebd8ff7bda944
-Main.test "⊆ on lists" 6cc1f69dacd56b4de7673c14ba0c6fb105a59e158c5fb3b38d401a02bba63745
-Main.test "a list in a set, a set in a list" 2015e6fcdc965f34da691599b9aa573da7bd564197cb2c20fe60ab07d0923aa9
+Main.test "⊆ on lists" af5228cf0eaadf6956e8e52ce0d4a920b9c72e8e3ad0cfdcb20f3135e25c83c7
+Main.test "a list in a set, a set in a list" b1d5411af9ed88c96f72789555a7b80d0977d6cd883e12010861537730f1d16d
 Main.test "⊆ in a filter" 3008806f0331a7ecbf01babbb92202493116475aa8a40843222c03211ee140d7
 Main.firstAllowed 8ff685fb3ba7080bdd7f62ab35b224cea079d7a6b504d174b7ab034e53ebe94d
 Main.firstAllowed.eq.ifTrue d28f771d4be3eb075381edf1b58b68a5095aa495d72d9adb16b652f8e18c7e50
 Main.firstAllowed.eq.ifFalse 49eb5a99f370b5e0afa4767b5d2fc215606ec8a1bcdcefc7d5bbc42071271901
-Main.listed 5a5fc63c6cefc336459a94c843057421d576bd9d5d654f44d0858d0f5bf416a4
-Main.listed.eq.ifTrue bafb2beabcd452f9f9648bbac51fa630c4a2e2c9b13a7bc57906ab7bc3b4f127
-Main.listed.eq.ifFalse ab0951f1006169b0c81b71e07683710f68ba65759245f16122a4e96f1b3f225f
-Main.test "if h: a ⊆ b" 3c07d58835d1d992d95e3e55b5f85299451ccd3933d6c7f8d98591422cbbd37e
+Main.listed 8561c57f66035d57a1094d8d3b050bf4f04f01013d1fd975bb4b24ea2ad37c98
+Main.listed.eq.ifTrue dabe6d563fd8a82ae7fb966c0f57301edf78ae21560b09ba169e364746e4a64f
+Main.listed.eq.ifFalse a57760526457aa33ef52dc9b42c8bd27080a77bd1e45308526f9ba56d3b4cad1
+Main.test "if h: a ⊆ b" 3ae074f31fdfdca85e5b63115e4617f8613b5340c249682e9d0975ec7a7dff24
 Main.test "a section" 5d7d9ce6ddad3ef34af602e6c079a01547c92fc291e6a903d7964bf184744f60
