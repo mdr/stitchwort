@@ -720,6 +720,28 @@ theorem g ∀ (n: Nat): ∀ (i: _) => i ∈ 0 ..< n → i < n := i mem => arithm
     assert_eq!(lines, own_lines(written));
 }
 
+/// Several names in one bounded binder, `(a b ∈ c)`, are a binder each over
+/// the same range, `(a ∈ c) (b ∈ c)` (SW-6872), so the merged form the
+/// formatter prints hashes as the separate binders, in a `∀` and an `∃`.
+#[test]
+fn a_merged_bounded_binder_hashes_as_one_per_name() {
+    let merged = "def a (robots: List Nat): Prop := ∀ (robot other ∈ robots) => robot ≠ other → robot + other > 0
+def b (xs: List Nat): Prop := ∀ (p q r ∈ xs) => p ≤ q → q ≤ r → p ≤ r
+def c (xs: List Nat): Prop := ∃ (p q ∈ xs) => p < q
+theorem d: ∃ (p q r ∈ [1, 2]) => p + q + r = 5 := (1, Inl byComputing, 2, Inr (Inl byComputing), 2, Inr (Inl byComputing), byComputing)
+def e (s: List Int): Prop := ∀ ((p q: Int) ∈ s) (r ∈ s) => p + q = r
+";
+    let separate = "def a (robots: List Nat): Prop := ∀ (robot ∈ robots) (other ∈ robots) => robot ≠ other → robot + other > 0
+def b (xs: List Nat): Prop := ∀ (p ∈ xs) (q ∈ xs) (r ∈ xs) => p ≤ q → q ≤ r → p ≤ r
+def c (xs: List Nat): Prop := ∃ (p ∈ xs) (q ∈ xs) => p < q
+theorem d: ∃ (p ∈ [1, 2]) (q ∈ [1, 2]) (r ∈ [1, 2]) => p + q + r = 5 := (1, Inl byComputing, 2, Inr (Inl byComputing), 2, Inr (Inl byComputing), byComputing)
+def e (s: List Int): Prop := ∀ ((p: Int) ∈ s) ((q: Int) ∈ s) (r ∈ s) => p + q = r
+";
+    let lines = own_lines(merged);
+    assert_eq!(lines.lines().count(), 5, "{lines}");
+    assert_eq!(lines, own_lines(separate));
+}
+
 /// `a ⊆ b` is the proposition `∀ (x ∈ a) => x ∈ b` (D3930) and `a ⊇ b` is
 /// `b ⊆ a`, whatever kinds of collection the sides are, so each
 /// declaration hashes as its long form, proofs included; where a `Bool` is

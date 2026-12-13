@@ -506,6 +506,8 @@ def Highest (adapters: List Nat) (highest: Nat): Prop := highest ∈ adapters �
 theorem belowTop ∀ (n: Nat): ∀ (i ∈ 0 ..< n) => i < n := i inRange => arithmetic
 
 theorem bigOne: ∃ (n ∈ [4, 9]) => n ≥ 5 := (9, Inr (Inl byComputing), arithmetic)
+
+def CloseTogether (readings: List Nat): Prop := ∀ (low high ∈ readings) => low ≤ high → high - low ≤ 10
 -- end bounded
 
 -- begin subset

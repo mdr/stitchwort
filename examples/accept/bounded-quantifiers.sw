@@ -38,5 +38,11 @@ theorem someBig: ∃ (n ∈ [4, 9]) => n ≥ 5 := (9, Inr (Inl byComputing), ari
 
 def SumOf (xs: List Nat) (total: Nat): Prop := ∃ (a ∈ xs) ((b: Nat) ∈ xs) => a + b = total
 
+-- Several names before one `∈`, in a `∀` or an `∃`: each its own binder
+-- over the same range, proved as the separate binders are.
+def Transitive (xs: List Nat): Prop := ∀ (a b c ∈ xs) => a ≤ b → b ≤ c → a ≤ c
+
+theorem twoBig: ∃ (a b ∈ [4, 9]) => a + b = 13 := (4, Inl byComputing, 9, Inr (Inl byComputing), byComputing)
+
 -- The ASCII spelling.
 theorem memSelfAscii forall (xs: List Nat): forall (x in xs) => x in xs := x mem => mem
