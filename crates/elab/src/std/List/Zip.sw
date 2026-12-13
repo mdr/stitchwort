@@ -40,6 +40,12 @@ theorem List.getSomeLt ∀ (xs: List a) (i: Nat) (x: a) (found: List.get xs i = 
     | [head, ..xs], Zero, y => arithmetic
     | [head, ..xs], Succ i, y => arithmetic [List.getSomeLt xs i y found]
 
+--| An index below a list's length has an element: the converse of
+--| [`List.getSomeLt`].
+theorem List.getOfLt ∀ (xs: List a) (i: Nat) (below: i < xs.length): ∃ (x: a) => xs.get i = Some x := match xs, i with
+  | [x, ..rest], Zero => Witness x byComputing
+  | [x, ..rest], Succ i => List.getOfLt rest i (arithmetic)
+
 --| What `get` finds is an element of the list.
 theorem List.memOfGet ∀ (xs: List a) (k: Nat) (v: a) (h: List.get xs k = Some v): v ∈ xs := match xs, k with
   | [x, ..xs], Zero => Inl (Option.someInjective h)
@@ -57,6 +63,17 @@ theorem List.getSet ∀ (xs: List a) (i: Nat) (v: a) (below: i < List.length xs)
   match xs, i with
     | [x, ..xs], Zero => byComputing
     | [x, ..xs], Succ i => List.getSet xs i v (arithmetic)
+
+--| Setting an element to what it already is changes nothing.
+theorem List.setSame ∀ (xs: List a) (i: Nat) (x: a) (found: xs.get i = Some x): xs.set i x = xs := match xs, i with
+  | [y, ..rest], Zero => rewrite Option.someInjective found
+  | [y, ..rest], Succ i => rewrite List.setSame rest i x found
+
+--| Setting an element twice keeps the second.
+theorem List.setSet ∀ (xs: List a) (i: Nat) (v w: a): (xs.set i v).set i w = xs.set i w := match xs, i with
+  | [], i => byComputing
+  | [y, ..rest], Zero => byComputing
+  | [y, ..rest], Succ i => rewrite List.setSet rest i v w
 
 --| At another index, `set` changes nothing `get` finds there; past the end
 --| both finds nothing.
@@ -360,6 +377,42 @@ theorem List.all2Length ∀ (r: a → b → Prop) (xs: List a) (ys: List b) (all
   match xs, ys with
     | [], [] => byComputing
     | [x, ..xs], [y, ..ys] => Eq.cong Succ (List.all2Length r xs ys all.right)
+
+--| Lists related pairwise: the element at an index of the first has a
+--| partner at that index of the second ([`List.all2GetRight`] is the other
+--| way round).
+theorem List.all2GetLeft ∀ (r: a → b → Prop) (xs: List a) (ys: List b)
+    (all: List.All2 r xs ys)
+    (i: Nat) (x: a)
+    (found: xs.get i = Some x):
+    ∃ (y: b) => ys.get i = Some y ∧ r x y :=
+  match xs, ys, i with
+    | [x0, ..xs], [y0, ..ys], Zero => rewrite <- Option.someInjective found then Witness y0 (Both byComputing all.left)
+    | [x0, ..xs], [y0, ..ys], Succ i => List.all2GetLeft r xs ys all.right i x found
+
+--| Lists related pairwise: the element at an index of the second has a
+--| partner at that index of the first ([`List.all2GetLeft`] is the other
+--| way round).
+theorem List.all2GetRight ∀ (r: a → b → Prop) (xs: List a) (ys: List b)
+    (all: List.All2 r xs ys)
+    (i: Nat) (y: b)
+    (found: ys.get i = Some y):
+    ∃ (x: a) => xs.get i = Some x ∧ r x y :=
+  match xs, ys, i with
+    | [x0, ..xs], [y0, ..ys], Zero => rewrite <- Option.someInjective found then Witness x0 (Both byComputing all.left)
+    | [x0, ..xs], [y0, ..ys], Succ i => List.all2GetRight r xs ys all.right i y found
+    | [], [], i => (Option.noneNotSome y found).impossible
+
+--| Lists related pairwise are related in each pair of their zip.
+theorem List.all2Zip ∀ (r: a → b → Prop) (xs: List a) (ys: List b)
+    (all: List.All2 r xs ys):
+    ∀ (pair ∈ List.zip xs ys) => r pair.fst pair.snd :=
+  match xs, ys with
+    | [x, ..xs], [y, ..ys] => pair member =>
+      match member with
+        | Inl same => rewrite <- same then all.left
+        | Inr later => List.all2Zip r xs ys all.right pair later
+    | [], ys => pair member => member.impossible
 
 --| Related lists joined are related: `xs ++ more` and `ys ++ moreTwin`.
 theorem List.all2Append ∀ [r: a → b → Prop] (xs: List a) (ys: List b) (more: List a) (moreTwin: List b)

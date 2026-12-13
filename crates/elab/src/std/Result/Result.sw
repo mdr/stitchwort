@@ -134,6 +134,24 @@ theorem Result.traverseCons ∀ (f: a → Result b e) (x: a) (xs: List a):
     | Ok y => rewrite Result.traverseLoopDone f xs [y]
     | Err m => byComputing
 
+--| A `traverse` that failed failed at one of its elements: some element `f`
+--| gives an error for. Proof idea: by induction, splitting on the first
+--| element's `f`; if it is `Ok`, `Result.traverseCons` makes the rest fail.
+theorem Result.traverseErr ∀ (f: a → Result b e) (xs: List a) (error: e)
+    (failed: Result.traverse xs f = Err error):
+    ∃ (x ∈ xs) => ∃ (other: e) => f x = Err other :=
+  match xs with
+    | [x, ..rest] =>
+      let stepped := Eq.trans (Result.traverseCons f x rest).flipped failed
+      match first: f x with
+        | Err other => (x, Inl byComputing, Witness other first)
+        | Ok y =>
+          let failed2: Result.map (Result.traverse rest f) (Cons y) = Err error := stepped
+          match later: Result.traverse rest f with
+            | Err m =>
+              let (z, member, found) := Result.traverseErr f rest m later
+              (z, Inr member, found)
+
 --| A `traverse` that gave `Ok ys`: each value is what `f` gave for its input,
 --| so whatever `r` each `Ok` of `f` satisfies holds pairwise.
 theorem Result.traverseAll2 ∀ (f: a → Result b e) (r: a → b → Prop) (each: ∀ (x: a) (y: b) => f x = Ok y → r x y)

@@ -49,6 +49,9 @@ theorem Nat.notLtZero ∀ (n: Nat): ¬(n < 0)
 
 theorem Nat.leLessSucc ∀ (m n: Nat) (h: m ≤ n): m < Succ n := h
 
+--| Taking nothing away leaves the number alone (Lean's `Nat.sub_zero`).
+theorem Nat.subZero ∀ (n: Nat): n - 0 = n := byComputing
+
 theorem Nat.subLe ∀ (n m: Nat): n - m ≤ n := match n, m with
   | n, Zero => Nat.leRefl n
   | Zero, Succ m => byComputing

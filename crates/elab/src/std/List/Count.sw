@@ -76,6 +76,27 @@ theorem List.countAppend ∀ (xs ys: List a) (p: a → Bool):
     _ = xs.count p + ys.occurrences p := Eq.cong (n => n + List.occurrences ys p) (List.countOccurrences xs p).flipped
     _ = xs.count p + ys.count p := Eq.cong (n => List.count xs p + n) (List.countOccurrences ys p).flipped
 
+--| The pairs whose first part is at least `s`: those where it is `s`, and
+--| those where it is past `s`. Proof idea: by induction, comparing each
+--| pair's first part with `s`.
+theorem List.countFromSplit ∀ (xs: List (Nat, b)) (s: Nat):
+    xs.count (x => s ≤ x.fst) = xs.count (x => x.fst == s) + xs.count (x => s + 1 ≤ x.fst) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      rewrite List.countCons rest x (x => s ≤ x.fst),
+          List.countCons rest x (.fst == s),
+          List.countCons rest x (x => s + 1 ≤ x.fst),
+          List.countFromSplit rest s then
+        match equal: x.fst == s, atLeast: s <= x.fst, past: s < x.fst with
+          | True, True, True => arithmetic
+          | True, True, False => arithmetic
+          | True, False, _ => arithmetic
+          | False, True, True => arithmetic
+          | False, True, False => arithmetic
+          | False, False, True => arithmetic
+          | False, False, False => arithmetic
+
 --| The length of a `filter` is the `count` with the same test.
 theorem List.lengthFilter ∀ (xs: List a) (p: a → Bool): List.length (List.filter xs p) = List.count xs p :=
   match xs with

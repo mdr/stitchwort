@@ -66,6 +66,22 @@ theorem NonEmptyList.productByToList ∀ [auto mul: Mul b] (xs: NonEmptyList a) 
     xs.productBy f = List.productBy xs.toList f :=
   byComputing
 
+--| A sum over a non-empty list whose terms may fail fails as the first
+--| failing term does, or is the sum of every term's value
+--| ([`Fail.toResultSumBy`] for a list).
+theorem NonEmptyList.sumByToResult ∀ (f: a → {Fail} Nat) (xs: NonEmptyList a):
+    Fail.toResult (() => xs.sumBy f)
+      = Result.map (Result.traverse xs.toList (x => Fail.toResult (() => f x))) (ys => ys.sum) :=
+  Fail.toResultFoldLeft f (acc y => acc + y) xs.toList 0
+
+--| A product over a non-empty list whose terms may fail fails as the first
+--| failing term does, or is the product of every term's value
+--| ([`Fail.toResultProductBy`] for a list).
+theorem NonEmptyList.productByToResult ∀ (f: a → {Fail} Nat) (xs: NonEmptyList a):
+    Fail.toResult (() => xs.productBy f)
+      = Result.map (Result.traverse xs.toList (x => Fail.toResult (() => f x))) (ys => ys.product) :=
+  Fail.toResultFoldLeft f (acc y => acc * y) xs.toList 1
+
 theorem NonEmptyList.sumToList ∀ [auto add: Add a] (xs: NonEmptyList a): xs.sum = List.sum xs.toList := byComputing
 
 theorem NonEmptyList.productToList ∀ [auto mul: Mul a] (xs: NonEmptyList a): xs.product = List.product xs.toList :=
