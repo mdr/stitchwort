@@ -55995,14 +55995,14 @@
     {
       "id": 6746,
       "title": "[Sonnet] cases speed: cases-bool 160->252 ms and cases-hypotheses-first 644->850 ms after stage 2; cache each case's hypothesis parts instead of re-reading them every pass (SW-6708 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6746",
       "labels": [
         "kind:perf"
       ],
       "epic": "proof-automation",
-      "body": "Started 13 Dec 04:55, Sonnet, est. 35 min.",
+      "body": "Started 13 Dec 04:55, Sonnet, est. 35 min.\n\nProgress 13 Dec 05:4x (Sonnet): re-measured on main, the gap was still there (cases-bool 250 ms, hypotheses-first 850). Profile: hypothesis_parts read twice per node, take_apart 21%. Fix: hypothesis_parts_cut memo keyed by Ctx identity + meta epoch/trail + levels. hypotheses-first 855 -> 781 ms (-9%), cases-bool 251 -> 246 (noise). Rest of the gap is match elaboration (rewrite_scrutinee, local_type ~9% each), not parts. Hashes unchanged. Model result: Sonnet, worked, 55 min (est. 35).",
       "created": "2026-12-12",
       "updated": "2026-12-13",
       "commits": []
