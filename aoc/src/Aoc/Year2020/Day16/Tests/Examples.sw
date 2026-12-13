@@ -8,6 +8,7 @@ def parsed (input: Text): Result Notes Text := Fail.toResult (() => parseNotes i
 
 --| Part 1's example: three of the four nearby tickets have a value no
 --| field allows (4, 55 and 12).
+
 def example: Text := """
   class: 1-3 or 5-7
   row: 6-11 or 33-44
@@ -24,6 +25,7 @@ def example: Text := """
   """
 
 --| Part 2's example, where every ticket is valid.
+
 def example2: Text := """
   class: 0-1 or 4-19
   row: 0-5 or 8-19
@@ -64,17 +66,54 @@ test "range ends are included" := ({ low = 3, high = 5 }: Range).contains 3 && (
 test "a departure field" :=
   ({ field = "departure time", first = { low = 0, high = 1 }, second = { low = 2, high = 3 } }: Rule).isDeparture
 
+def twoFieldsThatFitEverywhere: Text := """
+  a: 0-9 or 10-19
+  b: 0-9 or 10-19
+
+  your ticket:
+  1,2
+
+  nearby tickets:
+  3,4"""
+
 test "two fields that fit everywhere don't settle" :=
-  (parseNotes "a: 0-9 or 10-19\nb: 0-9 or 10-19\n\nyour ticket:\n1,2\n\nnearby tickets:\n3,4").fieldOrder.map
-    (.map (.field))
-    == None
+  (parseNotes twoFieldsThatFitEverywhere).fieldOrder.map (.map (.field)) == None
+
+def ticketWithTooFewValues: Text := """
+  a: 0-1 or 2-3
+  b: 4-5 or 6-7
+
+  your ticket:
+  1,4
+
+  nearby tickets:
+  1"""
+
 test "a ticket with too few values doesn't settle" :=
-  (parseNotes "a: 0-1 or 2-3\nb: 4-5 or 6-7\n\nyour ticket:\n1,4\n\nnearby tickets:\n1").fieldOrder.map (.map (.field))
-    == None
-test "the departure product" :=
-  (parseNotes
-      "departure a: 0-1 or 2-3\nb: 4-5 or 6-7\ndeparture c: 8-9 or 10-11\n\nyour ticket:\n4,10,3\n\nnearby tickets:\n5,9,1").departureProduct
-    == Some 30
+  (parseNotes ticketWithTooFewValues).fieldOrder.map (.map (.field)) == None
+
+def twoDepartureFields: Text := """
+  departure a: 0-1 or 2-3
+  b: 4-5 or 6-7
+  departure c: 8-9 or 10-11
+
+  your ticket:
+  4,10,3
+
+  nearby tickets:
+  5,9,1"""
+
+test "the departure product" := (parseNotes twoDepartureFields).departureProduct == Some 30
 
 test "the notes need your ticket" := not (parsed "a: 0-1 or 2-3\n\nnearby tickets:\n1").isOk
-test "a rule has two ranges" := not (parsed "a: 0-1\n\nyour ticket:\n1\n\nnearby tickets:\n1").isOk
+
+def ruleWithOneRange: Text := """
+  a: 0-1
+
+  your ticket:
+  1
+
+  nearby tickets:
+  1"""
+
+test "a rule has two ranges" := not (parsed ruleWithOneRange).isOk
