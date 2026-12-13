@@ -543,6 +543,48 @@ fn option_map_is_a_convertible_fix_the_trial_decides_by_the_case_trees() {
     })
 }
 
+const OPTION_SOME_RECORD: &str = "\
+namespace Records
+
+import Std (Nat, Option)
+
+type Pair = { first: Nat, second: Nat }
+
+def second (x y: Option Nat): Option Pair :=
+  let one :=
+    match x with
+      | Some n => Some { first = n, second = 0 }
+      | None => None
+  let two :=
+    match y with
+      | Some m =>
+        Some {
+          first = 0,
+          second = m
+        }
+      | None => None
+  one.orElse two
+";
+
+/// `option-map` where the `Some` arm is `Some { … }`: the fix writes `.map`
+/// with the record as the lambda's body (SW-6863).
+#[test]
+fn option_map_writes_map_for_a_some_with_a_record() {
+    run(|| {
+        let mut live = project(&[("src/records.sw", OPTION_SOME_RECORD)], CONFIG);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("option-map"), &|_| true).expect("fixed");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert_eq!(report.applied.len(), 2, "{report:?}");
+        let text = live.text("src/records.sw").expect("the file");
+        assert!(
+            text.contains("x.map (n => { first = n, second = 0 })"),
+            "{text}"
+        );
+        assert!(!text.contains("flatMap"), "{text}");
+    })
+}
+
 const STEPS: &str = "\
 namespace Steps
 

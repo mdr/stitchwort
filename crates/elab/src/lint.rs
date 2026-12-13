@@ -3170,7 +3170,13 @@ impl Elaborator {
         }
         // The value a block gives is its last line: `let y := …` then
         // `Some e` is `.map`'s `e`.
-        Some(!matches!(block_last(body), Expr::App(f, _) if self.is_ctor_expr(f, Builtin::Some)))
+        // `Some { … }` is `Some` applied to a record: `CtorFields` before the
+        // elaborator decides.
+        Some(!match block_last(body) {
+            Expr::App(f, _) => self.is_ctor_expr(f, Builtin::Some),
+            Expr::CtorFields { ctor, .. } => self.names_builtin_ctor(&ctor.text, Builtin::Some),
+            _ => false,
+        })
     }
 
     /// For a `match` that is `.orFail`: whether it is on a `Result`. Its

@@ -1492,6 +1492,47 @@ def chain (o: Option Nat) (k: Nat): Option Nat :=
     assert!(lints(&after).is_empty(), "{fixed}");
 }
 
+/// `option-map` where the `Some` arm's value is `Some { … }` (braces after
+/// the constructor, one line or several): `.map`, not `.flatMap (x => Some
+/// { … })` (SW-6863).
+#[test]
+fn option_map_takes_some_with_a_record_as_map() {
+    let text = r#"import Std (Nat, Option)
+
+type Pair = { first: Nat, second: Nat }
+
+def either (x y: Option Nat): Option Pair :=
+  let one :=
+    match x with
+      | Some n => Some { first = n, second = 0 }
+      | None => None
+  let two :=
+    match y with
+      | Some m =>
+        Some {
+          first = 0,
+          second = m
+        }
+      | None => None
+  one.orElse two
+"#;
+    let before = checked("some-record.sw", text);
+    let found = lints(&before);
+    assert_eq!(found.len(), 2, "{found:#?}");
+    assert!(
+        found.iter().all(|d| d.message.contains(".map")),
+        "{found:#?}"
+    );
+    let fixed = with_fixes("some-record.sw", text, &before);
+    assert!(!fixed.contains("flatMap"), "{fixed}");
+    assert!(
+        fixed.contains("x.map (n => { first = n, second = 0 })"),
+        "{fixed}"
+    );
+    let after = checked("some-record.sw", &fixed);
+    assert!(lints(&after).is_empty(), "{fixed}");
+}
+
 /// `method-section` on the pipe form, `x |> .f args` and `x.f |> .g`: the
 /// section is the receiver's fields then the piped one's, `.f.g`, not the
 /// section `.f` piped into `.g` (SW-6846).

@@ -2772,6 +2772,11 @@ fn option_map(text: &str, from: usize, to: usize) -> Option<String> {
             let value = lambda_body(balanced(value)?);
             ("map", format!("{}{value}", body_text.get(..tail)?))
         }
+        // `Some { … }`: braces after the constructor are its record argument.
+        Expr::CtorFields { ctor, .. } if ctor.text.ends_with("Some") => {
+            let value = body_text.get(ctor.span.end as usize - body_start..)?.trim();
+            ("map", format!("{}{value}", body_text.get(..tail)?))
+        }
         _ => ("flatMap", body_text.to_string()),
     };
     let inner = if body_text.contains('\n') {
