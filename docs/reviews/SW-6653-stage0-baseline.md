@@ -563,8 +563,17 @@ taken as a reason to keep C.
 ### 8.3 Reproducing
 
 From the SW-6733 worktree, with its `target/release/stitchwort` and
-`target/trace/stitchwort` (+ `target/trace/deps/stitchwort-*.dSYM`) copied to `$S`, and the
-inputs `$S/expr18.txt` (2020 day 18 ×18) and `$S/scan20.txt` (2024 day 3 ×20):
+`target/trace/stitchwort` (+ `target/trace/deps/stitchwort-*.dSYM`) copied to `$S`. Make the
+inputs from the real AoC files, repeated 18 and 20 times with a newline between copies (2020
+day 18's file has no trailing newline, so a plain `cat` repeat would join its last and next
+first lines):
+
+```sh
+for i in $(seq 18); do cat aoc/inputs/2020/day18.txt; echo; done > $S/expr18.txt
+for i in $(seq 20); do cat aoc/inputs/2024/day03.txt; echo; done > $S/scan20.txt
+```
+
+Then:
 
 ```sh
 nix develop -c cargo build --profile trace -p stitchwort-cli
