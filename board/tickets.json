@@ -1,5 +1,5 @@
 {
-  "next": 6789,
+  "next": 6790,
   "tickets": [
     {
       "id": 47,
@@ -56716,6 +56716,22 @@
       "labels": [
         "kind:improvement",
         "impact:internal"
+      ],
+      "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6789,
+      "title": "[Opus] Playground stack: Aoc.Year2026.Day03.Proofs fails under WebKit's 192 KiB guard (E-RESOURCE 'recursed more deeply than allowed'; Playground run 49068470052); passes at 320 KiB. Measure with stack:wasm --peak-only and shrink what the peak shows (SW-6782 method)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
       ],
       "epic": "editor-playground",
       "body": "",
