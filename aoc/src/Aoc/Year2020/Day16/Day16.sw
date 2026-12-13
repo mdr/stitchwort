@@ -115,6 +115,7 @@ def Notes.fieldOrder (notes: Notes): Option (List Rule) :=
 
 --| The product of the ticket's values whose field, in `order`, starts with
 --| `departure`.
+@[allow "product-by"] -- departureProductSpec's proof rewrites with List.productCons on this form
 def Ticket.departureProduct (ticket: Ticket) (order: List Rule): Nat :=
   List.zip order ticket.values |> .filter (.fst.isDeparture) |> .map .snd |> .product
 

@@ -62,4 +62,4 @@ def puzzleSlopes: List Slope := [
 
 --| "What do you get if you multiply together the number of trees
 --| encountered on each of the listed slopes?"
-def part2Answer (map: Grid Square): Nat := puzzleSlopes.map (treesEncountered map) |> List.product
+def part2Answer (map: Grid Square): Nat := puzzleSlopes.productBy (treesEncountered map)

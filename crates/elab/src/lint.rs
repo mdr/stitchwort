@@ -205,6 +205,7 @@ pub const IF_NAME_UNUSED: &str = "L-IF-NAME-UNUSED";
 pub const ARITHMETIC_REDUNDANT: &str = "L-ARITHMETIC-REDUNDANT";
 pub const BOOL_FALSE_PROP: &str = "L-BOOL-FALSE-PROP";
 pub const SUM_BY: &str = "L-SUM-BY";
+pub const PRODUCT_BY: &str = "L-PRODUCT-BY";
 pub const GET_OR: &str = "L-GET-OR";
 pub const LET_ELSE: &str = "L-LET-ELSE";
 pub const MEMO_APPLIED: &str = "L-MEMO-APPLIED";
@@ -805,6 +806,19 @@ pub const LINTS: &[Lint] = &[
               `xs.sumBy f`: one pass, no intermediate list. Not a `Set`'s (`set.map f` \
               collapses duplicates, so the sum differs from `set.sumBy f`), nor a `map` with \
               more arguments, nor one whose result is named and used elsewhere; not in a definition only theorems, `Prop` definitions and tests use",
+    },
+    Lint {
+        name: "product-by",
+        code: PRODUCT_BY,
+        level: Level::Hint,
+        class: FixClass::ProvedEqual,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write `.productBy`"),
+        doc: "`xs.map f |> .product`, `(xs.map f).product` and `xs |> .map f |> .product`, on \
+              a list or a `NonEmptyList`, with `map` and `product` the library's, is \
+              `xs.productBy f`: one pass, no intermediate list. Not a `map` with more \
+              arguments, nor one whose result is named and used elsewhere; not in a \
+              definition only theorems, `Prop` definitions and tests use",
     },
     Lint {
         name: "get-or",
@@ -2068,6 +2082,8 @@ impl Elaborator {
             TO_SET if on("xs.toMap") => "List.toMap",
             TO_SET => "List.toSet",
             GET_OR => "Map.getOr",
+            PRODUCT_BY if on("`NonEmptyList`") => "NonEmptyList.productBy",
+            PRODUCT_BY => "List.productBy",
             INSERT_NEW => "Set.insertNew",
             MEMBERSHIP_LIST => "List.decMem",
             VEC_BRACKETS if on("Vec.append") => "Vec.append",
@@ -2657,6 +2673,7 @@ impl Elaborator {
                     found.push(to_set_diagnostic(what, expr.span()));
                 }
                 found.extend(self.sum_by(expr, statement));
+                found.extend(self.product_by(expr, statement));
                 found.extend(self.get_or(expr, statement));
                 found.extend(self.memo_applied(expr, 0, statement));
             }
@@ -2672,6 +2689,7 @@ impl Elaborator {
                     found.push(d);
                 }
                 found.extend(self.sum_by(expr, statement));
+                found.extend(self.product_by(expr, statement));
                 found.extend(self.get_or(expr, statement));
                 found.extend(self.memo_applied(rhs, 1, statement));
             }
@@ -2680,6 +2698,7 @@ impl Elaborator {
                     found.push(d);
                 }
                 found.extend(self.sum_by(expr, statement));
+                found.extend(self.product_by(expr, statement));
             }
             Expr::List(items, _) => {
                 for item in items {
@@ -2960,6 +2979,36 @@ impl Elaborator {
             }
         });
         ok.then(|| sum_by_diagnostic(expr.span(), container))
+    }
+
+    /// `xs.map f |> .product`, `(xs.map f).product`, `xs |> .map f |>
+    /// .product`, `List.product (xs.map f)` or `xs.map f |> List.product`
+    /// with `map` and `product` the library's, of one type: a `List` or a
+    /// `NonEmptyList`. `statement` is as for `sum_by`.
+    fn product_by(&self, expr: &Expr, statement: bool) -> Option<Diagnostic> {
+        if statement {
+            return None;
+        }
+        let SumByCall {
+            sum: product,
+            map,
+            dotted,
+            ..
+        } = product_by_parts(expr)?;
+        [
+            ("List.map", "List.product", false),
+            ("NonEmptyList.map", "NonEmptyList.product", true),
+        ]
+        .iter()
+        .find(|(m, p, _)| {
+            self.field_is_library_def(map.span, m)
+                && if dotted {
+                    self.field_is_library_def(product.span, p)
+                } else {
+                    self.names_library_def(&product.text, p)
+                }
+        })
+        .map(|(_, _, non_empty)| product_by_diagnostic(expr.span(), *non_empty))
     }
 
     /// `m.get key |> .getOrElse fallback`, `(m.get key).getOrElse fallback`
@@ -5168,7 +5217,16 @@ fn dot_step(expr: &Expr) -> Option<(&stitchwort_syntax::ast::Name, &Expr)> {
 /// receiver `r` and the function `f`. Whether the names are the library's is
 /// for the checker's facts to say.
 pub fn sum_by_parts(expr: &Expr) -> Option<SumByCall<'_>> {
-    let called = |n: &str| n.rsplit('.').next() == Some("sum");
+    map_fold_parts(expr, "sum")
+}
+
+/// `sum_by_parts` for `product`: `r.map f` followed by `.product`.
+pub fn product_by_parts(expr: &Expr) -> Option<SumByCall<'_>> {
+    map_fold_parts(expr, "product")
+}
+
+fn map_fold_parts<'a>(expr: &'a Expr, fold: &str) -> Option<SumByCall<'a>> {
+    let called = |n: &str| n.rsplit('.').next() == Some(fold);
     let (sum, mid, dotted) = match expr {
         Expr::App(f, arg) if matches!(&**f, Expr::Var(n) if called(&n.text)) => {
             let Expr::Var(n) = &**f else { return None };
@@ -5183,7 +5241,7 @@ pub fn sum_by_parts(expr: &Expr) -> Option<SumByCall<'_>> {
             (sum, mid, true)
         }
     };
-    if dotted && sum.text != "sum" {
+    if dotted && sum.text != fold {
         return None;
     }
     let (head, args) = call_parts(strip_brackets(mid));
@@ -5951,6 +6009,27 @@ fn sum_by_diagnostic(span: Span, container: Option<SumByContainer>) -> Diagnosti
          `.sumBy`\" does it, and `stitchwort lint --fix=sum-by` applies it only where the \
          check afterwards is clean{own}"
     ))
+}
+
+fn product_by_diagnostic(span: Span, non_empty: bool) -> Diagnostic {
+    let on = if non_empty {
+        " on a `NonEmptyList`"
+    } else {
+        ""
+    };
+    Diagnostic::hint(
+        PRODUCT_BY,
+        format!(
+            "a `map` straight into a `product`: write `xs.productBy f`, one pass with no \
+             intermediate list{on}"
+        ),
+    )
+    .with_label(span, "write `xs.productBy f`")
+    .with_note(
+        "`List.productMap` proves `(xs.map f).product` equal to `xs.productBy f`; the quick fix \
+         \"Write `.productBy`\" does it, and `stitchwort lint --fix=product-by` applies it only \
+         where the check afterwards is clean",
+    )
 }
 
 fn let_else_diagnostic(span: Span) -> Diagnostic {

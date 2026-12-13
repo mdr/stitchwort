@@ -44,6 +44,22 @@ theorem NonEmptyList.sumByCongMem ∀ [auto add: Add b] (xs: NonEmptyList a) (f 
       Eq.cong (value => acc + value) (agree x (Inr m)))
   Eq.trans (Eq.cong (value => List.foldLeft xs.tail (Add.zero + value) (acc x => acc + f x)) headSame) tailSame
 
+--| The product of `f` over the elements ([`NonEmptyList.productByToList`]).
+--| `f` may perform abilities, which run in list order.
+def NonEmptyList.productBy [auto mul: Mul b] (xs: NonEmptyList a) (f: a → {e} b): {e} b :=
+  let first := Mul.one * f xs.head
+  List.foldLeft xs.tail first (acc x => acc * f x)
+
+--| Products over the same elements agree when the functions agree on each.
+theorem NonEmptyList.productByCongMem ∀ [auto mul: Mul b] (xs: NonEmptyList a) (f g: a → b)
+    (agree: ∀ (x ∈ xs) => f x = g x):
+    xs.productBy f = xs.productBy g :=
+  let headSame := agree xs.head (Inl byComputing)
+  let tailSame :=
+    List.foldLeftCongMem xs.tail (Mul.one * g xs.head) (acc x => acc * f x) (acc x => acc * g x) (acc x m =>
+      Eq.cong (value => acc * value) (agree x (Inr m)))
+  Eq.trans (Eq.cong (value => List.foldLeft xs.tail (Mul.one * value) (acc x => acc * f x)) headSame) tailSame
+
 --| The sum of the elements ([`NonEmptyList.sumToList`]).
 def NonEmptyList.sum [auto add: Add a] (xs: NonEmptyList a): a := List.foldLeft xs.tail (Add.zero + xs.head) Add.add
 

@@ -429,7 +429,10 @@ fn lint_edits(
         }
         stitchwort_elab::lint::VEC_BRACKETS => vec_brackets(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::SET_OPERATOR => set_operator_edit(text, from, to).map(|e| vec![e]),
-        stitchwort_elab::lint::SUM_BY => sum_by_edit(text, from, to).map(|e| vec![e]),
+        stitchwort_elab::lint::SUM_BY => sum_by_edit(text, from, to, "sumBy").map(|e| vec![e]),
+        stitchwort_elab::lint::PRODUCT_BY => {
+            sum_by_edit(text, from, to, "productBy").map(|e| vec![e])
+        }
         stitchwort_elab::lint::GET_OR => get_or_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::LET_ELSE => let_else_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::CONDITIONAL_ITEM => {
@@ -1440,10 +1443,10 @@ fn set_operator_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     })
 }
 
-/// `xs.sumBy f` for the `xs.map f |> .sum`, `(xs.map f).sum` or `xs |> .map
-/// f |> .sum` written at `from..to`: the receiver as written, the function
+/// `xs.sumBy f` (or `productBy`, as `name` says) for the `xs.map f |> .sum`,
+/// `(xs.map f).sum` or `xs |> .map f |> .sum` written at `from..to`: the receiver as written, the function
 /// in brackets unless it is a name, a field, a section or already bracketed.
-fn sum_by_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
+fn sum_by_edit(text: &str, from: usize, to: usize, name: &str) -> Option<Edit> {
     use stitchwort_syntax::ast::Expr;
     // A `(xs.map f).sum` is reported from inside its brackets.
     let (from, to) = bracket_range(text, from, to)?;
@@ -1451,7 +1454,11 @@ fn sum_by_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     let mut sources = SourceMap::new();
     let file = sources.add("fix", written.to_string());
     let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
-    let call = stitchwort_elab::lint::sum_by_parts(&expr)?;
+    let call = if name == "sumBy" {
+        stitchwort_elab::lint::sum_by_parts(&expr)?
+    } else {
+        stitchwort_elab::lint::product_by_parts(&expr)?
+    };
     let piece = |e: &Expr| -> Option<(String, bool)> {
         let (a, b) = (e.span().start as usize, e.span().end as usize);
         let (a, b) = bracket_range(written, a, b)?;
@@ -1478,7 +1485,7 @@ fn sum_by_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     };
     Some(Edit {
         range: span(text, from, to),
-        new_text: format!("{receiver}.sumBy {function}"),
+        new_text: format!("{receiver}.{name} {function}"),
     })
 }
 

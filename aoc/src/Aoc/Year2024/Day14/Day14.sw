@@ -98,7 +98,7 @@ def Space.quadrantOf (space: Space) (position: Position): Option Quadrant :=
 --| The numbers of robots in the four quadrants, multiplied.
 def Space.safetyFactor (space: Space) (positions: List Position): Nat :=
   let inQuadrants := positions.filterMap space.quadrantOf
-  quadrants.map (quadrant => inQuadrants.count (== quadrant)) |> .product
+  quadrants.productBy (quadrant => inQuadrants.count (== quadrant))
 
 def solvePart1 (space: Space) (robots: List Robot): Nat := space.positionsAfter 100 robots |> space.safetyFactor
 

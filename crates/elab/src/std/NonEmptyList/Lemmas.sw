@@ -62,6 +62,10 @@ theorem NonEmptyList.sumByToList ∀ [auto add: Add b] (xs: NonEmptyList a) (f: 
     xs.sumBy f = List.sumBy xs.toList f :=
   byComputing
 
+theorem NonEmptyList.productByToList ∀ [auto mul: Mul b] (xs: NonEmptyList a) (f: a → b):
+    xs.productBy f = List.productBy xs.toList f :=
+  byComputing
+
 theorem NonEmptyList.sumToList ∀ [auto add: Add a] (xs: NonEmptyList a): xs.sum = List.sum xs.toList := byComputing
 
 theorem NonEmptyList.productToList ∀ [auto mul: Mul a] (xs: NonEmptyList a): xs.product = List.product xs.toList :=

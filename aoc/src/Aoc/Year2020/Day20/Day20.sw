@@ -116,6 +116,7 @@ def Jigsaw.matchedEdges (jigsaw: Jigsaw) (tile: Tile): Nat := tile.image.edges.c
 --| when edges that don't meet don't fit.
 def Jigsaw.corners (jigsaw: Jigsaw): List Tile := jigsaw.tiles.filter (tile => jigsaw.matchedEdges tile == 2)
 
+@[allow "product-by"] -- part1Exactly's proof unfolds the map-then-product form
 def Jigsaw.cornerProduct (jigsaw: Jigsaw): Nat := jigsaw.corners.map (.id) |> .product
 
 -- Part 2: assembling the image
