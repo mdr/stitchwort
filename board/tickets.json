@@ -58295,7 +58295,7 @@
     {
       "id": 6877,
       "title": "[Sonnet] Move AoC 2026 day 10's generic lemmas into std (aoc/src/Aoc/Year2026/Day10/Proofs/Lemmas.sw): foldLeftToResult, sumByToResult, productByToResult (fallible sum/product = Result.map over Result.traverse), traverseErr, all2GetLeft/Right, all2Zip, setSame, setSet, getOfLt, countFromSplit, sumIndexedLe, sumByRangeGetOr; check std for existing equivalents first; add Nat.subZero; day 10 then imports them (coordinate with the AoC session). Also review Aoc.Common GridGraph lemmas (isPathReverse, adjacentSymmetric, isPathPrefix) for std's Graph",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6877",
       "labels": [
@@ -58303,10 +58303,12 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 23:29, Sonnet, est. 40 min (D4084).",
+      "body": "Started 13 Dec 23:29, Sonnet, est. 40 min (D4084).\n\n13 Dec 23:50: 13 std lemmas added (Fail.toResultFoldLeft/SumBy/ProductBy, NonEmptyList.sumByToResult/productByToResult, List.setSame/setSet/getOfLt/all2GetLeft/all2GetRight/all2Zip/countFromSplit/sumIndexedLe/sumByRangeGetOr, Result.traverseErr, Nat.subZero). No GridGraph move: all grid-specific. Std check, lint, hash and navigation tests pass; prelude snapshot moved.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "f9da37d91"
+      ]
     },
     {
       "id": 6878,
