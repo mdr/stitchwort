@@ -1,5 +1,5 @@
 {
-  "next": 6858,
+  "next": 6861,
   "tickets": [
     {
       "id": 47,
@@ -57940,6 +57940,54 @@
         "impact:user"
       ],
       "epic": "std-library",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6858,
+      "title": "[Opus] Language: a type declaration's field types are elaborated outside the home of an abstract library type, so a proposition record over BiMap gives E-ABSTRACT on result.forward; decide whether a type declaration in the same namespace counts as inside the home (blocks BiMap.insertNewSome's record, SW-6842)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6859,
+      "title": "[Sonnet] Nested Vec spread literals ([..u, ..[..v, ..w]]) fail with E-VEC-LITERAL: a spread's operand gets no expected type; give it the Vec type (blocks Vec.appendAssoc's allow, SW-6842)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6860,
+      "title": "[Sonnet] vec-brackets fix trial refuses [..v, x] in Vec.snoc and [..u, ..v] in lengthToListAppend ('needs the prelude's Vec.append') though the same edits by hand check fine; make the trial agree with a real check (SW-6842)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:internal"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
