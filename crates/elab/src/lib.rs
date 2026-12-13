@@ -7938,6 +7938,7 @@ fn may_be_impossible(cx: &Ctx, columns: &[usize]) -> Result<bool> {
 }
 
 /// Checks `tree` for its arms' errors only: its term is thrown away.
+#[inline(never)]
 fn check_for_errors(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
     let errors_only = &cx.e.decl.errors_only;
     errors_only.set(errors_only.get() + 1);
@@ -8007,6 +8008,7 @@ fn repeat_without_eq(e: Diagnostic, repeats: &[ast::Repeat]) -> Diagnostic {
 /// A guarded arm: `if c then <arm> else <the arms below it>`, checked as an
 /// `if` is (docs/proposals/pattern-guards.md §3.3). The condition sees the
 /// arm's pattern variables by the names written; the arms below don't.
+#[inline(never)]
 fn check_guard<'a>(
     cx: &mut Ctx,
     guard: &ast::Guard,
@@ -8177,6 +8179,7 @@ fn check_guard<'a>(
 /// and only at the top of a definition, so the split is a helper of its
 /// own, lifted as a `match` is, called with `Iff.forward (r args) x`.
 #[allow(clippy::too_many_arguments)]
+#[inline(never)]
 fn read_case(
     cx: &mut Ctx,
     x: usize,
@@ -8290,42 +8293,155 @@ pub(crate) fn prop_unknown(cx: &Ctx, ty: &Value) -> bool {
 
 fn check_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
     cx.g().machine.budget.nesting(check::PASS)?;
+    // Every form is checked out of line, so that the frame each level of a
+    // nested match stands on holds the locals of its own form only: the
+    // playground's stack is small (WebKit's 192 KiB guard, SW-6776).
     match tree {
         Tree::Leaf { .. } => check_leaf(cx, tree, goal, false),
-        Tree::FinNumbers { numbers, at } => check_tree(cx, &numbers.case(*at)?, goal),
+        Tree::FinNumbers { numbers, at } => check_fin_numbers(cx, numbers, *at, goal),
         Tree::Guard {
             guard,
             leaf,
             otherwise,
         } => check_guard(cx, guard, leaf, otherwise, goal),
-        Tree::Missing { columns, span, arm } => match impossible_case(cx, columns, goal)? {
-            Some(term) => Ok(term),
-            None => Err(arm.diagnostic(*span)),
-        },
-        // An indexed family whose every constructor conflicts here is empty
-        // too (docs/proposals/indexed-families.md §7.3).
-        Tree::Absurd { level, span }
-            if let Some(term) = families::empty_case(cx, *level, Some(*span))? =>
-        {
-            Ok(Term::Loc(*span, Rc::new(term)))
-        }
-        // An equation of two different constructors has no proofs.
-        Tree::Absurd { level, span }
-            if let Some(term) = cases::refute_equation(cx, *level, goal)? =>
-        {
-            Ok(Term::Loc(*span, Rc::new(term)))
-        }
-        Tree::Absurd { level, span } if let Some(term) = empty_data_case(cx, *level)? => {
-            Ok(Term::Loc(*span, Rc::new(term)))
-        }
-        Tree::Absurd { level, span } => Err(error(
-            "E-NOT-EMPTY",
-            *span,
-            format!(
-                "`{}` has values, so this argument can't be `()`",
-                cx.show(&force(&cx.g(), cx.types[*level].clone())?)
-            ),
-        )),
+        Tree::Missing { columns, span, arm } => check_missing(cx, columns, *span, arm, goal),
+        Tree::Absurd { level, span } => check_absurd(cx, *level, *span, goal),
+        Tree::Case { .. } => check_case_tree(cx, tree, goal),
+        Tree::NumCase { .. } => check_num_case_tree(cx, tree, goal),
+    }
+}
+
+#[inline(never)]
+fn check_fin_numbers<'a>(
+    cx: &mut Ctx,
+    numbers: &Rc<FinNumbers<'a>>,
+    at: usize,
+    goal: &Value,
+) -> Result<Term> {
+    check_tree(cx, &numbers.case(at)?, goal)
+}
+
+#[inline(never)]
+fn check_missing(
+    cx: &mut Ctx,
+    columns: &[usize],
+    span: Span,
+    arm: &missing::Arm,
+    goal: &Value,
+) -> Result<Term> {
+    match impossible_case(cx, columns, goal)? {
+        Some(term) => Ok(term),
+        None => Err(arm.diagnostic(span)),
+    }
+}
+
+/// A `()` arm: the case it covers has no values.
+#[inline(never)]
+fn check_absurd(cx: &mut Ctx, level: usize, span: Span, goal: &Value) -> Result<Term> {
+    // An indexed family whose every constructor conflicts here is empty
+    // too (docs/proposals/indexed-families.md §7.3).
+    if let Some(term) = families::empty_case(cx, level, Some(span))? {
+        return Ok(Term::Loc(span, Rc::new(term)));
+    }
+    // An equation of two different constructors has no proofs.
+    if let Some(term) = cases::refute_equation(cx, level, goal)? {
+        return Ok(Term::Loc(span, Rc::new(term)));
+    }
+    if let Some(term) = empty_data_case(cx, level)? {
+        return Ok(Term::Loc(span, Rc::new(term)));
+    }
+    Err(error(
+        "E-NOT-EMPTY",
+        span,
+        format!(
+            "`{}` has values, so this argument can't be `()`",
+            cx.show(&force(&cx.g(), cx.types[level].clone())?)
+        ),
+    ))
+}
+
+/// A tuple pattern at a proposition not yet worked out (`ty`).
+#[cold]
+#[inline(never)]
+fn tuple_at_unknown_prop(cx: &Ctx, pattern: Span, ty: &Value) -> Diagnostic {
+    error(
+        "E-CANNOT-INFER",
+        pattern,
+        "can't tell which proof this tuple takes apart",
+    )
+    .with_note(format!(
+        "it was read as a pair because nothing said what it proves when it was \
+         checked, but its type is a proposition not yet worked out (`{}`): give \
+         the parameter's type",
+        cx.show(ty)
+    ))
+}
+
+/// A tuple pattern on a proof of `∃` where data is produced.
+#[cold]
+#[inline(never)]
+fn tuple_on_exists(pattern: Span) -> Diagnostic {
+    error(
+        "E-PROP-ELIM",
+        pattern,
+        "can't match on a proof of `Exists` to produce data",
+    )
+    .with_note(
+        "`Exists` is a proposition, so its proofs are erased at runtime. Matching on \
+         one can only produce data when the proposition has at most one constructor \
+         and every field is itself a proof. A tuple pattern is `Witness` written \
+         shorter (`(n, p)` is `Witness n p`), so it isn't a way out",
+    )
+}
+
+/// Patterns of data type `d` matching an argument of type `other`.
+#[cold]
+#[inline(never)]
+fn case_mismatch(cx: &Ctx, d: DataId, span: Span, tuple: bool, other: &Value) -> Diagnostic {
+    let g = cx.g();
+    let data = g.data(d);
+    let mut e = error(
+        "E-TYPE-MISMATCH",
+        span,
+        format!(
+            "these patterns match {} `{}`, but the argument has type `{}`",
+            article(data.name()),
+            data.name(),
+            cx.show(other)
+        ),
+    );
+    if let Some(note) = quot::match_note(other) {
+        e = e.with_note(note);
+    }
+    if Some(d) == g.env.registry().loaded_data(Builtin::UnitType) {
+        e = e.with_note(
+            "`()` in an arm with `=>` is the unit value; for a case that can't \
+                 happen, write the arm with `()` and no `=>`",
+        );
+    }
+    if tuple && Some(d) == g.env.registry().loaded_data(Builtin::Pair) {
+        let note =
+            match crate::check::tuple_target_note(cx, other, crate::check::TupleNote::Pattern) {
+                Some(tail) => format!(
+                    "a tuple pattern opens a pair, a proof of `∧` or a proof of \
+                     `∃`; {tail}"
+                ),
+                // Not a data type at all: any part after the first
+                // has no part of it to meet.
+                None => "a tuple pattern opens a pair, a proof of `∧` or a proof of \
+                         `∃`; with more parts than the proof has, the last ones meet \
+                         a part that is none of these"
+                    .to_string(),
+            };
+        e = e.with_note(note);
+    }
+    e
+}
+
+/// A split by constructors ([`Tree::Case`]).
+#[inline(never)]
+fn check_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
+    match tree {
         Tree::Case {
             level: x,
             data: d,
@@ -8350,17 +8466,7 @@ fn check_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
             // fails here, and an argument that does is checked again once
             // the later arguments have fixed the unknown.
             if *tuple && prop_unknown(cx, &ty) {
-                return Err(error(
-                    "E-CANNOT-INFER",
-                    *pattern,
-                    "can't tell which proof this tuple takes apart",
-                )
-                .with_note(format!(
-                    "it was read as a pair because nothing said what it proves when it was \
-                     checked, but its type is a proposition not yet worked out (`{}`): give \
-                     the parameter's type",
-                    cx.show(&ty)
-                )));
+                return Err(tuple_at_unknown_prop(cx, *pattern, &ty));
             }
             // A tuple pattern on a proof of `∃` is `Witness` written shorter:
             // taking the witness out as data is `E-PROP-ELIM`, and the note
@@ -8370,17 +8476,7 @@ fn check_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
                 && matches!(force(&g, goal.clone())?, Value::Data(..) | Value::Eq(..))
                 && !crate::rewrite::is_proof_type(cx, goal)?
             {
-                return Err(error(
-                    "E-PROP-ELIM",
-                    *pattern,
-                    "can't match on a proof of `Exists` to produce data",
-                )
-                .with_note(
-                    "`Exists` is a proposition, so its proofs are erased at runtime. Matching on \
-                     one can only produce data when the proposition has at most one constructor \
-                     and every field is itself a proof. A tuple pattern is `Witness` written \
-                     shorter (`(n, p)` is `Witness n p`), so it isn't a way out",
-                ));
+                return Err(tuple_on_exists(*pattern));
             }
             if let Value::Neutral(Head::Meta(_), _) = ty {
                 // A variable of a type not yet known, matched by a
@@ -8409,45 +8505,7 @@ fn check_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
                     )? {
                         return Ok(term);
                     }
-                    let mut e = error(
-                        "E-TYPE-MISMATCH",
-                        *span,
-                        format!(
-                            "these patterns match {} `{}`, but the argument has type `{}`",
-                            article(data.name()),
-                            data.name(),
-                            cx.show(&other)
-                        ),
-                    );
-                    if let Some(note) = quot::match_note(&other) {
-                        e = e.with_note(note);
-                    }
-                    if Some(*d) == g.env.registry().loaded_data(Builtin::UnitType) {
-                        e = e.with_note(
-                            "`()` in an arm with `=>` is the unit value; for a case that can't \
-                             happen, write the arm with `()` and no `=>`",
-                        );
-                    }
-                    if *tuple && Some(*d) == g.env.registry().loaded_data(Builtin::Pair) {
-                        let note = match crate::check::tuple_target_note(
-                            cx,
-                            &other,
-                            crate::check::TupleNote::Pattern,
-                        ) {
-                            Some(tail) => format!(
-                                "a tuple pattern opens a pair, a proof of `∧` or a proof of \
-                                 `∃`; {tail}"
-                            ),
-                            // Not a data type at all: any part after the first
-                            // has no part of it to meet.
-                            None => "a tuple pattern opens a pair, a proof of `∧` or a proof of \
-                                     `∃`; with more parts than the proof has, the last ones meet \
-                                     a part that is none of these"
-                                .to_string(),
-                        };
-                        e = e.with_note(note);
-                    }
-                    return Err(e);
+                    return Err(case_mismatch(cx, *d, *span, *tuple, &other));
                 }
             };
             effects::unpin_goal(cx, goal, *x)?;
@@ -8550,6 +8608,44 @@ fn check_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
                 Rc::new(Term::Case(cx.level() - 1 - x, *d, out.into())),
             ))
         }
+        _ => unreachable!("a case"),
+    }
+}
+
+/// Number patterns matching an argument of type `other`.
+#[cold]
+#[inline(never)]
+fn num_case_mismatch(cx: &Ctx, span: Span, other: &Value) -> Diagnostic {
+    let unknown = matches!(other, Value::Neutral(Head::Meta(_), _));
+    let mut e = error(
+        "E-TYPE-MISMATCH",
+        span,
+        if unknown {
+            "these patterns match a `Nat`, but the argument's type isn't known here".to_string()
+        } else {
+            format!(
+                "these patterns match a `Nat`, but the argument has type `{}`",
+                cx.show(other)
+            )
+        },
+    );
+    if let Some(note) = quot::match_note(other) {
+        e = e.with_note(note);
+    }
+    if unknown {
+        e = e.with_note(
+            "the type isn't known where the match is checked, so a number \
+             pattern is read as a `Nat`: annotate the matched value's type \
+             (`(x : Int)`) if it should be another",
+        );
+    }
+    e
+}
+
+/// A split by numbers ([`Tree::NumCase`]).
+#[inline(never)]
+fn check_num_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
+    match tree {
         Tree::NumCase {
             level: x,
             arms,
@@ -8560,33 +8656,7 @@ fn check_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
             let nat = g.env.builtins().nat;
             match force(&g, cx.types[*x].clone())? {
                 Value::Data(d, params) if Some(d) == nat && params.is_empty() => {}
-                other => {
-                    let unknown = matches!(other, Value::Neutral(Head::Meta(_), _));
-                    let mut e = error(
-                        "E-TYPE-MISMATCH",
-                        *span,
-                        if unknown {
-                            "these patterns match a `Nat`, but the argument's type isn't known here"
-                                .to_string()
-                        } else {
-                            format!(
-                                "these patterns match a `Nat`, but the argument has type `{}`",
-                                cx.show(&other)
-                            )
-                        },
-                    );
-                    if let Some(note) = quot::match_note(&other) {
-                        e = e.with_note(note);
-                    }
-                    if unknown {
-                        e = e.with_note(
-                            "the type isn't known where the match is checked, so a number \
-                             pattern is read as a `Nat`: annotate the matched value's type \
-                             (`(x : Int)`) if it should be another",
-                        );
-                    }
-                    return Err(e);
-                }
+                other => return Err(num_case_mismatch(cx, *span, &other)),
             }
             effects::unpin_goal(cx, goal, *x)?;
             check::unpin_parameter_types(cx, *x)?;
@@ -8711,6 +8781,7 @@ fn check_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
                 )),
             ))
         }
+        _ => unreachable!("a number case"),
     }
 }
 

@@ -7646,11 +7646,9 @@ pub fn check(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     cx.g().machine.budget.nesting(PASS)?;
     let _memo = crate::performs_memo::scope(cx.e, expr);
     let span = expr.span();
-    // A probe notes the goal before the check, which may fail.
-    cx.e.note_probe(cx, span, expected, true);
-    if matches!(expr, Expr::App(..) | Expr::Binary(BinOp::Eq, ..)) && cx.e.lints_on() {
-        crate::membership::note_for_lint(cx, expr, expected);
-    }
+    // Every level of a nested expression stands on this frame, so what
+    // isn't the check itself is out of line (SW-6776).
+    note_before_check(cx, expr, span, expected);
     with_span(cx, span, |cx| {
         if let Some(d) = absurd_for_proposition(cx, expr, expected)? {
             return Err(d);
@@ -7660,18 +7658,39 @@ pub fn check(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
             Ok(None) => check_inner(cx, expr, expected),
             Err(e) => Err(e),
         }
-        .map_err(|e| crate::numbers::explain_default(cx, e, &[expected]))
-        .map_err(|e| hidden_function_note(cx, expr, expected, e))
-        .map_err(
-            |e| match crate::new_types::mismatch_note(cx, expr, expected, &e) {
-                Some(note) => e.with_note(note),
-                None => e,
-            },
-        )?;
-        cx.e.note_expr(cx, span, expected, true);
-        note_value_subject(cx, &term, expected);
+        .map_err(|e| explain_check_error(cx, expr, expected, e))?;
+        note_after_check(cx, span, &term, expected);
         Ok(Term::Loc(span, Rc::new(term)))
     })
+}
+
+/// What [`check`] notes before checking `expr`: the goal, for a probe (the
+/// check may fail), and the membership lint's candidates.
+#[inline(never)]
+fn note_before_check(cx: &mut Ctx, expr: &Expr, span: Span, expected: &Value) {
+    cx.e.note_probe(cx, span, expected, true);
+    if matches!(expr, Expr::App(..) | Expr::Binary(BinOp::Eq, ..)) && cx.e.lints_on() {
+        crate::membership::note_for_lint(cx, expr, expected);
+    }
+}
+
+/// What [`check`] notes once `expr` checked as `term`.
+#[inline(never)]
+fn note_after_check(cx: &mut Ctx, span: Span, term: &Term, expected: &Value) {
+    cx.e.note_expr(cx, span, expected, true);
+    note_value_subject(cx, term, expected);
+}
+
+/// The notes [`check`] adds to an error checking `expr` against `expected`.
+#[cold]
+#[inline(never)]
+fn explain_check_error(cx: &mut Ctx, expr: &Expr, expected: &Value, e: Diagnostic) -> Diagnostic {
+    let e = crate::numbers::explain_default(cx, e, &[expected]);
+    let e = hidden_function_note(cx, expr, expected, e);
+    match crate::new_types::mismatch_note(cx, expr, expected, &e) {
+        Some(note) => e.with_note(note),
+        None => e,
+    }
 }
 
 /// Notes, for each unknown at the head of `expected`, that it is part of the
@@ -8362,15 +8381,30 @@ fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Special>
         let (term, found) = insert(cx, term, found)?;
         return compare(cx, term, &found, &expected).map(Special::Done);
     }
+    if let Some(term) = comp_special(cx, expr, &expected)? {
+        return Ok(Special::Done(term));
+    }
+    if let Some(term) = performing_special(cx, expr, &expected, named)? {
+        return Ok(Special::Done(term));
+    }
+    name_unknown_type(cx, expr, named)?;
+    Ok(Special::Value(expected))
+}
+
+/// [`check_special`] where a computation in a row of abilities is
+/// expected: computation mode, or `None` to check `expr` as a value. Out of
+/// line: its locals take stack only where a computation is expected.
+#[inline(never)]
+fn comp_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Option<Term>> {
     // A computation in a row of abilities: computation mode.
     if !matches!(expr, Expr::Hole(_) | Expr::Goal(_) | Expr::Missing(_))
-        && let Some((row, t)) = effects::comp_parts(cx, &expected)?
+        && let Some((row, t)) = effects::comp_parts(cx, expected)?
     {
         // While its results are unknown (`Comp NoOp ?r Nat`), a computation
         // of its own (`c : Comp NoOp r Nat`) is passed as it is, and decides
         // them; anything else is a computation in the row, whose results
         // are then the row's (SW-851).
-        if effects::results_unsettled(cx, &expected)?
+        if effects::results_unsettled(cx, expected)?
             && matches!(
                 expr,
                 Expr::Var(_) | Expr::App(..) | Expr::Field(..) | Expr::Pipe(..)
@@ -8378,46 +8412,58 @@ fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Special>
             && let Some(term) = crate::undo::attempt(cx, |cx| {
                 let (term, found) = infer_unrun(cx, expr)?;
                 let (term, found) = insert(cx, term, found)?;
-                if effects::is_comp_type(cx, &found)? && cx.unify(&found, &expected)? {
-                    effects::note_passed(cx, &found, &expected);
+                if effects::is_comp_type(cx, &found)? && cx.unify(&found, expected)? {
+                    effects::note_passed(cx, &found, expected);
                     Ok(term)
                 } else {
                     Err(cx.error("E-TYPE-MISMATCH", "not passed as it is", "here"))
                 }
             })?
         {
-            return Ok(Special::Done(term));
+            return Ok(Some(term));
         }
-        if effects::settle_results(cx, &expected)? {
-            return effects::comp_check_written(cx, expr, &row, &t).map(Special::Done);
+        if effects::settle_results(cx, expected)? {
+            return effects::comp_check_written(cx, expr, &row, &t).map(Some);
         }
     }
-    if effects::may_perform_at(cx, expr, Some(&expected))? {
+    Ok(None)
+}
+
+/// [`check_special`] where `expr` may perform operations: passed as it is,
+/// or checked as a value first and run if that fails; `None` if it can't
+/// perform any.
+#[inline(never)]
+fn performing_special(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    named: &Value,
+) -> Result<Option<Term>> {
+    if effects::may_perform_at(cx, expr, Some(expected))? {
         // A computation where a computation whose row isn't known yet is
         // expected (`Effect.bind c k`'s `c`): passed as it is, not run
         // (stage 0 of docs/proposals/effect-polymorphism.md).
         if matches!(
             expr,
             Expr::Var(_) | Expr::App(..) | Expr::Field(..) | Expr::Pipe(..)
-        ) && effects::is_comp_type(cx, &expected)?
+        ) && effects::is_comp_type(cx, expected)?
         {
             let (term, found) = infer_unrun(cx, expr)?;
             let (term, found) = insert(cx, term, found)?;
-            return compare(cx, term, &found, &expected).map(Special::Done);
+            return compare(cx, term, &found, expected).map(Some);
         }
-        let plain = |cx: &mut Ctx| Ok((check_value(cx, expr, &expected, named)?, expected.clone()));
-        return match pure_first(cx, expr, Some(&expected), plain)? {
-            PureFirst::Done((term, _)) => Ok(Special::Done(term)),
+        let plain = |cx: &mut Ctx| Ok((check_value(cx, expr, expected, named)?, expected.clone()));
+        return match pure_first(cx, expr, Some(expected), plain)? {
+            PureFirst::Done((term, _)) => Ok(Some(term)),
             PureFirst::Run(plain_error) => {
                 let _noted = plain_error.as_ref().map(crate::progress::retrying);
-                run_after_plain(cx, expr, Some(&expected), plain_error.as_ref())
-                    .map(|(term, _)| Special::Done(term))
+                run_after_plain(cx, expr, Some(expected), plain_error.as_ref())
+                    .map(|(term, _)| Some(term))
                     .map_err(|e| PureFirst::error(plain_error, e))
             }
         };
     }
-    name_unknown_type(cx, expr, named)?;
-    Ok(Special::Value(expected))
+    Ok(None)
 }
 
 /// [`check_value`] against `expected`, a forced `Comp` type, with the
@@ -8588,20 +8634,18 @@ pub(crate) fn check_value(
     result
 }
 
-/// [`check_value`] with the type as written kept for [`Ctx::mismatch`].
-fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) -> Result<Term> {
+/// The lints [`check_value_against`] notes from the expected type: a list
+/// that can't be empty, a `Vec`, a set.
+#[inline(never)]
+fn note_expected_lints(cx: &mut Ctx, expr: &Expr, expected: &Value) {
     let g = cx.g();
-    let expected = expected.clone();
-    if let Some(logic) = crate::logic::classify(cx, expr) {
-        return crate::logic::check_against(cx, logic, &expected);
-    }
-    if let (Expr::App(f, _), Value::Data(d, _)) = (expr, &expected)
+    if let (Expr::App(f, _), Value::Data(d, _)) = (expr, expected)
         && matches!(&**f, Expr::Var(n) if n.text.ends_with("singleton"))
         && is_non_empty_list(cx, *d)
     {
         cx.e.note_lint_non_empty_expected(expr.span());
     }
-    if let Value::Data(d, params) = &expected {
+    if let Value::Data(d, params) = expected {
         if matches!(expr, Expr::Var(_) | Expr::App(..)) && params.len() == 2 && is_vec(cx, *d) {
             cx.e.note_lint_vec_expected(expr.span());
         }
@@ -8612,13 +8656,37 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
             cx.e.note_lint_set_expected(expr.span());
         }
     }
+}
+
+/// `expr`, a `&&`, `||` or `!` form, checked as one, or `None` if it isn't
+/// one.
+#[inline(never)]
+fn logic_against(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Option<Term>> {
+    match crate::logic::classify(cx, expr) {
+        Some(logic) => crate::logic::check_against(cx, logic, expected).map(Some),
+        None => Ok(None),
+    }
+}
+
+/// [`check_value`] with the type as written kept for [`Ctx::mismatch`].
+///
+/// Every level of a nested expression stands on this function's frame, so
+/// the arms that need more than a call are out of line: each one's locals
+/// take stack only when that arm runs (the playground's stack is small:
+/// WebKit's 192 KiB guard, SW-6776).
+fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) -> Result<Term> {
+    let g = cx.g();
+    let expected = expected.clone();
+    if let Some(term) = logic_against(cx, expr, &expected)? {
+        return Ok(term);
+    }
+    note_expected_lints(cx, expr, &expected);
     match (expr, &expected) {
         (Expr::Unit(_), Value::Sort(_)) => unit_type(cx, &expected),
         // `()` where a proof of the proposition `Unit` is wanted is its one
         // proof, `Trivial`.
         (Expr::Unit(_), Value::Data(d, _)) if g.env.registry().is_data(Builtin::Unit, *d) => {
-            let (unit, trivial) = builtin_ctor(cx, Builtin::Trivial)?;
-            Ok(Term::Ctor(unit, trivial, Vec::new()))
+            trivial(cx)
         }
         (Expr::Hole(_), _) => hole_against(cx, &expected),
         (Expr::Goal(_), _) => Ok(crate::goals::hole_named(cx, &expected, named)),
@@ -8638,7 +8706,7 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
                 ..
             },
             _,
-        ) => Ok(effects::pure_let(cx, name, ty.as_deref(), value, body, Some(named))?.0),
+        ) => pure_let_term(cx, name, ty.as_deref(), value, body, named),
         // `(A, B)` where a type is expected is `Pair A B`, and `(a, b)` where
         // a pair is expected is `MkPair a b`.
         (Expr::Tuple(a, b, _), Value::Sort(_)) => tuple_type(cx, a, b, &expected),
@@ -8650,10 +8718,9 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
         // A tuple where a test fact is expected builds what the test reads
         // as, as `Both` does: `(pa, pb, pc)` for `(a && b && c) = True`.
         (Expr::Tuple(..), Value::Eq(..))
-            if let Some(found) = crate::reading::for_tuple(cx, &expected, expr.span())? =>
+            if let Some(term) = tuple_reading(cx, expr, &expected)? =>
         {
-            let term = check_inner(cx, expr, &found.prop)?;
-            found.backward(cx, term)
+            Ok(term)
         }
         // `(p, q)` where a proof of `p ∧ q` or `∃ (x: T) => p x` is wanted
         // is `Both p q` or `Witness p q` (docs/proposals/proof-tuples.md).
@@ -8664,18 +8731,7 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
         // The type is right here, so say so rather than asking which `∃` it
         // proves, and say how that type is written
         // (docs/proposals/proof-tuples.md §6).
-        (Expr::Tuple(_, _, span), Value::Data(..)) => {
-            let shown = cx.show(&expected);
-            let mut e = Diagnostic::error(
-                "E-TYPE-MISMATCH",
-                format!("expected `{shown}`, but a tuple builds a pair or a proof of `∧` or `∃`"),
-            )
-            .with_label(*span, "this tuple");
-            if let Some(note) = tuple_target_note(cx, &expected, TupleNote::Value) {
-                e = e.with_note(note);
-            }
-            Err(e)
-        }
+        (Expr::Tuple(_, _, span), Value::Data(..)) => Err(tuple_not_pair(cx, *span, &expected)),
         // `[a: Type] => body` and `[auto h: P] => body` take the parameter
         // of the function type they're checked against, rather than having
         // it introduced for them (§4.3 of docs/proposals/lambda-syntax.md).
@@ -8689,19 +8745,16 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
         // A literal takes its type from what's expected (a `Nat` or an
         // `Int`), and so does arithmetic.
         (Expr::Num(..) | Expr::Neg(..), _) if crate::numbers::literal(expr).is_some() => {
-            let (k, negative) = crate::numbers::literal(expr).expect("just checked");
-            crate::numbers::check_literal(cx, k, negative, &expected)
+            literal_against(cx, expr, &expected)
         }
         (Expr::Float(..) | Expr::Neg(..), _) if crate::numbers::decimal(expr).is_some() => {
-            let (text, negative) = crate::numbers::decimal(expr).expect("just checked");
-            crate::numbers::check_decimal(cx, text, negative, &expected)
+            decimal_against(cx, expr, &expected)
         }
         // A range checked against `List Int` has `Int` ends, numerals too.
         (Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b, _), _)
             if is_int_list(cx, &expected)? =>
         {
-            let call = range_call(*op, a, b, true);
-            check(cx, &call, &expected).map_err(|e| range_error_note(e, *op, a, b, true))
+            int_range_against(cx, *op, a, b, &expected)
         }
         (Expr::Binary(BinOp::In, a, b, op), _) => {
             crate::membership::check_member(cx, *op, a, b, &expected)
@@ -8710,36 +8763,24 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
             crate::subset::check_subset(cx, *op, a, b, &expected)
         }
         (Expr::Binary(op @ (BinOp::Union | BinOp::Intersect), a, b, _), _) => {
-            Ok(crate::set_operators::elaborate(cx, *op, a, b, expr.span(), Some(&expected))?.0)
+            set_operator_against(cx, *op, a, b, expr.span(), &expected)
         }
         (Expr::Binary(op, ..), _) if crate::numbers::is_arith(*op) => {
-            Ok(crate::numbers::group(cx, expr, Some(&expected))?.0)
+            arithmetic_against(cx, expr, &expected)
         }
-        (Expr::Neg(..), _) => Ok(crate::numbers::group(cx, expr, Some(&expected))?.0),
+        (Expr::Neg(..), _) => arithmetic_against(cx, expr, &expected),
         (Expr::Match { .. }, _) => crate::matching::check_match_named(cx, expr, &expected, named),
         (Expr::Reify { .. }, _) => crate::reify::check_reify(cx, expr, &expected),
         (Expr::Induct { .. }, _) => crate::induct_match::check_induct(cx, expr, &expected),
         (Expr::Calc { .. }, _) => crate::calc::check_calc(cx, expr, &expected),
-        (Expr::Rewrite { .. }, _) => crate::lift::inside_proof(cx, named, |cx| {
-            crate::rewrite::check_rewrite(cx, expr, &expected)
-        })
-        .and_then(|t| crate::lift::lift_proof(cx, t, named)),
-        (Expr::Omega { .. }, _) => crate::lift::inside_proof(cx, named, |cx| {
-            crate::omega::check_omega(cx, expr, &expected)
-        })
-        .and_then(|t| crate::lift::lift_proof(cx, t, named)),
-        (Expr::Cases { .. }, _) => crate::lift::inside_proof(cx, named, |cx| {
-            crate::cases::check_cases(cx, expr, &expected)
-        })
-        .and_then(|t| crate::lift::lift_proof(cx, t, named)),
-        (Expr::Facts(..), _) => crate::lift::inside_proof(cx, named, |cx| {
-            crate::facts::check_facts(cx, expr, &expected)
-        })
-        .and_then(|t| crate::lift::lift_proof(cx, t, named)),
-        (Expr::Ring { .. }, _) => {
-            crate::lift::inside_proof(cx, named, |cx| crate::ring::check_ring(cx, expr, &expected))
-                .and_then(|t| crate::lift::lift_proof(cx, t, named))
-        }
+        (
+            Expr::Rewrite { .. }
+            | Expr::Omega { .. }
+            | Expr::Cases { .. }
+            | Expr::Facts(..)
+            | Expr::Ring { .. },
+            _,
+        ) => tactic_against(cx, expr, &expected, named),
         (
             Expr::If {
                 binder,
@@ -8751,18 +8792,9 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
             _,
         ) => check_if(cx, binder.as_ref(), cond, then, otherwise, &expected, named),
         // Elaborated as the nested form of its reading (`if_line.rs`).
-        (Expr::IfLine { .. }, _) => {
-            let row = effects::Row::empty();
-            crate::if_line::elaborate(cx, expr, &row, &expected, |cx, nested| {
-                check(cx, nested, named)
-            })
-        }
+        (Expr::IfLine { .. }, _) => if_line_against(cx, expr, &expected, named),
         (Expr::Lam(names, body, span), Value::Pi(_, Icit::Explicit, dom, cod, _)) => {
-            if let [name] = &names[..] {
-                crate::membership::note_bounded(cx, name, body);
-            }
-            explicit_lambda(cx, expr, (names, body, *span), dom, cod, &expected)
-                .map_err(|error| fun_parameter_note(cx, names, error))
+            lambda_against(cx, expr, (names, body, *span), dom, cod, &expected)
         }
         (
             Expr::TypedLam(name, Mode::Explicit, ann, body, _),
@@ -8771,8 +8803,7 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
             crate::membership::note_bounded(cx, name, body);
             typed_lambda(cx, name, Icit::Explicit, ann, body, dom, cod)
         }
-        (Expr::Lam(names, _, span), _) => lambda_not_function(cx, expr, names, *span, &expected)
-            .map_err(|error| fun_parameter_note(cx, names, error)),
+        (Expr::Lam(names, _, span), _) => lambda_at_non_function(cx, expr, names, *span, &expected),
         (Expr::Var(name), Value::Eq(_, a, b))
             if name.text == "byComputing" && cx.lookup("byComputing").is_none() =>
         {
@@ -8805,34 +8836,31 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
         // builds what the test reads as (docs/proposals/bool-as-proposition.md
         // §6.6): `Both x y` for `(a && b) = True`.
         (Expr::Var(_) | Expr::App(..), Value::Eq(..))
-            if let Some((d, _, _)) = ctor_head(cx, expr)?
-                && let Some(found) = crate::reading::for_ctor(cx, d, &expected, expr.span())? =>
+            if let Some(term) = ctor_reading(cx, expr, &expected)? =>
         {
-            let term = check_inner(cx, expr, &found.prop)?;
-            found.backward(cx, term)
+            Ok(term)
         }
         (Expr::Var(_) | Expr::App(..), Value::Data(..) | Value::Pi(_, Icit::Explicit, _, _, _)) => {
-            match ctor_head(cx, expr)? {
+            match ctor_head_of(cx, expr)? {
                 // A constructor where an effectful function is expected
                 // (`List.map Succ xs`) is a pure function, made to fit the
                 // row by `compare` (SW-393).
-                Some((d, _, _))
+                Some(d)
                     if Some(d) != cx.g().env.registry().data(Builtin::Comp)
                         && returns_computation(cx, &expected)? =>
                 {
                     fallback_named(cx, expr, &expected, named)
                 }
-                Some((d, c, args)) => ctor_against(cx, d, c, &args, &expected),
+                Some(_) => ctor_head_against(cx, expr, &expected),
                 None => fallback_named(cx, expr, &expected, named),
             }
         }
         // A record literal where a test fact is expected builds the record
         // its test reads as (§6.6).
         (Expr::Record { base: None, .. }, Value::Eq(..))
-            if let Some(found) = crate::reading::for_record(cx, &expected, expr.span())? =>
+            if let Some(term) = record_reading(cx, expr, &expected)? =>
         {
-            let term = check_inner(cx, expr, &found.prop)?;
-            found.backward(cx, term)
+            Ok(term)
         }
         (Expr::Record { base, fields, .. }, _) => {
             records::check_record(cx, base.as_deref(), fields, &expected)
@@ -8851,16 +8879,216 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
         // A text literal where a `new` type is expected
         // (docs/proposals/microtypes-2.md, D3829).
         (Expr::Str(s, _), Value::Data(d, _)) if g.data(*d).new_type() => {
-            let shown = format!("{s:?}");
-            match crate::new_types::literal(cx, &expected, &shown, |cx, field| {
-                check(cx, expr, field)
-            })? {
+            match new_type_text(cx, expr, s, &expected)? {
                 Some(term) => Ok(term),
                 None => fallback_named(cx, expr, &expected, named),
             }
         }
         _ => fallback_named(cx, expr, &expected, named),
     }
+}
+
+/// `fun x y => body` where a function is expected.
+#[inline(never)]
+fn lambda_against(
+    cx: &mut Ctx,
+    expr: &Expr,
+    (names, body, span): (&[AstName], &Expr, Span),
+    dom: &Value,
+    cod: &Closure,
+    expected: &Value,
+) -> Result<Term> {
+    if let [name] = names {
+        crate::membership::note_bounded(cx, name, body);
+    }
+    explicit_lambda(cx, expr, (names, body, span), dom, cod, expected)
+        .map_err(|error| fun_parameter_note(cx, names, error))
+}
+
+/// A lambda where something other than a function is expected.
+#[cold]
+#[inline(never)]
+fn lambda_at_non_function(
+    cx: &mut Ctx,
+    expr: &Expr,
+    names: &[AstName],
+    span: Span,
+    expected: &Value,
+) -> Result<Term> {
+    lambda_not_function(cx, expr, names, span, expected)
+        .map_err(|error| fun_parameter_note(cx, names, error))
+}
+
+/// A tactic (`rewrite`, `omega`, `cases`, `facts`, `ring`), checked as a
+/// proof of `expected` and lifted out as one.
+#[inline(never)]
+fn tactic_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) -> Result<Term> {
+    use crate::lift::inside_proof;
+    // A closure each, so that one tactic's frame doesn't hold the others'.
+    let proof = match expr {
+        Expr::Rewrite { .. } => inside_proof(cx, named, |cx| {
+            crate::rewrite::check_rewrite(cx, expr, expected)
+        }),
+        Expr::Omega { .. } => inside_proof(cx, named, |cx| {
+            crate::omega::check_omega(cx, expr, expected)
+        }),
+        Expr::Cases { .. } => inside_proof(cx, named, |cx| {
+            crate::cases::check_cases(cx, expr, expected)
+        }),
+        Expr::Facts(..) => inside_proof(cx, named, |cx| {
+            crate::facts::check_facts(cx, expr, expected)
+        }),
+        Expr::Ring { .. } => {
+            inside_proof(cx, named, |cx| crate::ring::check_ring(cx, expr, expected))
+        }
+        _ => unreachable!("a tactic"),
+    }?;
+    crate::lift::lift_proof(cx, proof, named)
+}
+
+/// `()` where a proof of the proposition `Unit` is wanted: its one proof,
+/// `Trivial`.
+#[inline(never)]
+fn trivial(cx: &mut Ctx) -> Result<Term> {
+    let (unit, trivial) = builtin_ctor(cx, Builtin::Trivial)?;
+    Ok(Term::Ctor(unit, trivial, Vec::new()))
+}
+
+#[inline(never)]
+fn pure_let_term(
+    cx: &mut Ctx,
+    name: &AstName,
+    ty: Option<&Expr>,
+    value: &Expr,
+    body: &Expr,
+    named: &Value,
+) -> Result<Term> {
+    Ok(effects::pure_let(cx, name, ty, value, body, Some(named))?.0)
+}
+
+/// A tuple where a test fact is expected: the tuple its test reads as, or
+/// `None` if it reads as none.
+#[inline(never)]
+fn tuple_reading(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Option<Term>> {
+    let Some(found) = crate::reading::for_tuple(cx, expected, expr.span())? else {
+        return Ok(None);
+    };
+    let term = check_inner(cx, expr, &found.prop)?;
+    found.backward(cx, term).map(Some)
+}
+
+/// A constructor of a proposition where a test fact is expected: what the
+/// test reads as, or `None` if `expr` isn't one or the fact reads as none.
+#[inline(never)]
+fn ctor_reading(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Option<Term>> {
+    let Some((d, _, _)) = ctor_head(cx, expr)? else {
+        return Ok(None);
+    };
+    let Some(found) = crate::reading::for_ctor(cx, d, expected, expr.span())? else {
+        return Ok(None);
+    };
+    let term = check_inner(cx, expr, &found.prop)?;
+    found.backward(cx, term).map(Some)
+}
+
+/// A record literal where a test fact is expected: the record its test
+/// reads as, or `None` if it reads as none.
+#[inline(never)]
+fn record_reading(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Option<Term>> {
+    let Some(found) = crate::reading::for_record(cx, expected, expr.span())? else {
+        return Ok(None);
+    };
+    let term = check_inner(cx, expr, &found.prop)?;
+    found.backward(cx, term).map(Some)
+}
+
+/// The data type of the constructor at the head of `expr`, if it is one.
+#[inline(never)]
+fn ctor_head_of(cx: &Ctx, expr: &Expr) -> Result<Option<DataId>> {
+    Ok(ctor_head(cx, expr)?.map(|(d, _, _)| d))
+}
+
+/// `expr`, a constructor applied to arguments, checked against `expected`.
+#[inline(never)]
+fn ctor_head_against(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let (d, c, args) = ctor_head(cx, expr)?.expect("a constructor at the head");
+    ctor_against(cx, d, c, &args, expected)
+}
+
+/// A tuple where a data type that is neither a pair nor a proof is expected.
+#[cold]
+#[inline(never)]
+fn tuple_not_pair(cx: &Ctx, span: Span, expected: &Value) -> Diagnostic {
+    let shown = cx.show(expected);
+    let mut e = Diagnostic::error(
+        "E-TYPE-MISMATCH",
+        format!("expected `{shown}`, but a tuple builds a pair or a proof of `∧` or `∃`"),
+    )
+    .with_label(span, "this tuple");
+    if let Some(note) = tuple_target_note(cx, expected, TupleNote::Value) {
+        e = e.with_note(note);
+    }
+    e
+}
+
+#[inline(never)]
+fn literal_against(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let (k, negative) = crate::numbers::literal(expr).expect("a number literal");
+    crate::numbers::check_literal(cx, k, negative, expected)
+}
+
+#[inline(never)]
+fn decimal_against(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let (text, negative) = crate::numbers::decimal(expr).expect("a decimal literal");
+    crate::numbers::check_decimal(cx, text, negative, expected)
+}
+
+/// A range checked against `List Int`: its ends are `Int`s, numerals too.
+#[inline(never)]
+fn int_range_against(
+    cx: &mut Ctx,
+    op: BinOp,
+    a: &Expr,
+    b: &Expr,
+    expected: &Value,
+) -> Result<Term> {
+    let call = range_call(op, a, b, true);
+    check(cx, &call, expected).map_err(|e| range_error_note(e, op, a, b, true))
+}
+
+#[inline(never)]
+fn set_operator_against(
+    cx: &mut Ctx,
+    op: BinOp,
+    a: &Expr,
+    b: &Expr,
+    span: Span,
+    expected: &Value,
+) -> Result<Term> {
+    Ok(crate::set_operators::elaborate(cx, op, a, b, span, Some(expected))?.0)
+}
+
+#[inline(never)]
+fn arithmetic_against(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    Ok(crate::numbers::group(cx, expr, Some(expected))?.0)
+}
+
+/// An `if` on one line, elaborated as the nested form of its reading
+/// (`if_line.rs`).
+#[inline(never)]
+fn if_line_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) -> Result<Term> {
+    let row = effects::Row::empty();
+    crate::if_line::elaborate(cx, expr, &row, expected, |cx, nested| {
+        check(cx, nested, named)
+    })
+}
+
+/// A text literal where a `new` type is expected (docs/proposals/microtypes-2.md,
+/// D3829), or `None` if the type doesn't take one.
+#[inline(never)]
+fn new_type_text(cx: &mut Ctx, expr: &Expr, s: &str, expected: &Value) -> Result<Option<Term>> {
+    let shown = format!("{s:?}");
+    crate::new_types::literal(cx, expected, &shown, |cx, field| check(cx, expr, field))
 }
 
 /// `()` where a type is expected: the type `Unit`.
@@ -10576,6 +10804,7 @@ fn fallback_named(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) ->
 /// universe polymorphism a proposition can't be one. Unification solves the
 /// result's unknown with the proposition without checking its sort, so the
 /// kernel would refuse it later, with only a note about `Type: Type`.
+#[inline(never)]
 fn absurd_for_proposition(cx: &Ctx, expr: &Expr, expected: &Value) -> Result<Option<Diagnostic>> {
     let void = match expr {
         Expr::App(head, arg) => match &**head {

@@ -32,7 +32,9 @@ fn limits() -> stitchwort_core::Limits {
 
 /// A project loaded for a target: the session, and the namespaces checked.
 struct Loaded {
-    session: Session,
+    /// Boxed: a `Session` is several KiB, and the frames the whole check
+    /// runs on top of shouldn't hold one (SW-6776).
+    session: Box<Session>,
     checked: Vec<String>,
 }
 
@@ -66,8 +68,11 @@ fn pairs(paths: &[String], texts: &[String]) -> Vec<(String, String)> {
 /// A session whose `include` reads the project's other files, those that
 /// aren't `.sw` (the bundled puzzle inputs), from memory: the same files,
 /// with the same paths, that the CLI reads from disk. No server is involved.
-fn new_session(paths: &[String], texts: &[String]) -> Session {
-    let mut session = super::new_session();
+/// The session for a project's files, made in a frame of its own, which is
+/// gone before the check starts.
+#[inline(never)]
+fn new_session(paths: &[String], texts: &[String]) -> Box<Session> {
+    let mut session = Box::new(super::new_session());
     #[cfg(test)]
     {
         session.elab.options.limits = limits();
@@ -380,7 +385,7 @@ pub fn evaluate_project(
     expr: &str,
 ) -> String {
     let mut session = match load(project, &paths, &texts, targets) {
-        Ok(loaded) => loaded.session,
+        Ok(loaded) => *loaded.session,
         Err(failed) => return failed,
     };
     evaluate_in(&mut session, imports, expr)
@@ -432,7 +437,7 @@ fn load_main(
         return Err(failed(project, &session, diagnostics));
     }
     match session.main_named(name, project) {
-        Ok(main) => Ok((session, main)),
+        Ok(main) => Ok((*session, main)),
         Err(error) => Err(failure(&rendered(&session, &[error]))),
     }
 }
@@ -680,7 +685,7 @@ mod tests {
             .load_analysis(PROJECT, analysis, &Target::Namespaces(vec![namespace]))
             .unwrap_or_else(|_| panic!("loads"));
         let main = session.main_named(name, PROJECT).expect("a main");
-        let ran = run_by_line_of(session, Some(main), input, 100_000, 100, &mut |t| {
+        let ran = run_by_line_of(*session, Some(main), input, 100_000, 100, &mut |t| {
             out.push_str(t)
         });
         match ran {
