@@ -88,6 +88,25 @@ test "NonEmptyList.findMap" :=
   NonEmptyList.example.findMap (x => if x > 3 then Some (x * 2) else None) == Some 8
     ∧ NonEmptyList.example.findMap (x => if x > 9 then Some x else None) == None
 
+test "NonEmptyList.find, findIndex, indexOf" :=
+  NonEmptyList.example.find (x => x > 3) == Some 4
+    ∧ NonEmptyList.example.find (x => x > 9) == None
+    ∧ NonEmptyList.example.findIndex (x => x > 3) == Some 2
+    ∧ NonEmptyList.example.indexOf 1 == 1
+    ∧ NonEmptyList.example.indexOf 9 == 5
+
+test "NonEmptyList.partition, takeWhile, dropWhile, span" :=
+  NonEmptyList.example.partition (x => x > 2) == MkPair [3, 4, 5] [1, 1]
+    ∧ NonEmptyList.example.takeWhile (x => x > 2) == [3]
+    ∧ NonEmptyList.example.dropWhile (x => x > 2) == [1, 4, 1, 5]
+    ∧ NonEmptyList.example.span (x => x < 4) == MkPair [3, 1] [4, 1, 5]
+    ∧ NonEmptyList.example.takeWhile (x => x > 9) == []
+
+test "NonEmptyList.splitAt, takeRight, dropRight" :=
+  NonEmptyList.example.splitAt 2 == MkPair [3, 1] [4, 1, 5]
+    ∧ NonEmptyList.example.takeRight 2 == [1, 5]
+    ∧ NonEmptyList.example.dropRight 2 == [3, 1, 4]
+
 test "NonEmptyList.join, joinWith" :=
   ({ head = "a", tail = ["b", "c"] }: NonEmptyList Text).join ',' == "a,b,c"
     ∧ ({ head = "a", tail = ["b", "c"] }: NonEmptyList Text).joinWith ", " == "a, b, c"

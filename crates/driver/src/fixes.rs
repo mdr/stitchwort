@@ -433,6 +433,9 @@ fn lint_edits(
         stitchwort_elab::lint::PRODUCT_BY => {
             sum_by_edit(text, from, to, "productBy").map(|e| vec![e])
         }
+        stitchwort_elab::lint::NON_EMPTY_METHOD => {
+            non_empty_method_edit(text, from, to).map(|e| vec![e])
+        }
         stitchwort_elab::lint::GET_OR => get_or_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::LET_ELSE => let_else_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::CONDITIONAL_ITEM => {
@@ -1486,6 +1489,30 @@ fn sum_by_edit(text: &str, from: usize, to: usize, name: &str) -> Option<Edit> {
     Some(Edit {
         range: span(text, from, to),
         new_text: format!("{receiver}.{name} {function}"),
+    })
+}
+
+/// `xs.find` for the `xs.toList.find` or `(xs.toList).find` written at
+/// `from..to`: the `.toList` is dropped, whatever the method.
+fn non_empty_method_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_syntax::ast::Expr;
+    let written = text.get(from..to)?;
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.to_string());
+    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    let Expr::Field(receiver, method, _) = &expr else {
+        return None;
+    };
+    let Expr::Field(inner, to_list, _) = stitchwort_elab::lint::strip_brackets(receiver) else {
+        return None;
+    };
+    let (a, b) = (inner.span().start as usize, inner.span().end as usize);
+    // `.toList` may follow the receiver after whitespace or a line break.
+    let tail = written.get(b..to_list.span.end as usize)?;
+    (tail.trim_start().starts_with('.') && tail.ends_with("toList")).then_some(())?;
+    Some(Edit {
+        range: span(text, from, to),
+        new_text: format!("{}.{}", written.get(a..b)?, method.text),
     })
 }
 

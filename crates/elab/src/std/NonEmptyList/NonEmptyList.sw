@@ -255,6 +255,44 @@ def NonEmptyList.mapWithIndex (xs: NonEmptyList a) (f: Nat → a → {e} b): {e}
 def NonEmptyList.findMap (xs: NonEmptyList a) (f: a → {e} Option b): {e} Option b :=
   List.findMapStep (f xs.head) (() => List.findMap xs.tail f)
 
+--| The first element that satisfies `p`, or `None`; `p` isn't called after it
+--| ([`NonEmptyList.findToList`], [`NonEmptyList.findNone`]).
+def NonEmptyList.find (xs: NonEmptyList a) (p: a → {e} Bool): {e} Option a :=
+  if p xs.head then Some xs.head else List.find xs.tail p
+
+--| The index of the first element that satisfies `p`, counting from 0
+--| ([`NonEmptyList.findIndexToList`]).
+def NonEmptyList.findIndex (xs: NonEmptyList a) (p: a → Bool): Option Nat := List.findIndex xs.toList p
+
+--| The index of the first element equal to `x`, or the length when there is none, as
+--| `List.indexOf` ([`NonEmptyList.indexOfToList`]).
+def NonEmptyList.indexOf [auto eq: DecEq a] (xs: NonEmptyList a) (x: a): Nat := List.indexOf xs.toList x
+
+--| The elements that pass `p` and those that don't, each in order: two `List`s, since either may be empty
+--| ([`NonEmptyList.partitionToList`]). `p` may perform abilities, which run in list order.
+def NonEmptyList.partition (xs: NonEmptyList a) (p: a → {e} Bool): {e} Pair (List a) (List a) :=
+  List.partition xs.toList p
+
+--| The longest prefix whose elements all pass `p`: a `List`, since the first element may fail
+--| ([`NonEmptyList.takeWhileToList`]).
+def NonEmptyList.takeWhile (xs: NonEmptyList a) (p: a → {e} Bool): {e} List a := List.takeWhile xs.toList p
+
+--| What is left after [`NonEmptyList.takeWhile`]: a `List`, since every element may pass
+--| ([`NonEmptyList.dropWhileToList`]).
+def NonEmptyList.dropWhile (xs: NonEmptyList a) (p: a → Bool): List a := List.dropWhile xs.toList p
+
+--| The prefix whose elements all pass `p` and the rest, as `List.span` ([`NonEmptyList.spanToList`]).
+def NonEmptyList.span (xs: NonEmptyList a) (p: a → {e} Bool): {e} Pair (List a) (List a) := List.span xs.toList p
+
+--| The first `count` elements and the rest, as `List.splitAt` ([`NonEmptyList.splitAtToList`]).
+def NonEmptyList.splitAt (xs: NonEmptyList a) (count: Nat): Pair (List a) (List a) := List.splitAt xs.toList count
+
+--| The last `count` elements: a `List`, since `count` may be 0 ([`NonEmptyList.takeRightToList`]).
+def NonEmptyList.takeRight (xs: NonEmptyList a) (count: Nat): List a := List.takeRight xs.toList count
+
+--| All but the last `count` elements: a `List`, since there may be none left ([`NonEmptyList.dropRightToList`]).
+def NonEmptyList.dropRight (xs: NonEmptyList a) (count: Nat): List a := List.dropRight xs.toList count
+
 --| The texts with `separator` between them, as `Text.join` ([`NonEmptyList.joinToList`]).
 def NonEmptyList.join (texts: NonEmptyList Text) (separator: Char): Text := Text.join texts.toList separator
 

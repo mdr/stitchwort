@@ -303,7 +303,8 @@ theorem Parse.runsPickOf ∀ (choices: NonEmptyList (Text, a)) (before: List (Te
     (split: choices.toList = before ++ [(word, value), ..later]):
     Parse.Runs (() => Parse.pick choices) word.toList rest value :=
   Parse.runsBind
-    (() => choices.toList.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
+    -- Written `List.find choices.toList` (what `choices.find` computes to) so that `rewrite split` finds `choices.toList`.
+    (() => List.find choices.toList (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
     (match
       | Some (word2, value2) => value2
       | None =>
@@ -345,7 +346,7 @@ theorem Parse.declinesPick ∀ (choices: NonEmptyList (Text, a)) (input: List Ch
     (absent: Parse.WordsAbsent input choices.toList):
     Parse.Declines (() => Parse.pick choices) input :=
   Parse.declinesAfter
-    (() => choices.toList.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
+    (() => choices.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
     (match
       | Some (word2, value2) => value2
       | None =>

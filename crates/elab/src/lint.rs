@@ -206,6 +206,7 @@ pub const ARITHMETIC_REDUNDANT: &str = "L-ARITHMETIC-REDUNDANT";
 pub const BOOL_FALSE_PROP: &str = "L-BOOL-FALSE-PROP";
 pub const SUM_BY: &str = "L-SUM-BY";
 pub const PRODUCT_BY: &str = "L-PRODUCT-BY";
+pub const NON_EMPTY_METHOD: &str = "L-NON-EMPTY-METHOD";
 pub const GET_OR: &str = "L-GET-OR";
 pub const LET_ELSE: &str = "L-LET-ELSE";
 pub const MEMO_APPLIED: &str = "L-MEMO-APPLIED";
@@ -819,6 +820,23 @@ pub const LINTS: &[Lint] = &[
               `xs.productBy f`: one pass, no intermediate list. Not a `map` with more \
               arguments, nor one whose result is named and used elsewhere; not in a \
               definition only theorems, `Prop` definitions and tests use",
+    },
+    Lint {
+        name: "non-empty-method",
+        code: NON_EMPTY_METHOD,
+        level: Level::Hint,
+        class: FixClass::ProvedEqual,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Drop the `.toList`"),
+        doc: "`xs.toList.find p` (and `count`, `any`, `all`, `contains`, `filter`, `filterMap`, \
+              `findMap`, `findIndex`, `indexOf`, `partition`, `takeWhile`, `dropWhile`, `span`, \
+              `take`, `drop`, `splitAt`, `takeRight`, `dropRight`, `get`, `getOr`, `length`, \
+              `flatMap`, `foldLeft`, `foldRight`, `sum`, `product`, `sumBy`, `productBy`, `only`), \
+              on a `NonEmptyList` with both names the library's, is `xs.find p`: the \
+              `NonEmptyList` has the method itself, and its `…ToList` lemma says it is the \
+              `List` one on `toList`. Only the methods with such a lemma and the same meaning: \
+              not `maximum`, `last` or `map`, whose `NonEmptyList` forms return a value or a \
+              `NonEmptyList` where the `List` ones return an `Option` or a `List`",
     },
     Lint {
         name: "get-or",
@@ -2120,6 +2138,10 @@ impl Elaborator {
             GET_OR => "Map.getOr",
             PRODUCT_BY if on("`NonEmptyList`") => "NonEmptyList.productBy",
             PRODUCT_BY => "List.productBy",
+            NON_EMPTY_METHOD => NON_EMPTY_METHODS
+                .iter()
+                .find(|(_, _, key)| on(&format!("`{key}`")))
+                .map(|(_, _, key)| *key)?,
             INSERT_NEW => "Set.insertNew",
             MEMBERSHIP_LIST => "List.decMem",
             VEC_BRACKETS if on("Vec.append") => "Vec.append",
@@ -2733,6 +2755,7 @@ impl Elaborator {
                 if let Some(d) = self.to_set_to_list(expr) {
                     found.push(d);
                 }
+                found.extend(self.non_empty_method(expr));
                 found.extend(self.sum_by(expr, statement));
                 found.extend(self.product_by(expr, statement));
             }
@@ -2967,6 +2990,28 @@ impl Elaborator {
             return None;
         }
         Some(to_set_to_list_diagnostic(expr.span()))
+    }
+
+    /// `xs.toList.f …` where `xs` is a `NonEmptyList` and `NonEmptyList.f` is
+    /// the same function (`NON_EMPTY_METHODS`, each with a `…ToList` lemma),
+    /// with the names the library's: `(xs.toList).f …` too.
+    fn non_empty_method(&self, expr: &Expr) -> Option<Diagnostic> {
+        let Expr::Field(receiver, method, _) = expr else {
+            return None;
+        };
+        let Expr::Field(_, to_list, _) = strip_brackets(receiver) else {
+            return None;
+        };
+        if to_list.text != "toList"
+            || !self.field_is_library_def(to_list.span, "NonEmptyList.toList")
+        {
+            return None;
+        }
+        let (name, list_key, non_empty_key) = NON_EMPTY_METHODS
+            .iter()
+            .find(|(name, ..)| *name == method.text)?;
+        self.field_is_library_def(method.span, list_key)
+            .then(|| non_empty_method_diagnostic(expr.span(), name, non_empty_key))
     }
 
     /// `xs.map f |> .sum`, `(xs.map f).sum`, `xs |> .map f |> .sum`,
@@ -6049,6 +6094,57 @@ fn sum_by_diagnostic(span: Span, container: Option<SumByContainer>) -> Diagnosti
         "`List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix \"Write \
          `.sumBy`\" does it, and `stitchwort lint --fix=sum-by` applies it only where the \
          check afterwards is clean{own}"
+    ))
+}
+
+/// The `List` functions that `NonEmptyList` has a twin of with the same
+/// meaning and a `NonEmptyList.…ToList` lemma saying so: the method's name,
+/// the `List` function and the `NonEmptyList` one. Not those whose twin
+/// returns a value for the `List`'s `Option` (`maximum`, `last`) or a
+/// `NonEmptyList` for its `List` (`map`, `sort`, `reverse`, `zip`).
+const NON_EMPTY_METHODS: &[(&str, &str, &str)] = &[
+    ("find", "List.find", "NonEmptyList.find"),
+    ("findMap", "List.findMap", "NonEmptyList.findMap"),
+    ("findIndex", "List.findIndex", "NonEmptyList.findIndex"),
+    ("indexOf", "List.indexOf", "NonEmptyList.indexOf"),
+    ("filter", "List.filter", "NonEmptyList.filter"),
+    ("filterMap", "List.filterMap", "NonEmptyList.filterMap"),
+    ("flatMap", "List.flatMap", "NonEmptyList.flatMap"),
+    ("partition", "List.partition", "NonEmptyList.partition"),
+    ("takeWhile", "List.takeWhile", "NonEmptyList.takeWhile"),
+    ("dropWhile", "List.dropWhile", "NonEmptyList.dropWhile"),
+    ("span", "List.span", "NonEmptyList.span"),
+    ("take", "List.take", "NonEmptyList.take"),
+    ("drop", "List.drop", "NonEmptyList.drop"),
+    ("splitAt", "List.splitAt", "NonEmptyList.splitAt"),
+    ("takeRight", "List.takeRight", "NonEmptyList.takeRight"),
+    ("dropRight", "List.dropRight", "NonEmptyList.dropRight"),
+    ("count", "List.count", "NonEmptyList.count"),
+    ("any", "List.any", "NonEmptyList.any"),
+    ("all", "List.all", "NonEmptyList.all"),
+    ("contains", "List.contains", "NonEmptyList.contains"),
+    ("get", "List.get", "NonEmptyList.get"),
+    ("getOr", "List.getOr", "NonEmptyList.getOr"),
+    ("length", "List.length", "NonEmptyList.length"),
+    ("foldLeft", "List.foldLeft", "NonEmptyList.foldLeft"),
+    ("foldRight", "List.foldRight", "NonEmptyList.foldRight"),
+    ("sum", "List.sum", "NonEmptyList.sum"),
+    ("product", "List.product", "NonEmptyList.product"),
+    ("sumBy", "List.sumBy", "NonEmptyList.sumBy"),
+    ("productBy", "List.productBy", "NonEmptyList.productBy"),
+    ("only", "List.only", "NonEmptyList.only"),
+];
+
+fn non_empty_method_diagnostic(span: Span, method: &str, key: &str) -> Diagnostic {
+    Diagnostic::hint(
+        NON_EMPTY_METHOD,
+        format!("a `NonEmptyList` turned into a list for `{method}`: `{key}` is there"),
+    )
+    .with_label(span, format!("drop the `.toList`: write `xs.{method} …`"))
+    .with_note(format!(
+        "`{key}` is `List.{method}` on `xs.toList` (the lemma `{key}ToList`); the quick fix \
+         \"Drop the `.toList`\" does it, and `stitchwort lint --fix=non-empty-method` applies \
+         it only where the check afterwards is clean"
     ))
 }
 

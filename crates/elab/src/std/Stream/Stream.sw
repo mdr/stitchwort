@@ -454,9 +454,14 @@ theorem Stream.cycleTakeWithin ∀ (xs: NonEmptyList a) (r: Nat)
       let atK := List.getOrOfGet xs.toList k xs.head ((Stream.cycle xs).at k) found
       calc (Stream.cycle xs).take (Succ k)
         _ = (Stream.cycle xs).take k ++ [(Stream.cycle xs).at k] := Stream.takeSuccLast (Stream.cycle xs) k
-        _ = xs.toList.take k ++ [(Stream.cycle xs).at k] := rewrite Stream.cycleTakeWithin xs k arithmetic
-        _ = xs.toList.take k ++ [xs.toList.getOr k xs.head] := rewrite atK
-        _ = xs.toList.take (Succ k) := (List.takeSucc xs.head xs.toList k arithmetic).flipped
+        _ = xs.take k ++ [(Stream.cycle xs).at k] :=
+          rewrite Stream.cycleTakeWithin xs k arithmetic, NonEmptyList.takeToList xs k
+        _ = xs.take k ++ [xs.getOr k xs.head] := rewrite NonEmptyList.getOrToList xs k xs.head, atK
+        _ = xs.take (Succ k) :=
+          rewrite NonEmptyList.takeToList xs k,
+              NonEmptyList.takeToList xs (Succ k),
+              NonEmptyList.getOrToList xs k xs.head then
+            (List.takeSucc xs.head xs.toList k arithmetic).flipped
 
 --| One lap of a cycle is the whole list.
 theorem Stream.cycleTakeLength ∀ (xs: NonEmptyList a): (Stream.cycle xs).take xs.length = xs.toList :=
@@ -538,8 +543,8 @@ theorem Stream.cycleFoldLap ∀ (xs: NonEmptyList a) (n: Nat) (init: b) (f: b �
     _ = ((Stream.cycle xs).take (xs.length + n)).foldLeft init f :=
       Stream.foldTake (Stream.cycle xs) (xs.length + n) init f
     _ = (xs.toList ++ (Stream.cycle xs).take n).foldLeft init f := rewrite Stream.cycleTakeLap xs n
-    _ = ((Stream.cycle xs).take n).foldLeft (xs.toList.foldLeft init f) f := List.foldLeftAppend xs.toList init _ f
-    _ = (Stream.cycle xs).fold n (xs.toList.foldLeft init f) f := (Stream.foldTake (Stream.cycle xs) n _ f).flipped
+    _ = ((Stream.cycle xs).take n).foldLeft (xs.foldLeft init f) f := List.foldLeftAppend xs.toList init _ f
+    _ = (Stream.cycle xs).fold n (xs.foldLeft init f) f := (Stream.foldTake (Stream.cycle xs) n _ f).flipped
 
 --| The same with the lap counted after the values, as `n + xs.length`.
 theorem Stream.cycleFoldPass ∀ (xs: NonEmptyList a) (n: Nat) (init: b) (f: b → a → b):
