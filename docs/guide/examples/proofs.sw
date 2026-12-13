@@ -181,7 +181,7 @@ theorem modusPonens ∀ (a b c: Prop) (f: a → b → c) (x: a) (y: b): c := cas
 -- end cases-parts
 
 -- begin cases-iff
-theorem andComm ∀ (a b: Bool): (a ∧ b) = True ↔ (b ∧ a) = True := cases
+theorem andSwap ∀ (p q: Prop): p ∧ q ↔ q ∧ p := cases
 -- end cases-iff
 
 -- begin cases-once

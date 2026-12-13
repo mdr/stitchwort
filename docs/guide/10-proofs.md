@@ -437,7 +437,7 @@ def clamp (lo hi x: Nat): Nat :=
 theorem clampBelow ∀ (lo hi x: Nat) (ordered: lo ≤ hi): clamp lo hi x ≤ hi := cases
 ```
 
-An `∃` in a hypothesis is opened too, when nothing else closes the case: `cases` names the witness and adds what the hypothesis says about it, and here `arithmetic` finishes from the fact it learned:
+An `∃` in a hypothesis is opened too, when nothing else closes the case: `cases` names the witness and adds what the hypothesis says about it; here the fact puts `m + 1` in place of `n`, and the goal computes.
 
 <!-- snippet: proofs.sw#cases-exists -->
 ```stitchwort
@@ -462,11 +462,11 @@ theorem betweenOf ∀ (low n high: Nat) (inside: (low <= n && n <= high) = True)
 theorem modusPonens ∀ (a b c: Prop) (f: a → b → c) (x: a) (y: b): c := cases
 ```
 
-A goal that is an `↔` is closed as its two directions, each under the premise it introduces; over `Bool`s the cases compute:
+A goal that is an `↔` is closed as its two directions, each under the premise it introduces:
 
 <!-- snippet: proofs.sw#cases-iff -->
 ```stitchwort
-theorem andComm ∀ (a b: Bool): (a ∧ b) = True ↔ (b ∧ a) = True := cases
+theorem andSwap ∀ (p q: Prop): p ∧ q ↔ q ∧ p := cases
 ```
 
 `cases then t` tries the proof `t` in each case first, for the cases that `cases` can't close alone. When a case can't be closed, the error names it by its splits and shows what that case knows:
