@@ -81,9 +81,8 @@ theorem Float.bitsExt ∀ (x y: Float) (e: x.bits = y.bits): x = y := match x, y
 theorem Float.bitsNe ∀ (x y: Float) (h: x.bits ≠ y.bits): x ≠ y := e => h (Eq.cong (.bits) e)
 
 --| A decision whether two doubles are equal, from one on their bits.
-@[allow "method-section"] -- `Float.decEq` is pinned to this term
 def Float.decEqFrom (x y: Float) (bitsEq: Decidable (x.bits = y.bits)): Decidable (x = y) :=
-  Decidable.map bitsEq (Float.bitsExt x y) (e => Eq.cong (k => k.bits) e)
+  Decidable.map bitsEq (Float.bitsExt x y) (e => Eq.cong .bits e)
 
 --| `==`: the same double. Its test is [`Nat.equal`] on the bits; the runtimes
 --| replace it with a native comparison.
@@ -899,14 +898,10 @@ def Float.withSign (negative: Bool) (n: Nat): Int := if negative then Int.neg (O
 -- there): `f + 2^52` computes to `2^52 + f` (`+` computes on both sides),
 -- and `*` and `Nat.divFuel` in `wholeMagnitude` would count that down 2^52
 -- times while checking.
-@[allow "option-map"] -- the match on the pinned native `Float.toInt`'s helper stays as written; a rewrite changes its pinned term
 def Float.toIntFrom (negative: Bool) (e m: Nat): Option Int :=
   if Nat.equal e 2047 then None
   else if Nat.equal e 0 then (if Nat.equal m 0 then Some (OfNat 0) else None)
-  else
-    match Float.wholeMagnitude e (m - (e - 1) * 4503599627370496) with
-      | Some n => Some (Float.withSign negative n)
-      | None => None
+  else Float.wholeMagnitude e (m - (e - 1) * 4503599627370496) |> .map (Float.withSign negative)
 
 --| The integer the double is, if it is a whole number: `None` for a
 --| fraction, the infinities and the NaN. Every whole double, of any size:

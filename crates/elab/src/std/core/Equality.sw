@@ -135,10 +135,9 @@ theorem Nat.leqReadsFalse ∀ (m n: Nat): Nat.leq m n = False ↔ Nat.LessThan n
 --| taken apart and built like `a ∧ b` (`match h with | Both l r`), and
 --| `h.read` is `a ∧ b`. Each `= False` has its own reading.
 @[reading]
-@[allow "method-section"] -- kept as the lambda: the section elaborates to another term and moves the theorem's pinned hash
 theorem Bool.andReads ∀ (a b: Bool): (a && b) = True ↔ a ∧ b := match a with
-  | True => { forward = h => Both byComputing h, backward = h => h.right }
-  | False => { forward = h => (Bool.falseNotTrue h).impossible, backward = h => h.left }
+  | True => { forward = h => Both byComputing h, backward = .right }
+  | False => { forward = h => (Bool.falseNotTrue h).impossible, backward = .left }
 
 @[reading]
 theorem Bool.andReadsFalse ∀ (a b: Bool): (a && b) = False ↔ a = False ∨ b = False := match a with
@@ -161,10 +160,9 @@ theorem Bool.orReads ∀ (a b: Bool): (a || b) = True ↔ a ∨ b := match a wit
   }
 
 @[reading]
-@[allow "method-section"] -- kept as the lambda: the section elaborates to another term and moves the theorem's pinned hash
 theorem Bool.orReadsFalse ∀ (a b: Bool): (a || b) = False ↔ a = False ∧ b = False := match a with
-  | True => { forward = h => (Bool.falseNotTrue h.flipped).impossible, backward = h => h.left }
-  | False => { forward = h => Both byComputing h, backward = h => h.right }
+  | True => { forward = h => (Bool.falseNotTrue h.flipped).impossible, backward = .left }
+  | False => { forward = h => Both byComputing h, backward = .right }
 
 @[reading]
 theorem Bool.notReads ∀ (a: Bool): Bool.not a = True ↔ a = False := match a with
