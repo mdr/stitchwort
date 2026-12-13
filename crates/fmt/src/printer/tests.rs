@@ -544,6 +544,16 @@ fn a_bounded_binder_prints_as_a_parameter() {
 }
 
 #[test]
+fn adjacent_bounded_binders_over_one_range_merge() {
+    // D3565's merge, for bounded binders (SW-6872): `(a ∈ c) (b ∈ c)` is
+    // `(a b ∈ c)`, in a `∀` and an `∃`, spaced as a merged parameter.
+    check(
+        "def p (robots: List Nat): Prop := ∀ (robot∈robots) (other ∈ robots) => robot ≠ other → ∃ (a ∈ robots) (b in robots) (c ∈ robots) => a = b\n",
+        "def p (robots: List Nat): Prop := ∀ (robot other ∈ robots) => robot ≠ other → ∃ (a b c ∈ robots) => a = b\n",
+    );
+}
+
+#[test]
 fn a_long_exists_chain_continues_below() {
     // S28.
     let (a, b) = (long(60), long(60));

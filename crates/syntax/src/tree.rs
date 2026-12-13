@@ -1898,6 +1898,10 @@ def h: Nat := 2
                  BoundedParam[( LambdaParam[( n : Nat )] in App[ys x] )] k => P]",
             ),
             (
+                "∃ (a b c ∈ xs) => a = b",
+                "Exists[∃ BoundedParam[( a b c ∈ xs )] => Binary[a = b]]",
+            ),
+            (
                 "exists (a ∈ xs) (b: Nat) => a = b",
                 "Exists[exists BoundedParam[( a ∈ xs )] LambdaParam[( b : Nat )] => \
                  Binary[a = b]]",

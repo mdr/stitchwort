@@ -57,11 +57,14 @@ test "a comment on `<-`, one above a `calc` step's `:=`, and a `calc` whose firs
     && refuses "theorem b: P := calc x\n  _ = y\n    -- c\n    := h\n"
     && refuses "theorem c: P := calc f [x]\n  _ = y := h\n"
 
-test "a bounded `∀` or `∃` binder, plain or with the variable's type, is refused: the parser has no such parameter (SW-5398)" :=
+test "a bounded `∀` or `∃` binder, plain, with the variable's type or with several names, is refused: the parser has no such parameter (SW-5398, SW-6872)" :=
   fails "def a: Prop := ∀ (x ∈ xs) => x > 0\n"
     && fails "def b: Prop := ∃ (x ∈ xs) => x > 0\n"
     && fails "def c: Prop := ∀ ((x: Int) ∈ xs) => x > 0\n"
     && fails "theorem d ∀ (xs: List Nat): ∀ (x ∈ xs) => x ∈ xs := x mem => mem\n"
+    && fails "def e: Prop := ∀ (x y ∈ xs) => x ≠ y\n"
+    && fails "def f: Prop := ∃ (x y z ∈ xs) => x ≠ y\n"
+    && fails "def g: Prop := ∀ (x ∈ xs) (y ∈ xs) => x ≠ y\n"
 
 test "a list of plain values with a comment inside is never filled: a trailing comment before more items breaks it, one that ends it keeps it on its line" :=
   formats "theorem a: P := rewrite [1, -- c\n  2, 3] then rfl\ntheorem b: P := rewrite [1, 2, 3, -- c\n  ] then rfl\n"
