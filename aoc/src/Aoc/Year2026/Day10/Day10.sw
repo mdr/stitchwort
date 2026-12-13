@@ -1,6 +1,7 @@
 namespace Aoc.Year2026.Day10
-import Std (Bool, DecEq, Eq, Fail, Graph, InfiniteGraph, IO, List, Map, Nat, NonEmptyList, Option, Result, Text)
+import Std (Bool, DecEq, Eq, Exists, Fail, Graph, InfiniteGraph, IO, List, Map, Nat, NonEmptyList, Option, Result, Text)
 import Aoc.Common (Direction, Grid, Position, directions, parseGridWith)
+import Aoc.Common.Proofs (cellPositionsDistinct, keptCell, memGridPositionsWhere)
 
 def main(): {IO, Fail} () :=
   let regions := IO.readAll() |> parseRegions
@@ -16,26 +17,50 @@ type RobotPositions = NonEmptyList Position
 type Region = {
   tiles: Grid Tile,
   robots: RobotPositions,
+  onRobotTiles: ∀ (robot ∈ robots) => tiles.at robot = Some Robot,
+  ownTiles: robots.toList.Distinct,
   apart: ∀ (robot other ∈ robots) => robot ≠ other → ¬(Grid.graph tiles Tile.isOpen).Reachable [robot] other
 }
 
 def parseRegions (input: Text): {Fail} NonEmptyList Region :=
   def parseRegion (section: Text): {Fail} Region :=
     let tiles := section |> parseGridWith [('#', Crystal), ('.', Path), ('@', Robot), ('S', Shelter)]
-    let robots := tiles.positionsWhere (== Robot) |> .nonEmpty |> .orFail "a region has no robots"
-    match Region.ifApart tiles robots with
-      | Err robot => Fail.fail "the robot at ${robot} can reach another robot"
+    match Region.of tiles with
+      | Err NoRobots => Fail.fail "a region has no robots"
+      | Err (RobotReachesAnother robot) => Fail.fail "the robot at ${robot} can reach another robot"
       | Ok region => region
   input.splitOn "\n\n" |> .map parseRegion
 
-def Region.ifApart (tiles: Grid Tile) (robots: RobotPositions): Result Region Position :=
+--| Why tiles aren't a region.
+type RegionProblem = | NoRobots | RobotReachesAnother (robot: Position)
+
+--| The region of the tiles: its robots are those on Robot tiles, each on its
+--| own.
+def Region.of (tiles: Grid Tile): Result Region RegionProblem :=
+  match found: (tiles.positionsWhere (== Robot)).nonEmpty with
+    | None => Err NoRobots
+    | Some robots =>
+      let listed := List.toListOfNonEmpty (tiles.positionsWhere (== Robot)) robots found
+      Region.ifApart tiles robots (robotsOnRobotTiles tiles robots listed) (robotsOwnTiles tiles robots listed)
+        |> .mapError RobotReachesAnother
+
+def Region.ifApart (tiles: Grid Tile) (robots: RobotPositions)
+    (onRobotTiles: ∀ (robot ∈ robots) => tiles.at robot = Some Robot) (ownTiles: robots.toList.Distinct):
+    Result Region Position :=
   let graph := tiles.graph (.isOpen)
   def reachesAnother (robot: Position): Bool :=
     let reached := graph.reachable [robot]
     robots.any (other => other != robot && other ∈ reached)
   match found: robots.toList.find reachesAnother with
     | Some robot => Err robot
-    | None => Ok { tiles, robots, apart = robotsApart graph robots reachesAnother (_ => byComputing) found }
+    | None =>
+      Ok {
+        tiles,
+        robots,
+        onRobotTiles,
+        ownTiles,
+        apart = robotsApart graph robots reachesAnother (_ => byComputing) found
+      }
 
 def Region.shelters (region: Region): List Position := region.tiles.positionsWhere (== Shelter)
 
@@ -113,3 +138,29 @@ theorem robotsApart ∀ (graph: Graph Position) (robots: RobotPositions) (reache
       | Inl same => different (DecEq.neFalse other robot same).flipped
       | Inr missing =>
         Bool.trueNotFalse (Eq.trans ((Graph.reachableIff graph [robot] other).backward reaches).flipped missing)
+
+--| The robots read from the Robot tiles are on Robot tiles...
+theorem robotsOnRobotTiles ∀ (tiles: Grid Tile) (robots: RobotPositions)
+    (listed: robots.toList = tiles.positionsWhere (== Robot)):
+    ∀ (robot ∈ robots) => tiles.at robot = Some Robot :=
+  robot member =>
+    let inList: robot ∈ tiles.positionsWhere (== Robot) :=
+      rewrite <- listed then (NonEmptyList.memToList robot robots).forward member
+    Exists.elim ((memGridPositionsWhere tiles (== Robot) robot).forward inList) (tile both =>
+      rewrite both.left, DecEq.sound both.right)
+
+--| ...and no two are on the same tile.
+theorem robotsOwnTiles ∀ (tiles: Grid Tile) (robots: RobotPositions)
+    (listed: robots.toList = tiles.positionsWhere (== Robot)):
+    robots.toList.Distinct :=
+  let kept :=
+    List.distinctMapFilterMap
+      (match some | (here, tile) if tile == Robot => here)
+      Pair.fst
+      (position => position)
+      (cell position made => (keptCell (== Robot) cell.fst cell.snd position made).left.flipped)
+      tiles.cells
+      (cellPositionsDistinct tiles.rows)
+  let positions: (tiles.positionsWhere (== Robot)).Distinct :=
+    rewrite <- List.mapId (tiles.positionsWhere (== Robot)) then kept
+  rewrite <- listed at positions then positions
