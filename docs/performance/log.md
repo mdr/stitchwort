@@ -44,6 +44,42 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 13 Dec 2026
+
+### SW-6724: freeing a chain of one-deep-field values allocates no work list; matcher −3.6%, expressions −1.7%, seven programs −1.35% geomean
+
+- **Why** (speed-stage2.md §2.1, SW-6723's counts in
+  `docs/reviews/SW-6653-stage0-baseline.md` §7.2): every free that walked
+  allocated a `Vec` work list, though 48 to 96% of walks only ever hold one
+  value (matcher 92%). So: a path with no `Vec` for a cell or closure with
+  exactly one deep field, and chains of them (`free_chain` in
+  `crates/rt/src/value.rs`); anything else hands over to the work list.
+  The free order is the work list's, value for value (a new unit test
+  checks it through the allocation trace).
+- **After** (measured on Speedwell, `task bench:instructions --runs 2`,
+  against `--runs 3` on main at `7ec1b5c28`; spreads under 0.2%): matcher
+  −3.63%, disk −1.09%, expressions −1.73%, scan −0.80%, dijkstra −0.68%,
+  octopus −0.67%, bridge −0.86%; geomean −1.35%. Time (macOS `time -l`,
+  base and branch interleaved, 3 rounds, 5-minute load 4 to 5, means):
+  matcher 1.72 → 1.63 s, disk 3.34 → 3.29 s, expressions 11.54 → 11.35 s,
+  scan 12.01 → 12.05 s (noise).
+- **Dropped on the way** (instruction counts against the same base, so the
+  next attempt doesn't repeat them). A `Vec` work list with its bottom value
+  inline (as SW-2443's "one-slot" try, which also lost): matcher −2.0%, scan
+  +0.9%, disk +0.7%. The same with the inline slot used only until a second
+  value appears, threaded through every `take_children` as a generic sink:
+  scan +0.9 to +1.1%. Then the current shape, but with `free_chain`'s
+  hand-over calling `take_children` itself: matcher −3.4%, scan +0.8%,
+  expressions +0.5%. The profile showed why: a second caller took
+  `take_children` out of line from `free`'s loop (313 ms self on scan);
+  handing the value to `free` instead fixed it. The lesson for this code:
+  the saving per walk is one mimalloc allocation and free (about 0.8% of
+  scan's time in all), so any extra work on every free, or a lost inline,
+  eats it; profile each variant.
+- **Not done**: step 1 (the work list kept for the run, or recursion to a
+  fixed depth; predicted under 2% on disk and expressions), freed cells to
+  the cell cache, and one-allocation closures.
+
 ## 12 Dec 2026
 
 ### SW-6662: specialisation stage 1b; core ten −3.6% geomean, dijkstra −21.8%

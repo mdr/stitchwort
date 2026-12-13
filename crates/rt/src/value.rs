@@ -13,7 +13,8 @@
 //!   only reference ([`crate::prims`]).
 //! - Freeing never recurses: dropping the last reference to a long list (or
 //!   a long chain of closures) frees it with a work list (`Drop` for
-//!   [`Fields`], [`Fun`] and [`Delay`]).
+//!   [`Fields`], [`Fun`] and [`Delay`]), or without one along values with
+//!   one deep field each (`free_chain`), in the same order either way.
 
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -333,6 +334,75 @@ pub(crate) fn take_from(values: &mut [Value], out: &mut Vec<Value>) {
     }
 }
 
+/// How many of a cell's or closure's fields are deep, as far as
+/// [`free_chain`] cares.
+enum Deep {
+    None,
+    One(usize),
+    Many,
+}
+
+#[inline(always)]
+fn deep_fields(values: &[Value]) -> Deep {
+    let mut found = Deep::None;
+    for (at, v) in values.iter().enumerate() {
+        if v.is_deep() {
+            if let Deep::One(_) = found {
+                return Deep::Many;
+            }
+            found = Deep::One(at);
+        }
+    }
+    found
+}
+
+/// Frees `v` and what it alone owns, as [`free`] would from a work list of
+/// just `v`, in the same order, but with no work list while each value has
+/// at most one deep child: a cell or closure with one deep field, or a
+/// chain of them, is most frees that walk (SW-6723: 48 to 96% by program).
+/// A value with more, or of another kind, goes to [`free`].
+#[inline(never)]
+fn free_chain(mut v: Value) {
+    let mut items = 1u64;
+    loop {
+        let fields = match &mut v {
+            Value::Data(_, fields) => Rc::get_mut(&mut fields.0),
+            Value::Fun(f) => match Rc::get_mut(f) {
+                Some(Fun::Closure { captures, .. }) => Some(&mut captures[..]),
+                Some(_) => break,
+                None => None,
+            },
+            _ => break,
+        };
+        // A shared value's drop only gives up a reference.
+        let child = match fields {
+            None => None,
+            Some(fields) => match deep_fields(fields) {
+                Deep::None => None,
+                Deep::One(at) => Some(std::mem::take(&mut fields[at])),
+                Deep::Many => break,
+            },
+        };
+        // `v` owns nothing deep now, so dropping it frees only itself.
+        match child {
+            Some(child) => v = child,
+            None => {
+                drop(v);
+                crate::call_counts::hit_walk(items, 1);
+                return;
+            }
+        }
+        items += 1;
+    }
+    crate::call_counts::hit_walk(items - 1, 1);
+    // `free` walks `v` itself, so that `take_children` keeps one caller and
+    // stays inlined in `free`'s loop (out of line, it cost scan about 1% more
+    // instructions, SW-6724).
+    let mut pending = Vec::with_capacity(4);
+    pending.push(v);
+    free(pending);
+}
+
 /// Frees what `pending` holds without recursing: each value's children are
 /// moved out before it's dropped.
 fn free(mut pending: Vec<Value>) {
@@ -427,9 +497,13 @@ impl Drop for Fields {
             let deep = slice.iter().any(Value::is_deep);
             crate::call_counts::hit_free(crate::call_counts::Free::cell(slice.len()), deep);
             if deep {
-                let mut pending = Vec::new();
-                take_from(slice, &mut pending);
-                free(pending);
+                if let Deep::One(at) = deep_fields(slice) {
+                    free_chain(std::mem::take(&mut slice[at]));
+                } else {
+                    let mut pending = Vec::new();
+                    take_from(slice, &mut pending);
+                    free(pending);
+                }
             }
         }
     }
@@ -451,6 +525,12 @@ pub fn shared_jump_k() -> Rc<Fun> {
 impl Drop for Fun {
     fn drop(&mut self) {
         crate::value_census::fun_freed(self);
+        if let Fun::Closure { captures, .. } = self
+            && let Deep::One(at) = deep_fields(captures)
+        {
+            crate::call_counts::hit_free(crate::call_counts::Free::Closure, true);
+            return free_chain(std::mem::take(&mut captures[at]));
+        }
         let mut pending = Vec::new();
         self.take_children(&mut pending);
         crate::call_counts::hit_free(self.free_kind(), !pending.is_empty());
@@ -528,6 +608,35 @@ mod tests {
             Value::int(BigInt::from(i64::MIN) - 1),
             Value::BigInt(_)
         ));
+    }
+
+    /// A tree built bottom up, children left to right, is freed in exactly
+    /// the reverse order: the root, then each value before its children,
+    /// the last child first. That is the work list's order, kept by
+    /// `free_chain` and by its hand-over to the work list, and native code's
+    /// allocation trace must match it.
+    #[cfg(feature = "alloc-trace")]
+    #[test]
+    fn a_free_takes_the_last_child_first_and_a_cell_before_its_children() {
+        let leaf = |tag| Value::data(tag, [Value::Nat(0)]);
+        crate::alloc_trace::start();
+        // A chain into a fork, then a fork whose first child is a chain.
+        let fork = Value::data(2, [leaf(0), leaf(1)]);
+        let chain = Value::data(4, [Value::data(3, [fork])]);
+        let other = Value::data(8, [Value::data(6, [leaf(5)]), leaf(7)]);
+        drop(Value::data(9, [chain, Value::Nat(1), other]));
+        let trace = crate::alloc_trace::finish().render();
+        let ids = |event: &str| -> Vec<String> {
+            trace
+                .lines()
+                .filter_map(|l| l.strip_prefix(event))
+                .map(|rest| rest.split(' ').next().unwrap().to_string())
+                .collect()
+        };
+        let mut allocs = ids("alloc ");
+        allocs.reverse();
+        assert_eq!(allocs.len(), 10, "{trace}");
+        assert_eq!(ids("free "), allocs, "{trace}");
     }
 
     /// Dropping a long list, or a long chain of closures, doesn't recurse.
