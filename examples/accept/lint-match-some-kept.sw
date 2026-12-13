@@ -18,3 +18,26 @@ def predecessor: (n: Nat) → Option Nat
   | 1 => None
   | Succ m => Some m
   | Zero => None
+
+-- A definition's whole body that is `Some`s and `None`s is left alone too,
+-- though `x |> match some | …` would say it: that rewrite drops the
+-- definition's equations (`firstGuard.eq.true`, …), which proofs rewrite with.
+type Event = | BeginsShift (guard: Nat) | FallsAsleep | WakesUp
+
+type Record = { time: Nat, event: Event }
+
+def Record.fellAsleep (record: Record): Option Nat := match record.event with
+  | FallsAsleep => Some record.time
+  | _ => None
+
+def firstGuard (event: Event): Option Nat := match event with
+  | BeginsShift guard => Some guard
+  | _ => None
+
+-- The same for own arms with a `None` arm that isn't the last.
+type Scan = | Corrupted (illegal: Nat) | Incomplete | Fine
+
+def Scan.corruption: (scan: Scan) → Option Nat
+  | Incomplete => None
+  | Corrupted illegal => Some illegal
+  | _ => None

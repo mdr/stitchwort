@@ -1,10 +1,12 @@
 -- expect-warning: L-MATCH-SOME
 -- Any `match … with` whose arms all give `Some e` or `None` (some of each)
--- is `x |> match some | p => e`, wherever it is written, including inside
--- another match's arm; the `None` arms may come first or in the middle, as
--- long as no value they take would, without them, reach a `Some` arm below.
+-- is `x |> match some | p => e`, wherever it is written but a definition's
+-- whole body, including inside another match's arm; the `None` arms may
+-- come first or in the middle, as long as no value they take would, without
+-- them, reach a `Some` arm below.
 -- That is another term (the `match` becomes a function applied to `x`), so
--- the fix is convertible.
+-- the fix is convertible. A definition's whole body is left alone (see
+-- `lint-match-some-kept.sw`): its equations would change.
 import Std (Nat, Option)
 
 type Direction = | Up | Down
@@ -17,17 +19,3 @@ def Position.step (position: Position) (direction: Direction): Option Position :
       | Zero => None
       | Succ above => Some { position | row = above }
   | Down => Some { position | row = position.row + 1 }
-
-type Scan = | Corrupted (illegal: Nat) | Incomplete | Fine
-
-def illegal (scan: Scan): Option Nat := match scan with
-  | Incomplete => None
-  | Corrupted illegal => Some illegal
-  | Fine => None
-
--- A definition's own arms need no last `_ => None`: the `None` arm may come
--- first, and the fix (convertible) writes `:= match some`.
-def Scan.corruption: (scan: Scan) → Option Nat
-  | Incomplete => None
-  | Corrupted illegal => Some illegal
-  | _ => None

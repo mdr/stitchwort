@@ -114,24 +114,42 @@ fn clause_lambda_fixes_keep_every_hash() {
     }
 }
 
-/// A `match` anywhere whose arms are `Some`s and `None`s is reported, with a
-/// `None` arm first or in the middle, and its fix writes `x |> match some`;
-/// a `None` arm above a `Some` arm it overlaps keeps the `match`. The same
-/// goes for a definition's own arms, which need no last `_ => None` first.
+/// A `match` inside another definition's arm whose arms are `Some`s and
+/// `None`s is reported, with a `None` arm first or in the middle, and its
+/// fix writes `x |> match some`; a `None` arm above a `Some` arm it overlaps
+/// keeps the `match`.
 #[test]
 fn match_some_finds_nested_matches_and_keeps_overlapping_none_arms() {
     let (path, text) = example("lint-match-some-nested.sw");
     let before = checked(&path, &text);
-    assert_eq!(lints(&before).len(), 3, "{:#?}", lints(&before));
+    assert_eq!(lints(&before).len(), 1, "{:#?}", lints(&before));
     let fixed = with_fixes(&path, &text, &before);
     assert!(fixed.contains("position.row |> match some"), "{fixed}");
     assert!(fixed.contains("| Succ above => { position | row = above }"));
-    assert!(fixed.contains("scan |> match some"));
-    assert!(fixed.contains("| Corrupted illegal => illegal"));
-    assert!(fixed.contains("Option Nat := match some\n  | Corrupted illegal => illegal"));
     assert!(lints(&checked(&path, &fixed)).is_empty(), "{fixed}");
     let (path, text) = example("lint-match-some-kept.sw");
     assert!(lints(&checked(&path, &text)).is_empty());
+}
+
+/// A definition's whole body, or its own arms with a `None` arm that isn't
+/// the last, is not reported: the clause form would change its equations
+/// (`pick.eq1`, …), which the proof below rewrites with. A match nested in
+/// the body, and the trailing `_ => None` form of the own arms, still are.
+#[test]
+fn match_some_leaves_a_definitions_equations_alone() {
+    let text = "namespace X\n\n\
+def pick (n: Nat): Option Nat := match n with\n  | 1 => Some 10\n  | _ => None\n\n\
+theorem pickOne: pick 1 = Some 10 := pick.eq1\n\n\
+def first: (n: Nat) → Option Nat\n  | Zero => None\n  | Succ m => Some m\n  | _ => None\n\n\
+def nested (n: Nat) (flag: Bool): Option Nat := match flag with\n  | True =>\n    match n with\n      | 1 => Some 10\n      | _ => None\n  | False => Some 0\n\n\
+def trailing: (n: Nat) → Option Nat\n  | 1 => Some 10\n  | _ => None\n";
+    let before = checked("x.sw", text);
+    let found = lints(&before);
+    assert_eq!(found.len(), 2, "{found:#?}");
+    let fixed = with_fixes("x.sw", text, &before);
+    assert!(fixed.contains("n |> match some"), "{fixed}");
+    assert!(fixed.contains("def pick (n: Nat): Option Nat := match n with"));
+    assert!(fixed.contains("| Zero => None"));
 }
 
 /// An arm whose body is a bracketed application over several lines (the
