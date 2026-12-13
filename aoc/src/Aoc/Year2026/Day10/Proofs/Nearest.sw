@@ -1,6 +1,6 @@
---| What `shortestPathLengthToShelter` finds for a robot: the fewest steps
---| of any path through tiles a robot may occupy to a shelter, or none when
---| no such path reaches a shelter.
+--| What `fewestInstructions`'s `shortestPathLengthToShelter` finds for a
+--| robot: the fewest steps of any path through tiles a robot may occupy to
+--| a shelter, or none when no such path reaches a shelter.
 
 namespace Aoc.Year2026.Day10.Proofs
 import Aoc.Year2026.Day10 (..)
@@ -8,6 +8,12 @@ import Aoc.Year2026.Day10.Spec (canOccupy)
 import Aoc.Common (Position, isPath)
 import Aoc.Common.Proofs (gridGraphUnit, gridPathWalk, gridWalkPath, memGridPositionsWhere)
 import Std (DecEq, Eq, Exists, Graph, List, Nat, Option, Void)
+
+--| What `fewestInstructions`'s `shortestPathLengthToShelter` reads before
+--| `orFail`: the least of the shelters' distances from the robot, or none.
+def nearestShelterSteps (region: Region) (robot: Position): Option Nat :=
+  let distances := region.graph.breadthFirst [robot]
+  region.shelters.filterMap distances.get |> .minimum
 
 --| Steps from `from` to `to` through tiles a robot may occupy.
 def IsRoute (region: Region) (from: Position) (steps: List Position) (to: Position): Prop :=
@@ -61,7 +67,7 @@ theorem routeBound ∀ (region: Region) (robot: Position) (steps: List Position)
 --| shelter, and each distance found is a walk's from the robot, which is a
 --| route.
 theorem nearestRoute ∀ (region: Region) (robot: Position) (fewest: Nat)
-    (found: shortestPathLengthToShelter region.graph region.shelters robot = Some fewest):
+    (found: nearestShelterSteps region robot = Some fewest):
     ∃ (steps: List Position) (shelter: Position) => IsRoute region robot steps shelter
       ∧ IsShelter region shelter
       ∧ steps.length = fewest :=
@@ -83,7 +89,7 @@ theorem nearestRoute ∀ (region: Region) (robot: Position) (fewest: Nat)
 
 --| ...and no route to a shelter is shorter.
 theorem nearestLeast ∀ (region: Region) (robot: Position) (fewest: Nat)
-    (found: shortestPathLengthToShelter region.graph region.shelters robot = Some fewest)
+    (found: nearestShelterSteps region robot = Some fewest)
     (steps: List Position) (shelter: Position)
     (route: IsRoute region robot steps shelter)
     (isShelter: IsShelter region shelter):
@@ -97,7 +103,7 @@ theorem nearestLeast ∀ (region: Region) (robot: Position) (fewest: Nat)
 
 --| When none is found, no route takes the robot to a shelter.
 theorem nearestNone ∀ (region: Region) (robot: Position)
-    (found: shortestPathLengthToShelter region.graph region.shelters robot = None)
+    (found: nearestShelterSteps region robot = None)
     (steps: List Position) (shelter: Position)
     (route: IsRoute region robot steps shelter)
     (isShelter: IsShelter region shelter):

@@ -19,10 +19,7 @@ def Reaches (region: Region) (from to: Position): Prop := ∃ (steps: List Posit
 
 --| What `fewestInstructions` sums: each robot's count.
 def RobotCounts (region: Region) (counts: List Nat): Prop :=
-  List.All2
-    (robot count => shortestPathLengthToShelter region.graph region.shelters robot = Some count)
-    region.robots.toList
-    counts
+  List.All2 (robot count => nearestShelterSteps region robot = Some count) region.robots.toList counts
 
 --| A robot starts on a tile it may occupy.
 theorem robotOpen ∀ (region: Region) (index: Nat) (robot: Position)
@@ -226,50 +223,38 @@ theorem sumAtMost ∀ (region: Region) (counts: List Nat)
   let atMostLength := List.countLeLength instructions (instruction => 0 ≤ instruction.fst)
   arithmetic
 
---| A robot's count, or why there is none.
-def robotCount (region: Region) (robot: Position): {Fail} Nat :=
-  shortestPathLengthToShelter region.graph region.shelters robot |> .orFail "the robot at ${robot} can reach no shelter"
-
 --| What `fewestInstructions` gives: the counts' sum, or the first robot's
 --| failure.
 theorem fewestInstructionsSteps ∀ (region: Region):
     Fail.toResult (() => region.fewestInstructions)
       = Result.map
-        (Result.traverse region.robots.toList (robot => Fail.toResult (() => robotCount region robot)))
+        (Result.traverse region.robots.toList (robot =>
+          Fail.toResult (() => Region.fewestInstructions.shortestPathLengthToShelter region robot)))
         (counts => counts.sum) :=
-  sumByToResult (robot => robotCount region robot) region.robots
+  sumByToResult (robot => Region.fewestInstructions.shortestPathLengthToShelter region robot) region.robots
 
 --| A robot's count, when it has one, is what `shortestPathLengthToShelter`
 --| found.
 theorem robotCountFound ∀ (region: Region) (robot: Position) (count: Nat)
-    (found: Fail.toResult (() => robotCount region robot) = Ok count):
-    shortestPathLengthToShelter region.graph region.shelters robot = Some count :=
-  let read: Option.toResult
-    (shortestPathLengthToShelter region.graph region.shelters robot)
-    "the robot at ${robot} can reach no shelter"
+    (found: Fail.toResult (() => Region.fewestInstructions.shortestPathLengthToShelter region robot) = Ok count):
+    nearestShelterSteps region robot = Some count :=
+  let read: Option.toResult (nearestShelterSteps region robot) "the robot at ${robot} can reach no shelter"
     = Ok count :=
     Eq.trans
-      (Fail.toResultNeed
-        "the robot at ${robot} can reach no shelter"
-        (shortestPathLengthToShelter region.graph region.shelters robot)).flipped
+      (Fail.toResultNeed "the robot at ${robot} can reach no shelter" (nearestShelterSteps region robot)).flipped
       found
-  match e: shortestPathLengthToShelter region.graph region.shelters robot with
-    | Some other => rewrite Result.okInjective read
+  match e: nearestShelterSteps region robot with | Some other => rewrite Result.okInjective read
 
 --| A robot without a count found no shelter.
 theorem robotCountMissing ∀ (region: Region) (robot: Position) (message: Text)
-    (failed: Fail.toResult (() => robotCount region robot) = Err message):
-    shortestPathLengthToShelter region.graph region.shelters robot = None :=
-  let read: Option.toResult
-    (shortestPathLengthToShelter region.graph region.shelters robot)
-    "the robot at ${robot} can reach no shelter"
+    (failed: Fail.toResult (() => Region.fewestInstructions.shortestPathLengthToShelter region robot) = Err message):
+    nearestShelterSteps region robot = None :=
+  let read: Option.toResult (nearestShelterSteps region robot) "the robot at ${robot} can reach no shelter"
     = Err message :=
     Eq.trans
-      (Fail.toResultNeed
-        "the robot at ${robot} can reach no shelter"
-        (shortestPathLengthToShelter region.graph region.shelters robot)).flipped
+      (Fail.toResultNeed "the robot at ${robot} can reach no shelter" (nearestShelterSteps region robot)).flipped
       failed
-  match e: shortestPathLengthToShelter region.graph region.shelters robot with | None => byComputing
+  match e: nearestShelterSteps region robot with | None => byComputing
 
 --| When a region's count is found, it is the fewest instructions that
 --| shelter every robot.
@@ -278,7 +263,8 @@ theorem fewestInstructionsSound ∀ (region: Region) (fewest: Nat)
     IsFewestInstructions region fewest :=
   let robots := region.robots.toList
   let steps := Eq.trans (fewestInstructionsSteps region).flipped found
-  match traversed: Result.traverse robots (robot => Fail.toResult (() => robotCount region robot)) with
+  match traversed: Result.traverse robots (robot =>
+    Fail.toResult (() => Region.fewestInstructions.shortestPathLengthToShelter region robot)) with
     | Ok counts =>
       let sum: counts.sum = fewest := Result.okInjective steps
       let each: RobotCounts region counts :=
@@ -295,7 +281,8 @@ theorem fewestInstructionsFails ∀ (region: Region) (message: Text)
     ¬∃ (instructions: List (Nat, Direction)) => Shelters region instructions :=
   let robots := region.robots.toList
   let steps := Eq.trans (fewestInstructionsSteps region).flipped failed
-  match traversed: Result.traverse robots (robot => Fail.toResult (() => robotCount region robot)) with
+  match traversed: Result.traverse robots (robot =>
+    Fail.toResult (() => Region.fewestInstructions.shortestPathLengthToShelter region robot)) with
     | Err error =>
       let (robot, member, Witness other robotFailed) := traverseErr _ robots error traversed
       let none := robotCountMissing region robot other robotFailed

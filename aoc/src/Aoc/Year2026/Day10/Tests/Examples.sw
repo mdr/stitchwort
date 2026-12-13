@@ -1,8 +1,7 @@
 namespace Aoc.Year2026.Day10.Tests
 import Aoc.Year2026.Day10 (..)
-import Aoc.Common (Direction)
+import Aoc.Common (Direction, Grid)
 import Std (Char, Fail, NonEmptyList, Nat, Option, Result, Text)
-import Std.InfiniteGraph.Search (Found)
 
 def example: Text := """
   ###################
@@ -75,10 +74,10 @@ test "the first region's example instructions shelter every robot" :=
   shelteredAfter example "RRRRDLLLLDDDDRRUURRDD" |> .map (.head) == Ok True
 
 test "the second region's example instructions shelter every robot" :=
-  shelteredAfter example "DDRRRRDDLLDRDRRR" |> .map (.toList.get 1) == Ok (Some True)
+  shelteredAfter example "DDRRRRDDLLDRDRRR" |> .map (.get 1) == Ok (Some True)
 
 test "the third region's example instructions shelter every robot" :=
-  shelteredAfter example "RRRLDLLDDDDRRDDRRRRUULLLUURRRRDDDD" |> .map (.toList.get 2) == Ok (Some True)
+  shelteredAfter example "RRRLDLLDDDDRRDDRRRRUULLLUURRRRDDDD" |> .map (.get 2) == Ok (Some True)
 
 test "the example's robots start far from sheltered" :=
   Fail.toResult (() =>
@@ -92,7 +91,7 @@ test "one instruction short of the first region's sequence leaves a robot out" :
 def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => parseRegions input |> solvePart2)
 
 test "part 2, the example's regions" :=
-  Fail.toResult (() => parseRegions example |> .map (.fewestSharedInstructions)) == Ok [Found 21, Found 16, Found 34]
+  Fail.toResult (() => parseRegions example |> .map (.fewestSharedInstructions)) == Ok [Some 21, Some 16, Some 34]
 
 test "part 2, example" := trySolve2 example == Ok 11424
 
@@ -114,3 +113,32 @@ def twoRobots: Text := """
 
 test "two robots that can meet fail" :=
   trySolve1 twoRobots == Err "the robot at { row = 1, column = 1 } can reach another robot"
+
+--| A grid whose second row runs past the first's width, which the parser
+--| refuses, but a `Grid` can hold.
+def raggedTiles: Grid Tile := {
+  rows = [[Crystal], [Robot, Shelter]],
+  height = 2,
+  width = 1,
+  heightIs = byComputing,
+  widthIs = byComputing,
+  nonEmpty = byComputing
+}
+
+def raggedRobots: RobotPositions := [{ row = 1, column = 0 }]
+
+def raggedRegion: Region := {
+  tiles = raggedTiles,
+  robots = raggedRobots,
+  onRobotTiles = robotsOnRobotTiles raggedTiles raggedRobots byComputing,
+  ownTiles = robotsOwnTiles raggedTiles raggedRobots byComputing,
+  apart = robotsApart
+    (raggedTiles.graph (.isOpen))
+    raggedRobots
+    (robot => raggedRobots.any (other => other != robot && other ∈ (raggedTiles.graph (.isOpen)).reachable [robot]))
+    (_ => byComputing)
+    byComputing
+}
+
+test "part 2, a robot moves onto a tile past the first row's width, as the spec allows" :=
+  raggedRegion.fewestSharedInstructions == Some 1
