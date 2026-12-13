@@ -1,5 +1,5 @@
 {
-  "next": 6864,
+  "next": 6865,
   "tickets": [
     {
       "id": 47,
@@ -58050,6 +58050,22 @@
       ],
       "epic": "diagnostics",
       "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6864,
+      "title": "[Fable paper] How std's A* (and InfiniteGraph searches) terminate without arbitrary fuel: justified bound + lemma, decreasing measure from an erased finiteness witness, total API for finite reachable sets, or split None; what kernel/elaborator support today, std/language additions, caller-facing API and theorems, what AoC 2026 day 10 must prove; recommendation + D questions (Matt via the AoC session, 13 Dec)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-6864",
+      "labels": [
+        "kind:design",
+        "impact:user"
+      ],
+      "epic": "std-library",
+      "body": "Started 13 Dec 20:22, Fable paper lane, est. 40 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
