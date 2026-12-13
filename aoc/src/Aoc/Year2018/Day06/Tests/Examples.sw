@@ -7,7 +7,6 @@ import Std (Fail, Nat, Option, Result, Text)
 
 --| The worked example, coordinates A to F: D's area is 9 and E's is 17, and
 --| the largest finite area is E's, 17.
-
 def example: Text := """
   1, 1
   1, 6

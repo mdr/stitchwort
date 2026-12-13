@@ -18,7 +18,6 @@ def refused (input: Text): Bool := !(tryNaps input).isOk
 
 --| The worked example, already in time order: guard #10 sleeps the most
 --| (50 minutes), most often at minute 24, so the answer is 10 × 24 = 240.
-
 def example: Text := """
   [1518-11-01 00:00] Guard #10 begins shift
   [1518-11-01 00:05] falls asleep

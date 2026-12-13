@@ -8,7 +8,6 @@ def parsed (input: Text): Result Notes Text := Fail.toResult (() => parseNotes i
 
 --| Part 1's example: three of the four nearby tickets have a value no
 --| field allows (4, 55 and 12).
-
 def example: Text := """
   class: 1-3 or 5-7
   row: 6-11 or 33-44
@@ -25,7 +24,6 @@ def example: Text := """
   """
 
 --| Part 2's example, where every ticket is valid.
-
 def example2: Text := """
   class: 0-1 or 4-19
   row: 0-5 or 8-19
