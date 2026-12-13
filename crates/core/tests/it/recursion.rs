@@ -176,7 +176,6 @@ const ALLOWED: &[&str] = &[
     "crates/elab/src/literal_facts.rs:tree",
     "crates/elab/src/logic.rs:conjunction_lhs",
     "crates/elab/src/logic.rs:equation_side",
-    "crates/elab/src/matching.rs:same_in",
     "crates/elab/src/matching/as_written.rs:agree",
     "crates/elab/src/matching/untouched.rs:rigid",
     "crates/elab/src/matching/untouched.rs:value",
