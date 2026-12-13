@@ -3396,9 +3396,16 @@ fn comp_check_in(
             span,
             kind,
         } => {
+            // A scrutinee that performs nothing once its callbacks are known
+            // to be pure (`xs.find p`) is a pure one, so `match h: xs.find p`
+            // gives `h` about `xs.find p`, as in a pure definition, rather
+            // than about a `bind`'s opaque variable (SW-981, SW-6871). In the
+            // empty row, what runs first is a transparent `let` already
+            // ([`in_place`]), as for [`plain_value`].
             let mut performs = false;
             for s in scrutinees {
-                performs |= may_perform(cx, &s.expr)?;
+                performs |= may_perform(cx, &s.expr)?
+                    && (row.is_empty() || !performs_nothing(cx, &s.expr)?);
             }
             if !performs {
                 return branches(cx, row, t, as_written, |cx, expected| {
@@ -3694,6 +3701,13 @@ fn run_scrutinees(
     let Some((first, others)) = scrutinees.split_first() else {
         return rest(cx, bound);
     };
+    // A scrutinee that performs nothing is matched as written, so its
+    // equation is about what was written; running it after the others
+    // changes nothing, since it performs nothing.
+    if !row.is_empty() && (!may_perform(cx, &first.expr)? || performs_nothing(cx, &first.expr)?) {
+        bound.push(first.clone());
+        return run_scrutinees(cx, row, t, others, bound, rest);
+    }
     let (term, ty, effectful) = if may_perform(cx, &first.expr)? {
         let (c, ty) = comp_infer(cx, &first.expr, row)?;
         (c, ty, true)
