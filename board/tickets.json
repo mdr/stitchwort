@@ -56560,7 +56560,7 @@
     {
       "id": 6780,
       "title": "[Sonnet] std sweep: …Cong lemmas for std functions taking a function argument that lack one (Result.mapError, Result.traverse, Either.*, others), so decreasing can recurse inside them; list found by grepping definitions vs congruence lookup (SW-6772 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6780",
       "labels": [
