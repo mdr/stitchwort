@@ -57993,7 +57993,7 @@
     {
       "id": 6860,
       "title": "[Sonnet] vec-brackets fix trial refuses [..v, x] in Vec.snoc and [..u, ..v] in lengthToListAppend ('needs the prelude's Vec.append') though the same edits by hand check fine; make the trial agree with a real check (SW-6842)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6860",
       "labels": [
@@ -58041,7 +58041,7 @@
     {
       "id": 6863,
       "title": "[Sonnet] L-OPTION-MAP says .flatMap where the Some arm's result is Some {…} (so .map fits), and lint --fix=option-map applied nothing at that site. Repro: aoc/src/Aoc/Year2021/Day18/Day18.sw at 803e4c14f^ without its @[allow \"option-map\"] (explode's inner match). Failing test first (reported by the AoC session, 13 Dec)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6860",
       "labels": [
@@ -58139,7 +58139,7 @@
     {
       "id": 6869,
       "title": "[Sonnet] lint --fix=match-some refuses ('new term isn't convertible') a site whose hand-written match-some form checks along with every proof: AoC 2024 day 17 comboValue, the match in an if's else branch. Repro: aoc/src/Aoc/Year2024/Day17/Spec/Spec.sw at 1d444568f^. Make the fix produce the convertible form, or explain why the trial differs from a real check; failing test first (AoC session, 13 Dec)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6860",
       "labels": [
