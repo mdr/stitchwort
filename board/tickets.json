@@ -58195,7 +58195,7 @@
     {
       "id": 6871,
       "title": "[Opus] Elaborator: in a {Fail} definition, 'match found: e with' binds found: scrutinee = None (an opaque name) instead of e = None, so the equation can't fill a proof field; pure definitions work. Repro: AoC 2026 day 10 before 260646033, the record built inside parseRegion (match found: robots.toList.find reachesAnother). Reproduce first; failing test (AoC session, 13 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6871",
       "labels": [
@@ -58203,10 +58203,12 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Related (SW-6868): 'match returned: f x with' fails E-MATCH-MOTIVE when a proof argument in the goal depends on the scrutinee; worked around by a helper over a variable scrutinee (Search.toOption, Option.get). Look at both together. Also: 'forward = same => rewrite X,' in a record literal needs parentheses.\n\nStarted 13 Dec 22:08, Opus, est. 45 min.",
+      "body": "Related (SW-6868): 'match returned: f x with' fails E-MATCH-MOTIVE when a proof argument in the goal depends on the scrutinee; worked around by a helper over a variable scrutinee (Search.toOption, Option.get). Look at both together. Also: 'forward = same => rewrite X,' in a record literal needs parentheses.\n\nStarted 13 Dec 22:08, Opus, est. 45 min.\n\nMerged 13 Dec, verified: hash 21 + pins 27, navigation 23, examples sample 4, elaboration match/lints/natives 100, Parse + AStar checks, aoc Day10 + 2024 Day15, whole tools/fmt Fmt (149). Bug 1 fixed (effects.rs comp_check_in/run_scrutinees performs_nothing, as let/if) + nested local admission (local.rs outer_out); bug 2 is a motive limitation, documented, proposal SW-6881. Model result: Opus, worked, 48 min (est. 45).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "267626df3"
+      ]
     },
     {
       "id": 6872,
