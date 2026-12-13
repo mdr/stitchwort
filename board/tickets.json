@@ -56599,15 +56599,15 @@
     {
       "id": 6782,
       "title": "[Opus] Playground stack, remaining WebKit failures: 2021 D16 Proofs 196 KiB (generalised_now 1,408 B x12, check_value 480 B x34), 2018 D06 Proofs 250 KiB (cases::node 1,440 B x24, omega::split_first 1,088 B x18, linear_split 752 B x18), 2024 D22 Proofs 2 MiB (probably deep evaluation, not frames) (SW-6776 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6782",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Started 13 Dec 03:25, Opus, est. 45 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
