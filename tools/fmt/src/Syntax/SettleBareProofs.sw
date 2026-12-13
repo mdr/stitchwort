@@ -750,10 +750,11 @@ def commasR (done: List Leaf) (carried: Option Carried) (rest: List Leaf) (end: 
   match rest with
     | [] => { leaves = done, end = receive end }
     | [leaf, ..after] =>
-      let leaf := { leaf | trivia = receive leaf.trivia }
-      match commaCarries leaf.trivia with
-        | Some carry if leaf.kind == Comma => commasR [{ leaf | trivia = Trivia.empty }, ..done] (Some carry) after end
-        | _ => commasR [leaf, ..done] None after end
+      let received := { leaf | trivia = receive leaf.trivia }
+      match commaCarries received.trivia with
+        | Some carry if received.kind == Comma =>
+          commasR [{ received | trivia = Trivia.empty }, ..done] (Some carry) after end
+        | _ => commasR [received, ..done] None after end
 
 theorem commasFromR ∀ (done: List Leaf) (carried: Option Carried) (rest: List Leaf) (end: Trivia):
     commasFrom done carried rest end
@@ -965,10 +966,10 @@ def arrowsR (done: List Leaf) (current: Leaf) (rest: List Leaf): List Leaf := ma
   | [next, ..more] =>
     if current.kind == Arrow && (!next.trivia.leading.isEmpty || current.trivia.trailing.isSome) then
       let own := current.trivia.trailing.map (comment => [comment.unspaced]) |> .getOrElse []
-      let current := { current |
+      let withOwn := { current |
         trivia = { current.trivia | leading = current.trivia.leading ++ own ++ next.trivia.leading, trailing = None }
       }
-      arrowsR [current, ..done] (next.withLeading []) more
+      arrowsR [withOwn, ..done] (next.withLeading []) more
     else arrowsR [current, ..done] next more
 
 theorem arrowsFromR ∀ (done: List Leaf) (current: Leaf) (rest: List Leaf):
@@ -1165,6 +1166,7 @@ theorem withoutFromR ∀ (behind rest: List Leaf): withoutLastCommas behind rest
 
 --| Moving a last comma's comments off the leaves with the commas in, then
 --| dropping the commas, is moving them off the leaves without.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem commaDeletedDrop ∀ (comma closer: Leaf) (behind: List Leaf)
     (pair: lastPair closer.token.kind comma behind = True):
     (commaDeleted comma closer (dropRev behind)).fst = (commaDeleted comma closer behind).fst

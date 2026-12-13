@@ -73,6 +73,7 @@ def Scan.go (scan: Scan) (kind: Tok): Option Scan :=
 def Scan.step (scan: Scan) (text: Text): Option Scan :=
   if text.startsWith "--" then Some scan else scan.go (lexKind text)
 
+@[allow "option-map"] -- the arms are what the definition's equations and proofs case on; `.flatMap` would change them
 def Scan.run (scan: Scan): List Text → Option Scan
   | [] => Some scan
   | [text, ..rest] =>
@@ -579,6 +580,7 @@ theorem argsRunsAfter ∀ (arguments: List Expr)
 -- A declaration.
 
 --| A name's kind, lower case or upper case, is a plain token: no arrow follows it, and it opens and closes nothing.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem nameKindFlat ∀ (kind: Tok)
     (isName: kind = Lower ∨ kind = Upper):
     kind.within1 = True ∧ arrowFollow kind = False ∧ kind.isOpener = False ∧ kind.isCloser = False :=

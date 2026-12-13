@@ -712,10 +712,10 @@ theorem readsTupleRest ∀ (self: Goal → {Parse Item} Expr) (inner: Modes) (op
                   (readsTupleClose inner after4 (Parse.Fits.after fits3 starts3))
                   (rc close after5 starts4 one =>
                     let (more, split, others) := listed
-                    let tail: RestKept [comma, ..r2 ++ r3] [second, ..more] trailing :=
+                    let tailKept: RestKept [comma, ..r2 ++ r3] [second, ..more] trailing :=
                       restKeptStep comma isComma kept2 others
                     let all: ItemsKept (inside ++ [comma, ..r2 ++ r3]) items trailing :=
-                      rewrite split then itemsKeptCons kept tail
+                      rewrite split then itemsKeptCons kept tailKept
                     let whole := keptTuple open (inside ++ [comma, ..r2 ++ r3]) rc items trailing close isOpen all one
                     Parse.readsAtDone after5 _
                       (rewrite List.appendNil rc then

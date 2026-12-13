@@ -41,6 +41,7 @@ def Item.kind (item: Item): Tok := item.leaf.token.kind
 
 def Item.text (item: Item): Text := item.leaf.token.text
 
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def items (leaves: List Leaf): List Item := itemsAfter None 0 0 0 leaves
 
 --| The column just past a token: a `"""` text spans lines, so its end is the
@@ -1455,8 +1456,8 @@ def atomAfter (self: Goal → {Parse Item} Expr) (modes: Modes) (head: Bool) (fi
   let upper := isSome Upper first
   let paren := isSome LParen first
   let callable := isSome Lower first || upper || section
-  let (based, callable) := atomRecord self modes head upper base callable
-  let result := suffixes (Parse.mark().left + 1) modes based callable paren
+  let (based, callableNow) := atomRecord self modes head upper base callable
+  let result := suffixes (Parse.mark().left + 1) modes based callableNow paren
   if section && !head then Section result else result
 
 def atomRecord (self: Goal → {Parse Item} Expr) (modes: Modes) (head upper: Bool) (base: Expr) (callable: Bool):
@@ -2521,6 +2522,7 @@ def fieldPatternClose (more: Nat) (pself: PatternGoal → {Parse Item} Pattern) 
     let field := { name, value }
     fieldPatternNext more pself modes found field (modes.eat Comma)
 
+@[allow "option-map"] -- the arms are what the definition's equations and proofs case on; `.flatMap` would change them
 def fieldPatternValue (pself: PatternGoal → {Parse Item} Pattern) (modes: Modes) (equals: Option Word):
     {Parse Item} Option (Word, Pattern) :=
   match equals with

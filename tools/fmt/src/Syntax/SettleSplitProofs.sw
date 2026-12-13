@@ -93,24 +93,24 @@ theorem settledSplit ∀ (older newer: List Word)
   match newer with
     | [] => (rewrite List.appendNil older at settled then settled, byComputing)
     | [word, ..rest] =>
-      let newer := [word, ..rest]
+      let wholeNewer := [word, ..rest]
       let homedWhole := Bool.andLeft settled
       let arrows := Bool.andLeft (Bool.andRight settled)
       let comments := Bool.andRight (Bool.andRight settled)
-      let homed: homedBack (List.reverse newer ++ List.reverse older) = True :=
-        rewrite List.reverseAppend older newer at homedWhole then homedWhole
+      let homed: homedBack (List.reverse wholeNewer ++ List.reverse older) = True :=
+        rewrite List.reverseAppend older wholeNewer at homedWhole then homedWhole
       let ends := endsOpenReverse word rest (Bool.notTrue (isCloserText word.text) open)
       (
         Bool.andIntro
-          (homedBackSuffix (List.reverse newer) (List.reverse older) homed)
+          (homedBackSuffix (List.reverse wholeNewer) (List.reverse older) homed)
           (Bool.andIntro
-            (arrowsBarePrefix older newer arrows)
-            (allPrefix older newer (.comments.texts.all commentText) comments)),
+            (arrowsBarePrefix older wholeNewer arrows)
+            (allPrefix older wholeNewer (.comments.texts.all commentText) comments)),
         Bool.andIntro
-          (homedBackPrefix (List.reverse newer) (List.reverse older) ends homed)
+          (homedBackPrefix (List.reverse wholeNewer) (List.reverse older) ends homed)
           (Bool.andIntro
-            (arrowsBareSuffix older newer arrows)
-            (allSuffix older newer (.comments.texts.all commentText) comments))
+            (arrowsBareSuffix older wholeNewer arrows)
+            (allSuffix older wholeNewer (.comments.texts.all commentText) comments))
       )
 
 theorem startsOpenConcat ∀ (pieces: List (List Word))

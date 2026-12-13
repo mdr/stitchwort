@@ -193,6 +193,7 @@ theorem placeItemsLeaves ∀ (place: ItemsAt) (leaves: List Leaf):
 -- The line rule over parts of the leaves.
 
 --| The line rule's state after some leaves, or `None` if one breaks it.
+@[allow "option-map"] -- the arms are what the definition's equations and proofs case on; `.flatMap` would change them
 def HangState.after (state: HangState): List Leaf → Option HangState
   | [] => Some state
   | [leaf, ..rest] =>

@@ -49,6 +49,7 @@ def debugEscaped (char: Char): Text := match char with
 --| than U+0020, private use) and those that extend a grapheme. An
 --| approximation of Rust's tables, covering the blocks that turn up in
 --| source text.
+@[allow "named-arguments"] -- a range of code points reads best as its two ends
 def escapedAbove (code: Nat): Bool :=
   within code 128 160
     || code == 173
@@ -106,6 +107,7 @@ def shown (char: Char): Text := match invisibleName char.toNat with
 --| The Unicode name of a character that shows as nothing or as a space
 --| (empty when the Rust lexer's table has none), as `crates/syntax`'s
 --| `invisible` gives it.
+@[allow "named-arguments"] -- a range of code points reads best as its two ends
 def invisibleName (code: Nat): Option Text := match namedInvisible code with
   | Some name => Some name
   | None =>

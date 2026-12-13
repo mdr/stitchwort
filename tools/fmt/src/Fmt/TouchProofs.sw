@@ -1031,6 +1031,7 @@ theorem closerEndsSeen ∀ (open close: Word) (middle: List Word) (seam: Seam)
 --|
 --| Proof idea: `bracketIs` names the three layouts: empty, filled (`cellsSteps`) and broken (`brokenSteps`). In each
 --| the items end with a comment as their words do, which is where the closer stands (`beforeCloseIs`).
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem bracketSteps ∀ (list: Bool) (open: Word) (items: List Expr) (close: Word) (around: Around) (first: Spacing)
     (unhoisted: around.hoisted = True)
     (opener: WordJoins open)
@@ -1287,6 +1288,7 @@ theorem lastArgumentSteps ∀ (argument: Expr) (place: Around)
 --|
 --| Proof idea: induction on the arguments, as `Fmt.JoinProofs.argumentsSeq`, the words seen so far growing by each
 --| argument's; each from `argumentSteps`, the last from `lastArgumentSteps`.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem argumentsSteps ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments: List Expr) (seen: List Word)
     (pre: Seam → Prop) (doc: Doc) (spacing: List Spacing)
     (filled: arguments ≠ [])

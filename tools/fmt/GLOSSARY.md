@@ -148,7 +148,7 @@ starts `--`, no line break, no trailing space). **Defined:** `Decl.settled` (Fmt
 **`settledOnce`, `settledBare`.** What the driver actually parses: comment placement run once on a source
 whose last commas have been made bare (`settledWith True`). `settledOnce` and the plain `settled` agree when a
 file has no last comma, which the printer's output never has. **Defined:** `Lexed.settledOnce`
-(Syntax/Settle.sw:372), `Lexed.settledWith` (Syntax/Settle.sw:281). `settledOnceNone` (Syntax/SettleBareProofs.sw:1743).
+(Syntax/Settle.sw:372), `Lexed.settledWith` (Syntax/Settle.sw:281). `settledOnceNone` (Syntax/SettleBareProofs.sw:1745).
 
 **Homed.** A comment is homed when comment placement would leave it where it is: a closer holds a trailing
 comment only if it has own-line comments above it, or the code before it (closers aside) ends its line with a
@@ -181,7 +181,7 @@ stand on such a line.
 
 **Unreturned.** A comment's text ends in no carriage return and no space. The lexer strips both, so every
 lexed comment is unreturned; the printed tree's comments must be. **Defined:** `Note.unreturned`
-(Fmt/SettleOutputProofs.sw:591), `SourceFile.unreturned` (Fmt/SettleOutputProofs.sw:595).
+(Fmt/SettleOutputProofs.sw:592), `SourceFile.unreturned` (Fmt/SettleOutputProofs.sw:595).
 
 **Note.** A comment on its own line above a token (`Syntax.Note`); "own-line comment" and "note" mean the same.
 
@@ -210,12 +210,12 @@ first), the type's or value's column, whether the next leaf starts an item, whet
 (`SourceFile.hung`, Fmt/OutputStatements.sw:154). "Read back over hung lines" is the parser reading such leaves
 (Syntax/ReadBackHung.sw). The many `…Hang…` names (`HangsFor`, `ItemHangs`, `DeclHangs`) are the printer's side:
 "this element, laid by the rules, ends up satisfying the line rule". **Defined:** `DeclHangs`
-(Fmt/DeclHangProofs.sw:850), `printedHangs1` (Fmt/DeclFactsProofs.sw:143).
+(Fmt/DeclHangProofs.sw:852), `printedHangs1` (Fmt/DeclFactsProofs.sw:144).
 
 **Element.** In the printer proofs, a node of the tree that is laid out as one unit: an atom, a bracket, a
 call's argument, an operator chain. `DeclElements` says every element of a declaration's type and value meets
 its hang facts; the proof is an induction over the expression (`AnyFacts`). **Defined:** `DeclElements`
-(Fmt/DeclFactsProofs.sw:86), `declElements1` (Fmt/ElementsProofs.sw:1228).
+(Fmt/DeclFactsProofs.sw:87), `declElements1` (Fmt/ElementsProofs.sw:1228).
 
 **Lays.** From a given place and trace, every way a document may print puts its words where the predicate
 `next` lists them. It does not follow the printer's modes: a `Line` may be a space or a break wherever it
@@ -239,7 +239,7 @@ line with a comment, whether its first token's own-line comments are printed by 
 and so on. **Defined:** `Around` (Fmt/Rules.sw:62).
 
 **Hug.** A call's last argument opening downwards from the call's line (`f (` … `)`): the call document carries
-a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:654).
+a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:655).
 
 ## Properties of a tree
 
@@ -304,7 +304,7 @@ closers and trailing comments are of the kinds the rules write (`Marked`), and i
 before. `Follows kinds word next` is the caller's relation: `word` still lexes as itself before `next`. A
 `Passes` triple takes an edge satisfying `pre` to one satisfying `post`. **Defined:** `Doc.Proofs.Joins`
 (crates/elab/src/std/Doc/Joins.sw:124), `Follows` (Fmt/PrintLexProofs.sw:49), `Passes` (Fmt/JoinProofs.sw:265);
-proved by `printLexes1` (Fmt/JoinProofs.sw:2354).
+proved by `printLexes1` (Fmt/JoinProofs.sw:2357).
 
 **Touches, Seam.** Which printed words touch the piece before them (no space or break between). A *seam* is
 where the printer is: at a line start, after pieces on the line, or with a trailing comment waiting.
@@ -399,7 +399,7 @@ and the parsers outside slice 1, which are only shown to give trees *outside* th
 may fail; the passes and `meaning` are traversals with different steps. `walk` is a pure copy of it, arm for arm,
 with steps that cannot fail (`Pure`). Two families of lemma, one theorem per function: `…Ok` (the traversal
 finishes with the walk's result when the steps agree, `Agrees`) and `…Twice` (walking with `s` then `m` is walking
-with `m`, `Keeps`). **Defined:** `Pure` (Fmt/Walk.sw:28), `Agrees` (Fmt/Walk.sw:464), `Keeps` (Fmt/Walk.sw:477).
+with `m`, `Keeps`). **Defined:** `Pure` (Fmt/Walk.sw:28), `Agrees` (Fmt/Walk.sw:465), `Keeps` (Fmt/Walk.sw:478).
 This is unrelated to *the parser's walk* above and the *back-walk* of comment placement; all three are walks
 over different things.
 

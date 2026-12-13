@@ -990,6 +990,7 @@ theorem leadJoins ∀ (kinds: Text → Tok) (expr: Expr) (joinable: Joinable kin
     | App head _ | Infix _ head _ _, (headJoins, _) => leadJoins kinds head headJoins
     | Prefix _ operand, (operator, _) => operator
 
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem framedExprPasses ∀ (kinds: Text → Tok) (expr: Expr) (around: Around) (doc: Doc) (post: Edge → Prop)
     (within: expr.within1 = True)
     (joinable: Joinable kinds expr)
@@ -1396,6 +1397,7 @@ theorem beforeCloseIs ∀ (open: Word) (items: List Expr) (close: Word):
 --|
 --| Proof idea: `bracketIs` names the three layouts. In each the items leave the line as their words say
 --| (`cellsPasses`, `brokenPasses`), which is what the closer reads (`beforeCloseIs`, `closerEnds`).
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem bracketContentPasses ∀ (kinds: Text → Tok) (list: Bool) (open: Word) (items: List Expr)
     (close: Word) (around: Around)
     (opener: OpenerJoins kinds open)
@@ -1687,6 +1689,7 @@ theorem commaBracketPasses ∀ (kinds: Text → Tok) (list: Bool) (open: Word) (
     (bracketContentPasses kinds list open items close around opener closer each)
 
 --| A bracket as a call's last argument, as it stands and opened.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem huggedBracketPasses ∀ [kinds: Text → Tok] (list: Bool) [open: Word] [items: List Expr] [close: Word]
     (around: Around) (hard: Bool)
     (opener: OpenerJoins kinds open)

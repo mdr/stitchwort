@@ -170,6 +170,7 @@ def Reader.finish (reader: Reader) (kinds: List Text) (doc: Doc): Result Reader 
   Ok { stack, shared, root, kinds }
 
 --| Takes one line of the document.
+@[allow "membership-list"] -- the test is read through `contains`; `∈` is the same value but not the same term
 def Reader.read (reader: Reader) (line: Text): Result Reader Text := match reader.root with
   | Some _ => Err "a node after the document's root: `${line}`"
   | None =>

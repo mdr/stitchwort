@@ -337,8 +337,8 @@ theorem givesArgumentBrace ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
   match brace with
     | True => givesOutIn (expr => expr.callArgument = True) (outside.braceArguments modes)
     | False => Parse.readsWeaken (nested { modes, level = LevelArgument }) (read value found =>
-      let read: ArgRead read value := found
-      argReadParsed read)
+      let argRead: ArgRead read value := found
+      argReadParsed argRead)
 
 theorem givesArgumentAt ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
@@ -508,7 +508,7 @@ theorem readsAtomFrom ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (hea
           (Parse.Fits.after fits starts))
         (taken value kept =>
           match kept with
-            | Inl same => rewrite same then keeps read taken found foundHolds
+            | Inl equal => rewrite equal then keeps read taken found foundHolds
             | Inr out => outs (read ++ taken) value out)))
 
 --| An argument reads what `ArgRead` says.

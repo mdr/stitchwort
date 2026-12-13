@@ -228,6 +228,7 @@ theorem foldFine ∀ (source: Text) (lexemes: List (Parse.Located Lexeme)) (asm:
 
 --| `assemble` of fine lexemes: laid out, each token of the alphabet marked, each comment `--` to the end of its line,
 --| nothing trailing the end.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem assembleLaid ∀ (source: Text) (lexemes: List (Parse.Located Lexeme))
     (fine: lexemesFine source lexemes = True):
     laidOut False (assemble source lexemes).leaves
@@ -409,6 +410,7 @@ theorem allMarked ∀ (leaves: List Leaf)
 --| Proof idea: the lexemes are all of the alphabet (`assembleWithin`), so they are fine rounds of `item`
 --| (`lexemesRounds`) and fine lexemes (`roundsFine`), which `assemble` lays out (`assembleLaid`); in the alphabet,
 --| every token is one whose text must agree with its kind (`allMarked`).
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem lexLaidProved ∀ (source: Text) (lexed: Lexed)
     (lexes: lex source = Ok lexed)
     (within: alphabet1 lexed.leaves = True):

@@ -44,6 +44,7 @@ def writeKinds (text: Text) (kinds: Kinds): Option Kinds :=
 --| `kinds`, or `None` if a condition may fail. A `HardLine` is taken to leave `Broken`, which every later condition
 --| allows where it allows `AtStart`. A trailing comment is asked to be one comment placement leaves (`commentText`), which is
 --| a comment to `Lays` (`commentIs`).
+@[allow "option-map"] -- the arms are what the definition's equations and proofs case on; `.flatMap` would change them
 def laysKinds (doc: Doc) (kinds: Kinds): Option Kinds := match doc with
   | Doc.Nothing | BreakParent | Mark _ => Some kinds
   | Blank => if kinds.start then None else Some { kinds | start = kinds.broken, broken = False }

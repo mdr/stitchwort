@@ -1251,6 +1251,7 @@ def constructorsAt (modes: Modes): Bool → {Parse Item} List Constructor
   | True => Parse.loop (() => constructorStep modes (modes.at Pipe))
   | False => modes.fail "`|` and a constructor, or `{` and a record's fields"
 
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def constructorStep (modes: Modes): Bool → {Parse Item} Option Constructor
   | True =>
     let bar := fixedFrom()
@@ -1382,7 +1383,7 @@ def splitFrom (state: Splitter) (current: List Leaf) (groups: List (List Leaf)):
       token.column == 0
         && kind != ColonEq
         && ((!inside && !state.attributesOnly && !continues) || (inside && kind.startsGroup))
-    let (began, current, groups) :=
+    let (began, leavesNow, groupsNow) :=
       if starts then
         (
           { depth = 0, opening = False, attributesOnly = True, openBrackets = 0 },
@@ -1401,7 +1402,7 @@ def splitFrom (state: Splitter) (current: List Leaf) (groups: List (List Leaf)):
       else if kind.isCloser && began.depth > 0 then { began | depth = began.depth - 1, openBrackets = brackets }
       else if began.depth == 0 then { began | attributesOnly = False, opening = False, openBrackets = brackets }
       else { began | openBrackets = brackets }
-    splitFrom next [leaf, ..current] groups rest
+    splitFrom next [leaf, ..leavesNow] groupsNow rest
 
 --| A declaration's keyword, which starts a group even inside an open `@[`.
 def Tok.startsGroup: Tok → Bool := matches

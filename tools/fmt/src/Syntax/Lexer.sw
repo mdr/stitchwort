@@ -299,6 +299,7 @@ def readEscape (rest: List Char): {Parse Char} Nat := match escapeLength rest wi
 --| interpolated one `StrStart`, then for each `${…}` an `InterpOpen`, its
 --| tokens and an `InterpClose`, then `StrMid` pieces between and a
 --| `StrEnd`.
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def textLiteral (self: Place → {Parse Char} List (Parse.Located Lexeme)) (source: Text) (place: Place):
     {Parse Char} List (Parse.Located Lexeme) :=
   let from := Parse.mark()
@@ -332,7 +333,7 @@ def pieces (fuel: Nat) (self: Place → {Parse Char} List (Parse.Located Lexeme)
     | Zero => fail "the lexer read a text literal without moving"
     | Succ more =>
       let segments := Parse.many (() => segment block)
-      let escape := escape.orElse (segments.findMap (problem => problem))
+      let escapeNow := escape.orElse (segments.findMap (problem => problem))
       let at := Parse.mark()
       match at.rest with
         | ['$', '{', .._] =>
@@ -342,8 +343,9 @@ def pieces (fuel: Nat) (self: Place → {Parse Char} List (Parse.Located Lexeme)
           let inner := self (Inside block (block || place.scanning))
           let close := tokenOf InterpClose 1
           let after := Parse.mark()
-          pieces more self source place block body False after escape ([close, ..inner.reverse] ++ [open, ..withPiece])
-        | ['"', '"', '"', .._] if block => closeBlock source body escape first pieceStart found
+          pieces more self source place block body False after escapeNow
+            ([close, ..inner.reverse] ++ [open, ..withPiece])
+        | ['"', '"', '"', .._] if block => closeBlock source body escapeNow first pieceStart found
         | ['"', .._] if !block =>
           skip 1
           let piece := located (TokenLexeme (if first then Str else StrEnd)) pieceStart

@@ -165,16 +165,16 @@ def homeFrom (bareLast: Bool) (behind: List Leaf) (bumped: Option Comment) (rest
   match rest with
     | [] => behind.reverse
     | [leaf, ..after] =>
-      let leaf := bumped.map (comment => leaf.withLeading [comment, ..leaf.trivia.leading]) |> .getOrElse leaf
-      match leaf.trivia.trailing with
-        | Some comment if movable leaf behind after =>
-          match stepsBack bareLast leaf behind after 0 with
+      let bumpedLeaf := bumped.map (comment => leaf.withLeading [comment, ..leaf.trivia.leading]) |> .getOrElse leaf
+      match bumpedLeaf.trivia.trailing with
+        | Some comment if movable bumpedLeaf behind after =>
+          match stepsBack bareLast bumpedLeaf behind after 0 with
             | Zero =>
-              if barBelow leaf behind after then
-                homeFrom bareLast [leaf.withTrailing None, ..behind] (Some comment.unspaced) after
-              else homeFrom bareLast [leaf, ..behind] None after
-            | steps => homeFrom bareLast [leaf.withTrailing None, ..trailingAt behind steps comment] None after
-        | _ => homeFrom bareLast [leaf, ..behind] None after
+              if barBelow bumpedLeaf behind after then
+                homeFrom bareLast [bumpedLeaf.withTrailing None, ..behind] (Some comment.unspaced) after
+              else homeFrom bareLast [bumpedLeaf, ..behind] None after
+            | steps => homeFrom bareLast [bumpedLeaf.withTrailing None, ..trailingAt behind steps comment] None after
+        | _ => homeFrom bareLast [bumpedLeaf, ..behind] None after
 
 -- Comma carry: a comma's comments go to the token after it.
 
@@ -205,11 +205,11 @@ def commasFrom (done: List Leaf) (carried: Option Carried) (rest: List Leaf) (en
   match rest with
     | [] => { leaves = done.reverse, end = receive end }
     | [leaf, ..after] =>
-      let leaf := { leaf | trivia = receive leaf.trivia }
-      match commaCarries leaf.trivia with
-        | Some carry if leaf.kind == Comma =>
-          commasFrom [{ leaf | trivia = Trivia.empty }, ..done] (Some carry) after end
-        | _ => commasFrom [leaf, ..done] None after end
+      let received := { leaf | trivia = receive leaf.trivia }
+      match commaCarries received.trivia with
+        | Some carry if received.kind == Comma =>
+          commasFrom [{ received | trivia = Trivia.empty }, ..done] (Some carry) after end
+        | _ => commasFrom [received, ..done] None after end
 
 -- Arrow lift: comments after `->` go before it.
 
@@ -218,10 +218,10 @@ def arrowsFrom (done: List Leaf) (current: Leaf) (rest: List Leaf): List Leaf :=
   | [next, ..more] =>
     if current.kind == Arrow && (!next.trivia.leading.isEmpty || current.trivia.trailing.isSome) then
       let own := current.trivia.trailing.map (comment => [comment.unspaced]) |> .getOrElse []
-      let current := { current |
+      let withOwn := { current |
         trivia = { current.trivia | leading = current.trivia.leading ++ own ++ next.trivia.leading, trailing = None }
       }
-      arrowsFrom [current, ..done] (next.withLeading []) more
+      arrowsFrom [withOwn, ..done] (next.withLeading []) more
     else arrowsFrom [current, ..done] next more
 
 def arrows (leaves: List Leaf): List Leaf := match leaves with

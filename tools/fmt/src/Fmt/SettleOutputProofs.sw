@@ -109,6 +109,7 @@ theorem matchedEmpty ∀ (behind: List Leaf) (m: matched behind [] = True): behi
       | False => Void.impossible (Bool.falseNotTrue m)
 
 --| What `fits` says, as equations.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem fitsParts ∀ [leaf: Leaf] (word: Word)
     (fits: leaf.fits word = True):
     leaf.token.text = word.text

@@ -61,6 +61,7 @@ theorem leavesOfPieces ∀ (decl: Decl): decl.leaves = (decl.pieces.foldLeft Lai
 
 --| What `printedLexes` asks of a document's pieces, taken apart: they are plain, spelled and follow one another, and
 --| they are the printed text.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem printedPiecesOk ∀ (doc: Doc) (width: Nat) (kinds: Text → Tok)
     (uniform: Uniform doc)
     (joins: Joins (Follows kinds) doc (Plain None) (after => Unit))
@@ -83,6 +84,7 @@ theorem printedPiecesOk ∀ (doc: Doc) (width: Nat) (kinds: Text → Tok)
   )
 
 --| `printedPiecesOk` of a slice 1 declaration, from the tree's facts, as `printLexes1Settled` takes them.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem declPiecesOk ∀ [decl: Decl]
     (within: decl.within1 = True)
     (shaped: decl.shaped = True)
@@ -570,6 +572,7 @@ theorem docFinishes ∀ (doc: Doc)
 --| pieces are those before it, the token, and the trailing comments that wait, each after a space
 --| (`printedFinishes`); their pieces split at the token's code (`pieceFoldCode`), and a comment is followed only by
 --| a line break (`PairsFollow`, from `declPiecesOk`), so there is at most one (`tailOfComments`).
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem printedFinish1 ∀ (decl: Decl)
     (within: decl.within1 = True)
     (shaped: decl.shaped = True)
@@ -917,6 +920,7 @@ theorem gapLed ∀ (blank: Bool) (pieces: List Piece): startsBreak (gapPieces Fa
 
 --| The pieces of own-line comments are plain, spelled and follow one another, and after the first item they start
 --| with a line break.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem notesOk ∀ (empty: Bool) (notes: List Note)
     (sound: notesSound notes = True):
     AllPlain (notesPieces empty notes)
@@ -979,6 +983,7 @@ theorem declsLed ∀ (above: List Note) (blank: Bool) (rest: List Piece):
 
 --| The pieces of declarations are plain, spelled and follow one another, and after the first item they start with
 --| a line break.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem declsOk ∀ (empty: Bool) (decls: List Decl)
     (within: decls.all Decl.within1 = True)
     (shaped: decls.all Decl.shaped = True)
