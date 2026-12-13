@@ -240,25 +240,24 @@ theorem List.lengthMapFail ∀ [op: Type] [res: op → Type] (xs: List a)
       let after := (y: b) =>
         Effect.bind (List.map [e := Effect.Effects.Ops op res] rest f) (ys =>
           (Effect.Comp.Done [y, ..ys]: Effect.Comp op res (List b)))
-      let tail: ∀ (y: b) => Effect.foldComp (ys => ys.length + k) (o rest => 0) (after y) ≤ rest.length + 1 + k := y =>
-        let moved :=
-          Effect.foldCompStopBind (ys => ys.length + k) (List.map [e := Effect.Effects.Ops op res] rest f) (ys =>
-            (Effect.Comp.Done [y, ..ys]: Effect.Comp op res (List b)))
+      let tail: ∀ (y: b) => Effect.foldComp (.length + k) (o rest => 0) (after y) ≤ rest.length + 1 + k := y =>
+        let moved := Effect.foldCompStopBind (.length + k) (List.map [e := Effect.Effects.Ops op res] rest f) (ys =>
+          (Effect.Comp.Done [y, ..ys]: Effect.Comp op res (List b)))
         let wider :=
           Effect.foldCompStopMono
             (ys => [y, ..ys].length + k)
-            (ys => ys.length + (k + 1))
+            (.length + (k + 1))
             (List.map [e := Effect.Effects.Ops op res] rest f)
             (ys => arithmetic)
         arithmetic [List.lengthMapFail rest f (k + 1)]
-      calc Effect.foldComp (ys => ys.length + k) (o rest => 0) (List.map [e := Effect.Effects.Ops op res] [x, ..rest] f)
-        _ = Effect.foldComp (ys => ys.length + k) (o rest => 0) (Effect.bind (f x) after) := byComputing
-        _ = Effect.foldComp (y => Effect.foldComp (ys => ys.length + k) (o rest => 0) (after y)) (o rest => 0) (f x) :=
-          Effect.foldCompStopBind (ys => ys.length + k) (f x) after
+      calc Effect.foldComp (.length + k) (o rest => 0) (List.map [e := Effect.Effects.Ops op res] [x, ..rest] f)
+        _ = Effect.foldComp (.length + k) (o rest => 0) (Effect.bind (f x) after) := byComputing
+        _ = Effect.foldComp (y => Effect.foldComp (.length + k) (o rest => 0) (after y)) (o rest => 0) (f x) :=
+          Effect.foldCompStopBind (.length + k) (f x) after
         _ ≤ [x, ..rest].length + k :=
           arithmetic [
             Effect.foldCompStopAtMost
-              (y => Effect.foldComp (ys => ys.length + k) (o rest => 0) (after y))
+              (y => Effect.foldComp (.length + k) (o rest => 0) (after y))
               (rest.length + 1 + k)
               (f x)
               tail

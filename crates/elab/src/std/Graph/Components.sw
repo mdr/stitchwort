@@ -14,7 +14,7 @@ def Graph.Symmetric (graph: Graph v): Prop :=
 --| back as a neighbour, and the vertex is listed: a vertex left off the list
 --| has no edge into it.
 theorem Graph.symmetricFromNeighbours ∀ [auto ord: Ord v] (neighbours: v → List v) (vertices: List v)
-    (back: ∀ (vertex next: v) => next ∈ neighbours vertex → (vertex ∈ neighbours next) ∧ (vertex ∈ vertices)):
+    (back: ∀ (vertex: v) (next ∈ neighbours vertex) => (vertex ∈ neighbours next) ∧ (vertex ∈ vertices)):
     (Graph.fromNeighbours neighbours vertices).Symmetric :=
   vertex next weight edge =>
     let (neighbour, _, _) := (Graph.fromNeighboursEdge neighbours vertices vertex next weight).forward edge
@@ -111,7 +111,7 @@ test "Graph.components" :=
 --| Each component found is what is reachable from one of the starts.
 theorem Graph.componentsFromElim ∀ [auto ord: Ord v] (graph: Graph v) (component: Set v) (starts: List v) (seen: Set v)
     (member: component ∈ graph.componentsFrom starts seen):
-    ∃ (start: v) => (start ∈ starts) ∧ (component = graph.reachable [start]) :=
+    ∃ (start ∈ starts) => (component = graph.reachable [start]) :=
   match starts, member with
     | [], member => member.impossible
     | [start, ..rest], member =>
@@ -131,8 +131,7 @@ theorem Graph.componentsFromElim ∀ [auto ord: Ord v] (graph: Graph v) (compone
 --| symmetric or not.
 theorem Graph.componentsReachable ∀ [auto ord: Ord v] (graph: Graph v) (component: Set v)
     (member: component ∈ graph.components):
-    ∃ (start: v) => (start ∈ graph.vertices)
-      ∧ (∀ (vertex: v) => (vertex ∈ component) ↔ (graph.Reachable [start] vertex)) :=
+    ∃ (start ∈ graph.vertices) => (∀ (vertex: v) => (vertex ∈ component) ↔ (graph.Reachable [start] vertex)) :=
   let (start, listed, same) := Graph.componentsFromElim graph component graph.vertices Set.empty member
   (start, listed, vertex => rewrite same then Graph.reachableIff graph [start] vertex)
 

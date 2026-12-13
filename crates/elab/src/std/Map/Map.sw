@@ -2863,7 +2863,7 @@ theorem Map.foldMaxAtMost ∀ (m: Map k v [ord := o]) (g: k → v → Nat) (boun
     (most: ∀ (kk: k) (vv: v) => g kk vv ≤ bound):
     m.foldLeft 0 (top kk vv => Nat.max top (g kk vv)) ≤ bound :=
   Map.indRaw
-    [p := m' => m'.foldLeft 0 (top kk vv => Nat.max top (g kk vv)) ≤ bound]
+    [p := (.foldLeft 0 (top kk vv => Nat.max top (g kk vv)) ≤ bound)]
     (r => Map.Tree.costFromAtMost g 0 r.tree bound (arithmetic) most)
     m
 

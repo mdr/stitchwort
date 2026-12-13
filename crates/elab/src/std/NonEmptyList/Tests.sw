@@ -1,6 +1,6 @@
 --| Tests for `NonEmptyList`.
 
-def NonEmptyList.example: NonEmptyList Nat := { head = 3, tail = [1, 4, 1, 5] }
+def NonEmptyList.example: NonEmptyList Nat := [3, 1, 4, 1, 5]
 
 test "NonEmptyList.toList, length, singleton, cons" :=
   NonEmptyList.example.toList == [3, 1, 4, 1, 5]

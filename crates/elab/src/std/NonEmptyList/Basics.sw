@@ -11,7 +11,7 @@ import Std (Eq)
 type NonEmptyList (a: Type) = { head: a, tail: List a }
 
 --| The list of one element.
-def NonEmptyList.singleton (x: a): NonEmptyList a := { head = x, tail = [] }
+def NonEmptyList.singleton (x: a): NonEmptyList a := [x]
 
 --| `x` in front of a list: `NonEmptyList.cons 1 [2, 3]` is `{ head = 1, tail = [2, 3] }`.
 @[noReceiver]

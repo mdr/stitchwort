@@ -50,7 +50,7 @@ def Text.splitOnLoop (sep: List Char) (n: Nat) (cur: List Char) (acc: List Text)
 
 --| The characters split at each occurrence of the separator, as `Text.splitOn` does it.
 def Text.splitOnChars: (sep: List Char) → (chars: List Char) → NonEmptyList Text
-  | [], chars => { head = MkText chars, tail = [] }
+  | [], chars => [MkText chars]
   | [first, ..rest], chars => Text.splitOnLoop [first, ..rest] (List.length rest) [] [] chars Zero
 
 --| The pieces between occurrences of the whole separator: `"a--b".splitOn "-"` gives ["a", "", "b"].

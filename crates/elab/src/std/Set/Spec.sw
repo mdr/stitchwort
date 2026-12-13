@@ -528,7 +528,7 @@ theorem Set.isSubsetReads ∀ [auto ord: Ord k] (a b: Set k): Set.isSubset a b �
 --| Decides `a ⊆ b` on two sets by `a.isSubset b`, so `if h: a ⊆ b` names
 --| the proof that every key of `a` is in `b`.
 -- Its type spells out what `a ⊆ b` is, as `List.decMem`'s does.
-instance Set.decSubset (a b: Set k [ord := o]): Decidable (∀ (key: k) => key ∈ a → key ∈ b) :=
+instance Set.decSubset (a b: Set k [ord := o]): Decidable (∀ (key ∈ a) => key ∈ b) :=
   { holds = Set.isSubset a b, sound = h => Set.isSubsetElim a b h, complete = h => Set.isSubsetIntro h }
 
 test "Set.decSubset" :=
@@ -823,7 +823,7 @@ theorem Set.sizeFromList ∀ [auto ord: Ord k] (xs: List k): Set.size xs.toSet �
 --| because the rest misses the larger set, which holds the head.
 theorem Set.distinctOfSizeFoldInsert ∀ [auto ord: Ord k] (xs: List k) (s: Set k)
     (full: Set.size (List.foldLeft xs s (set key => Set.insert set key)) = Set.size s + xs.length):
-    List.Distinct xs ∧ (∀ (y: k) => y ∈ xs → Set.contains s y = False) :=
+    List.Distinct xs ∧ (∀ (y ∈ xs) => Set.contains s y = False) :=
   match xs with
     | [] => Both () (y member => member.impossible)
     | [x, ..rest] =>
@@ -858,7 +858,7 @@ theorem Set.distinctOfSizeFromList ∀ [auto ord: Ord k] (xs: List k)
 --| the larger set because the list's elements are all different from the head.
 theorem Set.sizeFoldInsertDistinct ∀ [auto ord: Ord k] (xs: List k) (s: Set k)
     (distinct: List.Distinct xs)
-    (misses: ∀ (y: k) => y ∈ xs → Set.contains s y = False):
+    (misses: ∀ (y ∈ xs) => Set.contains s y = False):
     Set.size (List.foldLeft xs s (set key => Set.insert set key)) = Set.size s + xs.length :=
   match xs, distinct with
     | [], _ => byComputing

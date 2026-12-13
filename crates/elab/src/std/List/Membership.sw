@@ -1532,7 +1532,7 @@ theorem List.memIfSingleton ∀ (c: Bool) (x y: a): (y ∈ (if c then [x] else [
       | Inr v => v.impossible,
     backward = h => Inl h.right.flipped
   }
-  | False => { forward = h => h.impossible, backward = h => (Bool.falseNotTrue h.left).impossible }
+  | False => { forward = .impossible, backward = h => (Bool.falseNotTrue h.left).impossible }
 
 theorem List.memIfSingletonExample ∀ (x: Nat): x ∈ (if True then [x] else []) :=
   (List.memIfSingleton True x x).backward (Both byComputing byComputing)

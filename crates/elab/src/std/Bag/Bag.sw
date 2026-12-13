@@ -116,7 +116,7 @@ def Bag.contains [auto ord: Ord k] (bag: Bag k) (x: k): Bool := x ∈ bag.counts
 
 --| How many items the bag holds in all, repeats included: the length of
 --| `Bag.toList` ([`Bag.sizeToList`]). O(d).
-def Bag.size (bag: Bag k [ord := o]): Nat := bag.counts.toList.sumBy (entry => entry.snd)
+def Bag.size (bag: Bag k [ord := o]): Nat := bag.counts.toList.sumBy .snd
 
 --| Whether the bag holds nothing. O(1).
 def Bag.isEmpty (bag: Bag k [ord := o]): Bool := bag.counts.isEmpty

@@ -785,7 +785,7 @@ instance List.decMem [auto eq: DecEq a] (x: a) (xs: List a): Decidable (List.Mem
 --| `ys.contains`, so `if h: xs ⊆ ys` names the proof that every element of
 --| `xs` is in `ys`.
 -- Its type spells out what `xs ⊆ ys` is, as `List.decMem`'s does.
-instance List.decSubset [auto eq: DecEq a] (xs ys: List a): Decidable (∀ (x: a) => x ∈ xs → x ∈ ys) := {
+instance List.decSubset [auto eq: DecEq a] (xs ys: List a): Decidable (∀ (x ∈ xs) => x ∈ ys) := {
   holds = xs.all (x => ys.contains x),
   sound = h x m => (List.memContains ys x).forward ((List.allReads xs (x => ys.contains x)).forward h x m),
   complete = h => (List.allReads xs (x => ys.contains x)).backward (x m => (List.memContains ys x).backward (h x m))
@@ -1485,7 +1485,7 @@ theorem List.foldLeftKeeps ∀ [q: b → Prop] (f: b → a → b) (xs: List a) (
 --| Like [`List.foldLeftKeeps`], where each step may also use that the element
 --| it folds in is in the list: the step's proof gets `y ∈ xs`.
 theorem List.foldLeftKeepsMem ∀ [q: b → Prop] (f: b → a → b) (xs: List a) (z: b)
-    (keeps: ∀ (acc: b) (y: a) => y ∈ xs → q acc → q (f acc y)) (start: q z):
+    (keeps: ∀ (acc: b) (y ∈ xs) => q acc → q (f acc y)) (start: q z):
     q (xs.foldLeft z f) :=
   match xs with
     | [] => start
@@ -1540,37 +1540,37 @@ theorem List.foldLeftHits ∀ [q: b → Prop] (f: b → a → b) (xs: List a) (z
 theorem List.mapCongRange ∀ (f1 f2: Nat → b) (from until: Nat)
     (ef: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => f1 x = f2 x):
     List.map (List.range from until) f1 = List.map (List.range from until) f2 :=
-  List.mapCongMem (List.range from until) f1 f2 (x m =>
+  List.mapCongMem (from ..< until) f1 f2 (x m =>
     ef x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.filterCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.filter (List.range from until) p1 = List.filter (List.range from until) p2 :=
-  List.filterCongMem (List.range from until) p1 p2 (x m =>
+  List.filterCongMem (from ..< until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.anyCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.any (List.range from until) p1 = List.any (List.range from until) p2 :=
-  List.anyCongMem (List.range from until) p1 p2 (x m =>
+  List.anyCongMem (from ..< until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.allCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.all (List.range from until) p1 = List.all (List.range from until) p2 :=
-  List.allCongMem (List.range from until) p1 p2 (x m =>
+  List.allCongMem (from ..< until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.occurrencesCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.occurrences (List.range from until) p1 = List.occurrences (List.range from until) p2 :=
-  List.occurrencesCongMem (List.range from until) p1 p2 (x m =>
+  List.occurrencesCongMem (from ..< until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.foldLeftCongRange ∀ (f1 f2: b → Nat → b) (z: b) (from until: Nat)
     (ef: ∀ (acc: b) (x: Nat) (low: from ≤ x) (high: x < until) => f1 acc x = f2 acc x):
     List.foldLeft (List.range from until) z f1 = List.foldLeft (List.range from until) z f2 :=
-  List.foldLeftCongMem (List.range from until) z f1 f2 (acc x m =>
+  List.foldLeftCongMem (from ..< until) z f1 f2 (acc x m =>
     ef acc x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 --| `sumBy` and `count` are folds, so their congruence lemmas are the fold's.
