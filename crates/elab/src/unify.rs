@@ -225,6 +225,7 @@ fn nested<T>(g: &Unifier<'_>, f: impl FnOnce() -> Result<T>) -> Result<T> {
         return nested_traced(g, f);
     }
     let _waiting = Scoped::set(&g.attempt.waiting, None);
+    let _open = ScopedCell::set(&g.attempt.nested_runs, g.attempt.nested_runs.get() + 1);
     f()
 }
 
@@ -235,6 +236,7 @@ fn nested<T>(g: &Unifier<'_>, f: impl FnOnce() -> Result<T>) -> Result<T> {
 fn nested_traced<T>(g: &Unifier<'_>, f: impl FnOnce() -> Result<T>) -> Result<T> {
     let _traced = crate::trace::Nested::enter();
     let _waiting = Scoped::set(&g.attempt.waiting, None);
+    let _open = ScopedCell::set(&g.attempt.nested_runs, g.attempt.nested_runs.get() + 1);
     f()
 }
 
@@ -2287,9 +2289,19 @@ fn same_calls(
     Ok(None)
 }
 
-/// How many levels of nested argument comparisons [`alike_calls`] lets go
-/// by between its walks.
+/// How many levels of nested comparisons ([`alike_depth`]) [`alike_calls`]
+/// and [`alike_stuck`] let go by between their walks.
 const ALIKE_EVERY: usize = 32;
+
+/// How deep the comparisons [`alike_calls`] and [`alike_stuck`] are asked
+/// in are nested: the open [`nested`] runs, which every way a comparison
+/// recurses on the Rust stack goes through once a level (comparing two
+/// calls' arguments, through [`unify_in`], as well as hidden and stuck
+/// calls' spines), so the count moves by one a level and meets every
+/// multiple of [`ALIKE_EVERY`] on the way down.
+fn alike_depth(g: &Unifier<'_>) -> usize {
+    g.attempt.nested_runs.get()
+}
 
 /// Whether two calls of one definition are exactly alike
 /// ([`stitchwort_core::value::same_value`]): then they unify solving
@@ -2302,25 +2314,24 @@ const ALIKE_EVERY: usize = 32;
 ///
 /// A walk that fails stops at the first difference, but one at every level
 /// of a long chain that differs only at the bottom would be quadratic, so
-/// it runs only every [`ALIKE_EVERY`] levels of nested argument comparisons
-/// (`argument_checks`): alike calls are found at most that many levels
-/// down.
+/// it runs only every [`ALIKE_EVERY`] levels of nested comparisons
+/// ([`alike_depth`]): alike calls are found at most that many levels down.
 #[inline(never)]
 fn alike_calls(g: &Unifier<'_>, a: &Value, b: &Value) -> bool {
-    g.attempt.argument_checks.get().is_multiple_of(ALIKE_EVERY)
-        && stitchwort_core::value::same_value(a, b)
+    alike_depth(g).is_multiple_of(ALIKE_EVERY) && stitchwort_core::value::same_value(a, b)
 }
 
-/// [`alike_calls`] for two neutral values with one head (stuck calls, or a
-/// variable applied): alike values compare equal with nothing solved
-/// whichever branch of [`same_heads`] would run, so the answer is the same.
-/// Unlike for calls, only inside a nested argument comparison
-/// (`argument_checks > 0`): at the top level the work list already walks the
-/// spines without recursion, and a walk at each of its steps would be
-/// quadratic.
+/// [`alike_calls`] for two neutral values with one head (calls stuck on a
+/// `case` or hidden, or a variable or unknown applied) that [`same_heads`]
+/// would compare by recursing: alike values unify solving nothing, whichever
+/// way their spines would be compared (an unknown is alike only to itself,
+/// applied to alike arguments), so the answer is the same, found without a
+/// Rust frame a level (SW-6788, SW-6794). Asked only where `same_heads`
+/// recurses: where it pushes the spines onto the work list instead, a walk
+/// at each of its steps would be quadratic.
 #[inline(never)]
 fn alike_stuck(g: &Unifier<'_>, a: &Value, b: &Value) -> bool {
-    g.attempt.argument_checks.get() > 0 && alike_calls(g, a, b)
+    alike_calls(g, a, b)
 }
 
 /// Whether every unknown in `solved` is an `auto` argument still to be
@@ -2841,11 +2852,6 @@ fn same_heads(
     (h1, s1, s2): (&Head, &Spine, &Spine),
     work: &mut Vec<Task>,
 ) -> Result<bool> {
-    // Exactly alike neutral values unify solving nothing, whichever way the
-    // spines below would be compared (SW-6788).
-    if alike_stuck(g, a, b) {
-        return Ok(true);
-    }
     let def = match h1 {
         Head::Def(f) => Some(*f),
         _ => None,
@@ -2858,6 +2864,7 @@ fn same_heads(
             // of the group being checked: compared by its arguments, as
             // the kernel compares them.
             match spine_pairs(level, s1, s2) {
+                Some(_) if alike_stuck(g, a, b) => true,
                 Some(pairs) => nested(g, || run(g, pairs.into_iter().rev().collect()))?,
                 None => false,
             }
@@ -2882,6 +2889,9 @@ fn same_heads(
                             || stuck_on_pending(g, level, a)?
                             || stuck_on_pending(g, level, b)?) =>
                 {
+                    if alike_stuck(g, a, b) {
+                        return Ok(true);
+                    }
                     let trail = g.store.meta_trail.borrow().len();
                     let same = nested(g, || run(g, pairs.into_iter().rev().collect()))?;
                     note_lossy(g, trail);
@@ -2902,6 +2912,9 @@ fn same_heads(
                 // taken back first. A "different" is remembered only if
                 // neither spine may mention an unknown (`same_stuck_trees`).
                 Some(pairs) if opens_by_tree(g, a) && opens_by_tree(g, b) => {
+                    if alike_stuck(g, a, b) {
+                        return Ok(true);
+                    }
                     let trail = g.store.meta_trail.borrow().len();
                     let arguments = |_: CompareAt<'_>| -> Result<bool> {
                         let spines = nested(g, || run(g, pairs.into_iter().rev().collect()))?;
@@ -2936,6 +2949,7 @@ fn same_heads(
             // recurses, once per level of nested partially applied
             // definitions.
             let spines = match spine_pairs(level, s1, s2) {
+                Some(_) if alike_stuck(g, a, b) => true,
                 Some(pairs) => {
                     let mut same = true;
                     for pair in pairs {
