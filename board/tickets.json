@@ -56939,15 +56939,15 @@
     {
       "id": 6801,
       "title": "[DeepSeek] docs/testing.md: note that STITCHWORT_TRACE_RESOURCE in a release test build says which side ran out (unifier or kernel) but not where it recursed (SW-6794 friction)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6801",
       "labels": [
         "kind:docs",
         "impact:internal"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Started 13 Dec 09:37, DeepSeek (paired 6801+6804), est. 15 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -56987,15 +56987,15 @@
     {
       "id": 6804,
       "title": "[DeepSeek] doc fixups from Fable's SW-6794 review: alike_stuck's doc says 'a variable or unknown applied' but all call sites need Head::Def (F3, unify.rs ~2326); the d²/64 bound in value.rs ~6436 is per chain and 'can't run out' is about budget and stack, not time (F4)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6801",
       "labels": [
         "kind:docs",
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 13 Dec 09:37, DeepSeek (paired 6801+6804), est. 15 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
