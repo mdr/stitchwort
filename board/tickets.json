@@ -57353,7 +57353,7 @@
     {
       "id": 6825,
       "title": "[Sonnet] main red: nesting::nested_cases_of_arithmetic_disjunctions_under_webkits_guard (40 levels, guard(192)) passes on lane/SW-6814 but fails on main after merging with SW-6812 (L-LET-ELSE): E-RESOURCE. Suspect the new lint hook (crates/elab/src/lint.rs, lint_let_else.rs block_tails) adds stack per nesting level; find the frame with task stack:peak on nested_cases_program(40), make the lint walk cheap/iterative or out of line; terms unchanged (SW-6812, SW-6814)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
