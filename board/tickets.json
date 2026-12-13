@@ -57739,7 +57739,7 @@
     {
       "id": 6846,
       "title": "[Sonnet] Lint fixers (SW-6843 T-O3, T-M1, T-M2): option-map fix on block-bodied arms (writes unparseable text; lint shouldn't suggest flatMap past a let); method-section fix for the pipe form x => x |> .f args; fix trial accepts a result that raises a new hint with its own fix and applies it next round (orchestrator's call: yes). Failing test first each. See docs/reviews/allow-audit-2026-12-13.md (SW-6843)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6846",
       "labels": [
@@ -57747,10 +57747,15 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 17:47, Sonnet, est. 60 min; SW-6850 folded in.",
+      "body": "Started 13 Dec 17:47, Sonnet, est. 60 min; SW-6850 folded in.\n\nMerged 13 Dec with SW-6850, verified: lints 67, projects lint_fix+navigation 65, examples 4, codes, hash 20. Also repaired five fix-trial tests SW-6839 broke. Model result: Sonnet, worked, 45+20 min (est. 60).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "fb5512c25",
+        "375da7a52",
+        "0de9b1b44",
+        "568153757"
+      ]
     },
     {
       "id": 6847,
@@ -57807,7 +57812,7 @@
     {
       "id": 6850,
       "title": "[Sonnet] named-arguments fixer gaps (SW-6844): no fix for calls inside a Prop definition's ∃ body, a multi-line call, or a call in a let after a list literal; a hint with no fix is skipped without saying why. Also: --fix=conditional-item's 'same term' fails where the list is a rewrite target (ElementsParen.sw:89; correct the audit entry and the lint's fix class or docs) (SW-6844)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -57818,7 +57823,9 @@
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "375da7a52"
+      ]
     },
     {
       "id": 6851,
