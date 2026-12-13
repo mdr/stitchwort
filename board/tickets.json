@@ -1,5 +1,5 @@
 {
-  "next": 6779,
+  "next": 6780,
   "tickets": [
     {
       "id": 47,
@@ -56423,17 +56423,17 @@
     {
       "id": 6772,
       "title": "[Sonnet] std: Result.flatMapCong (like Option's), so a decreasing function recursing after a Result <- passes E-DECREASING and gets f.induct (SW-6707 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6772",
       "labels": [
         "kind:improvement",
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 13 Dec 03:04, Opus (std core), est. 25 min.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-13",
       "commits": []
     },
     {
@@ -56534,6 +56534,22 @@
         "impact:internal"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6779,
+      "title": "[DeepSeek] bench: a --time option on task bench:instructions (interleaved main/branch wall time for native benchmark executables), and link the perf log's SW-2443 one-slot-list entry from speed-stage2 §2.1 (SW-6724 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:tooling",
+        "impact:internal"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
