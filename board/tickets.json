@@ -1,5 +1,5 @@
 {
-  "next": 6835,
+  "next": 6837,
   "tickets": [
     {
       "id": 47,
@@ -57195,7 +57195,7 @@
     {
       "id": 6815,
       "title": "[Opus] check's frame is 816 B on every elaborator recursion, ~720 B of locals mostly Result temporaries whose error side is the large Diagnostic; box the error side (or shrink Diagnostic) to shrink every recursion; also in_arms 720, check_case_tree 592, warn_unreachable_unless 496, split_disjunction 480, generalised_scrut 448 (SW-6809 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -57203,7 +57203,7 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Done in SW-6828: Diagnostic boxed (104 → 8 B).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -57529,6 +57529,38 @@
         "impact:user"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6835,
+      "title": "[Sonnet] Lanes and main build different release code: the devShell sets CARGO_PROFILE_RELEASE_INCREMENTAL=true (main: 256 codegen units), kache drops it in worktrees (16 units), so stack and speed measurements differ (SW-6828). Pick one: make both builds the same kind, or have stack tests verified in main's kind; measure build time impact either way (SW-6828 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6836,
+      "title": "[DeepSeek] task stack:test NAME: run a test binary with STITCHWORT_TRACE_RESOURCE=1 at a guard and feed the backtrace to dev/stack-peak (SW-6828's bt2peak.py did it by hand); document probe-project setup for stack:peak in docs/testing.md (SW-6828 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
