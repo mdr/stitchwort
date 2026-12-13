@@ -56798,15 +56798,15 @@
     {
       "id": 6793,
       "title": "[DeepSeek] bench: a machine-instructions mode (run --machine under time -l, interleaved main/branch) since bench:instructions measures native executables only; samply_by_source.py --raw to show source lines of inlined std frames; §8.3 recipe: AoC day 18 input lacks a trailing newline, echo between copies (SW-6770 findings)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6793",
       "labels": [
         "kind:tooling",
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 13 Dec 06:11, DeepSeek, est. 20 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
