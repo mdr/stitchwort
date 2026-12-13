@@ -45683,9 +45683,9 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "docs/proposals/importer-needs.md §3.3, §10 stage 2. Expected: 60 min.\n\nBoard tidy 6 Dec: built, held before merge for D3991 (open); worktree .claude/worktrees/SW-6147 kept.",
+      "body": "docs/proposals/importer-needs.md §3.3, §10 stage 2. Expected: 60 min.\n\nBoard tidy 6 Dec: built, held before merge for D3991 (open); worktree .claude/worktrees/SW-6147 kept.\n\n13 Dec: worktree removed for disk space (Matt); branch lane/SW-6147 (2 unmerged commits, 4388391d8) kept.",
       "created": "2026-12-06",
-      "updated": "2026-12-06",
+      "updated": "2026-12-13",
       "commits": []
     },
     {
@@ -57105,7 +57105,7 @@
     {
       "id": 6810,
       "title": "[Sonnet] L-MATCH-SOME's fix on a definition's whole body (def f … := match x with … → x |> match some | …) drops the definition's equations (f.eq.true etc.): SW-6799's std sweep broke examples/projects/reject/branch-note-visibility (List.maxUniqueByResult.eq.true unknown) and was reverted for std (List.maxBy/minBy/maxUniqueByResult/minUniqueByResult, Map/Raw, Array, NonEmptyList, Args). Decide: don't fire on a top-level body (only nested matches and lambdas), or keep equations through the fix; then re-sweep std (annotate with @[allow \"match-some\"] -- kept: proofs use its equations, as Show.sw does for fold, where needed). Check aoc's swept bodies too (Day08 repaired, Day21 digit, Day07, Day16 errorOf, Common/Solver) (SW-6799 regression)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6810",
       "labels": [
@@ -57113,10 +57113,12 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "SW-6807 adds: the own-arms fix also rewrites equations when a None arm isn't last (std List.maximum lost eq1; Result.toOption, Either.left changed); its std sweep (12 sites) was not kept. The lint-fix trial judges by hash/convertibility only; it should also refuse a fix that changes or drops generated equations. aoc Year2024/Day03/Spec setting stays a warning (trial refused).\n\nStarted 13 Dec 11:23, est. 35 min.",
+      "body": "SW-6807 adds: the own-arms fix also rewrites equations when a None arm isn't last (std List.maximum lost eq1; Result.toOption, Either.left changed); its std sweep (12 sites) was not kept. The lint-fix trial judges by hash/convertibility only; it should also refuse a fix that changes or drops generated equations. aoc Year2024/Day03/Spec setting stays a warning (trial refused).\n\nStarted 13 Dec 11:23, est. 35 min.\n\nMerged 13 Dec, verified: hash_stability 20, lints 52, examples 4, codes. Option (a): no firing where the fix would change a definition's equations. Model result: Sonnet, worked, 35 min (est. 35).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "8bbb87c48"
+      ]
     },
     {
       "id": 6811,
