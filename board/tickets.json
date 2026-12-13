@@ -56446,7 +56446,7 @@
     {
       "id": 6774,
       "title": "[Opus] Playground day 9 headroom: Proofs uses 314 KiB of the 320 KiB wasm guard (2% margin) and still fails WebKit's 192 KiB; find the declaration at the peak (matching::same_in ~1000 deep: a match/cases comparing the 1000-deep sum?) and flatten it or keep the term folded; recheck WebKit's missing Parse/Loop/Chains/Fresh (SW-6765 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6774",
       "labels": [
@@ -56454,7 +56454,7 @@
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 00:20, Opus, est. 40 min.",
+      "body": "Started 13 Dec 00:20, Opus, est. 40 min.\n\n13 Dec 01:17 (57 min): stopped at the time limit; partial.\n- Peak found: Part2.solvePart2Conflict, `(_, rewrite conflict)`. The goal holds the witness's unknown, so the as-written/partial result was thrown away (motive with an unknown = Unchecked) and the usual search built the unfolded goal (1000 * column = 1,001-deep sum); saturate::expand and matching::same_in recursed through it.\n- 60961c0d8: as-written keeps a motive with unknowns when it type-checks with each unknown as a variable of its recorded type (rewrite::motive_checks_for_any_unknowns). Native probe peak 658 KB -> 475 KB; no group body over 400 deep. Test nesting::a_rewrite_under_an_unknown_witness_keeps_the_rest_folded_under_webkits_guard (guard 192; E-RESOURCE before). Prelude: Std.Parse.locatedToEndFromReads + 4 %match move.\n- 1215fc0d8: matching::same_in on a work list (no hash moves).\n- stack:wasm Day09.Proofs: engine 232 -> 120 KB (default), 304 -> 136 KB (liftoff); wasm (linear) stack 314 KiB unchanged. The linear peak is ordinary elaboration nesting (check_tree x20, check_value x36 at the engine peak), not the deep sum: still over WebKit's 192 KiB guard.\n- Not done: Parse, Loop, Chains, Fresh not measured (each run takes 8-12 min); which declaration holds the linear peak.\n",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
