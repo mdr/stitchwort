@@ -190,9 +190,9 @@ def sameGroups (first second: List (List Leaf)): Bool :=
 def tidiedOf (source: Text): Option SourceFile := match lex source with
   | Err _ => None
   | Ok lexed =>
-    match lexed.tidied with
-      | Err _ => None
-      | Ok tidied => Some tidied.fourth
+    lexed.tidied
+      |> match some
+        | Ok tidied => tidied.fourth
 
 --| What the statements above say of one source's tidied tree, as a test: their hypotheses, then each conclusion,
 --| then what they are for: the output's parse is `calmTop` of the tree, word for word, and prints the same text.

@@ -8,9 +8,8 @@ import Std (Bool, List, Option, Result, Text)
 import Syntax (Decl, DefBody, Expr, HandlerClause, InfixKind, Rules, SourceFile, Statement)
 
 --| The body of the file's one definition, if it parses.
-def bodyOf (source: Text): Option Expr := match file source with
-  | Ok { decls = [Definition _ _ (Assigned _ value)], end } => Some value
-  | _ => None
+def bodyOf (source: Text): Option Expr :=
+  file source |> match some | Ok { decls = [Definition _ _ (Assigned _ value)], end } => value
 
 test "a block keeps its lines and value, and no column" :=
   match bodyOf "def f: Nat :=\n  let x := 1\n  print x\n  x" with

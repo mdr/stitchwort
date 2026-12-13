@@ -114,6 +114,24 @@ fn clause_lambda_fixes_keep_every_hash() {
     }
 }
 
+/// A `match` anywhere whose arms are `Some`s and `None`s is reported, with a
+/// `None` arm first or in the middle, and its fix writes `x |> match some`;
+/// a `None` arm above a `Some` arm it overlaps keeps the `match`.
+#[test]
+fn match_some_finds_nested_matches_and_keeps_overlapping_none_arms() {
+    let (path, text) = example("lint-match-some-nested.sw");
+    let before = checked(&path, &text);
+    assert_eq!(lints(&before).len(), 2, "{:#?}", lints(&before));
+    let fixed = with_fixes(&path, &text, &before);
+    assert!(fixed.contains("position.row |> match some"), "{fixed}");
+    assert!(fixed.contains("| Succ above => { position | row = above }"));
+    assert!(fixed.contains("scan |> match some"));
+    assert!(fixed.contains("| Corrupted illegal => illegal"));
+    assert!(lints(&checked(&path, &fixed)).is_empty(), "{fixed}");
+    let (path, text) = example("lint-match-some-kept.sw");
+    assert!(lints(&checked(&path, &text)).is_empty());
+}
+
 /// An arm whose body is a bracketed application over several lines (the
 /// last argument's bracket ends the arm) keeps its brackets, so the fixed
 /// text still parses and checks.

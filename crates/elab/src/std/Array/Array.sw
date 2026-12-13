@@ -141,9 +141,8 @@ def Array.pushTime (array: Array a) (value: a): Nat := array.size + 1
 
 --| The array without its last element, and that element; `None` if it is
 --| empty. O(1) when run, in place when nothing else holds the array.
-def Array.pop (array: Array a): Option (Array a, a) := match List.reverse array.toList with
-  | [] => None
-  | [x, ..rest] => Some ({ toList = List.reverse rest }, x)
+def Array.pop (array: Array a): Option (Array a, a) :=
+  List.reverse array.toList |> match some | [x, ..rest] => ({ toList = List.reverse rest }, x)
 
 --| `Array.pop`'s time, `Array.pop.time`: `array.size + 1`, a copy of the array, what the native
 --| that replaces it costs when something else holds the array, trusted

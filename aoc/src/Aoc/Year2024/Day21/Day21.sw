@@ -62,18 +62,19 @@ def codes(): {Parse Char} List Code := lines (() => many1 numericKey |> .toList)
 def parseCodes (input: Text): {Fail} List Code := Parse.all input codes
 
 --| The digit on a key, if it has one.
-def NumericKey.digit (key: NumericKey): Option Nat := match key with
-  | Digit0 => Some 0
-  | Digit1 => Some 1
-  | Digit2 => Some 2
-  | Digit3 => Some 3
-  | Digit4 => Some 4
-  | Digit5 => Some 5
-  | Digit6 => Some 6
-  | Digit7 => Some 7
-  | Digit8 => Some 8
-  | Digit9 => Some 9
-  | Enter => None
+def NumericKey.digit (key: NumericKey): Option Nat :=
+  key
+    |> match some
+      | Digit0 => 0
+      | Digit1 => 1
+      | Digit2 => 2
+      | Digit3 => 3
+      | Digit4 => 4
+      | Digit5 => 5
+      | Digit6 => 6
+      | Digit7 => 7
+      | Digit8 => 8
+      | Digit9 => 9
 
 --| The code's digits read as a number: 29 for 029A.
 def Code.numericPart (code: Code): Nat :=

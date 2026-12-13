@@ -1,5 +1,5 @@
 {
-  "next": 6805,
+  "next": 6809,
   "tickets": [
     {
       "id": 47,
@@ -56684,15 +56684,15 @@
     {
       "id": 6786,
       "title": "[DeepSeek] Native nesting test: nested cases with arithmetic splitting disjunctions under guard(192), like nested_matches_under_webkits_guard; and make SW-6776's stack attribution scripts take worktree/scratch as arguments (SW-6782 findings)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6806",
       "labels": [
         "kind:tooling",
         "impact:internal"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Started 13 Dec 10:36, DeepSeek (paired 6806+6786), est. 25 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -56784,7 +56784,7 @@
     {
       "id": 6792,
       "title": "[Opus] algebra reads 571 * w as a 571-term sum (Nat.mul unfolds a literal on the left), so the reflected proof term is 571 deep; read Nat.mul with a numeral on the left as N::Mul(Num k, …) without unfolding (moves proof hashes; smaller terms, faster kernel check) (SW-6789 finding)",
-      "status": "review",
+      "status": "doing",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6792",
       "labels": [
@@ -56792,7 +56792,7 @@
         "impact:internal"
       ],
       "epic": "proof-automation",
-      "body": "Started 13 Dec 09:47, Opus, est. 35 min.\n\n13 Dec 10:35 (lane): done, 45edd1acb. The premise was off: `571 * w` with `w` a variable is kept folded (SW-321) and was already read as NMul 571 w; the deep case is `(571 + t) * w` (and `571 * e` for a non-variable `e`), which evaluation unfolds before algebra reads it. The reader now spots the unfolded sum (copies of one operand by same_value, ending in `m * a` or `a`) and reads NMul (k + m) a / NMul k a; retries with plain sums on E-ALGEBRA-INTERNAL so nothing is refused. Test case depth 580 -> 11, nodes 1,745 -> 35; squareLogTotal nodes 27,419 -> 12,917, kernel 175 -> 65 ms, steps 12.0M -> 5.8M. 55 std + 6 example/project hashes moved, all algebra users. Not covered: `(571 + t) * (571 + t)` (the right operand is a number with a base, so native add interleaves Succs; unchanged, still 1,784 nodes).\n",
+      "body": "Started 13 Dec 09:47, Opus, est. 35 min.\n\nOpus review (docs/reviews/SW-6792-algebra-products.md): merge with fixes; F1 retry must restore state (D3688), F2-F5 minor. Sent back to the lane 13 Dec 10:42.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -57005,6 +57005,70 @@
       "commits": [
         "87ddcc117"
       ]
+    },
+    {
+      "id": 6805,
+      "title": "[Opus] algebra: (k + t) * (k + t) style products still reflect k deep (the right operand's Succs interleave with the copies, breaking the run SW-6792 recognises); Int-sided products untouched (SW-6792 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6806,
+      "title": "[DeepSeek] docs: task test:example NAME=algebra matches only rat-algebra (the algebra examples are ring-*); say so in docs/testing.md and point the Stack notes at --timings=all's nodes/steps columns for seeing a term's shape (SW-6792 friction)",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6806",
+      "labels": [
+        "kind:docs",
+        "impact:internal"
+      ],
+      "epic": "test-infra",
+      "body": "Started 13 Dec 10:36, DeepSeek (paired 6806+6786), est. 25 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6807,
+      "title": "[Sonnet] L-MATCH-SOME: a definition's own arms (| p => Some e … | _ => None) still need _ => None last; give them the same relaxed overlap check as SW-6799's match form; and the lambda fix class is labelled 'same term' though a None arm moved from last may move a hash (SW-6799 findings)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6807",
+      "labels": [
+        "kind:improvement",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "Started 13 Dec 10:36, Sonnet, est. 25 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6808,
+      "title": "[Sonnet] lint --fix --std bisects at ~90 s a round (8 rounds when one fix broke something in SW-6799's sweep); speed up the trial (check only the affected namespaces, or batch) and add a lint --code L-NAME filter (briefs assume one) (SW-6799 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:tooling",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
     }
   ]
 }
