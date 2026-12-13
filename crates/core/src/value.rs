@@ -6333,6 +6333,9 @@ enum ConvTask {
 struct CallMemo {
     calls: HashMap<CallKey, (Found, Value, Value)>,
     sums: crate::nat_add::Unread,
+    /// How many [`same_spines`] are open: the depth of the Rust recursion,
+    /// which [`alike_calls`] reads.
+    nested: usize,
 }
 
 /// A pair of calls in a [`CallMemo`]: level and the two unfolding
@@ -6394,16 +6397,46 @@ fn same_spines(
     let Some(pairs) = spine_pairs(s1, s2, level) else {
         return Ok(false);
     };
-    for pair in pairs {
-        let ConvTask::Values(l, x, y) = pair else {
-            unreachable!()
-        };
-        if !conv_with(g, l, &x, &y, memo)? {
-            memo.record(l, &x, &y, Found::Different);
-            return Ok(false);
+    memo.nested += 1;
+    let same = (|| -> Result<bool> {
+        for pair in pairs {
+            let ConvTask::Values(l, x, y) = pair else {
+                unreachable!()
+            };
+            if !conv_with(g, l, &x, &y, memo)? {
+                memo.record(l, &x, &y, Found::Different);
+                return Ok(false);
+            }
         }
-    }
-    Ok(true)
+        Ok(true)
+    })();
+    memo.nested -= 1;
+    same
+}
+
+/// How many levels of [`same_spines`] [`alike_calls`] lets go by between
+/// its walks.
+const ALIKE_EVERY: usize = 32;
+
+/// Whether two glued calls of one definition are exactly alike
+/// ([`same_value`]): then they convert, as comparing their arguments would
+/// find. The walk keeps its own work list, so two alike chains of calls
+/// (`next (next (… x))`, 2,000 deep in AoC 2024 day 22's `part1Correct`,
+/// SW-6787) are compared without [`same_spines`]' recursion, a
+/// [`conv_with`] and a `same_spines` frame a level. Anything not alike is
+/// compared by its arguments as before.
+///
+/// A walk that fails stops at the first difference, but one at every level
+/// of a long chain that differs only at the bottom would be quadratic, so
+/// it runs only every [`ALIKE_EVERY`] levels of `same_spines` (and at the
+/// top): the recursion then goes at most that many levels down an alike
+/// chain, and a chain `d` deep that differs costs at most `d / 32` walks.
+/// The walk charges no budget and evaluates nothing, so it can't make a
+/// comparison run out where it didn't; its cost is at most the pairs of
+/// parts it reaches, each pair once ([`identical_within`]).
+#[inline(never)]
+fn alike_calls(memo: &CallMemo, a: &Value, b: &Value) -> bool {
+    memo.nested.is_multiple_of(ALIKE_EVERY) && same_value(a, b)
 }
 
 /// Where [`conv_step`] starts comparing a pair, or takes it up again after
@@ -6843,7 +6876,7 @@ fn recurse(
             let (Value::Call(_, s1, _), Value::Call(_, s2, _)) = (a, b) else {
                 unreachable!("two calls, from conv_step")
             };
-            if same_spines(g, level, s1, s2, memo)? {
+            if alike_calls(memo, a, b) || same_spines(g, level, s1, s2, memo)? {
                 memo.record(level, a, b, Found::Equal);
                 return Ok(Resume::Answer(true));
             }
