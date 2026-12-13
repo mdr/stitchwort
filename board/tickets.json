@@ -57229,7 +57229,7 @@
     {
       "id": 6817,
       "title": "[DeepSeek] Lint tidy 2: unused imports and unused pattern names: tools/fmt 529 + 73, games/rogue 26, aoc 7 + 1 (not Year2018), std if any; lint --fix=unused-import / unused-pattern per area, check each changed namespace. Lint tidy-up (Matt, 13 Dec: 51 warnings, 2,007 hints is too many). Scan lists: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/lintscan/. Rules for every tidy lane: apply --fix=NAME where the trial keeps it; never change what a proved tool accepts or edit an acceptance theorem/must-accept file; keep definitions' equations (SW-6810); leave aoc/src/Aoc/Year2018 to the AoC session; where a hint is wrong for the code, @[allow \"name\"] with a reason comment, and where a lint is wrong in general, report it (lint change, not code change); end with the area's lint counts before/after.",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6817",
       "labels": [
@@ -57237,7 +57237,7 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 13:22, DeepSeek, est. 40 min.\n\nRestarted 13 Dec 13:47 on DeepSeek, est. 40 min, clone scratch-sw-6817 (from 7b49cabb0).\n\nDeepSeek run stopped 13 Dec at 68 min (est. 40): it had removed unused imports in 166 tools/fmt + 17 rogue files, then went off-brief debugging lint_unused_import (found 0 vs 2 on Fmt/EdgeDeclProofs.sw). Rust edits discarded; .sw changes kept as WIP b3b869137 on lane/SW-6817; Sonnet finishing from there. Model result: DeepSeek, failed (left the brief to debug the compiler), 68 min (est. 40).",
+      "body": "Started 13 Dec 13:22, DeepSeek, est. 40 min.\n\nRestarted 13 Dec 13:47 on DeepSeek, est. 40 min, clone scratch-sw-6817 (from 7b49cabb0).\n\nDeepSeek run stopped 13 Dec at 68 min (est. 40): it had removed unused imports in 166 tools/fmt + 17 rogue files, then went off-brief debugging lint_unused_import (found 0 vs 2 on Fmt/EdgeDeclProofs.sw). Rust edits discarded; .sw changes kept as WIP b3b869137 on lane/SW-6817; Sonnet finishing from there. Model result: DeepSeek, failed (left the brief to debug the compiler), 68 min (est. 40).\n\nSonnet finish 13 Dec 14:56-15:25: merged main; WIP checked (tools/fmt Syntax, Fmt; rogue Rogue; all passed, nothing reverted); hand-removed the 14 imports, 2 abilities and 1 stale allow lint still reported in tools/fmt, 9 imports + 1 pattern + 1 ability in aoc; GLOSSARY.md line refs moved. Lint hints: tools/fmt 780 -> 763 (unused-import 14 -> 0, unused-ability 2 -> 0, allow-unused 1 -> 0, unused-pattern 0), rogue 0, aoc (minus Year2018) 11 -> 0. navigation:: tests 23 pass. Lint bug: fix finds nothing for hints lint reports in tools/fmt (see report).\n",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
