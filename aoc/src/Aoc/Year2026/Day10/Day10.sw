@@ -63,6 +63,8 @@ def Region.fewestBroadcasts (region: Region): {Fail} Nat :=
     (heuristic := region.fewestStillNeeded shortestDistancesToShelter)
     (goal := region.allSheltered)
     (expansions := maxPossibleStatesBound)
-    |> .orFail "no broadcasts shelter every robot"
+    |> .orFail
+      (unreachable := "no broadcasts shelter every robot")
+      (gaveUp := "the search gave up before its bound of ${maxPossibleStatesBound} states")
 
 def solvePart2 (regions: NonEmptyList Region): {Fail} Nat := regions.productBy .fewestBroadcasts
