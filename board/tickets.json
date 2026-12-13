@@ -57483,7 +57483,7 @@
     {
       "id": 6832,
       "title": "[Sonnet] std: the 18 proof-chain hints left after SW-6820 (nested Eq.trans → calc, intermediate terms written out): BiMap, Int/Lemmas, List/SortLemmas, Mod/Mod, Mod/Sum, Nat/Cycle ×2, Nat/Prime ×2, NonEmptyList/Lemmas, Rat/Field, Rat/Rat ×4, Rat/Rounding, Set/Operators, Sub/Sub; statements unchanged; re-record hash_stability (SW-6820)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6832",
       "labels": [
