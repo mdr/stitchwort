@@ -31,7 +31,6 @@ def Region.shortestPathLengthToShelter (region: Region) (graph: Graph Position) 
   region.shelters.filterMap distances.get |> .minimum |> .orFail "the robot on ${robot.describe} can reach no shelter"
 
 def Region.fewestInstructions (region: Region): {Fail} Nat :=
-  let graph := region.graph
-  region.robots.sumBy (region.shortestPathLengthToShelter graph)
+  region.robots.sumBy (region.shortestPathLengthToShelter region.graph)
 
 def solvePart1 (regions: NonEmptyList Region): {Fail} Nat := regions.map (.fewestInstructions) |> .product
