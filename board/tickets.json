@@ -1,5 +1,5 @@
 {
-  "next": 6838,
+  "next": 6839,
   "tickets": [
     {
       "id": 47,
@@ -57579,6 +57579,22 @@
         "impact:internal"
       ],
       "epic": "std-library",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6838,
+      "title": "[Opus paper] Audit every @[allow] in std, aoc, games/rogue, tools/fmt (about 105 on 13 Dec; SW-6818/6829 will move the count) (Matt, 13 Dec: \"look at allows and figure out 1) can we change it after all, without making the program/proof worse, 2) is it a bug in the lint/hint to flag this, 3) do we need more lemmas to help\"). For each: classify (a) change the code after all — would it read as well or better, proofs no worse; (b) lint bug — the hint shouldn't fire here, with the rule that would exclude it; (c) missing lemma/tool — which lemma, tactic or fix would make the change easy; (d) genuine, reason stands. Group into proposed tickets (one per lint fix, lemma or area sweep). Output docs/reviews/allow-audit-2026-12-13.md. No builds; reading and lint docs only. SW-6837 covers the fold allows already: note, don't redo",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:review",
+        "impact:internal"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
