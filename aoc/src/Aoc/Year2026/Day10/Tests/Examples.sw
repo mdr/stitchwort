@@ -96,3 +96,11 @@ test "part 2, the example's regions" :=
 test "part 2, example" := trySolve2 example == Ok 11424
 
 test "part 2, a robot with no shelter fails" := trySolve2 noShelter == Err "no broadcasts shelter every robot"
+
+def noRobots: Text := """
+  ####
+  #.S#
+  ####
+  """
+
+test "a region with no robots fails" := trySolve1 noRobots == Err "a region has no robots"

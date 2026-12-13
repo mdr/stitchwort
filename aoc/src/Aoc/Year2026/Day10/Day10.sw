@@ -11,16 +11,16 @@ type Tile = | Crystal | Path | Robot | Shelter
 
 def Tile.isOpen (tile: Tile): Bool := tile != Crystal
 
-type Region = { tiles: Grid Tile }
+type RobotPositions = NonEmptyList Position
 
-type RobotPositions = List Position
+type Region = { tiles: Grid Tile, robots: RobotPositions }
 
 def parseRegions (input: Text): {Fail} NonEmptyList Region :=
   def parseRegion (section: Text): {Fail} Region :=
-    { tiles = section |> parseGridWith [('#', Crystal), ('.', Path), ('@', Robot), ('S', Shelter)] }
+    let tiles := section |> parseGridWith [('#', Crystal), ('.', Path), ('@', Robot), ('S', Shelter)]
+    let robots := tiles.positionsWhere (== Robot) |> .nonEmpty |> .orFail "a region has no robots"
+    { tiles, robots }
   input.splitOn "\n\n" |> .map parseRegion
-
-def Region.robots (region: Region): RobotPositions := region.tiles.positionsWhere (== Robot)
 
 def Region.shelters (region: Region): List Position := region.tiles.positionsWhere (== Shelter)
 
@@ -57,7 +57,7 @@ def Region.calculateShortestDistancesToShelter (region: Region): Map Position Na
 
 def Region.fewestStillNeeded (region: Region) (shortestDistancesToShelter: Map Position Nat) (robots: RobotPositions):
     Nat :=
-  robots.map (robot => shortestDistancesToShelter.getOr robot 0) |> .maximum |> .getOrElse 0
+  robots.maximumOf (robot => shortestDistancesToShelter.getOr robot 0)
 
 def Region.fewestBroadcasts (region: Region): {Fail} Nat :=
   let shortestDistancesToShelter := region.calculateShortestDistancesToShelter
