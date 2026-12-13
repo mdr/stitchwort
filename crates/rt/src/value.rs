@@ -294,6 +294,23 @@ impl Value {
             Value::Data(..) | Value::Fun(_) | Value::Delay(_) | Value::Array(_)
         )
     }
+
+    /// Sets it to [`Value::Erased`], dropping what it was. A value that
+    /// owns nothing (an already erased field, a number, a tag) is
+    /// overwritten without a call to the drop glue, which is out of line:
+    /// emptying the fields `Unpack` has moved out is otherwise a call per
+    /// field.
+    #[inline(always)]
+    pub fn erase(&mut self) {
+        match self {
+            Value::Erased | Value::Nat(_) | Value::Int(_) | Value::Float(_) | Value::Tag(_) => {
+                // Nothing to drop, so forgetting what was there is the same
+                // as dropping it.
+                std::mem::forget(std::mem::replace(self, Value::Erased));
+            }
+            _ => *self = Value::Erased,
+        }
+    }
 }
 
 // ------------------------------------------------------------- freeing
