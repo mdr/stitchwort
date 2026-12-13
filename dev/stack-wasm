@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """What the browser's own stack must hold to check a namespace (SW-4869).
 
-    task stack:wasm -- [--dir aoc] [--top N] [--tsv FILE] [--peak-only] NAMESPACE...
-    task stack:wasm -- [--dir aoc] --all
+    task stack:wasm -- [--root DIR] [--dir aoc] [--top N] [--tsv FILE] [--peak-only] NAMESPACE...
+    task stack:wasm -- [--root DIR] [--dir aoc] --all
+
+--root is the worktree or clone to measure: its sources are built into its
+target/stack-wasm, and its dev/stack-wasm.mjs runs the checks. It defaults to
+the current directory, so run the task from the worktree you mean.
 
 Checks each namespace as the playground's language server does (navigation on,
 the library replayed from a check cache, no stack guard), in the shipped
@@ -44,7 +48,7 @@ import subprocess
 import sys
 import time
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.abspath(os.getcwd())
 WORK = os.path.join(ROOT, "target", "stack-wasm")
 SITE = os.path.join(WORK, "site")
 CACHE = os.path.join(SITE, "library.cache")
@@ -263,19 +267,37 @@ def namespaces(project):
     return sorted(out)
 
 
+def use_root(directory):
+    """Measure the worktree or clone at `directory` (default: here)."""
+    global ROOT, WORK, SITE, CACHE, FRAMES, WASM, RUNNER
+    ROOT = os.path.abspath(directory)
+    WORK = os.path.join(ROOT, "target", "stack-wasm")
+    SITE = os.path.join(WORK, "site")
+    CACHE = os.path.join(SITE, "library.cache")
+    FRAMES = os.path.join(WORK, "frames.tsv")
+    WASM = os.path.join(SITE, "stitchwort_web_bg.wasm")
+    RUNNER = os.path.join(ROOT, "dev", "stack-wasm.mjs")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("--root", default=".",
+                    help="the worktree or clone to measure (default: the current directory)")
     ap.add_argument("--dir", default="aoc", help="the playground project (aoc, rogue, sf, book)")
     ap.add_argument("--all", action="store_true", help="every namespace of the project")
     ap.add_argument("--top", type=int, default=6, help="frames to list on an overflow")
     ap.add_argument("--frames", type=int, default=15, help="innermost frames to list at the linear peak")
-    ap.add_argument("--tsv", default=os.path.join(WORK, "report.tsv"))
+    ap.add_argument("--tsv", help="one row per namespace (default: target/stack-wasm/report.tsv)")
     ap.add_argument("--peak-only", action="store_true",
                     help="only the linear-stack peak: skip the engine-stack bisections (one check a namespace)")
     ap.add_argument("namespaces", nargs="*")
     a = ap.parse_args()
     if not a.namespaces and not a.all:
         ap.error("name a namespace, or --all")
+    use_root(a.root)
+    if not os.path.exists(RUNNER):
+        ap.error(f"--root {a.root}: no dev/stack-wasm.mjs there (is it a worktree or clone of the repo?)")
+    a.tsv = a.tsv or os.path.join(WORK, "report.tsv")
     build()
     library_cache()
     table = frames()

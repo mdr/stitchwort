@@ -1112,6 +1112,42 @@ fn nested_matches_under_webkits_guard() {
     });
 }
 
+/// `cases` on a right-nested disjunction `m < j ∨ (m < j ∨ …)`, `n` deep,
+/// its leaves closed by `arithmetic` on `n < k ∨ n ≥ k`: the proof is `n`
+/// nested `match`es, each standing on `cases::node` and the split's
+/// frames, and each leaf's arithmetic proof splits the goal's `Bool`.
+fn nested_cases_program(n: usize) -> String {
+    let mut h = "m < j".to_string();
+    for _ in 1..n {
+        h = format!("{h} ∨ m < j");
+    }
+    format!("theorem t ∀ (n k m j: Nat) (h: {h}): n < k ∨ n ≥ k := cases h then arithmetic\n")
+}
+
+/// Nested `cases` 40 deep, each level splitting a disjunction and each leaf
+/// closed by `arithmetic` under WebKit's guard (SW-6786). AoC 2018 day 6's
+/// proofs stood on 24 such `cases` levels and 18 arithmetic splits, and
+/// SW-6782 shrank those frames to fit the guard; this is deeper than that
+/// shape and runs out on main, so it is ignored until the frames fit.
+#[test]
+#[ignore = "SW-6786: runs out under guard(192)"]
+fn nested_cases_of_arithmetic_disjunctions_under_webkits_guard() {
+    isolated(
+        "nested_cases_of_arithmetic_disjunctions_under_webkits_guard",
+        || {
+            let mut session = Session::new();
+            session.elab.options.limits = Limits {
+                stack: guard(192),
+                ..Limits::default()
+            };
+            assert_eq!(
+                first_error(&mut session, "x.sw", &nested_cases_program(40)),
+                None
+            );
+        },
+    );
+}
+
 /// `algebra` reading `571 * w`, which computes to `w + 570 * w` and so on
 /// down, a sum 571 deep, under WebKit's guard (SW-6789). Its reader took a
 /// level of recursion for each sum's right operand (and for each `Succ` of
