@@ -57768,7 +57768,7 @@
     {
       "id": 6847,
       "title": "[Opus] byComputing proves Unit (SW-6843 T-B1; tactic change, D2506); needed for either answer to D4079. See docs/reviews/allow-audit-2026-12-13.md",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6847",
       "labels": [
@@ -57776,10 +57776,12 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 13 Dec 19:47, Opus, est. 45 min.",
+      "body": "Started 13 Dec 19:47, Opus, est. 45 min.\n\nMerged 13 Dec, verified: examples accepted/rejected/goal/soundness 7, hash+pins 25, elaboration 9. Term is the plain Unit constructor; no kernel change. Model result: Opus, worked, 17 min (est. 45).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "686031d63"
+      ]
     },
     {
       "id": 6848,
