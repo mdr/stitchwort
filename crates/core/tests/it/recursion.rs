@@ -122,7 +122,6 @@ const ALLOWED: &[&str] = &[
     "crates/elab/src/effects.rs:done_value",
     "crates/elab/src/effects.rs:run_scrutinees",
     "crates/elab/src/equation_notes.rs:rule_equation",
-    "crates/elab/src/equations.rs:branch_paths",
     "crates/elab/src/equations.rs:expand_one",
     "crates/elab/src/equations.rs:guard_terms",
     "crates/elab/src/equations.rs:match_pattern",
