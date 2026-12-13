@@ -13,9 +13,9 @@ def Tile.isOpen (tile: Tile): Bool := tile != Crystal
 type Region = { tiles: Grid Tile }
 
 def parseRegions (input: Text): {Fail} NonEmptyList Region :=
-  input.splitOn "\n\n"
-    |> .map (section =>
-      { tiles = section |> parseGridWith [('#', Crystal), ('.', Path), ('@', Robot), ('S', Shelter)] })
+  def parseRegion (section: Text): {Fail} Region :=
+    { tiles = section |> parseGridWith [('#', Crystal), ('.', Path), ('@', Robot), ('S', Shelter)] }
+  input.splitOn "\n\n" |> .map parseRegion
 
 def Region.robots (region: Region): List Position := region.tiles.positionsWhere (== Robot)
 
