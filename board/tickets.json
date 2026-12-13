@@ -56166,16 +56166,16 @@
     {
       "id": 6757,
       "title": "[Opus] cases: open an ∃ that sits inside an ∧ (parts have no name for the opened-path list); §4.1 says wherever it sits; maybe with stage 8's single closing function (SW-6755 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6757",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 23:57, Opus, SW-6757+6764 together, est. 30 min.",
+      "body": "Started 12 Dec 23:57, Opus, SW-6757+6764 together, est. 30 min.\n13 Dec 00:18: done, with SW-6764, commit \"cases: open an ∃ inside a hypothesis's ∧\" on lane/SW-6757. open_exists looks at hypotheses' parts once no hypothesis is an ∃ to open; part_key (hypothesis name + projections, `held.right`) marks a part in the opened list, same cap of 8. examples/accept/cases-exists-part.sw (fails on main). No hash moves; DeclHangProofs 25.9 s (main 26.1 s). Also dropped the stale recursion-check entry equations.rs:branch_paths (from SW-6707).\n",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-13",
       "commits": []
     },
     {
@@ -56280,16 +56280,16 @@
     {
       "id": 6764,
       "title": "[DeepSeek] cases: after opening an ∃ hypothesis, its stale copy (held: ∃ m => m = m✝ ∧ …) still shows in the E-CASES context; hide the opened hypothesis (SW-6761 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6757",
       "labels": [
         "kind:improvement"
       ],
       "epic": "proof-automation",
-      "body": "Started 12 Dec 23:57, Opus, SW-6757+6764 together, est. 30 min.",
+      "body": "Started 12 Dec 23:57, Opus, SW-6757+6764 together, est. 30 min.\n13 Dec 00:18: done in the SW-6757 lane, same commit. E-CASES skips a hypothesis whose name is in the opened list; cases-opened-fact re-recorded (stale `held: ∃ …` line gone). Not hidden from cases' searches: only reached in an already-failing case, and a `then` term may still name it.\n",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-13",
       "commits": []
     },
     {
