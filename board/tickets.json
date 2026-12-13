@@ -57870,7 +57870,7 @@
     },
     {
       "id": 6854,
-      "title": "[Sonnet] Bench red after SW-6837: text-split-join steps +126%, allocations +154%, peak heap +266% (Overmind, rolling 8a67bfdab). f7ba765d0 made Text.foldChars/splitChars/textsOf/charListsOf folds and maps. Profile, then restore the direct recursion for the ones that cost (allow back with a reason naming the measured cost), or make the fold form as cheap; re-pin natives; bench back within 10% of 91ae35fb3 (SW-6837)",
+      "title": "[Opus] Why are folds/maps slower than direct recursion? text-split-join bench red after SW-6837 (steps +126%, allocations +154%, peak heap +266%; f7ba765d0 made Text.foldChars/splitChars/textsOf/charListsOf folds and maps). Profile and explain the gap first; fix the cause generally (evaluator, fold/map definitions, natives) if it's addressable, so fold-form code is as cheap; only restore direct recursion if the gap is inherent. Bench within 10% of 91ae35fb3 (SW-6837)",
       "status": "backlog",
       "agent": "",
       "where": "",
@@ -57879,7 +57879,7 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Matt, 13 Dec: 'If there is a performance problem with folds, that itself might be worth understanding and seeing if we might address.' So: understand first, general fix preferred over reverting. Moved to Opus (tricky evaluator perf).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
