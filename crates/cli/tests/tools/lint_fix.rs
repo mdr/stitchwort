@@ -551,8 +551,8 @@ fn lint_std_fix_writes_a_fix_that_keeps_every_hash() {
     assert!(after.contains("| [token, .._] => token.offset"), "{after}");
 }
 
-/// SW-5356, SW-5424: one site the library's trial refuses (`Float.decEqFrom`'s method
-/// section, which breaks what the kernel's natives were written for; the
+/// SW-5356, SW-5424, SW-6848: one site the library's trial refuses (`Float.decEqFrom`'s method
+/// section, its allow removed in the copy, which breaks what the kernel's natives were written for; the
 /// `List.decMem` site this once used was fixed by SW-6443) is skipped and
 /// listed, and a run still writes the other fixes; it says what each round is doing on stderr. A
 /// copy plants a theorem with a `List.Mem` that is safe to fix, so the
@@ -561,7 +561,7 @@ fn lint_std_fix_writes_a_fix_that_keeps_every_hash() {
 /// its own run).
 #[test]
 fn lint_std_fix_skips_a_refused_site_and_writes_the_rest() {
-    let copy = std_copy("refuse", &[PLANTED_MEMBERSHIP]);
+    let copy = std_copy("refuse", &[PLANTED_MEMBERSHIP, PINNED_METHOD_SECTION]);
     let out = stitchwort(
         &repository(),
         &[
@@ -576,9 +576,9 @@ fn lint_std_fix_skips_a_refused_site_and_writes_the_rest() {
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     let progress = String::from_utf8_lossy(&out.stderr).to_string();
     let after = std::fs::read_to_string(copy.join("List/Toolkit.sw")).unwrap();
-    let _ = std::fs::remove_dir_all(&copy);
-    // The library's own refusal: `Float.decEqFrom`'s method section breaks
-    // what the kernel's natives were written for (dry run, nothing written).
+    // The refusal: `Float.decEqFrom`'s method section (its allow removed in
+    // the copy) breaks what the kernel's natives were written for (dry run,
+    // nothing written).
     let refused = stitchwort(
         &repository(),
         &[
@@ -586,9 +586,12 @@ fn lint_std_fix_skips_a_refused_site_and_writes_the_rest() {
             "--std",
             "--fix=method-section",
             "--dry-run",
+            "--std-root",
+            copy.to_str().unwrap(),
             "Float/Float.sw",
         ],
     );
+    let _ = std::fs::remove_dir_all(&copy);
     let refused_text = String::from_utf8_lossy(&refused.stdout).to_string();
     assert!(
         refused_text
@@ -620,7 +623,7 @@ fn lint_std_fix_skips_a_refused_site_and_writes_the_rest() {
 /// refusal, then the other fixes), not one per halving.
 #[test]
 fn lint_std_fix_blames_the_fix_a_failing_declaration_mentions() {
-    let copy = std_copy("blame-uses", &[METHOD_SECTIONS]);
+    let copy = std_copy("blame-uses", &[METHOD_SECTIONS, PINNED_METHOD_SECTION]);
     let out = stitchwort(
         &repository(),
         &[
@@ -925,6 +928,15 @@ const METHOD_SECTIONS: Edit = (
     "Parse/ReadsChars.sw",
     "Parse.nat (.toInt)",
     "Parse.nat (m => m.toInt)",
+);
+
+/// Removes the allow from `Float.decEqFrom`'s method section, so the hint
+/// fires in the copy whatever std's own state: its fix is refused, because
+/// the natives are pinned to the term of `Float.decEq`, which mentions it.
+const PINNED_METHOD_SECTION: Edit = (
+    "Float/Float.sw",
+    "@[allow \"method-section\"] -- `Float.decEq` is pinned to this term\n",
+    "",
 );
 
 /// A `membership` hint in `List.Toolkit` whose fix is accepted: `List.Mem`
