@@ -3,7 +3,15 @@ import Aoc.Year2026.Day06 (..)
 import Std (Fail, NonEmptyList, Result, Text)
 import Aoc.Common (Coords, YDown)
 
-def example: Text := "7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3\n"
+def example: Text := """
+  7-8
+  6-9,8
+  1-4,6
+  5-7,6,2
+  9-2,4
+  3-1
+  8-3
+  """
 
 def trySolve1 (input: Text): Result Nat Text := Fail.toResult (() => (parseManual input |> solvePart1).value)
 
