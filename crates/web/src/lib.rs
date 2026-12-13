@@ -35,11 +35,21 @@ extern "C" {
     fn console_error(text: &str);
 }
 
+#[cfg(stack_peak)]
+#[wasm_bindgen(
+    inline_js = "export function stack_peak(here, declaration) { const f = globalThis.__stackPeak; if (f) f(here, declaration); }"
+)]
+extern "C" {
+    fn stack_peak(here: usize, declaration: &str);
+}
+
 /// Shows a panic's message in the browser's console: without a hook, the
 /// WebAssembly traps and JavaScript sees only `unreachable` (SW-4855).
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen(start)]
 fn report_panics() {
+    #[cfg(stack_peak)]
+    stitchwort_syntax::stack::probe::set_peak_hook(stack_peak);
     std::panic::set_hook(Box::new(|panic| {
         let message = panic
             .payload()
@@ -135,12 +145,15 @@ pub fn load_library_cache(bytes: &[u8]) -> bool {
 }
 
 /// How deep the WebAssembly stack has been since the last call, in bytes,
-/// and how deep it was last measured, as `[deepest, last]`: zeros unless
+/// and how deep it was last measured, with the stack's base (the highest
+/// position seen, which `task stack:wasm` measures its peak from), as
+/// `[deepest, last, base]`: zeros unless
 /// built with `STITCHWORT_STACK_PROBE` (see `web/stress.html`).
 #[wasm_bindgen]
 pub fn stack_reached() -> Vec<usize> {
+    stitchwort_syntax::stack::probe::reset_peak();
     let (deepest, last) = stitchwort_syntax::stack::probe::take();
-    vec![deepest, last]
+    vec![deepest, last, stitchwort_syntax::stack::probe::base()]
 }
 
 /// The resource limits programs run with:

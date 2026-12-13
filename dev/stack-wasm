@@ -17,7 +17,13 @@ which has Chrome's engine (V8), and prints a line per namespace:
                Given for V8's default tiers and for `--liftoff-only`, the
                worst case (cold code, every local on the stack);
 
-and, below the line, where the stack goes: when the check overflows (one step
+and, below the line, what is on the stack in linear memory at its peak (the
+deepest point the probe saw, to within 1 KiB): the declaration being checked
+then, the innermost --frames frames with their sizes, and the functions that
+take most of it, from the playground's own module (built with
+STITCHWORT_STACK_PROBE=peak, which has the engine report each new peak). The
+guard (what stops a check in the playground) counts this stack, not V8's.
+Also, where V8's stack goes: when the check overflows (one step
 under the figure), the functions most often on the stack at the overflow, with
 the bytes each takes there in linear memory and an estimate of what Liftoff
 charges the engine stack (8 bytes a local plus 48). The frames come from the
@@ -63,7 +69,7 @@ def build():
     names kept (wasm-opt -g) for the trace."""
     env = {
         "CARGO_TARGET_DIR": WORK,
-        "STITCHWORT_STACK_PROBE": "1",
+        "STITCHWORT_STACK_PROBE": "peak",
         "STITCHWORT_GUARD": "6000000",
     }
     run(["nice", "-n", "15", "cargo", "build", "-p", "stitchwort-web",
@@ -80,6 +86,10 @@ def build():
     raw = os.path.join(SITE, "raw")
     run(["wasm-bindgen", "--target", "web", "--no-typescript", "--out-dir", raw, built])
     shutil.copy(os.path.join(raw, "stitchwort_web.js"), SITE)
+    # The peak hook's inline JavaScript (`crates/web`, `stack_peak`).
+    snippets = os.path.join(SITE, "snippets")
+    shutil.rmtree(snippets, ignore_errors=True)
+    shutil.copytree(os.path.join(raw, "snippets"), snippets)
     run(["wasm-opt", "-Oz", "-g", "--enable-bulk-memory", "--enable-nontrapping-float-to-int",
          os.path.join(raw, "stitchwort_web_bg.wasm"), "-o", WASM])
     shutil.rmtree(raw)
@@ -88,9 +98,13 @@ def build():
     open(stamp, "w").close()
 
 
-def node(flags, args, trace=None):
+def node(flags, args, trace=None, peak=None):
     """One run; the JSON line it prints, or a crash record if it died."""
-    env = dict(os.environ, TRACE=trace) if trace else os.environ
+    env = dict(os.environ)
+    if trace:
+        env["TRACE"] = trace
+    if peak:
+        env["PEAK"] = peak
     cmd = ["nice", "-n", "15", "node", *flags, RUNNER, SITE, *args]
     out = subprocess.run(cmd, env=env, cwd=ROOT, capture_output=True, text=True).stdout
     for line in out.splitlines():
@@ -184,12 +198,44 @@ def top_frames(trace, table, top):
     return lines
 
 
-def need(project, ns, flags):
+def peak_report(path, table, top, frames):
+    """Lines about the stack in linear memory at its peak: the declaration,
+    the innermost frames, and the functions taking most of it."""
+    record = json.load(open(path))
+    rows = []
+    for line in record["frames"]:
+        i, _, name = line.partition("\t")
+        frame, nloc, _ = (table or {}).get(int(i), (0, 0, "?"))
+        rows.append((int(i), frame, nloc, name))
+    total = sum(r[1] for r in rows)
+    lines = [f"  linear stack at its peak: {record['depth'] / 1024:.0f} KiB (to within 1 KiB), "
+             f"{len(rows)} wasm frames on V8's stack"
+             + (f", their sizes sum to {total / 1024:.0f} KiB" if table else ""),
+             f"    declaration being checked: {record['declaration'] or '(none)'}"]
+    if not table:
+        return lines
+    lines.append(f"    innermost {min(frames, len(rows))} frames (bytes in linear memory, running total):")
+    run = 0
+    for i, frame, nloc, name in rows[:frames]:
+        run += frame
+        lines.append(f"      {frame:6} B {run:7} B  {short(name)}")
+    by = collections.defaultdict(lambda: [0, 0, ""])
+    for i, frame, nloc, name in rows:
+        by[i][0] += 1
+        by[i][1] += frame
+        by[i][2] = name
+    lines.append(f"    the {top} functions taking most of it (times on the stack x frame bytes):")
+    for i, (c, b, name) in sorted(by.items(), key=lambda kv: -kv[1][1])[:top]:
+        lines.append(f"      {b / 1024:7.1f} KiB = {c:5} x {b // max(c, 1):5} B  {short(name)}")
+    return lines
+
+
+def need(project, ns, flags, peak=None):
     """(smallest stack-size in KB at which it checks, the result there), or
     (None, last result) if it doesn't at LIMIT_KB. Also returns the stack just
     below, where the trace is taken."""
     args = ["check", CACHE, project, ns]
-    top = node([f"--stack-size={LIMIT_KB}", *flags], args)
+    top = node([f"--stack-size={LIMIT_KB}", *flags], args, peak=peak)
     if top["kind"] != "ok":
         return None, None, top
     # Double from LOW_KB until it checks, then bisect the last interval: most
@@ -222,6 +268,7 @@ def main():
     ap.add_argument("--dir", default="aoc", help="the playground project (aoc, rogue, sf, book)")
     ap.add_argument("--all", action="store_true", help="every namespace of the project")
     ap.add_argument("--top", type=int, default=6, help="frames to list on an overflow")
+    ap.add_argument("--frames", type=int, default=15, help="innermost frames to list at the linear peak")
     ap.add_argument("--tsv", default=os.path.join(WORK, "report.tsv"))
     ap.add_argument("namespaces", nargs="*")
     a = ap.parse_args()
@@ -237,14 +284,20 @@ def main():
     os.makedirs(os.path.dirname(a.tsv), exist_ok=True)
     tsv = open(a.tsv, "w")
     print("namespace\tresult\twasm_kib\tengine_kb\tengine_liftoff_kb\tseconds", file=tsv, flush=True)
-    for ns in todo:
+    for n, ns in enumerate(todo, 1):
         started = time.time()
+        print(f"[{n}/{len(todo)}] {ns}: started {time.strftime('%H:%M:%S')}", flush=True)
         result, wasm = "ok", None
         figures, details = {}, []
+        peak = os.path.join(WORK, "peak.json")
+        if os.path.exists(peak):
+            os.remove(peak)
         for tier, flags in TIERS:
-            hi, lo, first = need(a.dir, ns, flags)
+            hi, lo, first = need(a.dir, ns, flags, peak if tier == "default" else None)
             if wasm is None:
                 wasm = first["reachedKiB"]
+                if os.path.exists(peak):
+                    details += peak_report(peak, table, a.top, a.frames)
             if hi is None:
                 result = first["kind"]
                 if first["kind"] == "error":
@@ -261,8 +314,8 @@ def main():
                     details.append(f"  {tier} tier, just under {hi} KB (overflow at {lo}):")
                     details += top_frames(trace, table, a.top)
         secs = round(time.time() - started)
-        line = (f"{ns}: {result}; wasm stack {wasm} KiB; engine stack "
-                f"{figures.get('default', '-')} KB (default tiers), {figures.get('liftoff', '-')} KB (liftoff only); {secs} s")
+        line = (f"[{n}/{len(todo)}] {ns}: finished in {secs} s: {result}; wasm stack {wasm} KiB; engine stack "
+                f"{figures.get('default', '-')} KB (default tiers), {figures.get('liftoff', '-')} KB (liftoff only)")
         print(line, flush=True)
         for d in details:
             print(d, flush=True)

@@ -34,13 +34,26 @@ const DEEPEST: bool = match option_env!("STITCHWORT_STACK_PROBE") {
     None => false,
 };
 
+/// The `peak` mode of [`PROBE`] (`task stack:wasm`, SW-6775): each time the
+/// stack gets 1 KiB deeper than ever (since [`probe::reset_peak`]), the
+/// hook the host installed ([`probe::set_peak_hook`]) is called with the
+/// stack's position (an address: the host subtracts it from
+/// [`probe::base`]) and the declaration being checked, so the host can record what is
+/// on the stack at the deepest point (in WebAssembly, the module cannot walk
+/// its own stack, but the engine can).
+pub const PEAK: bool = match option_env!("STITCHWORT_STACK_PROBE") {
+    Some(mode) => mode.as_bytes().eq_ignore_ascii_case(b"peak"),
+    None => false,
+};
+
 /// How deep the stack has been, for measuring how much a run reaches
 /// (`web/stress.html`): in WebAssembly the numbers survive the engine's own
 /// stack overflowing, since they live in linear memory.
 pub mod probe {
     use std::backtrace::Backtrace;
-    use std::sync::Mutex;
+    use std::cell::RefCell;
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+    use std::sync::{Mutex, OnceLock};
 
     /// The highest position seen, never reset: about the base of the stack.
     static HIGHEST: AtomicUsize = AtomicUsize::new(0);
@@ -48,6 +61,66 @@ pub mod probe {
     static LAST: AtomicUsize = AtomicUsize::new(usize::MAX);
     /// Where the kept backtrace was taken.
     static TRACE_AT: AtomicUsize = AtomicUsize::new(usize::MAX);
+
+    /// Where the host was last told of a new peak (`peak` mode).
+    static PEAK_AT: AtomicUsize = AtomicUsize::new(usize::MAX);
+
+    /// What the host is told at each new peak: the stack's position, and the
+    /// declaration being checked ("" if none).
+    static PEAK_HOOK: OnceLock<fn(usize, &str)> = OnceLock::new();
+
+    /// How much deeper (bytes) the stack goes between two peak reports.
+    const PEAK_STEP: usize = 1024;
+
+    thread_local! {
+        /// The declaration being checked on this thread, kept for the peak
+        /// report by `stitchwort_core::budget::set_current_declaration`.
+        static DECLARATION: RefCell<String> = const { RefCell::new(String::new()) };
+    }
+
+    /// Whether this build keeps the probe's record.
+    pub const fn enabled() -> bool {
+        super::PROBE
+    }
+
+    /// The highest position seen: about the stack's base, which a depth is
+    /// measured from. It rises as shallower code probes, so read it at the end.
+    pub fn base() -> usize {
+        HIGHEST.load(Relaxed)
+    }
+
+    /// Starts the peak reports again from the shallowest: the next depth
+    /// reported is the first. Not part of [`take`], which the language
+    /// server calls at every step: the peak is of the whole run.
+    pub fn reset_peak() {
+        PEAK_AT.store(usize::MAX, Relaxed);
+    }
+
+    /// Installs the host's hook for `peak` mode (the first one stays).
+    pub fn set_peak_hook(hook: fn(usize, &str)) {
+        let _ = PEAK_HOOK.set(hook);
+    }
+
+    /// Names the declaration being checked, for the peak report.
+    pub fn set_declaration(name: Option<&str>) {
+        DECLARATION.with(|d| {
+            let mut d = d.borrow_mut();
+            d.clear();
+            d.push_str(name.unwrap_or(""));
+        });
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn report_peak(here: usize) {
+        let Some(hook) = PEAK_HOOK.get() else {
+            return;
+        };
+        DECLARATION.with(|d| match d.try_borrow() {
+            Ok(d) => hook(here, &d),
+            Err(_) => hook(here, ""),
+        });
+    }
 
     /// The deepest point so far in `deepest` mode: its position, and the
     /// backtrace taken there.
@@ -75,6 +148,10 @@ pub mod probe {
             if super::DEEPEST && here + TRACE_STEP < TRACE_AT.load(Relaxed) {
                 TRACE_AT.store(here, Relaxed);
                 keep_trace(here);
+            }
+            if super::PEAK && here + PEAK_STEP < PEAK_AT.load(Relaxed) {
+                PEAK_AT.store(here, Relaxed);
+                report_peak(here);
             }
         }
         if here > HIGHEST.load(Relaxed) {
