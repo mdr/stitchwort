@@ -256,6 +256,62 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         }
     }
 
+    // Reading products unfolded as products is only for a smaller proof.
+    // Such a reading fails to match its goal only where `Nat.add` doesn't
+    // yet compute `m + 0` to `m` (rule R3, core/src/nat_add.rs, off until
+    // the prelude binds `Nat.addSucc`), which a last copy's product needs
+    // (`SumEnd::Copy`). Then everything the first reading did is undone and
+    // the sides are read again as sums, as before products were read; the
+    // facts are elaborated once, before either.
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let first = Reader {
+        ring: reader.ring.clone(),
+        products: true,
+        ..Reader::default()
+    };
+    match read_and_prove(
+        cx,
+        &lib,
+        sort,
+        expected,
+        span,
+        (&l, &r),
+        hyps.clone(),
+        &free,
+        first,
+    ) {
+        Err(d) if d.code == INTERNAL => {
+            snapshot.restore(cx);
+            read_and_prove(
+                cx,
+                &lib,
+                sort,
+                expected,
+                span,
+                (&l, &r),
+                hyps,
+                &free,
+                reader,
+            )
+        }
+        result => result,
+    }
+}
+
+/// The sides `l` and `r` of the goal and the facts' sides read with
+/// `reader`, compared as polynomials, and the proof made from them.
+#[allow(clippy::too_many_arguments)]
+fn read_and_prove(
+    cx: &mut Ctx,
+    lib: &Lib,
+    sort: Sort,
+    expected: &Value,
+    span: Span,
+    (l, r): (&Value, &Value),
+    hyps: Vec<Hyp>,
+    free: &[bool],
+    mut reader: Reader,
+) -> Result<Term> {
     let unknown = |cx: &Ctx| {
         Diagnostic::error(
             "E-ALGEBRA",
@@ -264,17 +320,17 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         .with_label(span, "part of the goal's arithmetic isn't known yet")
         .with_note("give the missing parts, for example with a type on a `let` or an argument")
     };
-    let Ok(a) = reader.read(cx, &lib, sort, &l)? else {
+    let Ok(a) = reader.read(cx, lib, sort, l)? else {
         return Err(unknown(cx));
     };
-    let Ok(b) = reader.read(cx, &lib, sort, &r)? else {
+    let Ok(b) = reader.read(cx, lib, sort, r)? else {
         return Err(unknown(cx));
     };
     let mut sides = Vec::new();
     for h in &hyps {
         let (Ok(hl), Ok(hr)) = (
-            reader.read(cx, &lib, sort, &h.l)?,
-            reader.read(cx, &lib, sort, &h.r)?,
+            reader.read(cx, lib, sort, &h.l)?,
+            reader.read(cx, lib, sort, &h.r)?,
         ) else {
             return Err(Diagnostic::error(
                 "E-ALGEBRA",
@@ -336,7 +392,7 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let mut flipped_hyps = Vec::with_capacity(hyps.len());
     for (i, (h, side)) in hyps.into_iter().zip(sides.iter_mut()).enumerate() {
         if flipped_at(flips, i) {
-            flipped_hyps.push(flipped(cx, &lib, sort, &reader, h)?);
+            flipped_hyps.push(flipped(cx, lib, sort, &reader, h)?);
             std::mem::swap(&mut side.0, &mut side.1);
         } else {
             flipped_hyps.push(h);
@@ -344,7 +400,7 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     }
     let hyps = flipped_hyps;
     emit(
-        cx, &lib, sort, expected, &reader, &a, &b, &sides, &hyps, span,
+        cx, lib, sort, expected, &reader, &a, &b, &sides, &hyps, span,
     )
 }
 
@@ -490,6 +546,7 @@ fn scaled(
 }
 
 /// What a hypothesis `algebra [h]` was given.
+#[derive(Clone)]
 struct Hyp {
     proof: Term,
     ty: Value,
@@ -764,6 +821,7 @@ impl Generic {
 
 /// The ring `algebra` works in: the goal's type, its `CommutativeRing`
 /// dictionary, and the dictionaries of its operations, as terms and values.
+#[derive(Clone)]
 struct RingAt {
     ty: Term,
     dict: Term,
@@ -994,13 +1052,13 @@ fn nat_term(n: impl Into<BigUint>) -> Term {
     Term::Nat(Rc::new(n.into()))
 }
 
+/// The code of [`internal`]'s error.
+const INTERNAL: &str = "E-ALGEBRA-INTERNAL";
+
 fn internal(span: Span, message: String) -> Diagnostic {
-    Diagnostic::error(
-        "E-ALGEBRA-INTERNAL",
-        "`algebra` made a proof that doesn't check",
-    )
-    .with_label(span, message)
-    .with_note("this is a bug in the compiler's `algebra`, not in the program")
+    Diagnostic::error(INTERNAL, "`algebra` made a proof that doesn't check")
+        .with_label(span, message)
+        .with_note("this is a bug in the compiler's `algebra`, not in the program")
 }
 
 /// A side read as syntax: `Nat`-valued or `Int`-valued.
@@ -1034,12 +1092,64 @@ impl NatLink {
     }
 }
 
+/// How a sum `a + (a + (… + rest))` of copies of `a` ends.
+enum SumEnd {
+    /// `rest` is `a` too: the sum is `(copies + 1) * a`, which `Nat.mul`
+    /// computes to it. That relies on rule R3 of `Nat.add`, `m + 0 → m`
+    /// (core/src/nat_add.rs): `1 * a` is `a + 0`, which is `a` only by it.
+    Copy,
+    /// `rest` is `m * a`: the sum is `(copies + m) * a`.
+    Times(Value),
+    /// Anything else: the sum is no product.
+    Other,
+}
+
+/// How many copies of `a` the sum `a + b` starts with, how it ends, and
+/// what follows the copies (`rest`). A product with `Succ`s on its left
+/// reaches `algebra` as such a sum, since `Nat.mul (Succ m) a` computes to
+/// `a + Nat.mul m a`: `(571 + t) * w` to `w + (w + (… + t * w))`, 571
+/// copies of `w`, and `571 * w` (unless `w` is a variable, when the call
+/// is kept folded) to 570 copies of `w` and then `w`. The copies are
+/// compared by [`alike_values`], without computing, and whatever a test
+/// switches off, since the proof term is built from the answer.
+///
+/// [`alike_values`]: stitchwort_core::value::alike_values
+fn repeated_sum(cx: &Ctx, lib: &Lib, a: &Value, b: &Value) -> Result<(usize, SumEnd, Value)> {
+    let g = cx.g();
+    let alike = stitchwort_core::value::alike_values;
+    let mut copies = 1;
+    let mut rest = b.clone();
+    let mut forced = force(&g, rest.clone())?;
+    while let Some((id, args)) = def_args(&forced)
+        && id == lib.add
+        && let [first, second] = args.as_slice()
+        && alike(first, a)
+    {
+        copies += 1;
+        rest = second.clone();
+        forced = force(&g, rest.clone())?;
+    }
+    let end = match def_args(&forced) {
+        Some((id, args)) if id == lib.mul && args.len() == 2 && alike(&args[1], a) => {
+            SumEnd::Times(args[0].clone())
+        }
+        _ if alike(&rest, a) || alike(&forced, a) => SumEnd::Copy,
+        // A copy written as a call whose unfolding `rest` is (`sq x` against
+        // `x * x`).
+        _ if alike(&force(&g, a.clone())?, &forced) => SumEnd::Copy,
+        _ => SumEnd::Other,
+    };
+    Ok((copies, end, rest))
+}
+
 /// What a step of reading a `Nat` side found.
 enum NatStep {
     /// The whole of what was left.
     Done(N),
     /// A link, and the value the rest of the chain is.
     Link(NatLink, Value),
+    /// `count` links adding the same left operand, and the rest.
+    Sums(N, usize, Value),
 }
 
 #[derive(Clone, Debug)]
@@ -1274,6 +1384,11 @@ struct Reader {
     /// A method of the ring's interfaces was met at a dictionary that isn't
     /// the ring's own, so it was left as an atom.
     other_dict: bool,
+    /// Whether a `Nat` sum that is a product unfolded is read as the
+    /// product ([`Reader::read_repeated_sum`]). On for the first reading,
+    /// off for the second, made only when the first's proof didn't match
+    /// its goal (`ring_goal`).
+    products: bool,
 }
 
 /// The largest exponent `algebra` multiplies out: a power is a product of
@@ -1498,6 +1613,10 @@ impl Reader {
                     outer.push(link);
                     value = rest;
                 }
+                Ok(NatStep::Sums(a, count, rest)) => {
+                    outer.extend(std::iter::repeat_n(a, count).map(NatLink::Add));
+                    value = rest;
+                }
                 Err(u) => return Ok(Err(u)),
             }
         };
@@ -1538,19 +1657,21 @@ impl Reader {
             return Ok(Err(Unknown));
         }
         if let Some((id, args)) = def_args(&base)
-            && (id == lib.add || id == lib.mul)
+            && id == lib.add
+            && let [a, b] = args.as_slice()
+        {
+            let (copies, end, rest) = repeated_sum(cx, lib, a, b)?;
+            return self.read_repeated_sum(cx, lib, a, copies, end, rest);
+        }
+        if let Some((id, args)) = def_args(&base)
+            && id == lib.mul
             && let [a, b] = args.as_slice()
         {
             let a = match self.read_nat(cx, lib, a)? {
                 Ok(t) => t,
                 Err(u) => return Ok(Err(u)),
             };
-            let link = if id == lib.add {
-                NatLink::Add(a)
-            } else {
-                NatLink::Mul(a)
-            };
-            return Ok(Ok(NatStep::Link(link, b.clone())));
+            return Ok(Ok(NatStep::Link(NatLink::Mul(a), b.clone())));
         }
         Ok(Ok(NatStep::Done(N::Atom(self.atom(
             cx,
@@ -1558,6 +1679,39 @@ impl Reader {
             Sort::Nat,
             base,
         )?))))
+    }
+
+    /// A sum that [`repeated_sum`] found starts with `copies` copies of
+    /// `a`. One that is a product unfolded is read as the product, `NMul
+    /// count a`, which evaluates back to that same sum, so the reflected
+    /// side stays as shallow as the product was written rather than
+    /// `copies` deep. Any other is read as the sum it is, `a` read once for
+    /// all its copies; so is every sum when [`Reader::products`] is off.
+    fn read_repeated_sum(
+        &mut self,
+        cx: &Ctx,
+        lib: &Lib,
+        a: &Value,
+        copies: usize,
+        end: SumEnd,
+        rest: Value,
+    ) -> Result<std::result::Result<NatStep, Unknown>> {
+        let a = match self.read_nat(cx, lib, a)? {
+            Ok(t) => t,
+            Err(u) => return Ok(Err(u)),
+        };
+        if !self.products || matches!(end, SumEnd::Other) {
+            return Ok(Ok(NatStep::Sums(a, copies, rest)));
+        }
+        let count = match end {
+            SumEnd::Other => unreachable!("read as a sum above"),
+            SumEnd::Copy => N::Num(BigUint::from(copies + 1)),
+            SumEnd::Times(m) => match self.read_nat(cx, lib, &m)? {
+                Ok(m) => NatLink::Succs(BigUint::from(copies)).wrap(m),
+                Err(u) => return Ok(Err(u)),
+            },
+        };
+        Ok(Ok(NatStep::Done(N::Mul(Box::new(count), Box::new(a)))))
     }
 
     fn read_int(

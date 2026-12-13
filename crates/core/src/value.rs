@@ -8839,6 +8839,14 @@ pub fn same_value(a: &Value, b: &Value) -> bool {
     !shortcuts_disabled() && identical(Same::Values(a, b))
 }
 
+/// [`same_value`]'s comparison, but part of a result rather than a
+/// shortcut: `set_shortcuts_disabled` doesn't turn it off. For callers that
+/// build something from the answer (`algebra` reads copies alike as a
+/// product), which must not depend on that test switch.
+pub fn alike_values(a: &Value, b: &Value) -> bool {
+    identical(Same::Values(a, b))
+}
+
 /// Whether two terms are alike apart from names and source locations, as
 /// [`same_closure`] compares bodies. The elaborator uses it to find the
 /// same recursive call written twice (`crates/elab/src/decreasing.rs`).
