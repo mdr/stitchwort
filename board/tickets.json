@@ -56405,7 +56405,7 @@
     {
       "id": 6771,
       "title": "[DeepSeek] web/bundle-aoc-cache.mjs (and bundle-std-cache): report namespaces that failed to check under a guard (count + names) instead of silently writing no entry; the live 320 KiB cache lacks Day09 Proofs and Part2, WebKit's also Parse, Loop, Chains, Fresh (SW-6765 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6771",
       "labels": [
@@ -56413,10 +56413,12 @@
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 00:35, DeepSeek, est. 20 min.",
+      "body": "Started 13 Dec 00:35, DeepSeek, est. 20 min.\n\nMerged 13 Dec. Report from a full run: 320 KiB 360/363 written (fail: 2018 Day06 Proofs, 2024 Day22 Proofs E-RESOURCE; 2026 Day06 Proofs = SW-6777 regression). WebKit 192 KiB: 210/363, 25 failed, 128 waiting on them; Aoc.Common itself E-RESOURCE, so most of AoC fails on Safari. Model result: DeepSeek, worked, ~45 min incl. 27 min wasm build (est. 20).",
       "created": "2026-12-12",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "fc783154b"
+      ]
     },
     {
       "id": 6772,
@@ -56490,15 +56492,15 @@
     {
       "id": 6776,
       "title": "[Opus] Playground day 9 under WebKit's 192 KiB guard: find the declaration at Day09.Proofs' 314 KiB linear wasm peak (check_tree 1,904 B/frame, check_value 1,024 B) and shrink the frames or the nesting; needs the stack:wasm report first (SW-6774 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6776",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "Peak (SW-6775): declaration Aoc.Common.Proofs.searchComplete at 313 KiB; check_tree 37.2 KiB (20x1904 B), check_value 36.0 (36x1024), check 21.9 (36x624), web::project::load 18.3 (one-off), generalised_now 14.7 (6x2512), pure_let 8.2 (15x560); ~100 KiB unattributed by the prologue scan.",
+      "body": "Peak (SW-6775): declaration Aoc.Common.Proofs.searchComplete at 313 KiB; check_tree 37.2 KiB (20x1904 B), check_value 36.0 (36x1024), check 21.9 (36x624), web::project::load 18.3 (one-off), generalised_now 14.7 (6x2512), pure_let 8.2 (15x560); ~100 KiB unattributed by the prologue scan.\n\nScope widened (SW-6771 report, 13 Dec): under WebKit's 192 KiB, Aoc.Common itself fails (E-RESOURCE 'nested too deeply for the type checker'), plus Common.Proofs, .Bounded, 2018 D06, 2020 D12/D16, 2021 D12/D16, 2024 D04/D16/D22, 2026 D01, D09 Chains/Fresh/Loop; 128 more wait on these. 320 KiB: 2018 D06 Proofs, 2024 D22 Proofs fail too. Goal: shrink the elaborator/type checker's per-level frames (check_tree 1904 B, check_value 1024 B, ...) so Aoc.Common and most of these fit 192 KiB.\n\nStarted 13 Dec 02:05, Opus, est. 45 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
