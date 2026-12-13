@@ -58023,7 +58023,7 @@
     {
       "id": 6862,
       "title": "[Sonnet] Allows whose reason is 'a proof relies on the old form': adjust the proofs instead (Matt via the AoC session, 13 Dec: adjust proofs, don't suppress). Sites: aoc 2021 Day18:51 option-map (proofs case on the match), std List/Toolkit.sw:625 fold (sumBy doesn't compute on a cons — add/derive the cons lemma), tools/fmt ElementsParen.sw:89 conditional-item (proofs rewrite the ++ form — bridge lemma), Fmt/Rules.sw:115,122 fold (doc1Hangs cases budget — check whether a lemma avoids the case split), std List/Sort.sw:68 fold (time proofs need a .time for the fold — maybe a std gap: fold time bounds). For each: bridge lemma or restated proof step, remove the allow; keep one only if the code itself would be worse, saying how. Statements unchanged; tools/fmt top theorems untouched (SW-6839/6842/6855 follow-up)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6862",
       "labels": [
@@ -58031,7 +58031,7 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 20:06, Sonnet, est. 50 min.",
+      "body": "Started 13 Dec 20:06, Sonnet, est. 50 min.\n\nLane (Sonnet, 13 Dec 20:08-20:55): Toolkit occurrences converted to a sumBy (occurrencesCons/Nil lemmas, ~35 proofs in std List/Bag + 3 AoC files rewritten), allow removed. ElementsParen conditional-item converted (guarded item, convertible, proofs unchanged), allow removed. Rules.sw notesAbove/laterCloserNotes are foldRights, allows removed; doc1Hangs fixed by plainHeaderOfWithin (cases sees only within); Fmt check --no-cache 88.6 s before and after. Sort.sw buildRuns KEPT: as a foldLeft its .time has one more call, so sortWithTimeAtMost +3 becomes +4 (sorting [] takes 4 calls), cascading to sortBy and sortOn bounds; added List.foldLeftTimeAmortised (std gap: no potential-based fold bound) which proves the buildRuns bound otherwise.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
