@@ -57579,7 +57579,7 @@
         "impact:internal"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 16:26, Sonnet, est. 60 min.\n\nDone 13 Dec 16:59, Sonnet: 12 of 27 sites converted (Doc stackWords, 4 Text/Basics, 6 tools/fmt, rogue threat), 15 kept with accurate reasons; 4 text natives re-pinned; hash snapshots re-recorded. Model result: Sonnet, worked, 40 min (est. 60).\n",
+      "body": "Started 13 Dec 16:26, Sonnet, est. 60 min.\n\nDone 13 Dec 16:59, Sonnet: 13 of 27 sites converted (Doc stackWords, 4 Text/Basics, 7 tools/fmt, rogue threat), 14 kept with accurate reasons; 4 text natives re-pinned; hash snapshots re-recorded. Model result: Sonnet, worked, 40 min (est. 60).\n\n",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
