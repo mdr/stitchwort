@@ -58114,15 +58114,15 @@
     {
       "id": 6867,
       "title": "[Opus] InfiniteGraph.Bounded and 'a consistent search never passes it' (D4081): Bounded, boundedOfListed, boundedOfInvariant, aStarGaveUp, aStarOfBound, reachableAtMostOfBound's Bounded form; orchestrator checks the four statements against §3.2 (docs/proposals/astar-termination.md §8 item 3; after SW-6865)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6867",
       "labels": [
         "kind:feature",
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 13 Dec 21:20, Opus, est. 45 min (D4081).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
