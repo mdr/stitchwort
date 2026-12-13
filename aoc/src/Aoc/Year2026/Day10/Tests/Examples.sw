@@ -81,8 +81,18 @@ test "broadcasting the third region's example sequence shelters every robot" :=
 
 test "the example's robots start far from sheltered" :=
   Fail.toResult (() =>
-    parseRegions example |> .map (region => region.fewestStillNeeded region.distancesToShelter region.robots))
+    parseRegions example
+      |> .map (region => region.fewestStillNeeded region.calculateShortestDistancesToShelter region.robots))
     == Ok [12, 12, 24]
 
 test "one instruction short of the first region's sequence leaves a robot out" :=
   broadcastAll example "RRRRDLLLLDDDDRRUURRD" |> .map (.head) == Ok False
+
+def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => parseRegions input |> solvePart2)
+
+test "part 2, the example's regions" :=
+  Fail.toResult (() => parseRegions example |> .map (.fewestBroadcasts)) == Ok [21, 16, 34]
+
+test "part 2, example" := trySolve2 example == Ok 11424
+
+test "part 2, a robot with no shelter fails" := trySolve2 noShelter == Err "no broadcasts shelter every robot"

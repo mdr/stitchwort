@@ -5,6 +5,7 @@ import Aoc.Common (Direction, Grid, Position, directions, parseGridWith)
 def main(): {IO, Fail} () :=
   let regions := IO.readAll() |> parseRegions
   IO.print "Part 1: ${solvePart1 regions}"
+  IO.print "Part 2: ${solvePart2 regions}"
 
 type Tile = | Crystal | Path | Robot | Shelter
 
@@ -47,7 +48,21 @@ def Region.broadcastGraph (region: Region): InfiniteGraph (List Position) :=
 def Region.allSheltered (region: Region) (robots: List Position): Bool :=
   robots.all (robot => region.tiles.at robot == Some Shelter)
 
-def Region.distancesToShelter (region: Region): Map Position Nat := region.graph.breadthFirst region.shelters
+def Region.calculateShortestDistancesToShelter (region: Region): Map Position Nat :=
+  region.graph.breadthFirst region.shelters
 
-def Region.fewestStillNeeded (region: Region) (toShelter: Map Position Nat) (robots: List Position): Nat :=
-  robots.map (robot => toShelter.getOr robot 0) |> .maximum |> .getOrElse 0
+def Region.fewestStillNeeded (region: Region) (shortestDistancesToShelter: Map Position Nat) (robots: List Position):
+    Nat :=
+  robots.map (robot => shortestDistancesToShelter.getOr robot 0) |> .maximum |> .getOrElse 0
+
+def Region.fewestBroadcasts (region: Region): {Fail} Nat :=
+  let shortestDistancesToShelter := region.calculateShortestDistancesToShelter
+  let maxPossibleStatesBound := (region.tiles.positionsWhere (.isOpen)).length.pow region.robots.length
+  region.broadcastGraph.aStar
+    (sources := [region.robots])
+    (heuristic := region.fewestStillNeeded shortestDistancesToShelter)
+    (goal := region.allSheltered)
+    (expansions := maxPossibleStatesBound)
+    |> .orFail "no broadcasts shelter every robot"
+
+def solvePart2 (regions: NonEmptyList Region): {Fail} Nat := regions.productBy .fewestBroadcasts
