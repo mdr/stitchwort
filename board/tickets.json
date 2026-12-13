@@ -58391,15 +58391,15 @@
     {
       "id": 6883,
       "title": "[DeepSeek] nextest default profile: exclude the heavy nesting::long_blocks / long_pattern_blocks (5.8 GB) unless asked, so filters like test(/match|nesting::/) don't pick them up; or a docs/workflow brief line (SW-6871 friction)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6883",
       "labels": [
         "kind:chore",
         "impact:internal"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Started 13 Dec 23:17, DeepSeek, est. 15 min (D4084).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
