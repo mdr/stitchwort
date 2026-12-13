@@ -7,11 +7,11 @@ import Aoc.Year2021.Day08.Spec (..)
 import Std (Bool, DecEq, List, Nat, Option)
 
 --| How many digits light the segment.
-def digitsLighting (segment: Segment): Nat := digits.count (digit => (digitSegments digit).contains segment)
+def digitsLighting (segment: Segment): Nat := digits.count (digit => segment ∈ digitSegments digit)
 
 --| A digit's score on the display as drawn, in the spec's terms.
 def drawnScore (digit: Nat): Nat :=
-  segments.sumBy (segment => if (digitSegments digit).contains segment then digitsLighting segment else 0)
+  segments.sumBy (segment => if segment ∈ digitSegments digit then digitsLighting segment else 0)
 
 --| A `Bool` fact about every digit holds of each.
 theorem eachDigit ∀ (q: Nat → Bool) (all: digits.all q = True) (digit: Nat) (below: digit < 10): q digit = True :=

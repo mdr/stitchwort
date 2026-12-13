@@ -45,7 +45,7 @@ def IsWiring (wiring: Segment → Segment): Prop := List.Perm (segments.map wiri
 --| Under the wiring, the pattern shows the digit: each wire is on exactly
 --| when the segment it drives is one the digit lights.
 def Shows (wiring: Segment → Segment) (pattern: Pattern) (digit: Nat): Bool :=
-  segments.all (wire => pattern.has wire == (digitSegments digit).contains (wiring wire))
+  segments.all (wire => pattern.has wire == (wiring wire ∈ digitSegments digit))
 
 --| The digit the pattern shows under the wiring, if any.
 def shown (wiring: Segment → Segment) (pattern: Pattern): Option Nat :=
@@ -64,7 +64,7 @@ def decodedValue (wiring: Segment → Segment) (entry: Entry): Nat :=
 
 --| Part 1 read through the wiring: the output digits that are 1, 4, 7 or 8.
 def easyDigits (wiring: Segment → Segment) (entry: Entry): Nat :=
-  entry.outputs.count (output => [Some 1, Some 4, Some 7, Some 8].contains (shown wiring output))
+  entry.outputs.count (output => shown wiring output ∈ [Some 1, Some 4, Some 7, Some 8])
 
 --| The answers: with `wiringOf entry` a wiring that decodes each entry, the
 --| 1s, 4s, 7s and 8s in all the outputs (part 1), and the output values

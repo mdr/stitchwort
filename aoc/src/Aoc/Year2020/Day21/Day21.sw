@@ -72,7 +72,7 @@ def FoodList.allergens (list: FoodList): List Allergen := list.foods.flatMap .al
 --| Whether `ingredient` is in every food that lists `allergen`: the
 --| ingredient holding an allergen has to be.
 def FoodList.couldHold (list: FoodList) (ingredient: Ingredient) (allergen: Allergen): Bool :=
-  list.foods.all (food => not (food.allergens.contains allergen) || food.ingredients.contains ingredient)
+  list.foods.all (food => not (allergen ∈ food.allergens) || ingredient ∈ food.ingredients)
 
 def FoodList.isSafe (list: FoodList) (ingredient: Ingredient): Bool :=
   not (list.allergens.any (allergen => list.couldHold ingredient allergen))

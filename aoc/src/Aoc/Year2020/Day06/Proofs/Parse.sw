@@ -11,9 +11,7 @@ import Std (Bool, Char, Exists, Fail, List, NonEmptyList, Parse, Result, Set, Te
 --| A person's line: at least one letter, all questions, and the person's
 --| answers hold those letters and no others.
 def PersonWritten (read: List Char) (person: Person): Prop :=
-  read ≠ []
-    ∧ read.all isQuestion = True
-    ∧ (∀ (question: Char) => person.answers.contains question = read.contains question)
+  read ≠ [] ∧ read.all isQuestion = True ∧ (∀ (question: Char) => person.answers.contains question = (question ∈ read))
 
 theorem eachLetters ∀ (read letters: List Char)
     (each: Parse.Each (letter char => letter = [char] ∧ isQuestion char = True) read letters):

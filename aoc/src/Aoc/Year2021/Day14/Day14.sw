@@ -72,7 +72,7 @@ def checkManual (manual: Manual): {Fail} Manual := match firstRepeated (manual.r
 --| The first pair that is listed again further on.
 def firstRepeated: List ElementPair → Option ElementPair
   | [] => None
-  | [pair, ..rest] => if rest.contains pair then Some pair else firstRepeated rest
+  | [pair, ..rest] => if pair ∈ rest then Some pair else firstRepeated rest
 
 --| What each pair's rule inserts.
 def ruleTable (rules: List Rule): Map ElementPair Char := rules.map (rule => (rule.pair, rule.insert)) |> .toMap

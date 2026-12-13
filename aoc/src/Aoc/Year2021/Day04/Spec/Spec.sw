@@ -26,7 +26,7 @@ import Aoc.Year2021.Day04 (Board, Game)
 import Std (List)
 
 --| Whether `number` is marked, once the numbers `drawn` have been drawn.
-def marked (drawn: List Nat) (number: Nat): Bool := drawn.contains number
+def marked (drawn: List Nat) (number: Nat): Bool := number ∈ drawn
 
 --| "If all numbers in any row or any column of a board are marked, that
 --| board wins." Diagonals don't count.

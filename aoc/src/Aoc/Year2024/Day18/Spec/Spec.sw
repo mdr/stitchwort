@@ -15,7 +15,7 @@ import Std (Bool, Exists, List, Nat, Option)
 --| each of the first `size` rows and columns). "Corrupted memory
 --| coordinates cannot be entered by you or The Historians".
 def isSafe (size: Nat) (fallen: List Position) (position: Position): Bool :=
-  position.within size size && !fallen.contains position
+  position.within size size && position ∉ fallen
 
 --| "You and The Historians are currently in the top left corner of the
 --| memory space (at 0,0) and need to reach the exit in the bottom right

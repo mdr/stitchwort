@@ -17,8 +17,8 @@ def slowGoodShift (codes: NonEmptyList Nat) (shift: Nat): Bool := (0 ..< codes.l
   a == 0 || b == 0 || a == b)
 
 def barcodesOf (text: Text): NonEmptyList Barcode :=
-  let unreadable: Barcode := { head = Stripe.Unreadable, tail = [] }
-  Fail.toResult (() => parseBarcodes text) |> .getOrElse { head = unreadable, tail = [] }
+  let unreadable: Barcode := [Stripe.Unreadable]
+  Fail.toResult (() => parseBarcodes text) |> .getOrElse [unreadable]
 
 def codesOf (line: Text): NonEmptyList Nat := (barcodesOf line).flatten |> .map stripeCode
 

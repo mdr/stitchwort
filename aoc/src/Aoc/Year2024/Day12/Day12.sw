@@ -89,7 +89,7 @@ def Garden.fences (garden: Garden) (position: Position): Nat :=
 def Region.area (region: Region): Nat := region.plots.length
 
 --| Whether `position` is a plot of the region.
-def Region.contains (region: Region) (position: Position): Bool := region.plots.contains position
+def Region.contains (region: Region) (position: Position): Bool := position ∈ region.plots
 
 --| The length of the region's fence: the plots' sides with a fence.
 def Region.perimeter (region: Region) (garden: Garden): Nat := region.plots.sumBy garden.fences

@@ -40,10 +40,7 @@ def firstDeep: List Leaf → Option Exploding
       match rest with
         | [next, ..after] => Some { before = [], left = leaf, right = next, after }
         | [] => None
-    else
-      match firstDeep rest with
-        | Some found => Some { found | before = [leaf, ..found.before] }
-        | None => None
+    else (firstDeep rest).map (found => { found | before = [leaf, ..found.before] })
 
 --| `amount` added to the first regular number, if there is one.
 def addToFirst (amount: Nat): List Leaf → List Leaf
@@ -75,10 +72,7 @@ def splitLeaves: List Leaf → Option (List Leaf)
         { value = (leaf.value + 1) / 2, depth = leaf.depth + 1 },
         ..rest
       ]
-    else
-      match splitLeaves rest with
-        | Some after => Some [leaf, ..after]
-        | None => None
+    else (splitLeaves rest).map (after => [leaf, ..after])
 
 --| One step of reducing: explode if a pair can, else split if a number can.
 def reduceStep (leaves: List Leaf): Option (List Leaf) := match explodeLeaves leaves with

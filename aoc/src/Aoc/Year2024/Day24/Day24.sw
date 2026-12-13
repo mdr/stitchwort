@@ -126,7 +126,7 @@ def Wire.xBit: Wire → Option Nat := match some | X bit => bit
 def Device.zBits (device: Device) (values: Values): Option (List Bool) :=
   let wires := device.wires
   0 ..< bitCount Wire.zBit wires
-    |> .map (bit => if wires.contains (Z bit) then values.get (Z bit) else Some False)
+    |> .map (bit => if Z bit ∈ wires then values.get (Z bit) else Some False)
     |> List.allSome
 
 def Device.settled (device: Device): Values := settle device.initial.toMap device.gates

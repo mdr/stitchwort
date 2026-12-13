@@ -218,5 +218,5 @@ theorem ratingCorrect ∀ (choose: List Bool → Bool) (criterion: List Bits →
 --| number, or no number on both sides.
 theorem part2Correct ∀ (report: List Bits): solvePart2 report = lifeSupportRating report :=
   rewrite ratingCorrect mostCommon mostCommonAt mostCommonAfterPrefix report,
-      ratingCorrect (column => not (mostCommon column)) leastCommonAt leastCommonAfterPrefix report then
+      ratingCorrect (not ∘ mostCommon) leastCommonAt leastCommonAfterPrefix report then
     cases

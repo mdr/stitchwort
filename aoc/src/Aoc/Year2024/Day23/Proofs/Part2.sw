@@ -41,7 +41,7 @@ def Answers (network: Network) (clique candidates best result: Set Computer): Pr
     ∧ best.size ≤ result.size
     ∧ (∀ (other: Set Computer) => Clique network other
       → Within clique other
-      → Within other (clique.union candidates)
+      → Within other (clique ∪ candidates)
       → other.size ≤ result.size)
 
 --| The clique and its candidates have no computer in common.
@@ -207,7 +207,7 @@ theorem withinWithoutCandidate ∀ (clique candidates: Set Computer) (candidate:
     Within other (clique.union others) :=
   key held =>
     unionElim clique candidates key
-      (key ∈ clique.union others)
+      (key ∈ (clique ∪ others))
       (within key held)
       (inClique => Set.containsUnionLeft clique others key inClique)
       (wasCandidate =>
@@ -230,7 +230,7 @@ theorem largestFromAnswers ∀ (network: Network) (clique candidates best: Set C
       rewrite largestPruned network.links clique candidates best (arithmetic) then
         Both bestOk
           (Both (arithmetic) (other otherOk inside within =>
-            arithmetic [Set.sizeSubset (clique.union candidates) other within]))
+            arithmetic [Set.sizeSubset (clique ∪ candidates) other within]))
     | False =>
       match found: candidates.popMin with
         | None =>

@@ -17,8 +17,7 @@ theorem wideWall ∀ (warehouse: Warehouse) (cell: Cell)
       ((wall: Cell) => cellsOf (Cell.widen wall))
       cell
       warehouse.walls.toList
-      ((Set.containsFromListIff (warehouse.walls.toList.flatMap (wall => cellsOf (Cell.widen wall))) cell).forward
-          held))
+      ((Set.containsFromListIff (warehouse.walls.toList.flatMap (cellsOf ∘ Cell.widen)) cell).forward held))
     (wall member half => Witness wall (Both (Iff.forward (Set.memToList warehouse.walls wall) member) half))
 
 --| Each box of the wide warehouse is a box of the narrow one, widened.

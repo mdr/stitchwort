@@ -53,13 +53,13 @@ def Pattern.size (pattern: Pattern): Nat := segments.count pattern.has
 def Pattern.ofLetters (letters: Text): Pattern :=
   let chars := letters.toList
   {
-    a = chars.contains 'a',
-    b = chars.contains 'b',
-    c = chars.contains 'c',
-    d = chars.contains 'd',
-    e = chars.contains 'e',
-    f = chars.contains 'f',
-    g = chars.contains 'g'
+    a = ('a' ∈ chars),
+    b = ('b' ∈ chars),
+    c = ('c' ∈ chars),
+    d = ('d' ∈ chars),
+    e = ('e' ∈ chars),
+    f = ('f' ∈ chars),
+    g = ('g' ∈ chars)
   }
 
 --| One display: its ten digits' patterns, and its output's.

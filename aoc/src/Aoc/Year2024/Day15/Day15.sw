@@ -103,7 +103,7 @@ def Cell.widen (position: Cell): Cell := { position | columns = 2 * position.col
 
 --| The warehouse twice as wide: each tile becomes two, the robot the left.
 def Warehouse.widen (warehouse: Warehouse): Warehouse := {
-  walls = warehouse.walls.toList.flatMap (wall => cellsOf (Cell.widen wall)) |> .toSet,
+  walls = warehouse.walls.toList.flatMap (cellsOf ∘ Cell.widen) |> .toSet,
   boxes = warehouse.boxes.map Cell.widen,
   robot = (Cell.widen warehouse.robot)
 }
@@ -141,7 +141,7 @@ def Warehouse.moveWide (warehouse: Warehouse) (direction: Direction): Warehouse 
   match warehouse.pushedBoxes direction with
     | Some group =>
       let moved := group.map (.step direction)
-      { warehouse | boxes = warehouse.boxes.difference group |> .union moved, robot = next }
+      { warehouse | boxes = (warehouse.boxes.difference group ∪ moved), robot = next }
     | None => warehouse
 
 def Warehouse.moveAllWide (warehouse: Warehouse) (moves: List Direction): Warehouse :=

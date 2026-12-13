@@ -13,7 +13,7 @@ def RatingWritten (read: List Char) (rating: Nat): Prop :=
 
 --| "Any given adapter can take an input 1, 2, or 3 jolts lower than its
 --| rating."
-def Takes (input rating: Nat): Bool := [1, 2, 3].contains (rating - input)
+def Takes (input rating: Nat): Bool := rating - input ∈ [1, 2, 3]
 
 --| "Your device has a built-in joltage adapter rated for 3 jolts higher than
 --| the highest-rated adapter in your bag": `highest` is that adapter's.

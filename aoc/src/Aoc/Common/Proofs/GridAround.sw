@@ -68,11 +68,7 @@ theorem countAroundIsAround ∀ (at: Position) (keep: Position → Bool): at.cou
         (Eq.trans
           (List.sumByFlatMap rows weight (row => List.map columns (column => mk row column)))
           (List.sumByCong rows _ _ rowSum))
-    _ = List.sumBy at.around (position => Bool.toNat (keep position)) :=
+    _ = List.sumBy at.around (Bool.toNat ∘ keep) :=
       rewrite aroundFiltered (at) then
-        Eq.flipped
-          (List.sumByFilter
-            ([for row in rows, column in columns => mk row column])
-            (position => Bool.toNat (keep position))
-            near)
+        Eq.flipped (List.sumByFilter ([for row in rows, column in columns => mk row column]) (Bool.toNat ∘ keep) near)
     _ = at.around.count keep := (List.countSumBy at.around keep).flipped

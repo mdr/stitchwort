@@ -67,5 +67,5 @@ def rating (choose: List Bool → Bool): (columns: Nat) → List Bits → Option
 def solvePart2 (numbers: List Bits): Option Nat :=
   let width := (numbers.headOr Bits.empty).width
   let oxygen := rating mostCommon width numbers
-  let carbonDioxide := rating (column => not (mostCommon column)) width numbers
+  let carbonDioxide := rating (not ∘ mostCommon) width numbers
   oxygen.flatMap (o => carbonDioxide.map (c => o.value * c.value))

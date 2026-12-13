@@ -117,7 +117,7 @@ def step (unvisited: List Cave) (spare: Bool) (cave other: Cave): Step :=
   if other.isEnd then Finish
   else if other.isStart then Blocked
   else if other.isBig then (if cave.isBig then Blocked else Continue unvisited spare)
-  else if unvisited.contains other then Continue (without unvisited other) spare
+  else if other ∈ unvisited then Continue (without unvisited other) spare
   else if spare then Continue unvisited False
   else Blocked
 
