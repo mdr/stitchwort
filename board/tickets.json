@@ -1,5 +1,5 @@
 {
-  "next": 6885,
+  "next": 6888,
   "tickets": [
     {
       "id": 47,
@@ -58409,6 +58409,54 @@
     {
       "id": 6884,
       "title": "[Sonnet] E-MATCH-MOTIVE's 'type mismatch' note gives no expected/actual types, unlike E-REWRITE-MOTIVE; report the ill-typed place with both types (SW-6881 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6885,
+      "title": "[Opus] Proposal: in an effectful definition, let x := o |> .orFail msg (and Fail.need, Option/Result orFail forms, let … else) gives the lines below the fact o = Some x (as match h: o with would), so proofs don't force reshaping programs. Today an effectful let is a bind with an opaque variable. Requested by Matt via the AoC session, 13 Dec ('We shouldn't have to make changes to a program to prove things about it'); first user AoC 2026 day 10 parseRegion",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6885",
+      "labels": [
+        "kind:design",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Started 13 Dec 23:27, Opus paper lane, est. 35 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6886,
+      "title": "[Sonnet] Local methods have no name a proof can use from outside: RobotPositions.neighbours defined inside Region.instructionGraph (AoC 2026 day 10) can't be named, while plain local defs can (Region.fewestInstructions.shortestPathLengthToShelter). Investigate how local methods are lifted and named; give them a documented outside name like local defs, or document why not (AoC session finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6887,
+      "title": "[Sonnet] Lint fixes: (1) lint --fix=non-empty-method leaves a section (.toList.get 1) alone and the editor offers no fix; (2) lint --fix takes one lint; accept a comma-separated list (AoC session finding)",
       "status": "backlog",
       "agent": "",
       "where": "",
