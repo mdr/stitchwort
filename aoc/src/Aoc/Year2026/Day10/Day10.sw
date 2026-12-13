@@ -16,7 +16,7 @@ type RobotPositions = NonEmptyList Position
 type Region = {
   tiles: Grid Tile,
   robots: RobotPositions,
-  apart: ∀ (robot ∈ robots) (other ∈ robots) => robot ≠ other → ¬(Grid.graph tiles Tile.isOpen).Reachable [robot] other
+  apart: ∀ (robot other ∈ robots) => robot ≠ other → ¬(Grid.graph tiles Tile.isOpen).Reachable [robot] other
 }
 
 def parseRegions (input: Text): {Fail} NonEmptyList Region :=
@@ -101,7 +101,7 @@ theorem robotsApart ∀ (graph: Graph Position) (robots: RobotPositions) (reache
     (means: ∀ (robot: Position) => reachesAnother robot
       = robots.any (other => other != robot && other ∈ graph.reachable [robot]))
     (found: robots.toList.find reachesAnother = None):
-    ∀ (robot ∈ robots) (other ∈ robots) => robot ≠ other → ¬graph.Reachable [robot] other :=
+    ∀ (robot other ∈ robots) => robot ≠ other → ¬graph.Reachable [robot] other :=
   robot atRobot other atOther different reaches =>
     let reached := graph.reachable [robot]
     let alone: robots.any (other => other != robot && other ∈ reached) = False :=
