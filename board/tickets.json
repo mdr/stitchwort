@@ -58191,7 +58191,7 @@
     {
       "id": 6871,
       "title": "[Opus] Elaborator: in a {Fail} definition, 'match found: e with' binds found: scrutinee = None (an opaque name) instead of e = None, so the equation can't fill a proof field; pure definitions work. Repro: AoC 2026 day 10 before 260646033, the record built inside parseRegion (match found: robots.toList.find reachesAnother). Reproduce first; failing test (AoC session, 13 Dec)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6871",
       "labels": [
@@ -58199,7 +58199,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Related (SW-6868): 'match returned: f x with' fails E-MATCH-MOTIVE when a proof argument in the goal depends on the scrutinee; worked around by a helper over a variable scrutinee (Search.toOption, Option.get). Look at both together. Also: 'forward = same => rewrite X,' in a record literal needs parentheses.\n\nStarted 13 Dec 22:08, Opus, est. 45 min.",
+      "body": "Related (SW-6868): 'match returned: f x with' fails E-MATCH-MOTIVE when a proof argument in the goal depends on the scrutinee; worked around by a helper over a variable scrutinee (Search.toOption, Option.get). Look at both together. Also: 'forward = same => rewrite X,' in a record literal needs parentheses.\n\nStarted 13 Dec 22:08, Opus, est. 45 min.\n\nLane 13 Dec 22:09-23:00, Opus. Bug 1 reproduced (check: found has type `scrutinee = None`). Cause: crates/elab/src/effects.rs comp_check_in's Expr::Match bound any scrutinee that may_perform with bind (List.find is effect-polymorphic); let and if already skip that when it performs nothing (SW-981). Fixed the same way (non-empty rows; the empty row already runs it in place), and run_scrutinees keeps pure scrutinees as written. That exposed a pre-existing E-LOCAL-DEFINITION (pure code too) for a local def nested in a local def used in a match scrutinee: preadmit's outer_out (crates/elab/src/local.rs) held nested local defs back; relaxed for local defs only. The AoC day 10 form with the record built in parseRegion now checks. Test: examples/accept/match-equation-performs-nothing.sw (4 errors before). Bug 2 (SW-6868) reproduced only with a proof term in the goal (h n), not a variable: a separate, real limit of motive generalisation (hypothesis variables are copied, proof subterms of the goal are not); documented in docs/syntax.md + examples/reject/match-motive-proof-term.sw. Hash moves: std Parse.operatorsFrom and dependents, examples let-else, lint-or-fail, termination-list-patterns.\n",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
