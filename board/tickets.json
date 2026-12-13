@@ -56423,7 +56423,7 @@
     {
       "id": 6772,
       "title": "[Sonnet] std: Result.flatMapCong (like Option's), so a decreasing function recursing after a Result <- passes E-DECREASING and gets f.induct (SW-6707 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6772",
       "labels": [
@@ -56431,7 +56431,7 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 03:04, Opus (std core), est. 25 min.",
+      "body": "Started 13 Dec 03:04, Opus (std core), est. 25 min.\n\n13 Dec 03:11: done in 86253efce. Added Result.flatMapCong and Result.mapCong beside their definitions in Result/Result.sw (decreasing and rewrite find `FCong` by name, congruence.rs). Example countdown in examples/accept/function-induct-bind.sw (fails on main with E-DECREASING). Prelude snapshot: two additions only. Tests: test:example function-induct,decreasing (7 pass), snap:hashes PRELUDE=1 and NAME=function-induct-bind, every_std_congruence_lemma_passes_validate_cong, stitchwort test --std Result (8 pass).\n",
       "created": "2026-12-12",
       "updated": "2026-12-13",
       "commits": []
