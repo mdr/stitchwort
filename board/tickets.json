@@ -56684,7 +56684,7 @@
     {
       "id": 6786,
       "title": "[DeepSeek] Native nesting test: nested cases with arithmetic splitting disjunctions under guard(192), like nested_matches_under_webkits_guard; and make SW-6776's stack attribution scripts take worktree/scratch as arguments (SW-6782 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6806",
       "labels": [
@@ -56692,10 +56692,12 @@
         "impact:internal"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 10:36, DeepSeek (paired 6806+6786), est. 25 min.",
+      "body": "Started 13 Dec 10:36, DeepSeek (paired 6806+6786), est. 25 min.\n\nMerged 13 Dec; the new test runs out on main and is ignored pending SW-6809; stack-wasm takes --root. Model result: DeepSeek, worked, ~20 min (est. 25, paired).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "bbdc7fa24"
+      ]
     },
     {
       "id": 6787,
@@ -56784,7 +56786,7 @@
     {
       "id": 6792,
       "title": "[Opus] algebra reads 571 * w as a 571-term sum (Nat.mul unfolds a literal on the left), so the reflected proof term is 571 deep; read Nat.mul with a numeral on the left as N::Mul(Num k, …) without unfolding (moves proof hashes; smaller terms, faster kernel check) (SW-6789 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6792",
       "labels": [
@@ -56792,10 +56794,16 @@
         "impact:internal"
       ],
       "epic": "proof-automation",
-      "body": "Started 13 Dec 09:47, Opus, est. 35 min.\n\nOpus review (docs/reviews/SW-6792-algebra-products.md): merge with fixes; F1 retry must restore state (D3688), F2-F5 minor. Sent back to the lane 13 Dec 10:42.",
+      "body": "Started 13 Dec 09:47, Opus, est. 35 min.\n\nOpus review (docs/reviews/SW-6792-algebra-products.md): merge with fixes; F1 retry must restore state (D3688), F2-F5 minor. Sent back to the lane 13 Dec 10:42.\n\nMerged 13 Dec after Opus review fixes; verified: hash_stability 20 (re-recorded, prelude moves = algebra users), examples 7, lints+nesting 84, ring 4, recursion 5, guide+codes, Day03 --no-cache. Model result: Opus, worked (review fixes), 66 min (est. 35).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "45edd1acb",
+        "b82616512",
+        "547977119",
+        "a19b9652b",
+        "6782dda8f"
+      ]
     },
     {
       "id": 6793,
@@ -57029,7 +57037,7 @@
     {
       "id": 6806,
       "title": "[DeepSeek] docs: task test:example NAME=algebra matches only rat-algebra (the algebra examples are ring-*); say so in docs/testing.md and point the Stack notes at --timings=all's nodes/steps columns for seeing a term's shape (SW-6792 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6806",
       "labels": [
@@ -57037,15 +57045,17 @@
         "impact:internal"
       ],
       "epic": "test-infra",
-      "body": "Started 13 Dec 10:36, DeepSeek (paired 6806+6786), est. 25 min.",
+      "body": "Started 13 Dec 10:36, DeepSeek (paired 6806+6786), est. 25 min.\n\nMerged 13 Dec. Model result: DeepSeek, worked, ~20 min (est. 25, paired).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "1a7b4176a"
+      ]
     },
     {
       "id": 6807,
       "title": "[Sonnet] L-MATCH-SOME: a definition's own arms (| p => Some e … | _ => None) still need _ => None last; give them the same relaxed overlap check as SW-6799's match form; and the lambda fix class is labelled 'same term' though a None arm moved from last may move a hash (SW-6799 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6807",
       "labels": [
@@ -57053,10 +57063,12 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 10:36, Sonnet, est. 25 min.",
+      "body": "Started 13 Dec 10:36, Sonnet, est. 25 min.\n\nMerged 13 Dec, verified with SW-6792's batch. Sweep not kept (own-arms fix rewrites equations; SW-6810). Model result: Sonnet, worked, 33 min (est. 25).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "1be0198a5"
+      ]
     },
     {
       "id": 6808,
