@@ -56504,7 +56504,7 @@
     {
       "id": 6777,
       "title": "[Opus] Regression: aoc 2026 day 6 Proofs/Forcing.sw:34:70 'cases then arithmetic' now fails E-ARITHMETIC (column✝ + 1 = side); passed at 213176b3c, fails from 3be2601f9; suspects SW-6765 (partial unfold reachability, d67946b81) and SW-6757 (∃ in ∧, 0858f2137) (Overmind rolling check)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6777",
       "labels": [
@@ -56512,7 +56512,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 13 Dec 01:43, Opus, est. 30 min.",
+      "body": "Started 13 Dec 01:43, Opus, est. 30 min.\n\n02:21 review. Cause: SW-6765 (d67946b81), not SW-6757 (reverting unfold_path.rs alone makes day 6 pass). The reachability filter is sound (instrumented: no call it kept folded had a looked-for head in its unfolding), but the walk now finishes within its 64 tries and finds the split's scrutinee on a partial reading of two's type, where before it ran out and cases used the computed reading; arithmetic then failed in 2 cases. Fix (85b1ff7f5): cases is wrapped in unfold_path::retried like match and rewrite. No hash moves; new examples/accept/cases-partial-retry.sw fails without the fix. Day 6 and day 9 Proofs check; nesting:: 26 pass; DeclHangProofs within ~3% of main.\n",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
