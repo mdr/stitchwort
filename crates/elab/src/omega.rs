@@ -3633,12 +3633,48 @@ fn linear_split(
     split: &[(Term, usize)],
     splits: &mut usize,
 ) -> Result<Term> {
+    let (found, failure) = match linear_unsplit(cx, lib, goal, expected, extra, span)? {
+        Unsplit::Proved(proof) => return Ok(proof),
+        Unsplit::Again(extra) => {
+            return linear_split(cx, lib, goal, expected, &extra, span, split, splits);
+        }
+        Unsplit::Failed(found, failure) => (found, failure),
+    };
+    let case = |cx: &mut Ctx, extra: &[Extra], split: &Split, splits: &mut usize| {
+        linear_split(cx, lib, goal, expected, extra, span, split, splits)
+    };
+    split_first(
+        cx, lib, expected, extra, found, split, splits, failure, span, case,
+    )
+}
+
+/// What [`linear_unsplit`] found.
+enum Unsplit {
+    Proved(Term),
+    /// Not proved, but worth trying again with these facts.
+    Again(Vec<Extra>),
+    /// Not proved: the disjunctions among the facts, and why.
+    Failed(Vec<Disjunction>, Diagnostic),
+}
+
+/// [`linear_split`] before any split: [`linear_once`] on the facts as
+/// they are. Out of line, so that the frame each split's cases stand on
+/// doesn't hold what reading the facts takes (SW-6782).
+#[inline(never)]
+fn linear_unsplit(
+    cx: &mut Ctx,
+    lib: &Lib,
+    goal: &Goal,
+    expected: &Value,
+    extra: &[Extra],
+    span: Span,
+) -> Result<Unsplit> {
     let reader = read_context(cx, lib, extra)?;
     let found = reader.disjunctions.clone();
     let snapshot = crate::undo::Snapshot::take(cx);
     let mut sizes = Vec::new();
     let failure = match linear_once(cx, lib, goal, expected, span, reader, &mut sizes) {
-        Ok(proof) => return Ok(proof),
+        Ok(proof) => return Ok(Unsplit::Proved(proof)),
         Err(e) if crate::undo::fatal(&e) => return Err(e),
         Err(e) => e,
     };
@@ -3650,14 +3686,9 @@ fn linear_split(
     if !dichotomies.is_empty() {
         let mut extra = extra.to_vec();
         extra.extend(dichotomies);
-        return linear_split(cx, lib, goal, expected, &extra, span, split, splits);
+        return Ok(Unsplit::Again(extra));
     }
-    let case = |cx: &mut Ctx, extra: &[Extra], split: &Split, splits: &mut usize| {
-        linear_split(cx, lib, goal, expected, extra, span, split, splits)
-    };
-    split_first(
-        cx, lib, expected, extra, found, split, splits, failure, span, case,
-    )
+    Ok(Unsplit::Failed(found, failure))
 }
 
 /// The disjunctions already split, each proof with the depth it was read
@@ -3688,51 +3719,9 @@ fn split_first(
     span: Span,
     mut case: impl FnMut(&mut Ctx, &[Extra], &Split, &mut usize) -> Result<Term>,
 ) -> Result<Term> {
-    let mut open = Vec::new();
-    for d in found {
-        let mut done = false;
-        for (proof, level) in split {
-            if crate::matching::same(&proof.shift(&cx.g(), cx.level() - level, 0)?, &d.proof) {
-                done = true;
-            }
-        }
-        // A side that says nothing `arithmetic` reads leaves its case as hard as
-        // before.
-        if done || !says_something(cx, lib, &d.left)? || !says_something(cx, lib, &d.right)? {
-            continue;
-        }
-        open.push(d);
-    }
-    let mut unit = None;
-    if is_prop(cx, expected)?.is_some() {
-        'units: for (i, d) in open.iter().enumerate() {
-            for (side, left) in [(&d.left, true), (&d.right, false)] {
-                if let Some(closed) = refuted_case(cx, lib, expected, side, extra, span)? {
-                    unit = Some((i, Some((closed, left))));
-                    break 'units;
-                }
-            }
-        }
-    }
-    let mut charged = false;
-    let (i, closed) = match unit {
-        Some(unit) => unit,
-        None => {
-            let Some(d) = open.first() else {
-                return Err(failure);
-            };
-            if *splits == 0 {
-                return Err(failure.with_note(format!(
-                    "`arithmetic` splits at most {} disjunctions among the facts, and more are left (the one from {}); split some by `match` first",
-                    lib.limits.splits, d.origin
-                )));
-            }
-            *splits -= 1;
-            charged = true;
-            (0, None)
-        }
-    };
-    let d = open.swap_remove(i);
+    let (d, closed, charged) = choose_split(
+        cx, lib, expected, extra, found, split, splits, failure, span,
+    )?;
     let mut split = split.to_vec();
     split.push((d.proof.clone(), cx.level()));
     let mut prove_case = |cx: &mut Ctx, side: &Value, splits: &mut usize| {
@@ -3780,6 +3769,88 @@ fn split_first(
             (left, prove_case(cx, &d.right, splits)?)
         }
     };
+    or_elim(cx, lib, expected, d, left, right)
+}
+
+/// [`split_first`]'s choice: the disjunction to split, the proof of a side
+/// that contradicts the facts if there is one, and whether the split is
+/// charged to `splits`. Out of line, so that the frame the cases stand on
+/// doesn't hold what choosing takes (SW-6782).
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn choose_split(
+    cx: &mut Ctx,
+    lib: &Lib,
+    expected: &Value,
+    extra: &[Extra],
+    found: Vec<Disjunction>,
+    split: &Split,
+    splits: &mut usize,
+    failure: Diagnostic,
+    span: Span,
+) -> Result<Chosen> {
+    let mut open = Vec::new();
+    for d in found {
+        let mut done = false;
+        for (proof, level) in split {
+            if crate::matching::same(&proof.shift(&cx.g(), cx.level() - level, 0)?, &d.proof) {
+                done = true;
+            }
+        }
+        // A side that says nothing `arithmetic` reads leaves its case as hard as
+        // before.
+        if done || !says_something(cx, lib, &d.left)? || !says_something(cx, lib, &d.right)? {
+            continue;
+        }
+        open.push(d);
+    }
+    let mut unit = None;
+    if is_prop(cx, expected)?.is_some() {
+        'units: for (i, d) in open.iter().enumerate() {
+            for (side, left) in [(&d.left, true), (&d.right, false)] {
+                if let Some(closed) = refuted_case(cx, lib, expected, side, extra, span)? {
+                    unit = Some((i, Some((closed, left))));
+                    break 'units;
+                }
+            }
+        }
+    }
+    let mut charged = false;
+    let (i, closed) = match unit {
+        Some(unit) => unit,
+        None => {
+            let Some(d) = open.first() else {
+                return Err(failure);
+            };
+            if *splits == 0 {
+                return Err(failure.with_note(format!(
+                    "`arithmetic` splits at most {} disjunctions among the facts, and more are left (the one from {}); split some by `match` first",
+                    lib.limits.splits, d.origin
+                )));
+            }
+            *splits -= 1;
+            charged = true;
+            (0, None)
+        }
+    };
+    Ok((open.swap_remove(i), closed, charged))
+}
+
+/// What [`choose_split`] chose: the disjunction, the proof of the side
+/// that contradicts the facts (`true` for the left) if there is one, and
+/// whether the split is charged.
+type Chosen = (Disjunction, Option<(Term, bool)>, bool);
+
+/// `d.proof` eliminated into `expected` by the proofs of its two cases.
+#[inline(never)]
+fn or_elim(
+    cx: &mut Ctx,
+    lib: &Lib,
+    expected: &Value,
+    d: Disjunction,
+    left: Term,
+    right: Term,
+) -> Result<Term> {
     let goal_term = cx.quote_folded(expected)?;
     Ok(match &d.bools {
         Some((p, q)) => {

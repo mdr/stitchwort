@@ -7314,12 +7314,7 @@ fn check_leaf_in(
         && body.span() != *span
         && !guarded
     {
-        let bound: Vec<usize> = aliases.iter().map(|&(_, level)| level).collect();
-        let why = match impossible_reason(cx, &bound)? {
-            Some(why) if fills_in(cx, goal)? => Some(why),
-            _ => None,
-        };
-        families::note_arm_case(cx, *span, !alternatives.is_empty(), why, later);
+        note_written_arm(cx, aliases, *span, goal, !alternatives.is_empty(), later)?;
     }
     let alternative_spans: Vec<Span> = alternatives.iter().map(|p| p.span()).collect();
     cx.e.decl
@@ -7355,22 +7350,7 @@ fn check_leaf_in(
         ..*span
     };
     if cx.e.records_steps(head) {
-        cx.e.note_step(
-            cx,
-            goals::StepNote {
-                form: goals::StepForm::Arm,
-                head,
-                index: None,
-                before: None,
-                after: goal.clone(),
-                after_term: None,
-                adds: aliases.iter().map(|(_, level)| *level).collect(),
-                rule: None,
-                parts: Vec::new(),
-                target: None,
-                extra: Vec::new(),
-            },
-        );
+        note_arm_step(cx, head, goal, aliases);
     }
     // A `match` that's the whole right-hand side, on variables of the
     // equation, splits them further here
@@ -7437,6 +7417,48 @@ fn check_leaf_in(
         probe::record_arm(cx, rhs, body);
     }
     result.map(|body| around_lets(text_lets, body))
+}
+
+/// [`check_leaf_in`]'s note of an arm written in the source, for
+/// `deletable`. Out of line, as is [`note_arm_step`], so that the frame
+/// nested arms stand on doesn't hold them (SW-6782).
+#[inline(never)]
+fn note_written_arm(
+    cx: &mut Ctx,
+    aliases: &[(&str, usize)],
+    span: Span,
+    goal: &Value,
+    alternatives: bool,
+    later: &[Span],
+) -> Result<()> {
+    let bound: Vec<usize> = aliases.iter().map(|&(_, level)| level).collect();
+    let why = match impossible_reason(cx, &bound)? {
+        Some(why) if fills_in(cx, goal)? => Some(why),
+        _ => None,
+    };
+    families::note_arm_case(cx, span, alternatives, why, later);
+    Ok(())
+}
+
+/// [`check_leaf_in`]'s step note for an arm, for the goals view.
+#[inline(never)]
+fn note_arm_step(cx: &mut Ctx, head: Span, goal: &Value, aliases: &[(&str, usize)]) {
+    cx.e.note_step(
+        cx,
+        goals::StepNote {
+            form: goals::StepForm::Arm,
+            head,
+            index: None,
+            before: None,
+            after: goal.clone(),
+            after_term: None,
+            adds: aliases.iter().map(|(_, level)| *level).collect(),
+            rule: None,
+            parts: Vec::new(),
+            target: None,
+            extra: Vec::new(),
+        },
+    );
 }
 
 /// The or-pattern alternatives that chose a leaf, as written, with an

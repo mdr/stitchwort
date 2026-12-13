@@ -1373,29 +1373,48 @@ fn generalised(
         && let Some(m) = blocker(cx, &exprs, goal, base, None, &mut read)
             .map_err(|e| ran_out_at(e, span, "while generalising this `match`"))?
     {
-        crate::queue::note_match_waited(cx.e);
-        let error = motive_error(
-            span,
-            "this `match` can't be generalised: what it matches on isn't known",
-        );
-        let error = match exprs.first() {
-            Some(s) => error.with_label(s.span, "nothing worked out what this is"),
-            None => error,
-        };
-        let check = WaitingMatch {
-            columns,
-            exprs,
-            alts: alts.to_vec(),
-            absurd: absurd.to_vec(),
-            span,
-            kind,
-            goal: goal.clone(),
-        };
-        return crate::queue::queue(cx, Rc::new(check), crate::queue::on(m), goal.clone(), error);
+        return waiting(cx, columns, exprs, alts, absurd, span, kind, goal, m);
     }
     generalised_now(
         cx, columns, exprs, alts, absurd, span, kind, goal, base, skip, read,
     )
+}
+
+/// [`generalised`]'s `match` put aside until unknown `m` is solved. Out of
+/// line, so that the frame nested `match`es stand on doesn't hold it
+/// (SW-6782).
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn waiting(
+    cx: &mut Ctx,
+    columns: Vec<Column>,
+    exprs: Vec<Scrut>,
+    alts: &[Alt],
+    absurd: &[Vec<Pattern>],
+    span: stitchwort_syntax::Span,
+    kind: MatchKind,
+    goal: &Value,
+    m: usize,
+) -> Result<Term> {
+    crate::queue::note_match_waited(cx.e);
+    let error = motive_error(
+        span,
+        "this `match` can't be generalised: what it matches on isn't known",
+    );
+    let error = match exprs.first() {
+        Some(s) => error.with_label(s.span, "nothing worked out what this is"),
+        None => error,
+    };
+    let check = WaitingMatch {
+        columns,
+        exprs,
+        alts: alts.to_vec(),
+        absurd: absurd.to_vec(),
+        span,
+        kind,
+        goal: goal.clone(),
+    };
+    crate::queue::queue(cx, Rc::new(check), crate::queue::on(m), goal.clone(), error)
 }
 
 /// The type of variable `l`, read back unfolded for the occurrence test,
@@ -1767,11 +1786,15 @@ impl crate::queue::Check for WaitingMatch {
 }
 
 /// [`generalised`], now: nothing it reads is waited for.
+///
+/// Every nested `match` in the alternatives stands on this frame, so what
+/// only reading and binding need is out of line ([`generalised_read`],
+/// [`generalised_bind`]) and kept in a box (SW-6782).
 #[allow(clippy::too_many_arguments)]
 fn generalised_now(
     cx: &mut Ctx,
     columns: Vec<Column>,
-    mut exprs: Vec<Scrut>,
+    exprs: Vec<Scrut>,
     alts: &[Alt],
     absurd: &[Vec<Pattern>],
     span: stitchwort_syntax::Span,
@@ -1781,14 +1804,164 @@ fn generalised_now(
     skip: Option<Skip>,
     // What [`blocker`] read back, and found too large to read back: the
     // read-back below would run out the same way.
-    mut read_before: Read,
+    read_before: Read,
 ) -> Result<Term> {
+    let mut p = match generalised_read(cx, columns, exprs, span, goal, base, skip, read_before)? {
+        Readied::Ready(p) => p,
+        Readied::Unconfirmed(u) => {
+            let (columns, exprs, e) = *u;
+            return unconfirmed_now(
+                cx, columns, exprs, alts, absurd, span, kind, goal, base, skip, e, true,
+            );
+        }
+    };
+    let Binding {
+        before_bind,
+        bound,
+        motive_later,
+        as_written,
+        refined_as_shown,
+    } = generalised_bind(cx, &mut p, base, skip, span)?;
+    let not_found = std::mem::take(&mut p.not_found);
+    let chosen = p.chosen.take();
+    let p = &*p;
+    let at = exprs_span(&p.exprs, span);
+    let warn = move |cx: &mut Ctx, term: Result<Term>| {
+        if refined_as_shown && term.is_ok() {
+            warn_unconfirmed(cx, at);
+        }
+        if term.is_ok()
+            && let Some(chosen) = &chosen
+        {
+            chosen.warn_if_solved(cx)?;
+        }
+        term
+    };
+    let arms = |cx: &mut Ctx, exprs: &[Scrut], bound, motive_later, not_found| {
+        in_arms(
+            cx,
+            &p.columns,
+            exprs,
+            alts,
+            absurd,
+            span,
+            kind,
+            base,
+            bound,
+            motive_later,
+            &p.targets.normals,
+            not_found,
+            false,
+        )
+    };
+    // Binds the scrutinees again, as they were bound above, for
+    // [`with_hidden_equation`]: the usual way's other two attempts (a
+    // `cases`' and a decision's) name every scrutinee, so never retry.
+    let rebind = |cx: &mut Ctx, exprs: &[Scrut]| -> Result<(Bound, bool)> {
+        let occurrences = p.targets.occurrences();
+        let needs_goal = std::cell::Cell::new(false);
+        let today = p.targets.today(&occurrences, &needs_goal);
+        let w = p.written.as_ref().filter(|_| as_written);
+        let bound = bind_generalised(cx, exprs, &today, w, base, None)?;
+        let later = w.is_none() && check_motive(cx, base, &bound, span)?;
+        Ok((bound, later))
+    };
+    if skip.is_some() {
+        let term = arms(cx, &p.exprs, bound, motive_later, not_found);
+        return warn(cx, term);
+    }
+    let term = with_hidden_equation(
+        cx,
+        &p.exprs,
+        before_bind,
+        not_found,
+        |cx, exprs, first, not_found| {
+            let (bound, later) = match first {
+                Some(first) => first,
+                None => rebind(cx, exprs)?,
+            };
+            arms(cx, exprs, bound, later, not_found)
+        },
+        (bound, motive_later),
+    );
+    warn(cx, term)
+}
+
+/// What [`generalised_now`]'s occurrence test reads.
+struct Targets {
+    /// Each variable's type read back (`refl` for one never read).
+    type_terms: Vec<Term>,
+    /// Which of them were read as written, too large unfolded.
+    shown: Vec<bool>,
+    untouched: Vec<bool>,
+    /// Each scrutinee's normal form, `None` where it occurs nowhere.
+    normals: Vec<Option<Term>>,
+    /// The variables to copy, in order of level.
+    copied: Vec<usize>,
+    goal_term: Term,
+    /// Whether `goal_term` is the goal read back unfolded, exactly.
+    goal_exact: bool,
+    goal_folded: Option<Term>,
+}
+
+impl Targets {
+    fn occurrences(&self) -> Vec<Option<&Term>> {
+        self.normals.iter().map(Option::as_ref).collect()
+    }
+
+    fn today<'a>(
+        &'a self,
+        occurrences: &'a [Option<&'a Term>],
+        needs_goal: &'a std::cell::Cell<bool>,
+    ) -> as_written::Today<'a> {
+        as_written::Today {
+            occurrences,
+            copied: &self.copied,
+            type_terms: &self.type_terms,
+            goal_term: &self.goal_term,
+            goal_exact: self.goal_exact,
+            needs_goal,
+            goal_folded: self.goal_folded.as_ref(),
+            untouched: &self.untouched,
+        }
+    }
+}
+
+/// What [`generalised_read`] found, for [`generalised_now`] to bind and
+/// check the alternatives under.
+struct Prepared {
+    columns: Vec<Column>,
+    exprs: Vec<Scrut>,
+    targets: Targets,
+    written: Option<as_written::Written>,
+    not_found: Vec<(usize, Diagnostic)>,
+    chosen: Option<ChosenGoal>,
+}
+
+enum Readied {
+    Ready(Box<Prepared>),
+    /// Too large to read back: as written, unconfirmed, for this reason.
+    Unconfirmed(Box<(Vec<Column>, Vec<Scrut>, Diagnostic)>),
+}
+
+/// [`generalised_now`]'s reading: the targets, the variables to copy, the
+/// generalisation as written, and what isn't found.
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn generalised_read(
+    cx: &mut Ctx,
+    columns: Vec<Column>,
+    exprs: Vec<Scrut>,
+    span: stitchwort_syntax::Span,
+    goal: &Value,
+    base: usize,
+    skip: Option<Skip>,
+    mut read_before: Read,
+) -> Result<Readied> {
     let g = cx.g();
     if let Some(e) = read_before.too_large.take() {
         let e = ran_out_at(e, span, "while generalising this `match`");
-        return unconfirmed_now(
-            cx, columns, exprs, alts, absurd, span, kind, goal, base, skip, e, true,
-        );
+        return Ok(Readied::Unconfirmed(Box::new((columns, exprs, e))));
     }
     // What the scrutinees are looked for in: the variables' types and the
     // goal, as types hold them.
@@ -1797,8 +1970,8 @@ fn generalised_now(
     };
     // Each variable's type, with whether it was read as written, and the
     // goal, with how it was read.
-    type Targets = (Vec<(Term, bool)>, Term, Option<MixedGoal>);
-    let mut read = || -> Result<Targets> {
+    type ReadBack = (Vec<(Term, bool)>, Term, Option<MixedGoal>);
+    let mut read = || -> Result<ReadBack> {
         let type_terms: Vec<(Term, bool)> = (0..base)
             .map(
                 |l| match skip.is_some_and(|skip| skip(cx, l)) || read_before.untouched(l) {
@@ -1829,9 +2002,7 @@ fn generalised_now(
         // Too large to read back unfolded, so the usual occurrence test
         // can't run and this `match` fails today: as written, unconfirmed.
         Err(e) if crate::undo::recoverable(cx, &e) => {
-            return unconfirmed_now(
-                cx, columns, exprs, alts, absurd, span, kind, goal, base, skip, e, true,
-            );
+            return Ok(Readied::Unconfirmed(Box::new((columns, exprs, e))));
         }
         Err(e) => return Err(e),
     };
@@ -1929,9 +2100,7 @@ fn generalised_now(
                     mixed = None;
                 }
                 Err(e) if crate::undo::recoverable(cx, &e) => {
-                    return unconfirmed_now(
-                        cx, columns, exprs, alts, absurd, span, kind, goal, base, skip, e, true,
-                    );
+                    return Ok(Readied::Unconfirmed(Box::new((columns, exprs, e))));
                 }
                 Err(e) => return Err(e),
             }
@@ -1969,7 +2138,7 @@ fn generalised_now(
         }
         unfolded_goal!();
     };
-    let mut not_found = if skip.is_none() {
+    let not_found = if skip.is_none() {
         let found = not_found(
             cx,
             &exprs,
@@ -2018,27 +2187,59 @@ fn generalised_now(
         )?,
         Some(_) => None,
     };
-    let today = as_written::Today {
-        occurrences: &occurrences,
-        copied: &copied,
-        type_terms: &type_terms,
-        goal_term: &goal_term,
-        goal_exact: mixed.is_none(),
-        needs_goal: &needs_goal,
-        goal_folded: goal_folded.as_ref(),
-        untouched: &untouched,
-    };
-    // The generalisation as written, if it found something that agrees
-    // with the usual test, and if its motive checks now: check 3 of
-    // `as_written`, made even for `cases`, whose usual motive is left to the
-    // kernel. Otherwise the usual one, exactly as before.
+    Ok(Readied::Ready(Box::new(Prepared {
+        columns,
+        exprs,
+        targets: Targets {
+            type_terms,
+            shown,
+            untouched,
+            normals,
+            copied,
+            goal_term,
+            goal_exact: mixed.is_none(),
+            goal_folded,
+        },
+        written,
+        not_found,
+        chosen,
+    })))
+}
+
+/// How [`generalised_bind`] bound the scrutinees.
+struct Binding {
+    /// The state before binding, for [`with_hidden_equation`]'s retry.
+    before_bind: crate::undo::Snapshot,
+    bound: Bound,
+    motive_later: bool,
+    /// Whether the generalisation as written was kept.
+    as_written: bool,
+    /// Whether a hypothesis was refined where its type was read as written.
+    refined_as_shown: bool,
+}
+
+/// [`generalised_now`]'s binding: the generalisation as written, if it
+/// found something that agrees with the usual test and its motive checks
+/// now: check 3 of `as_written`, made even for `cases`, whose usual motive
+/// is left to the kernel. Otherwise the usual one, exactly as before.
+#[inline(never)]
+fn generalised_bind(
+    cx: &mut Ctx,
+    p: &mut Prepared,
+    base: usize,
+    skip: Option<Skip>,
+    span: stitchwort_syntax::Span,
+) -> Result<Binding> {
+    let occurrences = p.targets.occurrences();
+    let needs_goal = std::cell::Cell::new(false);
+    let today = p.targets.today(&occurrences, &needs_goal);
     let before_bind = crate::undo::Snapshot::take(cx);
     let snapshot = crate::undo::Snapshot::take(cx);
     let mut kept = None;
-    if let Some(w) = &written {
-        if let Some(bound) = bind_as_written(cx, &exprs, &today, w, base, span)? {
+    if let Some(w) = &p.written {
+        if let Some(bound) = bind_as_written(cx, &p.exprs, &today, w, base, span)? {
             // Found as written, so not "not found".
-            not_found.retain(|(i, _)| !w.found[*i]);
+            p.not_found.retain(|(i, _)| !w.found[*i]);
             kept = Some(bound);
         } else {
             snapshot.restore(cx);
@@ -2048,71 +2249,22 @@ fn generalised_now(
     // A hypothesis refined where its type was read as written was refined
     // without the search for copies hidden inside its calls: as when the
     // goal is too large ([`unconfirmed_now`]), the `match` says so.
-    let refined_as_shown = match written.as_ref().filter(|_| as_written) {
+    let shown = &p.targets.shown;
+    let refined_as_shown = match p.written.as_ref().filter(|_| as_written) {
         Some(w) => w.copied.iter().any(|(l, _)| shown[*l]),
-        None => copied.iter().any(|l| shown[*l]),
-    };
-    let at = exprs_span(&exprs, span);
-    let warn = move |cx: &mut Ctx, term: Result<Term>| {
-        if refined_as_shown && term.is_ok() {
-            warn_unconfirmed(cx, at);
-        }
-        if term.is_ok()
-            && let Some(chosen) = &chosen
-        {
-            chosen.warn_if_solved(cx)?;
-        }
-        term
+        None => p.targets.copied.iter().any(|l| shown[*l]),
     };
     let (bound, motive_later) = match kept {
         Some(bound) => (bound, false),
-        None => bind_usual(cx, &mut exprs, &today, base, skip, span)?,
+        None => bind_usual(cx, &mut p.exprs, &today, base, skip, span)?,
     };
-    let arms = |cx: &mut Ctx, exprs: &[Scrut], bound, motive_later, not_found| {
-        in_arms(
-            cx,
-            &columns,
-            exprs,
-            alts,
-            absurd,
-            span,
-            kind,
-            base,
-            bound,
-            motive_later,
-            &normals,
-            not_found,
-            false,
-        )
-    };
-    // Binds the scrutinees again, as they were bound above, for
-    // [`with_hidden_equation`]: the usual way's other two attempts (a
-    // `cases`' and a decision's) name every scrutinee, so never retry.
-    let rebind = |cx: &mut Ctx, exprs: &[Scrut]| -> Result<(Bound, bool)> {
-        let w = written.as_ref().filter(|_| as_written);
-        let bound = bind_generalised(cx, exprs, &today, w, base, None)?;
-        let later = w.is_none() && check_motive(cx, base, &bound, span)?;
-        Ok((bound, later))
-    };
-    if skip.is_some() {
-        let term = arms(cx, &exprs, bound, motive_later, not_found);
-        return warn(cx, term);
-    }
-    let term = with_hidden_equation(
-        cx,
-        &exprs,
+    Ok(Binding {
         before_bind,
-        not_found,
-        |cx, exprs, first, not_found| {
-            let (bound, later) = match first {
-                Some(first) => first,
-                None => rebind(cx, exprs)?,
-            };
-            arms(cx, exprs, bound, later, not_found)
-        },
-        (bound, motive_later),
-    );
-    warn(cx, term)
+        bound,
+        motive_later,
+        as_written,
+        refined_as_shown,
+    })
 }
 
 /// [`generalised_now`]'s usual binding of the scrutinees, where the one as
@@ -2257,6 +2409,7 @@ fn warn_unconfirmed(cx: &mut Ctx, at: stitchwort_syntax::Span) {
 /// fails too, the first way is checked again, so that its error and
 /// everything it noted are what is reported. A `match` that checks the
 /// first time is unchanged, and so is its helper.
+#[inline(never)]
 fn with_hidden_equation(
     cx: &mut Ctx,
     exprs: &[Scrut],
@@ -2317,6 +2470,7 @@ fn with_hidden_equation(
 /// Also the fallback when the usual generalisation of record scrutinees has
 /// an ill-formed motive ([`generalised_now`]), without the warning.
 #[allow(clippy::too_many_arguments)]
+#[inline(never)]
 fn unconfirmed_now(
     cx: &mut Ctx,
     columns: Vec<Column>,
@@ -2434,6 +2588,76 @@ fn in_arms(
         copies,
         ..
     } = bound;
+    let Entered {
+        levels,
+        compiled,
+        known,
+        shown,
+        saved_statement,
+    } = enter_arms(
+        cx, columns, exprs, alts, absurd, span, kind, base, normals, &equations, &copies,
+    )?;
+    let body = in_alternatives(cx, kind, alts, &levels, |cx| {
+        let recheck = compiled.recheck(&levels, span, cx.level(), &motive);
+        let body = crate::families::warn_unreachable_unless(cx, as_written, &recheck, |cx| {
+            check_tree_here(cx, &compiled.tree, &motive)
+        });
+        cx.scrutinees.truncate(known);
+        body
+    });
+    drop(compiled);
+    cx.statement = saved_statement;
+    crate::arm_display::forget_scrutinees(cx, shown);
+    leave_arms(
+        cx,
+        columns,
+        exprs,
+        span,
+        kind,
+        base,
+        extra,
+        &equations,
+        depth,
+        &motive,
+        motive_later,
+        levels,
+        not_found,
+        body,
+    )
+}
+
+/// What [`enter_arms`] set up for [`in_arms`]' alternatives.
+struct Entered<'a> {
+    /// The levels of the columns.
+    levels: Vec<usize>,
+    /// Boxed: the arms of every nested `match` stand on [`in_arms`]' frame.
+    compiled: Box<Compiled<'a>>,
+    /// How many scrutinees were noted before this `match`'s.
+    known: usize,
+    /// What `arm_display::note_scrutinees` noted.
+    shown: usize,
+    saved_statement: Option<Rc<crate::check::Statement>>,
+}
+
+/// [`in_arms`] before the alternatives: the case tree, the scrutinees
+/// noted, and the statement the arms are checked against. Out of line,
+/// as is [`leave_arms`], so that the frame nested `match`es stand on stays
+/// small (SW-6782).
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn enter_arms<'a>(
+    cx: &mut Ctx,
+    columns: &[Column],
+    exprs: &[Scrut],
+    alts: &'a [Alt],
+    absurd: &'a [Vec<Pattern>],
+    span: stitchwort_syntax::Span,
+    kind: MatchKind,
+    base: usize,
+    normals: &[Option<Term>],
+    equations: &[(usize, usize)],
+    copies: &[(usize, usize)],
+) -> Result<Entered<'a>> {
     let levels: Vec<usize> = columns
         .iter()
         .map(|c| match c {
@@ -2441,7 +2665,7 @@ fn in_arms(
             Column::Expr(i) => base + i,
         })
         .collect();
-    let compiled = compile(cx, alts, absurd, &levels, span, kind)?;
+    let compiled = Box::new(compile(cx, alts, absurd, &levels, span, kind)?);
     // While the alternatives are checked, a mismatch that still contains a
     // scrutinee says why (`Ctx::mismatch`).
     let known = cx.scrutinees.len();
@@ -2458,7 +2682,7 @@ fn in_arms(
             }),
     );
     let shown =
-        crate::arm_display::note_scrutinees(cx, exprs.iter().map(|s| &s.term), base, &equations);
+        crate::arm_display::note_scrutinees(cx, exprs.iter().map(|s| &s.term), base, equations);
     // The arms of a `match` on the statement are checked against its motive:
     // the statement with each scrutinee written in it replaced by the
     // variable standing for it, which an arm's pattern then fills in
@@ -2467,7 +2691,7 @@ fn in_arms(
     let saved_statement = cx.statement.clone();
     if cx.statement_arms
         && let Some(outer) = &saved_statement
-        && let Some(term) = written_motive(cx, outer, exprs, base, &copies)
+        && let Some(term) = written_motive(cx, outer, exprs, base, copies)
     {
         cx.statement = Some(Rc::new(crate::check::Statement {
             term: Rc::new(term),
@@ -2476,16 +2700,35 @@ fn in_arms(
             outer: Some(outer.clone()),
         }));
     }
-    let body = in_alternatives(cx, kind, alts, &levels, |cx| {
-        let recheck = compiled.recheck(&levels, span, cx.level(), &motive);
-        let body = crate::families::warn_unreachable_unless(cx, as_written, &recheck, |cx| {
-            check_tree_here(cx, &compiled.tree, &motive)
-        });
-        cx.scrutinees.truncate(known);
-        body
-    });
-    cx.statement = saved_statement;
-    crate::arm_display::forget_scrutinees(cx, shown);
+    Ok(Entered {
+        levels,
+        compiled,
+        known,
+        shown,
+        saved_statement,
+    })
+}
+
+/// [`in_arms`] after the alternatives: the warnings for scrutinees not
+/// found, and the `match`'s term.
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn leave_arms(
+    cx: &mut Ctx,
+    columns: &[Column],
+    exprs: &[Scrut],
+    span: stitchwort_syntax::Span,
+    kind: MatchKind,
+    base: usize,
+    extra: Vec<Term>,
+    equations: &[(usize, usize)],
+    depth: usize,
+    motive: &Value,
+    motive_later: bool,
+    levels: Vec<usize>,
+    not_found: Vec<(usize, Diagnostic)>,
+    body: Result<Term>,
+) -> Result<Term> {
     // A pattern `let` is a `match` the compiler makes, not one written in the
     // source: its names are bound by the arms whether the goal changes or not.
     // When one of them (or a later statement) fails, every enclosing `let`
@@ -2534,7 +2777,7 @@ fn in_arms(
         base,
         extra,
         body,
-        &motive,
+        motive,
         span,
         motive_later,
         Some((levels, eqs)),
