@@ -1,5 +1,5 @@
 {
-  "next": 6884,
+  "next": 6885,
   "tickets": [
     {
       "id": 47,
@@ -58359,7 +58359,7 @@
     {
       "id": 6881,
       "title": "[Opus] Proposal: a match rewrites proof subterms of the goal whose type mentions the scrutinee (h n : f n ≠ None) by abstracting them to fresh variables first, as variables in scope are today; removes the E-MATCH-MOTIVE workaround (Search.toOption, Option.get helpers). Elaborator-only; short note in docs/proposals first (SW-6871 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6881",
       "labels": [
@@ -58367,10 +58367,12 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 13 Dec 23:11, Opus paper lane, est. 30 min.",
+      "body": "Started 13 Dec 23:11, Opus paper lane, est. 30 min.\n\nProposal merged 13 Dec: docs/proposals/match-generalise-proofs.md. D4085 (proofs only, rec yes), D4086 (rewrite as stage 2, rec yes) on the page. Implementation waits for Matt.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "ad0a293c7"
+      ]
     },
     {
       "id": 6882,
@@ -58400,6 +58402,22 @@
       ],
       "epic": "test-infra",
       "body": "Started 13 Dec 23:17, DeepSeek, est. 15 min (D4084).",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6884,
+      "title": "[Sonnet] E-MATCH-MOTIVE's 'type mismatch' note gives no expected/actual types, unlike E-REWRITE-MOTIVE; report the ill-typed place with both types (SW-6881 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
