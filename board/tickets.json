@@ -56375,17 +56375,17 @@
     {
       "id": 6769,
       "title": "[DeepSeek] Guide chapter 10: add checked examples for cases opening an ∃ hypothesis and proving an ↔ goal (docs/guide/examples/proofs.sw), prose only today (SW-6767 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6769",
       "labels": [
         "kind:docs",
         "impact:user"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Started 13 Dec 03:49, DeepSeek, est. 20 min.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-13",
       "commits": []
     },
     {
