@@ -1,5 +1,5 @@
 {
-  "next": 6881,
+  "next": 6884,
   "tickets": [
     {
       "id": 47,
@@ -58341,6 +58341,38 @@
     {
       "id": 6880,
       "title": "[Sonnet] AoC 2024 day 11 Proofs/Split.sw: SW-6870's sweep dodged 9 non-empty-method hints by writing List.take (Nat.digits stone).toList half (prefix form the hint misses). Restate with NonEmptyList take/drop and their ToList lemmas, adjusting changeAgrees/leftStoneDigits; and make L-NON-EMPTY-METHOD see the prefix form List.f xs.toList and the pipe form xs.toList |> .f",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6880",
+      "labels": [
+        "kind:bug",
+        "impact:internal"
+      ],
+      "epic": "diagnostics",
+      "body": "Added 13 Dec (Matt: audit for other missing NonEmptyList methods we reach via .toList, add the worthwhile ones and put them in the hint). Grep audit (orchestrator): dot form .toList.f mostly Map/Array/Text receivers, not NonEmptyList; NEL-receiver candidates seen: many1 … |> .toList |> .concat (AoC 2024 day 15). Missing from NonEmptyList: concat, intersperse, windows, pairs, chunksOf, startsWith, endsWith, isPrefixOf, headOr, maxLength. Step 1: a throwaway build where the hint fires for EVERY List method reached through NonEmptyList.toList (dot, pipe and prefix forms) and lint the repo, to list real uses by method with type info; step 2: add the worthwhile ones (real uses, or clearly natural) with …ToList lemmas, add them to the hint's table, sweep.\n\nStarted 13 Dec 22:58, Sonnet, est. 45 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6881,
+      "title": "[Opus] Proposal: a match rewrites proof subterms of the goal whose type mentions the scrutinee (h n : f n ≠ None) by abstracting them to fresh variables first, as variables in scope are today; removes the E-MATCH-MOTIVE workaround (Search.toOption, Option.get helpers). Elaborator-only; short note in docs/proposals first (SW-6871 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6882,
+      "title": "[Sonnet] if's performs_nothing trial elaboration in the empty row leaves a duplicate lifted helper (%match6 = %match2 in clause-lambda-in-proof); check for leftover helpers from trial elaborations and drop them (SW-6871 finding)",
       "status": "backlog",
       "agent": "",
       "where": "",
@@ -58348,8 +58380,24 @@
         "kind:bug",
         "impact:internal"
       ],
-      "epic": "diagnostics",
-      "body": "Added 13 Dec (Matt: audit for other missing NonEmptyList methods we reach via .toList, add the worthwhile ones and put them in the hint). Grep audit (orchestrator): dot form .toList.f mostly Map/Array/Text receivers, not NonEmptyList; NEL-receiver candidates seen: many1 … |> .toList |> .concat (AoC 2024 day 15). Missing from NonEmptyList: concat, intersperse, windows, pairs, chunksOf, startsWith, endsWith, isPrefixOf, headOr, maxLength. Step 1: a throwaway build where the hint fires for EVERY List method reached through NonEmptyList.toList (dot, pipe and prefix forms) and lint the repo, to list real uses by method with type info; step 2: add the worthwhile ones (real uses, or clearly natural) with …ToList lemmas, add them to the hint's table, sweep.",
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6883,
+      "title": "[DeepSeek] nextest default profile: exclude the heavy nesting::long_blocks / long_pattern_blocks (5.8 GB) unless asked, so filters like test(/match|nesting::/) don't pick them up; or a docs/workflow brief line (SW-6871 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:chore",
+        "impact:internal"
+      ],
+      "epic": "test-infra",
+      "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
