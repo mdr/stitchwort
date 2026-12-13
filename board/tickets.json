@@ -1,5 +1,5 @@
 {
-  "next": 6797,
+  "next": 6798,
   "tickets": [
     {
       "id": 47,
@@ -56862,6 +56862,22 @@
       "commits": [
         "569ec34c3"
       ]
+    },
+    {
+      "id": 6797,
+      "title": "[Sonnet] bench baseline: peak-bytes jitter (~100 ppm vs 10 ppm tolerance) on check-closed-dot/list-eqeq/indexed makes --update refuse; loosen the peak-bytes tolerance or make peak deterministic (thread-dependent?); README line on recording per program; a JSON/--machine output for the bench binary (its 'name ... done' line fooled a grep) (SW-6795 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:tooling",
+        "impact:internal"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
     }
   ]
 }
