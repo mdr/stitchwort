@@ -25,21 +25,26 @@ theorem shelterDistancesShortest ∀ (region: Region):
   Graph.breadthFirstShortest region.graph region.shelters (gridGraphUnit region.tiles Tile.isOpen)
 
 --| A shelter's tile is open.
-theorem shelterOpen ∀ (region: Region) (shelter: Position) (listed: shelter ∈ region.shelters):
+theorem shelterOpen ∀ (region: Region) (shelter: Position)
+    (listed: shelter ∈ region.shelters):
     gridOpen region.tiles Tile.isOpen shelter = True :=
   Exists.elim ((memGridPositionsWhere region.tiles (== Shelter) shelter).forward listed) (tile both =>
     rewrite both.left, DecEq.sound both.right)
 
 --| A tile some shelter reaches is open.
-theorem reachedOpen ∀ (region: Region) (position: Position) (cost: Nat)
-    (reached: region.graph.Reached (region.shelters.map (shelter => (shelter, 0))) position cost):
+theorem reachedOpen ∀ (region: Region) (position: Position)
+    (cost: Nat) (reached: region.graph.Reached (region.shelters.map (shelter => (shelter, 0))) position cost):
     gridOpen region.tiles Tile.isOpen position = True :=
   let (Witness source (Witness start (Witness path (Both member (Both walked _))))) := reached
   let (Witness shelter (Both listed same)) :=
     List.memMapElim (shelter => (shelter, 0)) (source, start) region.shelters member
   let fromShelter: shelter = source := Eq.cong Pair.fst same
   let (Both route _) := gridWalkPath region.tiles Tile.isOpen source path position walked
-  isPathEnd (gridOpen region.tiles Tile.isOpen) source (path.map Pair.fst) position
+  isPathEnd
+    (gridOpen region.tiles Tile.isOpen)
+    source
+    (path.map Pair.fst)
+    position
     (rewrite <- fromShelter then shelterOpen region shelter listed)
     route
 
@@ -65,18 +70,24 @@ theorem distanceDropsByOne ∀ (region: Region) (from next: Position)
       let (Witness step (Both stepWalked _)) :=
         gridPathWalk region.tiles Tile.isOpen from [next] next (Both near (Both open (DecEq.refl next)))
       let (Witness nextCost (Both atNext _)) :=
-        least source start member (path ++ step) next
+        least source start member
+          (path ++ step)
+          next
           (Graph.walkAppend region.graph step next source path from walked stepWalked)
       let nextIs: distances.getOr next 0 = nextCost := rewrite <- Map.getOrElseGet distances next 0, atNext
       let (Witness source2 (Witness start2 (Witness path2 (Both member2 (Both walked2 costIs2))))) :=
         found next nextCost atNext
       let (Witness back (Both backWalked backCost)) :=
-        gridPathWalk region.tiles Tile.isOpen next [from] from
+        gridPathWalk region.tiles Tile.isOpen next
+          [from]
+          from
           (Both
             (rewrite adjacentSymmetric next from then near)
             (Both (reachedOpen region from cost reached) (DecEq.refl from)))
       let (Witness fromCost (Both atFromAgain fromLe)) :=
-        least source2 start2 member2 (path2 ++ back) from
+        least source2 start2 member2
+          (path2 ++ back)
+          from
           (Graph.walkAppend region.graph back from source2 path2 next walked2 backWalked)
       let same: fromCost = cost := Option.someInjective (Eq.trans atFromAgain.flipped atFrom)
       let joined := Graph.costAppend path2 back
@@ -98,8 +109,9 @@ theorem shelteredDistance ∀ (region: Region) (robot: Position)
     (sheltered: (region.tiles.at robot == Some Shelter) = True):
     region.calculateShortestDistancesToShelter.getOr robot 0 = 0 :=
   let distances := region.calculateShortestDistancesToShelter
-  let listed := (memGridPositionsWhere region.tiles (== Shelter) robot).backward
-    (Witness Shelter (Both (DecEq.sound sheltered) byComputing))
+  let listed :=
+    (memGridPositionsWhere region.tiles (== Shelter) robot).backward
+      (Witness Shelter (Both (DecEq.sound sheltered) byComputing))
   let (Witness found (Both atRobot le)) :=
     (shelterDistancesShortest region).right robot 0
       (List.memMap region.shelters robot listed (shelter => (shelter, 0)))
@@ -119,22 +131,22 @@ theorem fewestStillNeededConsistent ∀ (region: Region):
   let distance := (robot: Position) => region.calculateShortestDistancesToShelter.getOr robot 0
   Both
     (robots next weight edge =>
-      let (Both member _) := (InfiniteGraph.walkFromNeighbours region.afterEachInstruction robots next weight).forward edge
-      let (Witness direction (Both _ moved)) :=
-        List.memMapElim (region.moveAllRobots robots) next directions member
+      let (Both member _) :=
+        (InfiniteGraph.walkFromNeighbours region.afterEachInstruction robots next weight).forward edge
+      let (Witness direction (Both _ moved)) := List.memMapElim (region.moveAllRobots robots) next directions member
       let (furthest, isMember, attained) := NonEmptyList.maximumOfAttained robots distance
       let drop := moveDistance region direction furthest
       let after :=
-        NonEmptyList.maximumOfGe next distance (region.move direction furthest)
+        NonEmptyList.maximumOfGe next distance
+          (region.move direction furthest)
           (rewrite <- moved then NonEmptyList.mapMem robots (region.move direction) furthest isMember)
       arithmetic)
     (robots sheltered =>
       let (furthest, isMember, attained) := NonEmptyList.maximumOfAttained robots distance
       let zero :=
         shelteredDistance region furthest
-          ((NonEmptyList.allReads robots (robot => region.tiles.at robot == Some Shelter)).forward sheltered
-            furthest
-            isMember)
+          ((NonEmptyList.allReads robots (robot => region.tiles.at robot == Some Shelter)).forward sheltered furthest
+              isMember)
       arithmetic)
 
 --| Each robot on an open tile, as many robots as the region has.
@@ -142,7 +154,8 @@ def Region.PossibleState (region: Region) (robots: List Position): Prop :=
   robots.length = region.robots.length ∧ robots ⊆ region.tiles.positionsWhere (.isOpen)
 
 --| Bounds on lists carry over to the non-empty lists they are.
-theorem atMostNonEmpty ∀ (holds: List a → Prop) (count: Nat) (few: List.AtMost holds count):
+theorem atMostNonEmpty ∀ (holds: List a → Prop) (count: Nat)
+    (few: List.AtMost holds count):
     List.AtMost ((xs: NonEmptyList a) => holds xs.toList) count :=
   items distinct each =>
     let mapped :=
@@ -155,10 +168,12 @@ theorem atMostNonEmpty ∀ (holds: List a → Prop) (count: Nat) (few: List.AtMo
     rewrite <- List.lengthMap items NonEmptyList.toList then mapped
 
 --| An open tile is listed among them.
-theorem openListed ∀ (region: Region) (position: Position) (open: region.isOpen position = True):
+theorem openListed ∀ (region: Region) (position: Position)
+    (open: region.isOpen position = True):
     position ∈ region.tiles.positionsWhere (.isOpen) :=
   match at: region.tiles.at position with
-    | Some tile => (memGridPositionsWhere region.tiles (.isOpen) position).backward (Witness tile (Both byComputing open))
+    | Some tile =>
+      (memGridPositionsWhere region.tiles (.isOpen) position).backward (Witness tile (Both byComputing open))
 
 --| A robot moves onto an open tile, or stays where it is.
 theorem moveListed ∀ (region: Region) (direction: Direction) (robot: Position)
@@ -173,9 +188,11 @@ theorem moveListed ∀ (region: Region) (direction: Direction) (robot: Position)
 
 --| The robots can be in at most `maxPossibleStatesBound` states: each on
 --| an open tile, so a list of that many open tiles (`List.atMostLists`).
-theorem robotStatesBounded ∀ (region: Region): region.instructionGraph.Bounded [region.robots] region.maxPossibleStatesBound :=
+theorem robotStatesBounded ∀ (region: Region):
+    region.instructionGraph.Bounded [region.robots] region.maxPossibleStatesBound :=
   let openTiles := region.tiles.positionsWhere (.isOpen)
-  InfiniteGraph.boundedOfInvariant region.instructionGraph [region.robots]
+  InfiniteGraph.boundedOfInvariant region.instructionGraph
+    [region.robots]
     (robots => region.PossibleState robots.toList)
     region.maxPossibleStatesBound
     (source member =>
@@ -187,17 +204,15 @@ theorem robotStatesBounded ∀ (region: Region): region.instructionGraph.Bounded
               let onRobot := region.onRobotTiles robot ((NonEmptyList.memToList robot region.robots).backward isRobot)
               openListed region robot (rewrite onRobot)))
     (robots possible next weight edge =>
-      let (Both member _) := (InfiniteGraph.walkFromNeighbours region.afterEachInstruction robots next weight).forward edge
-      let (Witness direction (Both _ moved)) :=
-        List.memMapElim (region.moveAllRobots robots) next directions member
+      let (Both member _) :=
+        (InfiniteGraph.walkFromNeighbours region.afterEachInstruction robots next weight).forward edge
+      let (Witness direction (Both _ moved)) := List.memMapElim (region.moveAllRobots robots) next directions member
       let listedIs: next.toList = robots.toList.map (region.move direction) :=
         rewrite <- moved then NonEmptyList.mapToList robots (region.move direction)
       rewrite listedIs then
-        Both
-          (rewrite List.lengthMap robots.toList (region.move direction) then possible.left)
-          (robot isMember =>
-            let (Witness from (Both wasMember same)) :=
-              List.memMapElim (region.move direction) robot robots.toList isMember
-            rewrite <- same then moveListed region direction from (possible.right from wasMember)))
+        Both (rewrite List.lengthMap robots.toList (region.move direction) then possible.left) (robot isMember =>
+          let (Witness from (Both wasMember same)) :=
+            List.memMapElim (region.move direction) robot robots.toList isMember
+          rewrite <- same then moveListed region direction from (possible.right from wasMember)))
     (atMostNonEmpty _ region.maxPossibleStatesBound
       (List.atMostLists (robot => robot ∈ openTiles) openTiles.length region.robots.length (List.atMostMem openTiles)))
