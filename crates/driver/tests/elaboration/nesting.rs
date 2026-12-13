@@ -388,6 +388,32 @@ fn alike_chains_of_calls_convert_in_the_kernel_under_webkits_guard() {
     );
 }
 
+/// Two alike chains of hidden opaque calls over a variable (`step n (step n
+/// (… y))`), 300 deep: neutral values, not glued calls, so neither the
+/// unifier's nor the kernel's walk for alike calls (SW-6785, SW-6787) saw
+/// them, and both compared them by their arguments, a recursion a level,
+/// running out under WebKit's guard. Now both find them alike by
+/// `same_value`'s walk first (SW-6794).
+#[test]
+fn alike_chains_of_opaque_calls_convert_under_webkits_guard() {
+    isolated(
+        "alike_chains_of_opaque_calls_convert_under_webkits_guard",
+        || {
+            let mut session = Session::new();
+            session.elab.options.limits = Limits {
+                stack: guard(192),
+                ..Limits::default()
+            };
+            let program = "opaque def step : Nat -> Nat -> Nat\n  | 0, y => y\n  | Succ _, y => Succ y\n\n\
+             def up : Nat -> Nat -> Nat -> Nat\n  | 0, n, y => y\n  | Succ k, n, y => up k n (step n y)\n\n\
+             def up2 : Nat -> Nat -> Nat -> Nat\n  | 0, n, y => y\n  | Succ k, n, y => up2 k n (step n y)\n\n\
+             theorem same (n y : Nat) : up 300 n y = up 300 n y := byComputing\n\n\
+             theorem t (n y : Nat) : up 300 n y = up2 300 n y := same n y\n";
+            assert_eq!(first_error(&mut session, "x.sw", program), None);
+        },
+    );
+}
+
 #[test]
 fn nested_parentheses() {
     isolated("nested_parentheses", || {

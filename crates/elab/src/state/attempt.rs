@@ -169,6 +169,9 @@ pub(crate) struct Attempt {
     /// arguments (`unify::unify_step`'s first rule) are open around the
     /// current pair. Set by a guard.
     pub(crate) argument_checks: Cell<usize>,
+    /// How many `unify::nested` runs are open around the current pair.
+    /// Set by a guard.
+    pub(crate) nested_runs: Cell<usize>,
     /// While the outermost `unify::run` of a comparison runs: the pairs of
     /// calls found different in it (`unify::CallMemo`). Set by a guard.
     pub(crate) call_memo: RefCell<Option<crate::unify::CallMemo>>,
@@ -292,6 +295,7 @@ impl Attempt {
             reading_arguments: _,
             read_an_argument: _,
             argument_checks: _,
+            nested_runs: _,
             call_memo: _,
             pending: _,
             waiting: _,
@@ -350,6 +354,7 @@ impl Attempt {
             reading_arguments: _,
             read_an_argument: _,
             argument_checks: _,
+            nested_runs: _,
             call_memo: _,
             pending: _,
             waiting: _,
@@ -424,6 +429,7 @@ impl Attempt {
             reading_arguments: _,
             read_an_argument: _,
             argument_checks: _,
+            nested_runs: _,
             call_memo: _,
             pending: _,
             waiting: _,
@@ -488,6 +494,7 @@ impl Attempt {
             reading_arguments: _,
             read_an_argument: _,
             argument_checks: _,
+            nested_runs: _,
             call_memo: _,
             pending: _,
             waiting: _,
