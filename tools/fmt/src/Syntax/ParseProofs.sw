@@ -227,7 +227,7 @@ theorem readsAtBump ∀ [start: Parse.Mark Item] [item: Item] [later: List Item]
     (shape: start.rest = [item, ..later]):
     Parse.ReadsAt start (() => bump()) (read word => read = [item] ∧ word = item.leaf.word) :=
   Parse.readsAtThen
-    (Parse.readsNext [inv := Parse.Invariant.any] (item => True) start { holds = Trivial })
+    (Parse.readsNext [inv := Parse.Invariant.any] (item => Unit) start { holds = Trivial })
     (read v after starts taken =>
       match v, taken with
         | Some found, (same, passes) =>
@@ -461,18 +461,18 @@ theorem parsedOutside ∀ (floor: Nat) (expr: Expr) (outside: expr.within1 = Fal
   inSliceOutside (expr => floor <= expr.level) expr outside
 
 @[walk]
-theorem givesBump: Parse.Gives GoodItems (() => bump()) (word => True) :=
+theorem givesBump: Parse.Gives GoodItems (() => bump()) (word => Unit) :=
   Parse.givesThen
-    [first := found => True]
-    (Parse.readsWeaken (Parse.readsNext (item => True)) (read found facts => byComputing))
+    [first := found => Unit]
+    (Parse.readsWeaken (Parse.readsNext (item => Unit)) (read found facts => ()))
     (found done =>
       match found with
-        | Some item => Parse.givesDone byComputing
+        | Some item => Parse.givesDone ()
         | None => Parse.readsFatal)
 
 @[walk]
-theorem givesLeft: Parse.Gives GoodItems (() => left()) (found => True) :=
-  Parse.readsInMark (.rest) _ (start fine => Parse.readsAtDone _ start.rest byComputing)
+theorem givesLeft: Parse.Gives GoodItems (() => left()) (found => Unit) :=
+  Parse.readsInMark (.rest) _ (start fine => Parse.readsAtDone _ start.rest ())
 
 theorem givesSuffixCalled ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) => expr.grammar1 = False → holds expr)
     (target: Expr) (callable paren: Bool) (parsed: holds target):
@@ -528,18 +528,17 @@ theorem givesSuffixes ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) => e
             givesSuffixes holds outside more modes later again paren againParsed)))
 
 @[walk]
-theorem givesAt ∀ (modes: Modes) (wanted: Tok): Parse.Gives GoodItems (() => modes.at wanted) (found => True) :=
-  Parse.readsInMark (here => isSome wanted (peekIn modes 0 here.rest)) _ (start fine =>
-    Parse.readsAtDone _ _ byComputing)
+theorem givesAt ∀ (modes: Modes) (wanted: Tok): Parse.Gives GoodItems (() => modes.at wanted) (found => Unit) :=
+  Parse.readsInMark (here => isSome wanted (peekIn modes 0 here.rest)) _ (start fine => Parse.readsAtDone _ _ ())
 
 @[walk]
-theorem givesPeek ∀ (modes: Modes): Parse.Gives GoodItems (() => modes.peek) (found => True) :=
-  Parse.readsInMark (here => peekIn modes 0 here.rest) _ (start fine => Parse.readsAtDone _ _ byComputing)
+theorem givesPeek ∀ (modes: Modes): Parse.Gives GoodItems (() => modes.peek) (found => Unit) :=
+  Parse.readsInMark (here => peekIn modes 0 here.rest) _ (start fine => Parse.readsAtDone _ _ ())
 
 theorem givesAtomRecord ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) => expr.grammar1 = False → holds expr)
     (self: Goal → {Parse Item} Expr) (modes: Modes) (head upper: Bool) (base: Expr)
     (callable: Bool) (parsed: holds base)
-    (recordGives: Parse.Gives GoodItems (() => recordExpr self modes) (fields => True)):
+    (recordGives: Parse.Gives GoodItems (() => recordExpr self modes) (fields => Unit)):
     Parse.Gives GoodItems (() => atomRecord self modes head upper base callable) (pair => holds pair.fst) :=
   match upper with
     | False => Parse.givesDone parsed
@@ -554,7 +553,7 @@ theorem givesAtomRecord ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) =>
 
 theorem givesAtomAfter ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) => expr.grammar1 = False → holds expr)
     (self: Goal → {Parse Item} Expr) (modes: Modes) (head: Bool) (first: Option Tok) (base: Expr) (parsed: holds base)
-    (recordGives: Parse.Gives GoodItems (() => recordExpr self modes) (fields => True)):
+    (recordGives: Parse.Gives GoodItems (() => recordExpr self modes) (fields => Unit)):
     Parse.Gives GoodItems (() => atomAfter self modes head first base) holds :=
   Parse.givesThen
     (givesAtomRecord holds outside self modes head
@@ -577,7 +576,7 @@ theorem givesAtomAfter ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) => 
 theorem givesAtom ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) => expr.grammar1 = False → holds expr)
     (self: Goal → {Parse Item} Expr) (modes: Modes) (head: Bool)
     (baseGives: Parse.Gives GoodItems (() => atomBase self modes) holds)
-    (recordGives: Parse.Gives GoodItems (() => recordExpr self modes) (fields => True)):
+    (recordGives: Parse.Gives GoodItems (() => recordExpr self modes) (fields => Unit)):
     Parse.Gives GoodItems (() => atom self modes head) holds :=
   Parse.givesThen (givesPeek modes) (first _ =>
     Parse.givesThen baseGives (base baseParsed =>
@@ -586,8 +585,8 @@ theorem givesAtom ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) => expr.
 -- Reading a token that must be there.
 
 theorem givesUnexpected ∀ (modes: Modes) (what: Text):
-    Parse.Gives GoodItems (() => modes.unexpected what) (message => True) :=
-  Parse.givesThen givesLeft (seen _ => Parse.givesDone byComputing)
+    Parse.Gives GoodItems (() => modes.unexpected what) (message => Unit) :=
+  Parse.givesThen givesLeft (seen _ => Parse.givesDone ())
 
 --| A parse that fails gives anything.
 @[walk]

@@ -22,29 +22,29 @@ import Fmt.Kinds (..)
 -- Local definitions, `let`, `cases`.
 
 theorem givesLetPatternOf ∀ (modes: Modes) (isCtor: Bool):
-    Parse.Gives GoodItems (() => letPatternOf modes isCtor) (pat => True) :=
+    Parse.Gives GoodItems (() => letPatternOf modes isCtor) (pat => Unit) :=
   match isCtor with
     | True => Parse.givesThen givesBump (name _ =>
       givesCtorArgs pattern modes name (kind => kind == Equals || kind == ColonEq || kind == Colon) givesPattern)
     | False => givesPattern { modes, level = PatternTupleComponent }
 
-theorem givesLetPattern ∀ (modes: Modes): Parse.Gives GoodItems (() => letPattern modes) (pat => True) :=
+theorem givesLetPattern ∀ (modes: Modes): Parse.Gives GoodItems (() => letPattern modes) (pat => Unit) :=
   Parse.givesAfter0 (reads0CtorAhead modes) (isCtor => givesLetPatternOf modes isCtor)
 
 theorem givesLetAnnotation ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self) (atColon: Bool):
-    Parse.Gives GoodItems (() => letAnnotation self modes atColon) (found => True) :=
+    Parse.Gives GoodItems (() => letAnnotation self modes atColon) (found => Unit) :=
   byWalking [givesFixedFrom, givesSelfAny]
 
 theorem givesLetEquals ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (depth: Nat) (keyword: Comments) (pat: Pattern) (annotation: Option (Comments, Expr)) (atEquals: Bool):
-    Parse.Gives GoodItems (() => letEquals self modes depth keyword pat annotation atEquals) (found => True) :=
+    Parse.Gives GoodItems (() => letEquals self modes depth keyword pat annotation atEquals) (found => Unit) :=
   byWalking [givesExpectFixed, givesFullAny]
 
 theorem givesLetStatement ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self):
-    Parse.Gives GoodItems (() => letStatement self modes) (found => True) :=
+    Parse.Gives GoodItems (() => letStatement self modes) (found => Unit) :=
   byWalking [givesFixedFrom, givesHere, givesLetAnnotation, givesLetEquals, givesLetPattern]
 
 theorem givesLetEnd ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
@@ -86,12 +86,12 @@ theorem givesCasesThen ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
         | [] | [_, .._] => Parse.givesDone byComputing
 
 theorem givesCasesTargets ∀ (fuel: Nat) (modes: Modes) (found: List Word):
-    Parse.Gives GoodItems (() => casesTargets fuel modes found) (names => True) :=
+    Parse.Gives GoodItems (() => casesTargets fuel modes found) (names => Unit) :=
   Parse.givesAfter0 (Parse.reads0Mark (here => moreTargetOn modes here.rest)) (more =>
     match fuel, more with
       | Succ rest, True => Parse.givesThen givesBump (comma _ =>
         Parse.givesThen givesBump (name _ => givesCasesTargets rest modes [name, ..found]))
-      | _, _ => Parse.givesDone byComputing)
+      | _, _ => Parse.givesDone ())
 
 theorem givesCasesNamed ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
@@ -234,25 +234,24 @@ theorem givesBraceArgument ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (outside: OutsideAtoms self):
     Parse.Gives GoodItems (() => braceArgument self modes) Out :=
   Parse.givesThen
-    (Parse.readsWeaken [weaker := read ctor => True] (givesAtomBases self nested outside modes) (read ctor found =>
-      byComputing))
+    (Parse.readsWeaken [weaker := read ctor => Unit] (givesAtomBases self nested outside modes) (read ctor found => ()))
     (ctor _ => Parse.givesThen (givesRecordExpr self modes nested) (record _ => Parse.givesDone byComputing))
 
 theorem givesPipeFunction ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (outside: OutsideBraced self)
     (bases: AtomBases self) (lambdas: Bool):
-    Parse.Gives GoodItems (() => pipeFunction self modes lambdas) (function => True) :=
+    Parse.Gives GoodItems (() => pipeFunction self modes lambdas) (function => Unit) :=
   match lambdas with
-    | True => Parse.givesWeaken (givesLambda self modes None nested) (function _ => byComputing)
+    | True => Parse.givesWeaken (givesLambda self modes None nested) (function _ => ())
     | False => Parse.givesAfter0 reads0Offset (start =>
       Parse.givesAfter0 (reads0At modes Dot) (section =>
         Parse.givesThen
           (givesAppendOf self (if section then { modes | sectionHead = Some start } else modes) nested outside bases)
           (operand _ =>
             match section with
-              | True => Parse.givesDone byComputing
-              | False => Parse.givesDone byComputing)))
+              | True => Parse.givesDone ()
+              | False => Parse.givesDone ())))
 
 theorem givesPipesFrom ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (indent: Nat)
     (nested: Nested self)
@@ -298,14 +297,14 @@ theorem givesChainLink ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (de
     (nested: Nested self)
     (outside: OutsidePiped self)
     (bases: AtomBases self):
-    Parse.Gives GoodItems (() => chainLink self modes descending kind) (Parse.Perhaps (link => True)) :=
+    Parse.Gives GoodItems (() => chainLink self modes descending kind) (Parse.Perhaps (link => Unit)) :=
   byWalking [givesBump, givesPipedOf]
 
 theorem givesChainOn ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (descending: Bool)
     (nested: Nested self)
     (outside: OutsidePiped self)
     (bases: AtomBases self):
-    Parse.Gives GoodItems (() => chainOn self modes descending modes.peek) (Parse.Perhaps (link => True)) :=
+    Parse.Gives GoodItems (() => chainOn self modes descending modes.peek) (Parse.Perhaps (link => Unit)) :=
   readsInPeeked modes
     (seen => chainOn self modes descending seen) _
     (start fine stops => Parse.givesDone byComputing start fine)
@@ -316,7 +315,7 @@ theorem givesChainLinks ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (d
     (nested: Nested self)
     (outside: OutsidePiped self)
     (bases: AtomBases self):
-    Parse.Gives GoodItems (() => Syntax.chainLinks self modes descending) (List.All (link => True)) :=
+    Parse.Gives GoodItems (() => Syntax.chainLinks self modes descending) (List.All (link => Unit)) :=
   Parse.givesLoop (givesChainOn self modes descending nested outside bases)
 
 theorem givesChainAfter ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (lhs: Expr) (operator: Word)
@@ -339,11 +338,11 @@ theorem givesIffRight ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (qua
     (nested: Nested self)
     (outside: OutsideCompared self)
     (bases: AtomBases self):
-    Parse.Gives GoodItems (() => iffRight self modes quantified) (right => True) :=
+    Parse.Gives GoodItems (() => iffRight self modes quantified) (right => Unit) :=
   match quantified with
-    | True => Parse.givesWeaken (givesQuantifier self modes nested) (value _ => byComputing)
+    | True => Parse.givesWeaken (givesQuantifier self modes nested) (value _ => ())
     | False => Parse.givesThen (givesCmpOf self modes nested outside bases) (compared parsed =>
-      Parse.givesWeaken (givesLogicAfter self modes compared nested outside bases parsed) (value _ => byComputing))
+      Parse.givesWeaken (givesLogicAfter self modes compared nested outside bases parsed) (value _ => ()))
 
 theorem givesIff ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (logic: Expr)
     (nested: Nested self)

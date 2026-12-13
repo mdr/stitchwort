@@ -60,7 +60,7 @@ def GoalParsed (goal: Goal) (expr: Expr): Prop := match goal.level with
   | LevelAdditive => Parsed 14 expr
   | LevelMultiplicative => Parsed 16 expr
   | LevelUnary => Parsed 18 expr
-  | LevelApp => True
+  | LevelApp => Unit
   | LevelThenBody => Parsed 1 expr
 
 --| `self` reads, at every goal, what `GoalRead` says.
@@ -327,8 +327,8 @@ theorem appParsed ∀ (head first: Expr) (more: List Expr)
 theorem headParsedParsed ∀ [expr: Expr] (parsed: HeadParsed expr): Parsed 18 expr :=
   inSliceWeaken (expr => expr.callHead = True) (expr => 18 <= expr.level) parsed (head => headLevel expr head)
 
-theorem givesOfReads0 ∀ [p: () → {Parse Item} a] (reads: Reads0 p): Parse.Gives GoodItems p (value => True) :=
-  start fine => Parse.readsAtWeaken (reads start fine) (read value empty => byComputing)
+theorem givesOfReads0 ∀ [p: () → {Parse Item} a] (reads: Reads0 p): Parse.Gives GoodItems p (value => Unit) :=
+  start fine => Parse.readsAtWeaken (reads start fine) (read value empty => ())
 
 theorem givesArgumentBrace ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
@@ -460,24 +460,24 @@ theorem givesAppAny ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (outside: OutsideBraced self)
     (bases: AtomBases self):
-    Parse.Gives GoodItems (() => app self modes) (value => True) :=
+    Parse.Gives GoodItems (() => app self modes) (value => Unit) :=
   Parse.givesAfter0 reads0Offset (at =>
     Parse.givesAfter0 (Parse.reads0Then (reads0At modes Dot) (dot => Parse.reads0Done _)) (section =>
       Parse.givesThen
         (givesAtom
-          (value => True)
-          (value out => byComputing)
+          (value => Unit)
+          (value out => ())
           self
           modes
           True
-          (Parse.readsWeaken (bases modes) (read value found => byComputing))
-          (Parse.givesWeaken (outside.below.records modes) (value out => byComputing)))
+          (Parse.readsWeaken (bases modes) (read value found => ()))
+          (Parse.givesWeaken (outside.below.records modes) (value out => ())))
         (head _ =>
           givesAppCalls self modes nested outside section head
-            (value => True)
-            (tree out => byComputing)
-            byComputing
-            (first more firstParsed moreParsed => byComputing))))
+            (value => Unit)
+            (tree out => ())
+            ()
+            (first more firstParsed moreParsed => ()))))
 
 --| `atom` reads what `atom_base` read, when that holds of more items read after it and of every tree outside the
 --| slice (`atom` wraps its base only in trees outside it).
@@ -503,7 +503,7 @@ theorem readsAtomFrom ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (hea
           first
           found
           (Inl byComputing)
-          (Parse.givesWeaken (outside.records modes) (value out => byComputing))
+          (Parse.givesWeaken (outside.records modes) (value out => ()))
           after2
           (Parse.Fits.after fits starts))
         (taken value kept =>
@@ -815,7 +815,7 @@ theorem readsNegativeAtomHead ∀ (self: Goal → {Parse Item} Expr) (modes: Mod
 --| The items of a comma list all hold, and there are at least as many as read so far.
 theorem givesCommaListFrom ∀ (modes: Modes) (ends: Nat → {Parse Item} Bool)
     (next: () → {Parse Item} a) (holds: a → Prop)
-    (endsGives: ∀ (count: Nat) => Parse.Gives GoodItems (() => ends count) (stop => True))
+    (endsGives: ∀ (count: Nat) => Parse.Gives GoodItems (() => ends count) (stop => Unit))
     (nextGives: Parse.Gives GoodItems next holds)
     (fuel count: Nat) (current: a) (found: List a) (currentHolds: holds current)
     (foundHolds: List.All holds found):
@@ -895,7 +895,7 @@ theorem givesTupleEnd ∀ (self: Goal → {Parse Item} Expr) (inner: Modes) (ope
       (Both (tupleParsed open close items trailing openText closeText long parsed) (within => byComputing)))
 
 theorem givesTupleEnds ∀ (inner: Modes) (count: Nat):
-    Parse.Gives GoodItems (() => tupleEnds inner count) (stop => True) :=
+    Parse.Gives GoodItems (() => tupleEnds inner count) (stop => Unit) :=
   givesOfReads0 (Parse.reads0Then (reads0At inner RParen) (found => Parse.reads0Done _))
 
 theorem givesTupleSecond ∀ (self: Goal → {Parse Item} Expr) (inner: Modes) (open: Word) (first: Expr)

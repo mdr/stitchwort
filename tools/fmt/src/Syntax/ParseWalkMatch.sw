@@ -18,69 +18,69 @@ import Fmt.Kinds (..)
 
 theorem givesScrutinee ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self):
-    Parse.Gives GoodItems (() => scrutinee self modes) (found => True) :=
+    Parse.Gives GoodItems (() => scrutinee self modes) (found => Unit) :=
   byWalking [givesNamedBinder, givesSelfAny]
 
-theorem givesArmColumn ∀ (column: Option Nat): Parse.Gives GoodItems (() => armColumn column) (found => True) :=
+theorem givesArmColumn ∀ (column: Option Nat): Parse.Gives GoodItems (() => armColumn column) (found => Unit) :=
   byWalking []
 
 theorem givesGuardAt ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self) (atIf: Bool):
-    Parse.Gives GoodItems (() => guardAt self modes atIf) (found => True) :=
+    Parse.Gives GoodItems (() => guardAt self modes atIf) (found => Unit) :=
   byWalking [givesBump, givesNamedBinder, givesFullAny]
 
 theorem givesGuardOf ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self):
-    Parse.Gives GoodItems (() => guardOf self modes) (found => True) :=
+    Parse.Gives GoodItems (() => guardOf self modes) (found => Unit) :=
   byWalking [givesGuardAt]
 
 theorem givesArmBodyOf ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (absurd: Bool) (what: Text) (atArrow: Bool):
-    Parse.Gives GoodItems (() => armBodyOf self modes absurd what atArrow) (found => True) :=
+    Parse.Gives GoodItems (() => armBodyOf self modes absurd what atArrow) (found => Unit) :=
   byWalking [givesExpectAny, givesFullAny]
 
 theorem givesArmBody ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (absurd: Bool) (what: Text):
-    Parse.Gives GoodItems (() => armBody self modes absurd what) (found => True) :=
+    Parse.Gives GoodItems (() => armBody self modes absurd what) (found => Unit) :=
   byWalking [givesArmBodyOf]
 
 theorem givesMatchArm ∀ (more: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (scrutinees: Nat) (column: Option Nat) (found: List Arm):
-    Parse.Gives GoodItems (() => matchArm more self modes scrutinees column found) (arms => True) :=
+    Parse.Gives GoodItems (() => matchArm more self modes scrutinees column found) (arms => Unit) :=
   byWalking [givesBump, givesArmPatterns, givesGuardOf, givesArmBody, givesMatchArms]
 
 theorem givesMatchArmsAhead ∀ (fuel: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (scrutinees: Nat) (column: Option Nat) (found: List Arm) (lined atPipe: Bool):
-    Parse.Gives GoodItems (() => matchArmsAhead fuel self modes scrutinees column found lined atPipe) (arms => True) :=
+    Parse.Gives GoodItems (() => matchArmsAhead fuel self modes scrutinees column found lined atPipe) (arms => Unit) :=
   byWalking [givesMatchArm]
 
 theorem givesMatchArmsLined ∀ (fuel: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (scrutinees: Nat) (found: List Arm) (columned: (Bool, Option Nat)):
-    Parse.Gives GoodItems (() => matchArmsLined fuel self modes scrutinees found columned) (arms => True) :=
+    Parse.Gives GoodItems (() => matchArmsLined fuel self modes scrutinees found columned) (arms => Unit) :=
   byWalking [givesMatchArmsAhead]
 
 theorem givesMatchArms ∀ (fuel: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (scrutinees: Nat) (column: Option Nat) (found: List Arm):
-    Parse.Gives GoodItems (() => matchArms fuel self modes scrutinees column found) (arms => True) :=
+    Parse.Gives GoodItems (() => matchArms fuel self modes scrutinees column found) (arms => Unit) :=
   byWalking [givesArmColumn, givesMatchArmsLined]
 
 theorem givesClauseMatchesBody ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self) (atArrow: Bool):
-    Parse.Gives GoodItems (() => clauseMatchesBody self modes atArrow) (found => True) :=
+    Parse.Gives GoodItems (() => clauseMatchesBody self modes atArrow) (found => Unit) :=
   match atArrow with
     | True => givesArmBody self modes nested False "`=>`"
-    | False => Parse.givesDone byComputing
+    | False => Parse.givesDone ()
 
 theorem givesClauseBody ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (kind: ClauseKind) (absurd: Bool):
-    Parse.Gives GoodItems (() => clauseBody self modes kind absurd) (found => True) :=
+    Parse.Gives GoodItems (() => clauseBody self modes kind absurd) (found => Unit) :=
   match kind with
     | ClauseMatches =>
       Parse.givesAfter0 (reads0At modes FatArrow) (atArrow => givesClauseMatchesBody self modes nested atArrow)
@@ -90,31 +90,31 @@ theorem givesClauseBody ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
 theorem givesClauseArmBody ∀ (more: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (kind: ClauseKind) (column: Option Nat) (found: List Arm) (bar: Word) (patterns: List Pattern):
-    Parse.Gives GoodItems (() => clauseArmBody more self modes kind column found bar patterns) (arms => True) :=
+    Parse.Gives GoodItems (() => clauseArmBody more self modes kind column found bar patterns) (arms => Unit) :=
   byWalking [givesGuardOf, givesClauseBody, givesClauseArms]
 
 theorem givesClauseArm ∀ (more: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (kind: ClauseKind) (count column: Option Nat) (found: List Arm):
-    Parse.Gives GoodItems (() => clauseArm more self modes kind count column found) (arms => True) :=
+    Parse.Gives GoodItems (() => clauseArm more self modes kind count column found) (arms => Unit) :=
   byWalking [givesBump, givesArmPatterns, givesClauseArmBody]
 
 theorem givesClauseArmsAhead ∀ (fuel: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (kind: ClauseKind) (count column: Option Nat) (found: List Arm) (lined atPipe: Bool):
-    Parse.Gives GoodItems (() => clauseArmsAhead fuel self modes kind count column found lined atPipe) (arms => True) :=
+    Parse.Gives GoodItems (() => clauseArmsAhead fuel self modes kind count column found lined atPipe) (arms => Unit) :=
   byWalking [givesClauseArm]
 
 theorem givesClauseArmsLined ∀ (fuel: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (kind: ClauseKind) (count: Option Nat) (found: List Arm) (columned: (Bool, Option Nat)):
-    Parse.Gives GoodItems (() => clauseArmsLined fuel self modes kind count found columned) (arms => True) :=
+    Parse.Gives GoodItems (() => clauseArmsLined fuel self modes kind count found columned) (arms => Unit) :=
   byWalking [givesClauseArmsAhead]
 
 theorem givesClauseArms ∀ (fuel: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (kind: ClauseKind) (count column: Option Nat) (found: List Arm):
-    Parse.Gives GoodItems (() => clauseArms fuel self modes kind count column found) (arms => True) :=
+    Parse.Gives GoodItems (() => clauseArms fuel self modes kind count column found) (arms => Unit) :=
   byWalking [givesArmColumn, givesClauseArmsLined]
 
 theorem givesClauseLambda ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (keyword: Word)
@@ -126,64 +126,64 @@ theorem givesClauseLambda ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) 
 -- Handlers and `match induct` and `match reify`.
 
 theorem givesHandlerName ∀ (modes: Modes) (what: Text) (underscore: Bool):
-    Parse.Gives GoodItems (() => handlerName modes what underscore) (word => True) :=
+    Parse.Gives GoodItems (() => handlerName modes what underscore) (word => Unit) :=
   byWalking [givesBump, givesLower]
 
 theorem givesHandlerNameAt ∀ (modes: Modes) (what: Text):
-    Parse.Gives GoodItems (() => handlerName modes what (modes.at Underscore)) (word => True) :=
+    Parse.Gives GoodItems (() => handlerName modes what (modes.at Underscore)) (word => Unit) :=
   byWalking [givesHandlerName]
 
 theorem givesOperationEnd ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (bar: Comments) (operation: Word) (argument: Pattern) (comma: Comments) (continuation: Word) (atComma: Bool):
     Parse.Gives GoodItems (() => operationEnd self modes bar operation argument comma continuation atComma) (found =>
-      True) :=
+      Unit) :=
   byWalking [givesExpectFixed, givesFullAny]
 
 theorem givesOperationClause ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (bar: Comments) (operation: Word) (argument: Pattern) (atArrow: Bool):
-    Parse.Gives GoodItems (() => operationClause self modes bar operation argument atArrow) (found => True) :=
+    Parse.Gives GoodItems (() => operationClause self modes bar operation argument atArrow) (found => Unit) :=
   byWalking [givesExpectFixed, givesHandlerNameAt, givesOperationEnd]
 
 theorem givesHandlerClauseOf ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (bar: Comments) (atReturn: Bool):
-    Parse.Gives GoodItems (() => handlerClauseOf self modes bar atReturn) (found => True) :=
+    Parse.Gives GoodItems (() => handlerClauseOf self modes bar atReturn) (found => Unit) :=
   byWalking [givesFixedFrom, givesHandlerNameAt, givesExpectFixed, givesFullAny, givesLowerQualifiedAny, givesPatternOf,
     givesOperationClause]
 
 theorem givesHandlerClause ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self) (bar: Comments):
-    Parse.Gives GoodItems (() => handlerClause self modes bar) (found => True) :=
+    Parse.Gives GoodItems (() => handlerClause self modes bar) (found => Unit) :=
   byWalking [givesHandlerClauseOf]
 
 theorem givesClausesAhead ∀ (fuel: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (column: Option Nat) (found: List HandlerClause) (lined atPipe: Bool):
-    Parse.Gives GoodItems (() => clausesAhead fuel self modes column found lined atPipe) (clauses => True) :=
+    Parse.Gives GoodItems (() => clausesAhead fuel self modes column found lined atPipe) (clauses => Unit) :=
   byWalking [givesFixedFrom, givesHandlerClause, givesClausesFrom]
 
 theorem givesClausesLined ∀ (fuel: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (found: List HandlerClause) (columned: (Bool, Option Nat)):
-    Parse.Gives GoodItems (() => clausesLined fuel self modes found columned) (clauses => True) :=
+    Parse.Gives GoodItems (() => clausesLined fuel self modes found columned) (clauses => Unit) :=
   byWalking [givesClausesAhead]
 
 theorem givesClausesFrom ∀ (fuel: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (column: Option Nat) (found: List HandlerClause):
-    Parse.Gives GoodItems (() => clausesFrom fuel self modes column found) (clauses => True) :=
+    Parse.Gives GoodItems (() => clausesFrom fuel self modes column found) (clauses => Unit) :=
   byWalking [givesArmColumn, givesClausesLined]
 
 theorem givesHandlerClauses ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self):
-    Parse.Gives GoodItems (() => handlerClauses self modes) (clauses => True) :=
+    Parse.Gives GoodItems (() => handlerClauses self modes) (clauses => Unit) :=
   Parse.givesThen Parse.givesMark (here _ =>
     Parse.givesThen (givesClausesFrom (here.left + 1) self modes nested None []) (clauses _ =>
       match clauses.isEmpty with
         | True => givesFail modes _
-        | False => Parse.givesDone byComputing))
+        | False => Parse.givesDone ()))
 
 theorem givesHandleExpr ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self):
@@ -202,21 +202,21 @@ theorem givesReifyExpr ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (ke
   byWalking [givesSelfAny, givesReifyComma]
 
 theorem givesCaseNamesOn ∀ (fuel: Nat) (modes: Modes) (found: List Word) (seen: Option Tok):
-    Parse.Gives GoodItems (() => caseNamesOn fuel modes found seen) (names => True) :=
+    Parse.Gives GoodItems (() => caseNamesOn fuel modes found seen) (names => Unit) :=
   match fuel, seen with
     | Succ more, Some Lower =>
       Parse.givesThen (givesLower modes "a name") (name _ => givesCaseNames more modes [name, ..found])
     | Succ more, Some Underscore => Parse.givesThen givesBump (name _ => givesCaseNames more modes [name, ..found])
-    | Succ _ | Zero, _ => Parse.givesDone byComputing
+    | Succ _ | Zero, _ => Parse.givesDone ()
 
 theorem givesCaseNames ∀ (fuel: Nat) (modes: Modes) (found: List Word):
-    Parse.Gives GoodItems (() => caseNames fuel modes found) (names => True) :=
+    Parse.Gives GoodItems (() => caseNames fuel modes found) (names => Unit) :=
   byWalking [givesCaseNamesOn]
 
 theorem givesInductAhead ∀ (fuel: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (column: Option Nat) (found: List InductArm) (lined atPipe: Bool):
-    Parse.Gives GoodItems (() => inductAhead fuel self modes column found lined atPipe) (arms => True) :=
+    Parse.Gives GoodItems (() => inductAhead fuel self modes column found lined atPipe) (arms => Unit) :=
   match fuel with
     | Succ more =>
       match atPipe && lined with
@@ -227,19 +227,19 @@ theorem givesInductAhead ∀ (fuel: Nat) (self: Goal → {Parse Item} Expr) (mod
                 Parse.givesThen (givesExpectFixed modes FatArrow "`=>`") (arrow _ =>
                   Parse.givesThen (givesFullAny self modes nested) (body _ =>
                     givesInductArms more self modes nested column [{ bar, case, names, arrow, body }, ..found]))))))
-        | False => Parse.givesDone byComputing
-    | Zero => Parse.givesDone byComputing
+        | False => Parse.givesDone ()
+    | Zero => Parse.givesDone ()
 
 theorem givesInductLined ∀ (fuel: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (found: List InductArm) (columned: (Bool, Option Nat)):
-    Parse.Gives GoodItems (() => inductLined fuel self modes found columned) (arms => True) :=
+    Parse.Gives GoodItems (() => inductLined fuel self modes found columned) (arms => Unit) :=
   byWalking [givesInductAhead]
 
 theorem givesInductArms ∀ (fuel: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (column: Option Nat) (found: List InductArm):
-    Parse.Gives GoodItems (() => inductArms fuel self modes column found) (arms => True) :=
+    Parse.Gives GoodItems (() => inductArms fuel self modes column found) (arms => Unit) :=
   byWalking [givesArmColumn, givesInductLined]
 
 theorem givesInductComma ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
@@ -276,14 +276,14 @@ theorem givesMatchSome ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (ke
           (givesCommaListFrom modes
             (count => False)
             (() => scrutinee self modes)
-            (found => True)
-            (count => Parse.givesDone byComputing)
+            (found => Unit)
+            (count => Parse.givesDone ())
             (givesScrutinee self modes nested)
             (here.left + 1)
             1
             first
             []
-            byComputing
+            ()
             ())
           (pair _ =>
             Parse.givesThen (givesExpectAny modes KwWith "`with`") (withKeyword _ =>
@@ -323,26 +323,26 @@ theorem givesMatchExpr ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (ke
 
 theorem givesDefinitionArm ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self):
-    Parse.Gives GoodItems (() => definitionArm self modes) (found => True) :=
+    Parse.Gives GoodItems (() => definitionArm self modes) (found => Unit) :=
   byWalking [givesBump, givesArmPatterns, givesGuardOf, givesArmBody]
 
 theorem givesDefinitionArmStep ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (d column: Nat) (items: List Item):
-    Parse.Gives GoodItems (() => definitionArmStep self modes d column items) (found => True) :=
+    Parse.Gives GoodItems (() => definitionArmStep self modes d column items) (found => Unit) :=
   match items with
-    | [] => Parse.givesDone byComputing
+    | [] => Parse.givesDone ()
     | [next, ..rest] =>
       match !next.leaf.token.lineStart with
         | True => givesFail modes _
         | False =>
           match next.leaf.token.column <= d || next.kind == KwWhere with
-            | True => Parse.givesDone byComputing
+            | True => Parse.givesDone ()
             | False =>
               match next.kind == Pipe && next.leaf.token.column == column with
                 | True => Parse.givesThen (givesOfReads0 reads0Offset) (here _ =>
                   Parse.givesThen (givesDefinitionArm self { modes | allow = Some here } nested) (arm _ =>
-                    Parse.givesDone byComputing))
+                    Parse.givesDone ()))
                 | False =>
                   match next.kind == Pipe with
                     | True => Parse.readsFatal
@@ -350,21 +350,21 @@ theorem givesDefinitionArmStep ∀ (self: Goal → {Parse Item} Expr) (modes: Mo
 
 theorem givesDefinitionArmsFrom ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self) (d: Nat):
-    Parse.Gives GoodItems (() => definitionArmsFrom self modes d) (found => True) :=
+    Parse.Gives GoodItems (() => definitionArmsFrom self modes d) (found => Unit) :=
   Parse.givesWeaken
     (Parse.givesLoop
-      [holds := arm => True]
+      [holds := arm => Unit]
       (Parse.givesAfter0 reads0Left (items =>
         Parse.givesWeaken (givesDefinitionArmStep self modes nested d (modes.limit.getOrElse 0) items) (found ok =>
           match found with
-            | Some arm => byComputing
+            | Some arm => ()
             | None => byComputing))))
-    (found ok => byComputing)
+    (found ok => ())
 
 theorem givesDefinitionArmsOn ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (d: Nat) (items: List Item):
-    Parse.Gives GoodItems (() => definitionArmsOn self modes d items) (found => True) :=
+    Parse.Gives GoodItems (() => definitionArmsOn self modes d items) (found => Unit) :=
   byWalking [givesDefinitionArmsFrom, givesFail]
 
 theorem givesArmsBody ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (d: Nat)

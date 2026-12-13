@@ -385,12 +385,12 @@ theorem laysOfKindsExample: Lays
       0
       (AtStart 0 Carry.none)
       []
-      (place laid => True) :=
+      (place laid => Unit) :=
   laysOfKinds
     [doc := Concat [Chunk "a" 1, LineSuffix "-- c", Closing ")", HardLine, Chunk "b" 1]]
     [kinds := { Kinds.none | start = True }]
     [after := { Kinds.none | mid = True }]
-    [next := (place laid => True)]
+    [next := (place laid => Unit)]
     byComputing
     byComputing
-    (left later has => byComputing)
+    (left later has => ())

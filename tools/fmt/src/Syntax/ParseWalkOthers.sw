@@ -24,7 +24,7 @@ import Syntax.ParseSettledStatements (parseCarriesSource, parseSettledSource)
 -- Declarations that are never within slice 1.
 
 theorem givesTestName ∀ (modes: Modes) (atStr: Bool):
-    Parse.Gives GoodItems (() => testName modes atStr) (word => True) :=
+    Parse.Gives GoodItems (() => testName modes atStr) (word => Unit) :=
   byWalking [givesBump, givesFail]
 
 theorem givesTestAfterName ∀ (modes: Modes) (keyword: Comments) (name: Word) (atEquals: Bool):
@@ -61,9 +61,9 @@ theorem givesRuleSetOrMissing ∀ (modes: Modes) (found: Bool):
     Parse.Gives GoodItems (() => ruleSetOrMissing modes found) DeclOut :=
   byWalking [givesRuleSetDecl]
 
-theorem givesAfterOpaque ∀ (modes: Modes): Parse.Gives GoodItems (() => afterOpaque modes) (found => True) :=
+theorem givesAfterOpaque ∀ (modes: Modes): Parse.Gives GoodItems (() => afterOpaque modes) (found => Unit) :=
   Parse.givesAfter0 (reads0Peek modes) (match
-    | Some KwDef => Parse.givesDone byComputing
+    | Some KwDef => Parse.givesDone ()
     | Some KwTheorem | Some KwInstance | Some KwExport => Parse.readsFatal
     | other => givesFail modes _)
 
@@ -187,38 +187,38 @@ theorem givesExportAfter ∀ (modes: Modes) (attributes: List Attributes) (expor
 -- `ability`.
 
 theorem givesAbilityParamStep ∀ (modes: Modes) (atParen: Bool):
-    Parse.Gives GoodItems (() => abilityParamStep modes atParen) (found => Parse.Perhaps (binder => True) found) :=
+    Parse.Gives GoodItems (() => abilityParamStep modes atParen) (found => Parse.Perhaps (binder => Unit) found) :=
   match atParen with
     | True => Parse.givesThen (givesBinderGroup expressionAt modes givesExpressionAt False) (binder _ =>
-      Parse.givesThen (givesRefuseAttributes binder.attributes _) (refused _ => Parse.givesDone byComputing))
+      Parse.givesThen (givesRefuseAttributes binder.attributes _) (refused _ => Parse.givesDone ()))
     | False => Parse.givesDone byComputing
 
-theorem givesAbilityParams ∀ (modes: Modes): Parse.Gives GoodItems (() => abilityParams modes) (found => True) :=
+theorem givesAbilityParams ∀ (modes: Modes): Parse.Gives GoodItems (() => abilityParams modes) (found => Unit) :=
   Parse.givesWeaken
     (Parse.givesLoop (Parse.givesAfter0 (reads0At modes LParen) (atParen => givesAbilityParamStep modes atParen)))
-    (found ok => byComputing)
+    (found ok => ())
 
-theorem givesOperation ∀ (modes: Modes): Parse.Gives GoodItems (() => operation modes) (found => True) :=
+theorem givesOperation ∀ (modes: Modes): Parse.Gives GoodItems (() => operation modes) (found => Unit) :=
   Parse.givesThen (givesOfReads0 reads0Offset) (here _ =>
     Parse.givesThen (givesLower { modes | allow = Some here } "an operation name") (name _ =>
       Parse.givesThen (givesExpectFixed { modes | allow = Some here } Colon "`:`") (colon _ =>
         Parse.givesThen
           (givesSelfAny expressionAt givesExpressionAt { modes = { modes | allow = Some here }, level = LevelInline })
-          (annotation _ => Parse.givesDone byComputing))))
+          (annotation _ => Parse.givesDone ()))))
 
 theorem givesOperationNext ∀ (modes: Modes) (column: Nat) (items: List Item):
-    Parse.Gives GoodItems (() => operationNext modes column items) (found => Parse.Perhaps (operation => True) found) :=
+    Parse.Gives GoodItems (() => operationNext modes column items) (found => Parse.Perhaps (operation => Unit) found) :=
   byWalking [givesOperation]
 
 theorem givesOperations ∀ (modes: Modes) (column: Nat):
-    Parse.Gives GoodItems (() => operations modes column) (found => True) :=
+    Parse.Gives GoodItems (() => operations modes column) (found => Unit) :=
   Parse.givesThen (givesOperation modes) (first _ =>
     Parse.givesThen
       (Parse.givesWeaken
-        [weaker := found => True]
+        [weaker := found => Unit]
         (Parse.givesLoop (Parse.givesAfter0 reads0Left (items => givesOperationNext modes column items)))
-        (found ok => byComputing))
-      (rest _ => Parse.givesDone byComputing))
+        (found ok => ()))
+      (rest _ => Parse.givesDone ()))
 
 theorem givesAbilityOn ∀ (modes: Modes) (keyword: Comments) (name: Word) (params: List Group) (whereKeyword: Comments)
     (seen: Option Tok) (items: List Item):
@@ -235,11 +235,11 @@ theorem givesDataName ∀ (modes: Modes) (isInterface: Bool):
   byWalking [givesUpperQualified]
 
 theorem givesDataParamLeft ∀ (modes: Modes) (word: Text) (items: List Item):
-    Parse.Gives GoodItems (() => dataParamLeft modes word items) (found => Parse.Perhaps (group => True) found) :=
+    Parse.Gives GoodItems (() => dataParamLeft modes word items) (found => Parse.Perhaps (group => Unit) found) :=
   byWalking []
 
 theorem givesDataParamBracket ∀ (modes: Modes) (word: Text) (implicit: Bool):
-    Parse.Gives GoodItems (() => dataParamBracket modes word implicit) (found => Parse.Perhaps (group => True) found) :=
+    Parse.Gives GoodItems (() => dataParamBracket modes word implicit) (found => Parse.Perhaps (group => Unit) found) :=
   byWalking [givesImplicitBinder, givesExpressionAt, givesRefuseAttributes, givesDataParamLeft]
 
 theorem reads0ImplicitAhead ∀ (modes: Modes):
@@ -254,18 +254,18 @@ theorem reads0ImplicitAhead ∀ (modes: Modes):
 --| `expressionAt`, so that a walk meets the call with a lemma that fits it
 --| as written rather than one with a function and its lemma to find.
 theorem givesExpressionBinderGroup ∀ (modes: Modes) (defaults: Bool):
-    Parse.Gives GoodItems (() => binderGroup expressionAt modes defaults) (found => True) :=
+    Parse.Gives GoodItems (() => binderGroup expressionAt modes defaults) (found => Unit) :=
   givesBinderGroup expressionAt modes givesExpressionAt defaults
 
 theorem givesDataParamStep ∀ (modes: Modes) (word: Text) (atParen: Bool):
-    Parse.Gives GoodItems (() => dataParamStep modes word atParen) (found => Parse.Perhaps (group => True) found) :=
+    Parse.Gives GoodItems (() => dataParamStep modes word atParen) (found => Parse.Perhaps (group => Unit) found) :=
   byWalking [givesExpressionBinderGroup, givesRefuseAttributes, reads0ImplicitAhead, givesDataParamBracket]
 
 theorem givesDataParams ∀ (modes: Modes) (word: Text) (name: Word):
-    Parse.Gives GoodItems (() => dataParams modes word name) (found => True) :=
+    Parse.Gives GoodItems (() => dataParams modes word name) (found => Unit) :=
   Parse.givesWeaken
     (Parse.givesLoop (Parse.givesAfter0 (reads0At modes LParen) (atParen => givesDataParamStep modes word atParen)))
-    (found ok => byComputing)
+    (found ok => ())
 
 theorem reads0PiBinderAhead ∀ (modes: Modes): Reads0 (() => isSome LParen modes.peek && piBinderAhead left()) :=
   Parse.reads0Then [p := () => modes.peek] (reads0Peek modes) (seen =>
@@ -274,14 +274,14 @@ theorem reads0PiBinderAhead ∀ (modes: Modes): Reads0 (() => isSome LParen mode
       | False => Parse.reads0Done False)
 
 theorem givesDataIndices ∀ (fuel: Nat) (modes: Modes) (found: List (Index, Word)):
-    Parse.Gives GoodItems (() => dataIndices fuel modes found) (result => True) :=
+    Parse.Gives GoodItems (() => dataIndices fuel modes found) (result => Unit) :=
   match fuel with
     | Zero => Parse.readsFatal
     | Succ more =>
       Parse.givesAfter0 (reads0PiBinderAhead modes) (atBinder => givesDataIndexAt more modes found atBinder)
 
 theorem givesDataIndexAt ∀ (more: Nat) (modes: Modes) (found: List (Index, Word)) (atBinder: Bool):
-    Parse.Gives GoodItems (() => dataIndexAt more modes found atBinder) (result => True) :=
+    Parse.Gives GoodItems (() => dataIndexAt more modes found atBinder) (result => Unit) :=
   match atBinder with
     | True => Parse.givesThen (givesBinderGroup expressionAt modes givesExpressionAt False) (binder _ =>
       Parse.givesThen (givesRefuseAttributes binder.attributes _) (refused _ =>
@@ -290,37 +290,37 @@ theorem givesDataIndexAt ∀ (more: Nat) (modes: Modes) (found: List (Index, Wor
       Parse.givesAfter0 (reads0At modes Arrow) (atArrow => givesDataIndexNext more modes found index atArrow))
 
 theorem givesDataIndexNext ∀ (more: Nat) (modes: Modes) (found: List (Index, Word)) (index: Expr) (atArrow: Bool):
-    Parse.Gives GoodItems (() => dataIndexNext more modes found index atArrow) (result => True) :=
+    Parse.Gives GoodItems (() => dataIndexNext more modes found index atArrow) (result => Unit) :=
   byWalking [givesBump, givesDataIndices]
 
 theorem givesDataIndicesPart ∀ (modes: Modes) (atColon: Bool):
-    Parse.Gives GoodItems (() => dataIndicesPart modes atColon) (found => True) :=
+    Parse.Gives GoodItems (() => dataIndicesPart modes atColon) (found => Unit) :=
   match atColon with
     | True => Parse.givesThen givesFixedFrom (colon _ =>
       Parse.givesThen Parse.givesMark (here _ =>
         Parse.givesThen (givesDataIndices (here.left + 1) modes []) (steps _ =>
           match steps with
-            | (found, last) => Parse.givesDone byComputing)))
-    | False => Parse.givesDone byComputing
+            | (found, last) => Parse.givesDone ())))
+    | False => Parse.givesDone ()
 
 -- `type` and `interface`: fields, constructors and the synonym.
 
 theorem givesFieldDefault ∀ (modes: Modes) (atColonEq: Bool):
-    Parse.Gives GoodItems (() => fieldDefault modes atColonEq) (found => True) :=
+    Parse.Gives GoodItems (() => fieldDefault modes atColonEq) (found => Unit) :=
   match atColonEq with
     | True => Parse.givesThen givesFixedFrom (colonEq _ =>
       Parse.givesThen (givesSelfAny expressionAt givesExpressionAt { modes, level = LevelFull }) (value _ =>
-        Parse.givesDone byComputing))
-    | False => Parse.givesDone byComputing
+        Parse.givesDone ()))
+    | False => Parse.givesDone ()
 
 theorem givesFieldsFrom ∀ (fuel: Nat) (modes: Modes) (found: List Field):
-    Parse.Gives GoodItems (() => fieldsFrom fuel modes found) (result => True) :=
+    Parse.Gives GoodItems (() => fieldsFrom fuel modes found) (result => Unit) :=
   byWalking [givesFieldsAt]
 
 theorem givesFieldsAt ∀ (more: Nat) (modes: Modes) (found: List Field) (atBrace: Bool):
-    Parse.Gives GoodItems (() => fieldsAt more modes found atBrace) (result => True) :=
+    Parse.Gives GoodItems (() => fieldsAt more modes found atBrace) (result => Unit) :=
   match atBrace with
-    | True => Parse.givesDone byComputing
+    | True => Parse.givesDone ()
     | False => Parse.givesThen (givesAttributesOf modes) (attributes _ =>
       Parse.givesThen (givesLower modes "a field name") (name _ =>
         Parse.givesThen (givesExpectFixed modes Colon "`:`") (colon _ =>
@@ -331,58 +331,57 @@ theorem givesFieldsAt ∀ (more: Nat) (modes: Modes) (found: List Field) (atBrac
                 Parse.givesAfter0 (reads0At modes Comma) (atComma => givesFieldsNext more modes _ atComma))))))
 
 theorem givesFieldsNext ∀ (more: Nat) (modes: Modes) (done: List Field) (atComma: Bool):
-    Parse.Gives GoodItems (() => fieldsNext more modes done atComma) (result => True) :=
+    Parse.Gives GoodItems (() => fieldsNext more modes done atComma) (result => Unit) :=
   byWalking [givesBump, givesFieldsFrom]
 
 theorem givesBracedFieldsIn ∀ (inner: Modes) (atBrace: Bool):
-    Parse.Gives GoodItems (() => bracedFieldsIn inner atBrace) (result => True) :=
+    Parse.Gives GoodItems (() => bracedFieldsIn inner atBrace) (result => Unit) :=
   match atBrace with
-    | True => Parse.givesDone byComputing
+    | True => Parse.givesDone ()
     | False => Parse.givesThen Parse.givesMark (here _ => givesFieldsFrom (here.left + 1) inner [])
 
-theorem givesBracedFields ∀ (modes: Modes): Parse.Gives GoodItems (() => bracedFields modes) (fields => True) :=
+theorem givesBracedFields ∀ (modes: Modes): Parse.Gives GoodItems (() => bracedFields modes) (fields => Unit) :=
   Parse.givesThen (givesExpectFixed modes LBrace "`{`") (open _ =>
     Parse.givesThen
       (Parse.givesAfter0 (reads0At modes.inBrackets RBrace) (atBrace => givesBracedFieldsIn modes.inBrackets atBrace))
       (found _ =>
         match found with
           | (fields, trailingComma) =>
-            Parse.givesThen (givesExpectFixed modes.inBrackets RBrace "`,` or `}`") (close _ =>
-              Parse.givesDone byComputing)))
+            Parse.givesThen (givesExpectFixed modes.inBrackets RBrace "`,` or `}`") (close _ => Parse.givesDone ())))
 
-theorem givesUpper ∀ (modes: Modes) (what: Text): Parse.Gives GoodItems (() => modes.upper what) (word => True) :=
+theorem givesUpper ∀ (modes: Modes) (what: Text): Parse.Gives GoodItems (() => modes.upper what) (word => Unit) :=
   byWalking [givesUpperQualified]
 
 theorem givesConstructorBracket ∀ (more: Nat) (modes: Modes) (name: Word) (bracketed braced: Bool)
     (found: List ConstructorPart) (implicit: Bool):
-    Parse.Gives GoodItems (() => constructorBracket more modes name bracketed braced found implicit) (parts => True) :=
+    Parse.Gives GoodItems (() => constructorBracket more modes name bracketed braced found implicit) (parts => Unit) :=
   byWalking [givesImplicitBinder, givesExpressionAt, givesConstructorParts]
 
 theorem givesConstructorParen ∀ (more: Nat) (modes: Modes) (name: Word) (bracketed braced: Bool)
     (found: List ConstructorPart) (atParen: Bool):
-    Parse.Gives GoodItems (() => constructorParen more modes name bracketed braced found atParen) (parts => True) :=
+    Parse.Gives GoodItems (() => constructorParen more modes name bracketed braced found atParen) (parts => Unit) :=
   byWalking [givesBinderGroup, givesExpressionAt, givesConstructorParts, givesConstructorBracket]
 
 theorem givesConstructorBraced ∀ (more: Nat) (modes: Modes) (name: Word) (bracketed braced: Bool)
     (found: List ConstructorPart) (atBrace: Bool):
-    Parse.Gives GoodItems (() => constructorBraced more modes name bracketed braced found atBrace) (parts => True) :=
+    Parse.Gives GoodItems (() => constructorBraced more modes name bracketed braced found atBrace) (parts => Unit) :=
   byWalking [givesBracedFields, givesConstructorParts, givesConstructorParen]
 
 theorem givesConstructorParts ∀ (fuel: Nat) (modes: Modes) (name: Word)
     (bracketed braced: Bool) (found: List ConstructorPart):
-    Parse.Gives GoodItems (() => constructorParts fuel modes name bracketed braced found) (parts => True) :=
+    Parse.Gives GoodItems (() => constructorParts fuel modes name bracketed braced found) (parts => Unit) :=
   byWalking [givesConstructorBraced]
 
 theorem givesConstructorResult ∀ (modes: Modes) (atColon: Bool):
-    Parse.Gives GoodItems (() => constructorResult modes atColon) (found => True) :=
+    Parse.Gives GoodItems (() => constructorResult modes atColon) (found => Unit) :=
   match atColon with
     | True => Parse.givesThen givesFixedFrom (colon _ =>
       Parse.givesThen (givesSelfAny expressionAt givesExpressionAt { modes, level = LevelApp }) (result _ =>
-        Parse.givesDone byComputing))
-    | False => Parse.givesDone byComputing
+        Parse.givesDone ()))
+    | False => Parse.givesDone ()
 
 theorem givesConstructorStep ∀ (modes: Modes) (atPipe: Bool):
-    Parse.Gives GoodItems (() => constructorStep modes atPipe) (found => Parse.Perhaps (constructor => True) found) :=
+    Parse.Gives GoodItems (() => constructorStep modes atPipe) (found => Parse.Perhaps (constructor => Unit) found) :=
   match atPipe with
     | True => Parse.givesThen givesFixedFrom (bar _ =>
       Parse.givesThen (givesAttributesOf modes) (attributes _ =>
@@ -391,27 +390,27 @@ theorem givesConstructorStep ∀ (modes: Modes) (atPipe: Bool):
             Parse.givesThen (givesConstructorParts (here.left + 1) modes name False False []) (fields _ =>
               Parse.givesThen
                 (Parse.givesAfter0 (reads0At modes Colon) (atColon => givesConstructorResult modes atColon))
-                (result _ => Parse.givesDone byComputing))))))
+                (result _ => Parse.givesDone ()))))))
     | False => Parse.givesDone byComputing
 
 theorem givesConstructorsAt ∀ (modes: Modes) (atPipe: Bool):
-    Parse.Gives GoodItems (() => constructorsAt modes atPipe) (found => True) :=
+    Parse.Gives GoodItems (() => constructorsAt modes atPipe) (found => Unit) :=
   match atPipe with
     | True =>
       Parse.givesWeaken
         (Parse.givesLoop (Parse.givesAfter0 (reads0At modes Pipe) (atBar => givesConstructorStep modes atBar)))
-        (found ok => byComputing)
+        (found ok => ())
     | False => givesFail modes _
 
 theorem givesTypeSynonym ∀ (modes: Modes) (name: Word):
-    Parse.Gives GoodItems (() => typeSynonym modes name) (synonym => True) :=
+    Parse.Gives GoodItems (() => typeSynonym modes name) (synonym => Unit) :=
   Parse.givesThen (givesSelfAny expressionAt givesExpressionAt { modes, level = LevelFull }) (synonym _ =>
     Parse.givesAfter0 (reads0At modes Pipe) (match
       | True => Parse.readsFatal
       | False =>
         match annotatedArgument synonym with
           | True => Parse.readsFatal
-          | False => Parse.givesDone byComputing))
+          | False => Parse.givesDone ()))
 
 -- `type` and `interface`, assembled.
 

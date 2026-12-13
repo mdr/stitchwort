@@ -52,7 +52,7 @@ theorem givesDefinitionName ∀ (modes: Modes): Parse.Gives GoodItems (() => def
 --| What the frame of a declaration reads that is outside slice 1: attributes, and the declarations that aren't plain
 --| definitions. `frameOf` proves some of these; `FrameRest` is what is left.
 type Frame (self: Goal → {Parse Item} Expr) = {
-  attributes: ∀ (modes: Modes) => Parse.Gives GoodItems (() => attributesOf modes) (found => True),
+  attributes: ∀ (modes: Modes) => Parse.Gives GoodItems (() => attributesOf modes) (found => Unit),
   namespaces: ∀ (seen: Seen) (modes: Modes) => Parse.Gives GoodItems (() => namespaceStep seen modes) DeclOut,
   imports: ∀ (seen: Seen) (modes: Modes) => Parse.Gives GoodItems (() => importStep seen modes) DeclOut,
   others: ∀ (modes: Modes) (attributes: List Attributes) (seen: Option Tok) => Parse.Gives GoodItems
@@ -68,69 +68,68 @@ type FrameRest (self: Goal → {Parse Item} Expr) = {
 }
 
 theorem givesForallEnd ∀ (modes: Modes) (word: Word) (paren bracket: Bool):
-    Parse.Gives GoodItems (() => forallEnd modes word paren bracket) (found => True) :=
+    Parse.Gives GoodItems (() => forallEnd modes word paren bracket) (found => Unit) :=
   byWalking [givesFail]
 
-theorem givesForallBump ∀ (modes: Modes): Parse.Gives GoodItems (() => forallBump modes) (found => True) :=
+theorem givesForallBump ∀ (modes: Modes): Parse.Gives GoodItems (() => forallBump modes) (found => Unit) :=
   byWalking [givesBump, givesForallEnd]
 
 theorem givesForallPart ∀ (modes: Modes) (kind: DefKind):
-    Parse.Gives GoodItems (() => forallPart modes kind) (found => True) :=
+    Parse.Gives GoodItems (() => forallPart modes kind) (found => Unit) :=
   Parse.givesAfter0 (reads0At modes KwForall) (match
     | True =>
       match kind != DefTheorem with
         | True => Parse.readsFatal
         | False => givesForallBump modes
-    | False => Parse.givesDone byComputing)
+    | False => Parse.givesDone ())
 
 theorem givesDecreasingClauseOf ∀ (self: Goal → {Parse Item} Expr) (headerModes: Modes)
     (nested: Nested self):
-    Parse.Gives GoodItems (() => decreasingClauseOf self headerModes) (found => True) :=
+    Parse.Gives GoodItems (() => decreasingClauseOf self headerModes) (found => Unit) :=
   byWalking [givesFixedFrom]
 
 theorem givesDecreasingPart ∀ (self: Goal → {Parse Item} Expr) (modes headerModes: Modes) (isInstance: Bool)
     (nested: Nested self):
-    Parse.Gives GoodItems (() => decreasingPart self modes headerModes isInstance) (found => True) :=
+    Parse.Gives GoodItems (() => decreasingPart self modes headerModes isInstance) (found => Unit) :=
   Parse.givesAfter0 (reads0At modes KwDecreasing) (match
     | True =>
       match isInstance with
         | True => Parse.readsFatal
         | False => givesDecreasingClauseOf self headerModes nested
-    | False => Parse.givesDone byComputing)
+    | False => Parse.givesDone ())
 
 theorem givesUnfoldingName ∀ (modes: Modes) (upper: Bool):
-    Parse.Gives GoodItems (() => unfoldingName modes upper) (found => True) :=
+    Parse.Gives GoodItems (() => unfoldingName modes upper) (found => Unit) :=
   match upper with
-    | True => Parse.givesWeaken (givesUpperQualified modes _) (found ok => byComputing)
-    | False => Parse.givesWeaken (givesLowerQualified modes _) (found ok => byComputing)
+    | True => Parse.givesWeaken (givesUpperQualified modes _) (found ok => ())
+    | False => Parse.givesWeaken (givesLowerQualified modes _) (found ok => ())
 
 theorem givesUnfoldingNext ∀ (more: Nat) (modes: Modes) (found: List Word) (name: Word) (comma: Bool):
-    Parse.Gives GoodItems (() => unfoldingNext more modes found name comma) (names => True) :=
+    Parse.Gives GoodItems (() => unfoldingNext more modes found name comma) (names => Unit) :=
   byWalking [givesBump, givesUnfoldingNames]
 
 theorem givesUnfoldingNames ∀ (fuel: Nat) (modes: Modes) (found: List Word):
-    Parse.Gives GoodItems (() => unfoldingNames fuel modes found) (names => True) :=
+    Parse.Gives GoodItems (() => unfoldingNames fuel modes found) (names => Unit) :=
   match fuel with
-    | Zero => Parse.givesDone byComputing
+    | Zero => Parse.givesDone ()
     | Succ more =>
       Parse.givesThen (Parse.givesAfter0 (reads0At modes Upper) (upper => givesUnfoldingName modes upper)) (name _ =>
         Parse.givesAfter0 (reads0At modes Comma) (comma => givesUnfoldingNext more modes found name comma))
 
 theorem givesUnfoldingClauseOf ∀ (afterDecreasing: Modes):
-    Parse.Gives GoodItems (() => unfoldingClauseOf afterDecreasing) (found => True) :=
+    Parse.Gives GoodItems (() => unfoldingClauseOf afterDecreasing) (found => Unit) :=
   Parse.givesThen givesFixedFrom (keyword _ =>
     Parse.givesThen Parse.givesMark (here _ =>
-      Parse.givesThen (givesUnfoldingNames (here.left + 1) afterDecreasing []) (names _ =>
-        Parse.givesDone byComputing)))
+      Parse.givesThen (givesUnfoldingNames (here.left + 1) afterDecreasing []) (names _ => Parse.givesDone ())))
 
 theorem givesUnfoldingPart ∀ (modes afterDecreasing: Modes) (isInstance: Bool):
-    Parse.Gives GoodItems (() => unfoldingPart modes afterDecreasing isInstance) (found => True) :=
+    Parse.Gives GoodItems (() => unfoldingPart modes afterDecreasing isInstance) (found => Unit) :=
   Parse.givesAfter0 (reads0At afterDecreasing KwUnfolding) (match
     | True =>
       match isInstance with
         | True => Parse.readsFatal
         | False => givesUnfoldingClauseOf afterDecreasing
-    | False => Parse.givesDone byComputing)
+    | False => Parse.givesDone ())
 
 theorem givesNamespaceAfter ∀ (modes: Modes) (keyword: Comments) (seen: Option Tok):
     Parse.Gives GoodItems (() => namespaceAfter modes keyword seen) DeclOut :=
@@ -158,22 +157,22 @@ def frameOf (self: Goal → {Parse Item} Expr) (nested: Nested self) (rest: Fram
 }
 
 theorem givesImportAliasWord ∀ (modes: Modes) (name: Word) (asWord: Comments) (items: List Item):
-    Parse.Gives GoodItems (() => importAliasWord modes name asWord items) (found => True) :=
+    Parse.Gives GoodItems (() => importAliasWord modes name asWord items) (found => Unit) :=
   byWalking [givesBump, givesFail]
 
 theorem givesImportAlias ∀ (modes: Modes) (name: Word):
-    Parse.Gives GoodItems (() => importAlias modes name) (found => True) :=
+    Parse.Gives GoodItems (() => importAlias modes name) (found => Unit) :=
   Parse.givesAfter0 (reads0WordAhead modes "as") (match
     | True => Parse.givesThen givesFixedFrom (asWord _ =>
       Parse.givesAfter0 reads0Left (items => givesImportAliasWord modes name asWord items))
-    | False => Parse.givesDone byComputing)
+    | False => Parse.givesDone ())
 
 theorem givesImportStop ∀ (modes: Modes) (path: Word) (found: List ImportItem) (dots: Bool):
-    Parse.Gives GoodItems (() => importStop modes path found dots) (names => True) :=
+    Parse.Gives GoodItems (() => importStop modes path found dots) (names => Unit) :=
   byWalking [givesFail]
 
 theorem givesImportItems ∀ (fuel: Nat) (modes: Modes) (path: Word) (found: List ImportItem):
-    Parse.Gives GoodItems (() => importItems fuel modes path found) (names => True) :=
+    Parse.Gives GoodItems (() => importItems fuel modes path found) (names => Unit) :=
   Parse.givesAfter0 reads0Left (items =>
     match fuel, items with
       | Succ more, [item, ..rest] =>
@@ -183,19 +182,19 @@ theorem givesImportItems ∀ (fuel: Nat) (modes: Modes) (path: Word) (found: Lis
               Parse.givesAfter0 (reads0At modes Comma) (match
                 | True =>
                   Parse.givesThen givesBump (gone _ => givesImportItems more modes path [{ name, alias }, ..found])
-                | False => Parse.givesDone byComputing)))
+                | False => Parse.givesDone ())))
           | False => Parse.givesAfter0 (reads0At modes DotDot) (dots => givesImportStop modes path found dots)
       | other, others => Parse.givesAfter0 (reads0At modes DotDot) (dots => givesImportStop modes path found dots))
 
 theorem givesImportedOf ∀ (modes: Modes) (path: Word) (dots: Bool):
-    Parse.Gives GoodItems (() => importedOf modes path dots) (found => True) :=
+    Parse.Gives GoodItems (() => importedOf modes path dots) (found => Unit) :=
   match dots with
     | True => Parse.givesThen givesFixedFrom (written _ =>
       Parse.givesAfter0 (reads0At modes RParen) (match
-        | True => Parse.givesDone byComputing
+        | True => Parse.givesDone ()
         | False => Parse.readsFatal))
     | False => Parse.givesThen Parse.givesMark (here _ =>
-      Parse.givesThen (givesImportItems (here.left + 1) modes path []) (imported _ => Parse.givesDone byComputing))
+      Parse.givesThen (givesImportItems (here.left + 1) modes path []) (imported _ => Parse.givesDone ()))
 
 theorem givesImportClose ∀ (modes: Modes) (keyword: Comments) (path: Word) (open: Comments) (imported: Imported):
     Parse.Gives GoodItems (() => importClose modes keyword path open imported) DeclOut :=
@@ -258,15 +257,15 @@ theorem givesDefinitionBody ∀ (self: Goal → {Parse Item} Expr) (modes: Modes
         | Some message => Parse.readsFatal
         | None => Parse.givesDone bodyOk))
 
-theorem givesAllowColonEq ∀ (modes: Modes): Parse.Gives GoodItems (() => allowColonEq modes) (found => True) :=
+theorem givesAllowColonEq ∀ (modes: Modes): Parse.Gives GoodItems (() => allowColonEq modes) (found => Unit) :=
   byWalking []
 
 theorem givesAfterDecreasingOf ∀ (modes: Modes) (clause: Option (Comments, Expr)):
-    Parse.Gives GoodItems (() => afterDecreasingOf modes clause) (found => True) :=
+    Parse.Gives GoodItems (() => afterDecreasingOf modes clause) (found => Unit) :=
   byWalking [givesAllowColonEq]
 
 theorem givesAfterUnfoldingOf ∀ (afterDecreasing: Modes) (clause: Option (Comments, List Word)):
-    Parse.Gives GoodItems (() => afterUnfoldingOf afterDecreasing clause) (found => True) :=
+    Parse.Gives GoodItems (() => afterUnfoldingOf afterDecreasing clause) (found => Unit) :=
   byWalking [givesAllowColonEq]
 
 theorem reads0Recovers ∀ (afterUnfolding: Modes): Reads0 (() => recovers afterUnfolding) :=
@@ -275,16 +274,16 @@ theorem reads0Recovers ∀ (afterUnfolding: Modes): Reads0 (() => recovers after
     | False => reads0At afterUnfolding Pipe)
 
 theorem givesBodyModes ∀ (afterUnfolding: Modes) (isInstance: Bool) (local: Option Nat):
-    Parse.Gives GoodItems (() => bodyModesOf afterUnfolding isInstance local) (found => True) :=
+    Parse.Gives GoodItems (() => bodyModesOf afterUnfolding isInstance local) (found => Unit) :=
   match local with
-    | Some column => Parse.givesDone byComputing
-    | None => Parse.givesAfter0 (reads0Recovers afterUnfolding) (recovering => Parse.givesDone byComputing)
+    | Some column => Parse.givesDone ()
+    | None => Parse.givesAfter0 (reads0Recovers afterUnfolding) (recovering => Parse.givesDone ())
 
 theorem reads0ClauseConflict ∀ (afterUnfolding: Modes) (clause: Option (Comments, List Word)):
     Reads0 (() => clauseConflict afterUnfolding clause) :=
   Parse.reads0Then (reads0At afterUnfolding KwDecreasing) (found => Parse.reads0Done (conflictOn found clause))
 
-theorem givesDefKindOf ∀ (modes: Modes): Parse.Gives GoodItems (() => defKindOf modes) (kind => True) :=
+theorem givesDefKindOf ∀ (modes: Modes): Parse.Gives GoodItems (() => defKindOf modes) (kind => Unit) :=
   givesOfReads0 (Parse.reads0Then (reads0Peek modes) (seen => Parse.reads0Done (defKindOn seen)))
 
 theorem givesDefinitionParts ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)

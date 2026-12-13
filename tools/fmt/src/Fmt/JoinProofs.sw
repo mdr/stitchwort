@@ -572,14 +572,14 @@ theorem piecePasses ∀ (kinds: Text → Tok) (before: Bool) (text: Text)
 --| A comment on a line of its own, written where a line starts or a comment waits.
 theorem commentPasses ∀ (kinds: Text → Tok) (before: Bool) (text: Text)
     (comment: commentText text = True):
-    Passes kinds (Doc.text text) (Gapped before) (edge => True) :=
+    Passes kinds (Doc.text text) (Gapped before) (edge => Unit) :=
   edge next gapped after =>
     let solid := commentNotLayout text comment
     let filled := wordFilled text solid
     let spaces := solidSpaces text solid
     match edge, gapped with
-      | Plain None, _ => rewrite filled then (byComputing, after _ byComputing)
-      | Waiting touching, _ => rewrite filled, spaces then after _ byComputing
+      | Plain None, _ => rewrite filled then (byComputing, after _ ())
+      | Waiting touching, _ => rewrite filled, spaces then after _ ()
 
 -- Own-line comments and kept blank lines.
 
@@ -614,17 +614,17 @@ theorem notesAbovePasses ∀ (kinds: Text → Tok) (before: Bool) (notes: List N
         (passesCons
           (commentPasses kinds before note.text (Bool.andLeft sound))
           (passesCons
-            (passesHard kinds (edge => True) (Gapped before) byComputing)
+            (passesHard kinds (edge => Unit) (Gapped before) byComputing)
             (notesAbovePasses kinds before rest (Bool.andRight sound))))
 
 theorem laterCloserNotesPasses ∀ (kinds: Text → Tok) (notes: List Note)
     (sound: notesSound notes = True):
-    PassesAll kinds (laterCloserNotes notes) (edge => True) (edge => True) :=
+    PassesAll kinds (laterCloserNotes notes) (edge => Unit) (edge => Unit) :=
   match notes with
-    | [] => passesNil kinds (edge => True) (edge => True) (edge holds => holds)
+    | [] => passesNil kinds (edge => Unit) (edge => Unit) (edge holds => holds)
     | [note, ..rest] =>
       passesCons
-        (passesHard kinds (edge => True) (Gapped False) byComputing)
+        (passesHard kinds (edge => Unit) (Gapped False) byComputing)
         (passesAppend
           (blankListPasses kinds note.blankBefore (Gapped False))
           (passesCons
@@ -633,9 +633,9 @@ theorem laterCloserNotesPasses ∀ (kinds: Text → Tok) (notes: List Note)
 
 theorem closerNotesPasses ∀ (kinds: Text → Tok) (before: Bool) (notes: List Note)
     (sound: notesSound notes = True):
-    PassesAll kinds (closerNotes notes) (Gapped before) (edge => True) :=
+    PassesAll kinds (closerNotes notes) (Gapped before) (edge => Unit) :=
   match notes with
-    | [] => passesNil kinds (Gapped before) (edge => True) (edge holds => byComputing)
+    | [] => passesNil kinds (Gapped before) (edge => Unit) (edge holds => ())
     | [note, ..rest] =>
       passesAppend
         (blankListPasses kinds note.blankBefore (Gapped before))
@@ -717,7 +717,7 @@ theorem frontPasses ∀ (kinds: Text → Tok) (word: Word) (around: Around) (key
                           (startHerePasses kinds around.before text)
                           (closerNotesPasses kinds around.before [first, ..rest] notes))))
                     (passesCloserLine kinds key
-                      (edge => True)
+                      (edge => Unit)
                       (Ready kinds (around.before && !after.isSome) text)
                       byComputing))
         | False =>
