@@ -58,7 +58,7 @@ theorem Nat.sqrtSearch ∀ (n: Nat):
       ∧ (Nat.sqrtTest n (Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n) - 1) = True)
       ∧ ((Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n) = n + 1)
         ∨ (Nat.sqrtTest n (Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n)) = False)) :=
-  let (Both above (Both below (Both before after))) :=
+  let { atLeastLow = above, atMostHigh = below, holdsBefore = before, failsAt = after } :=
     Nat.partitionPointBounds 0 (n + 1) (Nat.sqrtTest n) (arithmetic [])
   let found := Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n)
   let positive: 1 ≤ found := match isOne: Nat.leq 1 found with

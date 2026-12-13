@@ -59,7 +59,7 @@ theorem part2SomeCases ∀ (size: Nat) (bytes: List Position) (byte: Position)
     | Succ index =>
       let got: bytes.get index = Some byte := rewrite ended at answer then answer
       let inside: index < bytes.length := Eq.trans (List.isSomeGet bytes index).flipped (rewrite got)
-      let (Both above (Both below (Both before after))) :=
+      let { atLeastLow = above, atMostHigh = below, holdsBefore = before, failsAt = after } :=
         Nat.partitionPointBounds 0 (bytes.length + 1) (reachable size bytes) (Nat.zeroLe (bytes.length + 1))
       let opened: reachable size bytes index = True := match rewrite ended at before then before with
         | Inl zero => Void.impossible (arithmetic)

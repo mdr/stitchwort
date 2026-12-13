@@ -350,10 +350,8 @@ theorem utf8CharsCons ∀ (char: Char) (more: List Char):
   List.sumByCons more char (char => (Char.utf8 char).length)
 
 theorem utf8Sum ∀ (chars: List Char) (acc: Nat):
-    (chars.map (char => (Char.utf8 char).length)).foldLeft acc Nat.add = acc + utf8Chars chars :=
-  Eq.trans
-    (List.foldLeftMap chars acc Nat.add (char => (Char.utf8 char).length))
-    (List.sumByFrom chars acc (char => (Char.utf8 char).length))
+    chars.foldLeft acc (total char => total + (Char.utf8 char).length) = acc + utf8Chars chars :=
+  List.sumByFrom chars acc (char => (Char.utf8 char).length)
 
 theorem utf8OfList ∀ (chars: List Char): (Text.fromList chars).utf8Length = utf8Chars chars := utf8Sum chars 0
 
@@ -383,7 +381,7 @@ theorem afterLastBreakNone ∀ (chars: List Char) (acc: Option Nat)
 
 theorem widthOfRun ∀ (read: List Char):
     (if read.all (char => char.toNat < 128) then read.length
-     else (read.map (char => (Char.utf8 char).length)).foldLeft 0 Nat.add)
+     else read.foldLeft 0 (total char => total + (Char.utf8 char).length))
       = utf8Chars read :=
   match same: read.all (.toNat < 128) with
     | True => (utf8OfAsciiRun read same).flipped
@@ -597,8 +595,8 @@ theorem addRemark ∀ (laid: Laid) (lineStart: Nat) (source: Text) (offset: Nat)
     (Assembly.of laid lineStart).add source { value = CommentLexeme, offset, length = text.toList.length }
       = Assembly.of (laid.lay (Remark text)) lineStart :=
   rewrite addComment (Assembly.of laid lineStart) source offset text.toList cut,
-      utf8OfText text,
       Text.fromToList text,
+      utf8OfText text,
       (arithmetic: lineStart + laid.column - lineStart = laid.column),
       (arithmetic: lineStart + laid.column + utf8Chars text.toList
         = lineStart + (laid.column + utf8Chars text.toList)) then

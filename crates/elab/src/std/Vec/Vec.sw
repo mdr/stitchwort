@@ -148,14 +148,12 @@ def Vec.any: (xs: Vec a n) → (p: a → Bool) → Bool
 --| first argument, so it computes as `u` is taken apart: appending to
 --| `VCons x u` has length `Succ (n + m)`. A length written the other way
 --| round, `m + n`, is equal only by `Nat.addComm`: see `Vec.cast`.
-@[allow "vec-brackets"] -- `[..u, ..v]` is `Vec.append`, not yet bound while this file loads
 def Vec.append: (u: Vec a n) → (v: Vec a m) → Vec a (n + m)
-  | VNil, v => v
-  | VCons x xs, v => VCons x (Vec.append xs v)
+  | [], v => v
+  | [x, ..xs], v => [x, ..Vec.append xs v]
 
 --| `v` with `x` added at the end: `[..v, x]`. Costs the length of `v`.
-@[allow "vec-brackets"] -- as `Vec.append`
-def Vec.snoc (v: Vec a n) (x: a): Vec a (Succ n) := Vec.append v (VCons x VNil)
+def Vec.snoc (v: Vec a n) (x: a): Vec a (Succ n) := [..v, x]
 
 --| `v` as a vector of a length proved equal to its own, such as `m + n` for
 --| `n + m` (`v.cast (Nat.addComm n m)`), where the two don't compute to
@@ -364,9 +362,8 @@ theorem Vec.lengthAppend ∀ (u: Vec a n) (v: Vec a m): Vec.length (Vec.append u
   byComputing
 
 --| An append's list has the sum of the lengths.
-@[allow "vec-brackets"] -- the statement and proof are about `Vec.append` by name
-theorem Vec.lengthToListAppend ∀ (u: Vec a n) (v: Vec a m): List.length (Vec.toList (Vec.append u v)) = n + m :=
-  Vec.lengthToList (Vec.append u v)
+theorem Vec.lengthToListAppend ∀ (u: Vec a n) (v: Vec a m): List.length (Vec.toList [..u, ..v]) = n + m :=
+  Vec.lengthToList [..u, ..v]
 
 --| Appending nothing in front changes nothing.
 theorem Vec.nilAppend ∀ (v: Vec a n): Vec.append VNil v = v := byComputing
@@ -379,7 +376,7 @@ theorem Vec.appendNil ∀ (v: Vec a n): Vec.append v VNil = v := match v with
 
 --| `append` is associative, up to the cast between the lengths `n + m + k`
 --| and `n + (m + k)`.
-@[allow "vec-brackets"] -- the statement and proof are about `Vec.append` by name
+@[allow "vec-brackets"] -- nested, `[..u, ..[..v, ..w]]` doesn't elaborate: a spread's operand has no expected type, so the inner literal is a `List` (`E-VEC-LITERAL`)
 theorem Vec.appendAssoc ∀ (u: Vec a n) (v: Vec a m) (w: Vec a k):
     Vec.append (Vec.append u v) w = Vec.cast (Vec.append u (Vec.append v w)) (Nat.addAssoc n m k).flipped :=
   Vec.toListInjective

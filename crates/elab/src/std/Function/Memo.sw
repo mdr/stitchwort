@@ -75,7 +75,7 @@ def Recall.unfold (step: k → {Recall k v} v): (depth: Nat) → (key: k) → Op
 
 --| Runs `prog`, answering each recall from `answer`; `None` as soon as an
 --| answer is missing.
-@[allow "option-map"] -- kept as the match: the proofs run it, and a `flatMap` changes the term they see
+@[allow "option-map"] -- tried as `answer inner |> .flatMap resume`: `resume` performs `Recall`, so the clause becomes an `Effect.translate` term, and `answeringFold`, `answeringKeeps` and `answeringKeepsTree` no longer find `Recall.answering` in their goals
 def Recall.answering (answer: k → Option v) (prog: () → {Recall k v} a): Option a :=
   handle prog() with
     | return value => Some value

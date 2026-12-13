@@ -102,12 +102,11 @@ def Doc.Proofs.Telling.lost: Telling := { said = [Lost], after = Spot.anywhere }
 def Doc.Proofs.Telling.andThen (one other: Telling): Telling := { said = one.said ++ other.said, after = other.after }
 
 --| Two entries for the same event, as one: a word's line starts joined.
-@[allow "guard-repeat"] -- the equality test decides the merge; matching on the repeated word would change the proof's cases
 def Doc.Proofs.mergeEntry (one other: Told): Option Told := match one, other with
   | Gap, Gap => Some Gap
   | MaybeGap, MaybeGap => Some MaybeGap
-  | Said word starts follows, Said other otherStarts otherFollows =>
-    if word == other then Some (Said word (starts || otherStarts) (follows || otherFollows)) else None
+  | Said word starts follows, Said word otherStarts otherFollows =>
+    Some (Said word (starts || otherStarts) (follows || otherFollows))
   | _, _ => None
 
 --| What two layouts say, as one: entry by entry, `Lost` from where they
