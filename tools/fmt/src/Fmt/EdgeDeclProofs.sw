@@ -1,9 +1,9 @@
 --| An element whose first token has own-line comments above it hangs where its hoisted form does (SW-4099).
 
 namespace Fmt.EdgeDeclProofs
-import Std (Bool, Doc, List, Nat, Option)
+import Std (Bool, Doc, List, Nat)
 import Std.Doc.Proofs (..)
-import Syntax (Expr, Note, Tok, Word)
+import Syntax (Expr, Note, Word)
 import Fmt (..)
 import Fmt.HangProofs (..)
 import Fmt.AppHangProofs (lastArg)

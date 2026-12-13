@@ -111,7 +111,7 @@ matches Rust's (see `settledOnce`). **Defined:** `withBareLastCommas` (Syntax/Se
 **`calmTop` and `meaning`.** `meaning` is a file's tree with each freedom the formatter has set to one spelling
 and every comment gone: two files are "the same program" when their meanings are equal. `calmTop` is a tree as
 the second run will parse it: blank-line flags that nothing prints are cleared (see Calm), and the first thing
-in the file loses its blank line. **Defined:** `SourceFile.meaning` (Fmt/Meaning.sw:98), `SourceFile.calmTop`
+in the file loses its blank line. **Defined:** `SourceFile.meaning` (Fmt/Meaning.sw:97), `SourceFile.calmTop`
 (Fmt/OutputStatements.sw:171).
 
 **Printed text (`printed1`).** The text the file loop prints for a tree. **Defined:** `SourceFile.printed1`
@@ -160,10 +160,10 @@ above it. `Expr.trails` asks whether a comment ends the expression's line, readi
 (`trailsBack`). **Defined:** `Word.trails` (Fmt/Rules.sw:92), `Word.noted` (Fmt/Rules.sw:94), `trailsBack` (Fmt/Rules.sw:317).
 
 **Quiet.** Four words about quiet. (a) A *word* is quiet when it has no comment and no blank line
-above it: `Word.quiet` (Fmt/ExprHangProofs.sw:32); an *expression* is quiet when all its words are
+above it: `Word.quiet` (Fmt/ExprHangProofs.sw:31); an *expression* is quiet when all its words are
 (`Expr.quiet`, Fmt/ExprHangProofs.sw:38), *edge-quiet* when only the first and last token may have comments
 (`Expr.edgeQuiet`, Fmt/OneLineStatements.sw:33). (b) A *token kind* is quiet when it is not a comma or closer:
-`QuietKind` (Fmt/TreeJoinProofs.sw:73). (c) A printer *seam* is quiet when any comment waiting there really is a
+`QuietKind` (Fmt/TreeJoinProofs.sw:56). (c) A printer *seam* is quiet when any comment waiting there really is a
 comment: `QuietSeam` (Fmt/TouchSteps.sw:37). (d) The parser's *modes* are quiet when no guard, `calc` or
 `rewrite` rule is in force, so only a line start ends a reading: `QuietModes` (Syntax/ReadBackLine.sw:29). The
 three capitalized names say what each is quiet about; only the word and expression keep the bare `quiet`.
@@ -173,7 +173,7 @@ blank-line flag, a trailing comment on the word's leaf or *owed* on to a closer 
 line, none misplaced. It is what comment placement reads on the output. `stood` is the words as printed (`calm`'s,
 minus the first `def`'s own-line comments). **Defined:** `stands` (Fmt/TriviaStatements.sw:37), `Decl.stands`
 (Fmt/TriviaStatements.sw:72), `Decl.stood` (Fmt/TriviaStatements.sw:67); proved of slice 1 by `printedStands1`
-(Fmt/StandsProofs.sw:1466).
+(Fmt/StandsProofs.sw:1435).
 
 **Owed.** In `stands`, a trailing comment of a word already passed, which the lexer hasn't yet seen because
 closers and commas follow the word on its line. `tucked` (Fmt/TriviaStatements.sw:16) says a comma or closer can
@@ -181,7 +181,7 @@ stand on such a line.
 
 **Unreturned.** A comment's text ends in no carriage return and no space. The lexer strips both, so every
 lexed comment is unreturned; the printed tree's comments must be. **Defined:** `Note.unreturned`
-(Fmt/SettleOutputProofs.sw:592), `SourceFile.unreturned` (Fmt/SettleOutputProofs.sw:595).
+(Fmt/SettleOutputProofs.sw:591), `SourceFile.unreturned` (Fmt/SettleOutputProofs.sw:595).
 
 **Note.** A comment on its own line above a token (`Syntax.Note`); "own-line comment" and "note" mean the same.
 
@@ -190,7 +190,7 @@ lexed comment is unreturned; the printed tree's comments must be. **Defined:** `
 there. **Defined:** `Expr.autoPlaced` (Syntax/AutoPlaced.sw:30).
 
 **Comments kept.** The formatter keeps every comment's text and the place it belongs, up to the blank lines the
-printer sets by rule. **Defined:** `CommentsKept` (Fmt/Meaning.sw:293), proved for slice 1 by
+printer sets by rule. **Defined:** `CommentsKept` (Fmt/Meaning.sw:292), proved for slice 1 by
 `slice1KeepsComments` (Fmt/CommentsKeptProof.sw:601).
 
 ## Layout and the line rule
@@ -210,12 +210,12 @@ first), the type's or value's column, whether the next leaf starts an item, whet
 (`SourceFile.hung`, Fmt/OutputStatements.sw:154). "Read back over hung lines" is the parser reading such leaves
 (Syntax/ReadBackHung.sw). The many `…Hang…` names (`HangsFor`, `ItemHangs`, `DeclHangs`) are the printer's side:
 "this element, laid by the rules, ends up satisfying the line rule". **Defined:** `DeclHangs`
-(Fmt/DeclHangProofs.sw:850), `printedHangs1` (Fmt/DeclFactsProofs.sw:152).
+(Fmt/DeclHangProofs.sw:850), `printedHangs1` (Fmt/DeclFactsProofs.sw:143).
 
 **Element.** In the printer proofs, a node of the tree that is laid out as one unit: an atom, a bracket, a
 call's argument, an operator chain. `DeclElements` says every element of a declaration's type and value meets
 its hang facts; the proof is an induction over the expression (`AnyFacts`). **Defined:** `DeclElements`
-(Fmt/DeclFactsProofs.sw:95), `declElements1` (Fmt/ElementsProofs.sw:1228).
+(Fmt/DeclFactsProofs.sw:86), `declElements1` (Fmt/ElementsProofs.sw:1228).
 
 **Lays.** From a given place and trace, every way a document may print puts its words where the predicate
 `next` lists them. It does not follow the printer's modes: a `Line` may be a space or a break wherever it
@@ -303,7 +303,7 @@ closers and trailing comments are of the kinds the rules write (`Marked`), and i
 **Joins, Follows.** `Joins` says what the printer puts next to what: each printed piece may stand after the one
 before. `Follows kinds word next` is the caller's relation: `word` still lexes as itself before `next`. A
 `Passes` triple takes an edge satisfying `pre` to one satisfying `post`. **Defined:** `Doc.Proofs.Joins`
-(crates/elab/src/std/Doc/Joins.sw:124), `Follows` (Fmt/PrintLexProofs.sw:62), `Passes` (Fmt/JoinProofs.sw:265);
+(crates/elab/src/std/Doc/Joins.sw:124), `Follows` (Fmt/PrintLexProofs.sw:49), `Passes` (Fmt/JoinProofs.sw:265);
 proved by `printLexes1` (Fmt/JoinProofs.sw:2354).
 
 **Touches, Seam.** Which printed words touch the piece before them (no space or break between). A *seam* is
@@ -313,18 +313,18 @@ where the printer is: at a line start, after pieces on the line, or with a trail
 
 **Told.** What a document says of its words whatever layout prints it: whether each word starts its line, follows
 words on it, or may do either, and whether each blank leaves a blank line. `Spot` is where the printer may be
-when telling. **Defined:** `Doc.tell` (crates/elab/src/std/Doc/Told.sw:156); the rules' side in
+when telling. **Defined:** `Doc.tell` (crates/elab/src/std/Doc/Told.sw:157); the rules' side in
 Fmt/ToldWordProofs.sw and Fmt/ToldDeclProofs.sw; `Refines` (Fmt/ToldDeclProofs.sw:30).
 
 **Trace, events.** The printer's own account of where it puts each word: a word and the column its line starts at,
 if it starts one. `hangs` over the leaves equals a fold over the trace (`Tracks`, Fmt/PrintHangProofs.sw:176).
 
 **Heard (Hears).** The lexer's reading of the printed events, written as a fold (`hearAll`) and shown to agree with
-the lexer proofs' layout fold `Laid.lay` over the same pieces. **Defined:** `hearAll` (Fmt/HearProofs.sw:147), `Hears` (Fmt/HearProofs.sw:157).
+the lexer proofs' layout fold `Laid.lay` over the same pieces. **Defined:** `hearAll` (Fmt/HearProofs.sw:96), `Hears` (Fmt/HearProofs.sw:106).
 
 **Laid, Piece.** The lexer proofs' model of printed text: a `Piece` is a gap, a break, a remark (comment) or a
 code token; `Laid` is the state of the layout folded over pieces. **Defined:** `Piece` (Syntax/LexProofs.sw:439),
-`Laid` (Syntax/LexProofs.sw:475), `laidOf` (Fmt/PrintHangProofs.sw:161).
+`Laid` (Syntax/LexProofs.sw:475), `laidOf` (Fmt/PrintHangProofs.sw:149).
 
 ## What the printed text says
 

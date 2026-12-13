@@ -294,7 +294,7 @@ def dropBinderBrackets (header: Header): Header := match header with
     decreasingClause = decreasingClause.map ((word, measure) => (word, spineBinders measure))
   }
 
-def dropDeclBinders: Decl → {Fail} Decl
+def dropDeclBinders: Decl → Decl
   | Definition attributes header body => Definition attributes (dropBinderBrackets header) body
   | other => other
 

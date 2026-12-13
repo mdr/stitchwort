@@ -11,7 +11,7 @@
 --| `Parse.followsRecursiveWith` ties.
 
 namespace Syntax.FollowsParse
-import Std (Bool, Eq, List, Option, Parse, Result)
+import Std (Eq, List, Parse, Result)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Walk (..)

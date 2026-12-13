@@ -7,7 +7,7 @@
 
 namespace Fmt.ElementsApp
 import Std (Bool, Doc, List, Nat, Option)
-import Syntax (Expr, InfixKind, Tok)
+import Syntax (Expr, InfixKind)
 import Fmt (..)
 import Fmt.HangProofs (..)
 import Fmt.AppHangProofs (ArgsHang, HangsFor, argAround)
