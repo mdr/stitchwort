@@ -1101,44 +1101,6 @@ fn bracket_in_arithmetic(text: &str, from: usize, to: usize, range: String) -> S
     }
 }
 
-/// What the hint for `List.rangeFrom count start` at `from..to` suggests:
-/// `start ..< start + count`. Only a hint quotes it: it is not the same
-/// term as the call, so no fix writes it. `None` if the text there isn't
-/// such a call, or runs over several lines.
-fn range_from_text(text: &str, from: usize, to: usize) -> Option<String> {
-    use stitchwort_syntax::ast::{BinOp, Expr};
-    let (from, to) = bracket_range(text, from, to)?;
-    let written = text.get(from..to)?;
-    if written.contains('\n') {
-        return None;
-    }
-    let mut sources = SourceMap::new();
-    let file = sources.add("fix", written.to_string());
-    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
-    let (count, start) = stitchwort_elab::lint::range_from_args(&expr)?;
-    let operand = |e: &Expr| range_operand(written, e);
-    let plain = |e: &Expr, left: bool| -> Option<String> {
-        let (a, b) = bracket_range(written, e.span().start as usize, e.span().end as usize)?;
-        let t = written.get(a..b)?;
-        let tight = match e {
-            Expr::Binary(op, ..) => left && matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul),
-            _ => !loose_in_range(e),
-        };
-        Some(if tight {
-            t.to_string()
-        } else {
-            format!("({t})")
-        })
-    };
-    let range = format!(
-        "{} ..< {} + {}",
-        operand(start)?,
-        plain(start, true)?,
-        plain(count, false)?
-    );
-    Some(bracket_in_arithmetic(text, from, to, range))
-}
-
 /// `x ∈ c`, or `x ∉ c` for a negation, for the membership written the long
 /// way at `from..to` (`List.Mem x xs`, `c.contains x`, `c.contains x =
 /// True`, each possibly under `!`). Operands that bind more loosely than the
@@ -1347,6 +1309,10 @@ fn bounded_forall(text: &str, from: usize, to: usize, typed: bool) -> Option<Vec
     } else {
         range.to_string()
     };
+    // The type's span stops before the bracket that closes its last
+    // argument (`List (Fin 10)`), so the brackets are added back.
+    let ty_range =
+        |ty: &Expr| bracket_range(written, ty.span().start as usize, ty.span().end as usize);
     let name = (fold.name.span.start as usize, fold.name.span.end as usize);
     // The text the binder replaces, and the type it leaves behind for the
     // names of its group before it: `(n x: Nat)` is `(n: Nat) (x ∈ c)`.
@@ -1354,7 +1320,7 @@ fn bounded_forall(text: &str, from: usize, to: usize, typed: bool) -> Option<Vec
         None => (name.0, name.1, None),
         Some(ty) => {
             let before = written.get(..name.0)?.trim_end();
-            let after = ty.span().end as usize;
+            let after = ty_range(ty)?.1;
             let rest = written.get(after..)?;
             let skipped = rest.len() - rest.trim_start().len();
             rest[skipped..].starts_with(')').then_some(())?;
@@ -1369,14 +1335,14 @@ fn bounded_forall(text: &str, from: usize, to: usize, typed: bool) -> Option<Vec
                         .chars()
                         .all(|c| c.is_alphanumeric() || c == '_' || c == '\'' || c == ' '))
                 .then_some(())?;
-                let ty = written.get(ty.span().start as usize..ty.span().end as usize)?;
+                let ty = written.get(ty_range(ty)?.0..ty_range(ty)?.1)?;
                 (before.len(), close, Some(ty))
             }
         }
     };
     let binder = match (fold.ty, typed) {
         (Some(ty), true) => {
-            let ty = written.get(ty.span().start as usize..ty.span().end as usize)?;
+            let ty = written.get(ty_range(ty)?.0..ty_range(ty)?.1)?;
             format!("(({}: {ty}) ∈ {range})", fold.name.text)
         }
         // A type that is the element type is dropped; `_` has nothing to keep.
@@ -1492,10 +1458,8 @@ fn sum_by_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
             Expr::Var(_) | Expr::Field(..) | Expr::Bracketed(..) | Expr::List(..)
         ) || matches!(e, Expr::Lam(names, ..)
             if matches!(&names[..], [n] if n.text == stitchwort_syntax::ast::SECTION));
-        Some((
-            t.to_string(),
-            plain || t.starts_with('(') && t.ends_with(')'),
-        ))
+        // Not just `(` first and `)` last: `(j, x) => x * (j + k)` has both.
+        Some((t.to_string(), plain || wholly_bracketed(t)))
     };
     let (receiver, receiver_plain) = piece(call.receiver)?;
     let (function, function_plain) = piece(call.function)?;
@@ -1742,7 +1706,12 @@ fn nonempty_brackets(text: &str, from: usize, to: usize) -> Option<Edit> {
     let file = sources.add("fix", written.to_string());
     let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
     if let Some((head, items)) = stitchwort_elab::lint::non_empty_record(&expr) {
-        let source = |e: &Expr| written.get(e.span().start as usize..e.span().end as usize);
+        // A span stops before the bracket that closes the expression's last
+        // argument (`down 3 (-2)`), so the brackets are added back.
+        let source = |e: &Expr| {
+            let (a, b) = bracket_range(written, e.span().start as usize, e.span().end as usize)?;
+            written.get(a..b)
+        };
         let mut parts = vec![source(head)?.trim()];
         for item in items {
             parts.push(source(item)?.trim());
@@ -2515,9 +2484,7 @@ fn lint_rewrite(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> 
 pub(crate) fn lint_new_text(text: &str, code: &str, from: usize, to: usize) -> Option<String> {
     use stitchwort_elab::lint::{BOOL_COMPARE, IS_EMPTY, OPTION_MAP, OR_FAIL, RANGE, TO_SET};
     match code {
-        RANGE => range_edit(text, from, to)
-            .map(|e| e.new_text)
-            .or_else(|| range_from_text(text, from, to)),
+        RANGE => range_edit(text, from, to).map(|e| e.new_text),
         TO_SET | OPTION_MAP | OR_FAIL | BOOL_COMPARE | IS_EMPTY => {
             lint_rewrite(text, code, from, to).map(|e| e.new_text)
         }

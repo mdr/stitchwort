@@ -643,21 +643,15 @@ fn fold_fires_on_folds_and_nowhere_else() {
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }
 
-/// `range` also says `List.rangeFrom count start`, without a fix (the range
-/// is the same term only for literal numbers).
+/// `range` stays quiet on `List.rangeFrom count start`: the range
+/// `start ..< start + count` is the same term only for literal numbers, so no
+/// fix could write it (SW-6833).
 #[test]
-fn range_says_range_from_without_a_fix() {
+fn range_stays_quiet_on_range_from() {
     let (path, text) = example("lint-range-from.sw");
     let session = checked(&path, &text);
     let found = lints(&session);
-    assert_eq!(found.len(), 2, "{found:#?}");
-    for d in found {
-        assert_eq!(d.code, "L-RANGE", "{d:?}");
-        let fixes = (fixes_of(&session.sources, d).into_iter())
-            .filter(|f| f.kind == FixKind::Lint)
-            .count();
-        assert_eq!(fixes, 0, "{d:?}");
-    }
+    assert!(found.is_empty(), "{found:#?}");
 }
 
 /// `compose`'s fix writes a different term, not another spelling: the edited
@@ -1456,4 +1450,80 @@ fn import_shadow_warns_for_a_project_import_and_not_a_library_one() {
         "{:#?}",
         lints(&session)
     );
+}
+
+/// A fix reads pieces of the written text by the spans the parser gives, which
+/// stop before the bracket closing a last argument. These are the cases where
+/// the text a fix wrote used not to parse, so the fix wasn't applied
+/// (SW-6829): a binder type that ends in a bracketed argument, a function
+/// that is a lambda over a tuple with brackets in its body, and a record's
+/// head and tail that are calls ending in a bracketed argument.
+#[test]
+fn fixes_keep_the_brackets_a_span_stops_inside() {
+    let cases: [(&str, &str, &[&str]); 3] = [
+        (
+            "bounded-forall",
+            "import Std (Fin, List, Nat)\n\n\
+             type Cave = { width: Nat, rows: List (List (Fin 10)) }\n\n\
+             def Rectangle (cave: Cave): Prop :=\n  \
+             0 < cave.width ∧ (∀ (row: List (Fin 10)) => row ∈ cave.rows → row.length = cave.width)\n",
+            &["(∀ (row ∈ cave.rows) => row.length = cave.width)"],
+        ),
+        (
+            "sum-by",
+            "import Std (List, Nat)\n\n\
+             def weighted (xs: List Nat) (k: Nat): Nat :=\n  \
+             xs.withIndex.map ((j, x) => x * (j + k)) |> .sum\n",
+            &["xs.withIndex.sumBy ((j, x) => x * (j + k))"],
+        ),
+        (
+            "nonempty-brackets",
+            "import Std (Int, NonEmptyList)\n\n\
+             type Coords = { x: Int, y: Int }\n\n\
+             def down (x y: Int): Coords := { x = x, y = y }\n\n\
+             def points: NonEmptyList Coords :=\n  \
+             { head = down 3 (-2), tail = [down (-4) 5, down 0 0] }\n",
+            &["[down 3 (-2), down (-4) 5, down 0 0]"],
+        ),
+    ];
+    for (lint, text, pieces) in cases {
+        let before = checked("brackets.sw", text);
+        let found: Vec<_> = (lints(&before).into_iter())
+            .filter(|d| d.code.to_lowercase() == format!("l-{lint}"))
+            .collect();
+        assert_eq!(found.len(), 1, "{lint}: {found:#?}");
+        let fixed = with_fixes("brackets.sw", text, &before);
+        for piece in pieces {
+            assert!(fixed.contains(piece), "{lint}: no `{piece}` in\n{fixed}");
+        }
+        let after = checked("brackets.sw", &fixed);
+        assert!(
+            lints(&after)
+                .iter()
+                .all(|d| d.code.to_lowercase() != format!("l-{lint}")),
+            "{lint}: fixed, still has it:\n{fixed}"
+        );
+    }
+}
+
+/// `at` is reserved after a rewrite rule, so `rewrite f (at) then …` needs its
+/// brackets to pass the local `at` as an argument; any other name's brackets
+/// there are still redundant (SW-6829).
+#[test]
+fn redundant_brackets_keep_at_after_a_rewrite_rule() {
+    let base = "import Std (Nat)\n\n\
+                def double (n: Nat): Nat := n + n\n\n\
+                theorem doubleIsSum ∀ (n: Nat): double n = n + n := byComputing\n\n";
+    for (body, count) in [
+        (
+            "theorem a ∀ (at: Nat): double at = at + at :=\n  rewrite doubleIsSum (at) then byComputing",
+            0,
+        ),
+        (
+            "theorem a ∀ (m: Nat): double m = m + m :=\n  rewrite doubleIsSum (m) then byComputing",
+            1,
+        ),
+    ] {
+        assert_eq!(redundant(&format!("{base}{body}\n")), count, "{body}");
+    }
 }

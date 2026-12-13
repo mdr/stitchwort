@@ -1,6 +1,6 @@
 # L-REDUNDANT-BRACKETS: Brackets round a single piece
 
-A hint: an argument or operand that is one piece, a name, a literal, or a list, record, tuple or bracketed form, needs no brackets of its own. `lint --fix=redundant-brackets` drops them, and every hash is kept: the two are the same term. Brackets round a call, a lambda, an operator expression, a negative numeral or a method section are not reported, nor are those of a head `(f) x`, a receiver `(x).f` or a list item.
+A hint: an argument or operand that is one piece, a name, a literal, or a list, record, tuple or bracketed form, needs no brackets of its own. `lint --fix=redundant-brackets` drops them, and every hash is kept: the two are the same term. Brackets round a call, a lambda, an operator expression, a negative numeral or a method section are not reported, nor are those of a head `(f) x`, a receiver `(x).f` or a list item, and not `(at)` in a `rewrite` rule, where `at` is reserved and the brackets keep it an argument.
 
 ```sw broken
 import Std (List, Nat)
