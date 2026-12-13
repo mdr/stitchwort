@@ -1,5 +1,5 @@
 {
-  "next": 6825,
+  "next": 6826,
   "tickets": [
     {
       "id": 47,
@@ -57225,7 +57225,7 @@
     {
       "id": 6817,
       "title": "[DeepSeek] Lint tidy 2: unused imports and unused pattern names: tools/fmt 529 + 73, games/rogue 26, aoc 7 + 1 (not Year2018), std if any; lint --fix=unused-import / unused-pattern per area, check each changed namespace. Lint tidy-up (Matt, 13 Dec: 51 warnings, 2,007 hints is too many). Scan lists: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/lintscan/. Rules for every tidy lane: apply --fix=NAME where the trial keeps it; never change what a proved tool accepts or edit an acceptance theorem/must-accept file; keep definitions' equations (SW-6810); leave aoc/src/Aoc/Year2018 to the AoC session; where a hint is wrong for the code, @[allow \"name\"] with a reason comment, and where a lint is wrong in general, report it (lint change, not code change); end with the area's lint counts before/after.",
-      "status": "doing",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -57345,6 +57345,22 @@
         "impact:internal"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6825,
+      "title": "[Sonnet] main red: nesting::nested_cases_of_arithmetic_disjunctions_under_webkits_guard (40 levels, guard(192)) passes on lane/SW-6814 but fails on main after merging with SW-6812 (L-LET-ELSE): E-RESOURCE. Suspect the new lint hook (crates/elab/src/lint.rs, lint_let_else.rs block_tails) adds stack per nesting level; find the frame with task stack:peak on nested_cases_program(40), make the lint walk cheap/iterative or out of line; terms unchanged (SW-6812, SW-6814)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
