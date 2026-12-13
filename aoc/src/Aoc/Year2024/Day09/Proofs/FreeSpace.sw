@@ -122,6 +122,7 @@ theorem fitMember ∀ (free: FreeSpace) (length: Nat) (other: Span)
         (fitInIntro length other.length items least fits isLeast))
       (Set.minLeast items least isLeast other.start there))
 
+@[allow "conjunction-record"] -- a proposition record would change the statement's type; the conjunction is the shape its users destructure
 theorem leftmostFitSome ∀ (free: FreeSpace) (length before: Nat) (span: Span)
     (found: free.leftmostFit length before = Some span):
     free.has span = True

@@ -202,7 +202,7 @@ def Image.monsterStarts (image monster: Image): List (List Nat) :=
 --| The rough pixels of `image` that are part of a copy of `monster`, as
 --| drawn (not turned).
 def Image.monsterPixels (image monster: Image): Set (List Nat) :=
-  image.monsterStarts monster |> .flatMap (start => monster.roughAt.map (shift start)) |> .toSet
+  image.monsterStarts monster |> .flatMap (monster.roughAt.map ∘ shift) |> .toSet
 
 --| The rough pixels in no copy of `monster`, as drawn.
 def Image.roughnessWith (image monster: Image): Nat := image.roughAt.toSet.size - (image.monsterPixels monster).size

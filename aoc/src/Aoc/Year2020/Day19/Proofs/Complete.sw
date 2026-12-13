@@ -15,8 +15,7 @@ import Std (Char, DecEq, List, Nat, Option, Void)
 def Ranked (rules: Rules) (rank: Nat → Nat) (bound: Nat): Prop :=
   (∀ (number: Nat) => rank number < bound)
     ∧ (∀ (number: Nat) (sequences: List (List Nat)) => ruleNumbered rules number = Some (Alternatives sequences)
-      → ∀ (sequence: List Nat) => sequence ∈ sequences
-        → sequence ≠ [] ∧ (∀ (only: Nat) => sequence = [only] → rank only < rank number))
+      → ∀ (sequence ∈ sequences) => sequence ≠ [] ∧ (∀ (only: Nat) => sequence = [only] → rank only < rank number))
 
 theorem lengthPositive ∀ (xs: List a) (notEmpty: xs ≠ []): 1 ≤ xs.length := match xs with
   | [] => (notEmpty byComputing).impossible

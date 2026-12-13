@@ -9,7 +9,7 @@ import Std (And, Eq, List, Nat)
 
 --| Every list of allowed operators is among the combinations of its length.
 theorem combinationsComplete ∀ (operators chosen: List Operator)
-    (allowed: ∀ (operator: Operator) => operator ∈ chosen → operator ∈ operators):
+    (allowed: chosen ⊆ operators):
     chosen ∈ combinations operators chosen.length :=
   match chosen with
     | [] => Inl byComputing
@@ -29,7 +29,7 @@ theorem combinationsComplete ∀ (operators chosen: List Operator)
 --| Every combination has the length asked for and only allowed operators.
 theorem combinationsSound ∀ (operators: List Operator) (count: Nat) (chosen: List Operator)
     (listed: chosen ∈ combinations operators count):
-    (chosen.length = count) ∧ (∀ (operator: Operator) => operator ∈ chosen → operator ∈ operators) :=
+    (chosen.length = count) ∧ (chosen ⊆ operators) :=
   match count with
     | Zero =>
       match listed with

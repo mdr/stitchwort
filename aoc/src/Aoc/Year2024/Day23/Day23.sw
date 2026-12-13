@@ -71,7 +71,7 @@ def Network.links (network: Network): Links := UndirectedGraph.fromEdges network
 def Links.setsWith (links: Links) (first: Computer): List Party :=
   let firstNeighbours := links.neighbours first
   [ for second in firstNeighbours.toList,
-        third in (links.neighbours second |> .intersect firstNeighbours |> .toList) =>
+        third in (links.neighbours second ∩ firstNeighbours |> .toList) =>
     { members = [first, second, third].toSet } ]
 
 --| Every set of three different computers, each connected to the other two.

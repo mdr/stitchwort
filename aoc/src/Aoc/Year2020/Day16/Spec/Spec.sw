@@ -33,7 +33,7 @@ def RuleWritten (read: List Char) (rule: Rule): Prop :=
 
 --| "Each ticket is represented by a single line of comma-separated values."
 def TicketWritten (read: List Char) (ticket: Ticket): Prop :=
-  ∃ (values: NonEmptyList Nat) => Parse.SepBy NumberWritten (read u => read = [',']) read values
+  ∃ (values: NonEmptyList Nat) => Parse.SepBy NumberWritten (text u => text = [',']) read values
     ∧ ticket.values = values.toList
 
 def LineBreakWritten (read: List Char) (u: ()): Prop := Parse.LineBreak read
@@ -99,9 +99,8 @@ def ValidTicket (rules: List Rule) (ticket: Ticket): Prop := ticket.values.all (
 def FieldOrder (notes: Notes) (order: List Rule): Prop :=
   order.length = notes.rules.length
     ∧ order.Distinct
-    ∧ (∀ (rule: Rule) => rule ∈ order → rule ∈ notes.rules)
-    ∧ (∀ (ticket: Ticket) => ticket ∈ notes.nearby
-      → ValidTicket notes.rules ticket
+    ∧ (order ⊆ notes.rules)
+    ∧ (∀ (ticket ∈ notes.nearby) => ValidTicket notes.rules ticket
       → List.All2 (rule value => validFor rule value = True) order ticket.values)
 
 --| "Look for the six fields on your ticket that start with the word

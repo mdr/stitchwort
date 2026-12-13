@@ -10,10 +10,10 @@ def questions: List Char := "abcdefghijklmnopqrstuvwxyz".toList
 --| One line per person in the group: the questions they answered "yes" to.
 --| "For each of the people in the group", `anyone` answered "yes" to a
 --| question when some line has its letter.
-def anyone (group: List (List Char)) (question: Char): Bool := group.any (.contains question)
+def anyone (group: List (List Char)) (question: Char): Bool := group.any (line => question ∈ line)
 
 --| `everyone` answered "yes" to a question when every line has its letter.
-def everyone (group: List (List Char)) (question: Char): Bool := group.all (.contains question)
+def everyone (group: List (List Char)) (question: Char): Bool := group.all (line => question ∈ line)
 
 --| "Count the number of questions to which" `yes` holds, for one group.
 def count (yes: List (List Char) → Char → Bool) (group: List (List Char)): Nat := (questions.filter (yes group)).length

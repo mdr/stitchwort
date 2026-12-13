@@ -22,8 +22,7 @@ theorem narrowAgrees ∀ (other: List Rule) (candidates: List (List Rule)) (valu
 
 theorem foldAgrees ∀ (other: List Rule) (tickets: List Ticket) (candidates: List (List Rule))
     (members: List.All2 (rule fields => rule ∈ fields) other candidates)
-    (allows: ∀ (ticket: Ticket) => ticket ∈ tickets
-      → List.All2 (rule value => rule.allows value = True) other ticket.values):
+    (allows: ∀ (ticket ∈ tickets) => List.All2 (rule value => rule.allows value = True) other ticket.values):
     List.All2 (rule fields => rule ∈ fields) other (tickets.foldLeft candidates narrow) :=
   match tickets with
     | [] => members
@@ -35,7 +34,7 @@ theorem foldAgrees ∀ (other: List Rule) (tickets: List Ticket) (candidates: Li
 
 theorem replicateAgrees ∀ (rules other: List Rule) (count: Nat)
     (same: other.length = count)
-    (members: ∀ (rule: Rule) => rule ∈ other → rule ∈ rules):
+    (members: other ⊆ rules):
     List.All2 (rule fields => rule ∈ fields) other (List.replicate count rules) :=
   match other, count with
     | [], Zero => Trivial

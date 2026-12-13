@@ -20,19 +20,18 @@ import Std (And, Bool, Eq, Exists, Nat, Option, Or, Set, UndirectedGraph, Void)
 --| The program's reading of a clique: every member has links, and every two
 --| different members are neighbours.
 def Clique (network: Network) (set: Set Computer): Prop :=
-  (∀ (member: Computer) => member ∈ set → member ∈ network.links.vertices)
+  (set ⊆ network.links.vertices)
     ∧ (∀ (one other: Computer) => one ∈ set → other ∈ set → one ≠ other → other ∈ network.links.neighbours one)
 
 --| Each candidate has links, isn't in the clique yet, and is a neighbour of
 --| all of it.
 def Candidates (network: Network) (clique candidates: Set Computer): Prop :=
-  ∀ (candidate: Computer) => candidate ∈ candidates
-    → candidate ∈ network.links.vertices
-      ∧ clique.contains candidate = False
-      ∧ (∀ (member: Computer) => member ∈ clique → member ∈ network.links.neighbours candidate)
+  ∀ (candidate ∈ candidates) => candidate ∈ network.links.vertices
+    ∧ clique.contains candidate = False
+    ∧ (clique ⊆ network.links.neighbours candidate)
 
 --| Every computer in `small` is in `big`.
-def Within (small big: Set Computer): Prop := ∀ (key: Computer) => key ∈ small → key ∈ big
+def Within (small big: Set Computer): Prop := small ⊆ big
 
 --| What `Links.largestFrom` returns: a clique, no smaller than `best`, and no
 --| smaller than any clique holding `clique` within `clique` and the
@@ -42,7 +41,7 @@ def Answers (network: Network) (clique candidates best result: Set Computer): Pr
     ∧ best.size ≤ result.size
     ∧ (∀ (other: Set Computer) => Clique network other
       → Within clique other
-      → Within other (clique.union candidates)
+      → Within other (clique ∪ candidates)
       → other.size ≤ result.size)
 
 --| The clique and its candidates have no computer in common.
@@ -116,7 +115,7 @@ theorem othersIntro ∀ (candidates: Set Computer) (candidate: Computer) (others
 theorem cliqueInsert ∀ (network: Network) (clique: Set Computer) (candidate: Computer)
     (cliqueOk: Clique network clique)
     (candidateLinked: candidate ∈ network.links.vertices)
-    (candidateNeighbours: ∀ (member: Computer) => member ∈ clique → member ∈ network.links.neighbours candidate):
+    (candidateNeighbours: clique ⊆ network.links.neighbours candidate):
     Clique network (clique.insert candidate) :=
   Both
     (member held =>
@@ -175,7 +174,7 @@ theorem withinWithCandidate ∀ (network: Network) (clique candidates: Set Compu
   key held =>
     let narrowed := network.links.neighbours candidate |> .intersect others
     unionElim clique candidates key
-      (key ∈ (clique.insert candidate).union narrowed)
+      (key ∈ (clique.insert candidate) ∪ narrowed)
       (within key held)
       (inClique =>
         Set.containsUnionLeft
@@ -208,7 +207,7 @@ theorem withinWithoutCandidate ∀ (clique candidates: Set Computer) (candidate:
     Within other (clique.union others) :=
   key held =>
     unionElim clique candidates key
-      (key ∈ clique.union others)
+      (key ∈ (clique ∪ others))
       (within key held)
       (inClique => Set.containsUnionLeft clique others key inClique)
       (wasCandidate =>
@@ -231,7 +230,7 @@ theorem largestFromAnswers ∀ (network: Network) (clique candidates best: Set C
       rewrite largestPruned network.links clique candidates best (arithmetic) then
         Both bestOk
           (Both (arithmetic) (other otherOk inside within =>
-            arithmetic [Set.sizeSubset (clique.union candidates) other within]))
+            arithmetic [Set.sizeSubset (clique ∪ candidates) other within]))
     | False =>
       match found: candidates.popMin with
         | None =>

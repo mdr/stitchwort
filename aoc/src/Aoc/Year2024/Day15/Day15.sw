@@ -103,7 +103,7 @@ def Cell.widen (position: Cell): Cell := { position | columns = 2 * position.col
 
 --| The warehouse twice as wide: each tile becomes two, the robot the left.
 def Warehouse.widen (warehouse: Warehouse): Warehouse := {
-  walls = warehouse.walls.toList.flatMap (wall => cellsOf (Cell.widen wall)) |> .toSet,
+  walls = warehouse.walls.toList.flatMap (cellsOf ∘ Cell.widen) |> .toSet,
   boxes = warehouse.boxes.map Cell.widen,
   robot = (Cell.widen warehouse.robot)
 }
@@ -128,11 +128,10 @@ def Warehouse.pushGraph (warehouse: Warehouse) (direction: Direction): InfiniteG
 --| box, so the limit on the search is never what gives `None`.
 def Warehouse.pushedBoxes (warehouse: Warehouse) (direction: Direction): Option (Set Cell) :=
   let next := warehouse.robot.step direction
-  match (warehouse.pushGraph direction).reachableAtMost [next] (vertices := 2 * warehouse.boxes.size + 1) with
-    | Some cells =>
+  (warehouse.pushGraph direction).reachableAtMost [next] (vertices := 2 * warehouse.boxes.size + 1)
+    |> .flatMap (cells =>
       if cells.toList.any (cell => cell ∈ warehouse.walls) then None
-      else Some (cells.toList.flatMap warehouse.boxesAt |> .toSet)
-    | None => None
+      else Some (cells.toList.flatMap warehouse.boxesAt |> .toSet))
 
 --| One attempted move in the wide warehouse: the boxes the robot pushes,
 --| and those they push in turn, move one step, unless one would hit a wall.
@@ -141,7 +140,7 @@ def Warehouse.moveWide (warehouse: Warehouse) (direction: Direction): Warehouse 
   match warehouse.pushedBoxes direction with
     | Some group =>
       let moved := group.map (.step direction)
-      { warehouse | boxes = warehouse.boxes.difference group |> .union moved, robot = next }
+      { warehouse | boxes = (warehouse.boxes.difference group ∪ moved), robot = next }
     | None => warehouse
 
 def Warehouse.moveAllWide (warehouse: Warehouse) (moves: List Direction): Warehouse :=

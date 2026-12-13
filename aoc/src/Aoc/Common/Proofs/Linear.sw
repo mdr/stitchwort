@@ -480,7 +480,7 @@ def clearRow [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto s
 def RowsHold [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
     (a: Map v d) (solved: Map v (LinearEquation v k d)):
     Prop :=
-  ∀ (row: LinearEquation v k d) => row ∈ solved.values → row.holds a
+  ∀ ((row: LinearEquation v k d) ∈ solved.values) => row.holds a
 
 theorem rowHoldsOfGet ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
     (a: Map v d) (solved: Map v (LinearEquation v k d)) (x: v) (row: LinearEquation v k d)
@@ -537,17 +537,17 @@ theorem rowsHoldInsert ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Fi
 --| so do the solved rows once cleared of its pivot (`rowsHoldInsert`).
 theorem Linear.reduceConsequences ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
     [auto space: VectorSpace d k] (solved rows: Map v (LinearEquation v k d)) (pending: List (LinearEquation v k d))
-    (a: Map v d) (before: ∀ (row: LinearEquation v k d) => row ∈ solved.values → row.holds a)
-    (inputs: ∀ (e: LinearEquation v k d) => e ∈ pending → e.holds a)
+    (a: Map v d) (before: ∀ ((row: LinearEquation v k d) ∈ solved.values) => row.holds a)
+    (inputs: ∀ ((e: LinearEquation v k d) ∈ pending) => e.holds a)
     (reduced: Aoc.Common.Linear.reduce solved pending = Some rows):
-    ∀ (row: LinearEquation v k d) => row ∈ rows.values → row.holds a :=
+    ∀ ((row: LinearEquation v k d) ∈ rows.values) => row.holds a :=
   match pending with
     | [] =>
       let same: solved = rows := Option.someInjective reduced
       rewrite <- same then before
     | [equation, ..rest] =>
       let reducedAt: Aoc.Common.Linear.reduce solved [equation, ..rest] = Some rows := reduced
-      let inputsRest: ∀ (e: LinearEquation v k d) => e ∈ rest → e.holds a := e member => inputs e (Inr member)
+      let inputsRest: ∀ ((e: LinearEquation v k d) ∈ rest) => e.holds a := e member => inputs e (Inr member)
       let fold := equation.terms.foldLeft equation (reduceStep solved)
       let foldHolds: fold.holds a :=
         rewrite Map.foldLeftToList (reduceStep solved) equation equation.terms then
@@ -607,14 +607,14 @@ theorem termsTotalZeros ∀ [auto ordV: Ord v] [auto field: Field k] [auto space
 --| hold (`pivotOfNoneZero`, `termsTotalZeros`).
 theorem Linear.reduceNone ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
     (solved: Map v (LinearEquation v k d)) (pending: List (LinearEquation v k d))
-    (a: Map v d) (before: ∀ (row: LinearEquation v k d) => row ∈ solved.values → row.holds a)
+    (a: Map v d) (before: ∀ ((row: LinearEquation v k d) ∈ solved.values) => row.holds a)
     (reduced: Aoc.Common.Linear.reduce solved pending = None):
-    ¬(∀ (e: LinearEquation v k d) => e ∈ pending → e.holds a) :=
+    ¬(∀ ((e: LinearEquation v k d) ∈ pending) => e.holds a) :=
   inputs =>
     match pending with
       | [equation, ..rest] =>
         let reducedAt: Aoc.Common.Linear.reduce solved [equation, ..rest] = None := reduced
-        let inputsRest: ∀ (e: LinearEquation v k d) => e ∈ rest → e.holds a := e member => inputs e (Inr member)
+        let inputsRest: ∀ ((e: LinearEquation v k d) ∈ rest) => e.holds a := e member => inputs e (Inr member)
         let fold := equation.terms.foldLeft equation (reduceStep solved)
         let foldHolds: fold.holds a :=
           rewrite Map.foldLeftToList (reduceStep solved) equation equation.terms then
@@ -647,8 +647,8 @@ theorem Linear.reduceNone ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field:
 --| The equations, sorted as `eliminate` takes them, all hold where they do.
 theorem sortedHold ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
     (equations: List (LinearEquation v k d))
-    (a: Map v d) (holds: ∀ (e: LinearEquation v k d) => e ∈ equations → e.holds a):
-    ∀ (e: LinearEquation v k d) => e ∈ equations.sortOn (.terms.size) → e.holds a :=
+    (a: Map v d) (holds: ∀ ((e: LinearEquation v k d) ∈ equations) => e.holds a):
+    ∀ ((e: LinearEquation v k d) ∈ equations.sortOn (.terms.size)) => e.holds a :=
   let all: equations.all (.holds a) := (List.allReads equations (.holds a)).backward holds
   let sortedAll: (equations.sortOn (.terms.size)).all (.holds a) :=
     rewrite List.allPerm
@@ -701,13 +701,13 @@ theorem pickFixedSome ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Fie
 --| term with coefficient one fixes its variable (`fixedByRow`).
 theorem Linear.solveForced ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
     (equations: List (LinearEquation v k d)) (values a: Map v d) (x: v)
-    (value: d) (holds: ∀ (e: LinearEquation v k d) => e ∈ equations → e.holds a)
+    (value: d) (holds: ∀ ((e: LinearEquation v k d) ∈ equations) => e.holds a)
     (solved: Aoc.Common.Linear.solve equations = Some values)
     (fixed: values.get x = Some value):
     a.get x = Some value :=
   match r: Aoc.Common.Linear.reduce Map.empty (equations.sortOn (.terms.size)) with
     | Some rows =>
-      let rowsHold: ∀ (row: LinearEquation v k d) => row ∈ rows.values → row.holds a :=
+      let rowsHold: ∀ ((row: LinearEquation v k d) ∈ rows.values) => row.holds a :=
         Linear.reduceConsequences Map.empty rows
           (equations.sortOn (.terms.size))
           a
@@ -729,7 +729,7 @@ theorem Linear.solveForced ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field
 theorem Linear.solveNone ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
     (equations: List (LinearEquation v k d)) (a: Map v d)
     (solved: Aoc.Common.Linear.solve equations = None):
-    ¬(∀ (e: LinearEquation v k d) => e ∈ equations → e.holds a) :=
+    ¬(∀ ((e: LinearEquation v k d) ∈ equations) => e.holds a) :=
   holds =>
     match r: Aoc.Common.Linear.reduce Map.empty (equations.sortOn (.terms.size)) with
       | None =>

@@ -22,7 +22,7 @@ import Std (Bool, Eq, Exists, List, Nat)
 
 --| `v` and `w` compare the same way with each of `values`.
 def SameSide (values: List Nat) (v w: Nat): Prop :=
-  ∀ (c: Nat) => c ∈ values → (Nat.leq c v = Nat.leq c w) ∧ (Nat.leq v c = Nat.leq w c)
+  ∀ (c ∈ values) => (Nat.leq c v = Nat.leq c w) ∧ (Nat.leq v c = Nat.leq w c)
 
 def columnsOf (tiles: List Point): List Nat := tiles.map .x
 
@@ -130,7 +130,7 @@ theorem representative ∀ (values: List Nat) (v low: Nat)
   let nearest := largest atMost
   let lowAtMost: low ∈ atMost := List.memFilterIntro values (c => c ≤ v) lowIn lowLe
   -- Every value up to v is at most the nearest.
-  let below: ∀ (c: Nat) => c ∈ values → c ≤ v → c ≤ nearest := c m h =>
+  let below: ∀ (c ∈ values) => c ≤ v → c ≤ nearest := c m h =>
     (largestIsLargest atMost).left c (List.memFilterIntro values (c => c ≤ v) m h)
   let nearestIn: (nearest ∈ values) ∧ (Nat.leq nearest v = True) := match largestInList atMost with
     | Inl m => List.memFilter values (c => c ≤ v) m

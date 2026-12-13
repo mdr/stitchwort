@@ -30,7 +30,7 @@ def ContentWritten (read: List Char) (content: Content): Prop :=
 --| "no other bags", or the contents with ", " between.
 def ContentsWritten (read: List Char) (contents: List Content): Prop :=
   (read = "no other bags".toList ∧ contents = [])
-    ∨ (∃ (listed: NonEmptyList Content) => Parse.SepBy ContentWritten (read u => read = ", ".toList) read listed
+    ∨ (∃ (listed: NonEmptyList Content) => Parse.SepBy ContentWritten (text u => text = ", ".toList) read listed
       ∧ contents = listed.toList)
 
 --| "light red bags contain 1 bright white bag, 2 muted yellow bags."
@@ -48,7 +48,7 @@ def contentsOf (rules: List Rule) (colour: Colour): List Content :=
 
 --| A rule says `outer` bags must directly contain `inner` bags.
 def Directly (rules: List Rule) (outer inner: Colour): Prop :=
-  ∃ (content: Content) => content ∈ contentsOf rules outer ∧ content.colour = inner
+  ∃ (content ∈ contentsOf rules outer) => content.colour = inner
 
 --| Bags going outward from `inner`, each directly inside the next, ending
 --| at `outer`.

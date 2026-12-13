@@ -126,4 +126,4 @@ def splitRow (row: Vec Bool w) (below: Vec Nat w): Vec Nat w :=
   -- The pad 1: past either edge a particle has left the manifold, and that
   -- is one completed timeline.
   let sides := below.around 1 (left _ right => left + right)
-  row.zipWith3 below sides (splitter here sides => if splitter then sides else here)
+  row.zipWith3 below sides (splitter here across => if splitter then across else here)

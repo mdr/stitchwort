@@ -10,18 +10,17 @@ import Aoc.Year2021.Day14.Spec (..)
 import Std (Bool, DecEq, Eq, Exists, List, Map, Nat, Void)
 
 --| A sum with a positive term has a member that gives it.
-theorem sumByPositive ∀ (f: a → Nat) (xs: List a) (positive: 0 < xs.sumBy f): ∃ (x: a) => x ∈ xs ∧ 0 < f x :=
-  match xs with
-    | [x, ..rest] =>
-      if h: 0 < f x then Witness x (Both (Inl byComputing) h)
-      else
-        match sumByPositive f rest (arithmetic [List.sumByCons rest x f]) with
-          | Witness y (Both member gives) => Witness y (Both (Inr member) gives)
+theorem sumByPositive ∀ (f: a → Nat) (xs: List a) (positive: 0 < xs.sumBy f): ∃ (x ∈ xs) => 0 < f x := match xs with
+  | [x, ..rest] =>
+    if h: 0 < f x then Witness x (Both (Inl byComputing) h)
+    else
+      match sumByPositive f rest (arithmetic [List.sumByCons rest x f]) with
+        | Witness y (Both member gives) => Witness y (Both (Inr member) gives)
 
 --| An element after the first ends a pair.
 theorem memAfterFirst ∀ (c a: Char) (rest: List Char)
     (h: c ∈ rest):
-    ∃ (pair: ElementPair) => pair ∈ pairsOf [a, ..rest] ∧ pair.second = c :=
+    ∃ (pair ∈ pairsOf [a, ..rest]) => pair.second = c :=
   match rest, h with
     | [], member => member.impossible
     | [b, ..more], Inl same => Witness { first = a, second = b } (Both (Inl byComputing) same)

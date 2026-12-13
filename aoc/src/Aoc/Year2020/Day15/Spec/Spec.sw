@@ -15,7 +15,7 @@ def NumberWritten (read: List Char) (number: Nat): Prop :=
 
 --| "Your puzzle input": the starting numbers, separated by commas.
 def StartingWritten (read: List Char) (starting: Starting): Prop :=
-  Parse.SepBy NumberWritten (read u => read = [',']) read starting.numbers
+  Parse.SepBy NumberWritten (text u => text = [',']) read starting.numbers
 
 -- The game
 

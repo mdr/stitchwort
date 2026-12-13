@@ -11,9 +11,7 @@ import Std (Bool, Char, Exists, Fail, List, NonEmptyList, Parse, Result, Set, Te
 --| A person's line: at least one letter, all questions, and the person's
 --| answers hold those letters and no others.
 def PersonWritten (read: List Char) (person: Person): Prop :=
-  read ≠ []
-    ∧ read.all isQuestion = True
-    ∧ (∀ (question: Char) => person.answers.contains question = read.contains question)
+  read ≠ [] ∧ read.all isQuestion = True ∧ (∀ (question: Char) => person.answers.contains question = (question ∈ read))
 
 theorem eachLetters ∀ (read letters: List Char)
     (each: Parse.Each (letter char => letter = [char] ∧ isQuestion char = True) read letters):
@@ -42,7 +40,7 @@ theorem readsPerson: Parse.Reads person PersonWritten :=
 
 --| A group: its people's lines, line breaks between.
 def GroupWritten (read: List Char) (group: Group): Prop :=
-  Parse.SepBy PersonWritten (read u => Parse.LineBreak read) read group.people
+  Parse.SepBy PersonWritten (text u => Parse.LineBreak text) read group.people
 
 theorem readsGroup: Parse.Reads group GroupWritten :=
   Parse.readsThen (Parse.readsLines person _ readsPerson) (peopleRead people written =>
@@ -64,4 +62,4 @@ theorem parseWritten ∀ (input: Text) (groups: List Group)
 
 --| A group's lines as the spec has them: each line is what was read.
 def LinesWritten (read: List Char) (lines: NonEmptyList (List Char)): Prop :=
-  Parse.SepBy (line written => line = written) (read u => Parse.LineBreak read) read lines
+  Parse.SepBy (line written => line = written) (text u => Parse.LineBreak text) read lines

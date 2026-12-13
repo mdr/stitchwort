@@ -59,6 +59,5 @@ def IsFewest (machine: Machine): Option Nat → Prop
 --| The answer to part 2 for `machines`: the sum of what `fewest` says each
 --| corrected machine costs, for a `fewest` that is right about every one.
 def Part2Answer (machines: List Machine) (answer: Nat): Prop :=
-  ∃ (fewest: Machine → Option Nat) => (∀ (machine: Machine) => machine ∈ machines
-    → IsFewest (correctedMachine machine) (fewest machine))
+  ∃ (fewest: Machine → Option Nat) => (∀ (machine ∈ machines) => IsFewest (correctedMachine machine) (fewest machine))
     ∧ answer = machines.sumBy (machine => (fewest machine).getOrElse 0)

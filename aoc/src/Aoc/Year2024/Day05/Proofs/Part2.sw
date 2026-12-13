@@ -189,10 +189,8 @@ theorem updateExt ∀ (first second: Update) (same: first.pages = second.pages):
 --| Part 2 adds up the middle pages of the updates not in the right order,
 --| once correctly ordered, by any correct ordering.
 theorem part2Correct ∀ (queue: PrintQueue)
-    (orders: ∀ (queued: Update) => queued ∈ queue.updates → StrictTotalOrderOn queue.rules queued.pages)
-    (ordering: Update → Update)
-    (correct: ∀ (queued: Update) => queued ∈ queue.updates
-      → rightOrder queue.rules queued = False
+    (orders: ∀ (queued ∈ queue.updates) => StrictTotalOrderOn queue.rules queued.pages) (ordering: Update → Update)
+    (correct: ∀ (queued ∈ queue.updates) => rightOrder queue.rules queued = False
       → CorrectOrdering queue.rules queued (ordering queued)):
     solvePart2 queue = middlesOfReordered queue ordering :=
   let precedes := mustPrecede (ruleSet queue.rules)

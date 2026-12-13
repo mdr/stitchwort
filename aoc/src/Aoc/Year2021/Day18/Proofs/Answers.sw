@@ -114,8 +114,9 @@ theorem pairsMember ∀ (numbers: List Number) (x y: Number)
 --| and each listed pair's sum finished, its magnitude among them.
 theorem sumMagnitudesSound ∀ (pairs: List (Number, Number)) (magnitudes: List Nat)
     (done: sumMagnitudes pairs = Some magnitudes):
-    (∀ (k: Nat) => k ∈ magnitudes
-      → ∃ (x: Number) => ∃ (y: Number) => ∃ (sum: Number) => (x, y) ∈ pairs ∧ add x y = Some sum ∧ magnitude sum = k)
+    (∀ (k ∈ magnitudes) => ∃ (x: Number) => ∃ (y: Number) => ∃ (sum: Number) => (x, y) ∈ pairs
+      ∧ add x y = Some sum
+      ∧ magnitude sum = k)
       ∧ (∀ (x y: Number) => (x, y) ∈ pairs → ∃ (sum: Number) => add x y = Some sum ∧ magnitude sum ∈ magnitudes) :=
   match pairs with
     | [] =>

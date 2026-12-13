@@ -47,7 +47,7 @@ theorem ConstraintProblem.sortedAt ∀ [auto ordV: Ord v] [auto ordD: Ord d]
 theorem ConstraintProblem.networkEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (numbering: Numbering v) (key: Nat) (entry: Aoc.Common.Propagation.Entry v d)
     (found: (problem.network numbering).propagators.get key = Some entry):
-    ∃ (c: Constraint v d) => c ∈ problem.constraints ∧ entry.propagator ∈ c.propagators ∧ entry.scope = c.scope :=
+    ∃ ((c: Constraint v d) ∈ problem.constraints) => entry.propagator ∈ c.propagators ∧ entry.scope = c.scope :=
   let got: problem.runOrder.get key = Some entry := rewrite problem.networkPropagators numbering at found then found
   let inRun: entry ∈ problem.sortedEntries.map Pair.snd := List.memOfGet problem.runOrder key entry got
   let (pair, inSorted, isEntry) := List.memMapElim Pair.snd entry problem.sortedEntries inRun
@@ -322,6 +322,7 @@ theorem Propagation.Network.propagateKeeps ∀ [auto ordV: Ord v] [auto ordD: Or
 --| A propagation that ends well keeps settled variables settled, the store well formed and its
 --| variables, and returns the final store's mark. By induction along `propagateKeeping`, as
 --| `Network.propagateFrom`; a propagator whose prunings fail would make propagation fail.
+@[allow "conjunction-record"] -- a proposition record would change the statement's type; the conjunction is the shape its users destructure
 theorem Network.propagateTrace ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
     (agenda: Aoc.Common.Propagation.Agenda v) (store final: Store v d)
     (ran: network.propagate agenda store = Ok final)

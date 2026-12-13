@@ -105,11 +105,10 @@ theorem followVisits ∀ (maze: Maze) (more: List Move):
 --| the rest from there.
 theorem followSplits ∀ (maze: Maze):
     ∀ (reindeer: Reindeer) (moves: List Move) (standings: List Reindeer) => follow maze reindeer moves = Some standings
-      → ∀ (middle: Reindeer) => middle ∈ standings
-        → Exists (List Move) (before =>
-          Exists (List Move) (after =>
-            (moves = before ++ after)
-              ∧ ((final maze reindeer before = Some middle) ∧ (final maze middle after = final maze reindeer moves))))
+      → ∀ (middle ∈ standings) => Exists (List Move) (before =>
+        Exists (List Move) (after =>
+          (moves = before ++ after)
+            ∧ ((final maze reindeer before = Some middle) ∧ (final maze middle after = final maze reindeer moves))))
   | reindeer, [], standings, followed, middle, member =>
     rewrite <- Option.someInjective followed at member then
       match member with

@@ -68,14 +68,11 @@ def adjacentRule: Rule := { inView = _ at => at.around, tolerance = 4 }
 def firstSeat (find: Position → Option Seat) (from: Position) (direction: Offset) (distance: Nat):
     (steps: Nat) → Option Position
   | Zero => None
-  | Succ more =>
-    match from.offset (direction.times distance.toInt) with
+  | Succ more => (from.offset (direction.times distance.toInt)).flatMap (next =>
+    match find next with
       | None => None
-      | Some next =>
-        match find next with
-          | None => None
-          | Some Floor => firstSeat find from direction (distance + 1) more
-          | Some _ => Some next
+      | Some Floor => firstSeat find from direction (distance + 1) more
+      | Some _ => Some next)
 
 --| Part 2: the first seat in each of the eight directions, and five
 --| occupied are too many. A line of sight leaves the layout within its

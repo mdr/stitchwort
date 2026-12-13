@@ -94,9 +94,10 @@ theorem plotGraphReachable ∀ (garden: Garden) (plot other: Position):
 --| The plots listed from `plot` in the graph of plots are those joined to it.
 theorem listedJoined ∀ (garden: Garden) (plot other: Position):
     (other ∈ (garden.plotGraph.reachable [plot]).toList) ↔ (Joined garden plot other) :=
-  Iff.trans
-    (Set.memToList (garden.plotGraph.reachable [plot]) other)
-    (Iff.trans (Graph.reachableIff garden.plotGraph [plot] other) (plotGraphReachable garden plot other))
+  calc (other ∈ (garden.plotGraph.reachable [plot]).toList)
+    _ ↔ (other ∈ garden.plotGraph.reachable [plot]) := Set.memToList (garden.plotGraph.reachable [plot]) other
+    _ ↔ (garden.plotGraph.Reachable [plot] other) := Graph.reachableIff garden.plotGraph [plot] other
+    _ ↔ (Joined garden plot other) := plotGraphReachable garden plot other
 
 --| From a plot growing `plant`, the region of the plots reachable from it.
 theorem regionOfIsRegion ∀ (garden: Garden) (start: Position) (plant: Char)

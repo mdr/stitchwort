@@ -61,10 +61,10 @@ test "an empty box has no locations" :=
   let box: Box YDown := { low = down 3 0, high = down 2 9 }
   box.locations == []
 test "the box around points reaches their extremes" :=
-  let points: NonEmptyList (Coords YDown) := { head = down 3 (-2), tail = [down (-4) 5, down 0 0, down 7 1] }
+  let points: NonEmptyList (Coords YDown) := [down 3 (-2), down (-4) 5, down 0 0, down 7 1]
   Box.around points == { low = down (-4) (-2), high = down 7 5 }
 test "the box around one point is that point" :=
-  Box.around { head = down (-3) 2, tail = [] } == ({ low = down (-3) 2, high = down (-3) 2 }: Box YDown)
+  Box.around [down (-3) 2] == ({ low = down (-3) 2, high = down (-3) 2 }: Box YDown)
 test "a place on a box's corner or side is on its edge, one inside or outside is not" :=
   let box: Box YDown := { low = down (-1) 5, high = down 3 8 }
   box.onEdge (down (-1) 5)

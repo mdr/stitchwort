@@ -289,7 +289,7 @@ theorem pickSome ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (p
         | Some (first, rest) =>
           let same := Option.someInjective picked
           let sameChosen: first = chosen := Eq.cong Pair.fst same
-          let sameCandidates: (store.candidates first).getOrElse Set.empty = candidates := Eq.cong (t => t.snd.snd) same
+          let sameCandidates: (store.candidates first).getOrElse Set.empty = candidates := Eq.cong (.snd.snd) same
           let (inPending, several) := firstInOrderSome store pending variables [] first rest f
           rewrite <- sameChosen then (inPending, several, sameCandidates.flipped)
         | None =>
@@ -397,7 +397,7 @@ theorem leafShort ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constraint
 --| has it as its leaf.
 theorem leafComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (store: Store v d)
     (a: Assignment v d) (within: store.Admits a) (solution: problem.Solution a)
-    (allSettled: ∀ (x: v) => x ∈ problem.variables → ∃ (value: d) => store.value x = Some value):
+    (allSettled: ∀ (x ∈ problem.variables) => ∃ (value: d) => store.value x = Some value):
     a ∈ problem.leaf store :=
   let assignment := store.settled problem.variables.toList
   let same: assignment = a := Map.ext assignment a (x =>
@@ -563,7 +563,7 @@ theorem searchAll ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constraint
                     found))
             | Some (chosen, later, candidates) =>
               let (present, _, _) := pickSome narrowed pending order chosen later candidates picked
-              let allHold := (acc: (List (Assignment v d), Set v)) => ∀ (b: Assignment v d) => b ∈ acc.fst → holds b
+              let allHold := (acc: (List (Assignment v d), Set v)) => ∀ ((b: Assignment v d) ∈ acc.fst) => holds b
               List.foldLeftKeepsMem
                 [q := allHold]
                 (searchStep problem network limit later pending narrowed chosen)
@@ -664,8 +664,8 @@ theorem foldDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constra
     (children: ∀ (value: d) (child: Store v d) (inner: Option Nat) => narrowed.apply (Keep chosen (Set.singleton value))
       = Some child
       → (searchChild problem network inner later pending chosen child).fst.Distinct
-        ∧ ∀ (b: Assignment v d) => b ∈ (searchChild problem network inner later pending chosen child).fst
-          → b.get chosen = Some value):
+        ∧ ∀ ((b: Assignment v d) ∈ (searchChild problem network inner later pending chosen child).fst) => b.get chosen
+          = Some value):
     (values.foldLeft
       (sofar, unbounded)
       (searchStep problem network limit later pending narrowed chosen)).fst.Distinct :=
@@ -706,7 +706,7 @@ theorem searchDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Const
     (network: Aoc.Common.Propagation.Network v d) (limit: Option Nat) (order: Branching v) (pending: Set v)
     (agenda: Aoc.Common.Propagation.Agenda v) (store: Store v d)
     (wf: Store.WellFormed v d store)
-    (declared: ∀ (x: v) => x ∈ pending → x ∈ problem.variables):
+    (declared: pending ⊆ problem.variables):
     (problem.searchCopy network limit order pending agenda store).fst.Distinct
     decreasing pending.size
 :=
@@ -911,7 +911,7 @@ def Reaches [auto ordV: Ord v] (a: Assignment v d) (limit: Option Nat) (result: 
 def SettledOff [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (pending: Set v) (store: Store v d):
     Prop :=
-  ∀ (x: v) => x ∈ problem.variables → x ∉ pending → store.Settled x
+  ∀ (x ∈ problem.variables) => x ∉ pending → store.Settled x
 
 --| A pending variable search found no branch for, nor left without finite candidates, is settled.
 theorem pendingSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (pending: Set v) (order: Branching v)
@@ -989,7 +989,7 @@ theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Const
     (pending: Set v) (agenda: Aoc.Common.Propagation.Agenda v) (store: Store v d)
     (wf: Store.WellFormed v d store) (within: store.Admits a)
     (has: ∀ (x: v) => store.Has x ↔ x ∈ problem.variables)
-    (declared: ∀ (x: v) => x ∈ pending → x ∈ problem.variables)
+    (declared: pending ⊆ problem.variables)
     (off: SettledOff problem pending store):
     Reaches a limit (problem.searchCopy (problem.network numbering) limit order pending agenda store)
     decreasing pending.size
@@ -1297,7 +1297,7 @@ theorem ConstraintProblem.onlyNoneBy ∀ [auto ordV: Ord v] [auto ordD: Ord d] (
 theorem ConstraintProblem.onlyUnboundedBy ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (order: Branching v) (variables: Set v) (found: List (Assignment v d))
     (unbounded: problem.only (branchOn := order) = Unbounded variables found):
-    found.length ≤ 1 ∧ ∀ (s: Assignment v d) => s ∈ found → problem.Solution s :=
+    found.length ≤ 1 ∧ ∀ ((s: Assignment v d) ∈ found) => problem.Solution s :=
   match r: problem.solutionsUpTo 2 (branchOn := order) with
     | Unbounded others result =>
       match result with
@@ -1368,5 +1368,5 @@ theorem ConstraintProblem.onlyNone ∀ [auto ordV: Ord v] [auto ordD: Ord d] (pr
 theorem ConstraintProblem.onlyUnbounded ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (variables: Set v) (found: List (Assignment v d))
     (unbounded: problem.only = Unbounded variables found):
-    found.length ≤ 1 ∧ ∀ (s: Assignment v d) => s ∈ found → problem.Solution s :=
+    found.length ≤ 1 ∧ ∀ ((s: Assignment v d) ∈ found) => problem.Solution s :=
   ConstraintProblem.onlyUnboundedBy problem FewestCandidates variables found unbounded

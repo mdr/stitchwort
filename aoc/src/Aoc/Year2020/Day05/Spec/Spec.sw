@@ -58,7 +58,7 @@ def part1Answer (passes: List (List Char)): Option Nat := (seatIds passes).maxim
 
 --| "Your seat wasn't at the very front or back, though; the seats with IDs
 --| +1 and -1 from yours will be in your list", and yours isn't.
-def isYourSeat (ids: List Nat) (id: Nat): Bool := not (ids.contains id) ∧ ids.contains (id + 1) ∧ ids.contains (id - 1)
+def isYourSeat (ids: List Nat) (id: Nat): Bool := not (id ∈ ids) ∧ id + 1 ∈ ids ∧ id - 1 ∈ ids
 
 --| "What is the ID of your seat?": every seat ID that could be yours, from
 --| the 128 × 8 seats. The puzzle promises one.

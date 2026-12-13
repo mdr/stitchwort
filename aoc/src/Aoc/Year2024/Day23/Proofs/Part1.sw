@@ -37,16 +37,14 @@ theorem madeElim ∀ (network: Network) (party: Party)
       let firstNeighbours := network.links.neighbours first
       List.anyElim
         (second =>
-          party ∈ network.links.neighbours second
-            |> .intersect firstNeighbours
+          party ∈ (network.links.neighbours second ∩ firstNeighbours)
             |> .toList
             |> .map (third => ({ members = Set.fromList [first, second, third] })))
         goal
         firstNeighbours.toList
         (List.memFlatMapElim
           (second =>
-            network.links.neighbours second
-              |> .intersect firstNeighbours
+            network.links.neighbours second ∩ firstNeighbours
               |> .toList
               |> .map (third => ({ members = Set.fromList [first, second, third] })))
           party
@@ -56,9 +54,9 @@ theorem madeElim ∀ (network: Network) (party: Party)
           List.anyElim
             (third => { members = Set.fromList [first, second, third] } = party)
             goal
-            (network.links.neighbours second |> .intersect firstNeighbours |> .toList)
+            (network.links.neighbours second ∩ firstNeighbours |> .toList)
             (List.memMapAny
-              (network.links.neighbours second |> .intersect firstNeighbours |> .toList)
+              (network.links.neighbours second ∩ firstNeighbours |> .toList)
               (third => ({ members = Set.fromList [first, second, third] }))
               party
               fromSecond)
@@ -68,8 +66,7 @@ theorem madeElim ∀ (network: Network) (party: Party)
                   (network.links.neighbours second)
                   firstNeighbours
                   third
-                  ((Set.memToList (network.links.neighbours second |> .intersect firstNeighbours) third).forward
-                      thirdListed)
+                  ((Set.memToList (network.links.neighbours second ∩ firstNeighbours) third).forward thirdListed)
               found first second third
                 (Eq.cong Party.members isSet.flipped)
                 ((Set.memToList firstNeighbours second).forward secondListed)
@@ -83,9 +80,9 @@ theorem madeConnected ∀ (network: Network) (party: Party)
   madeElim network party made
     (AllConnected network party)
     (first second third isSet firstSecond firstThird secondThird one other heldOne heldOther different =>
-      let pair: ∀ (one other: Computer) => other ∈ network.links.neighbours one → connected network one other = True :=
+      let pair: ∀ (one: Computer) (other ∈ network.links.neighbours one) => connected network one other = True :=
         one other held => (linkedIff network one other).forward held
-      let back: ∀ (one other: Computer) => other ∈ network.links.neighbours one → connected network other one = True :=
+      let back: ∀ (one: Computer) (other ∈ network.links.neighbours one) => connected network other one = True :=
         one other held =>
           (linkedIff network other one).forward (UndirectedGraph.adjacentSymmetric network.links one other held)
       let same: ∀ (member: Computer) => one = member → other = member → connected network one other = True :=
@@ -157,8 +154,8 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
       threeListed party.members three
         (party ∈ network.links.setsOfThree)
         (first second third isSet firstSecond firstThird secondThird =>
-          let inSet: ∀ (member: Computer) => member ∈ [first, second, third] → member ∈ party.members :=
-            member listed => rewrite isSet then (Set.containsFromListIff [first, second, third] member).backward listed
+          let inSet: [first, second, third] ⊆ party.members := member listed =>
+            rewrite isSet then (Set.containsFromListIff [first, second, third] member).backward listed
           let linked: ∀ (one other: Computer) => one ∈ [first, second, third]
             → other ∈ [first, second, third]
             → one ≠ other
@@ -176,12 +173,8 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
             (Set.memToList network.links.vertices first).backward
               ((UndirectedGraph.mem network.links first).backward
                 (UndirectedGraph.memOfNeighbour network.links first second firstSecondLinked))
-          let thirdCommon: third ∈ network.links.neighbours second
-            |> .intersect (network.links.neighbours first)
-            |> .toList :=
-            (Set.memToList
-              (network.links.neighbours second |> .intersect (network.links.neighbours first))
-              third).backward
+          let thirdCommon: third ∈ (network.links.neighbours second ∩ network.links.neighbours first) |> .toList :=
+            (Set.memToList (network.links.neighbours second ∩ network.links.neighbours first) third).backward
               (rewrite Set.containsIntersect (network.links.neighbours second) third (network.links.neighbours first),
                   secondThirdLinked,
                   firstThirdLinked)
@@ -192,8 +185,7 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
               firstKeyed
               (List.memFlatMapIntro
                 (second =>
-                  network.links.neighbours second
-                    |> .intersect (network.links.neighbours first)
+                  network.links.neighbours second ∩ network.links.neighbours first
                     |> .toList
                     |> .map (third => ({ members = Set.fromList [first, second, third] })))
                 second
@@ -201,7 +193,7 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
                 (network.links.neighbours first).toList
                 ((Set.memToList (network.links.neighbours first) second).backward firstSecondLinked)
                 (List.memMap
-                  (network.links.neighbours second |> .intersect (network.links.neighbours first) |> .toList)
+                  (network.links.neighbours second ∩ network.links.neighbours first |> .toList)
                   third
                   thirdCommon
                   (third => ({ members = Set.fromList [first, second, third] }))))

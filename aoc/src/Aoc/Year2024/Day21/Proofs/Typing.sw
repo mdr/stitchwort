@@ -89,7 +89,7 @@ def fitted [auto decEq: DecEq k] [auto fin: Finite k] (keypad: Keypad k) (rows: 
   {
     keypad,
     rows,
-    onKey = to => DecEq.sound (Finite.check (to => keyAt rows (keypad.place to) == Some to) checked.left to),
+    onKey = to => DecEq.sound (Finite.check (key => keyAt rows (keypad.place key) == Some key) checked.left to),
     cheapestWalks = costs from to => DecEq.sound (Bool.andLeft (cheapestFits keypad rows checked costs from to)),
     cheapestLength = costs from to => DecEq.sound (Bool.andRight (cheapestFits keypad rows checked costs from to))
   }

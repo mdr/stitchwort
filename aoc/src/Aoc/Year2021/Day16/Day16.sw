@@ -128,7 +128,7 @@ def readGroups (reader: BitReader): Option (NonEmptyList Nat, BitReader)
                 | None => None
                 | Some (groups, rest) => Some (NonEmptyList.cons group groups.toList, rest)
             else None
-          else Some (NonEmptyList.singleton group, after)
+          else Some ([group], after)
 
 --| How many packets are still to read: a number of them, or as many as fill
 --| the bits.
@@ -182,12 +182,10 @@ def readPackets (wanted: Wanted) (reader: BitReader): Option (List Packet, BitRe
                                 match readPackets Filling (BitReader.of inside) with
                                   | None => None
                                   | Some (subPackets, _) =>
-                                    match operatorOf version operatorType TotalLength subPackets with
-                                      | None => None
-                                      | Some packet =>
-                                        if following.length < reader.length then
-                                          andThen packet (readPackets later following)
-                                        else None
+                                    (operatorOf version operatorType TotalLength subPackets).flatMap (packet =>
+                                      if following.length < reader.length then
+                                        andThen packet (readPackets later following)
+                                      else None)
                               else None
                     | Some (True, afterLengthType) =>
                       match afterLengthType.read 11 with
@@ -197,12 +195,9 @@ def readPackets (wanted: Wanted) (reader: BitReader): Option (List Packet, BitRe
                             match readPackets (Packets count.value) after with
                               | None => None
                               | Some (subPackets, following) =>
-                                match operatorOf version operatorType Count subPackets with
-                                  | None => None
-                                  | Some packet =>
-                                    if following.length < reader.length then
-                                      andThen packet (readPackets later following)
-                                    else None
+                                (operatorOf version operatorType Count subPackets).flatMap (packet =>
+                                  if following.length < reader.length then andThen packet (readPackets later following)
+                                  else None)
                           else None
 
 --| One packet, and the reader after it.

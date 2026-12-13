@@ -14,7 +14,7 @@ theorem lawfulOfPermits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (p: Propagator
     (permits: ∀ (store: Store v d) (changed: Set v) (a: Assignment v d) => Store.WellFormed v d store
       → store.Admits a
       → holds a
-      → ∀ (q: Pruning v d) => q ∈ p.run store changed → q.Permits store a):
+      → ∀ ((q: Pruning v d) ∈ p.run store changed) => q.Permits store a):
     p.Lawful holds :=
   store changed a wf within held =>
     Store.applyAllAdmits store (p.run store changed) a within (permits store changed a wf within held)
@@ -26,7 +26,7 @@ theorem lawfulOverOfPermits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (p: Propag
       → (∀ (x: v) => store.Has x ↔ x ∈ variables)
       → store.Admits a
       → holds a
-      → ∀ (q: Pruning v d) => q ∈ p.run store changed → q.Permits store a):
+      → ∀ ((q: Pruning v d) ∈ p.run store changed) => q.Permits store a):
     p.LawfulOver variables holds :=
   store changed a wf over within held =>
     Store.applyAllAdmits store (p.run store changed) a within (permits store changed a wf over within held)
@@ -205,8 +205,8 @@ theorem Constraint.differentLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (fi
     (member: p ∈ (Constraint.different first second).propagators):
     p.Lawful (Constraint.different first second).holds :=
   match member with
-    | Inl same =>
-      lawfulOfSame _ _ _ same
+    | Inl singletons =>
+      lawfulOfSame _ _ _ singletons
         (lawfulOfPermits _ _ (store changed a wf within held =>
           let (x, y, gx, gy, r) := linkHolds first second (one other => one != other) [] a held
           permitsOfOptions store a _ _
@@ -222,8 +222,11 @@ theorem Constraint.differentLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (fi
                         (Bool.falseOfNotTrue _ (inSingleton =>
                           match (Set.containsInsertIff Set.empty one value).forward inSingleton with
                             | Inl equal =>
-                              let same: x = y := Eq.trans sameOne (Eq.trans equal.flipped sameValue.flipped)
-                              rewrite <- same at r then
+                              let clash: x = y := calc x
+                                _ = one := sameOne
+                                _ = value := equal.flipped
+                                _ = y := sameValue.flipped
+                              rewrite <- clash at r then
                                 Void.impossible (Bool.falseNotTrue (Eq.trans (DecEq.neSelf x).flipped r))
                             | Inr absent => Void.impossible (Bool.falseNotTrue absent)))))
             (q found =>
@@ -238,8 +241,11 @@ theorem Constraint.differentLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (fi
                         (Bool.falseOfNotTrue _ (inSingleton =>
                           match (Set.containsInsertIff Set.empty other value).forward inSingleton with
                             | Inl equal =>
-                              let same: x = y := Eq.trans sameValue (Eq.trans equal sameOther.flipped)
-                              rewrite <- same at r then
+                              let clash: x = y := calc x
+                                _ = value := sameValue
+                                _ = other := equal
+                                _ = y := sameOther.flipped
+                              rewrite <- clash at r then
                                 Void.impossible (Bool.falseNotTrue (Eq.trans (DecEq.neSelf x).flipped r))
                             | Inr absent => Void.impossible (Bool.falseNotTrue absent)))))))
     | Inr none => Void.impossible none
@@ -313,7 +319,7 @@ def newlySettled [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (varia
 --| What `newlySettled` has for a variable is the value the assignment gives it.
 theorem newlySettledGet ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (a: Assignment v d)
     (variables: List v) (changed: Set v) (u: v) (w: d) (within: store.Admits a)
-    (has: ∀ (x: v) => x ∈ variables → ∃ (given: d) => a.get x = Some given)
+    (has: ∀ (x ∈ variables) => ∃ (given: d) => a.get x = Some given)
     (found: (newlySettled store variables changed).get u = Some w):
     u ∈ variables ∧ a.get u = Some w :=
   let (x, inFiltered, produced) :=
@@ -336,7 +342,7 @@ theorem newlySettledGet ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store 
 --| different variables different values.
 theorem newlySettledDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (a: Assignment v d)
     (variables: List v) (changed: Set v) (within: store.Admits a)
-    (has: ∀ (x: v) => x ∈ variables → ∃ (given: d) => a.get x = Some given)
+    (has: ∀ (x ∈ variables) => ∃ (given: d) => a.get x = Some given)
     (apart: ∀ (u w: v) (y: d) => u ∈ variables → w ∈ variables → a.get u = Some y → a.get w = Some y → u = w):
     List.Distinct (newlySettled store variables changed).values :=
   List.distinctMapOn Pair.snd
@@ -424,7 +430,7 @@ theorem Constraint.allDifferentLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] 
 --| (`Store.valueAdmits`).
 theorem linearSystemAgrees ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
     (equations: List (LinearEquation v k d)) (store: Store v d) (a: Assignment v d) (x: v) (value: d)
-    (within: store.Admits a) (holds: ∀ (e: LinearEquation v k d) => e ∈ equations → e.holds a)
+    (within: store.Admits a) (holds: ∀ ((e: LinearEquation v k d) ∈ equations) => e.holds a)
     (got: (store.settled (equations.flatMap (.terms.keys) |> .unique)).get x = Some value):
     a.get x = Some value :=
   let (inScope, settled) := settledGet store (equations.flatMap (.terms.keys) |> .unique) x value got
@@ -453,9 +459,9 @@ theorem linearSystemPermits ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto fiel
   match member with
     | Inl same =>
       let known := store.settled (equations.flatMap (.terms.keys) |> .unique)
-      let allHold: ∀ (e: LinearEquation v k d) => e ∈ equations → e.holds a :=
+      let allHold: ∀ ((e: LinearEquation v k d) ∈ equations) => e.holds a :=
         (List.allReads equations (.holds a)).forward held
-      let givenAll: ∀ (e: LinearEquation v k d) => e ∈ equations.map (.given known) → e.holds a := e inGiven =>
+      let givenAll: ∀ ((e: LinearEquation v k d) ∈ equations.map (.given known)) => e.holds a := e inGiven =>
         let (equation, inEquations, made) := List.memMapElim (.given known) e equations inGiven
         rewrite <- made then
           Aoc.Common.Proofs.LinearEquation.givenHolds equation known a
@@ -496,7 +502,7 @@ theorem Constraint.linearLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto 
 --| A constraint holds of no assignment that leaves a variable of its scope without a value
 --| (`holds` reads only the scope; the obligation the `Constraint` doc states).
 def Constraint.NeedsScope [auto ordV: Ord v] [auto ordD: Ord d] (c: Constraint v d): Prop :=
-  ∀ (a: Assignment v d) (x: v) => x ∈ c.scope → a.get x = None → c.holds a = False
+  ∀ (a: Assignment v d) (x ∈ c.scope) => a.get x = None → c.holds a = False
 
 theorem Constraint.linkNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord d] (first second: v)
     (related: d → d → Bool) (enforcedBy: List (v → v → (d → d → Bool) → Propagator v d)):
@@ -635,10 +641,10 @@ theorem Constraint.linearNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord d] [a
 
 --| Every propagator of the constraint is lawful for its `holds`.
 def Constraint.Lawful [auto ordV: Ord v] [auto ordD: Ord d] (c: Constraint v d): Prop :=
-  ∀ (p: Propagator v d) => p ∈ c.propagators → p.Lawful c.holds
+  ∀ ((p: Propagator v d) ∈ c.propagators) => p.Lawful c.holds
 
 theorem Constraint.lawfulOfProblem ∀ [auto ordV: Ord v] [auto ordD: Ord d]
-    (problem: ConstraintProblem v d) (lawful: ∀ (c: Constraint v d) => c ∈ problem.constraints → c.Lawful):
+    (problem: ConstraintProblem v d) (lawful: ∀ ((c: Constraint v d) ∈ problem.constraints) => c.Lawful):
     problem.Lawful :=
   c p inConstraints inPropagators =>
     Propagator.lawfulOver p problem.variables c.holds (lawful c inConstraints p inPropagators)
@@ -646,8 +652,8 @@ theorem Constraint.lawfulOfProblem ∀ [auto ordV: Ord v] [auto ordD: Ord d]
 --| A `link` is lawful when each propagator `enforcedBy` makes is.
 theorem Constraint.linkLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (first second: v) (related: d → d → Bool)
     (enforcedBy: List (v → v → (d → d → Bool) → Propagator v d))
-    (lawful: ∀ (make: v → v → (d → d → Bool) → Propagator v d) => make ∈ enforcedBy
-      → (make first second related).Lawful (Constraint.link first second related enforcedBy).holds):
+    (lawful: ∀ ((make: v → v → (d → d → Bool) → Propagator v d) ∈ enforcedBy) => (make first second related).Lawful
+      (Constraint.link first second related enforcedBy).holds):
     (Constraint.link first second related enforcedBy).Lawful :=
   p member =>
     let (make, inEnforced, made) := List.memMapElim (make => make first second related) p enforcedBy member

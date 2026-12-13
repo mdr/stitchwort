@@ -46,5 +46,8 @@ theorem regionsAreRegions ∀ (garden: Garden) (region: Region)
     List.memMapElim (component => ({ plots = component.toList }: Region)) region garden.plotGraph.components member
   let (start, listed, holds) := Graph.componentsReachable garden.plotGraph component found
   let isRegion: IsRegion garden start { plots = component.toList } := other =>
-    Iff.trans (Set.memToList component other) (Iff.trans (holds other) (plotGraphReachable garden start other))
+    calc (other ∈ component.toList)
+      _ ↔ (other ∈ component) := Set.memToList component other
+      _ ↔ (garden.plotGraph.Reachable [start] other) := holds other
+      _ ↔ (Joined garden start other) := plotGraphReachable garden start other
   (start, positionsGrow garden start listed, rewrite <- same then (isRegion, Set.toListDistinct component))

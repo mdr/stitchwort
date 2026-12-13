@@ -47,8 +47,7 @@ def computers (network: Network): List Computer :=
 
 --| "a set of computers that are all connected to each other": computers on
 --| the map, each connected to every other one in the set.
-def IsClique (network: Network) (party: Party): Prop :=
-  (∀ (member: Computer) => member ∈ party.members → member ∈ computers network) ∧ AllConnected network party
+def IsClique (network: Network) (party: Party): Prop := (party.members ⊆ computers network) ∧ AllConnected network party
 
 --| "the largest set of computers that are all connected to each other": no
 --| such set has more computers. The puzzle says "the", but nothing in the

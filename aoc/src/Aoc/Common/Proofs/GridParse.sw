@@ -132,11 +132,17 @@ theorem gridSameRows ∀ (grid other: Grid a) (same: grid.rows = other.rows): gr
             = Grid.of others [nonEmpty := kept])
         (kept => byComputing)
         same
-    Eq.trans
-      (Eq.flipped (gridCached rows height width heightIs widthIs nonEmpty))
-      (Eq.trans
-        (swap otherNonEmpty)
-        (gridCached otherRows otherHeight otherWidth otherHeightIs otherWidthIs otherNonEmpty))
+    calc ({ rows, height, width, heightIs, widthIs, nonEmpty }: Grid a)
+      _ = Grid.of rows [nonEmpty := nonEmpty] := Eq.flipped (gridCached rows height width heightIs widthIs nonEmpty)
+      _ = Grid.of otherRows [nonEmpty := otherNonEmpty] := swap otherNonEmpty
+      _ = ({
+          rows = otherRows,
+          height = otherHeight,
+          width = otherWidth,
+          heightIs = otherHeightIs,
+          widthIs = otherWidthIs,
+          nonEmpty = otherNonEmpty
+        }: Grid a) := gridCached otherRows otherHeight otherWidth otherHeightIs otherWidthIs otherNonEmpty
 
 --| The converse of `parseGridRectangle`: a rectangular grid
 --| whose rows `Parse.eachLine` reads off the lines is what `parseGrid` reads.

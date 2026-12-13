@@ -53,13 +53,13 @@ def Pattern.size (pattern: Pattern): Nat := segments.count pattern.has
 def Pattern.ofLetters (letters: Text): Pattern :=
   let chars := letters.toList
   {
-    a = chars.contains 'a',
-    b = chars.contains 'b',
-    c = chars.contains 'c',
-    d = chars.contains 'd',
-    e = chars.contains 'e',
-    f = chars.contains 'f',
-    g = chars.contains 'g'
+    a = ('a' ∈ chars),
+    b = ('b' ∈ chars),
+    c = ('c' ∈ chars),
+    d = ('d' ∈ chars),
+    e = ('e' ∈ chars),
+    f = ('f' ∈ chars),
+    g = ('g' ∈ chars)
   }
 
 --| One display: its ten digits' patterns, and its output's.
@@ -90,8 +90,7 @@ def Entry.value (entry: Entry): Nat := entry.outputs.foldLeft 0 (n output => 10 
 
 --| Part 1: the output digits with 2, 3, 4 or 7 segments on, which are the
 --| 1s, 7s, 4s and 8s.
-def solvePart1 (entries: List Entry): Nat :=
-  entries.sumBy (.outputs.count (output => [2, 3, 4, 7].contains output.size))
+def solvePart1 (entries: List Entry): Nat := entries.sumBy (.outputs.count (.size ∈ [2, 3, 4, 7]))
 
 --| Part 2: the output values added up.
 def solvePart2 (entries: List Entry): Nat := entries.sumBy Entry.value

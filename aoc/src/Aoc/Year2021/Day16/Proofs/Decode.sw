@@ -11,6 +11,7 @@ import Aoc.Common.Proofs (..)
 import Std (Bool, Eq, Exists, Fail, List, Option, Result, Text)
 
 --| Soundness: a packet read is well formed, and its bits start the input.
+@[allow "conjunction-record"] -- a proposition record would change the statement's type; the conjunction is the shape its users destructure
 theorem readPacketSound ∀ (reader: BitReader) (packet: Packet) (rest: BitReader)
     (read: readPacket reader = Some (packet, rest)):
     reader.unread = encode packet ++ rest.unread ∧ wellFormed packet = True :=

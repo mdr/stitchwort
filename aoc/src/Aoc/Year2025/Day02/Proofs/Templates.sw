@@ -54,6 +54,7 @@ theorem templateEta ∀ (template: RepetitionTemplate):
   match template with | { blockLength, copies } => byComputing
 
 --| Membership: a template is listed exactly when it fits.
+@[allow "conjunction-record"] -- a proposition record would change the statement's type; the conjunction is the shape its users destructure
 theorem listedIffFits ∀ (range: Range) (template: RepetitionTemplate):
     template ∈ allTemplatesForRange range ↔ Fits range template :=
   let size := range.to.digitCount
