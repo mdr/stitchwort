@@ -313,8 +313,8 @@ theorem Doc.Proofs.mergeReadsLeft ∀ (one other: List Told) (events: List Event
     | [Said word starts follows, ..rest], [second, ..more] =>
       match second with
         | Gap | MaybeGap => byComputing
-        | Said other otherStarts otherFollows =>
-          match same: word == other with
+        | Said twin otherStarts otherFollows =>
+          match same: word == twin with
             | True =>
               match events, reads with
                 | [], never => (Bool.falseNotTrue never).impossible
@@ -358,13 +358,13 @@ theorem Doc.Proofs.mergeReadsRight ∀ (one other: List Told) (events: List Even
     | [Said word starts follows, ..rest], [second, ..more] =>
       match second with
         | Gap | MaybeGap => byComputing
-        | Said other otherStarts otherFollows =>
-          match same: word == other with
+        | Said twin otherStarts otherFollows =>
+          match same: word == twin with
             | True =>
               match events, reads with
                 | [], never => (Bool.falseNotTrue never).impossible
                 | [event, ..later], (named, start, others) =>
-                  let words: word = other := DecEq.sound same
+                  let words: word = twin := DecEq.sound same
                   (
                     rewrite words then named,
                     startsAsRight starts follows otherStarts otherFollows event.start start,

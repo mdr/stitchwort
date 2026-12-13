@@ -1302,8 +1302,8 @@ theorem Parse.runsChainStep ∀ (operand: () → {Parse t} a) (operator: () → 
     Parse.Runs (() => Parse.chainStep operand operator) (operatorRead ++ operandRead) rest (combine, right) :=
   Parse.runsBind operator
     (c =>
-      let right := operand()
-      (c, right))
+      let value := operand()
+      (c, value))
     operatorRead
     operandRead
     (operatorRead ++ operandRead)

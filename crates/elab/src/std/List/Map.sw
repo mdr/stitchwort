@@ -371,7 +371,7 @@ theorem List.allAnd ∀ (xs: List a) (p q: a → Bool): List.all xs (x => p x �
       match px: p x, qx: q x with
         | True, True => List.allAnd xs p q
         | True, False => cases
-        | False, qx => byComputing
+        | False, _ => byComputing
 
 theorem Option.flatMapMap ∀ (m: Option a) (g: b → Option c) (f: a → b):
     Option.flatMap (Option.map m f) g = Option.flatMap m (x => g (f x)) :=

@@ -787,7 +787,7 @@ instance List.decMem [auto eq: DecEq a] (x: a) (xs: List a): Decidable (List.Mem
 -- Its type spells out what `xs ⊆ ys` is, as `List.decMem`'s does.
 instance List.decSubset [auto eq: DecEq a] (xs ys: List a): Decidable (xs ⊆ ys) := {
   holds = xs.all (x => ys.contains x),
-  sound = h x m => (List.memContains ys x).forward ((List.allReads xs (x => ys.contains x)).forward h x m),
+  sound = h x m => (List.memContains ys x).forward ((List.allReads xs (y => ys.contains y)).forward h x m),
   complete = h => (List.allReads xs (x => ys.contains x)).backward (x m => (List.memContains ys x).backward (h x m))
 }
 
