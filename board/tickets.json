@@ -1,5 +1,5 @@
 {
-  "next": 6810,
+  "next": 6811,
   "tickets": [
     {
       "id": 47,
@@ -56909,7 +56909,7 @@
     {
       "id": 6799,
       "title": "[Sonnet] L-MATCH-SOME: widen to any 'match … with' anywhere (nested in arms too) whose arms are all Some e / None, None arms in any position and any pattern, so long as dropping them leaves every value reaching the same arm (disjoint constructors like Zero/Succ qualify; a None arm shadowing a broader Some arm below doesn't); fix 'scrutinee |> match some | …' or 'match some' where already a lambda. Missed case: Position.step in aoc/src/Aoc/Common/Grid.sw before 7014fa737. Sweep firings across aoc/std/rogue/tools/fmt (hints-swept rule) (AoC 2018 session; Matt agreed to filing)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6799",
       "labels": [
@@ -56917,10 +56917,14 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 09:22, Sonnet, est. 35 min.",
+      "body": "Started 13 Dec 09:22, Sonnet, est. 35 min.\n\nMerged 13 Dec. Verifier caught: example hashes not re-recorded, two rejected snapshots gaining the new warning, the not-firing example's let case (now correctly fires), and the std sweep dropping equations (branch-note-visibility used List.maxUniqueByResult.eq.true). Std sweep reverted (SW-6810 decides); fixup ffd56a2a3 verified: hash_stability 20, examples 6, lints 51. Model result: Sonnet, needed fixes (sweep lost equations; hashes not all re-recorded), 73 min (est. 35).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "c58fa38cb",
+        "acf7259e0",
+        "ffd56a2a3"
+      ]
     },
     {
       "id": 6800,
@@ -57081,6 +57085,22 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6810,
+      "title": "[Sonnet] L-MATCH-SOME's fix on a definition's whole body (def f … := match x with … → x |> match some | …) drops the definition's equations (f.eq.true etc.): SW-6799's std sweep broke examples/projects/reject/branch-note-visibility (List.maxUniqueByResult.eq.true unknown) and was reverted for std (List.maxBy/minBy/maxUniqueByResult/minUniqueByResult, Map/Raw, Array, NonEmptyList, Args). Decide: don't fire on a top-level body (only nested matches and lambdas), or keep equations through the fix; then re-sweep std (annotate with @[allow \"match-some\"] -- kept: proofs use its equations, as Show.sw does for fold, where needed). Check aoc's swept bodies too (Day08 repaired, Day21 digit, Day07, Day16 errorOf, Common/Solver) (SW-6799 regression)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
