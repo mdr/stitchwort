@@ -56256,16 +56256,16 @@
     {
       "id": 6762,
       "title": "[Sonnet] rewrite … at h where h IS in scope but the user meant `at` as a rule argument (day 9: DecEq.refl start at closes) fails as E-REWRITE-NOTHING with no hint that at was read as the keyword; consider the SW-6743 note there when the rule application is partial (SW-6743 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6762",
       "labels": [
         "kind:improvement"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 13 Dec 08:47, est. 25 min.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-13",
       "commits": []
     },
     {
@@ -56816,15 +56816,15 @@
     {
       "id": 6794,
       "title": "[Opus] Kernel conv: alike chains of stuck neutral calls over a variable still recurse in same_spines (SW-6787's alike check covers glued calls only) and run out between 130 and 150 levels under guard(192); add a kernel alike check for neutrals (Fable review after), then reapply the unifier's same_heads alike check from lane/SW-6788 (2d9e6eb1b, kept unmerged: no test could reach it while the kernel ran out first) with its test (SW-6788 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6794",
       "labels": [
         "kind:bug",
         "impact:internal"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Started 13 Dec 08:47, est. 35 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
