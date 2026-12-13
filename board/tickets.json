@@ -56472,7 +56472,7 @@
     {
       "id": 6775,
       "title": "[Sonnet] task stack:wasm: report the linear-stack peak's frames and the declaration being checked there (today it shows only the engine overflow's frames); a per-namespace progress line; document in docs/testing.md that the guard counts linear wasm stack, not V8's (SW-6774 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6775",
       "labels": [
@@ -56480,10 +56480,12 @@
         "impact:internal"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 01:17, Sonnet, est. 30 min.",
+      "body": "Started 13 Dec 01:17, Sonnet, est. 30 min.\n\nMerged 13 Dec, verified (build, wasm clippy, nesting, stack tests, accepted examples). Day09 peak: Aoc.Common.Proofs.searchComplete, 313 KiB; check_tree 20x1904 B, check_value 36x1024 B, check 36x624 B, generalised_now 6x2512 B. Log: scratchpad/day09-peak.log. Model result: Sonnet, worked, 30 min (est. 30).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "5d9350538"
+      ]
     },
     {
       "id": 6776,
@@ -56496,7 +56498,7 @@
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Peak (SW-6775): declaration Aoc.Common.Proofs.searchComplete at 313 KiB; check_tree 37.2 KiB (20x1904 B), check_value 36.0 (36x1024), check 21.9 (36x624), web::project::load 18.3 (one-off), generalised_now 14.7 (6x2512), pure_let 8.2 (15x560); ~100 KiB unattributed by the prologue scan.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
