@@ -29,7 +29,7 @@ def Position.describe (position: Position): Text := "line ${position.row + 1}, c
 --| The fewest instructions to take the robot at `robot` to the one shelter
 --| it can reach; fails unless it can reach exactly one shelter and no other
 --| robot, so the robots never meet.
-def Region.fewestFor (region: Region) (graph: Graph Position) (robot: Position): {Fail} Nat :=
+def Region.shortestPathLengthToShelter (region: Region) (graph: Graph Position) (robot: Position): {Fail} Nat :=
   let distances := graph.breadthFirst [robot]
   if region.robots.any (other => other != robot && other ∈ distances) then
     Fail.fail "the robot on ${robot.describe} can reach another robot"
@@ -40,6 +40,6 @@ def Region.fewestFor (region: Region) (graph: Graph Position) (robot: Position):
 
 def Region.fewestInstructions (region: Region): {Fail} Nat :=
   let graph := region.graph
-  region.robots.sumBy (region.fewestFor graph)
+  region.robots.sumBy (region.shortestPathLengthToShelter graph)
 
 def solvePart1 (regions: NonEmptyList Region): {Fail} Nat := regions.map (.fewestInstructions) |> .product
