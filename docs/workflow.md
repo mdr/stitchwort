@@ -798,8 +798,9 @@ lane missed it and a batch failed:
   stitchwort-cli --test server -E 'test(/^goal_index::/)'`, reading each
   changed line.
 - **Changes a std file:** "check it from `crates/elab/src/std` with
-  `stitchwort check --std --std-dir . FILE`; `core/*.sw` files can't be
-  named this way and are covered by the hash snapshot run
+  `stitchwort check --std --std-dir . FILE`; `core/*.sw` files may be named
+  too, but the core is checked as every session starts, so that only counts
+  them; they are covered by the hash snapshot run
   (`task test:hashes ALL=1` checks them; `task snap:hashes` updates them)."
 - **Changes std core** (Int, Nat, Text, Char, Bool definitions or lemmas):
   "run `task test:one -- -E '(package(stitchwort-cli) & binary(extraction) & test(/bound_to_the_prelude/)) | (package(stitchwort-driver) & binary(projects) & test(compact_text_is_bound_to_the_prelude))'`

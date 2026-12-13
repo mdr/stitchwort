@@ -36,7 +36,6 @@ def writeTimes (k b: Nat): Nat → Nat
 --| counts the same ids: each id that is a block written n times is so for just
 --| one block (its first k digits).
 -- Allowed: the proofs about the spec rewrite and unfold the written `List.rangeFrom`.
-@[allow "range"]
 def repeatedSpec (r: Range) (k n: Nat): Nat :=
   List.rangeFrom (Nat.pow 10 k - Nat.pow 10 (k - 1)) (Nat.pow 10 (k - 1))
     |> .map (b => writeTimes k b n)
@@ -77,7 +76,6 @@ theorem writeTimesMul ∀ (k b n: Nat): writeTimes k b n = b * multiplier k n :=
 
 --| The ids `b * d` for `b` from `s` to `s + c - 1` that lie in `from..to`, added up.
 -- Allowed: `windowZero` and `specWindow` unfold the written `List.rangeFrom c s`.
-@[allow "range"]
 def windowSum (from to d c s: Nat): Nat :=
   List.sum (List.filter (List.map (List.rangeFrom c s) (b => b * d)) (x => from ≤ x ≤ to))
 
