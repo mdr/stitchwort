@@ -36,9 +36,7 @@ def Action.letter: Action → Text
   | Turn Right => "R"
   | Forward => "F"
 
-def Action.isTurn: Action → Bool
-  | Turn _ => True
-  | _ => False
+def Action.isTurn: Action → Bool := matches | Turn _
 
 --| An action and its value: a distance, or for a turn the degrees.
 type Instruction = { action: Action, value: Nat }

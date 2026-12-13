@@ -427,36 +427,32 @@ theorem NonEmptyList.lengthFilterLe ∀ (xs: NonEmptyList a) (p: a → Bool): Li
 
 --| A member of `append` is a member of one of the two lists, and conversely.
 theorem NonEmptyList.memAppend ∀ (x: a) (xs ys: NonEmptyList a): x ∈ xs.append ys ↔ (x ∈ xs ∨ x ∈ ys) := {
-  forward = m =>
-    match m with
-      | Inl same => Inl (Inl same)
-      | Inr inTail =>
-        match List.memAppend x xs.tail ys.toList inTail with
-          | Inl left => Inl (Inr left)
-          | Inr right => Inr right,
-  backward = m =>
-    match m with
-      | Inl (Inl same) => Inl same
-      | Inl (Inr left) => Inr (List.memAppendLeft x xs.tail ys.toList left)
-      | Inr right => Inr (List.memAppendRight x xs.tail ys.toList right)
+  forward = match
+    | Inl same => Inl (Inl same)
+    | Inr inTail =>
+      match List.memAppend x xs.tail ys.toList inTail with
+        | Inl left => Inl (Inr left)
+        | Inr right => Inr right,
+  backward = match
+    | Inl (Inl same) => Inl same
+    | Inl (Inr left) => Inr (List.memAppendLeft x xs.tail ys.toList left)
+    | Inr right => Inr (List.memAppendRight x xs.tail ys.toList right)
 }
 
 --| A member of `appendList` is a member of the `NonEmptyList` or of the plain list, and conversely.
 theorem NonEmptyList.memAppendList ∀ (x: a) (xs: NonEmptyList a) (ys: List a):
     x ∈ xs.appendList ys ↔ (x ∈ xs ∨ x ∈ ys) :=
   {
-    forward = m =>
-      match m with
-        | Inl same => Inl (Inl same)
-        | Inr inTail =>
-          match List.memAppend x xs.tail ys inTail with
-            | Inl left => Inl (Inr left)
-            | Inr right => Inr right,
-    backward = m =>
-      match m with
-        | Inl (Inl same) => Inl same
-        | Inl (Inr left) => Inr (List.memAppendLeft x xs.tail ys left)
-        | Inr right => Inr (List.memAppendRight x xs.tail ys right)
+    forward = match
+      | Inl same => Inl (Inl same)
+      | Inr inTail =>
+        match List.memAppend x xs.tail ys inTail with
+          | Inl left => Inl (Inr left)
+          | Inr right => Inr right,
+    backward = match
+      | Inl (Inl same) => Inl same
+      | Inl (Inr left) => Inr (List.memAppendLeft x xs.tail ys left)
+      | Inr right => Inr (List.memAppendRight x xs.tail ys right)
   }
 
 --| Every element of `acc` and of `ys` is in the result, and nothing else is.
@@ -465,10 +461,9 @@ theorem NonEmptyList.memReverseOnto ∀ (x: a) (acc: NonEmptyList a) (ys: List a
   match ys with
     | [] => {
       forward = m => Inr m,
-      backward = m =>
-        match m with
-          | Inl none => none.impossible
-          | Inr inAcc => inAcc
+      backward = match
+        | Inl none => none.impossible
+        | Inr inAcc => inAcc
     }
     | [y, ..rest] => {
       forward = m =>

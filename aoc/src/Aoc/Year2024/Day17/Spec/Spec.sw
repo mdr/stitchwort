@@ -11,6 +11,7 @@ import Std (Bool, List, Nat, Option)
 --| operand 4 represents the value of register A. Combo operand 5 represents
 --| the value of register B. Combo operand 6 represents the value of register
 --| C. Combo operand 7 is reserved and will not appear in valid programs."
+@[allow "match-some"] -- the spec reads as the puzzle's table; the lifted form is not the same term
 def comboValue (registers: Registers) (operand: Nat): Option Nat :=
   if operand ≤ 3 then Some operand
   else
