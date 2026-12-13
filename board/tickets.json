@@ -1,5 +1,5 @@
 {
-  "next": 6852,
+  "next": 6854,
   "tickets": [
     {
       "id": 47,
@@ -57618,7 +57618,7 @@
     {
       "id": 6839,
       "title": "[Sonnet] Allow audit T1-T7, T9 (lint exclusions): hints quiet where the replacement is circular or not yet defined in load order (general rule, replacing SW-6833's set-operator special case); literal-zero-divisor quiet in theorems/proof terms; to-set quiet in statements; compose quiet where the lambda builds a type; option-map quiet when Some arm is a tail self-call (@[tailrec]); matches quiet on a whole body; settle Lexer.sw:381 match-some by dry run; sum-by quiet in spec-only definitions. Remove the allows each frees. See docs/reviews/allow-audit-2026-12-13.md (SW-6838)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6839",
       "labels": [
@@ -57626,10 +57626,14 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Also from SW-6843: option-map quiet when the Some arm calls the enclosing definition or its mutual group (5 fmt sites); SW-6810's keep-equations rule for option-map on a whole body (4 sites); named-arguments quiet on table rows (3+ calls of the same function as match arms or list items; orchestrator's call: yes); conjunction-record names the definition that should become the record. +60 min.\n\nStarted 13 Dec 17:04, Sonnet, est. 70 min.",
+      "body": "Also from SW-6843: option-map quiet when the Some arm calls the enclosing definition or its mutual group (5 fmt sites); SW-6810's keep-equations rule for option-map on a whole body (4 sites); named-arguments quiet on table rows (3+ calls of the same function as match arms or list items; orchestrator's call: yes); conjunction-record names the definition that should become the record. +60 min.\n\nStarted 13 Dec 17:04, Sonnet, est. 70 min.\n\nMerged 13 Dec, verified: lints 64, examples (after a snapshot fixup with SW-6844), codes, hash 20, aoc, fmt. Allows 103 → 72. Model result: Sonnet, worked, 41 min (est. 70).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "7ae2f9c5c",
+        "982fe864f",
+        "4a4bd5c33"
+      ]
     },
     {
       "id": 6840,
@@ -57650,7 +57654,7 @@
     {
       "id": 6841,
       "title": "[Sonnet] Allow audit T10: Set.insertNew is contains+insert with no native, though L-INSERT-NEW says it saves a lookup: make it one pass (orchestrator's call: one pass), then convert List/Distinct.sw's two loops and drop their allows. See docs/reviews/allow-audit-2026-12-13.md (SW-6838)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6841",
       "labels": [
@@ -57658,23 +57662,26 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 17:38, Sonnet, est. 40 min. Orchestrator's call: one pass.",
+      "body": "Started 13 Dec 17:38, Sonnet, est. 40 min. Orchestrator's call: one pass.\n\nMerged 13 Dec (doc conflict with SW-6839 resolved by orchestrator), verified: hash+pins 25, examples 4, codes, navigation 23, std check+lint 0 hints. Model result: Sonnet, worked, 20 min (est. 40).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "46cad1955",
+        "7bf52846e"
+      ]
     },
     {
       "id": 6842,
       "title": "[Sonnet] Allow audit T11+T12: std sweep of class-a allows (method-section ×4 with core pins re-recorded, option-map Float.sw:902 + Memo.sw:78, vec-brackets ×4, membership-list ×3, Text.utf8Length as sumBy with fmt's utf8Sum restated, Told.sw:105) and proposition records for BiMap.insertNewFromSome/insertNewSome and Nat.partitionPointBounds (statement by statement, D2436). Also Map.sw:69 allow with no reason; Equality.sw:138/164 'not convertible' vs docs. See docs/reviews/allow-audit-2026-12-13.md (SW-6838)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6842",
       "labels": [
         "kind:cleanup",
         "impact:internal"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 13 Dec 18:04, Sonnet, est. 60 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -57831,6 +57838,38 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6852,
+      "title": "[Sonnet] BiMap.insertNew does two lookups then an insert; use the new one-pass Map.insertNew (SW-6841), keeping its lemmas' statements and time bounds (SW-6841 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:user"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6853,
+      "title": "[Sonnet] deep_nesting_lowers_within_the_parsers_stack red on Overmind after SW-6849: shape (.f …) fails at depth 982 (exprs.rs:1159; Speedwell builds measured parse=lower=860, so Overmind's build kind differs). Shrink the method-section/dot path's lowering frame the SW-6849 way (or box), measure all 8 shapes in both local build kinds, and leave margin (SW-6849)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:internal"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
