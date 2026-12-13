@@ -50,15 +50,16 @@ def Region.allSheltered (region: Region) (robots: List Position): Bool :=
 
 def Region.distancesToShelter (region: Region): Map Position Nat := region.graph.breadthFirst region.shelters
 
-def Region.fewestStillNeeded (region: Region) (toShelter: Map Position Nat) (robots: List Position): Nat :=
-  robots.map (robot => toShelter.getOr robot 0) |> .maximum |> .getOrElse 0
+def Region.fewestStillNeeded (region: Region) (shortestDistancesToShelter: Map Position Nat) (robots: List Position):
+    Nat :=
+  robots.map (robot => shortestDistancesToShelter.getOr robot 0) |> .maximum |> .getOrElse 0
 
 def Region.fewestBroadcasts (region: Region): {Fail} Nat :=
-  let toShelter := region.distancesToShelter
+  let shortestDistancesToShelter := region.distancesToShelter
   let maxPossibleStatesBound := (region.tiles.positionsWhere (.isOpen)).length.pow region.robots.length
   region.broadcastGraph.aStar
     (sources := [region.robots])
-    (heuristic := region.fewestStillNeeded toShelter)
+    (heuristic := region.fewestStillNeeded shortestDistancesToShelter)
     (goal := region.allSheltered)
     (expansions := maxPossibleStatesBound)
     |> .orFail "no broadcasts shelter every robot"
