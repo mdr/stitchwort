@@ -1,5 +1,5 @@
 {
-  "next": 6872,
+  "next": 6873,
   "tickets": [
     {
       "id": 47,
@@ -58189,6 +58189,22 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6872,
+      "title": "[Opus] Syntax sugar: several names in one bounded binder, ∀ (robot other ∈ robots) => … meaning ∀ (robot ∈ robots) (other ∈ robots) => … (as (x y: T) for typed binders); also ∃ and everywhere bounded binders are accepted. Rust formatter prints the merged form for adjacent binders over the same collection (and a lint hint to merge them, swept); guide + docs/syntax.md; tools/fmt reads/prints it as the Rust formatter does inside its slices' grammar, refuses it outside (moving it into a slice is Matt's). Requested by Matt via the AoC session, 13 Dec; first user: AoC 2026 day 10 Region.apart",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "syntax-language",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
