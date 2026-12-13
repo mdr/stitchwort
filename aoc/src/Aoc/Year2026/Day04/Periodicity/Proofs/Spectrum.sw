@@ -275,7 +275,8 @@ theorem combinedCorrelationCounts ∀ [n: Nat] (codes: NonEmptyList Nat) (size: 
       (sumCombination (0 ..< size) (j => power 3 j * power 1 (partner j)) (j => power 2 j * power 2 (partner j)) (j =>
         power 1 j * power 3 (partner j))).flipped
     _ = (0 ..< overlap).sumBy term + (overlap ..< size).sumBy term := List.sumByRangeSplit term overlap size arithmetic
-    _ = (0 ..< overlap).sumBy term + Mod.zero := rewrite List.sumByEachZero (overlap ..< size) term outside
+    _ = (0 ..< overlap).sumBy term + Mod.zero :=
+      Eq.cong (rest => (0 ..< overlap).sumBy term + rest) (List.sumByEachZero (overlap ..< size) term outside)
     _ = (0 ..< overlap).sumBy (j => Mod.ofNat (mismatchTerm (codes.getOr j 0) (codes.getOr (j + shift) 0))) :=
       rewrite Mod.addZero ((0 ..< overlap).sumBy term) then
         List.sumByCongRange _ _ 0 overlap (j low high => inside j high)
