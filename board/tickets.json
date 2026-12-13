@@ -56375,7 +56375,7 @@
     {
       "id": 6769,
       "title": "[DeepSeek] Guide chapter 10: add checked examples for cases opening an ∃ hypothesis and proving an ↔ goal (docs/guide/examples/proofs.sw), prose only today (SW-6767 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6769",
       "labels": [
@@ -56383,10 +56383,13 @@
         "impact:user"
       ],
       "epic": "docs-tutorials",
-      "body": "Started 13 Dec 03:49, DeepSeek, est. 20 min.",
+      "body": "Started 13 Dec 03:49, DeepSeek, est. 20 min.\n\nMerged 13 Dec; guide quote test passed in the clone (1/1). Model result: DeepSeek, needed fixes (Bool/Prop mix in the ↔ example, inaccurate 'arithmetic finishes' wording), 25 min (est. 20).",
       "created": "2026-12-12",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "4e0470919",
+        "14304a818"
+      ]
     },
     {
       "id": 6770,
