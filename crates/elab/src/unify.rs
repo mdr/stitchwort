@@ -2321,14 +2321,17 @@ fn alike_calls(g: &Unifier<'_>, a: &Value, b: &Value) -> bool {
     alike_depth(g).is_multiple_of(ALIKE_EVERY) && stitchwort_core::value::same_value(a, b)
 }
 
-/// [`alike_calls`] for two neutral values with one head (calls stuck on a
-/// `case` or hidden, or a variable or unknown applied) that [`same_heads`]
-/// would compare by recursing: alike values unify solving nothing, whichever
-/// way their spines would be compared (an unknown is alike only to itself,
-/// applied to alike arguments), so the answer is the same, found without a
-/// Rust frame a level (SW-6788, SW-6794). Asked only where `same_heads`
-/// recurses: where it pushes the spines onto the work list instead, a walk
-/// at each of its steps would be quadratic.
+/// [`alike_calls`] for two neutral values with one head, which every call
+/// site passes as two calls of one definition (`Head::Def`): sealed (a
+/// proof, a hidden opaque definition, a member of the group being checked),
+/// stuck on a `case` or an unknown, or applied to fewer arguments than the
+/// definition takes. [`same_heads`] compares any of those by recursing, and
+/// alike values unify solving nothing, whichever way their spines would be
+/// compared (a call is alike only to a call of the same definition with
+/// alike arguments), so the answer is the same, found without a Rust frame a
+/// level (SW-6788, SW-6794). Asked only where `same_heads` recurses: where
+/// it pushes the spines onto the work list instead, a walk at each of its
+/// steps would be quadratic.
 #[inline(never)]
 fn alike_stuck(g: &Unifier<'_>, a: &Value, b: &Value) -> bool {
     alike_calls(g, a, b)

@@ -6435,13 +6435,14 @@ const ALIKE_EVERY: usize = 32;
 /// A walk that fails stops at the first difference, but one at every level
 /// of a long chain that differs only at the bottom would be quadratic, so
 /// it runs only every [`ALIKE_EVERY`] levels of that recursion (and at the
-/// top): the recursion then goes at most that many levels down an alike
-/// chain, and a chain `d` deep that differs costs at most `d / 32` walks,
-/// each at most the `d` levels left, so about `d² / 64` pairs in all, with
-/// `d` itself bounded by the stack guard. The walk charges no budget and
-/// evaluates nothing, so it can't make a comparison run out where it
-/// didn't; its cost is at most the pairs of parts it reaches, each pair
-/// once past the first [`IDENTICAL_UNRECORDED`] ([`identical_within`]).
+/// top): in one recursion chain `d` deep that differs, the recursion then
+/// goes at most `d / 32` walks, each at most the `d` levels left, so about
+/// `d² / 64` pairs, with `d` itself bounded by the stack guard. That bound
+/// is per chain, so many chains side by side cost the sum of their bounds.
+/// The walk charges no budget and evaluates nothing, so it can't make a
+/// comparison run out of budget or stack space where it wouldn't have; it
+/// costs time, at most the pairs of parts it reaches, each pair once past
+/// the first [`IDENTICAL_UNRECORDED`] ([`identical_within`]).
 #[inline(never)]
 fn alike(memo: &CallMemo, a: &Value, b: &Value) -> bool {
     memo.nested.is_multiple_of(ALIKE_EVERY) && same_value(a, b)
