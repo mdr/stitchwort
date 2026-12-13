@@ -1,5 +1,5 @@
 {
-  "next": 6792,
+  "next": 6793,
   "tickets": [
     {
       "id": 47,
@@ -56770,6 +56770,22 @@
         "impact:internal"
       ],
       "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6792,
+      "title": "[Opus] algebra reads 571 * w as a 571-term sum (Nat.mul unfolds a literal on the left), so the reflected proof term is 571 deep; read Nat.mul with a numeral on the left as N::Mul(Num k, …) without unfolding (moves proof hashes; smaller terms, faster kernel check) (SW-6789 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:internal"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
