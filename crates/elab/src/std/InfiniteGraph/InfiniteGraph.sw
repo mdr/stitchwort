@@ -724,3 +724,62 @@ theorem InfiniteGraph.reachableAtMostOfBound ∀ [auto ord: Ord v] (graph: Infin
       let (reached, distinct, more, reachable) := InfiniteGraph.reachableAtMostNone graph sources vertices returned
       let fits := List.distinctLength reached listed distinct (vertex member => covers vertex (reachable vertex member))
       Void.impossible (arithmetic)
+
+-- A bound on the reachable vertices
+
+--| At most `vertices` different vertices are reachable from the `sources`:
+--| no list of different reachable vertices is longer. It is stated over
+--| lists, as `List.AtMost` is, so neither the caller nor std has to write
+--| the reachable vertices down. A caller proves it from a list that covers
+--| them ([`InfiniteGraph.boundedOfListed`]) or from a property the edges keep
+--| and few values have ([`InfiniteGraph.boundedOfInvariant`]). With it,
+--| [`InfiniteGraph.reachableAtMostOfBounded`] and `InfiniteGraph.aStarOfBound`
+--| say a search limited to `vertices` never gives up.
+def InfiniteGraph.Bounded (graph: InfiniteGraph v) (sources: List v) (vertices: Nat): Prop :=
+  List.AtMost (vertex => graph.Reachable sources vertex) vertices
+
+--| When every reachable vertex is on `listed`, no more vertices are
+--| reachable than `listed` is long.
+theorem InfiniteGraph.boundedOfListed ∀ [auto eq: DecEq v] (graph: InfiniteGraph v) (sources listed: List v)
+    (covers: ∀ (vertex: v) => graph.Reachable sources vertex → vertex ∈ listed):
+    graph.Bounded sources listed.length :=
+  List.atMostWeaken
+    (vertex => graph.Reachable sources vertex)
+    (vertex => vertex ∈ listed)
+    listed.length
+    listed.length
+    (List.atMostMem listed)
+    covers
+    (Nat.leRefl listed.length)
+
+--| When `holds` is true of each source and kept by each edge, and at most
+--| `vertices` values satisfy it, at most `vertices` vertices are reachable:
+--| each reachable vertex satisfies `holds`.
+theorem InfiniteGraph.boundedOfInvariant ∀ (graph: InfiniteGraph v) (sources: List v) (holds: v → Prop) (vertices: Nat)
+    (atSources: ∀ (source ∈ sources) => holds source)
+    (along: ∀ (vertex: v) => holds vertex
+      → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → holds next)
+    (few: List.AtMost holds vertices):
+    graph.Bounded sources vertices :=
+  List.atMostWeaken
+    (vertex => graph.Reachable sources vertex)
+    holds
+    vertices
+    vertices
+    few
+    (vertex (source, path, member, walked) =>
+      InfiniteGraph.walkKeeps graph holds along source path vertex walked (atSources source member))
+    (Nat.leRefl vertices)
+
+--| When at most `vertices` vertices are reachable,
+--| `InfiniteGraph.reachableAtMost` returns a set: giving up would find more
+--| distinct reachable vertices than that.
+theorem InfiniteGraph.reachableAtMostOfBounded ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (vertices: Nat) (bounded: graph.Bounded sources vertices):
+    ∃ (set: Set v) => graph.reachableAtMost sources vertices = Some set :=
+  match returned: graph.reachableAtMost sources vertices with
+    | Some set => Witness set byComputing
+    | None =>
+      let (reached, distinct, more, reachable) := InfiniteGraph.reachableAtMostNone graph sources vertices returned
+      let fits := bounded reached distinct reachable
+      Void.impossible (arithmetic)
