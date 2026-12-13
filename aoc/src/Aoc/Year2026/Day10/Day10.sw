@@ -45,8 +45,9 @@ def Region.moveAllRobots (region: Region) (robots: RobotPositions) (direction: D
   robots.map (region.move direction)
 
 def Region.broadcastGraph (region: Region): InfiniteGraph RobotPositions :=
-  def neighbours (robots: RobotPositions): List RobotPositions := directions.map (region.moveAllRobots robots)
-  InfiniteGraph.fromNeighbours neighbours
+  def RobotPositions.neighbours (robots: RobotPositions): List RobotPositions :=
+    directions.map (region.moveAllRobots robots)
+  InfiniteGraph.fromNeighbours (.neighbours)
 
 def Region.allSheltered (region: Region) (robots: RobotPositions): Bool :=
   robots.all (robot => region.tiles.at robot == Some Shelter)
