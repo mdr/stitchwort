@@ -55,12 +55,15 @@ def solvePart1 (map: HeightMap): Nat := map.lowPoints.sumBy ((_, height) => heig
 --| On the map and not a 9: a location some basin has.
 def HeightMap.isOpen (map: HeightMap) (position: Position): Bool := map.heightAt position |> .any (!= 9)
 
---| Entering a location that isn't a 9 takes a step.
-def enterOpen (position: Position) (height: Fin 10): Option Nat := if height.toNat != 9 then Some 1 else None
+--| Whether a height isn't a 9.
+def isOpenHeight (height: Fin 10): Bool := height.toNat != 9
+
+--| Stepping onto a location that isn't a 9 takes a step: what `Grid.graph isOpenHeight` steps by.
+def openStepCost (position: Position) (height: Fin 10): Option Nat := if isOpenHeight height then Some 1 else None
 
 --| The map as a graph for std's search: a step to each neighbour that
 --| isn't a 9.
-def HeightMap.graph (map: HeightMap): Graph Position := map.grid.graph enterOpen
+def HeightMap.graph (map: HeightMap): Graph Position := map.grid.graph isOpenHeight
 
 --| The number of locations in the basin of `low`: those the flood fill
 --| from it reaches in `graph`, the map's. A 9 is in no basin (and a low

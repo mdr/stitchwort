@@ -20,9 +20,9 @@ def isSafe (size: Nat) (fallen: List Position) (position: Position): Bool :=
 --| "You and The Historians are currently in the top left corner of the
 --| memory space (at 0,0) and need to reach the exit in the bottom right
 --| corner (at 70,70)". "You can step up, down, left, or right": a path is
---| the positions entered in turn, each next to the one before (the shared
+--| the positions stepped onto in turn, each next to the one before (the shared
 --| grid code's `isPath`: up, down, left or right) and safe, from a safe
---| start to the exit. Each position entered is a step.
+--| start to the exit. Each position stepped onto is a step.
 def IsPath (size: Nat) (fallen steps: List Position): Prop :=
   (isSafe size fallen { row = 0, column = 0 } = True)
     ∧ (isPath (isSafe size fallen) { row = 0, column = 0 } steps { row = size - 1, column = size - 1 } = True)

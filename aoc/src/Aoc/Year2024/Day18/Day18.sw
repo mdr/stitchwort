@@ -57,21 +57,21 @@ def MemorySpace.after (size: Nat) (bytes: List Position) (fallen: Nat): MemorySp
 def MemorySpace.isSafe (memory: MemorySpace) (position: Position): Bool :=
   position.within memory.size memory.size && position ∉ memory.corrupted
 
---| Entering a safe position takes one step; nothing else can be entered.
-def MemorySpace.enter (memory: MemorySpace) (position: Position): Option Nat :=
+--| Stepping onto a safe position takes one step; nothing else can be stepped onto.
+def MemorySpace.stepCost (memory: MemorySpace) (position: Position): Option Nat :=
   if memory.isSafe position then Some 1 else None
 
---| A position that can be entered is inside the memory space.
-theorem MemorySpace.enterListed ∀ (memory: MemorySpace) (position: Position) (cost: Nat)
-    (found: memory.enter position = Some cost):
+--| A position that can be stepped onto is inside the memory space.
+theorem MemorySpace.stepCostListed ∀ (memory: MemorySpace) (position: Position) (cost: Nat)
+    (found: memory.stepCost position = Some cost):
     position ∈ positions memory.size memory.size :=
   match safe: memory.isSafe position with | True => memPositionsOfWithin memory.size memory.size position safe.left
 
 --| The memory space as a graph for std's search: a step from each position
 --| to each safe neighbour (up, right, down or left).
 def MemorySpace.graph (memory: MemorySpace): Graph Position :=
-  stepGraph memory.enter (positions memory.size memory.size) (position cost found =>
-    memory.enterListed position cost found)
+  stepGraph memory.stepCost (positions memory.size memory.size) (position cost found =>
+    memory.stepCostListed position cost found)
 
 --| The top left corner, where the search starts.
 def topLeft: Position := { row = 0, column = 0 }
