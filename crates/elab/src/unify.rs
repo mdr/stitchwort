@@ -2311,6 +2311,18 @@ fn alike_calls(g: &Unifier<'_>, a: &Value, b: &Value) -> bool {
         && stitchwort_core::value::same_value(a, b)
 }
 
+/// [`alike_calls`] for two neutral values with one head (stuck calls, or a
+/// variable applied): alike values compare equal with nothing solved
+/// whichever branch of [`same_heads`] would run, so the answer is the same.
+/// Unlike for calls, only inside a nested argument comparison
+/// (`argument_checks > 0`): at the top level the work list already walks the
+/// spines without recursion, and a walk at each of its steps would be
+/// quadratic.
+#[inline(never)]
+fn alike_stuck(g: &Unifier<'_>, a: &Value, b: &Value) -> bool {
+    g.attempt.argument_checks.get() > 0 && alike_calls(g, a, b)
+}
+
 /// Whether every unknown in `solved` is an `auto` argument still to be
 /// found (an obligation's unknown) or a proof.
 fn only_auto_arguments(g: &Unifier<'_>, solved: &[usize]) -> Result<bool> {
@@ -2829,6 +2841,11 @@ fn same_heads(
     (h1, s1, s2): (&Head, &Spine, &Spine),
     work: &mut Vec<Task>,
 ) -> Result<bool> {
+    // Exactly alike neutral values unify solving nothing, whichever way the
+    // spines below would be compared (SW-6788).
+    if alike_stuck(g, a, b) {
+        return Ok(true);
+    }
     let def = match h1 {
         Head::Def(f) => Some(*f),
         _ => None,
