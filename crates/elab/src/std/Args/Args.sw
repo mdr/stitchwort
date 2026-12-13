@@ -599,13 +599,11 @@ def Args.Tests.parse (arguments: List Text): Args.Outcome Args.Tests.Options :=
 def Args.Tests.parseAll (arguments: List Text): Args.Outcome Args.Tests.Everything :=
   Args.parse Args.Tests.program Args.Tests.everything arguments
 
-def Args.Tests.wrong (arguments: List Text): Option Args.Error := match Args.Tests.parse arguments with
-  | Wrong error => Some error
-  | _ => None
+def Args.Tests.wrong (arguments: List Text): Option Args.Error :=
+  Args.Tests.parse arguments |> match some | Wrong error => error
 
-def Args.Tests.wrongAll (arguments: List Text): Option Args.Error := match Args.Tests.parseAll arguments with
-  | Wrong error => Some error
-  | _ => None
+def Args.Tests.wrongAll (arguments: List Text): Option Args.Error :=
+  Args.Tests.parseAll arguments |> match some | Wrong error => error
 
 test "Args: flags, an option, positionals" :=
   Args.Tests.parse ["--check", "--width", "40", "a", "b/c"]

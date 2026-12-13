@@ -1,6 +1,8 @@
 # L-MATCH-SOME: A lambda that is `match some`
 
-A warning: a lambda that only matches on its parameters, whose matching results are `Some e` and whose last alternative is `_ => None`, is `match some | p => e`. The same goes for a definition's own arms of that shape, and for a body that is only such a `match` on a parameter. `lint --fix=match-some` writes the clause form, which is the same term, so no hash moves.
+A warning: a lambda that only matches on its parameters, whose results are `Some e` or `None`, is `match some | p => e`, the `Some`s and the `None` arms dropped (the last arm of a `match some` is `_ => None`). The same goes for a definition's own arms of that shape (`| p => Some e` and a last `| _ => None`), where `lint --fix=match-some` writes the clause form, the same term when the only `None` arm is the last, so no hash moves there (a `None` arm elsewhere can change the compiled match, so `--fix` tries the fix first).
+
+It also fires on any `match x with` of one scrutinee, wherever it is written, even inside another arm, whose arms all give `Some e` or `None` (some of each, none guarded). The `None` arms may be anywhere and match anything, as long as dropping them sends every value to the `Some` arm it reached before: a `None` arm above a `Some` arm whose patterns it overlaps (`| 1 => None | Succ m => Some m`) keeps the `match`. The fix is `x |> match some | p => e`, a convertible term rather than the same one (the match becomes a function applied to `x`), so `--fix` tries it first and a hash may move. A theorem, an instance and a definition that calls itself in the match are left alone.
 
 ```sw broken
 import Std (List, Nat, Option)
@@ -19,4 +21,37 @@ import Std (List, Nat)
 type Scan = | Corrupted (illegal: Nat) | Fine
 
 def illegals (scans: List Scan): List Nat := scans.filterMap (match some | Corrupted illegal => illegal)
+```
+
+Nested in an arm, with the `None` arm first:
+
+```sw broken
+import Std (Nat, Option)
+
+type Direction = | Up | Down
+
+type Position = { row: Nat, column: Nat }
+
+def step (position: Position) (direction: Direction): Option Position :=
+  match direction with
+    | Up =>
+      match position.row with
+        | Zero => None
+        | Succ above => Some { position | row = above }
+    | Down => Some { position | row = position.row + 1 }
+```
+
+```sw fixed
+import Std (Nat, Option)
+
+type Direction = | Up | Down
+
+type Position = { row: Nat, column: Nat }
+
+def step (position: Position) (direction: Direction): Option Position :=
+  match direction with
+    | Up =>
+      position.row |> match some
+        | Succ above => { position | row = above }
+    | Down => Some { position | row = position.row + 1 }
 ```

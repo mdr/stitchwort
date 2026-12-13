@@ -105,10 +105,11 @@ def solvePart1 (program: Program): {Fail} Int := match program.code.run with
 def Outcome.terminated: Outcome → Option Int := match some | Terminates accumulator => accumulator
 
 --| The instruction with `jmp` and `nop` swapped, if it is either.
-def Instruction.repaired (instruction: Instruction): Option Instruction := match instruction.operation with
-  | Acc => None
-  | Jmp => Some { instruction | operation = Nop }
-  | Nop => Some { instruction | operation = Jmp }
+def Instruction.repaired (instruction: Instruction): Option Instruction :=
+  instruction.operation
+    |> match some
+      | Jmp => { instruction | operation = Nop }
+      | Nop => { instruction | operation = Jmp }
 
 --| The accumulator at the end, if the code terminates with `instruction`
 --| at `position` repaired.

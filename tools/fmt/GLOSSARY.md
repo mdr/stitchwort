@@ -232,7 +232,7 @@ opener's indentation, remembered for a closer comments put on a line of its own)
 first token starts the line after them. **Defined:** `Led` (Fmt/ElementsApp.sw:20), `LedAt` (Fmt/ElementsKeys.sw:381).
 
 **Seat, Seated.** Where an element may start: at a line start at a given column, mid-line, or after a waiting
-comment only if the code before ends its line with one. **Defined:** `Seated` (Fmt/HangProofs.sw:695).
+comment only if the code before ends its line with one. **Defined:** `Seated` (Fmt/HangProofs.sw:696).
 
 **Around.** What a rule needs to know of where a token or element stands: whether the code before ends its
 line with a comment, whether its first token's own-line comments are printed by an enclosing element (*hoisted*),

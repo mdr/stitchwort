@@ -1943,7 +1943,7 @@ fn clause_lambda(text: &str, code: &str, from: usize, to: usize) -> Option<Vec<E
 
 /// The lambda `x => match x with …` at `from..to` as a clause lambda.
 fn clause_lambda_edit(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> {
-    use stitchwort_elab::lint::{MATCH_LAMBDA, MATCH_SOME, MATCHES};
+    use stitchwort_elab::lint::{MATCH_SOME, MATCHES};
     use stitchwort_syntax::ast::{Expr, MatchKind};
     let (_, to) = bracket_range(text, from, to)?;
     let written = text.get(from..to)?;
@@ -1965,15 +1965,7 @@ fn clause_lambda_edit(text: &str, code: &str, from: usize, to: usize) -> Option<
     else {
         return None;
     };
-    let kept = match code {
-        MATCH_LAMBDA => &alts[..],
-        MATCH_SOME | MATCHES if alts.len() >= 2 => &alts[..alts.len() - 1],
-        _ => return None,
-    };
-    let arms: Vec<(stitchwort_syntax::Span, bool, &Expr)> = kept
-        .iter()
-        .map(|a| Some((a.span, a.guard.is_none(), a.body.as_ref()?)))
-        .collect::<Option<_>>()?;
+    let arms = kept_arms(alts, code)?;
     let keyword = match code {
         MATCH_SOME => "match some",
         MATCHES => "matches",
@@ -1997,6 +1989,45 @@ pub fn fix_class(code: &str, text: &str, at: Range) -> Option<stitchwort_elab::l
         return Some(FixClass::Convertible);
     }
     Some(lint.class)
+}
+
+/// One arm kept by a clause form: the arm's span, whether it has no guard,
+/// its body, and where the arm after it in the source starts (0 for the
+/// last), since the text between kept arms ends there.
+type KeptArm<'a> = (
+    stitchwort_syntax::Span,
+    bool,
+    &'a stitchwort_syntax::ast::Expr,
+    usize,
+);
+
+/// Whether `alt` gives `None`, as `match some` leaves to its last arm.
+fn gives_none(alt: &stitchwort_syntax::ast::Alt) -> bool {
+    use stitchwort_syntax::ast::Expr;
+    matches!(&alt.body, Some(Expr::Var(n)) if n.text == "None" || n.text.ends_with(".None"))
+}
+
+/// The arms of `alts` a clause form for `code` writes: for `match some`, the
+/// ones that aren't `None`; for `matches`, all but the last, `_ => False`.
+fn kept_arms<'a>(alts: &'a [stitchwort_syntax::ast::Alt], code: &str) -> Option<Vec<KeptArm<'a>>> {
+    use stitchwort_elab::lint::{MATCH_LAMBDA, MATCH_SOME, MATCHES};
+    let wanted: Vec<usize> = match code {
+        MATCH_LAMBDA => (0..alts.len()).collect(),
+        MATCH_SOME => (0..alts.len()).filter(|&i| !gives_none(&alts[i])).collect(),
+        MATCHES if alts.len() >= 2 => (0..alts.len() - 1).collect(),
+        _ => return None,
+    };
+    if code == MATCH_SOME && wanted.len() == alts.len() {
+        return None;
+    }
+    wanted
+        .into_iter()
+        .map(|i| {
+            let a = &alts[i];
+            let next = alts.get(i + 1).map_or(0, |n| n.span.start as usize);
+            Some((a.span, a.guard.is_none(), a.body.as_ref()?, next))
+        })
+        .collect()
 }
 
 /// A definition's body `match x with | p => Some e | _ => None` at
@@ -2028,13 +2059,14 @@ fn clause_body_edit(text: &str, code: &str, from: usize, to: usize) -> Option<Ed
     if scrutinee.name.is_some() || !matches!(code, MATCH_SOME | MATCHES) || alts.len() < 2 {
         return None;
     }
-    let scrutinee_text = padded
-        .get(scrutinee.expr.span().start as usize..scrutinee.expr.span().end as usize)?
-        .to_string();
-    let arms: Vec<(stitchwort_syntax::Span, bool, &Expr)> = alts[..alts.len() - 1]
-        .iter()
-        .map(|a| Some((a.span, a.guard.is_none(), a.body.as_ref()?)))
-        .collect::<Option<_>>()?;
+    // A span ends before the bracket that closes its last argument.
+    let (start, end) = bracket_range(
+        &padded,
+        scrutinee.expr.span().start as usize,
+        scrutinee.expr.span().end as usize,
+    )?;
+    let scrutinee_text = padded.get(start..end)?.to_string();
+    let arms = kept_arms(alts, code)?;
     let keyword = format!(
         "{scrutinee_text} |> {}",
         if code == MATCH_SOME {
@@ -2097,7 +2129,10 @@ fn clause_definition_edits(text: &str, code: &str, from: usize, to: usize) -> Op
             return None;
         };
         header = *h;
-        arms.push((*span, guard.is_none(), body));
+        arms.push((*span, guard.is_none(), body, 0));
+    }
+    for i in 1..arms.len() {
+        arms[i - 1].3 = arms[i].0.start as usize;
     }
     // The header's explicit parameters, then the parameter the arms match.
     let mut layer = ty;
@@ -2212,12 +2247,7 @@ fn clause_definition_edits(text: &str, code: &str, from: usize, to: usize) -> Op
 /// `keyword` and then the arms (`|` to the end of the body, whether it has
 /// no guard, the body) as written in `padded`, with each body's `Some` or
 /// `True` dropped as `code` says, and the text between arms kept.
-fn clause_arms(
-    padded: &str,
-    code: &str,
-    keyword: &str,
-    arms: &[(stitchwort_syntax::Span, bool, &stitchwort_syntax::ast::Expr)],
-) -> Option<String> {
+fn clause_arms(padded: &str, code: &str, keyword: &str, arms: &[KeptArm<'_>]) -> Option<String> {
     use stitchwort_elab::lint::{MATCH_SOME, MATCHES};
     use stitchwort_syntax::ast::Expr;
     let first = arms.first()?;
@@ -2225,7 +2255,7 @@ fn clause_arms(
     let mut out = String::from(keyword);
     // A space or a line break, as after `with`.
     out.push_str(padded.get(padded[..start].trim_end().len()..start)?);
-    for (i, (arm_span, unguarded, body)) in arms.iter().enumerate() {
+    for (i, (arm_span, unguarded, body, next_start)) in arms.iter().enumerate() {
         // A span ends before the bracket that closes its last argument: the
         // body takes it in.
         // A body that opens with a bracketed operand, `(a || b) && c`, starts
@@ -2273,8 +2303,8 @@ fn clause_arms(
                 out.push_str(closing);
             }
         }
-        if let Some(next) = arms.get(i + 1) {
-            out.push_str(padded.get(arm_end..next.0.start as usize)?);
+        if i + 1 < arms.len() {
+            out.push_str(padded.get(arm_end..*next_start)?);
         }
     }
     Some(out)

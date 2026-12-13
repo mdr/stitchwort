@@ -355,9 +355,8 @@ def meaningJoins (current next: Group): Bool :=
 
 --| The group as `meaning` reads it: its type walked with `meaning`'s
 --| steps, its comments blanked and its whole type unwrapped.
-def Group.meaningForm (group: Group): Option Group := match Fail.toResult (() => group.traverse meaningSteps) with
-  | Ok done => Some done.blank.plainType
-  | Err _ => None
+def Group.meaningForm (group: Group): Option Group :=
+  Fail.toResult (() => group.traverse meaningSteps) |> match some | Ok done => done.blank.plainType
 
 def Group.withoutNames (group: Group): Group := { group | names = [] }
 

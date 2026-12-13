@@ -27,9 +27,8 @@ def Decl.loweringError (decl: Decl): Option Text := match decl with
   | _ => traversalError decl
 
 --| The first of the lowering's errors in an expression read on its own.
-def Expr.loweringError (expr: Expr): Option Text := match Fail.toResult (() => expr.traverse checkSteps) with
-  | Err message => Some message
-  | Ok _ => None
+def Expr.loweringError (expr: Expr): Option Text :=
+  Fail.toResult (() => expr.traverse checkSteps) |> match some | Err message => message
 
 def traversalError (decl: Decl): Option Text := match Fail.toResult (() => decl.traverse checkSteps) with
   | Err message => Some message
