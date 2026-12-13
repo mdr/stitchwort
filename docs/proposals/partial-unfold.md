@@ -244,7 +244,11 @@ left partly folded, the same way), and a lifted `match` with its arms, which see
 motive left. `examples/accept/partial-unfold-retried.sw` shows the last two: a `match` on
 `glue && False` opens only `step`, and the `False` arm's `rewrite … stale c bs` then fails its
 round trip inside the still-folded `past`; that `rewrite` used no step of its own, so only the
-`match`'s retry undoes it (SW-4444). A `match` that succeeds, or fails without the step
+`match`'s retry undoes it (SW-4444). A whole `cases` is retried the same way (SW-6777): a
+split whose scrutinee it found in a hypothesis read partly unfolded leaves its cases that
+hypothesis partly folded, and the term after `then` can fail there where it closed the cases
+the computed reading gives (AoC 2026 day 6's `cornerPosition`, once SW-6765's reachability
+let the walk finish within its budget; `examples/accept/cases-partial-retry.sw`). A `match` that succeeds, or fails without the step
 having been used inside it, is untouched; so is a `match` split in its equation's case tree, which never generalises. A
 retry inside a retry already has the step off, so nesting costs at most one extra attempt per
 level, and only on a failure. An `if` with a refined guard keeps its own fall-back (in place,

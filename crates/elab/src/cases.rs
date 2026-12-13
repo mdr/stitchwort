@@ -363,7 +363,16 @@ pub(crate) fn check_cases(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result
     if cx.cases.is_some() {
         return cases_goal(cx, expr, expected);
     }
-    crate::queue::tactic_or_wait(cx, expr, expected, cases_goal)
+    crate::queue::tactic_or_wait(cx, expr, expected, cases_retried)
+}
+
+/// [`cases_goal`], made again without the partial unfold if it fails after
+/// keeping a result of it ([`crate::unfold_path::retried`]), as `match` and
+/// `rewrite` are: a split whose scrutinee was found in a partly unfolded
+/// hypothesis leaves its cases that hypothesis partly folded, where the
+/// term after `then` can fail on what it proved from it computed (SW-6777).
+fn cases_retried(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    crate::unfold_path::retried(cx, |cx| cases_goal(cx, expr, expected), || {})
 }
 
 /// [`check_cases`]'s `cases` itself.
