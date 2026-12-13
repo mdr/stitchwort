@@ -75,10 +75,23 @@ struct SessionOptions {
     library_lints: bool,
 }
 
+/// A fresh elaborator on the heap, tuned by `tune`. Out of line, so that
+/// the several KiB it is built from are on the stack only here, not in the
+/// frame of each session start that calls it (SW-6781).
+#[inline(never)]
+fn new_elaborator(tune: impl FnOnce(&mut Elaborator)) -> Box<Elaborator> {
+    let mut elab = Box::new(Elaborator::new());
+    tune(&mut elab);
+    elab
+}
+
 /// A compiler session: the prelude plus whatever has been loaded since.
 pub struct Session {
     pub sources: SourceMap,
-    pub elab: Elaborator,
+    /// Boxed: an `Elaborator` is several KiB, and a `Session` is made,
+    /// returned and moved through the frames that every check of the
+    /// playground's WebAssembly runs on top of (SW-6781).
+    pub elab: Box<Elaborator>,
     /// Warnings from files loaded without errors. (A file with errors
     /// returns its warnings with them.)
     pub warnings: Vec<Diagnostic>,
@@ -993,7 +1006,7 @@ impl Session {
     pub fn reading_for_stack(stack: usize) -> Self {
         let mut session = Session {
             sources: SourceMap::new(),
-            elab: Elaborator::new(),
+            elab: new_elaborator(|_| {}),
             warnings: Vec::new(),
         };
         session.elab.options.limits = Limits::for_stack(stack);
@@ -1147,8 +1160,7 @@ impl Session {
     #[doc(hidden)]
     #[cfg(feature = "test-bypass")]
     pub fn try_with_prelude_falling_back(prelude: &str) -> Result<Self, String> {
-        let mut elab = Elaborator::new();
-        elab.options.stale_pins_fall_back = true;
+        let elab = new_elaborator(|elab| elab.options.stale_pins_fall_back = true);
         Self::start_in(
             elab,
             prelude,
@@ -1190,11 +1202,7 @@ impl Session {
         core: Option<crate::check_cache::CoreCache>,
         tune: fn(&mut Elaborator),
     ) -> Result<Self, String> {
-        let elaborator = || {
-            let mut elab = Elaborator::new();
-            tune(&mut elab);
-            elab
-        };
+        let elaborator = || new_elaborator(tune);
         if let Some(core) = core {
             match Self::start_cached(
                 elaborator(),
@@ -1233,7 +1241,7 @@ impl Session {
 
     /// [`Session::start`] with the elaborator given, before anything loads.
     fn start_in(
-        elab: Elaborator,
+        elab: Box<Elaborator>,
         prelude: &str,
         library: Library,
         options: SessionOptions,
@@ -1253,7 +1261,7 @@ impl Session {
     /// is then dropped: the caller starts again from source.
     #[allow(clippy::too_many_arguments)]
     fn start_cached(
-        elab: Elaborator,
+        elab: Box<Elaborator>,
         prelude: &str,
         library: Library,
         options: SessionOptions,

@@ -238,7 +238,7 @@ fn a_constant_with_another_type_is_refused() {
         let prelude = prelude().replacen(original, changed, 1);
         let mut session = Session {
             sources: SourceMap::new(),
-            elab: Elaborator::new(),
+            elab: Box::new(Elaborator::new()),
             warnings: Vec::new(),
         };
         session.elab.set_loading_prelude(true);

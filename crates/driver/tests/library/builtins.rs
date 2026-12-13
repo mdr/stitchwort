@@ -122,7 +122,7 @@ fn a_prelude_without_a_builtin_is_refused_before_user_code() {
     let prelude = prelude().replace("IO.simulate", "IO.simulateRenamed");
     let mut session = Session {
         sources: SourceMap::new(),
-        elab: stitchwort_elab::Elaborator::new(),
+        elab: Box::new(stitchwort_elab::Elaborator::new()),
         warnings: Vec::new(),
     };
     session.elab.set_loading_prelude(true);
@@ -381,7 +381,7 @@ fn refused_after_editing_the_core(edits: &[(&str, &str)]) -> Vec<stitchwort_synt
     }
     let mut session = Session {
         sources: SourceMap::new(),
-        elab: stitchwort_elab::Elaborator::new(),
+        elab: Box::new(stitchwort_elab::Elaborator::new()),
         warnings: Vec::new(),
     };
     session.elab.set_loading_prelude(true);

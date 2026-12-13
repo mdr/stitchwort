@@ -363,40 +363,7 @@ impl Session {
         if load == Load::Everything {
             self.elab.set_load_without_proofs(false);
         }
-        // (A namespace read from the cache is not elaborated, so its theorems
-        // couldn't be counted: `check --only` loads everything.)
-        let skipped = if load == Load::Diagnostics
-            && counted.is_none()
-            && skip_unneeded_enabled()
-            && self.elab.uses_check_cache()
-            && !self.elab.options.recheck_namespaces
-        {
-            self.plan_skips(analysis, &order)
-        } else {
-            BTreeMap::new()
-        };
-        let diagnostics = if skipped.is_empty() {
-            self.check_in_order(analysis, &order, &skipped)
-                .expect("nothing is left out")
-        } else {
-            let mark = self.mark();
-            match self.check_in_order(analysis, &order, &skipped) {
-                Some(found) => {
-                    self.release(mark);
-                    for name in order.iter().filter(|n| skipped.contains_key(*n)) {
-                        self.elab.count_skipped_namespace(name);
-                    }
-                    found
-                }
-                None => {
-                    self.rewind(&mark);
-                    self.release(mark);
-                    self.elab.note_skipping_undone();
-                    self.check_in_order(analysis, &order, &BTreeMap::new())
-                        .expect("nothing is left out")
-                }
-            }
-        };
+        let diagnostics = self.check_order_skipping(analysis, &order, load, counted.is_none());
         self.elab.leave_namespace();
         self.elab.options.skip_theorems.clear();
         if load == Load::Everything {
@@ -414,6 +381,54 @@ impl Session {
             checked: order,
             theorems: counted,
         })
+    }
+
+    /// [`Session::check_prepared`]'s checks of `order`, leaving out the
+    /// namespaces that can be reported from the cache. `counted_none`:
+    /// theorems weren't counted. Out of line, so that its locals aren't in
+    /// the frame the checks run on top of (SW-6781).
+    #[inline(never)]
+    fn check_order_skipping(
+        &mut self,
+        analysis: &Analysis,
+        order: &[String],
+        load: Load,
+        counted_none: bool,
+    ) -> Vec<Diagnostic> {
+        // (A namespace read from the cache is not elaborated, so its theorems
+        // couldn't be counted: `check --only` loads everything.)
+        let skipped = if load == Load::Diagnostics
+            && counted_none
+            && skip_unneeded_enabled()
+            && self.elab.uses_check_cache()
+            && !self.elab.options.recheck_namespaces
+        {
+            self.plan_skips(analysis, order)
+        } else {
+            BTreeMap::new()
+        };
+        if skipped.is_empty() {
+            self.check_in_order(analysis, order, &skipped)
+                .expect("nothing is left out")
+        } else {
+            let mark = self.mark();
+            match self.check_in_order(analysis, order, &skipped) {
+                Some(found) => {
+                    self.release(mark);
+                    for name in order.iter().filter(|n| skipped.contains_key(*n)) {
+                        self.elab.count_skipped_namespace(name);
+                    }
+                    found
+                }
+                None => {
+                    self.rewind(&mark);
+                    self.release(mark);
+                    self.elab.note_skipping_undone();
+                    self.check_in_order(analysis, order, &BTreeMap::new())
+                        .expect("nothing is left out")
+                }
+            }
+        }
     }
 
     /// Checks the namespaces of `order` in that order, but reports those in
@@ -620,19 +635,45 @@ impl Session {
                 module,
             })
             .collect();
-        // The rewind test's hook: check it, rewind, check it again.
         if self.elab.options.recheck_namespaces {
-            let mark = self.mark();
-            let _ = self
-                .elab
-                .elaborate_namespace(Some(name), &units, Some(&dependencies));
-            self.rewind(&mark);
-            self.release(mark);
+            self.recheck_namespace_first(name, &units, &dependencies);
         }
         let first_new_def = self.elab.kernel.env.defs().len();
-        let mut found = self
+        let found = self
             .elab
             .elaborate_namespace(Some(name), &units, Some(&dependencies));
+        self.namespace_outcome(ns, first_new_def, found)
+    }
+
+    /// The rewind test's hook: check the namespace, rewind, so that it is
+    /// checked again. Out of line, as is [`Session::namespace_outcome`]:
+    /// the check of a namespace runs on top of the caller's frame, which
+    /// shouldn't hold what these need (SW-6781).
+    #[inline(never)]
+    fn recheck_namespace_first(
+        &mut self,
+        name: &str,
+        units: &[SourceUnit],
+        dependencies: &[String],
+    ) {
+        let mark = self.mark();
+        let _ = self
+            .elab
+            .elaborate_namespace(Some(name), units, Some(dependencies));
+        self.rewind(&mark);
+        self.release(mark);
+    }
+
+    /// What follows a namespace's check: its diagnostics `found`, restyled,
+    /// with its exports checked and the recovered parse errors merged in,
+    /// and whether it failed.
+    #[inline(never)]
+    fn namespace_outcome(
+        &mut self,
+        ns: &Namespace,
+        first_new_def: usize,
+        mut found: Vec<Diagnostic>,
+    ) -> (Vec<Diagnostic>, NamespaceOutcome) {
         // After the cache, which holds the elaborator's own diagnostics:
         // this one reads each file's text.
         if ns.parse_errors.is_empty() {
