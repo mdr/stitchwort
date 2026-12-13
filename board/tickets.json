@@ -1,5 +1,5 @@
 {
-  "next": 6829,
+  "next": 6832,
   "tickets": [
     {
       "id": 47,
@@ -57415,6 +57415,54 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6829,
+      "title": "[DeepSeek] Lint fix bugs from SW-6819: (1) L-REDUNDANT-BRACKETS fires on `rewrite foo (at)` where at is reserved (skip a bracketed at after a rewrite rule; repro aoc Common/Proofs/Grid.sw allows); (2) bounded-forall fix writes unparseable text for `∀ (row: List (Fin 10)) => row ∈ cave.grid.rows → …` (2021 Day15 Spec Rectangle); (3) sum-by fix unparseable for `xs.withIndex.map ((j, x) => …) |> .sum`; (4) nonempty-brackets fix unparseable for a record { head, tail } built with down calls. Each: a failing test first, then the fix (SW-6819)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6830,
+      "title": "[Sonnet] Chain lint fixes: bounded-forall is refused when its result triggers L-SUBSET, and --fix=subset has no fix for a typed binder; let lint --fix apply follow-on fixes (or bounded-forall produce ⊆ directly) so these 22 cases fix automatically (SW-6819 finding 5)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6831,
+      "title": "[DeepSeek] dev helper: map changed .sw files (git diff --name-only) to their project and namespace, for check/fmt lists in tidy lanes (task sw:namespaces) (SW-6819 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
