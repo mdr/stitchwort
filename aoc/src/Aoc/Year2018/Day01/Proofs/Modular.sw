@@ -70,7 +70,7 @@ theorem firstPassMoment ∀ (changes: NonEmptyList Int) (moment: Moment)
   let got := (List.memWithIndex pass i x).forward indexed
   let size: frequencies.length = Succ changes.length := List.lengthScanLeft changes.toList 0 (+)
   let length: pass.length = changes.length := List.lengthTake frequencies changes.length arithmetic
-  let below: i < changes.length := arithmetic [List.getSomeLt pass i x got, length]
+  let below: i < changes.length := arithmetic [List.getSomeLt pass i x got]
   let at: Some x = Some (frequencyAfter changes i) := calc Some x
     _ = pass.get i := got.flipped
     _ = frequencies.get i := List.getTake frequencies changes.length i below
@@ -129,8 +129,7 @@ theorem meetingMeets ∀ (changes: NonEmptyList Int) (start: Moment) (meeting: M
         | True =>
           let sameGroup: group = place.fst := DecEq.sound same
           let (has, after, _) := Set.aboveSome (firstPlaces changes) place (group, level) above
-          let higher: place.snd < level :=
-            arithmetic [sameGroup, (Pair.lessIff place.fst group place.snd level).forward after]
+          let higher: place.snd < level := arithmetic [(Pair.lessIff place.fst group place.snd level).forward after]
           let passes := (level - place.snd).toNat
           let passesIs: passes.toInt = level - place.snd := Int.toIntToNat _ arithmetic
           let (target, inPass, placed) := firstPlaceOf changes (group, level) has
@@ -138,15 +137,14 @@ theorem meetingMeets ∀ (changes: NonEmptyList Int) (start: Moment) (meeting: M
           let (targetFirst, targetAt) := firstPassMoment changes target inPass
           let groupIs: (placeOf net target.frequency).fst = group := Eq.cong Pair.fst placed
           let levelIs: (placeOf net target.frequency).snd = level := Eq.cong Pair.snd placed
-          let apart := placesApart net start.frequency target.frequency nonzero (arithmetic [groupIs, sameGroup])
+          let apart := placesApart net start.frequency target.frequency nonzero (arithmetic)
           let later := passes * changes.length + start.position
           let lineAt: frequencyAfter changes later = start.frequency + passes.toInt * net :=
             algebra [frequencyPasses changes passes start.position, startAt, passes.toInt * netIsFrequency changes]
           let targetIs: target.frequency = start.frequency + passes.toInt * net :=
             algebra [apart, net * levelIs, net * passesIs]
           let laps: 1 * changes.length ≤ passes * changes.length := Nat.leMulRight 1 passes changes.length arithmetic
-          rewrite <- Option.someInjective found then
-            (target.position, (targetFirst, arithmetic [laps], arithmetic [targetAt, targetIs, lineAt]), lineAt)
+          rewrite <- Option.someInjective found then (target.position, (targetFirst, arithmetic, arithmetic), lineAt)
 
 --| Every line meeting comes at or after the first meeting on some moment's
 --| line, so the earliest of those is the earliest meeting of all.
@@ -168,7 +166,7 @@ theorem firstsReach ∀ (changes: NonEmptyList Int) (earlier later: Nat)
   let lapped: 1 ≤ q :=
     if none: q = 0 then
       let noLaps: q * length = 0 := rewrite none
-      arithmetic [split, noLaps]
+      arithmetic
     else arithmetic
   let atLater: frequencyAfter changes later = q.toInt * frequencyAfter changes length + frequencyAfter changes r :=
     (Eq.cong (frequencyAfter changes) split).trans (frequencyPasses changes q r)
@@ -203,12 +201,8 @@ theorem firstsReach ∀ (changes: NonEmptyList Int) (earlier later: Nat)
       let meetingFound: start.meeting net length (firstPlaces changes) = Some meeting :=
         rewrite above, sameGroup, DecEq.refl place.fst
       let fewer: passes * length ≤ q * length :=
-        Nat.leMulRight passes q length (arithmetic [Int.toIntToNat (level - place.snd) arithmetic, nearer])
-      (
-        meeting,
-        List.memFilterMapIntro _ start meeting _ (firstPassHas changes r rBelow) meetingFound,
-        arithmetic [split, fewer]
-      )
+        Nat.leMulRight passes q length (arithmetic [Int.toIntToNat (level - place.snd) arithmetic])
+      (meeting, List.memFilterMapIntro _ start meeting _ (firstPassHas changes r rBelow) meetingFound, arithmetic)
 
 --| With no repeat among the first pass's moments, no two of them have the same frequency.
 theorem firstPassDistinct ∀ (changes: NonEmptyList Int)
@@ -267,7 +261,7 @@ theorem modularSome ∀ (changes: NonEmptyList Int) (frequency: Int)
                     if inPass: y < changes.length then apart x y xy inPass again
                     else
                       let (other, otherIn, otherBefore) := firstsReach changes x y nonzero (first, arithmetic, again)
-                      arithmetic [least other otherIn, otherBefore, yj, order])
+                      arithmetic [least other otherIn])
                 )
 
 --| When `solvePart2Modular` gives `None`, no frequency is ever reached

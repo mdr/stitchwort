@@ -188,14 +188,14 @@ theorem countedOnlyBeats ∀ [auto ord: Ord k] [bag: Bag k] [score: k → Nat]
   let listed: winner ∈ bag.mostCommonAll := rewrite won then Inl byComputing
   rewrite <- counted other, <- counted winner then
     match held: bag.count other with
-      | 0 => arithmetic [counted winner, positive]
+      | 0 => arithmetic [counted winner]
       | Succ _ =>
         let out: other ∉ bag.mostCommonAll := inList =>
           let inWinner := rewrite won at inList then inList
           match inWinner with
             | Inl same => differs same.flipped
             | Inr nothing => nothing.impossible
-        arithmetic [Bag.mostCommonAllLower bag other winner (arithmetic [held]) out listed, held]
+        arithmetic [Bag.mostCommonAllLower bag other winner (arithmetic) out listed]
 
 --| With two most common items tied, no key beats every other.
 theorem countedTiedNoneBeats ∀ [auto ord: Ord k] [bag: Bag k] [score: k → Nat] [first second: k] [rest: List k]
@@ -223,4 +223,4 @@ theorem countedPositiveWins ∀ [auto ord: Ord k] [bag: Bag k] [score: k → Nat
     Void :=
   let empty := (Bag.mostCommonAllNil bag).forward none
   let zero: bag.count key = 0 := rewrite empty then Bag.countEmpty key
-  arithmetic [counted key, zero, positive]
+  arithmetic [counted key]

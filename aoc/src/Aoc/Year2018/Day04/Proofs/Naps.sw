@@ -234,7 +234,7 @@ theorem shiftsRun ∀ (fuel: Nat) (records: List Record)
         | Zero => rewrite shape at short then (Bool.falseNotTrue short).impossible
         | Succ less =>
           let lengths := List.lengthAppend (Parse.joinReads napSteps) after
-          let afterShort: after.length ≤ less := rewrite shape, split at short then arithmetic [short, lengths]
+          let afterShort: after.length ≤ less := rewrite shape, split at short then arithmetic
           let (shifts, joined, manyShifts) := shiftsRun less after afterShort True keepsAfter nextAfter
           let manyNaps: Parse.ManyRuns (() => nap guard) napSteps (Parse.joinReads shifts ++ []) :=
             rewrite List.appendNil (Parse.joinReads shifts), <- joined then many

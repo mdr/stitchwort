@@ -82,7 +82,7 @@ theorem repeatFromFirstPass ∀ (changes: NonEmptyList Int) (i j: Nat)
   let y := j - laps * length
   let splitI: i = laps * length + x := Nat.divModEq i length
   let first: x < length := Nat.modLess i length arithmetic
-  let splitJ: j = laps * length + y := arithmetic [splitI]
+  let splitJ: j = laps * length + y := arithmetic
   let atI: frequencyAfter changes i = laps.toInt * frequencyAfter changes length + frequencyAfter changes x :=
     calc frequencyAfter changes i
       _ = frequencyAfter changes (laps * length + x) := Eq.cong (frequencyAfter changes) splitI
@@ -91,7 +91,7 @@ theorem repeatFromFirstPass ∀ (changes: NonEmptyList Int) (i j: Nat)
     calc frequencyAfter changes j
       _ = frequencyAfter changes (laps * length + y) := Eq.cong (frequencyAfter changes) splitJ
       _ = laps.toInt * frequencyAfter changes length + frequencyAfter changes y := frequencyPasses changes laps y
-  (x, y, first, arithmetic [splitI, splitJ], arithmetic, arithmetic [atI, atJ, same])
+  (x, y, first, arithmetic, arithmetic, arithmetic)
 
 --| When the frequency moves each pass, a repeat whose earlier moment is in
 --| the first pass has its later moment within the passes `solvePart2` checks.
@@ -118,17 +118,12 @@ theorem repeatWithinBound ∀ (changes: NonEmptyList Int) (x y: Nat)
   let rangeR := inPassRange changes r arithmetic
   let steps: q.toInt * pass.net = q.toInt * frequencyAfter changes length :=
     Eq.cong (net => q.toInt * net) (netIsFrequency changes)
-  let within :=
-    Int.mulAbsLeOfBounds pass.net
-      (pass.highest - pass.lowest)
-      q
-      (arithmetic [steps, atY, same, rangeX, rangeR])
-      (arithmetic [steps, atY, same, rangeX, rangeR])
-  let cover := passesCover pass moving (arithmetic [rangeX])
+  let within := Int.mulAbsLeOfBounds pass.net (pass.highest - pass.lowest) q (arithmetic) (arithmetic)
+  let cover := passesCover pass moving (arithmetic)
   let positive: 0 < pass.net.abs := arithmetic [Int.absNatAbs pass.net]
   let fewer: q.toInt < pass.passesToCheck.toInt :=
-    Int.ltOfMulLtMul q.toInt pass.passesToCheck.toInt pass.net.abs positive (arithmetic [within, cover])
+    Int.ltOfMulLtMul q.toInt pass.passesToCheck.toInt pass.net.abs positive (arithmetic)
   let more: Succ q * length ≤ pass.passesToCheck * length :=
-    Nat.leMulRight (Succ q) pass.passesToCheck length (arithmetic [fewer])
+    Nat.leMulRight (Succ q) pass.passesToCheck length (arithmetic)
   let lap: Succ q * length = length + q * length := byComputing
-  arithmetic [splitY, rBelow, more, lap]
+  arithmetic
