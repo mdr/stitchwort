@@ -674,13 +674,20 @@ fn search_with(
     // `check_motive` cannot check a motive with an unknown in it (the `J` is
     // checked whole once it is solved, after this choice is made), and a
     // folded motive can be ill-typed where the unfolded one is not: the
-    // hidden proof of a division is `d ≠ 0`, not `x' ≠ 0`.
+    // hidden proof of a division is `d ≠ 0`, not `x' ≠ 0`. Unless it checks
+    // whatever the unknowns are.
     if step
         .motive
         .subterms()
         .any(|(t, _)| matches!(t, Term::Meta(_)))
     {
-        return Ok(Some((Outcome::Unchecked, None)));
+        let from = match place {
+            Place::Goal => &equation.rhs,
+            Place::Target(_) | Place::Inside => &equation.lhs,
+        };
+        if !super::motive_checks_for_any_unknowns(cx, &step.motive, &equation.carrier, from)? {
+            return Ok(Some((Outcome::Unchecked, None)));
+        }
     }
     let todays = match todays {
         Todays::Before(todays) => todays,

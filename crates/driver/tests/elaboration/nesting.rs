@@ -235,6 +235,39 @@ fn a_rewrite_past_a_busy_argument_keeps_the_rest_folded_under_the_playground_gua
     );
 }
 
+/// A `rewrite` proving an `∃` whose witness is left to unification, `(_,
+/// rewrite h)`: the goal holds the witness's unknown, and so does the
+/// motive found as written, which couldn't be type-checked and was thrown
+/// away. The usual search then read the goal back unfolded, with `total
+/// ys`'s `1000 * (c + 1)` as a sum a thousand deep, and every pass over the
+/// proof term (the partial calls' saturation, the occurrence test) recursed
+/// through it: past WebKit's guard of 192 KiB, and near the others' 320 KiB.
+/// AoC 2026 day 9's `solvePart2Conflict` was this (SW-6774). Now the
+/// motive is checked with the unknown as a variable of its type, and kept.
+#[test]
+fn a_rewrite_under_an_unknown_witness_keeps_the_rest_folded_under_webkits_guard() {
+    isolated(
+        "a_rewrite_under_an_unknown_witness_keeps_the_rest_folded_under_webkits_guard",
+        || {
+            let mut session = Session::new();
+            session.elab.options.limits = Limits {
+                stack: guard(192),
+                ..Limits::default()
+            };
+            let program = "import Std (Fail)\n\n\
+                 opaque def look (xs: List Nat): Option (List Nat) := None\n\n\
+                 def build (x: Nat): List Nat := [x + 1, x + 2]\n\n\
+                 def total (ys: List Nat): Nat := ys.foldLeft 0 (acc c => acc + 1000 * (c + 1))\n\n\
+                 def finish (xs: List Nat): {Fail} List Nat := match look xs with\n  \
+                 | Some ys => ys\n  | None => Fail.fail \"none\"\n\n\
+                 def run (x: Nat): {Fail} Nat :=\n  let ys := finish (build x)\n  total ys\n\n\
+                 theorem t ∀ (x: Nat) (h: look (build x) = None): \
+                 ∃ (m: Text) => Fail.toResult (() => run x) = Err m :=\n  (_, rewrite h)\n";
+            assert_eq!(first_error(&mut session, "x.sw", program), None);
+        },
+    );
+}
+
 /// The native stack a nested application takes, as the difference between
 /// the smallest guards that let 30 and 10 levels check, per level. Frames
 /// grew from 5.1 KiB a level (SW-3172) to 7.8 (SW-4849) over many small
