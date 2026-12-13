@@ -66,5 +66,13 @@ fn main() {
     };
     println!("cargo:rustc-env=STITCHWORT_GUARD={guard}");
     println!("cargo:rerun-if-env-changed=STITCHWORT_GUARD");
+    println!("cargo:rerun-if-env-changed=STITCHWORT_STACK_PROBE");
+    // `stack_peak`: the stack probe's `peak` mode, which reports each new
+    // peak to JavaScript (`task stack:wasm`).
+    println!("cargo:rustc-check-cfg=cfg(stack_peak)");
+    if wasm && std::env::var("STITCHWORT_STACK_PROBE").is_ok_and(|m| m.eq_ignore_ascii_case("peak"))
+    {
+        println!("cargo:rustc-cfg=stack_peak");
+    }
     println!("cargo:rerun-if-changed=build.rs");
 }

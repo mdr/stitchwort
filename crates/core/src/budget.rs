@@ -147,6 +147,9 @@ thread_local! {
 /// the previous one for a nested declaration (a library file loaded inside
 /// one) to put back.
 pub fn set_current_declaration(name: Option<String>) -> Option<String> {
+    if stitchwort_syntax::stack::probe::enabled() {
+        stitchwort_syntax::stack::probe::set_declaration(name.as_deref());
+    }
     CURRENT_DECLARATION.with(|d| d.replace(name))
 }
 
