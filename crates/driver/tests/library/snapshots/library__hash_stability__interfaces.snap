@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Pretty 3848de3611a3314e5ca58a11a6734eeb69218f34018f3ece702be04d1b54bd29
 data Main.Item e5f3ed0013e11226b8ee71f8513a72b80833c2ae52756ab3790ecb6c60163b1f
@@ -8,7 +8,7 @@ Main.Pretty.%pretty 9d953719fc5cbc75247c4b4bc0cf0707c44d49c07d7278cbe161164fccbc
 Main.Pretty.pretty c8fe01304f1f4775c7d4e0d7628e34c3cce4eceafa3177b57a15b4d649a56710
 Main.Pretty.instNat ab1d02d831d9706644772d4f04a9dae31d03335dd5ebf47308ba7da5d4baa5cc
 Main.Pretty.instBool d176bd20f022c59572f5ca4bf6594321a1bd4004c0c8cb5c686d902eccf0cc97
-Main.Pretty.instList f5fa1ccb0104c06ac28aa0cec71553de457c389eff84921edd04e5326983c47e
+Main.Pretty.instList 35d3774a18fab373e26fc79d0f2e70e81f8de8658167ba3cbf3dc00ebd7fb88b
 Main.Item.%same d99b61432d351a74dce501ed39708754abe8b60bbe53e7f47b7f61e80ecd039f
 Main.Item.%sameIff a25deef22d2a999bd0f3149addc6f92b940e25dc40e8ca7382fe8cf1304275d1
 Main.Item.%sameSound 664a0659f820b306c2ec0b960b36613c2f8490da9d85138a95f2e57e83833c73
@@ -64,9 +64,9 @@ Main.test "nat" 32d4e2310165499bf9c3f3f90a75f3fc58be89a32dcf578e8948b330358f153f
 Main.test "imported method" a8dee990d2219e1623fa9b8c77510a638f337964a4a295b16fe96f70b1b88b9c
 Main.test "bool" de26ac293db13dff0d07fd24ea39c94ea275e0d9a7bf6b4755afb0e4e7ae439a
 Main.test "item" ab803daf2001e8f65efd935c66720060b02945e20c1e1832386edbc624984734
-Main.test "list" 5b7b6609529e861cd12004cd4c7f67962b81a68c058938d493897a820b6cf8ab
-Main.test "nested" 2792a95697c4691109f16eb5506a9ec75d00ff5c32fea115636f654394cc56c1
-Main.test "shout" 388dd2ec0135e2429bf143223a244613598d6fbad890dd932510e2a187484ab3
+Main.test "list" fceb573e03d837e42d7cfdfb5c86f01624f72a9cc6937a0189756f91d9c8a248
+Main.test "nested" d6f5070cc483a05aa0eb990bc8c676f30f246cb4a51844ac35e80b9dac5fffe6
+Main.test "shout" 2463923db643f4e49ec26d4540987360255d5627c84080f3d928b3e9cf374d54
 Main.test "whisper" dcf37cfe0252409580a79cf6c1f2d95f932f471dae87baae350b32a5fb12198a
 Main.test "both" cb91b54cf079cc7fe978cfb142e88c7603613fabe11f17926bbcc9d4ec877ed9
 Main.test "by name" 709bf47468afdf2b3186104d7f06b6fa1d3fb95f58cad14644f4ada1d68f3690
