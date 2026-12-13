@@ -2848,7 +2848,7 @@ test("Evaluate takes full names in a project", async (page) => {
   await page.untilChecked();
   await openDay(page, 2);
   await page.tab("eval");
-  assert.equal(await page.until(`document.getElementById("eval-input")?.value`, 10000), "Aoc.Year2025.Day02.Tests.exampleRanges.map Aoc.Year2025.Day02.solvePart1");
+  assert.equal(await page.until(`document.getElementById("eval-input")?.value`, 10000), "(Std.Fail.toResult (() => Aoc.Year2025.Day02.parseRanges Aoc.Year2025.Day02.Tests.example)).map Aoc.Year2025.Day02.solvePart1");
   await page.until(`document.querySelector(".result")?.textContent.startsWith("Ok 1227775554")`, 30000, "the value");
   // A short name isn't in scope.
   await page.ev(`(() => { const i = document.getElementById("eval-input"); i.value = "solvePart1";
@@ -2857,9 +2857,9 @@ test("Evaluate takes full names in a project", async (page) => {
   // An import of the project's namespace gives it.
   const submit = (text) => page.ev(`(() => { const i = document.getElementById("eval-input"); i.value = ${JSON.stringify(text)};
     i.form.requestSubmit(); })()`);
-  await submit("import Aoc.Year2025.Day02 (solvePart1)");
-  await page.until(`document.getElementById("eval-imports").textContent === "import Aoc.Year2025.Day02 (solvePart1)"`, 30000, "the import");
-  await submit("Aoc.Year2025.Day02.Tests.exampleRanges.map solvePart1");
+  await submit("import Aoc.Year2025.Day02 (solvePart1, parseRanges)");
+  await page.until(`document.getElementById("eval-imports").textContent === "import Aoc.Year2025.Day02 (solvePart1, parseRanges)"`, 30000, "the import");
+  await submit("(Std.Fail.toResult (() => parseRanges Aoc.Year2025.Day02.Tests.example)).map solvePart1");
   await page.until(`document.querySelector(".result")?.textContent.startsWith("Ok 1227775554")`, 30000, "the value through an import");
 }, { ms: 120000 });
 
