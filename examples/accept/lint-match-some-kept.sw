@@ -11,3 +11,10 @@ def pred (n: Nat): Option Nat := match n with
   | 1 => None
   | Succ m => Some m
   | Zero => None
+
+-- The same for a definition's own arms: the `None` arm for `1` is above a
+-- `Some` arm for `Succ m` that takes `1` too.
+def predecessor: (n: Nat) → Option Nat
+  | 1 => None
+  | Succ m => Some m
+  | Zero => None

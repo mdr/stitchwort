@@ -218,7 +218,7 @@ pub const LINTS: &[Lint] = &[
         looks: "definitions' and theorems' bodies, and tests",
         fix: Some("Write `match some |`"),
         doc: "a lambda that only matches on its parameters, whose results are `Some e` and \
-              whose last alternative is `_ => None`, is `match some | p => e`; so are a \
+              whose other alternatives are `None`, is `match some | p => e`; so are a \
               definition's own arms of that shape and a body that is only such a `match` on a \
               parameter",
     },
@@ -1016,17 +1016,21 @@ fn clause_lambda_kind(e: &Elaborator, expr: &Expr) -> Option<&'static str> {
 }
 
 /// Which of `match-some` and `matches` the alternatives `(patterns, guard,
-/// body)` of a definition are, if either: each but the last is `p => Some e`
-/// (or any result, for `matches`), the last is `_ => None` (`_ => False`),
-/// none has a guard, and each matches on one value. A clause lambda written
-/// as a definition's body has the same alternatives, but the `Some`s and the
-/// last one have no text there (empty spans): those are left alone.
+/// body)` of a definition are, if either. `matches`: each but the last is any
+/// result, the last is `_ => False`. `match-some`: each is `p => Some e` or
+/// `None`, with some of each, the `None` arms anywhere but none above a
+/// `Some` arm it overlaps (`some_none_arm_list`); a definition over an
+/// `Option`'s own constructors is `L-OPTION-MAP`'s, unless the last arm is
+/// `_ => None`. None has a guard, and each matches on one value. A clause
+/// lambda written as a definition's body has the same alternatives, but the
+/// `Some`s and the last one have no text there (empty spans): those are left
+/// alone.
 fn definition_alts_kind(
     e: &Elaborator,
     alts: &[(&Pattern, bool, Option<&Expr>)],
 ) -> Option<&'static str> {
     let ((last_pattern, _, last_body), init) = alts.split_last()?;
-    if init.is_empty() || !matches!(last_pattern, Pattern::Wildcard(_)) {
+    if init.is_empty() {
         return None;
     }
     if alts
@@ -1039,14 +1043,25 @@ fn definition_alts_kind(
     let is_ctor =
         |expr: &Expr, b: Builtin| matches!(expr, Expr::Var(n) if e.names_builtin_ctor(&n.text, b));
     let written = |expr: &Expr| expr.span().start != expr.span().end;
-    if !written(last_body) {
-        return None;
-    }
     let some = |body: Option<&Expr>| matches!(body, Some(Expr::App(f, _)) if is_ctor(f, Builtin::Some) && written(f));
-    if is_ctor(last_body, Builtin::None) && init.iter().all(|(_, _, body)| some(*body)) {
+    let trailing = matches!(last_pattern, Pattern::Wildcard(_))
+        && written(last_body)
+        && is_ctor(last_body, Builtin::None)
+        && init.iter().all(|(_, _, body)| some(*body));
+    if trailing {
         return Some(MATCH_SOME);
     }
-    if is_ctor(last_body, Builtin::False) {
+    let arms: Vec<_> = alts
+        .iter()
+        .map(|(pattern, guarded, body)| (std::slice::from_ref(*pattern), *guarded, *body))
+        .collect();
+    if e.some_none_arm_list(&arms) && !e.patterns_name_option(alts.iter().map(|(p, ..)| *p)) {
+        return Some(MATCH_SOME);
+    }
+    if matches!(last_pattern, Pattern::Wildcard(_))
+        && written(last_body)
+        && is_ctor(last_body, Builtin::False)
+    {
         return Some(MATCHES);
     }
     None
@@ -1083,10 +1098,11 @@ fn definition_clause_diagnostic(code: &'static str, span: Span, whole: bool) -> 
     let (message, label, note) = match (code, whole) {
         (MATCH_SOME, true) => (
             "this definition's arms only match: write `:= match some |`",
-            "write `:= match some | p => e`, without the `Some`s and the last `_ => None`",
+            "write `:= match some | p => e`, without the `Some`s and the `None` arms",
             "`def f: A → Option B := match some | p => e` is `def f: A → Option B | p => Some e \
-             | _ => None`, the same term (docs/syntax.md, \"Clause lambdas\"); the quick fix \
-             \"Write `match some |`\" does it",
+             | _ => None`, the same term when `_ => None` is the only `None` arm and the last \
+             one, and otherwise a convertible term, so the hash may change (docs/syntax.md, \
+             \"Clause lambdas\"); the quick fix \"Write `match some |`\" does it",
         ),
         (MATCH_SOME, false) => (
             "this `match` only gives `Some`s and `None`s: write `x |> match some |`",
@@ -3997,10 +4013,11 @@ fn clause_lambda_diagnostic(code: &'static str, span: Span) -> Diagnostic {
     let (message, label, note) = match code {
         MATCH_SOME => (
             "this lambda only matches on its parameter: write `match some |`",
-            "write `match some | p => e`, without the `Some`s and the last `_ => None`",
+            "write `match some | p => e`, without the `Some`s and the `None` arms",
             "`match some | p => e` is the lambda `x => match x with | p => Some e | _ => None`, \
-             the same term (docs/syntax.md, \"Clause lambdas\"); the quick fix \"Write \
-             `match some |`\" does it",
+             the same term when `_ => None` is the only `None` arm and the last one, and \
+             otherwise a convertible term, so the hash may change (docs/syntax.md, \"Clause \
+             lambdas\"); the quick fix \"Write `match some |`\" does it",
         ),
         MATCHES => (
             "this lambda only matches on its parameter: write `matches |`",

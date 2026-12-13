@@ -1936,13 +1936,14 @@ fn compose_nodes(expr: &stitchwort_syntax::ast::Expr) -> usize {
 /// such a lambda (it has changed since).
 fn clause_lambda(text: &str, code: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
     clause_lambda_edit(text, code, from, to)
-        .map(|e| vec![e])
+        .map(|(e, _)| vec![e])
         .or_else(|| clause_body_edit(text, code, from, to).map(|e| vec![e]))
-        .or_else(|| clause_definition_edits(text, code, from, to))
+        .or_else(|| clause_definition_edits(text, code, from, to).map(|(e, _)| e))
 }
 
-/// The lambda `x => match x with …` at `from..to` as a clause lambda.
-fn clause_lambda_edit(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> {
+/// The lambda `x => match x with …` at `from..to` as a clause lambda, and
+/// whether that is the same term (see [`drops_only_last_none`]).
+fn clause_lambda_edit(text: &str, code: &str, from: usize, to: usize) -> Option<(Edit, bool)> {
     use stitchwort_elab::lint::{MATCH_SOME, MATCHES};
     use stitchwort_syntax::ast::{Expr, MatchKind};
     let (_, to) = bracket_range(text, from, to)?;
@@ -1971,22 +1972,58 @@ fn clause_lambda_edit(text: &str, code: &str, from: usize, to: usize) -> Option<
         MATCHES => "matches",
         _ => "match",
     };
-    Some(Edit {
+    let edit = Edit {
         range: span(text, from, to),
         new_text: clause_arms(&padded, code, keyword, &arms)?,
-    })
+    };
+    let same_term = code != MATCH_SOME || drops_only_last_none(alts.iter().map(arm_view));
+    Some((edit, same_term))
+}
+
+/// An alternative's pattern count, and whether each is `_`, and whether it
+/// gives `None`: what [`drops_only_last_none`] needs.
+fn arm_view(alt: &stitchwort_syntax::ast::Alt) -> (bool, bool) {
+    use stitchwort_syntax::ast::Pattern;
+    (
+        alt.patterns
+            .iter()
+            .all(|p| matches!(p, Pattern::Wildcard(_))),
+        gives_none(alt),
+    )
+}
+
+/// Whether the arms `(is _, gives None)` drop only a last `_ => None`, which
+/// is what `match some`'s own last arm is: then the clause form is the same
+/// term. A `None` arm elsewhere, or with another pattern, leaves a different
+/// match (the compiled case split can differ), convertible to the old one.
+fn drops_only_last_none(arms: impl Iterator<Item = (bool, bool)>) -> bool {
+    let arms: Vec<_> = arms.collect();
+    let nones = arms.iter().filter(|(_, none)| *none).count();
+    nones == 1
+        && arms
+            .last()
+            .is_some_and(|&(wildcard, none)| wildcard && none)
 }
 
 /// The class of the fix of the lint `code` reported at `at` in `text`: its
 /// lint's, but `x |> match some | …` for a definition's body is another
 /// term (the `match` is applied to its argument, not the lambda's body), so
-/// that fix is only convertible.
+/// that fix is only convertible; and a `match some` clause form of a lambda
+/// or definition that drops anything but one last `_ => None` is too.
 pub fn fix_class(code: &str, text: &str, at: Range) -> Option<stitchwort_elab::lint::FixClass> {
     use stitchwort_elab::lint::{FixClass, MATCH_SOME, MATCHES};
     let lint = stitchwort_elab::lint::by_code(code)?;
     let (from, to) = (offset_at(text, at[0], at[1]), offset_at(text, at[2], at[3]));
     if matches!(code, MATCH_SOME | MATCHES) && clause_body_edit(text, code, from, to).is_some() {
         return Some(FixClass::Convertible);
+    }
+    if code == MATCH_SOME {
+        let same_term = clause_lambda_edit(text, code, from, to)
+            .map(|(_, same)| same)
+            .or_else(|| clause_definition_edits(text, code, from, to).map(|(_, same)| same));
+        if same_term == Some(false) {
+            return Some(FixClass::Convertible);
+        }
     }
     Some(lint.class)
 }
@@ -2086,7 +2123,12 @@ fn clause_body_edit(text: &str, code: &str, from: usize, to: usize) -> Option<Ed
 /// the same equations. Not offered where the parameter's name is used after
 /// it in the type, which the form has nowhere to say. Where the doc comment
 /// above uses it, the binder stays: `def f: (x: A) → Option B := match some | …`.
-fn clause_definition_edits(text: &str, code: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
+fn clause_definition_edits(
+    text: &str,
+    code: &str,
+    from: usize,
+    to: usize,
+) -> Option<(Vec<Edit>, bool)> {
     use stitchwort_elab::lint::{MATCH_SOME, MATCHES};
     use stitchwort_syntax::ast::{Decl, Expr};
     if !matches!(code, MATCH_SOME | MATCHES)
@@ -2115,12 +2157,16 @@ fn clause_definition_edits(text: &str, code: &str, from: usize, to: usize) -> Op
     if !unfolding.is_empty() || equations.len() < 2 {
         return None;
     }
+    // Every equation is an arm; those giving `None` are not written again
+    // (`match some`'s last arm is `_ => None`), nor is a `matches`'s last.
     let mut arms = Vec::new();
+    let mut views = Vec::new();
     let mut header = 0;
-    for eq in &equations[..equations.len() - 1] {
+    for (i, eq) in equations.iter().enumerate() {
         let Decl::Equation {
             rhs: Some(body),
             guard,
+            patterns,
             arm: Some(h),
             span,
             ..
@@ -2129,11 +2175,30 @@ fn clause_definition_edits(text: &str, code: &str, from: usize, to: usize) -> Op
             return None;
         };
         header = *h;
-        arms.push((*span, guard.is_none(), body, 0));
+        let wildcard = matches!(
+            patterns.get(*h),
+            Some(stitchwort_syntax::ast::Pattern::Wildcard(_))
+        );
+        let none = matches!(body, Expr::Var(n) if n.text == "None" || n.text.ends_with(".None"));
+        views.push((wildcard, none));
+        // `matches` leaves out only the last arm, `_ => False`.
+        let none = if code == MATCH_SOME {
+            none
+        } else {
+            i + 1 == equations.len()
+        };
+        let next = equations.get(i + 1).map_or(0, |n| match n {
+            Decl::Equation { span, .. } => span.start as usize,
+            _ => 0,
+        });
+        if !none {
+            arms.push((*span, guard.is_none(), body, next));
+        }
     }
-    for i in 1..arms.len() {
-        arms[i - 1].3 = arms[i].0.start as usize;
+    if arms.len() == equations.len() {
+        return None;
     }
+    let same_term = code != MATCH_SOME || drops_only_last_none(views.into_iter());
     // The header's explicit parameters, then the parameter the arms match.
     let mut layer = ty;
     let mut remaining = header;
@@ -2228,7 +2293,7 @@ fn clause_definition_edits(text: &str, code: &str, from: usize, to: usize) -> Op
         range: span(text, from + sig_end, to),
         new_text: clause_arms(written, code, keyword, &arms)?,
     });
-    // What the edits write is still the same definition, with one arm fewer.
+    // What the edits write is still the same definition, with the dropped arms left to the last one.
     let mut edited = written.to_string();
     for edit in edits.iter().rev() {
         let (a, b) = (
@@ -2241,7 +2306,8 @@ fn clause_definition_edits(text: &str, code: &str, from: usize, to: usize) -> Op
     let reparsed =
         stitchwort_syntax::parse_module_within(again, &edited, stitchwort_syntax::DEFAULT_STACK)
             .ok()?;
-    (reparsed.decls.len() == equations.len() + 1).then_some(edits)
+    // The clause form adds the last arm `_ => None` (or `_ => False`) itself.
+    (reparsed.decls.len() == arms.len() + 2).then_some((edits, same_term))
 }
 
 /// `keyword` and then the arms (`|` to the end of the body, whether it has

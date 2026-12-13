@@ -116,17 +116,19 @@ fn clause_lambda_fixes_keep_every_hash() {
 
 /// A `match` anywhere whose arms are `Some`s and `None`s is reported, with a
 /// `None` arm first or in the middle, and its fix writes `x |> match some`;
-/// a `None` arm above a `Some` arm it overlaps keeps the `match`.
+/// a `None` arm above a `Some` arm it overlaps keeps the `match`. The same
+/// goes for a definition's own arms, which need no last `_ => None` first.
 #[test]
 fn match_some_finds_nested_matches_and_keeps_overlapping_none_arms() {
     let (path, text) = example("lint-match-some-nested.sw");
     let before = checked(&path, &text);
-    assert_eq!(lints(&before).len(), 2, "{:#?}", lints(&before));
+    assert_eq!(lints(&before).len(), 3, "{:#?}", lints(&before));
     let fixed = with_fixes(&path, &text, &before);
     assert!(fixed.contains("position.row |> match some"), "{fixed}");
     assert!(fixed.contains("| Succ above => { position | row = above }"));
     assert!(fixed.contains("scan |> match some"));
     assert!(fixed.contains("| Corrupted illegal => illegal"));
+    assert!(fixed.contains("Option Nat := match some\n  | Corrupted illegal => illegal"));
     assert!(lints(&checked(&path, &fixed)).is_empty(), "{fixed}");
     let (path, text) = example("lint-match-some-kept.sw");
     assert!(lints(&checked(&path, &text)).is_empty());

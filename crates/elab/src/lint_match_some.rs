@@ -15,22 +15,37 @@ use stitchwort_syntax::ast::{Alt, Expr, MatchKind, Pattern};
 use crate::scope::Resolved;
 use crate::{Elaborator, Global};
 
+/// An arm of a `match` or of a definition: its patterns, whether it has a
+/// guard, and its body.
+pub(crate) type SomeNoneArm<'a> = (&'a [Pattern], bool, Option<&'a Expr>);
+
 impl Elaborator {
     /// Whether the alternatives are only `Some e` and `None` as written,
     /// with some of each, none guarded, and no `None` arm that takes a
     /// value a later `Some` arm would (see the module).
     pub(crate) fn some_none_arms(&self, alts: &[Alt]) -> bool {
+        let arms: Vec<SomeNoneArm> = alts
+            .iter()
+            .map(|alt| (&alt.patterns[..], alt.guard.is_some(), alt.body.as_ref()))
+            .collect();
+        self.some_none_arm_list(&arms)
+    }
+
+    /// [`Self::some_none_arms`] for arms given as their patterns, whether
+    /// they have a guard, and their body: a definition's own arms as well as
+    /// a `match`'s.
+    pub(crate) fn some_none_arm_list(&self, arms: &[SomeNoneArm]) -> bool {
         let written = |expr: &Expr| expr.span().start != expr.span().end;
         let is_ctor = |expr: &Expr, b: Builtin| matches!(expr, Expr::Var(n) if self.names_builtin_ctor(&n.text, b));
         let mut nones = 0;
         let mut somes = 0;
         // 0 for a `Some` arm, 1 for a `None` arm.
         let mut kinds = Vec::new();
-        for alt in alts {
-            let Some(body) = alt.body.as_ref() else {
+        for (_, guarded, body) in arms {
+            let Some(body) = body else {
                 return false;
             };
-            if alt.guard.is_some() {
+            if *guarded {
                 return false;
             }
             match body {
@@ -48,12 +63,12 @@ impl Elaborator {
         if nones == 0 || somes == 0 {
             return false;
         }
-        for (i, none) in alts.iter().enumerate() {
+        for (i, none) in arms.iter().enumerate() {
             if kinds[i] != 1 {
                 continue;
             }
-            for (j, some) in alts.iter().enumerate().skip(i + 1) {
-                if kinds[j] == 0 && self.alts_overlap(none, some) {
+            for (j, some) in arms.iter().enumerate().skip(i + 1) {
+                if kinds[j] == 0 && self.pattern_lists_overlap(none.0, some.0) {
                     return false;
                 }
             }
@@ -61,14 +76,25 @@ impl Elaborator {
         true
     }
 
-    /// Whether some value could match both alternatives' patterns, as far as
+    /// Whether the arms' patterns are those of a match on an `Option`
+    /// (`L-OPTION-MAP`'s: `.map` reads better than `match some`).
+    pub(crate) fn patterns_name_option<'p>(
+        &self,
+        mut patterns: impl Iterator<Item = &'p Pattern>,
+    ) -> bool {
+        patterns.any(|p| match p {
+            Pattern::Var(n) | Pattern::Ctor(n, ..) => {
+                self.names_builtin_ctor(&n.text, Builtin::Some)
+                    || self.names_builtin_ctor(&n.text, Builtin::None)
+            }
+            _ => false,
+        })
+    }
+
+    /// Whether some value could match both lists of patterns, as far as
     /// can be told from the patterns as written: `true` when unsure.
-    fn alts_overlap(&self, a: &Alt, b: &Alt) -> bool {
-        a.patterns.len() != b.patterns.len()
-            || a.patterns
-                .iter()
-                .zip(&b.patterns)
-                .all(|(p, q)| self.patterns_overlap(p, q))
+    fn pattern_lists_overlap(&self, a: &[Pattern], b: &[Pattern]) -> bool {
+        a.len() != b.len() || a.iter().zip(b).all(|(p, q)| self.patterns_overlap(p, q))
     }
 
     /// The constructor a pattern names, if it does: a bare name that is a
@@ -178,15 +204,7 @@ impl Elaborator {
             return false;
         };
         // A match on an `Option` is `L-OPTION-MAP`'s: `.map` reads better.
-        let on_option = alts.iter().any(|alt| {
-            alt.patterns.iter().any(|p| match p {
-                Pattern::Var(n) | Pattern::Ctor(n, ..) => {
-                    self.names_builtin_ctor(&n.text, Builtin::Some)
-                        || self.names_builtin_ctor(&n.text, Builtin::None)
-                }
-                _ => false,
-            })
-        });
+        let on_option = self.patterns_name_option(alts.iter().flat_map(|alt| &alt.patterns));
         matches!(&scrutinees[..], [s] if s.name.is_none())
             && !on_option
             && self.some_none_arms(alts)
