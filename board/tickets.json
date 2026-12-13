@@ -1,5 +1,5 @@
 {
-  "next": 6871,
+  "next": 6872,
   "tickets": [
     {
       "id": 47,
@@ -58170,6 +58170,22 @@
         "impact:user"
       ],
       "epic": "std-library",
+      "body": "Add too (AoC session, 13 Dec): List.findNone — xs.find p = None ↔ xs.any p = False (as Map.findNone), plus the ∀ x ∈ xs → p x = False form (day 10's local findNoneFalse, 260646033); NonEmptyList twin with find.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6871,
+      "title": "[Opus] Elaborator: in a {Fail} definition, 'match found: e with' binds found: scrutinee = None (an opaque name) instead of e = None, so the equation can't fill a proof field; pure definitions work. Repro: AoC 2026 day 10 before 260646033, the record built inside parseRegion (match found: robots.toList.find reachesAnother). Reproduce first; failing test (AoC session, 13 Dec)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
