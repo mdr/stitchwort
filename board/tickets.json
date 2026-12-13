@@ -1,5 +1,5 @@
 {
-  "next": 6811,
+  "next": 6812,
   "tickets": [
     {
       "id": 47,
@@ -57101,6 +57101,22 @@
         "impact:user"
       ],
       "epic": "diagnostics",
+      "body": "SW-6807 adds: the own-arms fix also rewrites equations when a None arm isn't last (std List.maximum lost eq1; Result.toOption, Either.left changed); its std sweep (12 sites) was not kept. The lint-fix trial judges by hash/convertibility only; it should also refuse a fix that changes or drops generated equations. aoc Year2024/Day03/Spec setting stays a warning (trial refused).",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6811,
+      "title": "[DeepSeek] a cheap task to re-record the guide's quoted compiler output for one file (guide:update FILE=…), instead of the whole the_guide_quotes_its_examples_and_the_compiler test (218 s); and list INSTA_UPDATE=always / STITCHWORT_GUIDE_UPDATE=1 in docs/testing.md (SW-6807 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:tooling",
+        "impact:internal"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
