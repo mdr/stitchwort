@@ -1,5 +1,5 @@
 {
-  "next": 6791,
+  "next": 6792,
   "tickets": [
     {
       "id": 47,
@@ -56702,7 +56702,7 @@
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 05:03, Opus, est. 30 min.",
+      "body": "Started 13 Dec 05:03, Opus, est. 30 min.\n\nFable review (13 Dec): sound; docs/reviews/SW-6787-kernel-alike-conv.md; notes N1-N3 -> SW-6791.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -56750,6 +56750,22 @@
         "impact:internal"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6791,
+      "title": "[Opus] Kernel conv alike walk (SW-6787) is uncharged and gated only by same_spines nesting: recursion through stuck_same/stuck_different doesn't move the counter, so deep stuck case-tree comparisons may walk at every level; charge it (identical_charged) or count that recursion; plus doc fixes: alike_calls 'each pair once' only past IDENTICAL_UNRECORDED, and 'acceptance can only grow by truly equal pairs' (Fable review N1-N3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "editor-playground",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
