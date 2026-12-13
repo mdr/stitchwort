@@ -98,7 +98,7 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
   ],
   "total": {
     "applicable": 10,
-    "closing": 5,
+    "closing": 4,
     "rewrites": 1
   },
   "version": 1,
