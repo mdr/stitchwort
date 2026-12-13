@@ -56196,7 +56196,7 @@
         "kind:improvement"
       ],
       "epic": "syntax-language",
-      "body": "Started 13 Dec 00:18, Sonnet, est. 30 min.\n\n13 Dec: needs new syntax (import Fmt (Tok.within1) is E-PARSE; design says only (..) brings extensions). D4077 on the decisions page, rec: qualified item. Lane branch had only a board commit; dropped.",
+      "body": "Started 13 Dec 00:18, Sonnet, est. 30 min.\n\n13 Dec: needs new syntax (import Fmt (Tok.within1) is E-PARSE; design says only (..) brings extensions). D4077 on the decisions page, rec: qualified item. Lane branch had only a board commit; dropped.\n\nD4077 answered 13 Dec (Matt): yes, import Fmt (Tok.within1) — a qualified import item naming one extension method, optional as; both formatters; docs/projects.md, syntax.md, extending-types proposal; then restore the three renamed declarations (SW-6753's arrowsBareLeaves etc.).",
       "created": "2026-12-12",
       "updated": "2026-12-13",
       "commits": []
