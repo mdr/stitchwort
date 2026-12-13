@@ -22,15 +22,44 @@ def Either.map: (x: Either a b) → (f: a → {e} c) → (g: b → {e} d) → {e
   | Either.Left v, f, _ => Either.Left (f v)
   | Either.Right v, _, g => Either.Right (g v)
 
+--| `Either.map` with functions that agree everywhere gives the same result.
+-- Here, beside `Either.map`: `rewrite` and `decreasing` look it up by name
+-- wherever `Either.map` is loaded (crates/elab/src/congruence.rs).
+theorem Either.mapCong ∀ (x: Either a b) (f1 f2: a → c) (g1 g2: b → d)
+    (ef: ∀ (v: a) => f1 v = f2 v)
+    (eg: ∀ (v: b) => g1 v = g2 v):
+    Either.map x f1 g1 = Either.map x f2 g2 :=
+  match x with
+    | Either.Left v => Eq.cong Either.Left (ef v)
+    | Either.Right v => Eq.cong Either.Right (eg v)
+
 --| `f` of a `Left`'s value; a `Right` stays as it is.
 def Either.mapLeft: (x: Either a b) → (f: a → {e} c) → {e} Either c b
   | Either.Left v, f => Either.Left (f v)
   | Either.Right v, _ => Either.Right v
 
+--| `Either.mapLeft` with functions that agree everywhere gives the same result.
+-- Here, beside `Either.mapLeft`, as `Either.mapCong` is beside `Either.map`.
+theorem Either.mapLeftCong ∀ (x: Either a b) (f1 f2: a → c)
+    (ef: ∀ (v: a) => f1 v = f2 v):
+    Either.mapLeft x f1 = Either.mapLeft x f2 :=
+  match x with
+    | Either.Left v => Eq.cong Either.Left (ef v)
+    | Either.Right _ => byComputing
+
 --| `g` of a `Right`'s value; a `Left` stays as it is.
 def Either.mapRight: (x: Either a b) → (g: b → {e} d) → {e} Either a d
   | Either.Left v, _ => Either.Left v
   | Either.Right v, g => Either.Right (g v)
+
+--| `Either.mapRight` with functions that agree everywhere gives the same result.
+-- Here, beside `Either.mapRight`, as `Either.mapCong` is beside `Either.map`.
+theorem Either.mapRightCong ∀ (x: Either a b) (g1 g2: b → d)
+    (eg: ∀ (v: b) => g1 v = g2 v):
+    Either.mapRight x g1 = Either.mapRight x g2 :=
+  match x with
+    | Either.Left _ => byComputing
+    | Either.Right v => Eq.cong Either.Right (eg v)
 
 --| The other side: `(Left 3).swap` is `Right 3`.
 def Either.swap: (x: Either a b) → Either b a

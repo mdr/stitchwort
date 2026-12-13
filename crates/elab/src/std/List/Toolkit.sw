@@ -695,6 +695,84 @@ theorem List.sumByCong ∀ [auto add: Add b] (xs: List a) (f1 f2: a → b)
     List.sumBy xs f1 = List.sumBy xs f2 :=
   List.foldLeftCong xs Add.zero (acc x => acc + f1 x) (acc x => acc + f2 x) (acc x => Eq.cong (t => acc + t) (ef x))
 
+--| Filtering with predicates that agree everywhere gives the same list.
+-- Here, beside `List.foldLeftCong`: `rewrite` and `decreasing` look it up by
+-- name wherever `List.filter` is loaded (crates/elab/src/congruence.rs).
+-- `List.filterCongMem` is the form for a predicate that agrees only on members.
+theorem List.filterCong ∀ (xs: List a) (p1 p2: a → Bool)
+    (ep: ∀ (x: a) => p1 x = p2 x):
+    List.filter xs p1 = List.filter xs p2 :=
+  match xs with
+    | [] => byComputing
+    | [x, ..xs] => rewrite ep x, List.filterCong xs p1 p2 ep
+
+--| Right-folding with functions that agree everywhere gives the same result.
+-- Here for `List.foldRight`, as `List.foldLeftCong` is for `List.foldLeft`.
+theorem List.foldRightCong ∀ (xs: List a) (z: b) (f1 f2: a → b → b)
+    (ef: ∀ (x: a) (acc: b) => f1 x acc = f2 x acc):
+    List.foldRight xs z f1 = List.foldRight xs z f2 :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] => Eq.trans (ef x (List.foldRight rest z f1)) (Eq.cong (f2 x) (List.foldRightCong rest z f1 f2 ef))
+
+--| Counting with predicates that agree everywhere gives the same number.
+-- Here for `List.count`, a left fold ([`List.foldLeftCong`]).
+theorem List.countCong ∀ (xs: List a) (p1 p2: a → Bool)
+    (ep: ∀ (x: a) => p1 x = p2 x):
+    List.count xs p1 = List.count xs p2 :=
+  List.foldLeftCong xs 0 (n x => Nat.succIf n (p1 x)) (n x => Nat.succIf n (p2 x)) (n x =>
+    Eq.cong (Nat.succIf n) (ep x))
+
+--| `takeWhile` with predicates that agree everywhere gives the same prefix.
+-- Here for `List.takeWhile`.
+theorem List.takeWhileCong ∀ (xs: List a) (p1 p2: a → Bool)
+    (ep: ∀ (x: a) => p1 x = p2 x):
+    List.takeWhile xs p1 = List.takeWhile xs p2 :=
+  match xs with
+    | [] => byComputing
+    | [x, ..ys] => rewrite ep x, List.takeWhileCong ys p1 p2 ep
+
+--| `dropWhile` with predicates that agree everywhere gives the same rest.
+-- Here for `List.dropWhile`.
+theorem List.dropWhileCong ∀ (xs: List a) (p1 p2: a → Bool)
+    (ep: ∀ (x: a) => p1 x = p2 x):
+    List.dropWhile xs p1 = List.dropWhile xs p2 :=
+  match xs with
+    | [] => byComputing
+    | [x, ..ys] => rewrite ep x, List.dropWhileCong ys p1 p2 ep
+
+--| `findMap` with functions that agree everywhere gives the same result.
+-- Here for `List.findMap`.
+theorem List.findMapCong ∀ (xs: List a) (f1 f2: a → Option b)
+    (ef: ∀ (x: a) => f1 x = f2 x):
+    List.findMap xs f1 = List.findMap xs f2 :=
+  match xs with
+    | [] => byComputing
+    | [x, ..ys] => rewrite ef x, List.findMapCong ys f1 f2 ef
+
+--| `mapWithIndex` with functions that agree everywhere gives the same list.
+-- Here for `List.mapWithIndex`, which is a `List.map` over `withIndex`.
+theorem List.mapWithIndexCong ∀ (xs: List a) (f1 f2: Nat → a → b)
+    (ef: ∀ (index: Nat) (x: a) => f1 index x = f2 index x):
+    List.mapWithIndex xs f1 = List.mapWithIndex xs f2 :=
+  List.mapCong xs.withIndex (pair => f1 pair.fst pair.snd) (pair => f2 pair.fst pair.snd) (pair => ef pair.fst pair.snd)
+
+--| The loop of `partition` with predicates that agree everywhere gives the same sides.
+-- Here for `List.partitionOnto`, so that `List.partitionCong` follows.
+theorem List.partitionOntoCong ∀ (p1 p2: a → Bool) (xs: List a) (sides: Pair (List a) (List a))
+    (ep: ∀ (x: a) => p1 x = p2 x):
+    List.partitionOnto p1 xs sides = List.partitionOnto p2 xs sides :=
+  match xs with
+    | [] => byComputing
+    | [x, ..xs] => rewrite ep x, List.partitionOntoCong p1 p2 xs (List.partitionStep x sides (p2 x)) ep
+
+--| `partition` with predicates that agree everywhere gives the same pair of lists.
+-- Here for `List.partition`.
+theorem List.partitionCong ∀ (xs: List a) (p1 p2: a → Bool)
+    (ep: ∀ (x: a) => p1 x = p2 x):
+    List.partition xs p1 = List.partition xs p2 :=
+  List.partitionOntoCong p1 p2 xs (MkPair [] []) ep
+
 --| Decides `x ∈ xs` by `xs.contains x`, so `x ∈ xs` is a `Bool` where one is
 --| expected (`if x ∈ seen`), the very test `contains` is, and `if h: x ∈ xs`
 --| names the proof.
