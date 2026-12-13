@@ -57483,7 +57483,7 @@
     {
       "id": 6832,
       "title": "[Sonnet] std: the 18 proof-chain hints left after SW-6820 (nested Eq.trans → calc, intermediate terms written out): BiMap, Int/Lemmas, List/SortLemmas, Mod/Mod, Mod/Sum, Nat/Cycle ×2, Nat/Prime ×2, NonEmptyList/Lemmas, Rat/Field, Rat/Rat ×4, Rat/Rounding, Set/Operators, Sub/Sub; statements unchanged; re-record hash_stability (SW-6820)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6832",
       "labels": [
@@ -57491,10 +57491,12 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 15:04, Sonnet, est. 30 min.",
+      "body": "Started 13 Dec 15:04, Sonnet, est. 30 min.\n\nMerged 13 Dec, verified: hash_stability+pinned 25, examples 4, navigation 23. std lint 0 hints. Model result: Sonnet, worked, 11 min (est. 30).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "6a7b99935"
+      ]
     },
     {
       "id": 6833,
