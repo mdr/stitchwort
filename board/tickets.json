@@ -1,5 +1,5 @@
 {
-  "next": 6799,
+  "next": 6800,
   "tickets": [
     {
       "id": 47,
@@ -56895,6 +56895,22 @@
       ],
       "epic": "proof-automation",
       "body": "Started 13 Dec 09:03, DeepSeek, est. 20 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6799,
+      "title": "[Sonnet] L-MATCH-SOME: widen to any 'match … with' anywhere (nested in arms too) whose arms are all Some e / None, None arms in any position and any pattern, so long as dropping them leaves every value reaching the same arm (disjoint constructors like Zero/Succ qualify; a None arm shadowing a broader Some arm below doesn't); fix 'scrutinee |> match some | …' or 'match some' where already a lambda. Missed case: Position.step in aoc/src/Aoc/Common/Grid.sw before 7014fa737. Sweep firings across aoc/std/rogue/tools/fmt (hints-swept rule) (AoC 2018 session; Matt agreed to filing)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
