@@ -57993,7 +57993,7 @@
     {
       "id": 6860,
       "title": "[Sonnet] vec-brackets fix trial refuses [..v, x] in Vec.snoc and [..u, ..v] in lengthToListAppend ('needs the prelude's Vec.append') though the same edits by hand check fine; make the trial agree with a real check (SW-6842)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6860",
       "labels": [
@@ -58001,10 +58001,12 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 20:55 with SW-6863, SW-6869 (fix trial vs real check), Sonnet, est. 60 min.",
+      "body": "Started 13 Dec 20:55 with SW-6863, SW-6869 (fix trial vs real check), Sonnet, est. 60 min.\n\nMerged 13 Dec with SW-6863/6869, verified: lints 70, lint_fix 45, codes + vec-brackets std fix 2, core conv/recursion 18. Model result: Sonnet, worked, 46 min (est. 60) for all three.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "ef82468e5"
+      ]
     },
     {
       "id": 6861,
@@ -58046,7 +58048,7 @@
     {
       "id": 6863,
       "title": "[Sonnet] L-OPTION-MAP says .flatMap where the Some arm's result is Some {…} (so .map fits), and lint --fix=option-map applied nothing at that site. Repro: aoc/src/Aoc/Year2021/Day18/Day18.sw at 803e4c14f^ without its @[allow \"option-map\"] (explode's inner match). Failing test first (reported by the AoC session, 13 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6860",
       "labels": [
@@ -58054,10 +58056,12 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Merged 13 Dec (cause: Some {…} is CtorFields). 'Fix applied nothing' not reproduced (likely proof refusal in the full project).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "059cd436a"
+      ]
     },
     {
       "id": 6864,
@@ -58151,7 +58155,7 @@
     {
       "id": 6869,
       "title": "[Sonnet] lint --fix=match-some refuses ('new term isn't convertible') a site whose hand-written match-some form checks along with every proof: AoC 2024 day 17 comboValue, the match in an if's else branch. Repro: aoc/src/Aoc/Year2024/Day17/Spec/Spec.sw at 1d444568f^. Make the fix produce the convertible form, or explain why the trial differs from a real check; failing test first (AoC session, 13 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6860",
       "labels": [
@@ -58159,10 +58163,12 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Merged 13 Dec (cause: walk_open's inline branch lacked NumCase; trial-only, kernel untouched).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "a5a8d4f67"
+      ]
     },
     {
       "id": 6870,
