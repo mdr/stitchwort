@@ -38,15 +38,15 @@ def Direction.opposite (direction: Direction): Direction := direction.after 2
 --| and `Grid.step` bound it.
 def Position.step (position: Position): Direction → Option Position
   | Up =>
-    match position.row with
-      | Zero => None
-      | Succ above => Some { position | row = above }
+    position.row
+      |> match some
+        | Succ above => { position | row = above }
   | Right => Some { position | column = position.column + 1 }
   | Down => Some { position | row = position.row + 1 }
   | Left =>
-    match position.column with
-      | Zero => None
-      | Succ before => Some { position | column = before }
+    position.column
+      |> match some
+        | Succ before => { position | column = before }
 
 --| The positions one step up, right, down and left: two to four of them.
 def Position.neighbours (position: Position): List Position := directions.filterMap position.step
@@ -54,8 +54,10 @@ def Position.neighbours (position: Position): List Position := directions.filter
 --| The eight positions around `at`, diagonals included: none above row 0 or
 --| left of column 0. Row by row.
 def Position.around (at: Position): List Position :=
-  [for row in at.row - 1 ..= at.row + 1, column in at.column - 1 ..= at.column + 1 => ({ row, column }: Position)]
-    |> .filter (near => not (near.row == at.row && near.column == at.column))
+  [ for row in at.row - 1 ..= at.row + 1,
+        column in at.column - 1 ..= at.column + 1,
+        if row != at.row || column != at.column =>
+    { row, column } ]
 
 --| How many of the eight positions around `at` pass `keep`: what
 --| `at.around.count keep` is (`Aoc.Common.Proofs.countAroundIsAround`), but
