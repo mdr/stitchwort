@@ -1,5 +1,5 @@
 {
-  "next": 6855,
+  "next": 6856,
   "tickets": [
     {
       "id": 47,
@@ -57889,6 +57889,22 @@
       ],
       "epic": "std-library",
       "body": "Matt, 13 Dec: 'If there is a performance problem with folds, that itself might be worth understanding and seeing if we might address.' So: understand first, general fix preferred over reverting. Moved to Opus (tricky evaluator perf).\n\nStarted 13 Dec 18:52, Opus, est. 60 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6855,
+      "title": "[Sonnet] std: List.productBy and NonEmptyList.productBy, the product counterparts of sumBy (std/List/Toolkit.sw:116, std/NonEmptyList/NonEmptyList.sw:33): [auto mul: Mul b], effect-polymorphic like sumBy (AoC 2026 day 10's f performs Fail), full API docs, lemmas tying each to .map f |> .product as sumBy has, time bounds if sumBy has them, guide/syntax mention where sumBy is. Requested by the AoC session for Matt (13 Dec)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "std-library",
+      "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
