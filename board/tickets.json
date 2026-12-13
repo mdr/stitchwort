@@ -56469,7 +56469,7 @@
     {
       "id": 6775,
       "title": "[Sonnet] task stack:wasm: report the linear-stack peak's frames and the declaration being checked there (today it shows only the engine overflow's frames); a per-namespace progress line; document in docs/testing.md that the guard counts linear wasm stack, not V8's (SW-6774 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6775",
       "labels": [
@@ -56477,10 +56477,12 @@
         "impact:internal"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 01:17, Sonnet, est. 30 min.",
+      "body": "Started 13 Dec 01:17, Sonnet, est. 30 min.\n\nDone 01:55: dev/stack-wasm prints per-namespace start/finish lines and, at the linear peak (STITCHWORT_STACK_PROBE=peak hook, SW-6775), the declaration and innermost frames. Day09.Proofs: peak 313 KiB in Aoc.Common.Proofs.searchComplete (check_tree 20x1904 B, check_value 36x1024 B...). docs/testing.md Stack updated.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "5d9350538"
+      ]
     },
     {
       "id": 6776,
