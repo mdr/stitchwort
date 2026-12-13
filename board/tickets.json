@@ -56396,17 +56396,17 @@
     {
       "id": 6770,
       "title": "[Sonnet] Machine: the Unpack instruction is 7% of run time on both parsers (SW-6766 profile §8); look at why and what a cheaper form would save",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6770",
       "labels": [
         "kind:perf",
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 13 Dec 05:41, Sonnet, est. 35 min.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-13",
       "commits": []
     },
     {
