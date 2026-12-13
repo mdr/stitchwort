@@ -57698,15 +57698,15 @@
     {
       "id": 6844,
       "title": "[Sonnet] tools/fmt allow sweep (SW-6843 T-F1): Dump.sw within code a b → code in a ..< b (delete within), 13 walk helpers via --fix=named-arguments, DocDump.sw:173, Rules.sw:1080, ElementsParen.sw:89, LaysKinds Closing arm; no top theorem or MustAccept change. See docs/reviews/allow-audit-2026-12-13.md (SW-6843)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6844",
       "labels": [
         "kind:cleanup",
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 13 Dec 17:13, Sonnet, est. 30 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
