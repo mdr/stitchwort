@@ -269,10 +269,30 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         products: true,
         ..Reader::default()
     };
-    match read_and_prove(cx, &lib, sort, expected, span, (&l, &r), hyps.clone(), &free, first) {
+    match read_and_prove(
+        cx,
+        &lib,
+        sort,
+        expected,
+        span,
+        (&l, &r),
+        hyps.clone(),
+        &free,
+        first,
+    ) {
         Err(d) if d.code == INTERNAL => {
             snapshot.restore(cx);
-            read_and_prove(cx, &lib, sort, expected, span, (&l, &r), hyps, &free, reader)
+            read_and_prove(
+                cx,
+                &lib,
+                sort,
+                expected,
+                span,
+                (&l, &r),
+                hyps,
+                &free,
+                reader,
+            )
         }
         result => result,
     }
@@ -300,17 +320,17 @@ fn read_and_prove(
         .with_label(span, "part of the goal's arithmetic isn't known yet")
         .with_note("give the missing parts, for example with a type on a `let` or an argument")
     };
-    let Ok(a) = reader.read(cx, &lib, sort, &l)? else {
+    let Ok(a) = reader.read(cx, lib, sort, l)? else {
         return Err(unknown(cx));
     };
-    let Ok(b) = reader.read(cx, &lib, sort, &r)? else {
+    let Ok(b) = reader.read(cx, lib, sort, r)? else {
         return Err(unknown(cx));
     };
     let mut sides = Vec::new();
     for h in &hyps {
         let (Ok(hl), Ok(hr)) = (
-            reader.read(cx, &lib, sort, &h.l)?,
-            reader.read(cx, &lib, sort, &h.r)?,
+            reader.read(cx, lib, sort, &h.l)?,
+            reader.read(cx, lib, sort, &h.r)?,
         ) else {
             return Err(Diagnostic::error(
                 "E-ALGEBRA",
@@ -372,7 +392,7 @@ fn read_and_prove(
     let mut flipped_hyps = Vec::with_capacity(hyps.len());
     for (i, (h, side)) in hyps.into_iter().zip(sides.iter_mut()).enumerate() {
         if flipped_at(flips, i) {
-            flipped_hyps.push(flipped(cx, &lib, sort, &reader, h)?);
+            flipped_hyps.push(flipped(cx, lib, sort, &reader, h)?);
             std::mem::swap(&mut side.0, &mut side.1);
         } else {
             flipped_hyps.push(h);
@@ -380,7 +400,7 @@ fn read_and_prove(
     }
     let hyps = flipped_hyps;
     emit(
-        cx, &lib, sort, expected, &reader, &a, &b, &sides, &hyps, span,
+        cx, lib, sort, expected, &reader, &a, &b, &sides, &hyps, span,
     )
 }
 
