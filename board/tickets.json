@@ -1,5 +1,5 @@
 {
-  "next": 6780,
+  "next": 6781,
   "tickets": [
     {
       "id": 47,
@@ -56553,6 +56553,22 @@
       ],
       "epic": "performance",
       "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6780,
+      "title": "[Sonnet] std sweep: …Cong lemmas for std functions taking a function argument that lack one (Result.mapError, Result.traverse, Either.*, others), so decreasing can recurse inside them; list found by grepping definitions vs congruence lookup (SW-6772 finding)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6780",
+      "labels": [
+        "kind:improvement",
+        "impact:user"
+      ],
+      "epic": "std-library",
+      "body": "Started 13 Dec 03:12, Sonnet, est. 35 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
