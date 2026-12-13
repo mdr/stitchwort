@@ -8629,7 +8629,24 @@ pub(crate) fn check_value(
 ) -> Result<Term> {
     let written = matches!(named, Value::Call(..)).then(|| named.clone());
     let outer = cx.e.decl.written_expected.replace(written);
-    let result = check_value_against(cx, expr, expected, named);
+    // A tactic goes straight to its check, not through
+    // [`check_value_against`]'s frame: a `cases` splits by checking `cases`
+    // again in every case, so each level of its splits stood on that frame
+    // (SW-6809). Only an implicit `Π` takes a tactic elsewhere there (the
+    // lints and the `&&`/`||`/`!` forms it tries first are never tactics).
+    let tactic = matches!(
+        expr,
+        Expr::Rewrite { .. }
+            | Expr::Omega { .. }
+            | Expr::Cases { .. }
+            | Expr::Facts(..)
+            | Expr::Ring { .. }
+    ) && !matches!(expected, Value::Pi(_, icit, ..) if icit.is_implicit());
+    let result = if tactic {
+        tactic_against(cx, expr, expected, named)
+    } else {
+        check_value_against(cx, expr, expected, named)
+    };
     *cx.e.decl.written_expected.borrow_mut() = outer;
     result
 }
@@ -8674,6 +8691,7 @@ fn logic_against(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Option<T
 /// the arms that need more than a call are out of line: each one's locals
 /// take stack only when that arm runs (the playground's stack is small:
 /// WebKit's 192 KiB guard, SW-6776).
+#[inline(never)]
 fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) -> Result<Term> {
     let g = cx.g();
     let expected = expected.clone();

@@ -376,7 +376,27 @@ fn cases_retried(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
 }
 
 /// [`check_cases`]'s `cases` itself.
+///
+/// An alternative of a split goes straight on to [`node`]; a `cases` of
+/// its own starts in [`cases_start`], out of line, so that the cases nested
+/// splits make don't stand on that frame (SW-6809).
 fn cases_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let Expr::Cases { span, .. } = expr else {
+        unreachable!("only called on `cases`")
+    };
+    // An alternative of a split this `cases` made: go on splitting.
+    if let Some(run) = cx.cases.as_ref()
+        && run.span == *span
+    {
+        let run = run.clone();
+        return node(cx, &run, expected);
+    }
+    cases_start(cx, expr, expected)
+}
+
+/// [`cases_goal`] for a `cases` that isn't an alternative of a split.
+#[inline(never)]
+fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let Expr::Cases {
         targets,
         body,
@@ -385,12 +405,6 @@ fn cases_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     else {
         unreachable!("only called on `cases`")
     };
-    // An alternative of a split this `cases` made: go on splitting.
-    if let Some(run) = cx.cases.clone()
-        && run.span == *span
-    {
-        return node(cx, &run, expected);
-    }
     // The splits are the proof's: one try, with nothing to choose
     // differently a second time.
     if !targets.is_empty() {
@@ -677,55 +691,66 @@ fn budget_error(run: &Run) -> Diagnostic {
 /// One case: close it, or split it.
 ///
 /// In two halves, each out of line, so that the cases a split makes stand
-/// on the frame of the half that made it, not on both (SW-6782).
+/// on the frame of the half that made it, not on both (SW-6782). The
+/// splits the proof names are made here too, after the first half has
+/// returned (SW-6809).
 fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
     match node_closers(cx, run, goal)? {
-        Ok(term) => Ok(term),
-        Err(failed_body) => node_splits(cx, run, goal, failed_body),
+        Closers::Closed(term) => Ok(term),
+        Closers::Named(split) => named_split(cx, run, split, goal),
+        Closers::Rest(failed_body) => named_rest(cx, run, goal, failed_body),
+        Closers::Open(failed_body) => node_splits(cx, run, goal, failed_body),
     }
 }
 
-/// [`node`]'s first half: the closers, `t`, and the splits the proof
-/// names. The proof, or why `t` failed (`None` without one) to go on with.
+/// What [`node_closers`] found to do with a case.
+enum Closers {
+    Closed(Term),
+    /// Make this split the proof names.
+    Named(Planned),
+    /// [`named_rest`], with why `t` failed (`None` without one).
+    Rest(Option<Diagnostic>),
+    /// [`node_splits`], with why `t` failed (`None` without one).
+    Open(Option<Diagnostic>),
+}
+
+/// [`node`]'s first half: the closers, `t`, and which split the proof
+/// names, if any.
 #[inline(never)]
-fn node_closers(
-    cx: &mut Ctx,
-    run: &Rc<Run>,
-    goal: &Value,
-) -> Result<std::result::Result<Term, Option<Diagnostic>>> {
+fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
     if run.over.get() {
         return Err(Diagnostic::error("E-CASES-BUDGET", "over budget"));
     }
     if let Some(term) = by_computation(cx, goal)? {
         run.closed.borrow_mut().computation += 1;
-        return Ok(Ok(term));
+        return Ok(Closers::Closed(term));
     }
     if let Some(term) = by_contradiction(cx, goal, &visible(cx))? {
         run.closed.borrow_mut().contradiction += 1;
-        return Ok(Ok(term));
+        return Ok(Closers::Closed(term));
     }
     if let Some(term) = take_apart(cx, run, goal)? {
-        return Ok(Ok(term));
+        return Ok(Closers::Closed(term));
     }
     if let Some(term) = by_hypothesis(cx, goal)? {
         run.closed.borrow_mut().hypothesis += 1;
-        return Ok(Ok(term));
+        return Ok(Closers::Closed(term));
     }
     if let Some(term) = by_hypothesis_part(cx, goal)? {
         run.closed.borrow_mut().hypothesis += 1;
-        return Ok(Ok(term));
+        return Ok(Closers::Closed(term));
     }
     // The values the proof names are split before `t` is tried: until
     // they are, `t` faces the goal the proof says to split.
     if !run.targets.is_empty()
         && let Some(split) = named_target(cx, run)?
     {
-        return named_split(cx, run, split, goal).map(Ok);
+        return Ok(Closers::Named(split));
     }
     let mut failed_body = None;
     if let Some(body) = &run.body {
         match by_body(cx, run, body, goal)? {
-            Ok(term) => return Ok(Ok(term)),
+            Ok(term) => return Ok(Closers::Closed(term)),
             Err(e) => failed_body = Some(e),
         }
     }
@@ -735,21 +760,21 @@ fn node_closers(
     // splitting hypotheses, against 2 for the pair).
     if let Some(term) = by_parts(cx, goal)? {
         run.closed.borrow_mut().hypothesis += 1;
-        return Ok(Ok(term));
+        return Ok(Closers::Closed(term));
     }
     // After the closers and `t`: a case they close at this node keeps its
     // proof. One closed deeper (after a split, an implication or `arithmetic`)
     // now goes through the substitution first, so its term changes.
     if let Some(term) = substitute(cx, run, goal)? {
-        return Ok(Ok(term));
+        return Ok(Closers::Closed(term));
     }
     if let Some(term) = apply_guarded(cx, run, goal)? {
-        return Ok(Ok(term));
+        return Ok(Closers::Closed(term));
     }
     if !run.targets.is_empty() {
-        return named_rest(cx, run, goal, failed_body).map(Ok);
+        return Ok(Closers::Rest(failed_body));
     }
-    Ok(Err(failed_body))
+    Ok(Closers::Open(failed_body))
 }
 
 /// [`node`]'s second half: the splits `cases` finds, and the steps for a
@@ -1032,9 +1057,14 @@ fn classify(cx: &Ctx, level: usize) -> std::result::Result<NamedSplit, String> {
     let g = cx.g();
     let ty =
         force(&g, cx.types[level].clone()).map_err(|_| "its type can't be read".to_string())?;
-    let shown = cx.show(&ty);
+    // Shown only for a reason: a type can be large (a disjunction forty
+    // deep), and printing it is a recursion over it (SW-6809).
+    let shown = || cx.show(&ty);
     let Value::Data(d, args) = &ty else {
-        return Err(format!("its type `{shown}` isn't data, an `∨` or a `Bool`"));
+        return Err(format!(
+            "its type `{}` isn't data, an `∨` or a `Bool`",
+            shown()
+        ));
     };
     if g.env.registry().is_data(Builtin::Or, *d) && args.len() == 2 {
         return Ok(NamedSplit::Or(level));
@@ -1042,17 +1072,19 @@ fn classify(cx: &Ctx, level: usize) -> std::result::Result<NamedSplit, String> {
     let data = g.data(*d);
     if data.sort() == Sort::Prop {
         return Err(format!(
-            "it is a proof of `{shown}`, a proposition other than an `∨`"
+            "it is a proof of `{}`, a proposition other than an `∨`",
+            shown()
         ));
     }
     if !data.indices().is_empty() {
         return Err(format!(
-            "its type `{shown}` is an indexed family, which `cases` doesn't split; write the \
-             `match` by hand"
+            "its type `{}` is an indexed family, which `cases` doesn't split; write the \
+             `match` by hand",
+            shown()
         ));
     }
     if data.ctors().is_empty() {
-        return Err(format!("its type `{shown}` has no constructors"));
+        return Err(format!("its type `{}` has no constructors", shown()));
     }
     Ok(NamedSplit::Data(level, *d))
 }
@@ -1101,6 +1133,7 @@ fn named_target(cx: &Ctx, run: &Run) -> Result<Option<Planned>> {
 }
 
 /// Makes the named split `planned`.
+#[inline(never)]
 fn named_split(cx: &mut Ctx, run: &Rc<Run>, planned: Planned, goal: &Value) -> Result<Term> {
     *run.splitting.borrow_mut() = Some(planned.shown);
     match planned.split {
@@ -1299,6 +1332,7 @@ fn named_candidates(cx: &Ctx, run: &Run, goal: &Value) -> Result<Vec<Planned>> {
 /// `arithmetic`, deciding the goal, introducing its binders and applying an
 /// implication are tried, as `cases` tries them; then any field still
 /// mentioned. Nothing the proof didn't name is split.
+#[inline(never)]
 fn named_rest(
     cx: &mut Ctx,
     run: &Rc<Run>,
@@ -5005,6 +5039,9 @@ fn or_hypothesis(cx: &Ctx, run: &Run, goal: &Value) -> Result<Option<usize>> {
 /// with `B`, each a fact named as [`take_apart`]'s are (so [`substitute`]
 /// may use an equation `x = t` among them), and each case is this `cases`
 /// again. The split is the `match h with | Inl a | Inr b` a proof writes.
+///
+/// The `match` is built in [`disjunction_match`], out of line, so that the
+/// cases, which stand on this frame, don't hold it (SW-6809).
 fn split_disjunction(
     cx: &mut Ctx,
     run: &Rc<Run>,
@@ -5012,6 +5049,33 @@ fn split_disjunction(
     goal: &Value,
     root: Option<usize>,
 ) -> Result<Term> {
+    let (ty, alts) = disjunction_match(cx, run, level, root)?;
+    let term = Term::Var(cx.level() - 1 - level);
+    let result = crate::matching::generalised_named(
+        cx,
+        term,
+        ty,
+        run.span,
+        None,
+        Some(stale),
+        &alts,
+        &[],
+        run.span,
+        goal,
+    );
+    run.split_ors.borrow_mut().pop();
+    result
+}
+
+/// [`split_disjunction`]'s `match` of the hypothesis at `level`: its type
+/// and its two alternatives, each this `cases` again.
+#[inline(never)]
+fn disjunction_match(
+    cx: &mut Ctx,
+    run: &Rc<Run>,
+    level: usize,
+    root: Option<usize>,
+) -> Result<(Value, Vec<Alt>)> {
     let g = cx.g();
     let hypothesis = cx.names[level].clone();
     let shown = hypothesis_name(cx, level, &hypothesis);
@@ -5062,21 +5126,7 @@ fn split_disjunction(
         })
         .collect();
     run.split_ors.borrow_mut().push(hypothesis);
-    let term = Term::Var(cx.level() - 1 - level);
-    let result = crate::matching::generalised_named(
-        cx,
-        term,
-        ty,
-        run.span,
-        None,
-        Some(stale),
-        &alts,
-        &[],
-        run.span,
-        goal,
-    );
-    run.split_ors.borrow_mut().pop();
-    result
+    Ok((ty, alts))
 }
 
 /// The most nodes of a case's goal and hypotheses, read back unfolded, that

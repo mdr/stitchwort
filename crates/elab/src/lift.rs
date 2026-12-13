@@ -1019,7 +1019,10 @@ impl Replace<'_> {
     /// …)`, a thousand deep), is visited in a loop rather than by recursing
     /// into that argument: each such application keeps only its rebuilt head
     /// and other arguments on the heap, and they are put together innermost
-    /// first once the chain ends (SW-6765).
+    /// first once the chain ends (SW-6765). Out of line: inlined, its spine
+    /// buffers made [`Replace::go`]'s frame 1,152 bytes, which every other
+    /// form's recursion stood on too (SW-6809).
+    #[inline(never)]
     fn app(&self, term: &Term, under: usize) -> Result<Term> {
         // Each application of the chain whose last argument continues it:
         // its head and other arguments rebuilt, and the last one's icity.
