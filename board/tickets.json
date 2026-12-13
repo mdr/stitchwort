@@ -55649,17 +55649,19 @@
     {
       "id": 6724,
       "title": "[Opus] Cheaper freeing (speed-stage2 change 1): free without allocating a Vec work list per free (thread it through the cells, keeping free order), freed cells back to the cell cache; then one-allocation closures. crates/rt/src/value.rs",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6724",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "SW-6723 measured (12 Dec): only 9-15% of frees need the work list (matcher 35%, 92% of its walks free one deep child). So step 2 first: a single-child path with no Vec (covers 48-96% of walks); step 1 (work-list changes) is worth under 2% on disk and expressions.\n\nStarted 13 Dec 02:22, Opus, est. 40 min; step 2 (single-child path) first.",
+      "body": "SW-6723 measured (12 Dec): only 9-15% of frees need the work list (matcher 35%, 92% of its walks free one deep child). So step 2 first: a single-child path with no Vec (covers 48-96% of walks); step 1 (work-list changes) is worth under 2% on disk and expressions.\n\nStarted 13 Dec 02:22, Opus, est. 40 min; step 2 (single-child path) first.\n\nMerged 13 Dec (step 2 only), verified (rt tests, accepted examples). −1.35% instructions geomean; matcher −3.6% instr / −5% time, expressions −1.7%; research predicted 6-10%. Orchestrator's call (D3447: counts only). Step 1 and freed cells to the cache left for later, against the new baseline. Model result: Opus, worked, 41 min (est. 40).",
       "created": "2026-12-12",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "08c14557e"
+      ]
     },
     {
       "id": 6725,
