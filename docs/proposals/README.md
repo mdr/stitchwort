@@ -106,6 +106,7 @@ status line now says the wrong thing; the details are in
 | [goal-printing-gaps.md](goal-printing-gaps.md) | Goals that print forms the source doesn't have, outside bounded read-back | proposed: D3090 | SW-2143 |
 | [match-call-field.md](match-call-field.md) | `match` and `rewrite` on a field of a call, `(f x).i` | proposed: D2990-D2992 | SW-1999 |
 | [match-refinement.md](match-refinement.md) | What a `match` refines | proposed | SW-3754 |
+| [match-generalise-proofs.md](match-generalise-proofs.md) | A `match` takes proofs written in its goal (`h n` in `(f n).get (h n)`) out as variables when its motive would be ill-typed, as it copies hypotheses; proofs only, then `rewrite` | proposed: D-a, D-b (to be numbered) | SW-6881 |
 | [using-unfinished-proofs.md](using-unfinished-proofs.md) | Checking what relies on an open goal | proposed: D-a to D-d open | SW-2797 |
 
 ## Tactics and proofs
