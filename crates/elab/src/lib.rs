@@ -7281,6 +7281,11 @@ fn check_leaf(cx: &mut Ctx, tree: &Tree, goal: &Value, guarded: bool) -> Result<
 
 /// [`check_leaf`], where `texts_bound` says that the guard around the arm
 /// has already bound its [`Row::texts`].
+///
+/// The arm's set-up and the putting back after are out of line
+/// ([`enter_leaf`], [`leave_leaf`]), what is live across the check boxed,
+/// so that `match`es nested in the right-hand side, and the cases a
+/// `cases` in it splits, don't stand on them (SW-6809).
 fn check_leaf_in(
     cx: &mut Ctx,
     tree: &Tree,
@@ -7288,6 +7293,56 @@ fn check_leaf_in(
     guarded: bool,
     texts_bound: bool,
 ) -> Result<Term> {
+    let Tree::Leaf { rhs, .. } = tree else {
+        unreachable!("a leaf")
+    };
+    // Coverage alone is checked (`deletable`): the arms' bodies aren't.
+    if cx.e.decl.coverage_only.get() > 0 && rhs.is_some() {
+        return Ok(Term::Refl);
+    }
+    let open = enter_leaf(cx, tree, goal, guarded, texts_bound)?;
+    let rhs = rhs.expect("enter_leaf refuses an arm without a right-hand side");
+    let result = {
+        let in_tree = match rhs {
+            Expr::Match { .. } if !guarded => {
+                cx.statement_arms = open.statement_arms;
+                let in_tree = matching::in_tree(cx, rhs, goal);
+                cx.statement_arms = false;
+                in_tree
+            }
+            _ => None,
+        };
+        in_tree.unwrap_or_else(|| check(cx, rhs, goal))
+    };
+    leave_leaf(cx, tree, open, result)
+}
+
+/// What [`enter_leaf`] changed in the context and the goals view, for
+/// [`leave_leaf`] to put back.
+struct OpenLeaf {
+    alternative_spans: Vec<Span>,
+    mark: check::Mark,
+    saved_names: Vec<Name>,
+    saved_order: Vec<usize>,
+    text_lets: Vec<(Name, Term, Term)>,
+    shown_arm: (Option<Rc<arm_display::Split>>, Option<Rc<arm_display::Arm>>),
+    shown_alternative: Option<Rc<str>>,
+    saved_alternative: Option<Rc<str>>,
+    saved_binders: Vec<(String, Span)>,
+    saved_statement: Option<Rc<check::Statement>>,
+    statement_arms: bool,
+}
+
+/// [`check_leaf_in`]'s set-up of an arm: its notes, its pattern variables
+/// in scope, and the goals view's arm.
+#[inline(never)]
+fn enter_leaf(
+    cx: &mut Ctx,
+    tree: &Tree,
+    goal: &Value,
+    guarded: bool,
+    texts_bound: bool,
+) -> Result<Box<OpenLeaf>> {
     let Tree::Leaf {
         aliases,
         texts,
@@ -7303,10 +7358,6 @@ fn check_leaf_in(
     else {
         unreachable!("a leaf")
     };
-    // Coverage alone is checked (`deletable`): the arms' bodies aren't.
-    if cx.e.decl.coverage_only.get() > 0 && rhs.is_some() {
-        return Ok(Term::Refl);
-    }
     families::reached(cx, *span);
     // An arm `cases` makes as it splits has its `cases` as the whole arm:
     // nothing written there can be deleted.
@@ -7377,18 +7428,53 @@ fn check_leaf_in(
     if statement_arms && let Some(s) = &saved_statement {
         cx.statement = Some(Rc::new(s.at(rhs.span())));
     }
-    let result = {
-        let in_tree = match rhs {
-            Expr::Match { .. } if !guarded => {
-                cx.statement_arms = statement_arms;
-                let in_tree = matching::in_tree(cx, rhs, goal);
-                cx.statement_arms = false;
-                in_tree
-            }
-            _ => None,
-        };
-        in_tree.unwrap_or_else(|| check(cx, rhs, goal))
+    Ok(Box::new(OpenLeaf {
+        alternative_spans,
+        mark,
+        saved_names,
+        saved_order,
+        text_lets,
+        shown_arm,
+        shown_alternative,
+        saved_alternative,
+        saved_binders,
+        saved_statement,
+        statement_arms,
+    }))
+}
+
+/// [`check_leaf_in`]'s putting back of what [`enter_leaf`] changed, and
+/// the arm's notes on its error.
+#[inline(never)]
+fn leave_leaf(
+    cx: &mut Ctx,
+    tree: &Tree,
+    open: Box<OpenLeaf>,
+    result: Result<Term>,
+) -> Result<Term> {
+    let Tree::Leaf {
+        aliases,
+        rhs: Some(rhs),
+        alternatives,
+        cases,
+        ..
+    } = tree
+    else {
+        unreachable!("a leaf with a right-hand side")
     };
+    let OpenLeaf {
+        alternative_spans,
+        mark,
+        saved_names,
+        saved_order,
+        text_lets,
+        shown_arm,
+        shown_alternative,
+        saved_alternative,
+        saved_binders,
+        saved_statement,
+        statement_arms,
+    } = *open;
     cx.statement = saved_statement;
     cx.statement_arms = statement_arms;
     let result = result.map_err(|e| {
@@ -8462,8 +8548,80 @@ fn case_mismatch(cx: &Ctx, d: DataId, span: Span, tuple: bool, other: &Value) ->
 }
 
 /// A split by constructors ([`Tree::Case`]).
+///
+/// Every branch's check, and so every `match` nested in an arm, stands on
+/// this frame: what comes before the branches is in [`case_tree_start`],
+/// and each branch is opened and closed out of line (SW-6809).
 #[inline(never)]
 fn check_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
+    let Tree::Case {
+        level: x,
+        branches,
+        span,
+        ..
+    } = tree
+    else {
+        unreachable!("a case")
+    };
+    let split = match case_tree_start(cx, tree, goal)? {
+        CaseStart::Done(term) => return Ok(term),
+        CaseStart::Split(split) => split,
+    };
+    let g = cx.g();
+    let d = split.d;
+    let mut out = Vec::new();
+    let mut failed = Vec::new();
+    for (c, ((names, subtree), ctor)) in branches.iter().zip(g.data(d).ctors()).enumerate() {
+        let entry = enter_branch(
+            cx,
+            BranchStart {
+                x: *x,
+                d,
+                c,
+                names,
+                ctor,
+                params: &split.params,
+                goal_term: &split.goal_term,
+                split_start: &split.split_start,
+            },
+        )?;
+        let result = match subtree {
+            Tree::Missing { .. } | Tree::Guard { .. } => {
+                check_branch_missing(cx, subtree, &entry.goal)
+            }
+            _ => check_tree(cx, subtree, &entry.goal),
+        };
+        leave_branch(cx, entry, result, &mut out, &mut failed)?;
+    }
+    report_failed_branches(cx, failed)?;
+    Ok(Term::Loc(
+        *span,
+        Rc::new(Term::Case(cx.level() - 1 - x, d, out.into())),
+    ))
+}
+
+/// What [`case_tree_start`] found.
+enum CaseStart {
+    /// The split's whole term: read another way, or a split of an indexed
+    /// family.
+    Done(Term),
+    /// The branches to check, one a constructor.
+    Split(Box<CaseSplit>),
+}
+
+/// A [`Tree::Case`] split whose branches [`check_case_tree`] checks.
+struct CaseSplit {
+    /// The type split, which a tuple pattern may have switched.
+    d: DataId,
+    params: stitchwort_core::value::DataArgs,
+    goal_term: Term,
+    split_start: (Option<Rc<arm_display::Split>>, Rc<arm_display::Root>),
+}
+
+/// [`check_case_tree`]'s start: the matched variable's type worked out and
+/// checked against the patterns, and the goal read back for the branches.
+#[inline(never)]
+fn case_tree_start(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<CaseStart> {
     match tree {
         Tree::Case {
             level: x,
@@ -8526,7 +8684,7 @@ fn check_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
                     if let Some(term) = read_case(
                         cx, *x, *d, *depth, branches, *span, *pattern, *tuple, &other, goal,
                     )? {
-                        return Ok(term);
+                        return Ok(CaseStart::Done(term));
                     }
                     return Err(case_mismatch(cx, *d, *span, *tuple, &other));
                 }
@@ -8544,95 +8702,159 @@ fn check_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
                     }
                 }
                 let term = families::check_case(cx, *x, *d, &params, branches, goal, *span)?;
-                return Ok(Term::Loc(*span, Rc::new(term)));
+                return Ok(CaseStart::Done(Term::Loc(*span, Rc::new(term))));
             }
             let goal_term = cx.quote_folded(goal)?;
             let split_start = arm_display::root_of(cx, goal);
-            let mut out = Vec::new();
-            let mut failed = Vec::new();
-            for (c, ((names, subtree), ctor)) in branches.iter().zip(data.ctors()).enumerate() {
-                // A `_` takes the field name of the constructor this split
-                // actually uses, which may differ from the one it was
-                // compiled against (`fst`/`snd` before a tuple turned out to
-                // be `∧`/`∃`).
-                let names: Vec<Name> = names
-                    .iter()
-                    .zip(&ctor.fields)
-                    .map(|(name, (field, _))| name.clone().unwrap_or_else(|| field.clone()))
-                    .collect();
-                let mark = cx.mark();
-                let base = cx.level();
-                let fields: Vec<Value> = (0..ctor.fields.len())
-                    .map(|i| Value::var(base + i))
-                    .collect();
-                // Inside the branch, the matched variable *is* the constructor
-                // value, so it's substituted into the goal and the whole
-                // context (as the kernel does).
-                let value = Value::Ctor(*d, c, fields.clone().into());
-                let mut env = kernel::substitute_folded(&g, &cx.env, *x, &value, &cx.env)?;
-                env[*x] = value.clone();
-                let refined = kernel::substitute_folded(&g, &cx.env, *x, &value, &cx.types)?;
-                let branch_goal = kernel::substitute_folded(
-                    &g,
-                    &cx.env,
-                    *x,
-                    &value,
-                    &[eval(&g, &cx.env, &goal_term)?],
-                )?
-                .pop()
-                .expect("one value in, one out");
-                let saved_values = cx.narrow(env, refined);
-                let mut field_env = params.clone();
-                for ((_, field_ty), (name, field)) in
-                    ctor.fields.iter().zip(names.iter().zip(&fields))
-                {
-                    let ty = eval(&g, &field_env, field_ty)?;
-                    field_env.push(field.clone());
-                    cx.bind_hidden(name.clone(), ty);
-                }
-                cx.e.decl.leaf_log.borrow_mut().path.push(c as u32);
-                let saved_split = arm_display::enter_split(cx, &split_start, *x, &value, base);
-                let result = match subtree {
-                    // No arm covers this constructor: fine if it makes
-                    // another column's type empty (`Fin n` with `n := Zero`).
-                    Tree::Missing { columns, span, arm } => (|| {
-                        if let Some(term) = impossible_case(cx, columns, &branch_goal)? {
-                            return Ok(term);
-                        }
-                        Err(arm.diagnostic(*span))
-                    })(),
-                    // Where a column's type is empty, a guard chain is that
-                    // empty case (a `case` can't sit in the `else`). The
-                    // arms are still checked, for their own errors.
-                    Tree::Guard { .. }
-                        if let Some(Tree::Missing { columns, .. }) =
-                            guard_chain_missing(subtree)
-                            && let Some(term) = impossible_case(cx, columns, &branch_goal)? =>
-                    {
-                        check_for_errors(cx, subtree, &branch_goal).map(|_| term)
-                    }
-                    _ => check_tree(cx, subtree, &branch_goal),
-                };
-                drop(saved_split);
-                cx.e.decl.leaf_log.borrow_mut().path.pop();
-                cx.reset(mark);
-                cx.restore_values(saved_values);
-                match result {
-                    Ok(body) => out.push(Branch {
-                        names: names.clone(),
-                        body: Some(Rc::new(body)),
-                    }),
-                    Err(e) => branch_failed(cx, e, &mut failed)?,
-                }
-            }
-            report_failed_branches(cx, failed)?;
-            Ok(Term::Loc(
-                *span,
-                Rc::new(Term::Case(cx.level() - 1 - x, *d, out.into())),
-            ))
+            Ok(CaseStart::Split(Box::new(CaseSplit {
+                d: *d,
+                params,
+                goal_term,
+                split_start,
+            })))
         }
         _ => unreachable!("a case"),
     }
+}
+
+/// What [`enter_branch`] needs to open one constructor's branch of a
+/// [`Tree::Case`] split of variable `x`.
+struct BranchStart<'a, 'b> {
+    x: usize,
+    d: DataId,
+    c: usize,
+    names: &'a [Option<Name>],
+    ctor: &'b stitchwort_core::globals::Ctor,
+    params: &'a [Value],
+    goal_term: &'a Term,
+    split_start: &'a (Option<Rc<arm_display::Split>>, Rc<arm_display::Root>),
+}
+
+/// A branch [`enter_branch`] opened, for [`leave_branch`] to close: what
+/// the branch's check runs under, boxed so the frame nested splits stand on
+/// holds only a pointer (SW-6809).
+struct OpenBranch<'e> {
+    names: Vec<Name>,
+    mark: check::Mark,
+    saved_values: check::Values,
+    saved_split: arm_display::SplitGuard<'e>,
+    goal: Value,
+}
+
+/// Opens constructor `c`'s branch of a [`Tree::Case`]: binds its fields and
+/// substitutes the constructor value for the matched variable in the goal
+/// and the context (as the kernel does). Out of line, as is
+/// [`leave_branch`], so that the check of the branch's subtree, which
+/// [`check_case_tree`] makes between them, doesn't stand on their frames
+/// (SW-6809).
+#[inline(never)]
+fn enter_branch<'e>(cx: &mut Ctx<'e>, start: BranchStart<'_, '_>) -> Result<Box<OpenBranch<'e>>> {
+    let BranchStart {
+        x,
+        d,
+        c,
+        names,
+        ctor,
+        params,
+        goal_term,
+        split_start,
+    } = start;
+    let g = cx.g();
+    // A `_` takes the field name of the constructor this split actually
+    // uses, which may differ from the one it was compiled against
+    // (`fst`/`snd` before a tuple turned out to be `∧`/`∃`).
+    let names: Vec<Name> = names
+        .iter()
+        .zip(&ctor.fields)
+        .map(|(name, (field, _))| name.clone().unwrap_or_else(|| field.clone()))
+        .collect();
+    let mark = cx.mark();
+    let base = cx.level();
+    let fields: Vec<Value> = (0..ctor.fields.len())
+        .map(|i| Value::var(base + i))
+        .collect();
+    let value = Value::Ctor(d, c, fields.clone().into());
+    let mut env = kernel::substitute_folded(&g, &cx.env, x, &value, &cx.env)?;
+    env[x] = value.clone();
+    let refined = kernel::substitute_folded(&g, &cx.env, x, &value, &cx.types)?;
+    let goal = kernel::substitute_folded(&g, &cx.env, x, &value, &[eval(&g, &cx.env, goal_term)?])?
+        .pop()
+        .expect("one value in, one out");
+    let saved_values = cx.narrow(env, refined);
+    let mut field_env = params.to_vec();
+    for ((_, field_ty), (name, field)) in ctor.fields.iter().zip(names.iter().zip(&fields)) {
+        let ty = eval(&g, &field_env, field_ty)?;
+        field_env.push(field.clone());
+        cx.bind_hidden(name.clone(), ty);
+    }
+    cx.e.decl.leaf_log.borrow_mut().path.push(c as u32);
+    let saved_split = arm_display::enter_split(cx, split_start, x, &value, base);
+    Ok(Box::new(OpenBranch {
+        names,
+        mark,
+        saved_values,
+        saved_split,
+        goal,
+    }))
+}
+
+/// A branch no arm covers ([`Tree::Missing`]), or a guard chain, whose
+/// check may find the branch empty instead.
+#[inline(never)]
+fn check_branch_missing(cx: &mut Ctx, subtree: &Tree, goal: &Value) -> Result<Term> {
+    match subtree {
+        // No arm covers this constructor: fine if it makes another column's
+        // type empty (`Fin n` with `n := Zero`).
+        Tree::Missing { columns, span, arm } => {
+            if let Some(term) = impossible_case(cx, columns, goal)? {
+                return Ok(term);
+            }
+            Err(arm.diagnostic(*span))
+        }
+        // Where a column's type is empty, a guard chain is that empty case
+        // (a `case` can't sit in the `else`). The arms are still checked,
+        // for their own errors.
+        Tree::Guard { .. }
+            if let Some(Tree::Missing { columns, .. }) = guard_chain_missing(subtree)
+                && let Some(term) = impossible_case(cx, columns, goal)? =>
+        {
+            check_for_errors(cx, subtree, goal).map(|_| term)
+        }
+        _ => check_tree(cx, subtree, goal),
+    }
+}
+
+/// Closes a branch [`enter_branch`] opened, keeping its body in `out` or
+/// its error in `failed`. The branch comes boxed, as [`enter_branch`]
+/// made it, so that [`check_case_tree`]'s frame holds only the pointer.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn leave_branch(
+    cx: &mut Ctx,
+    entry: Box<OpenBranch>,
+    result: Result<Term>,
+    out: &mut Vec<Branch>,
+    failed: &mut Vec<Diagnostic>,
+) -> Result<()> {
+    let OpenBranch {
+        names,
+        mark,
+        saved_values,
+        saved_split,
+        goal: _,
+    } = *entry;
+    drop(saved_split);
+    cx.e.decl.leaf_log.borrow_mut().path.pop();
+    cx.reset(mark);
+    cx.restore_values(saved_values);
+    match result {
+        Ok(body) => out.push(Branch {
+            names,
+            body: Some(Rc::new(body)),
+        }),
+        Err(e) => branch_failed(cx, e, failed)?,
+    }
+    Ok(())
 }
 
 /// Number patterns matching an argument of type `other`.

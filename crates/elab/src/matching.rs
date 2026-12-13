@@ -966,22 +966,11 @@ fn generalised_scrut(
 ) -> Result<Term> {
     let base = cx.level();
     let mark = cx.mark();
-    let result = (|| {
-        let ty_term = cx.quote_unfolded(&ty)?;
-        let scrut = Scrut {
-            term,
-            normal: None,
-            ty,
-            ty_term,
-            name,
-            span: scrutinee_span,
-            alias: None,
-            on_path,
-        };
+    let result = one_scrutinee(cx, term, ty, scrutinee_span, name, on_path).and_then(|exprs| {
         generalised(
             cx,
             vec![Column::Expr(0)],
-            vec![scrut],
+            exprs,
             alts,
             absurd,
             span,
@@ -990,9 +979,34 @@ fn generalised_scrut(
             base,
             skip,
         )
-    })();
+    });
     cx.reset(mark);
     result
+}
+
+/// [`generalised_scrut`]'s scrutinee. Out of line, so that the `Scrut`
+/// built here isn't in the frame the alternatives' checks stand on
+/// (SW-6809).
+#[inline(never)]
+fn one_scrutinee(
+    cx: &mut Ctx,
+    term: Term,
+    ty: Value,
+    span: stitchwort_syntax::Span,
+    name: Option<ast::Name>,
+    on_path: bool,
+) -> Result<Vec<Scrut>> {
+    let ty_term = cx.quote_unfolded(&ty)?;
+    Ok(vec![Scrut {
+        term,
+        normal: None,
+        ty,
+        ty_term,
+        name,
+        span,
+        alias: None,
+        on_path,
+    }])
 }
 
 /// The name of the equation a guard refining a proof's goal binds
@@ -1368,16 +1382,35 @@ fn generalised(
     base: usize,
     skip: Option<Skip>,
 ) -> Result<Term> {
-    let mut read = Read::default();
-    if skip.is_none()
-        && let Some(m) = blocker(cx, &exprs, goal, base, None, &mut read)
-            .map_err(|e| ran_out_at(e, span, "while generalising this `match`"))?
-    {
-        return waiting(cx, columns, exprs, alts, absurd, span, kind, goal, m);
-    }
+    let read = match blocked(cx, &exprs, goal, base, skip, span)? {
+        Ok(read) => read,
+        Err(m) => return waiting(cx, columns, exprs, alts, absurd, span, kind, goal, m),
+    };
     generalised_now(
         cx, columns, exprs, alts, absurd, span, kind, goal, base, skip, read,
     )
+}
+
+/// [`generalised`]'s look for an unknown to wait for (`Err`), or what it
+/// read on the way. Out of line, and the reading boxed, so that the
+/// alternatives' checks don't stand on them (SW-6809).
+#[inline(never)]
+fn blocked(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    goal: &Value,
+    base: usize,
+    skip: Option<Skip>,
+    span: stitchwort_syntax::Span,
+) -> Result<std::result::Result<Box<Read>, usize>> {
+    let mut read = Box::<Read>::default();
+    if skip.is_none()
+        && let Some(m) = blocker(cx, exprs, goal, base, None, &mut read)
+            .map_err(|e| ran_out_at(e, span, "while generalising this `match`"))?
+    {
+        return Ok(Err(m));
+    }
+    Ok(Ok(read))
 }
 
 /// [`generalised`]'s `match` put aside until unknown `m` is solved. Out of
@@ -1760,7 +1793,7 @@ impl crate::queue::Check for WaitingMatch {
             &goal,
             base,
             None,
-            read,
+            Box::new(read),
         );
         cx.reset(mark);
         Ok(crate::queue::Resumed::Done(result?))
@@ -1804,7 +1837,7 @@ fn generalised_now(
     skip: Option<Skip>,
     // What [`blocker`] read back, and found too large to read back: the
     // read-back below would run out the same way.
-    read_before: Read,
+    read_before: Box<Read>,
 ) -> Result<Term> {
     let mut p = match generalised_read(cx, columns, exprs, span, goal, base, skip, read_before)? {
         Readied::Ready(p) => p,
@@ -1815,13 +1848,94 @@ fn generalised_now(
             );
         }
     };
+    let binding = generalised_bind(cx, &mut p, base, skip, span)?;
+    match skip {
+        Some(_) => generalised_skipping(cx, p, binding, alts, absurd, span, kind, base),
+        None => generalised_usual(cx, p, binding, alts, absurd, span, kind, base),
+    }
+}
+
+/// [`generalised_now`]'s alternatives for `cases`' split (`skip`), which
+/// never retries with a hidden equation: only what the warnings after
+/// need is kept across the alternatives' checks (SW-6809).
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn generalised_skipping(
+    cx: &mut Ctx,
+    mut p: Box<Prepared>,
+    binding: Box<Binding>,
+    alts: &[Alt],
+    absurd: &[Vec<Pattern>],
+    span: stitchwort_syntax::Span,
+    kind: MatchKind,
+    base: usize,
+) -> Result<Term> {
+    let Binding {
+        bound,
+        motive_later,
+        refined_as_shown,
+        ..
+    } = *binding;
+    let not_found = std::mem::take(&mut p.not_found);
+    let term = in_arms(
+        cx,
+        &p.columns,
+        &p.exprs,
+        alts,
+        absurd,
+        span,
+        kind,
+        base,
+        bound,
+        motive_later,
+        &p.targets.normals,
+        not_found,
+        false,
+    );
+    after_generalised(cx, &mut p, refined_as_shown, span, term)
+}
+
+/// [`generalised_now`]'s warnings once the alternatives checked as `term`.
+#[inline(never)]
+fn after_generalised(
+    cx: &mut Ctx,
+    p: &mut Prepared,
+    refined_as_shown: bool,
+    span: stitchwort_syntax::Span,
+    term: Result<Term>,
+) -> Result<Term> {
+    if refined_as_shown && term.is_ok() {
+        warn_unconfirmed(cx, exprs_span(&p.exprs, span));
+    }
+    if term.is_ok()
+        && let Some(chosen) = &p.chosen
+    {
+        chosen.warn_if_solved(cx)?;
+    }
+    term
+}
+
+/// [`generalised_now`]'s alternatives for a `match` written in the source,
+/// retried with a hidden equation if they fail ([`with_hidden_equation`]).
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn generalised_usual(
+    cx: &mut Ctx,
+    mut p: Box<Prepared>,
+    binding: Box<Binding>,
+    alts: &[Alt],
+    absurd: &[Vec<Pattern>],
+    span: stitchwort_syntax::Span,
+    kind: MatchKind,
+    base: usize,
+) -> Result<Term> {
     let Binding {
         before_bind,
         bound,
         motive_later,
         as_written,
         refined_as_shown,
-    } = generalised_bind(cx, &mut p, base, skip, span)?;
+    } = *binding;
     let not_found = std::mem::take(&mut p.not_found);
     let chosen = p.chosen.take();
     let p = &*p;
@@ -1866,10 +1980,6 @@ fn generalised_now(
         let later = w.is_none() && check_motive(cx, base, &bound, span)?;
         Ok((bound, later))
     };
-    if skip.is_some() {
-        let term = arms(cx, &p.exprs, bound, motive_later, not_found);
-        return warn(cx, term);
-    }
     let term = with_hidden_equation(
         cx,
         &p.exprs,
@@ -1945,8 +2055,10 @@ enum Readied {
 }
 
 /// [`generalised_now`]'s reading: the targets, the variables to copy, the
-/// generalisation as written, and what isn't found.
-#[allow(clippy::too_many_arguments)]
+/// generalisation as written, and what isn't found. `read_before` comes
+/// boxed so that [`generalised`]'s frame, which the alternatives stand on,
+/// doesn't hold it.
+#[allow(clippy::too_many_arguments, clippy::boxed_local)]
 #[inline(never)]
 fn generalised_read(
     cx: &mut Ctx,
@@ -1956,7 +2068,7 @@ fn generalised_read(
     goal: &Value,
     base: usize,
     skip: Option<Skip>,
-    mut read_before: Read,
+    mut read_before: Box<Read>,
 ) -> Result<Readied> {
     let g = cx.g();
     if let Some(e) = read_before.too_large.take() {
@@ -2229,7 +2341,7 @@ fn generalised_bind(
     base: usize,
     skip: Option<Skip>,
     span: stitchwort_syntax::Span,
-) -> Result<Binding> {
+) -> Result<Box<Binding>> {
     let occurrences = p.targets.occurrences();
     let needs_goal = std::cell::Cell::new(false);
     let today = p.targets.today(&occurrences, &needs_goal);
@@ -2258,13 +2370,13 @@ fn generalised_bind(
         Some(bound) => (bound, false),
         None => bind_usual(cx, &mut p.exprs, &today, base, skip, span)?,
     };
-    Ok(Binding {
+    Ok(Box::new(Binding {
         before_bind,
         bound,
         motive_later,
         as_written,
         refined_as_shown,
-    })
+    }))
 }
 
 /// [`generalised_now`]'s usual binding of the scrutinees, where the one as

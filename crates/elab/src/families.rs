@@ -470,11 +470,27 @@ pub(crate) fn warn_unreachable_unless<T>(
     let errors = cx.e.attempt.branch_errors.borrow().len();
     let result = f(cx);
     let result = crate::missing::merge(cx, errors, result);
+    warn_unreached(cx, saved, as_written, recheck, result.is_ok())?;
+    result
+}
+
+/// [`warn_unreachable_unless`]'s warnings, once `f` has checked the match
+/// (`checked` if it succeeded), with `saved` the reach the match's own
+/// replaced. Out of line and not generic, so that the checks of the arms,
+/// and the matches nested in them, don't stand on its frame (SW-6809).
+#[inline(never)]
+fn warn_unreached(
+    cx: &mut Ctx,
+    saved: ArmReach,
+    as_written: bool,
+    recheck: &Recheck,
+    checked: bool,
+) -> Result<()> {
     let mut here = cx.e.decl.arm_reach.replace(saved);
     if as_written {
         here.impossible.clear();
     }
-    if result.is_ok() {
+    if checked {
         // A `match reify` clause is required however its case goes, so it
         // is never warned about as deletable.
         let keep = cx.e.decl.keep_arms.borrow().clone();
@@ -531,7 +547,7 @@ pub(crate) fn warn_unreachable_unless<T>(
             );
         }
     }
-    result
+    Ok(())
 }
 
 /// The arms (or or-pattern alternatives) a hypothesis rules out that

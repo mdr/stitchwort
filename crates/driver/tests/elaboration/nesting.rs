@@ -1124,13 +1124,39 @@ fn nested_cases_program(n: usize) -> String {
     format!("theorem t ∀ (n k m j: Nat) (h: {h}): n < k ∨ n ≥ k := cases h then arithmetic\n")
 }
 
+/// Nested `cases` 20 deep, as in
+/// `nested_cases_of_arithmetic_disjunctions_under_webkits_guard` below,
+/// under WebKit's guard. Each level of the splits stands on 18 frames, from
+/// `check` through the `match` the split makes to `cases::node` again:
+/// 14.4 KiB a level natively until SW-6809 moved the work before and after
+/// each recursive call out of line, which brought it to about 6.4 and the
+/// deepest nesting under the guard from about 11 levels to 22. If this fails, a
+/// change made one of those frames bigger: `task stack:peak` on a file of
+/// `nested_cases_program(40)` shows them.
+#[test]
+fn nested_cases_twenty_deep_under_webkits_guard() {
+    isolated("nested_cases_twenty_deep_under_webkits_guard", || {
+        let mut session = Session::new();
+        session.elab.options.limits = Limits {
+            stack: guard(192),
+            ..Limits::default()
+        };
+        assert_eq!(
+            first_error(&mut session, "x.sw", &nested_cases_program(20)),
+            None
+        );
+    });
+}
+
 /// Nested `cases` 40 deep, each level splitting a disjunction and each leaf
 /// closed by `arithmetic` under WebKit's guard (SW-6786). AoC 2018 day 6's
 /// proofs stood on 24 such `cases` levels and 18 arithmetic splits, and
 /// SW-6782 shrank those frames to fit the guard; this is deeper than that
-/// shape and runs out on main, so it is ignored until the frames fit.
+/// shape and runs out, so it is ignored until the frames fit: 40 levels
+/// need 308 KiB natively (SW-6809), and fitting them needs about 4 KiB a
+/// level, which trimming frames can't reach.
 #[test]
-#[ignore = "SW-6786: runs out under guard(192)"]
+#[ignore = "SW-6809: needs 308 KiB natively, over guard(192)"]
 fn nested_cases_of_arithmetic_disjunctions_under_webkits_guard() {
     isolated(
         "nested_cases_of_arithmetic_disjunctions_under_webkits_guard",
