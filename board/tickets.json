@@ -56654,7 +56654,7 @@
     {
       "id": 6785,
       "title": "[Opus] Unifier: compare two call chains by their arguments with a work list, not recursion (2024 Day22 Proofs part1Correct: ~2,000 levels x 7 unifier functions, ~1 KiB/level, 2 MiB linear stack; fails in every browser) (SW-6782 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6785",
       "labels": [
@@ -56662,7 +56662,7 @@
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 04:23, Opus, est. 50 min.",
+      "body": "Started 13 Dec 04:23, Opus, est. 50 min.\n\nDesign note (13 Dec, before coding). Baseline stack:wasm --peak-only: Day22.Proofs 2068 KiB (part1Correct; 2,007 levels of run_tasks > unify_step > same_calls > same_arguments_solving_nothing > same_arguments > unify_pair > run, ~1 KiB a level), Day09.Proofs 155 KiB. A full work list would have to turn same_arguments_solving_nothing's answer (Same / Solving / Different, with its trail undo and the SW-1506 'different without unfolding' rule) into a continuation on run_tasks' list: that touches how every nested comparison reports back, well over the 300-line bar, so not that. Chosen: the brief's smaller alternative. In same_calls, before comparing the arguments, the two calls are tested for being exactly alike with core's iterative walk (stitchwort_core::value::same_value: its own work list, no evaluation, no recursion); alike values convert and unify solving nothing, which is what the argument comparison would answer (Arguments::Same, so Some(true)). Anything else falls back to the current path unchanged: no failure or backtracking path changes, nothing is solved, postponement untouched. Cost: an unalike walk stops at the first difference, but repeating it at every level of a long chain that differs at the bottom would be quadratic, so the walk runs only where the nesting of argument comparisons (argument_checks) is a multiple of 32: at most 32 levels of recursion before an alike chain is caught, and 1/32 of the repeated walks.\n\nDone 13 Dec 05:05, Opus (~42 min, est. 50). Commit 907160f27. Chose the brief's smaller alternative (alike_calls in same_calls, core's iterative same_value, every 32 levels of argument_checks); no work list over run_tasks, no postponement change. stack:wasm --peak-only: Day22.Proofs 2,068 to 741 KiB (now all kernel: conv_with 192 B + same_spines 160 B x 2,006 levels, crates/core, out of this lane's scope; still over both guards); Day09.Proofs 155 to 155. Native check --no-cache of both: same output as main, 37.6 s vs 41.7 s. Fmt.DeclHangProofs --no-cache: lane 25.7/29.0 s, main 26.7/28.7 s. Prelude hashes unchanged. New test nesting::alike_chains_of_calls_unify_under_webkits_guard (120 levels under guard(192); fails before at 80+, passes after up to 160; kernel runs out at 200). Next for Day22: the same alike walk before same_spines in core's recurse (Recursion::Calls), a kernel change for a Fable review.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
