@@ -25,10 +25,7 @@ def Text.uncons: (text: Text) → Option (Pair Char Text)
   | MkText [char, ..chars] => Some (MkPair char (MkText chars))
 
 --| Right fold over a list of characters, as `Text.fold` does it.
-@[allow "fold"] -- `Text.fold`'s native is pinned to this definition's hash
-def Text.foldChars (f: Char → b → b) (initial: b): (chars: List Char) → b
-  | [] => initial
-  | [char, ..chars] => f char (Text.foldChars f initial chars)
+def Text.foldChars (f: Char → b → b) (initial: b) (chars: List Char): b := chars.foldRight initial f
 
 --| Right fold over the characters: `Text.fold "abc" initial f` is `f 'a' (f 'b' (f 'c' initial))`.
 def Text.fold (text: Text) (initial: b) (f: Char → b → b): b := Text.foldChars f initial text.toList
@@ -159,11 +156,9 @@ def Text.splitCons (separator char: Char):
   | False, MkPair field fields => MkPair [char, ..field] fields
 
 --| The first field of the characters and the fields after it, split at each `separator`.
-@[allow "fold"] -- `Text.splitList`'s native is pinned to a hash that includes this definition
-def Text.splitChars (separator: Char): (chars: List Char) → Pair (List Char) (List (List Char))
-  | [] => MkPair [] []
-  | [char, ..chars] =>
-    Text.splitCons separator char (Decidable.holds (Char.decEq char separator)) (Text.splitChars separator chars)
+def Text.splitChars (separator: Char) (chars: List Char): Pair (List Char) (List (List Char)) :=
+  chars.foldRight (MkPair [] []) (char fields =>
+    Text.splitCons separator char (Decidable.holds (Char.decEq char separator)) fields)
 
 --| The fields joined into one list of characters, `separator` between each two.
 def Text.joinChars (separator: Char) (field: List Char): (fields: List (List Char)) → List Char
@@ -171,16 +166,10 @@ def Text.joinChars (separator: Char) (field: List Char): (fields: List (List Cha
   | [nextField, ..laterFields] => List.append field [separator, ..Text.joinChars separator nextField laterFields]
 
 --| Each list of characters as a text.
-@[allow "fold"] -- `Text.splitList`'s native is pinned to a hash that includes this definition
-def Text.textsOf: (fields: List (List Char)) → List Text
-  | [] => []
-  | [field, ..fields] => [MkText field, ..Text.textsOf fields]
+def Text.textsOf (fields: List (List Char)): List Text := fields.map (field => MkText field)
 
 --| Each text as its list of characters.
-@[allow "fold"] -- `Text.join`'s and `Text.concat`'s natives are pinned to hashes that include this definition
-def Text.charListsOf: (texts: List Text) → List (List Char)
-  | [] => []
-  | [text, ..texts] => [Text.toList text, ..Text.charListsOf texts]
+def Text.charListsOf (texts: List Text): List (List Char) := texts.map (text => Text.toList text)
 
 --| The fields `Text.splitChars` found, as texts.
 def Text.splitTexts: (state: Pair (List Char) (List (List Char))) → List Text
