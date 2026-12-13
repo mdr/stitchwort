@@ -57,10 +57,10 @@ def Region.fewestBroadcasts (region: Region): {Fail} Nat :=
   let toShelter := region.distancesToShelter
   let maxPossibleStatesBound := (region.tiles.positionsWhere (.isOpen)).length.pow region.robots.length
   region.broadcastGraph.aStar
-    [region.robots]
-    (region.fewestStillNeeded toShelter)
-    region.allSheltered
-    maxPossibleStatesBound
+    (sources := [region.robots])
+    (heuristic := region.fewestStillNeeded toShelter)
+    (goal := region.allSheltered)
+    (expansions := maxPossibleStatesBound)
     |> .orFail "no broadcasts shelter every robot"
 
 def solvePart2 (regions: NonEmptyList Region): {Fail} Nat := regions.productBy .fewestBroadcasts
