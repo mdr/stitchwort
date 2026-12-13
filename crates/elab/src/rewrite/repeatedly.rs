@@ -691,18 +691,9 @@ pub(super) fn rewrite_repeatedly(
         _ => None,
     };
     if let (Some(target), Some(_), None) = (target, body, name) {
-        let mut d = Diagnostic::error(
-            "E-REWRITE-TARGET",
-            "`rewrite repeatedly … at … then` needs a local name after `at`",
-        )
-        .with_label(
-            target.span(),
-            "this isn't a local name, so there is nothing to give the new type for the rest of the proof",
-        );
-        if let Some(note) = super::at_is_keyword_note(target) {
-            d = d.with_note(note);
-        }
-        return Err(d.with_note(
+        return Err(super::target_not_a_name(
+            "rewrite repeatedly",
+            target,
             "drop `then …` to use the rewritten term directly, or name it first with `let`",
         ));
     }
@@ -802,15 +793,7 @@ pub(super) fn rewrite_repeatedly(
     // With a target, its type is what the rules rewrite: the "goal" below.
     let fact = match target {
         Some(target) => {
-            let (fact, ty) = infer(cx, target).map_err(|d| {
-                if d.code == "E-UNKNOWN-NAME"
-                    && let Some(note) = super::at_is_keyword_note(target)
-                {
-                    d.with_note(note)
-                } else {
-                    d
-                }
-            })?;
+            let (fact, ty) = infer(cx, target).map_err(|d| super::noting_at_keyword(target, d))?;
             Some(crate::check::insert(cx, fact, ty)?)
         }
         None => None,
@@ -1019,6 +1002,16 @@ pub(super) fn rewrite_repeatedly(
         }
     }
     if let Some((fact, _)) = fact {
+        // A rule that finds nothing in the target is skipped, so a target
+        // that then doesn't fit the goal is often a rule's argument `at` read
+        // as the keyword (SW-6798): the note goes on that error, from the
+        // same check as `rewrite … at`.
+        let at_note = match (steps.is_empty(), target) {
+            (true, Some(target)) => written
+                .iter()
+                .find_map(|rule| super::at_argument_note(cx, rule, target)),
+            _ => None,
+        };
         let mut term = fact;
         for step in steps {
             term = Term::J(
@@ -1033,7 +1026,11 @@ pub(super) fn rewrite_repeatedly(
             .as_ref()
             .map_or(Closer::Computing, |b| Closer::Body(b.span()));
         record_expansion(cx, expr, &rules, &trail, closer);
-        return rebound(cx, term, goal, name, body.as_deref(), expected);
+        let result = rebound(cx, term, goal, name, body.as_deref(), expected);
+        return match (result, at_note) {
+            (Err(e), Some(note)) if e.code == "E-TYPE-MISMATCH" => Err(e.with_note(note)),
+            (result, _) => result,
+        };
     }
     let expected = expected.expect("checked above");
     let (base, closer) = match body {
