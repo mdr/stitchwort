@@ -216,12 +216,48 @@ pub(super) fn at_is_keyword_note(target: &Expr) -> Option<String> {
     ))
 }
 
+/// `d` with [`at_is_keyword_note`]'s note when the target is a bare word.
+fn with_at_keyword_note(target: &Expr, d: Diagnostic) -> Diagnostic {
+    match at_is_keyword_note(target) {
+        Some(note) => d.with_note(note),
+        None => d,
+    }
+}
+
+/// `E-REWRITE-TARGET` for `rewrite … at h then t`, or `rewrite repeatedly …`,
+/// where `h` isn't a local name; `rewrite` names the form ("rewrite" or
+/// "rewrite repeatedly") and `advice` says how to keep what was written. Both
+/// forms give the same note when `at` was read as the keyword.
+pub(super) fn target_not_a_name(rewrite: &str, target: &Expr, advice: &str) -> Diagnostic {
+    let d = Diagnostic::error(
+        "E-REWRITE-TARGET",
+        format!("`{rewrite} … at … then` needs a local name after `at`"),
+    )
+    .with_label(
+        target.span(),
+        "this isn't a local name, so there is nothing to give the new type for the rest of the proof",
+    );
+    with_at_keyword_note(target, d).with_note(advice)
+}
+
+/// [`with_at_keyword_note`] for an error from inferring the target: only
+/// `E-UNKNOWN-NAME` says the word itself didn't resolve, where the note
+/// explains why.
+pub(super) fn noting_at_keyword(target: &Expr, d: Diagnostic) -> Diagnostic {
+    match d.code == "E-UNKNOWN-NAME" {
+        true => with_at_keyword_note(target, d),
+        false => d,
+    }
+}
+
 /// The note for a `rewrite R at h` that found nothing to rewrite in `h`, when
 /// the author may have meant `at` as an argument of `R`: `h` is a bare word,
 /// a variable named `at` is in scope, and `R` is still a function whose next
 /// argument is of `at`'s type. `None` otherwise, where the reading as the
-/// keyword is the only one that fits.
-fn at_argument_note(cx: &mut Ctx, rule: &RewriteRule, target: &Expr) -> Option<String> {
+/// keyword is the only one that fits. `rewrite repeatedly` shares it: a rule
+/// that finds nothing is skipped there, so the note goes on the error the
+/// unchanged target gives when it doesn't fit the goal.
+pub(super) fn at_argument_note(cx: &mut Ctx, rule: &RewriteRule, target: &Expr) -> Option<String> {
     let Expr::Var(word) = target else {
         return None;
     };
@@ -279,32 +315,15 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
         _ => None,
     };
     if body.is_some() && name.is_none() {
-        let mut d = Diagnostic::error(
-            "E-REWRITE-TARGET",
-            "`rewrite … at … then` needs a local name after `at`",
-        )
-        .with_label(
-            target.span(),
-            "this isn't a local name, so there is nothing to give the new type for the rest of the proof",
-        );
-        if let Some(note) = at_is_keyword_note(target) {
-            d = d.with_note(note);
-        }
-        return Err(d.with_note(
+        return Err(target_not_a_name(
+            "rewrite",
+            target,
             "only a name can be given a new type for the rest of the proof; drop `in …` to use \
              the rewritten term directly, or name it first with `let`",
         ));
     }
     let place = Place::Target(name.map(|n| n.text.as_str()));
-    let (fact, ty) = infer(cx, target).map_err(|d| {
-        if d.code == "E-UNKNOWN-NAME"
-            && let Some(note) = at_is_keyword_note(target)
-        {
-            d.with_note(note)
-        } else {
-            d
-        }
-    })?;
+    let (fact, ty) = infer(cx, target).map_err(|d| noting_at_keyword(target, d))?;
     let (fact, ty) = insert(cx, fact, ty)?;
     let budget = search_budget(cx);
     let mut remaining = budget;

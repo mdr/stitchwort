@@ -12,3 +12,25 @@ theorem bad (n: Nat) (m: Nat): n + 0 = n :=
 ```sw fixed
 theorem good (n: Nat): n + 0 = n := byComputing
 ```
+
+`at` after a rule is also the keyword for rewriting a hypothesis, so a lemma's argument called `at` can't be written there directly: `rewrite step start at n` reads `at` as the keyword and `n` as the hypothesis to rewrite, so the rule is looked for in `n`'s type and finds nothing. Bracket the rule and the words after `at` together instead, so that they are inside the brackets where `at` is an ordinary argument, or rename the argument.
+
+```sw broken
+import Std (Nat)
+
+theorem step ∀ (start at k: Nat): (start + at) + k = start + (at + k) :=
+  Nat.addAssoc start at k
+
+theorem bad ∀ (start at n: Nat): (start + at) + n = start + (at + n) :=
+  rewrite step start at n
+```
+
+```sw fixed
+import Std (Nat)
+
+theorem step ∀ (start at k: Nat): (start + at) + k = start + (at + k) :=
+  Nat.addAssoc start at k
+
+theorem good ∀ (start at n: Nat): (start + at) + n = start + (at + n) :=
+  rewrite (step start at n)
+```
