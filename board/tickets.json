@@ -57249,7 +57249,7 @@
     {
       "id": 6818,
       "title": "[Sonnet] Lint tidy 3: tools/fmt hints after tidy 2: method-section 316, bool-false-prop 273 (statements: same meaning only), shadow 72, named-arguments 46, conjunction-record 22, option-map 12, compose 8, others. tools/fmt is a proved tool. Lint tidy-up (Matt, 13 Dec: 51 warnings, 2,007 hints is too many). Scan lists: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/lintscan/. Rules for every tidy lane: apply --fix=NAME where the trial keeps it; never change what a proved tool accepts or edit an acceptance theorem/must-accept file; keep definitions' equations (SW-6810); leave aoc/src/Aoc/Year2018 to the AoC session; where a hint is wrong for the code, @[allow \"name\"] with a reason comment, and where a lint is wrong in general, report it (lint change, not code change); end with the area's lint counts before/after.",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6818",
       "labels": [
@@ -57257,10 +57257,15 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 15:19, Sonnet, est. 60 min.",
+      "body": "Started 13 Dec 15:19, Sonnet, est. 60 min.\n\nMerged 13 Dec, verified: tools/fmt check Syntax+Fmt (150 namespaces), 0 hints; examples 4; twin goldens unchanged (lane). 78 theorems' True/False → Unit/Void, same meaning, no top theorem. Model result: Sonnet, worked, 66 min (est. 60).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "3f4b21acc",
+        "0e69b3c42",
+        "83e7f1ff4",
+        "5996dda31"
+      ]
     },
     {
       "id": 6819,
