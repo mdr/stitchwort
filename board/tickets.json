@@ -1,5 +1,5 @@
 {
-  "next": 6848,
+  "next": 6849,
   "tickets": [
     {
       "id": 47,
@@ -57441,7 +57441,7 @@
     {
       "id": 6829,
       "title": "[DeepSeek] Lint fix bugs from SW-6819: (1) L-REDUNDANT-BRACKETS fires on `rewrite foo (at)` where at is reserved (skip a bracketed at after a rewrite rule; repro aoc Common/Proofs/Grid.sw allows); (2) bounded-forall fix writes unparseable text for `∀ (row: List (Fin 10)) => row ∈ cave.grid.rows → …` (2021 Day15 Spec Rectangle); (3) sum-by fix unparseable for `xs.withIndex.map ((j, x) => …) |> .sum`; (4) nonempty-brackets fix unparseable for a record { head, tail } built with down calls. Each: a failing test first, then the fix (SW-6819)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6829",
       "labels": [
@@ -57449,10 +57449,12 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 15:57, Sonnet, one lane with SW-6829+SW-6833, est. 45 min.",
+      "body": "Started 13 Dec 15:57, Sonnet, one lane with SW-6829+SW-6833, est. 45 min.\n\nMerged 13 Dec, verified: lints 55, codes + lint_fix new tests pass, examples 4, hash_stability 20, navigation 23, aoc 15 namespaces. Two older lint_fix tests fail since SW-6820 allowed Float.decEqFrom (their refused site) → SW-6848. Model result: Sonnet, worked, 28 min (est. 45).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "8999f0bf3"
+      ]
     },
     {
       "id": 6830,
@@ -57507,7 +57509,7 @@
     {
       "id": 6833,
       "title": "[DeepSeek] Lint bugs from SW-6820: (1) L-SET-OPERATOR fires in Set/Operators.sw's instance-law theorems and in Set/Spec.sw before any Union/Inter instance is in scope; (2) L-RANGE flags List.rangeFrom calls with no fix available (List/Sort.sw:12); (3) check --std rejects core/ paths (E-STD-TARGET), so a core file can't be checked alone. Failing test first for each (SW-6820)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6829",
       "labels": [
@@ -57515,10 +57517,12 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 15:57, Sonnet, one lane with SW-6829+SW-6833, est. 45 min.",
+      "body": "Started 13 Dec 15:57, Sonnet, one lane with SW-6829+SW-6833, est. 45 min.\n\nMerged 13 Dec, verified: lints 55, codes + lint_fix new tests pass, examples 4, hash_stability 20, navigation 23, aoc 15 namespaces. Two older lint_fix tests fail since SW-6820 allowed Float.decEqFrom (their refused site) → SW-6848. Model result: Sonnet, worked, 28 min (est. 45).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "095ba087f"
+      ]
     },
     {
       "id": 6834,
@@ -57739,6 +57743,22 @@
         "impact:user"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6848,
+      "title": "[Sonnet] main red: lint_fix::lint_std_fix_skips_a_refused_site_and_writes_the_rest and lint_std_fix_blames_the_fix_a_failing_declaration_mentions (crates/cli/tests/tools/lint_fix.rs:593, 640) relied on std's live method-section hint at Float.decEqFrom, which SW-6820 allowed; the allow audit (SW-6842) may convert it anyway. Make the tests plant their own refused site in the std copy (std_copy already plants text) so they don't depend on std's hints; keep what they test (refusal, blame without halving, rounds) (SW-6820)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:internal"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
