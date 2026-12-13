@@ -57732,15 +57732,15 @@
     {
       "id": 6846,
       "title": "[Sonnet] Lint fixers (SW-6843 T-O3, T-M1, T-M2): option-map fix on block-bodied arms (writes unparseable text; lint shouldn't suggest flatMap past a let); method-section fix for the pipe form x => x |> .f args; fix trial accepts a result that raises a new hint with its own fix and applies it next round (orchestrator's call: yes). Failing test first each. See docs/reviews/allow-audit-2026-12-13.md (SW-6843)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6846",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 13 Dec 17:47, Sonnet, est. 60 min; SW-6850 folded in.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
