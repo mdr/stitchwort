@@ -57439,7 +57439,7 @@
     {
       "id": 6829,
       "title": "[DeepSeek] Lint fix bugs from SW-6819: (1) L-REDUNDANT-BRACKETS fires on `rewrite foo (at)` where at is reserved (skip a bracketed at after a rewrite rule; repro aoc Common/Proofs/Grid.sw allows); (2) bounded-forall fix writes unparseable text for `∀ (row: List (Fin 10)) => row ∈ cave.grid.rows → …` (2021 Day15 Spec Rectangle); (3) sum-by fix unparseable for `xs.withIndex.map ((j, x) => …) |> .sum`; (4) nonempty-brackets fix unparseable for a record { head, tail } built with down calls. Each: a failing test first, then the fix (SW-6819)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6829",
       "labels": [
@@ -57447,10 +57447,12 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 15:57, Sonnet, one lane with SW-6829+SW-6833, est. 45 min.",
+      "body": "Started 13 Dec 15:57, Sonnet, one lane with SW-6829+SW-6833, est. 45 min.\n\nDone 13 Dec 16:2x, Sonnet. Causes: fix spans stop before a closing bracket (bounded-forall type List (Fin 10), nonempty record down 3 (-2)); sum-by took '(' first and ')' last for bracketed. redundant-brackets skips (at) under a rewrite rule. Tests: lints::fixes_keep_the_brackets_a_span_stops_inside, lints::redundant_brackets_keep_at_after_a_rewrite_rule. Allows removed: Aoc.Common.Proofs Grid.sw (2), GridAround.sw (1).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "8999f0bf3"
+      ]
     },
     {
       "id": 6830,
@@ -57505,7 +57507,7 @@
     {
       "id": 6833,
       "title": "[DeepSeek] Lint bugs from SW-6820: (1) L-SET-OPERATOR fires in Set/Operators.sw's instance-law theorems and in Set/Spec.sw before any Union/Inter instance is in scope; (2) L-RANGE flags List.rangeFrom calls with no fix available (List/Sort.sw:12); (3) check --std rejects core/ paths (E-STD-TARGET), so a core file can't be checked alone. Failing test first for each (SW-6820)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6829",
       "labels": [
@@ -57513,10 +57515,12 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 15:57, Sonnet, one lane with SW-6829+SW-6833, est. 45 min.",
+      "body": "Started 13 Dec 15:57, Sonnet, one lane with SW-6829+SW-6833, est. 45 min.\n\nDone 13 Dec, Sonnet. set-operator skips calls where the Set instance isn't declared yet or sits in a file needing the one loading (Set/Operators.sw, Set/Spec.sw; 14 std allows gone). range no longer says List.rangeFrom (no fix possible; scope call: hint removed, 6 std + 2 aoc allows gone, lint-range-from example now quiet, its snapshot removed). check --std counts core/ files. Tests: lint_fix::lint_std_is_quiet_before_the_set_operators_exist_and_on_range_from, lint_fix::check_std_accepts_a_core_file, lints::range_stays_quiet_on_range_from.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "095ba087f"
+      ]
     },
     {
       "id": 6834,
