@@ -1,5 +1,5 @@
 {
-  "next": 6891,
+  "next": 6893,
   "tickets": [
     {
       "id": 47,
@@ -58425,7 +58425,7 @@
     {
       "id": 6885,
       "title": "[Opus] Proposal: in an effectful definition, let x := o |> .orFail msg (and Fail.need, Option/Result orFail forms, let … else) gives the lines below the fact o = Some x (as match h: o with would), so proofs don't force reshaping programs. Today an effectful let is a bind with an opaque variable. Requested by Matt via the AoC session, 13 Dec ('We shouldn't have to make changes to a program to prove things about it'); first user AoC 2026 day 10 parseRegion",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6885",
       "labels": [
@@ -58433,10 +58433,12 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 13 Dec 23:27, Opus paper lane, est. 35 min.",
+      "body": "Started 13 Dec 23:27, Opus paper lane, est. 35 min.\n\nProposal merged 13 Dec: docs/proposals/effectful-let-facts.md, rec (b) specs + Effect.bindAlways in std core (crates/core registry: Opus review). D4087-D4089 on the page.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "747c8d4d1"
+      ]
     },
     {
       "id": 6886,
@@ -58505,6 +58507,38 @@
     {
       "id": 6890,
       "title": "[Sonnet] Match generalises proofs, stage 2 (D4086): rewrite takes the same proofs out, carried along the rule as carry.rs does; after stage 1",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6891,
+      "title": "[Sonnet] E-AUTO-STUCK's note suggests only if h:; also suggest match h: (SW-6885 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6892,
+      "title": "[Sonnet] A record literal doesn't fill a missing proof field with auto, and auto isn't usable as a term there, so proof fields always need a named fact; investigate filling proof fields by auto (SW-6885 finding)",
       "status": "backlog",
       "agent": "",
       "where": "",
