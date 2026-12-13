@@ -58205,7 +58205,7 @@
     {
       "id": 6872,
       "title": "[Opus] Syntax sugar: several names in one bounded binder, ∀ (robot other ∈ robots) => … meaning ∀ (robot ∈ robots) (other ∈ robots) => … (as (x y: T) for typed binders); also ∃ and everywhere bounded binders are accepted. Rust formatter prints the merged form for adjacent binders over the same collection (and a lint hint to merge them, swept); guide + docs/syntax.md; tools/fmt reads/prints it as the Rust formatter does inside its slices' grammar, refuses it outside (moving it into a slice is Matt's). Requested by Matt via the AoC session, 13 Dec; first user: AoC 2026 day 10 Region.apart",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6872",
       "labels": [
@@ -58213,7 +58213,7 @@
         "impact:user"
       ],
       "epic": "syntax-language",
-      "body": "Started 13 Dec 21:51, Opus, est. 50 min.",
+      "body": "Started 13 Dec 21:51, Opus, est. 50 min.\n13 Dec 22:07: lane done, est. 50 min, took ~16 min. The parser already took (a b ∈ c) (D3841/D3842; one binder and premise per name, range copied under earlier binders, so the same tree). Rust formatter P4 (D3565, which already merges (a: Nat) (b: Nat) in ∀) now merges adjacent bounded binders over the same written range in ∀ and ∃; so no lint hint (brief's item 3 alternative). Sweep: fmt --check over every std/aoc/rogue/tools/fmt/examples file with adjacent bounded binders: only aoc Year2026/Day10 changes (2 lines, left to the AoC session; its next fmt or the pre-commit hook will merge them). tools/fmt refuses (slice 6a refusal test extended to several names). Guide + syntax.md updated. Commit 7f47ae1a5.\n",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
