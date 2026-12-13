@@ -56189,17 +56189,19 @@
     {
       "id": 6758,
       "title": "Imports: extension methods such as Fmt.Tok.within1 can only be reached through a wildcard import (..), not by name in an import list; let an import list name them (SW-6753 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6758",
       "labels": [
         "kind:improvement"
       ],
       "epic": "syntax-language",
-      "body": "Started 13 Dec 00:18, Sonnet, est. 30 min.\n\n13 Dec: needs new syntax (import Fmt (Tok.within1) is E-PARSE; design says only (..) brings extensions). D4077 on the decisions page, rec: qualified item. Lane branch had only a board commit; dropped.\n\nD4077 answered 13 Dec (Matt): yes, import Fmt (Tok.within1) — a qualified import item naming one extension method, optional as; both formatters; docs/projects.md, syntax.md, extending-types proposal; then restore the three renamed declarations (SW-6753's arrowsBareLeaves etc.).\n\nStarted 13 Dec 22:36, Sonnet, est. 40 min (D4077).",
+      "body": "Started 13 Dec 00:18, Sonnet, est. 30 min.\n\n13 Dec: needs new syntax (import Fmt (Tok.within1) is E-PARSE; design says only (..) brings extensions). D4077 on the decisions page, rec: qualified item. Lane branch had only a board commit; dropped.\n\nD4077 answered 13 Dec (Matt): yes, import Fmt (Tok.within1) — a qualified import item naming one extension method, optional as; both formatters; docs/projects.md, syntax.md, extending-types proposal; then restore the three renamed declarations (SW-6753's arrowsBareLeaves etc.).\n\nStarted 13 Dec 22:36, Sonnet, est. 40 min (D4077).\n\nMerged 13 Dec, verified: syntax 369, projects navigation/import/extension/lint_fix 109, hash+pins 26, examples 4 + import-qualified-item, codes+guide 2, whole Fmt check (149); one L-COMPOSE hint in Syntax fixed by the orchestrator. tools/fmt extended, no narrowing. Model result: Sonnet, worked, 50 min (est. 40) incl. 17 min load wait.",
       "created": "2026-12-12",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "5021f87aa"
+      ]
     },
     {
       "id": 6759,
