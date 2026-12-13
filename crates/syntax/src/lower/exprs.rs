@@ -147,25 +147,11 @@ impl<'f> Lower<'f> {
     /// closing bracket.
     #[inline(never)]
     fn tuple(&self, node: Node<'f>) -> Lowering<Expr> {
-        let span = whole(node)?;
-        let close = required(node.leaf(&Tok::RParen), NodeKind::Tuple, "`)`")?.span();
-        let mut items = items(node, &[Tok::LParen, Tok::Comma, Tok::RParen])
+        let items = items(node, &[Tok::LParen, Tok::Comma, Tok::RParen])
             .into_iter()
             .map(|item| self.expr(item))
             .collect::<Lowering<Vec<_>>>()?;
-        if items.len() < 2 {
-            return Err(Unsupported::Missing(NodeKind::Tuple, "two components"));
-        }
-        let mut last = items.pop().expect("two components");
-        while let Some(first) = items.pop() {
-            let s = if items.is_empty() {
-                span
-            } else {
-                first.span().to(close)
-            };
-            last = Expr::Tuple(Box::new(first), Box::new(last), s);
-        }
-        Ok(last)
+        tuple_of(node, items)
     }
 
     /// `(x := e)` or `[x := e]`, an argument by name; `[decreasing := p]`.
@@ -202,28 +188,11 @@ impl<'f> Lower<'f> {
     /// (the formatter's tree check relies on it).
     #[inline(never)]
     pub(super) fn list(&self, node: Node<'f>) -> Lowering<Expr> {
-        let mut items = items(node, &[Tok::LBracket, Tok::Comma, Tok::RBracket])
+        let items = items(node, &[Tok::LBracket, Tok::Comma, Tok::RBracket])
             .into_iter()
             .map(|item| Ok((item, self.expr(item)?)))
             .collect::<Lowering<Vec<_>>>()?;
-        let bracketed_range = match items.as_slice() {
-            [(Element::Node(paren), Expr::Binary(BinOp::Range | BinOp::RangeThrough, ..))] => {
-                paren.kind() == NodeKind::Paren
-            }
-            _ => false,
-        };
-        if bracketed_range {
-            let (_, range) = items.pop().expect("one item");
-            let span = range.span();
-            return Ok(Expr::List(
-                vec![Expr::Bracketed(Box::new(range), span)],
-                whole(node)?,
-            ));
-        }
-        Ok(Expr::List(
-            items.into_iter().map(|(_, item)| item).collect(),
-            whole(node)?,
-        ))
+        list_of(node, items)
     }
 
     /// `..xs` in a list.
@@ -709,6 +678,52 @@ fn whole_element(element: Element<'_>) -> Lowering<Span> {
     }
 }
 
+/// The list `node` of its lowered `items`, each with the element it came
+/// from. Out of line: [`Lower::list`]'s frame, which every level of a
+/// nested list goes through, holds none of this.
+#[inline(never)]
+fn list_of<'f>(node: Node<'f>, mut items: Vec<(Element<'f>, Expr)>) -> Lowering<Expr> {
+    let bracketed_range = match items.as_slice() {
+        [(Element::Node(paren), Expr::Binary(BinOp::Range | BinOp::RangeThrough, ..))] => {
+            paren.kind() == NodeKind::Paren
+        }
+        _ => false,
+    };
+    if bracketed_range {
+        let (_, range) = items.pop().expect("one item");
+        let span = range.span();
+        return Ok(Expr::List(
+            vec![Expr::Bracketed(Box::new(range), span)],
+            whole(node)?,
+        ));
+    }
+    Ok(Expr::List(
+        items.into_iter().map(|(_, item)| item).collect(),
+        whole(node)?,
+    ))
+}
+
+/// The tuple `node` of its lowered `items`, out of line for the same
+/// reason as [`list_of`].
+#[inline(never)]
+fn tuple_of(node: Node<'_>, mut items: Vec<Expr>) -> Lowering<Expr> {
+    let span = whole(node)?;
+    let close = required(node.leaf(&Tok::RParen), NodeKind::Tuple, "`)`")?.span();
+    if items.len() < 2 {
+        return Err(Unsupported::Missing(NodeKind::Tuple, "two components"));
+    }
+    let mut last = items.pop().expect("two components");
+    while let Some(first) = items.pop() {
+        let s = if items.is_empty() {
+            span
+        } else {
+            first.span().to(close)
+        };
+        last = Expr::Tuple(Box::new(first), Box::new(last), s);
+    }
+    Ok(last)
+}
+
 /// A node's parts other than its own tokens in `punctuation`: the
 /// components of a tuple, the items of a list.
 fn items<'f>(node: Node<'f>, punctuation: &[Tok]) -> Vec<Element<'f>> {
@@ -1113,6 +1128,8 @@ mod tests {
     /// lowering gives as failed.
     #[test]
     fn deep_nesting_lowers_within_the_parsers_stack() {
+        /// How much deeper than the parser's deepest each shape must lower.
+        const MARGIN_PERCENT: usize = 15;
         let shapes: [(&str, &str); 8] = [
             ("(", ")"),
             ("f (", ")"),
@@ -1173,6 +1190,21 @@ mod tests {
                         .with_stack(crate::DEFAULT_STACK)
                         .decl(root);
                     assert!(lowered.is_ok(), "{shape:?} at {deep}: {lowered:?}");
+                    // And with room to spare: builds differ in how much room
+                    // the parser gets (inlining, codegen units), so lowering
+                    // has to fit in the same budget where the parser, given
+                    // a good deal more, nests deeper (SW-6853).
+                    let beyond = deep + deep * MARGIN_PERCENT / 100;
+                    let text = nested(shape, beyond);
+                    let file = SourceMap::new().next_id();
+                    let (_, errors, tree) =
+                        crate::parse_module_and_tree(file, &text, 4 * crate::DEFAULT_STACK);
+                    assert_eq!(errors, [], "{shape:?} at {beyond}");
+                    let root = tree.decls().next().expect("a declaration");
+                    let lowered = Lower::new(&tree, &text, file, &errors)
+                        .with_stack(crate::DEFAULT_STACK)
+                        .decl(root);
+                    assert!(lowered.is_ok(), "{shape:?} at {beyond}: {lowered:?}");
                 }
             })
             .expect("a thread")

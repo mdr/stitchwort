@@ -307,6 +307,7 @@ pub(crate) type ForallGroup = (Vec<Name>, bool, bool, Expr, Option<(Span, Expr)>
 /// function type for each name of each group, every one spanning the whole
 /// `forall`. A bounded name's premise follows it: `∀ (x ∈ c) => P` is `∀ (x:
 /// _) => x ∈ c → P` (D3841).
+#[inline(never)]
 pub(crate) fn forall_of(
     groups: Vec<ForallGroup>,
     mut body: Expr,
@@ -784,6 +785,16 @@ impl<'f> Lower<'f> {
     /// `forall (x: T) => P`: the function type `(x: T) -> P` ([`forall_of`]).
     #[inline(never)]
     pub(super) fn forall(&self, node: Node<'f>) -> Lowering<Expr> {
+        let (groups, body, keyword) = self.forall_binders(node)?;
+        let body_end = element_span(body)?;
+        Ok(forall_of(groups, self.expr(body)?, body_end, keyword))
+    }
+
+    /// A `forall`'s binders, its body and its keyword. Out of line, so that
+    /// [`Self::forall`]'s frame, which every level of a nested `forall`
+    /// goes through, holds none of its parsing.
+    #[inline(never)]
+    fn forall_binders(&self, node: Node<'f>) -> Lowering<(Vec<ForallGroup>, Element<'f>, Span)> {
         let kind = NodeKind::Forall;
         let mut parts = node.children();
         let keyword = match parts.next() {
@@ -838,8 +849,7 @@ impl<'f> Lower<'f> {
         if groups.is_empty() {
             return Err(Unsupported::Missing(kind, "a parameter"));
         }
-        let body_end = element_span(body)?;
-        Ok(forall_of(groups, self.expr(body)?, body_end, keyword))
+        Ok((groups, body, keyword))
     }
 
     /// `if c then e` with no `else`, a line of a block.

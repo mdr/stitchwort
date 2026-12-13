@@ -262,6 +262,20 @@ pub(super) fn section_dot(element: Element<'_>) -> Option<Leaf<'_>> {
     }
 }
 
+/// `arg` applied to the method section `expr`: inside its lambda. Out of
+/// line, so that [`Lower::section_apply`]'s frame holds only the argument.
+#[inline(never)]
+fn section_attach(expr: &mut Expr, arg: Expr) {
+    if let Expr::Lam(_, body, span) = expr {
+        *span = span.to(arg.span());
+        let f = std::mem::replace(&mut **body, Expr::Hole(Span::NOWHERE));
+        **body = Expr::App(Box::new(f), Box::new(arg));
+    } else {
+        let f = std::mem::replace(expr, Expr::Hole(Span::NOWHERE));
+        *expr = Expr::App(Box::new(f), Box::new(arg));
+    }
+}
+
 impl<'f> Lower<'f> {
     /// A method section, `.f`, `.f.g()` or `.f a b`: the function
     /// `%section => %section.f a b`, its parameter named at the `.`. The
@@ -278,14 +292,22 @@ impl<'f> Lower<'f> {
         }
         let mut parts = node.children();
         let head = required(parts.next(), NodeKind::App, "its function")?;
-        let Element::Node(head) = head else {
-            return Err(Unsupported::Missing(NodeKind::Section, "its `.`"));
-        };
-        let mut expr = self.method_section(head)?;
+        let mut expr = self.section_head(head)?;
         for arg in parts {
             self.section_apply(&mut expr, arg)?;
         }
-        Ok(expr)
+        Ok(*expr)
+    }
+
+    /// The section at the head of a call, boxed and in a frame of its own,
+    /// so the arguments, which recurse, don't sit on the stack beside the
+    /// head's lowered value.
+    #[inline(never)]
+    fn section_head(&self, head: Element<'f>) -> Lowering<Box<Expr>> {
+        let Element::Node(head) = head else {
+            return Err(Unsupported::Missing(NodeKind::Section, "its `.`"));
+        };
+        Ok(Box::new(self.method_section(head)?))
     }
 
     /// A method section `expr` applied to `arg`: inside its lambda, except
@@ -297,14 +319,7 @@ impl<'f> Lower<'f> {
             return self.apply(expr, arg);
         }
         let arg = self.argument(arg)?;
-        if let Expr::Lam(_, body, span) = expr {
-            *span = span.to(arg.span());
-            let f = std::mem::replace(&mut **body, Expr::Hole(Span::NOWHERE));
-            **body = Expr::App(Box::new(f), Box::new(arg));
-        } else {
-            let f = std::mem::replace(expr, Expr::Hole(Span::NOWHERE));
-            *expr = Expr::App(Box::new(f), Box::new(arg));
-        }
+        section_attach(expr, arg);
         Ok(())
     }
 
@@ -352,9 +367,13 @@ impl<'f> Lower<'f> {
         if parts.next().is_some() {
             return Err(Unsupported::Missing(NodeKind::Section, "one expression"));
         }
-        let mut expr = self.expr(inner)?;
-        widen(&mut expr);
-        Ok(expr)
+        // The result itself, widened in place, so the frame holds one
+        // expression slot, not two.
+        let mut lowered = self.expr(inner);
+        if let Ok(expr) = &mut lowered {
+            widen(expr);
+        }
+        lowered
     }
 
     /// `(&&)`, `(== 'S')` or `(k +)`: a lambda over the operation.
