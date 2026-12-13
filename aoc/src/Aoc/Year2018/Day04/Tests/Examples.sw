@@ -38,9 +38,13 @@ def example: Text := """
   [1518-11-05 00:55] wakes up
   """
 
+def oneOfEachEvent: Text := """
+  [1518-11-01 00:00] Guard #10 begins shift
+  [1518-11-01 00:05] falls asleep
+  [1518-11-01 23:58] wakes up"""
+
 test "parse, one of each event" :=
-  tryParseRecords
-      "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 23:58] wakes up"
+  tryParseRecords oneOfEachEvent
     == Ok [
       { time = { year = 1518, month = 11, day = 1, hour = 0, minute = Minute 0 }, event = BeginsShift (GuardId 10) },
       { time = { year = 1518, month = 11, day = 1, hour = 0, minute = Minute 5 }, event = FallsAsleep },
@@ -67,51 +71,87 @@ test "naps, the example's lines in reverse give the same naps" :=
 
 test "naps, a guard who never sleeps has none" := tryNaps "[1518-11-01 23:58] Guard #99 begins shift" == Ok []
 
-test "naps, a guard still asleep when the next shift begins is refused" :=
-  refused
-      "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 23:58] Guard #99 begins shift"
+def asleepWhenNextShiftBegins: Text := """
+  [1518-11-01 00:00] Guard #10 begins shift
+  [1518-11-01 00:05] falls asleep
+  [1518-11-01 23:58] Guard #99 begins shift"""
+
+test "naps, a guard still asleep when the next shift begins is refused" := refused asleepWhenNextShiftBegins
 
 test "naps, a guard asleep at the end is refused" :=
   refused "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep"
 
 test "naps, falling asleep before any shift is refused" := refused "[1518-11-01 00:05] falls asleep"
 
-test "naps, sleeping outside the midnight hour is refused" :=
-  refused "[1518-11-01 23:50] Guard #10 begins shift\n[1518-11-01 23:55] falls asleep\n[1518-11-02 00:05] wakes up"
+def sleepsOutsideMidnightHour: Text := """
+  [1518-11-01 23:50] Guard #10 begins shift
+  [1518-11-01 23:55] falls asleep
+  [1518-11-02 00:05] wakes up"""
 
-test "naps, falling asleep twice is refused" :=
-  refused "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 00:07] falls asleep"
+test "naps, sleeping outside the midnight hour is refused" := refused sleepsOutsideMidnightHour
+
+def fallsAsleepTwice: Text := """
+  [1518-11-01 00:00] Guard #10 begins shift
+  [1518-11-01 00:05] falls asleep
+  [1518-11-01 00:07] falls asleep"""
+
+test "naps, falling asleep twice is refused" := refused fallsAsleepTwice
 
 test "naps, waking while awake is refused" :=
   refused "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] wakes up"
 
-test "naps, sleeping past the next midnight is refused" :=
-  refused "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-02 00:01] wakes up"
+def sleepsPastNextMidnight: Text := """
+  [1518-11-01 00:00] Guard #10 begins shift
+  [1518-11-01 00:05] falls asleep
+  [1518-11-02 00:01] wakes up"""
+
+test "naps, sleeping past the next midnight is refused" := refused sleepsPastNextMidnight
 
 test "part 1, nobody sleeps" := Fail.toResult (() => solvePart1 []) == Err "nobody fell asleep"
 
 test "part 1, the example" := trySolve solvePart1 example == Ok 240
 
+def onlyEmptyNaps: Text := """
+  [1518-11-01 00:00] Guard #10 begins shift
+  [1518-11-01 00:05] falls asleep
+  [1518-11-01 00:05] wakes up
+  [1518-11-02 00:00] Guard #99 begins shift
+  [1518-11-02 00:07] falls asleep
+  [1518-11-02 00:07] wakes up"""
+
 test "part 1, guards with only empty naps count as nobody sleeping" :=
-  trySolve solvePart1
-      "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 00:05] wakes up\n[1518-11-02 00:00] Guard #99 begins shift\n[1518-11-02 00:07] falls asleep\n[1518-11-02 00:07] wakes up"
-    == Err "nobody fell asleep"
+  trySolve solvePart1 onlyEmptyNaps == Err "nobody fell asleep"
+
+def twoGuardsAsleepEqually: Text := """
+  [1518-11-01 00:00] Guard #10 begins shift
+  [1518-11-01 00:05] falls asleep
+  [1518-11-01 00:10] wakes up
+  [1518-11-02 00:00] Guard #99 begins shift
+  [1518-11-02 00:20] falls asleep
+  [1518-11-02 00:25] wakes up"""
 
 test "part 1, two guards asleep equally long is a tie" :=
-  trySolve solvePart1
-      "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 00:10] wakes up\n[1518-11-02 00:00] Guard #99 begins shift\n[1518-11-02 00:20] falls asleep\n[1518-11-02 00:25] wakes up"
-    == Err "2 guards tie for the most minutes asleep"
+  trySolve solvePart1 twoGuardsAsleepEqually == Err "2 guards tie for the most minutes asleep"
+
+def twoEquallyCommonMinutes: Text := """
+  [1518-11-01 00:00] Guard #10 begins shift
+  [1518-11-01 00:05] falls asleep
+  [1518-11-01 00:07] wakes up"""
 
 test "part 1, a guard's two equally common minutes is a tie" :=
-  trySolve solvePart1
-      "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 00:07] wakes up"
-    == Err "2 minutes tie for the most asleep"
+  trySolve solvePart1 twoEquallyCommonMinutes == Err "2 minutes tie for the most asleep"
 
 test "part 2, nobody sleeps" := Fail.toResult (() => solvePart2 []) == Err "nobody fell asleep"
 
 test "part 2, the example" := trySolve solvePart2 example == Ok 4455
 
+def twoGuardsEachAsleepOnce: Text := """
+  [1518-11-01 00:00] Guard #10 begins shift
+  [1518-11-01 00:05] falls asleep
+  [1518-11-01 00:06] wakes up
+  [1518-11-02 00:00] Guard #99 begins shift
+  [1518-11-02 00:20] falls asleep
+  [1518-11-02 00:21] wakes up"""
+
 test "part 2, two guards each asleep once at their own minute is a tie" :=
-  trySolve solvePart2
-      "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 00:06] wakes up\n[1518-11-02 00:00] Guard #99 begins shift\n[1518-11-02 00:20] falls asleep\n[1518-11-02 00:21] wakes up"
-    == Err "2 guard and minute pairs tie for the most asleep"
+  trySolve solvePart2 twoGuardsEachAsleepOnce == Err "2 guard and minute pairs tie for the most asleep"

@@ -8,9 +8,15 @@ def inputPaper: Result Paper Text := Fail.toResult (() => parsePaper (include ".
 
 test "real input, part 1" := solvePart1 inputPaper.orFail == 666
 
+def lettersPicture: Text := """
+  .##....##.#..#..##..####.#..#.#..#.#..#
+  #..#....#.#..#.#..#....#.#..#.#.#..#..#
+  #.......#.####.#..#...#..####.##...#..#
+  #.......#.#..#.####..#...#..#.#.#..#..#
+  #..#.#..#.#..#.#..#.#....#..#.#.#..#..#
+  .##...##..#..#.#..#.####.#..#.#..#..##."""
+
 --| The picture spells CJHAZHKU (Matt's Scala solution's picture, row for
 --| row); `readLetters` reads it.
-test "real input, part 2" :=
-  showPicture (solvePart2 inputPaper.orFail)
-    == ".##....##.#..#..##..####.#..#.#..#.#..#\n#..#....#.#..#.#..#....#.#..#.#.#..#..#\n#.......#.####.#..#...#..####.##...#..#\n#.......#.#..#.####..#...#..#.#.#..#..#\n#..#.#..#.#..#.#..#.#....#..#.#.#..#..#\n.##...##..#..#.#..#.####.#..#.#..#..##."
+test "real input, part 2" := showPicture (solvePart2 inputPaper.orFail) == lettersPicture
 test "real input, part 2's letters" := readLetters (solvePart2 inputPaper.orFail) == "CJHAZHKU"
