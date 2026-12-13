@@ -1,5 +1,5 @@
 {
-  "next": 6832,
+  "next": 6834,
   "tickets": [
     {
       "id": 47,
@@ -57468,6 +57468,38 @@
         "impact:internal"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6832,
+      "title": "[Sonnet] std: the 18 proof-chain hints left after SW-6820 (nested Eq.trans → calc, intermediate terms written out): BiMap, Int/Lemmas, List/SortLemmas, Mod/Mod, Mod/Sum, Nat/Cycle ×2, Nat/Prime ×2, NonEmptyList/Lemmas, Rat/Field, Rat/Rat ×4, Rat/Rounding, Set/Operators, Sub/Sub; statements unchanged; re-record hash_stability (SW-6820)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:internal"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6833,
+      "title": "[DeepSeek] Lint bugs from SW-6820: (1) L-SET-OPERATOR fires in Set/Operators.sw's instance-law theorems and in Set/Spec.sw before any Union/Inter instance is in scope; (2) L-RANGE flags List.rangeFrom calls with no fix available (List/Sort.sw:12); (3) check --std rejects core/ paths (E-STD-TARGET), so a core file can't be checked alone. Failing test first for each (SW-6820)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:internal"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
