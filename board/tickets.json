@@ -58025,7 +58025,7 @@
     {
       "id": 6862,
       "title": "[Sonnet] Allows whose reason is 'a proof relies on the old form': adjust the proofs instead (Matt via the AoC session, 13 Dec: adjust proofs, don't suppress). Sites: aoc 2021 Day18:51 option-map (proofs case on the match), std List/Toolkit.sw:625 fold (sumBy doesn't compute on a cons — add/derive the cons lemma), tools/fmt ElementsParen.sw:89 conditional-item (proofs rewrite the ++ form — bridge lemma), Fmt/Rules.sw:115,122 fold (doc1Hangs cases budget — check whether a lemma avoids the case split), std List/Sort.sw:68 fold (time proofs need a .time for the fold — maybe a std gap: fold time bounds). For each: bridge lemma or restated proof step, remove the allow; keep one only if the code itself would be worse, saying how. Statements unchanged; tools/fmt top theorems untouched (SW-6839/6842/6855 follow-up)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6862",
       "labels": [
@@ -58033,10 +58033,15 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 20:06, Sonnet, est. 50 min.\n\nAoC 2021 Day18 site done by the AoC session (803e4c14f); off this ticket.",
+      "body": "Started 13 Dec 20:06, Sonnet, est. 50 min.\n\nAoC 2021 Day18 site done by the AoC session (803e4c14f); off this ticket.\n\nMerged 13 Dec, verified: hash 26, navigation 23, examples 4, lint_std_fix 2, std checks, aoc 15 namespaces, fmt Fmt. 5 of 6 proof-reason allows gone; Sort kept (fold would weaken sortWithTimeAtMost +3 → +4). Model result: Sonnet, worked, 41 min (est. 50).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "0ec689364",
+        "973fc9ee9",
+        "e23601909",
+        "20da78707"
+      ]
     },
     {
       "id": 6863,
@@ -58075,7 +58080,7 @@
     {
       "id": 6865,
       "title": "[Sonnet] A* result type Found cost | Unreachable | GaveUp (D4082) and aStarUnreachable (empty queue ⇒ no goal reachable); restate aStar/aStarTo/aStarWith theorems over Found; guide + syntax.md; hash snapshots. (docs/proposals/astar-termination.md §8 item 1; SW-6861 adopts the type)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6865",
       "labels": [
@@ -58083,10 +58088,12 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 20:36, Sonnet, est. 30 min (D4082).",
+      "body": "Started 13 Dec 20:36, Sonnet, est. 30 min (D4082).\n\nMerged 13 Dec, verified as above + guide test, AStar 5 tests, day 10 checks and 18 tests (day 10 reshaped by orchestrator after the AoC session's renames). Statements checked: only Some → Found; aStarUnreachable needs no heuristic condition. Model result: Sonnet, worked, 15 min (est. 30).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "a22c27283"
+      ]
     },
     {
       "id": 6866,
