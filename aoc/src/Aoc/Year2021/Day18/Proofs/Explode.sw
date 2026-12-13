@@ -40,7 +40,7 @@ theorem pairNoneParts ∀ (depth: Nat)
       match er: explode (depth + 1) right with
         | Some e =>
           Void.impossible
-            (Option.someNotNone _ (rewrite explode.eq3.none.some depth left right notArm2 el e er at none then none))
+            (Option.someNotNone _ (rewrite explode.eq3.none depth left right notArm2 el, er at none then none))
         | None => Both byComputing byComputing
 
 --| A pair in which nothing explodes has nothing exploding in either part.
@@ -131,7 +131,7 @@ theorem pairFound ∀ (depth: Nat) (left right: Number)
             | Witness found (Both finds equation) =>
               let shallow := explodeNoneShallow (depth + 1) left el room fitsLeft
               rewrite <- Option.someInjective
-                    (rewrite explode.eq3.none.some depth left right notArm2 el inRight er at some then some) then
+                    (rewrite explode.eq3.none depth left right notArm2 el, er at some then some) then
                 Witness { found | before = leaves (depth + 1) left ++ found.before }
                   (Both
                     (rest =>
@@ -156,8 +156,7 @@ theorem pairFound ∀ (depth: Nat) (left right: Number)
                           List.appendAssoc before (leaves (depth + 1) left) found.before))
         | None =>
           Void.impossible
-            (Option.noneNotSome exploded
-              (rewrite explode.eq3.none.none depth left right notArm2 el er at some then some))
+            (Option.noneNotSome exploded (rewrite explode.eq3.none depth left right notArm2 el, er at some then some))
 
 --| In a number with nothing inside more than five pairs, `explode` explodes
 --| the pair the spec does, as the spec does.

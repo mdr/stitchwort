@@ -32,14 +32,12 @@ theorem pairHeight ∀ (depth: Nat) (left right: Number)
     | None =>
       match er: explode (depth + 1) right with
         | Some e =>
-          rewrite <- Option.someInjective
-                (rewrite explode.eq3.none.some depth left right notArm2 el e er at some then some),
+          rewrite <- Option.someInjective (rewrite explode.eq3.none depth left right notArm2 el, er at some then some),
               addRightmostHeight e.toLeft left then
             arithmetic [rightLower e byComputing]
         | None =>
           Void.impossible
-            (Option.noneNotSome exploded
-              (rewrite explode.eq3.none.none depth left right notArm2 el er at some then some))
+            (Option.noneNotSome exploded (rewrite explode.eq3.none depth left right notArm2 el, er at some then some))
 
 theorem explodeHeight ∀ (depth: Nat) (number: Number) (exploded: Explosion)
     (some: explode depth number = Some exploded):
