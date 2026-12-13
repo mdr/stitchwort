@@ -1115,6 +1115,15 @@ impl LiveProject {
                 // own fix is offered next time, as any lint's.
                 continue;
             }
+            if d.severity == Severity::Hint
+                && stitchwort_elab::lint::by_code(d.code).is_some_and(|l| l.fix.is_some())
+            {
+                // A hint whose lint has a fix is a suggestion the next round
+                // of fixes applies (`.text ∈ earlier` after the membership
+                // fix is a method-section site), not a break in the code the
+                // edit wrote.
+                continue;
+            }
             let declaration = self.declaration_at(&mut outlines, &placed.path, placed.range);
             let key = (placed.path.clone(), d.code, declaration.clone());
             match before.get_mut(&key) {

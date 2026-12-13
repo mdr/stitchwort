@@ -968,6 +968,9 @@ fn insert_new(text: &str, from: usize, to: usize) -> Option<Edit> {
 /// `position:name` (the position among the positional arguments).
 fn named_arguments(text: &str, from: usize, to: usize, data: &str) -> Option<Vec<Edit>> {
     use stitchwort_syntax::ast::Expr;
+    // The call's span stops before the bracket that closes a last argument
+    // written in brackets.
+    let (from, to) = bracket_range(text, from, to)?;
     let (padded, expr) = parse_where_it_stands(text, from, to)?;
     let pad = padded.len() - (to - from);
     let (_, args) = stitchwort_elab::lint::call_parts(&expr);
@@ -1906,8 +1909,7 @@ fn method_section(text: &str, from: usize, to: usize) -> Option<Edit> {
     // The receiver goes; the whitespace and line breaks after it stay, so
     // the body keeps its layout.
     let lead = body.len() - body.trim_start().len();
-    let section = body[lead..].strip_prefix(param.as_str())?;
-    let section = section.to_string();
+    let section = pipes_joined(body[lead..].strip_prefix(param.as_str())?);
     if !section.trim_start().starts_with('.') {
         return None;
     }
@@ -1938,6 +1940,38 @@ fn method_section(text: &str, from: usize, to: usize) -> Option<Edit> {
         range: span(text, start, end),
         new_text,
     })
+}
+
+/// `receiver` (what follows the lambda's parameter) with the pipes between
+/// its leading method names dropped: `.f |> .g args` is `.f.g args`, and
+/// `|> .g args` after the bare parameter is `.g args`. The parser reads
+/// `x |> .g` as the call `x.g`, so the section takes the same form.
+fn pipes_joined(receiver: &str) -> String {
+    let name_end = |t: &str| {
+        t[1..]
+            .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .map_or(t.len(), |n| n + 1)
+    };
+    let mut out = String::new();
+    let mut rest = receiver;
+    loop {
+        let piped = rest
+            .trim_start()
+            .strip_prefix("|>")
+            .map(str::trim_start)
+            .filter(|t| t.starts_with('.') && name_end(t) > 1);
+        if let Some(t) = piped {
+            rest = t;
+        } else if rest.starts_with('.') && name_end(rest) > 1 {
+            let end = name_end(rest);
+            out.push_str(&rest[..end]);
+            rest = &rest[end..];
+        } else {
+            break;
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// The composition for the lambda `x => g (f x)` at `from..to` that
@@ -2090,6 +2124,17 @@ pub fn fix_class(code: &str, text: &str, at: Range) -> Option<stitchwort_elab::l
     let lint = stitchwort_elab::lint::by_code(code)?;
     let (from, to) = (offset_at(text, at[0], at[1]), offset_at(text, at[2], at[3]));
     if matches!(code, MATCH_SOME | MATCHES) && clause_body_edit(text, code, from, to).is_some() {
+        return Some(FixClass::Convertible);
+    }
+    // The list `[..xs, if c => x]` that replaces `xs ++ (if c then [x] else [])`
+    // is the same term, unless it is itself the left side of a `++`, which
+    // elaborates it without the list type: a convertible one.
+    if code == stitchwort_elab::lint::CONDITIONAL_ITEM
+        && !text.get(from..to).is_some_and(|t| t.starts_with(".."))
+        && text
+            .get(to..)
+            .is_some_and(|rest| rest.trim_start_matches([' ', ')', '\n']).starts_with("++"))
+    {
         return Some(FixClass::Convertible);
     }
     if code == MATCH_SOME {
@@ -2710,12 +2755,31 @@ fn option_map(text: &str, from: usize, to: usize) -> Option<String> {
         .get(index + 1)
         .map_or(padded.len(), |a| a.span.start as usize);
     let body_text = padded.get(body_start..end)?.trim();
-    let (method, inner) = match body {
+    // A block's value is its last line: the lambda keeps the block's lines
+    // as written, with `Some` taken off the last.
+    let last = stitchwort_elab::lint::block_last(body);
+    let tail = (last.span().start as usize).checked_sub(body_start)?;
+    let (method, inner) = match last {
         Expr::App(f, _) if matches!(&**f, Expr::Var(n) if n.text.ends_with("Some")) => {
             let value = body_text.get(f.span().end as usize - body_start..)?.trim();
-            ("map", lambda_body(balanced(value)?))
+            let value = lambda_body(balanced(value)?);
+            ("map", format!("{}{value}", body_text.get(..tail)?))
         }
-        _ => ("flatMap", lambda_body(balanced(body_text)?)),
+        _ => ("flatMap", body_text.to_string()),
+    };
+    let inner = if body_text.contains('\n') {
+        // The lines stay at their own indent, so the block has to start on
+        // a line of its own, after the arrow.
+        let line_start = padded[..body_start].rfind('\n').map_or(0, |i| i + 1);
+        let indent = padded.get(line_start..body_start)?;
+        if !indent.chars().all(char::is_whitespace) {
+            return None;
+        }
+        format!("\n{indent}{inner}")
+    } else if method == "flatMap" {
+        lambda_body(balanced(&inner)?).to_string()
+    } else {
+        inner
     };
     let receiver = padded
         .get(scrutinee.expr.span().start as usize..alts.first()?.span.start as usize)?
@@ -2723,8 +2787,9 @@ fn option_map(text: &str, from: usize, to: usize) -> Option<String> {
         .strip_suffix("with")?
         .trim();
     let receiver = balanced(receiver)?;
+    let gap = if inner.starts_with('\n') { "" } else { " " };
     Some(format!(
-        "{}.{method} ({} => {inner})",
+        "{}.{method} ({} =>{gap}{inner})",
         bracketed(receiver),
         x.text
     ))
