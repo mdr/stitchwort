@@ -58167,7 +58167,7 @@
     {
       "id": 6870,
       "title": "[Sonnet] NonEmptyList query gap: add NonEmptyList.find (xs) (p: a → {e} Bool): {e} Option a, with a lemma that it equals List.find on xs.toList (like productByToList); survey List's common queries (findMap, filter, count, firstIndex, filterMap, partition, takeWhile…) for missing NonEmptyList counterparts and add the natural ones with toList lemmas; consider an L-… hint suggesting the NonEmptyList method for xs.toList.f … where one exists (hint swept across code, proofs adjusted not allowed). Requested by the AoC session for Matt, 13 Dec (AoC 2026 day 10 writes robots.toList.find)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6870",
       "labels": [
@@ -58175,7 +58175,7 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Add too (AoC session, 13 Dec): List.findNone — xs.find p = None ↔ xs.any p = False (as Map.findNone), plus the ∀ x ∈ xs → p x = False form (day 10's local findNoneFalse, 260646033); NonEmptyList twin with find.\n\nStarted 13 Dec 21:42, Sonnet, est. 40 min.",
+      "body": "\nAdd too (AoC session, 13 Dec): List.findNone — xs.find p = None ↔ xs.any p = False (as Map.findNone), plus the ∀ x ∈ xs → p x = False form (day 10's local findNoneFalse, 260646033); NonEmptyList twin with find.\n\nStarted 13 Dec 21:42, Sonnet, est. 40 min.\n\nDone 13 Dec 22:15, Sonnet: NonEmptyList.find + findIndex/indexOf/partition/takeWhile/dropWhile/span/splitAt/takeRight/dropRight with ToList lemmas, List.findNone + NonEmptyList.findNone/findNoneFails, L-NON-EMPTY-METHOD (fix, 28 aoc firings left unswept: over 15, reported), std 15 fixed. Model result: Sonnet, worked, 25 min (est. 40).\n",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
