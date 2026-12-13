@@ -319,9 +319,6 @@ theorem Propagation.Network.propagateKeeps ∀ [auto ordV: Ord v] [auto ordD: Or
       within
   (next, Network.propagateOk (problem.network numbering) agenda store next next.mark ran, admits, wfNext)
 
---| A propagation that ends well keeps settled variables settled, the store well formed and its
---| variables, and returns the final store's mark. By induction along `propagateKeeping`, as
---| `Network.propagateFrom`; a propagator whose prunings fail would make propagation fail.
 --| What a propagation that ends well (`network.propagate agenda store = Ok final`) does to the store:
 --| * `keepsSettled`: no settled variable is unsettled.
 --| * `wellFormed`: the final store is well formed.
@@ -335,6 +332,9 @@ type PropagationTrace (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] (network
   keeping: network.propagateKeeping agenda store store.mark = (final, final.mark, None)
 }
 
+--| A propagation that ends well keeps settled variables settled, the store well formed and its
+--| variables, and returns the final store's mark. By induction along `propagateKeeping`, as
+--| `Network.propagateFrom`; a propagator whose prunings fail would make propagation fail.
 theorem Network.propagateTrace ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
     (agenda: Aoc.Common.Propagation.Agenda v) (store final: Store v d)
     (ran: network.propagate agenda store = Ok final)
