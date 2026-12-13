@@ -3,7 +3,6 @@ namespace Fmt.MergeProofs
 import Fmt (..)
 import Fmt.Walk (..)
 import Fmt.MeaningProofs (..)
-import Std (Bool, Eq, Fail, List, Nat, Option, Result, Text)
 import Syntax (..)
 
 -- P4, and the four passes.

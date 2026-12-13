@@ -11,10 +11,10 @@
 --|   enter after a line break or mid-line, never at a plain line start, so the condition holds of them.
 
 namespace Fmt.ElementsKeys
-import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, Eq, List, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
-import Syntax (Comments, Expr, InfixKind, Note, Tok, Word)
+import Syntax (Expr, InfixKind, Note, Tok, Word)
 import Fmt (..)
 import Fmt.HangProofs (..)
 import Fmt.MarkProofs (allKeysFrom, keysFrom)

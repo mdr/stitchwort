@@ -6,7 +6,7 @@
 --| a reading is that it is one, inside a bracket.
 
 namespace Syntax.ReadBackHungAtoms
-import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Void)
+import Std (Bool, Eq, List, Nat, Option, Parse, Void)
 import Syntax (..)
 import Fmt (..)
 import Syntax.ReadBackProofs (..)
@@ -16,7 +16,7 @@ import Syntax.ReadBackEnds (..)
 import Syntax.ReadBackLine (..)
 import Syntax.AutoPlaced (..)
 import Syntax.ReadBackHung (..)
-import Syntax.ReadBackHungBounds (hungStops, boundsCong)
+import Syntax.ReadBackHungBounds (boundsCong)
 import Syntax.ReadBackHungFrameLemmas (hangOpenStep)
 import Syntax.ReadBackHungAtomsLemmas (..)
 

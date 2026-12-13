@@ -3,7 +3,7 @@
 --| `KeptTree`), and the combinators the walk's lemmas are joined with.
 
 namespace Syntax.ParseCarries
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text)
+import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)

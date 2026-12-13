@@ -3,8 +3,8 @@
 
 namespace Fmt.Tests
 import Fmt (..)
-import Std (Bool, List, Option, Result, Text)
-import Syntax (Comments, Expr, InfixKind, Note, SourceFile, Tok, Word, lex, parseFile)
+import Std (Bool, Option, Result, Text)
+import Syntax (Comments, Expr, InfixKind, Tok, Word, lex, parseFile)
 
 --| A source parses, from the leaves `parse1` reads, to a file within slice 1 that is `shaped`.
 def parsesShaped (source: Text): Bool := match lex source with

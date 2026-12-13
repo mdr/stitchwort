@@ -4,7 +4,7 @@
 --| `Fmt.FileLexProofs`, `Fmt.OutputFileProofs` and `Fmt.SettleOutputProofs`.
 
 namespace Fmt.OutputStatements
-import Std (Bool, Doc, Eq, List, Nat, Option, Result, Text)
+import Std (Bool, Doc, List, Nat, Option, Result, Text)
 import Std.Doc.Proofs (printedPieces)
 import Syntax (..)
 import Syntax.LexProofs (Laid)

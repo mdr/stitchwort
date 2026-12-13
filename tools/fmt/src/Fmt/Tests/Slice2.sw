@@ -6,7 +6,6 @@
 
 namespace Fmt.Tests
 import Fmt (..)
-import Std (Bool, Result, Text)
 
 test "binders are spaced, and a theorem's groups of one type merged" :=
   formats

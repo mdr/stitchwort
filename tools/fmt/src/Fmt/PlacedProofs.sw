@@ -4,7 +4,7 @@
 --| (`parsedWithin1`), for `Fmt.Accepts1`.
 
 namespace Fmt.PlacedProofs
-import Std (Bool, Eq, List, Parse, Result, Text)
+import Std (Bool, List, Parse, Result, Text)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Walk (..)

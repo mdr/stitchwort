@@ -2,13 +2,13 @@
 --| operator a `Line`, the operator, a space and its operand, laid at 2, the fold as after the first operand's first
 --| word.
 namespace Fmt.ChainHangProofs
-import Std (Bool, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, List, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
 import Syntax (Expr, InfixKind, Tok, Word)
 import Fmt (..)
 import Fmt.HangProofs (..)
-import Fmt.AppHangProofs (AfterWords, ArgSeat, argHangs, lineArg, partHangsFor, partStep)
+import Fmt.AppHangProofs (AfterWords, ArgSeat, argHangs, lineArg, partHangsFor)
 
 --| An element that hangs wherever it is laid and wherever it is seated.
 def HangsAt (kinds: Text → Tok) (before trails: Bool) (doc: Doc): Prop :=

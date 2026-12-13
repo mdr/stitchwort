@@ -3,7 +3,7 @@
 --| lexed end. The declaration's own walk (the `def` frame) is `Syntax.ParseCarriesDecl`.
 
 namespace Syntax.ParseCarriesFile
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text)
+import Std (Bool, List, Nat, Option, Parse, Result, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)

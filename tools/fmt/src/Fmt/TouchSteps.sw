@@ -8,7 +8,7 @@
 --| (`QuietSeam`).
 
 namespace Fmt.TouchSteps
-import Std (Bool, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, List, Nat, Text, Void)
 import Std.Doc (..)
 import Std.Doc.Proofs (Along, Awaiting, Begun, Seam, Touch, Touches, TouchesAll, isLayout, touchesWeaker)
 import Fmt.GlueProofs (codeTouching, codeTouchingAppend, isComment)

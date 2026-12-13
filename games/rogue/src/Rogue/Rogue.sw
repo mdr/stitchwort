@@ -15,7 +15,7 @@
 --| `Rogue.Tests`.
 
 namespace Rogue
-import Std (IO, List, Terminal, Text)
+import Std (IO, Terminal, Text)
 
 --| A different game each run: the host's random seed, cut to the
 --| generator's 31 bits.

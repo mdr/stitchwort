@@ -172,7 +172,7 @@ def fixedIf (depth: Nat) (text: Text): Option Comments → List Text
   | None => []
 
 def Group.lines (group: Group) (depth: Nat): List Text := match group with
-  | { kind, implicit, open, attributes, auto, names, colon, annotation, default, close, bare } =>
+  | { kind, implicit, open = _, attributes, auto, names, colon, annotation, default, close = _, bare = _ } =>
     let d := depth + 1
     let (opener, closer) := if implicit then ("[", "]") else ("(", ")")
     let annotated := match annotation with
@@ -198,7 +198,7 @@ def groupsLines (depth: Nat): List Group → List Text
 
 def attributesLines (depth: Nat): List Attributes → List Text
   | [] => []
-  | [{ at, open, items, trailingComma, close }, ..rest] =>
+  | [{ at = _, open = _, items, trailingComma, close = _ }, ..rest] =>
     let d := depth + 1
     node depth "Attributes" (fixed d "@" ++ fixed d "[" ++ attributeLines d trailingComma items ++ fixed d "]")
       ++ attributesLines depth rest
@@ -221,7 +221,7 @@ def partLines (depth: Nat): List (Comments, Word) → List Text
   | [(_, part), ..rest] => fixed depth "." ++ part.line depth ++ partLines depth rest
 
 def Row.lines (row: Row) (depth: Nat): List Text := match row with
-  | { open, abilities, variable, close } =>
+  | { open = _, abilities, variable, close = _ } =>
     let d := depth + 1
     let named := match variable with
       | Some (_, name) => fixed d "|" ++ name.line d
@@ -294,7 +294,7 @@ def Header.lines (header: Header) (depth: Nat): List Text := match header with
       name,
       forallKeyword,
       params,
-      colon,
+      colon = _,
       result,
       decreasingClause,
       unfoldingClause
@@ -349,7 +349,7 @@ def DataBody.lines (body: DataBody) (depth: Nat): List Text := match body with
 
 def constructorLines (depth: Nat): List Constructor → List Text
   | [] => []
-  | [{ bar, attributes, name, fields, result }, ..rest] =>
+  | [{ bar = _, attributes, name, fields, result }, ..rest] =>
     let d := depth + 1
     let typed := match result with
       | Some (_, annotation) => node d "ResultType" (fixed (d + 1) ":" ++ annotation.lines (d + 1))
@@ -372,13 +372,13 @@ def fieldLinesOf (depth: Nat) (trailingComma: Bool): List Field → List Text
   | [first, ..rest] => fieldLine depth first ++ commaLine depth ++ fieldLinesOf depth trailingComma rest
 
 def fieldLine (depth: Nat): Field → List Text
-  | { attributes, name, colon, annotation, default } =>
+  | { attributes, name, colon = _, annotation, default } =>
     let d := depth + 1
     node depth "Field"
       (attributesLines d attributes ++ name.line d ++ fixed d ":" ++ annotation.lines d ++ defaultLines d default)
 
 def operationLines (depth: Nat): List Operation → List Text
   | [] => []
-  | [{ name, colon, annotation }, ..rest] =>
+  | [{ name, colon = _, annotation }, ..rest] =>
     let d := depth + 1
     node depth "AbilityOp" (name.line d ++ fixed d ":" ++ annotation.lines d) ++ operationLines depth rest

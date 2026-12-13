@@ -9,23 +9,14 @@
 --| `Fmt.ElementsProofs` proves them for every slice 1 declaration.
 
 namespace Fmt.DeclFactsProofs
-import Std (Bool, Char, DecEq, Doc, Eq, List, Nat, Option, Result, Text, Void)
+import Std (Bool, Char, DecEq, Doc, List, Nat, Option, Result, Text)
 import Std.Doc.Proofs (IsComment, isLayout)
-import Syntax (BindingKind, Comments, Decl, DefBody, DefKind, Expr, Header, InfixKind, Lexed, Note, Tok, Word, lex)
+import Syntax (Decl, DefBody, DefKind, Expr, InfixKind, Lexed, Note, Tok, Word, lex)
 import Fmt (..)
 import Fmt.HangProofs (..)
 import Fmt.AppHangProofs (..)
 import Fmt.SpellProofs (..)
-import Fmt.TreeJoinProofs (
-  lexKind,
-  lexKindOfSpells,
-  nameKinded,
-  spellsNotComment,
-  spellsNotLayout,
-  spellsOfText1,
-  spellsQuiet,
-  wordQuiet
-)
+import Fmt.TreeJoinProofs (lexKind, lexKindOfSpells, nameKinded, spellsNotComment, spellsNotLayout, spellsQuiet)
 import Fmt.DeclHangProofs (BodyLays, DeclHangs, OnLine, WordToken, declStartPlain, plainBody, printedHangs)
 import Fmt.ExprHangProofs (..)
 

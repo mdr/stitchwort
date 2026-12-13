@@ -12,7 +12,7 @@
 --| gap with a choice is the one after a prefix operator, here.
 
 namespace Fmt
-import Std (Bool, Char, Doc, List, Nat, Option, Text)
+import Std (Bool, Doc, Option, Text)
 import Std.Doc (..)
 import Syntax (Expr, Tok, Word, symbol)
 

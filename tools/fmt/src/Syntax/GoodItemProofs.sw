@@ -11,19 +11,17 @@
 --| `Spells` describes passes `textSpells1`.
 
 namespace Syntax.GoodItemProofs
-import Std (Bool, Char, DecEq, Empty, Eq, List, Nat, Option, Pair, Parse, Result, Text, Void)
+import Std (Bool, Char, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (
   ExponentAs,
   FloatTailAs,
-  FractionAs,
   NameKind,
   QualTail,
   Spells,
   letterWordChar,
   qualChars,
-  qualFound,
   qualFoundSome,
   qualLast
 )

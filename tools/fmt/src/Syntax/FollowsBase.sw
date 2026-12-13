@@ -72,7 +72,7 @@
 --| tuple, an annotation or `parenClose`; `parenClose`'s is `followsExpect` mapped through `alikeParen`.
 
 namespace Syntax.FollowsBase
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text, Unit, Void)
+import Std (Bool, Eq, List, Nat, Option, Parse, Result, Text, Unit)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Walk (..)

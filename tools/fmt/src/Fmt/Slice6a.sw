@@ -15,7 +15,7 @@
 
 namespace Fmt.Later
 import Fmt (..)
-import Std (Bool, Doc, List, Nat, Option, Result, Text)
+import Std (Bool, Doc, List, Option, Result, Text)
 import Syntax (
   Arm,
   BindingKind,
@@ -225,7 +225,7 @@ def paramsWithin6a: List Param → Bool
   | [] => True
   | [NameParam _, ..rest] | [PatternParam (PatternWord _ _), ..rest] => paramsWithin6a rest
   | [Grouped group, ..rest] => groupWithin6a GroupLambda group && paramsWithin6a rest
-  | [_, ..rest] => False
+  | [_, .._] => False
 
 def groupWithin6a (kind: GroupKind) (group: Syntax.Group): Bool :=
   group

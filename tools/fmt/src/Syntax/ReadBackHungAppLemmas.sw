@@ -3,7 +3,7 @@
 --| (`argEndsHung`); and `fullHung` below a depth holds below every smaller one (`belowLess`).
 
 namespace Syntax.ReadBackHungAppLemmas
-import Std (Bool, Eq, List, Nat, Option, Parse, Void)
+import Std (Bool, Eq, List, Nat, Parse)
 import Syntax (..)
 import Fmt (..)
 import Syntax.ReadBackProofs (..)

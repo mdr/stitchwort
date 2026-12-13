@@ -4,7 +4,7 @@
 --| leaf after `->` starts no line, so its right side opens no block.
 
 namespace Syntax.ReadBackHungInline
-import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Void)
+import Std (Bool, DecEq, List, Nat, Option, Parse, Void)
 import Syntax (..)
 import Fmt (..)
 import Syntax.ReadBackProofs (..)

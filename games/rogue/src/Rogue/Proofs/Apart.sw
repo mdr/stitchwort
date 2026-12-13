@@ -6,7 +6,7 @@
 
 namespace Rogue.Proofs
 import Rogue (..)
-import Std (Bool, DecEq, Decidable, Eq, List, Nat, Option, Void)
+import Std (Bool, DecEq, Decidable, List, Nat, Option)
 
 --| Where the monsters stand.
 def positions (monsters: List Monster): List Position := monsters.map .position

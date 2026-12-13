@@ -4,7 +4,7 @@
 --| holds or in the last argument (`Coded`), or an opener with no comment after it.
 
 namespace Fmt.TrailsProofs
-import Std (Bool, Eq, List, Nat, Option, Text)
+import Std (Bool, List)
 import Syntax (Expr, Word)
 import Fmt (..)
 import Fmt.AppHangProofs (lastArg)

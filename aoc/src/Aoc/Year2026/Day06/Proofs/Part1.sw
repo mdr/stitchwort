@@ -4,7 +4,7 @@ namespace Aoc.Year2026.Day06.Proofs
 import Aoc.Year2026.Day06 (..)
 import Aoc.Year2026.Day06.Spec (..)
 import Aoc.Common (Position, cellAt, cells)
-import Std (BiMap, Bool, DecEq, Eq, Exists, Fail, Fin, Iff, List, Nat, Option, Result, Set, Vec, Void)
+import Std (BiMap, Bool, DecEq, Eq, Exists, Fail, Fin, List, Nat, Option, Result, Set, Vec, Void)
 
 --| An arrangement places every light once, so there are as many as positions in the square.
 theorem vertexCount ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId)

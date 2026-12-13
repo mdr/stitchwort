@@ -2,7 +2,7 @@
 --| printed as written, meets every fact `PrintedGroup` asks. `Spelt` spells such a head (`headFits`).
 
 namespace Fmt.PrefixHeadSplit
-import Std (Bool, List, Option)
+import Std (Bool, Option)
 import Syntax (..)
 import Fmt (..)
 import Fmt.OutputStatements (..)

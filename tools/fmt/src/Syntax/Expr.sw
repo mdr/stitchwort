@@ -404,7 +404,7 @@ def statementLine (depth: Nat): Statement → List Text
   | ExprStatement value => value.lines depth
 
 def Let.lines (binding: Let) (depth: Nat): List Text := match binding with
-  | { keyword, pattern, annotation, colonEq, value } =>
+  | { keyword = _, pattern, annotation, colonEq = _, value } =>
     let d := depth + 1
     let typed := match annotation with
       | Some (_, written) => fixed d ":" ++ written.lines d
@@ -431,14 +431,14 @@ def clauseLines (depth: Nat): List HandlerClause → List Text
 
 def inductArmLines (depth: Nat): List InductArm → List Text
   | [] => []
-  | [{ bar, case, names, arrow, body }, ..rest] =>
+  | [{ bar = _, case, names, arrow = _, body }, ..rest] =>
     let d := depth + 1
     node depth "InductArm" (fixed d "|" ++ case.line d ++ wordsLines d names ++ fixed d "=>" ++ body.lines d)
       ++ inductArmLines depth rest
 
 def calcStepLines (depth: Nat): List CalcStep → List Text
   | [] => []
-  | [{ underscore, relation, operand, proof }, ..rest] =>
+  | [{ underscore = _, relation, operand, proof }, ..rest] =>
     let d := depth + 1
     node depth "CalcStep" (fixed d "_" ++ relation.line d ++ operand.lines d ++ afterLines d ":=" proof)
       ++ calcStepLines depth rest
@@ -458,7 +458,7 @@ def ruleLine (depth: Nat): RewriteRule → List Text
     node depth "RewriteRule" (reversed ++ rule.lines d)
 
 def RuleSet.lines (set: RuleSet) (depth: Nat): List Text := match set with
-  | { open, rules, trailingComma, close } =>
+  | { open = _, rules, trailingComma, close = _ } =>
     let d := depth + 1
     let comma := if trailingComma then commaLine d else []
     node depth "RewriteRules" (fixed d "[" ++ ruleLines d rules ++ comma ++ fixed d "]")

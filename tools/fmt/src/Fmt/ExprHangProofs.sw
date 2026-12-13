@@ -2,10 +2,10 @@
 --| above their first token): their tokens' spellings and operators' facts.
 
 namespace Fmt.ExprHangProofs
-import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, DecEq, Doc, List, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
-import Syntax (Comments, Expr, InfixKind, Note, Tok, Word)
+import Syntax (Expr, InfixKind, Tok, Word)
 import Fmt (..)
 import Fmt.OperatorList (operators1, operatorListed)
 import Fmt.HangProofs (..)
@@ -16,7 +16,6 @@ import Fmt.BracketHangProofs (ItemsHang, groupedBracketHangs, lastTrails, listHa
 import Fmt.DeclHangProofs (WordToken)
 import Fmt.SpellProofs (..)
 import Fmt.TreeJoinProofs (
-  arrowListed,
   lexKind,
   lexKindOfSpells,
   spellsNotComment,

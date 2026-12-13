@@ -3,7 +3,7 @@
 
 namespace Rogue.Proofs
 import Rogue (..)
-import Std (DecEq, Eq, Nat, Void)
+import Std (Eq, Void)
 
 --| A cell is its row and column (the checker doesn't use this by itself).
 theorem positionEta ∀ (p: Position): p = { row = p.row, column = p.column } := match p with

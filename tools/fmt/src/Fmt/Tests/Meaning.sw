@@ -4,8 +4,8 @@
 
 namespace Fmt.Tests
 import Fmt (..)
-import Std (Bool, List, Option, Result, Text)
-import Syntax (Decl, Group, SourceFile)
+import Std (Bool, List, Result, Text)
+import Syntax (Decl, SourceFile)
 
 def sameMeaning (one other: Text): Bool := match parsed one, parsed other with
   | Ok first, Ok second => first.meaning.plain.dump == second.meaning.plain.dump

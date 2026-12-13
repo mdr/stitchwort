@@ -11,30 +11,14 @@
 --| `operators`), so `|>` is out (`pipedOut`, `pipedNotSpelled`).
 
 namespace Fmt.TreeJoinProofs
-import Std (Bool, Char, DecEq, Doc, Eq, List, Nat, Option, Pair, Result, Text, Void, byDecision)
+import Std (Bool, Char, DecEq, Doc, Eq, List, Nat, Option, Pair, Result, Text, byDecision)
 import Std.Doc.Proofs (Every, everyAppend, isLayout, printedPieces)
-import Syntax (
-  Comments,
-  Decl,
-  DefBody,
-  DefKind,
-  Expr,
-  Header,
-  InfixKind,
-  Note,
-  Tok,
-  Word,
-  isWordChar,
-  isWordStart,
-  lex,
-  wordKind
-)
+import Syntax (Decl, DefBody, DefKind, Expr, InfixKind, Note, Tok, Word, isWordChar, isWordStart, lex, wordKind)
 import Syntax.LexProofs (
   ExponentAs,
   FloatTailAs,
   FractionAs,
   Laid,
-  LexesAs,
   MayFollow,
   NameKind,
   QualTail,
@@ -43,14 +27,13 @@ import Syntax.LexProofs (
   mayFollowEnd,
   qualChars,
   qualFoundSome,
-  qualLast,
-  qualCharsStops
+  qualLast
 )
 import Fmt (..)
 import Fmt.OperatorList (operators1, operatorListed)
 import Fmt.PrintLexProofs (Follows, Printable, pieceFold)
 import Fmt.SpellProofs (..)
-import Fmt.JoinProofs (DeclJoins, Joinable, AllJoinable, WordJoins, CloserJoins, OpenerJoins, Token, printLexes1)
+import Fmt.JoinProofs (DeclJoins, Joinable, AllJoinable, WordJoins, OpenerJoins, printLexes1)
 
 -- The lexer's kind of a text, and where `lexesAs` is too weak.
 

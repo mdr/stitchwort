@@ -2,7 +2,7 @@
 --| `parseShaped1` and `parseLexical1`.
 
 namespace Syntax.ParseWalkDecls
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text)
+import Std (Bool, List, Option, Parse, Result, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)

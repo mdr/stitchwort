@@ -5,10 +5,10 @@
 namespace Fmt.Tests
 import Fmt (..)
 import Fmt.SpellProofs (..)
-import Std (Bool, List, Result, Text)
+import Std (Bool, Result, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (printedPieces, wordsOf)
-import Syntax (Decl, SourceFile, lex)
+import Syntax (Decl, lex)
 
 --| Whether a source is within slice 1 and the facts the proofs take hold of its tidied tree, and the proved
 --| equalities hold of it.

@@ -14,7 +14,7 @@
 --| flattened into its first comparison and links (`orFlat`, `conjFlat`).
 
 namespace Syntax.ReadBackLine
-import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Void, byDecision)
+import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Void)
 import Syntax (..)
 import Fmt (..)
 import Syntax.ReadBackProofs (..)

@@ -4,7 +4,7 @@
 
 namespace Rogue.Proofs
 import Rogue (..)
-import Std (Eq, List, Option)
+import Std (Option)
 
 theorem monstersTurnPlayer ∀ (dice: Dice) (state: State): (monstersTurn dice state).player = state.player :=
   match phase: state.phase with | Playing | Won | Died | GaveUp => byComputing

@@ -3,7 +3,7 @@
 --| function at a time with std's `Parse.Gives` lemmas.
 
 namespace Syntax.ParseProofs
-import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Text)
+import Std (Bool, DecEq, List, Nat, Option, Parse, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)

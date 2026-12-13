@@ -9,7 +9,7 @@
 --| (`StartLowers`), as `HeldLowers` does after a waiting comment.
 
 namespace Fmt.ElementsParen
-import Std (Bool, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, Eq, List, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
 import Syntax (Expr, InfixKind, Note, Tok, Word)

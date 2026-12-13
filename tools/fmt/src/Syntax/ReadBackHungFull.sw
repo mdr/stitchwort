@@ -2,7 +2,7 @@
 --| `depth`, `fullHung` at `depth`. `Syntax.ReadBackHungTop.fullHung` ties the knot by induction on the depth.
 
 namespace Syntax.ReadBackHungFull
-import Std (Bool, DecEq, Eq, List, Nat, Option)
+import Std (Bool, DecEq, Eq, Nat, Option)
 import Syntax (..)
 import Fmt (..)
 import Syntax.ReadBackProofs (..)

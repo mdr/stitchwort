@@ -119,7 +119,7 @@ def blankExpr: Expr → Expr
   | FunctionType binder arrow result => FunctionType binder.blank arrow.blank result
   | Effect row result => Effect row.blank result
   | Block first rest result => Block first.blank (blankStatements rest) result
-  | LetIn binding semicolon body => LetIn binding.blank Comments.none body
+  | LetIn binding _ body => LetIn binding.blank Comments.none body
   | Handle _ computation _ clauses => Handle Comments.none computation Comments.none (blankClauses clauses)
   | Reify _ _ computation _ clauses =>
     Reify Comments.none Comments.none computation Comments.none (blankClauses clauses)
@@ -203,14 +203,14 @@ def blankClauses (clauses: List HandlerClause): List HandlerClause := clauses.ma
 
 def blankInductArms: List InductArm → List InductArm
   | [] => []
-  | [{ bar, case, names, arrow, body }, ..rest] => [
+  | [{ bar = _, case, names, arrow = _, body }, ..rest] => [
     { bar = Comments.none, case = case.blank, names = blankWords names, arrow = Comments.none, body },
     ..blankInductArms rest
   ]
 
 def blankCalcSteps: List CalcStep → List CalcStep
   | [] => []
-  | [{ underscore, relation, operand, proof }, ..rest] => [
+  | [{ underscore = _, relation, operand, proof }, ..rest] => [
     { underscore = Comments.none, relation = relation.blank, operand, proof = blankAfter proof },
     ..blankCalcSteps rest
   ]
@@ -313,7 +313,7 @@ def DataBody.blank: DataBody → DataBody
 
 def blankConstructors: List Constructor → List Constructor
   | [] => []
-  | [{ bar, attributes, name, fields, result }, ..rest] => [
+  | [{ bar = _, attributes, name, fields, result }, ..rest] => [
     { bar = Comments.none, attributes, name = name.blank, fields = blankParts fields, result = blankAfter result },
     ..blankConstructors rest
   ]
@@ -326,7 +326,7 @@ def blankParts: List ConstructorPart → List ConstructorPart
 
 def blankOperations: List Operation → List Operation
   | [] => []
-  | [{ name, colon, annotation }, ..rest] =>
+  | [{ name, colon = _, annotation }, ..rest] =>
     [{ name = name.blank, colon = Comments.none, annotation }, ..blankOperations rest]
 
 -- The lists with steps of their own.
@@ -336,7 +336,7 @@ def blankFields (fields: Fields): Fields :=
 
 def blankFieldList: List Field → List Field
   | [] => []
-  | [{ attributes, name, colon, annotation, default }, ..rest] => [
+  | [{ attributes, name, colon = _, annotation, default }, ..rest] => [
     { attributes, name = name.blank, colon = Comments.none, annotation, default = blankAfter default },
     ..blankFieldList rest
   ]

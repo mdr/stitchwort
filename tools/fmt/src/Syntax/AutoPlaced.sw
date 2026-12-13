@@ -5,7 +5,7 @@
 --| (`f [auto Ord]`, `x + [auto Ord]`). `Expr.autoPlaced` says so of a tree, and read-back takes it.
 
 namespace Syntax.AutoPlaced
-import Std (Bool, List, Text)
+import Std (Bool, List)
 import Syntax (..)
 
 --| A call of `auto` on a type's name, `auto Ord …`: first in a list that starts a full expression, `[auto Ord]` reads

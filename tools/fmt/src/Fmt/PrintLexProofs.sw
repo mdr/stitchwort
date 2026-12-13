@@ -6,21 +6,8 @@
 
 namespace Fmt.PrintLexProofs
 import Std (Bool, Char, DecEq, Doc, Eq, List, Nat, Option, Parse, Text, byDecision)
-import Std.Doc.Proofs (
-  Accepts,
-  Every,
-  Joins,
-  Pair,
-  Pairs,
-  Plain,
-  Uniform,
-  gapOr,
-  isLayout,
-  printedJoins,
-  printedPieces,
-  wordsOf
-)
-import Syntax (Lexed, Tok, isWordStart, lex)
+import Std.Doc.Proofs (Every, Joins, Pair, Pairs, Plain, Uniform, gapOr, isLayout, printedJoins, printedPieces, wordsOf)
+import Syntax (Tok, isWordStart, lex)
 import Syntax.LexProofs (
   AllPlain,
   AllSpelled,
@@ -198,7 +185,7 @@ def Chrono (follows: Text → Text → Prop): List Text → Prop
 def lastOf: List Text → Option Text
   | [] => None
   | [text] => Some text
-  | [text, next, ..rest] => lastOf [next, ..rest]
+  | [_, next, ..rest] => lastOf [next, ..rest]
 
 theorem lastOfSnoc ∀ (front: List Text) (last: Text): lastOf (front ++ [last]) = Some last := match front with
   | [] => byComputing

@@ -12,7 +12,7 @@
 --| 4. One standalone read-back for each token kind (`lexesAs…`) and `operatorTokLexes`.
 
 namespace Syntax.LexProofs
-import Std (Bool, Char, DecEq, Effect, Eq, byDecision, List, Nat, Option, Pair, Parse, Result, Text, Void)
+import Std (Bool, Char, Eq, byDecision, List, Nat, Option, Pair, Parse, Result, Text, Void)
 import Syntax (
   Assembly,
   Comment,
@@ -2055,7 +2055,7 @@ def Spells: Tok → Text → Prop
       ∧ first.isAsciiDigit = True
       ∧ others.all Char.isAsciiDigit = True
       ∧ FloatTailAs tail
-  | _, text => False
+  | _, _ => False
 
 --| What the text after a token may start with, so that the lexer reads the token and no more: not a character that
 --| goes on a name or a number, nor one that makes a longer operator (`:` and `=`, `<` and `-`), nor a `.`.
@@ -2160,13 +2160,13 @@ def Piece.Spells: Piece → Prop
 --| ends the line.
 def Piece.Follows (piece: Piece) (rest: List Char): Prop := match piece with
   | Code kind text => MayFollow kind text rest
-  | Gap count => rest.head ≠ Some ' ' ∧ rest.head ≠ Some '\r'
+  | Gap _ => rest.head ≠ Some ' ' ∧ rest.head ≠ Some '\r'
   | Break => True
-  | Remark text => rest.takeWhile (char => char != '\n') = []
+  | Remark _ => rest.takeWhile (char => char != '\n') = []
 
 --| Each piece is spelled as the lexer reads it and what follows it may follow it.
 def Lexable: (pieces: List Piece) → (rest: List Char) → Prop
-  | [], rest => True
+  | [], _ => True
   | [piece, ..more], rest =>
     piece.Spells ∧ piece.Follows (Parse.joinReads (pieceSteps more) ++ rest) ∧ Lexable more rest
 

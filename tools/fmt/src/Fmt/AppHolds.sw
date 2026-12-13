@@ -7,7 +7,7 @@
 --| one document at a time by `cons` (one before the rest) and `snoc` (one after).
 
 namespace Fmt.AppHolds
-import Std (Bool, Doc, Eq, List, Nat, Option)
+import Std (Bool, Doc, List, Nat, Option)
 import Std.Doc (..)
 import Fmt (..)
 

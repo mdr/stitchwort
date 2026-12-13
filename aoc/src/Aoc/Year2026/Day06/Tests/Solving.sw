@@ -59,8 +59,7 @@ def agreesWithLayOut (input: Text): Result Bool Text := Fail.toResult (() =>
 
 test "the solver lays out the example as layOut does" := agreesWithLayOut example == Ok True
 
-def solvingMain(): {IO, Fail} () :=
-  IO.print "solver agrees on the real input: ${agreesWithLayOut inputManual == Ok True}"
+def solvingMain(): {IO} () := IO.print "solver agrees on the real input: ${agreesWithLayOut inputManual == Ok True}"
 
 def layOutMain(): {IO, Fail} () :=
   let wiring := (parseManual inputManual).toWiring

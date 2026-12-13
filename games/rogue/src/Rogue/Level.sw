@@ -3,7 +3,7 @@
 --| as its walls (`#`).
 
 namespace Rogue
-import Std (List, Text)
+import Std (List)
 
 --| The size of every level, in cells.
 def levelRows: Nat := 20

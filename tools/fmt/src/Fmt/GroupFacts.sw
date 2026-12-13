@@ -3,7 +3,7 @@
 --| `GroupSplit` that `readsBackHung` reads. `Fmt.TopReadBack` reads the group back; `Fmt.GroupSlots` splits it.
 
 namespace Fmt.GroupFacts
-import Std (Bool, List, Text)
+import Std (Bool, List)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Driver1 (..)

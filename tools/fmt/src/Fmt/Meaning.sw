@@ -68,14 +68,13 @@
 --| trust.
 
 namespace Fmt
-import Std (Bool, Fail, List, Nat, Option, Text)
+import Std (Bool, List, Nat, Option, Text)
 import Syntax (
   BindingKind,
   Comments,
   DefKind,
   Expr,
   Group,
-  GroupKind,
   Header,
   Leaf,
   Lexed,

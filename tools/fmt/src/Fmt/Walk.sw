@@ -14,7 +14,7 @@
 --| `…Ok` theorems fail until it is made. The proofs were generated, one
 --| `seqN` call or `rewrite` an arm.
 namespace Fmt.Walk
-import Std (Bool, Eq, Fail, List, Nat, Option, Result, Text)
+import Std (Fail, List, Option, Result, Text)
 import Std.Fail (
   toResultSeqRebuilds1 as seqRebuilds1,
   toResultSeqRebuilds2 as seqRebuilds2,

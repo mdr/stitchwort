@@ -7,7 +7,7 @@
 --| so the lemmas here chain with `atThen`, which also gives the offset each step stopped at.
 
 namespace Syntax.LexReadsProofs
-import Std (Bool, Char, Effect, Empty, Eq, List, Nat, Option, Pair, Parse, Result, Text, Void)
+import Std (Bool, Char, Empty, Eq, List, Nat, Option, Pair, Parse, Result, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.SharedFacts (wordStartChar)

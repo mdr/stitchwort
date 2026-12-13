@@ -7,8 +7,6 @@ import Syntax (..)
 import Fmt (..)
 import Syntax.SettleProofs (
   alphabet1,
-  alphabet1Leaves,
-  arrowFrom,
   bareComma,
   endsOn,
   homedBehind,
@@ -25,7 +23,6 @@ import Syntax.SettleProofs (
   plain1,
   plainFrom,
   plainFromOf,
-  flatToken,
   itemKind,
   settledArrowsBare1,
   settledCommasBare,

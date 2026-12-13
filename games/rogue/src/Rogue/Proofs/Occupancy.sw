@@ -7,7 +7,7 @@
 
 namespace Rogue.Proofs
 import Rogue (..)
-import Std (Decidable, Eq, List, Option, Void, Bool)
+import Std (List, Option, Void, Bool)
 
 --| No monster stands on `position`.
 def Clear (position: Position) (monsters: List Monster): Prop := monsterAt position monsters = None

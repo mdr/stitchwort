@@ -5,7 +5,7 @@
 --| token each word is.
 
 namespace Fmt.FinishProofs
-import Std (Bool, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, List, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
 import Syntax (Comments, Expr, InfixKind, Tok, Word)

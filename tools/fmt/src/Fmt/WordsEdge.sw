@@ -1,22 +1,11 @@
 --| Which tokens are no closers or comments: a token's spelling decides it (`notCloser`, `notComment`).
 
 namespace Fmt.WordsEdge
-import Std (Bool, DecEq, Eq, List, Option, Text)
-import Syntax (Comments, Decl, DefBody, Expr, InfixKind, Note, Tok, Word)
+import Std (Bool, DecEq, Text)
+import Syntax (Comments, Tok, Word)
 import Fmt (..)
 import Fmt.SpellProofs (..)
-import Fmt.TreeJoinProofs (
-  OperatorSpells,
-  PrefixSpells,
-  QuietKind,
-  lexKind,
-  lexKindOfSpells,
-  operatorSpellsOf,
-  spellsNotComment,
-  infixListed,
-  spellsOfText1,
-  wordQuiet
-)
+import Fmt.TreeJoinProofs (QuietKind, lexKind, lexKindOfSpells, operatorSpellsOf, spellsNotComment)
 
 -- Tokens that are no closers.
 

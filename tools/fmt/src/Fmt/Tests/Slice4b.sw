@@ -6,7 +6,6 @@
 
 namespace Fmt.Tests
 import Fmt (..)
-import Std (Bool, Result, Text)
 
 test "list patterns, a tail, tuples and `(p)`" :=
   formats

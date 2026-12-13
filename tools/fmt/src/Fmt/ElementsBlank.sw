@@ -9,10 +9,10 @@
 --| `Displaced` lays at the indentation as the node alone does, so the displacement changes no printed text.
 
 namespace Fmt.ElementsBlank
-import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, Eq, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
-import Syntax (Comments, Expr, InfixKind, Note, Tok, Word)
+import Syntax (Expr, InfixKind, Tok, Word)
 import Fmt (..)
 import Fmt.HangProofs (..)
 import Fmt.ExprHangProofs (..)

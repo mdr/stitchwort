@@ -17,7 +17,7 @@
 
 namespace Fmt.Later
 import Fmt (..)
-import Std (Bool, Doc, List, Nat, Option, Result, Text)
+import Std (Bool, Doc, List, Option, Text)
 import Syntax (
   Arm,
   BindingKind,
@@ -34,8 +34,7 @@ import Syntax (
   Pattern,
   SourceFile,
   Statement,
-  Tok,
-  lex
+  Tok
 )
 
 -- The slice.
@@ -105,7 +104,7 @@ def paramsWithin5a: List Param → Bool
   | [] => True
   | [NameParam _, ..rest] | [PatternParam (PatternWord _ _), ..rest] => paramsWithin5a rest
   | [Grouped group, ..rest] => groupWithin5a GroupLambda group && paramsWithin5a rest
-  | [_, ..rest] => False
+  | [_, .._] => False
 
 def groupWithin5a (kind: GroupKind) (group: Syntax.Group): Bool :=
   group

@@ -3,7 +3,7 @@
 --| assumptions to what is proved.
 
 namespace Syntax.ParseWalkStatements
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text)
+import Std (Bool, List, Nat, Option, Parse, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)

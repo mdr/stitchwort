@@ -25,7 +25,6 @@ import Syntax.SettleProofs (
   landedHere,
   movableQuiet1,
   passable,
-  skippedQuiet1,
   stopsAt,
   tokens,
   trailingAtTokens,
@@ -1074,7 +1073,7 @@ theorem arrowsBareAlike ∀ (before after: List Word)
 
 def headQuiet: List Word → Bool
   | [] => True
-  | [word, ..rest] => !arrowText word
+  | [word, .._] => !arrowText word
 
 theorem arrowQuietPair ∀ (word next: Word)
     (quiet: (!arrowText word) = True):

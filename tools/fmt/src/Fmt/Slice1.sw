@@ -10,7 +10,7 @@
 --| file loop is `crates/fmt/src/printer/mod.rs`'s `print_file_seeing`.
 
 namespace Fmt
-import Std (Bool, Char, Doc, List, Nat, Option, Result, Text)
+import Std (Bool, Char, Doc, List, Nat, Option, Text)
 import Std.Doc (..)
 import Syntax (
   Comments,

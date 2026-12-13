@@ -15,7 +15,7 @@
 
 namespace Rogue.Proofs
 import Rogue (..)
-import Std (Bool, Eq, Exists, List, Nat, Void)
+import Std (Bool, Eq, Exists, List, Nat)
 
 --| Walking `moves` from `origin` stays on floor and ends at `target`.
 def Walk (level: Level): Position → List Direction → Position → Prop

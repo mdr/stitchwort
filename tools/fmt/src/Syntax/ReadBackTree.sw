@@ -10,7 +10,7 @@
 --| `hangs` and the glue facts.
 
 namespace Syntax.ReadBackTree
-import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Text, Void)
+import Std (Bool, Eq, List, Nat, Option, Parse, Void)
 import Syntax (..)
 import Syntax.ReadBackProofs (..)
 import Syntax.ReadBackRuns (..)

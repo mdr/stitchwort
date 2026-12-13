@@ -5,7 +5,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Array, Bool, DecEq, Eq, Iff, List, Map, Nat, Numbering, Option, Set, Void)
+import Std (Array, Bool, Eq, Iff, List, Nat, Numbering, Option, Set, Void)
 
 -- Numbering
 

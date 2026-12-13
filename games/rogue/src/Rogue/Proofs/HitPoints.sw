@@ -4,7 +4,7 @@
 
 namespace Rogue.Proofs
 import Rogue (..)
-import Std (Eq, Nat)
+import Std (Nat)
 
 theorem healedAtMost ∀ (hitPoints: Nat): healed hitPoints ≤ maxHitPoints :=
   match fits: Nat.leq (hitPoints + potionStrength) maxHitPoints with

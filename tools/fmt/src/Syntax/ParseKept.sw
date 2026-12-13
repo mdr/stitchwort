@@ -15,7 +15,7 @@
 --| A name or numeral's spelling is in the driver's slice by `textSpellsOfSpells` (`Syntax.GoodItemProofs`).
 
 namespace Syntax.ParseKept
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text)
+import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Result, Text)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Grammar1 (..)
@@ -42,7 +42,6 @@ import Syntax.ParseCarries (
   readsAtBumpRead,
   readsAtomAfter,
   readsExpect,
-  readsFail,
   readsFailName,
   readsTupleClose,
   readsTupleEnds,

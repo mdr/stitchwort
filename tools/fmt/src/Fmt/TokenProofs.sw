@@ -4,8 +4,8 @@
 --| texts are code.
 
 namespace Fmt.TokenProofs
-import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text, Void)
-import Std.Doc.Proofs (isLayout, printedPieces, wordsOf)
+import Std (Bool, DecEq, List, Option, Text)
+import Std.Doc.Proofs (printedPieces, wordsOf)
 import Syntax (Assigned, Comment, Decl, Leaf, Tok, withTrailing)
 import Syntax.LexProofs (Laid, Piece)
 import Fmt (..)

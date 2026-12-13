@@ -1,5 +1,5 @@
 namespace Syntax.FollowsDeclArms
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text, Unit, Void)
+import Std (Bool, Eq, List, Nat, Option, Parse, Result, Text, Unit)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Walk (..)
@@ -475,7 +475,7 @@ theorem alikeStepType ∀ (annotation twin: Expr)
   rewrite repeatedly [annotations, arrows]
 
 def indicesKey (indices: Option Indices): Option Indices := match indices with
-  | Some { colon, steps, last } =>
+  | Some { colon = _, steps, last } =>
     Some { colon = Comments.none, steps = blankIndexSteps (walkIndices blankPure steps), last = last.walk blankPure }
   | None => None
 
@@ -608,9 +608,9 @@ theorem alikeConstructor ∀ (bar barTwin: Comments) (attributes twinAttributes:
 
 def dataBodyKey: DataBody → DataBody
   | Abstract => Abstract
-  | Synonym equals annotation => Synonym Comments.none (annotation.walk blankPure)
-  | RecordBody equals fields => RecordBody Comments.none (fields.walk blankPure)
-  | Sum equals constructors => Sum Comments.none (blankConstructors (walkConstructors blankPure constructors))
+  | Synonym _ annotation => Synonym Comments.none (annotation.walk blankPure)
+  | RecordBody _ fields => RecordBody Comments.none (fields.walk blankPure)
+  | Sum _ constructors => Sum Comments.none (blankConstructors (walkConstructors blankPure constructors))
 
 def DataBodyAlike (body twin: DataBody): Prop := dataBodyKey body = dataBodyKey twin
 

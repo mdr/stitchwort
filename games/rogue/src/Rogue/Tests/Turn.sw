@@ -16,7 +16,7 @@
 
 namespace Rogue.Tests
 import Rogue (..)
-import Std (List, Text)
+import Std (List)
 
 --| Rows 1 to 5, columns 1 to 10.
 def roomA: Area := { corner = { row = 1, column = 1 }, down = 4, across = 9 }

@@ -6,7 +6,7 @@
 --| to give (`Outside`), the combinators, and the functions from application down through the atoms, brackets and lists.
 
 namespace Syntax.ParseWalk
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text)
+import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Result, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)
@@ -49,7 +49,7 @@ def AtomAt (item: Item) (read: List Item) (expr: Expr): Prop :=
 --| What `self` reads at a goal: `GoalParsed`, and for an argument, `ArgRead`.
 def GoalRead (goal: Goal) (read: List Item) (expr: Expr): Prop := match goal.level with
   | LevelArgument => ArgRead read expr
-  | other => GoalParsed goal expr
+  | _ => GoalParsed goal expr
 
 def GoalParsed (goal: Goal) (expr: Expr): Prop := match goal.level with
   | LevelArgument => ArgParsed expr
@@ -196,7 +196,7 @@ theorem opensPlain ∀ (kind: Tok) (opens: kind.opensAtom = True): (kind == Minu
 --| A line of a block is good when it is an expression that is: `let`s and local definitions are outside the slice.
 def StatementOk (statement: Statement): Prop := match statement with
   | ExprStatement value => Parsed 1 value
-  | other => True
+  | _ => True
 
 --| The tier 0 of what the parsers outside slice 1 give: atoms, brackets, prefixes and the parsers the atoms and
 --| prefixes hand to, among them the quantifier that a `!` takes (`¬∀ x => …`).

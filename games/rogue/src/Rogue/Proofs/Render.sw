@@ -11,7 +11,7 @@
 
 namespace Rogue.Proofs
 import Rogue (..)
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Text, Void)
+import Std (Bool, DecEq, Eq, List, Nat, Option, Text, Void)
 
 --| The player's mark is the first on the player's row, so it's drawn.
 theorem glyphAtPlayer ∀ (state: State) (terrain: Char):

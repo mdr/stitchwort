@@ -69,7 +69,7 @@
 --| `DataBodyAlike`; each is equality of the node walked with `blankPure` and blanked, via a `…Key` function.
 
 namespace Syntax.FollowsDecl
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text, Unit, Void)
+import Std (Bool, Eq, List, Nat, Option, Parse, Text, Unit)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Walk (..)

@@ -2,51 +2,10 @@
 --| pieces (`laidHears`); split from `StandsProofs`.
 
 namespace Fmt.HearProofs
-import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text, Void)
-import Std.Doc (Carry)
-import Std.Doc.Proofs (
-  Closer,
-  Event,
-  Gap,
-  IsComment,
-  Kept,
-  ReadsAs,
-  Said,
-  Stretch,
-  Told,
-  Tucked,
-  closesText,
-  commentStarts,
-  eventsOf,
-  isLayout,
-  laidOf,
-  lineBlank,
-  lineWidth,
-  printTold,
-  printedJoins,
-  printedOf,
-  printedPieces,
-  startsAs
-)
-import Std.Doc.Proofs (AtStart, Place, Spot)
-import Syntax (
-  Comment,
-  Comments,
-  Decl,
-  DefBody,
-  DefKind,
-  Expr,
-  Header,
-  InfixKind,
-  Leaf,
-  Note,
-  Tok,
-  Token,
-  Trivia,
-  Word,
-  withTrailing,
-  withoutReturn
-)
+import Std (Bool, Doc, Eq, List, Option, Text)
+import Std.Doc.Proofs (Event, Gap, Kept, Said, Tucked, eventsOf, lineBlank, lineWidth)
+import Std.Doc.Proofs (AtStart)
+import Syntax (Comment, Leaf, Note, Tok, Word, withTrailing, withoutReturn)
 import Syntax.LexProofs (Spells)
 import Fmt (..)
 import Fmt.TreeJoinProofs (
@@ -74,17 +33,7 @@ import Fmt.TriviaStatements (..)
 import Fmt.ToldWordProofs (..)
 import Fmt.ToldDeclProofs (..)
 import Syntax.LexProofs (Laid, Piece)
-import Fmt.PrintHangProofs (
-  CommentsEnd,
-  Tracks,
-  endsRest,
-  freshIsBlank,
-  laidOfFold,
-  lastComment,
-  pairsEnd,
-  pieceFoldLay,
-  tracks
-)
+import Fmt.PrintHangProofs (CommentsEnd, endsRest, freshIsBlank, tracks)
 import Fmt.JoinProofs (doc1Passes)
 import Fmt.DeclHangProofs (DeclHangs, doc1Hangs, lexKindFixed)
 import Fmt.OutputStatements (..)

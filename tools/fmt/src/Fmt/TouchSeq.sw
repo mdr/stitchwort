@@ -3,7 +3,7 @@
 --| `Spacing`s per document says.
 
 namespace Fmt.TouchSeq
-import Std (Bool, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, List, Nat, Option, Void)
 import Std.Doc (..)
 import Std.Doc.Proofs (Seam, SepsTouch, Touch)
 import Fmt (..)

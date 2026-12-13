@@ -15,11 +15,10 @@
 namespace Fmt.MeaningProofs
 import Fmt (..)
 import Fmt.Walk (..)
-import Std (Bool, Eq, Fail, List, Nat, Option, Result, Text)
+import Std (Bool, Fail, List, Nat, Option, Result)
 import Syntax (
   Attributes,
   BindingKind,
-  Comments,
   Decl,
   DefKind,
   Expr,

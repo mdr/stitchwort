@@ -2215,7 +2215,7 @@ def anyAbsurd: List Pattern → Bool
 
 def anyLinkAbsurd: List (Word, Pattern) → Bool
   | [] => False
-  | [(bar, item), ..rest] => item.hasAbsurd || anyLinkAbsurd rest
+  | [(_, item), ..rest] => item.hasAbsurd || anyLinkAbsurd rest
 
 def ctorAhead (modes: Modes): {Parse Item} Bool := ctorAheadOf (modes.at Upper) (wordAhead modes "Quot.mk")
 
@@ -2439,7 +2439,7 @@ def ctorFieldsEnd (name: Word) (fields: FieldsPattern) (stops: Tok → Bool) (se
       else fatal "braces after `${name.text}` in a pattern take no further arguments"
     | None => PatternCtorFields name fields
 
-def ctorListEnd (name: Word) (arguments: List Pattern): {Parse Item} Pattern := match arguments with
+def ctorListEnd (name: Word) (arguments: List Pattern): Pattern := match arguments with
   | [] => PatternWord (if name.text == "Quot.mk" then Lower else Upper) name
   | _ => PatternCtor name arguments
 

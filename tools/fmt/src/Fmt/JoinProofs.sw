@@ -9,7 +9,7 @@
 --| last, as after an opening bracket or a prefix operator, that it may follow it.
 
 namespace Fmt.JoinProofs
-import Std (Bool, Char, DecEq, Doc, Eq, List, Nat, Option, Text, Void, byDecision)
+import Std (Bool, Char, DecEq, Doc, Eq, List, Nat, Option, Text, byDecision)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
 import Syntax (Expr, Tok, Word, isWordChar)
@@ -17,9 +17,9 @@ import Syntax.LexProofs (Laid, MayFollow)
 import Fmt (..)
 import Fmt.PrintLexProofs (Follows)
 import Fmt.SpellProofs (..)
-import Fmt.CalmProofs (bracketFrom, bracketIs, lambdaHugNone, matchedNone, plainDef, plainDefIs, valueElPlain)
+import Fmt.CalmProofs (bracketIs, lambdaHugNone, matchedNone, plainDef, plainDefIs, valueElPlain)
 import Fmt.PrintLexProofs (Printable, pieceFold, printedLexes)
-import Syntax (Comments, Decl, DefBody, DefKind, Header, lex)
+import Syntax (Comments, Decl, DefBody, DefKind, lex)
 import Syntax (InfixKind, Note)
 import Syntax.SharedFacts (solidSpaces)
 
@@ -198,7 +198,7 @@ def Ended (trails: Bool) (edge: Edge): Prop := match edge with
 --| After a space or a line break: nothing on the line yet, or a comment waiting only if `trails`.
 def Gapped (trails: Bool) (edge: Edge): Prop := match edge with
   | Plain None => True
-  | Plain (Some word) => False
+  | Plain (Some _) => False
   | Waiting None => trails = True
   | Waiting (Some word) => trails = True ∧ Token word
 

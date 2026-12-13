@@ -10,7 +10,7 @@
 --| stated for.
 
 namespace Aoc.Common
-import Std (Array, DecEq, Eq, Field, List, Map, Nat, Numbering, Option, Result, Set, VectorSpace, Void)
+import Std (Array, Field, List, Map, Nat, Numbering, Option, Result, Set, VectorSpace)
 
 --| A complete assignment: a value for every variable.
 type Assignment (v d: Type) [auto ordV: Ord v] = Map v d

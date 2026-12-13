@@ -2,7 +2,7 @@
 --| leaf entered, every bracket inside closed and no `->` left hanging.
 
 namespace Syntax.ReadBackHungFrame
-import Std (Bool, List, Nat, Option, Parse, Void)
+import Std (Bool, List, Option, Parse, Void)
 import Syntax (..)
 import Fmt (..)
 import Syntax.ReadBackProofs (..)
