@@ -1,5 +1,5 @@
 {
-  "next": 6778,
+  "next": 6779,
   "tickets": [
     {
       "id": 47,
@@ -55649,16 +55649,16 @@
     {
       "id": 6724,
       "title": "[Opus] Cheaper freeing (speed-stage2 change 1): free without allocating a Vec work list per free (thread it through the cells, keeping free order), freed cells back to the cell cache; then one-allocation closures. crates/rt/src/value.rs",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6724",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "SW-6723 measured (12 Dec): only 9-15% of frees need the work list (matcher 35%, 92% of its walks free one deep child). So step 2 first: a single-child path with no Vec (covers 48-96% of walks); step 1 (work-list changes) is worth under 2% on disk and expressions.",
+      "body": "SW-6723 measured (12 Dec): only 9-15% of frees need the work list (matcher 35%, 92% of its walks free one deep child). So step 2 first: a single-child path with no Vec (covers 48-96% of walks); step 1 (work-list changes) is worth under 2% on disk and expressions.\n\nStarted 13 Dec 02:22, Opus, est. 40 min; step 2 (single-child path) first.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-13",
       "commits": []
     },
     {
@@ -56517,6 +56517,22 @@
       ],
       "epic": "proof-automation",
       "body": "Started 13 Dec 01:43, Opus, est. 30 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6778,
+      "title": "[Opus] Partial unfold: a later statement can now get a weaker partly unfolded reading where the walk used to run out and use the computed one, and nothing retries it; consider cases trying the computed reading first when splitting hypotheses; plus a cases-retried metrics line (SW-6777 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "proof-automation",
+      "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
