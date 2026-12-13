@@ -57650,15 +57650,15 @@
     {
       "id": 6841,
       "title": "[Sonnet] Allow audit T10: Set.insertNew is contains+insert with no native, though L-INSERT-NEW says it saves a lookup: make it one pass (orchestrator's call: one pass), then convert List/Distinct.sw's two loops and drop their allows. See docs/reviews/allow-audit-2026-12-13.md (SW-6838)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6841",
       "labels": [
         "kind:improvement",
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 13 Dec 17:38, Sonnet, est. 40 min. Orchestrator's call: one pass.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
