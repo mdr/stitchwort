@@ -48,7 +48,6 @@ def addRightmost (amount: Nat): Number → Number
 
 --| The leftmost pair of two regular numbers nested inside at least four
 --| pairs, exploded; `depth` is how many pairs the number is inside.
-@[allow "option-map"] -- Day18's proofs case on this match; flatMap would hide the constructors they use
 def explode (depth: Nat): Number → Option Explosion
   | Regular _ => None
   | Pair (Regular a) (Regular b) => if 4 ≤ depth then Some { toLeft = a, number = Regular 0, toRight = b } else None
@@ -57,14 +56,9 @@ def explode (depth: Nat): Number → Option Explosion
       | Some inLeft =>
         Some { toLeft = inLeft.toLeft, number = Pair inLeft.number (addLeftmost inLeft.toRight right), toRight = 0 }
       | None =>
-        match explode (depth + 1) right with
-          | Some inRight =>
-            Some {
-              toLeft = 0,
-              number = Pair (addRightmost inRight.toLeft left) inRight.number,
-              toRight = inRight.toRight
-            }
-          | None => None
+        explode (depth + 1) right
+          |> .map (inRight =>
+            { toLeft = 0, number = Pair (addRightmost inRight.toLeft left) inRight.number, toRight = inRight.toRight })
 
 --| The leftmost regular number of 10 or more, split into its halves (the
 --| left rounded down, the right up).
