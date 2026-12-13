@@ -57089,7 +57089,7 @@
     {
       "id": 6809,
       "title": "[Opus] 40 nested cases on a right-nested disjunction, each leaf closed by arithmetic on n < k ∨ n ≥ k, runs out (E-RESOURCE) under guard(192), so the Playground's WebKit can't check such a proof; find which pass recurses per level (cases::node? arithmetic?) and make it iterative or shallower; unignore nesting::nested_cases_of_arithmetic_disjunctions_under_webkits_guard (SW-6786 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6809",
       "labels": [
@@ -57097,7 +57097,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 13 Dec 11:23, est. 40 min.",
+      "body": "Started 13 Dec 11:23, est. 40 min.\n\n13 Dec 12:08 (lane): the per-level recursion is the elaborator's, not the kernel's: each cases split is a match whose arms are cases again, 18 frames a level (check .. generalised_* .. in_arms .. check_case_tree .. check_leaf_in .. cases::node), 14.4 KiB a level natively (task stack:peak on 40 levels: peak 636 KiB). Frames split out of line as in SW-6782, plus check_value sends tactics straight to tactic_against, Replace::app out of line, classify prints lazily: peak 334 KiB, ~6.4 KiB a level; deepest under guard(192) ~11 -> 22. 40 levels would need ~4 KiB a level, not reachable by trimming: test kept ignored (reason updated), new 20-deep test pinned. No term or hash change (prelude snapshot, cases/match/omega example hashes). Commits a7a149922, a49b69a22.\n",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
