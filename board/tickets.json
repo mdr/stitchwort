@@ -1,5 +1,5 @@
 {
-  "next": 6856,
+  "next": 6857,
   "tickets": [
     {
       "id": 47,
@@ -57909,6 +57909,22 @@
       ],
       "epic": "std-library",
       "body": "Scope added (via the AoC session, for Matt, 13 Dec): an L-PRODUCT-BY hint mirroring L-SUM-BY — suggests xs.productBy f for xs.map f |> .product and (xs.map f).product, List and NonEmptyList, with a --fix, docs/codes entry, tests incl. must-not-fire; same spec-only quiet rule as sum-by (SW-6839); sweep std/aoc/rogue/tools/fmt and fix the firings.\n\nStarted 13 Dec 19:16, Sonnet, est. 45 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6856,
+      "title": "[Sonnet] Bench row for a pure List.map and foldRight over a long list, so the evaluator's cost of higher-order code shows on its own (SW-6854 finding); bench README: lanes run only 'stitchwort-bench ROW --no-time' (the unfiltered run and baseline test include whole-corpus rows), and each row's about text says which evaluator it runs (SW-6854)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
