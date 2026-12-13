@@ -72,6 +72,7 @@ pub mod lint_guard_repeat;
 pub mod lint_if_name;
 mod lint_import_shadow;
 mod lint_length_in_loop;
+mod lint_let_else;
 mod lint_match_some;
 mod lint_redundant_brackets;
 mod lint_shadow;

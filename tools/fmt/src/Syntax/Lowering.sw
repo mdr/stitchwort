@@ -19,12 +19,11 @@ def isUnsharedMessage (message: Text): Bool :=
 def guardWithoutBody: Text := "an arm with `()` and no body can't have a condition"
 
 --| The first of the lowering's errors in a declaration, if any.
-def Decl.loweringError (decl: Decl): Option Text := match decl with
-  | Definition _ header _ =>
-    match duplicateParameter header with
-      | Some message => Some message
-      | None => traversalError decl
-  | _ => traversalError decl
+def Decl.loweringError (decl: Decl): Option Text :=
+  let Definition _ header _ := decl else traversalError decl
+  match duplicateParameter header with
+    | Some message => Some message
+    | None => traversalError decl
 
 --| The first of the lowering's errors in an expression read on its own.
 def Expr.loweringError (expr: Expr): Option Text :=
@@ -37,13 +36,12 @@ def traversalError (decl: Decl): Option Text := match Fail.toResult (() => decl.
 --| The lowering's checks as traversal steps.
 def checkSteps: Steps := { Steps.keep | expr = checkExpr, pattern = checkPattern }
 
-def checkPattern (pattern: Pattern): {Fail} Pattern := match pattern with
-  | PatternOr first rest =>
-    match unsharedName [first.boundNames, ..linkNames rest] with
-      | Some { name, binding, lacking } =>
-        Fail.fail (unsharedMessage name (alternativeShown first rest binding) (alternativeShown first rest lacking))
-      | None => pattern
-  | _ => pattern
+def checkPattern (pattern: Pattern): {Fail} Pattern :=
+  let PatternOr first rest := pattern else pattern
+  match unsharedName [first.boundNames, ..linkNames rest] with
+    | Some { name, binding, lacking } =>
+      Fail.fail (unsharedMessage name (alternativeShown first rest binding) (alternativeShown first rest lacking))
+    | None => pattern
 
 --| The names each alternative after an or-pattern's first binds.
 def linkNames: List (Word, Pattern) → List (List Text)

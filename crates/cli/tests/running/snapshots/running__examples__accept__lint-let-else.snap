@@ -1,0 +1,64 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-LET-ELSE] Hint: this `match` has a way out and a nested rest: write `let p := e else x`
+    ╭─[ accept/lint-let-else.sw:11:41 ]
+    │
+ 11 │ ╭─▶ def firesBody (o p: Option Nat): Nat := match o with
+    ┆ ┆   
+ 19 │ ├─▶   | _ => 0
+    │ │                
+    │ ╰──────────────── write `let p := e else x`, and the rest one level out
+    │     
+    │     Note: `let p := e else x` followed by the rest of the block is `match e with | p => <the rest> | _ => x`, so a nested rest stops indenting (docs/syntax.md, "let … else"); it is the same term, with the same hash; the quick fix "Write `let … else`" does it, and `stitchwort lint --fix=let-else` applies it
+────╯
+try: write `let … else`
+[L-LET-ELSE] Hint: this `match` has a way out and a nested rest: write `let p := e else x`
+    ╭─[ accept/lint-let-else.sw:14:5 ]
+    │
+ 14 │ ╭─▶     match p with
+    ┆ ┆   
+ 18 │ ├─▶       | _ => b
+    │ │                    
+    │ ╰──────────────────── write `let p := e else x`, and the rest one level out
+    │     
+    │     Note: `let p := e else x` followed by the rest of the block is `match e with | p => <the rest> | _ => x`, so a nested rest stops indenting (docs/syntax.md, "let … else"); it is the same term, with the same hash; the quick fix "Write `let … else`" does it, and `stitchwort lint --fix=let-else` applies it
+────╯
+try: write `let … else`
+[L-LET-ELSE] Hint: this `match` has a way out and a nested rest: write `let p := e else x`
+    ╭─[ accept/lint-let-else.sw:31:3 ]
+    │
+ 31 │ ╭─▶   match xs with
+    ┆ ┆   
+ 39 │ ├─▶     | _ => base
+    │ │                     
+    │ ╰───────────────────── write `let p := e else x`, and the rest one level out
+    │     
+    │     Note: `let p := e else x` followed by the rest of the block is `match e with | p => <the rest> | _ => x`, so a nested rest stops indenting (docs/syntax.md, "let … else"); it is the same term, with the same hash; the quick fix "Write `let … else`" does it, and `stitchwort lint --fix=let-else` applies it
+────╯
+try: write `let … else`
+[L-LET-ELSE] Hint: this `match` has a way out and a nested rest: write `let p := e else x`
+    ╭─[ accept/lint-let-else.sw:34:7 ]
+    │
+ 34 │ ╭─▶       match r with
+    ┆ ┆   
+ 38 │ ├─▶         | _ => b
+    │ │                      
+    │ ╰────────────────────── write `let p := e else x`, and the rest one level out
+    │     
+    │     Note: `let p := e else x` followed by the rest of the block is `match e with | p => <the rest> | _ => x`, so a nested rest stops indenting (docs/syntax.md, "let … else"); it is the same term, with the same hash; the quick fix "Write `let … else`" does it, and `stitchwort lint --fix=let-else` applies it
+────╯
+try: write `let … else`
+[L-LET-ELSE] Hint: this `match` has a way out and a nested rest: write `let p := e else x`
+    ╭─[ accept/lint-let-else.sw:53:5 ]
+    │
+ 53 │ ╭─▶     match o with
+    ┆ ┆   
+ 57 │ ├─▶       | _ => n
+    │ │                    
+    │ ╰──────────────────── write `let p := e else x`, and the rest one level out
+    │     
+    │     Note: `let p := e else x` followed by the rest of the block is `match e with | p => <the rest> | _ => x`, so a nested rest stops indenting (docs/syntax.md, "let … else"); it is the same term, with the same hash; the quick fix "Write `let … else`" does it, and `stitchwort lint --fix=let-else` applies it
+────╯
+try: write `let … else`

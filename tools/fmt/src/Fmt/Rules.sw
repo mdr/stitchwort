@@ -1023,18 +1023,15 @@ def headerRuns (done run: List Doc) (first previous: Bool): List (Doc, Bool) →
 --| (`balanced_fill`, SW-3193): that line's last variable moves down to it.
 --| `first` says the run starts with the head, on the declaration's line;
 --| the other lines start at the header's indentation, 4.
-def balancedFill (items: List Doc) (first: Bool): Doc := match items.map Doc.flatWidth |> allSome with
-  | Some [firstWidth, ..widths] =>
-    let starts := [0, ..fillStarts 1 (if first then firstWidth else 4 + firstWidth) widths]
-    let lone := items.length - 1
-    match starts.reverse with
-      | [last, above, .._] =>
-        let movedWidth := [firstWidth, ..widths].drop (lone - 1) |> .headOr 0
-        let loneWidth := widths.reverse.headOr 0
-        if last != lone || above + 1 >= last || 4 + movedWidth + 1 + loneWidth > width then Fill items
-        else Doc.concat [Fill (items.take (lone - 1)), Line, Fill (items.drop (lone - 1))]
-      | _ => Fill items
-  | _ => Fill items
+def balancedFill (items: List Doc) (first: Bool): Doc :=
+  let Some [firstWidth, ..widths] := items.map Doc.flatWidth |> allSome else Fill items
+  let starts := [0, ..fillStarts 1 (if first then firstWidth else 4 + firstWidth) widths]
+  let lone := items.length - 1
+  let [last, above, .._] := starts.reverse else Fill items
+  let movedWidth := [firstWidth, ..widths].drop (lone - 1) |> .headOr 0
+  let loneWidth := widths.reverse.headOr 0
+  if last != lone || above + 1 >= last || 4 + movedWidth + 1 + loneWidth > width then Fill items
+  else Doc.concat [Fill (items.take (lone - 1)), Line, Fill (items.drop (lone - 1))]
 
 --| Where a greedy fill at 120 columns starts each line after the first:
 --| item `k` on, at `column`.

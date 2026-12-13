@@ -205,6 +205,7 @@ pub const ARITHMETIC_REDUNDANT: &str = "L-ARITHMETIC-REDUNDANT";
 pub const BOOL_FALSE_PROP: &str = "L-BOOL-FALSE-PROP";
 pub const SUM_BY: &str = "L-SUM-BY";
 pub const GET_OR: &str = "L-GET-OR";
+pub const LET_ELSE: &str = "L-LET-ELSE";
 pub const MEMO_APPLIED: &str = "L-MEMO-APPLIED";
 pub const LENGTH_IN_LOOP: &str = "L-LENGTH-IN-LOOP";
 
@@ -815,6 +816,18 @@ pub const LINTS: &[Lint] = &[
               `getOrElse` the library's, is `m.getOr key fallback`: `Map.getOr` is defined as \
               exactly that, so the fix is convertible. Not another type's `get` (an `Array`'s \
               or a `Vec`'s `getOr` is defined through `List.getOr`, not through `get`)",
+    },
+    Lint {
+        name: "let-else",
+        code: LET_ELSE,
+        level: Level::Hint,
+        class: FixClass::Convertible,
+        looks: "definitions' bodies, and tests",
+        fix: Some("Write `let … else`"),
+        doc: "a two-arm `match` that is a block's last line (a definition's body, a block's \
+              last line or an arm's whole result), with a refutable pattern first whose result \
+              is itself a block or another `match`, and `_ => x` second, is `let p := e else \
+              x` followed by the rest one level out: the same term",
     },
     Lint {
         name: "memo-applied",
@@ -3138,6 +3151,10 @@ impl Elaborator {
         // clause form changes the equations `f.eq.*` that proofs rewrite with.
         let whole_bodies: stitchwort_core::collections::HashSet<*const Expr> =
             bodies.iter().map(|b| *b as *const Expr).collect();
+        // The expressions that are the last line of a block, as `let p := e
+        // else x` can follow: a body, and the tails of those (`L-LET-ELSE`).
+        let mut block_tails: stitchwort_core::collections::HashSet<*const Expr> =
+            whole_bodies.clone();
         let mut children = Vec::new();
         let set_params = self.set_params(site);
         let mut inner_calls: stitchwort_core::collections::HashSet<*const Expr> =
@@ -3199,6 +3216,18 @@ impl Elaborator {
                 && !self.match_calls(site, expr)
             {
                 found.push(definition_clause_diagnostic(MATCH_SOME, expr.span(), false));
+            }
+            if block_tails.contains(&(expr as *const Expr)) {
+                let mut tails = Vec::new();
+                crate::lint_let_else::block_tails(expr, &mut tails);
+                block_tails.extend(tails.into_iter().map(|t| t as *const Expr));
+                if !statement
+                    && !site.instance
+                    && !proof_terms.contains(&(expr as *const Expr))
+                    && self.let_else_match(expr)
+                {
+                    found.push(let_else_diagnostic(expr.span()));
+                }
             }
             if !covered.contains(&(expr as *const Expr))
                 && let Some(nest) = self.comprehension_nest(expr)
@@ -5780,6 +5809,23 @@ fn sum_by_diagnostic(span: Span, container: Option<SumByContainer>) -> Diagnosti
          `.sumBy`\" does it, and `stitchwort lint --fix=sum-by` applies it only where the \
          check afterwards is clean{own}"
     ))
+}
+
+fn let_else_diagnostic(span: Span) -> Diagnostic {
+    Diagnostic::hint(
+        LET_ELSE,
+        "this `match` has a way out and a nested rest: write `let p := e else x`".to_string(),
+    )
+    .with_label(
+        span,
+        "write `let p := e else x`, and the rest one level out",
+    )
+    .with_note(
+        "`let p := e else x` followed by the rest of the block is `match e with | p => <the \
+         rest> | _ => x`, so a nested rest stops indenting (docs/syntax.md, \"let … else\"); \
+         it is the same term, with the same hash; the quick fix \"Write `let … else`\" \
+         does it, and `stitchwort lint --fix=let-else` applies it",
+    )
 }
 
 fn get_or_diagnostic(span: Span) -> Diagnostic {
