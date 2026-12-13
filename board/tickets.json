@@ -1,5 +1,5 @@
 {
-  "next": 6774,
+  "next": 6775,
   "tickets": [
     {
       "id": 47,
@@ -56439,6 +56439,22 @@
       ],
       "epic": "test-infra",
       "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6774,
+      "title": "[Opus] Playground day 9 headroom: Proofs uses 314 KiB of the 320 KiB wasm guard (2% margin) and still fails WebKit's 192 KiB; find the declaration at the peak (matching::same_in ~1000 deep: a match/cases comparing the 1000-deep sum?) and flatten it or keep the term folded; recheck WebKit's missing Parse/Loop/Chains/Fresh (SW-6765 finding)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6774",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "editor-playground",
+      "body": "Started 13 Dec 00:20, Opus, est. 40 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
