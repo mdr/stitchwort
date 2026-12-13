@@ -5,6 +5,7 @@ import Aoc.Common (Direction, Grid, Position, directions, parseGridWith)
 def main(): {IO, Fail} () :=
   let regions := IO.readAll() |> parseRegions
   IO.print "Part 1: ${solvePart1 regions}"
+  IO.print "Part 2: ${solvePart2 regions}"
 
 type Tile = | Crystal | Path | Robot | Shelter
 
@@ -51,3 +52,11 @@ def Region.distancesToShelter (region: Region): Map Position Nat := region.graph
 
 def Region.fewestStillNeeded (region: Region) (toShelter: Map Position Nat) (robots: List Position): Nat :=
   robots.map (robot => toShelter.getOr robot 0) |> .maximum |> .getOrElse 0
+
+def Region.fewestBroadcasts (region: Region): {Fail} Nat :=
+  let toShelter := region.distancesToShelter
+  let expansions := 1000000
+  region.broadcastGraph.aStar [region.robots] (region.fewestStillNeeded toShelter) region.allSheltered expansions
+    |> .orFail "no broadcasts shelter every robot within ${expansions} expansions"
+
+def solvePart2 (regions: NonEmptyList Region): {Fail} Nat := regions.productBy .fewestBroadcasts

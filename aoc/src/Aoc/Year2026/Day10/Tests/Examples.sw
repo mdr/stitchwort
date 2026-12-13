@@ -86,3 +86,10 @@ test "the example's robots start far from sheltered" :=
 
 test "one instruction short of the first region's sequence leaves a robot out" :=
   broadcastAll example "RRRRDLLLLDDDDRRUURRD" |> .map (.head) == Ok False
+
+def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => parseRegions input |> solvePart2)
+
+test "part 2, the example's regions" :=
+  Fail.toResult (() => parseRegions example |> .map (.fewestBroadcasts)) == Ok [21, 16, 34]
+
+test "part 2, example" := trySolve2 example == Ok 11424
