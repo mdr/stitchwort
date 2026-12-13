@@ -57041,7 +57041,7 @@
     {
       "id": 6807,
       "title": "[Sonnet] L-MATCH-SOME: a definition's own arms (| p => Some e … | _ => None) still need _ => None last; give them the same relaxed overlap check as SW-6799's match form; and the lambda fix class is labelled 'same term' though a None arm moved from last may move a hash (SW-6799 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6807",
       "labels": [
@@ -57049,7 +57049,7 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 10:36, Sonnet, est. 25 min.",
+      "body": "Started 13 Dec 10:36, Sonnet, est. 25 min.\n\nProgress: own-arms definitions fire with None arms anywhere (some_none_arm_list shared with the match form; Option-constructor definitions stay L-OPTION-MAP's unless they end in _ => None). fix_class: same term only when a lone last _ => None is dropped, else convertible (lambda and definition forms). Std sweep NOT applied: := match some changes a definition's generated equations (List.maximum lost eq1 [].maximum = None; eq2 becomes a stuck overlap equation), same issue as SW-6810; 12 std fixes were kept by the trial but reverted. aoc Day03 Spec.setting: trial refuses. tools/fmt: no firings.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
