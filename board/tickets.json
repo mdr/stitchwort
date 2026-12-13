@@ -58297,7 +58297,7 @@
     {
       "id": 6877,
       "title": "[Sonnet] Move AoC 2026 day 10's generic lemmas into std (aoc/src/Aoc/Year2026/Day10/Proofs/Lemmas.sw): foldLeftToResult, sumByToResult, productByToResult (fallible sum/product = Result.map over Result.traverse), traverseErr, all2GetLeft/Right, all2Zip, setSame, setSet, getOfLt, countFromSplit, sumIndexedLe, sumByRangeGetOr; check std for existing equivalents first; add Nat.subZero; day 10 then imports them (coordinate with the AoC session). Also review Aoc.Common GridGraph lemmas (isPathReverse, adjacentSymmetric, isPathPrefix) for std's Graph",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6877",
       "labels": [
@@ -58305,10 +58305,12 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 23:29, Sonnet, est. 40 min (D4084).",
+      "body": "Started 13 Dec 23:29, Sonnet, est. 40 min (D4084).\n\nMerged 14 Dec, verified: hash+pins+unreachable 27, navigation 23, 8 std files checked + 0 hints, day 10 checks (4 hints are the AoC session's). Statements verbatim from day 10; Fail.toResultSumBy/ProductBy over List added. GridGraph: nothing generic. Model result: Sonnet, worked, 20 min (est. 40).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "f9da37d91"
+      ]
     },
     {
       "id": 6878,
