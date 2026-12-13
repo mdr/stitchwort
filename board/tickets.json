@@ -56453,7 +56453,7 @@
     {
       "id": 6774,
       "title": "[Opus] Playground day 9 headroom: Proofs uses 314 KiB of the 320 KiB wasm guard (2% margin) and still fails WebKit's 192 KiB; find the declaration at the peak (matching::same_in ~1000 deep: a match/cases comparing the 1000-deep sum?) and flatten it or keep the term folded; recheck WebKit's missing Parse/Loop/Chains/Fresh (SW-6765 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6774",
       "labels": [
@@ -56461,10 +56461,13 @@
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 00:20, Opus, est. 40 min.",
+      "body": "Started 13 Dec 00:20, Opus, est. 40 min.\n\nMerged 13 Dec, verified (examples, 20 hashes, nesting, tools/fmt, Day09 Proofs); same_in dropped from the recursion allowlist. Linear wasm peak still 314 KiB (WebKit fails) -> SW-6775 tool, SW-6776. Model result: Opus, partial (stopped at 57 min, est. 40).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "60961c0d8",
+        "1215fc0d8"
+      ]
     },
     {
       "id": 6775,
