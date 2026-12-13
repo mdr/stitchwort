@@ -138,12 +138,18 @@ pub(crate) fn check_ring(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<
 /// still settle (`queue::counted_search`).
 fn counted_ring(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     crate::queue::counted_search(cx, expected, crate::queue::Search::Ring, |cx| {
-        ring_goal(cx, expr, expected)
+        // Reading products unfolded as products is only for a smaller proof:
+        // should such a proof not match its goal, the sums are read as sums.
+        match ring_goal(cx, expr, expected, true) {
+            Err(d) if d.code == INTERNAL => ring_goal(cx, expr, expected, false),
+            result => result,
+        }
     })
 }
 
-/// [`check_ring`]'s `algebra` itself.
-fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+/// [`check_ring`]'s `algebra` itself, reading products unfolded as products
+/// when `products` is set ([`Reader::read_repeated_sum`]).
+fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value, products: bool) -> Result<Term> {
     let Expr::Ring { facts, span } = expr else {
         unreachable!("only called on `algebra`")
     };
@@ -166,7 +172,10 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let Some((sort, goal_ty, l, r)) = equation(cx, &lib, &goal)? else {
         return Err(not_equation(cx));
     };
-    let mut reader = Reader::default();
+    let mut reader = Reader {
+        products,
+        ..Reader::default()
+    };
     if sort == Sort::Ring {
         let Some(generic) = &lib.generic else {
             return Err(not_equation(cx).with_note(
@@ -994,13 +1003,13 @@ fn nat_term(n: impl Into<BigUint>) -> Term {
     Term::Nat(Rc::new(n.into()))
 }
 
+/// The code of [`internal`]'s error.
+const INTERNAL: &str = "E-ALGEBRA-INTERNAL";
+
 fn internal(span: Span, message: String) -> Diagnostic {
-    Diagnostic::error(
-        "E-ALGEBRA-INTERNAL",
-        "`algebra` made a proof that doesn't check",
-    )
-    .with_label(span, message)
-    .with_note("this is a bug in the compiler's `algebra`, not in the program")
+    Diagnostic::error(INTERNAL, "`algebra` made a proof that doesn't check")
+        .with_label(span, message)
+        .with_note("this is a bug in the compiler's `algebra`, not in the program")
 }
 
 /// A side read as syntax: `Nat`-valued or `Int`-valued.
@@ -1034,12 +1043,62 @@ impl NatLink {
     }
 }
 
+/// How a sum `a + (a + (… + rest))` of copies of `a` ends.
+enum SumEnd {
+    /// `rest` is `a` too: the sum is `(copies + 1) * a`, which `Nat.mul`
+    /// computes to it (`1 * a` is `a + 0`, which is `a`).
+    Copy,
+    /// `rest` is `m * a`: the sum is `(copies + m) * a`.
+    Times(Value),
+    /// Anything else: the sum is no product.
+    Other,
+}
+
+/// How many copies of `a` the sum `a + b` starts with, how it ends, and
+/// what follows the copies (`rest`). A product with `Succ`s on its left
+/// reaches `algebra` as such a sum, since `Nat.mul (Succ m) a` computes to
+/// `a + Nat.mul m a`: `(571 + t) * w` to `w + (w + (… + t * w))`, 571
+/// copies of `w`, and `571 * w` (unless `w` is a variable, when the call
+/// is kept folded) to 570 copies of `w` and then `w`. The copies are
+/// compared by [`same_value`], without computing.
+///
+/// [`same_value`]: stitchwort_core::value::same_value
+fn repeated_sum(cx: &Ctx, lib: &Lib, a: &Value, b: &Value) -> Result<(usize, SumEnd, Value)> {
+    let g = cx.g();
+    let same = |v: &Value| stitchwort_core::value::same_value(v, a);
+    let mut copies = 1;
+    let mut rest = b.clone();
+    loop {
+        let forced = force(&g, rest.clone())?;
+        let end = match def_args(&forced) {
+            Some((id, args)) if id == lib.add && args.len() == 2 && same(&args[0]) => {
+                copies += 1;
+                rest = args[1].clone();
+                continue;
+            }
+            Some((id, args)) if id == lib.mul && args.len() == 2 && same(&args[1]) => {
+                SumEnd::Times(args[0].clone())
+            }
+            _ if same(&rest)
+                || same(&forced)
+                || stitchwort_core::value::same_value(&force(&g, a.clone())?, &forced) =>
+            {
+                SumEnd::Copy
+            }
+            _ => SumEnd::Other,
+        };
+        return Ok((copies, end, rest));
+    }
+}
+
 /// What a step of reading a `Nat` side found.
 enum NatStep {
     /// The whole of what was left.
     Done(N),
     /// A link, and the value the rest of the chain is.
     Link(NatLink, Value),
+    /// `count` links adding the same left operand, and the rest.
+    Sums(N, usize, Value),
 }
 
 #[derive(Clone, Debug)]
@@ -1274,6 +1333,10 @@ struct Reader {
     /// A method of the ring's interfaces was met at a dictionary that isn't
     /// the ring's own, so it was left as an atom.
     other_dict: bool,
+    /// Whether a `Nat` sum that is a product unfolded is read as the
+    /// product ([`Reader::read_repeated_sum`]). Off only on the second
+    /// try, after a proof read that way didn't match its goal.
+    products: bool,
 }
 
 /// The largest exponent `algebra` multiplies out: a power is a product of
@@ -1498,6 +1561,10 @@ impl Reader {
                     outer.push(link);
                     value = rest;
                 }
+                Ok(NatStep::Sums(a, count, rest)) => {
+                    outer.extend(std::iter::repeat_n(a, count).map(NatLink::Add));
+                    value = rest;
+                }
                 Err(u) => return Ok(Err(u)),
             }
         };
@@ -1538,19 +1605,21 @@ impl Reader {
             return Ok(Err(Unknown));
         }
         if let Some((id, args)) = def_args(&base)
-            && (id == lib.add || id == lib.mul)
+            && id == lib.add
+            && let [a, b] = args.as_slice()
+        {
+            let (copies, end, rest) = repeated_sum(cx, lib, a, b)?;
+            return self.read_repeated_sum(cx, lib, a, copies, end, rest);
+        }
+        if let Some((id, args)) = def_args(&base)
+            && id == lib.mul
             && let [a, b] = args.as_slice()
         {
             let a = match self.read_nat(cx, lib, a)? {
                 Ok(t) => t,
                 Err(u) => return Ok(Err(u)),
             };
-            let link = if id == lib.add {
-                NatLink::Add(a)
-            } else {
-                NatLink::Mul(a)
-            };
-            return Ok(Ok(NatStep::Link(link, b.clone())));
+            return Ok(Ok(NatStep::Link(NatLink::Mul(a), b.clone())));
         }
         Ok(Ok(NatStep::Done(N::Atom(self.atom(
             cx,
@@ -1558,6 +1627,37 @@ impl Reader {
             Sort::Nat,
             base,
         )?))))
+    }
+
+    /// A sum that [`repeated_sum`] found starts with `copies` copies of
+    /// `a`. One that is a product unfolded is read as the product, `NMul
+    /// count a`, which evaluates back to that same sum, so the reflected
+    /// side stays as shallow as the product was written rather than
+    /// `copies` deep. Any other is read as the sum it is, `a` read once for
+    /// all its copies; so is every sum when [`Reader::products`] is off.
+    fn read_repeated_sum(
+        &mut self,
+        cx: &Ctx,
+        lib: &Lib,
+        a: &Value,
+        copies: usize,
+        end: SumEnd,
+        rest: Value,
+    ) -> Result<std::result::Result<NatStep, Unknown>> {
+        let a = match self.read_nat(cx, lib, a)? {
+            Ok(t) => t,
+            Err(u) => return Ok(Err(u)),
+        };
+        let count = match end {
+            _ if !self.products => return Ok(Ok(NatStep::Sums(a, copies, rest))),
+            SumEnd::Other => return Ok(Ok(NatStep::Sums(a, copies, rest))),
+            SumEnd::Copy => N::Num(BigUint::from(copies + 1)),
+            SumEnd::Times(m) => match self.read_nat(cx, lib, &m)? {
+                Ok(m) => NatLink::Succs(BigUint::from(copies)).wrap(m),
+                Err(u) => return Ok(Err(u)),
+            },
+        };
+        Ok(Ok(NatStep::Done(N::Mul(Box::new(count), Box::new(a)))))
     }
 
     fn read_int(

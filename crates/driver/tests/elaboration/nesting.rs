@@ -1133,3 +1133,39 @@ fn a_long_literal_product_in_algebra_reads_under_webkits_guard() {
         },
     );
 }
+
+/// `algebra` reflects a product with a number on its left as the product,
+/// `NMul (NAdd (NNum 571) t) w` for `(571 + t) * w`, not as the sum
+/// `w + (w + (… + t * w))` 571 deep that `Nat.mul` computes it to before
+/// `algebra` sees it (SW-6792); `571 * (n * n)` likewise, which computes to
+/// 571 copies of `n * n`. The proof terms stay as shallow as the statements.
+#[test]
+fn algebra_reflects_a_literal_product_as_a_product() {
+    isolated("algebra_reflects_a_literal_product_as_a_product", || {
+        let mut session = Session::new();
+        let program = "theorem t ∀ (t w: Nat): (571 + t) * w = 571 * w + t * w := algebra\n\
+            theorem u ∀ (t n: Nat): (571 + t) * (n * n) = 571 * (n * n) + t * (n * n) := algebra\n";
+        assert_eq!(first_error(&mut session, "x.sw", program), None);
+        let g = &session.elab.ev();
+        for name in ["t", "u"] {
+            let def = g
+                .env
+                .defs()
+                .iter()
+                .rev()
+                .find(|d| d.name().rsplit('.').next() == Some(name))
+                .expect("the theorem is defined");
+            let body = def.body().expect("a body");
+            let mut depth = 0;
+            let mut size = 0;
+            let mut pending: Vec<(&Term, usize)> = vec![(&**body, 1)];
+            while let Some((term, level)) = pending.pop() {
+                size += 1;
+                depth = depth.max(level);
+                term.for_each_child(|child, _| pending.push((child, level + 1)));
+            }
+            println!("{name}: depth {depth} size {size}");
+            assert!(depth < 100, "`{name}`'s proof term is {depth} deep");
+        }
+    });
+}
