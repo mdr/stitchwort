@@ -1,5 +1,5 @@
 {
-  "next": 6862,
+  "next": 6863,
   "tickets": [
     {
       "id": 47,
@@ -58013,6 +58013,22 @@
         "impact:user"
       ],
       "epic": "std-library",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6862,
+      "title": "[Sonnet] Allows whose reason is 'a proof relies on the old form': adjust the proofs instead (Matt via the AoC session, 13 Dec: adjust proofs, don't suppress). Sites: aoc 2021 Day18:51 option-map (proofs case on the match), std List/Toolkit.sw:625 fold (sumBy doesn't compute on a cons — add/derive the cons lemma), tools/fmt ElementsParen.sw:89 conditional-item (proofs rewrite the ++ form — bridge lemma), Fmt/Rules.sw:115,122 fold (doc1Hangs cases budget — check whether a lemma avoids the case split), std List/Sort.sw:68 fold (time proofs need a .time for the fold — maybe a std gap: fold time bounds). For each: bridge lemma or restated proof step, remove the allow; keep one only if the code itself would be worse, saying how. Statements unchanged; tools/fmt top theorems untouched (SW-6839/6842/6855 follow-up)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
