@@ -57427,7 +57427,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 13 Dec 15:15, Opus, est. 50 min. SW-6815 (check's frame) folded in.",
+      "body": "Started 13 Dec 15:15, Opus, est. 50 min. SW-6815 (check's frame) folded in.\n\nDone 13 Dec 15:55, Opus. Why the builds differed: the main checkout's release build is incremental (devShell CARGO_PROFILE_RELEASE_INCREMENTAL=true: 256 codegen units, no cross-unit inlining); lane builds go through kache, which drops the incremental flag. Reproduced in the worktree with RUSTC_WRAPPER= CARGO_TARGET_DIR=target/nokache: lowest passing guard for 40 levels 193 KiB (main kind) vs 189 (lane kind). Fix (SW-6815's idea): Diagnostic is now one pointer (a box of DiagnosticData, fields through Deref), so Result<Term, Diagnostic> is 48 B not 104; per level ~3.7 to 2.7 KiB. Lowest passing guard now 134 KiB (main kind; std's own check is then the deepest point) and 143 (lane kind). Both 40-level tests un-ignored; new guard(176) test. Terms and hash snapshots unchanged; Fmt.DeclHangProofs timing within noise.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
