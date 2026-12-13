@@ -138,18 +138,12 @@ pub(crate) fn check_ring(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<
 /// still settle (`queue::counted_search`).
 fn counted_ring(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     crate::queue::counted_search(cx, expected, crate::queue::Search::Ring, |cx| {
-        // Reading products unfolded as products is only for a smaller proof:
-        // should such a proof not match its goal, the sums are read as sums.
-        match ring_goal(cx, expr, expected, true) {
-            Err(d) if d.code == INTERNAL => ring_goal(cx, expr, expected, false),
-            result => result,
-        }
+        ring_goal(cx, expr, expected)
     })
 }
 
-/// [`check_ring`]'s `algebra` itself, reading products unfolded as products
-/// when `products` is set ([`Reader::read_repeated_sum`]).
-fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value, products: bool) -> Result<Term> {
+/// [`check_ring`]'s `algebra` itself.
+fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let Expr::Ring { facts, span } = expr else {
         unreachable!("only called on `algebra`")
     };
@@ -172,10 +166,7 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value, products: bool) -> Res
     let Some((sort, goal_ty, l, r)) = equation(cx, &lib, &goal)? else {
         return Err(not_equation(cx));
     };
-    let mut reader = Reader {
-        products,
-        ..Reader::default()
-    };
+    let mut reader = Reader::default();
     if sort == Sort::Ring {
         let Some(generic) = &lib.generic else {
             return Err(not_equation(cx).with_note(
@@ -265,6 +256,42 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value, products: bool) -> Res
         }
     }
 
+    // Reading products unfolded as products is only for a smaller proof.
+    // Such a reading fails to match its goal only where `Nat.add` doesn't
+    // yet compute `m + 0` to `m` (rule R3, core/src/nat_add.rs, off until
+    // the prelude binds `Nat.addSucc`), which a last copy's product needs
+    // (`SumEnd::Copy`). Then everything the first reading did is undone and
+    // the sides are read again as sums, as before products were read; the
+    // facts are elaborated once, before either.
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let first = Reader {
+        ring: reader.ring.clone(),
+        products: true,
+        ..Reader::default()
+    };
+    match read_and_prove(cx, &lib, sort, expected, span, (&l, &r), hyps.clone(), &free, first) {
+        Err(d) if d.code == INTERNAL => {
+            snapshot.restore(cx);
+            read_and_prove(cx, &lib, sort, expected, span, (&l, &r), hyps, &free, reader)
+        }
+        result => result,
+    }
+}
+
+/// The sides `l` and `r` of the goal and the facts' sides read with
+/// `reader`, compared as polynomials, and the proof made from them.
+#[allow(clippy::too_many_arguments)]
+fn read_and_prove(
+    cx: &mut Ctx,
+    lib: &Lib,
+    sort: Sort,
+    expected: &Value,
+    span: Span,
+    (l, r): (&Value, &Value),
+    hyps: Vec<Hyp>,
+    free: &[bool],
+    mut reader: Reader,
+) -> Result<Term> {
     let unknown = |cx: &Ctx| {
         Diagnostic::error(
             "E-ALGEBRA",
@@ -499,6 +526,7 @@ fn scaled(
 }
 
 /// What a hypothesis `algebra [h]` was given.
+#[derive(Clone)]
 struct Hyp {
     proof: Term,
     ty: Value,
@@ -773,6 +801,7 @@ impl Generic {
 
 /// The ring `algebra` works in: the goal's type, its `CommutativeRing`
 /// dictionary, and the dictionaries of its operations, as terms and values.
+#[derive(Clone)]
 struct RingAt {
     ty: Term,
     dict: Term,
@@ -1046,7 +1075,8 @@ impl NatLink {
 /// How a sum `a + (a + (… + rest))` of copies of `a` ends.
 enum SumEnd {
     /// `rest` is `a` too: the sum is `(copies + 1) * a`, which `Nat.mul`
-    /// computes to it (`1 * a` is `a + 0`, which is `a`).
+    /// computes to it. That relies on rule R3 of `Nat.add`, `m + 0 → m`
+    /// (core/src/nat_add.rs): `1 * a` is `a + 0`, which is `a` only by it.
     Copy,
     /// `rest` is `m * a`: the sum is `(copies + m) * a`.
     Times(Value),
@@ -1060,35 +1090,36 @@ enum SumEnd {
 /// `a + Nat.mul m a`: `(571 + t) * w` to `w + (w + (… + t * w))`, 571
 /// copies of `w`, and `571 * w` (unless `w` is a variable, when the call
 /// is kept folded) to 570 copies of `w` and then `w`. The copies are
-/// compared by [`same_value`], without computing.
+/// compared by [`alike_values`], without computing, and whatever a test
+/// switches off, since the proof term is built from the answer.
 ///
-/// [`same_value`]: stitchwort_core::value::same_value
+/// [`alike_values`]: stitchwort_core::value::alike_values
 fn repeated_sum(cx: &Ctx, lib: &Lib, a: &Value, b: &Value) -> Result<(usize, SumEnd, Value)> {
     let g = cx.g();
-    let same = |v: &Value| stitchwort_core::value::same_value(v, a);
+    let alike = stitchwort_core::value::alike_values;
     let mut copies = 1;
     let mut rest = b.clone();
-    loop {
-        let forced = force(&g, rest.clone())?;
-        let end = match def_args(&forced) {
-            Some((id, args)) if id == lib.add && args.len() == 2 && same(&args[0]) => {
-                copies += 1;
-                rest = args[1].clone();
-                continue;
-            }
-            Some((id, args)) if id == lib.mul && args.len() == 2 && same(&args[1]) => {
-                SumEnd::Times(args[0].clone())
-            }
-            _ if same(&rest)
-                || same(&forced)
-                || stitchwort_core::value::same_value(&force(&g, a.clone())?, &forced) =>
-            {
-                SumEnd::Copy
-            }
-            _ => SumEnd::Other,
-        };
-        return Ok((copies, end, rest));
+    let mut forced = force(&g, rest.clone())?;
+    while let Some((id, args)) = def_args(&forced)
+        && id == lib.add
+        && let [first, second] = args.as_slice()
+        && alike(first, a)
+    {
+        copies += 1;
+        rest = second.clone();
+        forced = force(&g, rest.clone())?;
     }
+    let end = match def_args(&forced) {
+        Some((id, args)) if id == lib.mul && args.len() == 2 && alike(&args[1], a) => {
+            SumEnd::Times(args[0].clone())
+        }
+        _ if alike(&rest, a) || alike(&forced, a) => SumEnd::Copy,
+        // A copy written as a call whose unfolding `rest` is (`sq x` against
+        // `x * x`).
+        _ if alike(&force(&g, a.clone())?, &forced) => SumEnd::Copy,
+        _ => SumEnd::Other,
+    };
+    Ok((copies, end, rest))
 }
 
 /// What a step of reading a `Nat` side found.
@@ -1334,8 +1365,9 @@ struct Reader {
     /// the ring's own, so it was left as an atom.
     other_dict: bool,
     /// Whether a `Nat` sum that is a product unfolded is read as the
-    /// product ([`Reader::read_repeated_sum`]). Off only on the second
-    /// try, after a proof read that way didn't match its goal.
+    /// product ([`Reader::read_repeated_sum`]). On for the first reading,
+    /// off for the second, made only when the first's proof didn't match
+    /// its goal (`ring_goal`).
     products: bool,
 }
 
@@ -1648,9 +1680,11 @@ impl Reader {
             Ok(t) => t,
             Err(u) => return Ok(Err(u)),
         };
+        if !self.products || matches!(end, SumEnd::Other) {
+            return Ok(Ok(NatStep::Sums(a, copies, rest)));
+        }
         let count = match end {
-            _ if !self.products => return Ok(Ok(NatStep::Sums(a, copies, rest))),
-            SumEnd::Other => return Ok(Ok(NatStep::Sums(a, copies, rest))),
+            SumEnd::Other => unreachable!("read as a sum above"),
             SumEnd::Copy => N::Num(BigUint::from(copies + 1)),
             SumEnd::Times(m) => match self.read_nat(cx, lib, &m)? {
                 Ok(m) => NatLink::Succs(BigUint::from(copies)).wrap(m),

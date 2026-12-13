@@ -14,6 +14,8 @@
 --| definitions.
 type Nat: Type = | Zero | Succ (n: Nat)
 
+-- The kernel also computes `Nat.add` on its second argument (rules R1-R3,
+-- `m + 0 → m` among them): see crates/core/src/nat_add.rs.
 --| `a + b` means `Nat.add a b`. It recurses on its first argument, so
 --| `Succ m + n` computes to `Succ (m + n)`.
 def Nat.add: (m: Nat) → (n: Nat) → Nat

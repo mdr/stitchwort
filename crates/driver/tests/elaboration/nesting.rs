@@ -1169,3 +1169,16 @@ fn algebra_reflects_a_literal_product_as_a_product() {
         }
     });
 }
+
+/// The other ends of a sum of copies that `algebra` reads (SW-6792): one
+/// copy then a product stuck on its left (`NSucc t * w`), a folded `k * w`
+/// or `w * k` after it, and copies followed by something else, read as a sum.
+#[test]
+fn algebra_reads_short_sums_of_copies() {
+    let mut session = Session::new();
+    let program = "theorem a ∀ (t w: Nat): w + t * w = (t + 1) * w := algebra\n\
+        theorem b ∀ (w: Nat): w + 3 * w = 4 * w := algebra\n\
+        theorem c ∀ (w: Nat): w + w * 3 = 4 * w := algebra\n\
+        theorem d ∀ (v w: Nat): w + (w + v) = 2 * w + v := algebra\n";
+    assert_eq!(first_error(&mut session, "x.sw", program), None);
+}
