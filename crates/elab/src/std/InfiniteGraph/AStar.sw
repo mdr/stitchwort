@@ -92,6 +92,53 @@ theorem InfiniteGraph.Search.foundInjective ∀ [x y: a] (h: (Found x: InfiniteG
       | _ => x)
     h
 
+--| The value of a search that found one, `None` for `Unreachable`; `never`
+--| proves the search did not give up, so there is no third case to answer
+--| (and no `Fail`). It is how a bound's proof removes `GaveUp`
+--| ([`InfiniteGraph.aStarBounded`]); [`InfiniteGraph.Search.orNone`] is the
+--| form for a search that may give up.
+def InfiniteGraph.Search.toOption (search: InfiniteGraph.Search a) (never: search ≠ GaveUp): Option a :=
+  match search, never with
+    | Found value, _ => Some value
+    | Unreachable, _ => None
+    | GaveUp, never => Void.absurd (never byComputing)
+
+--| A search that did not give up found a value or is unreachable.
+theorem InfiniteGraph.Search.foundOrUnreachable ∀ (search: InfiniteGraph.Search a)
+    (never: search ≠ GaveUp):
+    (∃ (value: a) => search = Found value) ∨ search = Unreachable :=
+  match search, never with
+    | Found value, _ => Inl (Witness value byComputing)
+    | Unreachable, _ => Inr byComputing
+    | GaveUp, never => Void.impossible (never byComputing)
+
+--| `toOption` is `Some value` exactly when the search found `value`.
+theorem InfiniteGraph.Search.toOptionSome ∀ (search: InfiniteGraph.Search a)
+    (never: search ≠ GaveUp) (value: a):
+    (search.toOption never = Some value) ↔ search = Found value :=
+  match search, never with
+    | Found found, _ => {
+      forward = same => (rewrite Option.someInjective same),
+      backward = same => rewrite InfiniteGraph.Search.foundInjective same
+    }
+    | Unreachable, _ => {
+      forward = same => Void.impossible (Option.noneNotSome value same),
+      backward = same => Void.impossible (InfiniteGraph.Search.unreachableNotFound value same)
+    }
+    | GaveUp, never => Void.impossible (never byComputing)
+
+--| `toOption` is `None` exactly when the search is `Unreachable`.
+theorem InfiniteGraph.Search.toOptionNone ∀ (search: InfiniteGraph.Search a)
+    (never: search ≠ GaveUp):
+    (search.toOption never = None) ↔ search = Unreachable :=
+  match search, never with
+    | Found found, _ => {
+      forward = same => Void.impossible (Option.someNotNone found same),
+      backward = same => Void.impossible (InfiniteGraph.Search.foundNotUnreachable found same)
+    }
+    | Unreachable, _ => { forward = same => byComputing, backward = same => byComputing }
+    | GaveUp, never => Void.impossible (never byComputing)
+
 -- Heuristics
 
 --| `heuristic` drops by no more than an edge costs along each edge, and is 0
@@ -1292,6 +1339,147 @@ theorem InfiniteGraph.aStarOfBoundExample ∀ (target: (Nat, Nat)):
     (Both (vertex next weight edge => Nat.zeroLe (weight + 0)) (vertex atGoal => byComputing))
     InfiniteGraph.aStarBoundedExample
     (Nat.leRefl 9)
+
+-- The total search
+
+--| The heuristic that is 0 everywhere is consistent, whatever the goals:
+--| nothing drops below 0, and it is already 0 at the goals. A* with it is
+--| Dijkstra's search.
+theorem InfiniteGraph.consistentZero ∀ (graph: InfiniteGraph v) (goal: v → Bool): graph.Consistent (_ => 0) goal :=
+  Both (vertex next weight edge => Nat.zeroLe (weight + 0)) (vertex atGoal => byComputing)
+
+--| A* on a graph with at most `vertices` reachable vertices, given a
+--| consistent heuristic: the least cost of a walk from one of the `sources`
+--| to a goal, and `None` when no goal is reachable
+--| ([`InfiniteGraph.aStarBoundedSpec`] and [`InfiniteGraph.aStarBoundedNone`]).
+--| Unlike [`InfiniteGraph.aStar`] it has no way to give up: the two proofs
+--| rule it out ([`InfiniteGraph.aStarOfBound`]), so its `None` always means
+--| "no goal", and a caller has no `GaveUp` to handle. It is `aStar` with
+--| `expansions := vertices`, and the proofs are erased, so a program that
+--| runs it does exactly what `aStar` does, plus one `match` on the result.
+--| `bounded` is built with [`InfiniteGraph.boundedOfListed`] or
+--| [`InfiniteGraph.boundedOfInvariant`].
+def InfiniteGraph.aStarBounded [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (heuristic: v → Nat)
+    (goal: v → Bool) (vertices: Nat)
+    (consistent: graph.Consistent heuristic goal) (bounded: graph.Bounded sources vertices):
+    Option Nat :=
+  (graph.aStar sources heuristic goal vertices).toOption
+    (InfiniteGraph.aStarOfBound graph sources heuristic goal vertices vertices consistent bounded (Nat.leRefl vertices))
+
+--| [`InfiniteGraph.aStarBounded`] to one `target` vertex: the least cost of
+--| a walk from one of the `sources` to it, and `None` when it is not
+--| reachable. [`InfiniteGraph.aStarBoundedToSpec`] says it is the least.
+def InfiniteGraph.aStarBoundedTo [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (heuristic: v → Nat)
+    (target: v) (vertices: Nat)
+    (consistent: graph.Consistent heuristic (vertex => vertex == target)) (bounded: graph.Bounded sources vertices):
+    Option Nat :=
+  graph.aStarBounded sources heuristic (vertex => vertex == target) vertices consistent bounded
+
+--| When [`InfiniteGraph.aStarBounded`] returns `Some cost`, `cost` is the
+--| least cost of a walk from a source to a goal. Conversely, when `cost` is
+--| that least cost, it returns `Some cost`: it can't give up, and it can't
+--| find no goal when a walk reaches one.
+theorem InfiniteGraph.aStarBoundedSpec ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (heuristic: v → Nat) (goal: v → Bool) (vertices: Nat) (consistent: graph.Consistent heuristic goal)
+    (bounded: graph.Bounded sources vertices) (cost: Nat):
+    (graph.aStarBounded sources heuristic goal vertices consistent bounded = Some cost)
+      ↔ graph.LeastCost sources goal cost :=
+  let never :=
+    InfiniteGraph.aStarOfBound graph sources heuristic goal vertices vertices consistent bounded (Nat.leRefl vertices)
+  {
+    forward = same =>
+      InfiniteGraph.aStarShortest graph sources heuristic goal vertices cost consistent
+        ((InfiniteGraph.Search.toOptionSome (graph.aStar sources heuristic goal vertices) never cost).forward same),
+    backward = least =>
+      let (reaches, below) := least
+      match InfiniteGraph.Search.foundOrUnreachable (graph.aStar sources heuristic goal vertices) never with
+        | Inl (Witness found returned) =>
+          let (foundReaches, foundBelow) :=
+            InfiniteGraph.aStarShortest graph sources heuristic goal vertices found consistent returned
+          let (Witness source (Witness path (Witness finish (Both member (Both walked (Both atGoal costs)))))) :=
+            foundReaches
+          let (Witness source2 (Witness path2 (Witness finish2 (Both member2 (Both walked2 (Both atGoal2 costs2)))))) :=
+            reaches
+          let same: found = cost :=
+            Nat.leAntisym found cost
+              (rewrite Eq.flipped costs2 then foundBelow source2 path2 finish2 member2 walked2 atGoal2)
+              (rewrite Eq.flipped costs then below source path finish member walked atGoal)
+          (InfiniteGraph.Search.toOptionSome (graph.aStar sources heuristic goal vertices) never cost).backward
+            (rewrite <- same then returned)
+        | Inr returned =>
+          let (Witness source (Witness path (Witness finish (Both member (Both walked (Both atGoal costs)))))) :=
+            reaches
+          Void.impossible
+            (Bool.falseNotTrue
+              (Eq.trans
+                (Eq.flipped
+                  (InfiniteGraph.aStarUnreachable graph sources heuristic goal vertices returned finish
+                    (Witness source (Witness path (Both member walked)))))
+                atGoal))
+  }
+
+--| When [`InfiniteGraph.aStarBounded`] returns `None`, no vertex reachable
+--| from the `sources` is a goal.
+theorem InfiniteGraph.aStarBoundedNone ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (heuristic: v → Nat) (goal: v → Bool) (vertices: Nat)
+    (consistent: graph.Consistent heuristic goal) (bounded: graph.Bounded sources vertices)
+    (none: graph.aStarBounded sources heuristic goal vertices consistent bounded = None)
+    (vertex: v) (reachable: graph.Reachable sources vertex):
+    goal vertex = False :=
+  InfiniteGraph.aStarUnreachable graph sources heuristic goal vertices
+    ((InfiniteGraph.Search.toOptionNone
+          (graph.aStar sources heuristic goal vertices)
+          (InfiniteGraph.aStarOfBound graph sources heuristic goal vertices vertices consistent bounded
+            (Nat.leRefl vertices))).forward none)
+    vertex
+    reachable
+
+--| With a consistent heuristic, a cost [`InfiniteGraph.aStarBoundedTo`]
+--| returns is the least cost of a walk from a source to `target`, and the
+--| least cost is what it returns.
+theorem InfiniteGraph.aStarBoundedToSpec ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (heuristic: v → Nat) (target: v) (vertices: Nat)
+    (consistent: graph.Consistent heuristic (vertex => vertex == target))
+    (bounded: graph.Bounded sources vertices) (cost: Nat):
+    (graph.aStarBoundedTo sources heuristic target vertices consistent bounded = Some cost)
+      ↔ graph.LeastCost sources (vertex => vertex == target) cost :=
+  InfiniteGraph.aStarBoundedSpec graph sources heuristic (vertex => vertex == target) vertices consistent bounded cost
+
+test "InfiniteGraph.aStarBoundedTo takes the bound's proof" :=
+  -- `InfiniteGraph.aStarBoundedExample` proves at most 9 vertices are reachable.
+  let grid := InfiniteGraph.fromNeighbours ((x, y) => [((x + 1) % 3, y), (x, (y + 1) % 3)])
+  grid.aStarBoundedTo [(0, 0)] (_ => 0) (2, 2) 9 (InfiniteGraph.consistentZero grid _) InfiniteGraph.aStarBoundedExample
+    == Some 4
+    ∧ grid.aStarBoundedTo
+      [(0, 0)]
+      (_ => 0)
+      (1, 0)
+      9
+      (InfiniteGraph.consistentZero grid _)
+      InfiniteGraph.aStarBoundedExample
+      == Some 1
+    ∧ grid.aStarBoundedTo
+      [(0, 0)]
+      (_ => 0)
+      (5, 5)
+      9
+      (InfiniteGraph.consistentZero grid _)
+      InfiniteGraph.aStarBoundedExample
+      == None
+    ∧ grid.aStarBounded
+      [(0, 0)]
+      (_ => 0)
+      ((x, _) => x == 1)
+      9
+      (InfiniteGraph.consistentZero grid _)
+      InfiniteGraph.aStarBoundedExample
+      == Some 1
+
+test "InfiniteGraph.reachableBounded takes the bound's proof" :=
+  -- `InfiniteGraph.aStarBoundedExample` proves at most 9 vertices are reachable.
+  let grid := InfiniteGraph.fromNeighbours ((x, y) => [((x + 1) % 3, y), (x, (y + 1) % 3)])
+  let reached := grid.reachableBounded [(0, 0)] 9 InfiniteGraph.aStarBoundedExample
+  reached.size == 9 ∧ reached.contains (2, 1) ∧ !reached.contains (3, 0)
 
 test "InfiniteGraph.aStar within a proved bound finds or rules out" :=
   -- `InfiniteGraph.aStarOfBoundExample` proves 9 expansions never give up here.

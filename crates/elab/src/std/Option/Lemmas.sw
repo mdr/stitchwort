@@ -12,6 +12,14 @@ theorem Option.mapId ∀ (x: Option a): Option.map x (y => y) = x := match x wit
 --| `Some` is injective: equal `Some`s hold equal values.
 theorem Option.someInjective ∀ [x y: a] (h: Some x = Some y): x = y := Eq.cong (.getOrElse x) h
 
+--| `option.get some` is `value` exactly when `option` is `Some value`.
+theorem Option.getSome ∀ (option: Option a)
+    (some: option ≠ None) (value: a):
+    (option.get some = value) ↔ option = Some value :=
+  match option, some with
+    | Some x, _ => { forward = same => (rewrite same), backward = same => (rewrite Option.someInjective same) }
+    | None, some => Void.impossible (some byComputing)
+
 --| `map2` with `None` second is `None`.
 theorem Option.map2None ∀ (f: a → b → c) (x: Option a): Option.map2 f x None = None := match x with
   | None | Some _ => byComputing

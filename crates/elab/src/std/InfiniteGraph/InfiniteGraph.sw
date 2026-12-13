@@ -783,3 +783,54 @@ theorem InfiniteGraph.reachableAtMostOfBounded ∀ [auto ord: Ord v] (graph: Inf
       let (reached, distinct, more, reachable) := InfiniteGraph.reachableAtMostNone graph sources vertices returned
       let fits := bounded reached distinct reachable
       Void.impossible (arithmetic)
+
+-- The total search
+
+--| `InfiniteGraph.reachableAtMost` does not return `None` when at most
+--| `vertices` vertices are reachable: giving up would find more.
+theorem InfiniteGraph.reachableAtMostNotNone ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (vertices: Nat) (bounded: graph.Bounded sources vertices):
+    graph.reachableAtMost sources vertices ≠ None
+  | returned =>
+    let (reached, distinct, more, reachable) := InfiniteGraph.reachableAtMostNone graph sources vertices returned
+    let fits := bounded reached distinct reachable
+    arithmetic
+
+--| Every vertex reachable from the `sources` (the sources included), on a
+--| graph with at most `vertices` of them: [`InfiniteGraph.reachableBoundedMem`]
+--| says which. It is `reachableAtMost sources vertices` with the `None` case
+--| ruled out by `bounded` ([`InfiniteGraph.reachableAtMostOfBounded`]), so a
+--| caller has no `Option` to unwrap. The proof is erased, so what runs is the
+--| same search. `bounded` is built with [`InfiniteGraph.boundedOfListed`] or
+--| [`InfiniteGraph.boundedOfInvariant`].
+def InfiniteGraph.reachableBounded [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (vertices: Nat) (bounded: graph.Bounded sources vertices):
+    Set v :=
+  (graph.reachableAtMost sources vertices).get (InfiniteGraph.reachableAtMostNotNone graph sources vertices bounded)
+
+--| `InfiniteGraph.reachableBounded` is what `InfiniteGraph.reachableAtMost`
+--| returns, when it returns a set.
+theorem InfiniteGraph.reachableBoundedSome ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (vertices: Nat) (bounded: graph.Bounded sources vertices):
+    graph.reachableAtMost sources vertices = Some (graph.reachableBounded sources vertices bounded) :=
+  ((graph.reachableAtMost sources vertices).getSome
+        (InfiniteGraph.reachableAtMostNotNone graph sources vertices bounded)
+        (graph.reachableBounded sources vertices bounded)).forward byComputing
+
+--| A vertex is in `InfiniteGraph.reachableBounded` exactly when a walk from
+--| one of the `sources` ends at it.
+theorem InfiniteGraph.reachableBoundedMem ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (vertices: Nat)
+    (bounded: graph.Bounded sources vertices) (vertex: v):
+    (vertex ∈ graph.reachableBounded sources vertices bounded) ↔ graph.Reachable sources vertex :=
+  InfiniteGraph.reachableAtMostSome graph sources vertices
+    (graph.reachableBounded sources vertices bounded)
+    (InfiniteGraph.reachableBoundedSome graph sources vertices bounded)
+    vertex
+
+--| `InfiniteGraph.reachableBounded` has at most `vertices` vertices.
+theorem InfiniteGraph.reachableBoundedSize ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (vertices: Nat) (bounded: graph.Bounded sources vertices):
+    (graph.reachableBounded sources vertices bounded).size ≤ vertices :=
+  InfiniteGraph.reachableAtMostSize graph sources vertices
+    (graph.reachableBounded sources vertices bounded)
+    (InfiniteGraph.reachableBoundedSome graph sources vertices bounded)
