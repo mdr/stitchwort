@@ -2595,7 +2595,7 @@ export def area: Shape -> Nat
     showFile();
     loading.reading();
     evalImports = [];
-    evalInput = day.evalInput ?? (!day.main ? "" : day.main === "Aoc.Year2025.Day02.main" ? "Aoc.Year2025.Day02.Tests.exampleRanges.map Aoc.Year2025.Day02.solvePart1" : `${day.main.replace(/main$/, "Tests.example")}`);
+    evalInput = day.evalInput ?? (!day.main ? "" : day.main === "Aoc.Year2025.Day02.main" ? "(Std.Fail.toResult (() => Aoc.Year2025.Day02.parseRanges Aoc.Year2025.Day02.Tests.example)).map Aoc.Year2025.Day02.solvePart1" : `${day.main.replace(/main$/, "Tests.example")}`);
     // The Run input: what was saved for this day, else the day's first
     // bundled input (the example).
     inputChoice.replaceChildren(el("option", { value: "" }, "Input…"),

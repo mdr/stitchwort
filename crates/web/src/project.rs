@@ -753,13 +753,14 @@ mod tests {
 
     fn evaluate_body() {
         let (paths, texts) = aoc_files();
+        // Day 2's parser needs a `Fail` handler, which makes the value an `Ok`.
         let value = evaluate_project(
             PROJECT,
             paths.clone(),
             texts.clone(),
             "Aoc.Year2025.Day02,Aoc.Year2025.Day02.Tests",
             "",
-            "Aoc.Year2025.Day02.Tests.exampleRanges.map Aoc.Year2025.Day02.solvePart1",
+            "(Std.Fail.toResult (() => Aoc.Year2025.Day02.parseRanges Aoc.Year2025.Day02.Tests.example)).map Aoc.Year2025.Day02.solvePart1",
         );
         assert!(
             value.starts_with(r#"{"ok":true,"value":"Ok 1227775554""#),
@@ -771,8 +772,8 @@ mod tests {
             paths.clone(),
             texts.clone(),
             "Aoc.Year2025.Day02,Aoc.Year2025.Day02.Tests",
-            "import Aoc.Year2025.Day02 (solvePart1)\nimport Aoc.Year2025.Day02.Tests (exampleRanges)",
-            "exampleRanges.map solvePart1",
+            "import Std (Fail)\nimport Aoc.Year2025.Day02 (parseRanges, solvePart1)\nimport Aoc.Year2025.Day02.Tests (example)",
+            "(Fail.toResult (() => parseRanges example)).map solvePart1",
         );
         assert!(
             short.starts_with(r#"{"ok":true,"value":"Ok 1227775554""#),
