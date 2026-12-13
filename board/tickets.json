@@ -1,5 +1,5 @@
 {
-  "next": 6857,
+  "next": 6858,
   "tickets": [
     {
       "id": 47,
@@ -57924,6 +57924,22 @@
         "impact:internal"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6857,
+      "title": "[Opus] std: generic A* on InfiniteGraph with proofs (AoC session for Matt, 13 Dec; AoC 2026 day 10 part 2, state space up to 5.8e14, A* <=132k expansions in a Python trial). Weighted edges (unit = weight 1); heuristic v → Nat; goal test v → Bool (goal vertex as a convenience); expansion limit like reachableAtMost, None past it; returns least cost (Option Nat), path if cheap. Theorem: with a consistent heuristic (h u ≤ w + h v per edge, 0 at goals) a returned cost is the least cost of any InfiniteGraph.Walk from the sources to a goal — stated like Graph.Shortest for Dijkstra (Graph/Search.sw); also soundness (a walk of that cost exists). Admissible-only optimality optional. Reuse Dijkstra's queue and proof structure where it fits; full API docs; guide mention",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
