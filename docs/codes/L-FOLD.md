@@ -4,10 +4,11 @@ A hint: a definition over a list by two arms, `[]` and `[x, ..xs]`, that only th
 
 There is no fix: the definition becomes another term, a call of `List.foldLeft` or `List.foldRight`, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with the fold's lemmas. A definition kept recursive for its proofs can stay as it is, with `@[allow "fold"]`, and a reason.
 
-Two caveats for definitions that proofs compute through:
+Three things differ for a proof that computes through the definition (SW-6837 converted the sites where they didn't matter):
 
-- std's `List.foldRight` doesn't reduce on a cons (SW-6449 is looking at this), so a proof that computes `f [x, ..xs]` one step, which the recursive definition allows, may not go through the fold.
-- `List.flatMap` brackets `a ++ b ++ rest` as `(a ++ b) ++ rest`, where the recursive definition has `a ++ (b ++ rest)`: a proof that computes through the definition and sees the one bracketing can't see the other.
+- `List.foldRight` reduces on a cons (SW-6449), and `List.flatMap` does too, so a proof that computes `f [x, ..xs]` one step still goes through the fold. What it sees is the fold's own call, `xs.foldRight z step` or `xs.flatMap g`, not `f xs`: a `rewrite` rule stated about `f xs` no longer matches there. State the cons step as a lemma (`stackWordsCons`, proved by `byComputing`) and add it to the rules.
+- `List.sumBy` and `List.foldLeft` don't reduce on a cons: `sumBy [x, ..xs] f` is a left fold from `0`. `List.sumByCons` rewrites it to `f x + sumBy xs f`, so a proof that computes through the cons step, or its `arithmetic`, needs that rewrite at each use (the list-of-commands costs in `Doc/Proofs.sw` have about ten).
+- `List.flatMap g` joins `g x ++ rest`: when the recursive definition's step is several pieces, `a ++ b ++ rest`, it brackets `(a ++ b) ++ rest` as a `flatMap`, and proofs that take the pieces one by one, nested to the right, no longer fit. A `foldRight` whose step is the same expression, `a ++ b ++ later`, keeps the bracketing.
 
 When proofs compute through the definition, keep it with `@[allow "fold"]` and say why in the reason.
 

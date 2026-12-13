@@ -51,8 +51,8 @@ Main.test "trunc of a decimal" 0f2b1c8d65c0674afd2af15b65d43b85101ef00245319513c
 Main.test "round of a decimal, a half going up" e8b1804cecf11f212b7e25c7c8c3ab9709cffa175d2dcf2ffee7d086f7fe58b4
 Main.test "round agrees with Float.round on the same numbers" 7a4353e7cd63f82a789a586c1cd267a6a77c21db768fe4c1b45850e4c3cd98ce
 Main.test "abs and sign of a decimal" 2db0dd9b39888220cb695774574e265ba627763e69d300cc15aa666cdebcb061
-Main.test "ofText" 65e403da289b007bbf2158edef5c1402d3ecb8790ad24109d9e204a16b4a4b1d
-Main.test "ofText reads back toText" 75a11c96c392e156beb37c29020df91c2a9a35a2d2ca90196f171500279e0ea8
+Main.test "ofText" 310505403ec503cf788825eedc4045a0b367d9991360ac45f125ca73434eb14a
+Main.test "ofText reads back toText" ff96944f4e5f1353fc69dc5192b77066a87f6e2cc57f0ee8acba4a4c244a33a0
 Main.test "toDecimalText" 30809dfea2c9352ff2b0394422df227a4f7fcb1642aa85139136b0f2e4bff37e
 Main.test "Float.toRat 0.1 is not 1/10" 1c07ee0b9b79ece2da79a8537282cc346cb3fe001dc127d77bc2f447944a986b
 Main.test "Float.toRat has no value for the NaN or an infinity" be15a2628381bf35a2a194be86149e8d70b520fb780dddc7a866b5dbf3671f21

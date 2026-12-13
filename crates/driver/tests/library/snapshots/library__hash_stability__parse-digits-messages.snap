@@ -1,11 +1,11 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.threeBits 636a083c024a3d3f30199579f494b85b8c2ea5114fb4e50b7f426b3c256a3621
 Main.year 40e5f5348563dab549e6c12cac95b5f38a27b1b3b704ca2777f8f3585c5718cf
 Main.code 5b721a3857b0a8f2dbf213d2de575262d7347d6fae7aea4efe2708c4bddf87a2
-Main.test "digits" 097db3537899b9749d9fa0d9b792d244272d4896ff59cb9884e0039b028258ce
-Main.test "one digit" f2de742fc57c4d64f402ffaa19574da174fb0d825bc2089a0f9a158bd9553bf4
-Main.test "four digits" 44892db4e5a9ee8b2db5e9a014ad60282727ef01ac8967ae138b77480f152200
-Main.test "a range" 731e8e51c0d209c8b3cb0a0f20dfe23f01cf95992ae8053a152f79a15ca811bd
+Main.test "digits" e20f918abdddb1fb38f36024950564c586afd639aaca5d0362630502c2851ef4
+Main.test "one digit" 5934fc9f9475db6b59569907797173b3e0d8c55b6075c88ec3bd52611ab35137
+Main.test "four digits" da21ca276fb1ce5354b29e98782b22716e2c7e8d6581d75a8dce1a9ec46a2806
+Main.test "a range" ae34bd51bd3c53e04e8b771b940f96d19f49330850e969e0da6215228bd8075b

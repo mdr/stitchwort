@@ -68,10 +68,8 @@ def gluedBack: List Leaf → List Bool
   | [leaf, ..earlier] => gluedBack earlier ++ [glueAt (tokenOf earlier) leaf.token.lineStart leaf.token.column]
 
 --| The token of the last leaf, or `before` if there are none.
-@[allow "fold"] -- "the last one" reads plainer than a fold that drops its accumulator
-def lastToken (before: Option Token): List Leaf → Option Token
-  | [] => before
-  | [leaf, ..rest] => lastToken (Some leaf.token) rest
+def lastToken (before: Option Token) (leaves: List Leaf): Option Token :=
+  leaves.foldLeft before (_ leaf => Some leaf.token)
 
 theorem gluedSnoc ∀ (before: Option Token) (leaves: List Leaf) (leaf: Leaf):
     gluedAfter before (leaves ++ [leaf])

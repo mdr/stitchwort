@@ -281,8 +281,8 @@ built from: the tree has the words of the items read (Syntax/ParseCarries.sw:1).
 
 **Shapes, plain.** `sourcePlain1` is the driver's test on a source's tokens: no `->` before a comma, closer or
 `->`; no comma starting a line except a last comma; the first token no comma or closer. `plain1` is the same
-for a settled output (no comma ever starts a line). **Defined:** `sourcePlain1` (Syntax/SettleProofs.sw:1591),
-`plain1` (Syntax/SettleProofs.sw:1249). A *shape* (`SourceFile.shapes`, Fmt/SourcePlainProofs.sw:126) is the
+for a settled output (no comma ever starts a line). **Defined:** `sourcePlain1` (Syntax/SettleProofs.sw:1589),
+`plain1` (Syntax/SettleProofs.sw:1247). A *shape* (`SourceFile.shapes`, Fmt/SourcePlainProofs.sw:126) is the
 kind of token for these tests.
 
 **Call head, call argument.** Which expressions may stand as a call's head or argument, including a `-` glued
@@ -323,8 +323,8 @@ if it starts one. `hangs` over the leaves equals a fold over the trace (`Tracks`
 the lexer proofs' layout fold `Laid.lay` over the same pieces. **Defined:** `hearAll` (Fmt/HearProofs.sw:96), `Hears` (Fmt/HearProofs.sw:106).
 
 **Laid, Piece.** The lexer proofs' model of printed text: a `Piece` is a gap, a break, a remark (comment) or a
-code token; `Laid` is the state of the layout folded over pieces. **Defined:** `Piece` (Syntax/LexProofs.sw:439),
-`Laid` (Syntax/LexProofs.sw:475), `laidOf` (Fmt/PrintHangProofs.sw:149).
+code token; `Laid` is the state of the layout folded over pieces. **Defined:** `Piece` (Syntax/LexProofs.sw:440),
+`Laid` (Syntax/LexProofs.sw:476), `laidOf` (Fmt/PrintHangProofs.sw:146).
 
 ## What the printed text says
 

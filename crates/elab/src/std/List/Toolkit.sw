@@ -617,7 +617,7 @@ def List.AllLength (n: Nat): (rows: List (List a)) → Prop
 
 --| How many elements satisfy `p` (as `List.count`, but recursing on the list,
 --| which suits proofs).
-@[allow "fold"] -- kept recursive: the proofs about it (`List.occurrencesCong`, `List.Perm`'s) use its equations
+@[allow "fold"] -- kept recursive: as a `sumBy` it doesn't compute on a cons, and the proofs about it (`List.occurrencesCong`, `List.Perm`'s, `List.anyOccurrences`, the splits' and AoC's) read `occurrences [x, ..xs] p` off the definition
 def List.occurrences: (xs: List a) → (p: a → Bool) → Nat
   | [], _ => 0
   | [x, ..xs], p => Bool.toNat (p x) + List.occurrences xs p

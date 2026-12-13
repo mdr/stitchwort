@@ -115,7 +115,7 @@ const TEXT_NATIVES: &[(Builtin, TextNative, &str)] = &[
     (
         Builtin::TextFold,
         TextNative::TextFold,
-        "77694b50ab45fa909aa27f9cd6f8f9cf34d4047d38e2795f873963058f31dcd8",
+        "47de4717286caa34de8cc52406a59872f14355c1c879f5ad17e82d5019c41b5b",
     ),
     (
         Builtin::TextTrim,
@@ -140,12 +140,12 @@ const TEXT_NATIVES: &[(Builtin, TextNative, &str)] = &[
     (
         Builtin::TextSplit,
         TextNative::TextSplit,
-        "4b2f9275656d2d2bea0135e6813c18160b4b5b7b53defe9c7070c9b711758bcb",
+        "731ee7d00954cd8871b239ff6a8cf9a6b19e54b1a5d904cee494e5c41aef3d25",
     ),
     (
         Builtin::TextJoin,
         TextNative::TextJoin,
-        "4df47c8c59ae01257971b9a5579540a13c11820e5d9cf2e4f5bec2593c597da1",
+        "f99c3476d72bbdb9a5da2243d9a7d03b275e7a7fdb2117beeca9f07d796e4590",
     ),
     (
         Builtin::NatToText,
@@ -185,7 +185,7 @@ const TEXT_NATIVES: &[(Builtin, TextNative, &str)] = &[
     (
         Builtin::TextConcat,
         TextNative::TextConcat,
-        "38ce6872fbb00b2cb83f74dd333fb01bee7204b6845b8374232ea79b063b0c50",
+        "a443a483b1652d4243bbd0ff4ad70a08ff5eba0cd5254c63379e0f14e718a532",
     ),
 ];
 

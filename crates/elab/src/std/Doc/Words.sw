@@ -332,10 +332,7 @@ def Doc.Cmd.words: Cmd → List Text
   | Print _ _ doc | FillSep _ doc => doc.words
 
 --| The words the work list has still to write.
-@[allow "fold"] -- the printer's step lemmas compute through its cons case, which `flatMap` doesn't reduce to
-def Doc.Proofs.stackWords: List Cmd → List Text
-  | [] => []
-  | [cmd, ..rest] => cmd.words ++ stackWords rest
+def Doc.Proofs.stackWords (stack: List Cmd): List Text := stack.flatMap (cmd => cmd.words)
 
 --| A command's doc is `Uniform`.
 def Doc.Proofs.CmdUniform: Cmd → Prop
@@ -349,9 +346,12 @@ def Doc.Proofs.StackUniform: List Cmd → Prop
 --| The words of two work lists put together are those of each, in order.
 theorem Doc.Proofs.stackWordsAppend ∀ (front back: List Cmd):
     stackWords (front ++ back) = stackWords front ++ stackWords back :=
-  match front with
-    | [] => byComputing
-    | [cmd, ..rest] => rewrite repeatedly [stackWordsAppend rest back, List.appendAssoc]
+  List.flatMapAppend (cmd => cmd.words) front back
+
+--| A command's words come before those of the rest of the work list.
+theorem Doc.Proofs.stackWordsCons ∀ (cmd: Cmd) (rest: List Cmd):
+    stackWords [cmd, ..rest] = cmd.words ++ stackWords rest :=
+  byComputing
 
 --| Two uniform work lists put together are uniform.
 theorem Doc.Proofs.stackUniformAppend ∀ (front back: List Cmd)
@@ -518,6 +518,7 @@ rules Doc.Proofs.wordSteps :=
     lineStartWords,
     blankWords,
     suffixWords,
+    stackWordsCons,
     stackWordsAppend,
     printsWords,
     fillSepsWords,

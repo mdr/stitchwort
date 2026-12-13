@@ -78,10 +78,7 @@ def shapesFrom (item: Bool) (prev: PlainShape): List PlainShape → Bool
   | [] => True
   | [next, ..rest] => shapeStep item prev next && shapesFrom prev.isItem next rest
 
-@[allow "fold"] -- "the last one" reads plainer than a fold that drops its accumulator
-def shapesLast (prev: PlainShape): List PlainShape → PlainShape
-  | [] => prev
-  | [next, ..rest] => shapesLast next rest
+def shapesLast (prev: PlainShape) (shapes: List PlainShape): PlainShape := shapes.foldLeft prev (_ next => next)
 
 -- The tree's shapes: its tokens' in order, commas included.
 

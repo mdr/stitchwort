@@ -343,16 +343,17 @@ theorem lexemesOfSteps ∀ (source: Text) (steps: List (List Char, Lexeme))
 -- Layout: what `Assembly.add` does for each kind of lexeme.
 
 --| The bytes of UTF-8 a run of characters takes.
-@[allow "fold"] -- the right-nested sum `utf8OfAsciiRun` inducts on; `utf8Sum` relates it to the left fold
-def utf8Chars: List Char → Nat
-  | [] => 0
-  | [char, ..more] => (Char.utf8 char).length + utf8Chars more
+def utf8Chars (chars: List Char): Nat := chars.sumBy (char => (Char.utf8 char).length)
+
+theorem utf8CharsCons ∀ (char: Char) (more: List Char):
+    utf8Chars [char, ..more] = (Char.utf8 char).length + utf8Chars more :=
+  List.sumByCons more char (char => (Char.utf8 char).length)
 
 theorem utf8Sum ∀ (chars: List Char) (acc: Nat):
     (chars.map (char => (Char.utf8 char).length)).foldLeft acc Nat.add = acc + utf8Chars chars :=
-  match chars with
-    | [] => byComputing
-    | [char, ..more] => rewrite utf8Sum more (acc + (Char.utf8 char).length) then arithmetic
+  Eq.trans
+    (List.foldLeftMap chars acc Nat.add (char => (Char.utf8 char).length))
+    (List.sumByFrom chars acc (char => (Char.utf8 char).length))
 
 theorem utf8OfList ∀ (chars: List Char): (Text.fromList chars).utf8Length = utf8Chars chars := utf8Sum chars 0
 
@@ -365,7 +366,7 @@ theorem utf8OfAsciiRun ∀ (chars: List Char)
     | [first, ..more], ascii =>
       let small: ((first.toNat <= 127): Bool) = True := Bool.andLeft ascii
       let later: more.all (.toNat <= 127) = True := Bool.andRight ascii
-      rewrite Char.utf8LengthAscii first (arithmetic), utf8OfAsciiRun more later
+      rewrite utf8CharsCons first more, Char.utf8LengthAscii first (arithmetic), utf8OfAsciiRun more later
 
 theorem afterLastBreakNone ∀ (chars: List Char) (acc: Option Nat)
     (none: acc = None)

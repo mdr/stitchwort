@@ -97,7 +97,7 @@ def Show.argOf (text: Text): (chars: List Char) → Text
 def Show.arg (text: Text): Text := Show.argOf text (Text.toList text)
 
 --| The elements through `f`, each after `, `.
-@[allow "fold"] -- kept recursive: the proofs about it use its equations
+@[allow "fold"] -- kept recursive: `List.foldRight` is defined after the core
 def Show.itemsAfter (f: a → Text): (xs: List a) → Text
   | [] => ""
   | [x, ..xs] => Text.append ", " (Text.append (f x) (Show.itemsAfter f xs))

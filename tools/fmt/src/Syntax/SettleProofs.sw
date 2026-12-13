@@ -421,10 +421,8 @@ def optionText: Option Comment → List Text
 --| A token's comment texts, own-line ones first.
 def triviaTexts (trivia: Trivia): List Text := trivia.leading.map (.text) ++ optionText trivia.trailing
 
-@[allow "fold"] -- the proofs compute it a leaf at a time; `leavesTextsSplit` gives its closed form
-def leavesTexts (leaves: List Leaf) (end: Trivia): List Text := match leaves with
-  | [] => triviaTexts end
-  | [leaf, ..rest] => triviaTexts leaf.trivia ++ leavesTexts rest end
+def leavesTexts (leaves: List Leaf) (end: Trivia): List Text :=
+  leaves.foldRight (triviaTexts end) (leaf later => triviaTexts leaf.trivia ++ later)
 
 --| The comment texts of a lexed file, in order.
 def lexedTexts (lexed: Lexed): List Text := leavesTexts lexed.leaves lexed.end

@@ -32,7 +32,7 @@ import Syntax (
   withTrailing,
   withoutReturn
 )
-import Syntax.LexProofs (AllPlain, Laid, Piece, Spells, utf8Chars, utf8OfText)
+import Syntax.LexProofs (AllPlain, Laid, Piece, Spells, utf8Chars, utf8CharsCons, utf8OfText)
 import Syntax.SettleProofs (alphabet1, arrowFollow, plain1, plainFrom, tokens, within1Not)
 import Syntax.SettleBareProofs (noLast)
 import Fmt (..)
@@ -975,7 +975,9 @@ theorem textBytes ∀ (text: Text) (filled: text.toList ≠ []): (text.utf8Lengt
   rewrite utf8OfText text then
     match text.toList with
       | [] => (filled byComputing).impossible
-      | [char, ..more] => Nat.addNeZeroLeft (Char.utf8 char).length (utf8Chars more) (Char.utf8LengthNeZero char)
+      | [char, ..more] =>
+        rewrite utf8CharsCons char more then
+          Nat.addNeZeroLeft (Char.utf8 char).length (utf8Chars more) (Char.utf8LengthNeZero char)
 
 theorem colLinesWithTrailing ∀ (leaves: List Leaf) (comment: Comment):
     colLines (withTrailing leaves comment) = colLines leaves :=

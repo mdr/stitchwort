@@ -247,10 +247,7 @@ def ItemsHang (kinds: Text → Tok) (inset: Nat) (bare arm before seat: Bool) (a
       ∧ ItemsHang kinds inset False arm item.trails item.trails (at + item.size) rest
 
 --| Whether the last item ends with a trailing comment: the opener if there is none.
-@[allow "fold"] -- "the last one" reads plainer than a fold that drops its accumulator
-def lastTrails (seat: Bool): List Expr → Bool
-  | [] => seat
-  | [item, ..rest] => lastTrails item.trails rest
+def lastTrails (seat: Bool) (items: List Expr): Bool := items.foldLeft seat (_ item => item.trails)
 
 --| A broken bracket's items (`brokenItems`), each after its separator, a comma after each but the last.
 theorem brokenItemsHang ∀ (kinds: Text → Tok) (bare arm first before seat: Bool) (at inset: Nat)
