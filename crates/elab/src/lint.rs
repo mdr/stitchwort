@@ -4187,9 +4187,8 @@ fn conditional_item_diagnostic(span: Span) -> Diagnostic {
     )
     .with_label(span, "write `if c => x` in the list")
     .with_note(
-        "`[a, if c => x, b]` is `[a, ..(if c then [x] else []), b]`, the same term (the list \
-         that `xs ++ (if c then [x] else [])` becomes is a convertible one where it is the left \
-         side of another `++`); the quick fix \"Write `if c => x`\" does it",
+        "`[a, if c => x, b]` is `[a, ..(if c then [x] else []), b]`, the same term; the quick \
+         fix \"Write `if c => x`\" does it",
     )
 }
 
