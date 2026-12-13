@@ -95,14 +95,16 @@ theorem degreeAt ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId) 
       (next other member otherMember same =>
         injective next other (nextInside next member) (nextInside other otherMember) same)
   let same := (other: LightId) =>
-    Iff.trans
-      (Set.memToList (wiring.neighbours (light position)) other)
-      (Iff.trans (memNeighboursAt wiring side light position other arranges inside) {
+    calc (other ∈ (wiring.neighbours (light position)).toList)
+      _ ↔ (other ∈ wiring.neighbours (light position)) := Set.memToList (wiring.neighbours (light position)) other
+      _ ↔ (∃ (next ∈ gridNeighbours side position) => light next = other) :=
+        memNeighboursAt wiring side light position other arranges inside
+      _ ↔ (other ∈ (gridNeighbours side position).map light) := {
         forward = found =>
           Exists.elim [goal := other ∈ (gridNeighbours side position).map light] found (next both =>
             rewrite <- both.right then List.memMap (gridNeighbours side position) next both.left light),
         backward = member => List.memMapElim light other (gridNeighbours side position) member
-      })
+      }
   calc wiring.degree (light position)
     _ = (wiring.neighbours (light position)).toList.length := Set.sizeToList (wiring.neighbours (light position))
     _ = lights.length :=

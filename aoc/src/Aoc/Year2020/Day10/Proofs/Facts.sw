@@ -50,7 +50,7 @@ theorem connectsSorted ∀ (low device: Nat) (chain: List Nat)
         (match rest with
           | [] => Trivial
           | [y, ..more] =>
-            let Both fed _ := later
-            let fed: canFeed x y = True := rewrite canFeedTakes then fed
+            let Both fedNow _ := later
+            let fed: canFeed x y = True := rewrite canFeedTakes then fedNow
             arithmetic)
         (connectsSorted x device rest later)

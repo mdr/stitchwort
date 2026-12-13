@@ -43,17 +43,17 @@ theorem readGroupsBitsFrom ∀ (rest: List Bool) (tail: List Nat) (group: Nat)
       let fits: group < 16 := arithmetic
       let others: ({ head = next, tail = more }: NonEmptyList Nat).all (group => group < 16) = True :=
         Bool.andRight small
-      let tail := groupBitsFrom next more ++ rest
-      let length := List.lengthAppend (Nat.toBits 4 group) tail
+      let afterGroup := groupBitsFrom next more ++ rest
+      let length := List.lengthAppend (Nat.toBits 4 group) afterGroup
       readGroupsMore
         { unread = groupBitsFrom group [next, ..more] ++ rest }
-        { unread = Nat.toBits 4 group ++ tail }
-        { unread = tail }
+        { unread = Nat.toBits 4 group ++ afterGroup }
+        { unread = afterGroup }
         group
         { head = next, tail = more }
         { unread = rest }
         byComputing
-        (BitReader.readNumberAppend 4 group tail (arithmetic))
+        (BitReader.readNumberAppend 4 group afterGroup (arithmetic))
         (arithmetic [Nat.toBitsLength 4 group])
         (readGroupsBitsFrom rest more next others)
 

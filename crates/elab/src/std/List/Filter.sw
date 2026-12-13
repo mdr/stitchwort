@@ -607,7 +607,7 @@ theorem List.occurrencesMap ∀ (xs: List a) (f: a → b) (p: b → Bool):
 
 --| Mapping both lists of a permutation keeps it one.
 theorem List.permMap ∀ (xs ys: List a) (h: List.Perm xs ys) (f: a → b): List.Perm (List.map xs f) (List.map ys f) :=
-  p => rewrite List.occurrencesMap xs f p, List.occurrencesMap ys f p then h (x => p (f x))
+  p => rewrite List.occurrencesMap xs f p, List.occurrencesMap ys f p then h (p ∘ f)
 
 --| Counting what `(.filter keep)` kept is counting what passes both tests.
 theorem List.occurrencesFilter ∀ (xs: List a) (keep p: a → Bool):
@@ -655,7 +655,7 @@ theorem List.filterMapAll ∀ (f: a → Option a) (xs: List a) (h: ∀ (x ∈ xs
 theorem List.filterMapMapSelf ∀ (g: a → b) (f: b → Option a) (xs: List a)
     (h: ∀ (x ∈ xs) => f (g x) = Some x):
     List.filterMap (List.map xs g) f = xs :=
-  Eq.trans (List.filterMapMap xs f g) (List.filterMapAll (x => f (g x)) xs h)
+  Eq.trans (List.filterMapMap xs f g) (List.filterMapAll (f ∘ g) xs h)
 
 test "List.pairsMap" :=
   (List.map [1, 2, 3] Succ).pairs == List.map [1, 2, 3].pairs (p => MkPair (Succ p.fst) (Succ p.snd))

@@ -41,7 +41,7 @@ test "a line of one point" := (line 4 4 4 4).points == [point 4 4]
 
 --| The spec says the same of those lines, point by point, around them.
 def around: List Point := [for x in 0 ..< 11, y in 0 ..< 11 => point x y]
-def agrees (l: Line): Bool := around.all (p => covers l p == l.points.contains p)
+def agrees (l: Line): Bool := around.all (p => covers l p == (p ∈ l.points))
 test "the spec's points" :=
   [line 1 1 1 3, line 9 7 7 7, line 1 1 3 3, line 9 7 7 9, line 4 4 4 4, line 8 0 0 8, line 5 5 8 2].all agrees
 --| A line at another angle: the spec has its grid points, (0, 0), (2, 1)

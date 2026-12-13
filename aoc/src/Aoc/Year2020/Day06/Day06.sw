@@ -25,7 +25,7 @@ def main(): {IO, Fail} () :=
 --| The questions: `a` to `z`.
 def questions: List Char := "abcdefghijklmnopqrstuvwxyz".toList
 
-def isQuestion (char: Char): Bool := questions.contains char
+def isQuestion (char: Char): Bool := char ∈ questions
 
 --| The questions one person answered "yes" to.
 type Person = { answers: Set Char }

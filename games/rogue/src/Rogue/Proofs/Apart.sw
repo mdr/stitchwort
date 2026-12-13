@@ -9,7 +9,7 @@ import Rogue (..)
 import Std (Bool, DecEq, Decidable, List, Nat, Option)
 
 --| Where the monsters stand.
-def positions (monsters: List Monster): List Position := monsters.map (monster => monster.position)
+def positions (monsters: List Monster): List Position := monsters.map .position
 
 --| No two monsters stand on one cell.
 def Apart (monsters: List Monster): Prop := List.Distinct (positions monsters)

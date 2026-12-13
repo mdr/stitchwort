@@ -79,8 +79,8 @@ theorem List.chainInitCons ∀ (x: a) (rest: List a) (holds: a → a → Bool)
   match rest with
     | [] | [_] => byComputing
     | [next, after, ..more] =>
-      let Both first rest := chained
-      Both first (List.chainInitCons next [after, ..more] holds rest)
+      let Both first tail := chained
+      Both first (List.chainInitCons next [after, ..more] holds tail)
 
 --| A `chain` of two tests together holds when the chain of each one does.
 theorem List.chainAnd ∀ (xs: List a) (holds1 holds2: a → a → Bool):

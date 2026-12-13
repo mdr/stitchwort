@@ -74,7 +74,7 @@ theorem Fail.toResultSeq4Then ∀ [t1: () → {Fail} a1] [t2: () → {Fail} a2] 
 theorem Fail.toResultSeq1Let ∀ [t1: () → {Fail} a1] [g: a1 → r] [k: r → {Fail} q] [v1: a1]
     (h1: Fail.toResult t1 = Ok v1):
     Fail.toResult (() => (let x1 := t1 (); k (g x1))) = Fail.toResult (() => k (g v1)) :=
-  rewrite Fail.toResultThen t1 (x => k (g x)), h1
+  rewrite Fail.toResultThen t1 (k ∘ g), h1
 
 --| As [`Fail.toResultSeq2Then`], with the steps run in `let`s of the same body.
 theorem Fail.toResultSeq2Let ∀ [t1: () → {Fail} a1] [t2: () → {Fail} a2] [g: a1 → a2 → r] [k: r → {Fail} q]
@@ -255,7 +255,7 @@ theorem Fail.toResultAlike1Let ∀ [t1 s1: () → {Fail} a1] [bl1: a1 → a1] [g
     (h1: Fail.toResult s1 = (Fail.toResult t1).map bl1)
     (step: ∀ (v1: a1) => Fail.toResult (() => k (g2 (bl1 v1))) = (Fail.toResult (() => k (g v1))).map blq):
     Fail.toResult (() => (let x1 := s1 (); k (g2 x1))) = (Fail.toResult (() => (let x1 := t1 (); k (g x1)))).map blq :=
-  rewrite Fail.toResultThen s1 (x => k (g2 x)), Fail.toResultThen t1 (x => k (g x)), h1 then
+  rewrite Fail.toResultThen s1 (k ∘ g2), Fail.toResultThen t1 (k ∘ g), h1 then
     match e1: Fail.toResult t1 with
       | Ok v1 => step v1
       | Err m => byComputing

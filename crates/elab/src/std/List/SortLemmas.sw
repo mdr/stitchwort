@@ -385,8 +385,8 @@ theorem List.sumByMap ∀ [auto add: Add c] (xs: List a) (g: b → c) (f: a → 
     | [x, ..xs] =>
       calc [f x, ..xs.map f].sumBy g
         _ = g (f x) + (xs.map f).sumBy g := List.sumByCons (List.map xs f) (f x) g
-        _ = g (f x) + xs.sumBy (x => g (f x)) := Eq.cong (t => g (f x) + t) (List.sumByMap xs g f)
-        _ = [x, ..xs].sumBy (x => g (f x)) := Eq.flipped (List.sumByCons xs x (x => g (f x)))
+        _ = g (f x) + xs.sumBy (g ∘ f) := Eq.cong (t => g (f x) + t) (List.sumByMap xs g f)
+        _ = [x, ..xs].sumBy (g ∘ f) := Eq.flipped (List.sumByCons xs x (g ∘ f))
 
 --| The sum of the mapped list is the sum of `f` over it: `sumBy` is `sum`
 --| after `map`; its proof steps through the `map`-then-`sum` form it states.

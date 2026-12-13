@@ -42,5 +42,5 @@ def Result.decEq (da: (x: a) → (y: a) → Decidable (x = y)) (de: (m: e) → (
     (r: Result a e) → (s: Result a e) → Decidable (r = s)
   | Ok x, Ok y => Result.decOk x y (da x y)
   | Ok x, Err n => Decidable.no (Result.okNotErr x n)
-  | Err _, Ok _ => Decidable.no (Result.errNotOk)
+  | Err _, Ok _ => Decidable.no Result.errNotOk
   | Err m, Err n => Result.decErr m n (de m n)

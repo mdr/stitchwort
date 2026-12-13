@@ -66,7 +66,7 @@ theorem programAreas ∀ (tiles: List Point):
       (List.map (List.pairs (List.map tiles floor.corner)) FloorRectangle.ofPair)
       (Floor.allRedOrGreen floor))
     FloorRectangle.area
-    = List.map (List.filter (List.pairs tiles) keep) (p => Rectangle.area (Rectangle.ofPair p)) :=
+    = List.map (List.filter (List.pairs tiles) keep) (Rectangle.area ∘ Rectangle.ofPair) :=
     calc List.map
       (List.filter
         (List.map (List.pairs (List.map tiles floor.corner)) FloorRectangle.ofPair)
@@ -85,7 +85,7 @@ theorem programAreas ∀ (tiles: List Point):
         rewrite List.mapMap (List.pairs tiles) FloorRectangle.ofPair (p => (floor.corner p.fst, floor.corner p.snd))
       _ = List.map (List.map (List.filter (List.pairs tiles) keep) located) FloorRectangle.area :=
         rewrite List.filterOfMap (List.pairs tiles) (Floor.allRedOrGreen floor) located
-      _ = List.map (List.filter (List.pairs tiles) keep) (p => Rectangle.area (Rectangle.ofPair p)) :=
+      _ = List.map (List.filter (List.pairs tiles) keep) (Rectangle.area ∘ Rectangle.ofPair) :=
         List.mapMap (List.filter (List.pairs tiles) keep) FloorRectangle.area located
   rewrite programSide,
       List.filterCongMem

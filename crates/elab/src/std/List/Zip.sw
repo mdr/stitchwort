@@ -37,8 +37,8 @@ theorem List.getPast ∀ (xs: List a) (k: Nat) (h: List.length xs ≤ k): List.g
 --| [`List.getInRange`].
 theorem List.getSomeLt ∀ (xs: List a) (i: Nat) (x: a) (found: List.get xs i = Some x): i < List.length xs :=
   match xs, i, x with
-    | [x, ..xs], Zero, y => arithmetic
-    | [x, ..xs], Succ i, y => arithmetic [List.getSomeLt xs i y found]
+    | [head, ..xs], Zero, y => arithmetic
+    | [head, ..xs], Succ i, y => arithmetic [List.getSomeLt xs i y found]
 
 --| What `get` finds is an element of the list.
 theorem List.memOfGet ∀ (xs: List a) (k: Nat) (v: a) (h: List.get xs k = Some v): v ∈ xs := match xs, k with

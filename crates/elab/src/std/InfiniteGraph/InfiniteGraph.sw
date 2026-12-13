@@ -539,9 +539,7 @@ def InfiniteGraph.atMostFrom [auto ord: Ord v] (graph: InfiniteGraph v) (cap dep
 def InfiniteGraph.reachableAtMost [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (vertices: Nat):
     Option (Set v) :=
   let start := Graph.levelSources sources
-  match graph.atMostFrom vertices 0 start.fst start.snd with
-    | Some found => Some found.keySet
-    | None => None
+  (graph.atMostFrom vertices 0 start.fst start.snd).map .keySet
 
 test "InfiniteGraph.reachableAtMost" :=
   let halving := InfiniteGraph.fromNeighbours (n => if n == 0 then [] else [n / 2, n - 1])

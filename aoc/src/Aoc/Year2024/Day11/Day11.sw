@@ -33,7 +33,7 @@ def changeStone (stone: Nat): List Nat :=
 
 --| `counts` with `count` more stones of each number in `stones`.
 def addStones (counts: Map Nat Nat) (stones: List Nat) (count: Nat): Map Nat Nat :=
-  stones.foldLeft counts (counts stone => counts.insertWith stone count Nat.add)
+  stones.foldLeft counts (table stone => table.insertWith stone count Nat.add)
 
 --| A blink on how many stones show each number: every stone with the same
 --| number changes the same way.

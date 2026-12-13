@@ -31,7 +31,7 @@ theorem alphabeticalAllergens ∀ (list: FoodList): Spec.Alphabetical list.aller
     (list.foods.flatMap .allergens |> .unique)
 
 theorem memIngredients ∀ (list: FoodList) (ingredient: Ingredient):
-    ingredient ∈ list.ingredients ↔ (∃ (food: Food) => food ∈ list.foods ∧ ingredient ∈ food.ingredients) :=
+    ingredient ∈ list.ingredients ↔ (∃ (food ∈ list.foods) => ingredient ∈ food.ingredients) :=
   let all := list.foods.flatMap .ingredients
   {
     forward = member =>
@@ -42,7 +42,7 @@ theorem memIngredients ∀ (list: FoodList) (ingredient: Ingredient):
 
 --| An ingredient in every food that lists the allergen.
 def InEvery (list: FoodList) (ingredient: Ingredient) (allergen: Allergen): Prop :=
-  ∀ (food: Food) => food ∈ list.foods → allergen ∈ food.allergens → ingredient ∈ food.ingredients
+  ∀ (food ∈ list.foods) => allergen ∈ food.allergens → ingredient ∈ food.ingredients
 
 theorem couldHoldIff ∀ (list: FoodList) (ingredient: Ingredient) (allergen: Allergen):
     list.couldHold ingredient allergen = True ↔ InEvery list ingredient allergen :=

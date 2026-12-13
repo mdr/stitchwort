@@ -48,6 +48,7 @@ def addRightmost (amount: Nat): Number → Number
 
 --| The leftmost pair of two regular numbers nested inside at least four
 --| pairs, exploded; `depth` is how many pairs the number is inside.
+@[allow "option-map"] -- Day18's proofs case on this match; flatMap would hide the constructors they use
 def explode (depth: Nat): Number → Option Explosion
   | Regular _ => None
   | Pair (Regular a) (Regular b) => if 4 ≤ depth then Some { toLeft = a, number = Regular 0, toRight = b } else None
@@ -116,9 +117,7 @@ def sumMagnitudes: List (Number, Number) → Option (List Nat)
       | Some sum, Some others => Some [magnitude sum, ..others]
       | _, _ => None
 
-def solvePart2 (numbers: List Number): Option Nat := match sumMagnitudes (orderedPairs numbers) with
-  | Some magnitudes => magnitudes.maximum
-  | None => None
+def solvePart2 (numbers: List Number): Option Nat := (sumMagnitudes (orderedPairs numbers)).flatMap (.maximum)
 
 --| One number per line. Fails unless each is already reduced, as the
 --| puzzle's are: no pair inside four pairs, no regular number above 9.

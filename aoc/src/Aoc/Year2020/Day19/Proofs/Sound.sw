@@ -14,8 +14,8 @@ def Leads (rules: Rules) (number: Nat) (read: List Char): Prop :=
 
 --| What a rule leaves comes after a part of the message it matched.
 def LeavesAfter (rules: Rules) (fuel number: Nat): Prop :=
-  ∀ (message left: List Char) => left ∈ rules.leftAfter fuel number message
-    → ∃ (read: List Char) => message = read ++ left ∧ Leads rules number read
+  ∀ (message: List Char) (left ∈ rules.leftAfter fuel number message) => ∃ (read: List Char) => message = read ++ left
+    ∧ Leads rules number read
 
 theorem soundAll ∀ (rules: Rules) (fuel: Nat)
     (leaves: ∀ (number: Nat) => LeavesAfter rules fuel number)

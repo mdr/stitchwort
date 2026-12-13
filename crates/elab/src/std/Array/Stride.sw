@@ -94,7 +94,7 @@ theorem Array.everyNthToList ∀ (array: Array a) (p r: Nat):
             calc (List.get (List.stepRange r array.size step) i).flatMap array.get
               _ = (Some (r + i * step)).flatMap array.get :=
                 Eq.cong
-                  (t => t.flatMap array.get)
+                  (.flatMap array.get)
                   (List.getStepRange r array.size step i (rewrite List.lengthStepRange r array.size step then h))
               _ = List.get array.toList (r + i * step) := byComputing
               _ = List.get (array.toList.everyNth step (from := r)) i := index.flipped
@@ -105,6 +105,6 @@ theorem Array.everyNthToList ∀ (array: Array a) (p r: Nat):
               Nat.leMulOfCeilDivLe (array.size - r) i step (arithmetic: Nat.ceilDiv (array.size - r) step ≤ i)
             calc (List.get (List.stepRange r array.size step) i).flatMap array.get
               _ = (None: Option Nat).flatMap array.get :=
-                Eq.cong (t => t.flatMap array.get) (List.getPast (List.stepRange r array.size step) i past)
+                Eq.cong (.flatMap array.get) (List.getPast (List.stepRange r array.size step) i past)
               _ = List.get array.toList (r + i * step) := (List.getPast array.toList (r + i * step) arithmetic).flipped
               _ = List.get (array.toList.everyNth step (from := r)) i := index.flipped)

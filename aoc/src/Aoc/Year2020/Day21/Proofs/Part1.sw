@@ -63,8 +63,8 @@ theorem safeIff ∀ (list: FoodList)
               let listed := (memAllergens list allergen).forward member
               match taken: list.allergens.any (other => holder other == ingredient) with
                 | True =>
-                  let Witness other (Both inAllergens holds) := taken
-                  let holds: (holder other == ingredient) = True := holds
+                  let Witness other (Both inAllergens held) := taken
+                  let holds: (holder other == ingredient) = True := held
                   Void.impossible
                     (cannot
                       (Witness holder

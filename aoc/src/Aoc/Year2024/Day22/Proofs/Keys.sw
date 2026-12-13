@@ -66,7 +66,7 @@ theorem sellsAtIn ∀ (possible: List Changes)
       → e < 10
       → ({ first = change a b, second = change b c, third = change c d, fourth = change d e }: Changes) ∈ possible)
     (sequence: Changes) (price: Nat) (later: List Nat)
-    (digits: ∀ (x: Nat) => x ∈ later → x < 10)
+    (digits: ∀ (x ∈ later) => x < 10)
     (sells: sellsAt sequence later = Some price):
     sequence ∈ possible :=
   match later with

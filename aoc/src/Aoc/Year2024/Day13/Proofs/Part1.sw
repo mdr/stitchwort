@@ -80,7 +80,7 @@ theorem sameWin ∀ (machine: Machine)
 -- while checking.)
 theorem cramerWithinCosts ∀ (machine: Machine)
     (nonzero: machine.determinant ≠ 0) (costs: List Nat)
-    (costsWin: ∀ (tokensSpent: Nat) => tokensSpent ∈ costs → WinWithin machine tokensSpent)
+    (costsWin: ∀ (tokensSpent ∈ costs) => WinWithin machine tokensSpent)
     (winsListed: ∀ (aPresses bPresses: Nat) => aPresses ≤ 100
       → bPresses ≤ 100
       → machine.wins aPresses bPresses = True
@@ -102,14 +102,14 @@ theorem cramerWithinCosts ∀ (machine: Machine)
               (winsListed aPresses bPresses aWithin bWithin won)
               (tokensSpent listed =>
                 match costsWin tokensSpent listed with
-                  | Witness otherA (Witness otherB (Both aBelow (Both bBelow (Both otherWon costs)))) =>
+                  | Witness otherA (Witness otherB (Both aBelow (Both bBelow (Both otherWon otherCosts)))) =>
                     let same := sameWin machine nonzero aPresses bPresses otherA otherB found otherWon
-                    rewrite costs, same.left, same.right))
+                    rewrite otherCosts, same.left, same.right))
         | False =>
           Eq.flipped
             (List.minimumEmpty costs (tokensSpent listed =>
               match costsWin tokensSpent listed with
-                | Witness otherA (Witness otherB (Both aBelow (Both bBelow (Both otherWon costs)))) =>
+                | Witness otherA (Witness otherB (Both aBelow (Both bBelow (Both otherWon otherCosts)))) =>
                   let same := sameWin machine nonzero aPresses bPresses otherA otherB found otherWon
                   let aWithin: aPresses ≤ 100 := arithmetic [same.left]
                   let bWithin: bPresses ≤ 100 := arithmetic [same.right]
@@ -118,7 +118,7 @@ theorem cramerWithinCosts ∀ (machine: Machine)
       Eq.flipped
         (List.minimumEmpty costs (tokensSpent listed =>
           match costsWin tokensSpent listed with
-            | Witness otherA (Witness otherB (Both aBelow (Both bBelow (Both won costs)))) =>
+            | Witness otherA (Witness otherB (Both aBelow (Both bBelow (Both won otherCosts)))) =>
               Option.noneNotSome _ (Eq.trans found.flipped (onlyPressesFinds machine nonzero otherA otherB won))))
 
 --| The program's search is the spec's.
@@ -128,7 +128,7 @@ theorem searchIsSpec ∀ (machine: Machine): machine.searchTokens 100 = Spec.few
 --| determinant, for costs as `cramerWithinCosts` has them that the search
 --| also finds the least of.
 theorem withinCosts ∀ (machine: Machine) (costs: List Nat)
-    (costsWin: ∀ (tokensSpent: Nat) => tokensSpent ∈ costs → WinWithin machine tokensSpent)
+    (costsWin: ∀ (tokensSpent ∈ costs) => WinWithin machine tokensSpent)
     (winsListed: ∀ (aPresses bPresses: Nat) => aPresses ≤ 100
       → bPresses ≤ 100
       → machine.wins aPresses bPresses = True

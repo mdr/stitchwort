@@ -41,6 +41,7 @@ theorem Nat.partitionPointDone ∀ (low high: Nat) (p: Nat → Bool)
 
 --| For any test: the answer is from `low` to `high`; `p` holds just before
 --| it, unless it is `low`; and `p` fails at it, unless it is `high`.
+@[allow "conjunction-record"] -- users destructure the conjunction; a record would change the statement's type
 theorem Nat.partitionPointBounds ∀ (low high: Nat) (p: Nat → Bool)
     (ordered: low ≤ high):
     (low ≤ Nat.partitionPoint low high p)

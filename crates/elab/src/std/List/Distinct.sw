@@ -12,6 +12,7 @@
 --| `acc` those elements, last first. A loop, so it is stack-safe on long lists.
 @[noReceiver]
 @[tailrec]
+@[allow "insert-new"] -- `insertNew` would add a match to the definition, changing its generated equations
 def List.uniqueLoop [auto ord: Ord a] (seen: Set a) (acc: List a): (xs: List a) → List a
   | [] => List.reverseOnto acc []
   | [x, ..xs] =>
@@ -270,6 +271,7 @@ theorem List.uniqueAppendSeenExample ∀ (xs: List Nat): List.unique (List.appen
 --| O(n log n) and stops at the first repeat.
 @[noReceiver]
 @[tailrec]
+@[allow "insert-new"] -- `insertNew` would add a match to the definition, changing its generated equations
 def List.isDistinctFrom [auto ord: Ord a] (seen: Set a): (xs: List a) → Bool
   | [] => True
   | [x, ..rest] => if Set.contains seen x then False else List.isDistinctFrom (Set.insert seen x) rest

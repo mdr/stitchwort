@@ -152,7 +152,7 @@ def Keypad.routes (keypad: Keypad k) (from to: k): NonEmptyList (List Direction)
   let end := keypad.place to
   let acrossTurn: Position := { row = start.row, column = end.column }
   let alongTurn: Position := { row = end.row, column = start.column }
-  if acrossTurn == keypad.gap then NonEmptyList.singleton (alongThenAcross start end)
+  if acrossTurn == keypad.gap then [alongThenAcross start end]
   else
     NonEmptyList.cons (acrossThenAlong start end) (if alongTurn == keypad.gap then [] else [alongThenAcross start end])
 
@@ -193,7 +193,7 @@ def DirectionKey.index (key: DirectionKey): Nat := match key with
 
 --| The same costs, worked out once for every pair of keys.
 def Costs.tabulate (costs: Costs): Costs :=
-  let table := directionKeys.map (from => directionKeys.map (costs from))
+  let table := directionKeys.map (directionKeys.map ∘ costs)
   from to => table.getOr from.index [] |> .getOr to.index 0
 
 --| The costs one keypad further from yours: the cheapest route on that

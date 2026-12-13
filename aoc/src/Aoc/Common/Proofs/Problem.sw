@@ -247,17 +247,17 @@ theorem ConstraintProblem.storeWellFormed ∀ [auto ordV: Ord v] [auto ordD: Ord
 theorem ConstraintProblem.solutionIff ∀ [auto ordV: Ord v] [auto ordD: Ord d]
     (problem: ConstraintProblem v d) (a: Assignment v d):
     problem.Solution a
-      ↔ (∀ (x: v) => x ∈ problem.variables
-        → ∃ (value: d) => a.get x = Some value ∧ ∀ (all: Set d) => problem.values x = Among all → value ∈ all)
+      ↔ (∀ (x ∈ problem.variables) => ∃ (value: d) => a.get x = Some value
+        ∧ ∀ (all: Set d) => problem.values x = Among all → value ∈ all)
         ∧ (∀ (x: v) => x ∉ problem.variables → a.get x = None)
-        ∧ ∀ (c: Constraint v d) => c ∈ problem.constraints → c.holds a :=
+        ∧ ∀ ((c: Constraint v d) ∈ problem.constraints) => c.holds a :=
   Iff.refl (problem.Solution a)
 
 --| A solution is an assignment the starting store admits that satisfies every constraint: the
 --| definition `Aoc.Common`'s solver gives `Solution`.
 theorem ConstraintProblem.solutionStoreIff ∀ [auto ordV: Ord v] [auto ordD: Ord d]
     (problem: ConstraintProblem v d) (a: Assignment v d):
-    problem.Solution a ↔ problem.store.Admits a ∧ ∀ (c: Constraint v d) => c ∈ problem.constraints → c.holds a :=
+    problem.Solution a ↔ problem.store.Admits a ∧ ∀ ((c: Constraint v d) ∈ problem.constraints) => c.holds a :=
   {
     forward = (each, outside, holds) =>
       (

@@ -56,8 +56,7 @@ test "the display's digit scores" := digitScores == [42, 17, 34, 39, 30, 37, 41,
 test "the display reads as itself" := display.map (decodeDigit display) == 0 ..< 10
 test "the spec's digits are the display's" :=
   0 ..< 10
-    |> .all (digit =>
-      segments.all (segment => (digitPattern digit).has segment == (digitSegments digit).contains segment))
+    |> .all (digit => segments.all (segment => (digitPattern digit).has segment == (segment ∈ digitSegments digit)))
 
 --| The spec on the single entry: its wiring decodes it, and reads 5353.
 def singleWiring: Segment → Segment := ({ a = C, b = F, c = G, d = A, e = B, f = D, g = E }: Wiring).at

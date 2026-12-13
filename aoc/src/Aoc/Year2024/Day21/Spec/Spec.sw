@@ -80,4 +80,4 @@ def complexitySum (codes: List Code) (shortest: Code → Nat): Nat :=
 --| "What is the sum of the complexities of the five codes on your list?",
 --| with `robots` robots on directional keypads: two in part 1, 25 in part 2.
 def Answer (robots: Nat) (codes: List Code) (answer: Nat): Prop := Exists (Code → Nat) (shortest =>
-  (∀ (code: Code) => code ∈ codes → Shortest robots code (shortest code)) ∧ (answer = complexitySum codes shortest))
+  (∀ (code ∈ codes) => Shortest robots code (shortest code)) ∧ (answer = complexitySum codes shortest))

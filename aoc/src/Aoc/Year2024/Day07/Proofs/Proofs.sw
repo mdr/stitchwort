@@ -127,7 +127,7 @@ theorem part2Correct ∀ (equations: List Equation): solvePart2 equations = part
 
 --| More operators reach at least as much.
 theorem reachesMore ∀ (fewer more: List Operator)
-    (included: ∀ (operator: Operator) => operator ∈ fewer → operator ∈ more)
+    (included: fewer ⊆ more)
     (wanted: Nat → Bool) (numbers: List Nat) (start: Nat)
     (found: reaches fewer start wanted numbers = True):
     reaches more start wanted numbers = True :=
@@ -142,7 +142,7 @@ theorem reachesMore ∀ (fewer more: List Operator)
 
 --| An equation that could be true with fewer operators could be with more.
 theorem couldBeTrueMore ∀ (fewer more: List Operator)
-    (included: ∀ (operator: Operator) => operator ∈ fewer → operator ∈ more) (equation: Equation):
+    (included: fewer ⊆ more) (equation: Equation):
     equation.couldBeTrue fewer = True → equation.couldBeTrue more = True :=
   rewrite canMakeReaches fewer equation.numbers.head equation.numbers.tail.reverse equation.testValue,
       canMakeReaches more equation.numbers.head equation.numbers.tail.reverse equation.testValue then

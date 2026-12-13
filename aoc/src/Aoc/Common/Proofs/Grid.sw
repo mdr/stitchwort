@@ -275,6 +275,7 @@ theorem touchingAround ∀ (at other: Position) (near: touching at other = True)
           (otherOfTouching r c a b near)
 
 --| No position is around twice...
+@[allow "redundant-brackets"] -- `at` is reserved after a rewrite rule, so the brackets keep it an argument
 theorem aroundDistinct ∀ (at: Position): List.Distinct at.around :=
   rewrite aroundFiltered (at) then
     List.distinctFilter
@@ -298,6 +299,7 @@ theorem aroundDistinct ∀ (at: Position): List.Distinct at.around :=
 
 --| ...and there are at most eight: the block is at most three by three,
 --| and holds `at` itself, which isn't around.
+@[allow "redundant-brackets"] -- `at` is reserved after a rewrite rule, so the brackets keep it an argument
 theorem aroundAtMost8 ∀ (at: Position): at.around.length ≤ 8 :=
   let block := aroundBlock at.row at.column
   let keep := (near: Position) => not (near.row == at.row && near.column == at.column)

@@ -22,7 +22,7 @@ def doesOn (operation: Operation) (a b: Wire) (gate: Gate): Bool :=
 --| What `outputOf` finds is the output of such a gate.
 theorem outputOfFound ∀ (gates: List Gate) (operation: Operation) (a b output: Wire)
     (found: outputOf gates operation a b = Some output):
-    ∃ (gate: Gate) => gate ∈ gates ∧ gate.output = output ∧ doesOn operation a b gate = True :=
+    ∃ (gate ∈ gates) => gate.output = output ∧ doesOn operation a b gate = True :=
   Option.mapEqSome (gates.find (doesOn operation a b)) .output output found (gate isFound onto =>
     let passes := List.findSome gates (doesOn operation a b) gate isFound
     Witness gate (Both passes.right (Both onto passes.left)))

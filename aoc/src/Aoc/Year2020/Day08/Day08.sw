@@ -114,9 +114,8 @@ def Instruction.repaired (instruction: Instruction): Option Instruction :=
 --| The accumulator at the end, if the code terminates with `instruction`
 --| at `position` repaired.
 def Code.terminatesRepaired (code: Code) (position: Nat) (instruction: Instruction): Option Int :=
-  match instruction.repaired with
-    | None => None
-    | Some repaired => ({ code | byPosition = code.byPosition.insert position repaired }).run.terminated
+  instruction.repaired.flatMap (repaired =>
+    ({ code | byPosition = code.byPosition.insert position repaired }).run.terminated)
 
 def solvePart2 (program: Program): {Fail} Int :=
   let code := program.code

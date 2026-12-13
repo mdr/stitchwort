@@ -14,12 +14,12 @@ import Std (And, Bool, DecEq, Eq, Exists, List, Nat, Option, Void)
 --| The answers, for any choice of a decoding wiring for each entry.
 
 theorem part1Correct ∀ (entries: List Entry) (wiringOf: Entry → Segment → Segment)
-    (decodes: ∀ (entry: Entry) => entry ∈ entries → Decodes (wiringOf entry) entry):
+    (decodes: ∀ (entry ∈ entries) => Decodes (wiringOf entry) entry):
     solvePart1 entries = entries.sumBy (entry => easyDigits (wiringOf entry) entry) :=
   List.sumByCongMem entries _ _ (entry m => easyCorrect (wiringOf entry) entry (decodes entry m))
 
 theorem part2Correct ∀ (entries: List Entry) (wiringOf: Entry → Segment → Segment)
-    (decodes: ∀ (entry: Entry) => entry ∈ entries → Decodes (wiringOf entry) entry):
+    (decodes: ∀ (entry ∈ entries) => Decodes (wiringOf entry) entry):
     solvePart2 entries = entries.sumBy (entry => decodedValue (wiringOf entry) entry) :=
   List.sumByCongMem entries _ _ (entry m => valueCorrect (wiringOf entry) entry (decodes entry m))
 
@@ -106,7 +106,7 @@ theorem scoreDrawn ∀ (wiring: Segment → Segment) (entry: Entry)
       let lit := (segment: Segment) => if (digitSegments digit).contains segment then digitsLighting segment else 0
       calc score entry.patterns pattern
         _ = segments.sumBy (wire => if pattern.has wire then litIn entry.patterns wire else 0)
-        _ = segments.sumBy (wire => lit (wiring wire)) := List.sumByCong segments _ _ (wire =>
+        _ = segments.sumBy (lit ∘ wiring) := List.sumByCong segments _ _ (wire =>
           rewrite hasDrawn wiring pattern digit shows wire, litDrawn wiring entry decodes wire)
         _ = drawnScore digit := sumRewired wiring wired lit
 
@@ -202,7 +202,7 @@ theorem sameDigit ∀ (wiring: Segment → Segment)
     (secondShows: Shows wiring pattern second = True):
     first = second :=
   let agree := (s: Segment) => (digitSegments first).contains s == (digitSegments second).contains s
-  let atWires: segments.all (wire => agree (wiring wire)) = True := List.allTrue segments _ (wire =>
+  let atWires: segments.all (agree ∘ wiring) = True := List.allTrue segments _ (wire =>
     rewrite <- hasDrawn wiring pattern first firstShows wire, <- hasDrawn wiring pattern second secondShows wire then
       DecEq.refl (pattern.has wire))
   digitsDiffer first second firstBelow secondBelow (rewrite <- allRewired wiring wired agree then atWires)

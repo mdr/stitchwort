@@ -290,7 +290,7 @@ type Joined (level: Level) (origin: Position) (target: Position): Prop = {
 }
 
 theorem corridorJoins ∀ (level: Level) (origin target: Position)
-    (listed: ∀ (area: Area) => area ∈ corridorBetween origin target → area ∈ level.corridors):
+    (listed: corridorBetween origin target ⊆ level.corridors):
     Joined level origin target :=
   let along: Area := {
     corner = { row = origin.row, column = Nat.min origin.column target.column },

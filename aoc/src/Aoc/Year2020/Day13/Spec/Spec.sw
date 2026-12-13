@@ -28,7 +28,7 @@ def NotesWritten (read: List Char) (notes: Notes): Prop :=
     ∧ digits.all Parse.isDigit = True
     ∧ notes.earliest = Parse.digitsValue digits
     ∧ Parse.LineBreak lineBreak
-    ∧ Parse.SepBy SlotWritten (read u => read = [',']) entries slots
+    ∧ Parse.SepBy SlotWritten (text u => text = [',']) entries slots
     ∧ notes.schedule = slots.toList
 
 -- Departures

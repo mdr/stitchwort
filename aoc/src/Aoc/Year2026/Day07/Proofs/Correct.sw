@@ -534,7 +534,7 @@ theorem locateAmbiguous ∀ (instructions: List Instruction) (location: Location
   let system := Constraint.linearSystem equations
   let inSystem: system ∈ problem.constraints :=
     List.memAppendRight system (equations.map Constraint.linear) [system] (Inl byComputing)
-  let keysNamed: ∀ (e ∈ equations) (name ∈ e.terms.keys) => name ∈ problem.variables := e member name inKeys =>
+  let keysNamed: ∀ (e ∈ equations) => e.terms.keys ⊆ problem.variables := e member name inKeys =>
     (Set.containsFromListIff _ name).backward
       ((List.memFlatMap (.terms.keys) name equations).backward (e, member, inKeys))
   let byFound: ∀ (f: Option (Nat, Instruction)) => instructions.withIndex.find (.snd.impossible) = f

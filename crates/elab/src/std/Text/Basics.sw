@@ -238,7 +238,7 @@ def Text.wordsStep (char: Char):
 --| Reads `reversed`, the characters last first, onto `st`: a loop, so it is
 --| stack-safe on long texts.
 def Text.wordsFrom (st: Pair (List Char) (List (List Char))) (chars: List Char): Pair (List Char) (List (List Char)) :=
-  chars.foldLeft st (st char => Text.wordsStep char (Char.isWhitespace char) st)
+  chars.foldLeft st (seen char => Text.wordsStep char (Char.isWhitespace char) seen)
 
 --| The word the characters start with (so far) and the finished words after it.
 def Text.wordsChars (chars: List Char): Pair (List Char) (List (List Char)) :=

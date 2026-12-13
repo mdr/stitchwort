@@ -227,8 +227,7 @@ theorem rectangleRotate ∀ (image: Image) (rectangle: Rectangle image): Rectang
 
 --| Each edge of `other` fits an edge of `image`.
 def Within (image other: Image): Prop :=
-  ∀ (edge: List Pixel) => edge ∈ Spec.edges other
-    → ∃ (original: List Pixel) => original ∈ Spec.edges image ∧ Spec.Fit edge original
+  ∀ (edge ∈ Spec.edges other) => ∃ (original ∈ Spec.edges image) => Spec.Fit edge original
 
 theorem fitTrans ∀ [edge middle original: List Pixel]
     (first: Spec.Fit edge middle)
@@ -313,7 +312,7 @@ theorem orientedFit ∀ (image: Image)
     (rectangle: Rectangle image) [edge original: List Pixel]
     (onImage: original ∈ Spec.edges image)
     (fit: Spec.Fit edge original):
-    ∃ (turned: Image) => turned ∈ image.orientations ∧ edge ∈ Spec.edges turned :=
+    ∃ (turned ∈ image.orientations) => edge ∈ Spec.edges turned :=
   let flipped: image.flip ∈ image.orientations := Inr (Inr (Inr (Inr (Inl byComputing))))
   let rotated: image.rotate ∈ image.orientations := Inr (Inl byComputing)
   match fit with
@@ -341,12 +340,11 @@ theorem orientedFit ∀ (image: Image)
 --| The puzzle's words: an edge matches another tile's when that tile, in
 --| some orientation, has it as an edge. For rectangular tiles that is
 --| `Spec.Matched`, whose edges fit forwards or reversed.
-theorem matchedOriented ∀ (jigsaw: Jigsaw) (rectangles: ∀ (tile: Tile) => tile ∈ jigsaw.tiles → Rectangle tile.image)
+theorem matchedOriented ∀ (jigsaw: Jigsaw) (rectangles: ∀ (tile ∈ jigsaw.tiles) => Rectangle tile.image)
     (tile: Tile) (edge: List Pixel):
     Spec.Matched jigsaw tile edge
-      ↔ ∃ (other: Tile) => other ∈ jigsaw.tiles
-        ∧ other.id ≠ tile.id
-        ∧ ∃ (turned: Image) => turned ∈ other.image.orientations ∧ edge ∈ Spec.edges turned :=
+      ↔ ∃ (other ∈ jigsaw.tiles) => other.id ≠ tile.id
+        ∧ ∃ (turned ∈ other.image.orientations) => edge ∈ Spec.edges turned :=
   {
     forward = match
       | Witness other (Both member (Both different (Witness original (Both onOther fit)))) =>

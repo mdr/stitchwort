@@ -253,7 +253,7 @@ theorem Array.sizeToList ∀ (array: Array a): array.size = List.length array.to
 
 --| `Array.tabulate n f` has `n` elements.
 theorem Array.sizeTabulate ∀ (n: Nat) (f: Nat → a): (Array.tabulate n f).size = n :=
-  Eq.trans (List.lengthMap (List.range 0 n) f) (List.lengthRange 0 n)
+  Eq.trans (List.lengthMap (0 ..< n) f) (List.lengthRange 0 n)
 
 --| In range, `getOr` of a `tabulate` is the function at that index, whatever the fallback.
 theorem Array.getOrTabulate ∀ (n: Nat) (f: Nat → a) (i: Nat) (d: a) (h: i < n): (Array.tabulate n f).getOr i d = f i :=

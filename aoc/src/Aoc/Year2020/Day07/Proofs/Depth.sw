@@ -96,7 +96,7 @@ theorem loopDeepEvery ∀ (rules: List Rule) (colour: Colour) (between: List Col
 
 theorem walkHasStep ∀ (rules: List Rule) (finish: Colour):
     ∀ (start: Colour) (between: List Colour) => Walk rules start between finish
-      → ∀ (colour: Colour) => colour ∈ [start, ..between] → ∃ (inner: Colour) => Spec.Directly rules colour inner
+      → ∀ (colour ∈ [start, ..between]) => ∃ (inner: Colour) => Spec.Directly rules colour inner
   | start, [], directly, colour, Inl same => Witness finish (rewrite <- same then directly)
   | start, [], directly, colour, Inr none => none.impossible
   | start, [next, ..rest], Both directly walk, colour, Inl same => Witness next (rewrite <- same then directly)
@@ -166,8 +166,7 @@ theorem deepEverywhere ∀ (rules: List Rule) (colour: Colour)
 -- Settling at a depth means no chain that long.
 
 theorem allSomeEach ∀ (f: a → Option b):
-    ∀ (xs: List a) (ys: List b) => List.allSome (xs.map f) = Some ys
-      → ∀ (x: a) => x ∈ xs → ∃ (value: b) => f x = Some value
+    ∀ (xs: List a) (ys: List b) => List.allSome (xs.map f) = Some ys → ∀ (x ∈ xs) => ∃ (value: b) => f x = Some value
   | [], ys, found, x, member => member.impossible
   | [first, ..rest], ys, found, x, member =>
     match fFirst: f first with
@@ -179,7 +178,7 @@ theorem allSomeEach ∀ (f: a → Option b):
               | Some values => allSomeEach f rest values restFound x later
 
 theorem allSomeOfEach ∀ (f: a → Option b) (xs: List a)
-    (each: ∀ (x: a) => x ∈ xs → ∃ (value: b) => f x = Some value):
+    (each: ∀ (x ∈ xs) => ∃ (value: b) => f x = Some value):
     ∃ (ys: List b) => List.allSome (xs.map f) = Some ys :=
   match xs with
     | [] => Witness [] byComputing

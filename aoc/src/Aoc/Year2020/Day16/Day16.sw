@@ -89,8 +89,7 @@ def parseNotes (input: Text): {Fail} Notes := Parse.all input notes
 def Notes.fitsSomeField (notes: Notes) (value: Nat): Bool := notes.rules.any (.allows value)
 
 --| Part 1: the sum of the nearby tickets' values that fit no field.
-def Notes.errorRate (notes: Notes): Nat :=
-  notes.nearby.flatMap .values |> .filter (value => not (notes.fitsSomeField value)) |> .sum
+def Notes.errorRate (notes: Notes): Nat := notes.nearby.flatMap .values |> .filter (not ∘ notes.fitsSomeField) |> .sum
 
 -- Part 2
 

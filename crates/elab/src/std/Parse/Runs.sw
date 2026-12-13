@@ -150,7 +150,7 @@ theorem Parse.runFromThenBack2 ∀ (p: () → {Parse t} a)
       match tree with
         | AlwaysCall later =>
           Eq.trans
-            (Parse.runFromNext s passes (y => k (j (q y))))
+            (Parse.runFromNext s passes (k ∘ j ∘ q))
             (Parse.runFromThenBack2
               (() => q (s.next passes).fst)
               (later (s.next passes).fst)
@@ -166,7 +166,7 @@ theorem Parse.runFromThenBack2 ∀ (p: () → {Parse t} a)
       match tree with
         | AlwaysCall later =>
           Eq.trans
-            (Parse.runFromLiteral s literal (y => k (j (q y))))
+            (Parse.runFromLiteral s literal (k ∘ j ∘ q))
             (Parse.runFromThenBack2
               (() => q (s.literal literal).fst)
               (later (s.literal literal).fst)
@@ -216,7 +216,7 @@ theorem Parse.runFromThenErrBack2Tree ∀ (p: () → {Parse t} a)
       match tree with
         | AlwaysCall later =>
           Eq.trans
-            (Parse.runFromNext s passes (y => k (j (q y))))
+            (Parse.runFromNext s passes (k ∘ j ∘ q))
             (Parse.runFromThenErrBack2Tree
               (() => q (s.next passes).fst)
               (later (s.next passes).fst)
@@ -229,7 +229,7 @@ theorem Parse.runFromThenErrBack2Tree ∀ (p: () → {Parse t} a)
       match tree with
         | AlwaysCall later =>
           Eq.trans
-            (Parse.runFromLiteral s literal (y => k (j (q y))))
+            (Parse.runFromLiteral s literal (k ∘ j ∘ q))
             (Parse.runFromThenErrBack2Tree
               (() => q (s.literal literal).fst)
               (later (s.literal literal).fst)
@@ -252,13 +252,13 @@ theorem Parse.runFromThenErrBack2Tree ∀ (p: () → {Parse t} a)
         Eq.cong
           (r => Result.errorOrElse r e)
           (Eq.trans (Eq.flipped (Parse.runFromStop s (y => (q y, Parse.mark())))) ran)
-      Eq.trans (Parse.runFromStop s (y => k (j (q y)))) (Eq.cong (x => (Err x: Result b Parse.Failure)) same)
+      Eq.trans (Parse.runFromStop s (k ∘ j ∘ q)) (Eq.cong (x => (Err x: Result b Parse.Failure)) same)
     | Parse.fatal message, q =>
       let same: { offset = s.at.offset, messages = [message], expected = [], width = 0 } = e :=
         Eq.cong
           (r => Result.errorOrElse r e)
           (Eq.trans (Eq.flipped (Parse.runFromFatal s message (y => (q y, Parse.mark())))) ran)
-      Eq.trans (Parse.runFromFatal s message (y => k (j (q y)))) (Eq.cong (x => (Err x: Result b Parse.Failure)) same)
+      Eq.trans (Parse.runFromFatal s message (k ∘ j ∘ q)) (Eq.cong (x => (Err x: Result b Parse.Failure)) same)
 
 --| `p` failed from `s` with `e`: so does `k (j (p()))`. Decomposing a run
 --| of `k (j (p()))` that failed is this, or [`Parse.runFromThenBack2`]'s
@@ -297,7 +297,7 @@ theorem Parse.runFromThenCongrTree ∀ (p: () → {Parse t} a)
         | AlwaysCall later =>
           calc Parse.runFrom s (() => k1 (j (q (Parse.next passes))))
             _ = Parse.runFrom (s.next passes).snd (() => k1 (j (q (s.next passes).fst))) :=
-              Parse.runFromNext s passes (y => k1 (j (q y)))
+              Parse.runFromNext s passes (k1 ∘ j ∘ q)
             _ = Parse.runFrom (s.next passes).snd (() => k2 (j (q (s.next passes).fst))) :=
               Parse.runFromThenCongrTree
                 (() => q (s.next passes).fst)
@@ -308,13 +308,13 @@ theorem Parse.runFromThenCongrTree ∀ (p: () → {Parse t} a)
                 k2
                 (v after ran => agree v after (Eq.trans (Parse.runFromNext s passes (y => (q y, Parse.mark()))) ran))
             _ = Parse.runFrom s (() => k2 (j (q (Parse.next passes)))) :=
-              Eq.flipped (Parse.runFromNext s passes (y => k2 (j (q y))))
+              Eq.flipped (Parse.runFromNext s passes (k2 ∘ j ∘ q))
     | Parse.literal literal, q =>
       match tree with
         | AlwaysCall later =>
           calc Parse.runFrom s (() => k1 (j (q (Parse.literal literal))))
             _ = Parse.runFrom (s.literal literal).snd (() => k1 (j (q (s.literal literal).fst))) :=
-              Parse.runFromLiteral s literal (y => k1 (j (q y)))
+              Parse.runFromLiteral s literal (k1 ∘ j ∘ q)
             _ = Parse.runFrom (s.literal literal).snd (() => k2 (j (q (s.literal literal).fst))) :=
               Parse.runFromThenCongrTree
                 (() => q (s.literal literal).fst)
@@ -326,7 +326,7 @@ theorem Parse.runFromThenCongrTree ∀ (p: () → {Parse t} a)
                 (v after ran =>
                   agree v after (Eq.trans (Parse.runFromLiteral s literal (y => (q y, Parse.mark()))) ran))
             _ = Parse.runFrom s (() => k2 (j (q (Parse.literal literal)))) :=
-              Eq.flipped (Parse.runFromLiteral s literal (y => k2 (j (q y))))
+              Eq.flipped (Parse.runFromLiteral s literal (k2 ∘ j ∘ q))
     | Parse.mark u, q =>
       match tree with
         | AlwaysCall later => Parse.runFromThenCongrTree (() => q s.at) (later s.at) s j k1 k2 agree
@@ -336,12 +336,9 @@ theorem Parse.runFromThenCongrTree ∀ (p: () → {Parse t} a)
     | Parse.note problem, q =>
       match tree with
         | AlwaysCall later => Parse.runFromThenCongrTree (() => q ()) (later ()) (s.note problem) j k1 k2 agree
-    | Parse.stop u, q =>
-      Eq.trans (Parse.runFromStop s (y => k1 (j (q y)))) (Eq.flipped (Parse.runFromStop s (y => k2 (j (q y)))))
+    | Parse.stop u, q => Eq.trans (Parse.runFromStop s (k1 ∘ j ∘ q)) (Eq.flipped (Parse.runFromStop s (k2 ∘ j ∘ q)))
     | Parse.fatal message, q =>
-      Eq.trans
-        (Parse.runFromFatal s message (y => k1 (j (q y))))
-        (Eq.flipped (Parse.runFromFatal s message (y => k2 (j (q y)))))
+      Eq.trans (Parse.runFromFatal s message (k1 ∘ j ∘ q)) (Eq.flipped (Parse.runFromFatal s message (k2 ∘ j ∘ q)))
 
 --| `k1 (j (p()))` and `k2 (j (p()))` give the same result from `s` when `k1`
 --| and `k2` do from every state `p` can stop in: [`Parse.runFromThenCongrTree`]
@@ -379,7 +376,7 @@ theorem Parse.runFromThenCongr1Tree ∀ (p: () → {Parse t} a)
         | AlwaysCall later =>
           calc Parse.runFrom s (() => k1 (q (Parse.next passes)))
             _ = Parse.runFrom (s.next passes).snd (() => k1 (q (s.next passes).fst)) :=
-              Parse.runFromNext s passes (y => k1 (q y))
+              Parse.runFromNext s passes (k1 ∘ q)
             _ = Parse.runFrom (s.next passes).snd (() => k2 (q (s.next passes).fst)) :=
               Parse.runFromThenCongr1Tree
                 (() => q (s.next passes).fst)
@@ -388,14 +385,13 @@ theorem Parse.runFromThenCongr1Tree ∀ (p: () → {Parse t} a)
                 k1
                 k2
                 (v after ran => agree v after (Eq.trans (Parse.runFromNext s passes (y => (q y, Parse.mark()))) ran))
-            _ = Parse.runFrom s (() => k2 (q (Parse.next passes))) :=
-              Eq.flipped (Parse.runFromNext s passes (y => k2 (q y)))
+            _ = Parse.runFrom s (() => k2 (q (Parse.next passes))) := Eq.flipped (Parse.runFromNext s passes (k2 ∘ q))
     | Parse.literal literal, q =>
       match tree with
         | AlwaysCall later =>
           calc Parse.runFrom s (() => k1 (q (Parse.literal literal)))
             _ = Parse.runFrom (s.literal literal).snd (() => k1 (q (s.literal literal).fst)) :=
-              Parse.runFromLiteral s literal (y => k1 (q y))
+              Parse.runFromLiteral s literal (k1 ∘ q)
             _ = Parse.runFrom (s.literal literal).snd (() => k2 (q (s.literal literal).fst)) :=
               Parse.runFromThenCongr1Tree
                 (() => q (s.literal literal).fst)
@@ -406,7 +402,7 @@ theorem Parse.runFromThenCongr1Tree ∀ (p: () → {Parse t} a)
                 (v after ran =>
                   agree v after (Eq.trans (Parse.runFromLiteral s literal (y => (q y, Parse.mark()))) ran))
             _ = Parse.runFrom s (() => k2 (q (Parse.literal literal))) :=
-              Eq.flipped (Parse.runFromLiteral s literal (y => k2 (q y)))
+              Eq.flipped (Parse.runFromLiteral s literal (k2 ∘ q))
     | Parse.mark u, q =>
       match tree with
         | AlwaysCall later => Parse.runFromThenCongr1Tree (() => q s.at) (later s.at) s k1 k2 agree
@@ -416,12 +412,9 @@ theorem Parse.runFromThenCongr1Tree ∀ (p: () → {Parse t} a)
     | Parse.note problem, q =>
       match tree with
         | AlwaysCall later => Parse.runFromThenCongr1Tree (() => q ()) (later ()) (s.note problem) k1 k2 agree
-    | Parse.stop u, q =>
-      Eq.trans (Parse.runFromStop s (y => k1 (q y))) (Eq.flipped (Parse.runFromStop s (y => k2 (q y))))
+    | Parse.stop u, q => Eq.trans (Parse.runFromStop s (k1 ∘ q)) (Eq.flipped (Parse.runFromStop s (k2 ∘ q)))
     | Parse.fatal message, q =>
-      Eq.trans
-        (Parse.runFromFatal s message (y => k1 (q y)))
-        (Eq.flipped (Parse.runFromFatal s message (y => k2 (q y))))
+      Eq.trans (Parse.runFromFatal s message (k1 ∘ q)) (Eq.flipped (Parse.runFromFatal s message (k2 ∘ q)))
 
 --| [`Parse.runFromThenCongr`] with one continuation: `k1 (p())` and
 --| `k2 (p())` give the same result from `s` when `k1` and `k2` do from every
@@ -1309,8 +1302,8 @@ theorem Parse.runsChainStep ∀ (operand: () → {Parse t} a) (operator: () → 
     Parse.Runs (() => Parse.chainStep operand operator) (operatorRead ++ operandRead) rest (combine, right) :=
   Parse.runsBind operator
     (c =>
-      let right := operand()
-      (c, right))
+      let value := operand()
+      (c, value))
     operatorRead
     operandRead
     (operatorRead ++ operandRead)

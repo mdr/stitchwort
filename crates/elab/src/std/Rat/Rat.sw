@@ -268,8 +268,8 @@ def Rat.stripFactor: (fuel: Nat) → (p: Nat) → (n: Nat) → (count: Nat) → 
 --| ends: `Some 3` for 8, `Some 1` for 10, `None` for 3. It ends exactly when `d` has no prime
 --| factor but 2 and 5, and then it has as many digits as the larger of their counts.
 def Rat.decimalPlaces (d: Nat): Option Nat :=
-  let twos := Rat.stripFactor d 2 d 0
-  let fives := Rat.stripFactor d 5 twos.snd 0
+  let twos := Rat.stripFactor d (p := 2) d (count := 0)
+  let fives := Rat.stripFactor d (p := 5) twos.snd (count := 0)
   if fives.snd == 1 then Some (if twos.fst < fives.fst then fives.fst else twos.fst) else None
 
 --| The number as text, always exactly and never rounded. A whole number is itself: `"5"`. A

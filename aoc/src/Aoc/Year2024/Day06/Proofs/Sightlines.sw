@@ -369,7 +369,7 @@ theorem walkLeftLeave ∀ (lab: Lab) (row column: Nat)
 --| finds nothing exactly when she walks off: the four directions in turn.
 theorem simulateAt ∀ (lab: Lab) (sightlines: Sightlines)
     (represents: Represents sightlines (position => position ∈ lab.obstructions))
-    (mapped: ∀ (position: Position) => position ∈ lab.obstructions → onMap lab position = True) (guard: Guard)
+    (mapped: ∀ (position ∈ lab.obstructions) => onMap lab position = True) (guard: Guard)
     (inside: onMap lab guard.position = True):
     (∀ (next: Guard) => sightlines.nextTurn guard = Some next
       → Exists Nat (steps => (0 < steps) ∧ (walk lab (Some guard) steps = Some next)))
@@ -478,7 +478,7 @@ theorem simulateAt ∀ (lab: Lab) (sightlines: Sightlines)
 --| its walk.
 theorem sightlinesSimulate ∀ (lab: Lab) (sightlines: Sightlines)
     (represents: Represents sightlines (position => position ∈ lab.obstructions))
-    (mapped: ∀ (position: Position) => position ∈ lab.obstructions → onMap lab position = True):
+    (mapped: ∀ (position ∈ lab.obstructions) => onMap lab position = True):
     Simulates sightlines lab :=
   guard inside => simulateAt lab sightlines represents mapped guard inside
 
@@ -495,7 +495,7 @@ theorem insertContains ∀ (obstructions: Set Position) (added position: Positio
 --| The program's sightlines with each new obstruction on the map simulate
 --| the walk in the lab with it, when the lab's obstructions are on the map.
 theorem programSimulates ∀ (lab: Lab)
-    (mapped: ∀ (position: Position) => position ∈ lab.obstructions → onMap lab position = True) (blocker: Position)
+    (mapped: ∀ (position ∈ lab.obstructions) => onMap lab position = True) (blocker: Position)
     (blockerInside: onMap lab blocker = True):
     Simulates ((Sightlines.of lab.obstructions).add blocker) (lab.withObstruction blocker) :=
   sightlinesSimulate

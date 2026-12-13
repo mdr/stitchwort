@@ -109,7 +109,7 @@ theorem movesWalkBack ∀ (maze: Maze):
 --| Moves from an open tile to the end score at least the search back's
 --| bound there.
 theorem boundToEnd ∀ (maze: Maze) (result: Map Reindeer Nat)
-    (sourcesBound: ∀ (reindeer: Reindeer) => reindeer ∈ maze.endReindeer → Graph.Bound result 0 reindeer)
+    (sourcesBound: ∀ (reindeer ∈ maze.endReindeer) => Graph.Bound result 0 reindeer)
     (closed: ∀ (state: Reindeer) (cost: Nat) => result.get state = Some cost
       → ∀ (previous: Reindeer) (weight: Nat) => (previous, weight) ∈ (maze.graph True).edges state
         → Graph.Bound result (cost + weight) previous) (reindeer: Reindeer)
@@ -266,8 +266,8 @@ theorem bestTilesCorrect ∀ (maze: Maze)
                             atEnd
                         Exists.elim fromStartBound (first firstBoth =>
                           Exists.elim toEndBound (second secondBoth =>
-                            let parts := scoreAppend before after
-                            let total: score moves = score before + score after := rewrite joined then parts
+                            let appended := scoreAppend before after
+                            let total: score moves = score before + score after := rewrite joined then appended
                             Exists.elim
                               (joinedPath maze reindeer first second
                                 (reachedAll reindeer first firstBoth.left)

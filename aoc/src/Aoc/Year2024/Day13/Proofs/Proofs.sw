@@ -15,7 +15,7 @@ theorem part1Correct ∀ (machines: List Machine): solvePart1 machines = part1 m
 --| The puzzle doesn't rule out buttons along the same line; this assumes
 --| every machine's buttons aren't.
 theorem part2Correct ∀ (machines: List Machine)
-    (nonzero: ∀ (machine: Machine) => machine ∈ machines → machine.determinant ≠ 0):
+    (nonzero: ∀ (machine ∈ machines) => machine.determinant ≠ 0):
     Part2Answer machines (solvePart2 machines) :=
   Witness
     (.corrected.fewestTokens)

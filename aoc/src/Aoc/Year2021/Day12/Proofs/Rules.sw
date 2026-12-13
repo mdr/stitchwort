@@ -21,8 +21,7 @@ def Within (twice: Bool) (path: Path): Prop :=
 --| rule; with the spare visit left, it visited no small cave twice; without
 --| it, either it's part 1 or some small cave was visited twice.
 def Tracks (passages: List Passage) (twice: Bool) (unvisited: List Cave) (spare: Bool) (sofar: Path): Prop :=
-  (∀ (c: Cave) => c ∈ caves passages
-    → c.isBig = False
+  (∀ (c ∈ caves passages) => c.isBig = False
     → c ≠ Cave.start
     → c ≠ Cave.end
     → (unvisited.contains c = True ↔ sofar.visits c = 0))
@@ -338,7 +337,7 @@ theorem completesSplit ∀ (passages: List Passage) (twice: Bool) (sofar: Path) 
     (Both
       (match more with
         | [] => Void.impossible (notEnd (Option.someInjective last))
-        | [z, ..rest] => last)
+        | [_, .._] => last)
       (Both rest (Eq.subst (p => Within twice p) (appendStep sofar y more) within)))
 
 --| Visits to the next cave, and to any cave, along the rest of a path.
@@ -402,7 +401,7 @@ theorem smallBlocked ∀ (passages: List Passage) (twice: Bool) (unvisited: List
 
 --| Each route the steps allow finishes a path by the rules...
 theorem followsCompletes ∀ (passages: List Passage) (next: Cave → List Cave)
-    (adjacent: ∀ (a b: Cave) => b ∈ next a → connected passages a b = True)
+    (adjacent: ∀ (a: Cave) (b ∈ next a) => connected passages a b = True)
     (twice: Bool) (rest unvisited: List Cave) (spare: Bool) (cave: Cave) (sofar: Path)
     (tracks: Tracks passages twice unvisited spare sofar)
     (follows: Follows next unvisited spare cave rest):

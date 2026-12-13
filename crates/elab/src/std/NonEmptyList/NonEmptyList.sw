@@ -163,11 +163,10 @@ def NonEmptyList.zipWith (xs: NonEmptyList a) (ys: NonEmptyList b) (f: a → b �
 @[allow "fold"] -- `NonEmptyList.Time` proves bounds on its `.time` cost function, which a fold doesn't have
 def NonEmptyList.reverseOnto (acc: NonEmptyList a): (xs: List a) → NonEmptyList a
   | [] => acc
-  | [y, ..ys] => NonEmptyList.reverseOnto { head = y, tail = [acc.head, ..acc.tail] } ys
+  | [y, ..ys] => NonEmptyList.reverseOnto [y, acc.head, ..acc.tail] ys
 
 --| The elements in the opposite order ([`NonEmptyList.reverseToList`]).
-def NonEmptyList.reverse (xs: NonEmptyList a): NonEmptyList a :=
-  NonEmptyList.reverseOnto { head = xs.head, tail = [] } xs.tail
+def NonEmptyList.reverse (xs: NonEmptyList a): NonEmptyList a := NonEmptyList.reverseOnto [xs.head] xs.tail
 
 --| `xs` then `ys` ([`NonEmptyList.appendToList`]).
 def NonEmptyList.append (xs ys: NonEmptyList a): NonEmptyList a :=
@@ -261,7 +260,7 @@ def NonEmptyList.sortBy (xs: NonEmptyList a) (cmp: a → a → Ordering): NonEmp
 def NonEmptyList.sort [auto ord: Ord a] (xs: NonEmptyList a): NonEmptyList a := NonEmptyList.sortBy xs Ord.compare
 
 --| Whether `x` is one of the elements, by its `DecEq` ([`NonEmptyList.containsToList`]).
-def NonEmptyList.contains [auto eq: DecEq a] (xs: NonEmptyList a) (x: a): Bool := xs.head == x || xs.tail.contains x
+def NonEmptyList.contains [auto eq: DecEq a] (xs: NonEmptyList a) (x: a): Bool := xs.head == x || x ∈ xs.tail
 
 --| Whether `p` holds for some element ([`NonEmptyList.anyToList`]).
 def NonEmptyList.any (xs: NonEmptyList a) (p: a → {e} Bool): {e} Bool := if p xs.head then True else List.any xs.tail p

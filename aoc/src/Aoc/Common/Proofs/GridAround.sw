@@ -41,6 +41,7 @@ theorem countAround ∀ (rows: List (List a)) (keep: a → Bool) (at: Position):
 
 --| Counting the positions around `at` that pass `keep` without building
 --| them as lists is counting them in the list `at.around`.
+@[allow "redundant-brackets"] -- `at` is reserved after a rewrite rule, so the brackets keep it an argument
 theorem countAroundIsAround ∀ (at: Position) (keep: Position → Bool): at.countAround keep = at.around.count keep :=
   let mk := (row column: Nat) => ({ row, column }: Position)
   let near := (near: Position) => not (near.row == at.row && near.column == at.column)
@@ -68,11 +69,7 @@ theorem countAroundIsAround ∀ (at: Position) (keep: Position → Bool): at.cou
         (Eq.trans
           (List.sumByFlatMap rows weight (row => List.map columns (column => mk row column)))
           (List.sumByCong rows _ _ rowSum))
-    _ = List.sumBy at.around (position => Bool.toNat (keep position)) :=
+    _ = List.sumBy at.around (Bool.toNat ∘ keep) :=
       rewrite aroundFiltered (at) then
-        Eq.flipped
-          (List.sumByFilter
-            ([for row in rows, column in columns => mk row column])
-            (position => Bool.toNat (keep position))
-            near)
+        Eq.flipped (List.sumByFilter ([for row in rows, column in columns => mk row column]) (Bool.toNat ∘ keep) near)
     _ = at.around.count keep := (List.countSumBy at.around keep).flipped

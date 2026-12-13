@@ -6,9 +6,9 @@ import Aoc.Year2020.Day16 (..)
 import Std (Bool, Eq, List, Nat)
 
 --| Every field in `fields` allows `value`.
-def AllAllow (fields: List Rule) (value: Nat): Prop := ∀ (rule: Rule) => rule ∈ fields → rule.allows value = True
+def AllAllow (fields: List Rule) (value: Nat): Prop := ∀ (rule ∈ fields) => rule.allows value = True
 
-def Within (fields wider: List Rule): Prop := ∀ (rule: Rule) => rule ∈ fields → rule ∈ wider
+def Within (fields wider: List Rule): Prop := fields ⊆ wider
 
 theorem all2Within ∀ (fields: List (List Rule)): List.All2 Within fields fields := match fields with
   | [] => Trivial
@@ -48,11 +48,10 @@ theorem allowWithin ∀ (fields wider: List Rule) (value: Nat)
 --| the `width` positions.
 theorem foldNarrow ∀ (width: Nat) (tickets: List Ticket) (candidates: List (List Rule))
     (wide: candidates.length = width)
-    (lengths: ∀ (ticket: Ticket) => ticket ∈ tickets → ticket.values.length = width):
+    (lengths: ∀ (ticket ∈ tickets) => ticket.values.length = width):
     (tickets.foldLeft candidates narrow).length = width
       ∧ List.All2 Within (tickets.foldLeft candidates narrow) candidates
-      ∧ (∀ (ticket: Ticket) => ticket ∈ tickets
-        → List.All2 AllAllow (tickets.foldLeft candidates narrow) ticket.values) :=
+      ∧ (∀ (ticket ∈ tickets) => List.All2 AllAllow (tickets.foldLeft candidates narrow) ticket.values) :=
   match tickets with
     | [] => Both wide (Both (all2Within candidates) (ticket member => member.impossible))
     | [ticket, ..tickets] =>
@@ -81,7 +80,7 @@ theorem candidatesFit ∀ (notes: Notes)
     (lengths: notes.validTickets.all (ticket => ticket.values.length == notes.rules.length) = True):
     notes.candidates.length = notes.rules.length
       ∧ List.All2 Within notes.candidates (List.replicate notes.rules.length notes.rules)
-      ∧ (∀ (ticket: Ticket) => ticket ∈ notes.validTickets → List.All2 AllAllow notes.candidates ticket.values) :=
+      ∧ (∀ (ticket ∈ notes.validTickets) => List.All2 AllAllow notes.candidates ticket.values) :=
   foldNarrow notes.rules.length notes.validTickets
     (List.replicate notes.rules.length notes.rules)
     (List.lengthReplicate notes.rules notes.rules.length)

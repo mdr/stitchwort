@@ -1926,7 +1926,7 @@ theorem Map.Tree.withinNoneHigh ∀ (ord: Ord k) (lo: Option k) (t: Map.Tree k v
 
 --| The number of entries, counted onto `count` in a loop: `List.length`
 --| recurses once per entry, which overflows the stack in JS for long lists.
-def Map.Spec.countOnto (count: Nat) (entries: List (k, v)): Nat := entries.foldLeft count (count _ => Succ count)
+def Map.Spec.countOnto (count: Nat) (entries: List (k, v)): Nat := entries.foldLeft count (total _ => Succ total)
 
 --| The number of entries, counted in a loop.
 def Map.Spec.countEntries (xs: List (k, v)): Nat := Map.Spec.countOnto 0 xs

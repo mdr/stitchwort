@@ -217,7 +217,7 @@ theorem Doc.Proofs.runFuelEnough ∀ (printer: Printer) (total fuel extra: Nat) 
     | Succ more, [cmd, ..rest] =>
       let lighter := stepLighter printer total cmd rest
       match stepped: printer.step total cmd rest with
-        | (next, stack) => runFuelEnough next total more extra stack (arithmetic)
+        | (next, remaining) => runFuelEnough next total more extra remaining (arithmetic)
 
 --| Every doc has at least one node.
 theorem Doc.Proofs.sizePositive ∀ (doc: Doc): 1 ≤ doc.size := match doc with
@@ -779,7 +779,7 @@ theorem Doc.Proofs.runTotalEnough ∀ (printer: Printer) (total extra fuel: Nat)
       let heavier := stepWeight printer total cmd rest
       rewrite stepEnough printer total extra cmd rest enough then
         match stepped: printer.step total cmd rest with
-          | (next, stack) => runTotalEnough next total extra more stack (arithmetic)
+          | (next, remaining) => runTotalEnough next total extra more remaining (arithmetic)
     | _, _ => cases
 
 --| `print`'s budget, 3 * size + 3, is enough both for the printer's steps

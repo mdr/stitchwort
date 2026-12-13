@@ -13,9 +13,10 @@ theorem vertexCount ∀ (wiring: Wiring) (side: Nat) (light: Position → LightI
   let (injective, placed, _) := arranges
   let pairs := cells (arrangedRows light side)
   let same := (vertex: LightId) =>
-    Iff.trans
-      (Set.memToList wiring.vertices vertex)
-      (Iff.trans (placed vertex) {
+    calc (vertex ∈ wiring.vertices.toList)
+      _ ↔ (vertex ∈ wiring.vertices) := Set.memToList wiring.vertices vertex
+      _ ↔ (∃ (position: Position) => InSquare side position ∧ light position = vertex) := placed vertex
+      _ ↔ (vertex ∈ pairs.map Pair.snd) := {
         forward = found =>
           Exists.elim found (position both =>
             List.memMap pairs
@@ -28,7 +29,7 @@ theorem vertexCount ∀ (wiring: Wiring) (side: Nat) (light: Position → LightI
               | (position, found) =>
                 let (inside, at) := (memArrangedCells light side position found).forward both.left
                 Witness position (Both inside (rewrite at then both.right)))
-      })
+      }
   calc wiring.vertices.size
     _ = wiring.vertices.toList.length := Set.sizeToList wiring.vertices
     _ = (pairs.map Pair.snd).length :=

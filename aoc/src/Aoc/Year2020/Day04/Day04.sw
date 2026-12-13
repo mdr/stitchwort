@@ -93,7 +93,7 @@ def Key.valid (key: Key) (value: Text): Bool := match key with
   | ExpirationYear => yearBetween (low := 2020) (high := 2030) value
   | Height => heightValid value
   | HairColor => hairColorValid value
-  | EyeColor => eyeColors.contains value
+  | EyeColor => value ∈ eyeColors
   | PassportId => value.length == 9 ∧ value.toNat.isSome
   | CountryId => True
 

@@ -130,9 +130,7 @@ theorem leftmostLe ∀ (crabs: List Nat) (crab: Nat) (member: crab ∈ crabs): l
 theorem leftmostLeRightmost ∀ (crabs: List Nat): leftmost crabs ≤ rightmost crabs := foldMinLe crabs (rightmost crabs)
 
 --| A sum over a list is at most another when each term is.
-theorem sumByLeMember ∀ (f g: Nat → Nat) (xs: List Nat)
-    (each: ∀ (x: Nat) => x ∈ xs → g x ≤ f x):
-    xs.sumBy g ≤ xs.sumBy f :=
+theorem sumByLeMember ∀ (f g: Nat → Nat) (xs: List Nat) (each: ∀ (x ∈ xs) => g x ≤ f x): xs.sumBy g ≤ xs.sumBy f :=
   match xs with
     | [] => Nat.leRefl 0
     | [x, ..rest] =>
@@ -143,7 +141,7 @@ theorem sumByLeMember ∀ (f g: Nat → Nat) (xs: List Nat)
 theorem fuelAtLe ∀ (fuel: Nat → Nat)
     (monotone: ∀ (a b: Nat) => a ≤ b → fuel a ≤ fuel b)
     (crabs: List Nat) (near far: Nat)
-    (further: ∀ (crab: Nat) => crab ∈ crabs → crab.absDiff near ≤ crab.absDiff far):
+    (further: ∀ (crab ∈ crabs) => crab.absDiff near ≤ crab.absDiff far):
     fuelAt fuel crabs near ≤ fuelAt fuel crabs far :=
   sumByLeMember (crab => fuel (Nat.absDiff crab far)) (crab => fuel (Nat.absDiff crab near)) crabs (crab member =>
     monotone (Nat.absDiff crab near) (Nat.absDiff crab far) (further crab member))
@@ -153,8 +151,8 @@ theorem fuelAtLe ∀ (fuel: Nat → Nat)
 theorem scannedNoWorse ∀ (fuel: Nat → Nat)
     (monotone: ∀ (a b: Nat) => a ≤ b → fuel a ≤ fuel b)
     (crabs: List Nat) (position: Nat):
-    exists (scanned: Nat) => (scanned ∈ List.range (leftmost crabs) (rightmost crabs + 1))
-      ∧ fuelAt fuel crabs scanned ≤ fuelAt fuel crabs position :=
+    exists (scanned ∈ List.range (leftmost crabs) (rightmost crabs + 1)) => fuelAt fuel crabs scanned
+      ≤ fuelAt fuel crabs position :=
   let lo := leftmost crabs
   let hi := rightmost crabs
   let nearest := Nat.min (Nat.max position lo) hi

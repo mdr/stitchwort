@@ -19,12 +19,12 @@ def TileWritten (read: List Char) (tile: Tile): Prop :=
     = "Tile ".toList ++ idRead ++ [':'] ++ break ++ rowsRead
     ∧ (idRead ≠ [] ∧ idRead.all Parse.isDigit = True ∧ tile.id = Parse.digitsValue idRead)
     ∧ Parse.LineBreak break
-    ∧ (∃ (rows: NonEmptyList (List Pixel)) => Parse.SepBy RowWritten (read u => Parse.LineBreak read) rowsRead rows
+    ∧ (∃ (rows: NonEmptyList (List Pixel)) => Parse.SepBy RowWritten (text u => Parse.LineBreak text) rowsRead rows
       ∧ tile.image.rows = rows.toList)
 
 --| The tiles, a blank line between each two.
 def JigsawWritten (read: List Char) (jigsaw: Jigsaw): Prop :=
-  ∃ (tiles: NonEmptyList Tile) => Parse.SepBy TileWritten (read u => Parse.BlankLine read) read tiles
+  ∃ (tiles: NonEmptyList Tile) => Parse.SepBy TileWritten (text u => Parse.BlankLine text) read tiles
     ∧ jigsaw.tiles = tiles.toList
 
 -- Edges
@@ -45,9 +45,7 @@ def Fit (edge other: List Pixel): Prop := edge = other ∨ edge = other.reverse
 
 --| `edge`, of `tile`, matches an edge of another tile of the jigsaw.
 def Matched (jigsaw: Jigsaw) (tile: Tile) (edge: List Pixel): Prop :=
-  ∃ (other: Tile) => other ∈ jigsaw.tiles
-    ∧ other.id ≠ tile.id
-    ∧ ∃ (otherEdge: List Pixel) => otherEdge ∈ edges other.image ∧ Fit edge otherEdge
+  ∃ (other ∈ jigsaw.tiles) => other.id ≠ tile.id ∧ ∃ (otherEdge ∈ edges other.image) => Fit edge otherEdge
 
 --| A corner tile: exactly two of its edges match another tile's. (The
 --| puzzle promises that edges on the image's border match nothing, so
