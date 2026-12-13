@@ -86,7 +86,7 @@ def Graph.componentsFrom [auto ord: Ord v] (graph: Graph v): (starts: List v) �
     if start ∈ seen then graph.componentsFrom rest seen
     else
       let component := graph.reachable [start]
-      [component, ..graph.componentsFrom rest (seen.union component)]
+      [component, ..graph.componentsFrom rest (seen ∪ component)]
 
 --| The connected components of a graph whose edges each go both ways
 --| ([`Graph.Symmetric`]), each once: every vertex is in exactly one
@@ -124,7 +124,7 @@ theorem Graph.componentsFromElim ∀ [auto ord: Ord v] (graph: Graph v) (compone
             | Inl here => (start, Inl byComputing, here.flipped)
             | Inr later =>
               let (other, inRest, same) :=
-                Graph.componentsFromElim graph component rest (seen.union (graph.reachable [start])) later
+                Graph.componentsFromElim graph component rest (seen ∪ graph.reachable [start]) later
               (other, Inr inRest, same)
 
 --| Each component is what is reachable from one of the graph's vertices,

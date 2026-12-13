@@ -426,7 +426,7 @@ theorem Bag.occurrencesAddCount ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (n: Na
     | Zero => byComputing
     | Succ m =>
       rewrite Bag.occurrencesToList (bag.addCount x (Succ m)) p, Bag.occurrencesToList bag p then
-        Map.weightInsertWith bag.counts x (Succ m) (key => Bool.toNat (p key))
+        Map.weightInsertWith bag.counts x (Succ m) (Bool.toNat ∘ p)
 
 theorem Bag.occurrencesFoldAdd ∀ [auto ord: Ord k] (xs: List k) (bag: Bag k) (p: k → Bool):
     List.occurrences (List.foldLeft xs bag (b x => b.add x)).toList p

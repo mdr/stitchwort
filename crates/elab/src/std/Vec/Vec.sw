@@ -551,11 +551,11 @@ theorem Vec.countToList ∀ (v: Vec a n) (p: a → Bool): Vec.count v p = List.c
   Vec.foldLeftToList v 0 (k x => Nat.succIf k (p x))
 
 theorem Vec.countSumBy ∀ (v: Vec a n) (p: a → Bool): Vec.count v p = Vec.sumBy v (x => Bool.toNat (p x)) :=
-  rewrite Vec.countToList v p, Vec.sumByToList v (x => Bool.toNat (p x)) then List.countSumBy (Vec.toList v) p
+  rewrite Vec.countToList v p, Vec.sumByToList v (Bool.toNat ∘ p) then List.countSumBy (Vec.toList v) p
 
 theorem Vec.countGetOr ∀ (v: Vec a n) (d: a) (p: a → Bool):
     Vec.count v p = List.count (List.range 0 n) (i => p (Vec.getOr v i d)) :=
-  rewrite Vec.countSumBy v p, Vec.sumByGetOr v d (x => Bool.toNat (p x)) then
+  rewrite Vec.countSumBy v p, Vec.sumByGetOr v d (Bool.toNat ∘ p) then
     Eq.flipped (List.countSumBy (0 ..< n) (i => p (Vec.getOr v i d)))
 
 theorem Vec.countLe ∀ (v: Vec a n) (p: a → Bool): Vec.count v p ≤ n := match v with

@@ -39,7 +39,7 @@ def ExitStatus.success: ExitStatus := ExitStatus.of 0
 def ExitStatus.failure: ExitStatus := ExitStatus.of 1
 
 --| The number itself: `"${ExitStatus.of 3}"` is `3`.
-instance ExitStatus.instShow: Show ExitStatus := Show.fromText (status => Nat.toText (ExitStatus.toNat status))
+instance ExitStatus.instShow: Show ExitStatus := Show.fromText (Nat.toText ∘ ExitStatus.toNat)
 
 test "exitStatus: of" := ExitStatus.toNat (ExitStatus.of 3) == 3
 test "exitStatus: success and failure" :=

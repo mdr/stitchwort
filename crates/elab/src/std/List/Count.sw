@@ -30,7 +30,7 @@ theorem List.occurrencesSumBy ∀ (xs: List a) (p: a → Bool):
     List.occurrences xs p = List.sumBy xs (x => Bool.toNat (p x)) :=
   match xs with
     | [] => byComputing
-    | [x, ..xs] => rewrite List.sumByCons xs x (x => Bool.toNat (p x)), List.occurrencesSumBy xs p
+    | [x, ..xs] => rewrite List.sumByCons xs x (Bool.toNat ∘ p), List.occurrencesSumBy xs p
 
 --| A count is a sum of 1s and 0s, so the sum lemmas apply to it.
 theorem List.countSumBy ∀ (xs: List a) (p: a → Bool): List.count xs p = List.sumBy xs (x => Bool.toNat (p x)) :=

@@ -133,8 +133,7 @@ theorem Cost.unscale ∀ [s: Type] (g t: s → Nat) (k: Nat) (h: Cost.O (x => k 
 theorem Cost.compose ∀ [r s: Type] (g t: s → Nat) (size: r → s)
     (h: Cost.O g t):
     Cost.O (y => g (size y)) (y => t (size y)) :=
-  Exists.elim h (c rest =>
-    Exists.elim rest (d bound => Cost.ofLe (y => g (size y)) (y => t (size y)) c d (y => bound (size y))))
+  Exists.elim h (c rest => Exists.elim rest (d bound => Cost.ofLe (g ∘ size) (t ∘ size) c d (y => bound (size y))))
 
 --| Composition with a monotone bound: when `g` never shrinks as its
 --| argument grows, and one size is at most another, `O(g ∘ small) ⊆ O(g
@@ -145,11 +144,11 @@ theorem Cost.comp ∀ [r: Type] (g: Nat → Nat) (t small large: r → Nat)
     (h: Cost.O (y => g (small y)) t):
     Cost.O (y => g (large y)) t :=
   Cost.trans
-    (y => g (large y))
-    (y => g (small y))
+    (g ∘ large)
+    (g ∘ small)
     t
     h
-    (Cost.ofPointwise (y => g (large y)) (y => g (small y)) (y => mono (small y) (large y) (le y)))
+    (Cost.ofPointwise (g ∘ large) (g ∘ small) (y => mono (small y) (large y) (le y)))
 
 --| A bound `n * (n.log2 + 1)` is a bound `n * n.log2`: the `+ 1` only guards
 --| the sizes 0 and 1 (`Nat.mulLog2SuccLe`), so it doesn't change the class.
@@ -219,7 +218,7 @@ theorem Cost.dominatesAddSum ∀ [s: Type] (f g t u: s → Nat)
 theorem Cost.dominatesCompose ∀ [r s: Type] (g t: s → Nat) (size: r → s)
     (h: Cost.Dominates g t):
     Cost.Dominates (y => g (size y)) (y => t (size y)) :=
-  Exists.elim h (c bound => Cost.dominatesOfLe (y => g (size y)) (y => t (size y)) c (y => bound (size y)))
+  Exists.elim h (c bound => Cost.dominatesOfLe (g ∘ size) (t ∘ size) c (y => bound (size y)))
 
 --| The product rule: a product is dominated by the product of the bounds.
 theorem Cost.dominatesMul ∀ [s: Type] (f g t u: s → Nat)

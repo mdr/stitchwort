@@ -171,7 +171,7 @@ theorem Monad.mapMap ∀ [f: Type → Type] [a b c: Type]
           (y => Monad.flatMap [f := f] (Monad.pure [f := f] (g y)) (z => Monad.pure [f := f] (h z)))
           (y => Monad.pure [f := f] (h (g y)))
           (y => Monad.pureFlatMap [f := f] (g y) (z => Monad.pure [f := f] (h z))))
-    _ = Functor.map [f := f] x (y => h (g y)) := (Monad.mapIsFlatMap [f := f] x (y => h (g y))).flipped
+    _ = Functor.map [f := f] x (h ∘ g) := (Monad.mapIsFlatMap [f := f] x (h ∘ g)).flipped
 
 --| Chaining after a map is chaining with the composition: `flatMap (map m
 --| g) k = flatMap m (x => k (g x))`. By `mapIsFlatMap`, associativity and
@@ -185,10 +185,10 @@ theorem Monad.flatMapMap ∀ [f: Type → Type] [a b c: Type]
       Eq.cong (r => Monad.flatMap [f := f] r k) (Monad.mapIsFlatMap [f := f] m g)
     _ = Monad.flatMap [f := f] m (x => Monad.flatMap [f := f] (Monad.pure [f := f] (g x)) k) :=
       Monad.flatMapAssoc [f := f] m (x => Monad.pure [f := f] (g x)) k
-    _ = Monad.flatMap [f := f] m (x => k (g x)) :=
+    _ = Monad.flatMap [f := f] m (k ∘ g) :=
       Eq.cong
         (j => Monad.flatMap [f := f] m j)
-        (Quot.funext a (x => f c) (x => Monad.flatMap [f := f] (Monad.pure [f := f] (g x)) k) (x => k (g x)) (x =>
+        (Quot.funext a (x => f c) (x => Monad.flatMap [f := f] (Monad.pure [f := f] (g x)) k) (k ∘ g) (x =>
           Monad.pureFlatMap [f := f] (g x) k))
 
 --| `f` of each element in turn, in the monad: the container of all the

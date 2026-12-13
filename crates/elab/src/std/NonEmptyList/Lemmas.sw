@@ -575,7 +575,7 @@ theorem NonEmptyList.sumByAppend ∀ (xs ys: NonEmptyList a) (f: a → Nat):
 --| Summing a mapped list sums the composition.
 theorem NonEmptyList.sumByMap ∀ (xs: NonEmptyList a) (g: a → b) (f: b → Nat):
     (xs.map g).sumBy f = xs.sumBy (x => f (g x)) :=
-  arithmetic [NonEmptyList.sumByHead (xs.map g) f, NonEmptyList.sumByHead xs (x => f (g x)), List.sumByMap xs.tail f g]
+  arithmetic [NonEmptyList.sumByHead (xs.map g) f, NonEmptyList.sumByHead xs (f ∘ g), List.sumByMap xs.tail f g]
 
 --| `any` and `all`, in terms of members.
 

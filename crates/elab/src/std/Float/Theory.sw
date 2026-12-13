@@ -4668,7 +4668,7 @@ theorem Float.Theory.remExact ∀ (a b: Nat)
   let size: Int.natAbs (Float.Model.units (Float.Model.remBits a b)) = r :=
     calc Int.natAbs (Float.Model.units (Float.Model.remBits a b))
       _ = Int.natAbs (Float.Model.units (Float.Model.roundRatio (Int.signed s r) 1 (-1074) s)) :=
-        Eq.cong (w => Int.natAbs (Float.Model.units w)) rb
+        Eq.cong (Int.natAbs ∘ Float.Model.units) rb
       _ = Int.natAbs (Int.signed s r) := Eq.cong Int.natAbs ex.right
       _ = r := Float.Theory.natAbsSigned s r
   J
