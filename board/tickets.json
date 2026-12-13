@@ -56891,7 +56891,7 @@
     {
       "id": 6798,
       "title": "[DeepSeek] rewrite: share the SW-6743/SW-6762 'at was read as the keyword' note logic between rewrite_at and rewrite_repeatedly (repeatedly … at has no note), and add docs/codes/E-REWRITE-NOTHING.md like E-REWRITE-TARGET's (SW-6762 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6798",
       "labels": [
@@ -56899,10 +56899,12 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 13 Dec 09:03, DeepSeek, est. 20 min.",
+      "body": "Started 13 Dec 09:03, DeepSeek, est. 20 min.\n\nMerged 13 Dec, verified (accepted/goal/rejected examples, docs/codes entry_examples_check). rewrite repeatedly never raises E-REWRITE-NOTHING (a rule finding nothing is skipped), so the note goes on its E-TYPE-MISMATCH. Model result: DeepSeek, worked, ~25 min (est. 20).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "e6e707788"
+      ]
     },
     {
       "id": 6799,
