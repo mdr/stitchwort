@@ -148,15 +148,43 @@ def Option.any: (option: Option a) → (p: a → {e} Bool) → {e} Bool
   | None, _ => False
   | Some x, p => p x
 
+--| `Option.any` with predicates that agree everywhere gives the same answer.
+-- Here, beside `Option.any`: `rewrite` and `decreasing` look it up by name
+-- (crates/elab/src/congruence.rs).
+theorem Option.anyCong ∀ (x: Option a) (p1 p2: a → Bool)
+    (ep: ∀ (y: a) => p1 y = p2 y):
+    Option.any x p1 = Option.any x p2 :=
+  match x with
+    | None => byComputing
+    | Some y => ep y
+
 --| Whether `p` holds for the value, if any (`None` is `True`).
 def Option.all: (option: Option a) → (p: a → {e} Bool) → {e} Bool
   | None, _ => True
   | Some x, p => p x
 
+--| `Option.all` with predicates that agree everywhere gives the same answer.
+-- Here, beside `Option.all`, as `Option.anyCong` is beside `Option.any`.
+theorem Option.allCong ∀ (x: Option a) (p1 p2: a → Bool)
+    (ep: ∀ (y: a) => p1 y = p2 y):
+    Option.all x p1 = Option.all x p2 :=
+  match x with
+    | None => byComputing
+    | Some y => ep y
+
 --| Keeps the value only when `p` holds for it: `x |> .filter (v => v > 2)`.
 def Option.filter: (option: Option a) → (p: a → {e} Bool) → {e} Option a
   | None, _ => None
   | Some x, p => if p x then Some x else None
+
+--| `Option.filter` with predicates that agree everywhere gives the same option.
+-- Here, beside `Option.filter`, as `Option.anyCong` is beside `Option.any`.
+theorem Option.filterCong ∀ (x: Option a) (p1 p2: a → Bool)
+    (ep: ∀ (y: a) => p1 y = p2 y):
+    Option.filter x p1 = Option.filter x p2 :=
+  match x with
+    | None => byComputing
+    | Some y => rewrite ep y
 
 --| Removes one layer of option: `Some (Some 3)` becomes `Some 3`, and a `None` at either layer
 --| becomes `None`. It is `flatMap id`: `(Some (Some 3)).flatten` is `Some 3`.

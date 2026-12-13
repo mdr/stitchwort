@@ -26,6 +26,16 @@ def Result.mapError: (result: Result a err) → (f: err → {e} d) → {e} Resul
   | Ok x, _ => Ok x
   | Err m, f => Err (f m)
 
+--| Mapping the error with functions that agree everywhere gives the same result.
+-- Here, beside `Result.mapError`: `rewrite` and `decreasing` look it up by
+-- name wherever `Result.mapError` is loaded (crates/elab/src/congruence.rs).
+theorem Result.mapErrorCong ∀ (x: Result a err) (f1 f2: err → d)
+    (ef: ∀ (m: err) => f1 m = f2 m):
+    Result.mapError x f1 = Result.mapError x f2 :=
+  match x with
+    | Ok _ => byComputing
+    | Err m => Eq.cong Err (ef m)
+
 --| `f` of the value, which may itself fail; an error stays as it is.
 def Result.flatMap: (result: Result a err) → (f: a → {e} Result b err) → {e} Result b err
   | Ok x, f => f x
@@ -65,6 +75,27 @@ def Result.traverseLoop (f: a → {e} Result b err) (done: List b): (xs: List a)
     match f x with
       | Ok y => Result.traverseLoop f [y, ..done] xs
       | Err m => Err m
+
+--| The loop of `Result.traverse` with functions that agree everywhere gives the same result.
+-- Here, beside `Result.traverseLoop`, so that `Result.traverseCong` follows.
+theorem Result.traverseLoopCong ∀ (f1 f2: a → Result b err) (done: List b) (xs: List a)
+    (ef: ∀ (y: a) => f1 y = f2 y):
+    Result.traverseLoop f1 done xs = Result.traverseLoop f2 done xs :=
+  match xs with
+    | [] => byComputing
+    | [x, ..xs] =>
+      rewrite ef x then
+        match f2 x with
+          | Ok y => Result.traverseLoopCong f1 f2 [y, ..done] xs ef
+          | Err m => byComputing
+
+--| `Result.traverse` with functions that agree everywhere gives the same result.
+-- Here, beside `Result.traverse`: `rewrite` and `decreasing` look it up by
+-- name wherever `Result.traverse` is loaded (crates/elab/src/congruence.rs).
+theorem Result.traverseCong ∀ (xs: List a) (f1 f2: a → Result b err)
+    (ef: ∀ (y: a) => f1 y = f2 y):
+    Result.traverse xs f1 = Result.traverse xs f2 :=
+  Result.traverseLoopCong f1 f2 [] xs ef
 
 --| Two maps are one map of the composite.
 theorem Result.mapMap ∀ (f: a → b) (g: b → c) (r: Result a e):
