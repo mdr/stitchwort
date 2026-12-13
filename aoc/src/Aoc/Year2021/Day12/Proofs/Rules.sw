@@ -67,8 +67,9 @@ theorem visitsOther ∀ (xs: Path) (y cave: Cave) (ne: y ≠ cave): (xs.add y).v
 theorem visitsMember ∀ (cave: Cave) (xs: List Cave) (member: cave ∈ xs): 1 ≤ Path.visits { caves = xs } cave :=
   match xs, member with
     | [], member => member.impossible
-    | [x, ..rest], Inl same => rewrite same, DecEq.refl cave then arithmetic
-    | [x, ..rest], Inr later => arithmetic [visitsMember cave rest later]
+    | [x, ..rest], Inl same =>
+      rewrite List.occurrencesCons rest x (c => c == cave), same, DecEq.refl cave then arithmetic
+    | [x, ..rest], Inr later => arithmetic [visitsMember cave rest later, List.occurrencesCons rest x (c => c == cave)]
 
 --| A path on: what was so far, the next cave, then the rest.
 theorem appendStep ∀ (sofar: Path) (y: Cave) (more: List Cave): sofar.extend [y, ..more] = (sofar.add y).extend more :=
@@ -344,7 +345,8 @@ theorem completesSplit ∀ (passages: List Passage) (twice: Bool) (sofar: Path) 
 theorem visitsOnto ∀ (sofar: Path) (y: Cave) (more: List Cave):
     (sofar.extend [y, ..more]).visits y = sofar.visits y + 1 + Path.visits { caves = more } y :=
   rewrite visitsAppend sofar [y, ..more] y then
-    (rewrite DecEq.refl y then arithmetic: sofar.visits y + Path.visits { caves = [y, ..more] } y
+    (rewrite List.occurrencesCons more y (c => c == y), DecEq.refl y then arithmetic: sofar.visits y
+      + Path.visits { caves = [y, ..more] } y
       = sofar.visits y + 1 + Path.visits { caves = more } y)
 
 theorem visitsGrow ∀ (sofar: Path) (rest: List Cave) (c: Cave): sofar.visits c ≤ (sofar.extend rest).visits c :=

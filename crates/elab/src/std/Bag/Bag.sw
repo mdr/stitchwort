@@ -330,7 +330,7 @@ theorem Bag.countFoldAdd ∀ [auto ord: Ord k] (xs: List k) (bag: Bag k) (y: k):
       calc (List.foldLeft [x, ..rest] bag (b x => b.add x)).count y
         _ = (bag.add x).count y + List.occurrences rest (== y) := Bag.countFoldAdd rest (bag.add x) y
         _ = bag.count y + Bool.toNat (x == y) + List.occurrences rest (== y) := rewrite Bag.countAddAny bag x y
-        _ = bag.count y + List.occurrences [x, ..rest] (== y) := arithmetic
+        _ = bag.count y + List.occurrences [x, ..rest] (== y) := arithmetic [List.occurrencesCons rest x (== y)]
 
 --| A list's bag counts each item as `List.count` does.
 theorem Bag.countFromList ∀ [auto ord: Ord k] (xs: List k) (y: k): xs.toBag.count y = xs.count (== y) :=
@@ -409,7 +409,7 @@ theorem Bag.occurrencesReplicate ∀ (x: k) (p: k → Bool) (n: Nat):
     List.occurrences (List.replicate n x) p = n * Bool.toNat (p x) :=
   match n with
     | Zero => byComputing
-    | Succ m => rewrite Bag.occurrencesReplicate x p m then arithmetic
+    | Succ m => rewrite List.occurrencesCons (List.replicate m x) x p, Bag.occurrencesReplicate x p m then arithmetic
 
 --| What passes a test in `bag.toList`: each entry's count, where its item passes.
 theorem Bag.occurrencesToList ∀ (bag: Bag k [ord := o]) (p: k → Bool):
@@ -438,7 +438,7 @@ theorem Bag.occurrencesFoldAdd ∀ [auto ord: Ord k] (xs: List k) (bag: Bag k) (
         _ = List.occurrences rest p + List.occurrences (bag.add x).toList p := Bag.occurrencesFoldAdd rest (bag.add x) p
         _ = List.occurrences rest p + (1 * Bool.toNat (p x) + List.occurrences bag.toList p) :=
           rewrite Bag.occurrencesAddCount bag x 1 p
-        _ = List.occurrences [x, ..rest] p + List.occurrences bag.toList p := arithmetic
+        _ = List.occurrences [x, ..rest] p + List.occurrences bag.toList p := arithmetic [List.occurrencesCons rest x p]
 
 --| Weighing a bag's counts by `f`: each count times `f` of its item, added up.
 --| `n` more of `x` adds `n * f x`, whether `x` is new or already there.

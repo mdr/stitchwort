@@ -603,7 +603,10 @@ theorem List.occurrencesMap ∀ (xs: List a) (f: a → b) (p: b → Bool):
     List.occurrences (List.map xs f) p = List.occurrences xs (x => p (f x)) :=
   match xs with
     | [] => byComputing
-    | [x, ..xs] => rewrite List.occurrencesMap xs f p
+    | [x, ..xs] =>
+      rewrite List.occurrencesCons (List.map xs f) (f x) p,
+          List.occurrencesCons xs x (p ∘ f),
+          List.occurrencesMap xs f p
 
 --| Mapping both lists of a permutation keeps it one.
 theorem List.permMap ∀ (xs ys: List a) (h: List.Perm xs ys) (f: a → b): List.Perm (List.map xs f) (List.map ys f) :=
@@ -615,11 +618,16 @@ theorem List.occurrencesFilter ∀ (xs: List a) (keep p: a → Bool):
   match xs with
     | [] => byComputing
     | [x, ..xs] =>
-      match e: keep x with
-        | True | False =>
-          rewrite List.occurrencesFilter xs keep p then
-            match p x with
-              | True | False => byComputing
+      rewrite List.occurrencesCons xs x (x => p x ∧ keep x) then
+        match e: keep x with
+          | True =>
+            rewrite List.occurrencesCons (List.filter xs keep) x p, List.occurrencesFilter xs keep p then
+              match p x with
+                | True | False => byComputing
+          | False =>
+            rewrite List.occurrencesFilter xs keep p then
+              match p x with
+                | True | False => byComputing
 
 --| The first k numbers of a longer run.
 theorem List.takeRangeFrom ∀ (k n s: Nat) (h: k ≤ n): List.take (List.rangeFrom n s) k = List.rangeFrom k s :=

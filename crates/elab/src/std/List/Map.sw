@@ -43,7 +43,7 @@ theorem List.permTrans ∀ (xs ys zs: List a) (h1: List.Perm xs ys) (h2: List.Pe
 
 theorem List.occurrencesTrue ∀ (xs: List a): List.occurrences xs (x => True) = List.length xs := match xs with
   | [] => byComputing
-  | [x, ..xs] => Eq.cong Succ (List.occurrencesTrue xs)
+  | [x, ..xs] => rewrite List.occurrencesCons xs x (x => True), List.occurrencesTrue xs
 
 theorem List.permLength ∀ (xs ys: List a) (h: List.Perm xs ys): List.length xs = List.length ys := calc List.length xs
   _ = List.occurrences xs (x => True) := (List.occurrencesTrue xs).flipped
@@ -56,11 +56,12 @@ theorem List.anyOccurrences ∀ (xs: List a) (p: a → Bool): List.any xs p = Na
   match xs with
     | [] => byComputing
     | [x, ..xs] =>
-      Bool.inspect
-        (p x)
-        (c => Bool.ifThenElse c (u => True) (u => List.any xs p) = Nat.leq 1 (Bool.toNat c + List.occurrences xs p))
-        (t => byComputing)
-        (f => List.anyOccurrences xs p)
+      rewrite List.occurrencesCons xs x p then
+        Bool.inspect
+          (p x)
+          (c => Bool.ifThenElse c (u => True) (u => List.any xs p) = Nat.leq 1 (Bool.toNat c + List.occurrences xs p))
+          (t => byComputing)
+          (f => List.anyOccurrences xs p)
 
 theorem List.anyPerm ∀ (xs ys: List a) (h: List.Perm xs ys) (p: a → Bool): List.any xs p = List.any ys p :=
   calc List.any xs p
@@ -77,11 +78,16 @@ theorem List.occurrencesReverseOnto ∀ (xs acc: List a) (p: a → Bool):
     | [] => byComputing
     | [x, ..xs] =>
       calc (xs.reverseOnto [x, ..acc]).occurrences p
-        _ = xs.occurrences p + ((p x).toNat + acc.occurrences p) := List.occurrencesReverseOnto xs [x, ..acc] p
+        _ = xs.occurrences p + ((p x).toNat + acc.occurrences p) :=
+          Eq.trans
+            (List.occurrencesReverseOnto xs [x, ..acc] p)
+            (Eq.cong (t => List.occurrences xs p + t) (List.occurrencesCons acc x p))
         _ = (p x).toNat + (xs.occurrences p + acc.occurrences p) :=
           Nat.addLeftComm (List.occurrences xs p) (Bool.toNat (p x)) (List.occurrences acc p)
         _ = (p x).toNat + xs.occurrences p + acc.occurrences p :=
           Eq.flipped (Nat.addAssoc (Bool.toNat (p x)) (List.occurrences xs p) (List.occurrences acc p))
+        _ = [x, ..xs].occurrences p + acc.occurrences p :=
+          Eq.cong (t => t + List.occurrences acc p) (List.occurrencesCons xs x p).flipped
 
 --| Reversing a list gives a permutation of it.
 theorem List.reversePerm ∀ (xs: List a): List.Perm (List.reverse xs) xs := p =>
@@ -108,7 +114,11 @@ theorem List.sumByReverse ∀ (xs: List a) (f: a → Nat): List.sumBy (List.reve
 theorem List.occurrencesNone ∀ (xs: List a) (p: a → Bool) (h: ∀ (x: a) => p x = False): List.occurrences xs p = 0 :=
   match xs with
     | [] => byComputing
-    | [x, ..xs] => Eq.trans (Eq.cong (b => Bool.toNat b + List.occurrences xs p) (h x)) (List.occurrencesNone xs p h)
+    | [x, ..xs] =>
+      calc List.occurrences [x, ..xs] p
+        _ = Bool.toNat (p x) + List.occurrences xs p := List.occurrencesCons xs x p
+        _ = Bool.toNat False + List.occurrences xs p := Eq.cong (b => Bool.toNat b + List.occurrences xs p) (h x)
+        _ = 0 := List.occurrencesNone xs p h
 
 --| When nothing passes both `p` and `q`, the elements passing either are those
 --| passing `p` plus those passing `q`.
@@ -118,19 +128,20 @@ theorem List.occurrencesOr ∀ (xs: List a) (p q: a → Bool)
   match xs with
     | [] => byComputing
     | [x, ..xs] =>
-      Bool.inspect
-        (p x)
-        (c =>
-          Bool.toNat (c ∨ q x) + List.occurrences xs (x => p x ∨ q x)
-            = (Bool.toNat c + List.occurrences xs p) + (Bool.toNat (q x) + List.occurrences xs q))
-        (t =>
-          Eq.trans
-            (Eq.cong (n => 1 + n) (List.occurrencesOr xs p q h))
-            (Eq.cong (b => (1 + List.occurrences xs p) + (Bool.toNat b + List.occurrences xs q)) (h x t).flipped))
-        (f =>
-          Eq.trans
-            (Eq.cong (n => Bool.toNat (q x) + n) (List.occurrencesOr xs p q h))
-            (Nat.addLeftComm (Bool.toNat (q x)) (List.occurrences xs p) (List.occurrences xs q)))
+      rewrite List.occurrencesCons xs x (x => p x ∨ q x), List.occurrencesCons xs x p, List.occurrencesCons xs x q then
+        Bool.inspect
+          (p x)
+          (c =>
+            Bool.toNat (c ∨ q x) + List.occurrences xs (x => p x ∨ q x)
+              = (Bool.toNat c + List.occurrences xs p) + (Bool.toNat (q x) + List.occurrences xs q))
+          (t =>
+            Eq.trans
+              (Eq.cong (n => 1 + n) (List.occurrencesOr xs p q h))
+              (Eq.cong (b => (1 + List.occurrences xs p) + (Bool.toNat b + List.occurrences xs q)) (h x t).flipped))
+          (f =>
+            Eq.trans
+              (Eq.cong (n => Bool.toNat (q x) + n) (List.occurrencesOr xs p q h))
+              (Nat.addLeftComm (Bool.toNat (q x)) (List.occurrences xs p) (List.occurrences xs q)))
 
 -- Lemmas for proofs about grids: runs' lengths, `map` and `filterMap` fused,
 -- `init`, `last` and `reverse` of a `map`, and transposing a grid given cell

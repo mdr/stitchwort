@@ -65,7 +65,7 @@ def List.pushRun (le: a → a → Bool) (run: List a): (runs: List (Option (List
 --| The merge sort's slots after adding each element of the list as a run of one.
 @[noReceiver]
 @[tailrec]
-@[allow "fold"] -- the sort's time proofs use its `.time` cost function, which a fold doesn't have
+@[allow "fold"] -- kept recursive: as a `foldLeft` its `.time` has one more call (`List.foldLeftTimeAmortised` bounds it), so `List.sortWithTimeAtMost` becomes `+ 4` (it is `+ 3`: sorting `[]` takes 3 calls) and `List.sortByTimeAtMost` and `List.sortOnTimeAtMost` after it, changing the statements of std's time bounds
 def List.buildRuns (le: a → a → Bool) (runs: List (Option (List a))): (xs: List a) → List (Option (List a))
   | [] => runs
   | [x, ..xs] => List.buildRuns le (List.pushRun le [x] runs) xs

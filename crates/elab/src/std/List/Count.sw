@@ -1,8 +1,8 @@
 --| Lemmas about counting: `List.count`, `List.occurrences`, filtering and
 --| `countWith`, with the examples and tests that use them.
 
--- `List.count` is a fold with an accumulator; `List.occurrences` recurses on
--- the list, which suits proofs. They agree, so the lemmas below are stated
+-- `List.count` is a fold with an accumulator; `List.occurrences` is a sum,
+-- which suits proofs. They agree, so the lemmas below are stated
 -- for `List.count` (the program's) and proved through `List.occurrences`.
 -- Also here: counting and `List.scanLeft` over `++`, and permutations.
 
@@ -17,20 +17,29 @@ theorem List.countStep ∀ (b: Bool) (k o: Nat): Nat.succIf k b + o = k + (Bool.
   | True => (Nat.addSucc k o).flipped
   | False => byComputing
 
+--| An empty list has no element passing the test.
+theorem List.occurrencesNil ∀ (p: a → Bool): List.occurrences [] p = 0 := byComputing
+
+--| The first element passes or not, then the rest are counted.
+theorem List.occurrencesCons ∀ (xs: List a) (x: a) (p: a → Bool):
+    List.occurrences [x, ..xs] p = Bool.toNat (p x) + List.occurrences xs p :=
+  List.sumByCons xs x (Bool.toNat ∘ p)
+
 theorem List.countFold ∀ (xs: List a) (k: Nat) (p: a → Bool):
     List.foldLeft xs k (n x => Nat.succIf n (p x)) = k + List.occurrences xs p :=
   match xs with
     | [] => (Nat.addZero k).flipped
-    | [x, ..xs] => Eq.trans (List.countFold xs (Nat.succIf k (p x)) p) (List.countStep (p x) k (List.occurrences xs p))
+    | [x, ..xs] =>
+      calc List.foldLeft xs (Nat.succIf k (p x)) (n x => Nat.succIf n (p x))
+        _ = Nat.succIf k (p x) + List.occurrences xs p := List.countFold xs (Nat.succIf k (p x)) p
+        _ = k + (Bool.toNat (p x) + List.occurrences xs p) := List.countStep (p x) k (List.occurrences xs p)
+        _ = k + List.occurrences [x, ..xs] p := Eq.cong (t => k + t) (List.occurrencesCons xs x p).flipped
 
 theorem List.countOccurrences ∀ (xs: List a) (p: a → Bool): List.count xs p = List.occurrences xs p :=
   List.countFold xs 0 p
 
-theorem List.occurrencesSumBy ∀ (xs: List a) (p: a → Bool):
-    List.occurrences xs p = List.sumBy xs (x => Bool.toNat (p x)) :=
-  match xs with
-    | [] => byComputing
-    | [x, ..xs] => rewrite List.sumByCons xs x (Bool.toNat ∘ p), List.occurrencesSumBy xs p
+theorem List.occurrencesSumBy ∀ (xs: List a) (p: a → Bool): List.occurrences xs p = List.sumBy xs (Bool.toNat ∘ p) :=
+  byComputing
 
 --| A count is a sum of 1s and 0s, so the sum lemmas apply to it.
 theorem List.countSumBy ∀ (xs: List a) (p: a → Bool): List.count xs p = List.sumBy xs (x => Bool.toNat (p x)) :=
@@ -41,17 +50,23 @@ theorem List.occurrencesAppend ∀ (xs ys: List a) (p: a → Bool):
   match xs with
     | [] => byComputing
     | [x, ..xs] =>
-      Eq.trans
-        (Eq.cong (t => Bool.toNat (p x) + t) (List.occurrencesAppend xs ys p))
-        (Eq.flipped (Nat.addAssoc (Bool.toNat (p x)) (List.occurrences xs p) (List.occurrences ys p)))
+      calc List.occurrences (List.append [x, ..xs] ys) p
+        _ = Bool.toNat (p x) + List.occurrences (List.append xs ys) p := List.occurrencesCons (List.append xs ys) x p
+        _ = Bool.toNat (p x) + (List.occurrences xs p + List.occurrences ys p) :=
+          Eq.cong (t => Bool.toNat (p x) + t) (List.occurrencesAppend xs ys p)
+        _ = (Bool.toNat (p x) + List.occurrences xs p) + List.occurrences ys p :=
+          Eq.flipped (Nat.addAssoc (Bool.toNat (p x)) (List.occurrences xs p) (List.occurrences ys p))
+        _ = List.occurrences [x, ..xs] p + List.occurrences ys p :=
+          Eq.cong (t => t + List.occurrences ys p) (List.occurrencesCons xs x p).flipped
 
 theorem List.countNil ∀ (p: a → Bool): List.count [] p = 0 := byComputing
 
 theorem List.countCons ∀ (xs: List a) (x: a) (p: a → Bool):
     List.count [x, ..xs] p = Bool.toNat (p x) + List.count xs p :=
-  Eq.trans
-    (List.countOccurrences [x, ..xs] p)
-    (Eq.cong (n => Bool.toNat (p x) + n) (List.countOccurrences xs p).flipped)
+  calc List.count [x, ..xs] p
+    _ = List.occurrences [x, ..xs] p := List.countOccurrences [x, ..xs] p
+    _ = Bool.toNat (p x) + List.occurrences xs p := List.occurrencesCons xs x p
+    _ = Bool.toNat (p x) + List.count xs p := Eq.cong (n => Bool.toNat (p x) + n) (List.countOccurrences xs p).flipped
 
 theorem List.countAppend ∀ (xs ys: List a) (p: a → Bool):
     List.count (List.append xs ys) p = List.count xs p + List.count ys p :=
