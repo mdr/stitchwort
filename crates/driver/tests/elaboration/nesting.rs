@@ -1085,3 +1085,25 @@ fn nested_matches_under_webkits_guard() {
         );
     });
 }
+
+/// `algebra` reading `571 * w`, which computes to `w + 570 * w` and so on
+/// down, a sum 571 deep, under WebKit's guard (SW-6789). Its reader took a
+/// level of recursion for each sum's right operand (and for each `Succ` of
+/// `571 + t`), 352 B a level in the browser, so AoC 2026 day 3's
+/// `squareLogTotal` peaked at 241 KiB; it now walks such chains in a loop,
+/// recursing only into left operands, and reads the same side.
+#[test]
+fn a_long_literal_product_in_algebra_reads_under_webkits_guard() {
+    isolated(
+        "a_long_literal_product_in_algebra_reads_under_webkits_guard",
+        || {
+            let mut session = Session::new();
+            session.elab.options.limits = Limits {
+                stack: guard(192),
+                ..Limits::default()
+            };
+            let program = "theorem t ∀ (t w: Nat): (571 + t) * w = 571 * w + t * w := algebra\n";
+            assert_eq!(first_error(&mut session, "x.sw", program), None);
+        },
+    );
+}

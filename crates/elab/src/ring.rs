@@ -1013,6 +1013,35 @@ enum N {
     Succ(Box<N>),
 }
 
+/// A link of a `Nat` chain being read, around the rest of the chain.
+enum NatLink {
+    /// `k` `Succ`s: `N::Succ` for one, `k + rest` for more.
+    Succs(BigUint),
+    /// The sum of this left operand and the rest.
+    Add(N),
+    /// The product of this left operand and the rest.
+    Mul(N),
+}
+
+impl NatLink {
+    fn wrap(self, rest: N) -> N {
+        match self {
+            NatLink::Succs(k) if k == BigUint::from(1u32) => N::Succ(Box::new(rest)),
+            NatLink::Succs(k) => N::Add(Box::new(N::Num(k)), Box::new(rest)),
+            NatLink::Add(a) => N::Add(Box::new(a), Box::new(rest)),
+            NatLink::Mul(a) => N::Mul(Box::new(a), Box::new(rest)),
+        }
+    }
+}
+
+/// What a step of reading a `Nat` side found.
+enum NatStep {
+    /// The whole of what was left.
+    Done(N),
+    /// A link, and the value the rest of the chain is.
+    Link(NatLink, Value),
+}
+
 #[derive(Clone, Debug)]
 enum Z {
     Atom(usize),
@@ -1447,30 +1476,62 @@ impl Reader {
         })
     }
 
+    /// A `Nat` side. Chains are read by a loop rather than a level of
+    /// recursion a link: `Nat.mul` unfolds a literal factor one copy at a
+    /// time (`571 * w` to `w + 570 * w`), and `Nat.add` a literal summand
+    /// one `Succ` at a time, so either would nest as deep as the number.
+    /// Only a sum's or product's left operand is read by recursion; the
+    /// side read, and the order its atoms are met, are a recursive read's.
+    // Depth: the nesting of left operands of sums and products.
     fn read_nat(
         &mut self,
         cx: &Ctx,
         lib: &Lib,
         value: &Value,
     ) -> Result<std::result::Result<N, Unknown>> {
+        let mut outer: Vec<NatLink> = Vec::new();
+        let mut value = value.clone();
+        let innermost = loop {
+            match self.read_nat_link(cx, lib, &value)? {
+                Ok(NatStep::Done(n)) => break n,
+                Ok(NatStep::Link(link, rest)) => {
+                    outer.push(link);
+                    value = rest;
+                }
+                Err(u) => return Ok(Err(u)),
+            }
+        };
+        Ok(Ok(outer
+            .into_iter()
+            .rev()
+            .fold(innermost, |inner, link| link.wrap(inner))))
+    }
+
+    /// One step of [`Reader::read_nat`]: `value` read whole, or the
+    /// outermost link of a chain (its left operand read) and the rest.
+    // Depth: the nesting of left operands, through `read_nat`.
+    #[inline(never)]
+    fn read_nat_link(
+        &mut self,
+        cx: &Ctx,
+        lib: &Lib,
+        value: &Value,
+    ) -> Result<std::result::Result<NatStep, Unknown>> {
         let (value, folded) = self.unfold(cx, lib, Sort::Nat, value)?;
         if let Some(call) = folded {
-            return Ok(Ok(N::Atom(self.atom(cx, lib, Sort::Nat, call)?)));
+            return Ok(Ok(NatStep::Done(N::Atom(self.atom(
+                cx,
+                lib,
+                Sort::Nat,
+                call,
+            )?))));
         }
         let (k, base) = stitchwort_core::native::view(&cx.g(), &value)?;
         let Some(base) = base else {
-            return Ok(Ok(N::Num(k)));
+            return Ok(Ok(NatStep::Done(N::Num(k))));
         };
         if k != BigUint::default() {
-            let inner = match self.read_nat(cx, lib, &base)? {
-                Ok(t) => t,
-                Err(u) => return Ok(Err(u)),
-            };
-            return Ok(Ok(if k == BigUint::from(1u32) {
-                N::Succ(Box::new(inner))
-            } else {
-                N::Add(Box::new(N::Num(k)), Box::new(inner))
-            }));
+            return Ok(Ok(NatStep::Link(NatLink::Succs(k), base)));
         }
         let base = force(&cx.g(), base)?;
         if let Value::Neutral(Head::Meta(_), _) = base {
@@ -1484,18 +1545,19 @@ impl Reader {
                 Ok(t) => t,
                 Err(u) => return Ok(Err(u)),
             };
-            let b = match self.read_nat(cx, lib, b)? {
-                Ok(t) => t,
-                Err(u) => return Ok(Err(u)),
-            };
-            let (a, b) = (Box::new(a), Box::new(b));
-            return Ok(Ok(if id == lib.add {
-                N::Add(a, b)
+            let link = if id == lib.add {
+                NatLink::Add(a)
             } else {
-                N::Mul(a, b)
-            }));
+                NatLink::Mul(a)
+            };
+            return Ok(Ok(NatStep::Link(link, b.clone())));
         }
-        Ok(Ok(N::Atom(self.atom(cx, lib, Sort::Nat, base)?)))
+        Ok(Ok(NatStep::Done(N::Atom(self.atom(
+            cx,
+            lib,
+            Sort::Nat,
+            base,
+        )?))))
     }
 
     fn read_int(

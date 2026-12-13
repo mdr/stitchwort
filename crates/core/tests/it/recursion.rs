@@ -235,7 +235,6 @@ const ALLOWED: &[&str] = &[
     "crates/elab/src/rewrite/repeatedly.rs:path",
     "crates/elab/src/rewrite/repeatedly.rs:render",
     "crates/elab/src/rewrite/under.rs:is_lambda",
-    "crates/elab/src/ring.rs:read_nat",
     "crates/elab/src/ring.rs:split_fact",
     "crates/elab/src/saturate.rs:spine_args",
     "crates/elab/src/search.rs:split_conjunction",
