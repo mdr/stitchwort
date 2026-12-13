@@ -213,3 +213,147 @@ theorem routePath ∀ (allowed: Position → Bool) (height width: Nat)
     (rightPath allowed 0 0 (width - 1) (k above below => open { row = 0, column = k } (Both (arithmetic) (arithmetic))))
     (downPath allowed (width - 1) 0 (height - 1) (k above below =>
       open { row = k, column = width - 1 } (Both (arithmetic) (arithmetic))))
+
+-- A grid's graph of single steps
+
+--| Whether a position of the grid is open: its cell passes `isOpen`. Off the
+--| grid, nothing is.
+def gridOpen (grid: Grid a) (isOpen: a → Bool) (position: Position): Bool := grid.at position |> .any isOpen
+
+--| What stepping onto a position of `grid.graph isOpen` costs.
+def gridStepCost (grid: Grid a) (isOpen: a → Bool): Position → Option Nat :=
+  cellsStepCost grid.rows (_ cell => if isOpen cell then Some 1 else None)
+
+--| `grid.graph isOpen` can step onto the open positions...
+theorem gridCanStepOnto ∀ (grid: Grid a) (isOpen: a → Bool) (position: Position):
+    canStepOnto (gridStepCost grid isOpen) position = gridOpen grid isOpen position :=
+  match found: cellAt grid.rows position with
+    | None => byComputing
+    | Some cell =>
+      match open: isOpen cell with
+        | True | False => byComputing
+
+--| ...each step costing 1.
+theorem gridStepCostUnit ∀ (grid: Grid a) (isOpen: a → Bool) (position: Position) (cost: Nat)
+    (found: gridStepCost grid isOpen position = Some cost):
+    cost = 1 :=
+  match at: cellAt grid.rows position with
+    | Some cell =>
+      match open: isOpen cell with
+        | True => (Option.someInjective found).flipped
+
+--| A walk of `grid.graph isOpen` is a path through open positions, costing
+--| its number of steps...
+theorem gridWalkPath ∀ (grid: Grid a) (isOpen: a → Bool) (start: Position) (path: List (Position, Nat))
+    (finish: Position) (walked: (grid.graph isOpen).Walk start path finish):
+    isPath (gridOpen grid isOpen) start (path.map Pair.fst) finish = True ∧ Graph.cost path = path.length :=
+  let stepCost := gridStepCost grid isOpen
+  let (Both stepPath cost) :=
+    walkPath stepCost
+      ((cells grid.rows).map Pair.fst)
+      (position c found =>
+        cellsStepCostListed grid.rows (_ cell => if isOpen cell then Some 1 else None) position c found)
+      start
+      path
+      finish
+      walked
+  let opened :=
+    rewrite isPathCong
+          (canStepOnto stepCost)
+          (gridOpen grid isOpen)
+          (gridCanStepOnto grid isOpen)
+          start
+          (path.map Pair.fst)
+          finish at stepPath then
+      stepPath
+  let unit := unitPathCost stepCost (gridStepCostUnit grid isOpen) start (path.map Pair.fst) finish stepPath
+  Both opened (rewrite cost, unit then List.lengthMap path Pair.fst)
+
+--| ...and a path through open positions is a walk costing its number of
+--| steps.
+theorem gridPathWalk ∀ (grid: Grid a) (isOpen: a → Bool) (start: Position) (steps: List Position) (finish: Position)
+    (path: isPath (gridOpen grid isOpen) start steps finish = True):
+    ∃ (walk: List (Position, Nat)) => (grid.graph isOpen).Walk start walk finish ∧ Graph.cost walk = steps.length :=
+  let stepCost := gridStepCost grid isOpen
+  let stepPath: isPath (canStepOnto stepCost) start steps finish = True :=
+    rewrite isPathCong
+          (canStepOnto stepCost)
+          (gridOpen grid isOpen)
+          (gridCanStepOnto grid isOpen)
+          start
+          steps
+          finish then
+      path
+  Witness
+    (steps.map (next => (next, stepCostOf stepCost next)))
+    (Both
+      (pathWalk stepCost
+        ((cells grid.rows).map Pair.fst)
+        (position c found =>
+          cellsStepCostListed grid.rows (_ cell => if isOpen cell then Some 1 else None) position c found)
+        start
+        steps
+        finish
+        stepPath)
+      (rewrite pathWalkCost stepCost steps then
+        unitPathCost stepCost (gridStepCostUnit grid isOpen) start steps finish stepPath))
+
+--| Adjacency goes both ways.
+theorem adjacentSymmetric ∀ (from to: Position): adjacent from to = adjacent to from := match from, to with
+  | { row = a, column = b }, { row = c, column = d } =>
+    rewrite DecEq.eqComm a c,
+        DecEq.eqComm b d,
+        Bool.orComm (b + 1 == d) (d + 1 == b),
+        Bool.orComm (a + 1 == c) (c + 1 == a)
+
+--| A path from an allowed position can be walked back, in as many steps.
+--| Proof idea: walk the rest back to the first step's position, then step
+--| back to the start, which is allowed and adjacent (`adjacentSymmetric`).
+theorem isPathReverse ∀ (allowed: Position → Bool) (from: Position) (steps: List Position) (to: Position)
+    (start: allowed from = True)
+    (path: isPath allowed from steps to = True):
+    ∃ (back: List Position) => isPath allowed to back from = True ∧ back.length = steps.length :=
+  match steps with
+    | [] => Witness [] (Both (rewrite <- path.read then DecEq.refl from) byComputing)
+    | [next, ..rest] =>
+      let (Witness back (Both backPath backLength)) :=
+        isPathReverse allowed next rest to path.right.left path.right.right
+      let last: isPath allowed next [from] from = True :=
+        Both (rewrite adjacentSymmetric next from then path.left) (Both start (DecEq.refl from))
+      Witness
+        (back ++ [from])
+        (Both
+          (isPathAppend allowed [from] from to back next backPath last)
+          (rewrite List.lengthAppend back [from] then arithmetic))
+
+--| In a grid's graph, what an open position reaches reaches it back.
+theorem gridReachableBack ∀ (grid: Grid a) (isOpen: a → Bool) (from to: Position)
+    (open: gridOpen grid isOpen from = True) (reached: (grid.graph isOpen).Reachable [from] to):
+    (grid.graph isOpen).Reachable [to] from :=
+  let (Witness source (Witness walk (Both member walked))) := reached
+  let same: source = from := match member with
+    | Inl here => here.flipped
+    | Inr none => none.impossible
+  let (Both path cost) := gridWalkPath grid isOpen source walk to walked
+  let (Witness back (Both backPath backLength)) :=
+    isPathReverse (gridOpen grid isOpen) from (walk.map Pair.fst) to open (rewrite <- same then path)
+  let (Witness backWalk (Both backWalked backCost)) := gridPathWalk grid isOpen to back from backPath
+  Witness to (Witness backWalk (Both (Inl byComputing) backWalked))
+
+--| Every edge of `grid.graph isOpen` costs 1 (for `Graph.breadthFirstShortest`).
+theorem gridGraphUnit ∀ (grid: Grid a) (isOpen: a → Bool) (vertex next: Position) (weight: Nat)
+    (edge: (next, weight) ∈ (grid.graph isOpen).edges vertex):
+    weight = 1 :=
+  gridStepCostUnit grid isOpen next weight (stepEdgeElim (gridStepCost grid isOpen) vertex next weight edge).right
+
+--| Each position a path steps onto is reached by a path from its start.
+theorem isPathPrefix ∀ (allowed: Position → Bool) (from: Position) (steps: List Position) (to: Position)
+    (path: isPath allowed from steps to = True) (tile: Position)
+    (member: tile ∈ steps):
+    ∃ (before: List Position) => isPath allowed from before tile = True :=
+  match steps, member with
+    | [next, ..rest], Inl same =>
+      Witness [next] (Both path.left (Both path.right.left (rewrite same then DecEq.refl tile)))
+    | [next, ..rest], Inr later =>
+      let (Witness before reached) := isPathPrefix allowed next rest to path.right.right tile later
+      Witness [next, ..before] (Both path.left (Both path.right.left reached))
