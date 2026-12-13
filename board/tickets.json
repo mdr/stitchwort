@@ -1,5 +1,5 @@
 {
-  "next": 6834,
+  "next": 6835,
   "tickets": [
     {
       "id": 47,
@@ -57505,6 +57505,22 @@
       "labels": [
         "kind:bug",
         "impact:internal"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6834,
+      "title": "[Sonnet] lint --fix=unused-import finds 0 where lint reports 2: tools/fmt, lint Fmt.ElementsItems reports unused Option and Tok, but lint --fix=unused-import --dry-run Fmt.ElementsItems says 0 fixes (with/without --no-cache). Works in a one-file project. Also: lint path/to/File.sw reports 0 for the same file; a wrong namespace (Fmt.Passes) gives silent 0 fixes instead of an error. Failing test first; look at crates/driver/src/fixes.rs and live/trial.rs (SW-6817)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
       ],
       "epic": "diagnostics",
       "body": "",
