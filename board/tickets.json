@@ -56818,7 +56818,7 @@
     {
       "id": 6794,
       "title": "[Opus] Kernel conv: alike chains of stuck neutral calls over a variable still recurse in same_spines (SW-6787's alike check covers glued calls only) and run out between 130 and 150 levels under guard(192); add a kernel alike check for neutrals (Fable review after), then reapply the unifier's same_heads alike check from lane/SW-6788 (2d9e6eb1b, kept unmerged: no test could reach it while the kernel ran out first) with its test (SW-6788 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6794",
       "labels": [
@@ -56826,10 +56826,15 @@
         "impact:internal"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 08:47, est. 35 min.",
+      "body": "Started 13 Dec 08:47, est. 35 min.\n\nMerged 13 Dec after Fable review (merge; docs/reviews/SW-6794-kernel-alike-neutrals.md; F1-F4 filed as SW-6802/6803/6804). Verified on main: nesting 31, core kernel 172, recursion 5, unify 48, soundness, hash_stability 20. Includes SW-6788's unifier half, reworked. Model result: Opus, worked, 34 min (est. 35).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "b16038296",
+        "c2f7685f5",
+        "de7d5a2e4",
+        "e6245949b"
+      ]
     },
     {
       "id": 6795,
