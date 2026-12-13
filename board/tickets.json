@@ -1,5 +1,5 @@
 {
-  "next": 6870,
+  "next": 6871,
   "tickets": [
     {
       "id": 47,
@@ -58147,6 +58147,22 @@
         "impact:user"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6870,
+      "title": "[Sonnet] NonEmptyList query gap: add NonEmptyList.find (xs) (p: a → {e} Bool): {e} Option a, with a lemma that it equals List.find on xs.toList (like productByToList); survey List's common queries (findMap, filter, count, firstIndex, filterMap, partition, takeWhile…) for missing NonEmptyList counterparts and add the natural ones with toList lemmas; consider an L-… hint suggesting the NonEmptyList method for xs.toList.f … where one exists (hint swept across code, proofs adjusted not allowed). Requested by the AoC session for Matt, 13 Dec (AoC 2026 day 10 writes robots.toList.find)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
