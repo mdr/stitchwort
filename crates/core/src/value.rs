@@ -6333,8 +6333,8 @@ enum ConvTask {
 struct CallMemo {
     calls: HashMap<CallKey, (Found, Value, Value)>,
     sums: crate::nat_add::Unread,
-    /// How many [`same_spines`] are open: the depth of the Rust recursion,
-    /// which [`alike_calls`] reads.
+    /// How many [`same_spines`], [`stuck_same`] and [`stuck_different`]
+    /// are open: the depth of the Rust recursion, which [`alike`] reads.
     nested: usize,
 }
 
@@ -6414,28 +6414,36 @@ fn same_spines(
     same
 }
 
-/// How many levels of [`same_spines`] [`alike_calls`] lets go by between
-/// its walks.
+/// How many levels of recursion ([`CallMemo`]'s `nested`) [`alike`] lets
+/// go by between its walks.
 const ALIKE_EVERY: usize = 32;
 
-/// Whether two glued calls of one definition are exactly alike
-/// ([`same_value`]): then they convert, as comparing their arguments would
-/// find. The walk keeps its own work list, so two alike chains of calls
-/// (`next (next (… x))`, 2,000 deep in AoC 2024 day 22's `part1Correct`,
-/// SW-6787) are compared without [`same_spines`]' recursion, a
-/// [`conv_with`] and a `same_spines` frame a level. Anything not alike is
-/// compared by its arguments as before.
+/// Whether a pair [`recurse`] is handed (two glued calls of one
+/// definition, or two neutral values with one head: stuck calls, folded
+/// dictionaries, hidden opaque or partially applied calls) is exactly alike
+/// ([`same_value`]): then the two convert, as comparing their arguments
+/// would find, since `same_value` asks for the same head (a variable by
+/// level, a definition by id) and spines alike elimination by elimination
+/// (arguments, projections, casts with their ends), and conversion is
+/// reflexive. The walk keeps its own work list, so two alike chains (glued
+/// calls `next (next (… x))`, 2,000 deep in AoC 2024 day 22's
+/// `part1Correct`, SW-6787; calls stuck on a variable `step n (step n (…
+/// y))`, SW-6794) are compared without the recursion a level that
+/// [`same_spines`], [`stuck_same`] and [`stuck_different`] take. Anything
+/// not alike is compared as before.
 ///
 /// A walk that fails stops at the first difference, but one at every level
 /// of a long chain that differs only at the bottom would be quadratic, so
-/// it runs only every [`ALIKE_EVERY`] levels of `same_spines` (and at the
+/// it runs only every [`ALIKE_EVERY`] levels of that recursion (and at the
 /// top): the recursion then goes at most that many levels down an alike
-/// chain, and a chain `d` deep that differs costs at most `d / 32` walks.
-/// The walk charges no budget and evaluates nothing, so it can't make a
-/// comparison run out where it didn't; its cost is at most the pairs of
-/// parts it reaches, each pair once ([`identical_within`]).
+/// chain, and a chain `d` deep that differs costs at most `d / 32` walks,
+/// each at most the `d` levels left, so about `d² / 64` pairs in all, with
+/// `d` itself bounded by the stack guard. The walk charges no budget and
+/// evaluates nothing, so it can't make a comparison run out where it
+/// didn't; its cost is at most the pairs of parts it reaches, each pair
+/// once past the first [`IDENTICAL_UNRECORDED`] ([`identical_within`]).
 #[inline(never)]
-fn alike_calls(memo: &CallMemo, a: &Value, b: &Value) -> bool {
+fn alike(memo: &CallMemo, a: &Value, b: &Value) -> bool {
     memo.nested.is_multiple_of(ALIKE_EVERY) && same_value(a, b)
 }
 
@@ -6876,13 +6884,16 @@ fn recurse(
             let (Value::Call(_, s1, _), Value::Call(_, s2, _)) = (a, b) else {
                 unreachable!("two calls, from conv_step")
             };
-            if alike_calls(memo, a, b) || same_spines(g, level, s1, s2, memo)? {
+            if alike(memo, a, b) || same_spines(g, level, s1, s2, memo)? {
                 memo.record(level, a, b, Found::Equal);
                 return Ok(Resume::Answer(true));
             }
             memo.record(level, a, b, Found::ArgumentsDiffer);
             Ok(Resume::From(Stage::Folded))
         }
+        // Two neutral values with one head: alike ones are equal whichever
+        // way below would compare them (SW-6794).
+        _ if alike(memo, a, b) => Ok(Resume::Answer(true)),
         Recursion::Folded => {
             let (_, s1, s2) = def_spines(a, b);
             Ok(if same_spines(g, level, s1, s2, memo)? {
@@ -6926,6 +6937,7 @@ fn def_spines<'v>(a: &'v Value, b: &'v Value) -> (DefId, &'v [Elim], &'v [Elim])
 #[inline(never)]
 fn stuck_same(g: &Ev, level: usize, a: &Value, b: &Value, memo: &mut CallMemo) -> Result<bool> {
     let (_, s1, s2) = def_spines(a, b);
+    memo.nested += 1;
     let arguments = |same: CompareAt<'_>| -> Result<bool> {
         let Some(pairs) = spine_pairs(s1, s2, level) else {
             return Ok(false);
@@ -6940,7 +6952,7 @@ fn stuck_same(g: &Ev, level: usize, a: &Value, b: &Value, memo: &mut CallMemo) -
         }
         Ok(true)
     };
-    same_stuck_trees(
+    let same = same_stuck_trees(
         g,
         level,
         a,
@@ -6949,7 +6961,9 @@ fn stuck_same(g: &Ev, level: usize, a: &Value, b: &Value, memo: &mut CallMemo) -
         true,
         arguments,
         &mut |l, x, y| conv_with(g, l, x, y, memo),
-    )
+    );
+    memo.nested -= 1;
+    same
 }
 
 /// Two different definitions, each stuck on a `case`: compared by their
@@ -6968,7 +6982,8 @@ fn stuck_different(
     b: &Value,
     memo: &mut CallMemo,
 ) -> Result<bool> {
-    same_stuck_trees(
+    memo.nested += 1;
+    let same = same_stuck_trees(
         g,
         level,
         a,
@@ -6977,7 +6992,9 @@ fn stuck_different(
         true,
         |_| Ok(false),
         &mut |l, x, y| conv_with(g, l, x, y, memo),
-    )
+    );
+    memo.nested -= 1;
+    same
 }
 
 /// A stuck cast in `value` whose ends are equal now (rule K), as its base
