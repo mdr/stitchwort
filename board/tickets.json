@@ -1,5 +1,5 @@
 {
-  "next": 6877,
+  "next": 6880,
   "tickets": [
     {
       "id": 47,
@@ -58281,6 +58281,54 @@
         "impact:user"
       ],
       "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6877,
+      "title": "[Sonnet] Move AoC 2026 day 10's generic lemmas into std (aoc/src/Aoc/Year2026/Day10/Proofs/Lemmas.sw): foldLeftToResult, sumByToResult, productByToResult (fallible sum/product = Result.map over Result.traverse), traverseErr, all2GetLeft/Right, all2Zip, setSame, setSet, getOfLt, countFromSplit, sumIndexedLe, sumByRangeGetOr; check std for existing equivalents first; add Nat.subZero; day 10 then imports them (coordinate with the AoC session). Also review Aoc.Common GridGraph lemmas (isPathReverse, adjacentSymmetric, isPathPrefix) for std's Graph",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6878,
+      "title": "[Opus] Elaborator: lambda vs function argument inconsistency for effectful parameters: productByToResult (region => region.fewestInstructions) regions fails 'expected Nat, but this has type {Fail} Nat' while passing Region.fewestInstructions works, and sumByToResult (robot => robotCount region robot) works. Repro: AoC 2026 day 10 part 1 proof (aoc/day10-part1). Reproduce first, failing test",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6879,
+      "title": "[Sonnet] Std reading lemma for ∉: the Bool next ∉ positions shows as (List.decMem next positions).holds.not in proofs; add a reads-family lemma (like anyReads) taking it to ¬ (next ∈ positions) without Decidable.notSound/notComplete; consider ∈ too (AoC day 10 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
