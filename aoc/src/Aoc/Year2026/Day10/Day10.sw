@@ -58,7 +58,7 @@ def Region.fewestStillNeeded (region: Region) (shortestDistancesToShelter: Map P
     Nat :=
   robots.maximumOf (robot => shortestDistancesToShelter.getOr robot (fallback := 0))
 
-def Region.fewestSharedInstructions (region: Region): {Fail} Nat :=
+def Region.fewestSharedInstructions (region: Region): Option Nat :=
   let shortestDistancesToShelter := region.calculateShortestDistancesToShelter
   let maxPossibleStatesBound := (region.tiles.positionsWhere (.isOpen)).length.pow region.robots.length
   region.instructionGraph.aStar
@@ -66,6 +66,6 @@ def Region.fewestSharedInstructions (region: Region): {Fail} Nat :=
     (heuristic := region.fewestStillNeeded shortestDistancesToShelter)
     (goal := region.allSheltered)
     (expansions := maxPossibleStatesBound)
-    |> .orFail "no instructions shelter every robot"
 
-def solvePart2 (regions: NonEmptyList Region): {Fail} Nat := regions.productBy .fewestSharedInstructions
+def solvePart2 (regions: NonEmptyList Region): {Fail} Nat :=
+  regions.productBy (.fewestSharedInstructions.orFail "no instructions shelter every robot")
