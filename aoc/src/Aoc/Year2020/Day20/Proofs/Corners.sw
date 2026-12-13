@@ -83,6 +83,9 @@ theorem part1Exactly ∀ (jigsaw: Jigsaw) (answer: Nat): Spec.Part1 jigsaw answe
   let kept := keptFilter (tile => jigsaw.matchedEdges tile == 2) (cornerIff jigsaw) jigsaw.tiles
   {
     forward = match
-      | Witness corners (Both found product) => rewrite (kept corners).forward found at product then product,
-    backward = same => Witness jigsaw.corners (Both ((kept jigsaw.corners).backward byComputing) same)
+      | Witness corners (Both found product) =>
+        rewrite (kept corners).forward found, List.productMap jigsaw.corners (.id) at product then product,
+    backward = same =>
+      Witness jigsaw.corners
+        (Both ((kept jigsaw.corners).backward byComputing) (rewrite List.productMap jigsaw.corners (.id) then same))
   }
