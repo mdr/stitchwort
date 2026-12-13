@@ -88,7 +88,7 @@ The first is better.
 
 The `loop { let end = match … { … continue; } … ; return … }` shape is also harder to follow than a `while let` over the copies followed by a single classification of `rest`.
 
-### 6. Nit: `read_repeated_sum` repeats an arm (`ring.rs:1650-1652`)
+### 6. Nit: `read_repeated_sum` repeats an arm (`ring.rs:1652-1653`)
 
 The arms `_ if !self.products` and `SumEnd::Other` return the same thing. Fold them into one early return:
 
