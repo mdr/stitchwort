@@ -2,6 +2,7 @@ namespace Aoc.Year2026.Day10.Tests
 import Aoc.Year2026.Day10 (..)
 import Aoc.Common (Direction)
 import Std (Char, Fail, NonEmptyList, Nat, Option, Result, Text)
+import Std.InfiniteGraph.Search (Found)
 
 def example: Text := """
   ###################
@@ -91,7 +92,7 @@ test "one instruction short of the first region's sequence leaves a robot out" :
 def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => parseRegions input |> solvePart2)
 
 test "part 2, the example's regions" :=
-  Fail.toResult (() => parseRegions example |> .map (.fewestSharedInstructions)) == Ok [21, 16, 34]
+  Fail.toResult (() => parseRegions example |> .map (.fewestSharedInstructions)) == Ok [Found 21, Found 16, Found 34]
 
 test "part 2, example" := trySolve2 example == Ok 11424
 
@@ -104,3 +105,12 @@ def noRobots: Text := """
   """
 
 test "a region with no robots fails" := trySolve1 noRobots == Err "a region has no robots"
+
+def twoRobots: Text := """
+  #####
+  #@@S#
+  #####
+  """
+
+test "two robots that can meet fail" :=
+  trySolve1 twoRobots == Err "the robot at { row = 1, column = 1 } can reach another robot"

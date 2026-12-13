@@ -24,7 +24,7 @@ def topLeft: Position := { row = 0, column = 0 }
 def bottomRight (height width: Nat): Position := { row = height - 1, column = width - 1 }
 
 --| A path through a map whose levels are `levels`: the positions it
---| enters, in turn, from `from` to `to`. "You can't move diagonally": each
+--| steps onto, in turn, from `from` to `to`. "You can't move diagonally": each
 --| is `adjacent` to the one before (up, down, left or right; the shared
 --| grid code's `Aoc.Common.isPath`). Each is on the map, with a level.
 def isPath (levels: Position → Option Nat) (from: Position) (steps: List Position) (to: Position): Bool :=

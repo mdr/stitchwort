@@ -1,6 +1,6 @@
 --| The walks of a grid's graph (`stepGraph`, GridGraph.sw) are the paths of
---| `isPath` through the positions that can be entered, and a walk costs the
---| sum of what entering each of its positions costs. With std's
+--| `isPath` through the positions that can be stepped onto, and a walk costs the
+--| sum of what stepping onto each of its positions costs. With std's
 --| `Graph.distancesShortest` or `Graph.breadthFirstShortest`, that makes
 --| what the searches find the cheapest paths.
 
@@ -8,113 +8,113 @@ namespace Aoc.Common.Proofs
 import Aoc.Common (..)
 import Std (Bool, DecEq, Eq, Exists, Graph, List, Nat, Option)
 
---| Whether a position can be entered...
-def canEnter (enter: Position → Option Nat) (position: Position): Bool := (enter position).isSome
+--| Whether a position can be stepped onto...
+def canStepOnto (stepCost: Position → Option Nat) (position: Position): Bool := (stepCost position).isSome
 
---| ...and what entering it costs (0 where it can't be).
-def enterCost (enter: Position → Option Nat) (position: Position): Nat := (enter position).getOrElse 0
+--| ...and what stepping onto it costs (0 where it can't be).
+def stepCostOf (stepCost: Position → Option Nat) (position: Position): Nat := (stepCost position).getOrElse 0
 
---| A step of the graph goes to an adjacent position that can be entered,
---| costing what entering it costs...
-theorem stepEdgeElim ∀ (enter: Position → Option Nat) (from next: Position) (weight: Nat)
-    (edge: (next, weight) ∈ stepEdges enter from):
-    adjacent from next = True ∧ enter next = Some weight :=
+--| A step of the graph goes to an adjacent position that can be stepped onto,
+--| costing what stepping onto it costs...
+theorem stepEdgeElim ∀ (stepCost: Position → Option Nat) (from next: Position) (weight: Nat)
+    (edge: (next, weight) ∈ stepEdges stepCost from):
+    adjacent from next = True ∧ stepCost next = Some weight :=
   Exists.elim
     (List.anyMember _ from.neighbours
       (List.memFilterMapElim
-        (other => enter other |> .map (cost => (other, cost)))
+        (other => stepCost other |> .map (cost => (other, cost)))
         (next, weight)
         from.neighbours
         edge))
     (other both =>
       let (Both isNeighbour made) := both
-      match found: enter other with
+      match found: stepCost other with
         | Some cost =>
           let same: (other, cost) = (next, weight) := Option.someInjective made
           rewrite <- Eq.cong Pair.fst same, <- Eq.cong Pair.snd same then
             Both (neighbourAdjacent from other isNeighbour) found)
 
 --| ...and each such step is one of the graph's.
-theorem stepEdgeIntro ∀ (enter: Position → Option Nat) (from next: Position) (cost: Nat)
+theorem stepEdgeIntro ∀ (stepCost: Position → Option Nat) (from next: Position) (cost: Nat)
     (near: adjacent from next = True)
-    (found: enter next = Some cost):
-    (next, cost) ∈ stepEdges enter from :=
+    (found: stepCost next = Some cost):
+    (next, cost) ∈ stepEdges stepCost from :=
   List.memFilterMapIntro
-    (other => enter other |> .map (cost => (other, cost)))
+    (other => stepCost other |> .map (cost => (other, cost)))
     next
     (next, cost)
     from.neighbours
     (adjacentNeighbour from next near)
     (rewrite found)
 
---| A walk is a path through the positions it enters, and costs what
---| entering them costs...
-theorem walkPath ∀ (enter: Position → Option Nat) (vertices: List Position)
-    (complete: ∀ (position: Position) (cost: Nat) => enter position = Some cost → position ∈ vertices)
+--| A walk is a path through the positions it steps onto, and costs what
+--| stepping onto them costs...
+theorem walkPath ∀ (stepCost: Position → Option Nat) (vertices: List Position)
+    (complete: ∀ (position: Position) (cost: Nat) => stepCost position = Some cost → position ∈ vertices)
     (start: Position) (path: List (Position, Nat))
-    (finish: Position) (walked: (stepGraph enter vertices complete).Walk start path finish):
-    isPath (canEnter enter) start (path.map Pair.fst) finish = True
-      ∧ Graph.cost path = (path.map Pair.fst).sumBy (enterCost enter) :=
+    (finish: Position) (walked: (stepGraph stepCost vertices complete).Walk start path finish):
+    isPath (canStepOnto stepCost) start (path.map Pair.fst) finish = True
+      ∧ Graph.cost path = (path.map Pair.fst).sumBy (stepCostOf stepCost) :=
   match path, walked with
     | [], walked => Both (rewrite walked then DecEq.refl finish) byComputing
     | [(next, weight), ..rest], (Both edge later) =>
-      let (Both near found) := stepEdgeElim enter start next weight edge
-      let (Both restPath restCost) := walkPath enter vertices complete next rest finish later
-      let entered: enterCost enter next = weight := rewrite found
+      let (Both near found) := stepEdgeElim stepCost start next weight edge
+      let (Both restPath restCost) := walkPath stepCost vertices complete next rest finish later
+      let steppable: stepCostOf stepCost next = weight := rewrite found
       Both
         (Both near (Both (rewrite found) restPath))
-        (arithmetic [Graph.costCons next weight rest, List.sumByCons (rest.map Pair.fst) next (enterCost enter)])
+        (arithmetic [Graph.costCons next weight rest, List.sumByCons (rest.map Pair.fst) next (stepCostOf stepCost)])
 
---| ...and a path is a walk, each step costing what entering its position
+--| ...and a path is a walk, each step costing what stepping onto its position
 --| costs...
-theorem pathWalk ∀ (enter: Position → Option Nat) (vertices: List Position)
-    (complete: ∀ (position: Position) (cost: Nat) => enter position = Some cost → position ∈ vertices)
+theorem pathWalk ∀ (stepCost: Position → Option Nat) (vertices: List Position)
+    (complete: ∀ (position: Position) (cost: Nat) => stepCost position = Some cost → position ∈ vertices)
     (start: Position) (steps: List Position) (finish: Position)
-    (path: isPath (canEnter enter) start steps finish = True):
-    (stepGraph enter vertices complete).Walk start (steps.map (next => (next, enterCost enter next))) finish :=
+    (path: isPath (canStepOnto stepCost) start steps finish = True):
+    (stepGraph stepCost vertices complete).Walk start (steps.map (next => (next, stepCostOf stepCost next))) finish :=
   match steps with
     | [] => path.read
     | [next, ..rest] =>
       let near := path.left
       let rest2 := path.right
-      match found: enter next with
+      match found: stepCost next with
         | Some cost =>
           Both
-            (stepEdgeIntro enter start next cost near found)
-            (pathWalk enter vertices complete next rest finish rest2)
+            (stepEdgeIntro stepCost start next cost near found)
+            (pathWalk stepCost vertices complete next rest finish rest2)
 
---| ...costing the sum of what entering its positions costs.
-theorem pathWalkCost ∀ (enter: Position → Option Nat) (steps: List Position):
-    Graph.cost (steps.map (next => (next, enterCost enter next))) = steps.sumBy (enterCost enter) :=
+--| ...costing the sum of what stepping onto its positions costs.
+theorem pathWalkCost ∀ (stepCost: Position → Option Nat) (steps: List Position):
+    Graph.cost (steps.map (next => (next, stepCostOf stepCost next))) = steps.sumBy (stepCostOf stepCost) :=
   match steps with
     | [] => byComputing
     | [next, ..rest] =>
       arithmetic [
-        Graph.costCons next (enterCost enter next) (rest.map (next => (next, enterCost enter next))),
-        pathWalkCost enter rest,
-        List.sumByCons rest next (enterCost enter)
+        Graph.costCons next (stepCostOf stepCost next) (rest.map (next => (next, stepCostOf stepCost next))),
+        pathWalkCost stepCost rest,
+        List.sumByCons rest next (stepCostOf stepCost)
       ]
 
---| Where entering any position costs 1, a path through the positions that
---| can be entered costs its number of steps (for `Graph.breadthFirst`).
-theorem unitPathCost ∀ (enter: Position → Option Nat)
-    (unit: ∀ (position: Position) (cost: Nat) => enter position = Some cost → cost = 1)
+--| Where stepping onto any position costs 1, a path through the positions that
+--| can be stepped onto costs its number of steps (for `Graph.breadthFirst`).
+theorem unitPathCost ∀ (stepCost: Position → Option Nat)
+    (unit: ∀ (position: Position) (cost: Nat) => stepCost position = Some cost → cost = 1)
     (from: Position) (steps: List Position) (to: Position)
-    (path: isPath (canEnter enter) from steps to = True):
-    steps.sumBy (enterCost enter) = steps.length :=
+    (path: isPath (canStepOnto stepCost) from steps to = True):
+    steps.sumBy (stepCostOf stepCost) = steps.length :=
   match steps with
     | [] => byComputing
     | [next, ..rest] =>
-      let one := unitEnterCost enter unit next path.right.left
-      let restCost := unitPathCost enter unit next rest to path.right.right
-      arithmetic [List.sumByCons rest next (enterCost enter)]
+      let one := unitStepCost stepCost unit next path.right.left
+      let restCost := unitPathCost stepCost unit next rest to path.right.right
+      arithmetic [List.sumByCons rest next (stepCostOf stepCost)]
 
---| Entering a position that can be entered costs 1, there.
-theorem unitEnterCost ∀ (enter: Position → Option Nat)
-    (unit: ∀ (position: Position) (cost: Nat) => enter position = Some cost → cost = 1) (position: Position)
-    (entered: canEnter enter position = True):
-    enterCost enter position = 1 :=
-  match found: enter position with | Some cost => unit position cost found
+--| Stepping onto a position that can be stepped onto costs 1, there.
+theorem unitStepCost ∀ (stepCost: Position → Option Nat)
+    (unit: ∀ (position: Position) (cost: Nat) => stepCost position = Some cost → cost = 1) (position: Position)
+    (steppable: canStepOnto stepCost position = True):
+    stepCostOf stepCost position = 1 :=
+  match found: stepCost position with | Some cost => unit position cost found
 
 -- Paths
 

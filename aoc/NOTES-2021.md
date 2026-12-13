@@ -106,11 +106,12 @@ gone (days 9, 11 and 15 lost 142, 215 and 187 lines net).
   (`parseGridRectangle`); a day's parser that wraps it
   (`HeightMap.ofGrid (parseGrid input digit)`) gets it through
   `Fail.toResultThen`. Its errors say "cells", not the day's word.
-- **The graph.** `stepGraph enter states complete` is std's `Graph` of
-  steps to neighbours, entering a position costing `enter position`
-  (`None`: it can't be entered); `cellsGraph rows enter`, `Grid.graph` and
+- **The graph.** `stepGraph stepCost states complete` is std's `Graph` of
+  steps to neighbours, stepping onto a position costing `stepCost position`
+  (`None`: it can't be stepped onto); `cellsGraph rows stepCost`,
+  `Grid.weightedGraph`, `Grid.graph isOpen` (unit steps) and
   `boxGraph height width cost` fill in the `states`. Proved once: a walk
-  is an `isPath` through the positions that can be entered and costs the
+  is an `isPath` through the positions that can be stepped onto and costs the
   sum of their costs (`walkPath`), and back (`pathWalk`, `pathWalkCost`),
   plus `isPathCong`, `isPathAppend`, `isPathEnd` and a `route` along the
   top row and down the last column (`routePath`). With
@@ -235,7 +236,7 @@ in the puzzle's words.
   way returns, for day 16's backward moves), `isPathWeaken` (a path by one
   test is a path by any test that allows its positions too: day 18's
   "more bytes fallen, fewer paths"), and `unitPathCost` with
-  `unitEnterCost` (where entering costs 1, a path costs its number of
+  `unitStepCost` (where stepping onto costs 1, a path costs its number of
   steps: for `breadthFirst`).
 
 **Friction.**

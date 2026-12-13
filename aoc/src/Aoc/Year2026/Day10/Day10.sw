@@ -19,12 +19,19 @@ def parseRegions (input: Text): {Fail} NonEmptyList Region :=
   def parseRegion (section: Text): {Fail} Region :=
     let tiles := section |> parseGridWith [('#', Crystal), ('.', Path), ('@', Robot), ('S', Shelter)]
     let robots := tiles.positionsWhere (== Robot) |> .nonEmpty |> .orFail "a region has no robots"
-    { tiles, robots }
+    let region: Region := { tiles, robots }
+    let graph := region.graph
+    def reachesAnother (robot: Position): Bool :=
+      let reached := graph.reachable [robot]
+      robots.any (other => other != robot && other ∈ reached)
+    match robots.toList.find reachesAnother with
+      | Some robot => Fail.fail "the robot at ${robot} can reach another robot"
+      | None => region
   input.splitOn "\n\n" |> .map parseRegion
 
 def Region.shelters (region: Region): List Position := region.tiles.positionsWhere (== Shelter)
 
-def Region.graph (region: Region): Graph Position := region.tiles.graph (_ tile => if tile.isOpen then Some 1 else None)
+def Region.graph (region: Region): Graph Position := region.tiles.graph (.isOpen)
 
 def Region.fewestInstructions (region: Region): {Fail} Nat :=
   let graph := region.graph
@@ -56,9 +63,9 @@ def Region.calculateShortestDistancesToShelter (region: Region): Map Position Na
 
 def Region.fewestStillNeeded (region: Region) (shortestDistancesToShelter: Map Position Nat) (robots: RobotPositions):
     Nat :=
-  robots.maximumOf (robot => shortestDistancesToShelter.getOr robot 0)
+  robots.maximumOf (robot => shortestDistancesToShelter.getOr robot (fallback := 0))
 
-def Region.fewestSharedInstructions (region: Region): {Fail} Nat :=
+def Region.fewestSharedInstructions (region: Region): InfiniteGraph.Search Nat :=
   let shortestDistancesToShelter := region.calculateShortestDistancesToShelter
   let maxPossibleStatesBound := (region.tiles.positionsWhere (.isOpen)).length.pow region.robots.length
   region.instructionGraph.aStar
@@ -66,7 +73,9 @@ def Region.fewestSharedInstructions (region: Region): {Fail} Nat :=
     (heuristic := region.fewestStillNeeded shortestDistancesToShelter)
     (goal := region.allSheltered)
     (expansions := maxPossibleStatesBound)
-    |> .orFail (unreachable := "no instructions shelter every robot")
-      (gaveUp := "the search gave up before its bound of ${maxPossibleStatesBound} states")
 
-def solvePart2 (regions: NonEmptyList Region): {Fail} Nat := regions.productBy .fewestSharedInstructions
+def solvePart2 (regions: NonEmptyList Region): {Fail} Nat :=
+  regions.productBy
+    (.fewestSharedInstructions.orFail
+      (unreachable := "no instructions shelter every robot")
+      (gaveUp := "the search gave up before its bound on the region's states"))

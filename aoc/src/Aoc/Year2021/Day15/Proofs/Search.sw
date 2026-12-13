@@ -10,8 +10,8 @@
 namespace Aoc.Year2021.Day15.Proofs
 import Aoc.Year2021.Day15 (..)
 import Aoc.Year2021.Day15.Spec (..)
-import Aoc.Common (Position, boxEnter, boxEnterListed, positions)
-import Aoc.Common.Proofs (enterCost, pathWalkCost, route, routePath)
+import Aoc.Common (Position, boxStepCost, boxStepCostListed, positions)
+import Aoc.Common.Proofs (stepCostOf, pathWalkCost, route, routePath)
 import Std (Bool, Eq, Exists, Graph, List, Nat, Option)
 
 --| A walk in the graph is a path through its positions, and costs their
@@ -21,22 +21,22 @@ theorem walkPath ∀ (risks: RiskMap) (start: Position) (path: List (Position, N
     isPath risks.levelAt start (path.map Pair.fst) finish = True
       ∧ Graph.cost path = totalRisk risks.levelAt (path.map Pair.fst) :=
   Aoc.Common.Proofs.walkPath
-    (boxEnter risks.height risks.width risks.level)
+    (boxStepCost risks.height risks.width risks.level)
     (positions risks.height risks.width)
-    (position c found => boxEnterListed risks.height risks.width risks.level position c found)
+    (position c found => boxStepCostListed risks.height risks.width risks.level position c found)
     start
     path
     finish
     walked
 
---| ...and a path is a walk, each step costing the level it enters.
+--| ...and a path is a walk, each step costing the level it steps onto.
 theorem pathWalk ∀ (risks: RiskMap) (start: Position) (steps: List Position) (finish: Position)
     (path: isPath risks.levelAt start steps finish = True):
-    risks.graph.Walk start (steps.map (next => (next, enterCost risks.levelAt next))) finish :=
+    risks.graph.Walk start (steps.map (next => (next, stepCostOf risks.levelAt next))) finish :=
   Aoc.Common.Proofs.pathWalk
-    (boxEnter risks.height risks.width risks.level)
+    (boxStepCost risks.height risks.width risks.level)
     (positions risks.height risks.width)
-    (position c found => boxEnterListed risks.height risks.width risks.level position c found)
+    (position c found => boxStepCostListed risks.height risks.width risks.level position c found)
     start
     steps
     finish

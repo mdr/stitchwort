@@ -89,7 +89,7 @@ def touching (at other: Position): Bool :=
     && at.column ≤ other.column + 1
     && other.column ≤ at.column + 1
 
---| Steps from `from` to `to`, the positions entered in turn: each adjacent
+--| Steps from `from` to `to`, the positions stepped onto in turn: each adjacent
 --| to the one before, and `allowed`.
 def isPath (allowed: Position → Bool) (from: Position): (steps: List Position) → (to: Position) → Bool
   | [], to => from == to

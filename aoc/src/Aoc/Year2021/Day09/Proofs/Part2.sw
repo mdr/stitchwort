@@ -9,8 +9,8 @@
 namespace Aoc.Year2021.Day09.Proofs
 import Aoc.Year2021.Day09 (..)
 import Aoc.Year2021.Day09.Spec (..)
-import Aoc.Common (Position, cellAt, cells, cellsEnter, cellsEnterListed)
-import Aoc.Common.Proofs (canEnter, enterCost, isPathCong, isPathEnd, stepEdgeElim)
+import Aoc.Common (Position, cellAt, cells, cellsStepCost, cellsStepCostListed)
+import Aoc.Common.Proofs (canStepOnto, stepCostOf, isPathCong, isPathEnd, stepEdgeElim)
 import Std (Bool, DecEq, Decidable, Eq, Exists, Graph, List, Map, Nat, Option, Void)
 
 --| Part 2 is the product of the three largest basins' sizes, for every
@@ -28,9 +28,9 @@ theorem basinSizeCorrect ∀ (map: HeightMap) (low: Position) (height: Nat)
     | True => basinSizeOpen map low open
     | False => basinSizeClosed map low height member open
 
---| The graph can enter exactly the locations that aren't 9s.
-theorem canEnterOpen ∀ (map: HeightMap) (position: Position):
-    canEnter (cellsEnter map.grid.rows enterOpen) position = inSomeBasin map position :=
+--| The graph can step onto exactly the locations that aren't 9s.
+theorem canStepOntoOpen ∀ (map: HeightMap) (position: Position):
+    canStepOnto (cellsStepCost map.grid.rows openStepCost) position = inSomeBasin map position :=
   match cellAt map.grid.rows position with
     | None => byComputing
     | Some digit =>
@@ -41,40 +41,42 @@ theorem canEnterOpen ∀ (map: HeightMap) (position: Position):
 theorem walkPath ∀ (map: HeightMap) (start: Position) (path: List (Position, Nat))
     (finish: Position) (walked: map.graph.Walk start path finish):
     isPath map start (path.map Pair.fst) finish = True :=
-  let entered :=
+  let steppable :=
     And.left
       (Aoc.Common.Proofs.walkPath
-        (cellsEnter map.grid.rows enterOpen)
+        (cellsStepCost map.grid.rows openStepCost)
         ((cells map.grid.rows).map Pair.fst)
-        (position c found => cellsEnterListed map.grid.rows enterOpen position c found)
+        (position c found => cellsStepCostListed map.grid.rows openStepCost position c found)
         start
         path
         finish
         walked)
   rewrite <- isPathCong
-        (canEnter (cellsEnter map.grid.rows enterOpen))
+        (canStepOnto (cellsStepCost map.grid.rows openStepCost))
         (inSomeBasin map)
-        (canEnterOpen map)
+        (canStepOntoOpen map)
         start
         (path.map Pair.fst)
         finish then
-    entered
+    steppable
 
 --| ...and a path is a walk.
 theorem pathWalk ∀ (map: HeightMap) (start: Position) (steps: List Position) (finish: Position)
     (path: isPath map start steps finish = True):
-    map.graph.Walk start (steps.map (next => (next, enterCost (cellsEnter map.grid.rows enterOpen) next))) finish :=
+    map.graph.Walk start
+      (steps.map (next => (next, stepCostOf (cellsStepCost map.grid.rows openStepCost) next)))
+      finish :=
   Aoc.Common.Proofs.pathWalk
-    (cellsEnter map.grid.rows enterOpen)
+    (cellsStepCost map.grid.rows openStepCost)
     ((cells map.grid.rows).map Pair.fst)
-    (position c found => cellsEnterListed map.grid.rows enterOpen position c found)
+    (position c found => cellsStepCostListed map.grid.rows openStepCost position c found)
     start
     steps
     finish
     (rewrite isPathCong
-          (canEnter (cellsEnter map.grid.rows enterOpen))
+          (canStepOnto (cellsStepCost map.grid.rows openStepCost))
           (inSomeBasin map)
-          (canEnterOpen map)
+          (canStepOntoOpen map)
           start
           steps
           finish then
@@ -91,7 +93,7 @@ theorem pathOpen ∀ (map: HeightMap) (start: Position) (steps: List Position) (
 theorem unitSteps ∀ (map: HeightMap) (state next: Position) (weight: Nat)
     (edge: (next, weight) ∈ map.graph.edges state):
     weight = 1 :=
-  let found := And.right (stepEdgeElim (cellsEnter map.grid.rows enterOpen) state next weight edge)
+  let found := And.right (stepEdgeElim (cellsStepCost map.grid.rows openStepCost) state next weight edge)
   match cellAt map.grid.rows next with
     | Some digit =>
       match digit.toNat != 9 with

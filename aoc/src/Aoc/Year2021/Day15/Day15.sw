@@ -1,7 +1,7 @@
 --| Advent of Code 2021, day 15: a cave mapped as a grid of risk levels, one
 --| digit per position. A path moves up, down, left or right, from the top
 --| left position to the bottom right one, and its total risk adds up the
---| levels of the positions it enters (not the one it starts on). Part 1
+--| levels of the positions it steps onto (not the one it starts on). Part 1
 --| asks for the lowest total risk. Part 2 asks the same of the full cave,
 --| five times larger each way: the map repeats as tiles, and each tile's
 --| levels are the first tile's raised by its distance in tiles from the top
@@ -20,7 +20,7 @@
 --| `Aoc.Year2021.Day15.Tests` (Tests/); `run` checks neither.
 
 namespace Aoc.Year2021.Day15
-import Aoc.Common (Grid, Position, boxEnter, boxGraph, boxNumbering, parseGrid)
+import Aoc.Common (Grid, Position, boxStepCost, boxGraph, boxNumbering, parseGrid)
 import Std (Fail, Fin, Graph, IO, Nat, Numbering, Option, Text)
 import Std.Parse (digit)
 
@@ -49,7 +49,7 @@ type RiskMap = { height: Nat, width: Nat, level: Position → Nat }
 
 --| The level at `position`; `None` off the map.
 def RiskMap.levelAt (risks: RiskMap) (position: Position): Option Nat :=
-  boxEnter risks.height risks.width risks.level position
+  boxStepCost risks.height risks.width risks.level position
 
 --| The map as a graph for std's search: a step to each neighbour on the
 --| map, costing its level.

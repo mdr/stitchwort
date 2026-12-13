@@ -80,8 +80,7 @@ test "a rectangle" :=
 
 --| The cells a breadth-first search reaches from the top left, through
 --| the cells that aren't 9.
-def reached (grid: Grid Nat): List Position :=
-  (grid.graph (p cell => if cell == 9 then None else Some 1)).breadthFirst [at 0 0] |> .keys
+def reached (grid: Grid Nat): List Position := (grid.graph (cell => cell != 9)).breadthFirst [at 0 0] |> .keys
 
 test "a grid's graph" :=
   reached (Grid.of [[1, 9, 1], [1, 9, 1], [1, 1, 1]]) == [at 0 0, at 0 2, at 1 0, at 1 2, at 2 0, at 2 1, at 2 2]
