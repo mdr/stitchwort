@@ -374,7 +374,7 @@ impl Walk<'_, '_, '_, '_> {
                 continue;
             }
             let def = g.def(d);
-            if let Some(body) = def.body() {
+            if let Some(body) = def.computing_body() {
                 pending.extend(body.subterms().filter_map(|(t, _)| match t {
                     Term::Def(other) => Some(*other),
                     _ => None,
