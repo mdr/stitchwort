@@ -157,7 +157,7 @@ comment. **Defined:** `homedBack` (Fmt/Predicates.sw:50), `Expr.homed` (Fmt/Elem
 
 **Trails, noted.** A word *trails* if a comment follows it on its line; it is *noted* if own-line comments are
 above it. `Expr.trails` asks whether a comment ends the expression's line, reading from the back past closers
-(`trailsBack`). **Defined:** `Word.trails` (Fmt/Rules.sw:92), `Word.noted` (Fmt/Rules.sw:94), `trailsBack` (Fmt/Rules.sw:317).
+(`trailsBack`). **Defined:** `Word.trails` (Fmt/Rules.sw:92), `Word.noted` (Fmt/Rules.sw:94), `trailsBack` (Fmt/Rules.sw:312).
 
 **Quiet.** Four words about quiet. (a) A *word* is quiet when it has no comment and no blank line
 above it: `Word.quiet` (Fmt/ExprHangProofs.sw:31); an *expression* is quiet when all its words are
@@ -239,7 +239,7 @@ line with a comment, whether its first token's own-line comments are printed by 
 and so on. **Defined:** `Around` (Fmt/Rules.sw:62).
 
 **Hug.** A call's last argument opening downwards from the call's line (`f (` … `)`): the call document carries
-a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:654).
+a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:649).
 
 ## Properties of a tree
 

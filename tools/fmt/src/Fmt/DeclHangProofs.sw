@@ -860,6 +860,15 @@ def DeclHangs (kinds: Text → Tok): Decl → Prop
 
 theorem lexKindFixed: FixedKinds lexKind := (byComputing, byComputing, byComputing)
 
+--| A header slice 1 accepts is a plain `def`: no `forall`, parameters or other kind. Stated apart from `doc1Hangs` so
+--| that its `cases` sees nothing but `within`.
+theorem plainHeaderOfWithin ∀ (header: Header) (colonEq: Comments) (value: Expr)
+    (within: (Definition [] header (Assigned colonEq value)).within1 = True):
+    (header.kind = DefPlain) ∧ (header.forallKeyword = None) ∧ (header.params = []) :=
+  match header with
+    | { kind = DefPlain, forallKeyword = None, params = [], .. } => (byComputing, byComputing, byComputing)
+    | _ => cases
+
 --| A slice 1 declaration's document lays from the start of the output with the fold never broken.
 theorem doc1Hangs ∀ (kinds: Text → Tok) (decl: Decl) (doc: Doc)
     (within: decl.within1 = True)
@@ -869,6 +878,7 @@ theorem doc1Hangs ∀ (kinds: Text → Tok) (decl: Decl) (doc: Doc)
     HangLays kinds doc 0 DeclStart Unbroken :=
   match decl, facts with
     | Definition [] header (Assigned colonEq value), facts =>
+      let plain := plainHeaderOfWithin header colonEq value within
       match header with
         | {
             exportKeyword,

@@ -22,22 +22,23 @@ theorem countFrom ∀ (r: Range) (c s: Nat)
   match c with
     | Zero => arithmetic
     | Succ c =>
-      match t: Nat.leq r.from s, i: Nat.leq s r.to with
-        | True, True =>
-          -- (`t` and `i` are True, so the match has already counted the first id, and `max from s` is `s`)
-          calc Succ (List.occurrences (List.rangeFrom c (Succ s)) (id => r.contains id))
-            _ = Succ (Succ r.to - Nat.max r.from (Succ s)) := rewrite countFrom r c (Succ s) arithmetic
-            _ = Succ r.to - s := arithmetic
-        | True, False =>
-          -- (`i` is False, so the match has already dropped the first id from the goal, and `max from s` is `s`)
-          calc List.occurrences (List.rangeFrom c (Succ s)) (id => r.contains id)
-            _ = Succ r.to - Nat.max r.from (Succ s) := countFrom r c (Succ s) arithmetic
-            _ = Succ r.to - s := arithmetic
-        | False, _ =>
-          -- (the match has already replaced the first id's test by `False`)
-          calc List.occurrences (List.rangeFrom c (Succ s)) (id => r.contains id)
-            _ = Succ r.to - Nat.max r.from (Succ s) := countFrom r c (Succ s) arithmetic
-            _ = Succ r.to - r.from := arithmetic
+      rewrite List.occurrencesCons (List.rangeFrom c (Succ s)) s (id => r.contains id) then
+        match t: Nat.leq r.from s, i: Nat.leq s r.to with
+          | True, True =>
+            -- (`t` and `i` are True, so the match has already counted the first id, and `max from s` is `s`)
+            calc Succ (List.occurrences (List.rangeFrom c (Succ s)) (id => r.contains id))
+              _ = Succ (Succ r.to - Nat.max r.from (Succ s)) := rewrite countFrom r c (Succ s) arithmetic
+              _ = Succ r.to - s := arithmetic
+          | True, False =>
+            -- (`i` is False, so the match has already dropped the first id from the goal, and `max from s` is `s`)
+            calc List.occurrences (List.rangeFrom c (Succ s)) (id => r.contains id)
+              _ = Succ r.to - Nat.max r.from (Succ s) := countFrom r c (Succ s) arithmetic
+              _ = Succ r.to - s := arithmetic
+          | False, _ =>
+            -- (the match has already replaced the first id's test by `False`)
+            calc List.occurrences (List.rangeFrom c (Succ s)) (id => r.contains id)
+              _ = Succ r.to - Nat.max r.from (Succ s) := countFrom r c (Succ s) arithmetic
+              _ = Succ r.to - r.from := arithmetic
 
 --| A range ending below `n` holds `size` of the ids below `n`.
 theorem countBelow ∀ (r: Range) (n: Nat)

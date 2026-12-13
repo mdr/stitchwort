@@ -88,7 +88,7 @@ theorem List.splitGroupsTotal ∀ (xs: List a) (p: a → Bool):
   match xs with
     | [] => byComputing
     | [x, ..xs] =>
-      rewrite List.splitGroupsCons xs x p then
+      rewrite List.splitGroupsCons xs x p, List.occurrencesCons xs x p then
         calc List.splitTotal (List.splitStep x (p x) (xs.splitGroups p)) + ((p x).toNat + xs.occurrences p)
           _ = List.splitTotal (List.splitStep x (p x) (xs.splitGroups p)) + (p x).toNat + xs.occurrences p :=
             Eq.flipped

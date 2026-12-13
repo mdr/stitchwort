@@ -1487,7 +1487,7 @@ theorem List.memPerm ∀ [auto eq: DecEq a] (xs ys: List a) (h: List.Perm xs ys)
 theorem List.occurrencesConsTrue ∀ (xs: List a) (p: a → Bool) (x: a)
     (px: p x = True):
     List.occurrences [x, ..xs] p = Succ (List.occurrences xs p) :=
-  rewrite px
+  rewrite List.occurrencesCons xs x p, px
 
 --| No element of the rest has the key of the head that has `kk`, if the head's key isn't among theirs.
 theorem List.occurrencesKeyAbsent ∀ [auto eq: DecEq k] (xs: List a) (key: a → k) (x: a) (kk: k)
@@ -1509,11 +1509,12 @@ theorem List.occurrencesKeyDistinct ∀ [auto eq: DecEq k] (xs: List a) (key: a 
   match xs, h with
     | [], d => byComputing
     | [x, ..xs], Both notMem d =>
-      Bool.inspect
-        (key x == kk)
-        (c => Bool.toNat c + List.occurrences xs (y => key y == kk) ≤ 1)
-        (t => rewrite List.occurrencesKeyAbsent xs key x kk notMem t)
-        (f => List.occurrencesKeyDistinct xs key kk d)
+      rewrite List.occurrencesCons xs x (y => key y == kk) then
+        Bool.inspect
+          (key x == kk)
+          (c => Bool.toNat c + List.occurrences xs (y => key y == kk) ≤ 1)
+          (t => rewrite List.occurrencesKeyAbsent xs key x kk notMem t)
+          (f => List.occurrencesKeyDistinct xs key kk d)
 
 --| If the head's key is the only one of its kind, it isn't among the keys of the rest.
 theorem List.memMapOfOccurrences ∀ [auto eq: DecEq k] (xs: List a) (key: a → k) (x: a)
@@ -1549,7 +1550,10 @@ theorem List.distinctOfOccurrences ∀ [auto eq: DecEq k] (xs: List a) (key: a �
       Both
         (List.memMapOfOccurrences xs key x (h (key x)))
         (List.distinctOfOccurrences xs key (kk =>
-          Bool.toNatAddLeOne (key x == kk) (List.occurrences xs (z => key z == kk)) (h kk)))
+          Bool.toNatAddLeOne
+            (key x == kk)
+            (List.occurrences xs (z => key z == kk))
+            (rewrite List.occurrencesCons xs x (z => key z == kk) at h kk)))
 
 --| Rearranging a list keeps its keys distinct.
 theorem List.distinctMapPerm ∀ [auto eq: DecEq k] (xs: List a) (key: a → k) (ys: List a)
@@ -1575,7 +1579,7 @@ theorem List.occurrencesSplit ∀ [auto eq: DecEq a] (xs: List a) (v: a) (p: a �
       let one: Bool.toNat (p x) = Bool.toNat (p x ∧ ¬(x == v)) + Bool.toNat (p x ∧ (x == v)) := match p x, x == v with
         | True | False, True | False => byComputing
       calc List.occurrences [x, ..xs] p
-        _ = Bool.toNat (p x) + List.occurrences xs p := byComputing
+        _ = Bool.toNat (p x) + List.occurrences xs p := List.occurrencesCons xs x p
         _ = (Bool.toNat (p x ∧ ¬(x == v)) + Bool.toNat (p x ∧ (x == v))) + List.occurrences xs p :=
           Eq.cong (t => t + List.occurrences xs p) one
         _ = (Bool.toNat (p x ∧ ¬(x == v)) + Bool.toNat (p x ∧ (x == v)))
@@ -1589,7 +1593,7 @@ theorem List.occurrencesSplit ∀ [auto eq: DecEq a] (xs: List a) (v: a) (p: a �
             (List.occurrences xs (y => p y ∧ ¬(y == v)))
             (List.occurrences xs (y => p y ∧ (y == v)))
         _ = List.occurrences [x, ..xs] (y => p y ∧ ¬(y == v)) + List.occurrences [x, ..xs] (y => p y ∧ (y == v)) :=
-          byComputing
+          rewrite List.occurrencesCons xs x (y => p y ∧ ¬(y == v)), List.occurrencesCons xs x (y => p y ∧ (y == v))
 
 --| Counting at `x` in a list without `x` finds nothing.
 theorem List.occurrencesAbsent ∀ [auto eq: DecEq a] (xs: List a) (x: a) (p: a → Bool)
@@ -1610,7 +1614,11 @@ theorem List.occurrencesOnce ∀ [auto eq: DecEq a] (xs: List a) (x: a) (p: a �
   match xs, h, h1 with
     | [], d, m => m.impossible
     | [y, ..ys], Both notMem d, Inl e =>
-      rewrite e, DecEq.refl x, Bool.andTrue (p x), List.occurrencesAbsent ys x p (rewrite e at notMem) then
+      rewrite List.occurrencesCons ys y (z => p z ∧ (z == x)),
+          e,
+          DecEq.refl x,
+          Bool.andTrue (p x),
+          List.occurrencesAbsent ys x p (rewrite e at notMem) then
         Nat.addZero (Bool.toNat (p x))
     | [y, ..ys], Both notMem d, Inr m =>
       match e: y == x with
@@ -1650,7 +1658,8 @@ theorem List.permOfSameMembers ∀ [auto eq: DecEq a] (xs ys: List a)
       rewrite List.occurrencesSplit ys x p,
           List.occurrencesOnce ys x p dy (there x (Inl byComputing)),
           <- List.occurrencesFilter ys (z => ¬(z == x)) p,
-          <- rest then
+          <- rest,
+          List.occurrencesCons xs x p then
         Nat.addComm (Bool.toNat (p x)) (List.occurrences xs p)
 
 --| `n` is the number of values `x` with `p x`: some list without repeats has
@@ -1710,7 +1719,12 @@ theorem List.sortedPermEq ∀ [auto eq: DecEq a] (le: a → a → Bool)
           (Bool.toNat (q x))
           (List.occurrences xs q)
           (List.occurrences ys q)
-          (Eq.trans (p q) (Eq.cong (t => Bool.toNat (q t) + List.occurrences ys q) same.flipped)))
+          (calc Bool.toNat (q x) + List.occurrences xs q
+            _ = List.occurrences [x, ..xs] q := (List.occurrencesCons xs x q).flipped
+            _ = List.occurrences [y, ..ys] q := p q
+            _ = Bool.toNat (q y) + List.occurrences ys q := List.occurrencesCons ys y q
+            _ = Bool.toNat (q x) + List.occurrences ys q :=
+              Eq.cong (t => Bool.toNat (q t) + List.occurrences ys q) same.flipped))
       rewrite same, rest
 
 --| Two lists without repeats, sorted by the same order, with the same
@@ -1776,18 +1790,21 @@ theorem List.occurrencesRemoveFirst [auto eq: DecEq a]:
   | [], x, m, p => m.impossible
   | [y, ..ys], x, m, p =>
     match DecEq.split y x with
-      | Inl same => rewrite DecEq.ifEq same _ _, same
+      | Inl same => rewrite List.occurrencesCons ys y p, DecEq.ifEq same _ _, same
       | Inr apart =>
         let later: x ∈ ys := match m with
           | Inl same => (apart same).impossible
           | Inr rest => rest
-        rewrite DecEq.ifNe apart _ _, List.occurrencesRemoveFirst ys x later p then
+        rewrite List.occurrencesCons ys y p,
+            DecEq.ifNe apart _ _,
+            List.occurrencesCons (ys.removeFirst x) y p,
+            List.occurrencesRemoveFirst ys x later p then
           Nat.addLeftComm (Bool.toNat (p y)) (Bool.toNat (p x)) _
 
 theorem List.permRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x: a)
     (m: x ∈ ys):
     List.Perm [x, ..ys.removeFirst x] ys :=
-  p => Eq.flipped (List.occurrencesRemoveFirst ys x m p)
+  p => Eq.trans (List.occurrencesCons (ys.removeFirst x) x p) (Eq.flipped (List.occurrencesRemoveFirst ys x m p))
 
 theorem List.lengthRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x: a)
     (m: x ∈ ys):
@@ -1804,7 +1821,11 @@ theorem List.permRemoveFirstOfCons ∀ [auto eq: DecEq a] (x: a) (xs ys: List a)
       (Bool.toNat (p x))
       (List.occurrences xs p)
       (List.occurrences (ys.removeFirst x) p)
-      (Eq.trans (same p) (List.occurrencesRemoveFirst ys x (List.memPerm [x, ..xs] ys same x (Inl byComputing)) p))
+      (calc Bool.toNat (p x) + List.occurrences xs p
+        _ = List.occurrences [x, ..xs] p := (List.occurrencesCons xs x p).flipped
+        _ = List.occurrences ys p := same p
+        _ = Bool.toNat (p x) + List.occurrences (ys.removeFirst x) p :=
+          List.occurrencesRemoveFirst ys x (List.memPerm [x, ..xs] ys same x (Inl byComputing)) p)
 
 theorem List.sumByRemoveFirst [auto eq: DecEq a] [auto add: Add b]:
     ∀ (ys: List a) (x ∈ ys) => ∀ (f: a → b) => List.sumBy ys f = f x + List.sumBy (ys.removeFirst x) f
@@ -2072,8 +2093,18 @@ theorem List.mergeCount ∀ (xs ys: List a) (le: a → a → Bool) (p: a → Boo
         (c =>
           List.occurrences (if c then [x, ..List.merge le xs [y, ..ys]] else [y, ..List.merge le [x, ..xs] ys]) p
             = List.occurrences [x, ..xs] p + List.occurrences [y, ..ys] p)
-        (e => algebra [List.mergeCount xs [y, ..ys] le p])
-        (e => algebra [List.mergeCount [x, ..xs] ys le p])
+        (e =>
+          algebra [
+            List.mergeCount xs [y, ..ys] le p,
+            List.occurrencesCons xs x p,
+            List.occurrencesCons (List.merge le xs [y, ..ys]) x p
+          ])
+        (e =>
+          algebra [
+            List.mergeCount [x, ..xs] ys le p,
+            List.occurrencesCons ys y p,
+            List.occurrencesCons (List.merge le [x, ..xs] ys) y p
+          ])
 
 --| How many elements of all the runs satisfy `p`.
 @[noReceiver]
@@ -2092,7 +2123,14 @@ theorem List.buildRunsCount ∀ (c: List (Option (List a))) (xs: List a) (le: a 
     List.runsCount p (List.buildRuns le c xs) = List.runsCount p c + List.occurrences xs p :=
   match xs with
     | [] => algebra
-    | [x, ..xs] => algebra [List.buildRunsCount (List.pushRun le [x] c) xs le p, List.pushRunCount [x] c le p]
+    | [x, ..xs] =>
+      algebra [
+        List.buildRunsCount (List.pushRun le [x] c) xs le p,
+        List.pushRunCount [x] c le p,
+        List.occurrencesCons xs x p,
+        List.occurrencesCons [] x p,
+        List.occurrencesNil p
+      ]
 
 theorem List.mergeRunsCount ∀ (acc: List a) (c: List (Option (List a))) (le: a → a → Bool) (p: a → Bool):
     List.occurrences (List.mergeRuns le acc c) p = List.occurrences acc p + List.runsCount p c :=

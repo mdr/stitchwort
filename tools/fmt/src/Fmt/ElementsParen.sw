@@ -86,7 +86,6 @@ theorem notedFramedLowers ∀ (first: Word) (around: Around) (doc: Doc) (indent 
     )
 
 --| A token with own-line comments above it, where it writes them: they start with the comment break.
-@[allow "conditional-item"] -- the `++` of an optional blank is what the proofs rewrite with
 theorem notedLeafLowers ∀ (word: Word) (around: Around) (key indent low: Nat) (note: Note) (rest: List Note)
     (hoisted: around.hoisted = False)
     (noted: word.comments.above = [note, ..rest])
@@ -96,7 +95,7 @@ theorem notedLeafLowers ∀ (word: Word) (around: Around) (key indent low: Nat) 
     StartLowers (word.leaf around key) indent low :=
   let after: Doc :=
     Concat
-      (((notesAbove [note, ..rest] ++ (if word.comments.blankBefore then [Blank] else []))
+      (([..notesAbove [note, ..rest], if word.comments.blankBefore => Blank]
         ++ [Doc.text word.text, ..word.trailing]).filter
         (doc => not doc.isEmpty))
   let shaped := leafPiece word around key closer comma

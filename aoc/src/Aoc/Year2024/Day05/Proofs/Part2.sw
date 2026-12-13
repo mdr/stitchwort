@@ -154,9 +154,12 @@ theorem orderUnique ∀ (precedes: Nat → Nat → Bool) (pages: List Nat)
               (Bool.toNat (property x))
               (List.occurrences xs property)
               (List.occurrences ys property)
-              (Eq.trans
-                (same property)
-                (Eq.cong (head => Bool.toNat (property head) + List.occurrences ys property) heads.flipped)))
+              (calc Bool.toNat (property x) + List.occurrences xs property
+                _ = List.occurrences [x, ..xs] property := (List.occurrencesCons xs x property).flipped
+                _ = List.occurrences [y, ..ys] property := same property
+                _ = Bool.toNat (property y) + List.occurrences ys property := List.occurrencesCons ys y property
+                _ = Bool.toNat (property x) + List.occurrences ys property :=
+                  Eq.cong (head => Bool.toNat (property head) + List.occurrences ys property) heads.flipped))
           firstRest
           secondRest
       rewrite heads, tails

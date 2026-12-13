@@ -76,6 +76,22 @@ theorem List.foldLeftTimeAtMost ∀ (xs: List a) (initial: b) (f: b → a → b)
       let spread: (k + 1) * (rest.length + 1) = (k + 1) * rest.length + k + 1 := algebra
       arithmetic [most initial x]
 
+--| `List.foldLeft` whose steps are paid for from a potential: a step costs `fTime`, and `p` of the accumulator before
+--| and `q` of it after may differ by what `k` allows (`k` a call and `p` more before than after, `q` the other way).
+--| So a fold whose cost depends on the accumulator, as a binary counter's carries do, is `(k + 1) * xs.length + 1`
+--| plus the potentials' change.
+theorem List.foldLeftTimeAmortised ∀ (xs: List a) (initial: b) (f: b → a → b) (fTime: b → a → Nat)
+    (p q: b → Nat) (k: Nat)
+    (step: ∀ (acc: b) (x: a) => fTime acc x + p acc + q (f acc x) ≤ p (f acc x) + q acc + k):
+    List.foldLeft.time xs initial f fTime + p initial + q (List.foldLeft xs initial f)
+      ≤ p (List.foldLeft xs initial f) + q initial + (k + 1) * xs.length + 1 :=
+  match xs with
+    | [] => arithmetic
+    | [x, ..rest] =>
+      let ih := List.foldLeftTimeAmortised rest (f initial x) f fTime p q k step
+      let spread: (k + 1) * (rest.length + 1) = (k + 1) * rest.length + k + 1 := algebra
+      arithmetic [step initial x]
+
 --| `List.foldLeft` with a function that costs exactly `k` a call.
 theorem List.foldLeftTimeConstant ∀ (xs: List a) (initial: b) (f: b → a → b) (k: Nat):
     List.foldLeft.time xs initial f (acc x => k) = (k + 1) * xs.length + 1 :=

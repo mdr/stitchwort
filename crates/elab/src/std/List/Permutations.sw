@@ -47,9 +47,17 @@ theorem List.permInsertEverywhere ∀ (ys: List a) (x: a) (z: List a)
     | [y, ..ys], Inr h => Exists.elim (List.memMapElim (zs => [y, ..zs]) z (List.insertEverywhere ys x) h) (w both =>
       rewrite <- both.right then
         p =>
-          Eq.trans
-            (Eq.cong (t => Bool.toNat (p y) + t) (List.permInsertEverywhere ys x w both.left p))
-            (Nat.addLeftComm (Bool.toNat (p y)) (Bool.toNat (p x)) (List.occurrences ys p)))
+          calc List.occurrences [y, ..w] p
+            _ = Bool.toNat (p y) + List.occurrences w p := List.occurrencesCons w y p
+            _ = Bool.toNat (p y) + List.occurrences [x, ..ys] p :=
+              Eq.cong (t => Bool.toNat (p y) + t) (List.permInsertEverywhere ys x w both.left p)
+            _ = Bool.toNat (p y) + (Bool.toNat (p x) + List.occurrences ys p) :=
+              Eq.cong (t => Bool.toNat (p y) + t) (List.occurrencesCons ys x p)
+            _ = Bool.toNat (p x) + (Bool.toNat (p y) + List.occurrences ys p) :=
+              Nat.addLeftComm (Bool.toNat (p y)) (Bool.toNat (p x)) (List.occurrences ys p)
+            _ = Bool.toNat (p x) + List.occurrences [y, ..ys] p :=
+              Eq.cong (t => Bool.toNat (p x) + t) (List.occurrencesCons ys y p).flipped
+            _ = List.occurrences [x, y, ..ys] p := (List.occurrencesCons [y, ..ys] x p).flipped)
 
 --| Each order of `xs` is a permutation of it.
 theorem List.permPermutations ∀ (xs p: List a) (m: p ∈ List.permutations xs): List.Perm p xs := match xs, m with
@@ -62,7 +70,11 @@ theorem List.permPermutations ∀ (xs p: List a) (m: p ∈ List.permutations xs)
       (List.memFlatMapElim (q => List.insertEverywhere q x) p (List.permutations xs) m)
       (q inQ inserted =>
         List.permTrans p [x, ..q] [x, ..xs] (List.permInsertEverywhere q x p inserted) (r =>
-          Eq.cong (t => Bool.toNat (r x) + t) (List.permPermutations xs q inQ r)))
+          calc List.occurrences [x, ..q] r
+            _ = Bool.toNat (r x) + List.occurrences q r := List.occurrencesCons q x r
+            _ = Bool.toNat (r x) + List.occurrences xs r :=
+              Eq.cong (t => Bool.toNat (r x) + t) (List.permPermutations xs q inQ r)
+            _ = List.occurrences [x, ..xs] r := (List.occurrencesCons xs x r).flipped))
 
 --| Every order has as many elements as the list.
 theorem List.lengthOfMemPermutations ∀ (xs p: List a) (m: p ∈ List.permutations xs): List.length p = List.length xs :=

@@ -620,12 +620,9 @@ def List.AllLength (n: Nat): (rows: List (List a)) → Prop
   | [] => Unit
   | [r, ..rs] => (List.length r = n) ∧ (List.AllLength n rs)
 
---| How many elements satisfy `p` (as `List.count`, but recursing on the list,
---| which suits proofs).
-@[allow "fold"] -- kept recursive: as a `sumBy` it doesn't compute on a cons, and the proofs about it (`List.occurrencesCong`, `List.Perm`'s, `List.anyOccurrences`, the splits' and AoC's) read `occurrences [x, ..xs] p` off the definition
-def List.occurrences: (xs: List a) → (p: a → Bool) → Nat
-  | [], _ => 0
-  | [x, ..xs], p => Bool.toNat (p x) + List.occurrences xs p
+--| How many elements satisfy `p` (as `List.count`, but a sum, which suits proofs:
+--| [`List.occurrencesCons`] steps over the first element).
+def List.occurrences (xs: List a) (p: a → Bool): Nat := List.sumBy xs (Bool.toNat ∘ p)
 
 --| `xs` and `ys` are permutations of each other: every test is passed by as
 --| many elements of one as of the other. For elements with decidable equality
@@ -678,16 +675,6 @@ theorem List.allCong ∀ (xs: List a) (p1 p2: a → Bool) (ep: ∀ (x: a) => p1 
     | [] => byComputing
     | [x, ..xs] => rewrite ep x, List.allCong xs p1 p2 ep
 
-theorem List.occurrencesCong ∀ (xs: List a) (p1 p2: a → Bool)
-    (ep: ∀ (x: a) => p1 x = p2 x):
-    List.occurrences xs p1 = List.occurrences xs p2 :=
-  match xs with
-    | [] => byComputing
-    | [x, ..xs] =>
-      Eq.trans
-        (Eq.cong (b => Bool.toNat b + List.occurrences xs p1) (ep x))
-        (Eq.cong (n => Bool.toNat (p2 x) + n) (List.occurrencesCong xs p1 p2 ep))
-
 theorem List.foldLeftCong ∀ (xs: List a) (z: b) (f1 f2: b → a → b)
     (ef: ∀ (acc: b) (x: a) => f1 acc x = f2 acc x):
     List.foldLeft xs z f1 = List.foldLeft xs z f2 :=
@@ -699,6 +686,11 @@ theorem List.sumByCong ∀ [auto add: Add b] (xs: List a) (f1 f2: a → b)
     (ef: ∀ (x: a) => f1 x = f2 x):
     List.sumBy xs f1 = List.sumBy xs f2 :=
   List.foldLeftCong xs Add.zero (acc x => acc + f1 x) (acc x => acc + f2 x) (acc x => Eq.cong (t => acc + t) (ef x))
+
+theorem List.occurrencesCong ∀ (xs: List a) (p1 p2: a → Bool)
+    (ep: ∀ (x: a) => p1 x = p2 x):
+    List.occurrences xs p1 = List.occurrences xs p2 :=
+  List.sumByCong xs (Bool.toNat ∘ p1) (Bool.toNat ∘ p2) (x => Eq.cong Bool.toNat (ep x))
 
 --| Filtering with predicates that agree everywhere gives the same list.
 -- Here, beside `List.foldLeftCong`: `rewrite` and `decreasing` look it up by
@@ -1452,13 +1444,6 @@ theorem List.findCongMem ∀ (xs: List a) (p1 p2: a → Bool)
     | [] => byComputing
     | [x, ..xs] => rewrite ep x (Inl byComputing), List.findCongMem xs p1 p2 (y m => ep y (Inr m))
 
-theorem List.occurrencesCongMem ∀ (xs: List a) (p1 p2: a → Bool)
-    (ep: ∀ (x: a) (m: x ∈ xs) => p1 x = p2 x):
-    List.occurrences xs p1 = List.occurrences xs p2 :=
-  match xs with
-    | [] => byComputing
-    | [x, ..xs] => rewrite ep x (Inl byComputing), List.occurrencesCongMem xs p1 p2 (y m => ep y (Inr m))
-
 theorem List.foldLeftCongMem ∀ (xs: List a) (z: b) (f1 f2: b → a → b)
     (ef: ∀ (acc: b) (x: a) (m: x ∈ xs) => f1 acc x = f2 acc x):
     List.foldLeft xs z f1 = List.foldLeft xs z f2 :=
@@ -1468,6 +1453,12 @@ theorem List.foldLeftCongMem ∀ (xs: List a) (z: b) (f1 f2: b → a → b)
       Eq.trans
         (Eq.cong (t => List.foldLeft xs t f1) (ef z x (Inl byComputing)))
         (List.foldLeftCongMem xs (f2 z x) f1 f2 (acc y m => ef acc y (Inr m)))
+
+theorem List.occurrencesCongMem ∀ (xs: List a) (p1 p2: a → Bool)
+    (ep: ∀ (x: a) (m: x ∈ xs) => p1 x = p2 x):
+    List.occurrences xs p1 = List.occurrences xs p2 :=
+  List.foldLeftCongMem xs Add.zero (acc x => acc + Bool.toNat (p1 x)) (acc x => acc + Bool.toNat (p2 x)) (acc x m =>
+    Eq.cong (t => acc + Bool.toNat t) (ep x m))
 
 theorem List.filterMapCongMem ∀ (xs: List a) (f1 f2: a → Option b)
     (ef: ∀ (x: a) (m: x ∈ xs) => f1 x = f2 x):
