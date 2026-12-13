@@ -202,12 +202,39 @@ theorem otherOfTouching ∀ (r c a b: Nat)
 def aroundBlock (r c: Nat): List Position :=
   [for row in r - 1 ..= r + 1, column in c - 1 ..= c + 1 => ({ row, column }: Position)]
 
+--| Filtering what a `flatMap` gives filters each part.
+theorem filterFlatMap ∀ (xs: List a) (f: a → List b) (p: b → Bool):
+    List.filter (List.flatMap xs f) p = List.flatMap xs (x => List.filter (f x) p) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] => rewrite List.filterAppend (f x) (List.flatMap rest f) p, filterFlatMap rest f p
+
+--| `around` is the block with `at` filtered out.
+theorem aroundFiltered ∀ (at: Position):
+    at.around = (aroundBlock at.row at.column).filter (near => not (near.row == at.row && near.column == at.column)) :=
+  let columns := at.column - 1 ..= at.column + 1
+  let keep := (near: Position) => not (near.row == at.row && near.column == at.column)
+  rewrite filterFlatMap
+        (at.row - 1 ..= at.row + 1)
+        (row => List.map columns (column => ({ row, column }: Position)))
+        keep then
+    List.flatMapCong _ _ _ (row =>
+      rewrite List.filterMapIf columns (column => row != at.row || column != at.column) (column =>
+            ({ row, column }: Position)),
+          List.filterOfMap columns keep (column => ({ row, column }: Position)) then
+        Eq.cong
+          (cs => List.map cs (column => ({ row, column }: Position)))
+          (List.filterCongMem columns _ _ (column member => cases)))
+
 --| The positions around are touching...
 theorem aroundTouching ∀ (at other: Position) (member: other ∈ at.around): touching at other = True :=
   match at, other with
     | { row = r, column = c }, { row = a, column = b } =>
       let (Both inBlock apart) :=
-        List.memFilter (aroundBlock r c) (near => not (near.row == r && near.column == c)) member
+        List.memFilter
+          (aroundBlock r c)
+          (near => not (near.row == r && near.column == c))
+          (rewrite aroundFiltered { row = r, column = c } at member then member)
       List.anyElim
         (row =>
           ({ row = a, column = b }: Position) ∈ List.map (c - 1 ..= c + 1) (column => ({ row, column }: Position)))
@@ -233,46 +260,48 @@ theorem aroundTouching ∀ (at other: Position) (member: other ∈ at.around): t
 theorem touchingAround ∀ (at other: Position) (near: touching at other = True): other ∈ at.around :=
   match at, other with
     | { row = r, column = c }, { row = a, column = b } =>
-      List.memFilterIntro
-        (aroundBlock r c)
-        (near => not (near.row == r && near.column == c))
-        (List.memFlatMapIntro
-          (row => List.map (c - 1 ..= c + 1) (column => ({ row, column }: Position)))
-          a
-          { row = a, column = b }
-          (r - 1 ..= r + 1)
-          (((List.memRange a (r - 1) (r + 1 + 1)).backward
-            (Both (rowAboveOfTouching r c a b near) (Nat.leLessSucc a (r + 1) (rowBelowOfTouching r c a b near)))))
-          (List.memMap
-            (c - 1 ..= c + 1)
-            b
-            (((List.memRange b (c - 1) (c + 1 + 1)).backward
-              (Both
-                (columnLeftOfTouching r c a b near)
-                (Nat.leLessSucc b (c + 1) (columnRightOfTouching r c a b near)))))
-            (column => ({ row = a, column }: Position))))
-        (otherOfTouching r c a b near)
+      rewrite aroundFiltered { row = r, column = c } then
+        List.memFilterIntro
+          (aroundBlock r c)
+          (near => not (near.row == r && near.column == c))
+          (List.memFlatMapIntro
+            (row => List.map (c - 1 ..= c + 1) (column => ({ row, column }: Position)))
+            a
+            { row = a, column = b }
+            (r - 1 ..= r + 1)
+            (((List.memRange a (r - 1) (r + 1 + 1)).backward
+              (Both (rowAboveOfTouching r c a b near) (Nat.leLessSucc a (r + 1) (rowBelowOfTouching r c a b near)))))
+            (List.memMap
+              (c - 1 ..= c + 1)
+              b
+              (((List.memRange b (c - 1) (c + 1 + 1)).backward
+                (Both
+                  (columnLeftOfTouching r c a b near)
+                  (Nat.leLessSucc b (c + 1) (columnRightOfTouching r c a b near)))))
+              (column => ({ row = a, column }: Position))))
+          (otherOfTouching r c a b near)
 
 --| No position is around twice...
 theorem aroundDistinct ∀ (at: Position): List.Distinct at.around :=
-  List.distinctFilter
-    (aroundBlock at.row at.column)
-    (near => not (near.row == at.row && near.column == at.column))
-    (List.distinctFlatMap
-      (row => List.map (at.column - 1 ..= at.column + 1) (column => ({ row, column }: Position)))
-      Position.row
-      (at.row - 1 ..= at.row + 1)
-      (List.distinctRange (at.row - 1) (at.row + 1 + 1))
-      (row inRows =>
-        List.distinctMap
-          (at.column - 1 ..= at.column + 1)
-          (List.distinctRange (at.column - 1) (at.column + 1 + 1))
-          (column => ({ row, column }: Position))
-          (x y same => Eq.cong Position.column same))
-      (row inRows position inRow =>
-        Exists.elim
-          (List.memMapElim (column => ({ row, column }: Position)) position (at.column - 1 ..= at.column + 1) inRow)
-          (column both => rewrite <- And.right both)))
+  rewrite aroundFiltered (at) then
+    List.distinctFilter
+      (aroundBlock at.row at.column)
+      (near => not (near.row == at.row && near.column == at.column))
+      (List.distinctFlatMap
+        (row => List.map (at.column - 1 ..= at.column + 1) (column => ({ row, column }: Position)))
+        Position.row
+        (at.row - 1 ..= at.row + 1)
+        (List.distinctRange (at.row - 1) (at.row + 1 + 1))
+        (row inRows =>
+          List.distinctMap
+            (at.column - 1 ..= at.column + 1)
+            (List.distinctRange (at.column - 1) (at.column + 1 + 1))
+            (column => ({ row, column }: Position))
+            (x y same => Eq.cong Position.column same))
+        (row inRows position inRow =>
+          Exists.elim
+            (List.memMapElim (column => ({ row, column }: Position)) position (at.column - 1 ..= at.column + 1) inRow)
+            (column both => rewrite <- And.right both)))
 
 --| ...and there are at most eight: the block is at most three by three,
 --| and holds `at` itself, which isn't around.
@@ -290,7 +319,7 @@ theorem aroundAtMost8 ∀ (at: Position): at.around.length ≤ 8 :=
   let all: block.count (near => True) = block.length :=
     Eq.trans (List.countOccurrences block (near => True)) (List.occurrencesTrue block)
   let small := blockAtMost9 at.row at.column
-  rewrite List.lengthFilter block keep then arithmetic
+  rewrite aroundFiltered (at), List.lengthFilter block keep then arithmetic
 
 theorem centreDropped ∀ (centre: Position): not (centre.row == centre.row && centre.column == centre.column) = False :=
   rewrite DecEq.refl centre.row, DecEq.refl centre.column
