@@ -34,6 +34,9 @@
 // from its entries with `set_time_functions_apart`, which writes such entries
 // again to depend on `f.time` (and those of the namespaces that use them, if their
 // keys change), until a check writes nothing; each namespace's last entry is kept.
+// A namespace whose check fails has no entry, and the build says so rather than
+// passing quietly: the page checks it in the tab, where the same limits may
+// refuse it as the build's did.
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { join, resolve } from "node:path";
@@ -49,6 +52,19 @@ const ROOT = "/playground/aoc";
 // The project's files as the page gives them to a server: the sources and the data.
 const paths = [...manifest.files, ...(manifest.data ?? [])];
 const texts = paths.map((p) => readFileSync(join(aoc, p), "utf8"));
+// The namespaces the project's files declare, by path: what a complete cache
+// has an entry for. A server's diagnostics name a file, and a namespace's
+// several files (a day's Proofs/Part1.sw and Part2.sw) all declare that
+// namespace, so a file is also mapped to its namespace.
+const namespaceOf = new Map();
+const declared = new Set();
+paths.forEach((p, i) => {
+  const m = /^namespace\s+([\w.]+)/m.exec(texts[i]);
+  if (m) {
+    namespaceOf.set(p, m[1]);
+    declared.add(m[1]);
+  }
+});
 
 /** The group a namespace's entry belongs to: a day's own namespaces, else `common`. */
 function groupOf(unit) {
@@ -79,7 +95,8 @@ async function instance(tag, guard) {
 }
 
 /**
- * Checks the project in a new server of `web`, from the entries `restored`; the entries it wrote.
+ * Checks the project in a new server of `web`, from the entries `restored`; the entries it
+ * wrote, and the namespaces it reported errors in, each with the first line of its error.
  * With `apart`, an entry that holds a time function of a definition outside its namespace is written again.
  */
 function check(web, cacheFile, restored, apart) {
@@ -93,18 +110,37 @@ function check(web, cacheFile, restored, apart) {
   globalThis.stitchwortCacheEntry = (root, unit, key, entry) => {
     if (root === ROOT) entries.push({ unit, key: key.slice(), entry: entry.slice() });
   };
+  // An error is published as a diagnostic on the file of the namespace it failed in.
+  const failed = new Map();
+  const at = `file://${ROOT}/`;
+  const heard = (sent) => {
+    for (const m of sent) {
+      if (m.method !== "textDocument/publishDiagnostics" || !m.params.uri.startsWith(at)) continue;
+      const name = namespaceOf.get(decodeURI(m.params.uri.slice(at.length)));
+      if (name === undefined) continue;
+      for (const d of m.params.diagnostics) {
+        if (d.severity !== 1 || failed.has(name)) continue;
+        const first = d.message.split("\n")[0];
+        failed.set(name, d.code ? `${d.code}: ${first}` : first);
+      }
+    }
+  };
   server.add_project(ROOT, ["src"], paths, texts);
   const first = manifest.days[0].open;
-  const send = (m) => server.receive(JSON.stringify({ jsonrpc: "2.0", ...m }));
+  const send = (m) => heard(JSON.parse(server.receive(JSON.stringify({ jsonrpc: "2.0", ...m }))));
   send({ id: 1, method: "initialize", params: { processId: null, rootUri: null, capabilities: {} } });
   send({ method: "initialized", params: {} });
   send({
     method: "textDocument/didOpen",
     params: { textDocument: { uri: `file://${ROOT}/${first}`, languageId: "stitchwort", version: 1, text: texts[paths.indexOf(first)] } },
   });
-  for (let more = true; more; ) more = JSON.parse(server.tick()).more;
+  for (let more = true; more; ) {
+    const next = JSON.parse(server.tick());
+    heard(next.sent);
+    more = next.more;
+  }
   server.free();
-  return entries;
+  return { entries, failed };
 }
 
 /** Each unit's last entry. */
@@ -112,15 +148,18 @@ function lastPerUnit(entries) {
   return [...new Map(entries.map((e) => [e.unit, e])).values()];
 }
 
-/** The entries to ship, and how many the checks with time functions apart wrote again. */
+/** The entries to ship, the namespaces that failed to check, and how many the checks with time functions apart wrote again. */
 function make(web, cacheFile) {
-  let entries = lastPerUnit(check(web, cacheFile, [], false));
+  const initial = check(web, cacheFile, [], false);
+  let entries = lastPerUnit(initial.entries);
+  const failed = new Map(initial.failed);
   let rewritten = 0;
   for (let pass = 0; pass < 4; pass++) {
     const again = check(web, cacheFile, entries, true);
-    if (again.length === 0) return { entries, rewritten };
-    rewritten += again.length;
-    entries = lastPerUnit([...entries, ...again]);
+    for (const [name, error] of again.failed) if (!failed.has(name)) failed.set(name, error);
+    if (again.entries.length === 0) return { entries, failed, rewritten };
+    rewritten += again.entries.length;
+    entries = lastPerUnit([...entries, ...again.entries]);
   }
   throw new Error(`${cacheFile}: the entries still change after 4 checks from them`);
 }
@@ -190,7 +229,7 @@ for (const [dir, guard, cacheFile] of [
 ]) {
   const t0 = performance.now();
   const web = await instance(dir, guard);
-  const { entries, rewritten } = make(web, cacheFile);
+  const { entries, failed, rewritten } = make(web, cacheFile);
   const made = ((performance.now() - t0) / 1000).toFixed(1);
   // The lists come from the entries as shipped, after the last pass.
   const { library, replayed } = lister(web, dir, cacheFile);
@@ -200,4 +239,17 @@ for (const [dir, guard, cacheFile] of [
     `${dir}: ${out.count} entries in ${out.files} files (${rewritten} written again to depend on time functions), ${out.bytes} bytes gzipped, in ${made} s; ` +
       `${out.lists} days' library lists (${replayed.namespaces} namespaces replayed, ${replayed.checked} checked again), ${seconds} s in all`,
   );
+  // A namespace with no entry is checked in the reader's tab instead, which the
+  // page's limits may refuse as the build's did: the log says which, and why, so
+  // that a deploy that loses one is noticed.
+  const written = new Set(entries.map((e) => e.unit.replace(/^ns\.|\+.*$/g, "")));
+  const missing = [...declared].filter((n) => !written.has(n)).sort();
+  const lost = missing.filter((n) => failed.has(n));
+  const quiet = missing.filter((n) => !failed.has(n));
+  console.log(
+    `${dir}: ${written.size} of ${declared.size} namespaces written, ${lost.length} failed to check` +
+      (quiet.length ? `, ${quiet.length} with no entry and no error of their own` : ""),
+  );
+  for (const name of lost) console.log(`${dir}: ${name} failed to check: ${failed.get(name)}`);
+  for (const name of quiet) console.log(`${dir}: ${name} has no entry: its check reported no error`);
 }
