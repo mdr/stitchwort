@@ -926,6 +926,18 @@ const $Std$dOrd$dcompare = $Std$dOrd$d$gcompare;
 const $Std$dOrd$dfromCompare = (v1, v2) => ({ eq: v1, compare: v2, decLessThan: ((v6) => ((v7) => $Std$dOrdering$ddecEq((v2)(v6)(v7), { tag: "Less" }))), decLessEq: ((v6) => ((v7) => ({ tag: !(($Std$dOrdering$ddecEq((v2)(v6)(v7), { tag: "Greater" })).tag === "True") ? "True" : "False" }))) });
 const $Std$dNat$dinstOrd = { eq: $Std$dNat$dinstDecEq, compare: ($Std$dNat$dcompare$c ??= ($p0) => ($p1) => $Std$dNat$dcompare($p0, $p1)), decLessThan: ($Std$dNat$ddecLessThan$c ??= ($p0) => ($p1) => $Std$dNat$ddecLessThan($p0, $p1)), decLessEq: ($Std$dNat$dleq$c ??= ($p0) => ($p1) => $Std$dNat$dleq($p0, $p1)) };
 const $Std$dText$dinstOrd = $Std$dOrd$dfromCompare($Std$dText$dinstDecEq, ($Std$dText$dcompare$c ??= ($p0) => ($p1) => $Std$dText$dcompare($p0, $p1)));
+const $Std$dOption$dmap$e = (v4, v5) => {
+  switch (v4.tag) {
+    case "None": {
+      return { tag: "None" };
+    }
+    case "Some": {
+      const v6 = v4.value;
+      return { tag: "Some", value: (v5)(v6) };
+    }
+  }
+  throw new Error("unreachable");
+};
 const $Std$dList$dfilterStep = (v1, v2, v3) => {
   switch (v3.tag) {
     case "False": {
@@ -1266,62 +1278,35 @@ const $Std$dMap$dTree$dinsertWith = (v2, v3, v4, v5, v6) => {
   }
   throw new Error("unreachable");
 };
-const $Std$dMap$dTree$dget$d$gmatch1 = (v2, v3, v4, v5, v6, v7) => {
-  switch (v7.tag) {
+const $Std$dMap$dTree$dinsertNew$d$gmatch1 = (v2, v3, v4, v5, v6, v7, v8, v9) => {
+  switch (v9.tag) {
     case "Less": {
-      return $Std$dMap$dTree$dget(v2, v3, v4);
+      return $Std$dOption$dmap$e($Std$dMap$dTree$dinsertNew(v2, v3, v4, v5), ((v10) => $Std$dMap$dTree$dbalance(v10, v6, v7, v8)));
     }
     case "Equal": {
-      return { tag: "Some", value: v5 };
+      return { tag: "None" };
     }
     case "Greater": {
-      return $Std$dMap$dTree$dget(v2, v3, v6);
+      return $Std$dOption$dmap$e($Std$dMap$dTree$dinsertNew(v2, v3, v4, v8), ((v10) => $Std$dMap$dTree$dbalance(v5, v6, v7, v10)));
     }
   }
   throw new Error("unreachable");
 };
-const $Std$dMap$dTree$dget = (v2, v3, v4) => {
-  let s2 = v2, s3 = v3, s4 = v4;
-  for (;;) {
-    const v2 = s2, v3 = s3, v4 = s4;
-    switch (v4.tag) {
-      case "Tip": {
-        return { tag: "None" };
-      }
-      case "Bin": {
-        const v5 = v4.size;
-        const v6 = v4.left;
-        const v7 = v4.key;
-        const v8 = v4.value;
-        const v9 = v4.right;
-        const v12 = v2;
-        const v13 = v3;
-        const v14 = v6;
-        const v15 = v8;
-        const v16 = v9;
-        const v17 = $Std$dOrd$d$gcompare(v2)(v3)(v7);
-        switch (v17.tag) {
-          case "Less": {
-            s2 = v12;
-            s3 = v13;
-            s4 = v14;
-            continue;
-          }
-          case "Equal": {
-            return { tag: "Some", value: v15 };
-          }
-          case "Greater": {
-            s2 = v12;
-            s3 = v13;
-            s4 = v16;
-            continue;
-          }
-        }
-        throw new Error("unreachable");
-      }
+const $Std$dMap$dTree$dinsertNew = (v2, v3, v4, v5) => {
+  switch (v5.tag) {
+    case "Tip": {
+      return { tag: "Some", value: { tag: "Bin", size: 1n, left: { tag: "Tip" }, key: v3, value: v4, right: { tag: "Tip" } } };
     }
-    throw new Error("unreachable");
+    case "Bin": {
+      const v6 = v5.size;
+      const v7 = v5.left;
+      const v8 = v5.key;
+      const v9 = v5.value;
+      const v10 = v5.right;
+      return $Std$dMap$dTree$dinsertNew$d$gmatch1(v2, v3, v4, v7, v8, v9, v10, $Std$dOrd$d$gcompare(v2)(v3)(v8));
+    }
   }
+  throw new Error("unreachable");
 };
 const $Std$dMap$dTree$dtoListOnto = (v2, v3) => {
   let s2 = v2, s3 = v3;
@@ -1352,7 +1337,19 @@ const $Std$dMap$dRaw$dtree = (v2, v3) => {
 const $Std$dMap$dRaw$dempty = (v2) => ({ tag: "Tip" });
 const $Std$dMap$dRaw$dinsertWith = $Std$dMap$dTree$dinsertWith;
 const $Std$dMap$dRaw$dinsert = (v2, v3, v4, v5) => $Std$dMap$dTree$dinsertWith(v2, ((v6) => ((v7) => v6)), v3, v4, v5);
-const $Std$dMap$dRaw$dget = $Std$dMap$dTree$dget;
+const $Std$dMap$dRaw$dinsertNewFrom = (v2, v3, v4, v5, v6) => {
+  switch (v6.tag) {
+    case "None": {
+      return { tag: "None" };
+    }
+    case "Some": {
+      const v8 = v6.value;
+      return { tag: "Some", value: v8 };
+    }
+  }
+  throw new Error("unreachable");
+};
+const $Std$dMap$dRaw$dinsertNew = (v2, v3, v4, v5) => $Std$dMap$dRaw$dinsertNewFrom(v2, v3, v4, v5, $Std$dMap$dTree$dinsertNew(v2, v3, v4, v5));
 const $Std$dMap$dRaw$dtoList = (v2, v3) => $Std$dMap$dTree$dtoListOnto(v3, { tag: "Nil" });
 const $Std$dMap$dRaw$dfromList = (v2, v3) => $Std$dList$dfoldLeft$e(v3, $Std$dMap$dRaw$dempty(v2), ((v4) => ((v5) => $Std$dMap$dRaw$dinsert(v2, $Std$dPair$dfst(v5), $Std$dPair$dsnd(v5), v4))));
 const $Std$dMap$dSpec$disLess$d$gmatch1 = (v0) => {
@@ -1478,30 +1475,27 @@ const $Std$dMap$dofRaw = (v2, v3) => v3;
 const $Std$dMap$dempty = (v2) => $Std$dMap$dofRaw(v2, $Std$dMap$dRaw$dempty(v2));
 const $Std$dMap$dfromList = (v2, v3) => $Std$dMap$dofRaw(v2, $Std$dMap$dRaw$dfromListFast(v2, v3));
 const $Std$dMap$dtoList = $Std$dMap$dRaw$dtoList;
-const $Std$dMap$dget = (v2, v3, v4) => $Std$dMap$dTree$dget(v2, v4, v3);
-const $Std$dMap$dcontains$d$gmatch1 = (v1) => {
-  switch (v1.tag) {
-    case "None": {
-      return { tag: "False" };
-    }
-    case "Some": {
-      const v2 = v1.value;
-      return { tag: "True" };
-    }
-  }
-  throw new Error("unreachable");
-};
-const $Std$dMap$dcontains = (v2, v3, v4) => $Std$dMap$dcontains$d$gmatch1($Std$dMap$dget(v2, v3, v4));
 const $Std$dMap$dinsertWith = (v2, v3, v4, v5, v6) => $Std$dMap$dTree$dinsertWith(v2, v6, v4, v5, v3);
-const $Std$dMap$dinsert = (v2, v3, v4, v5) => $Std$dMap$dRaw$dinsert(v2, v4, v5, v3);
+const $Std$dMap$dinsertNew = (v2, v3, v4, v5) => $Std$dOption$dmap$e($Std$dMap$dRaw$dinsertNew(v2, v4, v5, v3), (($p3) => $Std$dMap$dofRaw(v2, $p3)));
 const $Std$dMap$dindexBy = (v2, v3, v4) => $Std$dList$dfoldLeft$e(v3, $Std$dMap$dempty(v2), ((v5) => ((v6) => $Std$dMap$dinsertWith(v2, v5, (v4)(v6), v6, ((v7) => ((v8) => v8))))));
 const $Std$dSet$ditems = (v1, v2) => {
   const v3 = v2;
   return v3;
 };
 const $Std$dSet$dempty = $Std$dMap$dempty;
-const $Std$dSet$dinsert = (v1, v2, v3) => $Std$dMap$dinsert(v1, v2, v3, { tag: "UnitValue" });
-const $Std$dSet$dcontains = $Std$dMap$dcontains;
+const $Std$dSet$dinsertNew = (v1, v2, v3) => $Std$dOption$dmap$e($Std$dMap$dinsertNew(v1, v2, v3, { tag: "UnitValue" }), ((v4) => v4));
+const $Std$dList$duniqueLoop$d$gmatch1 = (v1, v2, v3, v4, v5, v6) => {
+  switch (v6.tag) {
+    case "None": {
+      return $Std$dList$duniqueLoop(v1, v2, v3, v5);
+    }
+    case "Some": {
+      const v7 = v6.value;
+      return $Std$dList$duniqueLoop(v1, v7, { tag: "Cons", head: v4, tail: v3 }, v5);
+    }
+  }
+  throw new Error("unreachable");
+};
 const $Std$dList$duniqueLoop = (v1, v2, v3, v4) => {
   let s1 = v1, s2 = v2, s3 = v3, s4 = v4;
   for (;;) {
@@ -1513,19 +1507,30 @@ const $Std$dList$duniqueLoop = (v1, v2, v3, v4) => {
       case "Cons": {
         const v5 = v4.head;
         const v6 = v4.tail;
-        if ($Std$dMap$dcontains(v1, v2, v5).tag === "True") {
-          s1 = v1;
-          s2 = v2;
-          s3 = v3;
-          s4 = v6;
-          continue;
-        } else {
-          s1 = v1;
-          s2 = $Std$dSet$dinsert(v1, v2, v5);
-          s3 = { tag: "Cons", head: v5, tail: v3 };
-          s4 = v6;
-          continue;
+        const v8 = v1;
+        const v9 = v2;
+        const v10 = v3;
+        const v11 = v5;
+        const v12 = v6;
+        const v13 = $Std$dSet$dinsertNew(v1, v2, v5);
+        switch (v13.tag) {
+          case "None": {
+            s1 = v8;
+            s2 = v9;
+            s3 = v10;
+            s4 = v12;
+            continue;
+          }
+          case "Some": {
+            const v14 = v13.value;
+            s1 = v8;
+            s2 = v14;
+            s3 = { tag: "Cons", head: v11, tail: v10 };
+            s4 = v12;
+            continue;
+          }
         }
+        throw new Error("unreachable");
       }
     }
     throw new Error("unreachable");

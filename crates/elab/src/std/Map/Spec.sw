@@ -2690,7 +2690,6 @@ theorem Map.Raw.insertNewFromSome ∀ [auto ord: Ord k] (key: k) (value: v)
     (built: Map.Raw.insertNewFrom key value m walked found = Some r):
     Map.Raw.get key m = None ∧ Map.Raw.Equiv r (Map.Raw.insert key value m) :=
   match walked, found with
-    | None, found => (Option.noneNotSome r built).impossible
     | Some t, found =>
       let same := Map.Tree.insertNewSome key value m.tree t found
       let treeEq: t = r.tree := Eq.cong (.tree) (Option.someInjective built)
