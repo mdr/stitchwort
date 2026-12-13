@@ -315,7 +315,6 @@ theorem coversRight ∀ (box: Cell): Covers box (box.step Right) := Inr (Inl byC
 
 --| With nothing overlapping before a move, nothing overlaps after it: no box
 --| on a wall or on another box, and the robot never on either.
-@[allow "conjunction-record"] -- a proposition record would change the statement's type; the conjunction is the shape its users destructure
 theorem moveWideSeparate ∀ (warehouse: Warehouse) (direction: Direction)
     (separate: WideSeparate warehouse):
     WideSeparate (warehouse.moveWide direction) :=
@@ -326,10 +325,7 @@ theorem moveWideSeparate ∀ (warehouse: Warehouse) (direction: Direction)
       let start := pushedOk warehouse direction group pushed
       let ok := start.left
       let clearNext := start.right
-      let offWalls := separate.left
-      let noneRight := separate.right.left
-      let robotNotBoxed := separate.right.right.right.left
-      let robotNotRight := separate.right.right.right.right
+      let (Both offWalls (Both noneRight (Both _ (Both robotNotBoxed robotNotRight)))) := separate
       let after := (position: Cell) =>
         (held: position ∈ (warehouse.boxes.difference group) ∪ (group.map (.step direction))) =>
           movedOrStayed warehouse direction group position held
@@ -425,12 +421,8 @@ theorem moveWideSeparate ∀ (warehouse: Warehouse) (direction: Direction)
 
 --| "Boxes are now twice as wide": with nothing overlapping, every `[` has
 --| its `]`.
-@[allow "conjunction-record"] -- a proposition record would change the statement's type; the conjunction is the shape its users destructure
 theorem wholeOfSeparate ∀ (warehouse: Warehouse) (separate: WideSeparate warehouse): Whole warehouse := position =>
-  let offWalls := separate.left
-  let noneRight := separate.right.left
-  let robotNotBoxed := separate.right.right.right.left
-  let robotNotRight := separate.right.right.right.right
+  let (Both offWalls (Both noneRight (Both _ (Both robotNotBoxed robotNotRight)))) := separate
   let right := position.step Right
   -- The tile right of a box is its `]`.
   let rightOfBox := (boxed: position ∈ warehouse.boxes) =>

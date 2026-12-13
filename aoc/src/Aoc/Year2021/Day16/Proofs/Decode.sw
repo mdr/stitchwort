@@ -11,16 +11,14 @@ import Aoc.Common.Proofs (..)
 import Std (Bool, Eq, Exists, Fail, List, Option, Result, Text)
 
 --| Soundness: a packet read is well formed, and its bits start the input.
-@[allow "conjunction-record"] -- a proposition record would change the statement's type; the conjunction is the shape its users destructure
 theorem readPacketSound ∀ (reader: BitReader) (packet: Packet) (rest: BitReader)
     (read: readPacket reader = Some (packet, rest)):
     reader.unread = encode packet ++ rest.unread ∧ wellFormed packet = True :=
   match e: readPackets (Packets 1) reader with
     | Some ([first], after) =>
       let parts := somePairInjective read
-      let sound := readPacketsSound (Packets 1) reader [first] after e
-      rewrite <- parts.left, <- parts.right then
-        Both (rewrite List.appendNil (encode first) at sound.left) sound.right.left.left
+      let (Both bitsStart (Both (Both formed _) _)) := readPacketsSound (Packets 1) reader [first] after e
+      rewrite <- parts.left, <- parts.right then Both (rewrite List.appendNil (encode first) at bitsStart) formed
 
 --| Completeness: a well-formed packet is read back from its bits, whatever
 --| follows them.
