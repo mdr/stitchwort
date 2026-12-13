@@ -55793,31 +55793,31 @@
     {
       "id": 6733,
       "title": "[Opus] Operations in place stage C (docs/proposals/operations-in-place.md §6, tickets 3): entries, consumer link and in place on the machine behind a flag; rebuild (lane/SW-2350 901a93884 is gone, §12 is the record). D4072 gate passed (SW-6723: 38-48% expressions, 41-54% scan)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6733",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 12 Dec 19:27, Opus, est. 60 min (the earlier build took a 90 min estimate; agent actuals run ~0.3x).\n\nLane round 1 (30 min, est. 60): built behind STITCHWORT_IN_PLACE, flag-on agrees with reference everywhere. Effect-loop steps 2.3x (expressions) / 3.2x (scan) fewer, but machine instructions +3-4% and time flat, likely the Consumed marker on every consuming call. Resumed: linked call variants as §12, flag-off cost vs main, skipped §12 tests. est. 30 min.\n\nMatt (12 Dec): a speed result that doesn't work is OK; reassess from the data, e.g. back it out and rethink. So: if round 2 still shows no machine gain, judge stage C on whether native stage D's prediction still holds, not on sunk cost.\n\nRound 2 (11 min): linked calls; overhead +1.7-2.7% machine instrs, effect steps 2.3x/3.2x fewer, time flat (3.07->3.03 s, 2.95->2.97 s). Flag off = main's work (CPU instrs 40.1-40.3 B vs 40.4-40.5 B). Not merged: D4073 asks Matt profile-first vs merge+D vs back out.\n\nD4073 answered 12 Dec (Matt): accept rec. Profile stage C first (Opus, 20-30 min), then decide merge+D / rethink / back out. Lane starts when a build slot frees.",
+      "body": "Started 12 Dec 19:27, Opus, est. 60 min (the earlier build took a 90 min estimate; agent actuals run ~0.3x).\n\nLane round 1 (30 min, est. 60): built behind STITCHWORT_IN_PLACE, flag-on agrees with reference everywhere. Effect-loop steps 2.3x (expressions) / 3.2x (scan) fewer, but machine instructions +3-4% and time flat, likely the Consumed marker on every consuming call. Resumed: linked call variants as §12, flag-off cost vs main, skipped §12 tests. est. 30 min.\n\nMatt (12 Dec): a speed result that doesn't work is OK; reassess from the data, e.g. back it out and rethink. So: if round 2 still shows no machine gain, judge stage C on whether native stage D's prediction still holds, not on sunk cost.\n\nRound 2 (11 min): linked calls; overhead +1.7-2.7% machine instrs, effect steps 2.3x/3.2x fewer, time flat (3.07->3.03 s, 2.95->2.97 s). Flag off = main's work (CPU instrs 40.1-40.3 B vs 40.4-40.5 B). Not merged: D4073 asks Matt profile-first vs merge+D vs back out.\n\nD4073 answered 12 Dec (Matt): accept rec. Profile stage C first (Opus, 20-30 min), then decide merge+D / rethink / back out. Lane starts when a build slot frees.\n\nShelved 13 Dec by D4076 (Matt: 'yes, let's shelve this for now. We'll come back to the performance work soon, but we'll then need to have a think of a new idea'). Not merged; branch lane/SW-6733 (0722a4538) kept as the record with docs/reviews/SW-6653-stage0-baseline.md §8; worktree removed.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-13",
       "commits": []
     },
     {
       "id": 6734,
       "title": "[Opus] Operations in place stage D (operations-in-place.md tickets 4): in place in native code, flag on then removed; after stage C",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Not built: shelved with stage C by D4076 (13 Dec). Performance work restarts from a new idea.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-13",
       "commits": []
     },
     {
