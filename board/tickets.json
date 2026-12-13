@@ -56784,7 +56784,7 @@
     {
       "id": 6792,
       "title": "[Opus] algebra reads 571 * w as a 571-term sum (Nat.mul unfolds a literal on the left), so the reflected proof term is 571 deep; read Nat.mul with a numeral on the left as N::Mul(Num k, …) without unfolding (moves proof hashes; smaller terms, faster kernel check) (SW-6789 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6792",
       "labels": [
@@ -56792,7 +56792,7 @@
         "impact:internal"
       ],
       "epic": "proof-automation",
-      "body": "Started 13 Dec 09:47, Opus, est. 35 min.",
+      "body": "Started 13 Dec 09:47, Opus, est. 35 min.\n\n13 Dec 10:35 (lane): done, 45edd1acb. The premise was off: `571 * w` with `w` a variable is kept folded (SW-321) and was already read as NMul 571 w; the deep case is `(571 + t) * w` (and `571 * e` for a non-variable `e`), which evaluation unfolds before algebra reads it. The reader now spots the unfolded sum (copies of one operand by same_value, ending in `m * a` or `a`) and reads NMul (k + m) a / NMul k a; retries with plain sums on E-ALGEBRA-INTERNAL so nothing is refused. Test case depth 580 -> 11, nodes 1,745 -> 35; squareLogTotal nodes 27,419 -> 12,917, kernel 175 -> 65 ms, steps 12.0M -> 5.8M. 55 std + 6 example/project hashes moved, all algebra users. Not covered: `(571 + t) * (571 + t)` (the right operand is a number with a base, so native add interleaves Succs; unchanged, still 1,784 nodes).\n",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
