@@ -25,9 +25,6 @@ type Region = {
 def parseRegions (input: Text): {Fail} NonEmptyList Region :=
   def parseRegion (section: Text): {Fail} Region :=
     let tiles := section |> parseGridWith [('#', Crystal), ('.', Path), ('@', Robot), ('S', Shelter)]
-    -- A `match` rather than `let robots := … |> .orFail "…"`: the variable
-    -- of an effectful `let` is opaque, so the record's proof fields couldn't
-    -- see where the robots came from.
     match read: tiles.positionsWhere (== Robot) |> .nonEmpty with
       | None => Fail.fail "a region has no robots"
       | Some robots =>
