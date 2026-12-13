@@ -56902,7 +56902,7 @@
     {
       "id": 6799,
       "title": "[Sonnet] L-MATCH-SOME: widen to any 'match … with' anywhere (nested in arms too) whose arms are all Some e / None, None arms in any position and any pattern, so long as dropping them leaves every value reaching the same arm (disjoint constructors like Zero/Succ qualify; a None arm shadowing a broader Some arm below doesn't); fix 'scrutinee |> match some | …' or 'match some' where already a lambda. Missed case: Position.step in aoc/src/Aoc/Common/Grid.sw before 7014fa737. Sweep firings across aoc/std/rogue/tools/fmt (hints-swept rule) (AoC 2018 session; Matt agreed to filing)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6799",
       "labels": [
@@ -56910,7 +56910,7 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 09:22, Sonnet, est. 35 min.",
+      "body": "Started 13 Dec 09:22, Sonnet, est. 35 min.\n\n10:3x Sonnet: done on lane/SW-6799 (c58fa38cb widening + tests + docs, acf7259e0 sweep). Nested/any-position None arms fire via new lint_match_some.rs (pattern-overlap check, since no AST-level usefulness helper exists; redundant.rs's subsumes is one-directional); matches on an Option are left to L-OPTION-MAP. Sweep: std 12 found (2 on Option, 1 refused, 9 fixed), aoc 7 (6 fixed, 1 refused), rogue 0, tools/fmt 7 (5 fixed, 2 refused). Prelude hash snapshot moved (~200 lines: rewritten defs and their dependents).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
