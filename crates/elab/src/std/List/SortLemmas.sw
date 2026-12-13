@@ -2130,6 +2130,40 @@ theorem List.productFrom ∀ [auto mul: Mul a] (xs: List a) (z: a): List.foldLef
 theorem List.productCons ∀ [auto mul: Mul a] (x: a) (xs: List a): List.product [x, ..xs] = x * List.product xs :=
   Eq.trans (Eq.cong (t => List.foldLeft xs t Mul.mul) (mul.oneMul x)) (List.productFrom xs x)
 
+theorem List.productByFrom ∀ [auto mul: Mul b] (xs: List a) (z: b) (f: a → b):
+    List.foldLeft xs z (acc x => acc * f x) = z * List.productBy xs f :=
+  match xs with
+    | [] => (mul.mulOne z).flipped
+    | [x, ..xs] =>
+      calc List.foldLeft xs (z * f x) (acc x => acc * f x)
+        _ = (z * f x) * List.productBy xs f := List.productByFrom xs (z * f x) f
+        _ = z * (f x * List.productBy xs f) := mul.assoc z (f x) (List.productBy xs f)
+        _ = z * List.foldLeft xs (f x) (acc x => acc * f x) :=
+          Eq.cong (t => z * t) (Eq.flipped (List.productByFrom xs (f x) f))
+        _ = z * List.productBy [x, ..xs] f :=
+          Eq.cong (t => z * List.foldLeft xs t (acc x => acc * f x)) (Eq.flipped (mul.oneMul (f x)))
+
+theorem List.productByCons ∀ [auto mul: Mul b] (xs: List a) (x: a) (f: a → b):
+    List.productBy [x, ..xs] f = f x * List.productBy xs f :=
+  Eq.trans (Eq.cong (t => List.foldLeft xs t (acc x => acc * f x)) (mul.oneMul (f x))) (List.productByFrom xs (f x) f)
+
+--| The product over a join is the product of the products.
+theorem List.productByAppend ∀ [auto mul: Mul b] (xs ys: List a) (f: a → b):
+    List.productBy (List.append xs ys) f = List.productBy xs f * List.productBy ys f :=
+  Eq.trans (List.foldLeftAppend xs Mul.one ys (acc x => acc * f x)) (List.productByFrom ys (List.productBy xs f) f)
+
+--| The product of the mapped list is the product of `f` over it: `productBy`
+--| is `product` after `map`.
+theorem List.productMap ∀ [auto mul: Mul b] (xs: List a) (f: a → b):
+    List.product (List.map xs f) = List.productBy xs f :=
+  match xs with
+    | [] => byComputing
+    | [x, ..xs] =>
+      calc List.product [f x, ..xs.map f]
+        _ = f x * (xs.map f).product := List.productCons (f x) (List.map xs f)
+        _ = f x * xs.productBy f := Eq.cong (t => f x * t) (List.productMap xs f)
+        _ = [x, ..xs].productBy f := Eq.flipped (List.productByCons xs x f)
+
 theorem List.productReverseOnto ∀ (xs acc: List Nat):
     List.product (List.reverseOnto xs acc) = List.product xs * List.product acc :=
   match xs with

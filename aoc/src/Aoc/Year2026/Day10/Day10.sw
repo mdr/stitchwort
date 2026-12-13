@@ -42,4 +42,4 @@ def Region.fewestInstructions (region: Region): {Fail} Nat :=
   let graph := region.graph
   region.robots.sumBy (region.shortestPathLengthToShelter graph)
 
-def solvePart1 (regions: NonEmptyList Region): {Fail} Nat := regions.map (.fewestInstructions) |> .product
+def solvePart1 (regions: NonEmptyList Region): {Fail} Nat := regions.productBy .fewestInstructions

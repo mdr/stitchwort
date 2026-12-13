@@ -1744,6 +1744,90 @@ def report (xs: List Nat): Nat := runTotal xs\n";
     assert_eq!(lint_codes("sum-by.sw", text), vec!["L-SUM-BY"]);
 }
 
+/// `product-by` fires on each spelling of a `map` straight into a `product`,
+/// on a list and a `NonEmptyList`, and its fix writes `productBy` (SW-6855).
+#[test]
+fn product_by_fires_and_fixes_each_spelling() {
+    let text = r#"import Std (List, Nat, NonEmptyList)
+
+def dotted (xs: List Nat): Nat := (xs.map (x => x + 1)).product
+
+def piped (xs: List Nat): Nat := xs.map (x => x + 2) |> .product
+
+def allPiped (xs: List Nat): Nat := xs |> .map (x => x + 3) |> .product
+
+def applied (xs: List Nat): Nat := List.product (xs.map (x => x + 4))
+
+def pipedIntoProduct (xs: List Nat): Nat := xs.map (x => x + 5) |> List.product
+
+def nonEmpty (xs: NonEmptyList Nat): Nat := (xs.map (x => x + 6)).product
+"#;
+    let before = checked("product-by.sw", text);
+    let found: Vec<_> = (lints(&before).into_iter())
+        .filter(|d| d.code == "L-PRODUCT-BY")
+        .collect();
+    assert_eq!(found.len(), 6, "{found:#?}");
+    let fixed = with_fixes("product-by.sw", text, &before);
+    for piece in [
+        "Nat := xs.productBy (x => x + 1)\n",
+        "Nat := xs.productBy (x => x + 2)\n",
+        "Nat := xs.productBy (x => x + 3)\n",
+        "Nat := xs.productBy (x => x + 4)\n",
+        "Nat := xs.productBy (x => x + 5)\n",
+        "Nat := xs.productBy (x => x + 6)\n",
+    ] {
+        assert!(fixed.contains(piece), "no `{piece}` in\n{fixed}");
+    }
+    let after = checked("product-by.sw", &fixed);
+    assert!(
+        lints(&after).iter().all(|d| d.code != "L-PRODUCT-BY"),
+        "fixed, still has it:\n{fixed}"
+    );
+}
+
+/// `product-by` stays quiet for a user's own `map` or `product`, a named
+/// mapped list, `productBy` already written, an allowed
+/// definition, and statements (a theorem, a `Prop` definition); and in a
+/// definition only specs use, while one a program uses fires (SW-6855).
+#[test]
+fn product_by_stays_quiet_where_it_is_not_its_case() {
+    let text = r#"import Std (List, Nat)
+
+type Bag = { items: List Nat }
+
+def Bag.map (bag: Bag) (f: Nat → Nat): List Nat := bag.items.map f
+
+def Bag.product (xs: List Nat): Nat := xs.length
+
+def ownMap (bag: Bag): Nat := (bag.map (x => x + 1)).product
+
+def ownProduct (xs: List Nat): Nat := Bag.product (xs.map (x => x + 1))
+
+def named (xs: List Nat): Nat :=
+  let ys := xs.map (x => x + 1)
+  ys.product + ys.length
+
+def written (xs: List Nat): Nat := xs.productBy (x => x + 1)
+
+def plain (xs: List Nat): Nat := xs.product
+
+@[allow "product-by"]
+def allowed (xs: List Nat): Nat := (xs.map (x => x + 1)).product
+
+def Total (xs: List Nat) (total: Nat): Prop := total = List.product (xs.map (x => x + 1))
+
+theorem totalIsProductBy ∀ (xs: List Nat): List.product (xs.map (x => x + 1)) = xs.productBy (x => x + 1) :=
+  List.productMap xs (x => x + 1)
+"#;
+    assert_eq!(lint_codes("product-by-quiet.sw", text), Vec::<&str>::new());
+    let spec = "namespace X\n\nimport Std (List, Nat)\n\n\
+def specTotal (xs: List Nat): Nat := xs.map (x => x * 2) |> .product\n\n\
+def Total (xs: List Nat) (n: Nat): Prop := specTotal xs = n\n\n\
+def runTotal (xs: List Nat): Nat := xs.map (x => x * 3) |> .product\n\n\
+def report (xs: List Nat): Nat := runTotal xs\n";
+    assert_eq!(lint_codes("product-by.sw", spec), vec!["L-PRODUCT-BY"]);
+}
+
 /// `named-arguments` stays quiet on the rows of a table, three or more calls
 /// of one function as a `match`'s arms or a list's items; a lone call and two
 /// rows still fire (SW-6839, T-N1).

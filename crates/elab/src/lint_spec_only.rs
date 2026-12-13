@@ -1,4 +1,4 @@
-//! Hints whose case is efficiency (`L-SUM-BY`) stay quiet in a definition
+//! Hints whose case is efficiency (`L-SUM-BY`, `L-PRODUCT-BY`) stay quiet in a definition
 //! that only theorems, `Prop` definitions and tests use (SW-6839): nothing
 //! runs it, so how long it takes doesn't matter, and the form its proofs
 //! unfold is the one to keep.
@@ -13,7 +13,7 @@ use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::Decl;
 
 use crate::Elaborator;
-use crate::lint::{SUM_BY, result_is_prop};
+use crate::lint::{PRODUCT_BY, SUM_BY, result_is_prop};
 use crate::module::{Ref, free_names_of};
 use crate::project::SourceUnit;
 
@@ -29,7 +29,10 @@ impl Elaborator {
         files: &[SourceUnit],
         diagnostics: &mut Vec<Diagnostic>,
     ) {
-        if !diagnostics.iter().any(|d| d.code == SUM_BY) {
+        if !diagnostics
+            .iter()
+            .any(|d| d.code == SUM_BY || d.code == PRODUCT_BY)
+        {
             return;
         }
         let decls: Vec<&Decl> = files.iter().flat_map(|f| &f.module.decls).collect();
@@ -98,7 +101,7 @@ impl Elaborator {
             }
         }
         diagnostics.retain(|d| {
-            d.code != SUM_BY
+            (d.code != SUM_BY && d.code != PRODUCT_BY)
                 || !d.labels.first().is_some_and(|l| {
                     spans.iter().any(|s| {
                         s.file == l.span.file && s.start <= l.span.start && l.span.end <= s.end

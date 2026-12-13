@@ -53,4 +53,4 @@ def slopes: List Slope := [
   { right = 1, down = 2 }
 ]
 
-def solvePart2 (map: Grid Square): Nat := slopes.map (treesOn map) |> List.product
+def solvePart2 (map: Grid Square): Nat := slopes.productBy (treesOn map)

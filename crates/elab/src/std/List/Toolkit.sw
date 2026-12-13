@@ -118,6 +118,12 @@ def List.sumBy [auto add: Add b] (xs: List a) (f: a → {e} b): {e} b := List.fo
 --| The product of the elements, `Mul.one` (1) for an empty list; [`List.sum`] is the same fold with `Add`.
 def List.product [auto mul: Mul a] (xs: List a): a := List.foldLeft xs Mul.one Mul.mul
 
+--| The product of `f` over the elements: `List.productBy xs f` is
+--| `List.product (List.map xs f)` without building the intermediate list
+--| ([`List.productMap`]); [`List.sumBy`] is the same fold with `Add`. `f` may
+--| perform abilities, which run in list order.
+def List.productBy [auto mul: Mul b] (xs: List a) (f: a → {e} b): {e} b := List.foldLeft xs Mul.one (acc x => acc * f x)
+
 --| The largest element by the type's `Ord`, the first of equal maxima, or `None` for an empty list; to compare by a key, use [`List.maxBy`].
 def List.maximum [auto ord: Ord a]: (xs: List a) → Option a
   | [] => None
@@ -1634,6 +1640,19 @@ theorem List.sumByCongMem ∀ [auto add: Add b] (xs: List a) (f g: a → b)
     List.sumBy xs f = List.sumBy xs g :=
   List.foldLeftCongMem xs Add.zero (acc x => acc + f x) (acc x => acc + g x) (acc x m =>
     Eq.cong (t => acc + t) (agree x m))
+
+--| Products agree when their factors agree on every element.
+theorem List.productByCong ∀ [auto mul: Mul b] (xs: List a) (f1 f2: a → b)
+    (ef: ∀ (x: a) => f1 x = f2 x):
+    List.productBy xs f1 = List.productBy xs f2 :=
+  List.foldLeftCong xs Mul.one (acc x => acc * f1 x) (acc x => acc * f2 x) (acc x => Eq.cong (t => acc * t) (ef x))
+
+--| Products agree when their factors agree on the list's elements.
+theorem List.productByCongMem ∀ [auto mul: Mul b] (xs: List a) (f g: a → b)
+    (agree: ∀ (x ∈ xs) => f x = g x):
+    List.productBy xs f = List.productBy xs g :=
+  List.foldLeftCongMem xs Mul.one (acc x => acc * f x) (acc x => acc * g x) (acc x m =>
+    Eq.cong (t => acc * t) (agree x m))
 
 theorem List.countCongMem ∀ (xs: List a) (p1 p2: a → Bool)
     (ep: ∀ (x: a) (m: x ∈ xs) => p1 x = p2 x):
