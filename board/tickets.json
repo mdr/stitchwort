@@ -1,5 +1,5 @@
 {
-  "next": 6812,
+  "next": 6813,
   "tickets": [
     {
       "id": 47,
@@ -57129,6 +57129,22 @@
         "impact:internal"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6812,
+      "title": "[Sonnet] new hint L-LET-ELSE: a two-arm match in a block-line position (a definition's body, a block's last line, an arm's whole result) with one refutable pattern whose result is the long rest and one alternative (None, _, or the other constructor), no guards, either order, suggests let p := e else alt (SW-6692); worth it when the rest is itself nested (a ladder), not a one-line match. Rule out: arm order that changes the term; an else side using the pattern's names. Option first; Result and other two-constructor types fit. Fix is the same term (syntax.md) so --fix applies; check generated equations stay (SW-6810 lesson). Example: Store.step in aoc/src/Aoc/Common/Solver.sw (the AoC session may rewrite it by hand). Sweep std/aoc/rogue/tools/fmt (AoC 2018 session; Matt asked)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
