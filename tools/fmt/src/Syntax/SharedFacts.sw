@@ -3,7 +3,7 @@
 --| belongs in that family's file; one that two unrelated files need goes here.
 
 namespace Syntax.SharedFacts
-import Std (Bool, Char, Eq, List, Text)
+import Std (Bool, Char, List, Text)
 import Std.Doc.Proofs (isLayout)
 import Syntax (..)
 import Fmt (..)

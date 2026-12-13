@@ -3,7 +3,7 @@
 --| block and into a bracket.
 
 namespace Syntax.ReadBackHungBounds
-import Std (Bool, DecEq, Eq, List, Nat, Option, Result, Text, Void)
+import Std (Bool, Eq, List, Nat, Option, Result, Text, Void)
 import Syntax (..)
 import Fmt (..)
 import Syntax.ReadBackProofs (..)

@@ -10,7 +10,7 @@ namespace Fmt.BlankProofs
 import Fmt (..)
 import Fmt.Walk (..)
 import Fmt.MeaningProofs (meaningAgrees, meaningPure)
-import Std (Bool, Eq, Fail, List, Nat, Option, Result, Text)
+import Std (Bool, List, Option)
 import Syntax (..)
 
 -- Small parts.

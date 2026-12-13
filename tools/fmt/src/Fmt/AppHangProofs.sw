@@ -1,10 +1,10 @@
 --| Slice 1's `hangs` clause for calls (SW-4030): a call's elements on its line, spaced, keep the fold as after
 --| its function's first word.
 namespace Fmt.AppHangProofs
-import Std (Bool, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, List, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
-import Syntax (Expr, Tok, Word)
+import Syntax (Expr, Tok)
 import Fmt (..)
 import Fmt.HangProofs (..)
 

@@ -20,8 +20,6 @@ import Std.Doc.Proofs (
   eventsOf,
   isLayout,
   laidOf,
-  lineBlank,
-  lineWidth,
   printTold,
   printedJoins,
   printedOf,
@@ -29,24 +27,7 @@ import Std.Doc.Proofs (
   startsAs
 )
 import Std.Doc.Proofs (AtStart, Place, Spot)
-import Syntax (
-  Comment,
-  Comments,
-  Decl,
-  DefBody,
-  DefKind,
-  Expr,
-  Header,
-  InfixKind,
-  Leaf,
-  Note,
-  Tok,
-  Token,
-  Trivia,
-  Word,
-  withTrailing,
-  withoutReturn
-)
+import Syntax (Comment, Decl, DefBody, DefKind, Expr, Leaf, Note, Tok, Word, withoutReturn)
 import Syntax.LexProofs (Spells)
 import Fmt (..)
 import Fmt.TreeJoinProofs (
@@ -54,7 +35,6 @@ import Fmt.TreeJoinProofs (
   declOperators,
   declPrintable,
   declReal,
-  OperatorSpells,
   PrefixSpells,
   QuietKind,
   infixListed,
@@ -62,7 +42,6 @@ import Fmt.TreeJoinProofs (
   infixWithin,
   lexKind,
   lexKindOfSpells,
-  lowerQuiet,
   spellsNotComment,
   operatorSpellsOf,
   prefixSpellsOf,
@@ -77,21 +56,11 @@ import Fmt.TriviaStatements (..)
 import Fmt.ToldWordProofs (..)
 import Fmt.ToldDeclProofs (..)
 import Syntax.LexProofs (Laid)
-import Fmt.PrintHangProofs (
-  CommentsEnd,
-  Tracks,
-  endsRest,
-  freshIsBlank,
-  laidOfFold,
-  lastComment,
-  pairsEnd,
-  pieceFoldLay,
-  tracks
-)
+import Fmt.PrintHangProofs (CommentsEnd, laidOfFold, pairsEnd, pieceFoldLay)
 import Fmt.JoinProofs (doc1Passes)
 import Fmt.DeclHangProofs (DeclHangs, doc1Hangs, lexKindFixed)
 import Fmt.OutputStatements (..)
-import Fmt.PrintLexProofs (Follows, Printable, pieceFold, pieceOf)
+import Fmt.PrintLexProofs (Follows, Printable)
 
 -- The tree's words, with the bare commas the rules write between a bracket's items.
 

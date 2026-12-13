@@ -5,7 +5,7 @@
 
 namespace Rogue.Proofs
 import Rogue (..)
-import Std (Eq, List, Option, Void)
+import Std (List, Option)
 
 --| No monster stands in a wall of the level.
 def OnFloor (level: Level) (monsters: List Monster): Prop :=

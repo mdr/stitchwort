@@ -10,7 +10,7 @@
 --| declaration's document to the printed trace (`hangsPrinted`).
 
 namespace Fmt.HangProofs
-import Std (Bool, Char, DecEq, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, Eq, List, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
 import Syntax (Comments, Expr, Leaf, Note, Tok, Word)
@@ -1133,7 +1133,7 @@ def BrokenAt (indent column: Nat) (hang: Hang) (place: Place) (now: Hang): Prop 
 
 --| After an own-line comment, on its line.
 def WrittenAt (indent column: Nat) (hang: Hang) (place: Place) (now: Hang): Prop := match place with
-  | Mid at carry => now = hang ∧ floored carry indent = column
+  | Mid _ carry => now = hang ∧ floored carry indent = column
   | _ => False = True
 
 --| An own-line comment on its line, then a line break: the fold skips the comment.

@@ -5,7 +5,6 @@
 
 namespace Fmt.Tests
 import Fmt (..)
-import Std (Bool, Result, Text)
 
 test "a namespace line, imports flat and broken, and the blank lines between" :=
   formats

@@ -30,7 +30,7 @@
 
 namespace Fmt
 import Std (Bool, List, Nat, Option, Result, Text)
-import Syntax (Comments, Decl, DefBody, Expr, Header, InfixKind, Leaf, Note, SourceFile, Tok, Word, lex)
+import Syntax (Comments, Decl, DefBody, Expr, Header, InfixKind, Leaf, SourceFile, Tok, Word, lex)
 
 -- Settled (K1; the arrow lift and trim).
 
@@ -177,7 +177,7 @@ def rightNeeds (kind: InfixKind) (operator: Text): Nat := match kind with
     if leftNeeds kind operator == 8 then 8
     else if leftNeeds kind operator == infixLevel kind operator then infixLevel kind operator + 2
     else infixLevel kind operator
-  | other => infixLevel kind operator
+  | _ => infixLevel kind operator
 
 --| The tree is one the parser can give: a call's head is an atom, a bracket or a negative numeral, and its arguments
 --| atoms, brackets or signs on them (so a head is no application); operands of an infix sit at their ladder levels

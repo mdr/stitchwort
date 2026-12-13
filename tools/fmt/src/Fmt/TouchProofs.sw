@@ -4,12 +4,12 @@
 --| `Line` or a space, so they don't.
 
 namespace Fmt.TouchProofs
-import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, DecEq, Doc, List, Nat, Option, Text)
 import Std.Doc (..)
-import Std.Doc.Proofs (Along, Awaiting, Begun, Seam, SepsTouch, Touch, TouchesAll, isLayout, touchesWeaker)
-import Syntax (Comments, Expr, InfixKind, Note, Tok, Word)
+import Std.Doc.Proofs (Along, Awaiting, Begun, Seam, isLayout, touchesWeaker)
+import Syntax (Expr, InfixKind, Note, Tok, Word)
 import Fmt (..)
-import Fmt.GlueProofs (codeTouching, codeTouchingAppend, isComment)
+import Fmt.GlueProofs (isComment)
 import Fmt.OutputStatements (..)
 import Fmt.SpellProofs (..)
 import Fmt.TouchSteps (..)
@@ -23,14 +23,13 @@ import Fmt.JoinProofs (
   AllJoinable,
   CloserJoins,
   Joinable,
-  OpenerJoins,
   Token,
   WordJoins,
   closeTrails,
   trailsBackAppend
 )
 import Fmt.TreeJoinProofs (lexKind)
-import Fmt.CalmProofs (bracketFrom, bracketIs)
+import Fmt.CalmProofs (bracketIs)
 
 -- Comments.
 

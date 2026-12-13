@@ -4,7 +4,7 @@
 --| items from the type on (`plainAll`: no `=>`, `:`, `_` or `{`, so no lambda, binder or record look-ahead fires).
 
 namespace Syntax.ReadBackEnds
-import Std (Bool, Eq, List, Nat, Option, Parse, Text, Void, byDecision)
+import Std (Bool, List, Nat, Option, Parse, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.ReadBackProofs (..)

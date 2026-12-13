@@ -4,7 +4,7 @@
 --| (`Fmt.ChainHangProofs`) say with `startFor`.
 
 namespace Fmt.ElementsChain
-import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text)
 import Std.Doc.Proofs (..)
 import Syntax (Expr, InfixKind, Note, Tok, Word)
 import Fmt (..)

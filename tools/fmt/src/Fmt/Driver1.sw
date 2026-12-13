@@ -80,7 +80,7 @@ def Decl.outside1: Decl → Text
       "a `decreasing` or `unfolding` clause on `" ++ name ++ "`"
     else
       match body with
-        | Assigned _ value =>
+        | Assigned _ _ =>
           if !header.name.nameWithin1 then "the name `" ++ name ++ "`, which slice 1 doesn't spell as a name"
           else if !header.result.within1 then "an expression in the type of `" ++ name ++ "` that slice 1 doesn't have"
           else "an expression in the value of `" ++ name ++ "` that slice 1 doesn't have"

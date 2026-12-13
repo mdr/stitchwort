@@ -10,7 +10,7 @@
 
 namespace Rogue.Proofs
 import Rogue (..)
-import Std (Bool, Eq, List, Nat, Void)
+import Std (Bool, Eq, List, Nat)
 
 --| A cell on the screen.
 type OnScreen (position: Position): Prop = {

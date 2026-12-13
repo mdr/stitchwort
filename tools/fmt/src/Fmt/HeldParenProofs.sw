@@ -8,7 +8,7 @@
 --| the indentation, else at the indentation, left of that line and so of `s` (`heldFits`).
 
 namespace Fmt.HeldParenProofs
-import Std (Bool, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, Eq, List, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
 import Syntax (Expr, Tok, Word)

@@ -8,7 +8,7 @@
 namespace Fmt.Kinds
 import Std (Bool, DecEq, List, Option, Result, Text)
 import Fmt (..)
-import Syntax (Decl, DefBody, DefKind, Expr, Header, InfixKind, SourceFile, Tok, Word, lex)
+import Syntax (Decl, DefBody, DefKind, Expr, Header, InfixKind, Tok, Word, lex)
 import Fmt.Grammar1 (..)
 
 -- Kinds.

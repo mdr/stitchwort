@@ -3,7 +3,7 @@
 --| after it.
 
 namespace Syntax.ReadBackHungChains
-import Std (Bool, Eq, List, Nat, Option, Parse, Void)
+import Std (Bool, Eq, List, Nat, Parse, Void)
 import Syntax (..)
 import Fmt (..)
 import Syntax.ReadBackProofs (..)

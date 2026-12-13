@@ -4,8 +4,8 @@
 --| the group's items too.
 
 namespace Fmt.SplitProofs
-import Std (Bool, DecEq, Eq, List, Nat, Option, Text, Void)
-import Syntax (Comments, Decl, Expr, InfixKind, Item, Leaf, Tok, Token, Word, items, itemsAfter)
+import Std (Bool, DecEq, Eq, List, Nat, Option, Text)
+import Syntax (Decl, Expr, InfixKind, Item, Leaf, Tok, Token, Word, items, itemsAfter)
 import Syntax.SettleProofs (tokens)
 import Fmt (..)
 import Fmt.OutputStatements (..)

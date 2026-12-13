@@ -8,13 +8,13 @@
 --| way the element's later lines are right of what is in force, as `ElHangs` says.
 
 namespace Fmt.DeclHangProofs
-import Std (Bool, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, List, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
 import Syntax (Comments, Decl, DefBody, DefKind, Expr, Header, Lexed, Note, Tok, Word, lex)
 import Fmt (..)
 import Fmt.HangProofs (..)
-import Fmt.AppHangProofs (AfterWords, joinedWithIs, partStep)
+import Fmt.AppHangProofs (AfterWords, partStep)
 import Fmt.PrintHangProofs (hangsOfLays)
 import Fmt.SpellProofs (..)
 import Fmt.JoinProofs (doc1Passes)

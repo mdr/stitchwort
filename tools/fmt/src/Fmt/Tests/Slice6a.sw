@@ -6,7 +6,6 @@
 
 namespace Fmt.Tests
 import Fmt (..)
-import Std (Bool, Result, Text)
 
 test "rewrite on one line: `<-`, `at`, `then` chains, `repeatedly` and facts" :=
   formats

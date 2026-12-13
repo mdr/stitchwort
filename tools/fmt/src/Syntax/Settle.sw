@@ -302,7 +302,7 @@ def Leaf.startingLine (leaf: Leaf) (lineStart: Bool): Leaf := { leaf | token = {
 --| item must be before it (`[,]` has none).
 def hasItem: List Leaf → Bool
   | [] => False
-  | [leaf, ..rest] =>
+  | [leaf, .._] =>
     match leaf.kind with
       | Comma => False
       | Pipe => False

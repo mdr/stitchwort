@@ -5,7 +5,7 @@
 --| dropped, holds `settledBare`'s comments (`bareSettles`).
 
 namespace Syntax.SettleMarkProofs
-import Std (Bool, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Eq, List, Nat, Option)
 import Syntax (..)
 import Fmt (..)
 import Syntax.SettleProofs (..)

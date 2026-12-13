@@ -5,14 +5,12 @@
 --| declaration's slots (`slotsFromTexts`), and `speltSlots` spells each part from its items.
 
 namespace Fmt.GroupSlots
-import Std (Bool, DecEq, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, DecEq, Eq, List, Option, Text)
 import Syntax (..)
-import Syntax.ParseCarries (codeWords, itemWords, wordWithinNotComma)
+import Syntax.ParseCarries (itemWords, wordWithinNotComma)
 import Fmt (..)
 import Fmt.OutputStatements (..)
 import Fmt.TreeJoinProofs (
-  OperatorSpells,
-  PrefixSpells,
   infixListed,
   lexKind,
   nameKinded,

@@ -3,7 +3,7 @@
 --| comma inside a bracket puts the state at the start of the bracket's next item (`HangState.nextItem`).
 
 namespace Syntax.ReadBackHungAtomsLemmas
-import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Void)
+import Std (Bool, List, Nat, Option, Parse, Void)
 import Syntax (..)
 import Fmt (..)
 import Syntax.ReadBackProofs (..)
@@ -12,7 +12,7 @@ import Syntax.ReadBackTree (..)
 import Syntax.ReadBackLine (..)
 import Syntax.ReadBackHung (..)
 import Syntax.ReadBackHungBounds (..)
-import Syntax.ReadBackHungFrame (speltEnters, speltHangs)
+import Syntax.ReadBackHungFrame (speltEnters)
 import Syntax.ReadBackHungFrameLemmas (hangCommaStep, exampleLeaf, leavesOfAppend, infixIsFlat, flatParts)
 import Syntax.SharedFacts (commaNotCloser)
 

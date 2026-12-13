@@ -5,7 +5,7 @@
 
 namespace Fmt.Tests
 import Fmt (..)
-import Std (Bool, List, Nat, Option, Result, Text)
+import Std (Bool, List, Result, Text)
 import Syntax (Lexed, lex)
 import Fmt.Driver1 (formatWithin1)
 import Fmt.Grammar1 (inGrammar1)

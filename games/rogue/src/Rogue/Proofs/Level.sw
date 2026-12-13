@@ -9,7 +9,7 @@
 
 namespace Rogue.Proofs
 import Rogue (..)
-import Std (Bool, Decidable, Eq, List, Nat, Option, Void)
+import Std (Bool, List, Nat, Option)
 
 --| The middle of an area is in it.
 theorem middleInside ∀ (area: Area): area.contains area.middle = True :=

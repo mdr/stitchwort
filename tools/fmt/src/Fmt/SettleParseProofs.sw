@@ -16,14 +16,14 @@
 --| with slice 1's grammar and the lowering error read off the blanked tree (`grammar1Deaf`, `loweringDeaf`).
 
 namespace Fmt.SettleParseProofs
-import Std (Bool, Eq, Fail, List, Nat, Option, Parse, Result, Text)
+import Std (Bool, Eq, List, Option, Parse, Result, Text)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Grammar1 (..)
 import Fmt.Walk (..)
 import Fmt.BlankProofs (blankPure, blankAgrees)
 import Fmt.SettleOutputProofs (groupTokens, splitTokens)
-import Syntax.SettleProofs (alphabet1, plain1, sourcePlainOfPlain, tokens)
+import Syntax.SettleProofs (alphabet1, plain1, tokens)
 import Syntax.GoodItemProofs (settledOnceTokens)
 import Syntax.ParseCarries (codeWords)
 import Syntax.ParseWalkOthers (parseCarriesSourceProved)

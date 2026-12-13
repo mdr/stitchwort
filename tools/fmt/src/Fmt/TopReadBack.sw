@@ -6,7 +6,7 @@
 --| form, `readsBackFile1`, takes it as a hypothesis and is proved, with the file-level lemmas of `Fmt.ReadBackFile`.
 
 namespace Fmt.TopReadBack
-import Std (Bool, Eq, List, Nat, Option, Parse, Result, Text, Void)
+import Std (Bool, Eq, List, Option, Parse, Result)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Driver1 (..)
@@ -15,7 +15,7 @@ import Fmt.PassProofs (..)
 import Syntax.SettleProofs (tokens)
 import Syntax.ParseCarries (codeWords)
 import Syntax.ReadBackRuns (plainHeader)
-import Syntax.ReadBackLine (Spelt, exprLine, lineAll, speltExpr)
+import Syntax.ReadBackLine (exprLine, lineAll, speltExpr)
 import Syntax.ReadBackHungDeep (hangsTokens)
 import Syntax.ReadBackHungTop (readsBackHung)
 import Fmt.CalmProofs (headerCalmWithin, withinCalm)

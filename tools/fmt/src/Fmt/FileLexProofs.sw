@@ -7,7 +7,7 @@
 --| `printedFinish1`).
 
 namespace Fmt.FileLexProofs
-import Std (Bool, Char, DecEq, Doc, Eq, List, Nat, Option, Parse, Result, Text, Void, byDecision)
+import Std (Bool, Char, DecEq, Doc, Eq, List, Nat, Option, Parse, Result, Text, byDecision)
 import Std.Doc.Proofs (
   Every,
   Finishes,

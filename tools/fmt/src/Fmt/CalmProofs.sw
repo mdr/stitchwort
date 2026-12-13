@@ -9,7 +9,7 @@
 namespace Fmt.CalmProofs
 import Std (Bool, Doc, Eq, List, Nat, Option, Text)
 import Std.Doc (..)
-import Syntax (Comments, Decl, DefBody, DefKind, Expr, Header, InfixKind, Note, SourceFile, Tok, Word)
+import Syntax (Comments, Decl, DefBody, DefKind, Expr, Header, InfixKind, SourceFile, Tok, Word)
 import Fmt (..)
 import Syntax.SharedFacts (headerResultWithin)
 

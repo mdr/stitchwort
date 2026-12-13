@@ -4,10 +4,10 @@
 --| comments without changing a text, and P2 keeps every word.
 
 namespace Fmt.UnreturnedProofs
-import Std (Bool, Eq, List, Nat, Option, Result, Text, Void)
+import Std (Bool, Eq, List, Option, Result, Text)
 import Syntax (..)
 import Fmt (..)
-import Syntax.SettleProofs (alphabet1, lexedTexts, sourcePlain1, tokens)
+import Syntax.SettleProofs (alphabet1, sourcePlain1, tokens)
 import Syntax.SettleSplitProofs (allPrefix, allSuffix, groupWordsConcat, groupsConcat)
 import Syntax.ParseSettledStatements (lexLaid1)
 import Syntax.ParseWalkOthers (parseCarriesSourceProved)

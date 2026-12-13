@@ -3,7 +3,7 @@
 --| the recursion that ties the levels together (`givesExpressionRule`).
 
 namespace Syntax.ParseWalkLadder
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text)
+import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Result, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)
@@ -446,8 +446,8 @@ theorem orLevels ∀ (text: Text)
 
 --| The next link after a conjunction is an `||`.
 def OrFirst: List (Word, Expr) → Prop
-  | [(or, next), ..rest] => (or.text == "&&" || or.text == "∧") = False
-  | other => True
+  | [(or, _), .._] => (or.text == "&&" || or.text == "∧") = False
+  | _ => True
 
 --| What `conjunctionOf` gives: the conjunction is at the level of `&&`, the links left are all links, and the next
 --| one (if any) is an `||`.

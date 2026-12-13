@@ -7,8 +7,8 @@
 --| `PlainHangs`, passed in through a predicate (`facts`) and its list form (`all`), as `Fmt.ElementsApp` does.
 
 namespace Fmt.ElementsItems
-import Std (Bool, Doc, Eq, List, Nat, Option, Text, Void)
-import Syntax (Expr, Note, Tok, Word)
+import Std (Bool, List, Nat, Option)
+import Syntax (Expr, Tok, Word)
 import Fmt (..)
 import Fmt.HangProofs (..)
 import Fmt.ChainHangProofs (HangsAt)

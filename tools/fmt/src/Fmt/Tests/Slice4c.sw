@@ -6,7 +6,6 @@
 
 namespace Fmt.Tests
 import Fmt (..)
-import Std (Bool, Result, Text)
 
 test "record literals, updates, a constructor's fields and a field of an update" :=
   formats

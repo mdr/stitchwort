@@ -4,7 +4,7 @@
 --| and the line rule and the bracket check split along the parts.
 
 namespace Syntax.ReadBackHungChainsLemmas
-import Std (Bool, List, Nat, Option, Parse, Void)
+import Std (Bool, List, Option, Parse)
 import Syntax (..)
 import Fmt (..)
 import Syntax.ReadBackProofs (..)

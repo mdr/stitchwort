@@ -2,7 +2,7 @@
 --| (docs/proposals/self-hosted-fmt-s1-sketch.md, ticket 15).
 
 namespace Syntax.SettleProofs
-import Std (Bool, Char, DecEq, Eq, Finite, List, Nat, Option, Text, Void)
+import Std (Bool, DecEq, Eq, Finite, List, Nat, Option, Text, Void)
 import Syntax (..)
 import Fmt (..)
 

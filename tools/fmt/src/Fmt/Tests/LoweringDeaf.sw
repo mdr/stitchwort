@@ -5,7 +5,7 @@ import Fmt (..)
 import Fmt.Walk (..)
 import Fmt.BlankProofs (blankPure)
 import Std (Bool, List, Option, Parse, Result, Text)
-import Syntax (Decl, Seen, declaration, groupsOf, items, lex)
+import Syntax (Seen, declaration, groupsOf, items, lex)
 
 --| The lowering's errors of each declaration in `source` that parses, on its own tree and on the tree blanked.
 def loweringPairs (source: Text): List (Option Text, Option Text) := match lex source with

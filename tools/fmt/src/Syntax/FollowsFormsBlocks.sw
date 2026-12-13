@@ -3,7 +3,7 @@
 --| keyword, a lambda, a quantifier, `if` or a binder; blocks; and the rule that `expression` is built from.
 
 namespace Syntax.FollowsFormsBlocks
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text, Unit, Void)
+import Std (Bool, Eq, List, Nat, Option, Parse, Unit)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Walk (..)

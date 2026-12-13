@@ -7,7 +7,7 @@
 --| to the next item's start (`ItemGap`).
 
 namespace Fmt.BracketHangProofs
-import Std (Bool, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, Eq, List, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
 import Syntax (Expr, Tok, Word)

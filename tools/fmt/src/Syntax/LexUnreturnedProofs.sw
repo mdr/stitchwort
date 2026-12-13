@@ -3,9 +3,9 @@
 --| `trimEnd` keeps such a text.
 
 namespace Syntax.LexUnreturnedProofs
-import Std (Bool, Char, DecEq, Eq, List, Nat, Option, Parse, Result, Text)
+import Std (Bool, Char, List, Option, Parse, Result, Text)
 import Syntax (..)
-import Syntax.SettleProofs (leafTexts, leavesTextsSplit, lexedTexts, optionText, triviaTexts)
+import Syntax.SettleProofs (leafTexts, leavesTextsSplit, lexedTexts, triviaTexts)
 import Syntax.SettleOnceProofs (textsParked, textsReverseOnto)
 import Syntax.LexLaidProofs (textsReversed)
 

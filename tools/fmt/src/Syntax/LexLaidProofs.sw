@@ -20,7 +20,6 @@ import Syntax.SettleProofs (
   leavesTextsSplit,
   lexedTexts,
   optionText,
-  tokens,
   triviaTexts
 )
 import Syntax.SettleOnceProofs (isMarked, laidBack, laidOnto, laidParkedBack, pendB, textsReverseOnto)

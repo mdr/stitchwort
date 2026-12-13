@@ -4,7 +4,7 @@
 --| qualified-name and attribute parsers, `NameOk`, `BodyOk`), which the later files all read.
 
 namespace Syntax.ParseWalkOutside
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text)
+import Std (Bool, DecEq, List, Nat, Option, Parse, Result, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)
@@ -20,8 +20,8 @@ import Fmt.Kinds (..)
 def NameOk (name: Word): Prop := name.lexesAs Lower = True ∨ name.lexesAs Upper = True
 
 def BodyOk: DefBody → Prop
-  | Assigned colonEq value => Parsed 1 value
-  | other => True
+  | Assigned _ value => Parsed 1 value
+  | _ => True
 
 theorem givesFixedFrom: Parse.Gives GoodItems (() => fixedFrom()) (comments => True) := byWalking [givesBump]
 

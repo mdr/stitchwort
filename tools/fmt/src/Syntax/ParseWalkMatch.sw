@@ -2,7 +2,7 @@
 --| parsers outside slice 1 that read arms, read for nothing but that they are read.
 
 namespace Syntax.ParseWalkMatch
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text)
+import Std (Bool, List, Nat, Option, Parse, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)

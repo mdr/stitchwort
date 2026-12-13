@@ -2,10 +2,10 @@
 --| line, the printed text and `meaning`. The flag it clears is the file loop's, which no rule's document reads.
 
 namespace Fmt.CalmTopProofs
-import Std (Bool, Doc, Eq, List, Option, Text)
+import Std (Bool, Eq, List, Option, Text)
 import Syntax (..)
 import Fmt (..)
-import Fmt.CalmProofs (declDocCalm, plainDef, plainDefIs, printDeclsCalm)
+import Fmt.CalmProofs (plainDef, plainDefIs, printDeclsCalm)
 import Fmt.OutputStatements (..)
 import Fmt.PassProofs (..)
 import Fmt.Driver1 (..)

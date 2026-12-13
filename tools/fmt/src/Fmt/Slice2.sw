@@ -9,22 +9,8 @@
 --| `within2`, and a token alphabet, `Tok.within2`.
 
 namespace Fmt
-import Std (Bool, Doc, List, Nat, Option, Text)
-import Syntax (
-  BindingKind,
-  Decl,
-  DefBody,
-  DefKind,
-  Expr,
-  GroupKind,
-  Header,
-  InfixKind,
-  Param,
-  Pattern,
-  Row,
-  SourceFile,
-  Tok
-)
+import Std (Bool, Doc, List, Option, Text)
+import Syntax (BindingKind, Decl, DefBody, DefKind, Expr, GroupKind, Header, InfixKind, Param, SourceFile, Tok)
 
 -- The slice.
 
@@ -52,7 +38,7 @@ def paramsWithin2: List Param → Bool
   | [] => True
   | [NameParam _, ..rest] => paramsWithin2 rest
   | [Grouped group, ..rest] => groupWithin2 GroupLambda group && paramsWithin2 rest
-  | [_, ..rest] => False
+  | [_, .._] => False
 
 --| `(x y: A)` or `[a: Type]`: names, a type, and nothing else (no
 --| attributes, `auto` or default).

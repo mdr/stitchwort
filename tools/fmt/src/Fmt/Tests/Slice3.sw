@@ -5,7 +5,6 @@
 
 namespace Fmt.Tests
 import Fmt (..)
-import Std (Bool, Result, Text)
 
 test "a block keeps its lines, its blank lines and comments, and a `let` its type" :=
   formats "def a: Nat :=\n  let x := 1\n  let y:Nat := x+2\n\n\n  -- comment\n  f x y\n"

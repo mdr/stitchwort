@@ -5,7 +5,7 @@
 --| formatter parses (`bareSettles`).
 
 namespace Syntax.SettleBareProofs
-import Std (Bool, Char, DecEq, Eq, Finite, List, Nat, Option, Text, Void)
+import Std (Bool, DecEq, Eq, List, Nat, Option)
 import Syntax (..)
 import Fmt (..)
 import Syntax.SettleProofs (..)

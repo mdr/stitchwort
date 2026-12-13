@@ -5,7 +5,7 @@
 --| from it, and `Fmt.SourcePlainProofs.groupShapesProved` gets the shapes.
 
 namespace Syntax.ParseCarriesDecl
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text)
+import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Result, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)
@@ -19,23 +19,21 @@ import Syntax.ParseWalkStatements (..)
 import Syntax.ParseKept (..)
 import Syntax.AutoPlaced (..)
 import Syntax.ParseCarries (
-  SameOrOut,
   codeAs,
   itemWords,
   itemWordsAppend,
   itemWordsCode,
   itemWordsCons,
   readsAfter0,
-  readsAtBumpRead,
   readsFail,
   readsFailName
 )
 import Fmt.Kinds (..)
 import Fmt.Grammar1 (..)
 import Syntax.ParseCarriesLadder (..)
-import Syntax.ParseCarriesFile (GroupCarries, itemWordsOfGroup, itemsLeaves)
+import Syntax.ParseCarriesFile (GroupCarries, itemWordsOfGroup)
 import Syntax.GoodItemProofs (lexFixed)
-import Syntax.SettleProofs (alphabet1, tokens)
+import Syntax.SettleProofs (alphabet1)
 
 -- Reading where the parser is.
 
@@ -351,7 +349,7 @@ def BodyKept (read: List Item) (body: DefBody): Prop := match body with
       ∧ item.leaf.token.text = ":="
       ∧ colonEq = item.leaf.word.comments
       ∧ KeptFull rest value
-  | Arms arms => True
+  | Arms _ => True
 
 theorem readsAtAssignedBody ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (carries: NestedKept self)
@@ -513,7 +511,7 @@ theorem Word.nameWithinOfGrammar1 ∀ (word: Word) (name: isName1 word.text = Tr
 --| The token kinds of a plain definition's items: the `def`, a name, the `:`, the type's items, the `:=` and the
 --| value's. A definition of any other form says nothing.
 def DeclKinds (read: List Item) (decl: Decl): Prop := match decl with
-  | Definition attributes header (Assigned colonEq value) =>
+  | Definition _ header (Assigned _ value) =>
     ∃ (defItem nameItem colonItem bodyItem: Item) (rResult rValue: List Item) => read
       = [defItem] ++ [nameItem] ++ [colonItem] ++ rResult ++ [bodyItem, ..rValue]
       ∧ defItem.kind = KwDef
@@ -522,7 +520,7 @@ def DeclKinds (read: List Item) (decl: Decl): Prop := match decl with
       ∧ bodyItem.kind = ColonEq
       ∧ header.result.kinds = itemKinds rResult
       ∧ value.kinds = itemKinds rValue
-  | other => True
+  | _ => True
 
 --| A definition of slice 1's grammar has the words of the items its header and body read, and their kinds, is placed
 --| (`Syntax.AutoPlaced.Decl.autoPlaced`), and is in the driver's slice.

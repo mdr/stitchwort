@@ -5,7 +5,7 @@
 
 namespace Fmt.SpeltSlots
 import Std (Bool, DecEq, Eq, Finite, List, Nat, Option, Parse, Text, Void)
-import Syntax (Expr, InfixKind, Item, Leaf, Tok, Token, Word, lex, negativeNumeral)
+import Syntax (Expr, InfixKind, Item, Tok, Word, lex, negativeNumeral)
 import Syntax.ReadBackLine (..)
 import Syntax.ReadBackRuns (commaReads)
 import Fmt (..)

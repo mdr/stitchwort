@@ -5,7 +5,6 @@
 
 namespace Fmt.Tests
 import Fmt (..)
-import Std (Bool, Result, Text)
 
 test "a field access is glued, in chains, dot calls and types" :=
   formats

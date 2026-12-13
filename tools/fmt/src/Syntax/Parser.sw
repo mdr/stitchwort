@@ -2215,7 +2215,7 @@ def anyAbsurd: List Pattern → Bool
 
 def anyLinkAbsurd: List (Word, Pattern) → Bool
   | [] => False
-  | [(bar, item), ..rest] => item.hasAbsurd || anyLinkAbsurd rest
+  | [(_, item), ..rest] => item.hasAbsurd || anyLinkAbsurd rest
 
 def ctorAhead (modes: Modes): {Parse Item} Bool := ctorAheadOf (modes.at Upper) (wordAhead modes "Quot.mk")
 

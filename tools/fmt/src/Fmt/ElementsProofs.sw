@@ -13,9 +13,9 @@
 --| reads off `settled`.
 
 namespace Fmt.ElementsProofs
-import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text)
 import Std.Doc.Proofs (..)
-import Syntax (Comments, Decl, DefBody, DefKind, Expr, Header, InfixKind, Note, Tok, Word)
+import Syntax (Decl, DefBody, Expr, InfixKind, Note, Tok, Word)
 import Fmt (..)
 import Fmt.HangProofs (..)
 import Fmt.ChainHangProofs (HangsAt, Links, arrowChainHangs, binaryChainHangs)
@@ -24,7 +24,7 @@ import Fmt.ExprHangProofs (opensNoArms, prefixToken, wordFacts)
 import Fmt.SpellProofs (..)
 import Fmt.TreeJoinProofs (lexKind)
 import Fmt.TokenProofs (declRealOfLexical)
-import Fmt.DeclHangProofs (BodyLays, OnLine, declStartPlain, plainBody)
+import Fmt.DeclHangProofs (BodyLays, OnLine, plainBody)
 import Fmt.DeclFactsProofs (DeclElements, HugOnLine, appDocsHug, leadNotCloser, notesOfWord, plainBodyEl, trailsOfSound)
 import Fmt.EdgeHangProofs (atomTrailsIs, codedLex, infixTrails, lastLexical, lastWithin, prefixTrails, trailsSwap)
 import Fmt.AppHangProofs (ArgsHang, HangsFor, appElHangs, argAround, lastArg, partHangsFor)

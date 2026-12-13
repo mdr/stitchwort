@@ -1,7 +1,7 @@
 --| Key facts of documents (ticket 18h): what `allKeysFrom` says of concatenations, joins and the pieces of a call.
 
 namespace Fmt.QuietKeyProofs
-import Std (Bool, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, List, Nat, Option, Text)
 import Std.Doc (..)
 import Syntax (Comments, Expr, InfixKind, Word)
 import Fmt (..)

@@ -4,11 +4,11 @@
 --| follows one on its line (`CommentsEnd`), so nothing touches a comment.
 
 namespace Fmt.GlueProofs
-import Std (Bool, Char, DecEq, Decidable, Doc, Eq, List, Nat, Option, Text, Void)
-import Std.Doc.Proofs (Touch, endsInWord, isLayout, touchAfter, touchesOf)
+import Std (Bool, Char, DecEq, Decidable, Eq, List, Nat, Option, Text)
+import Std.Doc.Proofs (Touch, endsInWord, isLayout, touchesOf)
 import Syntax (Comment, Leaf, Tok, Token, endColumn, items, itemsAfter, withTrailing)
 import Syntax.LexProofs (Laid, Piece)
-import Fmt.PrintLexProofs (AllGood, Good, pieceFold, pieceOf, pieceOfOk)
+import Fmt.PrintLexProofs (AllGood, Good, pieceFold, pieceOfOk)
 import Fmt.PrintHangProofs (
   CommentsEnd,
   afterComment,

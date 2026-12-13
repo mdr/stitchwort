@@ -10,7 +10,7 @@
 --| Each open goal is a proof ticket.
 
 namespace Syntax.ParseSettledStatements
-import Std (Bool, Eq, List, Nat, Option, Result, Text)
+import Std (Bool, Eq, List, Option, Result, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)

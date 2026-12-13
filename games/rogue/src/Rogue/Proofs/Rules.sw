@@ -11,7 +11,7 @@
 
 namespace Rogue.Proofs
 import Rogue (..)
-import Std (Eq, List, Nat, Option, Void)
+import Std (List, Nat, Option)
 
 theorem resolveFinished ∀ (dice: Dice) (state: State) (command: Command)
     (over: state.phase ≠ Playing):

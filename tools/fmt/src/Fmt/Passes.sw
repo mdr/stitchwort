@@ -31,7 +31,6 @@ import Syntax (
   Group,
   GroupKind,
   Header,
-  Leaf,
   Lexed,
   InfixKind,
   Param,
@@ -187,7 +186,7 @@ def chainHasArrow: List (Word, Expr) → Bool
 --| like the continuation of a record's expression.
 def rowReadsAsRecord (row: Row): Bool := match row.abilities with
   | [] => True
-  | [first, ..rest] => headIsLower first
+  | [first, .._] => headIsLower first
 
 def headIsLower: Expr → Bool
   | Atom kind _ => kind == Lower

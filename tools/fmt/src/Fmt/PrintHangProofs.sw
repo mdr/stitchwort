@@ -8,7 +8,7 @@
 --| characters. Where it doesn't start its line its column differs, but `HangState.step` doesn't read it then.
 
 namespace Fmt.PrintHangProofs
-import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text)
 import Std.Doc (Carry)
 import Std.Doc.Proofs (
   AtStart,
@@ -27,20 +27,8 @@ import Std.Doc.Proofs (
 )
 import Syntax (Comment, Leaf, Lexed, Tok, Token, Trivia, lex, withTrailing)
 import Syntax.LexProofs (Laid, Piece)
-import Fmt (HangState, hangs, hangsFrom, startBlocks)
-import Fmt.HangProofs (
-  Hang,
-  HangLays,
-  blankHang,
-  codeEvent,
-  eventLeaf,
-  hangCode,
-  hangOf,
-  hangSnoc,
-  hangStep,
-  hangsPrinted,
-  staleBlocks
-)
+import Fmt (HangState, hangs, hangsFrom)
+import Fmt.HangProofs (Hang, HangLays, blankHang, hangCode, hangOf, hangSnoc, hangsPrinted, staleBlocks)
 import Fmt.PrintLexProofs (Follows, Printable, addPiece, pieceFold, pieceOf, printedLexes)
 
 -- The fold over the leaves.

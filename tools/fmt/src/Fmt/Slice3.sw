@@ -9,7 +9,7 @@
 --| `within3`, and a token alphabet, `Tok.within3`.
 
 namespace Fmt
-import Std (Bool, Doc, List, Nat, Option, Text)
+import Std (Bool, Doc, List, Option, Text)
 import Syntax (Arm, BindingKind, Decl, DefBody, Expr, Guard, InfixKind, Let, Pattern, SourceFile, Statement, Tok, Word)
 
 -- The slice.

@@ -6,7 +6,7 @@
 
 namespace Rogue.Proofs
 import Rogue (..)
-import Std (Decidable, Exists, Key, List, Option, Void)
+import Std (Exists, Key, List, Option)
 import Std.Key (Up, Down, Left, Right, Printable)
 import Std.Key.Decoded (Got)
 

@@ -3,8 +3,8 @@
 --| tree --expression`; these pin the layout rules and the tree's shape.
 
 namespace Syntax.Tests
-import Std (Bool, List, Option, Result, Text)
-import Syntax (Comments, Expr, Note, Word, lex, parseExpression)
+import Std (Bool, Option, Result, Text)
+import Syntax (Expr, lex, parseExpression)
 
 def parsed (source: Text): Result Expr Text := match lex source with
   | Ok lexed => parseExpression lexed.settled.leaves

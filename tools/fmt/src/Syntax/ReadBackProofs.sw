@@ -3,7 +3,7 @@
 --| start at a block's column, `block` reads one line and `blockLines` doesn't go round (`runsBlockOneLine`).
 
 namespace Syntax.ReadBackProofs
-import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Text)
+import Std (Bool, Eq, List, Nat, Option, Parse)
 import Syntax (..)
 import Fmt (..)
 

@@ -2,27 +2,19 @@
 --| `prefixTrails`, `lastTrailsIs`) and the lexical facts of the last token (`lastLexical`, `lastWithin`).
 
 namespace Fmt.EdgeHangProofs
-import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text, Void)
-import Syntax (Comments, Expr, InfixKind, Tok, Word)
+import Std (Bool, Doc, List, Nat, Option, Text)
+import Syntax (Expr, InfixKind, Tok, Word)
 import Std.Doc.Proofs (..)
 import Fmt (..)
 import Fmt.HangProofs (..)
-import Fmt.AppHangProofs (ArgsHang, HangsFor, appElHangs, argAround, lastArg)
+import Fmt.AppHangProofs (lastArg)
 import Fmt.ChainHangProofs (HangsAt, PairFacts, arrowChainHangs, binaryChainHangs)
-import Fmt.BracketHangProofs (
-  ItemsHang,
-  bracketTrails,
-  groupedBracketHangs,
-  lastTrails,
-  listHangs,
-  tupleHangs,
-  tupleTrails
-)
+import Fmt.BracketHangProofs (lastTrails)
 import Fmt.ExprHangProofs (..)
 import Fmt.SpellProofs (..)
 import Fmt.TreeJoinProofs (arrowListed, lexKind)
-import Fmt.TrailsProofs (Coded, appTrails, codedSnoc, itemsBack, parenTrails, trailsBackCoded)
-import Fmt.DeclFactsProofs (leadNotCloser, notesOfWord, trailsOfSound)
+import Fmt.TrailsProofs (Coded, codedSnoc, itemsBack, trailsBackCoded)
+import Fmt.DeclFactsProofs (leadNotCloser)
 import Fmt.OneLineStatements (..)
 import Fmt.EdgeKeyProofs (..)
 

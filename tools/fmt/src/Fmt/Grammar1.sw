@@ -49,7 +49,7 @@
 
 namespace Fmt.Grammar1
 import Std (Bool, List, Result, Text)
-import Syntax (Decl, DefBody, DefKind, Expr, Header, InfixKind, SourceFile, Tok, Word, lex, parseFile)
+import Syntax (Decl, DefBody, DefKind, Expr, Header, InfixKind, SourceFile, Tok, lex, parseFile)
 
 --| The design's token alphabet: `def`, names, numerals, `:`, `:=`, the brackets, `,`, the binary operators, `-`, `!`
 --| and the arrow (`¬`, `→` and the other unicode spellings are the same tokens). The grammar's own list, apart from

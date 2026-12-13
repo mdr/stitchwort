@@ -5,7 +5,6 @@
 
 namespace Rogue.Proofs
 import Rogue (..)
-import Std (Eq)
 
 theorem playerMovesOutOfWalls ∀ (dice: Dice) (state: State) (direction: Direction)
     (inside: isWall state.level state.player = False):

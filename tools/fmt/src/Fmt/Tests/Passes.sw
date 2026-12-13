@@ -6,7 +6,7 @@
 
 namespace Fmt.Tests
 import Fmt (..)
-import Std (Bool, List, Option, Result, Text)
+import Std (Bool, Result, Text)
 import Syntax (SourceFile, lex, parseFile)
 
 def parsed (source: Text): Result SourceFile Text := match lex source with

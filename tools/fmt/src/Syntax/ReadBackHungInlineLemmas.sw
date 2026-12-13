@@ -3,7 +3,7 @@
 --| follows, the links' operators end their comparisons, and `->` leaves the state glued with its column in force.
 
 namespace Syntax.ReadBackHungInlineLemmas
-import Std (Bool, DecEq, Eq, List, Nat, Option, Parse)
+import Std (Bool, List, Nat, Option, Parse)
 import Syntax (..)
 import Fmt (..)
 import Syntax.ReadBackProofs (..)

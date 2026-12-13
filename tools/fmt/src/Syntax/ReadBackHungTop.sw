@@ -6,7 +6,7 @@
 --| `Syntax.ReadBackHungAtoms` to `Syntax.ReadBackHungFull`.
 
 namespace Syntax.ReadBackHungTop
-import Std (Bool, Eq, List, Nat, Option, Parse, Result, Text, Void)
+import Std (Bool, Eq, List, Nat, Option, Parse, Result, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.ReadBackProofs (..)

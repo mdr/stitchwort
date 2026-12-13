@@ -3,7 +3,7 @@
 --| spaces, which these have none of.
 
 namespace Syntax.OnceUnreturnedProofs
-import Std (Bool, Char, DecEq, Eq, List, Nat, Option, Text)
+import Std (Bool, List, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.SettleProofs (

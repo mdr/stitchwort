@@ -10,7 +10,7 @@ namespace Fmt.SpellProofs
 import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
-import Syntax (Comments, Decl, DefBody, DefKind, Expr, Header, InfixKind, Note, SourceFile, Tok, Word)
+import Syntax (Comments, Decl, DefBody, DefKind, Expr, InfixKind, Note, SourceFile, Tok, Word)
 import Fmt (..)
 import Fmt.AppHolds (AppHolds, appFromHolds)
 import Fmt.CalmProofs (bracketFrom, bracketIs, lambdaHugNone, matchedNone, plainDef, plainDefIs, valueElPlain)

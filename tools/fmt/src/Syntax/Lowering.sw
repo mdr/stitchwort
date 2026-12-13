@@ -46,7 +46,7 @@ def checkPattern (pattern: Pattern): {Fail} Pattern :=
 --| The names each alternative after an or-pattern's first binds.
 def linkNames: List (Word, Pattern) → List (List Text)
   | [] => []
-  | [(bar, item), ..rest] => [item.boundNames, ..linkNames rest]
+  | [(_, item), ..rest] => [item.boundNames, ..linkNames rest]
 
 --| An or-pattern's alternative by its position, shown as in the message. Only shown for the message: showing every
 --| alternative of every or-pattern would take time quadratic in their nesting.
@@ -56,7 +56,7 @@ def alternativeShown (first: Pattern) (rest: List (Word, Pattern)) (position: Na
 
 def linkShownAt (position: Nat) (links: List (Word, Pattern)): Text := match links, position with
   | [], _ => ""
-  | [(bar, item), .._], Zero => item.shown
+  | [(_, item), .._], Zero => item.shown
   | [_, ..rest], Succ after => linkShownAt after rest
 
 --| A name that one alternative of an or-pattern binds and another doesn't, with their positions.
@@ -105,7 +105,7 @@ def localDuplicate: List Statement → Option Text
 
 def anyGuardWithoutBody: List Arm → Bool
   | [] => False
-  | [{ bar, patterns, guard = Some _, body = None }, .._] => True
+  | [{ bar = _, patterns = _, guard = Some _, body = None }, .._] => True
   | [_, ..rest] => anyGuardWithoutBody rest
 
 --| `E-DUPLICATE-PARAMETER`: the header's parameters, and the implicit and
@@ -164,11 +164,11 @@ def tailNames: Option (Word, Pattern) → List Text
   | None => []
 
 def fieldsNames: FieldsPattern → List Text
-  | { open, fields, trailingComma, rest, close } => fieldNames fields
+  | { open = _, fields, trailingComma = _, rest = _, close = _ } => fieldNames fields
 
 def fieldNames: List FieldPattern → List Text
   | [] => []
-  | [{ name, value = Some (_, pattern) }, ..rest] => pattern.boundNames ++ fieldNames rest
+  | [{ name = _, value = Some (_, pattern) }, ..rest] => pattern.boundNames ++ fieldNames rest
   | [{ name, value = None }, ..rest] => [name.text, ..fieldNames rest]
 
 --| A pattern as the formatter writes it: what the Rust message quotes from the source, for a formatted file.

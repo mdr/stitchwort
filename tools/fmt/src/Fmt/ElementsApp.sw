@@ -6,8 +6,8 @@
 --| list form (`all`), so these lemmas need nothing of the induction but what they are given.
 
 namespace Fmt.ElementsApp
-import Std (Bool, Doc, Eq, List, Nat, Option, Text, Void)
-import Syntax (Expr, InfixKind, Tok, Word)
+import Std (Bool, Doc, List, Nat, Option)
+import Syntax (Expr, InfixKind, Tok)
 import Fmt (..)
 import Fmt.HangProofs (..)
 import Fmt.AppHangProofs (ArgsHang, HangsFor, argAround)

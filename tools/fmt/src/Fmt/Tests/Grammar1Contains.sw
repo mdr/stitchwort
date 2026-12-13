@@ -10,7 +10,7 @@
 --| `MustAccept1` tests slice 1's driver as well; these theorems are only about `inGrammar1`, the grammar itself.
 
 namespace Fmt.Tests.Grammar1Contains
-import Std (Bool, Text)
+import Std (Bool)
 import Fmt.Grammar1 (inGrammar1)
 
 -- Files and declarations.

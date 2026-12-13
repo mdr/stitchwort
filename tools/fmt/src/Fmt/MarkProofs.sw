@@ -9,7 +9,7 @@
 --| `at + 1`, so the opener's mark, keyed `at`, passes through them.
 
 namespace Fmt.MarkProofs
-import Std (Bool, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, Eq, List, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
 import Fmt.HangProofs (findLower)

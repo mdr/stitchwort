@@ -17,7 +17,7 @@
 
 namespace Fmt.Later
 import Fmt (..)
-import Std (Bool, Doc, List, Nat, Option, Text)
+import Std (Bool, Doc, List, Option, Text)
 import Syntax (
   Arm,
   BindingKind,
@@ -180,7 +180,7 @@ def paramsWithin4c: List Param → Bool
   | [] => True
   | [NameParam _, ..rest] | [PatternParam (PatternWord _ _), ..rest] => paramsWithin4c rest
   | [Grouped group, ..rest] => groupWithin4c GroupLambda group && paramsWithin4c rest
-  | [_, ..rest] => False
+  | [_, .._] => False
 
 def groupWithin4c (kind: GroupKind) (group: Syntax.Group): Bool :=
   group

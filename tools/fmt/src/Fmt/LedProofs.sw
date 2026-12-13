@@ -4,8 +4,7 @@
 --| counted, only while no token has started the line.
 
 namespace Fmt.LedProofs
-import Std (Bool, Doc, List, Nat, Option, Text)
-import Std.Doc.Proofs (printedPieces)
+import Std (Bool, List)
 import Syntax (..)
 import Syntax.LexProofs (Laid, Piece)
 import Fmt (..)

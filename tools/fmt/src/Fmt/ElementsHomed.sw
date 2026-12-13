@@ -8,10 +8,10 @@
 --| so it is `trailsBeforeClose`, whatever `rest` holds.
 
 namespace Fmt.ElementsHomed
-import Std (Bool, DecEq, Eq, List, Nat, Option, Text)
-import Syntax (Decl, DefBody, Expr, Header, InfixKind, Tok, Word)
+import Std (Bool, DecEq, Eq, List, Option, Text)
+import Syntax (Decl, DefBody, Expr, InfixKind, Tok, Word)
 import Fmt (..)
-import Fmt.TrailsProofs (Coded, codedSnoc, trailsBackCoded)
+import Fmt.TrailsProofs (codedSnoc, trailsBackCoded)
 import Fmt.SpellProofs (firstWordLead, wordsLead)
 import Syntax.SharedFacts (arrowsBarePrefix, arrowsBareSuffix, headerResultWithin, homedBackSuffix)
 

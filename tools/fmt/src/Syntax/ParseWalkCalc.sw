@@ -1,7 +1,7 @@
 --| `calc` and `rewrite`, from the compared tier's walks, read as parsers outside slice 1.
 
 namespace Syntax.ParseWalkCalc
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Parse, Result, Text)
+import Std (Bool, List, Nat, Option, Parse)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)

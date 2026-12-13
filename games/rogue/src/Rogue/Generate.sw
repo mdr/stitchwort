@@ -4,7 +4,7 @@
 --| player's start, and one to a cell (proved in Proofs/Level.sw).
 
 namespace Rogue
-import Std (List, Nat, Text)
+import Std (List, Nat)
 
 --| A level is two rows of three sections, with a room in each, and rock
 --| between them.

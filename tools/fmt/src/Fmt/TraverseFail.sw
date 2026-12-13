@@ -8,7 +8,7 @@
 --| as `rebuildsN`); a change to the traversal needs the same change here. A data declaration's indices and body
 --| have a lemma each (`indicesPartBlanks`, `bodyPartBlanks`), since the traversal computes them inline.
 namespace Fmt.TraverseFail
-import Std (Bool, Eq, Fail, List, Nat, Option, Result, Text)
+import Std (Bool, Fail, List, Option, Result)
 import Std.Fail (
   toResultRebuilds1 as rebuilds1,
   toResultRebuilds2 as rebuilds2,

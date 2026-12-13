@@ -3,12 +3,12 @@
 --| lowering's checks (`declLowers`), and a group that reads back moves `parseGroups` on to the next (`groupReads`).
 
 namespace Fmt.ReadBackFile
-import Std (Bool, DecEq, Eq, Fail, List, Nat, Option, Parse, Result, Text)
+import Std (Bool, DecEq, Eq, Fail, List, Nat, Option, Parse, Result)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Walk (runExpr, runExprs, runHeader)
 import Fmt.OutputStatements (..)
-import Fmt.OutputFileProofs (declStartsKw, kindFirst)
+import Fmt.OutputFileProofs (declStartsKw)
 import Syntax.SettleProofs (tokens)
 
 -- The splitter reads only tokens.

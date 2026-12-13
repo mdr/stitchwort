@@ -1,9 +1,9 @@
 --| What the rules' documents tell of a word (SW-4049, F2 of SW-4042).
 namespace Fmt.ToldWordProofs
-import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text)
+import Std (Bool, Doc, Eq, List, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
-import Syntax (Comments, Expr, Note, Tok, Word)
+import Syntax (Comments, Expr, Note, Word)
 import Fmt (..)
 import Fmt.SpellProofs (..)
 import Syntax.SharedFacts (solidSpaces)

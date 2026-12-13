@@ -4,15 +4,15 @@
 --| are text, line breaks and `LineSuffix`, which carry no key.
 
 namespace Fmt.EdgeKeyProofs
-import Std (Bool, DecEq, Doc, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, Doc, List, Nat, Text)
 import Std.Doc (..)
-import Syntax (Comments, Expr, InfixKind, Note, Word)
+import Syntax (Note)
 import Fmt (..)
 import Fmt.HangProofs (Gap, prefixGapIs)
-import Fmt.MarkProofs (allKeysFrom, keysFrom)
+import Fmt.MarkProofs (allKeysFrom)
 import Fmt.AppHangProofs (appDocsIs, argAround)
 import Fmt.ExprHangProofs (..)
-import Fmt.QuietKeyProofs (ArgKeys, allKeysAppend, allKeysIf, appFromKeys, chainOfKeys, keysIf, pieceKeys)
+import Fmt.QuietKeyProofs (allKeysAppend, allKeysIf)
 import Fmt.SpellProofs (firstWordLead)
 import Fmt.DeclFactsProofs (leadNotCloser)
 import Fmt.OneLineStatements (..)

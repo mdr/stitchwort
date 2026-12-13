@@ -4,7 +4,7 @@ import Fmt.Walk (..)
 import Fmt.BlankProofs (..)
 import Fmt.MeaningProofs (..)
 import Fmt.MergeProofs (..)
-import Std (Bool, Eq, Fail, List, Nat, Option, Result, Text)
+import Std (Bool, List, Option)
 import Syntax (..)
 
 def Expr.mapIn (expr: Expr) (f: Expr → Expr): Expr := match expr with

@@ -5,7 +5,7 @@
 --| `printedSettle1` (Fmt.SettleOutputProofs) follows from it.
 
 namespace Fmt.TriviaStatements
-import Std (Bool, List, Nat, Option, Text)
+import Std (Bool, List, Option, Text)
 import Syntax (..)
 import Fmt (..)
 import Fmt.OutputStatements (..)

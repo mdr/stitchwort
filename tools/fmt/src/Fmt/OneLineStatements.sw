@@ -8,8 +8,8 @@
 --| rules never read is no part of it, and the driver's tree is not calmed.
 
 namespace Fmt.OneLineStatements
-import Std (Bool, List, Option, Text)
-import Syntax (Decl, DefBody, Expr, SourceFile, Word)
+import Std (Bool, List)
+import Syntax (Decl, DefBody, Expr, Word)
 import Fmt (..)
 import Fmt.Driver1 (..)
 import Fmt.OutputStatements (tidiedOf)
