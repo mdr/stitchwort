@@ -56256,14 +56256,14 @@
     {
       "id": 6762,
       "title": "[Sonnet] rewrite … at h where h IS in scope but the user meant `at` as a rule argument (day 9: DecEq.refl start at closes) fails as E-REWRITE-NOTHING with no hint that at was read as the keyword; consider the SW-6743 note there when the rule application is partial (SW-6743 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6762",
       "labels": [
         "kind:improvement"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 08:47, est. 25 min.",
+      "body": "Started 13 Dec 08:47, est. 25 min.\nDone 09:02: note added in rewrite_at (E-REWRITE-NOTHING, target a bare word, a variable at in scope, rule's next argument fits its type). Example reject/rewrite-at-argument-in-scope.\n",
       "created": "2026-12-12",
       "updated": "2026-12-13",
       "commits": []
