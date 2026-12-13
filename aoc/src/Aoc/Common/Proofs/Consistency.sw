@@ -8,7 +8,7 @@ namespace Aoc.Common.Proofs.Consistency
 import Aoc.Common (..)
 import Aoc.Common (Propagation)
 import Aoc.Common.Proofs (..)
-import Std (Array, Bool, DecEq, Eq, List, Map, Nat, Numbering, Option, Pair, Result, Set, Void)
+import Std (Array, Bool, DecEq, Eq, List, Nat, Numbering, Option, Pair, Result, Set, Void)
 
 -- One step
 

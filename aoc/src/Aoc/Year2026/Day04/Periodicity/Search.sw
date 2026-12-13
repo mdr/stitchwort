@@ -148,7 +148,7 @@ def searchFrom (size bound: Nat)
   match tried: (if Nat.isPrime candidate then rootFrom candidate size bound 2 else None) with
     | Some chosen => chosen
     | None =>
-      let (stillAhead, notPast) := primeStillAhead size bound multiple powerOfTwo ahead tried
+      let (stillAhead, _) := primeStillAhead size bound multiple powerOfTwo ahead tried
       searchFrom size bound powerOfTwo (multiple + 1) stillAhead
 
 --| How far the search can go: a prime `multiple * size + 1` above `bound` is certain to turn up

@@ -8,7 +8,7 @@ namespace Aoc.Year2024.Day12.Proofs
 import Aoc.Year2024.Day12 (..)
 import Aoc.Common (Position)
 import Aoc.Year2024.Day12.Spec (..)
-import Std (And, Bool, Eq, Exists, Graph, Iff, List, Nat, Option, Set)
+import Std (And, Bool, Eq, Exists, Graph, List, Nat, Option, Set)
 
 --| A neighbour growing the same plant is a touching plot, and the other way
 --| round.

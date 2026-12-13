@@ -3,7 +3,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Bool, Eq, List, Nat, Option)
+import Std (Bool, Eq, List, Nat)
 
 --| A number and its complement add up to the number with a 1 in every
 --| position, 2^`width` - 1.
