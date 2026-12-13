@@ -1,5 +1,5 @@
 {
-  "next": 6889,
+  "next": 6891,
   "tickets": [
     {
       "id": 47,
@@ -58359,7 +58359,7 @@
     {
       "id": 6881,
       "title": "[Opus] Proposal: a match rewrites proof subterms of the goal whose type mentions the scrutinee (h n : f n ≠ None) by abstracting them to fresh variables first, as variables in scope are today; removes the E-MATCH-MOTIVE workaround (Search.toOption, Option.get helpers). Elaborator-only; short note in docs/proposals first (SW-6871 finding)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6881",
       "labels": [
@@ -58367,7 +58367,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 13 Dec 23:11, Opus paper lane, est. 30 min.\n\nProposal merged 13 Dec: docs/proposals/match-generalise-proofs.md. D4085 (proofs only, rec yes), D4086 (rewrite as stage 2, rec yes) on the page. Implementation waits for Matt.",
+      "body": "Started 13 Dec 23:11, Opus paper lane, est. 30 min.\n\nProposal merged 13 Dec: docs/proposals/match-generalise-proofs.md. D4085 (proofs only, rec yes), D4086 (rewrite as stage 2, rec yes) on the page. Implementation waits for Matt.\n\nD4085 yes (proofs only), D4086 yes (rewrite as stage 2), Matt 13 Dec. Stages: SW-6889, SW-6890.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": [
@@ -58481,6 +58481,38 @@
         "impact:user"
       ],
       "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6889,
+      "title": "[Opus] Match generalises proofs, stage 1 (D4085, docs/proposals/match-generalise-proofs.md): when the usual motive fails, proof arguments of the goal whose expected type mentions the scrutinee become hidden parameters of the helper; proofs only; E-MATCH-MOTIVE names the ill-typed place for data; twins for the reject examples that start to check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6890,
+      "title": "[Sonnet] Match generalises proofs, stage 2 (D4086): rewrite takes the same proofs out, carried along the rule as carry.rs does; after stage 1",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
