@@ -5835,13 +5835,11 @@ fn literal_zero_divisor_diagnostic(divisor: &Expr, op: BinOp) -> Option<Diagnost
 
 /// The expression a block gives: what follows its `let`s, local definitions
 /// and effect lines, or the expression itself if it is no block.
-pub fn block_last(expr: &Expr) -> &Expr {
-    match expr {
-        Expr::Let { body, .. } | Expr::LocalDefs { body, .. } | Expr::Seq(_, body) => {
-            block_last(body)
-        }
-        _ => expr,
+pub fn block_last(mut expr: &Expr) -> &Expr {
+    while let Expr::Let { body, .. } | Expr::LocalDefs { body, .. } | Expr::Seq(_, body) = expr {
+        expr = body;
     }
+    expr
 }
 
 fn option_map_diagnostic(flat: bool, span: Span) -> Diagnostic {
