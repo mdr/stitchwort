@@ -12,8 +12,7 @@ import Aoc.Year2024.Day14.Spec (..)
 import Std (And, Bool, Eq, List, Nat, Option)
 
 --| Every robot starts inside the space.
-def StartInside (space: Space) (robots: List Robot): Prop :=
-  ∀ (robot: Robot) => robot ∈ robots → space.contains robot.position = True
+def StartInside (space: Space) (robots: List Robot): Prop := ∀ (robot ∈ robots) => space.contains robot.position = True
 
 --| The spec's positions are the program's.
 theorem positionsCorrect ∀ (space: Space) (robots: List Robot)

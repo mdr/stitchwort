@@ -26,7 +26,7 @@ theorem memBusesFrom ∀ (start: Nat) (schedule: List Slot) (bus: Bus)
 
 theorem busesFromHas ∀ (start: Nat) (schedule: List Slot) (id: Nat)
     (h: Listed id ∈ schedule):
-    ∃ (bus: Bus) => bus ∈ busesFrom start schedule ∧ bus.id = id :=
+    ∃ (bus ∈ busesFrom start schedule) => bus.id = id :=
   match schedule, h with
     | [], member => member.impossible
     | [Listed other, ..rest], Inl same =>

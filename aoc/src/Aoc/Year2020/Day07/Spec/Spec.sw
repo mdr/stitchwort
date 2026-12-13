@@ -48,7 +48,7 @@ def contentsOf (rules: List Rule) (colour: Colour): List Content :=
 
 --| A rule says `outer` bags must directly contain `inner` bags.
 def Directly (rules: List Rule) (outer inner: Colour): Prop :=
-  ∃ (content: Content) => content ∈ contentsOf rules outer ∧ content.colour = inner
+  ∃ (content ∈ contentsOf rules outer) => content.colour = inner
 
 --| Bags going outward from `inner`, each directly inside the next, ending
 --| at `outer`.

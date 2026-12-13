@@ -89,8 +89,7 @@ theorem besideNumber ∀ (file other: File) (position: Nat) (beside: file.Beside
 --| In files with no shared block, the file covering `position` is the one found.
 theorem findCovering ∀ (position: Nat):
     ∀ (files: List File) => List.Pairwise File.Beside files
-      → ∀ (file: File) => file ∈ files
-        → file.span.covers position = True
+      → ∀ (file ∈ files) => file.span.covers position = True
         → files.find (other => other.span.covers position) = Some file
   | [], pairwise, file, member, covered => member.impossible
   | [first, ..rest], Both others pairwise, file, member, covered =>
@@ -147,7 +146,7 @@ theorem drawFilesFile ∀ (size: Nat) (files: List File) (position: Nat)
 
 --| Where no file covers, the block is free.
 theorem drawFilesFree ∀ (size: Nat) (files: List File) (position: Nat)
-    (none: ∀ (file: File) => file ∈ files → file.span.covers position = False):
+    (none: ∀ (file ∈ files) => file.span.covers position = False):
     (drawFiles size files).at position = Free :=
   match e: Nat.leq (Succ position) size with
     | True => rewrite drawFilesAt size files position e, List.findNoneOfMem (.span.covers position) files none

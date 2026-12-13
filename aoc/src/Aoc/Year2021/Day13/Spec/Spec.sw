@@ -61,4 +61,4 @@ def Shows (picture: List (List Char)) (marked: Point → Prop): Prop :=
   (∀ (spot: Point) => marked spot → cellAt picture spot = Some '#')
     ∧ (∀ (spot: Point) => cellAt picture spot = Some '#' → marked spot)
     ∧ (∀ (spot: Point) (c: Char) => cellAt picture spot = Some c → c = '#' ∨ c = '.')
-    ∧ (∀ (row: List Char) => row ∈ picture → ∀ (other: List Char) => other ∈ picture → row.length = other.length)
+    ∧ (∀ (row ∈ picture) => ∀ (other ∈ picture) => row.length = other.length)

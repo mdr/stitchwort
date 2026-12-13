@@ -124,7 +124,7 @@ theorem Maze.backwardHolds ∀ (maze: Maze) (reindeer next: Reindeer)
 
 --| Steps onto open tiles and turns, from an open tile, end on one.
 theorem Maze.stepsHold ∀ (maze: Maze) (moved: List Reindeer)
-    (movedHold: ∀ (other: Reindeer) => other ∈ moved → maze.holds other = True):
+    (movedHold: ∀ (other ∈ moved) => maze.holds other = True):
     ∀ (reindeer: Reindeer) => maze.holds reindeer = True
       → ∀ (next: Reindeer) (weight: Nat) => (next, weight) ∈ (moved.map (other => (other, 1))) ++ reindeer.turns
         → maze.holds next = True

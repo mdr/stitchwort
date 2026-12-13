@@ -83,9 +83,9 @@ theorem madeConnected ∀ (network: Network) (party: Party)
   madeElim network party made
     (AllConnected network party)
     (first second third isSet firstSecond firstThird secondThird one other heldOne heldOther different =>
-      let pair: ∀ (one other: Computer) => other ∈ network.links.neighbours one → connected network one other = True :=
+      let pair: ∀ (one: Computer) (other ∈ network.links.neighbours one) => connected network one other = True :=
         one other held => (linkedIff network one other).forward held
-      let back: ∀ (one other: Computer) => other ∈ network.links.neighbours one → connected network other one = True :=
+      let back: ∀ (one: Computer) (other ∈ network.links.neighbours one) => connected network other one = True :=
         one other held =>
           (linkedIff network other one).forward (UndirectedGraph.adjacentSymmetric network.links one other held)
       let same: ∀ (member: Computer) => one = member → other = member → connected network one other = True :=
@@ -157,8 +157,8 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
       threeListed party.members three
         (party ∈ network.links.setsOfThree)
         (first second third isSet firstSecond firstThird secondThird =>
-          let inSet: ∀ (member: Computer) => member ∈ [first, second, third] → member ∈ party.members :=
-            member listed => rewrite isSet then (Set.containsFromListIff [first, second, third] member).backward listed
+          let inSet: [first, second, third] ⊆ party.members := member listed =>
+            rewrite isSet then (Set.containsFromListIff [first, second, third] member).backward listed
           let linked: ∀ (one other: Computer) => one ∈ [first, second, third]
             → other ∈ [first, second, third]
             → one ≠ other

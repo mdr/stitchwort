@@ -31,10 +31,7 @@ def boxesBelow (n: Nat) (pair: (Nat, Nat)): Bool := Nat.leq (Succ pair.fst) n �
 -- Facts about `Joined` -------------------------------------------------------
 
 --| More connections join at least the same boxes.
-theorem joinedMore ∀ (xs ys: List (Nat, Nat))
-    (more: ∀ (e: (Nat, Nat)) => e ∈ xs → e ∈ ys) (a b: Nat)
-    (h: Joined xs a b):
-    Joined ys a b :=
+theorem joinedMore ∀ (xs ys: List (Nat, Nat)) (more: xs ⊆ ys) (a b: Nat) (h: Joined xs a b): Joined ys a b :=
   match b, h with
     | _, Itself a => Itself a
     | b, Connected m => Connected (more (a, b) m)

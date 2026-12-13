@@ -34,7 +34,7 @@ theorem fireOntoAdds ∀ (values: Values) (gate: Gate) (ready: List Gate) (settl
 
 --| A filter that drops nothing keeps every element.
 theorem filterFull ∀ (keep: a → Bool):
-    ∀ (xs: List a) => Nat.leq (Succ (xs.filter keep).length) xs.length = False → ∀ (x: a) => x ∈ xs → keep x = True
+    ∀ (xs: List a) => Nat.leq (Succ (xs.filter keep).length) xs.length = False → ∀ (x ∈ xs) => keep x = True
   | [], full, x, member => member.impossible
   | [first, ..rest], full, x, member =>
     match kept: keep first with
@@ -69,7 +69,7 @@ theorem settleKeeps ∀ (wire: Wire) (values: Values) (waiting: List Gate)
 --| When the gates have settled, each gate either has put a value on its
 --| output or isn't ready: one of its inputs has no value.
 theorem settleCovers ∀ (device: Device) (values: Values) (waiting: List Gate)
-    (covered: ∀ (gate: Gate) => gate ∈ device.gates → gate ∈ waiting ∨ gate.output ∈ values) (gate: Gate)
+    (covered: ∀ (gate ∈ device.gates) => gate ∈ waiting ∨ gate.output ∈ values) (gate: Gate)
     (wired: gate ∈ device.gates):
     gate.output ∈ settle values waiting ∨ gate.ready (settle values waiting) = False
     decreasing waiting.length
@@ -88,8 +88,8 @@ theorem settleCovers ∀ (device: Device) (values: Values) (waiting: List Gate)
           | Inr there => Inl there
     | True =>
       let next := fireAll values (waiting.filter (.ready values))
-      let nextCovered: ∀ (gate: Gate) => gate ∈ device.gates
-        → gate ∈ waiting.filter (gate => ¬(gate.ready values)) ∨ gate.output ∈ next :=
+      let nextCovered: ∀ (gate ∈ device.gates) => gate ∈ waiting.filter (gate => ¬(gate.ready values))
+        ∨ gate.output ∈ next :=
         (other otherWired =>
           match covered other otherWired with
             | Inr there => Inr (fireOntoKeeps values other.output (waiting.filter (.ready values)) values there)
@@ -152,7 +152,7 @@ theorem settledComplete ∀ (device: Device)
 
 --| `allSome` of options that each have a value.
 theorem allSomeMap ∀ (f: a → Option b) (g: a → b) (xs: List a)
-    (each: ∀ (x: a) => x ∈ xs → f x = Some (g x)):
+    (each: ∀ (x ∈ xs) => f x = Some (g x)):
     List.allSome (xs.map f) = Some (xs.map g) :=
   match xs with
     | [] => byComputing
@@ -166,7 +166,7 @@ theorem part1Complete ∀ (device: Device)
     solvePart1 device = Some number :=
   let count := bitCount Wire.zBit device.wires
   let zValue := (bit: Nat) => if device.wires.contains (Z bit) then device.settled.get (Z bit) else Some False
-  let each: ∀ (bit: Nat) => bit ∈ List.range 0 count → zValue bit = Some (Nat.testBit number bit) :=
+  let each: ∀ (bit ∈ List.range 0 count) => zValue bit = Some (Nat.testBit number bit) :=
     (bit member =>
       match there: device.wires.contains (Z bit) with
         | True => settledComplete device wellFormed (Z bit) _ (outputs.left bit there.read)

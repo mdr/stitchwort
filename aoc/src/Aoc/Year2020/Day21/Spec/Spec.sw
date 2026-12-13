@@ -42,8 +42,7 @@ def FoodListWritten (read: List Char) (list: FoodList): Prop :=
 -- Where the allergens are
 
 --| Some food lists the allergen.
-def Listed (list: FoodList) (allergen: Allergen): Prop :=
-  ∃ (food: Food) => food ∈ list.foods ∧ allergen ∈ food.allergens
+def Listed (list: FoodList) (allergen: Allergen): Prop := ∃ (food ∈ list.foods) => allergen ∈ food.allergens
 
 --| A way the listed allergens could be in the ingredients: `holder`
 --| names the ingredient each is in. "Each allergen is found in exactly one
@@ -53,8 +52,7 @@ def Listed (list: FoodList) (allergen: Allergen): Prop :=
 --| corresponding ingredients list."
 def Holding (list: FoodList) (holder: Allergen → Ingredient): Prop :=
   (∀ (first second: Allergen) => Listed list first → Listed list second → holder first = holder second → first = second)
-    ∧ (∀ (food: Food) => food ∈ list.foods
-      → ∀ (allergen: Allergen) => allergen ∈ food.allergens → holder allergen ∈ food.ingredients)
+    ∧ (∀ (food ∈ list.foods) => ∀ (allergen ∈ food.allergens) => holder allergen ∈ food.ingredients)
 
 --| The ingredient holds one of the allergens in some way they could be.
 def CanContain (list: FoodList) (ingredient: Ingredient): Prop :=

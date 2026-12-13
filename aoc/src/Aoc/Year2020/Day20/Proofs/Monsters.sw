@@ -153,7 +153,7 @@ theorem roughnessExactly ∀ (image monster: Image) (cells: List (List Nat))
   let rough := image.roughAt.toSet
   let covered := image.monsterPixels monster
   let free := (at: List Nat) => not (at ∈ covered)
-  let roughCell: ∀ (at: List Nat) => at ∈ cells → at ∈ rough := at member =>
+  let roughCell: cells ⊆ rough := at member =>
     (Set.containsFromListIff image.roughAt at).backward
       ((roughAtIff image at).backward ((listed.right at).forward member))
   let decides: ∀ (at: List Nat) => free at = True ↔ ¬Spec.Covered image monster at := at =>
@@ -168,7 +168,7 @@ theorem roughnessExactly ∀ (image monster: Image) (cells: List (List Nat))
           | False => byComputing
     }
   let counted := List.countWithIff free decides cells answer
-  let subset: ∀ (at: List Nat) => at ∈ covered → at ∈ rough := at isCovered =>
+  let subset: covered ⊆ rough := at isCovered =>
     match (monsterPixelsIff image monster at).forward isCovered with
       | Witness row
           (Witness column

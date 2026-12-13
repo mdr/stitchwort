@@ -70,9 +70,9 @@ def easyDigits (wiring: Segment → Segment) (entry: Entry): Nat :=
 --| 1s, 4s, 7s and 8s in all the outputs (part 1), and the output values
 --| added up (part 2).
 def Part1Answer (entries: List Entry) (answer: Nat): Prop :=
-  ∃ (wiringOf: Entry → Segment → Segment) => (∀ (entry: Entry) => entry ∈ entries → Decodes (wiringOf entry) entry)
+  ∃ (wiringOf: Entry → Segment → Segment) => (∀ (entry ∈ entries) => Decodes (wiringOf entry) entry)
     ∧ answer = entries.sumBy (entry => easyDigits (wiringOf entry) entry)
 
 def Part2Answer (entries: List Entry) (answer: Nat): Prop :=
-  ∃ (wiringOf: Entry → Segment → Segment) => (∀ (entry: Entry) => entry ∈ entries → Decodes (wiringOf entry) entry)
+  ∃ (wiringOf: Entry → Segment → Segment) => (∀ (entry ∈ entries) => Decodes (wiringOf entry) entry)
     ∧ answer = entries.sumBy (entry => decodedValue (wiringOf entry) entry)

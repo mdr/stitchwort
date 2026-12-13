@@ -39,7 +39,7 @@ theorem pairAheadBack ∀ (before: List Nat) (x: Nat) (rest: List Nat) (a b: Nat
 --| What `findPairAfter` finds is a pair ahead summing to the target, when
 --| everything in `seen` was passed.
 theorem findPairAfterSound ∀ (target: Nat) (seen: Set Nat) (before: List Nat)
-    (passed: ∀ (y: Nat) => y ∈ seen → y ∈ before)
+    (passed: seen ⊆ before)
     (rest: List Nat) (a b: Nat)
     (found: findPairAfter target seen rest = Some (a, b)):
     (PairAhead before rest a b) ∧ (a + b = target) :=
@@ -53,7 +53,7 @@ theorem findPairAfterSound ∀ (target: Nat) (seen: Set Nat) (before: List Nat)
           let Both fits partner := c
           Both (Inl (Both (rewrite <- aIs then passed (target - x) partner) (Inl bIs))) arithmetic
         | False =>
-          let passedNow: ∀ (y: Nat) => y ∈ Set.insert seen x → y ∈ [x, ..before] := y contained =>
+          let passedNow: Set.insert seen x ⊆ [x, ..before] := y contained =>
             if h: y = x then Inl h.flipped
             else Inr (passed y (rewrite Set.containsInsertOther seen x y h at contained then contained))
           let after := findPairAfterSound target (Set.insert seen x) [x, ..before] passedNow rest a b found
@@ -62,7 +62,7 @@ theorem findPairAfterSound ∀ (target: Nat) (seen: Set Nat) (before: List Nat)
 --| And it finds one if there is a pair ahead summing to the target, when
 --| everything passed is in `seen`.
 theorem findPairAfterComplete ∀ (target: Nat) (seen: Set Nat) (before: List Nat)
-    (remembered: ∀ (y: Nat) => y ∈ before → y ∈ seen)
+    (remembered: before ⊆ seen)
     (rest: List Nat) (a b: Nat)
     (ahead: PairAhead before rest a b)
     (sum: a + b = target):
@@ -80,7 +80,7 @@ theorem findPairAfterComplete ∀ (target: Nat) (seen: Set Nat) (before: List Na
               let holds: (x <= target && target - x ∈ seen) = True := Both fits partner
               Bool.trueNotFalse (Eq.trans holds.flipped c)
             | Inr aheadNow =>
-              let rememberedNow: ∀ (y: Nat) => y ∈ [x, ..before] → y ∈ Set.insert seen x := y member =>
+              let rememberedNow: [x, ..before] ⊆ Set.insert seen x := y member =>
                 match member with
                   | Inl xIs => rewrite <- xIs then Set.containsInsert x seen
                   | Inr earlier => Set.containsInsertMono seen x y (remembered y earlier)
@@ -91,7 +91,7 @@ theorem findPairAfterComplete ∀ (target: Nat) (seen: Set Nat) (before: List Na
 theorem findPairSound ∀ (target: Nat) (entries: List Nat) (a b: Nat)
     (found: findPair target entries = Some (a, b)):
     ((a, b) ∈ entries.pairs) ∧ (a + b = target) :=
-  let nothingSeen: ∀ (y: Nat) => y ∈ Set.empty → y ∈ [] := y contained => cases
+  let nothingSeen: ∀ ((y: Nat) ∈ Set.empty) => y ∈ [] := y contained => cases
   match findPairAfterSound target Set.empty [] nothingSeen entries a b found with
     | Both (Inl (Both aNowhere bIn)) sum => aNowhere.impossible
     | Both (Inr inPairs) sum => Both inPairs sum
@@ -172,9 +172,9 @@ theorem findTripleComplete ∀ (target: Nat) (entries: List Nat) (a b c: Nat)
 --| exactly one.
 theorem onlyAnswer ∀ (answers: List Nat) (found: Option Nat)
     (sound: ∀ (x: Nat) => found = Some x → x ∈ answers)
-    (complete: ∀ (x: Nat) => x ∈ answers → found ≠ None) (answer: Nat)
+    (complete: ∀ (x ∈ answers) => found ≠ None) (answer: Nat)
     (isAnswer: answer ∈ answers)
-    (only: ∀ (other: Nat) => other ∈ answers → other = answer):
+    (only: ∀ (other ∈ answers) => other = answer):
     found = Some answer :=
   match found with
     | Some x => rewrite only x (sound x byComputing)
@@ -204,7 +204,7 @@ theorem part1Complete ∀ (entries: List Nat) (answer: Nat)
 --| So part 1 is the puzzle's answer, when there is exactly one.
 theorem part1Correct ∀ (entries: List Nat) (answer: Nat)
     (isAnswer: answer ∈ part1Answers entries)
-    (only: ∀ (other: Nat) => other ∈ part1Answers entries → other = answer):
+    (only: ∀ (other ∈ part1Answers entries) => other = answer):
     solvePart1 entries = Some answer :=
   onlyAnswer
     (part1Answers entries)
@@ -242,7 +242,7 @@ theorem part2Complete ∀ (entries: List Nat) (answer: Nat)
 --| So part 2 is the puzzle's answer, when there is exactly one.
 theorem part2Correct ∀ (entries: List Nat) (answer: Nat)
     (isAnswer: answer ∈ part2Answers entries)
-    (only: ∀ (other: Nat) => other ∈ part2Answers entries → other = answer):
+    (only: ∀ (other ∈ part2Answers entries) => other = answer):
     solvePart2 entries = Some answer :=
   onlyAnswer
     (part2Answers entries)

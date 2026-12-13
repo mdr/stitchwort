@@ -27,10 +27,10 @@ def Store.Admits [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (a: As
 def ConstraintProblem.Solution [auto ordV: Ord v] [auto ordD: Ord d]
     (problem: ConstraintProblem v d) (a: Assignment v d):
     Prop :=
-  (∀ (x: v) => x ∈ problem.variables
-    → ∃ (value: d) => a.get x = Some value ∧ ∀ (all: Set d) => problem.values x = Among all → value ∈ all)
+  (∀ (x ∈ problem.variables) => ∃ (value: d) => a.get x = Some value
+    ∧ ∀ (all: Set d) => problem.values x = Among all → value ∈ all)
     ∧ (∀ (x: v) => x ∉ problem.variables → a.get x = None)
-    ∧ ∀ (c: Constraint v d) => c ∈ problem.constraints → c.holds a
+    ∧ ∀ ((c: Constraint v d) ∈ problem.constraints) => c.holds a
 
 --| The propagator law, as the `Propagator` doc words it: whatever it is told changed, its
 --| prunings keep every assignment within the store that satisfies `holds`.
@@ -621,7 +621,7 @@ theorem Store.applyAllKeepingHas ∀ [auto ordV: Ord v] [auto ordD: Ord d] (stor
 --| later one (`permitsAny`).
 theorem Store.applyAllKeepingAdmits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store current: Store v d)
     (prunings: List (Pruning v d)) (narrowed: List v) (a: Assignment v d) (within: current.Admits a)
-    (original: store.Admits a) (permits: ∀ (p: Pruning v d) => p ∈ prunings → p.Permits store a):
+    (original: store.Admits a) (permits: ∀ ((p: Pruning v d) ∈ prunings) => p.Permits store a):
     ∃ (after: List v) => (current.applyAllKeeping prunings (narrowed := narrowed)).snd = Ok after
       ∧ (current.applyAllKeeping prunings (narrowed := narrowed)).fst.Admits a :=
   match prunings with
@@ -691,7 +691,7 @@ theorem Store.applyAllKeepingOk ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store
 --| A pruning that permits `a` keeps it. `Pruning.Permits` is trivially true off the store's
 --| variables.
 theorem Store.applyAllAdmits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (prunings: List (Pruning v d))
-    (a: Assignment v d) (within: store.Admits a) (permits: ∀ (p: Pruning v d) => p ∈ prunings → p.Permits store a):
+    (a: Assignment v d) (within: store.Admits a) (permits: ∀ ((p: Pruning v d) ∈ prunings) => p.Permits store a):
     ∃ (next: Store v d) (narrowed: List v) => store.applyAll prunings = Ok (next, narrowed) ∧ next.Admits a :=
   let (after, ok, admits) := Store.applyAllKeepingAdmits store store prunings [] a within within permits
   match r: store.applyAllKeeping prunings with | (next, Ok narrowed) => (next, narrowed, byComputing, admits)

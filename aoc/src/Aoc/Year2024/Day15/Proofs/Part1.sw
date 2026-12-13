@@ -88,8 +88,9 @@ theorem moveSeparate ∀ (warehouse: Warehouse) (direction: Direction)
         | False =>
           let next := warehouse.robot.step direction
           let facts := firstFreeSome warehouse.boxes direction next (warehouse.boxes.size + 1) free found
-          let boxesOffWalls: ∀ (position: Cell) => position ∈ (warehouse.boxes.insert free).remove next
-            → warehouse.walls.contains position = False :=
+          let boxesOffWalls: ∀ (position ∈ (warehouse.boxes.insert free).remove next) => warehouse.walls.contains
+              position
+            = False :=
             position member =>
               if atNext: position = next then
                 Void.impossible

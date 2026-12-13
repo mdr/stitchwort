@@ -154,10 +154,7 @@ theorem countedJoin ∀ (n: Nat) (done: List (Nat, Nat)) (c: Circuits) (f s: Nat
 
 -- The count is 1 exactly when all the boxes are in one circuit -------------
 
-theorem oneCircuitMore ∀ (n: Nat) (xs ys: List (Nat, Nat))
-    (more: ∀ (e: (Nat, Nat)) => e ∈ xs → e ∈ ys)
-    (one: OneCircuit n xs):
-    OneCircuit n ys :=
+theorem oneCircuitMore ∀ (n: Nat) (xs ys: List (Nat, Nat)) (more: xs ⊆ ys) (one: OneCircuit n xs): OneCircuit n ys :=
   a b ha hb => joinedMore xs ys more a b (one a b ha hb)
 
 --| With all the boxes in one circuit, the one box that is its own label is
@@ -261,11 +258,9 @@ theorem lastJoinFinds ∀ (points: List Point) (ps: List (Nat, Nat)) (k: Nat) (d
                   countOneOf n (List.append done [(f, s)]) (c.join f s) inv2 counted2 some after
             | Succ k =>
               -- A later connection: after this one, not yet one circuit.
-              let moreAfter: ∀ (e: (Nat, Nat)) => e ∈ List.append done [(f, s)]
-                → e ∈ List.append done [(f, s), ..List.take ps k] :=
-                e m =>
-                  rewrite <- List.appendAssoc done [(f, s)] (List.take ps k) then
-                    List.anyAppendLeft (y => y = e) (List.append done [(f, s)]) (List.take ps k) m
+              let moreAfter: List.append done [(f, s)] ⊆ List.append done [(f, s), ..List.take ps k] := e m =>
+                rewrite <- List.appendAssoc done [(f, s)] (List.take ps k) then
+                  List.anyAppendLeft (y => y = e) (List.append done [(f, s)]) (List.take ps k) m
               let notYet: ¬(OneCircuit n (List.append done [(f, s)])) := one =>
                 before (oneCircuitMore n _ _ moreAfter one)
               rewrite countNotOne n (List.append done [(f, s)]) (c.join f s) inv2 counted2 notYet,

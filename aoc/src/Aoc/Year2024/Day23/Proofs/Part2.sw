@@ -20,19 +20,18 @@ import Std (And, Bool, Eq, Exists, Nat, Option, Or, Set, UndirectedGraph, Void)
 --| The program's reading of a clique: every member has links, and every two
 --| different members are neighbours.
 def Clique (network: Network) (set: Set Computer): Prop :=
-  (∀ (member: Computer) => member ∈ set → member ∈ network.links.vertices)
+  (set ⊆ network.links.vertices)
     ∧ (∀ (one other: Computer) => one ∈ set → other ∈ set → one ≠ other → other ∈ network.links.neighbours one)
 
 --| Each candidate has links, isn't in the clique yet, and is a neighbour of
 --| all of it.
 def Candidates (network: Network) (clique candidates: Set Computer): Prop :=
-  ∀ (candidate: Computer) => candidate ∈ candidates
-    → candidate ∈ network.links.vertices
-      ∧ clique.contains candidate = False
-      ∧ (∀ (member: Computer) => member ∈ clique → member ∈ network.links.neighbours candidate)
+  ∀ (candidate ∈ candidates) => candidate ∈ network.links.vertices
+    ∧ clique.contains candidate = False
+    ∧ (clique ⊆ network.links.neighbours candidate)
 
 --| Every computer in `small` is in `big`.
-def Within (small big: Set Computer): Prop := ∀ (key: Computer) => key ∈ small → key ∈ big
+def Within (small big: Set Computer): Prop := small ⊆ big
 
 --| What `Links.largestFrom` returns: a clique, no smaller than `best`, and no
 --| smaller than any clique holding `clique` within `clique` and the
@@ -116,7 +115,7 @@ theorem othersIntro ∀ (candidates: Set Computer) (candidate: Computer) (others
 theorem cliqueInsert ∀ (network: Network) (clique: Set Computer) (candidate: Computer)
     (cliqueOk: Clique network clique)
     (candidateLinked: candidate ∈ network.links.vertices)
-    (candidateNeighbours: ∀ (member: Computer) => member ∈ clique → member ∈ network.links.neighbours candidate):
+    (candidateNeighbours: clique ⊆ network.links.neighbours candidate):
     Clique network (clique.insert candidate) :=
   Both
     (member held =>

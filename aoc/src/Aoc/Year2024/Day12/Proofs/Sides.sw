@@ -244,7 +244,7 @@ theorem squareDistinct ∀ (last: Nat): List.Distinct (square last) :=
 --| the sum over a square of the grid that holds the region.
 theorem sumOverGrid ∀ (region: Region)
     (distinct: List.Distinct region.plots) (last: Nat)
-    (within: ∀ (plot: Position) => plot ∈ region.plots → (plot.row ≤ last) ∧ (plot.column ≤ last)) (f: Nat → Nat → Nat)
+    (within: ∀ (plot ∈ region.plots) => (plot.row ≤ last) ∧ (plot.column ≤ last)) (f: Nat → Nat → Nat)
     (zero: ∀ (row column: Nat) => insideOf region row column = False → f row column = 0):
     region.plots.sumBy (plot => f plot.row plot.column)
       = total (Succ last) (row => total (Succ last) (column => f row column)) :=

@@ -51,7 +51,7 @@ def fireOnto (values settled: Values) (ready: List Gate): Values :=
 
 theorem fireOntoSound ∀ (device: Device) (values: Values)
     (sound: Sound device values):
-    ∀ (ready: List Gate) => (∀ (gate: Gate) => gate ∈ ready → gate ∈ device.gates ∧ gate.ready values = True)
+    ∀ (ready: List Gate) => (∀ (gate ∈ ready) => gate ∈ device.gates ∧ gate.ready values = True)
       → ∀ (settled: Values) => Sound device settled → Sound device (fireOnto values settled ready)
   | [], fit, settled, settledSound, wire, value, found => settledSound wire value found
   | [gate, ..rest], fit, settled, settledSound, wire, value, found =>
@@ -87,15 +87,14 @@ theorem settleDone ∀ (values: Values) (waiting: List Gate)
 --| The gates settle to values their wires carry, from values they carry.
 theorem settleSound ∀ (device: Device) (values: Values) (waiting: List Gate)
     (sound: Sound device values)
-    (wired: ∀ (gate: Gate) => gate ∈ waiting → gate ∈ device.gates):
+    (wired: waiting ⊆ device.gates):
     Sound device (settle values waiting)
     decreasing waiting.length
 :=
   match fewer: (waiting.filter (gate => ¬(gate.ready values))).length < waiting.length with
     | False => rewrite settleDone values waiting fewer then sound
     | True =>
-      let fit: ∀ (gate: Gate) => gate ∈ waiting.filter (.ready values)
-        → gate ∈ device.gates ∧ gate.ready values = True :=
+      let fit: ∀ (gate ∈ waiting.filter (.ready values)) => gate ∈ device.gates ∧ gate.ready values = True :=
         (gate member =>
           let kept := List.memFilter waiting (.ready values) member
           Both (wired gate kept.left) kept.right)

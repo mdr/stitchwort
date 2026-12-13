@@ -11,7 +11,7 @@ import Std (And, Bool, Eq, Exists, Iff, List, Or, Set, Void)
 --| Each wall of the wide warehouse is half of a wall of the narrow one.
 theorem wideWall ∀ (warehouse: Warehouse) (cell: Cell)
     (held: cell ∈ warehouse.widen.walls):
-    ∃ (wall: Cell) => wall ∈ warehouse.walls ∧ cell ∈ cellsOf (Cell.widen wall) :=
+    ∃ (wall ∈ warehouse.walls) => cell ∈ cellsOf (Cell.widen wall) :=
   List.anyElim _ _ warehouse.walls.toList
     (List.memFlatMapElim
       ((wall: Cell) => cellsOf (Cell.widen wall))
@@ -24,7 +24,7 @@ theorem wideWall ∀ (warehouse: Warehouse) (cell: Cell)
 --| Each box of the wide warehouse is a box of the narrow one, widened.
 theorem wideBox ∀ (warehouse: Warehouse) (box: Cell)
     (held: box ∈ warehouse.widen.boxes):
-    ∃ (narrow: Cell) => narrow ∈ warehouse.boxes ∧ (Cell.widen narrow) = box :=
+    ∃ (narrow ∈ warehouse.boxes) => (Cell.widen narrow) = box :=
   Iff.forward (Set.containsMap warehouse.boxes Cell.widen box) held
 
 --| The two cells a tile becomes are in its row, at twice its column or one

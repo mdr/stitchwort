@@ -238,7 +238,7 @@ theorem runsOperator ∀ (target: Operator) (rest: List Char) (operators: NonEmp
 
 --| No word of `operators` comes next, when no operator of the level does.
 theorem wordsAbsentList ∀ (rest: List Char) (operators: List Operator)
-    (none: ∀ (other: Operator) => other ∈ operators → Text.stripPrefixChars other.spaced.toList rest = None):
+    (none: ∀ (other ∈ operators) => Text.stripPrefixChars other.spaced.toList rest = None):
     Parse.WordsAbsent rest (operators.map (other => (other.spaced, other))) :=
   match operators, none with
     | [], none => byComputing
@@ -247,7 +247,7 @@ theorem wordsAbsentList ∀ (rest: List Char) (operators: List Operator)
 
 --| No word of the level `operators` comes next, when no operator of the level does.
 theorem wordsAbsentAll ∀ (rest: List Char) (operators: NonEmptyList Operator)
-    (none: ∀ (other: Operator) => other ∈ operators.toList → Text.stripPrefixChars other.spaced.toList rest = None):
+    (none: ∀ (other ∈ operators.toList) => Text.stripPrefixChars other.spaced.toList rest = None):
     Parse.WordsAbsent rest (operators.map (other => (other.spaced, other))).toList :=
   wordsAbsentList rest operators.toList none
 

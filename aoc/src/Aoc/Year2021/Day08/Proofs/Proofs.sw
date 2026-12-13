@@ -14,12 +14,12 @@ import Std (And, Bool, DecEq, Eq, Exists, List, Nat, Option, Void)
 --| The answers, for any choice of a decoding wiring for each entry.
 
 theorem part1Correct ∀ (entries: List Entry) (wiringOf: Entry → Segment → Segment)
-    (decodes: ∀ (entry: Entry) => entry ∈ entries → Decodes (wiringOf entry) entry):
+    (decodes: ∀ (entry ∈ entries) => Decodes (wiringOf entry) entry):
     solvePart1 entries = entries.sumBy (entry => easyDigits (wiringOf entry) entry) :=
   List.sumByCongMem entries _ _ (entry m => easyCorrect (wiringOf entry) entry (decodes entry m))
 
 theorem part2Correct ∀ (entries: List Entry) (wiringOf: Entry → Segment → Segment)
-    (decodes: ∀ (entry: Entry) => entry ∈ entries → Decodes (wiringOf entry) entry):
+    (decodes: ∀ (entry ∈ entries) => Decodes (wiringOf entry) entry):
     solvePart2 entries = entries.sumBy (entry => decodedValue (wiringOf entry) entry) :=
   List.sumByCongMem entries _ _ (entry m => valueCorrect (wiringOf entry) entry (decodes entry m))
 

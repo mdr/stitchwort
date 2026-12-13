@@ -87,7 +87,7 @@ theorem gapComplete: ∀ (ids: List Nat) => List.Sorted Nat.leq ids
 
 --| "Every seat": no pass names a seat past the 128 × 8.
 theorem idsBelow: ∀ (lines: List (List Char)) (passes: List Pass) => List.All2 PassWritten lines passes
-      → ∀ (id: Nat) => id ∈ passes.map .seatId → id < 128 * 8
+      → ∀ (id ∈ passes.map .seatId) => id < 128 * 8
   | [], [], all, id, member => member.impossible
   | [line, ..lines], [pass, ..passes], Both (Both rows (Both columns same)) rest, id, Inl first =>
     let below: Nat.fromBits (pass.row ++ pass.column) < Nat.pow 2 (pass.row.length + pass.column.length) :=
@@ -129,7 +129,7 @@ theorem candidateIntro ∀ (count: Nat) (ids: List Nat) (seat: Nat)
     yours
 
 theorem gapYours ∀ (count: Nat) (ids: List Nat)
-    (bound: ∀ (id: Nat) => id ∈ ids → id < count) (seat: Nat)
+    (bound: ∀ (id ∈ ids) => id < count) (seat: Nat)
     (found: gap ids.sort = Some seat):
     seat ∈ (List.range 0 count).filter (isYourSeat ids) :=
   match gapSound ids.sort (List.sortSortedNat ids) seat found with

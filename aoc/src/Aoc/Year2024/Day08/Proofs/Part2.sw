@@ -222,7 +222,7 @@ theorem harmonicsCorrect ∀ (city: City) (first second: Position)
 --| Part 2 counts the puzzle's antinodes, for every city whose antennas are
 --| on the map.
 theorem part2Correct ∀ (city: City)
-    (onMap: ∀ (antenna: Antenna) => antenna ∈ city.antennas → city.contains antenna.position = True):
+    (onMap: ∀ (antenna ∈ city.antennas) => city.contains antenna.position = True):
     solvePart2 city = part2 city :=
   Eq.cong Set.size
     (locationsCorrect city city.harmonics.uncurry
@@ -244,8 +244,7 @@ theorem inLineSelf ∀ (point other: Position): inLine point point other = True 
 --| (unless that antenna is the only one of its frequency)": an antenna with
 --| another of its frequency is a part 2 antinode.
 theorem antennasAreAntinodes ∀ (city: City)
-    (onMap: ∀ (antenna: Antenna) => antenna ∈ city.antennas → city.contains antenna.position = True)
-    (first second: Antenna)
+    (onMap: ∀ (antenna ∈ city.antennas) => city.contains antenna.position = True) (first second: Antenna)
     (firstIn: first ∈ city.antennas)
     (secondIn: second ∈ city.antennas)
     (same: sameFrequency first second = True):

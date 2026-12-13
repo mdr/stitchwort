@@ -59,4 +59,4 @@ def Adds (bits: Nat) (gates: List Gate): Prop :=
 def WellFormed (device: Device): Prop :=
   List.Distinct (device.gates.map .output)
     ∧ List.Distinct (device.initial.map .fst)
-    ∧ (∀ (gate: Gate) => gate ∈ device.gates → gate.output ∉ device.initial.map .fst)
+    ∧ (∀ (gate ∈ device.gates) => gate.output ∉ device.initial.map .fst)

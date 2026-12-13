@@ -46,7 +46,7 @@ def Weakness (numbers: List Nat) (invalid answer: Nat): Prop :=
     ∧ run.sum = invalid
     ∧ ∃ (smallest: Nat) => ∃ (largest: Nat) => smallest ∈ run
       ∧ largest ∈ run
-      ∧ (∀ (x: Nat) => x ∈ run → smallest ≤ x ≤ largest)
+      ∧ (∀ (x ∈ run) => smallest ≤ x ≤ largest)
       ∧ answer = smallest + largest
 
 --| "What is the encryption weakness in your XMAS-encrypted list of

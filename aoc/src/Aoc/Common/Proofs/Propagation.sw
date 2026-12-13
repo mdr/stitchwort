@@ -47,7 +47,7 @@ theorem ConstraintProblem.sortedAt ∀ [auto ordV: Ord v] [auto ordD: Ord d]
 theorem ConstraintProblem.networkEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (numbering: Numbering v) (key: Nat) (entry: Aoc.Common.Propagation.Entry v d)
     (found: (problem.network numbering).propagators.get key = Some entry):
-    ∃ (c: Constraint v d) => c ∈ problem.constraints ∧ entry.propagator ∈ c.propagators ∧ entry.scope = c.scope :=
+    ∃ ((c: Constraint v d) ∈ problem.constraints) => entry.propagator ∈ c.propagators ∧ entry.scope = c.scope :=
   let got: problem.runOrder.get key = Some entry := rewrite problem.networkPropagators numbering at found then found
   let inRun: entry ∈ problem.sortedEntries.map Pair.snd := List.memOfGet problem.runOrder key entry got
   let (pair, inSorted, isEntry) := List.memMapElim Pair.snd entry problem.sortedEntries inRun

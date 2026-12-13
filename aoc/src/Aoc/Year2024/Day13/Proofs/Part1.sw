@@ -80,7 +80,7 @@ theorem sameWin ∀ (machine: Machine)
 -- while checking.)
 theorem cramerWithinCosts ∀ (machine: Machine)
     (nonzero: machine.determinant ≠ 0) (costs: List Nat)
-    (costsWin: ∀ (tokensSpent: Nat) => tokensSpent ∈ costs → WinWithin machine tokensSpent)
+    (costsWin: ∀ (tokensSpent ∈ costs) => WinWithin machine tokensSpent)
     (winsListed: ∀ (aPresses bPresses: Nat) => aPresses ≤ 100
       → bPresses ≤ 100
       → machine.wins aPresses bPresses = True
@@ -128,7 +128,7 @@ theorem searchIsSpec ∀ (machine: Machine): machine.searchTokens 100 = Spec.few
 --| determinant, for costs as `cramerWithinCosts` has them that the search
 --| also finds the least of.
 theorem withinCosts ∀ (machine: Machine) (costs: List Nat)
-    (costsWin: ∀ (tokensSpent: Nat) => tokensSpent ∈ costs → WinWithin machine tokensSpent)
+    (costsWin: ∀ (tokensSpent ∈ costs) => WinWithin machine tokensSpent)
     (winsListed: ∀ (aPresses bPresses: Nat) => aPresses ≤ 100
       → bPresses ≤ 100
       → machine.wins aPresses bPresses = True

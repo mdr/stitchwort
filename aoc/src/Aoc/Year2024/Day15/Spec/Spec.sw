@@ -34,7 +34,7 @@ def boxCount (warehouse: Warehouse): Nat := warehouse.boxes.size
 
 --| Nothing overlaps: no box on a wall, and the robot on neither.
 def Separate (warehouse: Warehouse): Prop :=
-  (∀ (position: Cell) => position ∈ warehouse.boxes → warehouse.walls.contains position = False)
+  (∀ (position ∈ warehouse.boxes) => warehouse.walls.contains position = False)
     ∧ warehouse.walls.contains warehouse.robot = False
     ∧ warehouse.boxes.contains warehouse.robot = False
 
@@ -59,9 +59,8 @@ def Whole (warehouse: Warehouse): Prop :=
 --| A wide warehouse where nothing overlaps: no box covers a wall or another
 --| box's cells, and neither covers the robot.
 def WideSeparate (warehouse: Warehouse): Prop :=
-  (∀ (box: Cell) => box ∈ warehouse.boxes
-    → ∀ (cell: Cell) => cell ∈ cellsOf box → warehouse.walls.contains cell = False)
-    ∧ (∀ (box: Cell) => box ∈ warehouse.boxes → warehouse.boxes.contains (box.step Right) = False)
+  (∀ (box ∈ warehouse.boxes) => ∀ (cell ∈ cellsOf box) => warehouse.walls.contains cell = False)
+    ∧ (∀ (box ∈ warehouse.boxes) => warehouse.boxes.contains (box.step Right) = False)
     ∧ warehouse.walls.contains warehouse.robot = False
     ∧ warehouse.boxes.contains warehouse.robot = False
     ∧ warehouse.boxes.contains (warehouse.robot.step Left) = False
@@ -73,10 +72,10 @@ def Covers (box cell: Cell): Prop := cell ∈ cellsOf box
 --| robot moves into, and those covering a cell a pushed box moves into, as
 --| boxes can "directly push two other boxes at once".
 def Closed (warehouse: Warehouse) (direction: Direction) (pushed: Cell → Bool): Prop :=
-  (∀ (box: Cell) => box ∈ warehouse.boxes → Covers box (warehouse.robot.step direction) → pushed box = True)
+  (∀ (box ∈ warehouse.boxes) => Covers box (warehouse.robot.step direction) → pushed box = True)
     ∧ (∀ (box: Cell) => pushed box = True
-      → ∀ (other: Cell) => other ∈ warehouse.boxes
-        → ∀ (cell: Cell) => cell ∈ cellsOf (box.step direction) → Covers other cell → pushed other = True)
+      → ∀ (other ∈ warehouse.boxes) => ∀ (cell ∈ cellsOf (box.step direction)) => Covers other cell
+        → pushed other = True)
 
 --| The robot's move pushes `box`: it is in every set of pushed boxes.
 def MustMove (warehouse: Warehouse) (direction: Direction) (box: Cell): Prop :=
@@ -87,4 +86,4 @@ def MustMove (warehouse: Warehouse) (direction: Direction) (box: Cell): Prop :=
 def Blocked (warehouse: Warehouse) (direction: Direction): Prop :=
   (warehouse.robot.step direction ∈ warehouse.walls)
     ∨ (∃ (box: Cell) => MustMove warehouse direction box
-      ∧ (∃ (cell: Cell) => cell ∈ cellsOf (box.step direction) ∧ cell ∈ warehouse.walls))
+      ∧ (∃ (cell ∈ cellsOf (box.step direction)) => cell ∈ warehouse.walls))

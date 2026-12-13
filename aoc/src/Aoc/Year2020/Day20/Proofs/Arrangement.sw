@@ -24,7 +24,7 @@ def ColumnFits: (rows: List (List Tile)) → Prop
 
 --| A tile the jigsaw has, turned, with another id than `tile`.
 def TurnedOther (jigsaw: Jigsaw) (tile placed: Tile): Prop :=
-  ∃ (original: Tile) => original ∈ jigsaw.tiles ∧ original.id ≠ tile.id ∧ placed ∈ original.orientations
+  ∃ (original ∈ jigsaw.tiles) => original.id ≠ tile.id ∧ placed ∈ original.orientations
 
 theorem neighbourFound ∀ (jigsaw: Jigsaw) (tile: Tile) (edge: Edge) (placed: Tile → Bool) (next: Tile)
     (found: jigsaw.neighbour tile edge placed = Some next):
@@ -64,7 +64,7 @@ theorem rowAfterFits ∀ (jigsaw: Jigsaw) (tile: Tile) (fuel: Nat): RowFits [til
 --| From any first tile (`arrange` starts from `topLeft`), every row fits
 --| edge to edge, and so does the first column.
 theorem rowsFromFits ∀ (jigsaw: Jigsaw) (first: Tile) (fuel: Nat):
-    (∀ (row: List Tile) => row ∈ jigsaw.rowsFrom first fuel → RowFits row) ∧ ColumnFits (jigsaw.rowsFrom first fuel) :=
+    (∀ (row ∈ jigsaw.rowsFrom first fuel) => RowFits row) ∧ ColumnFits (jigsaw.rowsFrom first fuel) :=
   match fuel with
     | Zero => Both (row member => member.impossible) Trivial
     | Succ fuel =>

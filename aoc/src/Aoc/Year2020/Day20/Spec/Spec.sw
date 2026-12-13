@@ -45,9 +45,7 @@ def Fit (edge other: List Pixel): Prop := edge = other ∨ edge = other.reverse
 
 --| `edge`, of `tile`, matches an edge of another tile of the jigsaw.
 def Matched (jigsaw: Jigsaw) (tile: Tile) (edge: List Pixel): Prop :=
-  ∃ (other: Tile) => other ∈ jigsaw.tiles
-    ∧ other.id ≠ tile.id
-    ∧ ∃ (otherEdge: List Pixel) => otherEdge ∈ edges other.image ∧ Fit edge otherEdge
+  ∃ (other ∈ jigsaw.tiles) => other.id ≠ tile.id ∧ ∃ (otherEdge ∈ edges other.image) => Fit edge otherEdge
 
 --| A corner tile: exactly two of its edges match another tile's. (The
 --| puzzle promises that edges on the image's border match nothing, so
