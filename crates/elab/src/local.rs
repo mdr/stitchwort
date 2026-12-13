@@ -751,13 +751,21 @@ impl Elaborator {
                 // never worked out with it; one left unfinished is.
                 let calls_out = refers[i].iter().any(|&j| !candidate[j])
                     || in_lets[i].iter().any(|&j| !candidate[j] && !pending[j]);
-                let outer_out = drafts.iter().enumerate().any(|(j, o)| {
-                    !candidate[j]
-                        && j != i
-                        && o.local
-                            .as_ref()
-                            .is_some_and(|l| within(l.whole, drafts[i].span))
-                });
+                // A `match` is numbered under the definition it is in, so it
+                // waits for it. A local definition doesn't: it is lifted with
+                // what it captures as parameters, and a call of the one it is
+                // in is `calls_out`. So one nested in another can be admitted
+                // early for a `match` beside it whose motive mentions it
+                // (`match found: xs.find isThree`), which only that admission
+                // lets check (SW-6871).
+                let outer_out = drafts[i].local.is_none()
+                    && drafts.iter().enumerate().any(|(j, o)| {
+                        !candidate[j]
+                            && j != i
+                            && o.local
+                                .as_ref()
+                                .is_some_and(|l| within(l.whole, drafts[i].span))
+                    });
                 if calls_out || outer_out {
                     candidate[i] = false;
                     changed = true;

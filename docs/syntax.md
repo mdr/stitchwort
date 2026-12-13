@@ -3448,7 +3448,7 @@ A `match` on a *decision* (`match Nat.decLessEq 10 value with | { holds = True, 
 
 Example: `examples/accept/match-inner-match-proof.sw`; a real proof is `fallKeeps` in `aoc/src/Aoc/Year2025/Day07/Proofs/Part1.sw`. Design: [proposals/equation-lemmas.md](proposals/equation-lemmas.md).
 
-A scrutinee that performs abilities runs once, in order from left to right, before any branch is chosen. Branches may perform abilities too, if the ability row of the definition allows them.
+A scrutinee that performs abilities runs once, in order from left to right, before any branch is chosen, and `match h: e` then gives `h` about its result, a variable. A scrutinee that performs nothing once its callbacks are known to be pure (`xs.find p` with a pure `p`, though `List.find` may perform whatever `p` does) is matched as written, as in a pure definition, so `h: xs.find p = None` can fill a proof field in a `{Fail}` definition (SW-6871, `examples/accept/match-equation-performs-nothing.sw`). Branches may perform abilities too, if the ability row of the definition allows them.
 
 The first version has limits. Each one is `E-MATCH-MOTIVE`, and the message says how to get round it:
 
@@ -3458,6 +3458,8 @@ The first version has limits. Each one is `E-MATCH-MOTIVE`, and the message says
 - generalising a scrutinee makes the type of something else ill-formed.
 
 The way round all of them is a top-level helper with a written signature.
+
+The last one meets a proof written in the goal whose type mentions the scrutinee. In `Some ((f n).get (h n)) = f n`, with `h: ∀ (k: Nat) => f k ≠ None`, `match returned: f n` would replace `f n` in the goal, but `h n` is still a proof of `f n ≠ None`, where `Option.get` now wants one about the pattern. A variable in scope is copied with its type replaced (above); a proof term inside the goal isn't. So state the lemma with that proof as a parameter, `(some: f n ≠ None)`, and the goal as `(f n).get some`: the same `match` then copies `some` and checks, and the caller passes `h n` (`InfiniteGraph.Search.toOption` and `Option.get` take their proofs that way for this reason, SW-6868).
 
 JavaScript: a `match` that is part of the case tree, with a tail call to its own definition in a branch, becomes a loop like any self tail call. A generated definition doesn't: a `match` that is lifted, in tail position, whose branch calls the owner, is a pair of mutual tail calls, and those aren't loops yet. Deep recursion through it can hit the JS stack limit, which is reported as the boundary's out-of-resources error. A tail `match` on a parameter (the whole right-hand side) isn't affected. Examples: `examples/accept/match.sw`, `examples/extract/match.sw`. Design: [syntax-conveniences.md](proposals/syntax-conveniences.md) section 4.
 
