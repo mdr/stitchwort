@@ -173,7 +173,7 @@ blank-line flag, a trailing comment on the word's leaf or *owed* on to a closer 
 line, none misplaced. It is what comment placement reads on the output. `stood` is the words as printed (`calm`'s,
 minus the first `def`'s own-line comments). **Defined:** `stands` (Fmt/TriviaStatements.sw:37), `Decl.stands`
 (Fmt/TriviaStatements.sw:72), `Decl.stood` (Fmt/TriviaStatements.sw:67); proved of slice 1 by `printedStands1`
-(Fmt/StandsProofs.sw:1436).
+(Fmt/StandsProofs.sw:1459).
 
 **Owed.** In `stands`, a trailing comment of a word already passed, which the lexer hasn't yet seen because
 closers and commas follow the word on its line. `tucked` (Fmt/TriviaStatements.sw:16) says a comma or closer can
@@ -210,7 +210,7 @@ first), the type's or value's column, whether the next leaf starts an item, whet
 (`SourceFile.hung`, Fmt/OutputStatements.sw:154). "Read back over hung lines" is the parser reading such leaves
 (Syntax/ReadBackHung.sw). The many `…Hang…` names (`HangsFor`, `ItemHangs`, `DeclHangs`) are the printer's side:
 "this element, laid by the rules, ends up satisfying the line rule". **Defined:** `DeclHangs`
-(Fmt/DeclHangProofs.sw:857), `printedHangs1` (Fmt/DeclFactsProofs.sw:143).
+(Fmt/DeclHangProofs.sw:894), `printedHangs1` (Fmt/DeclFactsProofs.sw:143).
 
 **Element.** In the printer proofs, a node of the tree that is laid out as one unit: an atom, a bracket, a
 call's argument, an operator chain. `DeclElements` says every element of a declaration's type and value meets
@@ -377,7 +377,7 @@ is the relation on items (equal once stripped of trivia). In a two-run lemma the
 **Deaf.** A parser function is deaf to comments when it gives the same answer on items and on the same items
 with their comments stripped. `deafOfStripped` turns such a fact into one about two runs. The look-aheads and
 the lowering's checks are deaf, so they agree on both runs. **Defined:** `Leaf.stripped`
-(Syntax/DeafProofs.sw:11), `deafOfStripped` (Syntax/DeafProofs.sw:1017), `stopsDeaf`, `loweringDeaf` and the rest
+(Syntax/DeafProofs.sw:11), `deafOfStripped` (Syntax/DeafProofs.sw:1019), `stopsDeaf`, `loweringDeaf` and the rest
 of that file.
 
 **Blanks.** Blanking a tree's comments (`walk blankPure`) commutes with a traversal step: the step fails the same

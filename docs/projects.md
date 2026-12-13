@@ -120,8 +120,13 @@ The rules:
   Range.invalid (range: Range) …` declares an *extension*. It belongs to the
   namespace that wrote it: its full name is `Aoc.Year2025.Day02.Range.invalid`.
   `range.invalid` and `Range.invalid range` find it only in that namespace's
-  own files and in files that import that namespace with `(..)`. Imports
-  aren't passed on, and importing names by name doesn't bring extensions.
+  own files and in files that import that namespace with `(..)`, or import
+  the extension by name: `import Aoc.Year2025.Day02 (Range.invalid)` makes
+  that one extension visible, to `range.invalid` and `Range.invalid range`,
+  and brings nothing else (`Range.invalid as bad` makes it `range.bad`).
+  Imports aren't passed on, and importing other names doesn't bring
+  extensions. A `Type.method` item that isn't an extension of that
+  namespace, or whose type doesn't exist, is `E-IMPORT-UNKNOWN`.
   The type's own namespace, other namespaces and `Std` don't see it, whatever
   else the command loaded; the full name works anywhere. Details:
   - The type's own function comes first, so a type whose namespace already

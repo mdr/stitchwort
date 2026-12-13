@@ -12,7 +12,44 @@ import Std (Bool, Doc, List, Nat, Option, Text)
 import Std.Doc (..)
 import Std.Doc.Proofs (..)
 import Syntax (Comments, Decl, DefBody, DefKind, Expr, Header, Lexed, Note, Tok, Word, lex)
-import Fmt (..)
+import Fmt (
+  Around,
+  Decl.doc1,
+  Decl.lexical,
+  Decl.shaped,
+  Decl.within1,
+  Expr.callHug,
+  Expr.el,
+  Expr.isBlock,
+  Expr.lambdaHug,
+  Expr.layoutBody,
+  Expr.matchedParts,
+  Expr.noted,
+  Expr.opensBracket,
+  Expr.size,
+  Expr.trails,
+  Expr.within1,
+  Expr.words,
+  HangState,
+  Word.leading,
+  Word.leaf,
+  Word.trailing,
+  Word.trails,
+  bodyAfter,
+  bodyDoc,
+  defDoc,
+  defFrom,
+  fixedWord,
+  groupHoldsComment,
+  hangs,
+  headDocs,
+  inForce,
+  isCloserText,
+  lastCode,
+  optionList,
+  spaced,
+  width
+)
 import Fmt.HangProofs (..)
 import Fmt.AppHangProofs (AfterWords, partStep)
 import Fmt.PrintHangProofs (hangsOfLays)
@@ -720,7 +757,7 @@ theorem defFromHangs ∀ (kinds: Text → Tok) [headerDoc: Doc] (breaks: Bool)
 def FixedKinds (kinds: Text → Tok): Prop := kinds "def" = KwDef ∧ kinds ":" = Colon ∧ kinds ":=" = ColonEq
 
 --| The start of a declaration, as `defDoc` has it.
-def declStartPlain: Around := { before = False, hoisted = True, item = False, at = 0, inArm = False }
+def declStart: Around := { before = False, hoisted = True, item = False, at = 0, inArm = False }
 
 --| A slice 1 declaration's header with no parameters, from its parts.
 def defHeader (exportKeyword opaqueKeyword: Option Comments) (keyword: Comments) (name: Word) (colon: Comments)
@@ -754,13 +791,13 @@ type DefHangs (kinds: Text → Tok) (header: Header) (colonEq: Comments) (value:
   assignComments: NotesComment colonEq.above,
   assignTrailed: TrailsComment (fixedWord ":=" colonEq),
   typed: ∃ (trails: Bool) => ElHangs kinds
-    (header.result.el (declStartPlain.next header.colon.after.isSome 3))
+    (header.result.el (declStart.next header.colon.after.isSome 3))
     4
     4
     header.colon.after.isSome
     trails
     (startFor header.result.noted),
-  body: BodyLays kinds value (declStartPlain.next colonEq.after.isSome (4 + header.result.size)) colonEq.after.isSome
+  body: BodyLays kinds value (declStart.next colonEq.after.isSome (4 + header.result.size)) colonEq.after.isSome
 }
 
 --| `def name: T := e` lays from the start of the output with the fold never broken.
@@ -776,7 +813,7 @@ theorem defDocHangs ∀ (kinds: Text → Tok) (exportKeyword opaqueKeyword: Opti
       (defHeader exportKeyword opaqueKeyword keyword name colon result decreasingClause unfoldingClause)
       colonEq
       value)
-    (unmatched: NoMatchOrLambda value (declStartPlain.next colonEq.after.isSome (4 + result.size))):
+    (unmatched: NoMatchOrLambda value (declStart.next colonEq.after.isSome (4 + result.size))):
     HangLays kinds
       (defDoc
         (defHeader exportKeyword opaqueKeyword keyword name colon result decreasingClause unfoldingClause)
@@ -790,10 +827,10 @@ theorem defDocHangs ∀ (kinds: Text → Tok) (exportKeyword opaqueKeyword: Opti
   let keywordWord := fixedWord "def" keyword
   let colonWord := fixedWord ":" colon
   let assignWord := fixedWord ":=" colonEq
-  let colonAround := declStartPlain.next name.comments.after.isSome 2
-  let typeDoc := result.el (declStartPlain.next colon.after.isSome 3)
+  let colonAround := declStart.next name.comments.after.isSome 2
+  let typeDoc := result.el (declStart.next colon.after.isSome 3)
   let head :=
-    headHangs kinds keywordWord name declStartPlain isDef
+    headHangs kinds keywordWord name declStart isDef
       (byComputing, byComputing, byComputing, byComputing)
       byComputing
       byComputing
@@ -812,7 +849,7 @@ theorem defDocHangs ∀ (kinds: Text → Tok) (exportKeyword opaqueKeyword: Opti
       facts.colonComments
       byComputing
   let header := headerHangs kinds name.trails colon.after.isSome typeTrails result.noted head colonLays typeHangs
-  let assignAround := declStartPlain.next result.trails (3 + result.size)
+  let assignAround := declStart.next result.trails (3 + result.size)
   let assignLays :=
     assignAnyHangs kinds assignWord assignAround
       (3 + result.size)
@@ -828,9 +865,9 @@ theorem defDocHangs ∀ (kinds: Text → Tok) (exportKeyword opaqueKeyword: Opti
       byComputing
   let headerDoc :=
     Doc.concat
-      ([spaced (headDocs declStartPlain [keywordWord, name]), colonWord.leaf colonAround 2]
+      ([spaced (headDocs declStart [keywordWord, name]), colonWord.leaf colonAround 2]
         ++ (if colon.after.isSome then [Nest 4 (Doc.concat [HardLine, typeDoc])] else [Doc.text " ", Nest 4 typeDoc]))
-  let bodyDocs := bodyAfter value assignWord (declStartPlain.next colonEq.after.isSome (4 + result.size)) False
+  let bodyDocs := bodyAfter value assignWord (declStart.next colonEq.after.isSome (4 + result.size)) False
   let lays: ∀ (breaks: Bool) => HangLays kinds
     (defFrom headerDoc breaks (assignWord.leaf assignAround (3 + result.size)) bodyDocs.fst bodyDocs.snd)
     0
@@ -838,7 +875,7 @@ theorem defDocHangs ∀ (kinds: Text → Tok) (exportKeyword opaqueKeyword: Opti
     Unbroken :=
     breaks =>
       defFromHangs kinds breaks typeTrails colonEq.after.isSome header assignLays
-        (bodyAfterHangs kinds value assignWord (declStartPlain.next colonEq.after.isSome (4 + result.size)) (
+        (bodyAfterHangs kinds value assignWord (declStart.next colonEq.after.isSome (4 + result.size)) (
           unmatched,
           facts.body
         ))
@@ -893,7 +930,7 @@ theorem doc1Hangs ∀ (kinds: Text → Tok) (decl: Decl) (doc: Doc)
             decreasingClause,
             unfoldingClause
           } =>
-          let around := declStartPlain.next colonEq.after.isSome (4 + result.size)
+          let around := declStart.next colonEq.after.isSome (4 + result.size)
           rewrite <- Option.someInjective shows then
             defDocHangs kinds exportKeyword opaqueKeyword keyword name colon result decreasingClause unfoldingClause
                 colonEq value fixed facts

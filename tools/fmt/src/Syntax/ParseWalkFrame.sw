@@ -176,7 +176,7 @@ theorem givesImportItems ∀ (fuel: Nat) (modes: Modes) (path: Word) (found: Lis
   Parse.givesAfter0 reads0Left (items =>
     match fuel, items with
       | Succ more, [item, ..rest] =>
-        match named: (item.kind == Lower || item.kind == Upper) && !isQualified item && !modes.stops item with
+        match named: (item.kind == Lower || item.kind == Upper) && isImportName item && !modes.stops item with
           | True => Parse.givesThen givesBump (name _ =>
             Parse.givesThen (givesImportAlias modes name) (alias _ =>
               Parse.givesAfter0 (reads0At modes Comma) (match

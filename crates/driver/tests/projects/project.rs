@@ -1016,6 +1016,75 @@ fn extensions_dont_depend_on_what_is_loaded() {
     passes(&session);
 }
 
+const GRID: &str = "namespace P\n\ntype Grid = { width: Nat }\n";
+const SPEC: &str = "namespace P.Spec\n\nimport P (Grid)\n\ndef Grid.probe (grid: Grid): Nat := grid.width + 1\n\ndef Grid.twice (grid: Grid): Nat := grid.width * 2\n\ndef sample: Grid := { width = 3 }\n";
+
+/// `import P.Spec (Grid.probe)` makes that one extension visible, to dot
+/// calls and qualified calls, and under `as`.
+#[test]
+fn a_named_extension_import_makes_that_extension_visible() {
+    let user = "namespace Q\n\nimport P (Grid)\nimport P.Spec (Grid.probe, Grid.twice as double, sample)\n\ntest \"dot\" := sample.probe == 4\ntest \"qualified\" := Grid.probe sample == 4\ntest \"alias, dot\" := sample.double == 6\ntest \"alias, qualified\" := Grid.double sample == 6\ntest \"section\" := [sample].map .probe == [4]\n";
+    let session = load(&[("grid.sw", GRID), ("spec.sw", SPEC), ("q.sw", user)]);
+    passes(&session);
+}
+
+/// Naming one extension brings nothing else from the namespace: not its
+/// other extensions, and not under the alias's old name.
+#[test]
+fn a_named_extension_import_brings_nothing_else() {
+    let user = |import: &str, body: &str| {
+        format!(
+            "namespace Q\n\nimport P (Grid)\n{import}\nimport P.Spec (sample)\n\ndef x: Nat := {body}\n"
+        )
+    };
+    let found = errors(&[
+        ("grid.sw", GRID),
+        ("spec.sw", SPEC),
+        ("q.sw", &user("import P.Spec (Grid.probe)", "sample.twice")),
+    ]);
+    assert_eq!(codes(&found), ["E-UNKNOWN-FIELD"]);
+    let found = errors(&[
+        ("grid.sw", GRID),
+        ("spec.sw", SPEC),
+        (
+            "q.sw",
+            &user("import P.Spec (Grid.twice as double)", "sample.twice"),
+        ),
+    ]);
+    assert_eq!(codes(&found), ["E-UNKNOWN-FIELD"]);
+    // Not through another file of the namespace, either.
+    let found = errors(&[
+        ("grid.sw", GRID),
+        ("spec.sw", SPEC),
+        ("q.sw", &user("import P.Spec (Grid.probe)", "sample.probe")),
+        (
+            "r.sw",
+            "namespace Q\n\nimport P (Grid)\nimport P.Spec (sample)\n\ndef y: Nat := sample.probe\n",
+        ),
+    ]);
+    assert_eq!(codes(&found), ["E-UNKNOWN-FIELD"]);
+}
+
+#[test]
+fn a_named_extension_import_must_name_an_extension() {
+    let user = |item: &str| format!("namespace Q\n\nimport P.Spec ({item})\n\ndef x: Nat := 1\n");
+    let run = |item: &str| errors(&[("grid.sw", GRID), ("spec.sw", SPEC), ("q.sw", &user(item))]);
+    // `Grid` is a type, but `P.Spec` adds no `nothing` to it.
+    let found = run("Grid.nothing");
+    assert_eq!(codes(&found), ["E-IMPORT-UNKNOWN"]);
+    assert!(
+        found[0].message.contains("adds no `Grid.nothing`"),
+        "{found:#?}"
+    );
+    // There is no type `Zork`.
+    let found = run("Zork.probe");
+    assert_eq!(codes(&found), ["E-IMPORT-UNKNOWN"]);
+    assert!(found[0].message.contains("no type `Zork`"), "{found:#?}");
+    // `sample` is a function of `P.Spec`, not an extension.
+    let found = run("Grid.sample");
+    assert_eq!(codes(&found), ["E-IMPORT-UNKNOWN"]);
+}
+
 #[test]
 fn wildcard_refusals_in_a_project() {
     let day = |import: &str| format!("namespace Day\n\n{import}\n\ndef x: Nat := 1\n");

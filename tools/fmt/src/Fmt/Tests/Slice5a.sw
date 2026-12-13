@@ -27,3 +27,8 @@ test "a definition's arms, one a line at 2, with comments and a blank line kept"
 
 test "a pipe in an arm, and a pipe in a test, are outside the slice" :=
   refuses "test \"a\" := (xs |> length) == 1\n" && refuses "def f: Nat → Nat\n  | x => x |> g\n"
+
+test "an import naming an extension, `Type.method`, as written and with an alias" :=
+  formats "import Fmt (Tok.within1,Word.kept   as  k,plain)\n" "import Fmt (Tok.within1, Word.kept as k, plain)\n"
+    && fails "import Fmt (A.B.c)\n"
+    && fails "import Fmt (Tok.within1 as K)\n"

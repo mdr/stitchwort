@@ -707,6 +707,15 @@ theorem importNameGuard ∀ (modes: Modes) (item other: Item)
   let stops: modes.stops item = modes.stops other := stopsSame modes item other same
   rewrite stops, quals, kinds
 
+theorem importItemGuard ∀ (modes: Modes) (item other: Item)
+    (same: SameCode item other):
+    ((item.kind == Lower || item.kind == Upper) && isImportName item && !modes.stops item)
+      = ((other.kind == Lower || other.kind == Upper) && isImportName other && !modes.stops other) :=
+  let kinds: item.kind = other.kind := deafItem Item.kind itemKindDeaf item other same
+  let names: isImportName item = isImportName other := deafItem isImportName isImportNameDeaf item other same
+  let stops: modes.stops item = modes.stops other := stopsSame modes item other same
+  rewrite stops, names, kinds
+
 theorem followsImportAliasWord ∀ (modes: Modes) (name nameTwin: Word)
     (names: WordsAlike name nameTwin)
     (asWord asWordTwin: Comments) (items others: List Item)
@@ -719,8 +728,8 @@ theorem followsImportAliasWord ∀ (modes: Modes) (name nameTwin: Word)
     | [alias, ..rest], [aliasTwin, ..restTwin] =>
       let guards := importNameGuard modes alias aliasTwin same.left
       let texts: alias.text = aliasTwin.text := deafItem Item.text itemTextDeaf alias aliasTwin same.left
-      let upper: startsUpper name.text = startsUpper nameTwin.text :=
-        Eq.cong startsUpper (wordTextSame name nameTwin names)
+      let upper: startsUpper (importedPart name.text) = startsUpper (importedPart nameTwin.text) :=
+        Eq.cong (text => startsUpper (importedPart text)) (wordTextSame name nameTwin names)
       match first: (alias.kind == Lower || alias.kind == Upper)
         && !isQualified alias
         && !modes.stops alias, second: (aliasTwin.kind == Lower || aliasTwin.kind == Upper)
@@ -728,9 +737,10 @@ theorem followsImportAliasWord ∀ (modes: Modes) (name nameTwin: Word)
         && !modes.stops aliasTwin with
         | True, True =>
           rewrite texts, upper then
-            match startsUpper nameTwin.text != startsUpper aliasTwin.text with
+            match startsUpper (importedPart nameTwin.text) != startsUpper aliasTwin.text with
               | True => followsFatalAny _ (() =>
-                (let case := if startsUpper nameTwin.text then "a capital letter" else "a lower-case letter";
+                (let case := if startsUpper (importedPart nameTwin.text) then "a capital letter"
+                 else "a lower-case letter";
                  Syntax.fatal "`${nameTwin.text}` starts with ${case}, so its new name must too"))
               | False =>
                 Parse.followsMap
@@ -805,11 +815,11 @@ theorem followsImportItemsOnSucc ∀ (more: Nat) (modes: Modes) (path pathTwin: 
       importItemsOn (Succ more) modes pathTwin twins others) :=
   match items, others with
     | [item, ..rest], [other, ..restTwin] =>
-      let guards := importNameGuard modes item other same.left
+      let guards := importItemGuard modes item other same.left
       match first: (item.kind == Lower || item.kind == Upper)
-        && !isQualified item
+        && isImportName item
         && !modes.stops item, second: (other.kind == Lower || other.kind == Upper)
-        && !isQualified other
+        && isImportName other
         && !modes.stops other with
         | True, True => followsImportNamed more modes path pathTwin again found twins founds
         | False, False => followsImportStopAt modes path pathTwin found twins founds
