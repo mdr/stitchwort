@@ -1,6 +1,6 @@
 namespace Aoc.Year2026.Day10
-import Std (Fail, Graph, IO, List, Nat, NonEmptyList, Option, Text)
-import Aoc.Common (Grid, Position, parseGridWith)
+import Std (Fail, Graph, InfiniteGraph, IO, List, Map, Nat, NonEmptyList, Option, Text)
+import Aoc.Common (Direction, Grid, Position, directions, parseGridWith)
 
 def main(): {IO, Fail} () :=
   let regions := IO.readAll() |> parseRegions
@@ -32,3 +32,22 @@ def Region.fewestInstructions (region: Region): {Fail} Nat :=
   region.robots.sumBy shortestPathLengthToShelter
 
 def solvePart1 (regions: NonEmptyList Region): {Fail} Nat := regions.map (.fewestInstructions) |> .product
+
+def Region.isOpen (region: Region) (position: Position): Bool := region.tiles.at position |> .any (.isOpen)
+
+def Region.move (region: Region) (direction: Direction) (robot: Position): Position :=
+  region.tiles.step robot direction |> .filter region.isOpen |> .getOrElse robot
+
+def Region.broadcast (region: Region) (robots: List Position) (direction: Direction): List Position :=
+  robots.map (region.move direction)
+
+def Region.broadcastGraph (region: Region): InfiniteGraph (List Position) :=
+  InfiniteGraph.fromNeighbours (directions.map ∘ region.broadcast)
+
+def Region.allSheltered (region: Region) (robots: List Position): Bool :=
+  robots.all (robot => region.tiles.at robot == Some Shelter)
+
+def Region.distancesToShelter (region: Region): Map Position Nat := region.graph.breadthFirst region.shelters
+
+def Region.fewestStillNeeded (region: Region) (toShelter: Map Position Nat) (robots: List Position): Nat :=
+  robots.map (robot => toShelter.getOr robot 0) |> .maximum |> .getOrElse 0
