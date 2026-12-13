@@ -3399,10 +3399,11 @@ pub(crate) fn same_shifted_but_proofs(
     same_in(Some(g), a, b, by, cutoff)
 }
 
-/// Two arguments at a proof position, compared by [`same_in`].
-fn same_proofs(g: Option<&Ev>, x: &Term, y: &Term, by: usize, cutoff: usize) -> bool {
+/// Whether two arguments at a proof position may be taken as the same
+/// without being compared ([`same_shifted_but_proofs`]).
+fn proofs_skipped(g: Option<&Ev>, x: &Term, y: &Term) -> bool {
     let unknown = |t: &Term| t.subterms().any(|(t, _)| matches!(t, Term::Meta(_)));
-    same_in(g, x, y, by, cutoff) || (g.is_some() && !unknown(x) && !unknown(y))
+    g.is_some() && !unknown(x) && !unknown(y)
 }
 
 /// Whether parameter `k` of definition `def` is a proof: the mark on the
@@ -3419,96 +3420,156 @@ fn proof_parameter(def: &stitchwort_core::globals::Def, k: usize) -> bool {
     matches!(ty, Term::Pi(_, _, _, _, mark) if mark.is_proof())
 }
 
+/// [`same_shifted`], or with `g` [`same_shifted_but_proofs`]. A work list of
+/// the pairs still to compare, not recursion: a goal read back unfolded can
+/// nest a thousand levels deep (`1000 * c` is a sum of a thousand), past
+/// the playground's stack (SW-6774). Each pair is `a`'s part, `b`'s part,
+/// and the binders of `a` passed.
 fn same_in(g: Option<&Ev>, a: &Term, b: &Term, by: usize, cutoff: usize) -> bool {
     use Term::*;
-    let all = |xs: &[Rc<Term>], ys: &[Rc<Term>], proof: &dyn Fn(usize) -> bool| {
-        xs.len() == ys.len()
-            && xs
-                .iter()
-                .zip(ys)
-                .enumerate()
-                .all(|(k, (x, y))| match proof(k) {
-                    true => same_proofs(g, x, y, by, cutoff),
-                    false => same_in(g, x, y, by, cutoff),
-                })
-    };
-    let go = |x: &Term, y: &Term, cutoff| same_in(g, x, y, by, cutoff);
-    match (a.strip_loc(), b.strip_loc()) {
-        (Var(x), Var(y)) => (if *x >= cutoff { x + by } else { *x }) == *y,
-        (Def(x), Def(y)) => x == y,
-        (Nat(x), Nat(y)) => x == y,
-        (Chars(x), Chars(y)) => x.as_slice() == y.as_slice(),
-        (Sort(x), Sort(y)) => x == y,
-        (Refl, Refl) => true,
-        (Meta(x), Meta(y)) => x == y,
-        (Data(d, xs), Data(e, ys)) => {
-            d == e && all(xs, ys, &|k| g.is_some_and(|g| proof_param(g, *d, k)))
+    let mut pending: Vec<(&Term, &Term, usize)> = vec![(a, b, cutoff)];
+    while let Some((a, b, cutoff)) = pending.pop() {
+        let same = match (a.strip_loc(), b.strip_loc()) {
+            (Var(x), Var(y)) => (if *x >= cutoff { x + by } else { *x }) == *y,
+            (Def(x), Def(y)) => x == y,
+            (Nat(x), Nat(y)) => x == y,
+            (Chars(x), Chars(y)) => x.as_slice() == y.as_slice(),
+            (Sort(x), Sort(y)) => x == y,
+            (Refl, Refl) => true,
+            (Meta(x), Meta(y)) => x == y,
+            (Data(d, xs), Data(e, ys)) => {
+                d == e
+                    && push_args(g, &mut pending, xs, ys, cutoff, &|k| {
+                        g.is_some_and(|g| proof_param(g, *d, k))
+                    })
+            }
+            (Ctor(d, c, xs), Ctor(e, k, ys)) => {
+                d == e
+                    && c == k
+                    && push_args(g, &mut pending, xs, ys, cutoff, &|i| {
+                        g.is_some_and(|g| proof_field(g, *d, *c, i))
+                    })
+            }
+            (Pi(_, i, a1, b1, _), Pi(_, j, a2, b2, _)) => {
+                pending.push((b1, b2, cutoff + 1));
+                pending.push((a1, a2, cutoff));
+                i == j
+            }
+            (Lam(_, i, b1, _), Lam(_, j, b2, _)) => {
+                pending.push((b1, b2, cutoff + 1));
+                i == j
+            }
+            // Whole spines at once, so that an argument's position under a
+            // definition is known: its parameters whose type is a
+            // proposition are proof positions.
+            (App(..), App(..)) if g.is_some() => {
+                let (h1, xs) = spine(a);
+                let (h2, ys) = spine(b);
+                let def = match h1 {
+                    Term::Def(f) => g.and_then(|g| g.env.get_def(*f)),
+                    _ => None,
+                };
+                let fits =
+                    xs.len() == ys.len() && xs.iter().zip(&ys).all(|((_, i), (_, j))| i == j);
+                if fits {
+                    for (k, ((x, _), (y, _))) in xs.iter().zip(&ys).enumerate().rev() {
+                        let proof = def.is_some_and(|d| proof_parameter(d, k));
+                        if !(proof && proofs_skipped(g, x, y)) {
+                            pending.push((x, y, cutoff));
+                        }
+                    }
+                    pending.push((h1, h2, cutoff));
+                }
+                fits
+            }
+            (App(f1, a1, i), App(f2, a2, j)) => {
+                pending.push((a1, a2, cutoff));
+                pending.push((f1, f2, cutoff));
+                i == j
+            }
+            (Ann(e1, t1), Ann(e2, t2)) => {
+                pending.push((t1, t2, cutoff));
+                pending.push((e1, e2, cutoff));
+                true
+            }
+            (Eq(t1, a1, b1), Eq(t2, a2, b2)) => {
+                pending.push((b1, b2, cutoff));
+                pending.push((a1, a2, cutoff));
+                match (t1, t2) {
+                    (Some(t1), Some(t2)) => {
+                        pending.push((t1, t2, cutoff));
+                        true
+                    }
+                    (None, None) => true,
+                    _ => false,
+                }
+            }
+            (J(m1, b1, p1, _), J(m2, b2, p2, _)) => {
+                pending.push((p1, p2, cutoff));
+                pending.push((b1, b2, cutoff));
+                pending.push((m1, m2, cutoff));
+                true
+            }
+            (Proj(d1, i1, t1), Proj(d2, i2, t2)) => {
+                pending.push((t1, t2, cutoff));
+                d1 == d2 && i1 == i2
+            }
+            (Let(_, t1, v1, b1, _, _), Let(_, t2, v2, b2, _, _)) => {
+                pending.push((b1, b2, cutoff + 1));
+                pending.push((v1, v2, cutoff));
+                pending.push((t1, t2, cutoff));
+                true
+            }
+            (Quot(f1, xs, _, _), Quot(f2, ys, _, _)) => {
+                f1 == f2 && push_args(g, &mut pending, xs, ys, cutoff, &|_| false)
+            }
+            // As in `same`.
+            (
+                Var(_) | Def(_) | Data(..) | Ctor(..) | Nat(_) | Chars(_) | Sort(_) | Pi(..)
+                | Lam(..) | App(..) | Ann(..) | Let(..) | Case(..) | NumCase(..) | Eq(..) | Refl
+                | J(..) | Proj(..) | Quot(..) | Loc(..) | Meta(_),
+                _,
+            ) => false,
+        };
+        if !same {
+            return false;
         }
-        (Ctor(d, c, xs), Ctor(e, k, ys)) => {
-            d == e && c == k && all(xs, ys, &|i| g.is_some_and(|g| proof_field(g, *d, *c, i)))
-        }
-        (Pi(_, i, a1, b1, _), Pi(_, j, a2, b2, _)) => {
-            i == j && go(a1, a2, cutoff) && go(b1, b2, cutoff + 1)
-        }
-        (Lam(_, i, b1, _), Lam(_, j, b2, _)) => i == j && go(b1, b2, cutoff + 1),
-        (App(..), App(..)) if g.is_some() => same_calls(g, a, b, by, cutoff),
-        (App(f1, a1, i), App(f2, a2, j)) => i == j && go(f1, f2, cutoff) && go(a1, a2, cutoff),
-        (Ann(e1, t1), Ann(e2, t2)) => go(e1, e2, cutoff) && go(t1, t2, cutoff),
-        (Eq(t1, a1, b1), Eq(t2, a2, b2)) => {
-            let types = match (t1, t2) {
-                (Some(t1), Some(t2)) => go(t1, t2, cutoff),
-                (None, None) => true,
-                _ => false,
-            };
-            types && go(a1, a2, cutoff) && go(b1, b2, cutoff)
-        }
-        (J(m1, b1, p1, _), J(m2, b2, p2, _)) => {
-            go(m1, m2, cutoff) && go(b1, b2, cutoff) && go(p1, p2, cutoff)
-        }
-        (Proj(d1, i1, t1), Proj(d2, i2, t2)) => d1 == d2 && i1 == i2 && go(t1, t2, cutoff),
-        (Let(_, t1, v1, b1, _, _), Let(_, t2, v2, b2, _, _)) => {
-            go(t1, t2, cutoff) && go(v1, v2, cutoff) && go(b1, b2, cutoff + 1)
-        }
-        (Quot(f1, xs, _, _), Quot(f2, ys, _, _)) => f1 == f2 && all(xs, ys, &|_| false),
-        // As in `same`.
-        (
-            Var(_) | Def(_) | Data(..) | Ctor(..) | Nat(_) | Chars(_) | Sort(_) | Pi(..) | Lam(..)
-            | App(..) | Ann(..) | Let(..) | Case(..) | NumCase(..) | Eq(..) | Refl | J(..)
-            | Proj(..) | Quot(..) | Loc(..) | Meta(_),
-            _,
-        ) => false,
     }
+    true
 }
 
-/// Two applications by [`same_in`], whole spines at once, so that an
-/// argument's position under a definition is known: its parameters whose
-/// type is a proposition are proof positions.
-fn same_calls(g: Option<&Ev>, a: &Term, b: &Term, by: usize, cutoff: usize) -> bool {
-    fn spine(t: &Term) -> (&Term, Vec<(&Term, stitchwort_core::Icit)>) {
-        let mut args = Vec::new();
-        let mut head = t.strip_loc();
-        while let Term::App(f, x, icit) = head {
-            args.push((&**x, *icit));
-            head = f.strip_loc();
-        }
-        args.reverse();
-        (head, args)
+/// Queues the pairs of arguments `xs` and `ys` for [`same_in`], first
+/// argument on top, leaving out those at a proof position (`proof`) that
+/// may be skipped; `false` if there are not as many of each.
+fn push_args<'t>(
+    g: Option<&Ev>,
+    pending: &mut Vec<(&'t Term, &'t Term, usize)>,
+    xs: &'t [Rc<Term>],
+    ys: &'t [Rc<Term>],
+    cutoff: usize,
+    proof: &dyn Fn(usize) -> bool,
+) -> bool {
+    if xs.len() != ys.len() {
+        return false;
     }
-    let (h1, xs) = spine(a);
-    let (h2, ys) = spine(b);
-    let def = match h1 {
-        Term::Def(f) => g.and_then(|g| g.env.get_def(*f)),
-        _ => None,
-    };
-    xs.len() == ys.len()
-        && same_in(g, h1, h2, by, cutoff)
-        && xs.iter().zip(&ys).enumerate().all(|(k, ((x, i), (y, j)))| {
-            i == j
-                && match def.is_some_and(|d| proof_parameter(d, k)) {
-                    true => same_proofs(g, x, y, by, cutoff),
-                    false => same_in(g, x, y, by, cutoff),
-                }
-        })
+    for (k, (x, y)) in xs.iter().zip(ys).enumerate().rev() {
+        if !(proof(k) && proofs_skipped(g, x, y)) {
+            pending.push((x, y, cutoff));
+        }
+    }
+    true
+}
+
+/// An application's head and its arguments, in order, through locations.
+fn spine(t: &Term) -> (&Term, Vec<(&Term, stitchwort_core::Icit)>) {
+    let mut args = Vec::new();
+    let mut head = t.strip_loc();
+    while let Term::App(f, x, icit) = head {
+        args.push((&**x, *icit));
+        head = f.strip_loc();
+    }
+    args.reverse();
+    (head, args)
 }
 
 /// The positions of `copied` (levels, in increasing order) in an order where
