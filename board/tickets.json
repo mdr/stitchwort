@@ -1,5 +1,5 @@
 {
-  "next": 6865,
+  "next": 6869,
   "tickets": [
     {
       "id": 47,
@@ -58071,6 +58071,70 @@
       "commits": [
         "673764bb6"
       ]
+    },
+    {
+      "id": 6865,
+      "title": "[Sonnet] A* result type Found cost | Unreachable | GaveUp (D4082) and aStarUnreachable (empty queue ⇒ no goal reachable); restate aStar/aStarTo/aStarWith theorems over Found; guide + syntax.md; hash snapshots. (docs/proposals/astar-termination.md §8 item 1; SW-6861 adopts the type)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6866,
+      "title": "[Sonnet] Counting kit for search bounds (D4081): List.AtMost, atMostMem, atMostWeaken, atMostPairs, atMostLists (count ^ length), full API docs, a test per lemma (docs/proposals/astar-termination.md §8 item 2; Opus if atMostPairs stalls)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6867,
+      "title": "[Opus] InfiniteGraph.Bounded and 'a consistent search never passes it' (D4081): Bounded, boundedOfListed, boundedOfInvariant, aStarGaveUp, aStarOfBound, reachableAtMostOfBound's Bounded form; orchestrator checks the four statements against §3.2 (docs/proposals/astar-termination.md §8 item 3; after SW-6865)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6868,
+      "title": "[Sonnet] Total searches taking the bound's proof (D4083): aStarBounded, aStarBoundedSpec, aStarBoundedNone, reachableBounded + membership theorem; guide paragraph (docs/proposals/astar-termination.md §8 item 4; after SW-6866 and SW-6867)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
     }
   ]
 }
