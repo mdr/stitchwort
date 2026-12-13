@@ -56576,15 +56576,15 @@
     {
       "id": 6781,
       "title": "[Sonnet] Playground stack: box the Session in Session::start_cached / Session::start / library_session (28 KB frames each, ~93 KB under every namespace's setup) and trim the one-off frames under every check (check_prepared 6 KB, check_project_namespace_inner 6 KB, elaborate_namespace_untimed 6.4 KB, elaborate_namespace_cached 4.3 KB) (SW-6776 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6781",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Started 13 Dec 03:15, Sonnet, est. 30 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
