@@ -1,5 +1,5 @@
 {
-  "next": 6837,
+  "next": 6838,
   "tickets": [
     {
       "id": 47,
@@ -57563,6 +57563,22 @@
         "impact:internal"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6837,
+      "title": "[Sonnet] Revisit the 27 @[allow \"fold\"] sites (Matt, 13 Dec: \"can't we use fold laws instead in the proofs?\"): rewrite each definition as foldLeft/foldRight/map/flatMap/sumBy and restate its proofs with the fold lemmas. Since SW-6449, foldRight computes on a cons, so the 'compute through its cons case' reasons may be stale; re-pinning a native is fine when the native still matches (migration cost doesn't count). Keep an allow only with a reason that still holds (List.foldLeft itself; definitions whose .time cost function proofs need; anything defined before the fold exists, unless moving it is clean). Statements unchanged; list each site: converted or kept (why). Update L-FOLD.md's stale SW-6449 caveat. Re-record hash_stability and the native pins",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:internal"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
