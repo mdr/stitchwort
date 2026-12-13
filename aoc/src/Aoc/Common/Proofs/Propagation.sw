@@ -322,15 +322,24 @@ theorem Propagation.Network.propagateKeeps ∀ [auto ordV: Ord v] [auto ordD: Or
 --| A propagation that ends well keeps settled variables settled, the store well formed and its
 --| variables, and returns the final store's mark. By induction along `propagateKeeping`, as
 --| `Network.propagateFrom`; a propagator whose prunings fail would make propagation fail.
-@[allow "conjunction-record"] -- a proposition record would change the statement's type; the conjunction is the shape its users destructure
+--| What a propagation that ends well (`network.propagate agenda store = Ok final`) does to the store:
+--| * `keepsSettled`: no settled variable is unsettled.
+--| * `wellFormed`: the final store is well formed.
+--| * `sameVariables`: the final store has the same variables.
+--| * `keeping`: `propagateKeeping` gives the final store with its own mark.
+type PropagationTrace (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
+    (agenda: Aoc.Common.Propagation.Agenda v) (store final: Store v d): Prop = {
+  keepsSettled: store.KeepsSettled final,
+  wellFormed: Store.WellFormed v d final,
+  sameVariables: ∀ (x: v) => final.Has x ↔ store.Has x,
+  keeping: network.propagateKeeping agenda store store.mark = (final, final.mark, None)
+}
+
 theorem Network.propagateTrace ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
     (agenda: Aoc.Common.Propagation.Agenda v) (store final: Store v d)
     (ran: network.propagate agenda store = Ok final)
     (wf: Store.WellFormed v d store):
-    store.KeepsSettled final
-      ∧ Store.WellFormed v d final
-      ∧ (∀ (x: v) => final.Has x ↔ store.Has x)
-      ∧ network.propagateKeeping agenda store store.mark = (final, final.mark, None)
+    PropagationTrace v d network agenda store final
     decreasing (store.unbounded, store.size, agenda.queue.size)
 :=
   match popped: agenda.queue.popMin with
@@ -338,7 +347,13 @@ theorem Network.propagateTrace ∀ [auto ordV: Ord v] [auto ordD: Ord d] (networ
       let stopped := Aoc.Common.Propagation.Network.propagateKeeping.eq.none network agenda store store.mark popped
       let same: store = final :=
         Result.okInjective (Eq.trans (Network.propagateOk network agenda store store store.mark stopped).flipped ran)
-      rewrite <- same then (x settled => settled, wf, x => Iff.refl (store.Has x), stopped)
+      rewrite <- same then
+        {
+          keepsSettled = (x settled => settled),
+          wellFormed = wf,
+          sameVariables = (x => Iff.refl (store.Has x)),
+          keeping = stopped
+        }
     | Some (key, queue) =>
       let rest: Aoc.Common.Propagation.Agenda v := { queue, changed = agenda.changed.remove key }
       let shorter := Set.sizePopMin agenda.queue key queue popped
@@ -347,11 +362,11 @@ theorem Network.propagateTrace ∀ [auto ordV: Ord v] [auto ordD: Ord d] (networ
           let skip :=
             Aoc.Common.Propagation.Network.propagateKeeping.eq.alt2.none network agenda store store.mark key queue
                 popped found
-          let (keepsFinal, wfFinal, has, done) :=
+          let { keepsSettled, wellFormed, sameVariables, keeping } :=
             Network.propagateTrace network rest store final
               (Eq.trans (Network.propagateSame network agenda rest store store skip).flipped ran)
               wf
-          (keepsFinal, wfFinal, has, Eq.trans skip done)
+          { keepsSettled, wellFormed, sameVariables, keeping = Eq.trans skip keeping }
         | Some entry =>
           match applied: store.applyAllKeeping (entry.propagator.run store (agenda.changed.getOr key Set.empty)) with
             | (next, Err variable) =>
@@ -372,41 +387,41 @@ theorem Network.propagateTrace ∀ [auto ordV: Ord v] [auto ordD: Ord d] (networ
                   let restart :=
                     Network.propagateKeepingRestart network agenda store next key queue entry narrowed wf popped found
                         applied same none
-                  let (keepsFinal, wfFinal, has, done) :=
+                  let { keepsSettled, wellFormed, sameVariables, keeping } :=
                     Network.propagateTrace network rest store final
                       (Eq.trans (Network.propagateSame network agenda rest store store restart).flipped ran)
                       wf
-                  (keepsFinal, wfFinal, has, Eq.trans restart done)
+                  { keepsSettled, wellFormed, sameVariables, keeping = Eq.trans restart keeping }
                 | Inr (Inl fewer) =>
                   let woken := narrowed.foldLeft rest (network.wake next)
                   let step :=
                     Network.propagateKeepingStep network agenda store next key queue entry narrowed wf popped found
                         applied
-                  let (keepsFinal, wfFinal, has, done) :=
+                  let { keepsSettled, wellFormed, sameVariables, keeping } :=
                     Network.propagateTrace network woken next final
                       (Eq.trans (Network.propagateSame network agenda woken store next step).flipped ran)
                       wfNext
-                  (
-                    x settled => keepsFinal x (keepsNext x settled),
-                    wfFinal,
-                    x => Iff.trans (has x) (Store.applyAllHas store next _ narrowed x ok),
-                    Eq.trans step done
-                  )
+                  {
+                    keepsSettled = (x settled => keepsSettled x (keepsNext x settled)),
+                    wellFormed,
+                    sameVariables = (x => Iff.trans (sameVariables x) (Store.applyAllHas store next _ narrowed x ok)),
+                    keeping = Eq.trans step keeping
+                  }
                 | Inr (Inr (equal, smaller)) =>
                   let woken := narrowed.foldLeft rest (network.wake next)
                   let step :=
                     Network.propagateKeepingStep network agenda store next key queue entry narrowed wf popped found
                         applied
-                  let (keepsFinal, wfFinal, has, done) :=
+                  let { keepsSettled, wellFormed, sameVariables, keeping } :=
                     Network.propagateTrace network woken next final
                       (Eq.trans (Network.propagateSame network agenda woken store next step).flipped ran)
                       wfNext
-                  (
-                    x settled => keepsFinal x (keepsNext x settled),
-                    wfFinal,
-                    x => Iff.trans (has x) (Store.applyAllHas store next _ narrowed x ok),
-                    Eq.trans step done
-                  )
+                  {
+                    keepsSettled = (x settled => keepsSettled x (keepsNext x settled)),
+                    wellFormed,
+                    sameVariables = (x => Iff.trans (sameVariables x) (Store.applyAllHas store next _ narrowed x ok)),
+                    keeping = Eq.trans step keeping
+                  }
 
 --| Propagation never unsettles a variable, and keeps the store well formed.
 theorem Network.propagateSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
@@ -414,8 +429,8 @@ theorem Network.propagateSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (netw
     (ran: network.propagate agenda store = Ok final)
     (wf: Store.WellFormed v d store):
     store.KeepsSettled final ∧ Store.WellFormed v d final :=
-  let (keeps, wfFinal, _, _) := Network.propagateTrace network agenda store final ran wf
-  (keeps, wfFinal)
+  let { keepsSettled, wellFormed, .. } := Network.propagateTrace network agenda store final ran wf
+  (keepsSettled, wellFormed)
 
 --| When propagation ends well, `propagateKeeping` gives the final store with that store's own
 --| mark (S1's "marks are passed, not read"), so search undoes to it.
@@ -424,8 +439,8 @@ theorem Network.propagateKeepingDone ∀ [auto ordV: Ord v] [auto ordD: Ord d]
     (wf: Store.WellFormed v d store)
     (ran: network.propagate agenda store = Ok final):
     network.propagateKeeping agenda store store.mark = (final, final.mark, None) :=
-  let (_, _, _, done) := Network.propagateTrace network agenda store final ran wf
-  done
+  let { keeping, .. } := Network.propagateTrace network agenda store final ran wf
+  keeping
 
 -- A queued propagator runs
 
