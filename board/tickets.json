@@ -1,5 +1,5 @@
 {
-  "next": 6814,
+  "next": 6816,
   "tickets": [
     {
       "id": 47,
@@ -57163,6 +57163,38 @@
         "impact:user"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6814,
+      "title": "[Opus] nested cases still need ~6.4 KiB of native stack a level (22 under WebKit's guard(192)); reaching 40+ means cases stops going back through check/tactic_against for each arm (inside_proof, lift_proof wrap each level). Terms may move (migration cost doesn't count, D2303); no narrowing. Design first in the lane's report, then build; unignore nesting::nested_cases_of_arithmetic_disjunctions_under_webkits_guard; measure with task stack:wasm on a 40-level probe (SW-6809 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6815,
+      "title": "[Opus] check's frame is 816 B on every elaborator recursion, ~720 B of locals mostly Result temporaries whose error side is the large Diagnostic; box the error side (or shrink Diagnostic) to shrink every recursion; also in_arms 720, check_case_tree 592, warn_unreachable_unless 496, split_disjunction 480, generalised_scrut 448 (SW-6809 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
