@@ -1609,9 +1609,9 @@ def Map.lookupLast [auto ord: Ord k] (key: k): (entries: List (k, v)) → Option
     match Map.lookupLast key rest with
       | Some x => Some x
       | None =>
-        Ord.compare key kk
-          |> match some
-            | Equal => vv
+        match Ord.compare key kk with
+          | Equal => Some vv
+          | _ => None
 
 --| Adding the pairs to any map: the last pair with the key wins, and if there is none, the map's value stays.
 theorem Map.Raw.getFoldInsert ∀ [auto ord: Ord k] (m: Map.Raw k v) (key: k) (xs: List (k, v)):

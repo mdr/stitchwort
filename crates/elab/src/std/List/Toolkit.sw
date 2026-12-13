@@ -1017,8 +1017,9 @@ def List.maxByStep [auto ord: Ord b] (f: a → b) (best x: a): a := match Ord.co
 --| `[(1, "a"), (3, "b"), (3, "c")].maxBy Pair.fst` is `Some (3, "b")`.
 --| (Haskell's `maximumBy` and Clojure's `max-key` return the last one, so a
 --| port must not assume they agree.)
-def List.maxBy [auto ord: Ord b] (xs: List a) (f: a → b): Option a :=
-  xs |> match some | [x, ..ys] => List.foldLeft ys x (best y => List.maxByStep f best y)
+def List.maxBy [auto ord: Ord b] (xs: List a) (f: a → b): Option a := match xs with
+  | [] => None
+  | [x, ..ys] => Some (List.foldLeft ys x (best y => List.maxByStep f best y))
 
 --| One step of `List.minBy`: `x` if its key is smaller than `best`'s, otherwise `best`.
 def List.minByStep [auto ord: Ord b] (f: a → b) (best x: a): a := match Ord.compare (f best) (f x) with
@@ -1027,8 +1028,9 @@ def List.minByStep [auto ord: Ord b] (f: a → b) (best x: a): a := match Ord.co
 
 --| The element with the smallest key; on a tie the FIRST one wins, as for
 --| `List.maxBy`.
-def List.minBy [auto ord: Ord b] (xs: List a) (f: a → b): Option a :=
-  xs |> match some | [x, ..ys] => List.foldLeft ys x (best y => List.minByStep f best y)
+def List.minBy [auto ord: Ord b] (xs: List a) (f: a → b): Option a := match xs with
+  | [] => None
+  | [x, ..ys] => Some (List.foldLeft ys x (best y => List.minByStep f best y))
 
 --| Whether `x`'s key is at least `best`'s: `List.maxAllBy` keeps the elements
 --| for which this holds.
@@ -1071,7 +1073,9 @@ def List.maxUniqueByStep [auto ord: Ord b] (f: a → b) (state: Pair a Bool) (x:
     | Greater => state
 
 --| The answer of `List.maxUniqueBy` from its final fold state: the best element if it is unique.
-def List.maxUniqueByResult (state: Pair a Bool): Option a := state.snd |> match some | True => state.fst
+def List.maxUniqueByResult (state: Pair a Bool): Option a := match state.snd with
+  | True => Some state.fst
+  | False => None
 
 --| The element whose key is strictly the largest, or `None` when the list is
 --| empty or two elements tie for the largest key. It is one pass, with no
@@ -1096,7 +1100,9 @@ def List.minUniqueByStep [auto ord: Ord b] (f: a → b) (state: Pair a Bool) (x:
     | Less => state
 
 --| The answer of `List.minUniqueBy` from its final fold state: the best element if it is unique.
-def List.minUniqueByResult (state: Pair a Bool): Option a := state.snd |> match some | True => state.fst
+def List.minUniqueByResult (state: Pair a Bool): Option a := match state.snd with
+  | True => Some state.fst
+  | False => None
 
 --| The element whose key is strictly the smallest, or `None` when the list is
 --| empty or two elements tie for the smallest key. It is one pass, with no

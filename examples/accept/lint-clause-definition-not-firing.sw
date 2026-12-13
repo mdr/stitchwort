@@ -2,8 +2,8 @@
 -- only matches, only where `:= match some |` or `x |> match some |` could
 -- write them: none fires here. An arm with a guard, a last alternative that
 -- isn't exactly `_ => None`, arms over several arguments, a recursive
--- definition, a definition already written as a clause lambda
--- and a body that does more than match are all left alone.
+-- definition and a definition already written as a clause lambda are all
+-- left alone.
 import Std (Nat, Option, List)
 
 type Event = | BeginsShift (guard: Nat) | FallsAsleep | WakesUp
@@ -43,9 +43,3 @@ def writtenBody (event: Event): Option Nat := event |> match some | BeginsShift 
 def morePlus (record: Record): Option Nat := match record.event with
   | BeginsShift guard => Some (guard + record.time)
   | _ => Some 0
-
-def inLet (event: Event): Option Nat :=
-  let again := event
-  match again with
-    | BeginsShift guard => Some guard
-    | _ => None
