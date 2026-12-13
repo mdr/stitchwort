@@ -84,7 +84,7 @@ test "a word" := firstWord "tea for two" == "starts with tea"
 test "no words" := firstWord "  " == "(blank)"
 ```
 
-It is the `match` with the pattern's case first and `_ => "(blank)"` second, written flat. The `else` may also fail instead of giving a value ([chapter 8](08-abilities.md#failing-fail-and-abort)).
+It is the `match` with the pattern's case first and `_ => "(blank)"` second, written flat. The `else` may also fail instead of giving a value ([chapter 8](08-abilities.md#failing-fail-and-abort)). Where a `match` has a pattern first whose result is itself a block or another `match`, and `_ => …` second, a hint, `let-else`, suggests the flat form, so a ladder of such matches stops indenting a level for each.
 
 A chain of `else if`s goes one clause a line, and the formatter always lays it out that way; a plain `if … then … else …` stays on one line when it fits:
 

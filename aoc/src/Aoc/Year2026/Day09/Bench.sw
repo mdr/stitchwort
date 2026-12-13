@@ -53,21 +53,19 @@ def closeEarly (total: Nat) (store: Store Position Shape) (tile: Position): List
   match store.value tile with
     | None => []
     | Some shape =>
-      match shape.ends.toList with
-        | [one, other] =>
-          match walkChain store tile tile one total, walkChain store tile tile other total with
-            | Closed length, _ => if length == total then [] else [Keep tile Set.empty]
-            | EndsAt first firstTowards firstLength _, EndsAt last lastTowards lastLength _ =>
-              let gap: Option (Pruning Position Shape) :=
-                (let firstGap <- first.step firstTowards;
-                 let lastGap <- last.step lastTowards;
-                 let closing <- joining firstTowards.opposite lastTowards.opposite;
-                 if firstGap == lastGap && firstLength + lastLength + 2 < total then
-                   Some (Remove firstGap (Set.singleton closing))
-                 else None)
-              gap.toList
-            | EndsAt _ _ _ _, Closed _ => []
-        | _ => []
+      let [one, other] := shape.ends.toList else []
+      match walkChain store tile tile one total, walkChain store tile tile other total with
+        | Closed length, _ => if length == total then [] else [Keep tile Set.empty]
+        | EndsAt first firstTowards firstLength _, EndsAt last lastTowards lastLength _ =>
+          let gap: Option (Pruning Position Shape) :=
+            (let firstGap <- first.step firstTowards;
+             let lastGap <- last.step lastTowards;
+             let closing <- joining firstTowards.opposite lastTowards.opposite;
+             if firstGap == lastGap && firstLength + lastLength + 2 < total then
+               Some (Remove firstGap (Set.singleton closing))
+             else None)
+          gap.toList
+        | EndsAt _ _ _ _, Closed _ => []
 
 def chainTiles (store: Store Position Shape) (total: Nat) (tile: Position): List Position := match store.value tile with
   | None => []

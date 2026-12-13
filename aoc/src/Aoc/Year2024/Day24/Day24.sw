@@ -32,17 +32,16 @@ type Gate = { left: Wire, operation: Operation, right: Wire, output: Wire }
 type Device = { initial: List (Wire, Bool), gates: List Gate }
 
 --| x, y or z and two digits name a bit: `x07` is `X 7`.
-def Wire.ofName (name: Text): Wire := match name.toList with
-  | [first, tens, units] =>
-    match (tens.digitValue, units.digitValue) with
-      | (Some high, Some low) =>
-        match first with
-          | 'x' => X (10 * high + low)
-          | 'y' => Y (10 * high + low)
-          | 'z' => Z (10 * high + low)
-          | _ => Other name
-      | _ => Other name
-  | _ => Other name
+def Wire.ofName (name: Text): Wire :=
+  let [first, tens, units] := name.toList else Other name
+  match (tens.digitValue, units.digitValue) with
+    | (Some high, Some low) =>
+      match first with
+        | 'x' => X (10 * high + low)
+        | 'y' => Y (10 * high + low)
+        | 'z' => Z (10 * high + low)
+        | _ => Other name
+    | _ => Other name
 
 --| At least two digits: `7` is `07`.
 def twoDigits (number: Nat): Text := if number < 10 then "0${number}" else "${number}"

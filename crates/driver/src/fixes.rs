@@ -431,6 +431,7 @@ fn lint_edits(
         stitchwort_elab::lint::SET_OPERATOR => set_operator_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::SUM_BY => sum_by_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::GET_OR => get_or_edit(text, from, to).map(|e| vec![e]),
+        stitchwort_elab::lint::LET_ELSE => let_else_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::CONDITIONAL_ITEM => {
             conditional_item_edit(text, from, to).map(|e| vec![e])
         }
@@ -1555,6 +1556,111 @@ fn get_or_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
             piece(call.map)?,
             piece(call.key)?,
             piece(call.fallback)?
+        ),
+    })
+}
+
+/// `let p := e else x` and the rest of the block one level out, for the
+/// two-arm `match` written at `from..to` (`L-LET-ELSE`). The `let` goes
+/// where the `match` is when it starts its line, else on a new line below,
+/// indented 2 more than the line; the rest keeps its own layout, moved as a
+/// whole to the `let`'s column. `None` if the way out or the pattern or
+/// scrutinee takes more than a line, or the text isn't such a `match`.
+fn let_else_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_syntax::ast::{Expr, MatchKind};
+    let (start, end) = bracket_range(text, from, to)?;
+    if start != from {
+        return None;
+    }
+    let line_start = text[..from].rfind('\n').map_or(0, |i| i + 1);
+    let prefix = &text[line_start..from];
+    let pad: String = prefix.chars().map(|_| ' ').collect();
+    let written = text.get(from..end)?;
+    let m = format!("{pad}{written}");
+    let at = pad.len();
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", m.clone());
+    let expr = stitchwort_syntax::parse_expression(file, &m).ok()?;
+    let Expr::Match {
+        scrutinees,
+        alts,
+        kind: MatchKind::Match,
+        ..
+    } = &expr
+    else {
+        return None;
+    };
+    let [scrutinee] = &scrutinees[..] else {
+        return None;
+    };
+    let [taken, out] = &alts[..] else {
+        return None;
+    };
+    let offset = |s: stitchwort_syntax::Span| (s.start as usize, s.end as usize);
+    m[at..].starts_with("match").then_some(())?;
+    let with =
+        offset(scrutinee.expr.span()).1 + m[offset(scrutinee.expr.span()).1..].find("with")?;
+    let scrut = m.get(at + 5..with)?.trim();
+    // The arm's own `|` is optional on the first arm.
+    let after_bar = |alt: &stitchwort_syntax::ast::Alt| {
+        let a = offset(alt.span).0;
+        if m[a..].starts_with('|') { a + 1 } else { a }
+    };
+    let pstart = after_bar(taken);
+    let arrow =
+        offset(taken.patterns[0].span()).1 + m[offset(taken.patterns[0].span()).1..].find("=>")?;
+    let pattern = m.get(pstart..arrow)?.trim();
+    let first_end = alts.get(1).map(|a| offset(a.span).0)?;
+    let body_text = |alt: &stitchwort_syntax::ast::Alt, is_first: bool| {
+        let (b, _) = offset(alt.body.as_ref()?.span());
+        let stop = if is_first { first_end } else { m.len() };
+        m.get(b..stop).map(str::trim_end)
+    };
+    let rest_text = body_text(taken, true)?;
+    let way_out = body_text(out, false)?.trim_end();
+    if [scrut, pattern, way_out]
+        .iter()
+        .any(|t| t.contains('\n') || t.is_empty())
+    {
+        return None;
+    }
+    let rest_start = offset(taken.body.as_ref()?.span()).0;
+    let rest_col = rest_start - m[..rest_start].rfind('\n').map_or(0, |i| i + 1);
+    let (lead, col, range_from) = if prefix.trim().is_empty() {
+        (String::new(), prefix.len(), from)
+    } else {
+        let indent = text[line_start..].len() - text[line_start..].trim_start().len();
+        let blank = prefix.len() - prefix.trim_end().len();
+        (
+            format!("\n{}", " ".repeat(indent + 2)),
+            indent + 2,
+            from - blank,
+        )
+    };
+    let mut lines = rest_text.split('\n');
+    let mut moved = lines.next()?.to_string();
+    for line in lines {
+        moved.push('\n');
+        if line.trim().is_empty() {
+            continue;
+        }
+        if col >= rest_col {
+            moved.push_str(&" ".repeat(col - rest_col));
+            moved.push_str(line);
+        } else {
+            let cut = rest_col - col;
+            moved.push_str(
+                line.get(..cut)
+                    .filter(|p| p.chars().all(|c| c == ' '))
+                    .and(line.get(cut..))?,
+            );
+        }
+    }
+    Some(Edit {
+        range: span(text, range_from, end),
+        new_text: format!(
+            "{lead}let {pattern} := {scrut} else {way_out}\n{}{moved}",
+            " ".repeat(col)
         ),
     })
 }

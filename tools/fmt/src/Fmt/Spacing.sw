@@ -29,12 +29,11 @@ def Expr.numeral1: Expr → Bool := matches | Atom Num _ | Atom Float _
 def Expr.numeralApplication: Expr → Bool := matches | App (Atom Num _) _ | App (Atom Float _) _
 
 --| The token an operator's spelling is, as the lexer reads it.
-def operatorTok (text: Text): Option Tok := match text.toList with
-  | [char] =>
-    match Tok.unicodeAlias char with
-      | Some tok => Some tok
-      | None => wholeSymbol text
-  | _ => wholeSymbol text
+def operatorTok (text: Text): Option Tok :=
+  let [char] := text.toList else wholeSymbol text
+  match Tok.unicodeAlias char with
+    | Some tok => Some tok
+    | None => wholeSymbol text
 
 def wholeSymbol (text: Text): Option Tok := match symbol text.toList with
   | Some (tok, length) => if length == text.length then Some tok else None

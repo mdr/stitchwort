@@ -275,11 +275,9 @@ def charLiteral(): {Parse Char} Parse.Located Lexeme :=
   let from := Parse.mark()
   skip 1
   let counts := Parse.many charPiece
-  match Parse.mark().rest with
-    | ['\'', .._] =>
-      skip 1
-      if counts.sum == 1 then located (TokenLexeme CharLit) from else fail charHoldsOne
-    | _ => fail unclosedChar
+  let ['\'', .._] := Parse.mark().rest else fail unclosedChar
+  skip 1
+  if counts.sum == 1 then located (TokenLexeme CharLit) from else fail charHoldsOne
 
 --| A run of a character literal's characters, or one escape: how many
 --| characters it stands for.

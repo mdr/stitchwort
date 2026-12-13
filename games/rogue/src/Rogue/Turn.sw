@@ -12,18 +12,17 @@ def step (state: State) (command: Command): {Std.State Nat} State :=
 
 --| A turn with its rolls made. Once the game is over, nothing changes.
 --| Drinking with no potions, or `>` away from the stairs, takes no time.
-def resolve (dice: Dice) (state: State) (command: Command): State := match state.phase with
-  | Playing =>
-    match command with
-      | Quit => { state | phase = GaveUp, message = "You give up." }
-      | Wait => monstersTurn dice { state | message = "You wait." }
-      | Move direction => monstersTurn dice (playerMoves dice state direction)
-      | Drink =>
-        if state.potions == 0 then { state | message = "You have no potions." } else monstersTurn dice (drink state)
-      | Descend =>
-        if isStairs state.level state.player then descend dice state
-        else { state | message = "There are no stairs here." }
-  | _ => state
+def resolve (dice: Dice) (state: State) (command: Command): State :=
+  let Playing := state.phase else state
+  match command with
+    | Quit => { state | phase = GaveUp, message = "You give up." }
+    | Wait => monstersTurn dice { state | message = "You wait." }
+    | Move direction => monstersTurn dice (playerMoves dice state direction)
+    | Drink =>
+      if state.potions == 0 then { state | message = "You have no potions." } else monstersTurn dice (drink state)
+    | Descend =>
+      if isStairs state.level state.player then descend dice state
+      else { state | message = "There are no stairs here." }
 
 --| The player steps one cell, or attacks the monster standing there.
 def playerMoves (dice: Dice) (state: State) (direction: Direction): State :=
@@ -77,16 +76,15 @@ def descend (dice: Dice) (state: State): State :=
   { arrived | turn = state.turn + 1, message = "You go down the stairs to level ${plan.level.depth}." }
 
 --| After the player, the monsters' turn, unless the game is over.
-def monstersTurn (dice: Dice) (state: State): State := match state.phase with
-  | Playing =>
-    let acted := Emit.toList (() => actAll dice state.level state.player 0 { moved = [], damage = 0 } state.monsters)
-    let outcome := acted.snd
-    let hitPoints := state.hitPoints - outcome.damage
-    let events := Text.join ([state.message, ..acted.fst] |> .filter (≠ "")) ' '
-    let message := if hitPoints == 0 then "${events} You die..." else events
-    let phase := if hitPoints == 0 then Died else Playing
-    { state | monsters = outcome.moved, hitPoints, turn = state.turn + 1, message, phase }
-  | _ => { state | turn = state.turn + 1 }
+def monstersTurn (dice: Dice) (state: State): State :=
+  let Playing := state.phase else { state | turn = state.turn + 1 }
+  let acted := Emit.toList (() => actAll dice state.level state.player 0 { moved = [], damage = 0 } state.monsters)
+  let outcome := acted.snd
+  let hitPoints := state.hitPoints - outcome.damage
+  let events := Text.join ([state.message, ..acted.fst] |> .filter (≠ "")) ' '
+  let message := if hitPoints == 0 then "${events} You die..." else events
+  let phase := if hitPoints == 0 then Died else Playing
+  { state | monsters = outcome.moved, hitPoints, turn = state.turn + 1, message, phase }
 
 --| The monsters' turn so far: those that have acted, and the damage they
 --| have done. What happened is emitted, not kept here.

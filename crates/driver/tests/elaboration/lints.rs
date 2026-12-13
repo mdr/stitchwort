@@ -114,6 +114,59 @@ fn clause_lambda_fixes_keep_every_hash() {
     }
 }
 
+/// `let-else`'s fix, applied one `match` at a time (a ladder's fixes
+/// overlap), writes what `fixed…` in the example does and keeps every hash:
+/// `let p := e else x` is the `match` with `_ => x` second, the same term.
+/// The `quiet…` definitions, which the lint leaves alone, stay as written.
+#[test]
+fn let_else_fixes_keep_every_hash() {
+    let (path, text) = example("lint-let-else.sw");
+    let before = checked(&path, &text);
+    assert_eq!(lints(&before).len(), 5, "{:#?}", lints(&before));
+    let mut fixed = text.clone();
+    for _ in 0..8 {
+        let session = checked(&path, &fixed);
+        let Some(d) = lints(&session).first().copied() else {
+            break;
+        };
+        let fixes: Vec<_> = (fixes_of(&session.sources, d).into_iter())
+            .filter(|f| f.kind == FixKind::Lint)
+            .collect();
+        assert_eq!(fixes.len(), 1, "one fix for {d:?}");
+        let mut edits: Vec<_> = (fixes[0].edits.iter())
+            .map(|e| {
+                let from = offset_at(&fixed, e.range[0], e.range[1]);
+                let to = offset_at(&fixed, e.range[2], e.range[3]);
+                (from, to, e.new_text.clone())
+            })
+            .collect();
+        edits.sort_by_key(|e| std::cmp::Reverse(e.0));
+        for (from, to, new_text) in edits {
+            fixed.replace_range(from..to, &new_text);
+        }
+    }
+    let after = checked(&path, &fixed);
+    assert!(lints(&after).is_empty(), "{fixed}");
+    assert_eq!(hashes(&before, &text), hashes(&after, &fixed), "{fixed}");
+    let by_name = hashes(&before, &text);
+    let hash = |name: &str| by_name.iter().find(|(k, _)| k.ends_with(name)).unwrap().1;
+    for name in ["Body", "AfterLet"] {
+        assert_eq!(hash(&format!("fires{name}")), hash(&format!("fixed{name}")));
+    }
+    assert!(
+        fixed.contains("    let Some a := o else n\n    let b := a + n\n    b * b\n"),
+        "{fixed}"
+    );
+    assert!(fixed.contains(
+        "  let [x, ..rest] := xs else base\n  let b := x + base\n  let Ok c := r else b\n"
+    ));
+    let quiet = &text[text.find("def quietShort").unwrap()..];
+    assert!(
+        fixed.ends_with(quiet),
+        "the quiet definitions are as written"
+    );
+}
+
 /// A `match` inside another definition's arm whose arms are `Some`s and
 /// `None`s is reported, with a `None` arm first or in the middle, and its
 /// fix writes `x |> match some`; a `None` arm above a `Some` arm it overlaps
@@ -904,6 +957,7 @@ fn the_hint_lints_fire_where_they_should() {
         ("lint-to-set-to-list.sw", vec!["L-TO-SET-TO-LIST"; 3]),
         ("lint-sum-by.sw", vec!["L-SUM-BY"; 12]),
         ("lint-get-or.sw", vec!["L-GET-OR"; 5]),
+        ("lint-let-else.sw", vec!["L-LET-ELSE"; 5]),
         ("lint-memo-applied.sw", vec!["L-MEMO-APPLIED"; 5]),
         ("lint-length-in-loop.sw", vec!["L-LENGTH-IN-LOOP"; 3]),
     ] {
