@@ -57282,7 +57282,7 @@
     {
       "id": 6820,
       "title": "[Sonnet] Lint tidy 5: std hints: compose 54, set-operator 37, shadow 21, nonempty-brackets 21, method-section 21, range 19, proof-chain 18, bounded-forall 9, membership-list 7, others; full std API docs kept; re-record all hash_stability and inspect. Lint tidy-up (Matt, 13 Dec: 51 warnings, 2,007 hints is too many). Scan lists: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/lintscan/. Rules for every tidy lane: apply --fix=NAME where the trial keeps it; never change what a proved tool accepts or edit an acceptance theorem/must-accept file; keep definitions' equations (SW-6810); leave aoc/src/Aoc/Year2018 to the AoC session; where a hint is wrong for the code, @[allow \"name\"] with a reason comment, and where a lint is wrong in general, report it (lint change, not code change); end with the area's lint counts before/after.",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6820",
       "labels": [
@@ -57290,10 +57290,17 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 14:14, Sonnet, est. 35 min.",
+      "body": "Started 13 Dec 14:14, Sonnet, est. 35 min.\n\nMerged 13 Dec, verified: hash_stability + pinned_hashes 25, natives/float/prelude_errors 24, warning_pins/doc 32, examples 6, navigation 23. std 226 → 19 hints (18 proof-chain → SW-6832); some convertible eta/compose forms moved hashes. Model result: Sonnet, worked, 40 min (est. 35).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "71837d057",
+        "a58172d5a",
+        "ab0557bf8",
+        "a2ce88f27",
+        "e06de7e12",
+        "39890ec51"
+      ]
     },
     {
       "id": 6821,
