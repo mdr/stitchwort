@@ -56730,7 +56730,7 @@
     {
       "id": 6789,
       "title": "[Opus] Playground stack: Aoc.Year2026.Day03.Proofs fails under WebKit's 192 KiB guard (E-RESOURCE 'recursed more deeply than allowed'; Playground run 49068470052); passes at 320 KiB. Measure with stack:wasm --peak-only and shrink what the peak shows (SW-6782 method)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6789",
       "labels": [
@@ -56738,10 +56738,12 @@
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 05:25, Opus, est. 35 min.",
+      "body": "Started 13 Dec 05:25, Opus, est. 35 min.\n\nMerged 13 Dec (nesting.rs conflict with SW-6787 resolved, both tests kept), verified (example kinds, 20 hashes, nesting 30, recursion, tools/fmt, aoc 2026 D03 + D03.Proofs + 2024 D22 Proofs). Model result: Opus, worked, 34 min (est. 35).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "08907b868"
+      ]
     },
     {
       "id": 6790,
