@@ -46,6 +46,43 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 13 Dec 2026
 
+### SW-6746: `cases` reads a context's hypothesis parts once; `cases-hypotheses-first` 855 to 781 ms (-9%)
+
+- **Status:** kept (Sonnet). `crates/elab/src/auto.rs`.
+- **Problem.** SW-6708's stage 2 made `cases` open the parts inside the
+  hypotheses (`open_parts`), which reads them (`auto::hypothesis_parts`: the
+  sides of `∧`s, records of proofs, what each test fact reads as) on top of
+  the closer `by_hypothesis_part` that read the same parts of the same
+  context a step earlier. `cases-bool` went 160 to 252 ms and
+  `cases-hypotheses-first` 644 to 850 ms.
+- **Re-measured first** (main at `9396ee701`, `check --no-project-cache`, std
+  from the cache, 6 runs, load 6 to 7): `cases-bool` 250 ms,
+  `cases-hypotheses-first` 850 ms, so stages 3 to 9 had not closed the gap.
+- **Profile** (samply 4 kHz, `trace` profile, `dev/samply_by_source.py`,
+  `cases-hypotheses-first`, 3651 samples): `cases:open_parts` 28% inclusive;
+  `auto::hypothesis_parts*` 21% in all, of which `open_parts`' own read 9.8%
+  and `by_hypothesis_part`'s 11%; `take_apart` 21%. The two reads are of one
+  context: a count of `hypothesis_parts_cut` calls showed 462 misses and 461
+  hits once memoised, so every node read the same parts twice.
+- **Change.** `hypothesis_parts_cut` keeps its last four answers, keyed by
+  the context's `identity` (equal identities mean equal contexts), the
+  store's `meta_epoch` and trail length (what the metavariables are solved
+  to) and the levels read. A thread-local, not a field of `Run`, because
+  `by_hypothesis_part`, `Parts::of`, `open_parts` and `stuck_sides` all reach
+  it from `cx` alone.
+- **After** (measured, same method, 5 runs each after a warming run,
+  median, old and new binaries alternating, load 7 to 8):
+  `cases-hypotheses-first` 855 to 781 ms (-9%), `cases-bool` 251 to 246 ms
+  (-2%, within noise). Second profile: `take_apart` 21% to 12.7%,
+  `open_parts` 28% to 20.4%. Answers, proofs and hashes unchanged
+  (`hash_stability` prelude, examples and projects for `cases`; `test:example
+  NAME=cases`). Recovers 74 of the 211 ms the stage added to
+  `cases-hypotheses-first`; `cases-bool` was not parts-bound.
+- **What is left.** The rest of the stage 2 gap is not parts reading: 9% of
+  `cases-hypotheses-first` is `check::rewrite_scrutinee` and 9% `local::
+  local_type`, both inside the `match` each split elaborates
+  (`matching::generalised`), and each node still reads its parts once.
+
 ### SW-6724: freeing a chain of one-deep-field values allocates no work list; matcher −3.6%, expressions −1.7%, seven programs −1.35% geomean
 
 - **Why** (speed-stage2.md §2.1, SW-6723's counts in
