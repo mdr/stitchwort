@@ -1,5 +1,5 @@
 {
-  "next": 6775,
+  "next": 6777,
   "tickets": [
     {
       "id": 47,
@@ -56462,6 +56462,38 @@
       ],
       "epic": "editor-playground",
       "body": "Started 13 Dec 00:20, Opus, est. 40 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6775,
+      "title": "[Sonnet] task stack:wasm: report the linear-stack peak's frames and the declaration being checked there (today it shows only the engine overflow's frames); a per-namespace progress line; document in docs/testing.md that the guard counts linear wasm stack, not V8's (SW-6774 finding)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6775",
+      "labels": [
+        "kind:tooling",
+        "impact:internal"
+      ],
+      "epic": "editor-playground",
+      "body": "Started 13 Dec 01:17, Sonnet, est. 30 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6776,
+      "title": "[Opus] Playground day 9 under WebKit's 192 KiB guard: find the declaration at Day09.Proofs' 314 KiB linear wasm peak (check_tree 1,904 B/frame, check_value 1,024 B) and shrink the frames or the nesting; needs the stack:wasm report first (SW-6774 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "editor-playground",
+      "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
