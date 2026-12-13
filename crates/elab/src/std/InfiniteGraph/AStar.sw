@@ -13,7 +13,12 @@
 --|
 --| A search answers with an [`InfiniteGraph.Search`]: `Found` a cost, or
 --| `Unreachable` when no goal can be reached ([`InfiniteGraph.aStarUnreachable`]),
---| or `GaveUp` when it ran out of expansions before it could tell.
+--| or `GaveUp` when it ran out of expansions before it could tell. With a
+--| consistent heuristic it expands each vertex at most once, so it gives up
+--| only after expanding more different reachable vertices than its limit
+--| ([`InfiniteGraph.aStarGaveUp`]), and a limit no smaller than a proved
+--| bound on them ([`InfiniteGraph.Bounded`]) is never passed
+--| ([`InfiniteGraph.aStarOfBound`]).
 
 import InfiniteGraph.Search (Found, Unreachable, GaveUp)
 
@@ -924,3 +929,373 @@ theorem InfiniteGraph.aStarUnreachable ∀ [auto ord: Ord v] (graph: InfiniteGra
   let (Witness source (Witness path (Both member walked))) := reachable
   InfiniteGraph.aStarWithUnreachable graph Graph.mapCosts sources heuristic goal expansions returned source path vertex
       member walked
+
+-- Giving up
+
+--| Relaxing edges leaves a vertex alone when none of the edges reaches it
+--| for less than `best` has: `best` still has it for `known`, and each entry
+--| for it in the queue was there before.
+theorem InfiniteGraph.aStarRelaxUntouched ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (heuristic: v → Nat) (cost: Nat)
+    (edges: List (v, Nat)) (queue: Set (Nat, (Nat, v))) (best: t) (vertex: v) (known: Nat)
+    (got: costs.get best vertex = Some known)
+    (noLess: ∀ (weight: Nat) => (vertex, weight) ∈ edges → known ≤ cost + weight):
+    (costs.get (InfiniteGraph.aStarRelax costs heuristic cost edges queue best).snd vertex = Some known)
+      ∧ (∀ (key total: Nat) => (key, (total, vertex)) ∈ (InfiniteGraph.aStarRelax costs heuristic cost edges queue
+          best).fst
+        → (key, (total, vertex)) ∈ queue) :=
+  match edges with
+    | [] => Both got (key total there => there)
+    | [(next, weight), ..rest] =>
+      match better: Graph.improves costs best next (cost + weight) with
+        | False =>
+          InfiniteGraph.aStarRelaxUntouched costs heuristic cost rest queue best vertex known got (other member =>
+            noLess other (Inr member))
+        | True =>
+          match same: vertex == next with
+            | True =>
+              let equal := same.read
+              let less := Graph.improvesTrue costs best next (cost + weight) better known (rewrite <- equal then got)
+              let notLess := noLess weight (Inl (rewrite equal))
+              Void.impossible (arithmetic)
+            | False =>
+              let entry := (cost + weight + heuristic next, (cost + weight, next))
+              let (stays, kept) :=
+                InfiniteGraph.aStarRelaxUntouched costs heuristic cost rest
+                  (queue.insert entry)
+                  (costs.set best next (cost + weight))
+                  vertex
+                  known
+                  (Eq.trans (costs.getSetOther best next (cost + weight) vertex same.read) got)
+                  (other member => noLess other (Inr member))
+              Both stays (key total there =>
+                match Set.containsInsertElim queue entry (key, (total, vertex)) (kept key total there) with
+                  | Inr old => old
+                  | Inl sameEntry => Void.impossible (same.read (Eq.cong .snd.snd sameEntry)))
+
+--| What A* with a consistent heuristic keeps about the vertices it has
+--| expanded, `expanded`, beside `InfiniteGraph.AStarState`: every queued key
+--| is at least `floor`, the last key expanded; the expanded vertices are
+--| different and reachable; and each one is in `best` for a cost that, plus
+--| its heuristic, is at most `floor`, with no queue entry for it at that
+--| cost. Keys popped never go down, so no edge can lower an expanded
+--| vertex's cost, and no entry for it is ever current again: it is never
+--| expanded twice. This lives only in proofs: the search keeps no list.
+def InfiniteGraph.AStarExpanded [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t) (sources: List v)
+    (heuristic: v → Nat) (queue: Set (Nat, (Nat, v))) (best: t) (floor: Nat) (expanded: List v):
+    Prop :=
+  (∀ (key cost: Nat) (vertex: v) => (key, (cost, vertex)) ∈ queue → floor ≤ key)
+    ∧ ((List.Distinct expanded)
+      ∧ (∀ (vertex ∈ expanded) => (graph.Reachable sources vertex)
+        ∧ (∃ (cost: Nat) => (costs.get best vertex = Some cost)
+          ∧ (cost + heuristic vertex ≤ floor)
+          ∧ (∀ (key other: Nat) => (key, (other, vertex)) ∈ queue → other ≠ cost))))
+
+--| The vertex of the least queue entry, when `best` has it for the entry's
+--| cost, has not been expanded yet.
+theorem InfiniteGraph.aStarPoppedNew ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (heuristic: v → Nat) (queue: Set (Nat, (Nat, v))) (best: t) (floor: Nat) (expanded: List v)
+    (key cost: Nat) (vertex: v)
+    (least: queue.min = Some (key, (cost, vertex)))
+    (current: costs.get best vertex = Some cost)
+    (ghost: InfiniteGraph.AStarExpanded graph costs sources heuristic queue best floor expanded):
+    vertex ∉ expanded
+  | member =>
+    let (_, _, each) := ghost
+    let (_, known, got, _, stale) := each vertex member
+    let sameCost: cost = known := Option.someInjective (Eq.trans current.flipped got)
+    stale key cost (Set.containsMin queue (key, (cost, vertex)) least) sameCost
+
+--| Dropping a queue entry keeps what A* knows about its expanded vertices.
+theorem InfiniteGraph.aStarSkipExpanded ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (heuristic: v → Nat) (queue: Set (Nat, (Nat, v))) (best: t) (floor: Nat)
+    (expanded: List v) (entry: (Nat, (Nat, v)))
+    (ghost: InfiniteGraph.AStarExpanded graph costs sources heuristic queue best floor expanded):
+    InfiniteGraph.AStarExpanded graph costs sources heuristic (queue.remove entry) best floor expanded :=
+  let (above, distinct, each) := ghost
+  (
+    (key cost vertex there => above key cost vertex (Set.containsOfRemove queue entry _ there)),
+    distinct,
+    (vertex member =>
+      let (reached, known, got, low, stale) := each vertex member
+      (reached, known, got, low, (key other there => stale key other (Set.containsOfRemove queue entry _ there))))
+  )
+
+--| Expanding the popped vertex, with a consistent heuristic, adds it to the
+--| expanded vertices and raises the floor to its key. Each edge out of it
+--| queues a key no lower, since the heuristic drops by at most the edge's
+--| cost; so no edge reaches an expanded vertex for less than `best` has,
+--| and relaxing leaves those vertices alone
+--| ([`InfiniteGraph.aStarRelaxUntouched`]). The popped entry itself is gone
+--| from the queue, and any other entry for its vertex has another cost.
+theorem InfiniteGraph.aStarExpandExpanded ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (heuristic: v → Nat) (goal: v → Bool) (consistent: graph.Consistent heuristic goal)
+    (queue: Set (Nat, (Nat, v))) (best: t) (floor: Nat) (expanded: List v) (key cost: Nat) (vertex: v)
+    (least: queue.min = Some (key, (cost, vertex)))
+    (current: costs.get best vertex = Some cost)
+    (invariant: InfiniteGraph.AStarState graph costs sources
+      (vertex cost => graph.Reachable sources vertex)
+      heuristic
+      goal
+      queue
+      best)
+    (ghost: InfiniteGraph.AStarExpanded graph costs sources heuristic queue best floor expanded):
+    InfiniteGraph.AStarExpanded graph costs sources heuristic
+      (InfiniteGraph.aStarRelax costs heuristic cost (graph.edges vertex) (queue.remove (key, (cost, vertex))) best).fst
+      (InfiniteGraph.aStarRelax costs heuristic cost (graph.edges vertex) (queue.remove (key, (cost, vertex))) best).snd
+      key
+      [vertex, ..expanded] :=
+  let (queuedReach, _, _) := invariant
+  let (above, distinct, each) := ghost
+  let (dropsByEdges, _) := consistent
+  let popped := (key, (cost, vertex))
+  let rest := queue.remove popped
+  let edges := graph.edges vertex
+  let there := Set.containsMin queue popped least
+  let (sameKey, reached) := queuedReach key cost vertex there
+  let untouched :=
+    (other: v) (known: Nat) (got: costs.get best other = Some known) (low: known + heuristic other ≤ key) =>
+      InfiniteGraph.aStarRelaxUntouched costs heuristic cost edges rest best other known got (weight edge =>
+        arithmetic [dropsByEdges vertex other weight edge])
+  (
+    (otherKey otherCost other inRelaxed =>
+      match InfiniteGraph.aStarRelaxAdded costs heuristic cost edges rest best otherKey otherCost other inRelaxed with
+        | Inl inRest =>
+          Graph.minLeast queue key
+            (cost, vertex)
+            least
+            otherKey
+            (otherCost, other)
+            (Set.containsOfRemove queue popped _ inRest)
+        | Inr (Witness weight (Both edge (Both sameCost sameOtherKey))) =>
+          arithmetic [dropsByEdges vertex other weight edge]),
+    Both
+      (InfiniteGraph.aStarPoppedNew graph costs sources heuristic queue best floor expanded key cost vertex least
+          current ghost)
+      distinct,
+    (other member =>
+      match member with
+        | Inl isVertex =>
+          rewrite <- isVertex then
+            let (stays, kept) := untouched vertex cost current (arithmetic)
+            (
+              reached,
+              cost,
+              stays,
+              arithmetic,
+              (otherKey otherCost inRelaxed sameCost =>
+                let inRest := kept otherKey otherCost inRelaxed
+                let (otherSameKey, _) :=
+                  queuedReach otherKey otherCost vertex (Set.containsOfRemove queue popped _ inRest)
+                let isPopped: (otherKey, (otherCost, vertex)) = popped := rewrite otherSameKey, sameCost, sameKey
+                rewrite isPopped at inRest then
+                  Bool.falseNotTrue (Eq.trans (Set.containsRemove queue popped).flipped inRest))
+            )
+        | Inr old =>
+          let (reachedOld, known, got, low, stale) := each other old
+          let floorLow := above key cost vertex there
+          let (stays, kept) := untouched other known got (arithmetic)
+          (
+            reachedOld,
+            known,
+            stays,
+            arithmetic,
+            (otherKey otherCost inRelaxed =>
+              stale otherKey otherCost (Set.containsOfRemove queue popped _ (kept otherKey otherCost inRelaxed)))
+          ))
+  )
+
+--| What `GaveUp` says, with a consistent heuristic: more different
+--| reachable vertices than `expansions` and `before` together were expanded.
+def InfiniteGraph.AStarPassed (graph: InfiniteGraph v) (sources: List v)
+    (expansions before: Nat) (result: InfiniteGraph.Search Nat):
+    Prop :=
+  result = GaveUp
+    → ∃ (expanded: List v) => (List.Distinct expanded)
+      ∧ (expansions + before < expanded.length)
+      ∧ (∀ (vertex ∈ expanded) => graph.Reachable sources vertex)
+
+--| A* with a consistent heuristic from any search state that ends with
+--| `GaveUp` has expanded more different reachable vertices than the
+--| `expansions` it had left, beyond the `expanded` ones it started with.
+--| The search gives up only on a current entry with no expansions left,
+--| whose vertex is new ([`InfiniteGraph.aStarPoppedNew`]); each expansion
+--| before that adds a new one ([`InfiniteGraph.aStarExpandExpanded`]).
+theorem InfiniteGraph.aStarFromGaveUp ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (heuristic: v → Nat) (goal: v → Bool) (consistent: graph.Consistent heuristic goal)
+    (expansions: Nat) (queue: Set (Nat, (Nat, v))) (best: t) (popped: Option ((Nat, (Nat, v)), Set (Nat, (Nat, v))))
+    (found: queue.popMin = popped)
+    (floor: Nat) (expanded: List v)
+    (invariant: InfiniteGraph.AStarState graph costs sources
+      (vertex cost => graph.Reachable sources vertex)
+      heuristic
+      goal
+      queue
+      best)
+    (ghost: InfiniteGraph.AStarExpanded graph costs sources heuristic queue best floor expanded):
+    InfiniteGraph.AStarPassed graph sources expansions expanded.length
+      (graph.aStarFrom costs heuristic goal expansions best popped)
+    decreasing (expansions, queue.size)
+:=
+  let reach := (vertex: v) (cost: Nat) => graph.Reachable sources vertex
+  let edgesReach :=
+    (vertex: v) (cost: Nat) (reached: graph.Reachable sources vertex) (next: v) (weight: Nat)
+        (edge: (next, weight) ∈ graph.edges vertex) =>
+      InfiniteGraph.reachableEdge graph sources vertex reached next weight edge
+  rewrite InfiniteGraph.aStarFrom.unfold graph costs heuristic goal expansions best popped then
+    match popped with
+      | None => returned => (InfiniteGraph.Search.gaveUpNotUnreachable returned.flipped).impossible
+      | Some ((key, (cost, vertex)), rest) =>
+        let (least, restIs) := Set.popMinSome queue (key, (cost, vertex)) rest found
+        match isGoal: goal vertex with
+          | True => returned => (InfiniteGraph.Search.foundNotGaveUp cost returned).impossible
+          | False =>
+            match current: costs.get best vertex == Some cost with
+              | False =>
+                InfiniteGraph.aStarFromGaveUp graph costs sources heuristic goal consistent expansions rest best
+                    rest.popMin byComputing floor expanded
+                    (rewrite restIs then
+                      InfiniteGraph.aStarSkipKeeps graph costs sources reach heuristic goal queue best key cost vertex
+                        (DecEq.soundFalse _ _ current)
+                        invariant)
+                    (rewrite restIs then
+                      InfiniteGraph.aStarSkipExpanded graph costs sources heuristic queue best floor expanded
+                        (key, (cost, vertex))
+                        ghost)
+                    [decreasing := Nat.LexLess.Second byComputing
+                      (Set.sizePopMin queue (key, (cost, vertex)) rest found)]
+              | True =>
+                match expansions with
+                  | Zero => returned =>
+                    let (queuedReach, _, _) := invariant
+                    let (_, distinct, each) := ghost
+                    let (_, reached) := queuedReach key cost vertex (Set.containsMin queue (key, (cost, vertex)) least)
+                    (
+                      [vertex, ..expanded],
+                      Both
+                        (InfiniteGraph.aStarPoppedNew graph costs sources heuristic queue best floor expanded key cost
+                            vertex least current.read ghost)
+                        distinct,
+                      arithmetic,
+                      (member inExpanded =>
+                        match inExpanded with
+                          | Inl isVertex => rewrite <- isVertex then reached
+                          | Inr old => (each member old).left)
+                    )
+                  | Succ fewer =>
+                    let relaxed := InfiniteGraph.aStarRelax costs heuristic cost (graph.edges vertex) rest best
+                    returned =>
+                      let (more, distinct, longer, reachable) :=
+                        InfiniteGraph.aStarFromGaveUp graph costs sources heuristic goal consistent fewer relaxed.fst
+                            relaxed.snd relaxed.fst.popMin byComputing key
+                            [vertex, ..expanded]
+                            (rewrite restIs then
+                              InfiniteGraph.aStarExpandKeeps graph costs sources reach heuristic goal edgesReach queue
+                                  best key cost vertex least current.read isGoal invariant)
+                            (rewrite restIs then
+                              InfiniteGraph.aStarExpandExpanded graph costs sources heuristic goal consistent queue best
+                                  floor expanded key cost vertex least current.read invariant ghost)
+                            returned
+                      (more, distinct, arithmetic, reachable)
+
+--| `GaveUp` from A* over any cost table, with a consistent heuristic: more
+--| than `expansions` different reachable vertices were expanded.
+theorem InfiniteGraph.aStarWithGaveUp ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (heuristic: v → Nat) (goal: v → Bool)
+    (expansions: Nat) (consistent: graph.Consistent heuristic goal)
+    (returned: graph.aStarWith costs sources heuristic goal expansions = GaveUp):
+    ∃ (expanded: List v) => (List.Distinct expanded)
+      ∧ (expansions < expanded.length)
+      ∧ (∀ (vertex ∈ expanded) => graph.Reachable sources vertex) :=
+  let start := InfiniteGraph.aStarRelax costs heuristic 0 (sources.map (source => (source, 0))) Set.empty costs.empty
+  let (expanded, distinct, longer, reachable) :=
+    InfiniteGraph.aStarFromGaveUp graph costs sources heuristic goal consistent expansions start.fst start.snd
+        start.fst.popMin byComputing 0 []
+        (InfiniteGraph.aStarStartState graph costs sources heuristic goal
+          (vertex cost => graph.Reachable sources vertex)
+          (source member => InfiniteGraph.reachableSource graph sources source member))
+        ((key cost vertex there => Nat.zeroLe key), Trivial, (vertex member => member.impossible))
+        returned
+  (expanded, distinct, arithmetic, reachable)
+
+--| When A* with a consistent heuristic returns `GaveUp`, more than
+--| `expansions` different vertices are reachable from the `sources`: a
+--| consistent search expands each vertex at most once, so the vertices it
+--| expanded are that many. This is `InfiniteGraph.reachableAtMostNone`'s
+--| answer for A*. An admissible heuristic that is not consistent is not
+--| enough: A* may then expand a vertex again each time it finds it for less.
+theorem InfiniteGraph.aStarGaveUp ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (heuristic: v → Nat)
+    (goal: v → Bool) (expansions: Nat) (consistent: graph.Consistent heuristic goal)
+    (returned: graph.aStar sources heuristic goal expansions = GaveUp):
+    ∃ (expanded: List v) => (List.Distinct expanded)
+      ∧ (expansions < expanded.length)
+      ∧ (∀ (vertex ∈ expanded) => graph.Reachable sources vertex) :=
+  InfiniteGraph.aStarWithGaveUp graph Graph.mapCosts sources heuristic goal expansions consistent returned
+
+--| A* with a consistent heuristic never gives up when at most `vertices`
+--| vertices are reachable and it may expand at least that many: giving up
+--| would mean more were reachable ([`InfiniteGraph.aStarGaveUp`]). So a
+--| caller who proves its state space has at most `vertices` states passes
+--| that as `expansions`, and gets `Found` or `Unreachable`.
+theorem InfiniteGraph.aStarOfBound ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (heuristic: v → Nat)
+    (goal: v → Bool) (vertices expansions: Nat)
+    (consistent: graph.Consistent heuristic goal) (bounded: graph.Bounded sources vertices)
+    (enough: vertices ≤ expansions):
+    graph.aStar sources heuristic goal expansions ≠ GaveUp
+  | returned =>
+    let (expanded, distinct, longer, reachable) :=
+      InfiniteGraph.aStarGaveUp graph sources heuristic goal expansions consistent returned
+    let fits := bounded expanded distinct reachable
+    Void.impossible (arithmetic)
+
+--| On a 3 by 3 grid that wraps around, at most 9 vertices are reachable:
+--| both coordinates stay below 3 along every edge, and at most 3 times 3
+--| pairs have them so.
+theorem InfiniteGraph.aStarBoundedExample: (InfiniteGraph.fromNeighbours ((x, y) =>
+      [((x + 1) % 3, y), (x, (y + 1) % 3)])).Bounded
+      [(0, 0)]
+      9 :=
+  let neighbours := (x, y) => [((x + 1) % 3, y), (x, (y + 1) % 3)]
+  let below := (n: Nat) (small: n < 3) => List.memRangeOf n 0 3 (Both (Nat.zeroLe n) small)
+  let fewCoordinates: List.AtMost (n => n < 3) 3 :=
+    List.atMostWeaken (n => n < 3) (n => n ∈ 0 ..< 3) 3 3 (List.atMostMem (0 ..< 3)) below (Nat.leRefl 3)
+  InfiniteGraph.boundedOfInvariant
+    (InfiniteGraph.fromNeighbours neighbours)
+    [(0, 0)]
+    (pair => (pair.fst < 3) ∧ pair.snd < 3)
+    9
+    (source member =>
+      match member with
+        | Inl same => rewrite <- same then Both byComputing byComputing
+        | Inr none => none.impossible)
+    (vertex inside next weight edge =>
+      let (Both member _) := (InfiniteGraph.walkFromNeighbours neighbours vertex next weight).forward edge
+      match vertex, inside with
+        | (x, y), (Both smallX smallY) =>
+          match member with
+            | Inl same => rewrite <- same then Both (Nat.modLt (x + 1) 3) smallY
+            | Inr (Inl same) => rewrite <- same then Both smallX (Nat.modLt (y + 1) 3)
+            | Inr (Inr none) => none.impossible)
+    (List.atMostPairs (n => n < 3) (n => n < 3) 3 3 fewCoordinates fewCoordinates)
+
+--| A* on that grid, with the heuristic 0 (consistent: it is Dijkstra's
+--| search) and 9 expansions, never gives up, whatever the target.
+theorem InfiniteGraph.aStarOfBoundExample ∀ (target: (Nat, Nat)):
+    (InfiniteGraph.fromNeighbours ((x, y) => [((x + 1) % 3, y), (x, (y + 1) % 3)])).aStarTo [(0, 0)] (_ => 0) target 9
+      ≠ GaveUp :=
+  InfiniteGraph.aStarOfBound
+    (InfiniteGraph.fromNeighbours ((x, y) => [((x + 1) % 3, y), (x, (y + 1) % 3)]))
+    [(0, 0)]
+    (_ => 0)
+    (vertex => vertex == target)
+    9
+    9
+    (Both (vertex next weight edge => Nat.zeroLe (weight + 0)) (vertex atGoal => byComputing))
+    InfiniteGraph.aStarBoundedExample
+    (Nat.leRefl 9)
+
+test "InfiniteGraph.aStar within a proved bound finds or rules out" :=
+  -- `InfiniteGraph.aStarOfBoundExample` proves 9 expansions never give up here.
+  let grid := InfiniteGraph.fromNeighbours ((x, y) => [((x + 1) % 3, y), (x, (y + 1) % 3)])
+  grid.aStarTo [(0, 0)] (heuristic := _ => 0) (2, 2) (expansions := 9) == Found 4
+    ∧ grid.aStarTo [(0, 0)] (heuristic := _ => 0) (1, 0) (expansions := 9) == Found 1
+    ∧ grid.aStarTo [(0, 0)] (heuristic := _ => 0) (5, 5) (expansions := 9) == Unreachable
