@@ -110,7 +110,7 @@ theorem part1Correct ∀ (target: Target)
               (rewrite <- flightIsAfter (Int.toNat velocity.y) velocity, <- made then peakReached velocity)))
   Both reached (velocity n hits =>
     let member := (hittingCorrect target right below velocity).forward hits
-    let below := most.right (peak velocity) (List.memMap (hitting target) velocity member peak)
+    let peakBelow := most.right (peak velocity) (List.memMap (hitting target) velocity member peak)
     rewrite <- flightIsAfter n velocity then arithmetic [peakAbove velocity n])
 
 --| ... and none does when the program finds none.

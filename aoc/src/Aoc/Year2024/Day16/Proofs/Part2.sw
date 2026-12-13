@@ -266,8 +266,8 @@ theorem bestTilesCorrect ∀ (maze: Maze)
                             atEnd
                         Exists.elim fromStartBound (first firstBoth =>
                           Exists.elim toEndBound (second secondBoth =>
-                            let parts := scoreAppend before after
-                            let total: score moves = score before + score after := rewrite joined then parts
+                            let appended := scoreAppend before after
+                            let total: score moves = score before + score after := rewrite joined then appended
                             Exists.elim
                               (joinedPath maze reindeer first second
                                 (reachedAll reindeer first firstBoth.left)

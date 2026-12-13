@@ -9,7 +9,7 @@ def slowCorrelate (xs ys: List Nat): List Nat :=
   else (0 ..< ys.length).map (shift => (0 ..< xs.length).sumBy (j => xs.getOr j 0 * ys.getOr (j + shift) 0))
 
 def slowTransform [n: Nat] (root: Mod n) (xs: List (Mod n)): List (Mod n) :=
-  (0 ..< xs.length).map (k => xs.withIndex.map ((j, x) => x * Mod.pow root (j * k)) |> .sum)
+  (0 ..< xs.length).map (k => xs.withIndex.sumBy ((j, x) => x * Mod.pow root (j * k)))
 
 def slowGoodShift (codes: NonEmptyList Nat) (shift: Nat): Bool := (0 ..< codes.length - shift).all (j =>
   let a := codes.getOr j 0

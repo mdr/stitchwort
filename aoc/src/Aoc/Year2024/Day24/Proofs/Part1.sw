@@ -47,7 +47,7 @@ theorem fireSound ∀ (device: Device) (values: Values)
 
 --| `fireAll`, inserting into any map.
 def fireOnto (values settled: Values) (ready: List Gate): Values :=
-  ready.foldLeft settled (settled gate => settled.insert gate.output ((gate.fire values).getOrElse False))
+  ready.foldLeft settled (table gate => table.insert gate.output ((gate.fire values).getOrElse False))
 
 theorem fireOntoSound ∀ (device: Device) (values: Values)
     (sound: Sound device values):

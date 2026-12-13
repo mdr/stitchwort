@@ -40,7 +40,7 @@ theorem readsPerson: Parse.Reads person PersonWritten :=
 
 --| A group: its people's lines, line breaks between.
 def GroupWritten (read: List Char) (group: Group): Prop :=
-  Parse.SepBy PersonWritten (read u => Parse.LineBreak read) read group.people
+  Parse.SepBy PersonWritten (text u => Parse.LineBreak text) read group.people
 
 theorem readsGroup: Parse.Reads group GroupWritten :=
   Parse.readsThen (Parse.readsLines person _ readsPerson) (peopleRead people written =>
@@ -62,4 +62,4 @@ theorem parseWritten ∀ (input: Text) (groups: List Group)
 
 --| A group's lines as the spec has them: each line is what was read.
 def LinesWritten (read: List Char) (lines: NonEmptyList (List Char)): Prop :=
-  Parse.SepBy (line written => line = written) (read u => Parse.LineBreak read) read lines
+  Parse.SepBy (line written => line = written) (text u => Parse.LineBreak text) read lines

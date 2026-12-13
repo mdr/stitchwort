@@ -337,7 +337,7 @@ theorem completesSplit ∀ (passages: List Passage) (twice: Bool) (sofar: Path) 
     (Both
       (match more with
         | [] => Void.impossible (notEnd (Option.someInjective last))
-        | [z, ..rest] => last)
+        | [_, .._] => last)
       (Both rest (Eq.subst (p => Within twice p) (appendStep sofar y more) within)))
 
 --| Visits to the next cave, and to any cave, along the rest of a path.

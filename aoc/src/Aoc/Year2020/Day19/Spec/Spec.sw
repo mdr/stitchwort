@@ -18,7 +18,7 @@ def LetterWritten (read: List Char) (letter: Char): Prop := read = [letter] ∧ 
 
 --| `4 1 5`: rule numbers with a space between each two.
 def SequenceWritten (read: List Char) (sequence: List Nat): Prop :=
-  ∃ (numbers: NonEmptyList Nat) => Parse.SepBy NumberWritten (read u => read = [' ']) read numbers
+  ∃ (numbers: NonEmptyList Nat) => Parse.SepBy NumberWritten (text u => text = [' ']) read numbers
     ∧ sequence = numbers.toList
 
 --| `"a"`, a letter in quotes; or `2 3 | 3 2`, sequences with ` | `
@@ -26,7 +26,7 @@ def SequenceWritten (read: List Char) (sequence: List Nat): Prop :=
 def RuleWritten: (read: List Char) → (rule: Rule) → Prop
   | read, Letter letter => read = ['"', letter, '"'] ∧ letter.isAsciiLowercase = True
   | read, Alternatives sequences =>
-    ∃ (written: NonEmptyList (List Nat)) => Parse.SepBy SequenceWritten (read u => read = " | ".toList) read written
+    ∃ (written: NonEmptyList (List Nat)) => Parse.SepBy SequenceWritten (text u => text = " | ".toList) read written
       ∧ sequences = written.toList
 
 --| `1: 2 3 | 3 2`, the rule's number, a colon and a space, the rule.

@@ -164,9 +164,9 @@ theorem pushedOk ∀ (warehouse: Warehouse) (direction: Direction) (group: Set C
           cells.toList
           (List.memFlatMapElim warehouse.boxesAt box cells.toList listed)
           (cell member covering =>
-            let held := (Set.memToList cells cell).forward member
+            let cellHeld := (Set.memToList cells cell).forward member
             Both (inBoxesAtCovers warehouse box cell covering).left (front inFront =>
-              let open: warehouse.walls.contains cell = False := (clear cell held).left
+              let open: warehouse.walls.contains cell = False := (clear cell cellHeld).left
               let neighbour: front ∈ warehouse.boxesAt cell |> .flatMap (other => frontOf other direction) :=
                 List.memFlatMapIntro
                   (other => frontOf other direction)
@@ -180,7 +180,7 @@ theorem pushedOk ∀ (warehouse: Warehouse) (direction: Direction) (group: Set C
                   (Both (rewrite open then neighbour) byComputing)
               clear front
                 ((reached front).backward
-                  (InfiniteGraph.reachableEdge graph [next] cell ((reached cell).forward held) front 1 edge))))
+                  (InfiniteGraph.reachableEdge graph [next] cell ((reached cell).forward cellHeld) front 1 edge))))
       Both ok (clear next ((reached next).backward (InfiniteGraph.reachableSource graph [next] next (Inl byComputing))))
 
 --| With nothing overlapping, a box covering a cell of another box is that
@@ -315,6 +315,7 @@ theorem coversRight ∀ (box: Cell): Covers box (box.step Right) := Inr (Inl byC
 
 --| With nothing overlapping before a move, nothing overlaps after it: no box
 --| on a wall or on another box, and the robot never on either.
+@[allow "conjunction-record"] -- a proposition record would change the statement's type; the conjunction is the shape its users destructure
 theorem moveWideSeparate ∀ (warehouse: Warehouse) (direction: Direction)
     (separate: WideSeparate warehouse):
     WideSeparate (warehouse.moveWide direction) :=
@@ -330,7 +331,7 @@ theorem moveWideSeparate ∀ (warehouse: Warehouse) (direction: Direction)
       let robotNotBoxed := separate.right.right.right.left
       let robotNotRight := separate.right.right.right.right
       let after := (position: Cell) =>
-        (held: position ∈ (warehouse.boxes.difference group).union (group.map (.step direction))) =>
+        (held: position ∈ (warehouse.boxes.difference group) ∪ (group.map (.step direction))) =>
           movedOrStayed warehouse direction group position held
       -- A box that stayed can't cover a cell a gathered box moves into.
       let stayedClear := (box: Cell) =>
@@ -424,6 +425,7 @@ theorem moveWideSeparate ∀ (warehouse: Warehouse) (direction: Direction)
 
 --| "Boxes are now twice as wide": with nothing overlapping, every `[` has
 --| its `]`.
+@[allow "conjunction-record"] -- a proposition record would change the statement's type; the conjunction is the shape its users destructure
 theorem wholeOfSeparate ∀ (warehouse: Warehouse) (separate: WideSeparate warehouse): Whole warehouse := position =>
   let offWalls := separate.left
   let noneRight := separate.right.left

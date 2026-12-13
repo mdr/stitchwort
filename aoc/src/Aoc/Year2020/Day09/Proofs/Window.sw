@@ -10,9 +10,9 @@ theorem sumsToSound ∀ (window: Window) (number: Nat)
     (sums: window.sumsTo number = True):
     SumOfTwo window.numbers number :=
   let Witness a (Both member (Both fits (Both differ partner))) := sums
-  let partner := (Set.containsFromListIff window.numbers (number - a)).forward partner
+  let present := (Set.containsFromListIff window.numbers (number - a)).forward partner
   Witness a
-    (Witness (number - a) (Both member (Both partner (Both (same => differ.read.read (arithmetic)) (arithmetic)))))
+    (Witness (number - a) (Both member (Both present (Both (same => differ.read.read (arithmetic)) (arithmetic)))))
 
 theorem sumsToComplete ∀ (window: Window) (number: Nat)
     (sum: SumOfTwo window.numbers number):

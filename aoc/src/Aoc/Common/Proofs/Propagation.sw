@@ -322,6 +322,7 @@ theorem Propagation.Network.propagateKeeps ∀ [auto ordV: Ord v] [auto ordD: Or
 --| A propagation that ends well keeps settled variables settled, the store well formed and its
 --| variables, and returns the final store's mark. By induction along `propagateKeeping`, as
 --| `Network.propagateFrom`; a propagator whose prunings fail would make propagation fail.
+@[allow "conjunction-record"] -- a proposition record would change the statement's type; the conjunction is the shape its users destructure
 theorem Network.propagateTrace ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
     (agenda: Aoc.Common.Propagation.Agenda v) (store final: Store v d)
     (ran: network.propagate agenda store = Ok final)

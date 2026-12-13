@@ -289,7 +289,7 @@ theorem pickSome ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (p
         | Some (first, rest) =>
           let same := Option.someInjective picked
           let sameChosen: first = chosen := Eq.cong Pair.fst same
-          let sameCandidates: (store.candidates first).getOrElse Set.empty = candidates := Eq.cong (t => t.snd.snd) same
+          let sameCandidates: (store.candidates first).getOrElse Set.empty = candidates := Eq.cong (.snd.snd) same
           let (inPending, several) := firstInOrderSome store pending variables [] first rest f
           rewrite <- sameChosen then (inPending, several, sameCandidates.flipped)
         | None =>

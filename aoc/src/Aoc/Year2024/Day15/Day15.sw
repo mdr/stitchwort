@@ -128,11 +128,10 @@ def Warehouse.pushGraph (warehouse: Warehouse) (direction: Direction): InfiniteG
 --| box, so the limit on the search is never what gives `None`.
 def Warehouse.pushedBoxes (warehouse: Warehouse) (direction: Direction): Option (Set Cell) :=
   let next := warehouse.robot.step direction
-  match (warehouse.pushGraph direction).reachableAtMost [next] (vertices := 2 * warehouse.boxes.size + 1) with
-    | Some cells =>
+  (warehouse.pushGraph direction).reachableAtMost [next] (vertices := 2 * warehouse.boxes.size + 1)
+    |> .flatMap (cells =>
       if cells.toList.any (cell => cell ∈ warehouse.walls) then None
-      else Some (cells.toList.flatMap warehouse.boxesAt |> .toSet)
-    | None => None
+      else Some (cells.toList.flatMap warehouse.boxesAt |> .toSet))
 
 --| One attempted move in the wide warehouse: the boxes the robot pushes,
 --| and those they push in turn, move one step, unless one would hit a wall.

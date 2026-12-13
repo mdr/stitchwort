@@ -119,10 +119,10 @@ theorem drawnNumber ∀ (position: Nat) (files: List File)
     | [first, ..rest], Both others pairwise =>
       match e: first.span.covers position with
         | True =>
-          let others := List.sumByZeroIntro rest (.numberAt position) (other member =>
+          let zeroed := List.sumByZeroIntro rest (.numberAt position) (other member =>
             besideNumber first other position (List.allMem (File.Beside first) other rest others member) e)
           Eq.flipped
-            (Eq.trans (List.sumByFrom rest first.id (.numberAt position)) (rewrite others then Nat.addZero first.id))
+            (Eq.trans (List.sumByFrom rest first.id (.numberAt position)) (rewrite zeroed then Nat.addZero first.id))
         | False =>
           Eq.trans (drawnNumber position rest pairwise) (Eq.flipped (List.sumByFrom rest 0 (.numberAt position)))
 

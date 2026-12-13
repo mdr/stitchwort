@@ -174,7 +174,7 @@ theorem withinWithCandidate ∀ (network: Network) (clique candidates: Set Compu
   key held =>
     let narrowed := network.links.neighbours candidate |> .intersect others
     unionElim clique candidates key
-      (key ∈ (clique.insert candidate).union narrowed)
+      (key ∈ (clique.insert candidate) ∪ narrowed)
       (within key held)
       (inClique =>
         Set.containsUnionLeft

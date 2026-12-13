@@ -33,7 +33,7 @@ def RuleWritten (read: List Char) (rule: Rule): Prop :=
 
 --| "Each ticket is represented by a single line of comma-separated values."
 def TicketWritten (read: List Char) (ticket: Ticket): Prop :=
-  ∃ (values: NonEmptyList Nat) => Parse.SepBy NumberWritten (read u => read = [',']) read values
+  ∃ (values: NonEmptyList Nat) => Parse.SepBy NumberWritten (text u => text = [',']) read values
     ∧ ticket.values = values.toList
 
 def LineBreakWritten (read: List Char) (u: ()): Prop := Parse.LineBreak read

@@ -205,8 +205,8 @@ theorem Constraint.differentLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (fi
     (member: p ∈ (Constraint.different first second).propagators):
     p.Lawful (Constraint.different first second).holds :=
   match member with
-    | Inl same =>
-      lawfulOfSame _ _ _ same
+    | Inl singletons =>
+      lawfulOfSame _ _ _ singletons
         (lawfulOfPermits _ _ (store changed a wf within held =>
           let (x, y, gx, gy, r) := linkHolds first second (one other => one != other) [] a held
           permitsOfOptions store a _ _
@@ -222,8 +222,8 @@ theorem Constraint.differentLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (fi
                         (Bool.falseOfNotTrue _ (inSingleton =>
                           match (Set.containsInsertIff Set.empty one value).forward inSingleton with
                             | Inl equal =>
-                              let same: x = y := Eq.trans sameOne (Eq.trans equal.flipped sameValue.flipped)
-                              rewrite <- same at r then
+                              let clash: x = y := Eq.trans sameOne (Eq.trans equal.flipped sameValue.flipped)
+                              rewrite <- clash at r then
                                 Void.impossible (Bool.falseNotTrue (Eq.trans (DecEq.neSelf x).flipped r))
                             | Inr absent => Void.impossible (Bool.falseNotTrue absent)))))
             (q found =>
@@ -238,8 +238,8 @@ theorem Constraint.differentLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (fi
                         (Bool.falseOfNotTrue _ (inSingleton =>
                           match (Set.containsInsertIff Set.empty other value).forward inSingleton with
                             | Inl equal =>
-                              let same: x = y := Eq.trans sameValue (Eq.trans equal sameOther.flipped)
-                              rewrite <- same at r then
+                              let clash: x = y := Eq.trans sameValue (Eq.trans equal sameOther.flipped)
+                              rewrite <- clash at r then
                                 Void.impossible (Bool.falseNotTrue (Eq.trans (DecEq.neSelf x).flipped r))
                             | Inr absent => Void.impossible (Bool.falseNotTrue absent)))))))
     | Inr none => Void.impossible none

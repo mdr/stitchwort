@@ -19,12 +19,12 @@ def TileWritten (read: List Char) (tile: Tile): Prop :=
     = "Tile ".toList ++ idRead ++ [':'] ++ break ++ rowsRead
     ∧ (idRead ≠ [] ∧ idRead.all Parse.isDigit = True ∧ tile.id = Parse.digitsValue idRead)
     ∧ Parse.LineBreak break
-    ∧ (∃ (rows: NonEmptyList (List Pixel)) => Parse.SepBy RowWritten (read u => Parse.LineBreak read) rowsRead rows
+    ∧ (∃ (rows: NonEmptyList (List Pixel)) => Parse.SepBy RowWritten (text u => Parse.LineBreak text) rowsRead rows
       ∧ tile.image.rows = rows.toList)
 
 --| The tiles, a blank line between each two.
 def JigsawWritten (read: List Char) (jigsaw: Jigsaw): Prop :=
-  ∃ (tiles: NonEmptyList Tile) => Parse.SepBy TileWritten (read u => Parse.BlankLine read) read tiles
+  ∃ (tiles: NonEmptyList Tile) => Parse.SepBy TileWritten (text u => Parse.BlankLine text) read tiles
     ∧ jigsaw.tiles = tiles.toList
 
 -- Edges

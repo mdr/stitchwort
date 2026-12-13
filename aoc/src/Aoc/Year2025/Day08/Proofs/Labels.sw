@@ -33,7 +33,7 @@ def boxesBelow (n: Nat) (pair: (Nat, Nat)): Bool := Nat.leq (Succ pair.fst) n �
 --| More connections join at least the same boxes.
 theorem joinedMore ∀ (xs ys: List (Nat, Nat)) (more: xs ⊆ ys) (a b: Nat) (h: Joined xs a b): Joined ys a b :=
   match b, h with
-    | _, Itself a => Itself a
+    | _, Itself c => Itself c
     | b, Connected m => Connected (more (a, b) m)
     | b, Backwards j => Backwards (joinedMore xs ys more b a j)
     | c, Chain [b := m] j k => Chain (joinedMore xs ys more a m j) (joinedMore xs ys more m c k)
@@ -49,7 +49,7 @@ theorem sameLabelOfJoined ∀ (label: Nat → Nat) (xs: List (Nat, Nat))
     (h: Joined xs a b):
     label a = label b :=
   match b, h with
-    | _, Itself a => byComputing
+    | _, Itself _ => byComputing
     | b, Connected m => agree a b m
     | b, Backwards j => Eq.flipped (sameLabelOfJoined label xs agree b a j)
     | c, Chain [b := m] j k =>

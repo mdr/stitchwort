@@ -58,7 +58,7 @@ theorem totalStep ∀ (wanted later: Wanted) (reader afterVersion afterType afte
     match h: ((BitReader.of inside).length < reader.length: Bool) with
       | True =>
         rewrite insideRead, made then
-          match h: (following.length < reader.length: Bool) with
+          match inner: (following.length < reader.length: Bool) with
             | True => byComputing
 
 --| One step on an operator with a number of sub-packets, its fields read.
@@ -88,7 +88,7 @@ theorem countStep ∀ (wanted later: Wanted) (reader afterVersion afterType afte
     match h: (after.length < reader.length: Bool) with
       | True =>
         rewrite subPacketsRead, made then
-          match h: (following.length < reader.length: Bool) with
+          match inner: (following.length < reader.length: Bool) with
             | True => byComputing
 
 theorem typeIdSmall ∀ (operatorType: OperatorType): typeId operatorType < 8 := cases

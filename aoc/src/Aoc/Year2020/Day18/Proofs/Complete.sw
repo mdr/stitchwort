@@ -107,8 +107,8 @@ theorem runsOperandNumber ∀ (self: () → {Parse Char} Expression) (read rest:
   rewrite And.right written.right then
     Parse.runsOneOfFirst
       (() =>
-        let value := Parse.nat()
-        Number value)
+        let parsed := Parse.nat()
+        Number parsed)
       [() => Parenthesised (Parse.between "(" ")" self)]
       read
       rest

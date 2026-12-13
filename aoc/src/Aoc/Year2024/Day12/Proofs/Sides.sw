@@ -132,42 +132,42 @@ theorem programCornersCell ∀ (garden: Garden) (start: Position) (plant: Char)
     garden.cornerCount plot = corners (insideOf region) plot.row plot.column :=
   match plot with
     | { row, column } =>
-      let plot: Position := { row, column }
+      let cell: Position := { row, column }
       let inside := insideOf region
       let isIn: inside row column = True := member
-      let faces := (side: Direction) => sameAcrossFaces garden start plant grows region isRegion plot member side
+      let faces := (side: Direction) => sameAcrossFaces garden start plant grows region isRegion cell member side
       let up := Eq.trans (faces Up) (facesUp region row column)
       let down := Eq.trans (faces Down) (facesDown region row column)
       let left := Eq.trans (faces Left) (facesLeft region row column)
       let right := Eq.trans (faces Right) (facesRight region row column)
       let diagonal := (vertical: Direction) =>
         (horizontal: Direction) =>
-          (same: garden.sameAcross plot vertical = True) =>
-            diagonalSame garden start plant grows region isRegion plot member vertical horizontal same
+          (same: garden.sameAcross cell vertical = True) =>
+            diagonalSame garden start plant grows region isRegion cell member vertical horizontal same
       arithmetic [
-        countQuadrants (quadrant => garden.isCorner plot quadrant.fst quadrant.snd),
-        isCornerSplit garden plot Up Left
+        countQuadrants (quadrant => garden.isCorner cell quadrant.fst quadrant.snd),
+        isCornerSplit garden cell Up Left
           (above inside row column)
           (leftOf inside row column)
           (above (leftOf inside) row column)
           up
           left
           (same => rewrite <- diagonalUpLeft region row column then diagonal Up Left (Eq.trans up same)),
-        isCornerSplit garden plot Up Right
+        isCornerSplit garden cell Up Right
           (above inside row column)
           (rightOf inside row column)
           (above (rightOf inside) row column)
           up
           right
           (same => rewrite <- diagonalUpRight region row column then diagonal Up Right (Eq.trans up same)),
-        isCornerSplit garden plot Down Left
+        isCornerSplit garden cell Down Left
           (below inside row column)
           (leftOf inside row column)
           (below (leftOf inside) row column)
           down
           left
           (same => rewrite <- diagonalDownLeft region row column then diagonal Down Left (Eq.trans down same)),
-        isCornerSplit garden plot Down Right
+        isCornerSplit garden cell Down Right
           (below inside row column)
           (rightOf inside row column)
           (below (rightOf inside) row column)
