@@ -332,7 +332,7 @@ def Doc.Cmd.words: Cmd → List Text
   | Print _ _ doc | FillSep _ doc => doc.words
 
 --| The words the work list has still to write.
-def Doc.Proofs.stackWords (stack: List Cmd): List Text := stack.flatMap (cmd => cmd.words)
+def Doc.Proofs.stackWords (stack: List Cmd): List Text := stack.flatMap .words
 
 --| A command's doc is `Uniform`.
 def Doc.Proofs.CmdUniform: Cmd → Prop
@@ -346,7 +346,7 @@ def Doc.Proofs.StackUniform: List Cmd → Prop
 --| The words of two work lists put together are those of each, in order.
 theorem Doc.Proofs.stackWordsAppend ∀ (front back: List Cmd):
     stackWords (front ++ back) = stackWords front ++ stackWords back :=
-  List.flatMapAppend (cmd => cmd.words) front back
+  List.flatMapAppend .words front back
 
 --| A command's words come before those of the rest of the work list.
 theorem Doc.Proofs.stackWordsCons ∀ (cmd: Cmd) (rest: List Cmd):
