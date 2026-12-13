@@ -93,7 +93,7 @@ theorem List.getStepRangeFrom ∀ (c s p i: Nat) (h: i < c): List.get (List.step
 --| The numbers of `List.stepRangeFrom c s p` are `s + i * p` for the indexes `i < c`.
 theorem List.memStepRangeFrom ∀ (x c s p: Nat): x ∈ List.stepRangeFrom c s p ↔ ∃ (i: Nat) => i < c ∧ x = s + i * p :=
   match c with
-    | Zero => { forward = m => m.impossible, backward = (i, lt, e) => Void.impossible arithmetic }
+    | Zero => { forward = .impossible, backward = (i, lt, e) => Void.impossible arithmetic }
     | Succ n => {
       forward = match
         | Inl e => (0, arithmetic, arithmetic)
@@ -292,7 +292,7 @@ theorem List.everyNthFromRangeFrom ∀ (p n s: Nat):
 --| Keeping every `p`-th number of `a ..< b` is `List.stepRange a b p`; the right side
 --| builds only the numbers it keeps.
 theorem List.everyNthRange ∀ (a b p: Nat): List.everyNth (List.range a b) p = List.stepRange a b p :=
-  calc List.everyNth (List.range a b) p
+  calc List.everyNth (a ..< b) p
     _ = List.everyNthFrom p (List.rangeFrom (b - a) a) := byComputing
     _ = List.stepRange a b p := List.everyNthFromRangeFrom p (b - a) a
 

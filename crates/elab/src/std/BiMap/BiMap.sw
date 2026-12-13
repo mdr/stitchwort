@@ -155,6 +155,7 @@ def BiMap.insertNew [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (
   m.insertNewFrom key value (m.forward.get key) (m.backward.get value) byComputing byComputing
 
 --| What `insertNewFrom` returning `Some` says: both lookups were empty and the maps are the old ones with the pair inserted.
+@[allow "conjunction-record"] -- the four facts are destructured as a conjunction by its users; a record would change the statement's type
 theorem BiMap.insertNewFromSome ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v)
     (a: Option v) (b: Option k)
     (ek: m.forward.get key = a)
@@ -446,6 +447,7 @@ theorem BiMap.containsValueFalseOfNone ∀ [auto ordKey: Ord k] [auto ordValue: 
     | True => Void.impossible ((BiMap.containsValueReads m value).forward ck missing)
 
 --| After a successful `insertNew`, the key and the value were free and the maps are the old ones with the pair inserted.
+@[allow "conjunction-record"] -- the four facts are destructured as a conjunction by its users; a record would change the statement's type
 theorem BiMap.insertNewSome ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k)
     (value: v) (result: BiMap k v)
     (inserted: m.insertNew key value = Some result):

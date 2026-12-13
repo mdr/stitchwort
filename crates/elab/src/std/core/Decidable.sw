@@ -265,7 +265,7 @@ def Prop.Box.unbox [a: Prop]: Prop.Box a → a
 --| the proof inside [`Prop.Box.Mk`] as interchangeable, so the boxes are equal
 --| by computation, and unboxing gives back the proofs.
 theorem Prop.irrel ∀ (a: Prop) (p q: a): p = q :=
-  J (y e => p = Prop.Box.unbox y) byComputing ((byComputing: Prop.Box.Mk p = Prop.Box.Mk q))
+  J (y e => p = Prop.Box.unbox y) byComputing (byComputing: Prop.Box.Mk p = Prop.Box.Mk q)
 
 --| Proofs of an equation in a type with decidable equality are unique. This
 --| follows from [`Prop.irrel`] with no use of the decision.

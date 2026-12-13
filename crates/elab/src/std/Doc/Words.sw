@@ -28,7 +28,7 @@ import Doc.Proofs (..)
 def Doc.Proofs.isLayout (piece: Text): Bool := piece.all (char => char == ' ') || piece == "\n"
 
 --| The pieces that aren't layout.
-def Doc.Proofs.wordsOf (pieces: List Text): List Text := pieces.filter (piece => not (isLayout piece))
+def Doc.Proofs.wordsOf (pieces: List Text): List Text := pieces.filter (not ∘ isLayout)
 
 --| What the printer has written so far, as words.
 def Doc.Printer.written (printer: Printer): List Text := wordsOf printer.out.reverse

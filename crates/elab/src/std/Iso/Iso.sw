@@ -13,8 +13,8 @@ def Iso.refl: Iso a a := { to = x => x, from = x => x, fromTo = x => byComputing
 
 --| Two isomorphisms in a row: first `first`, then `second`.
 def Iso.then (first: Iso a b) (second: Iso b c): Iso a c := {
-  to = x => second.to (first.to x),
-  from = z => first.from (second.from z),
+  to = second.to ∘ first.to,
+  from = first.from ∘ second.from,
   fromTo = x =>
     calc first.from (second.from (second.to (first.to x)))
       _ = first.from (first.to x) := Eq.cong (y => first.from y) (second.fromTo (first.to x))

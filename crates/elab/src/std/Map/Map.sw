@@ -1520,8 +1520,7 @@ theorem Map.getInsertWithOther ∀ [auto ord: Ord k] (m: Map k v) (key: k) (valu
 --| "this element is listed under `x`" through a fold of such inserts.
 theorem Map.getInsertWithAppendKeeps ∀ [auto ord: Ord k] (m: Map k (List a)) (y: k) (added: a) (x: k) (ws: List a)
     (got: Map.get m x = Some ws):
-    ∃ (ws': List a) => Map.get (Map.insertWith m y [added] (new old => new ++ old)) x = Some ws'
-      ∧ ∀ (w ∈ ws) => w ∈ ws' :=
+    ∃ (ws': List a) => Map.get (Map.insertWith m y [added] (new old => new ++ old)) x = Some ws' ∧ ws ⊆ ws' :=
   if same: x = y then
     let atY: Map.get m y = Some ws := rewrite <- same then got
     (
@@ -2863,7 +2862,7 @@ theorem Map.foldMaxAtMost ∀ (m: Map k v [ord := o]) (g: k → v → Nat) (boun
     (most: ∀ (kk: k) (vv: v) => g kk vv ≤ bound):
     m.foldLeft 0 (top kk vv => Nat.max top (g kk vv)) ≤ bound :=
   Map.indRaw
-    [p := m' => m'.foldLeft 0 (top kk vv => Nat.max top (g kk vv)) ≤ bound]
+    [p := (.foldLeft 0 (top kk vv => Nat.max top (g kk vv)) ≤ bound)]
     (r => Map.Tree.costFromAtMost g 0 r.tree bound (arithmetic) most)
     m
 

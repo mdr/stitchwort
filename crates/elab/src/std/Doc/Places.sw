@@ -832,7 +832,7 @@ theorem Doc.Proofs.putStart ∀ (printer: Printer) (text: Text) (width at: Nat) 
         started,
         modes,
         heldSpaces,
-        carry
+        carry = _
       }, (start, none, blank, empty, owes, indent, same, floors) =>
       match owed, owes with
         | None, owes => (
@@ -895,7 +895,7 @@ theorem Doc.Proofs.putMid ∀ (printer: Printer) (text: Text) (width at: Nat) (c
         started,
         modes,
         heldSpaces,
-        carry
+        carry = _
       }, (start, none, blank, owes, indent, same, _, floors) =>
       match owed, owes with
         | Some value, never => (someNotNone value never).impossible
@@ -929,7 +929,7 @@ theorem Doc.Proofs.putSpaces ∀ (printer: Printer) (text: Text) (width at: Nat)
         started,
         modes,
         heldSpaces,
-        carry
+        carry = _
       }, (start, none, blank, owes, indent, same, _, floors) =>
       match owed, owes with
         | Some value, never => (someNotNone value never).impossible
@@ -1417,7 +1417,7 @@ theorem Doc.Proofs.putHeld ∀ (printer: Printer) (text: Text) (width at: Nat) (
         started,
         modes,
         heldSpaces,
-        carry
+        carry = _
       }, (start, (Witness comment (Both one (Both isWord same))), blank, owes, indent, floors) =>
       match owed, owes with
         | Some value, never => (someNotNone value never).impossible
@@ -1447,11 +1447,11 @@ theorem Doc.Proofs.heldAgrees ∀ (printer: Printer) (at: Nat) (carry: Carry) (t
         | Zero => agrees
         | Succ less =>
           match agrees with
-            | (start, (Witness comment (Both one (Both isWord same))), blank, owes, indent, floors) =>
+            | (began, (Witness comment (Both one (Both isWord same))), blank, owes, indent, floors) =>
               let gap := " ".repeat (Succ less)
               let spaces := indentSpaces (Succ less)
               (
-                start,
+                began,
                 ((comment, one, isWord, (rewrite eventsGap gap printer.out spaces then same))),
                 (Eq.trans (blankGap gap printer.out spaces) blank),
                 owes,

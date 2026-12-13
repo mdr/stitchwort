@@ -9,6 +9,7 @@
 -- to several namespaces. It is checked when a program uses something in it.
 
 --| The sum of the numbers from `x` up to, not including, `y`: `x + (x + 1) + ... + (y - 1)`.
+@[allow "range"] -- the span's count, `y - x`, is the natural reading; `x ..< x + (y - x)` would say it worse
 def Nat.span (x y: Nat): Nat := List.sum (List.rangeFrom (y - x) x)
 
 --| The sum of the numbers from `first` to `last`, both included, in one step

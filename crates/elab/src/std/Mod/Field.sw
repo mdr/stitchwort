@@ -122,13 +122,13 @@ theorem Mod.squareEqOne ∀ [p: Nat] (prime: Nat.Prime p) (i: Mod p) (h: i * i =
 --| The numbers other than 0, from 1 up: `(Mod.nonzeros: List (Mod 5))` is
 --| `[1, 2, 3, 4]`. Each once ([`Mod.distinctNonzeros`]), and exactly those
 --| that aren't 0 ([`Mod.memNonzeros`]).
-def Mod.nonzeros [n: Nat]: List (Mod n) := (List.range 1 (Mod.size n)).map (x => (Mod.ofNat x: Mod n))
+def Mod.nonzeros [n: Nat]: List (Mod n) := (1 ..< Mod.size n).map (x => (Mod.ofNat x: Mod n))
 
 test "Mod.nonzeros" := (Mod.nonzeros: List (Mod 5)) == [1, 2, 3, 4] ∧ (Mod.nonzeros: List (Mod 1)) == []
 
 theorem Mod.memNonzeros ∀ [n: Nat] (x: Mod n): x ∈ Mod.nonzeros ↔ x ≠ Mod.zero := {
   forward = member zero =>
-    let (y, inRange, same) := List.memMapElim (y => (Mod.ofNat y: Mod n)) x (List.range 1 (Mod.size n)) member
+    let (y, inRange, same) := List.memMapElim (y => (Mod.ofNat y: Mod n)) x (1 ..< Mod.size n) member
     let (low, high) := (List.memRange y 1 (Mod.size n)).forward inRange
     let value: x.value = y := calc x.value
       _ = (Mod.ofNat y: Mod n).value := Eq.cong (.value) same.flipped
@@ -138,13 +138,13 @@ theorem Mod.memNonzeros ∀ [n: Nat] (x: Mod n): x ∈ Mod.nonzeros ↔ x ≠ Mo
   backward = nonzero =>
     let inRange: x.value ∈ List.range 1 (Mod.size n) :=
       (List.memRange x.value 1 (Mod.size n)).backward (arithmetic [Mod.valueNeZero x nonzero], x.isLt)
-    rewrite <- Mod.ofNatValue x then List.memMap (List.range 1 (Mod.size n)) x.value inRange (y => (Mod.ofNat y: Mod n))
+    rewrite <- Mod.ofNatValue x then List.memMap (1 ..< Mod.size n) x.value inRange (y => (Mod.ofNat y: Mod n))
 }
 
 theorem Mod.distinctNonzeros [n: Nat]: List.Distinct (Mod.nonzeros: List (Mod n)) :=
   List.distinctMapOn
     (x => (Mod.ofNat x: Mod n))
-    (List.range 1 (Mod.size n))
+    (1 ..< Mod.size n)
     (List.distinctRange 1 (Mod.size n))
     (x y inX inY same =>
       calc x
@@ -156,7 +156,7 @@ theorem Mod.distinctNonzeros [n: Nat]: List.Distinct (Mod.nonzeros: List (Mod n)
         _ = y := Nat.modSmall y (Mod.size n) ((List.memRange y 1 (Mod.size n)).forward inY).right)
 
 theorem Mod.lengthNonzeros [n: Nat]: List.length (Mod.nonzeros: List (Mod n)) = Mod.size n - 1 :=
-  rewrite List.lengthMap (List.range 1 (Mod.size n)) (x => (Mod.ofNat x: Mod n)) then List.lengthRange 1 (Mod.size n)
+  rewrite List.lengthMap (1 ..< Mod.size n) (x => (Mod.ofNat x: Mod n)) then List.lengthRange 1 (Mod.size n)
 
 --| Multiplying every factor by `i` multiplies the product by a power of `i`.
 theorem Mod.productMapMul ∀ [n: Nat]

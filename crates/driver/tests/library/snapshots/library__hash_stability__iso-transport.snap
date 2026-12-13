@@ -62,5 +62,5 @@ Main.Point.of b4d03bd578983007c73821dfdae5ac64fb0dd89a85d88d417cf568b9ca146465
 Main.test "+ and - on points are the pair's" 58f5b15ff29b080933e305d3637f47a6c1c4ab1bdd79be2c0b8996250469bf63
 Main.test "scaling a point agrees with scaling its pair" 2055b9c2f3ff3dab2af117487e86cdfcadca36e869b0bc8bc7e77f9d6fd2b5e8
 Main.test "zero is the origin" b1c080f7ec523346406afe599e7a396597d40cbbb01e7a6bbe565c6f9d8b12f0
-Main.test "Iso.then and Iso.flipped go there and back" 338d3d315457f8b6ae36eac6b79fd313376d1eb6db9140a280163ebe874f0a42
+Main.test "Iso.then and Iso.flipped go there and back" 13a117dd15b0aeb49ae77d3be1463f96e6efbb488cb8c5897631ff896774f351
 Main.test "a bearing adds as its pair, east first" 6b1afbbc9774a24bee14142ea4ad7f18c0aa646b47d5f220b766f76566d2260a

@@ -116,7 +116,7 @@ def Bag.contains [auto ord: Ord k] (bag: Bag k) (x: k): Bool := x ∈ bag.counts
 
 --| How many items the bag holds in all, repeats included: the length of
 --| `Bag.toList` ([`Bag.sizeToList`]). O(d).
-def Bag.size (bag: Bag k [ord := o]): Nat := bag.counts.toList.sumBy (entry => entry.snd)
+def Bag.size (bag: Bag k [ord := o]): Nat := bag.counts.toList.sumBy .snd
 
 --| Whether the bag holds nothing. O(1).
 def Bag.isEmpty (bag: Bag k [ord := o]): Bool := bag.counts.isEmpty
@@ -426,7 +426,7 @@ theorem Bag.occurrencesAddCount ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (n: Na
     | Zero => byComputing
     | Succ m =>
       rewrite Bag.occurrencesToList (bag.addCount x (Succ m)) p, Bag.occurrencesToList bag p then
-        Map.weightInsertWith bag.counts x (Succ m) (key => Bool.toNat (p key))
+        Map.weightInsertWith bag.counts x (Succ m) (Bool.toNat ∘ p)
 
 theorem Bag.occurrencesFoldAdd ∀ [auto ord: Ord k] (xs: List k) (bag: Bag k) (p: k → Bool):
     List.occurrences (List.foldLeft xs bag (b x => b.add x)).toList p

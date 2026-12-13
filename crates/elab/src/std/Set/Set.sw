@@ -27,6 +27,7 @@ def Set.contains [auto ord: Ord k] (set: Set k) (key: k): Bool := key ∈ set.it
 --| `Some` of the set with `key` added, or `None` when `key` was already there, so a search can see in one step whether a
 --| position is new: `match seen.insertNew pos with | None => … | Some seen => …`. O(log n): a `contains` and an `insert`
 --| ([`Set.insertNewNone`], [`Set.insertNewSome`], [`Set.insertNewOfAbsent`]).
+@[allow "insert-new"] -- this is `insertNew`'s own definition
 def Set.insertNew [auto ord: Ord k] (set: Set k) (key: k): Option (Set k) :=
   if set.contains key then None else Some (set.insert key)
 

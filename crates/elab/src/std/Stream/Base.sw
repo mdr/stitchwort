@@ -154,7 +154,7 @@ theorem Stream.Base.mapAgrees ∀ (s: Stream.Base a) (f: a → b) (n: Nat):
 
 --| `f` of each value of a base.
 def Stream.Base.map (s: Stream.Base a) (f: a → b): Stream.Base b :=
-  { at = n => f (s.at n), walk = n => Stream.Cells.map (s.walk n) f, agrees = n => Stream.Base.mapAgrees s f n }
+  { at = f ∘ s.at, walk = n => Stream.Cells.map (s.walk n) f, agrees = n => Stream.Base.mapAgrees s f n }
 
 --| `n` values unfolded from `state` by `step`.
 @[noReceiver]
