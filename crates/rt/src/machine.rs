@@ -1559,7 +1559,7 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                             // Empty the cell: what the arm doesn't use is
                             // freed now.
                             for v in slice.iter_mut() {
-                                *v = Value::Erased;
+                                v.erase();
                             }
                             reg!(token) = Value::Data(tag, cell);
                         }

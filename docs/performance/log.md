@@ -46,6 +46,48 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 13 Dec 2026
 
+### SW-6770: `Unpack` empties its token cell without a drop call per field; 0.2% fewer instructions (not worth much)
+
+- **Status:** kept (Sonnet), though it barely pays. `crates/rt/src/value.rs`
+  (`Value::erase`), `crates/rt/src/machine.rs` (`Instr::Unpack`).
+- **Problem.** SW-6766's profile (docs/reviews/SW-6653-stage0-baseline.md
+  section 8) had `machine:run/Unpack` at 7% of self time on `expressions`
+  and `scan`.
+- **Profile** (samply 4 kHz, `trace` profile, the machine, `run --machine`,
+  day 18 x18 and day 3 x20 as in section 8.3, dSYM copied beside the binary,
+  `dev/samply_by_source.py` with the raw inlined frame lines added in a
+  scratch copy; `expressions` 12,086 samples, Unpack 969 with its callees,
+  863 self). By line of machine.rs, inside Unpack: 27% (`expressions`) and 34%
+  (`scan`) of its samples are the out-of-line `drop_in_place::<Value>` called
+  from `*v = Value::Erased` in the loop that empties a unique cell kept as a
+  reuse token (line 1562), one call per field, most of them fields
+  already moved out; the weak/strong count check in `Rc::get_mut` is 8 to 10%,
+  the clone in the shared path 8 to 9%, the `mem::take` of `src` 6 to 7%. The
+  freeing of cells is `Fields::drop` and is not Unpack's own.
+- **Change.** `Value::erase` overwrites a value that owns nothing (erased,
+  `Nat`, `Int`, `Float`, `Tag`) with `Erased` without calling the drop
+  glue. The token path uses it.
+- **After** (measured). Machine, `run --machine`, three interleaved runs each
+  at load 5 to 7, `/usr/bin/time -l`: `expressions` 39.53 to 39.47 G
+  instructions (-0.17%), cycles 9.22 to 9.19 G (-0.3%), time 2.95 to 2.93 s;
+  `scan` 38.81 to 38.74 G (-0.19%), cycles 8.84 to 8.82 G, time 2.82 to
+  2.81 s. `task bench:instructions` (the native programs, which do not run
+  `Unpack` in the machine): `expressions` 153.21 to 153.17 G (-0.02%),
+  `scan` 166.06 to 166.01 G (-0.03%).
+- **Why so little** (reading of the profile, not separately measured). The
+  sample share at that line is skid onto the call: the glue for an `Erased`
+  field returns after one tag test. The rest of the 7% is the dispatch of a
+  very frequent instruction, not a slow path taken too often: the count
+  check, bounds checks and field moves are about as small as this
+  representation allows.
+- **A cheaper form would be codegen.** Fewer `Unpack`s, or ones that move
+  fewer fields, would save more: `borrow.rs` already turns lent unpacks into
+  `Peek`s, so the remaining lever is the compiler emitting `CtorReuse`
+  that reads straight from the unique cell. Not estimated or done; it is a
+  design question.
+- **Not done.** `sw_unpack` and `sw_drop_reuse` (native helpers) have the
+  same loops; unmeasured, so left.
+
 ### SW-6746: `cases` reads a context's hypothesis parts once; `cases-hypotheses-first` 855 to 781 ms (-9%)
 
 - **Status:** kept (Sonnet). `crates/elab/src/auto.rs`.
