@@ -1,6 +1,7 @@
 namespace Aoc.Year2026.Day10.Tests
 import Aoc.Year2026.Day10 (..)
-import Std (Fail, NonEmptyList, Nat, Result, Text)
+import Aoc.Common (Direction)
+import Std (Char, Fail, NonEmptyList, Nat, Option, Result, Text)
 
 def example: Text := """
   ###################
@@ -55,3 +56,33 @@ test "a robot that can reach two shelters takes the nearer" := trySolve1 twoShel
 
 test "a robot with no shelter fails" :=
   trySolve1 noShelter == Err "the robot at { row = 1, column = 1 } can reach no shelter"
+
+def broadcastAll (input instructions: Text): Result (NonEmptyList Bool) Text :=
+  def direction (instruction: Char): Direction := match instruction with
+    | 'U' => Up
+    | 'D' => Down
+    | 'L' => Left
+    | _ => Right
+  Fail.toResult (() =>
+    parseRegions input
+      |> .map (region =>
+        instructions.toList.foldLeft region.robots (robots instruction =>
+          region.broadcast robots (direction instruction))
+          |> region.allSheltered))
+
+test "broadcasting the first region's example sequence shelters every robot" :=
+  broadcastAll example "RRRRDLLLLDDDDRRUURRDD" |> .map (.head) == Ok True
+
+test "broadcasting the second region's example sequence shelters every robot" :=
+  broadcastAll example "DDRRRRDDLLDRDRRR" |> .map (.toList.get 1) == Ok (Some True)
+
+test "broadcasting the third region's example sequence shelters every robot" :=
+  broadcastAll example "RRRLDLLDDDDRRDDRRRRUULLLUURRRRDDDD" |> .map (.toList.get 2) == Ok (Some True)
+
+test "the example's robots start far from sheltered" :=
+  Fail.toResult (() =>
+    parseRegions example |> .map (region => region.fewestStillNeeded region.distancesToShelter region.robots))
+    == Ok [12, 12, 24]
+
+test "one instruction short of the first region's sequence leaves a robot out" :=
+  broadcastAll example "RRRRDLLLLDDDDRRUURRD" |> .map (.head) == Ok False
