@@ -1,5 +1,5 @@
 {
-  "next": 6802,
+  "next": 6805,
   "tickets": [
     {
       "id": 47,
@@ -56942,6 +56942,54 @@
         "impact:internal"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6802,
+      "title": "[Opus] kernel: charge or memoise the alike walk for neutral pairs (Fable F1 on SW-6794: a non-alike neutral pair is re-walked at every stride meeting, uncharged; charge via identical_charged or ask alike after the tree memo lookup); the other half of SW-6787's N2. See docs/reviews/SW-6794-kernel-alike-neutrals.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6803,
+      "title": "[Opus] unifier: ask alike at the five nested sites that recurse without asking (unify.rs ~2514-2521, 2623, 3039, 3855, 3937; Fable F2 on SW-6794), or show such a chain can't occur; test a glued chain through a kept-by-name field",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6804,
+      "title": "[DeepSeek] doc fixups from Fable's SW-6794 review: alike_stuck's doc says 'a variable or unknown applied' but all call sites need Head::Def (F3, unify.rs ~2326); the d²/64 bound in value.rs ~6436 is per chain and 'can't run out' is about budget and stack, not time (F4)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:internal"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
