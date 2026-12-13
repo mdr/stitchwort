@@ -56768,7 +56768,7 @@
     {
       "id": 6791,
       "title": "[Opus] Kernel conv alike walk (SW-6787) is uncharged and gated only by same_spines nesting: recursion through stuck_same/stuck_different doesn't move the counter, so deep stuck case-tree comparisons may walk at every level; charge it (identical_charged) or count that recursion; plus doc fixes: alike_calls 'each pair once' only past IDENTICAL_UNRECORDED, and 'acceptance can only grow by truly equal pairs' (Fable review N1-N3)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -56776,7 +56776,7 @@
         "impact:internal"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Superseded 13 Dec: its counter half was done by SW-6794 (stuck_same/stuck_different now move nested; Fable confirmed); the charging half is SW-6802.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -56784,15 +56784,15 @@
     {
       "id": 6792,
       "title": "[Opus] algebra reads 571 * w as a 571-term sum (Nat.mul unfolds a literal on the left), so the reflected proof term is 571 deep; read Nat.mul with a numeral on the left as N::Mul(Num k, …) without unfolding (moves proof hashes; smaller terms, faster kernel check) (SW-6789 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6792",
       "labels": [
         "kind:perf",
         "impact:internal"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 13 Dec 09:47, Opus, est. 35 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
