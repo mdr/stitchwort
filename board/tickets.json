@@ -57245,7 +57245,7 @@
     {
       "id": 6818,
       "title": "[Sonnet] Lint tidy 3: tools/fmt hints after tidy 2: method-section 316, bool-false-prop 273 (statements: same meaning only), shadow 72, named-arguments 46, conjunction-record 22, option-map 12, compose 8, others. tools/fmt is a proved tool. Lint tidy-up (Matt, 13 Dec: 51 warnings, 2,007 hints is too many). Scan lists: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/lintscan/. Rules for every tidy lane: apply --fix=NAME where the trial keeps it; never change what a proved tool accepts or edit an acceptance theorem/must-accept file; keep definitions' equations (SW-6810); leave aoc/src/Aoc/Year2018 to the AoC session; where a hint is wrong for the code, @[allow \"name\"] with a reason comment, and where a lint is wrong in general, report it (lint change, not code change); end with the area's lint counts before/after.",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6818",
       "labels": [
@@ -57253,7 +57253,7 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 15:19, Sonnet, est. 60 min.",
+      "body": "Started 13 Dec 15:19, Sonnet, est. 60 min.\n\n16:26 Sonnet: tools/fmt lint hints 763 -> 0 in four commits. Syntax and Fmt checks pass; twin goldens 76 of 190 identical before and after. Model result: Sonnet, needed fixes (the CLI leaves bool-false-prop in statements to the editor, so it was applied by a position script plus hand fixes of the Unit/Void ripple), 66 min (est. 60).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
