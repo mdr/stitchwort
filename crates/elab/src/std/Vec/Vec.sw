@@ -114,7 +114,6 @@ def Vec.traverseOption (v: Vec a n) (f: a → Option b): Option (Vec b n) :=
 --| first. It stops at the first `None`.
 @[noReceiver]
 @[tailrec]
-@[allow "option-map"] -- `.flatMap` would take the recursive call out of tail position, which `@[tailrec]` needs
 def Vec.traverseOptionLoop (f: a → Option b) (done: List b): (xs: Vec a k) → Option (List b)
   | [] => Some (List.reverseOnto done [])
   | [x, ..xs] =>

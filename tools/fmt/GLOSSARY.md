@@ -399,7 +399,7 @@ and the parsers outside slice 1, which are only shown to give trees *outside* th
 may fail; the passes and `meaning` are traversals with different steps. `walk` is a pure copy of it, arm for arm,
 with steps that cannot fail (`Pure`). Two families of lemma, one theorem per function: `…Ok` (the traversal
 finishes with the walk's result when the steps agree, `Agrees`) and `…Twice` (walking with `s` then `m` is walking
-with `m`, `Keeps`). **Defined:** `Pure` (Fmt/Walk.sw:28), `Agrees` (Fmt/Walk.sw:465), `Keeps` (Fmt/Walk.sw:478).
+with `m`, `Keeps`). **Defined:** `Pure` (Fmt/Walk.sw:28), `Agrees` (Fmt/Walk.sw:464), `Keeps` (Fmt/Walk.sw:477).
 This is unrelated to *the parser's walk* above and the *back-walk* of comment placement; all three are walks
 over different things.
 

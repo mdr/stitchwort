@@ -243,7 +243,6 @@ def exponentFrom (at: Parse.Mark Char): {Parse Char} Bool := match exponentSkip 
   | None => False
 
 --| Whether a `.` and a digit come next: the fraction of a number.
-@[allow "matches"] -- the `x |> matches |` form is not convertible to this `match`, which the lexer proofs unfold
 def fractionAhead (input: List Char): Bool := match input with
   | ['.', next, .._] => next.isAsciiDigit
   | _ => False
@@ -379,7 +378,6 @@ def tabbedIndent (lines: Text): Bool :=
 --| A run of a text literal's characters between its quotes: for a `"""`
 --| text, the error of an escape in it, if any, which waits until the text
 --| has been scanned; a `"` string's bad escape stops the lex at once.
-@[allow "match-some"] -- the lifted form is a different term, not a convertible one
 def segment (block: Bool): {Parse Char} Option Text := match Parse.mark().rest, block with
   | ['$', '{', .._], _ => stop()
   | ['\\', .._], False =>

@@ -6,10 +6,14 @@
 -- the clearer reading.
 import Std (Nat, Option)
 
-def bump (found: Option Nat): Option Nat := match found with
-  | None => None
-  | Some n => Some (n + 1)
+def bump (found: Option Nat) (step: Nat): Option Nat :=
+  let amount := step * 2
+  match found with
+    | None => None
+    | Some n => Some (n + amount)
 
-def half (found: Option Nat): Option Nat := match found with
-  | Some n => if n % 2 == 0 then Some (n / 2) else None
-  | None => None
+def half (found: Option Nat) (limit: Nat): Option Nat :=
+  let top := limit + 1
+  match found with
+    | Some n => if n % 2 == 0 && n < top then Some (n / 2) else None
+    | None => None

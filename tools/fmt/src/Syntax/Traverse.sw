@@ -432,7 +432,6 @@ def traverseAttributes (on: Steps) (input: List Attributes): {Fail} List Attribu
 -- a step in it, as the value of a `let`, isn't accepted in a function
 -- whose abilities are a row variable.
 
-@[allow "option-map"] -- the arms are what the definition's equations and proofs case on; `.flatMap` would change them
 def traverseOptional (on: Steps) (input: Option Expr): {Fail} Option Expr := match input with
   | Some value =>
     let value' := value.traverse on

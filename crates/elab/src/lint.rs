@@ -17,6 +17,7 @@
 
 use stitchwort_core::Value;
 use stitchwort_core::registry::Builtin;
+use stitchwort_core::value::force;
 use stitchwort_syntax::ast::{BinOp, Expr, MatchKind, Mode, Pattern};
 use stitchwort_syntax::{Diagnostic, Severity, Span};
 
@@ -221,7 +222,7 @@ pub const LINTS: &[Lint] = &[
         doc: "a lambda that only matches on its parameters, whose results are `Some e` and \
               whose other alternatives are `None`, is `match some | p => e`; so are a \
               definition's own arms of that shape and a body that is only such a `match` on a \
-              parameter",
+              parameter; not a `match` after a statement run for its effects",
     },
     Lint {
         name: "match-lambda",
@@ -241,7 +242,7 @@ pub const LINTS: &[Lint] = &[
         looks: "definitions' and theorems' bodies, and tests",
         fix: Some("Write `matches |`"),
         doc: "a lambda that only matches on its parameters and whose last alternative is \
-              `_ => False` is `matches | p => c`, with `=> True` left out",
+              `_ => False` is `matches | p => c`, with `=> True` left out; not on a definition's whole body",
     },
     Lint {
         name: "forall-arrow",
@@ -370,7 +371,7 @@ pub const LINTS: &[Lint] = &[
         looks: "definitions' and theorems' bodies, and tests",
         fix: Some("Write `.toSet` or `.toMap`"),
         doc: "`Set.fromList xs` and `Map.fromList xs`, on a list that isn't a literal, are \
-              `xs.toSet` and `xs.toMap`, which unfold to them",
+              `xs.toSet` and `xs.toMap`, which unfold to them; not in a theorem or `Prop` definition",
     },
     Lint {
         name: "to-set-to-list",
@@ -392,7 +393,7 @@ pub const LINTS: &[Lint] = &[
         looks: "definitions' and theorems' bodies, and tests",
         fix: Some("Write `.map` or `.flatMap`"),
         doc: "a `match` on an `Option` with `None => None` and `Some x => e` is \
-              `.map (x => e')` when `e` is `Some e'`, else `.flatMap (x => e)`",
+              `.map (x => e')` when `e` is `Some e'`, else `.flatMap (x => e)`; not where the `Some` arm calls the definition or its mutual group, nor on a definition's whole body",
     },
     Lint {
         name: "or-fail",
@@ -466,7 +467,7 @@ pub const LINTS: &[Lint] = &[
               type, is the composition `g ∘ f`, and `x => h (g (f x))` is `h ∘ g ∘ f`; not \
               `x => f x` (eta), nor a lambda that only calls methods of its parameter \
               (`method-section`'s), nor one that takes, passes along or makes a proof \
-              (`Function.compose` is between types in `Type`)",
+              (`Function.compose` is between types in `Type`); not where the lambda builds a type",
     },
     Lint {
         name: "fold",
@@ -523,7 +524,7 @@ pub const LINTS: &[Lint] = &[
         fix: Some("Name the literal arguments"),
         doc: "a call passing two or more `Nat`, `Int` or `Bool` literals positionally reads \
               better with the parameters named: `f (atLeast := 1) (atMost := 3)`; not a \
-              call of a helper that only builds a value from its parameters (`at 3 4`)",
+              call of a helper that only builds a value from its parameters (`at 3 4`); not on the rows of a table (three or more calls of one function as a `match`'s arms or a list's items)",
     },
     Lint {
         name: "range",
@@ -801,7 +802,7 @@ pub const LINTS: &[Lint] = &[
               `NonEmptyList` or a `Vec` of `Nat`, with `map` and `sum` the library's, is \
               `xs.sumBy f`: one pass, no intermediate list. Not a `Set`'s (`set.map f` \
               collapses duplicates, so the sum differs from `set.sumBy f`), nor a `map` with \
-              more arguments, nor one whose result is named and used elsewhere",
+              more arguments, nor one whose result is named and used elsewhere; not in a definition only theorems, `Prop` definitions and tests use",
     },
     Lint {
         name: "get-or",
@@ -884,10 +885,12 @@ pub const LINTS: &[Lint] = &[
         code: LITERAL_ZERO_DIVISOR,
         level: Level::Warning,
         class: FixClass::None,
-        looks: "definitions' and theorems' bodies, not tests",
+        looks: "definitions' bodies, not theorems, `Prop` definitions, proof terms or tests",
         fix: None,
         doc: "a `/` or `%` whose right operand is a written zero, `0` or `0.0`, not in a \
-              `test` (which can't take an `@[allow]`, and may pin this rule on purpose): \
+              `test` (which can't take an `@[allow]`, and may pin this rule on purpose), nor in \
+              a theorem, a `Prop`-valued definition or a proof term (which state the rule, and \
+              compute no value): \
               division is total, so `/ 0` gives `0` on `Nat`, `Int` and `Rat`, and an infinity or the NaN \
               on `Float`; `% 0` gives the dividend on `Nat` and `Int`, and the NaN on `Float`",
     },
@@ -1118,21 +1121,12 @@ fn definition_clause_diagnostic(code: &'static str, span: Span, whole: bool) -> 
              `stitchwort lint --fix` applies it when its trial finds the new term convertible \
              with the old",
         ),
-        (_, true) => (
+        (_, _) => (
             "this definition's arms only match: write `:= matches |`",
             "write `:= matches | p`, without the last `_ => False`",
             "`def f: A → Bool := matches | p => c` is `def f: A → Bool | p => c | _ => False`, \
              and an alternative with no `=> c` gives `True`: the same term (docs/syntax.md, \
              \"Clause lambdas\"); the quick fix \"Write `matches |`\" does it",
-        ),
-        (_, false) => (
-            "this definition's body only matches on its parameter: write `x |> matches |`",
-            "write `x |> matches | p`, without the last `_ => False`",
-            "`x |> matches | p => c` is `match x with | p => c | _ => False`, and an \
-             alternative with no `=> c` gives `True`, with the match lifted into a helper: a \
-             convertible term, not the same one, so the hash may change (docs/syntax.md, \
-             \"Clause lambdas\"); the quick fix \"Write `matches |`\" does it, and `stitchwort \
-             lint --fix` applies it when its trial finds the new term convertible with the old",
         ),
     };
     let lint = by_code(code).expect("a lint");
@@ -1429,55 +1423,10 @@ impl Elaborator {
             let span = signature_span.to(*last_span);
             return vec![definition_clause_diagnostic(code, span, true)];
         }
-        // The body, by one equation of the header's variables alone.
-        let [
-            Decl::Equation {
-                patterns,
-                guard: None,
-                rhs:
-                    Some(Expr::Match {
-                        scrutinees,
-                        alts,
-                        kind: MatchKind::Match,
-                        span,
-                    }),
-                arm: None,
-                ..
-            },
-        ] = equations
-        else {
-            return Vec::new();
-        };
-        let [scrutinee] = &scrutinees[..] else {
-            return Vec::new();
-        };
-        let mut root = &scrutinee.expr;
-        while let Expr::Field(inner, ..) = root {
-            root = inner;
-        }
-        let Expr::Var(root) = root else {
-            return Vec::new();
-        };
-        let head = root.text.split('.').next().unwrap_or("");
-        let is_parameter = patterns
-            .iter()
-            .any(|p| matches!(p, Pattern::Var(v) if v.text == head && head != "_"));
-        if scrutinee.name.is_some() || !is_parameter {
-            return Vec::new();
-        }
-        let mut written = Vec::new();
-        for alt in alts {
-            let [pattern] = &alt.patterns[..] else {
-                return Vec::new();
-            };
-            written.push((pattern, alt.guard.is_some(), alt.body.as_ref()));
-        }
-        // A body that is `Some`s and `None`s is reported with the other
-        // `match … with` expressions (`match_some_expr`).
-        match definition_alts_kind(self, &written).filter(|&code| code == MATCHES && !prop) {
-            Some(code) => vec![definition_clause_diagnostic(code, *span, false)],
-            None => Vec::new(),
-        }
+        // A body that is one `match` on a parameter stays as it is: lifting it
+        // into `x |> matches |` changes the definition's equations, which
+        // proofs unfold (`L-MATCH-SOME` leaves it alone for the same reason).
+        Vec::new()
     }
 
     fn recording_facts(&self) -> bool {
@@ -2071,23 +2020,74 @@ impl Elaborator {
         }
     }
 
-    /// Whether the library's instance `key` can be used where this is
-    /// checked: declared before, or in a library file not loaded yet that
-    /// doesn't itself need the file being loaded (the instance's own file
-    /// and the files it builds on come first).
-    fn library_instance_declared(&self, key: &str) -> bool {
+    /// Whether the library name `key`, which a hint would have the code
+    /// write, can be written at the declaration `site` (SW-6839). Not where
+    /// that rewrite would be circular or wouldn't elaborate: in the
+    /// definition of `key` itself, or in a declaration `key` is built on
+    /// (it is declared after this one, in the same file or a later one,
+    /// or in a file that needs the one being loaded, or isn't final yet).
+    /// Outside the library everything is declared.
+    pub(crate) fn replacement_usable(&self, key: &str, site_name: Option<&str>) -> bool {
+        if self.library_stack_is_empty() && !self.unit.loading_prelude {
+            return true;
+        }
+        if site_name == Some(key) {
+            return false;
+        }
         match self.scope.entry(&format!("{}.{key}", crate::scope::STD)) {
-            Some((_, Global::Def(_), _)) => true,
+            Some((_, Global::Def(id), _)) => {
+                self.kernel.def(id).state() == stitchwort_core::globals::State::Final
+            }
+            // A file not loaded yet, unless it needs the one being loaded
+            // (its own file and the files it builds on come first). The core
+            // is checked before any library file is loaded.
             Some((_, Global::Pending(file, _), _)) => {
                 let (Some(lib), Some(loading)) = (&self.session.library, self.scope.loading) else {
-                    return true;
+                    return false;
                 };
-                !lib.index
-                    .closure(&std::collections::BTreeSet::from([file]), &|_| false)
-                    .contains(&loading)
+                !self.unit.loading_prelude
+                    && !lib
+                        .index
+                        .closure(&std::collections::BTreeSet::from([file]), &|_| false)
+                        .contains(&loading)
             }
             _ => false,
         }
+    }
+
+    /// The library name the hint `d` suggests writing, for the hints whose
+    /// rewrite goes through one.
+    fn hint_replacement(d: &Diagnostic) -> Option<&'static str> {
+        let on = |text: &str| d.message.contains(text);
+        Some(match d.code {
+            COMPOSE => "Function.compose",
+            OR_FAIL if on("a `Result`") => "Result.orFail",
+            OR_FAIL => "Option.orFail",
+            TO_SET if on("xs.toMap") => "List.toMap",
+            TO_SET => "List.toSet",
+            GET_OR => "Map.getOr",
+            INSERT_NEW => "Set.insertNew",
+            MEMBERSHIP_LIST => "List.decMem",
+            VEC_BRACKETS if on("Vec.append") => "Vec.append",
+            SET_OPERATOR if on("union") => "Set.instUnion",
+            SET_OPERATOR => "Set.instIntersect",
+            FOLD if on("List.length") => "List.length",
+            FOLD if on("left fold") => "List.foldLeft",
+            FOLD if on("right fold") => "List.foldRight",
+            _ => return None,
+        })
+    }
+
+    /// Drops the hints among `found` whose replacement can't be written
+    /// at `site_name`'s declaration (`replacement_usable`).
+    pub(crate) fn drop_unusable_replacements(
+        &self,
+        found: &mut Vec<Diagnostic>,
+        site_name: Option<&str>,
+    ) {
+        found.retain(|d| {
+            Self::hint_replacement(d).is_none_or(|key| self.replacement_usable(key, site_name))
+        });
     }
 
     /// `a.union b`, `Set.union a b` or their `intersect` forms, checked
@@ -2097,16 +2097,11 @@ impl Elaborator {
         if !(self.goals.borrow().lint_facts.set_expected).contains(&expr.span()) {
             return None;
         }
-        let (key, symbol, written, instance) = if call.union {
-            ("Set.union", "∪", "a.union b", "Set.instUnion")
+        let (key, symbol, written) = if call.union {
+            ("Set.union", "∪", "a.union b")
         } else {
-            ("Set.intersect", "∩", "a.intersect b", "Set.instIntersect")
+            ("Set.intersect", "∩", "a.intersect b")
         };
-        // Before the library's instance is declared (the laws that make it,
-        // and the files it builds on) `∪` has nothing to go through.
-        if !self.library_instance_declared(instance) {
-            return None;
-        }
         let names_set = if call.dotted {
             self.field_is_library_def(call.head.span, key)
         } else {
@@ -2653,6 +2648,7 @@ impl Elaborator {
         match expr {
             Expr::App(f, arg) => {
                 if let Expr::Var(n) = &**f
+                    && !statement
                     && !matches!(**arg, Expr::List(..) | Expr::NamedArg(..))
                     && let Some(what) = self.list_conversion(&n.text)
                 {
@@ -2664,6 +2660,7 @@ impl Elaborator {
             }
             Expr::Pipe(lhs, rhs) => {
                 if let Expr::Var(n) = &**rhs
+                    && !statement
                     && !matches!(**lhs, Expr::List(..))
                     && let Some(what) = self.list_conversion(&n.text)
                 {
@@ -2738,7 +2735,7 @@ impl Elaborator {
                 }
             }
             Expr::Match { .. } => {
-                if let Some(flat) = self.option_map_kind(expr) {
+                if let Some(flat) = self.option_map_kind(expr, site) {
                     found.push(option_map_diagnostic(flat, expr.span()));
                 }
                 if let Some(result) = self.or_fail_kind(expr) {
@@ -3016,7 +3013,7 @@ impl Elaborator {
 
     /// For a `match` on an `Option` that is `.map` or `.flatMap`: whether it
     /// is the latter.
-    fn option_map_kind(&self, expr: &Expr) -> Option<bool> {
+    fn option_map_kind(&self, expr: &Expr, site: &Site) -> Option<bool> {
         let Expr::Match {
             scrutinees,
             alts,
@@ -3065,6 +3062,25 @@ impl Elaborator {
             return None;
         }
         let body = some.2.body.as_ref()?;
+        // A `Some` arm that calls the definition or its mutual group is a
+        // recursion: under `.map` or `.flatMap` the call is no longer a tail
+        // call, nor an argument the checker sees decrease.
+        let group_last: Vec<&str> = (site.group.iter())
+            .filter_map(|g| g.rsplit('.').next())
+            .collect();
+        if free_names_of(body).iter().any(|r| match r {
+            Ref::Name(n) => n
+                .text
+                .rsplit('.')
+                .next()
+                .is_some_and(|l| group_last.contains(&l)),
+            Ref::Dot(_, field, _) => field
+                .rsplit('.')
+                .next()
+                .is_some_and(|l| group_last.contains(&l)),
+        }) {
+            return None;
+        }
         Some(!matches!(body, Expr::App(f, _) if self.is_ctor_expr(f, Builtin::Some)))
     }
 
@@ -3192,6 +3208,15 @@ impl Elaborator {
         // replaces alone.
         let mut chained: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         let mut vec_tails: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
+        // The expressions that run after a statement performed for its
+        // effects (`skip 2` above them in a block), and the last lines of
+        // those: lifting a `match` there into `x |> match some |` is not a
+        // convertible term (the fix's trial refuses it), so no hint.
+        let mut after_effect: stitchwort_core::collections::HashSet<*const Expr> =
+            Default::default();
+        // The calls that are rows of a table: three or more calls of one
+        // function as a `match`'s arm bodies or a list's items.
+        let mut table_rows: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         // The bodies of lambdas, whose `match … with` is reported with the lambda.
         let mut lambda_bodies: stitchwort_core::collections::HashSet<*const Expr> =
             Default::default();
@@ -3221,6 +3246,16 @@ impl Elaborator {
             {
                 bind_rests.insert(&**rest as *const Expr);
             }
+            match expr {
+                Expr::Match { alts, .. } => {
+                    let bodies: Vec<&Expr> = alts.iter().filter_map(|a| a.body.as_ref()).collect();
+                    table_rows.extend(table_calls(&bodies));
+                }
+                Expr::List(items, _) => {
+                    table_rows.extend(table_calls(&items.iter().collect::<Vec<_>>()))
+                }
+                _ => {}
+            }
             // A lambda's own `match` is the lambda's to report, as `match some |`.
             if let Expr::Lam(_, body, _) = expr {
                 lambda_bodies.insert(&**body as *const Expr);
@@ -3230,11 +3265,20 @@ impl Elaborator {
             {
                 found.push(clause_lambda_diagnostic(code, expr.span()));
             }
+            if let Expr::Seq(_, rest) = expr {
+                after_effect.insert(&**rest as *const Expr);
+            }
+            if after_effect.contains(&(expr as *const Expr)) {
+                let mut tails = Vec::new();
+                crate::lint_let_else::block_tails(expr, &mut tails);
+                after_effect.extend(tails.into_iter().map(|t| t as *const Expr));
+            }
             if !statement
                 && !site.instance
                 && !lambda_bodies.contains(&(expr as *const Expr))
                 && !whole_bodies.contains(&(expr as *const Expr))
                 && !proof_terms.contains(&(expr as *const Expr))
+                && !after_effect.contains(&(expr as *const Expr))
                 && self.match_some_expr(expr)
                 && !self.match_calls(site, expr)
             {
@@ -3267,11 +3311,19 @@ impl Elaborator {
                 covered.extend(arrow.inner.iter().copied());
                 found.push(arrow_list_diagnostic(expr.span(), &arrow));
             }
-            found.extend(self.expression_lints(
-                expr,
-                site,
-                bind_rests.contains(&(expr as *const Expr)),
-            ));
+            let mut here =
+                self.expression_lints(expr, site, bind_rests.contains(&(expr as *const Expr)));
+            // A theorem, a `Prop` definition and a proof term in a program
+            // may state `n / 0` on purpose, as a test does.
+            if statement || proof_terms.contains(&(expr as *const Expr)) {
+                here.retain(|d| d.code != LITERAL_ZERO_DIVISOR);
+            }
+            // A definition's whole body keeps its equations (`L-MATCH-SOME`'s
+            // rule): the arms are what proofs about it case on.
+            if whole_bodies.contains(&(expr as *const Expr)) {
+                here.retain(|d| d.code != OPTION_MAP);
+            }
+            found.extend(here);
             // `x in List.range a b` is a membership test of the list, which
             // `x in a ..< b` is not (it is `List.inRange`): not the same term.
             if let Expr::Binary(BinOp::In, _, range, _) = expr {
@@ -3346,9 +3398,12 @@ impl Elaborator {
             }
             found.extend(self.subset_lint_at(expr, &chained));
             if site.theorem {
-                found.extend(take_apart(expr, &mut inner_calls));
+                found.extend(take_apart(expr, site.signature, &mut inner_calls));
             } else if let Expr::App(f, _) = expr {
-                if !ranged && !inner_calls.contains(&(expr as *const Expr)) {
+                if !ranged
+                    && !inner_calls.contains(&(expr as *const Expr))
+                    && !table_rows.contains(&(expr as *const Expr))
+                {
                     found.extend(self.named_arguments(expr));
                 }
                 let mut head: &Expr = f;
@@ -3397,6 +3452,7 @@ impl Elaborator {
                         .any(|o| o.start <= l.span.start && l.span.end <= o.end && *o != l.span)
                 })
         });
+        self.drop_unusable_replacements(&mut found, site.name);
         found.sort_by_key(|d: &Diagnostic| d.labels.first().map_or(0, |l| l.span.start));
         found
     }
@@ -3469,6 +3525,9 @@ pub(crate) struct Site<'a> {
     pub test: bool,
     /// The name it is declared with, as written.
     pub name: Option<&'a str>,
+    /// The names of every definition in its mutual group, itself included:
+    /// the calls that recurse.
+    pub group: Vec<&'a str>,
     /// Its signature's type, parameters and result.
     pub signature: Option<&'a Expr>,
     /// Where it is written, signature and equations, when it is one of a
@@ -3652,6 +3711,7 @@ fn take_apart_depth(expr: &Expr) -> usize {
 /// ones inside.
 fn take_apart(
     expr: &Expr,
+    signature: Option<&Expr>,
     inner: &mut stitchwort_core::collections::HashSet<*const Expr>,
 ) -> Option<Diagnostic> {
     let Expr::Field(under, ..) = expr else {
@@ -3666,7 +3726,7 @@ fn take_apart(
         at = next;
     }
     (take_apart_depth(expr) >= 3).then(|| {
-        Diagnostic::hint(
+        let mut d = Diagnostic::hint(
             CONJUNCTION_RECORD,
             "this takes a conjunction apart three or more deep",
         )
@@ -3678,8 +3738,57 @@ fn take_apart(
             "`.right.right.left` says nothing about which fact it is: a theorem concluding \
              four or more facts is stated as a proposition record, one field each \
              (docs/proving-guide.md, \"Writing statements\")",
-        )
+        );
+        // The place to change is where the conjunction is stated: the
+        // definition a parameter's type names, or the theorem the chain is
+        // taken from.
+        if let Some(source) = conjunction_source(expr, signature) {
+            d = d.with_note(source);
+        }
+        d
     })
+}
+
+/// Where the conjunction `expr` takes apart is stated, when it is a name:
+/// the type of a parameter (`found: WordJoins …`), or the theorem or
+/// definition whose result it is taken from (`(Foo.separate x).right.left`).
+fn conjunction_source(expr: &Expr, signature: Option<&Expr>) -> Option<String> {
+    let mut root = expr;
+    while let Expr::Field(inner, name, _) = root
+        && matches!(name.text.as_str(), "left" | "right")
+    {
+        root = strip_brackets(inner);
+    }
+    match root {
+        Expr::Var(v) => {
+            let mut ty = signature;
+            while let Some(Expr::Pi { name, dom, cod, .. }) = ty {
+                if name.text == v.text {
+                    let (Expr::Var(head), _) = call_parts(strip_brackets(dom)) else {
+                        return None;
+                    };
+                    return Some(format!(
+                        "`{}` has the type `{}`: that is the definition to make a proposition \
+                         record, so its facts have names here and where it is proved",
+                        v.text, head.text
+                    ));
+                }
+                ty = Some(cod);
+            }
+            None
+        }
+        Expr::App(..) => {
+            let (Expr::Var(head), _) = call_parts(root) else {
+                return None;
+            };
+            Some(format!(
+                "the conjunction is `{}`'s: its conclusion is the statement to make a \
+                 proposition record, so its facts have names here and where it is proved",
+                head.text
+            ))
+        }
+        _ => None,
+    }
 }
 
 /// The leaves of the conjunction `expr`: `a ∧ b ∧ c` has three.
@@ -3916,6 +4025,25 @@ impl Elaborator {
              is the same call, the same term",
         ))
     }
+}
+
+/// The calls among `items` that are rows of a table: when three or more of
+/// them call the same function (by the name written), all of those calls. A
+/// table is read by its columns, which names on every row would bury.
+fn table_calls(items: &[&Expr]) -> Vec<*const Expr> {
+    let mut rows: Vec<(&str, *const Expr)> = Vec::new();
+    for item in items {
+        let item = strip_brackets(item);
+        if let Expr::App(..) = item
+            && let (Expr::Var(head), _) = call_parts(item)
+        {
+            rows.push((head.text.as_str(), item as *const Expr));
+        }
+    }
+    (rows.iter())
+        .filter(|(name, _)| rows.iter().filter(|(other, _)| other == name).count() >= 3)
+        .map(|(_, at)| *at)
+        .collect()
 }
 
 /// Whether a parameter's name can be written as a named argument.
@@ -4256,7 +4384,11 @@ pub(crate) fn note_composition(
     };
     // `is_proof_type` says no where a type isn't known: the result of a
     // lambda passed where effects are still open is such a type.
-    let mut proof = is_proof_type(cx, parameter)? || is_proof_type(cx, result)?;
+    // A lambda that builds a type (`x => ProofBox (p x)`) has no composition
+    // either: a type former used bare needs its argument (`E-STD`).
+    let mut proof = is_proof_type(cx, parameter)?
+        || is_proof_type(cx, result)?
+        || matches!(force(&cx.g(), result.clone())?, Value::Sort(_));
     // The calls inside the outermost: `f x` and `g (f x)` in `h (g (f x))`.
     let mut call = strip_brackets(body);
     while !proof

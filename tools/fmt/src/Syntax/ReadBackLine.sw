@@ -1897,7 +1897,6 @@ def lexedItem (kind: Tok) (text: Text) (column: Nat) (glued afterOperand: Bool) 
 }
 
 --| `lexedLine`'s items, written out: `lexedLineIs` says the lexer gives these.
-@[allow "named-arguments"] -- a fixture row reads as its columns
 def lexedAt (index: Nat): Item := match index with
   | 0 => lexedItem KwDef "def" 0 False False 0 0
   | 1 => lexedItem Lower "d" 4 False False 1 0

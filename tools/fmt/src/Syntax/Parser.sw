@@ -2521,7 +2521,6 @@ def fieldPatternClose (more: Nat) (pself: PatternGoal → {Parse Item} Pattern) 
     let field := { name, value }
     fieldPatternNext more pself modes found field (modes.eat Comma)
 
-@[allow "option-map"] -- the arms are what the definition's equations and proofs case on; `.flatMap` would change them
 def fieldPatternValue (pself: PatternGoal → {Parse Item} Pattern) (modes: Modes) (equals: Option Word):
     {Parse Item} Option (Word, Pattern) :=
   match equals with

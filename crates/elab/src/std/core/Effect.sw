@@ -80,7 +80,6 @@ def Effect.translate [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 →
 def Effect.sigId: [op: Type] → [res: op → Type] → SigMap op res op res := MkSigMap (o => o) (o r => r)
 
 --| One mapping after another, as one mapping.
-@[allow "compose"] -- `Function.compose` (`∘`) is declared after this file
 def Effect.sigCompose: [op1: Type]
       → [res1: op1 → Type]
       → [op2: Type]

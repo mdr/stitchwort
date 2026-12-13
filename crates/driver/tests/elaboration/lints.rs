@@ -256,8 +256,8 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
         (
             "lint-option-map.sw",
             [
-                "Option Nat := found.map (n => n + 1)",
-                "Option Nat := found.flatMap (n => if n % 2 == 0 then Some (n / 2) else None)",
+                "found.map (n => n + amount)",
+                "found.flatMap (n => if n % 2 == 0 && n < top then Some (n / 2) else None)",
             ]
             .as_slice(),
         ),
@@ -431,14 +431,6 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
                 "Set Nat := a ∪ b\n",
                 "Set Nat := a ∩ b\n",
                 "Set.size (a ∪ b)",
-            ]
-            .as_slice(),
-        ),
-        (
-            "lint-matches-body.sw",
-            [
-                ":= record.event |> matches\n  | FallsAsleep\n",
-                "  | BeginsShift guard => (guard > 9 || guard == 0) && guard != 5\n",
             ]
             .as_slice(),
         ),
@@ -1526,4 +1518,195 @@ fn redundant_brackets_keep_at_after_a_rewrite_rule() {
     ] {
         assert_eq!(redundant(&format!("{base}{body}\n")), count, "{body}");
     }
+}
+
+/// The codes of the lints `text` draws, in source order.
+fn lint_codes(name: &str, text: &str) -> Vec<&'static str> {
+    lints(&checked(name, text)).iter().map(|d| d.code).collect()
+}
+
+/// A theorem, a `Prop` definition and a proof term in a program state what
+/// division by zero gives without computing it; a program's `/ 0` still warns
+/// (SW-6839, T2).
+#[test]
+fn literal_zero_divisor_stays_quiet_in_statements() {
+    let text = "import Std (Nat)\n\n\
+def quotient (n: Nat): Nat := n / 0\n\n\
+theorem quotientZero ∀ (n: Nat): n / 0 = 0 := Nat.divZero n\n\n\
+def DividesToZero (n: Nat): Prop := n % 0 = n\n";
+    assert_eq!(
+        lint_codes("zero-divisor.sw", text),
+        vec!["L-LITERAL-ZERO-DIVISOR"]
+    );
+}
+
+/// `to-set` stays quiet in a theorem or `Prop` definition, which says
+/// `Set.fromList` by name; a program's call still warns (SW-6839, T3).
+#[test]
+fn to_set_stays_quiet_in_statements() {
+    let text = "import Std (List, Nat, Set)\n\n\
+def distinct (xs: List Nat): Set Nat := Set.fromList xs\n\n\
+theorem sameSet ∀ (xs: List Nat): Set.fromList xs = Set.fromList xs := byComputing\n\n\
+def Built (xs: List Nat): Prop := Set.fromList xs = Set.fromList xs\n";
+    assert_eq!(lint_codes("to-set.sw", text), vec!["L-TO-SET"]);
+}
+
+/// A lambda that builds a type is no composition (`ProofBox ∘ p` needs the
+/// type former's argument), and one that builds a value still is (SW-6839, T4).
+#[test]
+fn compose_stays_quiet_where_the_lambda_builds_a_type() {
+    let text = "import Std (List, Nat)\n\n\
+type ProofBox (p: Prop) = { proof: p }\n\n\
+def boxes (p: Nat → Prop): Nat → Type := x => ProofBox (p x)\n\n\
+def double (n: Nat): Nat := n * 2\n\n\
+def inc (n: Nat): Nat := n + 1\n\n\
+def bumped (xs: List Nat): List Nat := xs.map (n => double (inc n))\n";
+    let session = checked("compose-type.sw", text);
+    let found = lints(&session);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(found[0].message.contains("double ∘ inc"), "{found:#?}");
+}
+
+/// `option-map` stays quiet where the `Some` arm calls the definition or its
+/// mutual group (a tail call a `.flatMap` would take out of tail position),
+/// and on a definition's whole body (its equations stay); a match elsewhere in
+/// a body still fires (SW-6839, T5, T-O1, T-O2).
+#[test]
+fn option_map_stays_quiet_on_recursion_and_whole_bodies() {
+    let text = r#"import Std (List, Nat, Option)
+
+@[tailrec]
+def sumAll (f: Nat → Option Nat) (total: Nat): List Nat → Option Nat
+  | [] => Some total
+  | [x, ..xs] =>
+    match f x with
+      | Some y => sumAll f (total + y) xs
+      | None => None
+
+def bump (o: Option Nat): Option Nat := match o with
+  | Some x => Some (x + 1)
+  | None => None
+
+def bumpIf (flag: Bool) (o: Option Nat): Option Nat :=
+  if flag then
+    match o with
+      | Some x => Some (x + 1)
+      | None => None
+  else o
+"#;
+    assert_eq!(lint_codes("option-map.sw", text), vec!["L-OPTION-MAP"]);
+}
+
+/// `matches` leaves a definition whose whole body is a match alone, like
+/// `match-some`; a lambda that only matches still fires (SW-6839, T6).
+#[test]
+fn matches_stays_quiet_on_a_definitions_whole_body() {
+    let text = r#"import Std (List, Nat, Bool)
+
+def isZero (n: Nat): Bool := match n with
+  | 0 => True
+  | _ => False
+
+def zeros (xs: List Nat): List Nat := xs.filter (n =>
+  match n with
+    | 0 => True
+    | _ => False)
+"#;
+    assert_eq!(lint_codes("matches.sw", text), vec!["L-MATCHES"]);
+}
+
+/// `sum-by` is about speed, so it stays quiet in a definition that only a
+/// theorem, a `Prop` definition or a test uses; one a program uses still
+/// fires (SW-6839, T9).
+#[test]
+fn sum_by_stays_quiet_in_a_definition_only_specs_use() {
+    let text = "namespace X\n\nimport Std (List, Nat)\n\n\
+def specTotal (xs: List Nat): Nat := xs.map (x => x * 2) |> .sum\n\n\
+def Total (xs: List Nat) (n: Nat): Prop := specTotal xs = n\n\n\
+def runTotal (xs: List Nat): Nat := xs.map (x => x * 3) |> .sum\n\n\
+def report (xs: List Nat): Nat := runTotal xs\n";
+    assert_eq!(lint_codes("sum-by.sw", text), vec!["L-SUM-BY"]);
+}
+
+/// `named-arguments` stays quiet on the rows of a table, three or more calls
+/// of one function as a `match`'s arms or a list's items; a lone call and two
+/// rows still fire (SW-6839, T-N1).
+#[test]
+fn named_arguments_stays_quiet_on_table_rows() {
+    let text = r#"import Std (List, Nat)
+
+def span (low: Nat) (high: Nat): Nat := high - low
+
+def row (index: Nat): Nat := match index with
+  | 0 => span 1 2
+  | 1 => span 3 4
+  | 2 => span 5 6
+  | _ => 0
+
+def rows: List Nat := [span 1 2, span 3 4, span 5 6]
+
+def pairRows (index: Nat): Nat := match index with
+  | 0 => span 1 2
+  | _ => span 3 4
+
+def lone: Nat := span 7 8
+"#;
+    let codes = lint_codes("table.sw", text);
+    assert_eq!(
+        codes.iter().filter(|c| **c == "L-NAMED-ARGUMENTS").count(),
+        3,
+        "{codes:?}"
+    );
+}
+
+/// The conjunction-record note names the definition the facts come from: a
+/// parameter's type, or the theorem the chain is taken from (SW-6839, T-C1).
+#[test]
+fn conjunction_record_names_the_definition_to_make_a_record() {
+    let text = "import Std (Nat)\n\n\
+def Facts (n: Nat): Prop := n = 0 ∧ n = 0 ∧ n = 0 ∧ n = 0\n\n\
+theorem usesParameter ∀ (n: Nat) (h: Facts n): n = 0 := h.right.right.left\n";
+    let session = checked("record.sw", text);
+    let found = lints(&session);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(
+        found[0]
+            .notes
+            .iter()
+            .any(|n| n.contains("`h` has the type `Facts`")),
+        "{found:#?}"
+    );
+}
+
+/// A `match` that follows a statement run for its effects is not lifted into
+/// `x |> match some |`, which isn't convertible there (the fix's trial
+/// refuses it); one after only a `let` still is (SW-6839, T7).
+#[test]
+fn match_some_stays_quiet_after_an_effect() {
+    let text = r#"import Std (Char, Nat, Option, Parse, Result, Text)
+
+def skipIt (count: Nat): {Parse Char} () := match count with
+  | Zero => ()
+  | Succ more =>
+    let read := Parse.next (char => True)
+    skipIt more
+
+def afterEffect (r: Result Nat Text): {Parse Char} Option Text :=
+  skipIt 2
+  match r with
+    | Ok _ => None
+    | Err message => Some message
+
+def afterLet (r: Result Nat Text): {Parse Char} Option Text :=
+  let again := r
+  match again with
+    | Ok _ => None
+    | Err message => Some message
+"#;
+    let found = lint_codes("effect.sw", text);
+    assert_eq!(
+        found.iter().filter(|c| **c == "L-MATCH-SOME").count(),
+        1,
+        "{found:?}"
+    );
 }

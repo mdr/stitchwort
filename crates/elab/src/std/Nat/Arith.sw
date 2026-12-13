@@ -327,7 +327,6 @@ theorem Nat.divLeOfLtMul ∀ (n b d: Nat) (h: n < Succ b * d): n / d ≤ b :=
 --| is positive and the divisor is at least 2. `arithmetic` knows division by a
 --| number itself; for a division by a variable, give the instance as a hint:
 --| `arithmetic [Nat.divLe n k]`.
-@[allow "literal-zero-divisor"] -- the `Zero` case states what division by zero gives
 theorem Nat.divLe ∀ (n k: Nat): n / k ≤ n := match k with
   | Zero => Nat.leCongLeft 0 (n / 0) n (Nat.divZero n).flipped byComputing
   | Succ k =>
@@ -363,7 +362,6 @@ theorem Nat.addMulDivMod ∀ (a b d: Nat): a + b * d = (a / d + b) * d + a % d :
   _ = (a / d + b) * d + (a % d) := Eq.cong (t => t + a % d) (Eq.flipped (Nat.mulDistribRight (a / d) b d))
 
 --| `(a + b * d) % d = a % d`
-@[allow "literal-zero-divisor"] -- the `Zero` case states what remainder by zero gives
 theorem Nat.modAddMul ∀ (a b d: Nat): (a + b * d) % d = a % d := match d with
   | Zero =>
     calc (a + b * 0) % 0
@@ -384,7 +382,6 @@ theorem Nat.divAddMul ∀ (a b d: Nat) [auto ok: d ≠ 0]: (a + b * d) / d = a /
   Nat.divUnique (a + b * d) d (a / d + b) (a % d) (Nat.modLess a d ok) (Nat.addMulDivMod a b d)
 
 --| `a % d % d = a % d`
-@[allow "literal-zero-divisor"] -- the `Zero` case states what remainder by zero gives
 theorem Nat.modMod ∀ (a d: Nat): a % d % d = a % d := match d with
   | Zero => Nat.modZero (a % 0)
   | Succ d => Nat.modSmall (a % Succ d) (Succ d) (Nat.modLess a (Succ d) (Nat.succNotZero d))

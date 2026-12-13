@@ -426,7 +426,6 @@ def walkAttributes (on: Pure) (input: List Attributes): List Attributes := match
     let first' := on.attributes first
     [first', ..walkAttributes on rest]
 
-@[allow "option-map"] -- the arms are what the definition's equations and proofs case on; `.flatMap` would change them
 def walkOptional (on: Pure) (input: Option Expr): Option Expr := match input with
   | Some value =>
     let value' := value.walk on

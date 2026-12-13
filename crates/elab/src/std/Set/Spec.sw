@@ -580,7 +580,6 @@ theorem Set.onlySingleton ∀ [auto ord: Ord k] (set: Set k) (x: k): set.only = 
 }
 
 --| The keys of a set built from a list are the list's elements: what `Set.containsReads` gives for `(Set.fromList xs).contains x`, as the list's own membership.
-@[allow "to-set"] -- the statement and proof are about `Set.fromList` by name
 theorem Set.memToListFromList ∀ [auto ord: Ord k] (xs: List k) (key: k):
     (key ∈ Set.toList (Set.fromList xs)) ↔ (key ∈ xs) :=
   {

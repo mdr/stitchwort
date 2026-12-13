@@ -2,26 +2,26 @@
 source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
-[L-OPTION-MAP] Hint: this `match` on an `Option` is `found.map (n => n + 1)`
-    ╭─[ accept/lint-option-map.sw:9:45 ]
+[L-OPTION-MAP] Hint: this `match` on an `Option` is `found.map (n => n + amount)`
+    ╭─[ accept/lint-option-map.sw:11:3 ]
     │
-  9 │ ╭─▶ def bump (found: Option Nat): Option Nat := match found with
+ 11 │ ╭─▶   match found with
     ┆ ┆   
- 11 │ ├─▶   | Some n => Some (n + 1)
-    │ │                                
-    │ ╰──────────────────────────────── write `found.map (n => n + 1)`
+ 13 │ ├─▶     | Some n => Some (n + amount)
+    │ │                                       
+    │ ╰─────────────────────────────────────── write `found.map (n => n + amount)`
     │     
     │     Note: `Option.map` is defined by exactly these two alternatives, so the result is the same term up to unfolding; the quick fix "Write `.map` or `.flatMap`" does it
 ────╯
 try: write `.map` or `.flatMap`
-[L-OPTION-MAP] Hint: this `match` on an `Option` is `found.flatMap (n => if n % 2 == 0 then Some (n / 2) else None)`
-    ╭─[ accept/lint-option-map.sw:13:45 ]
+[L-OPTION-MAP] Hint: this `match` on an `Option` is `found.flatMap (n => if n % 2 == 0 && n < top then Some (n / 2) else None)`
+    ╭─[ accept/lint-option-map.sw:17:3 ]
     │
- 13 │ ╭─▶ def half (found: Option Nat): Option Nat := match found with
+ 17 │ ╭─▶   match found with
     ┆ ┆   
- 15 │ ├─▶   | None => None
-    │ │                      
-    │ ╰────────────────────── write `found.flatMap (n => if n % 2 == 0 then Some (n / 2) else None)`
+ 19 │ ├─▶     | None => None
+    │ │                        
+    │ ╰──────────────────────── write `found.flatMap (n => if n % 2 == 0 && n < top then Some (n / 2) else None)`
     │     
     │     Note: `Option.flatMap` is defined by exactly these two alternatives, so the result is the same term up to unfolding; the quick fix "Write `.map` or `.flatMap`" does it
 ────╯
