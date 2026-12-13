@@ -56508,7 +56508,7 @@
     {
       "id": 6777,
       "title": "[Opus] Regression: aoc 2026 day 6 Proofs/Forcing.sw:34:70 'cases then arithmetic' now fails E-ARITHMETIC (column✝ + 1 = side); passed at 213176b3c, fails from 3be2601f9; suspects SW-6765 (partial unfold reachability, d67946b81) and SW-6757 (∃ in ∧, 0858f2137) (Overmind rolling check)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6777",
       "labels": [
@@ -56516,10 +56516,12 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 13 Dec 01:43, Opus, est. 30 min.",
+      "body": "Started 13 Dec 01:43, Opus, est. 30 min.\n\nMerged 13 Dec, verified (all example kinds, 20 hashes, tools/fmt, Day06+Day09 Proofs). Cause SW-6765; fix: cases retries without the partial unfold. Model result: Opus, worked, 37 min (est. 30).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "85b1ff7f5"
+      ]
     },
     {
       "id": 6778,
