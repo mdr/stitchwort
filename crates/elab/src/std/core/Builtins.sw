@@ -22,7 +22,9 @@
 --| Details: `byComputing: x = x`, the proof that a value equals itself. It is
 --| checked against the equation it should prove, so `x` and the type come from
 --| the expected type, and the two sides must be equal by computation (`2 + 2 =
---| 4` is `byComputing`).
+--| 4` is `byComputing`). Checked against the proposition `Unit`, or a goal
+--| that computes to it (an arm of a `Prop`-valued definition), it is `Unit`'s
+--| one proof, as `()` is; the signature here is only the equation's form.
 def byComputing: [a: Type] → [x: a] → x = x
 
 --| Transport along an equality: from `p: x = y`, and `base` for `x`, a value

@@ -9530,9 +9530,17 @@ fn refl_refined_again(cx: &mut Ctx, expected: &Value) -> Result<Option<Term>> {
 }
 
 /// The builtin `byComputing` checked against `expected`, which isn't an equation.
+/// Against the proposition `Unit` (`expected` is forced, so a call of a `Prop`
+/// definition whose arm is `Unit` counts) it is `Unit`'s one value, as `()`
+/// is: the `Void`/`Unit` counterpart of proving `True = True` (SW-6847).
 #[inline(never)]
 fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) -> Result<Term> {
     cx.e.note_builtin(name);
+    if let Value::Data(d, _) = expected
+        && cx.g().env.registry().is_data(Builtin::Unit, *d)
+    {
+        return trivial(cx);
+    }
     // The expected type is a placeholder its check hasn't filled (a
     // number group waiting for its type, stage 4): `byComputing` is `?x = ?x`,
     // compared with it, which waits for it (stage 6).
@@ -9552,7 +9560,7 @@ fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) -> Result<T
         "E-TYPE-MISMATCH",
         "type mismatch",
         format!(
-            "`byComputing` proves an equation, but the expected type is `{}`",
+            "`byComputing` proves an equation or `Unit`, but the expected type is `{}`",
             cx.show(expected)
         ),
     ))

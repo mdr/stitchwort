@@ -7,5 +7,5 @@ expression: output
    │
  3 │ def x: Nat := byComputing
    │               ─────┬─────  
-   │                    ╰─────── `byComputing` proves an equation, but the expected type is `Nat`
+   │                    ╰─────── `byComputing` proves an equation or `Unit`, but the expected type is `Nat`
 ───╯

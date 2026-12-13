@@ -439,7 +439,7 @@ Import what you use: std's theorems live in namespaces that need an import
 
 | Goal | Tool |
 |---|---|
-| Both sides compute to the same value | `byComputing` |
+| Both sides compute to the same value, or the goal computes to `Unit` | `byComputing` |
 | Finitely many cases, each closed by computation, a hypothesis or arithmetic | `cases` |
 | Linear arithmetic on `Nat`/`Int` from facts in scope | `arithmetic`, `arithmetic [facts]` |
 | An equation of polynomials | `algebra`, `algebra [h]` |
@@ -495,7 +495,8 @@ Import what you use: std's theorems live in namespaces that need an import
   Where a call's lemma doesn't fit as it is and the walk weakens it, the
   error is the weakening's; `STITCHWORT_WALK_TRACE=1` prints the direct
   fit's own error on standard error ("direct fit failed: …"), with the goal.
-- **`byComputing`** proves `a = b` only when both sides compute to the same value.
+- **`byComputing`** proves `a = b` only when both sides compute to the same value,
+  and a goal that computes to `Unit` (an arm of a `Prop`-valued definition).
   `+` recurses on its first argument, so `1 + c` computes to `Succ c` and
   `c + 1` doesn't (aoc/NOTES-2024.md:824–836). A goal stuck on a variable
   needs a `match`, `cases` or a lemma.
