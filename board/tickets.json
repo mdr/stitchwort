@@ -1,5 +1,5 @@
 {
-  "next": 6869,
+  "next": 6870,
   "tickets": [
     {
       "id": 47,
@@ -58131,6 +58131,22 @@
         "impact:user"
       ],
       "epic": "std-library",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6869,
+      "title": "[Sonnet] lint --fix=match-some refuses ('new term isn't convertible') a site whose hand-written match-some form checks along with every proof: AoC 2024 day 17 comboValue, the match in an if's else branch. Repro: aoc/src/Aoc/Year2024/Day17/Spec/Spec.sw at 1d444568f^. Make the fix produce the convertible form, or explain why the trial differs from a real check; failing test first (AoC session, 13 Dec)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
