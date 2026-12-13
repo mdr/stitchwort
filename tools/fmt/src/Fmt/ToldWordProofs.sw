@@ -119,8 +119,7 @@ theorem notesAboveTell ∀ (notes: List Note)
 -- A word's comments, as the rules keep their blank-line flags.
 
 --| What a word's comments above it say, and the blank line below them, as `Comments.kept` has the flags.
-def Comments.toldAbove (comments: Comments): List Told :=
-  notesTold comments.above ++ (if comments.blankBefore then [Gap] else [])
+def Comments.toldAbove (comments: Comments): List Told := [..notesTold comments.above, if comments.blankBefore => Gap]
 
 --| With no comments above, the blank line is told only above an item.
 theorem keptNone ∀ (after: Option Text) (blankBefore item closer: Bool):

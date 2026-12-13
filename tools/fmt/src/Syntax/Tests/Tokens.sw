@@ -8,7 +8,7 @@ import Std (Bool, List, Option, Result, Text)
 import Syntax (Leaf, Tok, lex)
 
 def kinds (source: Text): List Tok := match lex source with
-  | Ok lexed => lexed.leaves.map (leaf => leaf.token.kind)
+  | Ok lexed => lexed.leaves.map .token.kind
   | Err _ => []
 
 def refusal (source: Text): Text := match lex source with

@@ -88,24 +88,15 @@ theorem wordDropsComments ∀ (word: Word) (hoisted: Bool)
     (clean: word.clean = True):
     (word.spelledAt hoisted).filter notComment = [word.text] :=
   let comments: word.comments.texts.all commentText = True := Bool.andRight clean
-  let both: ((word.comments.above.map (note => note.text)).all commentText
-    && word.comments.after.toList.all commentText)
-    = True :=
-    rewrite <- List.allAppendAnd
-          (word.comments.above.map (note => note.text))
-          word.comments.after.toList
-          commentText then
-      comments
-  let aboveDrop := commentsDropped (word.comments.above.map (note => note.text)) (Bool.andLeft both)
+  let both: ((word.comments.above.map .text).all commentText && word.comments.after.toList.all commentText) = True :=
+    rewrite <- List.allAppendAnd (word.comments.above.map .text) word.comments.after.toList commentText then comments
+  let aboveDrop := commentsDropped (word.comments.above.map .text) (Bool.andLeft both)
   let afterDrop := commentsDropped word.comments.after.toList (Bool.andRight both)
   let textKept: [word.text].filter notComment = [word.text] := rewrite Bool.andLeft clean
   match hoisted with
     | True => rewrite List.filterAppend ([] ++ [word.text]) word.comments.after.toList notComment, afterDrop, textKept
     | False =>
-      rewrite List.filterAppend
-            (word.comments.above.map (note => note.text))
-            ([word.text] ++ word.comments.after.toList)
-            notComment,
+      rewrite List.filterAppend (word.comments.above.map .text) ([word.text] ++ word.comments.after.toList) notComment,
           List.filterAppend [word.text] word.comments.after.toList notComment,
           aboveDrop,
           afterDrop,

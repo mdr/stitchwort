@@ -634,6 +634,7 @@ def cells (bare arm before: Bool) (at: Nat): List Expr → List Doc
   ]
 
 --| A broken bracket's items: each starts a line, with its comma after it.
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def brokenItems (bare arm first before: Bool) (at: Nat): List Expr → List Doc
   | [] => []
   | [item] => [if first then SoftLine else Line, item.el (firstAround bare arm before at)]
@@ -974,6 +975,7 @@ def groupHoldsComment (group: Syntax.Group): Bool :=
 --| A header with parameters (`header`, S6 to S8, D3564): on one line if it
 --| fits; else the parameters fill lines at 4, each premise on a line of
 --| its own, the type after the `:` on a line of its own at 4.
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def paramsHeader (headDoc: Doc) (around: Around) (params: List Syntax.Group) (colon: Word)
     (colonAround: Around) (typeDoc: Doc):
     Doc :=
@@ -1056,7 +1058,7 @@ def premisesOf (earlier: List Text): List Syntax.Group → List Bool
   | [group, ..rest] =>
     match group.annotation with
       | Some annotation =>
-        let names := group.names.filter (name => name.text != "_") |> .map (name => name.text)
+        let names := group.names.filter (.text != "_") |> .map .text
         [propositionIn earlier annotation, ..premisesOf (if annotation.isSort then earlier else earlier ++ names) rest]
       | None => [False, ..premisesOf earlier rest]
 
@@ -1075,6 +1077,7 @@ def valueEl (value: Expr) (around: Around) (semi: Bool): Doc := match value with
 def Expr.isSort: Expr → Bool := matches | Atom TypeU _ | Atom PropU _ | Universe _ _
 
 --| Whether a type reads as a proposition (`is_proposition`).
+@[allow "membership-list"] -- the test is read through `contains`; `∈` is the same value but not the same term
 def propositionIn (earlier: List Text): Expr → Bool
   | Infix InfixBinary _ operator _ => (operatorTok operator.text).any Tok.relation
   | Infix InfixArrow _ _ right => propositionIn earlier right
@@ -1083,7 +1086,7 @@ def propositionIn (earlier: List Text): Expr → Bool
   | Prefix operator _ => operatorTok operator.text == Some Bang
   | Paren _ inner _ => propositionIn earlier inner
   | App (Atom _ head) arguments =>
-    capitalised head.text && arguments.any (argument => argument.words.any (word => earlier.contains word.text))
+    capitalised head.text && arguments.any (.words.any (word => earlier.contains word.text))
   | _ => False
 
 --| The operators whose application is a proposition.
@@ -1109,7 +1112,7 @@ def bodyAfter (value: Expr) (assign: Word) (around: Around) (semi: Bool): (Doc, 
     let hug := value.callHug inside
     let opens := value.opensBracket
     let lambda := value.lambdaHug semi inside doc
-    let matchHug := matched.map (parts => parts.hug)
+    let matchHug := matched.map .hug
     let oneLineBelow := if opens || hug.isSome then [OneLineBelow doc] else []
     let onLine :=
       if opens then [Doc.concat [Doc.text " ", doc]]
@@ -1524,6 +1527,7 @@ def patternBracket (tuple: Bool) (open: Word) (items: List Pattern) (rest: List 
 def Pattern.plainName: Pattern → Bool := matches | PatternWord Lower word | PatternWord Underscore word => !word.noted
 
 --| A filled tuple pattern's cells: each item with its comma.
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def patternCells (bare arm before: Bool) (at: Nat): List Pattern → List Doc
   | [] => []
   | [item] => [item.el (firstAround bare arm before at)]
@@ -1534,6 +1538,7 @@ def patternCells (bare arm before: Bool) (at: Nat): List Pattern → List Doc
 
 --| A broken tuple or list pattern's items, as `brokenItems`, then a list's
 --| `..rest`.
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def brokenPatterns (bare arm first before: Bool) (at: Nat) (items: List Pattern) (tail: Option Doc): List Doc :=
   match items with
     | [] =>
@@ -1723,6 +1728,7 @@ def testDoc (keyword: Comments) (name: Word) (colonEq: Comments) (value: Expr): 
 --| flat if it fits, else one item a line at 2, the `)` on its own line.
 --| Each item is a node in Rust's tree, so a comment before it displaces
 --| it.
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def importDoc (keyword: Comments) (path: Word) (open: Comments) (imported: Imported) (close: Comments): Doc :=
   let keywordWord := fixedWord "import" keyword
   let openWord := fixedWord "(" open

@@ -17,7 +17,7 @@ def Chained (step: Bool → Bool → Doc → Prop) (before trails: Bool): List D
 --| Elements after the first, each after a space: each starts where the one before ended, a comment waiting only if
 --| that one's code ends with one (`before`), and the last ends with a comment waiting only if `trails`.
 def SpacedParts (kinds: Text → Tok) (indent: Nat) (before trails: Bool) (docs: List Doc): Prop :=
-  Chained (before middle doc => PartHangs kinds doc indent before middle) before trails docs
+  Chained (ended middle doc => PartHangs kinds doc indent ended middle) before trails docs
 
 --| Where an element ended after words: the fold as after them, nothing in force right of the indentation.
 def AfterWords (state: HangState) (indent: Nat) (trails: Bool): Place → Hang → Prop := place hang =>
@@ -179,7 +179,7 @@ theorem lineArg ∀ (kinds: Text → Tok) (inset indent: Nat) (state: HangState)
 --| comments above an argument, if any, change nothing of where its first word starts.
 def LinedArgs (kinds: Text → Tok) (inset: Nat) (before trails: Bool) (docs: List Doc): Prop :=
   Chained
-    (before middle doc => ∃ (noted: Bool) => ElHangs kinds doc inset inset False middle (startFor noted))
+    (ended middle doc => ∃ (noted: Bool) => ElHangs kinds doc inset inset False middle (startFor noted))
     before
     trails
     docs
@@ -261,7 +261,7 @@ theorem linedRest ∀ (kinds: Text → Tok) (docs: List Doc) (inset indent: Nat)
 --| Arguments filling lines, laid at `inset`: each after a separator, after a waiting comment only if the one before
 --| ended with one.
 def FilledArgs (kinds: Text → Tok) (inset: Nat) (before trails: Bool) (docs: List Doc): Prop :=
-  Chained (before middle doc => ElHangs kinds doc inset inset before middle wordStart) before trails docs
+  Chained (ended middle doc => ElHangs kinds doc inset inset ended middle wordStart) before trails docs
 
 theorem sepsArgs ∀ (kinds: Text → Tok) (docs: List Doc) (inset indent: Nat) (state: HangState) (before trails: Bool)
     (quiet: state.start = False)

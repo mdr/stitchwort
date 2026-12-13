@@ -544,6 +544,7 @@ theorem headerHangs ∀ (kinds: Text → Tok) [headDoc colonDoc typeDoc: Doc] (n
 -- The body (`bodyAfter`): the value below at 2, or one of the choice's forms.
 
 --| An element that may stand after a space on the `:=`'s line.
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def OnLine (kinds: Text → Tok) (doc: Doc): Prop := ∃ (trails: Bool) => ElHangs kinds doc 0 0 False trails wordStart
 
 --| The value after a space on the `:=`'s line.
@@ -619,6 +620,7 @@ def plainBody (value: Expr) (around: Around): Doc := bodyDoc value None around F
 --| How a value's document hangs after a `:=` that trails a comment if `before`: below at 2 (its first token after
 --| its own-line comments, if it has any), and, when no comment waits and it has none, on the `:=`'s line, and so does
 --| its hug, if it has one.
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def BodyLays (kinds: Text → Tok) (value: Expr) (around: Around) (before: Bool): Prop :=
   (∃ (trails: Bool) => ElHangs kinds (plainBody value around) 2 2 before trails (startFor value.noted))
     ∧ (before = False
@@ -663,7 +665,7 @@ theorem bodyAfterHangs ∀ (kinds: Text → Tok) (value: Expr) (assign: Word) (a
             let unnoted: value.noted = False := Bool.orFalseLeft value.noted value.isBlock plain
             let low := belowHangs kinds doc False trails value.noted below
             let (onLine, hugs) := quietly byComputing unnoted
-            let below: ElHangs kinds doc 2 2 False trails wordStart := rewrite unnoted at below then below
+            let belowHere: ElHangs kinds doc 2 2 False trails wordStart := rewrite unnoted at below then below
             rewrite lambda then
               match opens: value.opensBracket with
                 | True => (
@@ -675,7 +677,7 @@ theorem bodyAfterHangs ∀ (kinds: Text → Tok) (value: Expr) (assign: Word) (a
                       Doc.concat [Doc.text " ", doc],
                       Nest 2 (Doc.concat [HardLine, doc])
                     ]
-                    (openChoiceHangs kinds doc trails below onLine)
+                    (openChoiceHangs kinds doc trails belowHere onLine)
                     keeps
                 )
                 | False => (
@@ -685,7 +687,7 @@ theorem bodyAfterHangs ∀ (kinds: Text → Tok) (value: Expr) (assign: Word) (a
                       ++ (if (value.callHug inside).isSome then [OneLineBelow doc] else [])
                       ++ optionList ((value.callHug inside).map (open => Doc.concat [Doc.text " ", open]))
                       ++ [Nest 2 (Doc.concat [HardLine, doc])])
-                    (plainChoiceHangs kinds doc (value.callHug inside) trails below onLine hugs)
+                    (plainChoiceHangs kinds doc (value.callHug inside) trails belowHere onLine hugs)
                     keeps
                 )
 

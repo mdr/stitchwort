@@ -44,6 +44,7 @@ def writeKinds (text: Text) (kinds: Kinds): Option Kinds :=
 --| `kinds`, or `None` if a condition may fail. A `HardLine` is taken to leave `Broken`, which every later condition
 --| allows where it allows `AtStart`. A trailing comment is asked to be one comment placement leaves (`commentText`), which is
 --| a comment to `Lays` (`commentIs`).
+@[allow "option-map"] -- the arms are what the definition's equations and proofs case on; `.flatMap` would change them
 def laysKinds (doc: Doc) (kinds: Kinds): Option Kinds := match doc with
   | Doc.Nothing | BreakParent | Mark _ => Some kinds
   | Blank => if kinds.start then None else Some { kinds | start = kinds.broken, broken = False }
@@ -80,18 +81,13 @@ def laysKinds (doc: Doc) (kinds: Kinds): Option Kinds := match doc with
 
 def laysAllKinds (docs: List Doc) (kinds: Kinds): Option Kinds := match docs with
   | [] => Some kinds
-  | [doc, ..rest] =>
-    match laysKinds doc kinds with
-      | None => None
-      | Some after => laysAllKinds rest after
+  | [doc, ..rest] => (laysKinds doc kinds).flatMap (after => laysAllKinds rest after)
 
 def laysSepsKinds (items: List Doc) (kinds: Kinds): Option Kinds := match items with
   | [] => Some kinds
   | [item, ..more] =>
     if kinds.midLine then
-      match laysKinds item { kinds | broken = kinds.mid || kinds.held } with
-        | None => None
-        | Some after => laysSepsKinds more after
+      (laysKinds item { kinds | broken = kinds.mid || kinds.held }).flatMap (after => laysSepsKinds more after)
     else None
 
 def laysOptionsKinds (options: List Doc) (kinds: Kinds): Option Kinds := match options with
@@ -390,12 +386,12 @@ theorem laysOfKindsExample: Lays
       0
       (AtStart 0 Carry.none)
       []
-      (place laid => True) :=
+      (place laid => Unit) :=
   laysOfKinds
     [doc := Concat [Chunk "a" 1, LineSuffix "-- c", Closing ")", HardLine, Chunk "b" 1]]
     [kinds := { Kinds.none | start = True }]
     [after := { Kinds.none | mid = True }]
-    [next := (place laid => True)]
+    [next := (place laid => Unit)]
     byComputing
     byComputing
-    (left later has => byComputing)
+    (left later has => ())

@@ -434,5 +434,5 @@ theorem signSpacedTouches: SpacedTouches signDecl (signDecl.doc1.getOrElse Nothi
 --| `printedSpacingOfTouches` applies: `f -x`'s sign apart from `f` and glued to `x`.
 theorem printedSpacingExample: spacingAdmits signDecl.spacing (items signDecl.leaves) = True :=
   printedSpacingOfTouches signDecl byComputing byComputing byComputing byComputing (doc shows =>
-    let same: signDecl.doc1.getOrElse Nothing = doc := Eq.cong (found => found.getOrElse Nothing) shows
+    let same: signDecl.doc1.getOrElse Nothing = doc := Eq.cong (.getOrElse Nothing) shows
     rewrite <- same then signSpacedTouches)

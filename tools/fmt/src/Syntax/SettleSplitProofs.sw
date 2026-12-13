@@ -82,7 +82,7 @@ theorem endsOpenReverse ∀ (word: Word) (rest: List Word)
 
 --| `settledWords` (`ParseSettledStatements`), which that file's `settledIsWords` shows is `Decl.settled`'s test.
 def settledOf (words: List Word): Bool :=
-  homedBack words.reverse && arrowsBare words && words.all (word => word.comments.texts.all commentText)
+  homedBack words.reverse && arrowsBare words && words.all (.comments.texts.all commentText)
 
 --| `settledOf` of two lists joined, the second not starting with a closer, holds of each: a closer's look back
 --| stops at the word the second list starts with.
@@ -93,24 +93,24 @@ theorem settledSplit ∀ (older newer: List Word)
   match newer with
     | [] => (rewrite List.appendNil older at settled then settled, byComputing)
     | [word, ..rest] =>
-      let newer := [word, ..rest]
+      let wholeNewer := [word, ..rest]
       let homedWhole := Bool.andLeft settled
       let arrows := Bool.andLeft (Bool.andRight settled)
       let comments := Bool.andRight (Bool.andRight settled)
-      let homed: homedBack (List.reverse newer ++ List.reverse older) = True :=
-        rewrite List.reverseAppend older newer at homedWhole then homedWhole
+      let homed: homedBack (List.reverse wholeNewer ++ List.reverse older) = True :=
+        rewrite List.reverseAppend older wholeNewer at homedWhole then homedWhole
       let ends := endsOpenReverse word rest (Bool.notTrue (isCloserText word.text) open)
       (
         Bool.andIntro
-          (homedBackSuffix (List.reverse newer) (List.reverse older) homed)
+          (homedBackSuffix (List.reverse wholeNewer) (List.reverse older) homed)
           (Bool.andIntro
-            (arrowsBarePrefix older newer arrows)
-            (allPrefix older newer (word => word.comments.texts.all commentText) comments)),
+            (arrowsBarePrefix older wholeNewer arrows)
+            (allPrefix older wholeNewer (.comments.texts.all commentText) comments)),
         Bool.andIntro
-          (homedBackPrefix (List.reverse newer) (List.reverse older) ends homed)
+          (homedBackPrefix (List.reverse wholeNewer) (List.reverse older) ends homed)
           (Bool.andIntro
-            (arrowsBareSuffix older newer arrows)
-            (allSuffix older newer (word => word.comments.texts.all commentText) comments))
+            (arrowsBareSuffix older wholeNewer arrows)
+            (allSuffix older wholeNewer (.comments.texts.all commentText) comments))
       )
 
 theorem startsOpenConcat ∀ (pieces: List (List Word))
@@ -187,14 +187,11 @@ theorem groupsConcat ∀ (leaves: List Leaf): (groupsOf leaves).concat = leaves 
 
 theorem codeWordsAppend ∀ (xs ys: List Leaf): codeWords (xs ++ ys) = codeWords xs ++ codeWords ys :=
   calc codeWords (xs ++ ys)
-    _ = (List.filter (xs ++ ys) (leaf => leaf.kind != Comma)).map Leaf.word := byComputing
-    _ = (List.filter xs (leaf => leaf.kind != Comma) ++ List.filter ys (leaf => leaf.kind != Comma)).map Leaf.word :=
-      rewrite List.filterAppend xs ys (leaf => leaf.kind != Comma)
+    _ = (List.filter (xs ++ ys) (.kind != Comma)).map Leaf.word := byComputing
+    _ = (List.filter xs (.kind != Comma) ++ List.filter ys (.kind != Comma)).map Leaf.word :=
+      rewrite List.filterAppend xs ys (.kind != Comma)
     _ = codeWords xs ++ codeWords ys :=
-      List.mapAppend
-        (List.filter xs (leaf => leaf.kind != Comma))
-        (List.filter ys (leaf => leaf.kind != Comma))
-        Leaf.word
+      List.mapAppend (List.filter xs (.kind != Comma)) (List.filter ys (.kind != Comma)) Leaf.word
 
 --| The words of the groups, joined, are the words of the leaves.
 theorem groupWordsConcat ∀ (groups: List (List Leaf)): (groups.map codeWords).concat = codeWords groups.concat :=

@@ -777,7 +777,7 @@ theorem followsCmpExpr ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (seen => cmpFirst self modes (seen.head.map Item.kind))
     (seen => cmpFirst selfTwin modes (seen.head.map Item.kind))
     (seen others same =>
-      rewrite deafOfStripped (items => items.head.map Item.kind) headKindDeaf seen others same then
+      rewrite deafOfStripped (.head.map Item.kind) headKindDeaf seen others same then
         followsCmpFirst facts modes (others.head.map Item.kind))
 
 -- Logic and the end of an expression.

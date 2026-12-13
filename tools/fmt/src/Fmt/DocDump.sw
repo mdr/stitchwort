@@ -132,7 +132,7 @@ def parseNode (line: Text): (Node, Option Text) :=
     | "LineStartHere" => (Leaf LineStartHere, None)
     | "LineSuffix" => (Leaf (LineSuffix (unescape argument)), None)
     | "Nest" => numbered tag line argument (indent inner => Nest indent inner)
-    | "Group" => (Open 1 (docs => Doc.group (first docs)), None)
+    | "Group" => (Open 1 (Doc.group ∘ first), None)
     | "Flat" => (Open 1 (docs => Flatten (first docs)), None)
     | "OneLineBelow" => (Open 1 (docs => OneLineBelow (first docs)), None)
     | "Concat" => counted tag line argument Doc.concat
@@ -170,6 +170,7 @@ def Reader.finish (reader: Reader) (kinds: List Text) (doc: Doc): Result Reader 
   Ok { stack, shared, root, kinds }
 
 --| Takes one line of the document.
+@[allow "membership-list"] -- the test is read through `contains`; `∈` is the same value but not the same term
 def Reader.read (reader: Reader) (line: Text): Result Reader Text := match reader.root with
   | Some _ => Err "a node after the document's root: `${line}`"
   | None =>

@@ -96,15 +96,12 @@ theorem addPlain ∀ (asm: Assembly) (source: Text) (lexeme: Parse.Located Lexem
                   (withoutReturnPlain (source.slice offset (offset + length))))
                 (Bool.andRight plain)
         | TokenLexeme kind =>
-          let waiting: (asm.pending.reverse.map (comment => comment.text)).all plainEnd = True :=
+          let waiting: (asm.pending.reverse.map .text).all plainEnd = True :=
             rewrite textsReversed asm.pending plainEnd then Bool.andRight plain
-          let lead: (asm.pending.reverse.map (comment => comment.text) ++ []).all plainEnd = True :=
-            rewrite List.appendNil (asm.pending.reverse.map (comment => comment.text)) then waiting
+          let lead: (asm.pending.reverse.map (.text) ++ []).all plainEnd = True :=
+            rewrite List.appendNil (asm.pending.reverse.map .text) then waiting
           Bool.andIntro
-            (rewrite List.allAppendAnd
-                  (asm.pending.reverse.map (comment => comment.text) ++ [])
-                  (leafTexts asm.leaves)
-                  plainEnd then
+            (rewrite List.allAppendAnd (asm.pending.reverse.map (.text) ++ []) (leafTexts asm.leaves) plainEnd then
               Bool.andIntro lead (Bool.andLeft plain))
             byComputing
 
@@ -127,7 +124,7 @@ theorem assemblePlain ∀ (source: Text) (lexemes: List (Parse.Located Lexeme)):
       List.allAppendAnd (leafTexts done.leaves.reverse) (triviaTexts (assemble source lexemes).end) plainEnd
     _ = True :=
       rewrite textsReverseOnto plainEnd done.leaves [],
-          List.appendNil (done.pending.reverse.map (comment => comment.text)),
+          List.appendNil (done.pending.reverse.map .text),
           textsReversed done.pending plainEnd then
         Bool.andIntro (Bool.andIntro (Bool.andLeft ok) byComputing) (Bool.andRight ok)
 

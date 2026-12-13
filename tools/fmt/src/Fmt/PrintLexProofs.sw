@@ -118,11 +118,11 @@ theorem remarkSpelled ∀ (text: Text)
           match secondDash: Text.sameChar '-' second with
             | True =>
               let firstDash: '-' = first := DecEq.sound (rewrite Text.sameCharEq '-' first at dash then dash)
-              let secondDash: '-' = second :=
+              let secondSame: '-' = second :=
                 DecEq.sound (rewrite Text.sameCharEq '-' second at secondDash then secondDash)
               (
                 ((same => cases), chars),
-                (rest, (rewrite <- firstDash, <- secondDash), Bool.andRight (Bool.andRight chars))
+                (rest, (rewrite <- firstDash, <- secondSame), Bool.andRight (Bool.andRight chars))
               )
 
 --| A good printed piece reads as a plain, spelled lexer piece.
@@ -323,7 +323,7 @@ theorem foldHead ∀ (kinds: Text → Tok) (text: Text) (rest: List Text) (piece
   calc piece.chars.head
     _ = (piece.chars ++ Parse.joinReads (pieceSteps more)).head :=
       (List.headAppend piece.chars (Parse.joinReads (pieceSteps more)) (nonEmptyChars piece plainFirst)).flipped
-    _ = (text.toList ++ charsOf rest).head := Eq.cong (chars => chars.head) joined
+    _ = (text.toList ++ charsOf rest).head := Eq.cong (.head) joined
     _ = text.toList.head := List.headAppend text.toList (charsOf rest) textFilled
 
 --| What the gap before the text, or the text itself, starts with: one space for spaces.
@@ -471,13 +471,11 @@ theorem foldAlike ∀ (kinds: Text → Tok) (text: Text) (rest: List Text) (piec
     (made: pieceFold kinds [text, ..rest] = [piece, ..more]):
     StartsAlike (pieceOf kinds text).chars piece.chars :=
   let same: (pieceOf kinds text).chars.head = piece.chars.head :=
-    Eq.trans
-      (Eq.cong (chars => chars.head) (pieceChars kinds text))
-      (foldHead kinds text rest piece more good made).flipped
+    Eq.trans (Eq.cong (.head) (pieceChars kinds text)) (foldHead kinds text rest piece more good made).flipped
   match spaces: text.all (char => char == ' ') with
     | True =>
       let pieceHead: (pieceOf kinds text).chars.head = Some ' ' :=
-        Eq.trans (Eq.cong (chars => chars.head) (pieceChars kinds text)) (spacesHead text good.left.left spaces)
+        Eq.trans (Eq.cong (.head) (pieceChars kinds text)) (spacesHead text good.left.left spaces)
       alikeOfSpace (pieceOf kinds text).chars piece.chars same (Eq.trans same.flipped pieceHead)
     | False =>
       let first: pieceOf kinds text = piece :=
@@ -487,7 +485,7 @@ theorem foldAlike ∀ (kinds: Text → Tok) (text: Text) (rest: List Text) (piec
           [xs := pieceFold kinds rest]
           [ys := more]
           (Eq.trans (foldNotSpaces kinds text rest spaces).flipped made)
-      alikeOfEq (pieceOf kinds text).chars piece.chars (Eq.cong (later => later.chars) first)
+      alikeOfEq (pieceOf kinds text).chars piece.chars (Eq.cong (.chars) first)
 
 --| The pieces of an output whose neighbours follow one another follow one another.
 --|

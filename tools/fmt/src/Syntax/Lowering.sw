@@ -77,7 +77,7 @@ def firstUnshared (all: List (List Text)) (position: Nat): List (List Text) → 
 def firstMissing (all: List (List Text)) (position: Nat): List Text → Option Unshared
   | [] => None
   | [name, ..more] =>
-    match all.findIndex (bound => !bound.contains name) with
+    match all.findIndex (bound => name ∉ bound) with
       | Some lacking => Some { name, binding = position, lacking }
       | None => firstMissing all position more
 
@@ -116,26 +116,22 @@ def duplicateParameter (header: Header): Option Text :=
   let named := groupNames header.params
   match repeatedIn [] named with
     | Some name => Some (alreadyParameter name header.name)
-    | None =>
-      match spineRepeat named header.result with
-        | Some name => Some (alreadyParameter name header.name)
-        | None => None
+    | None => (spineRepeat named header.result).map (name => alreadyParameter name header.name)
 
 def alreadyParameter (name: Text) (definition: Word): Text := "`${name}` is already a parameter of `${definition.text}`"
 
-def groupNames (groups: List Group): List Text := groups.flatMap (group => group.names.map .text)
+def groupNames (groups: List Group): List Text := groups.flatMap (.names.map .text)
 
 --| The first name that repeats one before it.
 def repeatedIn (seen: List Text): List Text → Option Text
   | [] => None
-  | [name, ..rest] => if seen.contains name then Some name else repeatedIn [name, ..seen] rest
+  | [name, ..rest] => if name ∈ seen then Some name else repeatedIn [name, ..seen] rest
 
 --| The first implicit binder's name on `type`'s spine that is a header's
 --| parameter.
 def spineRepeat (header: List Text): Expr → Option Text
   | FunctionType binder _ result =>
-    let clash :=
-      if binder.implicit then binder.names.map (name => name.text) |> .find (name => header.contains name) else None
+    let clash := if binder.implicit then binder.names.map (.text) |> .find (name => name ∈ header) else None
     match clash with
       | Some name => Some name
       | None => spineRepeat header result

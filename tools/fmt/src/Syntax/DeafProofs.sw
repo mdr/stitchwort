@@ -957,7 +957,7 @@ theorem spineRepeatDeaf ∀ (header: List Text) (expr: Expr):
         | False => spineRepeatDeaf header result
         | True =>
           rewrite wordsTextsBlank names then
-            match e: (names.map (name => name.text)).find (name => header.contains name) with
+            match e: (names.map .text).find (name => header.contains name) with
               | Some found => byComputing
               | None => spineRepeatDeaf header result
     | Infix kind left operator right =>

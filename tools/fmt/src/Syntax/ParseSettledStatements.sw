@@ -33,7 +33,7 @@ import Syntax.LexLaidProofs (lexLaidProved)
 
 --| `Decl.settled`, of the declaration's words alone: closers homed, `->` bare, every comment as comment placement leaves it.
 def settledWords (words: List Word): Bool :=
-  homedBack words.reverse && arrowsBare words && words.all (word => word.comments.texts.all commentText)
+  homedBack words.reverse && arrowsBare words && words.all (.comments.texts.all commentText)
 
 --| `settled` reads only the words.
 theorem settledIsWords ∀ (decl: Decl): decl.settled = settledWords decl.words := byComputing

@@ -22,7 +22,7 @@ import Syntax.ReadBackLine (..)
 import Syntax.AutoPlaced (..)
 
 --| The leaves of items.
-def leavesOf (read: List Item): List Leaf := read.map (item => item.leaf)
+def leavesOf (read: List Item): List Leaf := read.map .leaf
 
 --| Every closer and comma is inside a bracket, where `stopsByLine` lets it start a line.
 def deepAll: List Item → Bool

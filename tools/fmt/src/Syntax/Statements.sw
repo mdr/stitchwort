@@ -25,7 +25,7 @@ def hereOn (items: List Item): {Parse Item} (Nat, Nat) := match items with
 --| The next item's column, or 0 at the end.
 def columnHere(): {Parse Item} Nat := columnOn left()
 
-def columnOn (items: List Item): Nat := items.head.map (item => item.leaf.token.column) |> .getOrElse 0
+def columnOn (items: List Item): Nat := items.head.map (.leaf.token.column) |> .getOrElse 0
 
 -- Statements.
 
@@ -314,6 +314,7 @@ def calcAfter (self: Goal → {Parse Item} Expr) (inner: Modes) (indent: Nat) (k
     else calcBody self inner indent keyword first
   | None => calcBody self inner indent keyword first
 
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def calcBody (self: Goal → {Parse Item} Expr) (inner: Modes) (indent: Nat) (keyword: Comments) (first: Expr):
     {Parse Item} Expr :=
   let (steps, ascending, descending) := calcSteps (Parse.mark().left + 1) self inner indent None [] False False

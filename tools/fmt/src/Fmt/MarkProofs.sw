@@ -53,8 +53,8 @@ def MarkBelow (later: Option OpenMark) (mark: OpenMark): Prop := match later wit
 --| lowered at most.
 def MarksKept (low: Nat) (origin carry: Carry): Prop :=
   ∀ (key: Nat) (mark: OpenMark) => (key < low) = True
-    → origin.marks.find (found => found.key == key) = Some mark
-    → MarkBelow (carry.marks.find (found => found.key == key)) mark
+    → origin.marks.find (.key == key) = Some mark
+    → MarkBelow (carry.marks.find (.key == key)) mark
 
 theorem underRefl ∀ (least: Option Nat): under least least = True := match least with
   | None => byComputing
@@ -84,7 +84,7 @@ theorem keptBreak ∀ (low indent: Nat) (origin carry: Carry)
     let line := floored carry indent
     let was := kept key mark below found
     rewrite findLower line key carry.marks then
-      match known: carry.marks.find (found => found.key == key) with
+      match known: carry.marks.find (.key == key) with
         | Some old =>
           let (same, lower) := was
           (same, underLower old.least mark.least line lower)

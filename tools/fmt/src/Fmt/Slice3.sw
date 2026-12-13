@@ -51,8 +51,8 @@ def Statement.within3: Statement → Bool
 --| right after an operand reads as an argument, and the tree can't say what
 --| the gap was.
 def laterLinesPlain (rest: List Statement) (result: Expr): Bool :=
-  let firsts := rest.map (statement => statement.words.headOr Word.none) ++ [result.firstWord]
-  !firsts.any (word => word.text == "-")
+  let firsts := rest.map (.words.headOr Word.none) ++ [result.firstWord]
+  !firsts.any (.text == "-")
 
 def statementsWithin3: List Statement → Bool
   | [] => True

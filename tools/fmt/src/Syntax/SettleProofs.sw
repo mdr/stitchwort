@@ -7,10 +7,10 @@ import Syntax (..)
 import Fmt (..)
 
 --| The leaves' tokens, comments aside.
-def tokens (leaves: List Leaf): List Token := leaves.map (leaf => leaf.token)
+def tokens (leaves: List Leaf): List Token := leaves.map .token
 
 theorem tokensReverseOnto ∀ (xs acc: List Leaf): tokens (xs.reverseOnto acc) = (tokens xs).reverseOnto (tokens acc) :=
-  List.mapReverseOnto xs acc (leaf => leaf.token)
+  List.mapReverseOnto xs acc .token
 
 --| `trailingAt` moves a comment between leaves and keeps their tokens.
 theorem trailingAtTokens ∀ (behind: List Leaf) (steps: Nat) (comment: Comment):
@@ -211,7 +211,7 @@ theorem commasFromBare ∀ (done: List Leaf) (carried: Option Carried) (rest: Li
   match rest with
     | [] => List.allReverseOntoTrue bareComma done [] doneBare byComputing
     | [leaf, ..after] =>
-      let received := { leaf | trivia = carried.map (carry => carry.into leaf.trivia) |> .getOrElse leaf.trivia }
+      let received := { leaf | trivia = carried.map (.into leaf.trivia) |> .getOrElse leaf.trivia }
       match c: commaCarries received.trivia with
         | None =>
           commasFromBare
@@ -327,12 +327,12 @@ theorem settledCommasBare ∀ (lexed: Lexed): lexed.settled.leaves.all bareComma
 -- nothing.
 
 --| Every leaf's token is in slice 1's alphabet.
-def alphabet1 (leaves: List Leaf): Bool := (tokens leaves).all (token => token.kind.within1)
+def alphabet1 (leaves: List Leaf): Bool := (tokens leaves).all .kind.within1
 
 theorem alphabet1Leaves ∀ (leaves: List Leaf)
     (within: alphabet1 leaves = True):
     leaves.all (leaf => leaf.kind.within1) = True :=
-  rewrite List.allMapBool leaves (token => token.kind.within1) (leaf => leaf.token) at within then within
+  rewrite List.allMapBool leaves (.kind.within1) (.token) at within then within
 
 --| A kind in slice 1's alphabet is none of the kinds outside it. Decided for every pair of kinds at once.
 theorem within1Not ∀ (kind other: Tok)
@@ -419,8 +419,7 @@ def optionText: Option Comment → List Text
   | None => []
 
 --| A token's comment texts, own-line ones first.
-def triviaTexts (trivia: Trivia): List Text :=
-  trivia.leading.map (comment => comment.text) ++ optionText trivia.trailing
+def triviaTexts (trivia: Trivia): List Text := trivia.leading.map (.text) ++ optionText trivia.trailing
 
 @[allow "fold"] -- the proofs compute it a leaf at a time; `leavesTextsSplit` gives its closed form
 def leavesTexts (leaves: List Leaf) (end: Trivia): List Text := match leaves with
@@ -625,7 +624,7 @@ theorem letsFromTexts ∀ (behind rest: List Leaf):
                 trivia = { leaf.trivia | leading = leaf.trivia.leading ++ [comment.unspaced], trailing = None }
               }
               let same: triviaTexts moved.trivia = triviaTexts leaf.trivia :=
-                rewrite List.mapAppend leaf.trivia.leading [comment.unspaced] (comment => comment.text), List.appendNil
+                rewrite List.mapAppend leaf.trivia.leading [comment.unspaced] (.text), List.appendNil
               Eq.trans
                 (letsFromTexts [moved, ..behind] after)
                 (consTexts moved leaf behind behind after same byComputing)
@@ -672,7 +671,7 @@ theorem arrowsTexts ∀ (leaves: List Leaf): leafTexts (arrows leaves) = leafTex
   | [first, ..rest] => arrowsFromTexts first rest
 
 def carriedTexts: Option Carried → List Text
-  | Some carried => carried.comments.map (comment => comment.text)
+  | Some carried => carried.comments.map .text
   | None => []
 
 theorem intoTexts ∀ (carried: Carried) (trivia: Trivia):
@@ -694,7 +693,7 @@ theorem carriesTexts ∀ (trivia: Trivia) (carry: Carried)
   match trivia.leading, trivia.trailing with
     | [], Some comment => cases
     | [first, ..more], Some comment =>
-      cases then rewrite List.mapAppend more [{ comment | blankLines = trivia.blankLines }] (comment => comment.text)
+      cases then rewrite List.mapAppend more [{ comment | blankLines = trivia.blankLines }] (.text)
     | [first, ..more], None => rewrite List.appendNil then cases
 
 --| The comma carry keeps the comments in order: a comma's go to the token after it.
@@ -704,7 +703,7 @@ theorem commasFromTexts ∀ (done: List Leaf) (carried: Option Carried) (rest: L
   match rest with
     | [] => rewrite receivedTexts carried end
     | [leaf, ..after] =>
-      let received := { leaf | trivia = carried.map (carry => carry.into leaf.trivia) |> .getOrElse leaf.trivia }
+      let received := { leaf | trivia = carried.map (.into leaf.trivia) |> .getOrElse leaf.trivia }
       let receivedText: triviaTexts received.trivia = carriedTexts carried ++ triviaTexts leaf.trivia :=
         receivedTexts carried leaf.trivia
       let kept := commasFromTexts [received, ..done] None after end
@@ -727,10 +726,8 @@ theorem commasFromTexts ∀ (done: List Leaf) (carried: Option Carried) (rest: L
             | False => keptText
 
 theorem trimmedTriviaTexts ∀ (trivia: Trivia): triviaTexts trivia.trimmed = (triviaTexts trivia).map trimEnd :=
-  let leading: (trivia.leading.map Comment.trimmed).map (comment => comment.text)
-    = (trivia.leading.map (comment => comment.text)).map trimEnd :=
-    rewrite List.mapMap trivia.leading (comment => comment.text) Comment.trimmed,
-        List.mapMap trivia.leading trimEnd (comment => comment.text)
+  let leading: (trivia.leading.map Comment.trimmed).map .text = (trivia.leading.map .text).map trimEnd :=
+    rewrite List.mapMap trivia.leading (.text) Comment.trimmed, List.mapMap trivia.leading trimEnd .text
   match trivia.trailing with | None | Some _ => rewrite List.mapAppend, leading
 
 --| Trim trims each comment and keeps them in order.
@@ -896,9 +893,9 @@ theorem withinOfTokens ∀ (xs ys: List Leaf)
     (same: tokens xs = tokens ys)
     (within: ys.all (leaf => leaf.kind.within1) = True):
     xs.all (leaf => leaf.kind.within1) = True :=
-  let viaTokens: (tokens ys).all (token => token.kind.within1) = True :=
-    rewrite List.allMapBool ys (token => token.kind.within1) (leaf => leaf.token) then within
-  rewrite <- List.allMapBool xs (token => token.kind.within1) (leaf => leaf.token), same then viaTokens
+  let viaTokens: (tokens ys).all (.kind.within1) = True :=
+    rewrite List.allMapBool ys (.kind.within1) (.token) then within
+  rewrite <- List.allMapBool xs (.kind.within1) .token, same then viaTokens
 
 --| A leaf with no trailing comment keeps the walk clean.
 theorem cleanUntrailed ∀ (leaf: Leaf) (behind: List Leaf) (pending later: Bool)
@@ -951,7 +948,7 @@ theorem homeFromTexts ∀ (behind rest: List Leaf) (pending: Bool)
       let afterLaid := Bool.andRight (Bool.andRight laid)
       let within := Bool.andLeft restWithin
       let afterWithin := Bool.andRight restWithin
-      let withLeaf: [leaf, ..behind].all (leaf => leaf.kind.within1) = True := rewrite within then behindWithin
+      let withLeaf: [leaf, ..behind].all (.kind.within1) = True := rewrite within then behindWithin
       let kept := (later: Bool) (cleanLater: CleanFor [leaf, ..behind] later) (laidLater: laidOut later after = True) =>
         Eq.trans
           (homeFromTexts [leaf, ..behind] after later cleanLater laidLater withLeaf afterWithin)
@@ -972,7 +969,7 @@ theorem homeFromTexts ∀ (behind rest: List Leaf) (pending: Bool)
                   | Succ more, Inr (leadEmpty, leafPassable, quietBehind) =>
                     let moved := leaf.withTrailing None
                     let target := trailingAt behind (Succ more) comment
-                    let movedWithin: [moved, ..target].all (leaf => leaf.kind.within1) = True :=
+                    let movedWithin: [moved, ..target].all (.kind.within1) = True :=
                       rewrite within then
                         withinOfTokens target behind (trailingAtTokens behind (Succ more) comment) behindWithin
                     let movedClean: CleanFor [moved, ..target] True := cleanTrailed moved target (ahead =>
@@ -1175,7 +1172,7 @@ theorem homeFromHomed ∀ (behind rest: List Leaf) (pending: Bool)
       let afterLaid := Bool.andRight (Bool.andRight laid)
       let within := Bool.andLeft restWithin
       let afterWithin := Bool.andRight restWithin
-      let withLeaf: [leaf, ..behind].all (leaf => leaf.kind.within1) = True := rewrite within then behindWithin
+      let withLeaf: [leaf, ..behind].all (.kind.within1) = True := rewrite within then behindWithin
       let kept :=
         (later: Bool) (cleanLater: CleanFor [leaf, ..behind] later) (laidLater: laidOut later after = True)
             (homedLater: homedBehind [leaf, ..behind] = True) =>
@@ -1202,7 +1199,7 @@ theorem homeFromHomed ∀ (behind rest: List Leaf) (pending: Bool)
                   | Succ more, Inr (leadEmpty, leafPassable, quietBehind) =>
                     let moved := leaf.withTrailing None
                     let target := trailingAt behind (Succ more) comment
-                    let movedWithin: [moved, ..target].all (leaf => leaf.kind.within1) = True :=
+                    let movedWithin: [moved, ..target].all (.kind.within1) = True :=
                       rewrite within then
                         withinOfTokens target behind (trailingAtTokens behind (Succ more) comment) behindWithin
                     let movedClean: CleanFor [moved, ..target] True := cleanTrailed moved target (ahead =>
@@ -1295,12 +1292,12 @@ def related: List Leaf → List Leaf → Bool
 theorem headToken ∀ (before after: Leaf) (befores afters: List Leaf)
     (same: tokens [before, ..befores] = tokens [after, ..afters]):
     after.token = before.token :=
-  (Eq.cong (list => list.head.getOrElse before.token) same).flipped
+  (Eq.cong (.head.getOrElse before.token) same).flipped
 
 theorem tailTokens ∀ (before after: Leaf) (befores afters: List Leaf)
     (same: tokens [before, ..befores] = tokens [after, ..afters]):
     tokens befores = tokens afters :=
-  Eq.cong (list => list.drop 1) same
+  Eq.cong (.drop 1) same
 
 --| A line that ends with a comment before any of the later steps (the comma carry to trim) still does
 --| after it, seen from a comma or closer.
@@ -1465,7 +1462,7 @@ theorem commasRelated ∀ (doneBefore done: List Leaf) (carried: Option Carried)
   match rest with
     | [] => relatedReverseOnto doneBefore done [] [] rel byComputing
     | [leaf, ..after] =>
-      let receivedTrivia := carried.map (carry => carry.into leaf.trivia) |> .getOrElse leaf.trivia
+      let receivedTrivia := carried.map (.into leaf.trivia) |> .getOrElse leaf.trivia
       let received := { leaf | trivia = receivedTrivia }
       let receivedTrailing: receivedTrivia.trailing = leaf.trivia.trailing := match carried with
         | None => byComputing
@@ -1525,7 +1522,7 @@ theorem arrowsRelated ∀ (original current: Leaf) (rest: List Leaf)
             }
           }
           let originalArrow: original.token.kind = Arrow :=
-            Eq.trans (Eq.cong (token => token.kind) kind.flipped) (DecEq.sound (Bool.andLeft moves))
+            Eq.trans (Eq.cong (.kind) kind.flipped) (DecEq.sound (Bool.andLeft moves))
           let movedRelated: relatedLeaf original moved = True := rewrite originalArrow
           let follows := rewrite originalArrow at Bool.andLeft plain
           let notFollow := Bool.notTrue _ follows
@@ -1648,13 +1645,12 @@ theorem arrowFromFlat ∀ (xs ys: List Token) (same: xs.map flatToken = ys.map f
     | [x, ..xr], [y, ..yr], same =>
       let head: flatToken x = flatToken y := List.consInjectiveHead same
       let tail: xr.map flatToken = yr.map flatToken := Eq.cong (.drop 1) same
-      let kind: x.kind = y.kind := rewrite <- flatKind x, <- flatKind y then Eq.cong (token => token.kind) head
+      let kind: x.kind = y.kind := rewrite <- flatKind x, <- flatKind y then Eq.cong (.kind) head
       match xr, yr, tail with
         | [], [], _ => byComputing
         | [x2, ..xr2], [y2, ..yr2], tail2 =>
           let head2: flatToken x2 = flatToken y2 := List.consInjectiveHead tail2
-          let kind2: x2.kind = y2.kind :=
-            rewrite <- flatKind x2, <- flatKind y2 then Eq.cong (token => token.kind) head2
+          let kind2: x2.kind = y2.kind := rewrite <- flatKind x2, <- flatKind y2 then Eq.cong (.kind) head2
           rewrite kind, kind2, arrowFromFlat [x2, ..xr2] [y2, ..yr2] tail2
     | [], [y, ..yr], never => (List.nilNotCons (flatToken y) (yr.map flatToken) never).impossible
     | [x, ..xr], [], never => (List.nilNotCons (flatToken x) (xr.map flatToken) never.flipped).impossible

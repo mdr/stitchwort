@@ -235,7 +235,7 @@ def closerOf (implicit: Bool): Tok := if implicit then RBracket else RParen
 def closeMessage (implicit: Bool) (auto: Option Comments) (named: List Word): Text :=
   let opener := if implicit then "[" else "("
   let closeText := if implicit then "]" else ")"
-  let written := "${opener}${if auto.isSome then "auto " else ""}${(named.map (name => name.text)).joinWith " "}: …"
+  let written := "${opener}${if auto.isSome then "auto " else ""}${(named.map .text).joinWith " "}: …"
   "`${closeText}` to close the parameter `${written}`"
 
 def headerGroupColon (self: Goal → {Parse Item} Expr) (inner: Modes) (kind: GroupKind) (refused: Option Text)
@@ -1251,6 +1251,7 @@ def constructorsAt (modes: Modes): Bool → {Parse Item} List Constructor
   | True => Parse.loop (() => constructorStep modes (modes.at Pipe))
   | False => modes.fail "`|` and a constructor, or `{` and a record's fields"
 
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def constructorStep (modes: Modes): Bool → {Parse Item} Option Constructor
   | True =>
     let bar := fixedFrom()
@@ -1382,7 +1383,7 @@ def splitFrom (state: Splitter) (current: List Leaf) (groups: List (List Leaf)):
       token.column == 0
         && kind != ColonEq
         && ((!inside && !state.attributesOnly && !continues) || (inside && kind.startsGroup))
-    let (began, current, groups) :=
+    let (began, leavesNow, groupsNow) :=
       if starts then
         (
           { depth = 0, opening = False, attributesOnly = True, openBrackets = 0 },
@@ -1401,7 +1402,7 @@ def splitFrom (state: Splitter) (current: List Leaf) (groups: List (List Leaf)):
       else if kind.isCloser && began.depth > 0 then { began | depth = began.depth - 1, openBrackets = brackets }
       else if began.depth == 0 then { began | attributesOnly = False, opening = False, openBrackets = brackets }
       else { began | openBrackets = brackets }
-    splitFrom next [leaf, ..current] groups rest
+    splitFrom next [leaf, ..leavesNow] groupsNow rest
 
 --| A declaration's keyword, which starts a group even inside an open `@[`.
 def Tok.startsGroup: Tok → Bool := matches
@@ -1461,7 +1462,7 @@ def groupLowered (seen: Seen) (rest: List (List Leaf)) (found: List Decl) (decl:
 --| Trivia's comments, without layout.
 def Trivia.comments (trivia: Trivia): Comments :=
   let above := trivia.leading.map (comment => { text = comment.text, blankBefore = comment.blankLines > 0 })
-  { above, after = trivia.trailing.map (comment => comment.text), blankBefore = trivia.blankLines > 0 }
+  { above, after = trivia.trailing.map .text, blankBefore = trivia.blankLines > 0 }
 
 --| The diagnostic code the Rust side gives a message, for `fmt`'s first
 --| line: `E-PARSE` but for the few messages with codes of their own.

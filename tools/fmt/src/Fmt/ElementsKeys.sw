@@ -574,12 +574,12 @@ theorem ledItemHangs ∀ (expr: Expr) (around: Around) (indent: Nat) (state: Han
         comments
         hoistedHangs
     | Infix InfixBinary left operator right, within =>
-      let expr := Infix InfixBinary left operator right
-      let node: Around → Doc := at => chain expr.chainLevel left operator right { at | hoisted = True }
-      notedNodeAt expr left.lead node around indent expr.trails state entry note rest
+      let infix := Infix InfixBinary left operator right
+      let node: Around → Doc := at => chain infix.chainLevel left operator right { at | hoisted = True }
+      notedNodeAt infix left.lead node around indent infix.trails state entry note rest
         (at =>
-          let unfolded: expr.el at = framedBy expr.firstWord at (node at) := byComputing
-          Eq.trans unfolded (Eq.cong (word => framedBy word at (node at)) (firstWordLead expr within)))
+          let unfolded: infix.el at = framedBy infix.firstWord at (node at) := byComputing
+          Eq.trans unfolded (Eq.cong (word => framedBy word at (node at)) (firstWordLead infix within)))
         byComputing
         hoisted
         noted
@@ -587,12 +587,12 @@ theorem ledItemHangs ∀ (expr: Expr) (around: Around) (indent: Nat) (state: Han
         comments
         hoistedHangs
     | Infix InfixArrow left operator right, within =>
-      let expr := Infix InfixArrow left operator right
-      let node: Around → Doc := at => chain expr.chainLevel left operator right { at | hoisted = True }
-      notedNodeAt expr left.lead node around indent expr.trails state entry note rest
+      let infix := Infix InfixArrow left operator right
+      let node: Around → Doc := at => chain infix.chainLevel left operator right { at | hoisted = True }
+      notedNodeAt infix left.lead node around indent infix.trails state entry note rest
         (at =>
-          let unfolded: expr.el at = framedBy expr.firstWord at (node at) := byComputing
-          Eq.trans unfolded (Eq.cong (word => framedBy word at (node at)) (firstWordLead expr within)))
+          let unfolded: infix.el at = framedBy infix.firstWord at (node at) := byComputing
+          Eq.trans unfolded (Eq.cong (word => framedBy word at (node at)) (firstWordLead infix within)))
         byComputing
         hoisted
         noted

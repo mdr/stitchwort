@@ -422,10 +422,10 @@ theorem followsQuantifier ∀ [self selfTwin: Goal → {Parse Item} Expr]
 theorem lineStartSame ∀ (item other: Item)
     (same: SameCode item other):
     item.leaf.token.lineStart = other.leaf.token.lineStart :=
-  deafItem (found => found.leaf.token.lineStart) (found => byComputing) item other same
+  deafItem (.leaf.token.lineStart) (found => byComputing) item other same
 
 theorem columnSame ∀ (item other: Item) (same: SameCode item other): item.leaf.token.column = other.leaf.token.column :=
-  deafItem (found => found.leaf.token.column) (found => byComputing) item other same
+  deafItem (.leaf.token.column) (found => byComputing) item other same
 
 theorem followsExpectKeywordOn ∀ (modes: Modes) (wanted: Tok) (what: Text) (indent: Nat)
     (seen: Option Tok) (items others: List Item)

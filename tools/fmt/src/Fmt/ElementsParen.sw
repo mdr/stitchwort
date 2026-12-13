@@ -54,8 +54,7 @@ theorem notedFramedLowers ∀ (first: Word) (around: Around) (doc: Doc) (indent 
     (closer: isCloserText first.text = False)
     (keys: keysFrom low (framedBy first around doc) = True):
     StartLowers (framedBy first around doc) indent low :=
-  let notes :=
-    (notesAbove [note, ..rest] ++ (if first.comments.blankBefore then [Blank] else [])).filter (doc => not doc.isEmpty)
+  let notes := ([..notesAbove [note, ..rest], if first.comments.blankBefore => Blank]).filter (doc => not doc.isEmpty)
   let after: Doc := Concat [Concat notes, Displaced doc]
   let afterKeys: keysFrom low after = True := rewrite hoisted, noted, closer at keys then keys
   rewrite hoisted, noted, closer then
@@ -87,6 +86,7 @@ theorem notedFramedLowers ∀ (first: Word) (around: Around) (doc: Doc) (indent 
     )
 
 --| A token with own-line comments above it, where it writes them: they start with the comment break.
+@[allow "conditional-item"] -- the `++` of an optional blank is what the proofs rewrite with
 theorem notedLeafLowers ∀ (word: Word) (around: Around) (key indent low: Nat) (note: Note) (rest: List Note)
     (hoisted: around.hoisted = False)
     (noted: word.comments.above = [note, ..rest])
@@ -234,21 +234,21 @@ theorem innerLowers ∀ (expr: Expr) (around: Around) (indent low: Nat)
         closer
         keys
     | Infix InfixBinary left operator right, within =>
-      let expr := Infix InfixBinary left operator right
-      let node := chain expr.chainLevel left operator right { around | hoisted = True }
-      let unfolded: expr.el around = framedBy expr.firstWord around node := byComputing
-      framedInnerLowers expr left.lead node around indent low byComputing
-        (Eq.trans unfolded (Eq.cong (word => framedBy word around node) (firstWordLead expr within)))
+      let infix := Infix InfixBinary left operator right
+      let node := chain infix.chainLevel left operator right { around | hoisted = True }
+      let unfolded: infix.el around = framedBy infix.firstWord around node := byComputing
+      framedInnerLowers infix left.lead node around indent low byComputing
+        (Eq.trans unfolded (Eq.cong (word => framedBy word around node) (firstWordLead infix within)))
         hoisted
         single
         closer
         keys
     | Infix InfixArrow left operator right, within =>
-      let expr := Infix InfixArrow left operator right
-      let node := chain expr.chainLevel left operator right { around | hoisted = True }
-      let unfolded: expr.el around = framedBy expr.firstWord around node := byComputing
-      framedInnerLowers expr left.lead node around indent low byComputing
-        (Eq.trans unfolded (Eq.cong (word => framedBy word around node) (firstWordLead expr within)))
+      let infix := Infix InfixArrow left operator right
+      let node := chain infix.chainLevel left operator right { around | hoisted = True }
+      let unfolded: infix.el around = framedBy infix.firstWord around node := byComputing
+      framedInnerLowers infix left.lead node around indent low byComputing
+        (Eq.trans unfolded (Eq.cong (word => framedBy word around node) (firstWordLead infix within)))
         hoisted
         single
         closer

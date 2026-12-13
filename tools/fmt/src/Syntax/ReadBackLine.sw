@@ -958,7 +958,7 @@ theorem noAutoCall ∀ (head: Expr) (arguments: List Expr) (item: Item) (read la
       let tail := argRead ++ Parse.loopReads [] steps
       match head, headSpelt, headAtomic with
         | Atom headKind word, (second, isHead, isKind, isWord, _), _ =>
-          let textIs: second.text = word.text := Eq.cong (found => found.text) isWord
+          let textIs: second.text = word.text := Eq.cong (.text) isWord
           match argument, argSpelt, argAtomic with
             | Atom argumentKind _, (third, isArgument, isThird, _), _ =>
               rewrite isRead, isHead, isArgument, isKind, isThird, textIs then notAuto
@@ -1897,6 +1897,7 @@ def lexedItem (kind: Tok) (text: Text) (column: Nat) (glued afterOperand: Bool) 
 }
 
 --| `lexedLine`'s items, written out: `lexedLineIs` says the lexer gives these.
+@[allow "named-arguments"] -- a fixture row reads as its columns
 def lexedAt (index: Nat): Item := match index with
   | 0 => lexedItem KwDef "def" 0 False False 0 0
   | 1 => lexedItem Lower "d" 4 False False 1 0

@@ -293,8 +293,9 @@ theorem keptFrontTold ∀ (told more: List Told) (stretches: List Stretch)
           (blankNotComment comment blank isComment).impossible
         | [Tucked comment closers, ..later], ((unstarted, isComment, _), _), Said text starts follows, moves, (word,
             start, _) =>
-          let follows: follows = True := rewrite unstarted at start then start
-          let code: text.startsWith "--" = False := rewrite follows at moves then Bool.notTrue _ (Bool.andLeft moves)
+          let followsTrue: follows = True := rewrite unstarted at start then start
+          let code: text.startsWith "--" = False :=
+            rewrite followsTrue at moves then Bool.notTrue _ (Bool.andLeft moves)
           (codeNotComment text code (rewrite word at isComment then isComment)).impossible
 
 --| The view of a token heard with `above` waiting and `blank` before it.
@@ -463,7 +464,7 @@ def HeardFrom (kinds: Text → Tok) (bits: List Bit): Prop :=
     → heard.blank = False
     → ∃ (views: List View) => ((nowPrinted owe pending stretches).foldLeft heard (hearOn kinds)).views
       = views ++ heard.views
-      ∧ Heard (owe.map (comment => comment.word)) bits views.reverse
+      ∧ Heard (owe.map .word) bits views.reverse
 
 --| A comma or closer printed while `comment` waits: its view, holding the comment if it is the last before it.
 theorem tuckedStep ∀ (kinds: Text → Tok) (rest: List Bit) (comment closer: Event) (closers: List Event)

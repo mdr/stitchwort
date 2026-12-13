@@ -14,13 +14,13 @@ import Syntax.ParseWalkBinders (..)
 import Fmt.Grammar1 (..)
 import Fmt.Kinds (..)
 
-theorem givesHereOn ∀ (items: List Item): Parse.Gives GoodItems (() => hereOn items) (found => True) := match items with
-  | [item, ..rest] => Parse.givesDone byComputing
-  | [] => Parse.givesThen (givesOfReads0 reads0Offset) (here _ => Parse.givesDone byComputing)
+theorem givesHereOn ∀ (items: List Item): Parse.Gives GoodItems (() => hereOn items) (found => Unit) := match items with
+  | [item, ..rest] => Parse.givesDone ()
+  | [] => Parse.givesThen (givesOfReads0 reads0Offset) (here _ => Parse.givesDone ())
 
-theorem givesHere: Parse.Gives GoodItems (() => here()) (found => True) := byWalking [givesHereOn]
+theorem givesHere: Parse.Gives GoodItems (() => here()) (found => Unit) := byWalking [givesHereOn]
 
-theorem givesColumnHere: Parse.Gives GoodItems (() => columnHere()) (found => True) := byWalking []
+theorem givesColumnHere: Parse.Gives GoodItems (() => columnHere()) (found => Unit) := byWalking []
 
 -- `calc` and `rewrite`, from the compared tier's walks.
 
@@ -28,25 +28,25 @@ theorem givesCalcOperand ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (outside: OutsideCompared self)
     (bases: AtomBases self):
-    Parse.Gives GoodItems (() => calcOperand self modes) (found => True) :=
+    Parse.Gives GoodItems (() => calcOperand self modes) (found => Unit) :=
   Parse.givesThen (givesPipedOf self modes nested outside.below bases) (piped parsed =>
     Parse.givesWeaken
       (givesLogicAfter self modes piped nested outside bases (parsedWeaken parsed byComputing))
-      (value _ => byComputing))
+      (value _ => ()))
 
-theorem givesStepSign ∀ (modes: Modes): Parse.Gives GoodItems (() => stepSign modes modes.peek) (signs => True) :=
+theorem givesStepSign ∀ (modes: Modes): Parse.Gives GoodItems (() => stepSign modes modes.peek) (signs => Unit) :=
   readsInPeeked modes
     (seen => stepSign modes seen) _
     (start fine stops => givesFail modes _ start fine)
     (start item later shape fine stopped =>
       match item.kind with
-        | Equals | IffArrow | Le | Lt | Ge | Gt => Parse.givesDone byComputing start fine
+        | Equals | IffArrow | Le | Lt | Ge | Gt => Parse.givesDone () start fine
         | NotEq | EqEq => Parse.readsFatal start fine
         | other => givesFail modes _ start fine)
 
 theorem givesCalcProof ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (colonEq: Bool)
     (nested: Nested self):
-    Parse.Gives GoodItems (() => calcProof self modes colonEq) (found => True) :=
+    Parse.Gives GoodItems (() => calcProof self modes colonEq) (found => Unit) :=
   byWalking [givesFixedFrom, givesFullAny]
 
 theorem givesCalcLine ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (indent more at: Nat)
@@ -56,8 +56,8 @@ theorem givesCalcLine ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (ind
     (bases: AtomBases self)
     (steps: ∀ (column: Option Nat) (found: List CalcStep) (ascending descending: Bool) => Parse.Gives GoodItems
       (() => calcSteps more self modes indent column found ascending descending)
-      (result => True)):
-    Parse.Gives GoodItems (() => calcLine more self modes indent at found ascending descending) (result => True) :=
+      (result => Unit)):
+    Parse.Gives GoodItems (() => calcLine more self modes indent at found ascending descending) (result => Unit) :=
   Parse.givesThen givesFixedFrom (underscore _ =>
     Parse.givesThen (givesStepSign modes) (signs _ =>
       match signs with
@@ -76,7 +76,7 @@ theorem givesCalcSteps ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (in
     (outside: OutsideCompared self)
     (bases: AtomBases self)
     (fuel: Nat) (found: List CalcStep) (ascending descending: Bool):
-    Parse.Gives GoodItems (() => calcSteps fuel self modes indent column found ascending descending) (result => True) :=
+    Parse.Gives GoodItems (() => calcSteps fuel self modes indent column found ascending descending) (result => Unit) :=
   match fuel with
     | Zero =>
       Parse.givesAfter0
@@ -84,10 +84,10 @@ theorem givesCalcSteps ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (in
         [j := items =>
           calcStep Zero self modes indent column found ascending descending (calcNextOn modes indent items)]
         reads0Left
-        (items => Parse.givesDone byComputing)
+        (items => Parse.givesDone ())
     | Succ more => Parse.givesAfter0 [p := () => left()] reads0Left (items =>
       match calcNextOn modes indent items with
-        | None => Parse.givesDone byComputing
+        | None => Parse.givesDone ()
         | Some at =>
           match column with
             | Some first =>
@@ -155,17 +155,16 @@ theorem reads0ReverseAhead ∀ (modes: Modes): Reads0 (() => reverseAhead modes)
           | False => Parse.reads0Done False
       | other => Parse.reads0Done False))
 
-theorem givesReverseOf ∀ (modes: Modes): Parse.Gives GoodItems (() => reverseOf modes) (found => True) :=
+theorem givesReverseOf ∀ (modes: Modes): Parse.Gives GoodItems (() => reverseOf modes) (found => Unit) :=
   Parse.givesAfter0 (reads0ReverseAhead modes) (match
-    | True => Parse.givesThen givesFixedFrom (less _ =>
-      Parse.givesThen givesFixedFrom (second _ => Parse.givesDone byComputing))
-    | False => Parse.givesDone byComputing)
+    | True => Parse.givesThen givesFixedFrom (less _ => Parse.givesThen givesFixedFrom (second _ => Parse.givesDone ()))
+    | False => Parse.givesDone ())
 
 theorem givesRewriteRule ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (found: List RewriteRule)
     (nested: Nested self)
     (outside: OutsideBraced self)
     (bases: AtomBases self):
-    Parse.Gives GoodItems (() => rewriteRule self modes found) (done => True) :=
+    Parse.Gives GoodItems (() => rewriteRule self modes found) (done => Unit) :=
   byWalking [givesReverseOf, givesHere, givesAppendOf]
 
 theorem givesRewriteRules ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
@@ -173,40 +172,40 @@ theorem givesRewriteRules ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (outside: OutsideBraced self)
     (bases: AtomBases self)
     (fuel: Nat) (found: List RewriteRule):
-    Parse.Gives GoodItems (() => rewriteRules fuel self modes found) (rules => True) :=
+    Parse.Gives GoodItems (() => rewriteRules fuel self modes found) (rules => Unit) :=
   Parse.givesThen (givesRewriteRule self modes found nested outside bases) (done _ =>
     Parse.givesAfter0 (reads0At modes Comma) (comma =>
       match fuel with
-        | Zero => Parse.givesDone byComputing
+        | Zero => Parse.givesDone ()
         | Succ more =>
           match comma with
             | True => Parse.givesThen givesBump (gone _ => givesRewriteRules self modes nested outside bases more done)
-            | False => Parse.givesDone byComputing))
+            | False => Parse.givesDone ()))
 
 theorem givesSetRule ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (found: List RewriteRule)
     (nested: Nested self):
-    Parse.Gives GoodItems (() => setRule self modes found) (done => True) :=
+    Parse.Gives GoodItems (() => setRule self modes found) (done => Unit) :=
   byWalking [givesReverseOf, givesFullAny]
 
 theorem givesSetRules ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (fuel: Nat) (found: List RewriteRule):
-    Parse.Gives GoodItems (() => setRules fuel self modes found) (result => True) :=
+    Parse.Gives GoodItems (() => setRules fuel self modes found) (result => Unit) :=
   Parse.givesThen (givesSetRule self modes found nested) (done _ =>
     Parse.givesAfter0 (reads0At modes Comma) (comma =>
       match fuel with
-        | Zero => Parse.givesDone byComputing
+        | Zero => Parse.givesDone ()
         | Succ more =>
           match comma with
             | True => Parse.givesThen givesBump (gone _ =>
               Parse.givesAfter0 (reads0At modes RBracket) (match
-                | True => Parse.givesDone byComputing
+                | True => Parse.givesDone ()
                 | False => givesSetRules self modes nested more done))
-            | False => Parse.givesDone byComputing))
+            | False => Parse.givesDone ()))
 
 theorem givesRuleSet ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self):
-    Parse.Gives GoodItems (() => ruleSet self modes) (set => True) :=
+    Parse.Gives GoodItems (() => ruleSet self modes) (set => Unit) :=
   Parse.givesThen givesFixedFrom (open _ =>
     Parse.givesAfter0 (reads0At modes RBracket) (match
       | True => Parse.readsFatal
@@ -215,20 +214,20 @@ theorem givesRuleSet ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
           match result with
             | (rules, trailingComma) =>
               Parse.givesThen (givesExpectFixed modes.inBrackets RBracket "`,` or `]`") (close _ =>
-                Parse.givesDone byComputing)))))
+                Parse.givesDone ())))))
 
 theorem givesTargetOf ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (at: Comments)
     (nested: Nested self)
     (outside: OutsideBraced self)
     (bases: AtomBases self):
-    Parse.Gives GoodItems (() => targetOf self modes at) (target => True) :=
+    Parse.Gives GoodItems (() => targetOf self modes at) (target => Unit) :=
   byWalking [givesHere, givesAppendOf]
 
 theorem givesTargetAfter ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (at: Comments)
     (nested: Nested self)
     (outside: OutsideBraced self)
     (bases: AtomBases self):
-    Parse.Gives GoodItems (() => targetAfter self modes at modes.peek) (target => True) :=
+    Parse.Gives GoodItems (() => targetAfter self modes at modes.peek) (target => Unit) :=
   readsInPeeked modes
     (seen => targetAfter self modes at seen) _
     (start fine stops => Parse.readsFatal start fine)
@@ -241,10 +240,10 @@ theorem givesRewriteTarget ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (outside: OutsideBraced self)
     (bases: AtomBases self):
-    Parse.Gives GoodItems (() => rewriteTarget self modes) (target => True) :=
+    Parse.Gives GoodItems (() => rewriteTarget self modes) (target => Unit) :=
   Parse.givesAfter0 (reads0WordAhead modes "at") (match
     | True => Parse.givesThen givesFixedFrom (at _ => givesTargetAfter self modes at nested outside bases)
-    | False => Parse.givesDone byComputing)
+    | False => Parse.givesDone ())
 
 theorem givesRewriteBody ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (column: Nat) (keyword: Comments)
     (rules: Rules) (target: Option (Comments, Expr))
@@ -265,13 +264,13 @@ theorem givesRewriteRulesOf ∀ (self: Goal → {Parse Item} Expr) (outer: Modes
     (nested: Nested self)
     (outside: OutsideBraced self)
     (bases: AtomBases self):
-    Parse.Gives GoodItems (() => rewriteRulesOf self outer repeatedly) (rules => True) :=
+    Parse.Gives GoodItems (() => rewriteRulesOf self outer repeatedly) (rules => Unit) :=
   match repeatedly with
     | True => Parse.givesThen givesFixedFrom (opening _ =>
-      Parse.givesThen (givesRuleSet self outer nested) (set _ => Parse.givesDone byComputing))
+      Parse.givesThen (givesRuleSet self outer nested) (set _ => Parse.givesDone ()))
     | False => Parse.givesThen Parse.givesMark (here _ =>
       Parse.givesThen (givesRewriteRules self outer nested outside bases (here.left + 1) []) (rules _ =>
-        Parse.givesDone byComputing))
+        Parse.givesDone ()))
 
 theorem givesRewriteAfter ∀ (self: Goal → {Parse Item} Expr) (outer: Modes) (column: Nat) (keyword: Comments)
     (nested: Nested self)

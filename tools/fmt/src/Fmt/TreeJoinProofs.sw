@@ -267,7 +267,7 @@ theorem minusFollows ∀ (text: Text)
 theorem leadsNotEquals ∀ (text: Text) (leads: Leads text): text.toList.head ≠ Some '=' := match dash: text == "-" with
   | True => rewrite DecEq.sound dash then byDecision
   | False =>
-    let (first, others, split, dash, greater, equals) := leadsHead text leads dash
+    let (first, others, split, dashed, greater, equals) := leadsHead text leads dash
     List.headNeOfHead text.toList first '=' (rewrite split) (Char.neOfBeqFalse first '=' equals)
 
 theorem bangFollows ∀ (text: Text) (leads: Leads text): MayFollow Bang "!" text.toList := same =>
@@ -824,13 +824,12 @@ theorem wordPrintable ∀ (word: Word) (kind: Tok) (hoisted: Bool)
   let after := Bool.andRight (Bool.andRight sound)
   let text: Every (Printable lexKind) [word.text] := (tokenPrintable word.text kind solid spells, byComputing)
   let trailing := afterPrintable word.comments.after after
-  let front: Every (Printable lexKind) (if hoisted then [] else word.comments.above.map (note => note.text)) :=
-    match hoisted with
-      | True => byComputing
-      | False => notesPrintable word.comments.above notes
+  let front: Every (Printable lexKind) (if hoisted then [] else word.comments.above.map .text) := match hoisted with
+    | True => byComputing
+    | False => notesPrintable word.comments.above notes
   everyAppend
     (Printable lexKind)
-    (if hoisted then [] else word.comments.above.map (note => note.text))
+    (if hoisted then [] else word.comments.above.map .text)
     ([word.text] ++ word.comments.after.toList)
     front
     (everyAppend (Printable lexKind) [word.text] word.comments.after.toList text trailing)

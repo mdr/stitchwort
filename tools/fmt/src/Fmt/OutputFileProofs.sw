@@ -73,6 +73,7 @@ def Scan.go (scan: Scan) (kind: Tok): Option Scan :=
 def Scan.step (scan: Scan) (text: Text): Option Scan :=
   if text.startsWith "--" then Some scan else scan.go (lexKind text)
 
+@[allow "option-map"] -- the arms are what the definition's equations and proofs case on; `.flatMap` would change them
 def Scan.run (scan: Scan): List Text → Option Scan
   | [] => Some scan
   | [text, ..rest] =>
@@ -173,12 +174,11 @@ theorem wordRun ∀ (word: Word) (hoisted: Bool) (scan next: Scan)
     (sound: word.sound = True)
     (step: scan.step word.text = Some next):
     scan.run (word.spelledAt hoisted) = Some next :=
-  let front: scan.run (if hoisted then [] else word.comments.above.map (note => note.text)) = Some scan :=
-    match hoisted with
-      | True => byComputing
-      | False => runNotes word.comments.above scan (Bool.andLeft (Bool.andRight sound))
+  let front: scan.run (if hoisted then [] else word.comments.above.map .text) = Some scan := match hoisted with
+    | True => byComputing
+    | False => runNotes word.comments.above scan (Bool.andLeft (Bool.andRight sound))
   rewrite runAppend
-        (if hoisted then [] else word.comments.above.map (note => note.text))
+        (if hoisted then [] else word.comments.above.map .text)
         ([word.text] ++ word.comments.after.toList)
         scan
         scan
@@ -580,6 +580,7 @@ theorem argsRunsAfter ∀ (arguments: List Expr)
 -- A declaration.
 
 --| A name's kind, lower case or upper case, is a plain token: no arrow follows it, and it opens and closes nothing.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem nameKindFlat ∀ (kind: Tok)
     (isName: kind = Lower ∨ kind = Upper):
     kind.within1 = True ∧ arrowFollow kind = False ∧ kind.isOpener = False ∧ kind.isCloser = False :=
@@ -760,7 +761,7 @@ def leafPairs: List Leaf → Bool
   | [first, second, ..rest] => pairOk first.token.kind second.token.kind && leafPairs [second, ..rest]
   | _ => True
 
-def leafWithin (leaves: List Leaf): Bool := leaves.all (leaf => leaf.token.kind.within1)
+def leafWithin (leaves: List Leaf): Bool := leaves.all .token.kind.within1
 
 --| What a successful scan of the leaves' texts says of the leaves, whose kinds are the lexer's.
 theorem leafScan ∀ (leaves: List Leaf) (scan end: Scan)
@@ -804,9 +805,9 @@ theorem declLeaves ∀ [decl: Decl]
       let filtered: Scan.start.run (decl.spelt.filter notComment) = Some { previous = Some last, open = 0 } :=
         Eq.trans (runFilter decl.spelt Scan.start).flipped run
       let plain: (tokenTexts decl.leaves).all notComment = True := rewrite texts then filterNotComment decl.spelt
-      let (within, pairs, head) :=
+      let (inside, pairs, head) :=
         leafScan decl.leaves Scan.start { previous = Some last, open = 0 } kinded plain (rewrite texts then filtered)
-      (within, pairs)
+      (inside, pairs)
 
 theorem leafWithinAppend ∀ (xs ys: List Leaf): leafWithin (xs ++ ys) = (leafWithin xs && leafWithin ys) := match xs with
   | [] => byComputing
@@ -1503,7 +1504,7 @@ theorem printedAlphabet1 ∀ (file: SourceFile)
     (lexical: file.lexical = True):
     alphabet1 file.lexed.leaves = True :=
   Eq.trans
-    (List.allMapBool file.lexed.leaves (token => token.kind.within1) (leaf => leaf.token))
+    (List.allMapBool file.lexed.leaves (.kind.within1) .token)
     (groupsWithin True file.decls within shaped (Bool.andLeft settled) lexical)
 
 --| `printedPlain1`: the output is `plain1`, which comment placement's theorems ask and the driver tests: its first token is a

@@ -94,7 +94,7 @@ theorem codesBackReverse ∀ (pieces: List Piece): (codesBack pieces).reverse = 
 theorem leavesTexts ∀ (pieces: List Piece):
     tokenTexts (pieces.foldLeft Laid.start Laid.lay).leaves.reverse = codeTexts pieces :=
   rewrite <- codesBackReverse pieces,
-      List.mapReverse (pieces.foldLeft Laid.start Laid.lay).leaves (leaf => leaf.token.text),
+      List.mapReverse (pieces.foldLeft Laid.start Laid.lay).leaves .token.text,
       foldTexts pieces Laid.start,
       List.appendNil (codesBack pieces) then
     cases

@@ -517,13 +517,13 @@ theorem spacingFree ∀ (expr: Expr)
     | Paren open inner close => (inner.spacing False ++ [Free], byComputing)
     | Tuple _ items _ _ | ListOf _ items _ _ => (commaSpacing items ++ [Free], byComputing)
     | App head arguments =>
-      let (rest, head) := spacingFree head (Bool.andLeft within)
-      (rest ++ argumentsSpacing arguments, rewrite head)
+      let (rest, headFree) := spacingFree head (Bool.andLeft within)
+      (rest ++ argumentsSpacing arguments, rewrite headFree)
     | Infix kind left operator right =>
       match kind with
         | InfixBinary | InfixArrow =>
-          let (rest, left) := spacingFree left (Bool.andLeft within)
-          (rest ++ [Free, ..spacedFirst Apart (right.spacing False)], rewrite left)
+          let (rest, leftFree) := spacingFree left (Bool.andLeft within)
+          (rest ++ [Free, ..spacedFirst Apart (right.spacing False)], rewrite leftFree)
     | Prefix operator operand =>
       match operandSpacing False operator operand with
         | Some spacing => (spacedFirst spacing (operand.spacing False), byComputing)
@@ -1031,6 +1031,7 @@ theorem closerEndsSeen ∀ (open close: Word) (middle: List Word) (seam: Seam)
 --|
 --| Proof idea: `bracketIs` names the three layouts: empty, filled (`cellsSteps`) and broken (`brokenSteps`). In each
 --| the items end with a comment as their words do, which is where the closer stands (`beforeCloseIs`).
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem bracketSteps ∀ (list: Bool) (open: Word) (items: List Expr) (close: Word) (around: Around) (first: Spacing)
     (unhoisted: around.hoisted = True)
     (opener: WordJoins open)
@@ -1287,6 +1288,7 @@ theorem lastArgumentSteps ∀ (argument: Expr) (place: Around)
 --|
 --| Proof idea: induction on the arguments, as `Fmt.JoinProofs.argumentsSeq`, the words seen so far growing by each
 --| argument's; each from `argumentSteps`, the last from `lastArgumentSteps`.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem argumentsSteps ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments: List Expr) (seen: List Word)
     (pre: Seam → Prop) (doc: Doc) (spacing: List Spacing)
     (filled: arguments ≠ [])
@@ -1359,7 +1361,7 @@ theorem argumentsSteps ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments: Li
         (first, rewrite List.appendAssoc seen argument.words (itemsWords [next, ..more]) at seq then seq),
         (first, frontSeq),
         rewrite List.appendAssoc seen argument.words (itemsWords [next, ..more]) at hugs then hugs,
-        arithmetic [length]
+        arithmetic
       )
 
 theorem appFirstWord ∀ (head: Expr) (arguments: List Expr)
@@ -1435,7 +1437,7 @@ theorem appSteps ∀ (head: Expr) (arguments: List Expr) (around: Around) (first
       each
       headEl
   let short: 1 + keptFront head arguments ≤ ([head.el inside, ..front] ++ [lastDoc]).length :=
-    rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments, length]
+    rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments]
   let (rest, free) := spacingFree head headWithin
   let same: joinSpacing ([headSpacing, ..initSpacings arguments] ++ [lastSpacing arguments])
     = spacedFirst first ((App head arguments).spacing argument) :=

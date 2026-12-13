@@ -86,8 +86,7 @@ theorem onceTextsPlain ∀ (lexed: Lexed)
     q blind kept =>
       rewrite swapped, tokensReverseOnto out [], List.allReverseOntoAnd (tokens out) [] q then
         Bool.andIntro (allTokensWithout q blind [] leaves byComputing kept) byComputing
-  let withinB: alphabet1 lexedB.leaves = True :=
-    tokensB (token => token.kind.within1) (token start => byComputing) within
+  let withinB: alphabet1 lexedB.leaves = True := tokensB (.kind.within1) (token start => byComputing) within
   let split :=
     rewrite leavesTextsSplit leaves lexed.end,
         List.allAppendAnd (leafTexts leaves) (triviaTexts lexed.end) plainEnd at unreturned then

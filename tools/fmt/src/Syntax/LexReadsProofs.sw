@@ -388,7 +388,7 @@ theorem soundWordFrom ∀ (afterDot: Bool) (from: Parse.Mark Char): Sound (() =>
       soundThen
         (soundThen
           (soundQualifiedOn from.left
-            (first.head.map (char => char.isAsciiUppercase) |> .getOrElse False)
+            (first.head.map (.isAsciiUppercase) |> .getOrElse False)
             None
             at.rest
             (upper2 found2 => soundQualified from.left upper2 found2))
@@ -422,7 +422,7 @@ theorem soundNumber ∀ (afterDot: Bool): Sound (() => number afterDot) := sound
     soundThen (soundNumberTail afterDot) (float => soundLocated _ from)))
 
 --| None of the lexemes is a token of the alphabet: what a text literal, a character or a `.` gives.
-def Foreign (lexemes: List (Parse.Located Lexeme)): Prop := lexemes.all (lexeme => lexeme.value.within) = False
+def Foreign (lexemes: List (Parse.Located Lexeme)): Prop := lexemes.all (.value.within) = False
 
 theorem foreignCons ∀ (lexeme: Parse.Located Lexeme) (rest: List (Parse.Located Lexeme))
     (outside: lexeme.value.within = False):
@@ -562,13 +562,12 @@ theorem endForeign ∀ (first: Bool) (piece: Parse.Located Lexeme) (found: List 
     (marked: (first || !(found.all (lexeme => lexeme.value.within))) = True)
     (isPiece: piece.value = TokenLexeme (if first then Str else StrEnd)):
     Foreign [piece, ..found].reverse :=
-  let cut: ([piece, ..found].reverseOnto []).all (lexeme => lexeme.value.within)
-    = ([piece, ..found].all (lexeme => lexeme.value.within) && True) :=
-    List.allReverseOntoAnd [piece, ..found] [] (lexeme => lexeme.value.within)
+  let cut: ([piece, ..found].reverseOnto []).all .value.within = ([piece, ..found].all (.value.within) && True) :=
+    List.allReverseOntoAnd [piece, ..found] [] (.value.within)
   match first with
     | True => rewrite cut, isPiece
     | False =>
-      let foundOut: found.all (lexeme => lexeme.value.within) = False := Bool.notTrue _ marked
+      let foundOut: found.all (.value.within) = False := Bool.notTrue _ marked
       rewrite cut, foundOut, Bool.andFalse piece.value.within
 
 --| The pieces found after a `${…}`: the piece before it when it is the first, or the ones found before.
@@ -580,17 +579,17 @@ theorem openForeign ∀ (first: Bool) (piece open close: Parse.Located Lexeme) (
         (lexeme => lexeme.value.within)))
       = True :=
   let withPiece := if first || piece.length > 0 then [piece, ..found] else found
-  let pieceOut: withPiece.all (lexeme => lexeme.value.within) = False := match first with
+  let pieceOut: withPiece.all (.value.within) = False := match first with
     | True => rewrite isPiece
     | False =>
-      let foundOut: found.all (lexeme => lexeme.value.within) = False := Bool.notTrue _ marked
+      let foundOut: found.all (.value.within) = False := Bool.notTrue _ marked
       match piece.length > 0 with
         | True => rewrite foundOut, Bool.andFalse piece.value.within
         | False => foundOut
-  rewrite List.allAppendAnd [close, ..inner.reverse] [open, ..withPiece] (lexeme => lexeme.value.within),
+  rewrite List.allAppendAnd [close, ..inner.reverse] [open, ..withPiece] (.value.within),
       pieceOut,
       Bool.andFalse open.value.within,
-      Bool.andFalse ([close, ..inner.reverse].all (lexeme => lexeme.value.within))
+      Bool.andFalse ([close, ..inner.reverse].all .value.within)
 
 theorem closeBlockForeign ∀ (source: Text) (body: Nat) (escape: Option Text) (first: Bool)
     (pieceStart: Parse.Mark Char) (found: List (Parse.Located Lexeme))
@@ -697,18 +696,16 @@ theorem roundOfYields ∀ [start: Parse.Mark Char]
   total state value after here honest h => Inl (foreign state value after h)
 
 --| Some round gave a token outside the alphabet.
-def ForeignRounds (rounds: List (List (Parse.Located Lexeme))): Prop :=
-  rounds.all (round => round.all (lexeme => lexeme.value.within)) = False
+def ForeignRounds (rounds: List (List (Parse.Located Lexeme))): Prop := rounds.all (.all .value.within) = False
 
 theorem foreignKept ∀ (v: List (Parse.Located Lexeme)) (found more: List (List (Parse.Located Lexeme)))
     (outside: Foreign v):
     ForeignRounds ([v, ..found].reverse ++ more) :=
-  let cut: ([v, ..found].reverse ++ more).all (round => round.all (lexeme => lexeme.value.within))
-    = (([v, ..found].reverseOnto []).all (round => round.all (lexeme => lexeme.value.within))
-      && more.all (round => round.all (lexeme => lexeme.value.within))) :=
-    List.allAppendAnd ([v, ..found].reverseOnto []) more (round => round.all (lexeme => lexeme.value.within))
-  let outsideV: v.all (lexeme => lexeme.value.within) = False := outside
-  rewrite cut, List.allReverseOntoAnd [v, ..found] [] (round => round.all (lexeme => lexeme.value.within)), outsideV
+  let cut: ([v, ..found].reverse ++ more).all (.all .value.within)
+    = (([v, ..found].reverseOnto []).all (.all .value.within) && more.all (.all .value.within)) :=
+    List.allAppendAnd ([v, ..found].reverseOnto []) more (.all .value.within)
+  let outsideV: v.all (.value.within) = False := outside
+  rewrite cut, List.allReverseOntoAnd [v, ..found] [] (.all .value.within), outsideV
 
 --| `atManyFrom` for rounds that may give a token outside the alphabet: then the rounds do.
 --|
@@ -803,7 +800,7 @@ def chunkFine (chars next: List Char) (value: Lexeme): Bool := !chars.isEmpty &&
 --| A round from `offset`, where `rest` is left, that read `read`: unless it gave a token outside the alphabet, it gave
 --| one lexeme, located at `offset` and as long as what was read, which is fine.
 def RoundFine (offset: Nat) (rest read: List Char) (lexemes: List (Parse.Located Lexeme)): Prop :=
-  lexemes.all (lexeme => lexeme.value.within) = True
+  lexemes.all (.value.within) = True
     → ∃ (value: Lexeme) => lexemes = [{ value, offset, length = read.length }]
       ∧ chunkFine read (rest.drop read.length) value = True
 
@@ -947,12 +944,9 @@ theorem wordReads ∀ (start: Parse.Mark Char) (c: Char) (more: List Char)
       match facts2 with
         | Both none2 same2 =>
           atThen
-            (givesWordKind start.left
-              (first.head.map (char => char.isAsciiUppercase) |> .getOrElse False)
-              at.rest
-              first
-              after2
-              { holds = Trivial })
+            (givesWordKind start.left (first.head.map (.isAsciiUppercase) |> .getOrElse False) at.rest first after2 {
+              holds = Trivial
+            })
             (read3 kind after3 starts3 moved3 plain =>
               atThen
                 [p := () => located (TokenLexeme kind) start]
@@ -1163,7 +1157,7 @@ theorem concatWithin ∀ (rounds: List (List (Parse.Located Lexeme))):
       = rounds.all (round => round.all (lexeme => lexeme.value.within)) :=
   match rounds with
     | [] => byComputing
-    | [round, ..more] => rewrite List.allAppendAnd round more.concat (lexeme => lexeme.value.within), concatWithin more
+    | [round, ..more] => rewrite List.allAppendAnd round more.concat .value.within, concatWithin more
 
 --| The lexer's lexemes, all of the alphabet, are rounds of `item` joined, each fine and read in turn from the start
 --| of the source.
@@ -1211,9 +1205,8 @@ theorem lexemesRounds ∀ (source: Text) (found: List (Parse.Located Lexeme))
             honest
             ranMany2 with
             | Inl outside =>
-              let all: rounds.concat.all (lexeme => lexeme.value.within) = True := rewrite <- foundIs then within
-              let none: rounds.concat.all (lexeme => lexeme.value.within) = False :=
-                rewrite concatWithin rounds then outside
+              let all: rounds.concat.all (.value.within) = True := rewrite <- foundIs then within
+              let none: rounds.concat.all (.value.within) = False := rewrite concatWithin rounds then outside
               (Bool.trueNotFalse (Eq.trans all.flipped none)).impossible
             | Inr (Witness read (Both starts (Both honest2 (Witness more (Both same each))))) =>
               let roundsAre: rounds = more := same

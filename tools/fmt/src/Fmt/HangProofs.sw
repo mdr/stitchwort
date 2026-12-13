@@ -168,8 +168,8 @@ theorem hangsPrinted ∀ [kinds: Text → Tok] [doc: Doc] (width: Nat)
   let laid: Lays doc 0 (AtStart 0 Carry.none) [] spec :=
     laysBy lays (AtStart 0 Carry.none) [] spec (byComputing, byComputing) (after later holds => holds)
   match printLays spec doc width laid with
-    | (place, laid, holds, tucks) =>
-      rewrite (tucksHang kinds laid (eventsOf (printedPieces doc width).reverse) tucks).flipped then holds
+    | (place, printed, holds, tucks) =>
+      rewrite (tucksHang kinds printed (eventsOf (printedPieces doc width).reverse) tucks).flipped then holds
 
 theorem hangsPre ∀ [kinds: Text → Tok] [doc: Doc] [indent: Nat] [pre weaker post: Place → Hang → Prop]
     (lays: HangLays kinds doc indent pre post)
@@ -1067,8 +1067,8 @@ theorem gapKeeps ∀ (kinds: Text → Tok) (gap: Doc) (indent: Nat) (state: Hang
       | Inr isSpace =>
         rewrite isSpace then
           match place, holds with
-            | Mid at carry, ((floor, left), folded, bound) =>
-              after (Mid at (floorAfter " " carry)) trace ((byComputing, left), folded, bound)
+            | Mid at carry, ((floor, left), folded, limit) =>
+              after (Mid at (floorAfter " " carry)) trace ((byComputing, left), folded, limit)
             | Held at carry, holds => after (Held at carry) trace holds
             | AtStart at carry, (never, _, _) => (Bool.falseNotTrue never).impossible
             | Broken at carry, (never, _, _) => (Bool.falseNotTrue never).impossible)
@@ -1606,7 +1606,7 @@ theorem findLower ∀ (line key: Nat) (marks: List OpenMark):
 
 --| A `CloserLine` lands at the construct's indentation or left of it.
 theorem closerAtMost ∀ (carry: Carry) (key indent: Nat): (carry.closerAt key indent <= indent) = True :=
-  match found: carry.marks.find (mark => mark.key == key) with
+  match found: carry.marks.find (.key == key) with
     | None => Nat.leRefl indent
     | Some { key = marked_key, marked, least = None } => Nat.leRefl indent
     | Some { key = marked_key, marked, least = Some least } =>
@@ -1620,7 +1620,7 @@ theorem closerAtLower ∀ (carry: Carry) (key indent line: Nat)
     (deep: indent < line):
     { carry | marks = lowerMarks line carry.marks }.closerAt key indent = carry.closerAt key indent :=
   rewrite findLower line key carry.marks then
-    match found: carry.marks.find (mark => mark.key == key) with
+    match found: carry.marks.find (.key == key) with
       | None => byComputing
       | Some { key = marked_key, marked, least = None } =>
         let high: (line <= indent) = False := (Nat.leqReadsFalse line indent).backward arithmetic

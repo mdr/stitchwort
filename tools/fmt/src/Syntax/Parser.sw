@@ -41,6 +41,7 @@ def Item.kind (item: Item): Tok := item.leaf.token.kind
 
 def Item.text (item: Item): Text := item.leaf.token.text
 
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def items (leaves: List Leaf): List Item := itemsAfter None 0 0 0 leaves
 
 --| The column just past a token: a `"""` text spans lines, so its end is the
@@ -56,8 +57,8 @@ def itemsAfter (before: Option Token) (index depth lineIndent: Nat): List Leaf �
     let glued := match before with
       | Some previous => !token.lineStart && endColumn previous == token.column
       | None => False
-    let afterOperand := before.map (previous => previous.kind.closesOperand) |> .getOrElse False
-    let afterDot := before.map (previous => previous.kind == Dot) |> .getOrElse False
+    let afterOperand := before.map (.kind.closesOperand) |> .getOrElse False
+    let afterDot := before.map (.kind == Dot) |> .getOrElse False
     let indent := if token.lineStart then token.column else lineIndent
     let after :=
       if token.kind.isOpener then depth + 1
@@ -572,13 +573,10 @@ def unitCall: List Item → Bool := matches
 --| The number of items inside a `(k +)` section's brackets, if its last is
 --| a section's operator.
 def rightOperator (items: List Item): Option Nat := match items with
-  | [_, ..rest] =>
-    match groupInside [LParen] [] rest with
-      | Some inside =>
-        match inside.reverse with
-          | [last, .._] => if last.kind.isSectionOperator then Some inside.length else None
-          | [] => None
-      | None => None
+  | [_, ..rest] => (groupInside [LParen] [] rest).flatMap (inside =>
+    match inside.reverse with
+      | [last, .._] => if last.kind.isSectionOperator then Some inside.length else None
+      | [] => None)
   | [] => None
 
 -- Expressions.
@@ -769,7 +767,7 @@ def endsBlocks: Tok → Bool := matches | Pipe | KwWhere | ColonEq | KwDecreasin
 --| The column of the first token on the line of the next token.
 def headIndent(): {Parse Item} Nat := headIndentOn left()
 
-def headIndentOn (items: List Item): Nat := items.head.map (item => item.lineIndent) |> .getOrElse 0
+def headIndentOn (items: List Item): Nat := items.head.map (.lineIndent) |> .getOrElse 0
 
 def exprInline (self: Goal → {Parse Item} Expr) (modes: Modes): {Parse Item} Expr := exprInlineOn self modes modes.peek
 
@@ -1458,8 +1456,8 @@ def atomAfter (self: Goal → {Parse Item} Expr) (modes: Modes) (head: Bool) (fi
   let upper := isSome Upper first
   let paren := isSome LParen first
   let callable := isSome Lower first || upper || section
-  let (based, callable) := atomRecord self modes head upper base callable
-  let result := suffixes (Parse.mark().left + 1) modes based callable paren
+  let (based, callableNow) := atomRecord self modes head upper base callable
+  let result := suffixes (Parse.mark().left + 1) modes based callableNow paren
   if section && !head then Section result else result
 
 def atomRecord (self: Goal → {Parse Item} Expr) (modes: Modes) (head upper: Bool) (base: Expr) (callable: Bool):
@@ -2524,6 +2522,7 @@ def fieldPatternClose (more: Nat) (pself: PatternGoal → {Parse Item} Pattern) 
     let field := { name, value }
     fieldPatternNext more pself modes found field (modes.eat Comma)
 
+@[allow "option-map"] -- the arms are what the definition's equations and proofs case on; `.flatMap` would change them
 def fieldPatternValue (pself: PatternGoal → {Parse Item} Pattern) (modes: Modes) (equals: Option Word):
     {Parse Item} Option (Word, Pattern) :=
   match equals with

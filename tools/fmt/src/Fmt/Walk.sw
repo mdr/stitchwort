@@ -426,6 +426,7 @@ def walkAttributes (on: Pure) (input: List Attributes): List Attributes := match
     let first' := on.attributes first
     [first', ..walkAttributes on rest]
 
+@[allow "option-map"] -- the arms are what the definition's equations and proofs case on; `.flatMap` would change them
 def walkOptional (on: Pure) (input: Option Expr): Option Expr := match input with
   | Some value =>
     let value' := value.walk on
@@ -1675,7 +1676,7 @@ theorem beforeTwice ∀ (s m: Pure)
 
 -- A file.
 
-def walkDecls (p: Pure) (decls: List Decl): List Decl := decls.map (decl => decl.walk p)
+def walkDecls (p: Pure) (decls: List Decl): List Decl := decls.map (.walk p)
 
 theorem applyDeclsWalk ∀ (on: Steps) (p: Pure)
     (agree: Agrees on p) (decls: List Decl):
