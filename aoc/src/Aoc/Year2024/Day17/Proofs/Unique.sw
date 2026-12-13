@@ -52,9 +52,7 @@ theorem stepUnique ∀ (program: List Nat) (machine: Machine) (first second: Ste
         | Some operand => executesUnique operand machine first second opcode isFirst isSecond
 
 --| Telling steps apart.
-def isHalt: Step → Bool
-  | Halt => True
-  | _ => False
+def isHalt: Step → Bool := matches | Halt
 
 def printedOf: Step → Option Nat
   | Next _ printed => printed

@@ -35,13 +35,9 @@ def MaskBit.symbol: MaskBit → Text
   | On => "1"
   | X => "X"
 
-def MaskBit.isOn: MaskBit → Bool
-  | On => True
-  | _ => False
+def MaskBit.isOn: MaskBit → Bool := matches | On
 
-def MaskBit.isFloating: MaskBit → Bool
-  | X => True
-  | _ => False
+def MaskBit.isFloating: MaskBit → Bool := matches | X
 
 --| The mask's bits, the most significant first.
 type Mask = { bits: List MaskBit }
@@ -90,9 +86,7 @@ def instruction(): {Parse Char} Instruction := match Parse.optional (() => Parse
     let value := Parse.nat()
     Write address value
 
-def startsWithMask: List Instruction → Bool
-  | [SetMask _, .._] => True
-  | _ => False
+def startsWithMask: List Instruction → Bool := matches | [SetMask _, .._]
 
 def parseProgram (input: Text): {Fail} Program :=
   let instructions := Parse.eachLine input instruction

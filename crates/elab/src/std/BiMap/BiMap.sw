@@ -374,10 +374,9 @@ theorem BiMap.anyReads ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap
         (∃ (key: k) (value: v) => m.get key = Some value ∧ p key value = True)
         h
         (e mem hit => (e.fst, e.snd, Both ((BiMap.memToList m e.fst e.snd).forward mem) hit)),
-    backward = found =>
-      match found with
-        | (key, value, Both got hit) =>
-          List.anyOfMem m.toList (e => p e.fst e.snd) (key, value) hit ((BiMap.memToList m key value).backward got)
+    backward = match
+      | (key, value, Both got hit) =>
+        List.anyOfMem m.toList (e => p e.fst e.snd) (key, value) hit ((BiMap.memToList m key value).backward got)
   }
 
 --| `size` is the length of `toList`.
@@ -762,20 +761,18 @@ theorem BiMap.insertNewGet ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m ne
                   (Both byComputing
                     (Eq.flipped
                       (Option.someInjective (Eq.trans (BiMap.getInsertNew m key value next inserted).flipped h)))),
-              backward = (found) =>
-                match found with
-                  | Inl c => Void.impossible (Option.noneNotSome b (Eq.trans freshKey.flipped c))
-                  | Inr (Both ea eb) => rewrite eb then BiMap.getInsertNew m key value next inserted
+              backward = match
+                | Inl c => Void.impossible (Option.noneNotSome b (Eq.trans freshKey.flipped c))
+                | Inr (Both ea eb) => rewrite eb then BiMap.getInsertNew m key value next inserted
             }
     | False =>
       let ne: a ≠ key := DecEq.soundFalse a key same
       rewrite BiMap.getInsertNewOther m key value next inserted a ne then
         {
           forward = h => Inl h,
-          backward = found =>
-            match found with
-              | Inl c => c
-              | Inr (Both ea eb) => Void.impossible (ne ea)
+          backward = match
+            | Inl c => c
+            | Inr (Both ea eb) => Void.impossible (ne ea)
         }
 
 --| `insertAll` binds what `m` bound and what the pairs give.
@@ -788,10 +785,9 @@ theorem BiMap.insertAllGet ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (pair
       rewrite <- Option.someInjective built then
         {
           forward = h => Inl h,
-          backward = found =>
-            match found with
-              | Inl c => c
-              | Inr mem => mem.impossible
+          backward = match
+            | Inl c => c
+            | Inr mem => mem.impossible
         }
     | [(key, value), ..rest] =>
       match BiMap.insertAllAfter rest r (m.insertNew key value) built with
@@ -806,15 +802,14 @@ theorem BiMap.insertAllGet ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (pair
                     | Inl c => Inl c
                     | Inr (Both ea eb) => Inr (Inl (rewrite ea, eb))
                 | Inr inRest => Inr (Inr inRest),
-            backward = found =>
-              match found with
-                | Inl c => ih.backward (Inl (step.backward (Inl c)))
-                | Inr (Inl head) =>
-                  ih.backward
-                    (Inl
-                      (step.backward
-                        (Inr (Both (Eq.flipped (Eq.cong Pair.fst head)) (Eq.flipped (Eq.cong Pair.snd head))))))
-                | Inr (Inr inRest) => ih.backward (Inr inRest)
+            backward = match
+              | Inl c => ih.backward (Inl (step.backward (Inl c)))
+              | Inr (Inl head) =>
+                ih.backward
+                  (Inl
+                    (step.backward
+                      (Inr (Both (Eq.flipped (Eq.cong Pair.fst head)) (Eq.flipped (Eq.cong Pair.snd head))))))
+              | Inr (Inr inRest) => ih.backward (Inr inRest)
           }
 
 --| `insertAll` adds as many pairs as the list has.

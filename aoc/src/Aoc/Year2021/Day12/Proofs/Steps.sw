@@ -39,18 +39,14 @@ theorem stepDecreases ∀ (unvisited: List Cave) (spare: Bool) (cave other: Cave
                           Step.continueSpare unvisited False left stillSpare e then
                         arithmetic
 
-def Step.goesOn: Step → Bool
-  | Continue _ _ => True
-  | _ => False
+def Step.goesOn: Step → Bool := matches | Continue _ _
 
 @[noReceiver]
 def Step.leftOr (fallback: List Cave): Step → List Cave
   | Continue left _ => left
   | _ => fallback
 
-def Step.spareOr: Step → Bool
-  | Continue _ stillSpare => stillSpare
-  | _ => False
+def Step.spareOr: Step → Bool := matches | Continue _ stillSpare => stillSpare
 
 theorem Step.finishNotContinue ∀ (left: List Cave) (stillSpare: Bool) (e: Finish = Continue left stillSpare): Void :=
   Bool.falseNotTrue (Eq.cong Step.goesOn e)

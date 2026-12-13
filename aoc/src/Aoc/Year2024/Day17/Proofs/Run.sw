@@ -8,9 +8,7 @@ import Aoc.Year2024.Day17 (..)
 import Aoc.Year2024.Day17.Spec (..)
 import Std (And, Bool, Emit, Eq, Exists, List, Nat, Option, Pair, Void)
 
-def isFinished: Outcome → Bool
-  | Finished => True
-  | _ => False
+def isFinished: Outcome → Bool := matches | Finished
 
 theorem faultedNotFinished ∀ (same: Faulted = Finished): Void := Bool.falseNotTrue (Eq.cong isFinished same)
 
