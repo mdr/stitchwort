@@ -57667,7 +57667,7 @@
     {
       "id": 6843,
       "title": "[Opus paper] Allow audit, second pass: tools/fmt's ~79 allows added by SW-6818 (46 named-arguments, 22 conjunction-record, 8 option-map, membership-list, conditional-item), same four classes as docs/reviews/allow-audit-2026-12-13.md; plus the fixer conflicts SW-6818 found (option-map unparseable at Parser.sw fieldPatternValue; membership-list vs method-section on one lambda; method-section firing with no fix at FollowsForms.sw 620/622; bool-false-prop missing Prop-valued True arms and True arguments) (SW-6838, SW-6818)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
