@@ -1174,6 +1174,30 @@ fn nested_cases_of_arithmetic_disjunctions_under_webkits_guard() {
     );
 }
 
+/// The 40-level program under a guard 2 KiB below WebKit's, so that a build
+/// whose frames come out a little larger doesn't fail the test above (SW-6825:
+/// main's build sat under 1 KiB from it, and failed). The deepest point of
+/// the splits' leaves was a 40-deep disjunction type read by `lift::Replace`,
+/// which stood 656 bytes of frames on each level of it; it now walks such a
+/// chain in a loop.
+#[test]
+fn nested_cases_of_arithmetic_disjunctions_keep_a_margin_under_webkits_guard() {
+    isolated(
+        "nested_cases_of_arithmetic_disjunctions_keep_a_margin_under_webkits_guard",
+        || {
+            let mut session = Session::new();
+            session.elab.options.limits = Limits {
+                stack: guard(190),
+                ..Limits::default()
+            };
+            assert_eq!(
+                first_error(&mut session, "x.sw", &nested_cases_program(40)),
+                None
+            );
+        },
+    );
+}
+
 /// `algebra` reading `571 * w`, which computes to `w + 570 * w` and so on
 /// down, a sum 571 deep, under WebKit's guard (SW-6789). Its reader took a
 /// level of recursion for each sum's right operand (and for each `Succ` of

@@ -974,8 +974,7 @@ impl Replace<'_> {
             | Term::Sort(_)
             | Term::Refl
             | Term::Meta(_) => term.clone(),
-            Term::Data(d, args) => Term::Data(*d, self.all(args, under)?),
-            Term::Ctor(d, c, args) => Term::Ctor(*d, *c, self.all(args, under)?),
+            Term::Data(..) | Term::Ctor(..) => return self.constructed(term, under),
             Term::Pi(x, i, a, b, _) => Term::Pi(
                 x.clone(),
                 *i,
@@ -1080,6 +1079,52 @@ impl Replace<'_> {
             }))
     }
 
+    /// A type or constructor applied to arguments, a chain of them in one
+    /// frame: one whose last argument is another (`A ∨ (B ∨ (C ∨ …))`, as a
+    /// hypothesis of a `cases` that splits a long disjunction) is visited in
+    /// a loop, as [`Replace::app`] visits an application's, instead of
+    /// standing 656 bytes of [`Replace::go`] and [`Replace::all`] on the
+    /// stack for each (SW-6825). The visits come in the same order: the other
+    /// arguments, then the last.
+    #[inline(never)]
+    fn constructed(&self, term: &Term, under: usize) -> Result<Term> {
+        // Each node of the chain whose last argument continues it: its
+        // other arguments rebuilt.
+        let mut outer: Vec<(&Term, Vec<Rc<Term>>)> = Vec::new();
+        let mut node = term;
+        let innermost = loop {
+            let (Term::Data(_, args) | Term::Ctor(_, _, args)) = node else {
+                unreachable!("a type or constructor")
+            };
+            let mut built = Vec::with_capacity(args.len());
+            let Some((last, init)) = args.split_last() else {
+                break rebuilt(node, built);
+            };
+            for a in init {
+                built.push(Rc::new(self.go(a, under)?));
+            }
+            if !matches!(&**last, Term::Data(..) | Term::Ctor(..)) {
+                built.push(Rc::new(self.go(last, under)?));
+                break rebuilt(node, built);
+            }
+            // `last` is visited as `go` would visit it, without its frame.
+            self.g.machine.budget.nesting(crate::check::PASS)?;
+            if let Some(t) = (self.hook)(last, under) {
+                built.push(Rc::new(t));
+                break rebuilt(node, built);
+            }
+            outer.push((node, built));
+            node = last;
+        };
+        Ok(outer
+            .into_iter()
+            .rev()
+            .fold(innermost, |inner, (node, mut built)| {
+                built.push(Rc::new(inner));
+                rebuilt(node, built)
+            }))
+    }
+
     /// [`Replace::go`] of the forms it doesn't rebuild itself.
     #[inline(never)]
     fn other(&self, term: &Term, under: usize) -> Result<Term> {
@@ -1161,6 +1206,15 @@ impl Replace<'_> {
             | Term::App(..)
             | Term::Loc(..) => unreachable!("rebuilt by `Replace::go`"),
         })
+    }
+}
+
+/// `node`, a type or constructor application, with `args` for its arguments.
+fn rebuilt(node: &Term, args: Vec<Rc<Term>>) -> Term {
+    match node {
+        Term::Data(d, _) => Term::Data(*d, args),
+        Term::Ctor(d, c, _) => Term::Ctor(*d, *c, args),
+        _ => unreachable!("a type or constructor"),
     }
 }
 
