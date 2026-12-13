@@ -57174,7 +57174,7 @@
     {
       "id": 6814,
       "title": "[Opus] nested cases still need ~6.4 KiB of native stack a level (22 under WebKit's guard(192)); reaching 40+ means cases stops going back through check/tactic_against for each arm (inside_proof, lift_proof wrap each level). Terms may move (migration cost doesn't count, D2303); no narrowing. Design first in the lane's report, then build; unignore nesting::nested_cases_of_arithmetic_disjunctions_under_webkits_guard; measure with task stack:wasm on a 40-level probe (SW-6809 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6814",
       "labels": [
@@ -57182,7 +57182,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 13 Dec 12:14, Opus, est. 50 min (design + build).",
+      "body": "Started 13 Dec 12:14, Opus, est. 50 min (design + build).\n\nDone 13:20 (66 min, est. 50): commit 9a25c7cd3. A cases split's alternatives go straight to cases::node (cases::split_arm), not through check/check_inner/check_value/tactic_against; the split's match goes through one frame (matching::generalised_split) in place of four; in_arms, warn_unreachable_unless box what lives across the arms. Native peak for nested_cases_program(40): 334 -> 210 KiB (3.6 KiB a level, from 6.9); 40-level test un-ignored and passing under guard(192). Wasm (task stack:wasm, probe project): engine stack 248 -> 120 KB (default tiers), 280 -> 152 KB (liftoff); linear-memory peak 197 KiB both, set by hash::def_hash_in/interface_hash_in recursing 40 helpers deep (4.6 KiB a level in wasm, crates/core, not touched). No hash moves; no terms changed. Tests: nesting:: (35), test:example cases,match, accepted/rejected/goal examples, examples::soundness, snap:hashes, recursion::self_recursion_is_guarded_or_stated, AoC 2024 Day04 / 2026 Day06 / 2021 Day05 Proofs --no-cache; Fmt.DeclHangProofs main 63.3 (cold)/32.4 s, branch 30.7/30.1 s.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
