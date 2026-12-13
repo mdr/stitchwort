@@ -7574,12 +7574,14 @@ fn walk_open(
                 continue;
             }
         }
-        // A `match` helper inlined where it was called: `(x => case x …) a`,
-        // or a lambda that goes on to apply one.
+        // A `match` helper inlined where it was called: `(x => case x …) a`
+        // (a `match` on number patterns too), or a lambda that goes on to
+        // apply one.
         if let Term::Lam(..) = head
             && !args.is_empty()
             && head.count_lams() >= args.len()
-            && let Term::Case(..) | Term::App(..) = head.peel_lams(args.len()).strip_loc()
+            && let Term::Case(..) | Term::NumCase(..) | Term::App(..) =
+                head.peel_lams(args.len()).strip_loc()
         {
             let mut inner = env.clone();
             for arg in &args {
