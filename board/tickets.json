@@ -1,5 +1,5 @@
 {
-  "next": 6800,
+  "next": 6802,
   "tickets": [
     {
       "id": 47,
@@ -56902,14 +56902,46 @@
     {
       "id": 6799,
       "title": "[Sonnet] L-MATCH-SOME: widen to any 'match … with' anywhere (nested in arms too) whose arms are all Some e / None, None arms in any position and any pattern, so long as dropping them leaves every value reaching the same arm (disjoint constructors like Zero/Succ qualify; a None arm shadowing a broader Some arm below doesn't); fix 'scrutinee |> match some | …' or 'match some' where already a lambda. Missed case: Position.step in aoc/src/Aoc/Common/Grid.sw before 7014fa737. Sweep firings across aoc/std/rogue/tools/fmt (hints-swept rule) (AoC 2018 session; Matt agreed to filing)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6799",
       "labels": [
         "kind:improvement",
         "impact:user"
       ],
       "epic": "diagnostics",
+      "body": "Started 13 Dec 09:22, Sonnet, est. 35 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6800,
+      "title": "[Opus] kernel conv: alike chains that differ only in definition names (SW-6788 repro: up 120 n y = up2 120 n y, chain step n (up k n y)) still run out at depth ~150 under guard(192); needs conversion of stuck calls that doesn't recurse (SW-6794 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6801,
+      "title": "[DeepSeek] docs/testing.md: note that STITCHWORT_TRACE_RESOURCE in a release test build says which side ran out (unifier or kernel) but not where it recursed (SW-6794 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:internal"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
