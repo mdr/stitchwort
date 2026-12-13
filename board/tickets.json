@@ -57139,7 +57139,7 @@
     {
       "id": 6812,
       "title": "[Sonnet] new hint L-LET-ELSE: a two-arm match in a block-line position (a definition's body, a block's last line, an arm's whole result) with one refutable pattern whose result is the long rest and one alternative (None, _, or the other constructor), no guards, either order, suggests let p := e else alt (SW-6692); worth it when the rest is itself nested (a ladder), not a one-line match. Rule out: arm order that changes the term; an else side using the pattern's names. Option first; Result and other two-constructor types fit. Fix is the same term (syntax.md) so --fix applies; check generated equations stay (SW-6810 lesson). Example: Store.step in aoc/src/Aoc/Common/Solver.sw (the AoC session may rewrite it by hand). Sweep std/aoc/rogue/tools/fmt (AoC 2018 session; Matt asked)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6812",
       "labels": [
@@ -57147,10 +57147,12 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 12:00, Sonnet, est. 45 min.",
+      "body": "Started 13 Dec 12:00, Sonnet, est. 45 min.\n\nDone 13 Dec ~13:10 (Sonnet): L-LET-ELSE hint, commit 55298a499. Fires only for pattern first + '_ => x' second (same term, same hash, same equations; None/Err-_ way outs and way-out-first change hash and f.eq.none -> f.eq.alt2, so stay quiet; decision for Matt if he wants those). Sweep: std 0, aoc 2, rogue 2, tools/fmt 5 (6 fixes), all applied.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "55298a499"
+      ]
     },
     {
       "id": 6813,
