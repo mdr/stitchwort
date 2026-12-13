@@ -145,6 +145,20 @@ theorem List.flatMapAppend ∀ (f: a → List b) (first second: List a):
         _ = List.append (List.append (f head) (List.flatMap tail f)) (List.flatMap second f) :=
           (List.appendAssoc (f head) (List.flatMap tail f) (List.flatMap second f)).flipped
 
+--| Filtering a `flatMap` filters every list it is made of:
+--| `(xs.flatMap f).filter p = xs.flatMap (x => (f x).filter p)`.
+theorem List.filterFlatMap ∀ (xs: List a) (f: a → List b) (p: b → Bool):
+    List.filter (List.flatMap xs f) p = List.flatMap xs (x => List.filter (f x) p) :=
+  match xs with
+    | [] => byComputing
+    | [head, ..tail] =>
+      calc List.filter (List.flatMap [head, ..tail] f) p
+        _ = List.filter (List.append (f head) (List.flatMap tail f)) p := byComputing
+        _ = List.append (List.filter (f head) p) (List.filter (List.flatMap tail f) p) :=
+          List.filterAppend (f head) (List.flatMap tail f) p
+        _ = List.append (List.filter (f head) p) (List.flatMap tail (x => List.filter (f x) p)) :=
+          Eq.cong (back => List.append (List.filter (f head) p) back) (List.filterFlatMap tail f p)
+
 --| `flatMap` over a concatenation is the `flatMap` of each group's `flatMap`.
 theorem List.flatMapConcat ∀ (f: a → List b) (groups: List (List a)):
     List.flatMap (List.concat groups) f = List.flatMap groups (group => List.flatMap group f) :=
