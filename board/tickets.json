@@ -56002,7 +56002,7 @@
         "kind:perf"
       ],
       "epic": "proof-automation",
-      "body": "Started 13 Dec 04:55, Sonnet, est. 35 min.\n\nProgress 13 Dec 05:4x (Sonnet): re-measured on main, the gap was still there (cases-bool 250 ms, hypotheses-first 850). Profile: hypothesis_parts read twice per node, take_apart 21%. Fix: hypothesis_parts_cut memo keyed by Ctx identity + meta epoch/trail + levels. hypotheses-first 855 -> 781 ms (-9%), cases-bool 251 -> 246 (noise). Rest of the gap is match elaboration (rewrite_scrutinee, local_type ~9% each), not parts. Hashes unchanged. Model result: Sonnet, worked, 55 min (est. 35).",
+      "body": "Started 13 Dec 04:55, Sonnet, est. 35 min.\n\nProgress 13 Dec 05:4x (Sonnet): re-measured on main, the gap was still there (cases-bool 250 ms, hypotheses-first 850). Profile: hypothesis_parts read twice per node, take_apart 21%. Fix: hypothesis_parts_cut memo keyed by Ctx identity + meta epoch/trail + levels. hypotheses-first 855 -> 781 ms (-9%), cases-bool 251 -> 246 (noise). Rest of the gap is match elaboration (rewrite_scrutinee, local_type ~9% each), not parts. Hashes unchanged. Model result: Sonnet, worked, 55 min (est. 35).\n\nCorrection: the lane took 29 min (04:55 to 05:24), not 55.",
       "created": "2026-12-12",
       "updated": "2026-12-13",
       "commits": []
