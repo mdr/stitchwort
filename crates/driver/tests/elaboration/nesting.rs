@@ -989,3 +989,50 @@ fn nested_new_types_take_a_numeral() {
         }
     });
 }
+
+/// `def x (a0: Nat): Nat := match a0 with | Zero => 0 | Succ a1 => (match
+/// a1 with …)`, `n` matches deep, each in the last arm of the one around
+/// it: every level stands on the case tree's frames (`check_tree` and the
+/// split it checks), the expression checker's (`check`, `check_value`) and
+/// the kernel's.
+fn nested_matches_program(n: usize) -> String {
+    let mut body = "0".to_string();
+    for i in (0..n).rev() {
+        body = format!(
+            "(match a{i} with | Zero => {i} | Succ a{} => {body})",
+            i + 1
+        );
+    }
+    format!("def x (a0: Nat): Nat := {body}\n")
+}
+
+/// Whether `n` nested matches check with a stack guard of `bytes`.
+fn matches_check_within(n: usize, bytes: usize) -> bool {
+    let mut session = Session::new();
+    session.elab.options.limits = Limits {
+        stack: bytes,
+        ..Limits::default()
+    };
+    match first_error(&mut session, "x.sw", &nested_matches_program(n)) {
+        None => true,
+        Some("E-RESOURCE") => false,
+        Some(code) => panic!("{n} nested matches: {code}"),
+    }
+}
+
+/// Nested matches under WebKit's guard of 192 KiB (SW-6776): each level
+/// took the case tree's frame of 1.9 KiB in the playground's WebAssembly,
+/// with `check_value`'s 1 KiB and `check`'s 0.6 KiB, and `Aoc.Common` ran
+/// out there. With their rarer forms out of line, 29 levels check natively
+/// under the guard, where 19 did before; 25 is between.
+#[test]
+fn nested_matches_under_webkits_guard() {
+    isolated("nested_matches_under_webkits_guard", || {
+        assert!(
+            matches_check_within(25, guard(192)),
+            "25 nested matches no longer check under WebKit's guard (SW-6776: 29 did, 19 \
+             before): a recent change made the frames of `check_tree`, `check_value` or \
+             `check` bigger; `task stack:wasm -- --peak-only Aoc.Common` shows them"
+        );
+    });
+}

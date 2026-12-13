@@ -405,13 +405,33 @@ fn data_arity_error(cx: &Ctx, data: &Data) -> Diagnostic {
     malformed(cx, format!("`{}` needs {wanted}", data.name))
 }
 
-/// [`infer`] of the forms it doesn't handle itself.
+/// [`infer`] of the forms it doesn't handle itself. Each form that recurses
+/// is in a function of its own, so that the frame a deep term stands on at
+/// each level holds that form's locals only.
 #[inline(never)]
 fn infer_other(cx: &mut Ctx, term: &Term) -> Result<(Term, Value)> {
-    let g = cx.g;
     match term {
         Term::Loc(..) | Term::App(..) | Term::Data(..) => infer(cx, term),
         Term::Var(ix) if *ix < cx.level() => infer(cx, term),
+        Term::Pi(x, icit, dom, cod, given) => infer_pi(cx, x, *icit, dom, cod, *given),
+        Term::Ann(e, ty) => infer_ann(cx, e, ty),
+        Term::Let(x, ty, value, body, _, given) => infer_let(cx, x, ty, value, body, *given),
+        Term::Eq(Some(ty), a, b) => infer_eq_typed(cx, ty, a, b),
+        Term::Eq(None, a, b) => infer_eq(cx, a, b),
+        Term::J(motive, base, proof, given) => infer_j(cx, motive, base, proof, *given),
+        Term::Proj(d, i, t) => infer_proj(cx, *d, *i, t),
+        Term::Quot(form, args, _, given) => infer_quot(cx, *form, args, *given),
+        Term::Ctor(..) => infer_ctor(cx, term),
+        _ => infer_leaf(cx, term),
+    }
+}
+
+/// [`infer`] of the forms with no subterms to check, and of a variable out
+/// of scope.
+#[inline(never)]
+fn infer_leaf(cx: &mut Ctx, term: &Term) -> Result<(Term, Value)> {
+    let g = cx.g;
+    match term {
         Term::Var(ix) => Err(malformed(cx, format!("variable {ix} is out of scope"))),
         Term::Def(id) => match g.env.get_def(DefId(id.0)) {
             Some(def) => Ok((term.clone(), def_type(&g, def)?)),
@@ -438,79 +458,122 @@ fn infer_other(cx: &mut Ctx, term: &Term) -> Result<(Term, Value)> {
                 "a compact list of characters, but `List` and `Char` aren't registered for it",
             )),
         },
-        Term::Pi(x, icit, dom, cod, given) => {
-            let (dom, s1) = check_type(cx, dom)?;
-            let mark = settle_mark(cx, *given, ProofMark::of_sort(s1), "function type's binder")?;
-            let dom_value = cx.eval(&dom)?;
-            cx.bind(x.clone(), dom_value, mark);
-            let result = check_type(cx, cod);
-            cx.unbind(1);
-            let (cod, s2) = result?;
-            Ok((
-                Term::Pi(x.clone(), *icit, Rc::new(dom), Rc::new(cod), mark),
-                Value::Sort(Sort::pi(s1, s2)),
-            ))
+        Term::Meta(_) => Err(malformed(cx, "unsolved metavariable")),
+        Term::Lam(..) | Term::Refl | Term::Case(..) | Term::NumCase(..) => Err(cx.error(
+            "E-CANNOT-INFER",
+            "can't work out the type of this",
+            "add a type annotation: `(…: T)`",
+        )),
+        Term::Loc(..)
+        | Term::App(..)
+        | Term::Data(..)
+        | Term::Pi(..)
+        | Term::Ann(..)
+        | Term::Let(..)
+        | Term::Eq(..)
+        | Term::J(..)
+        | Term::Proj(..)
+        | Term::Quot(..)
+        | Term::Ctor(..) => unreachable!("handled by `infer_other`"),
+    }
+}
+
+#[inline(never)]
+fn infer_pi(
+    cx: &mut Ctx,
+    x: &Name,
+    icit: Icit,
+    dom: &Term,
+    cod: &Term,
+    given: ProofMark,
+) -> Result<(Term, Value)> {
+    let (dom, s1) = check_type(cx, dom)?;
+    let mark = settle_mark(cx, given, ProofMark::of_sort(s1), "function type's binder")?;
+    let dom_value = cx.eval(&dom)?;
+    cx.bind(x.clone(), dom_value, mark);
+    let result = check_type(cx, cod);
+    cx.unbind(1);
+    let (cod, s2) = result?;
+    Ok((
+        Term::Pi(x.clone(), icit, Rc::new(dom), Rc::new(cod), mark),
+        Value::Sort(Sort::pi(s1, s2)),
+    ))
+}
+
+#[inline(never)]
+fn infer_ann(cx: &mut Ctx, e: &Term, ty: &Term) -> Result<(Term, Value)> {
+    let (ty, _) = check_type(cx, ty)?;
+    let ty_value = cx.eval(&ty)?;
+    let e = check(cx, e, &ty_value)?;
+    Ok((Term::Ann(Rc::new(e), Rc::new(ty)), ty_value))
+}
+
+/// The body's type is a value computed with `x` evaluating to `v`, so it
+/// doesn't mention `x`: it's `B[v/x]` already, usable outside.
+#[inline(never)]
+fn infer_let(
+    cx: &mut Ctx,
+    x: &Name,
+    ty: &Rc<Term>,
+    value: &Rc<Term>,
+    body: &Term,
+    given: ProofMark,
+) -> Result<(Term, Value)> {
+    let (x, ty, value, erased, mark) = check_let_value(cx, x, ty, value, given)?;
+    let result = infer(cx, body);
+    cx.unbind(1);
+    let (body, body_ty) = result?;
+    let skip = erased || !body.mentions(0);
+    Ok((Term::Let(x, ty, value, Rc::new(body), skip, mark), body_ty))
+}
+
+#[inline(never)]
+fn infer_eq_typed(cx: &mut Ctx, ty: &Term, a: &Term, b: &Term) -> Result<(Term, Value)> {
+    let (ty, _) = check_type(cx, ty)?;
+    let ty_value = cx.eval(&ty)?;
+    let a = check(cx, a, &ty_value)?;
+    let b = check(cx, b, &ty_value)?;
+    Ok((
+        Term::Eq(Some(Rc::new(ty)), Rc::new(a), Rc::new(b)),
+        Value::Sort(Sort::Prop),
+    ))
+}
+
+#[inline(never)]
+fn infer_eq(cx: &mut Ctx, a: &Term, b: &Term) -> Result<(Term, Value)> {
+    let (a, b, ty) = match infer(cx, a) {
+        Ok((a, ty)) => (a, check(cx, b, &ty)?, ty),
+        Err(e) if e.code == "E-CANNOT-INFER" => {
+            let (b, ty) = infer(cx, b)?;
+            (check(cx, a, &ty)?, b, ty)
         }
-        Term::Ann(e, ty) => {
-            let (ty, _) = check_type(cx, ty)?;
-            let ty_value = cx.eval(&ty)?;
-            let e = check(cx, e, &ty_value)?;
-            Ok((Term::Ann(Rc::new(e), Rc::new(ty)), ty_value))
-        }
-        // The body's type is a value computed with `x` evaluating to `v`, so
-        // it doesn't mention `x`: it's `B[v/x]` already, usable outside.
-        Term::Let(x, ty, value, body, _, given) => {
-            let (x, ty, value, erased, mark) = check_let_value(cx, x, ty, value, *given)?;
-            let result = infer(cx, body);
-            cx.unbind(1);
-            let (body, body_ty) = result?;
-            let skip = erased || !body.mentions(0);
-            Ok((Term::Let(x, ty, value, Rc::new(body), skip, mark), body_ty))
-        }
-        Term::Eq(Some(ty), a, b) => {
-            let (ty, _) = check_type(cx, ty)?;
-            let ty_value = cx.eval(&ty)?;
-            let a = check(cx, a, &ty_value)?;
-            let b = check(cx, b, &ty_value)?;
-            Ok((
-                Term::Eq(Some(Rc::new(ty)), Rc::new(a), Rc::new(b)),
-                Value::Sort(Sort::Prop),
-            ))
-        }
-        Term::Eq(None, a, b) => {
-            let (a, b, ty) = match infer(cx, a) {
-                Ok((a, ty)) => (a, check(cx, b, &ty)?, ty),
-                Err(e) if e.code == "E-CANNOT-INFER" => {
-                    let (b, ty) = infer(cx, b)?;
-                    (check(cx, a, &ty)?, b, ty)
-                }
-                Err(e) => return Err(e),
-            };
-            let ty = cx.quote(&ty)?;
-            Ok((
-                Term::Eq(Some(Rc::new(ty)), Rc::new(a), Rc::new(b)),
-                Value::Sort(Sort::Prop),
-            ))
-        }
-        Term::J(motive, base, proof, given) => infer_j(cx, motive, base, proof, *given),
-        Term::Proj(d, i, t) => infer_proj(cx, *d, *i, t),
-        Term::Quot(form, args, _, given) => infer_quot(cx, *form, args, *given),
-        // A constructor of a data type without parameters has only one possible type.
-        Term::Ctor(d, _, _)
-            if g.env
-                .get_data(*d)
-                .is_some_and(|d| d.params.is_empty() && d.indices.is_empty()) =>
-        {
+        Err(e) => return Err(e),
+    };
+    let ty = cx.quote(&ty)?;
+    Ok((
+        Term::Eq(Some(Rc::new(ty)), Rc::new(a), Rc::new(b)),
+        Value::Sort(Sort::Prop),
+    ))
+}
+
+/// [`infer`] of a constructor, which is possible only where its data type
+/// has no parameters.
+#[inline(never)]
+fn infer_ctor(cx: &mut Ctx, term: &Term) -> Result<(Term, Value)> {
+    let g = cx.g;
+    let Term::Ctor(d, c, args) = term else {
+        unreachable!("a constructor")
+    };
+    match g.env.get_data(DataId(d.0)) {
+        // A constructor of a data type without parameters has only one
+        // possible type.
+        Some(data) if data.params.is_empty() && data.indices.is_empty() => {
             let ty = Value::Data(*d, DataArgs::default());
             Ok((check(cx, term, &ty)?, ty))
         }
         // With indices but no parameters, its type is the type applied to
         // its result indices.
-        Term::Ctor(d, c, args)
-            if g.env
-                .get_data(DataId(d.0))
-                .is_some_and(|d| d.params.is_empty()) =>
-        {
+        Some(data) if data.params.is_empty() => {
             if *c >= g.data(*d).ctors.len() {
                 return Err(malformed(cx, "reference to an unknown constructor"));
             }
@@ -523,13 +586,11 @@ fn infer_other(cx: &mut Ctx, term: &Term) -> Result<(Term, Value)> {
                 .collect::<budget::Result<Vec<Value>>>()?;
             Ok((Term::ctor(*d, *c, out), Value::Data(*d, indices.into())))
         }
-        Term::Meta(_) => Err(malformed(cx, "unsolved metavariable")),
-        Term::Lam(..) | Term::Ctor(..) | Term::Refl | Term::Case(..) | Term::NumCase(..) => Err(cx
-            .error(
-                "E-CANNOT-INFER",
-                "can't work out the type of this",
-                "add a type annotation: `(…: T)`",
-            )),
+        _ => Err(cx.error(
+            "E-CANNOT-INFER",
+            "can't work out the type of this",
+            "add a type annotation: `(…: T)`",
+        )),
     }
 }
 
@@ -1238,6 +1299,7 @@ fn type_of_stuck(cx: &mut Ctx, head: &Head, spine: &Spine) -> Result<Option<Valu
     Ok(Some(ty))
 }
 
+#[inline(never)]
 fn infer_j(
     cx: &mut Ctx,
     motive: &Term,
@@ -1344,6 +1406,7 @@ fn infer_j(
 /// one constructor and only proof fields (rule S's projections). The type
 /// is field `i`'s declared type with `ps` for the parameters and `t.j` for
 /// each earlier field `j`, which it may mention.
+#[inline(never)]
 fn infer_proj(cx: &mut Ctx, d: DataId, i: usize, t: &Term) -> Result<(Term, Value)> {
     let g = cx.g;
     let Some(data) = g.env.get_data(DataId(d.0)) else {
@@ -1408,6 +1471,7 @@ fn infer_proj(cx: &mut Ctx, d: DataId, i: usize, t: &Term) -> Result<(Term, Valu
 /// Also records D921's erasure flag, whatever the term said: for `mk`, that
 /// the representative is erased (`A` a type former: its elements are types);
 /// for `lift`, that the result is (`B` a proposition or a type former).
+#[inline(never)]
 fn infer_quot(
     cx: &mut Ctx,
     form: QuotForm,

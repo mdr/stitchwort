@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What the browser's own stack must hold to check a namespace (SW-4869).
 
-    task stack:wasm -- [--dir aoc] [--top N] [--tsv FILE] NAMESPACE...
+    task stack:wasm -- [--dir aoc] [--top N] [--tsv FILE] [--peak-only] NAMESPACE...
     task stack:wasm -- [--dir aoc] --all
 
 Checks each namespace as the playground's language server does (navigation on,
@@ -270,6 +270,8 @@ def main():
     ap.add_argument("--top", type=int, default=6, help="frames to list on an overflow")
     ap.add_argument("--frames", type=int, default=15, help="innermost frames to list at the linear peak")
     ap.add_argument("--tsv", default=os.path.join(WORK, "report.tsv"))
+    ap.add_argument("--peak-only", action="store_true",
+                    help="only the linear-stack peak: skip the engine-stack bisections (one check a namespace)")
     ap.add_argument("namespaces", nargs="*")
     a = ap.parse_args()
     if not a.namespaces and not a.all:
@@ -293,6 +295,16 @@ def main():
         if os.path.exists(peak):
             os.remove(peak)
         for tier, flags in TIERS:
+            if a.peak_only:
+                first = node([f"--stack-size={LIMIT_KB}", *flags], ["check", CACHE, a.dir, ns], peak=peak)
+                wasm = first["reachedKiB"]
+                if os.path.exists(peak):
+                    details += peak_report(peak, table, a.top, a.frames)
+                if first["kind"] != "ok":
+                    result = first["kind"]
+                    if first["kind"] == "error":
+                        details.append(f"    {first['detail']}")
+                break
             hi, lo, first = need(a.dir, ns, flags, peak if tier == "default" else None)
             if wasm is None:
                 wasm = first["reachedKiB"]
