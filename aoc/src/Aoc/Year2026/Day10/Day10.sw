@@ -56,7 +56,7 @@ def Region.calculateShortestDistancesToShelter (region: Region): Map Position Na
 
 def Region.fewestStillNeeded (region: Region) (shortestDistancesToShelter: Map Position Nat) (robots: RobotPositions):
     Nat :=
-  robots.maximumOf (robot => shortestDistancesToShelter.getOr robot 0)
+  robots.maximumOf (robot => shortestDistancesToShelter.getOr robot (fallback := 0))
 
 def Region.fewestSharedInstructions (region: Region): {Fail} Nat :=
   let shortestDistancesToShelter := region.calculateShortestDistancesToShelter
