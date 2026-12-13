@@ -58207,7 +58207,7 @@
     {
       "id": 6872,
       "title": "[Opus] Syntax sugar: several names in one bounded binder, ∀ (robot other ∈ robots) => … meaning ∀ (robot ∈ robots) (other ∈ robots) => … (as (x y: T) for typed binders); also ∃ and everywhere bounded binders are accepted. Rust formatter prints the merged form for adjacent binders over the same collection (and a lint hint to merge them, swept); guide + docs/syntax.md; tools/fmt reads/prints it as the Rust formatter does inside its slices' grammar, refuses it outside (moving it into a slice is Matt's). Requested by Matt via the AoC session, 13 Dec; first user: AoC 2026 day 10 Region.apart",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6872",
       "labels": [
@@ -58215,10 +58215,12 @@
         "impact:user"
       ],
       "epic": "syntax-language",
-      "body": "Started 13 Dec 21:51, Opus, est. 50 min.",
+      "body": "Started 13 Dec 21:51, Opus, est. 50 min.\n\nMerged 13 Dec, verified: fmt 174, hash_stability 21, guide, examples (bounded) 4, fmt --check clean over std/aoc/games/tools/fmt/guide (Day10 left to the AoC session), Fmt.Tests. Syntax already existed (D3841/D3842); only the formatter merge is new. Model result: Opus, worked, 16 min (est. 50).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "7f47ae1a5"
+      ]
     },
     {
       "id": 6873,
