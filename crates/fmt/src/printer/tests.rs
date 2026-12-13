@@ -195,6 +195,20 @@ fn a_comma_bracket_breaks_one_item_a_line() {
 }
 
 #[test]
+fn an_import_prints_an_extension_item_as_written() {
+    // SW-6758: `Type.method` and `Type.method as name` items.
+    check(
+        "import   Fmt (Tok.within1,Word.kept   as   k,plain)\n",
+        "import Fmt (Tok.within1, Word.kept as k, plain)\n",
+    );
+    let a = long(50);
+    check(
+        &format!("import Fmt (Tok.{a}, Word.{a}2 as k, plain{a})\n"),
+        &format!("import Fmt (\n  Tok.{a},\n  Word.{a}2 as k,\n  plain{a}\n)\n"),
+    );
+}
+
+#[test]
 fn a_record_update_that_breaks_keeps_its_base_and_bar_together() {
     // S31, SW-3164: `{ position |` stays on the opening line and the fields
     // follow, also when the base has a trailing comment.

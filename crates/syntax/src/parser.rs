@@ -89,6 +89,21 @@ fn name_text(token: &Token) -> &str {
 
 /// That the name `token` isn't qualified: a binder, a field or a
 /// constructor being declared has a short name.
+/// Whether an import item is `Type.method`: a type's name, a dot and a
+/// function's, as in `import Fmt (Tok.within1)`.
+fn extension_item(text: &str) -> bool {
+    text.split_once('.').is_some_and(|(ty, method)| {
+        ty.starts_with(|c: char| c.is_uppercase())
+            && method.starts_with(|c: char| c.is_lowercase() || c == '_')
+            && !method.contains('.')
+    })
+}
+
+/// The last part of a dotted name.
+fn short_name(text: &str) -> &str {
+    text.rsplit('.').next().unwrap_or(text)
+}
+
 fn unqualified(token: &Token) -> Result<()> {
     let text = name_text(token);
     if text.contains('.') {
@@ -1553,6 +1568,13 @@ impl<'t> Parser<'t> {
                             return Err(self.import_qualified(path, text, self.pos).into());
                         }
                         self.import_alias(text)?;
+                        self.node(item, NodeKind::ImportItem);
+                        items += 1;
+                    }
+                    Some(Tok::Lower(text) | Tok::Upper(text)) if extension_item(text) => {
+                        let item = self.mark();
+                        self.bump();
+                        self.import_alias(short_name(text))?;
                         self.node(item, NodeKind::ImportItem);
                         items += 1;
                     }

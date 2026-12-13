@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-PARSE] Error: expected a name to import, but found `List.map`
-   ╭─[ reject/import-qualified-item.sw:6:13 ]
+[E-IMPORT-UNKNOWN] Error: `Std` adds no `List.map` to a type
+   ╭─[ reject/import-qualified-item.sw:8:13 ]
    │
- 6 │ import Std (List.map)
+ 8 │ import Std (List.map)
    │             ────┬───  
-   │                 ╰───── here
+   │                 ╰───── `Std` adds no `List.map` to a type
    │ 
-   │ Note: an item of a namespace is imported with the namespace in the path before the brackets: `import Std.List (map)`
+   │ Note: `map` is declared in namespace `List`, not added to a type from outside: write `import Std.List (map)`
 ───╯

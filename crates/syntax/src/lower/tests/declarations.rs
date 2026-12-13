@@ -571,6 +571,23 @@ fn import_everything_is_read_with_its_dots() {
             "{e:?}"
         );
     }
+    let module = parse("import Fmt (Tok.within1, Word.kept as k, plain)\n");
+    let items = &module.imports[0].items;
+    assert_eq!(items[0].name.text, "Tok.within1");
+    assert!(items[0].alias.is_none());
+    assert_eq!(items[1].name.text, "Word.kept");
+    assert_eq!(items[1].local().text, "k");
+    assert_eq!(items[2].name.text, "plain");
+    // Only `Type.method`: not a namespace path, an alias of the wrong kind,
+    // or a lower-case type.
+    for source in [
+        "import Fmt (A.B.c)\n",
+        "import Fmt (A.B)\n",
+        "import Fmt (a.b)\n",
+        "import Fmt (Tok.within1 as K)\n",
+    ] {
+        parse_error(source);
+    }
     let e = parse_error("import List ()\n");
     assert!(e.message.contains("a name to import"), "{e:?}");
     let e = parse_error("import List\n");

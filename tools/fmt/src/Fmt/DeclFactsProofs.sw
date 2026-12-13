@@ -17,7 +17,7 @@ import Fmt.HangProofs (..)
 import Fmt.AppHangProofs (..)
 import Fmt.SpellProofs (..)
 import Fmt.TreeJoinProofs (lexKind, lexKindOfSpells, nameKinded, spellsNotComment, spellsNotLayout, spellsQuiet)
-import Fmt.DeclHangProofs (BodyLays, DeclHangs, OnLine, WordToken, declStartPlain, plainBody, printedHangs)
+import Fmt.DeclHangProofs (BodyLays, DeclHangs, OnLine, WordToken, declStart, plainBody, printedHangs)
 import Fmt.ExprHangProofs (..)
 
 -- Trailing comments, from `sound`.
@@ -86,13 +86,13 @@ theorem nameFacts ∀ (name: Word)
 def DeclElements (kinds: Text → Tok): Decl → Prop
   | Definition [] header (Assigned colonEq value) =>
     (∃ (trails: Bool) => ElHangs kinds
-      (header.result.el (declStartPlain.next header.colon.after.isSome 3))
+      (header.result.el (declStart.next header.colon.after.isSome 3))
       (indent := 4)
       (column := 4)
       header.colon.after.isSome
       trails
       (startFor header.result.noted))
-      ∧ BodyLays kinds value (declStartPlain.next colonEq.after.isSome (4 + header.result.size)) colonEq.after.isSome
+      ∧ BodyLays kinds value (declStart.next colonEq.after.isSome (4 + header.result.size)) colonEq.after.isSome
   | _ => False
 
 --| `DeclHangs` from the tree facts and `DeclElements`: the trailing comments from `sound` (`trailsOfSound`), the

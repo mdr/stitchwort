@@ -660,7 +660,7 @@ def importItems (fuel: Nat) (modes: Modes) (path: Word) (found: List ImportItem)
 def importItemsOn (fuel: Nat) (modes: Modes) (path: Word) (found: List ImportItem) (items: List Item):
     {Parse Item} List ImportItem :=
   match fuel, items with
-    | Succ more, [item, .._] if (item.kind == Lower || item.kind == Upper) && !isQualified item && !modes.stops item =>
+    | Succ more, [item, .._] if (item.kind == Lower || item.kind == Upper) && isImportName item && !modes.stops item =>
       importNamed more modes path found
     | _, _ => importStop modes path found (modes.at DotDot)
 
@@ -692,8 +692,8 @@ def importAliasWord (modes: Modes) (name: Word) (asWord: Comments) (items: List 
     {Parse Item} Option (Comments, Word) :=
   match items with
     | [alias, .._] if (alias.kind == Lower || alias.kind == Upper) && !isQualified alias && !modes.stops alias =>
-      if startsUpper name.text != startsUpper alias.text then
-        let case := if startsUpper name.text then "a capital letter" else "a lower-case letter"
+      if startsUpper (importedPart name.text) != startsUpper alias.text then
+        let case := if startsUpper (importedPart name.text) then "a capital letter" else "a lower-case letter"
         fatal "`${name.text}` starts with ${case}, so its new name must too"
       else
         let word := bump()
@@ -703,6 +703,24 @@ def importAliasWord (modes: Modes) (name: Word) (asWord: Comments) (items: List 
 def startsUpper (text: Text): Bool := match text.toList with
   | [first, .._] => first.isAsciiUppercase
   | [] => False
+
+def startsLower (text: Text): Bool := match text.toList with
+  | [first, .._] => first.isAsciiLowercase || first == '_'
+  | [] => False
+
+--| The name an import item gives its function: what follows the dot of `Type.method`, or the whole of any other
+--| name.
+def importedPart (text: Text): Text := match text.splitOnce "." with
+  | Some (_, method) => method
+  | None => text
+
+--| An import item `Type.method` naming an extension: a capital letter, one dot, and a lower-case letter.
+def isExtensionName (item: Item): Bool := match item.text.splitOnce "." with
+  | Some (owner, method) => startsUpper owner && startsLower method && !method.contains "."
+  | None => False
+
+--| What an import item may be: a name, or an extension's `Type.method`.
+def isImportName (item: Item): Bool := !isQualified item || isExtensionName item
 
 --| A declaration other than a namespace line or an import (`decl`).
 def declarationBody (modes: Modes) (attributes: List Attributes): {Parse Item} Decl :=

@@ -222,6 +222,16 @@ dependencies.
 - **Seen by:** the extending namespace's own files, and files that import it
   with `(..)`. Direct imports only, as Kotlin, C# and Swift 6.1 do and
   Stitchwort's imports already work.
+- **A single extension can be imported by name (D4077, 13 Dec 2026):**
+  `import Aoc.Year2025.Day04.Spec (Grid.probe)` makes just that one visible,
+  to `grid.probe` and `Grid.probe grid`, and brings nothing else of `Spec`;
+  `Grid.probe as p` gives it another name (`grid.p`, `Grid.p grid`). It
+  settles "whether it can be imported elsewhere" without `(..)`, so a file
+  that needs one extension doesn't take the namespace's other names, which
+  could shadow its own declarations (`L-IMPORT-SHADOW`). The item is
+  `Type.method` in one token; `E-IMPORT-UNKNOWN` says when the type doesn't
+  exist or the namespace adds no such function to it. It counts as a direct
+  import: it is not passed on.
 - **The type's own function always wins, and a clash is an error where the
   extension is declared.** Kotlin, C# and Swift silently prefer the member;
   here the check is free and earlier, because the owner is always checked

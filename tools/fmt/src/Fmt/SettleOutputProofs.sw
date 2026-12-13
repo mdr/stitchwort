@@ -1270,7 +1270,7 @@ def tailQuiet (done after: List Word): Bool := match after with
   | [] => headQuiet done
   | _ => True
 
---| What `arrowsBareLeaves` reads of a leaf and the one after it.
+--| What `arrowsBare` reads of a leaf and the one after it.
 def arrowPair (leaf: Leaf) (acc: List Leaf): Bool := match acc with
   | [] => True
   | [next, .._] =>
@@ -1278,8 +1278,8 @@ def arrowPair (leaf: Leaf) (acc: List Leaf): Bool := match acc with
 
 theorem pairPush ∀ (leaf: Leaf) (acc: List Leaf)
     (pair: arrowPair leaf acc = True)
-    (bare: Syntax.SettleProofs.arrowsBareLeaves acc = True):
-    Syntax.SettleProofs.arrowsBareLeaves [leaf, ..acc] = True :=
+    (bare: Syntax.SettleProofs.arrowsBare acc = True):
+    Syntax.SettleProofs.arrowsBare [leaf, ..acc] = True :=
   match acc with
     | [] => byComputing
     | [next, ..more] => Bool.andIntro pair bare
@@ -1295,15 +1295,15 @@ theorem listReverseJoin ∀ (word: Word) (older after: List Word):
   rewrite List.reverseCons word older, List.appendAssoc older.reverse [word] after
 
 --| The back-walk's result, built from the newest leaves back, keeps `->` bare: each leaf placed passes what it owes
---| `arrowsBareLeaves` from its word's, whose neighbour is the word placed before.
+--| `arrowsBare` from its word's, whose neighbour is the word placed before.
 theorem arrowsOnto ∀ (behind acc: List Leaf) (done after: List Word)
     (m: matched behind done = True)
     (marked: behind.all Leaf.marked = True)
     (words: arrowsBare (done.reverse ++ after) = True)
     (quiet: tailQuiet done after = True)
     (lead: leadMatch acc after = True)
-    (bare: Syntax.SettleProofs.arrowsBareLeaves acc = True):
-    Syntax.SettleProofs.arrowsBareLeaves (behind.reverseOnto acc) = True :=
+    (bare: Syntax.SettleProofs.arrowsBare acc = True):
+    Syntax.SettleProofs.arrowsBare (behind.reverseOnto acc) = True :=
   match behind with
     | [] => bare
     | [leaf, ..earlier] =>
@@ -1381,7 +1381,7 @@ theorem arrowsOnto ∀ (behind acc: List Leaf) (done after: List Word)
 
 --| After the back-walk no `->` holds a comment and none comes before an own-line comment.
 --|
---| Proof idea: the back-walk's result is the leaves matched to the words (`m`), so `arrowsBareLeaves` of the leaves follows from
+--| Proof idea: the back-walk's result is the leaves matched to the words (`m`), so `arrowsBare` of the leaves follows from
 --| `arrowsBare` of the words (`arrowsOnto`): an `->` leaf is an `->` word (the lexer marks its kind by its text), whose
 --| neighbour is the next word, or a bare comma. The words keep `->` bare (the tree's are `settled`, `calm` keeps what
 --| it reads) and no declaration ends in `->` (`exprEndsQuiet`), so `->` is bare across declarations too.
@@ -1392,7 +1392,7 @@ theorem homedArrowsBare ∀ (file: SourceFile)
     (lexical: file.lexical = True)
     (hung: file.hung = True)
     (m: matched (homeFrom False [] None file.lexed.leaves).reverse (file.words.reverseOnto []) = True):
-    Syntax.SettleProofs.arrowsBareLeaves (homeFrom False [] None file.lexed.leaves) = True :=
+    Syntax.SettleProofs.arrowsBare (homeFrom False [] None file.lexed.leaves) = True :=
   let leaves := file.lexed.leaves
   let homed := homeFrom False [] None leaves
   let laid :=

@@ -29,7 +29,30 @@ import Std.Doc.Proofs (
 import Std.Doc.Proofs (AtStart, Place, Spot)
 import Syntax (Comment, Decl, DefBody, DefKind, Expr, Leaf, Note, Tok, Word, withoutReturn)
 import Syntax.LexProofs (Spells)
-import Fmt (..)
+import Fmt (
+  Decl.doc1,
+  Decl.lexical,
+  Decl.settled,
+  Decl.shaped,
+  Decl.within1,
+  Expr.calm,
+  Expr.lexical,
+  Expr.plainItem,
+  Expr.within1,
+  Expr.words,
+  Word.kept,
+  allLexical,
+  allWithin1,
+  calmAll,
+  commentText,
+  defDoc,
+  fixedWord,
+  isCloserText,
+  itemsWords,
+  joins,
+  operatorText1,
+  width
+)
 import Fmt.TreeJoinProofs (
   declJoins,
   declOperators,
@@ -267,7 +290,7 @@ theorem codeNotComment ∀ (text: Text) (code: text.startsWith "--" = False) (co
 --|
 --| Proof idea: by induction on the entries; a tucked stretch starts with a comment that starts no line, which a blank
 --| line, a word or an own-line comment's event is not.
-theorem keptFrontTold ∀ (told more: List Told) (stretches: List Stretch)
+theorem keptFront ∀ (told more: List Told) (stretches: List Stretch)
     (unmoved: told.all Unmoved = True)
     (fits: List.All Stretch.Fits stretches)
     (reads: ReadsAs (told ++ more) (laidOf stretches)):
@@ -282,11 +305,11 @@ theorem keptFrontTold ∀ (told more: List Told) (stretches: List Stretch)
       match stretches, fits, entry, unmoved, reads with
         | [], _, Gap | Said _ _ _, _, never => cases
         | [Kept event, ..later], (_, fitsLater), Gap, _, (blank, readsLater) =>
-          match keptFrontTold others more later othersUnmoved fitsLater readsLater with
+          match keptFront others more later othersUnmoved fitsLater readsLater with
             | (front, rest, printed, readsFront, readsMore, fitsRest) =>
               ([event, ..front], rest, (rewrite printed), (blank, readsFront), readsMore, fitsRest)
         | [Kept event, ..later], (_, fitsLater), Said text starts follows, _, (word, start, readsLater) =>
-          match keptFrontTold others more later othersUnmoved fitsLater readsLater with
+          match keptFront others more later othersUnmoved fitsLater readsLater with
             | (front, rest, printed, readsFront, readsMore, fitsRest) =>
               ([event, ..front], rest, (rewrite printed), (word, start, readsFront), readsMore, fitsRest)
         | [Tucked comment closers, ..later], ((_, isComment, _), _), Gap, _, (blank, _) =>
@@ -531,7 +554,7 @@ theorem closerStarts ∀ (text: Text) (event: Event)
 --| front of it on its line, are heard as `Heard` says.
 --|
 --| Proof idea: by induction on the bits. A word's own-line comments, blank line and token are kept as they stand
---| (`keptFrontTold`) and heard as the token's view (`hearHead`); its trailing comment is kept, then heard as the view's, or
+--| (`keptFront`) and heard as the token's view (`hearHead`); its trailing comment is kept, then heard as the view's, or
 --| tucked, and then the closers and commas after it are heard as owing it (`tuckedStep`) until the last, which holds
 --| it. Each step hears from where the one before left the lexer, so the views add up.
 theorem bitsHeard ∀ (kinds: Text → Tok) (bits: List Bit): HeardFrom kinds bits :=
@@ -647,7 +670,7 @@ theorem bitsHeard ∀ (kinds: Text → Tok) (bits: List Bit): HeardFrom kinds bi
                   ++ bitsShape rest))
               (laidOf stretches) :=
               rewrite nil, shapeSplit text notes trail wordBlank (bitsShape rest) at reads then reads
-            match keptFrontTold
+            match keptFront
               (notesTold notes ++ ((if wordBlank then [Gap] else []) ++ [Said text True flag]))
               ({ text, comments = { above = notes, after = trail, blankBefore = wordBlank } }.toldTrail
                 ++ bitsShape rest)

@@ -47,6 +47,8 @@ theorem stopsDeaf ∀ (modes: Modes) (item: Item): modes.stops item = modes.stop
 
 theorem isQualifiedDeaf ∀ (item: Item): isQualified item = isQualified item.stripped := byComputing
 
+theorem isImportNameDeaf ∀ (item: Item): isImportName item = isImportName item.stripped := byComputing
+
 theorem startsBlockDeaf ∀ (modes: Modes) (item: Item): startsBlock modes item = startsBlock modes item.stripped :=
   rewrite endsConstructDeaf modes item
 

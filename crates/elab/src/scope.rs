@@ -162,9 +162,9 @@ pub struct Scope {
     /// Each file's `import N (..)`: short name to keys, each with the span
     /// of the import that brought it. Empty for a program without `(..)`.
     wildcards: Vec<BTreeMap<String, Vec<(String, Span)>>>,
-    /// Each file's `(..)` imports of project namespaces: the namespaces
-    /// whose extensions it sees.
-    extenders: Vec<BTreeSet<String>>,
+    /// Each file's `(..)` imports of project namespaces, and its imports of
+    /// single extensions (`import P (T.f)`): the extensions it sees.
+    extenders: Vec<Extenders>,
     /// The files (of the current module) with a `(..)` import that failed
     /// with an error of its own, each with the namespace it names and where
     /// that is written, so the uses of names in them aren't
@@ -243,6 +243,17 @@ pub(crate) enum ScopeOp {
     Member(String),
 }
 
+/// The extensions a file sees through its imports.
+#[derive(Default, Clone)]
+pub(crate) struct Extenders {
+    /// The project namespaces it imports with `(..)`: all their extensions.
+    namespaces: BTreeSet<String>,
+    /// The extensions it imports by name: the key each has as a function of
+    /// its type's namespace (`P.Grid.probe`, under the name the file gives
+    /// it), to the extension's key and the import item's span.
+    named: BTreeMap<String, Vec<(String, Span)>>,
+}
+
 /// A file's imports, set aside while a library file loads in the middle of
 /// checking a module (`library.rs`).
 #[derive(Default, Clone)]
@@ -251,7 +262,7 @@ pub(crate) struct SavedImports {
     qualifiers: Vec<HashMap<String, Vec<(String, Span)>>>,
     renamed: Vec<HashMap<String, Vec<String>>>,
     wildcards: Vec<BTreeMap<String, Vec<(String, Span)>>>,
-    extenders: Vec<BTreeSet<String>>,
+    extenders: Vec<Extenders>,
     wildcard_failed: BTreeMap<usize, (String, Span)>,
     import_failed: HashSet<String>,
     used: HashSet<Span>,
@@ -789,13 +800,19 @@ impl Scope {
                 &file_table(self.imports.get(*file))[..],
                 &file_table(self.qualifiers.get(*file))[..],
             ]),
-            Ask::Extenders(file) => reads::answer_strs(
-                self.extenders
-                    .get(*file)
-                    .into_iter()
-                    .flatten()
-                    .map(String::as_str),
-            ),
+            Ask::Extenders(file) => {
+                let seen = self.extenders.get(*file);
+                let named: Vec<String> = (seen.into_iter().flat_map(|e| &e.named))
+                    .flat_map(|(target, keys)| {
+                        keys.iter().map(move |(k, _)| format!("{target}={k}"))
+                    })
+                    .collect();
+                reads::answer_strs(
+                    (seen.into_iter().flat_map(|e| &e.namespaces))
+                        .map(String::as_str)
+                        .chain(named.iter().map(String::as_str)),
+                )
+            }
             _ => [0; 32],
         }
     }
@@ -966,10 +983,14 @@ impl Scope {
     /// the span of each one's name there.
     pub(crate) fn import_items(&self, file: usize) -> HashSet<Span> {
         self.note(|| Ask::ImportTable(file));
+        self.note(|| Ask::Extenders(file));
+        let extensions = (self.extenders.get(file).into_iter())
+            .flat_map(|e| e.named.values().flatten().map(|(_, span)| *span));
         [&self.imports, &self.qualifiers]
             .into_iter()
             .filter_map(|table| table.get(file))
             .flat_map(|names| names.values().flatten().map(|(_, span)| *span))
+            .chain(extensions)
             .collect()
     }
 
@@ -2348,10 +2369,16 @@ impl Elaborator {
         let Some(imported) = self.scope.extenders.get(file) else {
             return Extension::Missing;
         };
-        let mut seen: Vec<String> = (imported.iter())
+        let mut seen: Vec<String> = (imported.namespaces.iter())
             .flat_map(|ns| self.scope.extensions_by(target, ns))
             .cloned()
             .collect();
+        for (key, item) in imported.named.get(target).into_iter().flatten() {
+            self.scope.use_import(*item);
+            if !seen.contains(key) {
+                seen.push(key.clone());
+            }
+        }
         match seen.len() {
             0 => Extension::Missing,
             1 => Extension::Found(seen.remove(0)),
@@ -3600,6 +3627,10 @@ impl Elaborator {
                 .collect();
             for whole in &import.items {
                 let (name, item) = (&whole.name, whole.local());
+                if name.text.contains('.') {
+                    self.add_extension_import(&namespace, whole, diagnostics);
+                    continue;
+                }
                 let mut key = format!("{namespace}.{}", name.text);
                 // An item may be a namespace that declares no name of its
                 // own (`import Std (Eq)`).
@@ -3838,9 +3869,11 @@ impl Elaborator {
                 }
                 if self.session.project.is_namespace(k) {
                     if self.scope.extenders.len() <= file {
-                        self.scope.extenders.resize_with(file + 1, BTreeSet::new);
+                        self.scope
+                            .extenders
+                            .resize_with(file + 1, Extenders::default);
                     }
-                    self.scope.extenders[file].insert(k.to_string());
+                    self.scope.extenders[file].namespaces.insert(k.to_string());
                 }
                 let table = &mut self.scope.wildcards[file];
                 let twice = names.first().is_some_and(|x| {
@@ -4072,6 +4105,89 @@ impl Elaborator {
             d = d.with_label(span, "the syntax error is here");
         }
         Some(d)
+    }
+
+    /// `import N (T.f)`: makes the extension `T.f` that project namespace
+    /// `namespace` declares visible to this file (`x.f` and `T.f x`), and
+    /// nothing else from `namespace`. Under `as g`, as `x.g` and `T.g x`.
+    fn add_extension_import(
+        &mut self,
+        namespace: &str,
+        whole: &ast::ImportItem,
+        diagnostics: &mut Vec<Diagnostic>,
+    ) {
+        let (name, item) = (&whole.name, whole.local());
+        let key = format!("{namespace}.{}", name.text);
+        let Some(target) = self.scope.extended(&key).map(str::to_string) else {
+            diagnostics.push(self.import_not_extension(namespace, name));
+            return;
+        };
+        let local = format!(
+            "{}.{}",
+            parent(&target).unwrap_or_default(),
+            short(&item.text)
+        );
+        let file = self.current_file();
+        if self.scope.extenders.len() <= file {
+            self.scope
+                .extenders
+                .resize_with(file + 1, Extenders::default);
+        }
+        let keys = self.scope.extenders[file].named.entry(local).or_default();
+        if keys.iter().any(|(k, _)| *k == key) {
+            diagnostics.push(
+                Diagnostic::warning(
+                    "L-IMPORT-TWICE",
+                    format!("`{}` is imported twice", display(&key)),
+                )
+                .with_label(item.span, "imported again here"),
+            );
+            return;
+        }
+        keys.push((key, item.span));
+    }
+
+    /// `E-IMPORT-UNKNOWN` for `import N (T.f)` when `N` declares no
+    /// extension `T.f`: `T` is no type, or `N` adds no `f` to it.
+    fn import_not_extension(&self, namespace: &str, name: &ast::Name) -> Diagnostic {
+        let (ty, method) = name.text.split_once('.').unwrap_or((&name.text, ""));
+        let known = self
+            .scope
+            .keys()
+            .any(|k| short(k) == ty && self.is_data_key(k));
+        if !known {
+            return error(
+                "E-IMPORT-UNKNOWN",
+                name.span,
+                format!("there's no type `{ty}`"),
+            )
+            .with_note(
+                "`import N (T.f)` imports the function `f` that namespace `N` adds to the type `T`",
+            );
+        }
+        let mut d = error(
+            "E-IMPORT-UNKNOWN",
+            name.span,
+            format!("`{}` adds no `{}` to a type", display(namespace), name.text),
+        );
+        if self
+            .scope
+            .get(&format!("{namespace}.{}", name.text))
+            .is_some()
+        {
+            d = d.with_note(format!(
+                "`{method}` is declared in namespace `{ty}`, not added to a type from outside: \
+                 write `import {}.{ty} ({method})`",
+                display(namespace)
+            ));
+        } else {
+            d = d.with_note(format!(
+                "`import N (T.f)` imports a function `f` that project namespace `N` adds to the \
+                 type `T`, as `def {}` does",
+                name.text
+            ));
+        }
+        d
     }
 
     fn import_unknown(&self, namespace: &str, item: &ast::Name) -> Diagnostic {
