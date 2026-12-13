@@ -328,3 +328,188 @@ should say that, not `foldLeft`.
 `git diff main...lane/SW-6818` (three commits, up to `83e7f1ff4`) adds no
 `@[allow]` lines. The only `allow "fold"` in the diff is unchanged context
 (SettleProofs.sw `leavesTexts`, listed above).
+
+## Second pass: tools/fmt (SW-6843)
+
+Scope: the allows `lane/SW-6818` adds to `tools/fmt/src` (commit `5996dda31`,
+not yet merged when this was written; line numbers are the branch's). There are
+47 `@[allow]` attributes, one per declaration, silencing 79 hints: named-arguments 46,
+conjunction-record 22, option-map 8, membership-list 2, conditional-item 1. Same
+classes as above, and no builds or tests. Claims marked "probe" were checked with a scratch
+file through main's `stitchwort lint` (and `--fix=NAME --dry-run`), and
+"trial" means the converting lane should confirm it with `--fix`/`check`.
+
+None of the sites is a top theorem (`formatKeepsProgram1`,
+`formatIdempotent1`, `formatAccepts1`, the comments-kept theorem) or a
+MustAccept file, and no top theorem's statement mentions a definition re-typed
+below (`WordJoins`, `OpenerJoins`, `DeclKept`, `declJoins` and the conclusions
+listed). Every conversion proposed keeps the statement's meaning, and none
+narrows what tools/fmt accepts. (SW-6818 itself touches `Accepts1.sw` and
+`CommentsKeptProof.sw`, but only in proof bodies and in `wordsViews`'s body,
+where it writes a convertible method section. No top statement changes.)
+
+### Summary
+
+| Lint | Allows (hints) | a | b | c | d |
+|---|---|---|---|---|---|
+| named-arguments | 16 (46) | 15 (34): Dump.sw 2 (20 `within` calls), walk helpers 13 (14) | 1 (12): ReadBackLine.sw fixture table (or d) | | |
+| conjunction-record | 21 (22) | 21: 7 by recording the producer they take apart, 14 by recording their own conclusion | | | |
+| option-map | 7 (8) | 1 hint: LaysKinds.sw's `Closing` arm (trial) | 7 hints: calls back into the recursion (3 tail, 2 mutual through `Expr.walk`/`traverse`); whole-body matches (4, SW-6810's rule) | fixer bug on block bodies | |
+| membership-list | 2 (2) | 2 | | Rules.sw:1080 is also a fixer conflict | |
+| conditional-item | 1 (1) | 1 (same term) | | | |
+| **Total** | **47 (79)** | **60 hints** | **19 hints** | | **0** |
+
+No allow reason holds as written. Four reasons were given:
+
+- "A record would change the statement's type" is a migration cost.
+- "As its equations and proofs spell them" (named-arguments) doesn't hold:
+  named arguments are the same term, so no equation or proof changes.
+- "The `++` is what the proofs rewrite with" (conditional-item) doesn't hold
+  either: the guarded item lowers to the same term.
+- "`∈` is the same value but not the same term" (membership-list) holds for
+  a theorem, but neither site is in one, and no proof reads either
+  definition.
+
+The option-map sites are the exception. Their reason ("the arms are what the
+equations and proofs case on") is close to right, but the general rule belongs
+in the lint, not in seven allows.
+
+### The four fixer problems SW-6818 reported
+
+1. **`--fix=option-map` writes text that doesn't parse (Parser.sw
+   `fieldPatternValue`)**. Class c, a fixer bug. It is general, not specific
+   to `Parse`. A probe with a pure `Some word => let value := word + k` then
+   `Some (word, value)` arm gives "the text the fix would write doesn't
+   parse: not applied (a bug in the fix)". In `driver/src/fixes.rs`,
+   `option_map` takes the body text of a block arm and puts it inside
+   `(x => …)` on one line, so the block's layout is lost. Two further
+   faults come with it. The lint classifies a block whose tail is
+   `Some e` as `.flatMap`, because `option_map_kind` doesn't look through
+   `let`, so the hint names the wrong method. And a hint that offers a fix
+   which can never parse still fires. The fix should: see through a
+   block's `let`s to its tail when choosing `.map`; write a block body as a
+   lambda whose body is indented under it, re-parsing the result before
+   offering it; and, failing that, leave the fix off rather than offer a
+   bad one. (For `fieldPatternValue` the hint itself should go too: see
+   T-O2.)
+2. **membership-list's fix conflicts with method-section on one lambda
+   (Rules.sw:1080, `word => earlier.contains word.text`)**. Class c, the
+   fix trial. A probe shows the conflict is a refusal, not a clash: "refused
+   membership-list: … it would cause L-METHOD-SECTION". The rewritten
+   lambda `word => word.text ∈ earlier` is itself a method section,
+   `.text ∈ earlier`, which probes clean. The trial refuses any fix that
+   causes a new diagnostic. It should accept one whose only new diagnostic
+   is a hint that has a fix of its own, and apply that fix in the next
+   round (`--fix` already runs rounds). Then `--fix=membership-list`
+   followed by `--fix=method-section` reaches the end state. Until that is
+   done, the site is a hand edit (class a).
+3. **method-section fires with no fix at FollowsForms.sw 620/622 (on
+   main)**. Class c, a fixer gap. Those lines are `found => found |>
+   .getOrElse Plus` and `found => found.head.map Item.kind`. A probe shows
+   that the pipe form `x => x |> .f args` gets the hint (the pipe is read as
+   a dot chain) but no "try:" fix, while `x => x.f.g args` gets one. The
+   fix writer should treat `x |> .f args` like `x.f args`. SW-6818 made
+   both edits by hand, so no allow remains.
+4. **bool-false-prop misses `True` arms of Prop-valued definitions and
+   `True` passed as an argument; about 250 knock-on errors**. Class b and
+   c, and the end state is Matt's call (D-new-1 below). Probes show:
+   - `True` passed as an argument in a theorem's statement *is* flagged,
+     both inside a lambda (`holds (m => True) n`) and bare (`wrap True`).
+   - The lint does not look at Prop-valued definitions, deliberately: its
+     doc calls their `True`/`False` arms an idiom that `byComputing`
+     proofs rely on.
+   - `theorem t: Unit := byComputing` is `E-TYPE-MISMATCH`.
+
+   So a statement fixed to `Void`/`Unit` no longer matches the definitions
+   and proofs built on the Bool form. `h: Good (Succ n)` unfolds to
+   `False = True`, not `Void`, so `theorem … (h: Good (Succ n)): Void := h`
+   fails. And every `byComputing` proof of a `True` that became `Unit`
+   breaks. That is the knock-on. The lint fixes a statement by itself,
+   though the statement and its family only work as a whole. Two
+   consistent end states:
+
+   - (i) **One idiom, `Void`/`Unit`, everywhere.** `byComputing` proves a
+     `Unit` goal, which is a small tactic change. L-BOOL-FALSE-PROP fires
+     on Prop-valued definitions' arms too. Its fix moves a statement
+     together with the definitions it unfolds to, and writes the proofs'
+     knock-ons (`byComputing` stays valid; `Bool.falseNotTrue h` becomes
+     `h`).
+   - (ii) **Keep the Bool idiom in definitions.** The statement hint stays
+     quiet where the `True`/`False` is checked against a Prop-valued
+     definition's Bool arm, or proved by `byComputing`, so it fires only
+     where the statement stands alone.
+
+   I recommend (i), because goals then read `Void` and not `False = True`
+   throughout, which is the hint's whole point. Its first step,
+   `byComputing` on `Unit`, is worth doing either way.
+
+### Proposed tickets
+
+| Ticket | Model, estimate | What |
+|---|---|---|
+| **T-F1** tools/fmt class-a sweep | Sonnet, 30 min | Dump.sw: `within code a b` becomes `code in a ..< b` (`List.inRange`, two comparisons; probe clean). Delete `within`; no proof reads `escapedAbove`/`invisibleName`. The 13 walk-helper allows: `--fix=named-arguments` (same term, so no hash or proof moves; report any it refuses). DocDump.sw:173 becomes `tag ∈ reader.kinds` (a probe of the same shape is kept by `--fix`). Rules.sw:1080 becomes `.words.any (.text ∈ earlier)` by hand (probe clean). ElementsParen.sw:89 takes `--fix=conditional-item` (same term). LaysKinds.sw:47's `Closing` arm becomes `.map` (trial; its proofs case on `writeKinds …`, and `Option.map` computes on both constructors). Then remove the allows. Check `Syntax` and `Fmt`. |
+| **T-F2** tools/fmt proposition records | Sonnet, 60 min; statement by statement by the orchestrator (D2436) | Producers first. `WordJoins` (42 references), `OpenerJoins` (10), `DeclKept` (10) and `declJoins`'s conclusion (15) become records, which clears the seven consumer sites: JoinProofs.sw:993, 1400, 1692; TouchProofs.sw:1034; PlacedProofs.sw:145, 253; and FileLexProofs.sw:575 through `declJoins`/`declPiecesOk`. Then records for the 14 conclusions: FileLexProofs.sw:64, 87, 923, 986 (the four "pieces ok" ones can share a record: `plain`, `spelled`, `pairsFollow` and one last fact); OutputFileProofs.sw:583; SettleOutputProofs.sw:112; TouchProofs.sw:1291; LexLaidProofs.sw:231, 413 (shared); ReadBackHungFrameLemmas.sw:37, 59 and ReadBackRuns.sw:210 (kind facts: `notComma`, `notCloser`, …; ReadBackTree.sw:376 then reads `.notDot`); SettleBareProofs.sw:1169. |
+| **T-O1** option-map quiet on recursion | Sonnet, add to SW-6839 (T5), +15 min | Widen T5 from "a tail self-call" to "a call of the enclosing definition or of its mutual recursion group". Inside a `.map`/`.flatMap` lambda that call loses tail position and its structural argument. Sites: OutputFileProofs.sw:76 `Scan.run`, ReadBackProofs.sw:196 `HangState.after` (tail); LaysKinds.sw:47's `Fill` arm (`laysSepsKinds`, mutual); Walk.sw:429 `walkOptional`, Traverse.sw:435 `traverseOptional` (mutual with `Expr.walk`/`traverse`). |
+| **T-O2** option-map keeps equations | Sonnet, add to SW-6839, +15 min | SW-6810's rule ("no firing where the fix would change a definition's equations") applied to L-OPTION-MAP as it was to L-MATCH-SOME. This covers a match that is a definition's whole body: ReadBackHungFrameLemmas.sw:106 `thenAfter`, Parser.sw:2525 `fieldPatternValue` (both its Follows and Gives proofs walk it), and `walkOptional`/`traverseOptional` again. |
+| **T-O3** option-map fixer on block bodies | Sonnet, 30 min | Point 1 above. Repro: a `Some x => let y := …` then `Some (x, y)` arm; the test fails now with "doesn't parse". |
+| **T-M1** method-section fix for a pipe | Sonnet, 20 min | Point 3: `x => x \|> .f args` gets the fix `(.f args)`. Repro test from the probe. |
+| **T-M2** fix trial accepts a new fixable hint | Sonnet, 30 min (orchestrator's call on the rule) | Point 2: a fix isn't refused when its only new diagnostic is a hint that has a fix of its own, and the next round applies that fix. Test: membership-list on `words.any (word => earlier.contains word.text)` ends at `.text ∈ earlier`. |
+| **T-N1** named-arguments quiet on a fixture table | Sonnet, 25 min (orchestrator's call; else d) | The hint stays quiet on a call that is one of three or more calls of the same function as the arms of one `match` or the items of one list. A table is read by its columns, and twelve rows of five `(name := …)` each read worse. Site: ReadBackLine.sw:1900 `lexedAt`. |
+| **T-B1** `byComputing` proves `Unit` | Opus (tactic, D2506), 20 min | Needed by either D-new-1 option. Repro: `theorem t: Unit := byComputing` is `E-TYPE-MISMATCH` today. |
+| **T-B2** bool-false-prop family fix | Sonnet, 60 min, after D-new-1 | (i): fire on Prop-valued definitions' arms, and move a statement with the definitions it unfolds to; or (ii): quiet where the statement meets such a definition. Then sweep tools/fmt. |
+| **T-C1** conjunction-record names the producer | Sonnet, 20 min | When the chain `h.right.right.left` is taken from a value whose type is a named Prop definition (`WordJoins`, `DeclKept`) or another theorem's conclusion, the note names that definition as where the record goes. The consumer can't fix it locally, which is why seven allows sit on consumers here. |
+
+T-O1 and T-O2 fit SW-6839 (status `next`), which already holds T5 and the
+equations rule's neighbours. T-O3, T-M1 and T-M2 are one fixer lane
+(about 70 min). T-F1 and T-F2 can wait for SW-6818 to merge, then run as two
+lanes. T-F1 is about as long as running the fixes.
+
+### Decisions for Matt
+
+- **D-new-1: the `Bool` idiom in propositions (bool-false-prop).** The
+  problem: statements fixed to `Void`/`Unit` no longer match Prop-valued
+  definitions that still use `True`/`False` arms, which left about 250
+  knock-on errors in SW-6818. The change has two options. (i) Use one idiom,
+  `Void`/`Unit`, everywhere: the hint also covers those definitions, and
+  `byComputing` proves `Unit`. (ii) Keep the Bool arms, and have the hint
+  stay quiet where a statement meets them. What it should do: with (i),
+  goals read `Void`, not `False = True`, across std, aoc and tools/fmt, and
+  the fix moves a whole family in one go; with (ii), fewer edits, but two
+  idioms remain. [rec: (i)]
+
+### Per-site list
+
+`fmt/` is `tools/fmt/src/` on `lane/SW-6818`.
+
+| Site | Lint (hints) | Class | Note |
+|---|---|---|---|
+| fmt/Syntax/Dump.sw:52 `escapedAbove`, :110 `invisibleName` | named-arguments (20 `within` calls; the brief counts 21) | a (T-F1) | `code in 128 ..< 160` is `List.inRange`; drop `within` |
+| fmt/Syntax/ReadBackLine.sw:1900 `lexedAt` | named-arguments (12 rows) | b (T-N1), else d | fixture table |
+| fmt/Fmt/DeclFactsProofs.sw:86; DeclHangProofs.sw:547, 623; Passes.sw:249; Rules.sw:637, 978, 1530, 1541, 1731; Syntax/DeclParser.sw:1254; Lexer.sw:302; Parser.sw:44; Statements.sw:317 | named-arguments (14) | a (T-F1) | same term; `ElHangs kinds doc (indent := 0) …` and `itemsAfter (before := None) (index := 0) …` say more than bare numbers |
+| fmt/Fmt/JoinProofs.sw:993, 1400, 1692; TouchProofs.sw:1034 | conjunction-record | a (T-F2) | chains into `WordJoins`/`OpenerJoins`: record the producer |
+| fmt/Fmt/PlacedProofs.sw:145, 253 | conjunction-record | a (T-F2) | chains into `DeclKept` (`runKept`): record the producer |
+| fmt/Fmt/FileLexProofs.sw:575 | conjunction-record | a (T-F2) | chains into `declJoins` and `declPiecesOk` |
+| fmt/Syntax/ReadBackTree.sw:376 | conjunction-record | a (T-F2) | chain into `wordKinds`: record it |
+| fmt/Fmt/FileLexProofs.sw:64, 87, 923, 986 | conjunction-record | a (T-F2) | four-fact "pieces ok" conclusions; one shared record |
+| fmt/Fmt/OutputFileProofs.sw:583; SettleOutputProofs.sw:112; TouchProofs.sw:1291; Syntax/SettleBareProofs.sw:1169 | conjunction-record | a (T-F2) | conclusions with 2 to 5 uses each |
+| fmt/Syntax/LexLaidProofs.sw:231, 413 | conjunction-record | a (T-F2) | same four facts; shared record |
+| fmt/Syntax/ReadBackHungFrameLemmas.sw:37, 59; ReadBackRuns.sw:210 | conjunction-record | a (T-F2) | five kind facts each; records with `not…` fields |
+| fmt/Fmt/LaysKinds.sw:47 `laysKinds` | option-map (2) | a for `Closing` (T-F1, trial); b for `Fill` (T-O1) | `Fill` calls `laysSepsKinds`, in the same mutual group |
+| fmt/Fmt/OutputFileProofs.sw:76 `Scan.run`; Syntax/ReadBackProofs.sw:196 `HangState.after` | option-map | b (T-O1, = SW-6839 T5) | tail self-call |
+| fmt/Fmt/Walk.sw:429 `walkOptional`; Syntax/Traverse.sw:435 `traverseOptional` | option-map | b (T-O1, T-O2) | mutual structural recursion through `Expr.walk`; whole body |
+| fmt/Syntax/ReadBackHungFrameLemmas.sw:106 `thenAfter` | option-map | b (T-O2) | whole body |
+| fmt/Syntax/Parser.sw:2525 `fieldPatternValue` | option-map | b (T-O2) + c (T-O3) | whole body, walked by its Follows/Gives proofs; the fix doesn't parse |
+| fmt/Fmt/DocDump.sw:173 `Reader.read` | membership-list | a (T-F1) | program code, no proof reads it; the fix is kept in a probe |
+| fmt/Fmt/Rules.sw:1080 `propositionIn` | membership-list | a (T-F1, by hand) + c (T-M2) | `.words.any (.text ∈ earlier)` |
+| fmt/Fmt/ElementsParen.sw:89 `notedLeafLowers` | conditional-item | a (T-F1) | the guarded item is the same term |
+
+Findings beside the allows:
+
+- The four reasons were copied onto every allow of the same lint, whatever
+  the site. The named-arguments reason talks of "equations and proofs" on
+  `importDoc` and `textLiteral`, which have neither. A tidy lane writes a
+  reason per site, or says that it is a lint question.
+- L-CONJUNCTION-RECORD flags the consumer of a conjunction but never the
+  Prop definition that produces it (`WordJoins` and `DeclKept` are `def`s,
+  which it doesn't check). That is why the hint landed on the wrong side
+  (T-C1).

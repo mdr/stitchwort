@@ -1,5 +1,5 @@
 {
-  "next": 6844,
+  "next": 6848,
   "tickets": [
     {
       "id": 47,
@@ -57611,7 +57611,7 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Also from SW-6843: option-map quiet when the Some arm calls the enclosing definition or its mutual group (5 fmt sites); SW-6810's keep-equations rule for option-map on a whole body (4 sites); named-arguments quiet on table rows (3+ calls of the same function as match arms or list items; orchestrator's call: yes); conjunction-record names the definition that should become the record. +60 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -57667,7 +57667,7 @@
     {
       "id": 6843,
       "title": "[Opus paper] Allow audit, second pass: tools/fmt's ~79 allows added by SW-6818 (46 named-arguments, 22 conjunction-record, 8 option-map, membership-list, conditional-item), same four classes as docs/reviews/allow-audit-2026-12-13.md; plus the fixer conflicts SW-6818 found (option-map unparseable at Parser.sw fieldPatternValue; membership-list vs method-section on one lambda; method-section firing with no fix at FollowsForms.sw 620/622; bool-false-prop missing Prop-valued True arms and True arguments) (SW-6838, SW-6818)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -57675,6 +57675,70 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
+      "body": "Done 13 Dec: fmt's 47 allows (79 hints): 60 hints change the code, 19 lint bugs, 0 genuine. Tickets SW-6844 SW-6845 SW-6846 SW-6847, items into SW-6839; D4079 (True/False vs Void/Unit) to Matt.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6844,
+      "title": "[Sonnet] tools/fmt allow sweep (SW-6843 T-F1): Dump.sw within code a b → code in a ..< b (delete within), 13 walk helpers via --fix=named-arguments, DocDump.sw:173, Rules.sw:1080, ElementsParen.sw:89, LaysKinds Closing arm; no top theorem or MustAccept change. See docs/reviews/allow-audit-2026-12-13.md (SW-6843)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:internal"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6845,
+      "title": "[Sonnet] tools/fmt proposition records (SW-6843 T-F2): records for WordJoins, OpenerJoins, DeclKept, declJoins, then the 14 conclusions; same meaning, never a top theorem; orchestrator checks statement by statement (D2436). See docs/reviews/allow-audit-2026-12-13.md (SW-6843)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:internal"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6846,
+      "title": "[Sonnet] Lint fixers (SW-6843 T-O3, T-M1, T-M2): option-map fix on block-bodied arms (writes unparseable text; lint shouldn't suggest flatMap past a let); method-section fix for the pipe form x => x |> .f args; fix trial accepts a result that raises a new hint with its own fix and applies it next round (orchestrator's call: yes). Failing test first each. See docs/reviews/allow-audit-2026-12-13.md (SW-6843)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6847,
+      "title": "[Opus] byComputing proves Unit (SW-6843 T-B1; tactic change, D2506); needed for either answer to D4079. See docs/reviews/allow-audit-2026-12-13.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
