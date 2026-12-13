@@ -1285,3 +1285,43 @@ fn check_std_accepts_a_core_file() {
     assert!(report.contains("checked 1 core file"), "{report}");
     assert!(!report.contains("E-STD-TARGET"), "{report}");
 }
+
+/// SW-6839: a hint stays quiet where the library name it suggests is circular
+/// or not defined yet in load order: the definition of `∘`, `.toSet`,
+/// `.toMap`, `.getOr`, `insertNew`, `List.decMem` and `.foldLeft` themselves,
+/// `Fail.need` (below `.orFail`), the core's folds, and `Effect`'s composition.
+/// None of those files carries an `@[allow]` for it any more.
+#[test]
+fn lint_std_is_quiet_where_the_replacement_is_circular_or_not_yet_defined() {
+    let out = stitchwort(
+        &repository(),
+        &[
+            "lint",
+            "--std",
+            "core/Effect.sw",
+            "core/Function.sw",
+            "core/Data.sw",
+            "core/Helpers.sw",
+            "Fail/Fail.sw",
+            "Map/Map.sw",
+            "Set/Set.sw",
+            "Nat/Arith.sw",
+            "Quot/Quot.sw",
+        ],
+    );
+    let table = String::from_utf8_lossy(&out.stdout);
+    let report = String::from_utf8_lossy(&out.stderr);
+    for code in [
+        "L-COMPOSE",
+        "L-OR-FAIL",
+        "L-TO-SET",
+        "L-GET-OR",
+        "L-INSERT-NEW",
+        "L-FOLD",
+        "L-LITERAL-ZERO-DIVISOR",
+        "L-ALLOW-UNUSED",
+    ] {
+        assert!(!table.contains(code), "{code}:\n{table}\n{report}");
+        assert!(!report.contains(code), "{code}:\n{table}\n{report}");
+    }
+}

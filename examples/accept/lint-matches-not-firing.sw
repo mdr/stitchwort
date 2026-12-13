@@ -8,3 +8,13 @@ def headIsBig (found: List Nat): {Fail} Bool := match found with
     Fail.ensure (n < 9) "too big"
     n == 3
   | _ => False
+
+-- A definition whose whole body is one `match` keeps it (SW-6839): the form
+-- `x |> matches |` changes the definition's equations, which proofs unfold.
+type Event = | BeginsShift (guard: Nat) | FallsAsleep | WakesUp
+
+type Record = { time: Nat, event: Event }
+
+def Record.asleep (record: Record): Bool := match record.event with
+  | FallsAsleep => True
+  | _ => False

@@ -1,6 +1,6 @@
 # L-MATCHES: A lambda that is `matches |`
 
-A warning: a lambda that only matches on its parameters and whose last alternative is `_ => False` is `matches | p => c`, with the arms that return `True` written without `=> True`. `lint --fix=matches` writes it, which is the same term, so no hash moves.
+A warning: a lambda that only matches on its parameters and whose last alternative is `_ => False` is `matches | p => c`, with the arms that return `True` written without `=> True`. `lint --fix=matches` writes it, which is the same term, so no hash moves.  It leaves a definition whose whole body is one `match` alone, as `L-MATCH-SOME` does: lifting it into `x |> matches |` changes the definition's equations, which proofs unfold. A definition written as arms (`| p => c | _ => False`) and a lambda are still reported (SW-6839).
 
 ```sw broken
 import Std (List, Nat, Bool)

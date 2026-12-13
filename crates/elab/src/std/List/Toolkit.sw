@@ -63,7 +63,6 @@ def List.filter: (xs: List a) → (p: a → {e} Bool) → {e} List a
 --| Left fold, tail-recursive: `List.foldLeft [x, y] initial f` is `f (f initial x) y`.
 --| `f` may perform abilities, which run in list order.
 @[tailrec]
-@[allow "fold"] -- kept recursive: it is the left fold itself
 def List.foldLeft: (xs: List a) → (initial: b) → (f: b → a → {e} b) → {e} b
   | [], initial, _ => initial
   | [x, ..xs], initial, f => List.foldLeft xs (f initial x) f
@@ -778,7 +777,6 @@ theorem List.partitionCong ∀ (xs: List a) (p1 p2: a → Bool)
 --| names the proof.
 -- Its type spells out `List.Mem`: `∈` there would make the type mention the
 -- instance itself.
-@[allow "membership-list"] -- `List.decMem` is the test `∈` decides by; its type spells out `List.Mem`
 instance List.decMem [auto eq: DecEq a] (x: a) (xs: List a): Decidable (List.Mem x xs) :=
   { holds = List.contains xs x, sound = (List.memContains xs x).forward, complete = (List.memContains xs x).backward }
 

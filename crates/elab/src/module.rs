@@ -749,6 +749,7 @@ impl Elaborator {
                 diagnostics.extend(self.unused_imports(files));
                 diagnostics.extend(self.import_shadows(files));
                 diagnostics.extend(self.arbitrary_fuel(files));
+                self.drop_spec_only_hints(files, &mut diagnostics);
                 diagnostics.extend(self.redundant_brackets(files));
             }
         }

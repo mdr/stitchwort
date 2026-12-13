@@ -77,7 +77,6 @@ type List (a: Type): Type = | Nil | Cons (head: a) (tail: List a)
 --| [`List.length`], so a long list doesn't run out of stack
 --| (`List.lengthOntoEq` proves them equal).
 @[tailrec]
-@[allow "fold"] -- kept recursive: `List.foldLeft` is defined after the core, and this is the loop `List.length` runs as
 def List.lengthOnto: (xs: List a) → (acc: Nat) → Nat
   | [], n => n
   | [_, ..xs], n => List.lengthOnto xs (Succ n)
@@ -85,14 +84,12 @@ def List.lengthOnto: (xs: List a) → (acc: Nat) → Nat
 --| The number of elements: `[5, 6, 7].length` is 3. O(n), counted in
 --| a loop, so a long list doesn't run out of stack (`List.lengthOntoEq`).
 -- `a` is bound automatically, as an implicit argument: `List.length: [a: Type] -> ...`.
-@[allow "fold"] -- kept recursive: `List.foldRight` is defined after the core, and its loop is built on `reverseOnto` below
 def List.length: (xs: List a) → Nat
   | [] => 0
   | [_, ..xs] => Succ (List.length xs)
 
 --| `xs ++ ys`: the elements of `xs`, then those of `ys`. Costs the length of
 --| `xs`, not of `ys`; `List.concat` joins many lists, `List.flatMap` maps then joins.
-@[allow "fold"] -- kept recursive: `List.foldRight` is defined after the core, and its loop is built on `reverseOnto` below
 def List.append: (xs: List a) → (ys: List a) → List a
   | [], ys => ys
   | [x, ..xs], ys => [x, ..List.append xs ys]
@@ -107,7 +104,6 @@ type Pair (a: Type) (b: Type): Type = | MkPair (fst: a) (snd: b)
 --| `List.reverseOnto xs acc` is `xs` reversed, followed by `acc`; `acc` is the
 --| accumulator, so a loop can build the result in reverse. Tail-recursive, O(n).
 @[tailrec]
-@[allow "fold"] -- kept recursive: `List.foldLeft` is defined after the core, and `List.foldRightLoop` is built on this
 def List.reverseOnto: (xs: List a) → (acc: List a) → List a
   | [], acc => acc
   | [x, ..xs], acc => List.reverseOnto xs [x, ..acc]

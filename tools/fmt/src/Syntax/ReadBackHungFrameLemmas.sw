@@ -103,7 +103,6 @@ theorem leavesOfAppend ∀ (xs ys: List Item): leavesOf (xs ++ ys) = leavesOf xs
   List.mapAppend xs ys .leaf
 
 --| `HangState.after` of what comes after a state that may have broken the rule.
-@[allow "option-map"] -- the arms are what the definition's equations and proofs case on; `.flatMap` would change them
 def thenAfter (state: Option HangState) (leaves: List Leaf): Option HangState := match state with
   | Some known => known.after leaves
   | None => None

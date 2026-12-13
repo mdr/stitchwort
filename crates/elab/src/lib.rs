@@ -76,6 +76,7 @@ mod lint_let_else;
 mod lint_match_some;
 mod lint_redundant_brackets;
 mod lint_shadow;
+mod lint_spec_only;
 mod lint_unused_ability;
 mod lint_unused_import;
 mod lint_unused_pattern;
@@ -4193,6 +4194,12 @@ impl Elaborator {
                     Decl::Signature { name, .. } => Some(name.text.as_str()),
                     _ => None,
                 },
+                group: (members.iter())
+                    .filter_map(|(_, member, _)| match member {
+                        Decl::Signature { name, .. } => Some(name.text.as_str()),
+                        _ => None,
+                    })
+                    .collect(),
                 signature: match decl {
                     Decl::Signature { ty, .. } => Some(ty),
                     _ => None,
@@ -4218,13 +4225,13 @@ impl Elaborator {
                 );
                 // A member of a mutual group recurses through the others: a
                 // fold's step calling them back wouldn't be structural.
-                found.extend(
-                    (members.len() == 1)
-                        .then(|| lint::fold_lints(decl, equations))
-                        .into_iter()
-                        .flatten()
-                        .map(|d| (*index, d)),
-                );
+                let mut folds = if members.len() == 1 {
+                    lint::fold_lints(decl, equations)
+                } else {
+                    Vec::new()
+                };
+                self.drop_unusable_replacements(&mut folds, site.name);
+                found.extend(folds.into_iter().map(|d| (*index, d)));
                 found.extend(
                     self.shadowing(equations, theorem)
                         .into_iter()

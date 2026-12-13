@@ -24,7 +24,6 @@ type ProofBox (p: Prop) = { proof: p }
 -- (§8.7)
 -- Box each result, use `Quot.funext` on the boxed functions, then take the
 -- proofs back out of the boxes.
-@[allow "compose"] -- `ProofBox` as a bare function isn't applied to its argument here (E-STD: needs 1 argument)
 theorem Quot.funextProp ∀ (a: Type) (p: a → Prop) (f g: ∀ (x: a) => p x) (h: ∀ (x: a) => f x = g x): f = g :=
   let boxF: (x: a) → ProofBox (p x) := x => { proof = f x }
   let boxG: (x: a) → ProofBox (p x) := x => { proof = g x }

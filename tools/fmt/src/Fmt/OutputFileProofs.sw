@@ -73,7 +73,6 @@ def Scan.go (scan: Scan) (kind: Tok): Option Scan :=
 def Scan.step (scan: Scan) (text: Text): Option Scan :=
   if text.startsWith "--" then Some scan else scan.go (lexKind text)
 
-@[allow "option-map"] -- the arms are what the definition's equations and proofs case on; `.flatMap` would change them
 def Scan.run (scan: Scan): List Text → Option Scan
   | [] => Some scan
   | [text, ..rest] =>
