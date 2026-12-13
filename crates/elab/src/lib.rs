@@ -7313,7 +7313,12 @@ fn check_leaf_in(
             }
             _ => None,
         };
-        in_tree.unwrap_or_else(|| check(cx, rhs, goal))
+        match in_tree {
+            Some(result) => result,
+            // An alternative of a split `cases` made goes straight on to
+            // the next case (SW-6814).
+            None => cases::split_arm(cx, rhs, goal).unwrap_or_else(|| check(cx, rhs, goal)),
+        }
     };
     leave_leaf(cx, tree, open, result)
 }

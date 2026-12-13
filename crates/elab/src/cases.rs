@@ -83,7 +83,7 @@
 //! `aimedDepthAfter` in AoC 2021 day 2 needs.
 //!
 //! The split is the generated `match` that `match e: atom with` writes
-//! (`matching::generalised_named`, lifted as `owner.%matchN`), one
+//! (`matching::generalised_split`, lifted as `owner.%matchN`), one
 //! alternative per constructor, the equation bound as `%caseN`, and each
 //! alternative's body is this `cases` again: so the proof is ordinary
 //! `match`es and the closers' terms, and the kernel checks it as such.
@@ -392,6 +392,85 @@ fn cases_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         return node(cx, &run, expected);
     }
     cases_start(cx, expr, expected)
+}
+
+/// The split this `cases` made, and its goal forced, if `rhs`, the
+/// right-hand side of an arm of the `match` being checked, is one of that
+/// split's alternatives (each the same `cases` again, at the same place),
+/// and if `check` would take it straight to [`check_cases`]: `None`
+/// otherwise, and `check` takes it as any other expression.
+///
+/// The case tree's leaf then goes on to [`split_arm`] instead of `check`,
+/// so that each level of nested splits doesn't stand on the frames of
+/// `check`, `check_inner`, `check_value` and `tactic_against` too: 1.7 KiB
+/// of the 6.9 a level took (SW-6814). Nothing `check` does there matters
+/// to the case: its notes for navigation and probes at the `cases` are
+/// made again, last, by the `cases` the proof wrote, which goes through
+/// `check`; `inside_proof` and `lift_proof` leave the case's proof as it is
+/// (where they wouldn't, [`crate::lift::may_lift`], `check` takes it); the
+/// explanations it adds to errors are added there too.
+#[inline(never)]
+fn split_alternative(cx: &Ctx, rhs: &Expr, goal: &Value) -> Option<(Rc<Run>, Value)> {
+    let Expr::Cases { span, .. } = rhs else {
+        return None;
+    };
+    let run = cx.cases.as_ref().filter(|run| run.span == *span)?;
+    if cx.e.divergence_case_body() || crate::lift::may_lift(cx, goal) {
+        return None;
+    }
+    let forced = force(&cx.g(), goal.clone()).ok()?;
+    // An implicit `Π` is introduced before a tactic is checked against
+    // it, and a computation is checked in computation mode.
+    if matches!(forced, Value::Pi(_, icit, ..) if icit.is_implicit())
+        || crate::effects::comp_headed(cx, &forced)
+        || !matches!(crate::effects::comp_parts(cx, &forced), Ok(None))
+    {
+        return None;
+    }
+    Some((run.clone(), forced))
+}
+
+/// `rhs`, the right-hand side of an arm of the `match` being checked
+/// against `goal`, checked as `check` would check it, if it is an
+/// alternative of a split this `cases` made ([`split_alternative`]):
+/// `None` otherwise.
+pub(crate) fn split_arm(cx: &mut Ctx, rhs: &Expr, goal: &Value) -> Option<Result<Term>> {
+    let (run, forced) = split_alternative(cx, rhs, goal)?;
+    if let Err(e) = cx.g().machine.budget.nesting(crate::check::PASS) {
+        return Some(Err(e.into()));
+    }
+    let saved = arm_enter(cx, run.span, goal);
+    let result = node(cx, &run, &forced);
+    arm_leave(cx, saved);
+    Some(result.map(|term| Term::Loc(run.span, Rc::new(term))))
+}
+
+/// What [`split_arm`] puts back once its case is checked.
+struct ArmSaved {
+    span: Span,
+    written: Option<Value>,
+}
+
+/// [`split_arm`]'s set-up: the span errors point at, and the goal as
+/// written for messages, as `check` and `check_value` set them.
+#[inline(never)]
+fn arm_enter(cx: &mut Ctx, span: Span, written: &Value) -> Box<ArmSaved> {
+    let written = matches!(written, Value::Call(..)).then(|| written.clone());
+    let written = cx.e.decl.written_expected.replace(written);
+    stitchwort_core::budget::push_span(span);
+    Box::new(ArmSaved {
+        span: std::mem::replace(&mut cx.span, span),
+        written,
+    })
+}
+
+/// [`split_arm`]'s putting back of what [`arm_enter`] set.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
+    stitchwort_core::budget::pop_span();
+    cx.span = saved.span;
+    *cx.e.decl.written_expected.borrow_mut() = saved.written;
 }
 
 /// [`cases_goal`] for a `cases` that isn't an alternative of a split.
@@ -4548,15 +4627,14 @@ fn visible_condition(cx: &Ctx, run: &Run, goal: &Value) -> Result<Option<Atom>> 
 /// isn't stuck on it (§6.1.3), which the diagnostics say.
 fn split_on(cx: &mut Ctx, run: &Rc<Run>, atom: Atom, goal: &Value, fallback: bool) -> Result<Term> {
     let (term, ty, name, alts) = split_match(cx, run, atom, goal, fallback)?;
-    crate::matching::generalised_named(
+    crate::matching::generalised_split(
         cx,
         term,
         ty,
         run.span,
         Some(name),
-        Some(stale),
+        stale,
         &alts,
-        &[],
         run.span,
         goal,
     )
@@ -5051,17 +5129,8 @@ fn split_disjunction(
 ) -> Result<Term> {
     let (ty, alts) = disjunction_match(cx, run, level, root)?;
     let term = Term::Var(cx.level() - 1 - level);
-    let result = crate::matching::generalised_named(
-        cx,
-        term,
-        ty,
-        run.span,
-        None,
-        Some(stale),
-        &alts,
-        &[],
-        run.span,
-        goal,
+    let result = crate::matching::generalised_split(
+        cx, term, ty, run.span, None, stale, &alts, run.span, goal,
     );
     run.split_ors.borrow_mut().pop();
     result

@@ -552,6 +552,15 @@ fn proof_captures(cx: &Ctx) -> Result<Vec<usize>> {
     Ok(out)
 }
 
+/// Whether a tactic's proof of `goal`, checked here, may be lifted to a
+/// theorem of its own: unless this says no, [`inside_proof`] and
+/// [`lift_proof`] leave it as it is.
+pub(crate) fn may_lift(cx: &Ctx, goal: &Value) -> bool {
+    cx.e.decl.proof_depth.get() == 0
+        && lifts_proofs(cx).unwrap_or(true)
+        && cx.mark_of_type(goal) == ProofMark::Proof
+}
+
 /// Whether a proof written here is lifted ([`lift_proof`]): in the body of
 /// a top-level computing definition (one whose result isn't erased, a
 /// `decreasing` definition's step included), outside any local definition,

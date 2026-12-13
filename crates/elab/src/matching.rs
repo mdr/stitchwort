@@ -949,6 +949,153 @@ pub(crate) fn generalised_named(
     )
 }
 
+/// [`generalised_named`] for `cases`' split, whose variables `skip` says
+/// to leave uncopied: the steps [`generalised_scrut`], [`generalised`],
+/// [`generalised_now`] and [`generalised_skipping`] take, in that order,
+/// with what lives across the alternatives' checks in one box. The cases
+/// nested splits make stand on this frame, not on those four (SW-6814).
+/// Such a split never waits ([`generalised`]).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn generalised_split(
+    cx: &mut Ctx,
+    term: Term,
+    ty: Value,
+    scrutinee_span: stitchwort_syntax::Span,
+    name: Option<ast::Name>,
+    skip: Skip,
+    alts: &[Alt],
+    span: stitchwort_syntax::Span,
+    goal: &Value,
+) -> Result<Term> {
+    let mut split = match split_ready(cx, term, ty, scrutinee_span, name, skip, alts, span, goal) {
+        SplitReady::Arms(split) => split,
+        SplitReady::Done(result) => return result,
+    };
+    let bound = split.bound.take().expect("bound once");
+    let not_found = std::mem::take(&mut split.p.not_found);
+    let term = in_arms(
+        cx,
+        &split.p.columns,
+        &split.p.exprs,
+        alts,
+        &[],
+        span,
+        MatchKind::Match,
+        split.base,
+        bound,
+        split.motive_later,
+        &split.p.targets.normals,
+        not_found,
+        false,
+    );
+    split_leave(cx, split, span, term)
+}
+
+/// What [`split_ready`] made ready for [`generalised_split`]'s alternatives.
+enum SplitReady {
+    Arms(Box<Split>),
+    /// The split's result, the context put back: checked as written
+    /// ([`unconfirmed_now`]), or failed before its alternatives.
+    Done(Result<Term>),
+}
+
+/// What [`generalised_split`] keeps across its alternatives' checks.
+struct Split {
+    mark: crate::check::Mark,
+    base: usize,
+    p: Box<Prepared>,
+    bound: Option<Box<Bound>>,
+    motive_later: bool,
+    refined_as_shown: bool,
+}
+
+/// [`generalised_split`]'s scrutinee, reading and binding, as
+/// [`generalised_scrut`] and [`generalised_now`] make them.
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn split_ready(
+    cx: &mut Ctx,
+    term: Term,
+    ty: Value,
+    scrutinee_span: stitchwort_syntax::Span,
+    name: Option<ast::Name>,
+    skip: Skip,
+    alts: &[Alt],
+    span: stitchwort_syntax::Span,
+    goal: &Value,
+) -> SplitReady {
+    let base = cx.level();
+    let mark = cx.mark();
+    let ready = (|| -> Result<std::result::Result<Box<Split>, Term>> {
+        let exprs = one_scrutinee(cx, term, ty, scrutinee_span, name, true)?;
+        let columns = vec![Column::Expr(0)];
+        let read = Box::<Read>::default();
+        let skip = Some(skip);
+        let mut p = match generalised_read(cx, columns, exprs, span, goal, base, skip, read)? {
+            Readied::Ready(p) => p,
+            Readied::Unconfirmed(u) => {
+                let (columns, exprs, e) = *u;
+                return unconfirmed_now(
+                    cx,
+                    columns,
+                    exprs,
+                    alts,
+                    &[],
+                    span,
+                    MatchKind::Match,
+                    goal,
+                    base,
+                    skip,
+                    e,
+                    true,
+                )
+                .map(Err);
+            }
+        };
+        let binding = generalised_bind(cx, &mut p, base, skip, span)?;
+        let Binding {
+            bound,
+            motive_later,
+            refined_as_shown,
+            ..
+        } = *binding;
+        Ok(Ok(Box::new(Split {
+            mark,
+            base,
+            p,
+            bound: Some(Box::new(bound)),
+            motive_later,
+            refined_as_shown,
+        })))
+    })();
+    match ready {
+        Ok(Ok(split)) => SplitReady::Arms(split),
+        Ok(Err(term)) => {
+            cx.reset(mark);
+            SplitReady::Done(Ok(term))
+        }
+        Err(e) => {
+            cx.reset(mark);
+            SplitReady::Done(Err(e))
+        }
+    }
+}
+
+/// [`generalised_split`] once its alternatives checked as `term`: the
+/// warnings, and the context put back.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn split_leave(
+    cx: &mut Ctx,
+    mut split: Box<Split>,
+    span: stitchwort_syntax::Span,
+    term: Result<Term>,
+) -> Result<Term> {
+    let term = after_generalised(cx, &mut split.p, split.refined_as_shown, span, term);
+    cx.reset(split.mark);
+    term
+}
+
 /// [`generalised_named`], with [`Scrut::on_path`] as given.
 #[allow(clippy::too_many_arguments)]
 fn generalised_scrut(
@@ -1886,7 +2033,7 @@ fn generalised_skipping(
         span,
         kind,
         base,
-        bound,
+        Box::new(bound),
         motive_later,
         &p.targets.normals,
         not_found,
@@ -1961,7 +2108,7 @@ fn generalised_usual(
             span,
             kind,
             base,
-            bound,
+            Box::new(bound),
             motive_later,
             &p.targets.normals,
             not_found,
@@ -2664,7 +2811,7 @@ fn unconfirmed_now(
         span,
         kind,
         base,
-        bound,
+        Box::new(bound),
         false,
         &normals,
         Vec::new(),
@@ -2675,6 +2822,10 @@ fn unconfirmed_now(
 /// A generalised `match`'s alternatives checked against its motive, and
 /// its helper drafted: the rest of [`generalised_now`] once the
 /// generalisation is chosen.
+///
+/// Every nested `match` and `cases` split stands on this frame, so all
+/// that lives across the alternatives' checks is in [`Arms`], boxed
+/// (SW-6814).
 #[allow(clippy::too_many_arguments)]
 fn in_arms(
     cx: &mut Ctx,
@@ -2685,65 +2836,60 @@ fn in_arms(
     span: stitchwort_syntax::Span,
     kind: MatchKind,
     base: usize,
-    bound: Bound,
+    bound: Box<Bound>,
     motive_later: bool,
     normals: &[Option<Term>],
     not_found: Vec<(usize, Diagnostic)>,
     // Refined as written (`unconfirmed_now`).
     as_written: bool,
 ) -> Result<Term> {
-    let Bound {
-        extra,
-        equations,
-        depth,
-        motive,
-        copies,
-        ..
-    } = bound;
-    let Entered {
-        levels,
-        compiled,
-        known,
-        shown,
-        saved_statement,
-    } = enter_arms(
-        cx, columns, exprs, alts, absurd, span, kind, base, normals, &equations, &copies,
-    )?;
-    let body = in_alternatives(cx, kind, alts, &levels, |cx| {
-        let recheck = compiled.recheck(&levels, span, cx.level(), &motive);
-        let body = crate::families::warn_unreachable_unless(cx, as_written, &recheck, |cx| {
-            check_tree_here(cx, &compiled.tree, &motive)
-        });
-        cx.scrutinees.truncate(known);
-        body
-    });
-    drop(compiled);
-    cx.statement = saved_statement;
-    crate::arm_display::forget_scrutinees(cx, shown);
-    leave_arms(
+    let arms = enter_arms(
         cx,
-        columns,
-        exprs,
-        span,
-        kind,
-        base,
-        extra,
-        &equations,
-        depth,
-        &motive,
+        Header {
+            columns,
+            exprs,
+            alts,
+            absurd,
+            span,
+            kind,
+            base,
+        },
+        bound,
         motive_later,
-        levels,
+        normals,
         not_found,
-        body,
-    )
+        as_written,
+    )?;
+    let body = check_arms(cx, &arms);
+    leave_arms(cx, arms, body)
 }
 
-/// What [`enter_arms`] set up for [`in_arms`]' alternatives.
-struct Entered<'a> {
+/// What a generalised `match` is, for [`in_arms`].
+#[derive(Clone, Copy)]
+struct Header<'a> {
+    columns: &'a [Column],
+    exprs: &'a [Scrut],
+    alts: &'a [Alt],
+    absurd: &'a [Vec<Pattern>],
+    span: stitchwort_syntax::Span,
+    kind: MatchKind,
+    base: usize,
+}
+
+/// What [`enter_arms`] set up for [`in_arms`]' alternatives, and what
+/// [`leave_arms`] needs after them.
+struct Arms<'a> {
+    header: Header<'a>,
+    extra: Vec<Term>,
+    equations: Vec<(usize, usize)>,
+    depth: usize,
+    motive: Value,
+    motive_later: bool,
+    not_found: Vec<(usize, Diagnostic)>,
+    as_written: bool,
     /// The levels of the columns.
     levels: Vec<usize>,
-    /// Boxed: the arms of every nested `match` stand on [`in_arms`]' frame.
-    compiled: Box<Compiled<'a>>,
+    compiled: Compiled<'a>,
     /// How many scrutinees were noted before this `match`'s.
     known: usize,
     /// What `arm_display::note_scrutinees` noted.
@@ -2751,25 +2897,56 @@ struct Entered<'a> {
     saved_statement: Option<Rc<crate::check::Statement>>,
 }
 
+/// [`in_arms`]' alternatives, checked against the motive, with the
+/// warnings for arms never reached.
+fn check_arms(cx: &mut Ctx, arms: &Arms) -> Result<Term> {
+    let Header {
+        alts, span, kind, ..
+    } = arms.header;
+    in_alternatives(cx, kind, alts, &arms.levels, |cx| {
+        let recheck = arms
+            .compiled
+            .recheck(&arms.levels, span, cx.level(), &arms.motive);
+        let body = crate::families::warn_unreachable_unless(cx, arms.as_written, &recheck, |cx| {
+            check_tree_here(cx, &arms.compiled.tree, &arms.motive)
+        });
+        cx.scrutinees.truncate(arms.known);
+        body
+    })
+}
+
 /// [`in_arms`] before the alternatives: the case tree, the scrutinees
 /// noted, and the statement the arms are checked against. Out of line,
 /// as is [`leave_arms`], so that the frame nested `match`es stand on stays
 /// small (SW-6782).
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::boxed_local)]
 #[inline(never)]
 fn enter_arms<'a>(
     cx: &mut Ctx,
-    columns: &[Column],
-    exprs: &[Scrut],
-    alts: &'a [Alt],
-    absurd: &'a [Vec<Pattern>],
-    span: stitchwort_syntax::Span,
-    kind: MatchKind,
-    base: usize,
+    header: Header<'a>,
+    bound: Box<Bound>,
+    motive_later: bool,
     normals: &[Option<Term>],
-    equations: &[(usize, usize)],
-    copies: &[(usize, usize)],
-) -> Result<Entered<'a>> {
+    not_found: Vec<(usize, Diagnostic)>,
+    as_written: bool,
+) -> Result<Box<Arms<'a>>> {
+    let Header {
+        columns,
+        exprs,
+        alts,
+        absurd,
+        span,
+        kind,
+        base,
+    } = header;
+    let Bound {
+        extra,
+        equations,
+        depth,
+        motive,
+        copies,
+        ..
+    } = *bound;
     let levels: Vec<usize> = columns
         .iter()
         .map(|c| match c {
@@ -2777,7 +2954,7 @@ fn enter_arms<'a>(
             Column::Expr(i) => base + i,
         })
         .collect();
-    let compiled = Box::new(compile(cx, alts, absurd, &levels, span, kind)?);
+    let compiled = compile(cx, alts, absurd, &levels, span, kind)?;
     // While the alternatives are checked, a mismatch that still contains a
     // scrutinee says why (`Ctx::mismatch`).
     let known = cx.scrutinees.len();
@@ -2794,7 +2971,7 @@ fn enter_arms<'a>(
             }),
     );
     let shown =
-        crate::arm_display::note_scrutinees(cx, exprs.iter().map(|s| &s.term), base, equations);
+        crate::arm_display::note_scrutinees(cx, exprs.iter().map(|s| &s.term), base, &equations);
     // The arms of a `match` on the statement are checked against its motive:
     // the statement with each scrutinee written in it replaced by the
     // variable standing for it, which an arm's pattern then fills in
@@ -2803,7 +2980,7 @@ fn enter_arms<'a>(
     let saved_statement = cx.statement.clone();
     if cx.statement_arms
         && let Some(outer) = &saved_statement
-        && let Some(term) = written_motive(cx, outer, exprs, base, copies)
+        && let Some(term) = written_motive(cx, outer, exprs, base, &copies)
     {
         cx.statement = Some(Rc::new(crate::check::Statement {
             term: Rc::new(term),
@@ -2812,35 +2989,54 @@ fn enter_arms<'a>(
             outer: Some(outer.clone()),
         }));
     }
-    Ok(Entered {
+    Ok(Box::new(Arms {
+        header,
+        extra,
+        equations,
+        depth,
+        motive,
+        motive_later,
+        not_found,
+        as_written,
         levels,
         compiled,
         known,
         shown,
         saved_statement,
-    })
+    }))
 }
 
-/// [`in_arms`] after the alternatives: the warnings for scrutinees not
-/// found, and the `match`'s term.
-#[allow(clippy::too_many_arguments)]
+/// [`in_arms`] after the alternatives: the context put back, the warnings
+/// for scrutinees not found, and the `match`'s term.
 #[inline(never)]
-fn leave_arms(
-    cx: &mut Ctx,
-    columns: &[Column],
-    exprs: &[Scrut],
-    span: stitchwort_syntax::Span,
-    kind: MatchKind,
-    base: usize,
-    extra: Vec<Term>,
-    equations: &[(usize, usize)],
-    depth: usize,
-    motive: &Value,
-    motive_later: bool,
-    levels: Vec<usize>,
-    not_found: Vec<(usize, Diagnostic)>,
-    body: Result<Term>,
-) -> Result<Term> {
+fn leave_arms(cx: &mut Ctx, arms: Box<Arms>, body: Result<Term>) -> Result<Term> {
+    let Arms {
+        header:
+            Header {
+                columns,
+                exprs,
+                span,
+                kind,
+                base,
+                ..
+            },
+        extra,
+        equations,
+        depth,
+        motive,
+        motive_later,
+        not_found,
+        levels,
+        compiled,
+        shown,
+        saved_statement,
+        ..
+    } = *arms;
+    drop(compiled);
+    cx.statement = saved_statement;
+    crate::arm_display::forget_scrutinees(cx, shown);
+    let motive = &motive;
+    let equations = &equations[..];
     // A pattern `let` is a `match` the compiler makes, not one written in the
     // source: its names are bound by the arms whether the goal changes or not.
     // When one of them (or a later statement) fails, every enclosing `let`
