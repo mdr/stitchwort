@@ -25,11 +25,11 @@ def Set.singleton [auto ord: Ord k] (key: k): Set k := Set.insert Set.empty key
 def Set.contains [auto ord: Ord k] (set: Set k) (key: k): Bool := key ∈ set.items
 
 --| `Some` of the set with `key` added, or `None` when `key` was already there, so a search can see in one step whether a
---| position is new: `match seen.insertNew pos with | None => … | Some seen => …`. O(log n): a `contains` and an `insert`
---| ([`Set.insertNewNone`], [`Set.insertNewSome`], [`Set.insertNewOfAbsent`]).
-@[allow "insert-new"] -- this is `insertNew`'s own definition
+--| position is new: `match seen.insertNew pos with | None => … | Some seen => …`. One walk down the tree, O(log n)
+--| (`Set.insertNewTimeAtMost`, std/Set/Time.sw), not a `contains` and then an `insert` ([`Set.insertNewEq`],
+--| [`Set.insertNewNone`], [`Set.insertNewSome`], [`Set.insertNewOfAbsent`]).
 def Set.insertNew [auto ord: Ord k] (set: Set k) (key: k): Option (Set k) :=
-  if set.contains key then None else Some (set.insert key)
+  (Map.insertNew set.items key ()).map (items => { items })
 
 --| Without `key` (the same set if it isn't there): [`Set.containsRemove`], [`Set.containsRemoveOther`].
 def Set.remove [auto ord: Ord k] (set: Set k) (key: k): Set k := { items = Map.remove set.items key }
@@ -236,6 +236,12 @@ test "set: insertNew" :=
   Set.insertNew Set.example 4 == Some (Set.insert Set.example 4)
     ∧ Set.insertNew Set.example 2 == None
     ∧ (Set.insertNew (Set.empty: Set Nat) 7 |> .map Set.toList) == Some [7]
+test "set: insertNew over a long run rebalances and counts the repeats" :=
+  let run := List.foldLeft (List.append (List.range 0 40) [3, 17, 39]) (Set.empty, 0) (state x =>
+    match state.fst.insertNew x with
+      | None => (state.fst, state.snd + 1)
+      | Some set => (set, state.snd))
+  run.snd == 3 ∧ run.fst == Set.fromList (List.range 0 40) ∧ run.fst.size == 40
 test "set: remove" := Set.toList (Set.remove Set.example 2) == [1, 3] ∧ Set.size (Set.remove Set.example 7) == 3
 test "set: foldLeft" := Set.foldLeft Set.example 0 (acc x => acc * 10 + x) == 123
 test "set: union, intersect, difference" :=

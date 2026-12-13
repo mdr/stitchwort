@@ -114,6 +114,18 @@ def Map.Tree.insertWith [auto ord: Ord k] (f: v → v → v) (key: k) (value: v)
       | Equal => Bin s l kk (f value vv) r
       | Greater => Map.Tree.balance l kk vv (Map.Tree.insertWith f key value r)
 
+--| `Some` of the tree with `value` at `key`, or `None` when `key` is there already, in one walk down and
+--| back up: the same rebalancing as [`Map.Tree.insertWith`] on the way back, and nothing built when the key is
+--| found ([`Map.Tree.insertNewEq`]).
+@[noReceiver]
+def Map.Tree.insertNew [auto ord: Ord k] (key: k) (value: v): (tree: Map.Tree k v) → Option (Map.Tree k v)
+  | Tip => Some (Bin 1 Tip key value Tip)
+  | Bin _ l kk vv r =>
+    match Ord.compare key kk with
+      | Less => (Map.Tree.insertNew key value l).map (l' => Map.Tree.balance l' kk vv r)
+      | Equal => None
+      | Greater => (Map.Tree.insertNew key value r).map (r' => Map.Tree.balance l kk vv r')
+
 --| The value at `key` in the tree, if there is one, found by comparing down one path.
 @[noReceiver]
 @[tailrec]
@@ -1396,6 +1408,50 @@ theorem Map.Tree.getInsertWithOther ∀ [auto ord: Ord k] (f: v → v → v) (ke
                   be
                   wr
 
+--| `insertNew` is `insertWith` (keeping the new value) when the key is absent, and `None` when it is there.
+--|
+--| Proof idea: induction on the tree; at a node, split on the comparison, and the recursive call's result decides
+--| whether the key is in that subtree.
+theorem Map.Tree.insertNewEq ∀ [auto ord: Ord k] (key: k) (value: v) (t: Map.Tree k v):
+    Map.Tree.insertNew key value t
+      = (match Map.Tree.get key t with
+        | None => Some (Map.Tree.insertWith (new old => new) key value t)
+        | Some _ => None) :=
+  match t with
+    | Tip => byComputing
+    | Bin s l kk vv r =>
+      match e: Ord.compare key kk with
+        | Less =>
+          rewrite Map.Tree.insertNewEq key value l then
+            match c: Map.Tree.get key l with
+              | None => byComputing
+              | Some _ => byComputing
+        | Equal => byComputing
+        | Greater =>
+          rewrite Map.Tree.insertNewEq key value r then
+            match c: Map.Tree.get key r with
+              | None => byComputing
+              | Some _ => byComputing
+
+--| When `insertNew` builds a tree, it is the one `insertWith` builds.
+theorem Map.Tree.insertNewSome ∀ [auto ord: Ord k] (key: k) (value: v) (t result: Map.Tree k v)
+    (found: Map.Tree.insertNew key value t = Some result):
+    result = Map.Tree.insertWith (new old => new) key value t :=
+  let eq := Map.Tree.insertNewEq key value t
+  match c: Map.Tree.get key t with
+    | None => rewrite found at eq then Option.someInjective eq
+    | Some _ => (Option.noneNotSome result (rewrite found at eq then eq.flipped)).impossible
+
+--| `insertNew` gives `None` exactly when the key is in the tree.
+theorem Map.Tree.insertNewNone ∀ [auto ord: Ord k] (key: k) (value: v) (t: Map.Tree k v)
+    (found: Map.Tree.insertNew key value t = None):
+    (Map.Tree.get key t).isSome = True :=
+  let eq := Map.Tree.insertNewEq key value t
+  match c: Map.Tree.get key t with
+    | None =>
+      (Option.noneNotSome (Map.Tree.insertWith (new old => new) key value t) (rewrite found at eq then eq)).impossible
+    | Some _ => byComputing
+
 theorem Map.Tree.combineFirst ∀ (value: v) (old: Option v): Map.Tree.combine (new o => new) value old = value :=
   match old with | None | Some _ => byComputing
 
@@ -1419,6 +1475,28 @@ def Map.Raw.insertWith [auto ord: Ord k] (f: v → v → v) (key: k) (value: v) 
 @[noReceiver]
 def Map.Raw.insert [auto ord: Ord k] (key: k) (value: v) (m: Map.Raw k v): Map.Raw k v :=
   Map.Raw.insertWith (new old => new) key value m
+
+--| `insertNew` after the walk, with its result `walked` and the proof that it is the walk's: split out
+--| so a proof can take `walked` apart.
+@[noReceiver]
+def Map.Raw.insertNewFrom [auto ord: Ord k] (key: k) (value: v) (m: Map.Raw k v):
+    (walked: Option (Map.Tree k v)) → (found: Map.Tree.insertNew key value m.tree = walked) → Option (Map.Raw k v)
+  | None, _ => None
+  | Some t, found =>
+    let same := Map.Tree.insertNewSome key value m.tree t found
+    Some {
+      tree = t,
+      ordered = rewrite same then
+        Map.Tree.insertWithWithin (new old => new) key value None None m.tree Trivial Trivial m.ordered,
+      sized = rewrite same then Map.Tree.insertWithSized (new old => new) key value m.tree m.sized,
+      balanced = rewrite same then Map.Tree.insertWithBalanced (new old => new) key value m.tree m.sized m.balanced
+    }
+
+--| `Some` of the raw map with `value` at `key`, or `None` when `key` is there already, in one walk
+--| ([`Map.Tree.insertNew`]).
+@[noReceiver]
+def Map.Raw.insertNew [auto ord: Ord k] (key: k) (value: v) (m: Map.Raw k v): Option (Map.Raw k v) :=
+  Map.Raw.insertNewFrom key value m (Map.Tree.insertNew key value m.tree) byComputing
 
 --| The raw map with one entry, `value` at `key`.
 def Map.Raw.singleton [auto ord: Ord k] (key: k) (value: v): Map.Raw k v := Map.Raw.insert key value Map.Raw.empty

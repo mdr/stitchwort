@@ -342,26 +342,36 @@ theorem Set.containsInsertOther ∀ [auto ord: Ord k] (s: Set k) (key other: k)
     Set.contains (Set.insert s key) other = (other ∈ s) :=
   rewrite Map.getInsertOther key () other ne s.items
 
+--| `insertNew` is a `contains` and then an `insert`, in one walk.
+theorem Set.insertNewEq ∀ [auto ord: Ord k] (set: Set k) (key: k):
+    set.insertNew key = (if key ∈ set then None else Some (set.insert key)) :=
+  let eq := Map.insertNewEq set.items key ()
+  match g: Map.get set.items key with
+    | None => rewrite eq
+    | Some _ => rewrite eq
+
 --| `insertNew` gives `None` exactly when the key was in the set.
 theorem Set.insertNewNone ∀ [auto ord: Ord k] (set: Set k) (key: k): set.insertNew key = None ↔ key ∈ set :=
-  match c: set.contains key with
-    | True => { forward = none => byComputing, backward = present => byComputing }
-    | False => {
-      forward = none => (Option.noneNotSome (set.insert key) none.flipped).impossible,
-      backward = present => (Bool.falseNotTrue present).impossible
-    }
+  rewrite Set.insertNewEq set key then
+    match c: set.contains key with
+      | True => { forward = none => byComputing, backward = present => byComputing }
+      | False => {
+        forward = none => (Option.noneNotSome (set.insert key) none.flipped).impossible,
+        backward = present => (Bool.falseNotTrue present).impossible
+      }
 
 --| When `insertNew` gives a set, the key was not there and the set is the insert.
 theorem Set.insertNewSome ∀ [auto ord: Ord k] (set: Set k) (key: k) (result: Set k)
     (found: set.insertNew key = Some result):
     result = set.insert key ∧ set.contains key = False :=
-  match c: set.contains key with | False => Both (Option.someInjective found).flipped byComputing
+  rewrite Set.insertNewEq set key at found then
+    match c: set.contains key with | False => Both (Option.someInjective found).flipped byComputing
 
 --| A key that is not in the set is added by `insertNew`.
 theorem Set.insertNewOfAbsent ∀ [auto ord: Ord k] (set: Set k) (key: k)
     (absent: set.contains key = False):
     set.insertNew key = Some (set.insert key) :=
-  rewrite absent
+  rewrite Set.insertNewEq set key, absent
 
 -- What a set has, it still has after an insert, and a union has what
 -- either side has.

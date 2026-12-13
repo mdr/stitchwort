@@ -2683,6 +2683,43 @@ theorem Map.Raw.insertRespects ∀ [auto ord: Ord k] (key: k) (value: v) (m n: M
     Map.Raw.Equiv (Map.Raw.insert key value m) (Map.Raw.insert key value n) :=
   Map.Raw.insertWithRespects (new old => new) key value m n h
 
+--| What `insertNewFrom` giving a map says: the key was absent, and the map has the entries `insert` would give.
+theorem Map.Raw.insertNewFromSome ∀ [auto ord: Ord k] (key: k) (value: v)
+    (m: Map.Raw k v) (walked: Option (Map.Tree k v))
+    (found: Map.Tree.insertNew key value m.tree = walked) (r: Map.Raw k v)
+    (built: Map.Raw.insertNewFrom key value m walked found = Some r):
+    Map.Raw.get key m = None ∧ Map.Raw.Equiv r (Map.Raw.insert key value m) :=
+  match walked, found with
+    | None, found => (Option.noneNotSome r built).impossible
+    | Some t, found =>
+      let same := Map.Tree.insertNewSome key value m.tree t found
+      let treeEq: t = r.tree := Eq.cong (.tree) (Option.someInjective built)
+      let eq := Map.Tree.insertNewEq key value m.tree
+      let absent: Map.Tree.get key m.tree = None := match g: Map.Tree.get key m.tree with
+        | None => byComputing
+        | Some _ => (Option.noneNotSome t (rewrite found at eq then eq.flipped)).impossible
+      Both absent (Eq.cong (tree => Map.Tree.toListOnto tree []) (treeEq.flipped.trans same))
+
+--| `insertNewFrom` giving `None` says the key is there.
+theorem Map.Raw.insertNewFromNone ∀ [auto ord: Ord k] (key: k) (value: v)
+    (m: Map.Raw k v) (walked: Option (Map.Tree k v))
+    (found: Map.Tree.insertNew key value m.tree = walked)
+    (built: Map.Raw.insertNewFrom key value m walked found = None):
+    (Map.Raw.get key m).isSome = True :=
+  match walked, found with | None, found => Map.Tree.insertNewNone key value m.tree found
+
+--| What `Raw.insertNew` giving a map says: the key was absent, and the map has the entries `insert` would give.
+theorem Map.Raw.insertNewSome ∀ [auto ord: Ord k] (key: k) (value: v) (m r: Map.Raw k v)
+    (built: Map.Raw.insertNew key value m = Some r):
+    Map.Raw.get key m = None ∧ Map.Raw.Equiv r (Map.Raw.insert key value m) :=
+  Map.Raw.insertNewFromSome key value m (Map.Tree.insertNew key value m.tree) byComputing r built
+
+--| `Raw.insertNew` giving `None` says the key is there.
+theorem Map.Raw.insertNewNone ∀ [auto ord: Ord k] (key: k) (value: v) (m: Map.Raw k v)
+    (built: Map.Raw.insertNew key value m = None):
+    (Map.Raw.get key m).isSome = True :=
+  Map.Raw.insertNewFromNone key value m (Map.Tree.insertNew key value m.tree) byComputing built
+
 theorem Map.Raw.removeRespects ∀ [auto ord: Ord k] (key: k) (m n: Map.Raw k v)
     (h: Map.Raw.Equiv m n):
     Map.Raw.Equiv (Map.Raw.remove key m) (Map.Raw.remove key n) :=
