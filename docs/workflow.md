@@ -754,8 +754,14 @@ them with `STITCHWORT_JOBS=2` too.
 ### Writing a brief
 
 Every brief states the worktree, the estimate and the targeted tests (CLAUDE.md,
-"Test budget"). Some kinds of work also need standard lines, each added after a
-lane missed it and a batch failed:
+"Test budget"). Every brief that touches `.sw` code also says: "run
+`stitchwort lint` on the namespaces (or std files) you touched, before and
+after; leave them with no more hints than you found" (D4078, Matt, 13 Dec
+2026; Overmind's rolling check reports a rise per area with its commit).
+Where a hint's fix would break a proof that relies on the old form, the lane
+adjusts the proof (a bridge lemma), not an `@[allow]` (Matt, 13 Dec 2026,
+via the AoC session). Some kinds of work also need standard lines, each
+added after a lane missed it and a batch failed:
 
 - **Compares other languages or tools:** "verify every claim about another
   system against a primary source (its docs, source, PR or issue page) and
