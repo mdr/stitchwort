@@ -55,6 +55,19 @@ pub fn saturate(g: &Ev, members: &[(DefId, Term)]) -> Result<(Members, Vec<Expan
     };
     let mut out = Vec::with_capacity(members.len());
     for (id, body) in members {
+        // A body in which no such member occurs has nothing to rewrite. Most
+        // don't (a theorem is seldom recursive), and the rewrite recurses
+        // once a level, so a deep term such as `algebra`'s 571-deep sum for
+        // `571 * w` would cost that much stack for nothing; `subterms`
+        // walks with a work list.
+        let partial_member = |t: &Term| {
+            matches!(t, Term::Def(m)
+                if params.iter().any(|(member, params)| member == m && params.len() >= 2))
+        };
+        if !body.subterms().any(|(t, _)| partial_member(t)) {
+            out.push((*id, body.clone()));
+            continue;
+        }
         let body = Rc::new(body.clone());
         let new = saturator.expand(&body)?.unwrap_or(body);
         out.push((*id, Rc::unwrap_or_clone(new)));
