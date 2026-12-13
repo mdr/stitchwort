@@ -40,15 +40,9 @@ test "the example's regions" := fewestPerRegion example == Ok [28, 36, 48]
 test "part 1, example" := trySolve1 example == Ok 48384
 
 def twoShelters: Text := """
-  #####
-  #S@S#
-  #####
-  """
-
-def twoRobots: Text := """
-  #####
-  #@@S#
-  #####
+  ######
+  #S.@S#
+  ######
   """
 
 def noShelter: Text := """
@@ -57,10 +51,6 @@ def noShelter: Text := """
   ####
   """
 
-test "a robot that can reach two shelters fails" :=
-  trySolve1 twoShelters == Err "the robot on line 2, column 3 can reach more than one shelter"
-
-test "two robots that can meet fail" :=
-  trySolve1 twoRobots == Err "the robot on line 2, column 2 can reach another robot"
+test "a robot that can reach two shelters takes the nearer" := trySolve1 twoShelters == Ok 1
 
 test "a robot with no shelter fails" := trySolve1 noShelter == Err "the robot on line 2, column 2 can reach no shelter"

@@ -26,17 +26,9 @@ def Region.graph (region: Region): Graph Position :=
 
 def Position.describe (position: Position): Text := "line ${position.row + 1}, column ${position.column + 1}"
 
---| The fewest instructions to take the robot at `robot` to the one shelter
---| it can reach; fails unless it can reach exactly one shelter and no other
---| robot, so the robots never meet.
 def Region.shortestPathLengthToShelter (region: Region) (graph: Graph Position) (robot: Position): {Fail} Nat :=
   let distances := graph.breadthFirst [robot]
-  if region.robots.any (other => other != robot && other ∈ distances) then
-    Fail.fail "the robot on ${robot.describe} can reach another robot"
-  match region.shelters.filterMap distances.get with
-    | [steps] => steps
-    | [] => Fail.fail "the robot on ${robot.describe} can reach no shelter"
-    | _ => Fail.fail "the robot on ${robot.describe} can reach more than one shelter"
+  region.shelters.filterMap distances.get |> .minimum |> .orFail "the robot on ${robot.describe} can reach no shelter"
 
 def Region.fewestInstructions (region: Region): {Fail} Nat :=
   let graph := region.graph
