@@ -44,7 +44,7 @@ def Region.move (region: Region) (direction: Direction) (robot: Position): Posit
 def Region.moveAllRobots (region: Region) (robots: RobotPositions) (direction: Direction): RobotPositions :=
   robots.map (region.move direction)
 
-def Region.broadcastGraph (region: Region): InfiniteGraph RobotPositions :=
+def Region.instructionGraph (region: Region): InfiniteGraph RobotPositions :=
   def RobotPositions.neighbours (robots: RobotPositions): List RobotPositions :=
     directions.map (region.moveAllRobots robots)
   InfiniteGraph.fromNeighbours (.neighbours)
@@ -59,14 +59,14 @@ def Region.fewestStillNeeded (region: Region) (shortestDistancesToShelter: Map P
     Nat :=
   robots.maximumOf (robot => shortestDistancesToShelter.getOr robot 0)
 
-def Region.fewestBroadcasts (region: Region): {Fail} Nat :=
+def Region.fewestSharedInstructions (region: Region): {Fail} Nat :=
   let shortestDistancesToShelter := region.calculateShortestDistancesToShelter
   let maxPossibleStatesBound := (region.tiles.positionsWhere (.isOpen)).length.pow region.robots.length
-  region.broadcastGraph.aStar
+  region.instructionGraph.aStar
     (sources := [region.robots])
     (heuristic := region.fewestStillNeeded shortestDistancesToShelter)
     (goal := region.allSheltered)
     (expansions := maxPossibleStatesBound)
-    |> .orFail "no broadcasts shelter every robot"
+    |> .orFail "no instructions shelter every robot"
 
-def solvePart2 (regions: NonEmptyList Region): {Fail} Nat := regions.productBy .fewestBroadcasts
+def solvePart2 (regions: NonEmptyList Region): {Fail} Nat := regions.productBy .fewestSharedInstructions
