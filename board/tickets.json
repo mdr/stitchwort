@@ -56635,15 +56635,15 @@
     {
       "id": 6784,
       "title": "[DeepSeek] stitchwort-web project::tests::evaluates_with_full_names_and_extracts_a_namespace fails: it evaluates Aoc.Year2025.Day02.Tests.exampleRanges, which SW-6626 (f8be52385, 12 Dec) removed; point the test at names that exist",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6784",
       "labels": [
         "kind:bug",
         "impact:internal"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Started 13 Dec 04:04, DeepSeek, est. 15 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
