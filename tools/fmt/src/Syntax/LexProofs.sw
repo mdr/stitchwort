@@ -365,7 +365,7 @@ theorem utf8OfAsciiRun ∀ (chars: List Char)
     | [], ascii => byComputing
     | [first, ..more], ascii =>
       let small: ((first.toNat <= 127): Bool) = True := Bool.andLeft ascii
-      let later: more.all (char => char.toNat <= 127) = True := Bool.andRight ascii
+      let later: more.all (.toNat <= 127) = True := Bool.andRight ascii
       rewrite utf8CharsCons first more, Char.utf8LengthAscii first (arithmetic), utf8OfAsciiRun more later
 
 theorem afterLastBreakNone ∀ (chars: List Char) (acc: Option Nat)
@@ -385,7 +385,7 @@ theorem widthOfRun ∀ (read: List Char):
     (if read.all (char => char.toNat < 128) then read.length
      else (read.map (char => (Char.utf8 char).length)).foldLeft 0 Nat.add)
       = utf8Chars read :=
-  match same: read.all (char => char.toNat < 128) with
+  match same: read.all (.toNat < 128) with
     | True => (utf8OfAsciiRun read same).flipped
     | False => utf8Sum read 0
 
@@ -1067,7 +1067,7 @@ theorem runsFromWordKind ∀ (state: Parse.State Char) (first: Char) (others res
     (Parse.runsFromBind state
       (() => Parse.span isWordChar)
       (taken =>
-        let firstUpper := taken.head.map (char => char.isAsciiUppercase) |> .getOrElse False
+        let firstUpper := taken.head.map (.isAsciiUppercase) |> .getOrElse False
         let kind := match qualified (state.at.left + 1) firstUpper None with
           | Some lastUpper => if lastUpper then Upper else Lower
           | None => wordKind False (Text.fromList taken)
@@ -1326,9 +1326,9 @@ theorem runsFromWordQualified ∀ (state: Parse.State Char) (first: Char) (other
     (Parse.runsFromBind state
           (() => Parse.span isWordChar)
           (taken =>
-            let firstUpper := taken.head.map (char => char.isAsciiUppercase) |> .getOrElse False
+            let firstUpper := taken.head.map (.isAsciiUppercase) |> .getOrElse False
             let kind2 := match qualified (state.at.left + 1) firstUpper None with
-              | Some lastUpper => if lastUpper then Upper else Lower
+              | Some wasUpper => if wasUpper then Upper else Lower
               | None => wordKind False (Text.fromList taken)
             located (TokenLexeme kind2) state.at)
           [first, ..others]
@@ -1347,7 +1347,7 @@ theorem runsFromWordQualified ∀ (state: Parse.State Char) (first: Char) (other
             Parse.runsFromBind middle
               (() =>
                 match qualified (state.at.left + 1) first.isAsciiUppercase None with
-                  | Some lastUpper => if lastUpper then Upper else Lower
+                  | Some wasUpper => if wasUpper then Upper else Lower
                   | None => wordKind False (Text.fromList [first, ..others]))
               (kind3 => located (TokenLexeme kind3) state.at)
               (qualChars comps)
@@ -1360,7 +1360,7 @@ theorem runsFromWordQualified ∀ (state: Parse.State Char) (first: Char) (other
               (Parse.runsBind
                 (() => qualified (state.at.left + 1) first.isAsciiUppercase None)
                 (match
-                  | Some lastUpper => if lastUpper then Upper else Lower
+                  | Some wasUpper => if wasUpper then Upper else Lower
                   | None => wordKind False (Text.fromList [first, ..others]))
                 (qualChars comps)
                 []

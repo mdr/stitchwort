@@ -24,12 +24,10 @@ import Fmt.StandsProofs (..)
 theorem commentsUnreturned ∀ (comments: Comments)
     (texts: comments.texts.all plainEnd = True):
     comments.above.all Note.unreturned = True ∧ afterUnreturned comments.after = True :=
-  let split :=
-    rewrite List.allAppendAnd (comments.above.map (note => note.text)) comments.after.toList plainEnd at texts then
-      texts
-  let aboveMap: (comments.above.map (note => note.text)).all plainEnd = True := Bool.andLeft split
+  let split := rewrite List.allAppendAnd (comments.above.map .text) comments.after.toList plainEnd at texts then texts
+  let aboveMap: (comments.above.map .text).all plainEnd = True := Bool.andLeft split
   let aboveAll: comments.above.all (note => plainEnd note.text) = True :=
-    rewrite List.allMapBool comments.above plainEnd (note => note.text) at aboveMap then aboveMap
+    rewrite List.allMapBool comments.above plainEnd (.text) at aboveMap then aboveMap
   (
     aboveAll,
     match after: comments.after with

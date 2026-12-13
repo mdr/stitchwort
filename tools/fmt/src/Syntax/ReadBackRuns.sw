@@ -39,14 +39,7 @@ theorem runsSame ∀ (p: () → {Parse t} a) (read rest: List t) (v w: a)
   rewrite <- same then runs
 
 theorem runsLeftOn ∀ (rest: List Item): Parse.Runs (() => left()) [] rest rest := state starts honest =>
-  Parse.runsFromMark state
-    (here => here.rest)
-    []
-    rest
-    rest
-    (Parse.runsFromPureEq state _ rest rest starts)
-    starts
-    honest
+  Parse.runsFromMark state (.rest) [] rest rest (Parse.runsFromPureEq state _ rest rest starts) starts honest
 
 theorem runsPeekOn ∀ (modes: Modes) (rest: List Item): Parse.Runs (() => modes.peek) [] rest (peekIn modes 0 rest) :=
   state starts honest =>
@@ -214,6 +207,7 @@ theorem runsAtomAfterPlain ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
         honest)
 
 --| A word's kind is none of the kinds `atomOf` and `atomAfter` test for before it.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem wordKinds ∀ (kind: Tok)
     (word: isWord kind = True):
     (kind == Minus) = False
@@ -1000,8 +994,8 @@ theorem runsAppAtCall ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (sta
           (Parse.runsBind
             (() => argument self modes)
             (first =>
-              let more := arguments self modes
-              App head [first, ..more])
+              let others := arguments self modes
+              App head [first, ..others])
             read1
             (Parse.loopReads [] steps)
             after
@@ -2082,8 +2076,8 @@ theorem runsExprBlock ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (ite
     Parse.Runs (() => exprBlock self modes item) read rest value :=
   match limit: modes.limit, right with
     | None, right => blockRuns
-    | Some limit, right =>
-      let past: (item.leaf.token.column > limit) = True := right
+    | Some bound, right =>
+      let past: (item.leaf.token.column > bound) = True := right
       rewrite past then blockRuns
 
 --| `expr` where its first item starts no block: `exprInline`.
@@ -2135,7 +2129,7 @@ theorem runsBlockLine ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (col
 
 theorem runsFixedFrom ∀ (item: Item) (rest: List Item):
     Parse.Runs (() => fixedFrom()) [item] rest item.leaf.word.comments :=
-  Parse.runsMap (() => bump()) (word => word.comments) [item] rest item.leaf.word (runsBump item rest)
+  Parse.runsMap (() => bump()) (.comments) [item] rest item.leaf.word (runsBump item rest)
 
 --| `:=` and the value, at the end of the declaration's items: `Assigned`.
 theorem runsDefinitionBody ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (result: Expr) (colonEq: Item)

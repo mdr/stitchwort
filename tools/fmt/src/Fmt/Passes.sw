@@ -246,6 +246,7 @@ def dropLeft (floor: Nat) (membership recordRow: Bool): Expr → Expr
     FieldAccess (Some (dropLeft (Nat.max floor 22) membership recordRow target)) dot field
   | other => other
 
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def dropAfterRow: Expr → Expr
   | Effect row result => Effect row (dropLeft 0 False (rowReadsAsRecord row) result)
   | other => other
@@ -312,7 +313,7 @@ def Group.mergeable (group: Group): Bool :=
     && group.colon.isSome
     && group.default.isNone
     && !group.names.isEmpty
-    && group.names.all (name => name.text != "auto")
+    && group.names.all (.text != "auto")
     && group.annotation.isSome
 
 --| The tokens of a group's type, as its dump's lines show them.

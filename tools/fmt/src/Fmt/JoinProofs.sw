@@ -572,14 +572,14 @@ theorem piecePasses ∀ (kinds: Text → Tok) (before: Bool) (text: Text)
 --| A comment on a line of its own, written where a line starts or a comment waits.
 theorem commentPasses ∀ (kinds: Text → Tok) (before: Bool) (text: Text)
     (comment: commentText text = True):
-    Passes kinds (Doc.text text) (Gapped before) (edge => True) :=
+    Passes kinds (Doc.text text) (Gapped before) (edge => Unit) :=
   edge next gapped after =>
     let solid := commentNotLayout text comment
     let filled := wordFilled text solid
     let spaces := solidSpaces text solid
     match edge, gapped with
-      | Plain None, _ => rewrite filled then (byComputing, after _ byComputing)
-      | Waiting touching, _ => rewrite filled, spaces then after _ byComputing
+      | Plain None, _ => rewrite filled then (byComputing, after _ ())
+      | Waiting touching, _ => rewrite filled, spaces then after _ ()
 
 -- Own-line comments and kept blank lines.
 
@@ -614,17 +614,17 @@ theorem notesAbovePasses ∀ (kinds: Text → Tok) (before: Bool) (notes: List N
         (passesCons
           (commentPasses kinds before note.text (Bool.andLeft sound))
           (passesCons
-            (passesHard kinds (edge => True) (Gapped before) byComputing)
+            (passesHard kinds (edge => Unit) (Gapped before) byComputing)
             (notesAbovePasses kinds before rest (Bool.andRight sound))))
 
 theorem laterCloserNotesPasses ∀ (kinds: Text → Tok) (notes: List Note)
     (sound: notesSound notes = True):
-    PassesAll kinds (laterCloserNotes notes) (edge => True) (edge => True) :=
+    PassesAll kinds (laterCloserNotes notes) (edge => Unit) (edge => Unit) :=
   match notes with
-    | [] => passesNil kinds (edge => True) (edge => True) (edge holds => holds)
+    | [] => passesNil kinds (edge => Unit) (edge => Unit) (edge holds => holds)
     | [note, ..rest] =>
       passesCons
-        (passesHard kinds (edge => True) (Gapped False) byComputing)
+        (passesHard kinds (edge => Unit) (Gapped False) byComputing)
         (passesAppend
           (blankListPasses kinds note.blankBefore (Gapped False))
           (passesCons
@@ -633,9 +633,9 @@ theorem laterCloserNotesPasses ∀ (kinds: Text → Tok) (notes: List Note)
 
 theorem closerNotesPasses ∀ (kinds: Text → Tok) (before: Bool) (notes: List Note)
     (sound: notesSound notes = True):
-    PassesAll kinds (closerNotes notes) (Gapped before) (edge => True) :=
+    PassesAll kinds (closerNotes notes) (Gapped before) (edge => Unit) :=
   match notes with
-    | [] => passesNil kinds (Gapped before) (edge => True) (edge holds => byComputing)
+    | [] => passesNil kinds (Gapped before) (edge => Unit) (edge holds => ())
     | [note, ..rest] =>
       passesAppend
         (blankListPasses kinds note.blankBefore (Gapped before))
@@ -717,7 +717,7 @@ theorem frontPasses ∀ (kinds: Text → Tok) (word: Word) (around: Around) (key
                           (startHerePasses kinds around.before text)
                           (closerNotesPasses kinds around.before [first, ..rest] notes))))
                     (passesCloserLine kinds key
-                      (edge => True)
+                      (edge => Unit)
                       (Ready kinds (around.before && !after.isSome) text)
                       byComputing))
         | False =>
@@ -990,6 +990,7 @@ theorem leadJoins ∀ (kinds: Text → Tok) (expr: Expr) (joinable: Joinable kin
     | App head _ | Infix _ head _ _, (headJoins, _) => leadJoins kinds head headJoins
     | Prefix _ operand, (operator, _) => operator
 
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem framedExprPasses ∀ (kinds: Text → Tok) (expr: Expr) (around: Around) (doc: Doc) (post: Edge → Prop)
     (within: expr.within1 = True)
     (joinable: Joinable kinds expr)
@@ -1396,6 +1397,7 @@ theorem beforeCloseIs ∀ (open: Word) (items: List Expr) (close: Word):
 --|
 --| Proof idea: `bracketIs` names the three layouts. In each the items leave the line as their words say
 --| (`cellsPasses`, `brokenPasses`), which is what the closer reads (`beforeCloseIs`, `closerEnds`).
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem bracketContentPasses ∀ (kinds: Text → Tok) (list: Bool) (open: Word) (items: List Expr)
     (close: Word) (around: Around)
     (opener: OpenerJoins kinds open)
@@ -1687,6 +1689,7 @@ theorem commaBracketPasses ∀ (kinds: Text → Tok) (list: Bool) (open: Word) (
     (bracketContentPasses kinds list open items close around opener closer each)
 
 --| A bracket as a call's last argument, as it stands and opened.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem huggedBracketPasses ∀ [kinds: Text → Tok] (list: Bool) [open: Word] [items: List Expr] [close: Word]
     (around: Around) (hard: Bool)
     (opener: OpenerJoins kinds open)
@@ -1820,7 +1823,7 @@ theorem argumentsSeq ∀ (kinds: Text → Tok) (arm: Bool) (previous: Expr) (at:
           (rewrite List.appendAssoc seen argument.words (itemsWords [next, ..more]) at seq then seq)
           (List.snocNotNil later.fst (later.snd.getOrElse (Nothing, None)).fst),
         rewrite List.appendAssoc seen argument.words (itemsWords [next, ..more]) at hugs then hugs,
-        arithmetic [length]
+        arithmetic
       )
 
 --| A call: its function and arguments in one of `appFrom`'s layouts.
@@ -1842,7 +1845,7 @@ theorem appPasses ∀ (kinds: Text → Tok) (head: Expr) (arguments: List Expr) 
   let (seq, hugs, length) :=
     argumentsSeq kinds around.inArm head (around.at + head.size) arguments head.words filled within joinable
   let short: 1 + keptFront head arguments ≤ ([head.el around, ..front] ++ [lastDoc]).length :=
-    rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments, length]
+    rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments]
   rewrite appDocsIsOneFirst head arguments around then
     appFromPasses kinds
       (around.at + 1)

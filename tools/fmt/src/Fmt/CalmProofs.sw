@@ -20,7 +20,7 @@ def Word.alike (before after: Word): Prop :=
   before.text = after.text
     ∧ before.comments.after = after.comments.after
     ∧ before.comments.above.isEmpty = after.comments.above.isEmpty
-    ∧ before.comments.above.map (note => note.text) = after.comments.above.map (note => note.text)
+    ∧ before.comments.above.map (.text) = after.comments.above.map .text
 
 def AllAlike: List Word → List Word → Prop
   | [], [] => True
@@ -32,7 +32,7 @@ theorem keptAlike ∀ (word: Word) (item closer: Bool): word.alike (word.kept it
     (byComputing, byComputing, byComputing, byComputing)
 
 theorem alikeTrails ∀ (before after: Word) (alike: before.alike after): before.trails = after.trails := match alike with
-  | (_, same, _, _) => Eq.cong (comment => comment.isSome) same
+  | (_, same, _, _) => Eq.cong (.isSome) same
 
 theorem alikeNoted ∀ (before after: Word) (alike: before.alike after): before.noted = after.noted := match alike with
   | (_, _, same, _) => Eq.cong (empty => !empty) same
@@ -1272,7 +1272,7 @@ theorem elCalm ∀ (expr: Expr) (around: Around)
         byComputing
         (goodWithin (App head arguments) good)
         (Eq.cong
-          (applied => applied.doc)
+          (.doc)
           (appKept head arguments
             { around | hoisted = True }
             (appGoodHead head arguments good)
@@ -1421,7 +1421,7 @@ theorem callHugKept ∀ (value: Expr) (inside: Around)
   match value with
     | App head arguments =>
       Eq.cong
-        (applied => applied.hug)
+        (.hug)
         (appKept head arguments inside (appGoodHead head arguments good) (appGoodArguments head arguments good))
     | _ => byComputing
 
@@ -1670,8 +1670,8 @@ theorem plainDefKept ∀ (keyword: Comments) (name: Word) (colon: Comments) (res
   defFromCong _ _ _ _ _ _ _ _ _ _ headerEq
     (breaksCong _ _ _ _ headerEq (plainInsideKept keyword name colon result value resultGood valueGood))
     assignEq
-    (Eq.cong (pair => pair.fst) bodyEq)
-    (Eq.cong (pair => pair.snd) bodyEq)
+    (Eq.cong (.fst) bodyEq)
+    (Eq.cong (.snd) bodyEq)
 
 --| A definition's document is the same for the calm header and body.
 --|

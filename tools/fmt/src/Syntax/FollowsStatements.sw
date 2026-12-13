@@ -221,8 +221,7 @@ theorem unfoldingSame ∀ (parts twin: (Header, DefBody))
     parts.fst.unfoldingClause.isSome = twin.fst.unfoldingClause.isSome :=
   calc parts.fst.unfoldingClause.isSome
     _ = (walkHeader blankPure parts.fst).unfoldingClause.isSome := Eq.flipped (unfoldingKept parts.fst)
-    _ = (walkHeader blankPure twin.fst).unfoldingClause.isSome :=
-      Eq.cong (found => found.unfoldingClause.isSome) alike.left
+    _ = (walkHeader blankPure twin.fst).unfoldingClause.isSome := Eq.cong (.unfoldingClause.isSome) alike.left
     _ = twin.fst.unfoldingClause.isSome := unfoldingKept twin.fst
 
 def BodyTag: DefBody → Nat
@@ -515,7 +514,7 @@ theorem namesBlank ∀ (words twins: List Word)
     blankWords words = blankWords twins :=
   List.all2Join
     [f := blankWords]
-    [key := word => word.blank]
+    [key := .blank]
     (k rest => [k, ..rest])
     (x rest => byComputing)
     (x y same => same)

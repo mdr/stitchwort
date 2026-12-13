@@ -72,7 +72,7 @@ test "meaning: the four passes keep it" :=
 --| How many comments are above each of the first declaration's parameter
 --| groups' opening brackets, in `meaning`.
 def groupNotes (file: SourceFile): List Nat := match file.meaning.plain.decls with
-  | [Definition _ header _, .._] => header.params.map (group => group.open.above.length)
+  | [Definition _ header _, .._] => header.params.map .open.above.length
   | _ => []
 
 test "meaning: a merged group's pieces hold no comments" :=

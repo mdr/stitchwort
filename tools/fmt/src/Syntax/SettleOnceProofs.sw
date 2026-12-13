@@ -228,14 +228,14 @@ theorem laidWithout ∀ (behind rest: List Leaf)
     laidBack (withoutR behind rest) = True :=
   match induct (withoutR behind rest) with
     | eq1 _ => back
-    | eq2 behind comma closer after guard ih =>
-      match behind with
+    | eq2 rear comma closer after guard ih =>
+      match rear with
         | [previous, ..tail] =>
           let (b, f) := laidMoved comma closer previous tail after back fwd
           ih b f
         | [] => cases
-    | eq3 behind leaf after _ ih =>
-      let (b, f) := laidNop leaf behind after back fwd
+    | eq3 rear leaf after _ ih =>
+      let (b, f) := laidNop leaf rear after back fwd
       ih b f
 
 -- Plain, read newest first.
@@ -363,8 +363,8 @@ theorem plainWithout ∀ (behind rest: List Leaf)
     sourceJoin (withoutR behind rest) [] = True :=
   match induct (withoutR behind rest) with
     | eq1 _ => join
-    | eq2 behind comma closer after guard ih =>
-      match behind with
+    | eq2 rear comma closer after guard ih =>
+      match rear with
         | [previous, ..tail] =>
           let (isComma, isCloser, item) := guard
           let kind := commaDeletedKind comma closer [previous, ..tail]
@@ -383,10 +383,10 @@ theorem plainWithout ∀ (behind rest: List Leaf)
                   kind then
               tailPlain)
         | [] => cases
-    | eq3 behind leaf after notArm2 ih =>
+    | eq3 rear leaf after notArm2 ih =>
       ih
-        (sourceNop leaf behind after join plain (fwdPairOfNotArm leaf behind after notArm2))
-        (sourceTail (hasItem behind) leaf after plain)
+        (sourceNop leaf rear after join plain (fwdPairOfNotArm leaf rear after notArm2))
+        (sourceTail (hasItem rear) leaf after plain)
 
 -- What the leaves hold stays what they hold.
 
@@ -399,13 +399,13 @@ theorem allTokensWithout ∀ (q: Token → Bool)
     (tokens (withoutR behind rest)).all q = True :=
   match induct (withoutR behind rest) with
     | eq1 _ => kept
-    | eq2 behind comma closer after guard ih =>
-      let (tok, sndToks) := commaDeletedToken comma closer behind
-      let qfst: q (commaDeleted comma closer behind).fst.token = True :=
+    | eq2 rear comma closer after guard ih =>
+      let (tok, sndToks) := commaDeletedToken comma closer rear
+      let qfst: q (commaDeleted comma closer rear).fst.token = True :=
         rewrite tok, blind closer.token (comma.token.lineStart || closer.token.lineStart) then
           Bool.andLeft (Bool.andRight coming)
       ih (rewrite sndToks then Bool.andIntro qfst kept) (Bool.andRight (Bool.andRight coming))
-    | eq3 behind leaf after _ ih => ih (Bool.andIntro (Bool.andLeft coming) kept) (Bool.andRight coming)
+    | eq3 rear leaf after _ ih => ih (Bool.andIntro (Bool.andLeft coming) kept) (Bool.andRight coming)
 
 theorem textsCons ∀ (leaf: Leaf) (rest: List Leaf):
     leafTexts [leaf, ..rest] = triviaTexts leaf.trivia ++ leafTexts rest :=
@@ -424,16 +424,15 @@ theorem textsParked ∀ (q: Text → Bool) (comment: Comment) (previous: Leaf) (
                 List.allAppendAnd (triviaTexts { leading, blankLines, trailing }) (leafTexts earlier) q at kept then
               kept
           let triv := Bool.andLeft split
-          let lead: (leading.map (c => c.text)).all q = True :=
-            Bool.andLeft
-              (rewrite List.allAppendAnd (leading.map (c => c.text)) (optionText trailing) q at triv then triv)
+          let lead: (leading.map .text).all q = True :=
+            Bool.andLeft (rewrite List.allAppendAnd (leading.map .text) (optionText trailing) q at triv then triv)
           rewrite textsCons { token, trivia = { leading, blankLines, trailing = Some comment } } earlier,
               List.allAppendAnd
                 (triviaTexts { leading, blankLines, trailing = Some comment })
                 (leafTexts earlier)
                 q then
             Bool.andIntro
-              (rewrite List.allAppendAnd (leading.map (c => c.text)) (optionText (Some comment)) q then
+              (rewrite List.allAppendAnd (leading.map .text) (optionText (Some comment)) q then
                 Bool.andIntro lead (Bool.andIntro said byComputing))
               (Bool.andRight split)
 
@@ -454,26 +453,23 @@ theorem splitTexts ∀ (q: Text → Bool) (trivia: Trivia)
     (trivia.leading.map (comment => comment.text)).all q = True ∧ (optionText trivia.trailing).all q = True :=
   match trivia with
     | { leading, blankLines, trailing } =>
-      let split :=
-        rewrite List.allAppendAnd (leading.map (comment => comment.text)) (optionText trailing) q at all then all
+      let split := rewrite List.allAppendAnd (leading.map .text) (optionText trailing) q at all then all
       (Bool.andLeft split, Bool.andRight split)
 
 theorem textsOfAppend ∀ (q: Text → Bool) (xs ys: List Comment)
     (hx: (xs.map (comment => comment.text)).all q = True)
     (hy: (ys.map (comment => comment.text)).all q = True):
     ((xs ++ ys).map (comment => comment.text)).all q = True :=
-  rewrite List.mapAppend xs ys (comment => comment.text),
-      List.allAppendAnd (xs.map (comment => comment.text)) (ys.map (comment => comment.text)) q then
-    Bool.andIntro hx hy
+  rewrite List.mapAppend xs ys .text, List.allAppendAnd (xs.map .text) (ys.map .text) q then Bool.andIntro hx hy
 
 theorem textsOfLeading ∀ (q: Text → Bool) (xs ys: List Comment) (ot: List Text)
     (hx: (xs.map (comment => comment.text)).all q = True)
     (hy: (ys.map (comment => comment.text)).all q = True)
     (ho: ot.all q = True):
     ((xs ++ ys).map (comment => comment.text) ++ ot).all q = True :=
-  rewrite List.mapAppend xs ys (comment => comment.text),
-      List.allAppendAnd ((xs.map (comment => comment.text)) ++ (ys.map (comment => comment.text))) ot q,
-      List.allAppendAnd (xs.map (comment => comment.text)) (ys.map (comment => comment.text)) q then
+  rewrite List.mapAppend xs ys .text,
+      List.allAppendAnd ((xs.map .text) ++ (ys.map .text)) ot q,
+      List.allAppendAnd (xs.map .text) (ys.map .text) q then
     Bool.andIntro (Bool.andIntro hx hy) ho
 
 --| A last comma that starts its line moves its comments above the closer: the texts move with them.
@@ -644,20 +640,20 @@ theorem textsWithout ∀ (q: Text → Bool) (behind rest: List Leaf)
     (leafTexts (withoutR behind rest)).all q = True :=
   match induct (withoutR behind rest) with
     | eq1 _ => kept
-    | eq2 behind comma closer after guard ih =>
-      match behind with
+    | eq2 rear comma closer after guard ih =>
+      match rear with
         | [previous, ..tail] =>
           let (b, f) := laidMoved comma closer previous tail after back fwd
           let (keptNew, comingNew) := textsMoved q comma closer previous tail after back fwd kept coming
           ih b f keptNew comingNew
         | [] => cases
-    | eq3 behind leaf after _ ih =>
-      let (b, f) := laidNop leaf behind after back fwd
+    | eq3 rear leaf after _ ih =>
+      let (b, f) := laidNop leaf rear after back fwd
       let split :=
         rewrite textsCons leaf after, List.allAppendAnd (triviaTexts leaf.trivia) (leafTexts after) q at coming then
           coming
       ih b f
-        (rewrite textsCons leaf behind, List.allAppendAnd (triviaTexts leaf.trivia) (leafTexts behind) q then
+        (rewrite textsCons leaf rear, List.allAppendAnd (triviaTexts leaf.trivia) (leafTexts rear) q then
           Bool.andIntro (Bool.andLeft split) kept)
         (Bool.andRight split)
 
@@ -737,7 +733,7 @@ theorem trimmedComment ∀ (text: Text)
 -- From leaves to words: comments.
 
 --| `codeWords` of `Syntax.ParseSettledStatements`, which imports this file.
-def wordsOf (leaves: List Leaf): List Word := leaves.filter (leaf => leaf.kind != Comma) |> .map Leaf.word
+def wordsOf (leaves: List Leaf): List Word := leaves.filter (.kind != Comma) |> .map Leaf.word
 
 theorem noteTexts ∀ (comments: List Comment):
     (comments.map (comment => { text = comment.text, blankBefore = comment.blankLines > 0 })).map (note => note.text)
@@ -1198,7 +1194,7 @@ theorem endAfterNone ∀ (trivia: Trivia) (none: trivia.trailing.isNone = True):
 --| `settledWords`, `Lexed.wordsSettled1` of `Syntax.ParseSettledStatements` for the leaves comment placement makes bare
 --| (`settledOnce`).
 def settledWordsOf (words: List Word): Bool :=
-  homedBack words.reverse && arrowsBare words && words.all (word => word.comments.texts.all commentText)
+  homedBack words.reverse && arrowsBare words && words.all (.comments.texts.all commentText)
 
 --| The words of the leaves are settled, and so is the end.
 def settledLexed (lexed: Lexed): Bool :=
@@ -1252,8 +1248,7 @@ theorem onceSettledProved ∀ (lexed: Lexed)
     q blind kept =>
       rewrite swapped, tokensReverseOnto out [], List.allReverseOntoAnd (tokens out) [] q then
         Bool.andIntro (allTokensWithout q blind [] leaves byComputing kept) byComputing
-  let withinB: alphabet1 lexedB.leaves = True :=
-    tokensB (token => token.kind.within1) (token start => byComputing) within
+  let withinB: alphabet1 lexedB.leaves = True := tokensB (.kind.within1) (token start => byComputing) within
   let markedB: lexedB.leaves.all isMarked = True :=
     rewrite markedTokens lexedB.leaves then
       tokensB markedToken (token start => byComputing) (rewrite <- markedTokens leaves then marked)

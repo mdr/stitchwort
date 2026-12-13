@@ -1101,7 +1101,7 @@ theorem pickShape ∀ (option: Option (Doc, Option Doc)) (shape: List Told)
     LastShape (option.getOrElse (Nothing, None)) shape :=
   match option, last with
     | None, same => (rewrite same then (spot => byComputing), (hugged same => cases))
-    | Some pair, shape => shape
+    | Some pair, lastShape => lastShape
 
 --| A call tells its function and its arguments.
 --|

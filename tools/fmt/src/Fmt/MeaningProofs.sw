@@ -64,9 +64,9 @@ theorem enoughHead ∀ (floor: Nat) (yes: True = True): 22 <= Nat.max floor 22 :
 -- traversal lemma (`applyKeeps`) does the rest.
 
 def meaningPure: Pure := {
-  expr = (expr => plainExpr (blankExpr expr)),
-  pattern = (pattern => plainPattern (blankPattern pattern)),
-  header = (header => plainHeader (blankHeader header)),
+  expr = (plainExpr ∘ blankExpr),
+  pattern = (plainPattern ∘ blankPattern),
+  header = (plainHeader ∘ blankHeader),
   decl = blankDecl,
   fields = (fields => { blankFields fields | trailingComma = False }),
   attributes = (attributes => { blankAttributes attributes | trailingComma = False }),

@@ -722,7 +722,7 @@ theorem textsOfTokens ∀ (first second: List Leaf)
     tokenTexts first = tokenTexts second :=
   let firstTexts := List.mapMap first ((token: Token) => token.text) ((leaf: Leaf) => leaf.token)
   let secondTexts := List.mapMap second ((token: Token) => token.text) ((leaf: Leaf) => leaf.token)
-  let alike: (tokens first).map (token => token.text) = (tokens second).map (token => token.text) := rewrite same
+  let alike: (tokens first).map (.text) = (tokens second).map (.text) := rewrite same
   rewrite <- firstTexts, <- secondTexts then alike
 
 theorem kindedOfTokens ∀ (first second: List Leaf)

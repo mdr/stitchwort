@@ -397,7 +397,7 @@ theorem followsSuffixesOn ∀ (more: Nat) (modes: Modes) (called calledTwin: Exp
         | True, True =>
           followsFatalAny "expected a field name after `.`" (() => Syntax.fatal "expected a field name after `.`")
         | False, False => Parse.followsDone calleds
-    | [dot], [dotTwin, extra, ..more] => same.right.impossible
+    | [dot], [dotTwin, extra, ..twinMore] => same.right.impossible
     | [dot, field, ..tail], [dotTwin] => same.right.impossible
     | [dot, field, ..tail], [dotTwin, fieldTwin, ..tailTwin] =>
       let kinds: dot.kind = dotTwin.kind := kindSame dot dotTwin same.left
@@ -618,9 +618,7 @@ theorem followsOperatorFirst ∀ [self selfTwin: Goal → {Parse Item} Expr]
     Parse.Follows SameCode ExprsAlike (() => operatorFirst self inner open items) (() =>
       operatorFirst selfTwin inner openTwin others) :=
   let kinds: (items.head.map Item.kind |> .getOrElse Plus) = (others.head.map Item.kind |> .getOrElse Plus) :=
-    Eq.cong
-      (found => found |> .getOrElse Plus)
-      (deafOfStripped (found => found.head.map Item.kind) headKindDeaf items others same)
+    Eq.cong (.getOrElse Plus) (deafOfStripped (.head.map Item.kind) headKindDeaf items others same)
   rewrite kinds then followsOperatorKind knot inner open openTwin opens (others.head.map Item.kind |> .getOrElse Plus)
 
 theorem followsOperatorSection ∀ [self selfTwin: Goal → {Parse Item} Expr]
@@ -918,7 +916,7 @@ theorem blankedListAlike ∀ [walk blank: List a → List a] [key: a → k] [rel
     (same: ∀ (x y: a) => rel x y → key x = key y) (xs ys: List a)
     (alike: List.All2 rel xs ys):
     blank (walk xs) = blank (walk ys) :=
-  List.all2Join [f := list => blank (walk list)] [key := key] join cons same xs ys alike
+  List.all2Join [f := blank ∘ walk] [key := key] join cons same xs ys alike
 
 theorem piecesBlankCons ∀ (piece: Piece) (rest: List Piece):
     blankPieces (walkPieces blankPure [piece, ..rest])

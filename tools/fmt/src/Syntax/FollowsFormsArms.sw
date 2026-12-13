@@ -131,8 +131,8 @@ theorem followsArmPatterns ∀ (alts: AltPatternFollows) (modes: Modes):
     Parse.followsThen Parse.followsMark (here hereTwin marks =>
       rewrite <- marks.right.right then
         Parse.followsMap
-          (found => found.fst)
-          (found => found.fst)
+          (.fst)
+          (.fst)
           (followsCommaList modes
             (count => False)
             (count => False)

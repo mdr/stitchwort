@@ -86,15 +86,8 @@ theorem splitFromPlain ∀ (state: Splitter) (current: List Leaf) (groups: List 
     | [] => byComputing
     | [leaf, ..rest] =>
       rewrite plainCons state current groups leaf rest then
-        caseStep
-          (state.startsAt leaf.token)
-          state
-          current
-          groups
-          leaf
-          rest
-          (began => began.nextAt leaf.token.kind)
-          (s c g => splitFromPlain s c g rest)
+        caseStep (state.startsAt leaf.token) state current groups leaf rest (.nextAt leaf.token.kind) (s c g =>
+          splitFromPlain s c g rest)
 
 --| The leaves with their trivia dropped: all the splitter reads.
 def bared (leaves: List Leaf): List Leaf := leaves.map (leaf => { token = leaf.token, trivia = Trivia.empty })

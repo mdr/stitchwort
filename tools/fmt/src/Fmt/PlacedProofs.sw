@@ -142,6 +142,7 @@ theorem commaKeepsPlaced ∀ (file: SourceFile)
 
 --| A declaration in the driver's slice parsed from a group of good, quiet items is placed: the walk of one
 --| declaration's parser (`Syntax.ParseCarriesDecl.runKept`).
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem groupPlaced ∀ (seen: Seen) (group: List Leaf) (decl: Decl)
     (good: List.All GoodItem (items group))
     (quiet: itemsQuiet (items group) = True)
@@ -249,6 +250,7 @@ theorem parsedPlaced1 ∀ (source: Text) (lexed: Lexed) (parsed: SourceFile)
 
 --| A declaration of slice 1's grammar parsed from a group of good, quiet items is in the driver's slice: the walk of one
 --| declaration's parser (`Syntax.ParseCarriesDecl.runKept`).
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem groupWithin ∀ (seen: Seen) (group: List Leaf) (decl: Decl)
     (good: List.All GoodItem (items group))
     (quiet: itemsQuiet (items group) = True)

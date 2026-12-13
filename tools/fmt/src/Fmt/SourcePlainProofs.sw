@@ -50,7 +50,7 @@ def Tok.shape (kind: Tok): PlainShape :=
   else if kind.isCloser then ShapeCloser
   else ShapeOther
 
-def tokenShapes (toks: List Token): List PlainShape := toks.map (token => token.kind.shape)
+def tokenShapes (toks: List Token): List PlainShape := toks.map .kind.shape
 
 def PlainShape.isItem: PlainShape → Bool
   | ShapeComma | ShapeNonItem => False
@@ -545,8 +545,7 @@ def GroupShapes: Prop :=
 
 theorem groupShapesAppend ∀ (group more: List Leaf):
     groupShapes (group ++ more) = groupShapes group ++ groupShapes more :=
-  rewrite List.mapAppend group more (leaf => leaf.token),
-      List.mapAppend (tokens group) (tokens more) (token => token.kind.shape)
+  rewrite List.mapAppend group more .token, List.mapAppend (tokens group) (tokens more) .kind.shape
 
 theorem groupShapesConcat ∀ (groups: List (List Leaf)): (groups.map groupShapes).concat = groupShapes groups.concat :=
   match groups with
@@ -643,11 +642,11 @@ theorem parsedShapesOf ∀ (shapes: GroupShapes) (lexed: Lexed) (file: SourceFil
 --| The shapes of an item list's kinds are the shapes of its group's tokens.
 theorem itemShapesOfGroup ∀ (group: List Leaf): (itemKinds (items group)).map Tok.shape = groupShapes group :=
   calc (itemKinds (items group)).map Tok.shape
-    _ = (items group).map (item => item.kind.shape) := List.mapMap (items group) Tok.shape Item.kind
-    _ = ((items group).map Item.leaf).map (leaf => leaf.token.kind.shape) :=
-      Eq.flipped (List.mapMap (items group) (leaf => leaf.token.kind.shape) Item.leaf)
-    _ = group.map (leaf => leaf.token.kind.shape) := rewrite itemsLeaves group
-    _ = groupShapes group := Eq.flipped (List.mapMap group (token => token.kind.shape) (leaf => leaf.token))
+    _ = (items group).map (.kind.shape) := List.mapMap (items group) Tok.shape Item.kind
+    _ = ((items group).map Item.leaf).map (.token.kind.shape) :=
+      Eq.flipped (List.mapMap (items group) (.token.kind.shape) Item.leaf)
+    _ = group.map (.token.kind.shape) := rewrite itemsLeaves group
+    _ = groupShapes group := Eq.flipped (List.mapMap group (.kind.shape) .token)
 
 theorem kindShapesAppend ∀ (first rest: List Item):
     (itemKinds (first ++ rest)).map Tok.shape = (itemKinds first).map Tok.shape ++ (itemKinds rest).map Tok.shape :=

@@ -173,7 +173,7 @@ def word (afterDot: Bool): {Parse Char} Parse.Located Lexeme := wordFrom afterDo
 --| `word` from the mark where it starts (a function of its own so that the proofs can name it).
 def wordFrom (afterDot: Bool) (from: Parse.Mark Char): {Parse Char} Parse.Located Lexeme :=
   let first := Parse.span isWordChar
-  let firstUpper := first.head.map (char => char.isAsciiUppercase) |> .getOrElse False
+  let firstUpper := first.head.map (.isAsciiUppercase) |> .getOrElse False
   let kind := match qualified (from.left + 1) firstUpper None with
     | Some lastUpper => if lastUpper then Upper else Lower
     | None => wordKind afterDot (Text.fromList first)
@@ -299,6 +299,7 @@ def readEscape (rest: List Char): {Parse Char} Nat := match escapeLength rest wi
 --| interpolated one `StrStart`, then for each `${…}` an `InterpOpen`, its
 --| tokens and an `InterpClose`, then `StrMid` pieces between and a
 --| `StrEnd`.
+@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def textLiteral (self: Place → {Parse Char} List (Parse.Located Lexeme)) (source: Text) (place: Place):
     {Parse Char} List (Parse.Located Lexeme) :=
   let from := Parse.mark()
@@ -332,7 +333,7 @@ def pieces (fuel: Nat) (self: Place → {Parse Char} List (Parse.Located Lexeme)
     | Zero => fail "the lexer read a text literal without moving"
     | Succ more =>
       let segments := Parse.many (() => segment block)
-      let escape := escape.orElse (segments.findMap (problem => problem))
+      let escapeNow := escape.orElse (segments.findMap (problem => problem))
       let at := Parse.mark()
       match at.rest with
         | ['$', '{', .._] =>
@@ -342,8 +343,9 @@ def pieces (fuel: Nat) (self: Place → {Parse Char} List (Parse.Located Lexeme)
           let inner := self (Inside block (block || place.scanning))
           let close := tokenOf InterpClose 1
           let after := Parse.mark()
-          pieces more self source place block body False after escape ([close, ..inner.reverse] ++ [open, ..withPiece])
-        | ['"', '"', '"', .._] if block => closeBlock source body escape first pieceStart found
+          pieces more self source place block body False after escapeNow
+            ([close, ..inner.reverse] ++ [open, ..withPiece])
+        | ['"', '"', '"', .._] if block => closeBlock source body escapeNow first pieceStart found
         | ['"', .._] if !block =>
           skip 1
           let piece := located (TokenLexeme (if first then Str else StrEnd)) pieceStart
@@ -530,7 +532,7 @@ def Assembly.add (assembly: Assembly) (source: Text) (lexeme: Parse.Located Lexe
         let comment: Comment := { text = withoutReturn text, column, blankLines = 0 }
         { assembly | leaves = withTrailing assembly.leaves comment, bytes }
     | TokenLexeme kind =>
-      let width := if text.all (char => char.toNat < 128) then lexeme.length else text.utf8Length
+      let width := if text.all (.toNat < 128) then lexeme.length else text.utf8Length
       let token: Token := { kind, text, column = assembly.bytes - assembly.lineStart, lineStart = assembly.freshLine }
       let trivia: Trivia := { leading = assembly.pending.reverse, blankLines = assembly.blankRun, trailing = None }
       let bytes := assembly.bytes + width

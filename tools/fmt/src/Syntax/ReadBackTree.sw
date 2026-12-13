@@ -373,6 +373,7 @@ theorem runsBase ∀ (sub: Goal → List Item → List Item → Expr → Prop) (
           rewrite isValue, isBang then runsPrefixBang self modes item more rest operand negates operandRuns
 
 --| A base's first item is no `.`.
+@[allow "conjunction-record"] -- a record would change the statement's type
 theorem baseNotDot ∀ (sub: Goal → List Item → List Item → Expr → Prop) (modes: Modes) (item: Item)
     (more rest: List Item) (value: Expr)
     (reads: BaseReads sub modes item more rest value):

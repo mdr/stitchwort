@@ -169,8 +169,8 @@ theorem groupsReadBack ∀ (seen: Seen) (decls: List Decl) (groups: List (List L
           (Bool.andRight commaFree)
           (Bool.andRight hung)
           (Bool.andRight placed)
-          (Eq.cong (xs => xs.drop 1) tokensSame)
-          (Eq.cong (xs => xs.drop 1) words)
+          (Eq.cong (.drop 1) tokensSame)
+          (Eq.cong (.drop 1) words)
           reads
       rewrite groupReads seen group others found
             (decl.calmAt False)
@@ -230,8 +230,8 @@ theorem fileGroupsRead ∀ (file: SourceFile) (groups: List (List Leaf))
               (Bool.andRight commaFree)
               (Bool.andRight hung)
               (Bool.andRight placed)
-              (Eq.cong (xs => xs.drop 1) tokensSame)
-              (Eq.cong (xs => xs.drop 1) words)
+              (Eq.cong (.drop 1) tokensSame)
+              (Eq.cong (.drop 1) words)
               reads
           rewrite groupReads Seen.start group others []
                 (decl.calmAt True)

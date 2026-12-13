@@ -199,7 +199,7 @@ theorem commentNotLayout ∀ (text: Text) (comment: commentText text = True): is
 --| A token's own-line comments, its text and its trailing comment, as the rules write them; the own-line comments
 --| left out where an enclosing element wrote them (`hoisted`).
 def Word.spelledAt (word: Word) (hoisted: Bool): List Text :=
-  (if hoisted then [] else word.comments.above.map (note => note.text)) ++ [word.text] ++ word.comments.after.toList
+  (if hoisted then [] else word.comments.above.map .text) ++ [word.text] ++ word.comments.after.toList
 
 --| The own-line comments are comments as comment placement leaves them.
 def notesSound (notes: List Note): Bool := notes.all (note => commentText note.text)
@@ -213,7 +213,7 @@ def Word.sound (word: Word): Bool :=
   !isLayout word.text && notesSound word.comments.above && afterSound word.comments.after
 
 --| The own-line comments' texts.
-def Word.notes (word: Word): List Text := word.comments.above.map (note => note.text)
+def Word.notes (word: Word): List Text := word.comments.above.map .text
 
 theorem spellsAppend ∀ [front back: List Doc] [texts later: List Text]
     (first: SpellsAll front texts)
@@ -1624,8 +1624,7 @@ def Word.commented (word: Word): Bool := word.comments.texts.all commentText
 
 theorem textsAll ∀ (above: List Note) (after: Option Text):
     ((above.map (note => note.text) ++ after.toList).all commentText) = (notesSound above && afterSound after) :=
-  rewrite List.allAppendAnd (above.map (note => note.text)) after.toList commentText,
-      List.allMapBool above commentText (note => note.text) then
+  rewrite List.allAppendAnd (above.map .text) after.toList commentText, List.allMapBool above commentText (.text) then
     match after with
       | None => byComputing
       | Some comment =>

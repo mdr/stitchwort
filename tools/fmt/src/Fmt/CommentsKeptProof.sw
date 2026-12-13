@@ -48,7 +48,7 @@ def Word.holder (word: Word): Option Holder :=
       blankBelow = !word.comments.above.isEmpty && word.comments.blankBefore
     }
 
-def wordsViews (words: List Word): List CommentView := words.flatMap (word => word.comments.views)
+def wordsViews (words: List Word): List CommentView := words.flatMap .comments.views
 
 def wordsHolders (words: List Word): List Holder := (words.filterMap Word.holder).map Holder.forDocs
 
@@ -139,11 +139,10 @@ theorem leavesWords ∀ (leaves: List Leaf)
       match comma: leaf.token.kind == Comma with
         | True =>
           let (noViews, noHolder) := commaNoComments leaf (Bool.andLeft bare) comma
-          let viewsHere: [leaf, ..rest].flatMap (leaf => leaf.trivia.commentViews)
-            = wordsViews (wordsOf [leaf, ..rest]) :=
-            calc [leaf, ..rest].flatMap (leaf => leaf.trivia.commentViews)
-              _ = leaf.trivia.commentViews ++ rest.flatMap (leaf => leaf.trivia.commentViews) := byComputing
-              _ = rest.flatMap (leaf => leaf.trivia.commentViews) := rewrite noViews
+          let viewsHere: [leaf, ..rest].flatMap .trivia.commentViews = wordsViews (wordsOf [leaf, ..rest]) :=
+            calc [leaf, ..rest].flatMap .trivia.commentViews
+              _ = leaf.trivia.commentViews ++ rest.flatMap (.trivia.commentViews) := byComputing
+              _ = rest.flatMap (.trivia.commentViews) := rewrite noViews
               _ = wordsViews (wordsOf rest) := views
               _ = wordsViews (wordsOf [leaf, ..rest]) := rewrite wordsOfComma leaf rest comma
           let holdersHere: [leaf, ..rest].filterMap Leaf.holder = (wordsOf [leaf, ..rest]).filterMap Word.holder :=
@@ -154,10 +153,9 @@ theorem leavesWords ∀ (leaves: List Leaf)
               _ = (wordsOf [leaf, ..rest]).filterMap Word.holder := rewrite wordsOfComma leaf rest comma
           (viewsHere, holdersHere)
         | False =>
-          let viewsHere: [leaf, ..rest].flatMap (leaf => leaf.trivia.commentViews)
-            = wordsViews (wordsOf [leaf, ..rest]) :=
-            calc [leaf, ..rest].flatMap (leaf => leaf.trivia.commentViews)
-              _ = leaf.trivia.commentViews ++ rest.flatMap (leaf => leaf.trivia.commentViews) := byComputing
+          let viewsHere: [leaf, ..rest].flatMap .trivia.commentViews = wordsViews (wordsOf [leaf, ..rest]) :=
+            calc [leaf, ..rest].flatMap .trivia.commentViews
+              _ = leaf.trivia.commentViews ++ rest.flatMap (.trivia.commentViews) := byComputing
               _ = leaf.word.comments.views ++ wordsViews (wordsOf rest) := rewrite triviaViews leaf.trivia, views
               _ = wordsViews (wordsOf [leaf, ..rest]) := rewrite wordsOfItem leaf rest comma
           let holdersHere: [leaf, ..rest].filterMap Leaf.holder = (wordsOf [leaf, ..rest]).filterMap Word.holder :=
@@ -450,14 +448,14 @@ theorem calmTopKeeps ∀ (file: SourceFile)
               ++ ((rest.map Decl.calm).map Decl.words).concat
           let ending: Comments := { end | blankBefore = False }
           let (views, holders) := toppedWords header.keyword words ending.views
-          let file: SourceFile := { decls = [Definition [] header (Assigned colonEq value), ..rest], end }
-          let (calmViews, calmHolders) := calmKeeps file within lexical
-          let viewsHere: fileViews file.calmTop = fileViews file := calc fileViews file.calmTop
-            _ = fileViews file.calm := views
-            _ = fileViews file := calmViews
-          let holdersHere: fileHolders file.calmTop = fileHolders file := calc fileHolders file.calmTop
-            _ = fileHolders file.calm := holders
-            _ = fileHolders file := calmHolders
+          let whole: SourceFile := { decls = [Definition [] header (Assigned colonEq value), ..rest], end }
+          let (calmViews, calmHolders) := calmKeeps whole within lexical
+          let viewsHere: fileViews whole.calmTop = fileViews whole := calc fileViews whole.calmTop
+            _ = fileViews whole.calm := views
+            _ = fileViews whole := calmViews
+          let holdersHere: fileHolders whole.calmTop = fileHolders whole := calc fileHolders whole.calmTop
+            _ = fileHolders whole.calm := holders
+            _ = fileHolders whole := calmHolders
           (viewsHere, holdersHere)
 
 -- The two sides.

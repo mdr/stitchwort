@@ -42,7 +42,7 @@ theorem fieldsEmpty ∀ (fields twin: Fields)
     = blankFieldList (walkFieldList blankPure twin.fields) :=
     calc blankFieldList (walkFieldList blankPure fields.fields)
       _ = (fields.walk blankPure).fields := Eq.flipped (fieldsWalkFields fields)
-      _ = (twin.walk blankPure).fields := Eq.cong (found => found.fields) alike
+      _ = (twin.walk blankPure).fields := Eq.cong (.fields) alike
       _ = blankFieldList (walkFieldList blankPure twin.fields) := fieldsWalkFields twin
   calc fields.fields.isEmpty
     _ = (blankFieldList (walkFieldList blankPure fields.fields)).isEmpty := Eq.flipped (fieldListEmpty fields.fields)
@@ -153,7 +153,7 @@ theorem blankWordsEmpty ∀ (words: List Word): (blankWords words).isEmpty = wor
 theorem groupAutoSome ∀ (group twin: Group) (alike: GroupsAlike group twin): group.auto.isSome = twin.auto.isSome :=
   let same: blankComments group.auto = blankComments twin.auto := calc blankComments group.auto
     _ = (group.walk blankPure).blank.auto := Eq.flipped (groupWalkAuto group)
-    _ = (twin.walk blankPure).blank.auto := Eq.cong (found => found.auto) alike
+    _ = (twin.walk blankPure).blank.auto := Eq.cong (.auto) alike
     _ = blankComments twin.auto := groupWalkAuto twin
   calc group.auto.isSome
     _ = (blankComments group.auto).isSome := Eq.flipped (blankCommentsSome group.auto)
@@ -170,7 +170,7 @@ theorem groupNamesEmpty ∀ (group twin: Group)
     group.names.isEmpty = twin.names.isEmpty :=
   let same: blankWords group.names = blankWords twin.names := calc blankWords group.names
     _ = (group.walk blankPure).blank.names := Eq.flipped (groupWalkNames group)
-    _ = (twin.walk blankPure).blank.names := Eq.cong (found => found.names) alike
+    _ = (twin.walk blankPure).blank.names := Eq.cong (.names) alike
     _ = blankWords twin.names := groupWalkNames twin
   calc group.names.isEmpty
     _ = (blankWords group.names).isEmpty := Eq.flipped (blankWordsEmpty group.names)
@@ -851,7 +851,7 @@ theorem walkHeaderKind ∀ (header: Header): (walkHeader blankPure header).kind 
 theorem headerKindAlike ∀ (header twin: Header) (alike: HeaderAlike header twin): header.kind = twin.kind :=
   calc header.kind
     _ = (walkHeader blankPure header).kind := Eq.flipped (walkHeaderKind header)
-    _ = (walkHeader blankPure twin).kind := Eq.cong (found => found.kind) alike
+    _ = (walkHeader blankPure twin).kind := Eq.cong (.kind) alike
     _ = twin.kind := walkHeaderKind twin
 
 theorem followsDefinition ∀ (rule: ExpressionRule) (alts: AltPatternFollows)

@@ -100,9 +100,9 @@ def SourceFile.meaning (file: SourceFile): Meaning := { plain = file.withoutEnd.
 def SourceFile.withoutEnd (file: SourceFile): SourceFile := { file | end = Comments.none }
 
 def meaningSteps: Steps := {
-  expr = (expr => plainExpr (blankExpr expr)),
-  pattern = (pattern => plainPattern (blankPattern pattern)),
-  header = (header => plainHeader (blankHeader header)),
+  expr = (plainExpr ∘ blankExpr),
+  pattern = (plainPattern ∘ blankPattern),
+  header = (plainHeader ∘ blankHeader),
   decl = blankDecl,
   fields = (fields => { blankFields fields | trailingComma = False }),
   attributes = (attributes => { blankAttributes attributes | trailingComma = False }),
@@ -205,7 +205,7 @@ def Group.splits (group: Group): Bool :=
     && group.attributes.isEmpty
     && group.colon.isSome
     && group.default.isNone
-    && group.names.all (name => name.text != "auto")
+    && group.names.all (.text != "auto")
     && !group.namesItself
 
 --| One group a name.
@@ -236,10 +236,10 @@ def Trivia.commentViews (trivia: Trivia): List CommentView :=
 
 --| Every comment in the file, in order.
 def Lexed.commentViews (lexed: Lexed): List CommentView :=
-  lexed.leaves.flatMap (leaf => leaf.trivia.commentViews) ++ lexed.end.commentViews
+  lexed.leaves.flatMap (.trivia.commentViews) ++ lexed.end.commentViews
 
 --| The tokens that hold comments, in order.
-def Lexed.holders (lexed: Lexed): List Holder := lexed.leaves.filterMap (leaf => leaf.holder)
+def Lexed.holders (lexed: Lexed): List Holder := lexed.leaves.filterMap .holder
 
 def Leaf.holder (leaf: Leaf): Option Holder :=
   if leaf.trivia.leading.isEmpty && leaf.trivia.trailing.isNone then None

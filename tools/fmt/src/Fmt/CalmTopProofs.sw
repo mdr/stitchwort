@@ -308,7 +308,7 @@ theorem calmTopPrints ∀ (file: SourceFile)
                 (printDecls Decl.printed1 output [calmed.topFlag, ..rest.map Decl.calm])
                 ({ end | blankBefore = False }).above :=
               Eq.trans
-                (Eq.cong (file => file.printed1) (calmTopDefinition [] header (Assigned colonEq value) rest end))
+                (Eq.cong (.printed1) (calmTopDefinition [] header (Assigned colonEq value) rest end))
                 (printedFinish _)
             _ = finishFile (printDecls Decl.printed1 output [calmed, ..rest.map Decl.calm]) end.above :=
               finishCong _ _ _ _
