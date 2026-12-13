@@ -58057,7 +58057,7 @@
     {
       "id": 6864,
       "title": "[Fable paper] How std's A* (and InfiniteGraph searches) terminate without arbitrary fuel: justified bound + lemma, decreasing measure from an erased finiteness witness, total API for finite reachable sets, or split None; what kernel/elaborator support today, std/language additions, caller-facing API and theorems, what AoC 2026 day 10 must prove; recommendation + D questions (Matt via the AoC session, 13 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-6864",
       "labels": [
@@ -58065,10 +58065,12 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 20:22, Fable paper lane, est. 40 min.",
+      "body": "Started 13 Dec 20:22, Fable paper lane, est. 40 min.\n\nMerged 13 Dec: docs/proposals/astar-termination.md; D4081-D4083 on the page. Model result: Fable, worked, 8 min (est. 40).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "673764bb6"
+      ]
     }
   ]
 }
