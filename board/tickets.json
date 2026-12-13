@@ -57751,7 +57751,7 @@
     {
       "id": 6848,
       "title": "[Sonnet] main red: lint_fix::lint_std_fix_skips_a_refused_site_and_writes_the_rest and lint_std_fix_blames_the_fix_a_failing_declaration_mentions (crates/cli/tests/tools/lint_fix.rs:593, 640) relied on std's live method-section hint at Float.decEqFrom, which SW-6820 allowed; the allow audit (SW-6842) may convert it anyway. Make the tests plant their own refused site in the std copy (std_copy already plants text) so they don't depend on std's hints; keep what they test (refusal, blame without halving, rounds) (SW-6820)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
