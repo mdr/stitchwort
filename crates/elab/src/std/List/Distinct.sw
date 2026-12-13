@@ -12,11 +12,12 @@
 --| `acc` those elements, last first. A loop, so it is stack-safe on long lists.
 @[noReceiver]
 @[tailrec]
-@[allow "insert-new"] -- `insertNew` would add a match to the definition, changing its generated equations
 def List.uniqueLoop [auto ord: Ord a] (seen: Set a) (acc: List a): (xs: List a) → List a
   | [] => List.reverseOnto acc []
   | [x, ..xs] =>
-    if Set.contains seen x then List.uniqueLoop seen acc xs else List.uniqueLoop (Set.insert seen x) [x, ..acc] xs
+    match seen.insertNew x with
+      | None => List.uniqueLoop seen acc xs
+      | Some seen => List.uniqueLoop seen [x, ..acc] xs
 
 --| The elements without repeats, keeping the first occurrence of each, in the
 --| original order: `[3, 1, 3, 2, 1].unique` is `[3, 1, 2]`. It has exactly
@@ -118,33 +119,34 @@ theorem List.uniqueLoopFrom [auto ord: Ord a]:
       → ∀ (acc xs: List a) => List.uniqueLoop seen acc xs = List.reverseOnto acc (List.uniqueFrom seenList xs)
   | seen, seenList, same, acc, [] => byComputing
   | seen, seenList, same, acc, [x, ..xs] =>
-    match c: Set.contains seen x with
-      | True =>
-        match d: List.any seenList (== x) with
-          | True => List.uniqueLoopFrom seen seenList same acc xs
-          | False =>
-            Void.impossible
-              (Bool.trueNotFalse
-                (calc True
-                  _ = (x ∈ seen) := c.flipped
-                  _ = List.any seenList (== x) := same x
-                  _ = False := d))
-      | False =>
-        match d: List.any seenList (== x) with
-          | True =>
-            Void.impossible
-              (Bool.falseNotTrue
-                (calc False
-                  _ = (x ∈ seen) := c.flipped
-                  _ = List.any seenList (== x) := same x
-                  _ = True := d))
-          | False =>
-            List.uniqueLoopFrom
-              (Set.insert seen x)
-              [x, ..seenList]
-              (z => List.uniqueSeenInsert seen seenList same x z)
-              [x, ..acc]
-              xs
+    rewrite Set.insertNewEq seen x then
+      match c: Set.contains seen x with
+        | True =>
+          match d: List.any seenList (== x) with
+            | True => List.uniqueLoopFrom seen seenList same acc xs
+            | False =>
+              Void.impossible
+                (Bool.trueNotFalse
+                  (calc True
+                    _ = (x ∈ seen) := c.flipped
+                    _ = List.any seenList (== x) := same x
+                    _ = False := d))
+        | False =>
+          match d: List.any seenList (== x) with
+            | True =>
+              Void.impossible
+                (Bool.falseNotTrue
+                  (calc False
+                    _ = (x ∈ seen) := c.flipped
+                    _ = List.any seenList (== x) := same x
+                    _ = True := d))
+            | False =>
+              List.uniqueLoopFrom
+                (Set.insert seen x)
+                [x, ..seenList]
+                (z => List.uniqueSeenInsert seen seenList same x z)
+                [x, ..acc]
+                xs
 
 --| `unique` is `uniqueDecEq`, deciding `==` by the ordering's equality.
 theorem List.uniqueUniqueDecEq ∀ [auto ord: Ord a] (xs: List a): List.unique xs = List.uniqueDecEq [eq := ord.eq] xs :=
@@ -271,10 +273,12 @@ theorem List.uniqueAppendSeenExample ∀ (xs: List Nat): List.unique (List.appen
 --| O(n log n) and stops at the first repeat.
 @[noReceiver]
 @[tailrec]
-@[allow "insert-new"] -- `insertNew` would add a match to the definition, changing its generated equations
 def List.isDistinctFrom [auto ord: Ord a] (seen: Set a): (xs: List a) → Bool
   | [] => True
-  | [x, ..rest] => if Set.contains seen x then False else List.isDistinctFrom (Set.insert seen x) rest
+  | [x, ..rest] =>
+    match seen.insertNew x with
+      | None => False
+      | Some seen => List.isDistinctFrom seen rest
 
 --| Whether no element appears twice, in O(n log n): `List.Distinct` as a `Bool` ([`List.isDistinctIff`]).
 def List.isDistinct [auto ord: Ord a] (xs: List a): Bool := List.isDistinctFrom Set.empty xs
@@ -287,18 +291,19 @@ theorem List.isDistinctSeenNotAhead ∀ [auto ord: Ord a] (seen: Set a) (x: a)
   match xs with
     | [] => member => member
     | [next, ..rest] => member =>
-      match c: Set.contains seen next with
-        | False =>
-          match member with
-            | Inl same => Bool.falseNotTrue (Eq.trans c.flipped (rewrite same then isSeen))
-            | Inr later =>
-              List.isDistinctSeenNotAhead
-                (Set.insert seen next)
-                x
-                (Set.containsInsertMono seen next x isSeen)
-                rest
-                ok
-                later
+      rewrite Set.insertNewEq seen next at ok then
+        match c: Set.contains seen next with
+          | False =>
+            match member with
+              | Inl same => Bool.falseNotTrue (Eq.trans c.flipped (rewrite same then isSeen))
+              | Inr later =>
+                List.isDistinctSeenNotAhead
+                  (Set.insert seen next)
+                  x
+                  (Set.containsInsertMono seen next x isSeen)
+                  rest
+                  ok
+                  later
 
 --| Passing means no repeats.
 theorem List.isDistinctFromSound ∀ [auto ord: Ord a] (seen: Set a) (xs: List a)
@@ -307,11 +312,12 @@ theorem List.isDistinctFromSound ∀ [auto ord: Ord a] (seen: Set a) (xs: List a
   match xs with
     | [] => Trivial
     | [next, ..rest] =>
-      match c: Set.contains seen next with
-        | False =>
-          Both
-            (List.isDistinctSeenNotAhead (Set.insert seen next) next (Set.containsInsert next seen) rest ok)
-            (List.isDistinctFromSound (Set.insert seen next) rest ok)
+      rewrite Set.insertNewEq seen next at ok then
+        match c: Set.contains seen next with
+          | False =>
+            Both
+              (List.isDistinctSeenNotAhead (Set.insert seen next) next (Set.containsInsert next seen) rest ok)
+              (List.isDistinctFromSound (Set.insert seen next) rest ok)
 
 --| No repeats, and nothing seen already, passes.
 theorem List.isDistinctFromComplete ∀ [auto ord: Ord a] (seen: Set a) (xs: List a)
@@ -321,7 +327,7 @@ theorem List.isDistinctFromComplete ∀ [auto ord: Ord a] (seen: Set a) (xs: Lis
   match xs with
     | [] => byComputing
     | [next, ..rest] =>
-      rewrite unseen next (Inl byComputing) then
+      rewrite Set.insertNewEq seen next, unseen next (Inl byComputing) then
         List.isDistinctFromComplete (Set.insert seen next) rest distinct.right (x member =>
           rewrite Set.containsInsertOther seen next x (same => And.left distinct (rewrite <- same then member)) then
             unseen x (Inr member))

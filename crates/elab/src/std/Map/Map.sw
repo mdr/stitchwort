@@ -118,6 +118,40 @@ def Map.insert [auto ord: Ord k] (m: Map k v) (key: k) (value: v): Map k v := {
     m.raw
 }
 
+--| Equivalent raw maps give the same `insertNew`: both refuse, or both build the same map.
+theorem Map.insertNewRespects ∀ [auto ord: Ord k] (key: k) (value: v) (a b: Map.Raw k v)
+    (same: Map.Raw.Equiv a b):
+    (Map.Raw.insertNew key value a).map Map.ofRaw = (Map.Raw.insertNew key value b).map Map.ofRaw :=
+  let sameGet := Map.Raw.getRespects key a b same
+  match ra: Map.Raw.insertNew key value a, rb: Map.Raw.insertNew key value b with
+    | None, None => byComputing
+    | None, Some r =>
+      let there := Map.Raw.insertNewNone key value a ra
+      let absent := (Map.Raw.insertNewSome key value b r rb).left
+      (Bool.falseNotTrue (rewrite sameGet, absent at there then there)).impossible
+    | Some r, None =>
+      let there := Map.Raw.insertNewNone key value b rb
+      let absent := (Map.Raw.insertNewSome key value a r ra).left
+      (Bool.falseNotTrue (rewrite sameGet.flipped, absent at there then there)).impossible
+    | Some r, Some s =>
+      let left := (Map.Raw.insertNewSome key value a r ra).right
+      let right := (Map.Raw.insertNewSome key value b s rb).right
+      let between := Map.Raw.insertRespects key value a b same
+      let joined: Map.Raw.Equiv r s := calc Map.Raw.toList r
+        _ = Map.Raw.toList (Map.Raw.insert key value a) := left
+        _ = Map.Raw.toList (Map.Raw.insert key value b) := between
+        _ = Map.Raw.toList s := right.flipped
+      let quot: (Quot.mk r: Quot (Map.Raw k v) Map.Raw.Equiv) = Quot.mk s := Quot.sound joined
+      Eq.cong (q => Some ({ raw = q }: Map k v)) quot
+
+--| `Some` of the map with `value` at `key`, or `None` when `key` is there already, in one O(log n) walk of
+--| the tree, not a lookup and then an insert ([`Map.insertNewEq`]).
+def Map.insertNew [auto ord: Ord k] (m: Map k v) (key: k) (value: v): Option (Map k v) :=
+  Quot.lift
+    (rawMap => (Map.Raw.insertNew key value rawMap).map Map.ofRaw)
+    (a b same => Map.insertNewRespects key value a b same)
+    m.raw
+
 --| Without `key` (the same map if it isn't there): [`Map.getRemove`], [`Map.getRemoveOther`].
 def Map.remove [auto ord: Ord k] (m: Map k v) (key: k): Map k v := {
   raw = Quot.lift
@@ -1653,6 +1687,37 @@ theorem Map.memOfNotEmpty ∀ [auto ord: Ord k] (m: Map k v) (notEmpty: m.isEmpt
     | [(key, value), ..rest] =>
       Witness key (Map.containsOfMemToList m key (key, value) (rewrite entries then Inl byComputing) byComputing)
 
+--| `insertNew` is `insert` when the key is absent, and `None` when it is there: the one-pass walk gives the
+--| same answers as a lookup followed by an insert.
+--|
+--| Proof idea: on a raw map, split on what `Raw.insertNew` gave; a map means the key was absent and its entries
+--| are `insert`'s ([`Map.Raw.insertNewSome`]), `None` means the key is there ([`Map.Raw.insertNewNone`]).
+theorem Map.insertNewEq ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v):
+    Map.insertNew m key value
+      = (match Map.get m key with
+        | None => Some (Map.insert m key value)
+        | Some _ => None) :=
+  Map.indRaw
+    [p := (m' =>
+      Map.insertNew m' key value
+        = (match Map.get m' key with
+          | None => Some (Map.insert m' key value)
+          | Some _ => None))]
+    (r =>
+      match c: Map.Raw.insertNew key value r with
+        | None =>
+          match g: Map.Raw.get key r with
+            | None =>
+              let there := Map.Raw.insertNewNone key value r c
+              (Bool.falseNotTrue (rewrite g at there then there)).impossible
+            | Some _ => byComputing
+        | Some built =>
+          let facts := Map.Raw.insertNewSome key value r built c
+          let quot: (Quot.mk built: Quot (Map.Raw k v) Map.Raw.Equiv) = Quot.mk (Map.Raw.insert key value r) :=
+            Quot.sound facts.right
+          rewrite facts.left then Eq.cong (q => Some ({ raw = q }: Map k v)) quot)
+    m
+
 --| A key just inserted is there.
 theorem Map.containsInsertSame ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v): key ∈ Map.insert m key value :=
   rewrite Map.getInsert key value m
@@ -2768,6 +2833,50 @@ theorem Map.Tree.insertWithTimeAtMost ∀ [auto ord: Ord k] (f: v → v → v) (
           let deeper := Nat.leMulRight (hr + 1) h (most + 35) belowR
           arithmetic [facts.left, Map.Tree.balanceTimeAtMost l kk vv (Map.Tree.insertWith f key value r)]
 
+--| `insertNew` is one walk: a comparison and a rebalancing on each level down, at most.
+theorem Map.Tree.insertNewTimeAtMost ∀ [auto ord: Ord k] (key: k) (value: v)
+    (t: Map.Tree k v) (compareTime: k → k → Nat):
+    Map.Tree.insertNew.time key value t compareTime
+      ≤ (Map.Tree.height t + 1) * (Map.Tree.maxOf (kk vv => compareTime key kk) t + 35) :=
+  match t with
+    | Map.Tree.Tip => arithmetic
+    | Map.Tree.Bin s l kk vv r =>
+      let g := (kk' vv' => compareTime key kk')
+      let most := Map.Tree.maxOf g (Map.Tree.Bin s l kk vv r)
+      let facts := Map.Tree.maxOfBin g s l kk vv r
+      let h := Map.Tree.height (Map.Tree.Bin s l kk vv r)
+      let hl := Map.Tree.height l
+      let hr := Map.Tree.height r
+      let belowL: hl + 1 ≤ h := Nat.leMaxLeft hl hr
+      let belowR: hr + 1 ≤ h := Nat.leMaxRight hl hr
+      let levels: (h + 1) * (most + 35) = h * (most + 35) + (most + 35) := algebra
+      match Ord.compare key kk with
+        | Less =>
+          let ih := Map.Tree.insertNewTimeAtMost key value l compareTime
+          let mapped: Option.map.time (Map.Tree.insertNew key value l) (l' => Map.Tree.balance l' kk vv r) (l' =>
+            Map.Tree.balance.time l' kk vv r)
+            ≤ 31 :=
+            match Map.Tree.insertNew key value l with
+              | None => arithmetic
+              | Some l' => arithmetic [Map.Tree.balanceTimeAtMost l' kk vv r]
+          let wider := Cost.mulLe (hl + 1) (Map.Tree.maxOf g l + 35) (most + 35) (arithmetic [facts.right.left])
+          let deeper := Nat.leMulRight (hl + 1) h (most + 35) belowL
+          arithmetic [facts.left]
+        | Equal =>
+          let one: most + 35 ≤ h * (most + 35) := Nat.leMulRight 1 h (most + 35) (arithmetic)
+          arithmetic [facts.left]
+        | Greater =>
+          let ih := Map.Tree.insertNewTimeAtMost key value r compareTime
+          let mapped: Option.map.time (Map.Tree.insertNew key value r) (r' => Map.Tree.balance l kk vv r') (r' =>
+            Map.Tree.balance.time l kk vv r')
+            ≤ 31 :=
+            match Map.Tree.insertNew key value r with
+              | None => arithmetic
+              | Some r' => arithmetic [Map.Tree.balanceTimeAtMost l kk vv r']
+          let wider := Cost.mulLe (hr + 1) (Map.Tree.maxOf g r + 35) (most + 35) (arithmetic [facts.right.right])
+          let deeper := Nat.leMulRight (hr + 1) h (most + 35) belowR
+          arithmetic [facts.left]
+
 -- The declared times
 
 --| A map made of a raw map is that raw map's.
@@ -2968,12 +3077,55 @@ theorem Map.insertTimeBound ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: 
     let path := Map.Raw.pathCostAtMost r (kk vv => compareTime key kk) 35
     arithmetic [Map.Raw.treeTimeIs r, Map.rawTimeIs (Map.ofRaw r)]
 
+--| Building the result after the walk is a constant number of calls.
+theorem Map.Raw.insertNewFromTimeAtMost ∀ [auto ord: Ord k] (key: k) (value: v)
+    (r: Map.Raw k v) (walked: Option (Map.Tree k v))
+    (found: Map.Tree.insertNew key value r.tree = walked):
+    Map.Raw.insertNewFrom.time key value r walked found ≤ 10 :=
+  match walked, found with
+    | None, _ => arithmetic
+    | Some t, found => arithmetic
+
+--| The time of `Map.insertNew`: per level of a tree of the map ([`Map.levels`]), the largest cost of comparing
+--| `key` with a key of the map, and 35 more for the rebalancing.
+def Map.insertNewTime [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (compareTime: k → k → Nat): Nat :=
+  m.levels * (m.maxCost (kk vv => compareTime key kk) + 35) + 30
+
+@[time "Map.insertNew"]
+theorem Map.insertNewTimeBound ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v)
+    (compareTime: k → k → Nat) (r: Map.Raw k v)
+    (same: m.raw = Quot.mk r):
+    1
+      + (Map.raw.time m
+        + (Map.Raw.insertNew.time key value r compareTime
+          + Option.map.time (Map.Raw.insertNew key value r) Map.ofRaw (rawMap => Map.ofRaw.time rawMap)))
+      ≤ Map.insertNewTime m key value compareTime :=
+  rewrite Map.ofRawSame m r same then
+    let tree := Map.Tree.insertNewTimeAtMost key value r.tree compareTime
+    let path := Map.Raw.pathCostAtMost r (kk vv => compareTime key kk) 35
+    let built := Map.Raw.insertNewFromTimeAtMost key value r (Map.Tree.insertNew key value r.tree) byComputing
+    let mapped: Option.map.time (Map.Raw.insertNew key value r) Map.ofRaw (rawMap => Map.ofRaw.time rawMap) ≤ 10 :=
+      match Map.Raw.insertNew key value r with
+        | None => arithmetic
+        | Some _ => arithmetic
+    arithmetic [Map.Raw.treeTimeIs r, Map.rawTimeIs (Map.ofRaw r)]
+
 --| `Map.insert` with a comparison that costs at most `bound`: O(log n) for
 --| a map of `n` entries.
 theorem Map.insertTimeAtMost ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v)
     (compareTime: k → k → Nat) (bound: Nat)
     (cheap: ∀ (kk: k) => compareTime key kk ≤ bound):
     Map.insert.time m key value compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 35) + 5 :=
+  let most := Map.foldMaxAtMost m (kk vv => compareTime key kk) bound (kk vv => cheap kk)
+  let wider :=
+    Cost.mulLe (3 * Nat.log2 (m.size + 1) + 3) (m.maxCost (kk vv => compareTime key kk) + 35) (bound + 35) (arithmetic)
+  arithmetic
+
+--| `Map.insertNew` with a comparison that costs at most `bound`: O(log n) for a map of `n` entries.
+theorem Map.insertNewTimeAtMost ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v)
+    (compareTime: k → k → Nat) (bound: Nat)
+    (cheap: ∀ (kk: k) => compareTime key kk ≤ bound):
+    Map.insertNew.time m key value compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 35) + 30 :=
   let most := Map.foldMaxAtMost m (kk vv => compareTime key kk) bound (kk vv => cheap kk)
   let wider :=
     Cost.mulLe (3 * Nat.log2 (m.size + 1) + 3) (m.maxCost (kk vv => compareTime key kk) + 35) (bound + 35) (arithmetic)

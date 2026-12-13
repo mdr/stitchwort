@@ -22,6 +22,17 @@ theorem Set.insertTimeAtMost ∀ [auto ord: Ord k] (set: Set k) (key: k) (compar
     Set.insert.time set key compareTime ≤ (3 * Nat.log2 (set.size + 1) + 3) * (bound + 35) + 7 :=
   arithmetic [Map.insertTimeAtMost set.items key () compareTime bound cheap]
 
+--| Inserting a key that may be there into a set of `n` keys with `insertNew`, with a comparison that costs at most
+--| `bound`: O(log n), in one walk.
+theorem Set.insertNewTimeAtMost ∀ [auto ord: Ord k] (set: Set k) (key: k) (compareTime: k → k → Nat) (bound: Nat)
+    (cheap: ∀ (kk: k) => compareTime key kk ≤ bound):
+    Set.insertNew.time set key compareTime ≤ (3 * Nat.log2 (set.size + 1) + 3) * (bound + 35) + 45 :=
+  let mapped: Option.map.time (Map.insertNew set.items key ()) (items => { items = items }) (items => 0) ≤ 10 :=
+    match Map.insertNew set.items key () with
+      | None => arithmetic
+      | Some _ => arithmetic
+  arithmetic [Map.insertNewTimeAtMost set.items key () compareTime bound cheap]
+
 --| Inserting each of `xs` never takes a key away.
 theorem Set.sizeFoldInsertAbove ∀ [auto ord: Ord k] (xs: List k) (set: Set k):
     set.size ≤ (List.foldLeft xs set (s x => s.insert x)).size :=
