@@ -58191,7 +58191,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Related (SW-6868): 'match returned: f x with' fails E-MATCH-MOTIVE when a proof argument in the goal depends on the scrutinee; worked around by a helper over a variable scrutinee (Search.toOption, Option.get). Look at both together. Also: 'forward = same => rewrite X,' in a record literal needs parentheses.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
