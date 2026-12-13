@@ -1,5 +1,5 @@
 {
-  "next": 6850,
+  "next": 6851,
   "tickets": [
     {
       "id": 47,
@@ -57794,6 +57794,22 @@
       "commits": [
         "4f2cc0922"
       ]
+    },
+    {
+      "id": 6850,
+      "title": "[Sonnet] named-arguments fixer gaps (SW-6844): no fix for calls inside a Prop definition's ∃ body, a multi-line call, or a call in a let after a list literal; a hint with no fix is skipped without saying why. Also: --fix=conditional-item's 'same term' fails where the list is a rewrite target (ElementsParen.sw:89; correct the audit entry and the lint's fix class or docs) (SW-6844)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
     }
   ]
 }
