@@ -346,9 +346,7 @@ fn nested_calls_of_one_definition_unify_under_the_playground_guard() {
 /// those by their arguments recursed once a level, and ran out here past
 /// 40 to 80 levels; AoC 2024 day 22's `part1Correct` did it 2,000 deep (2
 /// MiB in the browser). Now alike calls are found by a walk with its own
-/// work list ([`stitchwort_core::value::same_value`]). The kernel's check
-/// of the proof still compares the chains by recursion, and runs out
-/// between 160 and 200 levels here.
+/// work list ([`stitchwort_core::value::same_value`]).
 #[test]
 fn alike_chains_of_calls_unify_under_webkits_guard() {
     isolated("alike_chains_of_calls_unify_under_webkits_guard", || {
@@ -364,6 +362,30 @@ fn alike_chains_of_calls_unify_under_webkits_guard() {
              theorem t (y : Nat) : up 120 y = up2 120 y := same y\n";
         assert_eq!(first_error(&mut session, "x.sw", program), None);
     });
+}
+
+/// The same two chains, 600 deep: past where the kernel's check of the
+/// proof ran out under WebKit's guard (between 160 and 200 levels) when it
+/// compared the chains by their arguments, a recursion a level. Now the
+/// kernel too finds alike calls by `same_value`'s walk first (SW-6787).
+#[test]
+fn alike_chains_of_calls_convert_in_the_kernel_under_webkits_guard() {
+    isolated(
+        "alike_chains_of_calls_convert_in_the_kernel_under_webkits_guard",
+        || {
+            let mut session = Session::new();
+            session.elab.options.limits = Limits {
+                stack: guard(192),
+                ..Limits::default()
+            };
+            let program = "def f (n : Nat) : Nat := n * 3 % 7\n\n\
+             def up : Nat -> Nat -> Nat\n  | 0, y => y\n  | Succ k, y => up k (f y)\n\n\
+             def up2 : Nat -> Nat -> Nat\n  | 0, y => y\n  | Succ k, y => up2 k (f y)\n\n\
+             theorem same (y : Nat) : up 600 y = up 600 y := byComputing\n\n\
+             theorem t (y : Nat) : up 600 y = up2 600 y := same y\n";
+            assert_eq!(first_error(&mut session, "x.sw", program), None);
+        },
+    );
 }
 
 #[test]
