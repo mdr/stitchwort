@@ -1,5 +1,5 @@
 {
-  "next": 6807,
+  "next": 6809,
   "tickets": [
     {
       "id": 47,
@@ -57033,6 +57033,38 @@
         "impact:internal"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6807,
+      "title": "[Sonnet] L-MATCH-SOME: a definition's own arms (| p => Some e … | _ => None) still need _ => None last; give them the same relaxed overlap check as SW-6799's match form; and the lambda fix class is labelled 'same term' though a None arm moved from last may move a hash (SW-6799 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6808,
+      "title": "[Sonnet] lint --fix --std bisects at ~90 s a round (8 rounds when one fix broke something in SW-6799's sweep); speed up the trial (check only the affected namespaces, or batch) and add a lint --code L-NAME filter (briefs assume one) (SW-6799 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:tooling",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
