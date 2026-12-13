@@ -57580,7 +57580,7 @@
     {
       "id": 6837,
       "title": "[Sonnet] Revisit the 27 @[allow \"fold\"] sites (Matt, 13 Dec: \"can't we use fold laws instead in the proofs?\"): rewrite each definition as foldLeft/foldRight/map/flatMap/sumBy and restate its proofs with the fold lemmas. Since SW-6449, foldRight computes on a cons, so the 'compute through its cons case' reasons may be stale; re-pinning a native is fine when the native still matches (migration cost doesn't count). Keep an allow only with a reason that still holds (List.foldLeft itself; definitions whose .time cost function proofs need; anything defined before the fold exists, unless moving it is clean). Statements unchanged; list each site: converted or kept (why). Update L-FOLD.md's stale SW-6449 caveat. Re-record hash_stability and the native pins",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6837",
       "labels": [
@@ -57588,10 +57588,16 @@
         "impact:internal"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 16:26, Sonnet, est. 60 min.",
+      "body": "Started 13 Dec 16:26, Sonnet, est. 60 min.\n\nMerged 13 Dec, verified: hash+pins 25, natives 16, examples 4, lint_fix/codes 11, fmt 150 namespaces, Rogue. 13 of 27 converted; 14 kept with accurate reasons. Model result: Sonnet, worked (needed a merge-conflict pass), 44 min (est. 60).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "681b6eae0",
+        "f7ba765d0",
+        "1b393252c",
+        "59aeea1c5",
+        "c3aa8e1ae"
+      ]
     },
     {
       "id": 6838,
