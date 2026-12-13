@@ -2208,6 +2208,9 @@ fn same_calls(
     let (Value::Call(_, s1, _), Value::Call(_, s2, _)) = (a, b) else {
         unreachable!("two calls of one definition");
     };
+    if alike_calls(g, a, b) {
+        return Ok(Some(true));
+    }
     // Two calls of the same definition (`Value::Call`): their arguments
     // first, as for dictionaries below; otherwise their unfoldings, and if
     // the arguments would unify by solving unknowns, a `Task::Fill` under
@@ -2282,6 +2285,30 @@ fn same_calls(
         work.push(Task::Fill(level, s1.clone(), s2.clone(), watched));
     }
     Ok(None)
+}
+
+/// How many levels of nested argument comparisons [`alike_calls`] lets go
+/// by between its walks.
+const ALIKE_EVERY: usize = 32;
+
+/// Whether two calls of one definition are exactly alike
+/// ([`stitchwort_core::value::same_value`]): then they unify solving
+/// nothing, which is what comparing their arguments would find
+/// ([`Arguments::Same`]). The walk keeps its own work list, so two alike
+/// chains of calls (`next (next (… x))`, 2,000 deep in 2024 day 22's
+/// `part1Correct`, SW-6785) are compared without the recursion of
+/// comparing arguments, which takes about 1 KiB of stack a level. Anything
+/// not alike goes on to the arguments as before.
+///
+/// A walk that fails stops at the first difference, but one at every level
+/// of a long chain that differs only at the bottom would be quadratic, so
+/// it runs only every [`ALIKE_EVERY`] levels of nested argument comparisons
+/// (`argument_checks`): alike calls are found at most that many levels
+/// down.
+#[inline(never)]
+fn alike_calls(g: &Unifier<'_>, a: &Value, b: &Value) -> bool {
+    g.attempt.argument_checks.get().is_multiple_of(ALIKE_EVERY)
+        && stitchwort_core::value::same_value(a, b)
 }
 
 /// Whether every unknown in `solved` is an `auto` argument still to be
