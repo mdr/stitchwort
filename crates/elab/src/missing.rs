@@ -255,9 +255,16 @@ fn describe(d: &mut Diagnostic, mut cases: Vec<(Vec<usize>, String)>) {
 /// all. They are the failed branches of one case: the error `f` returned
 /// and the ones it left in `branch_errors` from index `start`.
 pub(crate) fn merge<T>(cx: &crate::check::Ctx, start: usize, result: Result<T>) -> Result<T> {
-    let Err(first) = result else {
-        return result;
-    };
+    match result {
+        Err(first) => Err(merge_errors(cx, start, first)),
+        ok => ok,
+    }
+}
+
+/// [`merge`] of an error: out of line, as a `match`'s arms stand on the
+/// frame of its caller.
+#[inline(never)]
+fn merge_errors(cx: &crate::check::Ctx, start: usize, first: Diagnostic) -> Diagnostic {
     let mut all = vec![first];
     {
         let mut extra = cx.e.attempt.branch_errors.borrow_mut();
@@ -267,7 +274,7 @@ pub(crate) fn merge<T>(cx: &crate::check::Ctx, start: usize, result: Result<T>) 
     let mut kept = fold(all).into_iter();
     let first = kept.next().expect("the error returned");
     cx.e.attempt.branch_errors.borrow_mut().extend(kept);
-    Err(first)
+    first
 }
 
 /// Whether `d` is `∧` or `∃`, whose proofs patterns write as tuples.

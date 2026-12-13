@@ -466,7 +466,9 @@ pub(crate) fn warn_unreachable_unless<T>(
     recheck: &Recheck,
     f: impl FnOnce(&mut Ctx) -> Result<T>,
 ) -> Result<T> {
-    let saved = cx.e.decl.arm_reach.take();
+    // Boxed, as the checks of the arms, and the matches nested in them,
+    // stand on this frame (SW-6814).
+    let saved = Box::new(cx.e.decl.arm_reach.take());
     let errors = cx.e.attempt.branch_errors.borrow().len();
     let result = f(cx);
     let result = crate::missing::merge(cx, errors, result);
@@ -478,15 +480,16 @@ pub(crate) fn warn_unreachable_unless<T>(
 /// (`checked` if it succeeded), with `saved` the reach the match's own
 /// replaced. Out of line and not generic, so that the checks of the arms,
 /// and the matches nested in them, don't stand on its frame (SW-6809).
+#[allow(clippy::boxed_local)]
 #[inline(never)]
 fn warn_unreached(
     cx: &mut Ctx,
-    saved: ArmReach,
+    saved: Box<ArmReach>,
     as_written: bool,
     recheck: &Recheck,
     checked: bool,
 ) -> Result<()> {
-    let mut here = cx.e.decl.arm_reach.replace(saved);
+    let mut here = cx.e.decl.arm_reach.replace(*saved);
     if as_written {
         here.impossible.clear();
     }

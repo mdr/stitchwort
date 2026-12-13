@@ -1149,14 +1149,14 @@ fn nested_cases_twenty_deep_under_webkits_guard() {
 }
 
 /// Nested `cases` 40 deep, each level splitting a disjunction and each leaf
-/// closed by `arithmetic` under WebKit's guard (SW-6786). AoC 2018 day 6's
-/// proofs stood on 24 such `cases` levels and 18 arithmetic splits, and
-/// SW-6782 shrank those frames to fit the guard; this is deeper than that
-/// shape and runs out, so it is ignored until the frames fit: 40 levels
-/// need 308 KiB natively (SW-6809), and fitting them needs about 4 KiB a
-/// level, which trimming frames can't reach.
+/// closed by `arithmetic`, under WebKit's guard (SW-6786). AoC 2018 day 6's
+/// proofs stood on 24 such `cases` levels and 18 arithmetic splits. Each
+/// level took 6.9 KiB natively until SW-6814 sent a split's alternatives
+/// straight on to the next case, not through `check`, and its `match`
+/// through one frame, not five: about 3.6 KiB a level since. If this fails,
+/// `task stack:peak` on a file of `nested_cases_program(40)` shows which
+/// frames grew.
 #[test]
-#[ignore = "SW-6809: needs 308 KiB natively, over guard(192)"]
 fn nested_cases_of_arithmetic_disjunctions_under_webkits_guard() {
     isolated(
         "nested_cases_of_arithmetic_disjunctions_under_webkits_guard",
