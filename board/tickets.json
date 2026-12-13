@@ -58175,7 +58175,7 @@
     {
       "id": 6870,
       "title": "[Sonnet] NonEmptyList query gap: add NonEmptyList.find (xs) (p: a → {e} Bool): {e} Option a, with a lemma that it equals List.find on xs.toList (like productByToList); survey List's common queries (findMap, filter, count, firstIndex, filterMap, partition, takeWhile…) for missing NonEmptyList counterparts and add the natural ones with toList lemmas; consider an L-… hint suggesting the NonEmptyList method for xs.toList.f … where one exists (hint swept across code, proofs adjusted not allowed). Requested by the AoC session for Matt, 13 Dec (AoC 2026 day 10 writes robots.toList.find)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6870",
       "labels": [
@@ -58183,10 +58183,14 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Add too (AoC session, 13 Dec): List.findNone — xs.find p = None ↔ xs.any p = False (as Map.findNone), plus the ∀ x ∈ xs → p x = False form (day 10's local findNoneFalse, 260646033); NonEmptyList twin with find.\n\nStarted 13 Dec 21:42, Sonnet, est. 40 min.",
+      "body": "Add too (AoC session, 13 Dec): List.findNone — xs.find p = None ↔ xs.any p = False (as Map.findNone), plus the ∀ x ∈ xs → p x = False form (day 10's local findNoneFalse, 260646033); NonEmptyList twin with find.\n\nStarted 13 Dec 21:42, Sonnet, est. 40 min.\n\nMerged 13 Dec, verified: hash 21 + pins 27, navigation 23, lints 71, lint_fix 45, codes+guide 2, examples 4, 7 std files + 33 tests, aoc Day10/Day11/Day15 check (4 hints left, all day 10, the AoC session's). No statements changed. Model result: Sonnet, needed fixes (aoc sweep done on request; Split.sw dodged the hint → SW-6880), 50 min (est. 40).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "f0b29f221",
+        "98bed19cb",
+        "f219eb389"
+      ]
     },
     {
       "id": 6871,
