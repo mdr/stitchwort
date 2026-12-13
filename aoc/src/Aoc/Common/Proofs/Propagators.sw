@@ -222,7 +222,10 @@ theorem Constraint.differentLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (fi
                         (Bool.falseOfNotTrue _ (inSingleton =>
                           match (Set.containsInsertIff Set.empty one value).forward inSingleton with
                             | Inl equal =>
-                              let clash: x = y := Eq.trans sameOne (Eq.trans equal.flipped sameValue.flipped)
+                              let clash: x = y := calc x
+                                _ = one := sameOne
+                                _ = value := equal.flipped
+                                _ = y := sameValue.flipped
                               rewrite <- clash at r then
                                 Void.impossible (Bool.falseNotTrue (Eq.trans (DecEq.neSelf x).flipped r))
                             | Inr absent => Void.impossible (Bool.falseNotTrue absent)))))
@@ -238,7 +241,10 @@ theorem Constraint.differentLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (fi
                         (Bool.falseOfNotTrue _ (inSingleton =>
                           match (Set.containsInsertIff Set.empty other value).forward inSingleton with
                             | Inl equal =>
-                              let clash: x = y := Eq.trans sameValue (Eq.trans equal sameOther.flipped)
+                              let clash: x = y := calc x
+                                _ = value := sameValue
+                                _ = other := equal
+                                _ = y := sameOther.flipped
                               rewrite <- clash at r then
                                 Void.impossible (Bool.falseNotTrue (Eq.trans (DecEq.neSelf x).flipped r))
                             | Inr absent => Void.impossible (Bool.falseNotTrue absent)))))))
