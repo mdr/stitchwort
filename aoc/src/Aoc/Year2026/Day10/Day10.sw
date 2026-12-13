@@ -68,10 +68,14 @@ def Region.graph (region: Region): Graph Position := region.tiles.graph (.isOpen
 
 def Region.fewestInstructions (region: Region): {Fail} Nat :=
   let graph := region.graph
-  def shortestPathLengthToShelter (robot: Position): {Fail} Nat :=
-    let distances := graph.breadthFirst [robot]
-    region.shelters.filterMap distances.get |> .minimum |> .orFail "the robot at ${robot} can reach no shelter"
-  region.robots.sumBy shortestPathLengthToShelter
+  region.robots.sumBy (robot =>
+    shortestPathLengthToShelter graph region.shelters robot |> .orFail "the robot at ${robot} can reach no shelter")
+
+--| The fewest steps from `robot` to any of the `shelters`; none if it can
+--| reach none of them.
+def shortestPathLengthToShelter (graph: Graph Position) (shelters: List Position) (robot: Position): Option Nat :=
+  let distances := graph.breadthFirst [robot]
+  shelters.filterMap distances.get |> .minimum
 
 def solvePart1 (regions: NonEmptyList Region): {Fail} Nat := regions.productBy .fewestInstructions
 
