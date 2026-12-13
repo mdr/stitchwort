@@ -199,7 +199,7 @@ def NonEmptyList.appendList (xs: NonEmptyList a) (ys: List a): NonEmptyList a :=
 --| left to right without overlapping, as [`List.replace`] does; never empty,
 --| since `replacement` isn't ([`NonEmptyList.replaceToList`]).
 def NonEmptyList.replace [auto eq: DecEq a] (xs pattern replacement: NonEmptyList a): NonEmptyList a :=
-  if xs.toList.startsWith pattern.toList then
+  if xs.startsWith pattern.toList then
     replacement.appendList (List.replace (xs.tail.drop pattern.tail.length) pattern.toList replacement.toList)
   else { head = xs.head, tail = List.replace xs.tail pattern.toList replacement.toList }
 
@@ -298,6 +298,20 @@ def NonEmptyList.join (texts: NonEmptyList Text) (separator: Char): Text := Text
 
 --| The texts with a `Text` separator between them, as `List.joinWith` ([`NonEmptyList.joinWithToList`]).
 def NonEmptyList.joinWith (texts: NonEmptyList Text) (separator: Text): Text := Text.joinWith texts.toList separator
+
+--| The lists end to end, as `List.concat` ([`NonEmptyList.concatToList`]): a `List`, since they may all be empty.
+def NonEmptyList.concat (xss: NonEmptyList (List a)): List a := List.concat xss.toList
+
+--| Whether the elements begin with `prefix`, as `List.startsWith` ([`NonEmptyList.startsWithToList`]).
+def NonEmptyList.startsWith [auto eq: DecEq a] (xs: NonEmptyList a) (prefix: List a): Bool :=
+  List.startsWith xs.toList prefix
+
+--| The elements in pieces of `size`, the last one shorter if need be, as `List.chunksOf`
+--| ([`NonEmptyList.chunksOfToList`]).
+def NonEmptyList.chunksOf (xs: NonEmptyList a) (size: Nat): List (List a) := List.chunksOf xs.toList size
+
+--| Every run of `size` neighbouring elements, as `List.windows` ([`NonEmptyList.windowsToList`]).
+def NonEmptyList.windows (xs: NonEmptyList a) (size: Nat): List (List a) := List.windows xs.toList size
 
 --| Sorting a `NonEmptyList` leaves a list with elements: the sorted list is as long as the original.
 theorem NonEmptyList.sortByNotNil ∀ (xs: NonEmptyList a) (cmp: a → a → Ordering): List.sortBy xs.toList cmp ≠ [] :=

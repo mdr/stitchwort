@@ -1869,8 +1869,8 @@ def report (xs: List Nat): Nat := runTotal xs\n";
     assert_eq!(lint_codes("product-by.sw", spec), vec!["L-PRODUCT-BY"]);
 }
 
-/// `non-empty-method` fires on `xs.toList.f …` for a `NonEmptyList` and a
-/// method it has, and its fix drops the `.toList`; a `List`'s own call, a
+/// `non-empty-method` fires on `xs.toList.f …`, `xs.toList |> .f …` and
+/// `List.f xs.toList …` for a `NonEmptyList` and a method it has, and its fix drops the `.toList`; a `List`'s own call, a
 /// method with no twin of the same meaning (`maximum`) and an allowed
 /// definition stay quiet (SW-6870).
 #[test]
@@ -1883,7 +1883,17 @@ def bracketed (xs: NonEmptyList Nat): Nat := (xs.toList).count (x => x > 3)
 
 def chained (xs: NonEmptyList Nat): List Nat := xs.toList.takeWhile (x => x < 3)
 
+def piped (xs: NonEmptyList Nat): List Nat := xs.toList |> .filter (x => x > 1) |> .map (x => x + 1)
+
+def prefixed (xs: NonEmptyList Nat): List Nat := List.take xs.toList 2
+
+def longest (xs ys: NonEmptyList Nat): Nat := List.length (xs.append ys).toList
+
+def joined (xss: NonEmptyList (List Nat)): List Nat := xss.toList.concat
+
 def ofList (xs: List Nat): Option Nat := xs.find (x => x > 3)
+
+def listPrefix (xs: List Nat): List Nat := List.take xs 2
 
 def biggest (xs: NonEmptyList Nat): Option Nat := xs.toList.maximum
 
@@ -1896,12 +1906,17 @@ def allowed (xs: NonEmptyList Nat): Option Nat := xs.toList.find (x => x > 3)
     let found: Vec<_> = (lints(&before).into_iter())
         .filter(|d| d.code == "L-NON-EMPTY-METHOD")
         .collect();
-    assert_eq!(found.len(), 3, "{found:#?}");
+    assert_eq!(found.len(), 7, "{found:#?}");
     let fixed = with_fixes("non-empty-method.sw", text, &before);
     for piece in [
         "Option Nat := xs.find (x => x > 3)\n\ndef bracketed",
         "Nat := xs.count (x => x > 3)\n",
         "List Nat := xs.takeWhile (x => x < 3)\n",
+        "List Nat := xs.filter (x => x > 1) |> .map (x => x + 1)\n",
+        "List Nat := xs.take 2\n",
+        "Nat := (xs.append ys).length\n",
+        "List Nat := xss.concat\n",
+        "List Nat := List.take xs 2\n",
         "Option Nat := xs.toList.maximum\n",
         "Option Nat := xs.toList.find (x => x > 3)\n",
     ] {

@@ -155,3 +155,13 @@ test "NonEmptyList.reverseTimeIs" :=
 
 test "NonEmptyList.only" :=
   (NonEmptyList.singleton 7).only == Some 7 ∧ NonEmptyList.example.only == None ∧ (NonEmptyList.cons 1 [2]).only == None
+
+test "NonEmptyList.concat, startsWith, chunksOf, windows, init" :=
+  let xs: NonEmptyList Nat := { head = 1, tail = [2, 3, 4, 5] }
+  let lists: NonEmptyList (List Nat) := { head = [1], tail = [[], [2, 3]] }
+  lists.concat == [1, 2, 3]
+    ∧ xs.startsWith [1, 2]
+    ∧ !xs.startsWith [2]
+    ∧ xs.chunksOf 2 == [[1, 2], [3, 4], [5]]
+    ∧ xs.windows 4 == [[1, 2, 3, 4], [2, 3, 4, 5]]
+    ∧ xs.init == [1, 2, 3, 4]
