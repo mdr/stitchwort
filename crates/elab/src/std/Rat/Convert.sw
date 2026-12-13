@@ -19,7 +19,7 @@ def Float.toRat (x: Float): Option Rat :=
 --| `3602879701896397/36028797018963968`). A value past the largest double gives an infinity and
 --| one too small to tell from 0 gives a zero, with `x`'s sign. So for a double `y` that isn't the
 --| NaN or infinite, `Float.toRat y` gives `Some x` with `Rat.toFloat x` the same double.
-def Rat.toFloat (x: Rat): Float := Float.ofBits (Float.Model.roundRatio x.num x.den 0 False)
+def Rat.toFloat (x: Rat): Float := Float.ofBits (Float.Model.roundRatio x.num x.den (scale := 0) (zeroSign := False))
 
 test "convert: a double is its exact value" :=
   Float.toRat (Float.div (Float.ofInt 1) (Float.ofInt 2)) == Some (Rat.fraction 1 2)

@@ -347,7 +347,7 @@ theorem Cost.sumBy ∀ [r s: Type] (g t: s → Nat) (items: r → List s)
         let spread: (c + d) * ((items y).sumBy g + (items y).length)
           = c * (items y).sumBy g + d * (items y).length + (c * (items y).length + d * (items y).sumBy g) :=
           algebra
-        arithmetic [Cost.sumByLe g t c d bound (items y), spread])))
+        arithmetic [Cost.sumByLe g t c d bound (items y)])))
 
 --| To the textbook form: when `g` is at least 1 on every input of size
 --| `threshold` or more, `t ∈ O(g)` gives a constant `m` with `t x ≤ m * g
