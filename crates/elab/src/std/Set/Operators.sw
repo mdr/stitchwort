@@ -155,9 +155,10 @@ theorem Set.subsetIffIntersect ∀ (a b: Set k [ord := o]): (a ⊆ b) ↔ (a ∩
 --| A union's left element can be moved past another: `a ∪ (b ∪ c)` is `b ∪ (a ∪ c)`, for any `Union`.
 theorem Union.unionLeftComm ∀ [auto u: Union s] (a b c: s):
     Union.union a (Union.union b c) = Union.union b (Union.union a c) :=
-  Eq.trans
-    (Union.unionAssoc a b c).flipped
-    (Eq.trans (Eq.cong (x => Union.union x c) (Union.unionComm a b)) (Union.unionAssoc b a c))
+  calc Union.union a (Union.union b c)
+    _ = Union.union (Union.union a b) c := (Union.unionAssoc a b c).flipped
+    _ = Union.union (Union.union b a) c := Eq.cong (x => Union.union x c) (Union.unionComm a b)
+    _ = Union.union b (Union.union a c) := Union.unionAssoc b a c
 
 --| An intersection of a thing with itself is itself, for any `Intersect`.
 theorem Intersect.intersectSelf ∀ [auto i: Intersect s] (a: s): Intersect.intersect a a = a :=

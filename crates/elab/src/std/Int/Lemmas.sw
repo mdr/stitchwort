@@ -429,9 +429,11 @@ theorem Int.compareScaled ∀ (a b c e p q: Int)
         Int.compareOfLess c e (Int.ltOfScaled a b c e p q positiveP positiveQ scaled below)
   else if above: b < a then
     let flipped := Int.ltOfScaled b a e c p q positiveP positiveQ turned above
-    Eq.trans
-      (Eq.trans (Int.compareFlip b a) (Eq.cong Ordering.flip (Int.compareOfLess b a above)))
-      (Eq.trans (Eq.cong Ordering.flip (Int.compareOfLess e c flipped)).flipped (Int.compareFlip e c).flipped)
+    calc Int.compare a b
+      _ = Ordering.flip (Int.compare b a) := Int.compareFlip b a
+      _ = Ordering.flip Less := Eq.cong Ordering.flip (Int.compareOfLess b a above)
+      _ = Ordering.flip (Int.compare e c) := (Eq.cong Ordering.flip (Int.compareOfLess e c flipped)).flipped
+      _ = Int.compare c e := (Int.compareFlip e c).flipped
   else
     let notBelow: ¬(c < e) := lt => below (Int.ltOfScaled c e a b q p positiveQ positiveP back lt)
     let notAbove: ¬(e < c) := gt => above (Int.ltOfScaled e c b a q p positiveQ positiveP turnedBack gt)

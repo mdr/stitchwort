@@ -648,9 +648,10 @@ theorem NonEmptyList.mapReverse ∀ (xs: NonEmptyList a) (f: a → b): xs.revers
 --| Reversing twice gives the list back.
 theorem NonEmptyList.reverseReverse ∀ (xs: NonEmptyList a): xs.reverse.reverse = xs :=
   NonEmptyList.toListInjective xs.reverse.reverse xs
-    (Eq.trans
-      (Eq.trans (NonEmptyList.reverseToList xs.reverse) (Eq.cong List.reverse (NonEmptyList.reverseToList xs)))
-      (List.reverseReverse xs.toList))
+    (calc xs.reverse.reverse.toList
+      _ = List.reverse xs.reverse.toList := NonEmptyList.reverseToList xs.reverse
+      _ = List.reverse (List.reverse xs.toList) := Eq.cong List.reverse (NonEmptyList.reverseToList xs)
+      _ = xs.toList := List.reverseReverse xs.toList)
 
 --| Reversing an `append` appends the reverses, in the opposite order.
 theorem NonEmptyList.reverseAppend ∀ (xs ys: NonEmptyList a): (xs.append ys).reverse = ys.reverse.append xs.reverse :=

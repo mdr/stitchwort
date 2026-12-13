@@ -80,7 +80,11 @@ theorem Nat.hasSmallDivisorComplete ∀ (n d j: Nat)
         | False =>
           let different: d + 2 ≠ j := same =>
             let dividesAtD: Nat.divides (d + 2) n = True := J (y q => Nat.divides y n = True) divides same.flipped
-            Bool.falseNotTrue (Eq.trans hit.flipped (Eq.trans (Nat.dividesMod (d + 2) n).flipped dividesAtD))
+            Bool.falseNotTrue
+              (calc (False: Bool)
+                _ = (n % (d + 2) == 0) := hit.flipped
+                _ = Nat.divides (d + 2) n := (Nat.dividesMod (d + 2) n).flipped
+                _ = True := dividesAtD)
           rewrite Nat.hasSmallDivisorMiss n d within hit then
             Nat.hasSmallDivisorComplete n
               (d + 1)
@@ -230,10 +234,10 @@ theorem Nat.primeDividesMul ∀ (p a b: Nat)
       let one: s * a.toInt + t * p.toInt = 1 := rewrite coprime at bezout
       let asInt: b.toInt = (s * u.toInt + t * b.toInt) * p.toInt := algebra [b.toInt * one, s * eu']
       let sizes := Eq.cong Int.natAbs asInt
-      Inr
-        (Iff.backward (Nat.dividesIff p b) (
-          Int.natAbs (s * u.toInt + t * b.toInt),
-          Eq.trans
-            (Int.natAbsToInt b).flipped
-            (Eq.trans sizes (Eq.trans (Int.natAbsMul (s * u.toInt + t * b.toInt) p.toInt) (rewrite Int.natAbsToInt p)))
-        ))
+      let factor := Int.natAbs (s * u.toInt + t * b.toInt)
+      let multiple: b = factor * p := calc b
+        _ = Int.natAbs b.toInt := (Int.natAbsToInt b).flipped
+        _ = Int.natAbs ((s * u.toInt + t * b.toInt) * p.toInt) := sizes
+        _ = factor * Int.natAbs p.toInt := Int.natAbsMul (s * u.toInt + t * b.toInt) p.toInt
+        _ = factor * p := rewrite Int.natAbsToInt p
+      Inr (Iff.backward (Nat.dividesIff p b) (factor, multiple))

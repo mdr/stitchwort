@@ -93,9 +93,11 @@ theorem Nat.cycleBeforeAfter ∀ (index: a → Nat) (at: Nat → a) (n: Nat)
     (atIndex: ∀ (c: a) => at (index c) = c)
     (c: a) (k: Nat):
     at ((index (at ((index c + k) % n)) + (n - k % n)) % n) = c :=
-  Eq.trans
-    (Eq.cong (t => at ((t + (n - k % n)) % n)) (Nat.cycleIndex index at n ok indexAt c k))
-    (Eq.trans (Eq.cong at (Nat.cycleBackAfter (index c) k n ok (lt c))) (atIndex c))
+  calc at ((index (at ((index c + k) % n)) + (n - k % n)) % n)
+    _ = at (((index c + k) % n + (n - k % n)) % n) :=
+      Eq.cong (t => at ((t + (n - k % n)) % n)) (Nat.cycleIndex index at n ok indexAt c k)
+    _ = at (index c) := Eq.cong at (Nat.cycleBackAfter (index c) k n ok (lt c))
+    _ = c := atIndex c
 
 --| Stepping on what you stepped back is no step.
 theorem Nat.cycleAfterBefore ∀ (index: a → Nat) (at: Nat → a) (n: Nat)
@@ -105,9 +107,11 @@ theorem Nat.cycleAfterBefore ∀ (index: a → Nat) (at: Nat → a) (n: Nat)
     (atIndex: ∀ (c: a) => at (index c) = c)
     (c: a) (k: Nat):
     at ((index (at ((index c + (n - k % n)) % n)) + k) % n) = c :=
-  Eq.trans
-    (Eq.cong (t => at ((t + k) % n)) (Nat.cycleIndex index at n ok indexAt c (n - k % n)))
-    (Eq.trans (Eq.cong at (Nat.cycleAfterBack (index c) k n ok (lt c))) (atIndex c))
+  calc at ((index (at ((index c + (n - k % n)) % n)) + k) % n)
+    _ = at (((index c + (n - k % n)) % n + k) % n) :=
+      Eq.cong (t => at ((t + k) % n)) (Nat.cycleIndex index at n ok indexAt c (n - k % n))
+    _ = at (index c) := Eq.cong at (Nat.cycleAfterBack (index c) k n ok (lt c))
+    _ = c := atIndex c
 
 --| Only `k % n` of a step matters.
 theorem Nat.cycleReduce ∀ (index: a → Nat) (at: Nat → a) (n: Nat) (c: a) (k: Nat):

@@ -152,9 +152,10 @@ theorem Mod.sumPowRootDivides ∀ [n: Nat]
     (divides: Nat.divides (Nat.pow 2 (m + 1)) k = True):
     (0 ..< Nat.pow 2 (m + 1)).sumBy (j => Mod.pow w (j * k)) = Mod.ofNat (Nat.pow 2 (m + 1)) :=
   let (t, multiple) := Iff.forward (Nat.dividesIff (Nat.pow 2 (m + 1)) k) divides
-  let even: k = 2 * (t * Nat.pow 2 m) :=
-    Eq.trans multiple
-      (Eq.trans (Eq.cong (x => t * x) (Nat.powSucc 2 m)) (algebra: t * (2 * Nat.pow 2 m) = 2 * (t * Nat.pow 2 m)))
+  let even: k = 2 * (t * Nat.pow 2 m) := calc k
+    _ = t * Nat.pow 2 (m + 1) := multiple
+    _ = t * (2 * Nat.pow 2 m) := Eq.cong (x => t * x) (Nat.powSucc 2 m)
+    _ = 2 * (t * Nat.pow 2 m) := algebra
   rewrite even then Mod.sumPowRootMultiple w m t half
 
 --| The roots-of-unity filter, when `2 ^ (m + 1)` doesn't divide `k`: for `w`

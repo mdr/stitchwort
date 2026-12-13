@@ -418,11 +418,11 @@ theorem BiMap.sizeBackward ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: B
     List.lengthEqOfDistinctSameMembers m.forward.values m.backward.keys valuesDistinct
       (Map.keysDistinct m.backward)
       sameMembers
-  Eq.trans
-    (Eq.flipped (Map.lengthKeys m.backward))
-    (Eq.trans
-      (Eq.flipped sameLength)
-      (Eq.trans (List.lengthMap (Map.toList m.forward) Pair.snd) (Eq.flipped (Map.sizeToList m.forward))))
+  calc m.backward.size
+    _ = List.length m.backward.keys := Eq.flipped (Map.lengthKeys m.backward)
+    _ = List.length m.forward.values := Eq.flipped sameLength
+    _ = List.length (Map.toList m.forward) := List.lengthMap (Map.toList m.forward) Pair.snd
+    _ = m.forward.size := Eq.flipped (Map.sizeToList m.forward)
 
 --| The inverse has as many pairs.
 theorem BiMap.sizeInverse ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v): m.inverse.size = m.size :=

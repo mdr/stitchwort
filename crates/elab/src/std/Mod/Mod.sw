@@ -213,10 +213,11 @@ instance Mod.instMul [n: Nat]: Mul (Mod n) :=
 theorem Mod.addZero ∀ [n: Nat] (i: Mod n): Mod.add i Mod.zero = i := Eq.trans (Mod.addComm i Mod.zero) (Mod.zeroAdd i)
 
 --| Subtracting what was added gives back the start, wrapping or not.
-theorem Mod.addSub ∀ [n: Nat] (i j: Mod n): Mod.sub (Mod.add i j) j = i :=
-  Eq.trans
-    (Mod.subEq (Mod.add i j) j)
-    (Eq.trans (Mod.addAssoc i j (Mod.neg j)) (Eq.trans (Eq.cong (t => Mod.add i t) (Mod.addNeg j)) (Mod.addZero i)))
+theorem Mod.addSub ∀ [n: Nat] (i j: Mod n): Mod.sub (Mod.add i j) j = i := calc Mod.sub (Mod.add i j) j
+  _ = Mod.add (Mod.add i j) (Mod.neg j) := Mod.subEq (Mod.add i j) j
+  _ = Mod.add i (Mod.add j (Mod.neg j)) := Mod.addAssoc i j (Mod.neg j)
+  _ = Mod.add i Mod.zero := Eq.cong (t => Mod.add i t) (Mod.addNeg j)
+  _ = i := Mod.addZero i
 
 --| `-` on numbers modulo n, wrapping around (`Mod.sub`): `(Mod.ofNat 5: Mod 100) - Mod.ofNat 7` is 98.
 instance Mod.instSub [n: Nat]: Sub (Mod n) := { add = Mod.instAdd, sub = Mod.sub, addSub = Mod.addSub }
