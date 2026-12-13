@@ -10,6 +10,17 @@ def Result.map: (result: Result a err) → (f: a → {e} b) → {e} Result b err
   | Ok x, f => Ok (f x)
   | Err m, _ => Err m
 
+--| Mapping with functions that agree everywhere gives the same result.
+-- Here, beside `Result.map`: `rewrite` and `decreasing` look it up by name
+-- wherever `Result.map` is loaded (crates/elab/src/congruence.rs). Its
+-- shape is `List.mapCong`'s.
+theorem Result.mapCong ∀ (x: Result a err) (f1 f2: a → b)
+    (ef: ∀ (y: a) => f1 y = f2 y):
+    Result.map x f1 = Result.map x f2 :=
+  match x with
+    | Ok y => Eq.cong Ok (ef y)
+    | Err _ => byComputing
+
 --| `f` of the error; a value stays as it is.
 def Result.mapError: (result: Result a err) → (f: err → {e} d) → {e} Result a d
   | Ok x, _ => Ok x
@@ -19,6 +30,17 @@ def Result.mapError: (result: Result a err) → (f: err → {e} d) → {e} Resul
 def Result.flatMap: (result: Result a err) → (f: a → {e} Result b err) → {e} Result b err
   | Ok x, f => f x
   | Err m, _ => Err m
+
+--| Flat-mapping with functions that agree everywhere gives the same result.
+-- Here, beside `Result.flatMap`: `rewrite` and `decreasing` look it up by
+-- name wherever `Result.flatMap` is loaded (crates/elab/src/congruence.rs).
+-- Its shape is `List.flatMapCong`'s.
+theorem Result.flatMapCong ∀ (x: Result a err) (f1 f2: a → Result b err)
+    (ef: ∀ (y: a) => f1 y = f2 y):
+    Result.flatMap x f1 = Result.flatMap x f2 :=
+  match x with
+    | Ok y => ef y
+    | Err _ => byComputing
 
 --| `Some` of the value, or `None` for an error (which is dropped).
 def Result.toOption: (result: Result a e) → Option a

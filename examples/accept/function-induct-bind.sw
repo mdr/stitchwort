@@ -50,6 +50,30 @@ theorem walkStops ∀ (xs: List Nat) (fuel: Nat) (err: Text): first xs = Err err
 theorem walkZero ∀ (xs: List Nat) (fuel n: Nat): first xs = Ok n → n == 0 → walk xs fuel = Ok fuel :=
   walk.eq.continues.ifTrue xs fuel n
 
+-- Recursing after a `Result` `<-`: `decreasing` sees through the
+-- `Result.flatMap` it desugars to by `Result.flatMapCong`.
+def countdown (xs: List Nat) (fuel: Nat): Result Nat Text
+    decreasing fuel
+:=
+  let n <- first xs
+  if smaller: fuel - 1 < fuel then if n == 0 then Ok 0 else countdown xs (fuel - 1) else Err "out of fuel"
+
+theorem countdownZero ∀ (xs: List Nat) (fuel: Nat): countdown xs fuel = Ok 0 ∨ (countdown xs fuel).isOk = False :=
+  countdown.induct xs
+    (fuel result => result = Ok 0 ∨ result.isOk = False)
+    (fuel n isOk smaller zero => Inl byComputing)
+    (fuel n isOk smaller notZero ih => ih)
+    (fuel n isOk notSmaller => Inr byComputing)
+    (fuel err isErr => Inr byComputing)
+    fuel
+
+theorem countdownZeroByCases ∀ (xs: List Nat) (fuel: Nat):
+    countdown xs fuel = Ok 0 ∨ (countdown xs fuel).isOk = False :=
+  match induct (countdown xs fuel) with
+    | eqContinuesIfTrueIfTrue _ _ _ _ _ => Inl byComputing
+    | eqContinuesIfTrueIfFalse _ _ _ _ _ ih => ih
+    | eqContinuesIfFalse _ _ _ _ | eqStops _ _ _ => Inr byComputing
+
 -- With `Some r` last, the rest is `e.map (x => r)`, which has no split
 -- below the way that continues.
 def bump (links: List Nat) (at: Nat): Option Nat :=
