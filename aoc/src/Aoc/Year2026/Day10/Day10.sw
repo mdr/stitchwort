@@ -10,12 +10,11 @@ type Tile = | Crystal | Path | Robot | Shelter
 
 def Tile.isOpen (tile: Tile): Bool := tile != Crystal
 
-def tile(): {Parse Char} Tile := Parse.pick [("#", Crystal), (".", Path), ("@", Robot), ("S", Shelter)]
-
 type Region = { tiles: Grid Tile }
 
 def parseRegions (input: Text): {Fail} List Region :=
-  Parse.all input (() => Parse.sections (() => Parse.grid tile) |> .toList)
+  def parseTile(): {Parse Char} Tile := Parse.pick [("#", Crystal), (".", Path), ("@", Robot), ("S", Shelter)]
+  Parse.all input (() => Parse.sections (() => Parse.grid parseTile) |> .toList)
     |> .map (rows => { tiles = rows.toList.map (.toList) |> checkGrid })
 
 def Region.robots (region: Region): List Position := region.tiles.positionsWhere (== Robot)
