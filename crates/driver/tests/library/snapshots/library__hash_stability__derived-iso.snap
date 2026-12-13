@@ -212,4 +212,4 @@ Main.test "an implicit field is in the tuple" e0b0cb6f9a72ff9149cac1372c2d3e9ccc
 Main.test "a segment is a pair of places" 8f01497eef75c2913ddf07214947d3596a5b587fabb5b9b6a437cc7f335dfeac
 Main.test "the type's own iso is the one used" 0eff729b1155146afa1e029342f8a0419f4c29b4a359e9b7e9ce213e8682c94f
 Main.test "a rose tree's iso" f345f6c58c1fdac9bc7eb9c5ad72f75dae6fbe7dae8e286e48b448ad7dcd677c
-Main.test "Iso.then and Iso.flipped compose generated isos" 7a232fbaa268e3505bd723ad55e9a39f5357eca77a47ad18dc53dba6365be686
+Main.test "Iso.then and Iso.flipped compose generated isos" 548f3f0ff556a83cdc3a002a126592ceae4fbc6972c2813af0b052854d55f15d
