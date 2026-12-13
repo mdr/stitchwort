@@ -67,7 +67,7 @@ def broadcastAll (input instructions: Text): Result (NonEmptyList Bool) Text :=
     parseRegions input
       |> .map (region =>
         instructions.toList.foldLeft region.robots (robots instruction =>
-          region.broadcast robots (direction instruction))
+          region.moveAllRobots robots (direction instruction))
           |> region.allSheltered))
 
 test "broadcasting the first region's example sequence shelters every robot" :=

@@ -39,11 +39,11 @@ def Region.isOpen (region: Region) (position: Position): Bool := region.tiles.at
 def Region.move (region: Region) (direction: Direction) (robot: Position): Position :=
   region.tiles.step robot direction |> .filter region.isOpen |> .getOrElse robot
 
-def Region.broadcast (region: Region) (robots: List Position) (direction: Direction): List Position :=
+def Region.moveAllRobots (region: Region) (robots: List Position) (direction: Direction): List Position :=
   robots.map (region.move direction)
 
 def Region.broadcastGraph (region: Region): InfiniteGraph (List Position) :=
-  InfiniteGraph.fromNeighbours (directions.map ∘ region.broadcast)
+  InfiniteGraph.fromNeighbours (directions.map ∘ region.moveAllRobots)
 
 def Region.allSheltered (region: Region) (robots: List Position): Bool :=
   robots.all (robot => region.tiles.at robot == Some Shelter)
