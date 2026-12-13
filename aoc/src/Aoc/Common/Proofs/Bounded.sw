@@ -100,7 +100,7 @@ theorem searchBounded ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constr
                     store zero error ran at found then
               found)
         | Ok narrowed =>
-          let (_, wfNarrowed, hasNarrowed, _) :=
+          let { wellFormed = wfNarrowed, sameVariables = hasNarrowed, .. } :=
             Aoc.Common.Proofs.Network.propagateTrace network agenda store narrowed ran wf
           let boundedNarrowed := Network.propagateBounded network agenda store narrowed ran wf bounded
           let pendingNarrowed := (y: v) (inPending: y ∈ pending) => (hasNarrowed y).backward (has y inPending)

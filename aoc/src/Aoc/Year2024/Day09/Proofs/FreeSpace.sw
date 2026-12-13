@@ -122,27 +122,36 @@ theorem fitMember ∀ (free: FreeSpace) (length: Nat) (other: Span)
         (fitInIntro length other.length items least fits isLeast))
       (Set.minLeast items least isLeast other.start there))
 
-@[allow "conjunction-record"] -- a proposition record would change the statement's type; the conjunction is the shape its users destructure
+--| What `leftmostFit` finds, `span`, satisfies:
+--| * `held`: the free spans hold it.
+--| * `longEnough`: it is at least `length` long.
+--| * `startsBefore`: it starts before `before`.
+--| * `leftmost`: no free span that is long enough starts before it.
+type LeftmostFit (free: FreeSpace) (length before: Nat) (span: Span): Prop = {
+  held: free.has span = True,
+  longEnough: length ≤ span.length,
+  startsBefore: span.start < before,
+  leftmost: ∀ (other: Span) => free.has other = True → length ≤ other.length → span.start ≤ other.start
+}
+
 theorem leftmostFitSome ∀ (free: FreeSpace) (length before: Nat) (span: Span)
     (found: free.leftmostFit length before = Some span):
-    free.has span = True
-      ∧ length ≤ span.length
-      ∧ span.start < before
-      ∧ (∀ (other: Span) => free.has other = True → length ≤ other.length → span.start ≤ other.start) :=
+    LeftmostFit free length before span :=
   let (Both minimal early) := Option.filterEqSome _ ((s: Span) => s.start < before) found
   let (Both mem least) := List.minBySome (free.toList.filterMap (fitIn length)) (.start) span minimal
   let (Witness entry (Both inList fit)) := (List.memFilterMap (fitIn length) span free.toList).forward mem
   match entry with
     | (key, items) =>
       let (Both enough (Both sameLength isLeast)) := fitInSome length key items span fit
-      Both
-        ((Map.containsInToList free span.length span.start).backward
-          (Witness items (Both (rewrite sameLength then inList) (Set.containsMin items span.start isLeast))))
-        (Both
-          (rewrite sameLength then enough)
-          (Both early (other held fits =>
-            let (Witness start (Both member below)) := fitMember free length other held fits
-            arithmetic [least _ member])))
+      {
+        held = (Map.containsInToList free span.length span.start).backward
+          (Witness items (Both (rewrite sameLength then inList) (Set.containsMin items span.start isLeast))),
+        longEnough = rewrite sameLength then enough,
+        startsBefore = early,
+        leftmost = (other held fits =>
+          let (Witness start (Both member below)) := fitMember free length other held fits
+          arithmetic [least _ member])
+      }
 
 theorem leftmostFitNone ∀ (free: FreeSpace) (length before: Nat)
     (none: free.leftmostFit length before = None) (other: Span)
