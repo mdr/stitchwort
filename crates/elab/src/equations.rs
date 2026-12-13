@@ -497,6 +497,9 @@ fn alt_names(alts: &[Alt]) -> Vec<String> {
 
 /// The ways through the splits in tail position of `e`, to a result
 /// through at least one split, each as the splits taken.
+///
+/// Depth: one frame for each split nested in tail position of the source,
+/// as deep as the definition's own `if`/`match`/`<-` nesting.
 fn branch_paths(e: &Expr) -> Vec<Vec<Taken<'_>>> {
     let Some((split, ways)) = tail_split(e) else {
         return Vec::new();
