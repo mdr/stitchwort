@@ -22,9 +22,59 @@ pub struct Label {
 
 /// A problem reported to the user. Every compiler phase reports errors this way.
 ///
-/// The first label, if any, is the primary location of the problem.
+/// The first label, if any, is the primary location of the problem. Its
+/// fields are [`DiagnosticData`]'s, read and written through `Deref`.
+///
+/// One pointer, so that a `Result<Term, Diagnostic>` is no bigger than the
+/// term: the elaborator's recursive passes hold several such results in
+/// every frame, and the deepest nesting the playground's stack takes (WebKit's
+/// 192 KiB guard) is set by those frames (SW-6815, SW-6828).
+#[derive(Clone, PartialEq, Eq)]
+pub struct Diagnostic(Box<DiagnosticData>);
+
+impl std::ops::Deref for Diagnostic {
+    type Target = DiagnosticData;
+    fn deref(&self) -> &DiagnosticData {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Diagnostic {
+    fn deref_mut(&mut self) -> &mut DiagnosticData {
+        &mut self.0
+    }
+}
+
+impl From<DiagnosticData> for Diagnostic {
+    fn from(data: DiagnosticData) -> Self {
+        Diagnostic(Box::new(data))
+    }
+}
+
+impl std::fmt::Debug for Diagnostic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let DiagnosticData {
+            severity,
+            code,
+            message,
+            labels,
+            notes,
+            detail,
+        } = &*self.0;
+        f.debug_struct("Diagnostic")
+            .field("severity", severity)
+            .field("code", code)
+            .field("message", message)
+            .field("labels", labels)
+            .field("notes", notes)
+            .field("detail", detail)
+            .finish()
+    }
+}
+
+/// What a [`Diagnostic`] says.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Diagnostic {
+pub struct DiagnosticData {
     pub severity: Severity,
     /// Stable identifier such as `E-POSITIVITY`. Tests match on this rather than
     /// on the message, so a rejection only counts if it's for the right reason.
@@ -33,9 +83,8 @@ pub struct Diagnostic {
     pub labels: Vec<Label>,
     pub notes: Vec<String>,
     /// What the code navigation index carries besides the text. One box for
-    /// the three, which are rare, so that a `Result<_, Diagnostic>` (held in
-    /// every frame of a recursive pass, and the debug build's frames are
-    /// large) stays small (SW-1056).
+    /// the three, which are rare, so that the diagnostics without them stay
+    /// small (SW-1056).
     pub detail: Option<Box<Detail>>,
 }
 
@@ -315,14 +364,19 @@ impl Diagnostic {
     }
 
     fn new(severity: Severity, code: &'static str, message: impl Into<String>) -> Self {
-        Diagnostic {
+        Diagnostic::from(DiagnosticData {
             severity,
             code,
             message: message.into(),
             labels: Vec::new(),
             notes: Vec::new(),
             detail: None,
-        }
+        })
+    }
+
+    /// What it says, taken out of its box.
+    pub fn into_data(self) -> DiagnosticData {
+        *self.0
     }
 
     pub fn with_label(mut self, span: Span, message: impl Into<String>) -> Self {

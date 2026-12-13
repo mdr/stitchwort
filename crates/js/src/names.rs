@@ -435,7 +435,7 @@ pub fn boundary_literal(g: &View<'_>, b: &Boundary, value: &Value) -> Result<Str
             if repr.string_enum {
                 return Ok(js_string_literal(&repr.ctors[*c].tag));
             }
-            let all = field_boundaries(g, *d, args).map_err(|e| e.message)?;
+            let all = field_boundaries(g, *d, args).map_err(|e| e.into_data().message)?;
             let boundaries = &all[*c];
             if repr.unboxed {
                 // `js.unboxed`: its one field with a property, as itself.

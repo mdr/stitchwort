@@ -469,9 +469,13 @@ fn a_theorem_may_say_forall_before_its_parameters() {
 
 #[test]
 fn forall_before_the_parameters_is_for_theorems_with_a_parameter() {
-    let message = parse_error("def f ∀ (n: Nat): Nat := n\n").message;
+    let message = parse_error("def f ∀ (n: Nat): Nat := n\n")
+        .into_data()
+        .message;
     assert!(message.contains("only for theorems"), "{message}");
-    let message = parse_error("theorem t ∀: True := trivial\n").message;
+    let message = parse_error("theorem t ∀: True := trivial\n")
+        .into_data()
+        .message;
     assert!(message.contains("after `∀`"), "{message}");
 }
 

@@ -32,7 +32,8 @@ use stitchwort_syntax::{Comment, Tok, Token, Trivia};
 /// lines before, text) and its trailing comment. A last line gives the end
 /// of the file's trivia. A file that doesn't lex gives its diagnostic.
 pub fn token_dump(file: stitchwort_syntax::FileId, text: &str) -> Result<String, String> {
-    let lexed = stitchwort_syntax::lex_with_trivia(file, text).map_err(|d| d.message)?;
+    let lexed =
+        stitchwort_syntax::lex_with_trivia(file, text).map_err(|d| d.into_data().message)?;
     let (trivia, eof) = place_comments(&lexed.tokens, &lexed.trivia, &lexed.eof);
     let comment = |c: &Comment| format!("{}:{}:{:?}", c.column, c.blank_lines_before, c.text);
     let leading = |t: &Trivia| t.leading.iter().map(comment).collect::<Vec<_>>().join(" ");

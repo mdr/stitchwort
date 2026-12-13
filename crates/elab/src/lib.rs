@@ -8114,7 +8114,7 @@ fn repeat_without_eq(e: Diagnostic, repeats: &[ast::Repeat]) -> Diagnostic {
             )
             .with_label(r.first.span, "first written here");
     }
-    for note in e.notes {
+    for note in e.into_data().notes {
         d = d.with_note(note);
     }
     d.with_note("if these are different values, give the second its own name")

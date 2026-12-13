@@ -308,7 +308,7 @@ fn a_long_list_literal_generates_in_a_small_stack() {
         session
             .extract_program(&main)
             .map(|program| program.module.len())
-            .map_err(|d| d.message)
+            .map_err(|d| d.into_data().message)
     });
     assert!(
         matches!(generated, Ok(len) if len > 20_000),

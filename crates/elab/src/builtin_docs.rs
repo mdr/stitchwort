@@ -147,7 +147,7 @@ impl Elaborator {
                         name.text
                     ),
                 )
-                .with_note(d.message)
+                .with_note(d.into_data().message)
             })
         })();
         Some(match admitted {

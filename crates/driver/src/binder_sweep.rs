@@ -290,14 +290,14 @@ fn line_of(text: &str, offset: u32) -> u32 {
 
 fn sweep_once(text: &str, module: &Module, keep: &BTreeSet<String>) -> Result<Outcome, String> {
     let file = SourceMap::new().add("sweep.sw", text);
-    let lexed = lex_with_trivia(file, text).map_err(|d| d.message)?;
+    let lexed = lex_with_trivia(file, text).map_err(|d| d.into_data().message)?;
     let tokens = &lexed.tokens;
     let comments = all_comments(&lexed);
     let source = Source {
         text,
         tokens,
         comments: &comments,
-        ranges: decl_ranges(tokens).map_err(|d| d.message)?,
+        ranges: decl_ranges(tokens).map_err(|d| d.into_data().message)?,
     };
     // Each theorem: its signature and the equations after it.
     let mut edits: Vec<(usize, usize, String, Converted)> = Vec::new();

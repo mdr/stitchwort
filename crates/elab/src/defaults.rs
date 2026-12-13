@@ -380,10 +380,10 @@ fn helper_error(of: Of, e: Diagnostic, earlier: &[String], later: &[String]) -> 
     match e.code {
         // The usual note, to add the ability (or `Partial`) to the function's type,
         // doesn't apply: a default has no type to add it to.
-        "E-ABILITY" | "E-PARTIAL" => Diagnostic {
+        "E-ABILITY" | "E-PARTIAL" => Diagnostic::from(stitchwort_syntax::DiagnosticData {
             notes: Vec::new(),
-            ..e
-        }
+            ..e.into_data()
+        })
         .with_note(match of {
             Of::Field => {
                 "a field's default can't perform operations: it is computed wherever a \

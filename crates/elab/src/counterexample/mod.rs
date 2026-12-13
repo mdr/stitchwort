@@ -131,7 +131,7 @@ fn statement_part(cx: &Ctx, value: &Value) -> Result<Term, String> {
         Ok(None) => Err(format!(
             "the statement's normal form has more than {STATEMENT_NODES} nodes"
         )),
-        Err(e) => Err(stitchwort_syntax::Diagnostic::from(e).message),
+        Err(e) => Err(stitchwort_syntax::Diagnostic::from(e).into_data().message),
     }
 }
 
@@ -457,7 +457,7 @@ impl Elaborator {
         let g = &self.ev();
         let span = g.def(def).span();
         let mut cx = Ctx::new(self, span);
-        let failed = |e: stitchwort_syntax::Diagnostic| e.message;
+        let failed = |e: stitchwort_syntax::Diagnostic| e.into_data().message;
         let nat = builtin_data(&cx, Builtin::Nat).map_err(failed)?;
         let nat_ty = Value::Data(nat, Vec::new().into());
         let erased = stitchwort_core::check::telescope(g, g.def(def).ty_value(), span)

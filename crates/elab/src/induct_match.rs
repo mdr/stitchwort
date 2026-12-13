@@ -795,7 +795,7 @@ fn no_induct(d: Diagnostic, function: &str, call: Span) -> Diagnostic {
         ("E-NO-EQUATION", Some(why)) => out.with_note(format!("why: {why}")),
         _ => out,
     };
-    for note in d.notes {
+    for note in d.into_data().notes {
         out = out.with_note(note);
     }
     out

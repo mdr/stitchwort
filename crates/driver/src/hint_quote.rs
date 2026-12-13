@@ -220,6 +220,7 @@ mod tests {
         };
         let mut d = Diagnostic::hint(code, template.to_string()).with_label(span, "template");
         quote_hints(std::slice::from_mut(&mut d), |_| Some(text));
+        let d = d.into_data();
         (d.message, d.labels[0].message.clone())
     }
 

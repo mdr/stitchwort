@@ -1838,10 +1838,10 @@ fn check_rule(cx: &mut Ctx, rule: &RewriteRule) -> Result<Shape> {
 fn check_rule_inner(cx: &mut Ctx, rule: &RewriteRule) -> Result<Shape> {
     let bad = |e: Diagnostic| -> Diagnostic {
         match e.code {
-            "E-REWRITE-RULE" => Diagnostic {
+            "E-REWRITE-RULE" => Diagnostic::from(stitchwort_syntax::DiagnosticData {
                 code: "E-REWRITE-REPEATEDLY-RULE",
-                ..e
-            },
+                ..e.into_data()
+            }),
             _ => e,
         }
     };

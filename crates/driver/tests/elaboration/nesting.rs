@@ -1157,7 +1157,6 @@ fn nested_cases_twenty_deep_under_webkits_guard() {
 /// `task stack:peak` on a file of `nested_cases_program(40)` shows which
 /// frames grew.
 #[test]
-#[ignore = "passes in lane builds, fails in the main checkout's by under 3 KiB: SW-6828"]
 fn nested_cases_of_arithmetic_disjunctions_under_webkits_guard() {
     isolated(
         "nested_cases_of_arithmetic_disjunctions_under_webkits_guard",
@@ -1182,7 +1181,6 @@ fn nested_cases_of_arithmetic_disjunctions_under_webkits_guard() {
 /// which stood 656 bytes of frames on each level of it; it now walks such a
 /// chain in a loop.
 #[test]
-#[ignore = "passes in lane builds, fails in the main checkout's by under 3 KiB: SW-6828"]
 fn nested_cases_of_arithmetic_disjunctions_keep_a_margin_under_webkits_guard() {
     isolated(
         "nested_cases_of_arithmetic_disjunctions_keep_a_margin_under_webkits_guard",
@@ -1190,6 +1188,32 @@ fn nested_cases_of_arithmetic_disjunctions_keep_a_margin_under_webkits_guard() {
             let mut session = Session::new();
             session.elab.options.limits = Limits {
                 stack: guard(190),
+                ..Limits::default()
+            };
+            assert_eq!(
+                first_error(&mut session, "x.sw", &nested_cases_program(40)),
+                None
+            );
+        },
+    );
+}
+
+/// The 40-level program with 16 KiB to spare under WebKit's guard. Builds
+/// differ in their frames: the main checkout's release build is incremental,
+/// 256 codegen units with no inlining across them, where a lane's goes
+/// through kache, which drops the incremental flag; at SW-6825 the first
+/// needed a guard of 193 KiB and the second 189 (SW-6828). With
+/// [`Diagnostic`](stitchwort_syntax::Diagnostic) one pointer, so that the
+/// results every level's frames hold are the size of a term, they need 134
+/// and 143.
+#[test]
+fn nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard() {
+    isolated(
+        "nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard",
+        || {
+            let mut session = Session::new();
+            session.elab.options.limits = Limits {
+                stack: guard(176),
                 ..Limits::default()
             };
             assert_eq!(

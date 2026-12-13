@@ -176,6 +176,7 @@ fn rejects_malformed_matches() {
     );
     let message = rhs_of("def f (xs : List Nat) : Nat := match xs with | Nil, _ => 0\n")
         .unwrap_err()
+        .into_data()
         .message;
     assert!(
         message.contains("has 2 patterns, but the `match` has 1 scrutinee"),
@@ -291,6 +292,7 @@ fn a_definition_whose_body_is_a_clause_lambda_has_the_arms_form() {
 fn clause_lambda_arms_have_the_same_number_of_patterns() {
     let message = rhs_of("def f: T := match | 0, y => y | x => x\n")
         .unwrap_err()
+        .into_data()
         .message;
     assert!(
         message.contains("has 1 pattern, but the first has 2"),
