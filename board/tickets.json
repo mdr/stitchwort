@@ -57618,7 +57618,7 @@
     {
       "id": 6839,
       "title": "[Sonnet] Allow audit T1-T7, T9 (lint exclusions): hints quiet where the replacement is circular or not yet defined in load order (general rule, replacing SW-6833's set-operator special case); literal-zero-divisor quiet in theorems/proof terms; to-set quiet in statements; compose quiet where the lambda builds a type; option-map quiet when Some arm is a tail self-call (@[tailrec]); matches quiet on a whole body; settle Lexer.sw:381 match-some by dry run; sum-by quiet in spec-only definitions. Remove the allows each frees. See docs/reviews/allow-audit-2026-12-13.md (SW-6838)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6839",
       "labels": [
@@ -57626,10 +57626,14 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Also from SW-6843: option-map quiet when the Some arm calls the enclosing definition or its mutual group (5 fmt sites); SW-6810's keep-equations rule for option-map on a whole body (4 sites); named-arguments quiet on table rows (3+ calls of the same function as match arms or list items; orchestrator's call: yes); conjunction-record names the definition that should become the record. +60 min.\n\nStarted 13 Dec 17:04, Sonnet, est. 70 min.",
+      "body": "Also from SW-6843: option-map quiet when the Some arm calls the enclosing definition or its mutual group (5 fmt sites); SW-6810's keep-equations rule for option-map on a whole body (4 sites); named-arguments quiet on table rows (3+ calls of the same function as match arms or list items; orchestrator's call: yes); conjunction-record names the definition that should become the record. +60 min.\n\nStarted 13 Dec 17:04, Sonnet, est. 70 min.\n\nMerged 13 Dec, verified: lints 64, examples (after a snapshot fixup with SW-6844), codes, hash 20, aoc, fmt. Allows 103 → 72. Model result: Sonnet, worked, 41 min (est. 70).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "7ae2f9c5c",
+        "982fe864f",
+        "4a4bd5c33"
+      ]
     },
     {
       "id": 6840,
