@@ -56405,17 +56405,17 @@
     {
       "id": 6771,
       "title": "[DeepSeek] web/bundle-aoc-cache.mjs (and bundle-std-cache): report namespaces that failed to check under a guard (count + names) instead of silently writing no entry; the live 320 KiB cache lacks Day09 Proofs and Part2, WebKit's also Parse, Loop, Chains, Fresh (SW-6765 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6771",
       "labels": [
         "kind:tooling",
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Started 13 Dec 00:35, DeepSeek, est. 20 min.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-13",
       "commits": []
     },
     {
