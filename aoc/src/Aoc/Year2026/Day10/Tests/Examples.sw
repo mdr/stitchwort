@@ -1,8 +1,7 @@
 namespace Aoc.Year2026.Day10.Tests
 import Aoc.Year2026.Day10 (..)
-import Aoc.Common (Direction)
+import Aoc.Common (Direction, Grid)
 import Std (Char, Fail, NonEmptyList, Nat, Option, Result, Text)
-import Std.InfiniteGraph.Search (Found)
 
 def example: Text := """
   ###################
@@ -92,7 +91,7 @@ test "one instruction short of the first region's sequence leaves a robot out" :
 def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => parseRegions input |> solvePart2)
 
 test "part 2, the example's regions" :=
-  Fail.toResult (() => parseRegions example |> .map (.fewestSharedInstructions)) == Ok [Found 21, Found 16, Found 34]
+  Fail.toResult (() => parseRegions example |> .map (.fewestSharedInstructions)) == Ok [Some 21, Some 16, Some 34]
 
 test "part 2, example" := trySolve2 example == Ok 11424
 
@@ -114,3 +113,19 @@ def twoRobots: Text := """
 
 test "two robots that can meet fail" :=
   trySolve1 twoRobots == Err "the robot at { row = 1, column = 1 } can reach another robot"
+
+--| A grid whose second row runs past the first's width, which the parser
+--| refuses, but a `Grid` can hold.
+def raggedTiles: Grid Tile := {
+  rows = [[Crystal], [Robot, Shelter]],
+  height = 2,
+  width = 1,
+  heightIs = byComputing,
+  widthIs = byComputing,
+  nonEmpty = byComputing
+}
+
+test "part 2, a robot moves onto a tile past the first row's width, as the spec allows" :=
+  match Region.of raggedTiles with
+    | Ok region => region.fewestSharedInstructions == Some 1
+    | Err _ => False

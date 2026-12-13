@@ -82,15 +82,17 @@ def solvePart1 (regions: NonEmptyList Region): {Fail} Nat := regions.productBy .
 def Region.isOpen (region: Region) (position: Position): Bool := region.tiles.at position |> .any (.isOpen)
 
 def Region.move (region: Region) (direction: Direction) (robot: Position): Position :=
-  region.tiles.step robot direction |> .filter region.isOpen |> .getOrElse robot
+  robot.step direction |> .filter region.isOpen |> .getOrElse robot
 
 def Region.moveAllRobots (region: Region) (robots: RobotPositions) (direction: Direction): RobotPositions :=
   robots.map (region.move direction)
 
+--| Where the robots go for each instruction that can be sent.
+def Region.afterEachInstruction (region: Region) (robots: RobotPositions): List RobotPositions :=
+  directions.map (region.moveAllRobots robots)
+
 def Region.instructionGraph (region: Region): InfiniteGraph RobotPositions :=
-  def RobotPositions.neighbours (robots: RobotPositions): List RobotPositions :=
-    directions.map (region.moveAllRobots robots)
-  InfiniteGraph.fromNeighbours (.neighbours)
+  InfiniteGraph.fromNeighbours region.afterEachInstruction
 
 def Region.allSheltered (region: Region) (robots: RobotPositions): Bool :=
   robots.all (robot => region.tiles.at robot == Some Shelter)
@@ -102,20 +104,22 @@ def Region.fewestStillNeeded (region: Region) (shortestDistancesToShelter: Map P
     Nat :=
   robots.maximumOf (robot => shortestDistancesToShelter.getOr robot (fallback := 0))
 
-def Region.fewestSharedInstructions (region: Region): InfiniteGraph.Search Nat :=
+--| How many states the robots can be in: each robot on any open tile.
+def Region.maxPossibleStatesBound (region: Region): Nat :=
+  (region.tiles.positionsWhere (.isOpen)).length.pow region.robots.length
+
+def Region.fewestSharedInstructions (region: Region): Option Nat :=
   let shortestDistancesToShelter := region.calculateShortestDistancesToShelter
-  let maxPossibleStatesBound := (region.tiles.positionsWhere (.isOpen)).length.pow region.robots.length
-  region.instructionGraph.aStar
+  region.instructionGraph.aStarBounded
     (sources := [region.robots])
     (heuristic := region.fewestStillNeeded shortestDistancesToShelter)
     (goal := region.allSheltered)
-    (expansions := maxPossibleStatesBound)
+    (vertices := region.maxPossibleStatesBound)
+    (consistent := fewestStillNeededConsistent region)
+    (bounded := robotStatesBounded region)
 
 def solvePart2 (regions: NonEmptyList Region): {Fail} Nat :=
-  regions.productBy
-    (.fewestSharedInstructions.orFail
-      (unreachable := "no instructions shelter every robot")
-      (gaveUp := "the search gave up before its bound on the region's states"))
+  regions.productBy (.fewestSharedInstructions.orFail "no instructions shelter every robot")
 
 theorem findNoneFalse ∀ (p: a → Bool) (xs: List a) (none: xs.find p = None): ∀ (x ∈ xs) => p x = False := match xs with
   | [] => x member => member.impossible
