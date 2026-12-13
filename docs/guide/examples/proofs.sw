@@ -164,6 +164,10 @@ def clamp (lo hi x: Nat): Nat :=
 theorem clampBelow ∀ (lo hi x: Nat) (ordered: lo ≤ hi): clamp lo hi x ≤ hi := cases
 -- end cases
 
+-- begin cases-exists
+theorem successorPositive ∀ (n: Nat) (h: ∃ (m: Nat) => n = m + 1): n > 0 := cases
+-- end cases-exists
+
 -- begin cases-constructors
 theorem someSame ∀ (f: Nat → Nat) (x y: Nat) (h: Some x = Some y): f x = f y := cases
 -- end cases-constructors
@@ -175,6 +179,10 @@ theorem betweenOf ∀ (low n high: Nat) (inside: (low <= n && n <= high) = True)
 
 theorem modusPonens ∀ (a b c: Prop) (f: a → b → c) (x: a) (y: b): c := cases
 -- end cases-parts
+
+-- begin cases-iff
+theorem andComm ∀ (a b: Bool): (a ∧ b) = True ↔ (b ∧ a) = True := cases
+-- end cases-iff
 
 -- begin cases-once
 def total: List Nat → Nat
