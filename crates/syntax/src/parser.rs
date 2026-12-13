@@ -1167,6 +1167,9 @@ impl<'t> Parser<'t> {
 
     /// A component of a list pattern: a constructor's arguments run to the
     /// next `,` or `]`; `-k` is allowed, as in a tuple.
+    ///
+    /// Depth: one frame for each `++` in the component, so at most as many as
+    /// the pattern's tokens.
     fn list_component(&mut self) -> Result<()> {
         let start = self.mark();
         if self.ctor_ahead() {
@@ -3169,6 +3172,10 @@ impl<'t> Parser<'t> {
         self.alternatives(start, Self::alt_pattern_one)
     }
 
+    /// One pattern of a `match` alternative.
+    ///
+    /// Depth: one frame for each `++` in the alternative, so at most as many
+    /// as its tokens.
     fn alt_pattern_one(&mut self) -> Result<()> {
         if self.ctor_ahead() {
             let start = self.mark();
