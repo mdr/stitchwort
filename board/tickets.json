@@ -1,5 +1,5 @@
 {
-  "next": 6876,
+  "next": 6877,
   "tickets": [
     {
       "id": 47,
@@ -58191,15 +58191,15 @@
     {
       "id": 6871,
       "title": "[Opus] Elaborator: in a {Fail} definition, 'match found: e with' binds found: scrutinee = None (an opaque name) instead of e = None, so the equation can't fill a proof field; pure definitions work. Repro: AoC 2026 day 10 before 260646033, the record built inside parseRegion (match found: robots.toList.find reachesAnother). Reproduce first; failing test (AoC session, 13 Dec)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6871",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Related (SW-6868): 'match returned: f x with' fails E-MATCH-MOTIVE when a proof argument in the goal depends on the scrutinee; worked around by a helper over a variable scrutinee (Search.toOption, Option.get). Look at both together. Also: 'forward = same => rewrite X,' in a record literal needs parentheses.",
+      "body": "Related (SW-6868): 'match returned: f x with' fails E-MATCH-MOTIVE when a proof argument in the goal depends on the scrutinee; worked around by a helper over a variable scrutinee (Search.toOption, Option.get). Look at both together. Also: 'forward = same => rewrite X,' in a record literal needs parentheses.\n\nStarted 13 Dec 22:08, Opus, est. 45 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -58263,6 +58263,22 @@
         "impact:internal"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6876,
+      "title": "[Sonnet] Formatter P4 merges typed binders in ∀ and lambdas but not ∃: ∃ (a: Nat) (b: Nat) stays as written. Add ∃ (Rust formatter), mirror in tools/fmt within its slices, reformat (SW-6872 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "syntax-language",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
