@@ -14,11 +14,11 @@ import Std (Bool, List, Nat, Option)
 def comboValue (registers: Registers) (operand: Nat): Option Nat :=
   if operand ≤ 3 then Some operand
   else
-    match operand with
-      | 4 => Some registers.a
-      | 5 => Some registers.b
-      | 6 => Some registers.c
-      | _ => None
+    operand
+      |> match some
+        | 4 => registers.a
+        | 5 => registers.b
+        | 6 => registers.c
 
 --| Whether bit `i` of `n` is 1: the bit worth 2 to the power `i`.
 def bitSet (n i: Nat): Bool := n / Nat.pow 2 i % 2 == 1
