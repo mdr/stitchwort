@@ -198,6 +198,7 @@ status line now says the wrong thing; the details are in
 | [ability-granularity.md](ability-granularity.md) | How fine abilities should be: files, `IO`, and a name for "everything" | proposed: D3585, D3595, D3596 | SW-3262 |
 | [file-io-and-text.md](file-io-and-text.md) | File access and fast text | proposed: D3579 | SW-3234 |
 | [operations-in-place.md](operations-in-place.md) | Operations in place, for every effect | proposed: D3400 | SW-2339 |
+| [effectful-let-facts.md](effectful-let-facts.md) | An effectful `let` (`o.orFail msg`, `let … else`) tells the lines below what it found, through specs on effectful functions | proposed: D questions pending | SW-6885 |
 
 ## Runtime and backends
 
