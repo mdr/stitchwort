@@ -24,11 +24,9 @@ def Region.shelters (region: Region): List Position := region.tiles.positionsWhe
 def Region.graph (region: Region): Graph Position :=
   region.tiles.graph (position tile => if tile.isOpen then Some 1 else None)
 
-def Position.describe (position: Position): Text := "line ${position.row + 1}, column ${position.column + 1}"
-
 def Region.shortestPathLengthToShelter (region: Region) (graph: Graph Position) (robot: Position): {Fail} Nat :=
   let distances := graph.breadthFirst [robot]
-  region.shelters.filterMap distances.get |> .minimum |> .orFail "the robot on ${robot.describe} can reach no shelter"
+  region.shelters.filterMap distances.get |> .minimum |> .orFail "the robot at ${robot} can reach no shelter"
 
 def Region.fewestInstructions (region: Region): {Fail} Nat :=
   region.robots.sumBy (region.shortestPathLengthToShelter region.graph)

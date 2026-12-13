@@ -53,4 +53,5 @@ def noShelter: Text := """
 
 test "a robot that can reach two shelters takes the nearer" := trySolve1 twoShelters == Ok 1
 
-test "a robot with no shelter fails" := trySolve1 noShelter == Err "the robot on line 2, column 2 can reach no shelter"
+test "a robot with no shelter fails" :=
+  trySolve1 noShelter == Err "the robot at { row = 1, column = 1 } can reach no shelter"
