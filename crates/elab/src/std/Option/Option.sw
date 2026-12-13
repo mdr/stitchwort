@@ -93,6 +93,13 @@ def Option.getOr: (option: Option a) → (fallback: a) → a
   | None, fallback => fallback
   | Some x, _ => x
 
+--| The value of an option that has one: `some` proves it is not `None`, so
+--| there is no fallback to choose. `(Some 3).get some` is `3`
+--| ([`Option.getSome`]); the proof is erased when a program runs.
+def Option.get (option: Option a) (some: option ≠ None): a := match option, some with
+  | Some x, _ => x
+  | None, some => Void.absurd (some byComputing)
+
 --| Combines two options of one type: a lone value stays, two values go through
 --| `both`. `x.merge y (a b => a + b)` adds the values that are there, and is
 --| `None` only when both are.
