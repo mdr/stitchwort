@@ -56832,7 +56832,7 @@
     {
       "id": 6795,
       "title": "[Sonnet] bench regression: check-nested-parens allocations 221 -> 12,260 (+5447%) with steps/visits unchanged (Overmind rolling bench at 61a796941; baseline 1 Dec 35f2d1dd2). Likely one of tonight's stack-frame lanes boxing per nesting level (SW-6776 Session/case tree boxes, SW-6781 boxed Elaborator, SW-6782 generalised_bind box, SW-6789 read_nat links); find which commit (git log since 1 Dec on crates/elab, crates/driver), decide if the allocation is per level and avoidable without growing frames, then re-record bench/baseline.toml for the std-growth rows (std steps +28.6%, check-closed-* +24-30%) with a note of why",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6795",
       "labels": [
