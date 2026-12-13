@@ -56256,17 +56256,19 @@
     {
       "id": 6762,
       "title": "[Sonnet] rewrite … at h where h IS in scope but the user meant `at` as a rule argument (day 9: DecEq.refl start at closes) fails as E-REWRITE-NOTHING with no hint that at was read as the keyword; consider the SW-6743 note there when the rule application is partial (SW-6743 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6762",
       "labels": [
         "kind:improvement"
       ],
       "epic": "diagnostics",
-      "body": "Started 13 Dec 08:47, est. 25 min.",
+      "body": "Started 13 Dec 08:47, est. 25 min.\n\nMerged 13 Dec, verified (accepted/goal/rejected examples). Model result: Sonnet, worked, 14 min (est. 25).",
       "created": "2026-12-12",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "2eccd93de"
+      ]
     },
     {
       "id": 6763,
