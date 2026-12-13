@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day10
-import Std (Fail, Graph, InfiniteGraph, IO, List, Map, Nat, NonEmptyList, Option, Text)
+import Std (Bool, DecEq, Eq, Fail, Graph, InfiniteGraph, IO, List, Map, Nat, NonEmptyList, Option, Result, Text)
 import Aoc.Common (Direction, Grid, Position, directions, parseGridWith)
 
 def main(): {IO, Fail} () :=
@@ -13,21 +13,29 @@ def Tile.isOpen (tile: Tile): Bool := tile != Crystal
 
 type RobotPositions = NonEmptyList Position
 
-type Region = { tiles: Grid Tile, robots: RobotPositions }
+type Region = {
+  tiles: Grid Tile,
+  robots: RobotPositions,
+  apart: ∀ (robot ∈ robots) (other ∈ robots) => robot ≠ other → ¬(Grid.graph tiles Tile.isOpen).Reachable [robot] other
+}
 
 def parseRegions (input: Text): {Fail} NonEmptyList Region :=
   def parseRegion (section: Text): {Fail} Region :=
     let tiles := section |> parseGridWith [('#', Crystal), ('.', Path), ('@', Robot), ('S', Shelter)]
     let robots := tiles.positionsWhere (== Robot) |> .nonEmpty |> .orFail "a region has no robots"
-    let region: Region := { tiles, robots }
-    let graph := region.graph
-    def reachesAnother (robot: Position): Bool :=
-      let reached := graph.reachable [robot]
-      robots.any (other => other != robot && other ∈ reached)
-    match robots.toList.find reachesAnother with
-      | Some robot => Fail.fail "the robot at ${robot} can reach another robot"
-      | None => region
+    match Region.ifApart tiles robots with
+      | Err robot => Fail.fail "the robot at ${robot} can reach another robot"
+      | Ok region => region
   input.splitOn "\n\n" |> .map parseRegion
+
+def Region.ifApart (tiles: Grid Tile) (robots: RobotPositions): Result Region Position :=
+  let graph := tiles.graph (.isOpen)
+  def reachesAnother (robot: Position): Bool :=
+    let reached := graph.reachable [robot]
+    robots.any (other => other != robot && other ∈ reached)
+  match found: robots.toList.find reachesAnother with
+    | Some robot => Err robot
+    | None => Ok { tiles, robots, apart = robotsApart graph robots reachesAnother (_ => byComputing) found }
 
 def Region.shelters (region: Region): List Position := region.tiles.positionsWhere (== Shelter)
 
@@ -79,3 +87,29 @@ def solvePart2 (regions: NonEmptyList Region): {Fail} Nat :=
     (.fewestSharedInstructions.orFail
       (unreachable := "no instructions shelter every robot")
       (gaveUp := "the search gave up before its bound on the region's states"))
+
+theorem findNoneFalse ∀ (p: a → Bool) (xs: List a) (none: xs.find p = None): ∀ (x ∈ xs) => p x = False := match xs with
+  | [] => x member => member.impossible
+  | [y, ..ys] =>
+    match c: p y with
+      | False => x member =>
+        match member with
+          | Inl same => rewrite <- same then c
+          | Inr later => findNoneFalse p ys none x later
+
+theorem robotsApart ∀ (graph: Graph Position) (robots: RobotPositions) (reachesAnother: Position → Bool)
+    (means: ∀ (robot: Position) => reachesAnother robot
+      = robots.any (other => other != robot && other ∈ graph.reachable [robot]))
+    (found: robots.toList.find reachesAnother = None):
+    ∀ (robot ∈ robots) (other ∈ robots) => robot ≠ other → ¬graph.Reachable [robot] other :=
+  robot atRobot other atOther different reaches =>
+    let reached := graph.reachable [robot]
+    let alone: robots.any (other => other != robot && other ∈ reached) = False :=
+      rewrite <- means robot then
+        findNoneFalse reachesAnother robots.toList found robot ((NonEmptyList.memToList robot robots).forward atRobot)
+    let notOther :=
+      (NonEmptyList.anyReadsFalse robots (other => other != robot && other ∈ reached)).forward alone other atOther
+    match (Bool.andReadsFalse (other != robot) (other ∈ reached)).forward notOther with
+      | Inl same => different (DecEq.neFalse other robot same).flipped
+      | Inr missing =>
+        Bool.trueNotFalse (Eq.trans ((Graph.reachableIff graph [robot] other).backward reaches).flipped missing)
