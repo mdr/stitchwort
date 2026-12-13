@@ -493,6 +493,10 @@ A session is told how much stack it has: `Session::new()` and the other construc
 
 A test of deep nesting needs `Session::for_stack(n)` (`crates/driver/src/driver.rs`), not `Session::new()`: the default 2 MiB guard stops a deep probe with `E-RESOURCE` at about 200 levels.
 
+A nesting test can't import std modules under a small guard (std is checked under the same guard), so build its chains with a local accumulator definition whose step doesn't fold to arithmetic (SW-6788).
+
+`STITCHWORT_TRACE_UNIFY` with `--no-cache` traces the whole std check first, so drop `--no-cache` when tracing a deep chain (SW-6788).
+
 So a session sized for a big stack runs on a thread of that size, made from the same number:
 
 - `with_session(STACK, Session::for_stack, |session| …)` (`stitchwort_driver::driver`) makes the thread and the session together, so they can't disagree. Prefer it for a new test.

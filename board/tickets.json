@@ -1,5 +1,5 @@
 {
-  "next": 6794,
+  "next": 6795,
   "tickets": [
     {
       "id": 47,
@@ -56716,7 +56716,7 @@
     {
       "id": 6788,
       "title": "[Sonnet] Unifier: same_heads (alike chains of stuck calls) still recurses per level; give it the same alike_calls check as same_calls; plus a docs/testing.md note: nesting tests can't import std under a small guard, build chains with a local accumulator; STITCHWORT_TRACE_UNIFY without --no-cache (SW-6785 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6788",
       "labels": [
@@ -56724,7 +56724,7 @@
         "impact:internal"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 06:01, Sonnet, est. 25 min.",
+      "body": "Started 13 Dec 06:01, Sonnet, est. 25 min.\n\n13 Dec: docs notes merged; the same_heads code change kept on branch lane/SW-6788 (2d9e6eb1b), not merged: no test could reach same_heads because the kernel runs out first on stuck chains. Reapply with SW-6794. Model result: Sonnet, worked (code unproven, by no fault of the lane), 14 min (est. 25).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -56807,6 +56807,22 @@
       ],
       "epic": "performance",
       "body": "Started 13 Dec 06:11, DeepSeek, est. 20 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6794,
+      "title": "[Opus] Kernel conv: alike chains of stuck neutral calls over a variable still recurse in same_spines (SW-6787's alike check covers glued calls only) and run out between 130 and 150 levels under guard(192); add a kernel alike check for neutrals (Fable review after), then reapply the unifier's same_heads alike check from lane/SW-6788 (2d9e6eb1b, kept unmerged: no test could reach it while the kernel ran out first) with its test (SW-6788 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:internal"
+      ],
+      "epic": "editor-playground",
+      "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
