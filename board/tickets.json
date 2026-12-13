@@ -56816,7 +56816,7 @@
     {
       "id": 6794,
       "title": "[Opus] Kernel conv: alike chains of stuck neutral calls over a variable still recurse in same_spines (SW-6787's alike check covers glued calls only) and run out between 130 and 150 levels under guard(192); add a kernel alike check for neutrals (Fable review after), then reapply the unifier's same_heads alike check from lane/SW-6788 (2d9e6eb1b, kept unmerged: no test could reach it while the kernel ran out first) with its test (SW-6788 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6794",
       "labels": [
@@ -56824,7 +56824,7 @@
         "impact:internal"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 08:47, est. 35 min.",
+      "body": "Started 13 Dec 08:47, est. 35 min.\n\n13 Dec 09:22, Opus: kernel recurse asks same_value for every neutral pair it is handed (stuck, folded, hidden, partially applied), stride counted through stuck_same/stuck_different too (N2), N3 doc fixed; unifier: SW-6788's alike_stuck cherry-picked, then moved into same_heads' recursing branches with a new nested_runs stride (argument_checks missed hidden calls). Test alike_chains_of_opaque_calls_convert_under_webkits_guard (hidden opaque step over a variable, 300 deep, guard(192)) fails without either half. Calls stuck on a case stay glued, so SW-6787 already covered them; SW-6788's up/up2 repro isn't alike. Tests: nesting 31/31, core conv|value|check|soundness|kernel 172, examples::soundness, unify::tests 48, core it recursion 5, snap:hashes PRELUDE=1 no moves, AoC 2024 D22 + 2026 D09 Proofs --no-cache ok, Fmt.DeclHangProofs 29.7 s vs main 29.9 s. 35 min (est. 35).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
