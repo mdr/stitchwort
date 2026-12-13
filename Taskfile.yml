@@ -947,17 +947,21 @@ tasks:
       - nix develop .#compare -c bash bench/compare/compare.sh --check --sw {{.BENCH_SW}} {{.CLI_ARGS}}
 
   bench:instructions:
-    desc: 'Instructions retired by bench/compare programs, repeated, saved and compared (args after --: program names, --runs N, --set core|wide, --save NAME, --against NAME)'
+    desc: 'Instructions retired by bench/compare programs, repeated, saved and compared (args after --: program names, --runs N, --set core|wide, --machine, --save NAME, --against NAME)'
     summary: |
       Builds `stitchwort` and its runtime non-incrementally into target/bench
       (as `bench:compare`), builds each program natively once, runs it N
       times (default 5) under `/usr/bin/time -l` (macOS) or `perf stat`
       (Linux), checks every output against expected.txt, and prints the
-      min, median, max and spread of instructions retired. --save NAME
-      writes target/bench/instructions/NAME.json; --against NAME prints the
-      change of each median against it and the geometric mean. For perf
-      lanes' before/after: save on main's commit, then compare on the
-      branch. bench/compare/README.md.
+      min, median, max and spread of instructions retired. --machine runs
+      each program with `stitchwort run --machine` instead of a native
+      executable, for before/after comparisons of the bytecode machine;
+      --save NAME writes target/bench/instructions/NAME.json; --against NAME
+      prints the change of each median against it and the geometric mean.
+      A save records the mode, and --against refuses the other one, since
+      native and machine counts are not comparable. For perf lanes'
+      before/after: save on main's commit, then compare on the branch.
+      bench/compare/README.md.
     env:
       CARGO_TARGET_DIR: '{{.BENCH_TARGET}}'
       CARGO_PROFILE_RELEASE_INCREMENTAL: 'false'

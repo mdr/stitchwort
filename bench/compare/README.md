@@ -59,6 +59,7 @@ under `instructions`. Parsing is tested by
 task bench:instructions -- --save before                 # all core and wide programs, 5 runs each
 task bench:instructions -- --against before              # after the change: % change of medians + geomean
 task bench:instructions -- --set wide --runs 3 --save wide-before
+task bench:instructions -- --machine --runs 3 --save machine-before   # the bytecode machine, not native
 task bench:instructions -- pidigits binary-trees --runs 2
 ```
 
@@ -66,7 +67,12 @@ Builds like `bench:compare` (non-incremental, into `target/bench`), builds
 each program's native executable once, runs it `--runs` times (default 5)
 under the instruction counter above, checks every run's output against
 `expected.txt`, and prints min, median, max and spread
-((max - min) / median) per program. `--save NAME` writes
+((max - min) / median) per program. `--machine` runs each program with
+`stitchwort run --machine` instead, on the same input, so the bytecode
+machine's instructions can be measured and compared before and after a change
+to it; nothing is built natively, but `stitchwort` is still built first. A
+saved run records the mode, and `--against` refuses a save from the other one,
+since native and machine counts are not comparable. `--save NAME` writes
 `target/bench/instructions/NAME.json` (not committed); `--against NAME`
 adds each median's change against that file and the geometric mean of the
 changes. Counts include startup (the null program is not subtracted), which

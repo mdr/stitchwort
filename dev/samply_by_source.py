@@ -14,13 +14,15 @@ Self time goes to the innermost labelled frame; allocator frames are
 
     nix shell nixpkgs#python3 -c python3 -I dev/samply_by_source.py \\
         crates/rt/src PROFILE.json.gz BINARY [--top N] [--focus LABEL] \\
-        [--lines FN,...] [--union 'LABEL,LABEL;LABEL']
+        [--lines FN,...] [--union 'LABEL,LABEL;LABEL'] [--raw]
 
 The profile is from `samply record --save-only --unstable-presymbolicate`.
 --focus keeps only samples with LABEL on the stack; --lines labels the
 named functions by line (`machine:perform:644`); --union prints, for each
 `;`-separated group, the share of samples with any of its labels on the
-stack.
+stack. --raw labels inlined frames from files outside SRC_DIR (the Rust
+standard library's Rc and drop glue, say) by their source file:line instead
+of folding them into the enclosing function.
 """
 import argparse, gzip, json, os, re, subprocess
 from collections import Counter
@@ -33,6 +35,7 @@ ap.add_argument("--top", type=int, default=40)
 ap.add_argument("--focus")
 ap.add_argument("--lines", default="")
 ap.add_argument("--union")
+ap.add_argument("--raw", action="store_true", help="label inlined frames outside src by file:line")
 o = ap.parse_args()
 by_line = set(o.lines.split(","))
 
@@ -88,6 +91,8 @@ for i in range(0, len(addrs), 1500):
             m = re.search(r"\(([a-z_0-9]+\.rs):(\d+)\)\s*$", line)
             if m and m.group(1) in marks:
                 chain.append(label(m.group(1), int(m.group(2))))
+            elif o.raw and m:
+                chain.append(f"{m.group(1)}:{m.group(2)}")
             elif not chain:
                 sym = line.split()[0]
                 if "mi_" in sym or "rust_alloc" in sym or "rust_dealloc" in sym:

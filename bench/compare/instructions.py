@@ -1,11 +1,12 @@
-"""Instructions retired by the native executables of bench/compare programs,
-repeated, for before/after comparisons of a performance change.
+"""Instructions retired by bench/compare programs, repeated, for before/after
+comparisons of a performance change.
 
 Run through `task bench:instructions` (see README.md), which builds the
 stitchwort binary and runtime non-incrementally first. Each program is built
-natively once, then run N times; every run's output must equal expected.txt.
-Wall time is not measured: instruction counts barely move with machine load,
-so a change of a percent or two shows up, which hyperfine cannot see.
+natively once (or, with --machine, run directly by `stitchwort run --machine`),
+then run N times; every run's output must equal expected.txt. Wall time is not
+measured: instruction counts barely move with machine load, so a change of a
+percent or two shows up, which hyperfine cannot see.
 """
 
 import argparse
@@ -71,11 +72,10 @@ def render(current, saved=None, against=None):
     return "\n".join(lines)
 
 
-def measure(program, runs):
-    """(counts, error): the instruction counts of `runs` runs, or an error
-    message for the first run that fails, prints the wrong answer or yields
-    no count."""
-    command = program.command("native", None)
+def measure(program, command, runs):
+    """(counts, error): the instruction counts of `runs` runs of `command`, or
+    an error message for the first run that fails, prints the wrong answer or
+    yields no count."""
     counts = []
     for i in range(runs):
         count, stdout, code = compare.run_counted(program, command)
@@ -94,6 +94,7 @@ def main():
     parser.add_argument("--sw", required=True, type=Path, help="the stitchwort binary (with the native feature)")
     parser.add_argument("--runs", type=int, default=5, help="runs per program (default 5)")
     parser.add_argument("--set", choices=compare.SETS, help="only the core or the wide programs")
+    parser.add_argument("--machine", action="store_true", help="run each program with `stitchwort run --machine` instead of a native executable")
     parser.add_argument("--save", metavar="NAME", help=f"write the result to {SAVE_DIR.relative_to(compare.ROOT)}/NAME.json")
     parser.add_argument("--against", metavar="NAME", help="compare the medians with a saved run")
     parser.add_argument("names", nargs="*", help="programs to run (default: all but null)")
@@ -107,7 +108,12 @@ def main():
         path = SAVE_DIR / f"{opts.against}.json"
         if not path.exists():
             sys.exit(f"no saved run {path}")
-        saved = json.loads(path.read_text())["programs"]
+        data = json.loads(path.read_text())
+        saved = data["programs"]
+        saved_mode = data.get("mode", "native")
+        mode = "machine" if opts.machine else "native"
+        if saved_mode != mode:
+            sys.exit(f"{path} was saved in {saved_mode} mode, not {mode}; compare like with like")
 
     config = tomllib.loads((compare.HERE / "programs.toml").read_text())
     unknown = [n for n in opts.names if n not in config]
@@ -119,12 +125,17 @@ def main():
     current, failed = {}, []
     for name in names:
         program = compare.Program(name, config[name])
-        seconds, error = program.build_native(sw)
-        if error:
-            failed.append(f"{name}: native build failed: {error}")
-            continue
-        print(f"{name}: built in {seconds:.1f} s, {opts.runs} runs", flush=True)
-        counts, error = measure(program, opts.runs)
+        if opts.machine:
+            command = program.command("run", sw)
+            print(f"{name}: machine, {opts.runs} runs", flush=True)
+        else:
+            seconds, error = program.build_native(sw)
+            if error:
+                failed.append(f"{name}: native build failed: {error}")
+                continue
+            command = program.command("native", None)
+            print(f"{name}: built in {seconds:.1f} s, {opts.runs} runs", flush=True)
+        counts, error = measure(program, command, opts.runs)
         if error:
             failed.append(f"{name}: {error}")
             continue
@@ -138,7 +149,7 @@ def main():
     if opts.save and current:
         SAVE_DIR.mkdir(parents=True, exist_ok=True)
         commit = compare.subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=compare.ROOT, capture_output=True, text=True).stdout.strip()
-        (SAVE_DIR / f"{opts.save}.json").write_text(json.dumps({"commit": commit, "host": platform.node(), "programs": current}, indent=1))
+        (SAVE_DIR / f"{opts.save}.json").write_text(json.dumps({"commit": commit, "host": platform.node(), "mode": "machine" if opts.machine else "native", "programs": current}, indent=1))
         print(f"\nSaved {SAVE_DIR / (opts.save + '.json')}")
     sys.exit(1 if failed else 0)
 
