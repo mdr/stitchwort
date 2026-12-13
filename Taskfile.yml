@@ -996,7 +996,7 @@ tasks:
       - python3 -I dev/stack-peak {{.PROBE_SW}} {{.PROBE_TARGET}}/peak.txt
 
   stack:wasm:
-    desc: 'What the browser needs to check a namespace: wasm stack peak and V8 stack by bisection (args after --: [--dir aoc] [--all] NAMESPACE...)'
+    desc: 'What the browser needs to check a namespace: wasm stack peak and V8 stack by bisection (args after --: [--root DIR] [--dir aoc] [--all] NAMESPACE...)'
     summary: |
       Builds the playground's WebAssembly as web/build.sh does (with the stack
       probe on, the guard lifted and names kept) into target/stack-wasm, and
@@ -1008,8 +1008,10 @@ tasks:
       on the stack there. `--all` takes every namespace of the project and
       writes target/stack-wasm/report.tsv. Needs wabt's wasm-objdump (the dev
       shell has it). Two to three minutes a namespace (big proof namespaces 8 to 12 minutes), with a line when each starts and ends; the first run
-      builds (a few minutes). `task stack:peak` is the native check, which
-      doesn't run navigation and isn't the browser. docs/testing.md, "Stack".
+      builds (a few minutes). `--root DIR` measures another worktree or clone
+      (default: the current directory). `task stack:peak` is the native check,
+      which doesn't run navigation and isn't the browser. docs/testing.md,
+      "Stack".
     cmds:
       - python3 -I dev/stack-wasm {{.CLI_ARGS}}
 
