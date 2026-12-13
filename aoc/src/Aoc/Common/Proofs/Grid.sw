@@ -202,19 +202,12 @@ theorem otherOfTouching ∀ (r c a b: Nat)
 def aroundBlock (r c: Nat): List Position :=
   [for row in r - 1 ..= r + 1, column in c - 1 ..= c + 1 => ({ row, column }: Position)]
 
---| Filtering what a `flatMap` gives filters each part.
-theorem filterFlatMap ∀ (xs: List a) (f: a → List b) (p: b → Bool):
-    List.filter (List.flatMap xs f) p = List.flatMap xs (x => List.filter (f x) p) :=
-  match xs with
-    | [] => byComputing
-    | [x, ..rest] => rewrite List.filterAppend (f x) (List.flatMap rest f) p, filterFlatMap rest f p
-
 --| `around` is the block with `at` filtered out.
 theorem aroundFiltered ∀ (at: Position):
     at.around = (aroundBlock at.row at.column).filter (near => not (near.row == at.row && near.column == at.column)) :=
   let columns := at.column - 1 ..= at.column + 1
   let keep := (near: Position) => not (near.row == at.row && near.column == at.column)
-  rewrite filterFlatMap
+  rewrite List.filterFlatMap
         (at.row - 1 ..= at.row + 1)
         (row => List.map columns (column => ({ row, column }: Position)))
         keep then
