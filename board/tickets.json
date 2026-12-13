@@ -1,5 +1,5 @@
 {
-  "next": 6854,
+  "next": 6855,
   "tickets": [
     {
       "id": 47,
@@ -57864,6 +57864,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Started 13 Dec 18:40, Sonnet, est. 30 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6854,
+      "title": "[Sonnet] Bench red after SW-6837: text-split-join steps +126%, allocations +154%, peak heap +266% (Overmind, rolling 8a67bfdab). f7ba765d0 made Text.foldChars/splitChars/textsOf/charListsOf folds and maps. Profile, then restore the direct recursion for the ones that cost (allow back with a reason naming the measured cost), or make the fold form as cheap; re-pin natives; bench back within 10% of 91ae35fb3 (SW-6837)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "std-library",
+      "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
