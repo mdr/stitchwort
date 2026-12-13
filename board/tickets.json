@@ -58345,7 +58345,7 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Added 13 Dec (Matt: audit for other missing NonEmptyList methods we reach via .toList, add the worthwhile ones and put them in the hint). Grep audit (orchestrator): dot form .toList.f mostly Map/Array/Text receivers, not NonEmptyList; NEL-receiver candidates seen: many1 … |> .toList |> .concat (AoC 2024 day 15). Missing from NonEmptyList: concat, intersperse, windows, pairs, chunksOf, startsWith, endsWith, isPrefixOf, headOr, maxLength. Step 1: a throwaway build where the hint fires for EVERY List method reached through NonEmptyList.toList (dot, pipe and prefix forms) and lint the repo, to list real uses by method with type info; step 2: add the worthwhile ones (real uses, or clearly natural) with …ToList lemmas, add them to the hint's table, sweep.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
