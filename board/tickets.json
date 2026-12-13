@@ -1,5 +1,5 @@
 {
-  "next": 6826,
+  "next": 6828,
   "tickets": [
     {
       "id": 47,
@@ -57177,7 +57177,7 @@
     {
       "id": 6814,
       "title": "[Opus] nested cases still need ~6.4 KiB of native stack a level (22 under WebKit's guard(192)); reaching 40+ means cases stops going back through check/tactic_against for each arm (inside_proof, lift_proof wrap each level). Terms may move (migration cost doesn't count, D2303); no narrowing. Design first in the lane's report, then build; unignore nesting::nested_cases_of_arithmetic_disjunctions_under_webkits_guard; measure with task stack:wasm on a 40-level probe (SW-6809 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6814",
       "labels": [
@@ -57185,10 +57185,12 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 13 Dec 12:14, Opus, est. 50 min (design + build).",
+      "body": "Started 13 Dec 12:14, Opus, est. 50 min (design + build).\n\nMerged 13 Dec. Verified: hash_stability 20 (no moves), examples 7; nesting 34/35 — the 40-level test fails on main after combining with SW-6812 (E-RESOURCE), SW-6825 fixing. Review SW-6823: keep. Model result: Opus, worked, 66 min (est. 50).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "9a25c7cd3"
+      ]
     },
     {
       "id": 6815,
@@ -57321,7 +57323,7 @@
     {
       "id": 6823,
       "title": "[Opus review] SW-6814's cases::split_alternative fallback conditions (when a cases arm skips check: implicit Π, computation goals, divergence bodies, lift::may_lift) — confirm each check-only behaviour is either kept or falls back; terms are unchanged by the hash snapshots, so the risk is a missed note/diagnostic or a case that would have lifted (SW-6814)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -57329,7 +57331,7 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Opus review 13 Dec: keep as merged; no blockers; follow-ups SW-6826, SW-6827. docs/reviews/SW-6814-cases-skip-check.md",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
@@ -57359,6 +57361,38 @@
       "labels": [
         "kind:bug",
         "impact:user"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6826,
+      "title": "[Sonnet] SW-6823 review follow-ups: (1) a test where a cases split leaves an arm goal under an implicit Π (and the other fallbacks: computation goal, divergence body, liftable proof) so split_arm's fallbacks are exercised; (3) goals-at-cursor test on a two-level cases keyword, success and failure; (4,5) fix split_alternative's and may_lift's docs; (7) perf-log entry for SW-6814's visit-count drop. See docs/reviews/SW-6814-cases-skip-check.md (SW-6823)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:internal"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6827,
+      "title": "[DeepSeek] remove the dead generalised_skipping path and generalised_named's always-None skip parameter; update generalised's doc (cases no longer goes through it). Terms unchanged: hash_stability must pass with no snapshot changes (SW-6823 finding 2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:internal"
       ],
       "epic": "elaborator-kernel",
       "body": "",
