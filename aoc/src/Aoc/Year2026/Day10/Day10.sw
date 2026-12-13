@@ -13,12 +13,14 @@ def Tile.isOpen (tile: Tile): Bool := tile != Crystal
 
 type Region = { tiles: Grid Tile }
 
+type RobotPositions = List Position
+
 def parseRegions (input: Text): {Fail} NonEmptyList Region :=
   def parseRegion (section: Text): {Fail} Region :=
     { tiles = section |> parseGridWith [('#', Crystal), ('.', Path), ('@', Robot), ('S', Shelter)] }
   input.splitOn "\n\n" |> .map parseRegion
 
-def Region.robots (region: Region): List Position := region.tiles.positionsWhere (== Robot)
+def Region.robots (region: Region): RobotPositions := region.tiles.positionsWhere (== Robot)
 
 def Region.shelters (region: Region): List Position := region.tiles.positionsWhere (== Shelter)
 
@@ -39,19 +41,19 @@ def Region.isOpen (region: Region) (position: Position): Bool := region.tiles.at
 def Region.move (region: Region) (direction: Direction) (robot: Position): Position :=
   region.tiles.step robot direction |> .filter region.isOpen |> .getOrElse robot
 
-def Region.moveAllRobots (region: Region) (robots: List Position) (direction: Direction): List Position :=
+def Region.moveAllRobots (region: Region) (robots: RobotPositions) (direction: Direction): RobotPositions :=
   robots.map (region.move direction)
 
-def Region.broadcastGraph (region: Region): InfiniteGraph (List Position) :=
+def Region.broadcastGraph (region: Region): InfiniteGraph RobotPositions :=
   InfiniteGraph.fromNeighbours (directions.map ∘ region.moveAllRobots)
 
-def Region.allSheltered (region: Region) (robots: List Position): Bool :=
+def Region.allSheltered (region: Region) (robots: RobotPositions): Bool :=
   robots.all (robot => region.tiles.at robot == Some Shelter)
 
 def Region.calculateShortestDistancesToShelter (region: Region): Map Position Nat :=
   region.graph.breadthFirst region.shelters
 
-def Region.fewestStillNeeded (region: Region) (shortestDistancesToShelter: Map Position Nat) (robots: List Position):
+def Region.fewestStillNeeded (region: Region) (shortestDistancesToShelter: Map Position Nat) (robots: RobotPositions):
     Nat :=
   robots.map (robot => shortestDistancesToShelter.getOr robot 0) |> .maximum |> .getOrElse 0
 
