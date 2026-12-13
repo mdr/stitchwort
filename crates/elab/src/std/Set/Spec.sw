@@ -847,7 +847,6 @@ theorem Set.distinctOfSizeFoldInsert ∀ [auto ord: Ord k] (xs: List k) (s: Set 
 --| A list whose set is as large as the list is long has no repeats: `xs.toSet.size = xs.length`
 --| gives `xs.Distinct`. ([`Set.sizeFromList`] gives at most; [`Set.sizeFromListOfDistinct`] is the
 --| converse.)
-@[allow "to-set"] -- the statement is about `List.toSet`'s size
 theorem Set.distinctOfSizeFromList ∀ [auto ord: Ord k] (xs: List k)
     (full: xs.toSet.size = xs.length):
     List.Distinct xs :=
@@ -877,7 +876,6 @@ theorem Set.sizeFoldInsertDistinct ∀ [auto ord: Ord k] (xs: List k) (s: Set k)
 
 --| A list with no repeats has as many keys in its set as it has elements: the converse of
 --| [`Set.distinctOfSizeFromList`].
-@[allow "to-set"] -- the statement is about `List.toSet`'s size
 theorem Set.sizeFromListOfDistinct ∀ [auto ord: Ord k] (xs: List k)
     (distinct: List.Distinct xs):
     xs.toSet.size = xs.length :=
@@ -953,9 +951,11 @@ theorem Set.notEmptyOfMem ∀ [auto ord: Ord k] (s: Set k) (key: k) (present: ke
       let zero: Set.size s = 0 := empty.read
       Void.impossible (arithmetic [Set.sizePositive s key present])
 
+@[allow "set-operator"] -- `Set/Operators.sw` builds on this file, so the `∪`/`∩` instances aren't in scope here
 theorem Set.unionEmpty ∀ [auto ord: Ord k] (a: Set k): Set.union a Set.empty = a :=
   Set.ext (Set.union a Set.empty) a (key => rewrite Set.containsUnion a key Set.empty then Bool.orFalse (key ∈ a))
 
+@[allow "set-operator"] -- `Set/Operators.sw` builds on this file, so the `∪`/`∩` instances aren't in scope here
 theorem Set.unionInsert ∀ [auto ord: Ord k] (a b: Set k) (key: k):
     Set.union a (Set.insert b key) = Set.insert (Set.union a b) key :=
   Set.ext (Set.union a (Set.insert b key)) (Set.insert (Set.union a b) key) (other =>
@@ -973,6 +973,7 @@ theorem Set.unionInsert ∀ [auto ord: Ord k] (a b: Set k) (key: k):
 
 --| The size of a union of sets with no key in common is the sum of theirs
 --| (Mathlib's `Finset.card_disjUnion`).
+@[allow "set-operator"] -- `Set/Operators.sw` builds on this file, so the `∪`/`∩` instances aren't in scope here
 theorem Set.sizeUnionDisjoint ∀ [auto ord: Ord k] (a b: Set k)
     (disjoint: ∀ (key ∈ a) => Set.contains b key = False):
     Set.size (Set.union a b) = Set.size a + Set.size b :=
@@ -1089,9 +1090,11 @@ theorem Set.filterSizeKeeps ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (ke
 
 --| An intersection is no larger than either side (Mathlib's
 --| `Finset.card_inter_le_left` and `card_inter_le_right`).
+@[allow "set-operator"] -- `Set/Operators.sw` builds on this file, so the `∪`/`∩` instances aren't in scope here
 theorem Set.sizeIntersectLeft ∀ [auto ord: Ord k] (a b: Set k): Set.size (Set.intersect a b) ≤ Set.size a :=
   Set.sizeSubset a (Set.intersect a b) (key held => rewrite Set.containsIntersect a key b at held then held.left)
 
+@[allow "set-operator"] -- `Set/Operators.sw` builds on this file, so the `∪`/`∩` instances aren't in scope here
 theorem Set.sizeIntersectRight ∀ [auto ord: Ord k] (a b: Set k): Set.size (Set.intersect a b) ≤ Set.size b :=
   Set.sizeSubset b (Set.intersect a b) (key held => rewrite Set.containsIntersect a key b at held then held.right)
 
@@ -1118,6 +1121,7 @@ theorem Set.countAtMostSize ∀ [auto ord: Ord k] (at: Nat → k) (count: Nat) (
 
 --| Folding a list of sets into `acc` by union holds what `acc` holds or some
 --| set in the list does.
+@[allow "set-operator"] -- `Set/Operators.sw` builds on this file, so the `∪`/`∩` instances aren't in scope here
 theorem Set.containsFoldUnion ∀ [auto ord: Ord k] (key: k) (ss: List (Set k)) (acc: Set k):
     Set.contains (List.foldLeft ss acc Set.union) key = (key ∈ acc ∨ List.any ss (s => key ∈ s)) :=
   match ss with
@@ -1133,6 +1137,7 @@ theorem Set.containsUnionAll ∀ [auto ord: Ord k] (sets: List (Set k)) (key: k)
 
 --| Folding a list of sets into `acc` by intersection holds what `acc` holds
 --| and every set in the list does.
+@[allow "set-operator"] -- `Set/Operators.sw` builds on this file, so the `∪`/`∩` instances aren't in scope here
 theorem Set.containsFoldIntersect ∀ [auto ord: Ord k] (key: k) (ss: List (Set k)) (acc: Set k):
     Set.contains (List.foldLeft ss acc Set.intersect) key = (key ∈ acc ∧ List.all ss (s => key ∈ s)) :=
   match ss with

@@ -286,6 +286,7 @@ def List.replicate: (count: Nat) → (x: a) → List a
   | Succ n, x => [x, ..List.replicate n x]
 
 --| `n` numbers counting up from `i`: `List.rangeFrom 3 5` is `[5, 6, 7]` ([`List.lengthRangeFrom`]).
+@[allow "range"] -- `List.rangeFrom` is the range's own definition
 def List.rangeFrom (count start: Nat): List Nat := match count with
   | Zero => []
   | Succ n => [start, ..List.rangeFrom n (Succ start)]
@@ -295,6 +296,7 @@ def List.rangeFrom (count start: Nat): List Nat := match count with
 --| `from ..= last` is `List.range from (last + 1)`. Its facts are [`List.memRange`], [`List.lengthRange`]
 --| and [`List.rangeAppend`]; recursion and induction go through
 --| [`List.rangeFrom`], which this unfolds to.
+@[allow "range"] -- `List.range` is the range's own definition
 def List.range (from until: Nat): List Nat := List.rangeFrom (until - from) from
 test "List.range, empty and single" :=
   List.range 5 1 == [] ∧ List.range 3 3 == [] ∧ List.range 0 1 == [0] ∧ List.range 7 8 == [7]
@@ -778,6 +780,7 @@ theorem List.partitionCong ∀ (xs: List a) (p1 p2: a → Bool)
 --| names the proof.
 -- Its type spells out `List.Mem`: `∈` there would make the type mention the
 -- instance itself.
+@[allow "membership-list"] -- `List.decMem` is the test `∈` decides by; its type spells out `List.Mem`
 instance List.decMem [auto eq: DecEq a] (x: a) (xs: List a): Decidable (List.Mem x xs) :=
   { holds = List.contains xs x, sound = (List.memContains xs x).forward, complete = (List.memContains xs x).backward }
 
@@ -785,6 +788,7 @@ instance List.decMem [auto eq: DecEq a] (x: a) (xs: List a): Decidable (List.Mem
 --| `ys.contains`, so `if h: xs ⊆ ys` names the proof that every element of
 --| `xs` is in `ys`.
 -- Its type spells out what `xs ⊆ ys` is, as `List.decMem`'s does.
+@[allow "membership-list"] -- built from `contains`, like `List.decMem`
 instance List.decSubset [auto eq: DecEq a] (xs ys: List a): Decidable (xs ⊆ ys) := {
   holds = xs.all (x => ys.contains x),
   sound = h x m => (List.memContains ys x).forward ((List.allReads xs (y => ys.contains y)).forward h x m),
@@ -811,6 +815,7 @@ def List.Distinct: (xs: List a) → Prop
 --| Whether no element appears twice, checking each against those after it
 --| (quadratic; `List.isDistinct` is the faster test, given an `Ord`).
 --| `List.Distinct` as a `Bool` ([`List.noRepeatsIff`]).
+@[allow "membership-list"] -- the decider for `∈` on a list is built from `contains`, so `∉` here would be circular
 def List.noRepeats [auto eq: DecEq a]: (xs: List a) → Bool
   | [] => True
   | [x, ..xs] => !xs.contains x && List.noRepeats xs

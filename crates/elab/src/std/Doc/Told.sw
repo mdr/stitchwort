@@ -102,6 +102,7 @@ def Doc.Proofs.Telling.lost: Telling := { said = [Lost], after = Spot.anywhere }
 def Doc.Proofs.Telling.andThen (one other: Telling): Telling := { said = one.said ++ other.said, after = other.after }
 
 --| Two entries for the same event, as one: a word's line starts joined.
+@[allow "guard-repeat"] -- the equality test decides the merge; matching on the repeated word would change the proof's cases
 def Doc.Proofs.mergeEntry (one other: Told): Option Told := match one, other with
   | Gap, Gap => Some Gap
   | MaybeGap, MaybeGap => Some MaybeGap
