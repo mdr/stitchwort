@@ -8,7 +8,6 @@ import Std (Fail, IO, Map, Nat, Result, Set, Text)
 --| Lights go where their wire count fits: a corner has two, a border position three, the inside
 --| four. Wired lights are next to each other, no two share a position, and the corner and the
 --| light below it are fixed, as `layOut` places them.
-@[allow "to-set-to-list"] -- deduplicates the pairs and fixes their order
 def Wiring.layoutProblem (wiring: Wiring) (side: Nat): {Fail} ConstraintProblem LightId Position :=
   let corner := wiring.getArbitraryCorner
   let positions := [for row in 0 ..< side, column in 0 ..< side => { row, column }]
@@ -28,8 +27,7 @@ def Wiring.layoutProblem (wiring: Wiring) (side: Nat): {Fail} ConstraintProblem 
   -- Two lights wired to the same light are the ones that could take each other's place.
   let rivals :=
     lights.flatMap (light => (wiring.neighbours light).toList.pairs)
-      |> .toSet
-      |> .toList
+      |> .unique
       |> .map (match | (first, second) => Constraint.different first second)
   {
     variables = lights.toSet,

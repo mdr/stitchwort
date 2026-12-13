@@ -54,7 +54,6 @@ theorem templateEta ∀ (template: RepetitionTemplate):
   match template with | { blockLength, copies } => byComputing
 
 --| Membership: a template is listed exactly when it fits.
-@[allow "conjunction-record"] -- a proposition record would change the statement's type; the conjunction is the shape its users destructure
 theorem listedIffFits ∀ (range: Range) (template: RepetitionTemplate):
     template ∈ allTemplatesForRange range ↔ Fits range template :=
   let size := range.to.digitCount
@@ -69,10 +68,11 @@ theorem listedIffFits ∀ (range: Range) (template: RepetitionTemplate):
     forward = listed =>
       Exists.elim (listing.forward listed) (blockLength chosen =>
         Exists.elim chosen (copyCount kept =>
-          rewrite kept.right.right.right then
+          let (Both blockListed (Both copiesListed (Both roomLeft built))) := kept
+          rewrite built then
             match (List.memRange blockLength 1 (size + 1)).forward
-                kept.left, (List.memRange copyCount 2 (size + 1)).forward kept.right.left with
-              | Both oneLe _, Both twoLe _ => Both oneLe (Both twoLe kept.right.right.left))),
+                blockListed, (List.memRange copyCount 2 (size + 1)).forward copiesListed with
+              | Both oneLe _, Both twoLe _ => Both oneLe (Both twoLe roomLeft))),
     backward = match
       | Both blockNotEmpty (Both writtenTwice room) =>
         listing.backward

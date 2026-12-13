@@ -77,9 +77,8 @@ test "example, the sets with a t" :=
     == ["co,de,ta", "co,ka,ta", "de,ka,ta", "qp,td,wh", "tb,vc,wq", "tc,td,wh", "td,wh,yn"]
 
 --| The spec's sets of three, by brute force over every three computers.
-@[allow "to-set-to-list"] -- sorts and deduplicates the names, which the brute-force spec relies on
 def specSetsOfThree (network: Network): Set Party :=
-  let names := computers network |> .toSet |> .toList
+  let names := computers network |> .unique
   [for one in names, two in names, three in names => { members = [one, two, three].toSet }]
     |> .toSet
     |> .filter (party =>

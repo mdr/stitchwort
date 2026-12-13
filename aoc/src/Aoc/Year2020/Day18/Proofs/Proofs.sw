@@ -15,7 +15,9 @@ theorem valueSpec ∀ (expression: Expression): expression.value = Spec.value ex
   | Parenthesised inner => valueSpec inner
 
 theorem sumSpec ∀ (homework: Homework): homework.sum = (homework.expressions.map Spec.value).sum :=
-  rewrite List.mapCong homework.expressions Expression.value Spec.value valueSpec
+  Eq.trans
+    (List.sumMap homework.expressions Expression.value).flipped
+    (rewrite List.mapCong homework.expressions Expression.value Spec.value valueSpec)
 
 --| If `parseHomework` reads `input`, each line is its expression, under
 --| the rules `strengthOf` that `precedence`'s levels rank.
