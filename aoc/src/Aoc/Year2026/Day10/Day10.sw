@@ -31,7 +31,7 @@ def Region.fewestInstructions (region: Region): {Fail} Nat :=
     region.shelters.filterMap distances.get |> .minimum |> .orFail "the robot at ${robot} can reach no shelter"
   region.robots.sumBy shortestPathLengthToShelter
 
-def solvePart1 (regions: NonEmptyList Region): {Fail} Nat := regions.map (.fewestInstructions) |> .product
+def solvePart1 (regions: NonEmptyList Region): {Fail} Nat := regions.productBy .fewestInstructions
 
 def Region.isOpen (region: Region) (position: Position): Bool := region.tiles.at position |> .any (.isOpen)
 

@@ -51,7 +51,8 @@ theorem departureProductSpec ∀ (order: List Rule) (values: List Nat):
     | [rule, ..order], [value, ..values] =>
       match departure: rule.field.startsWith "departure" with
         | True =>
-          rewrite List.productCons value _ then Eq.cong (rest => value * rest) (departureProductSpec order values)
+          rewrite List.productByCons _ (rule, value) Pair.snd then
+            Eq.cong (rest => value * rest) (departureProductSpec order values)
         | False => rewrite Nat.oneMul (Spec.departureProduct order values) then departureProductSpec order values
     | [], values => byComputing
     | [rule, ..order], [] => byComputing
