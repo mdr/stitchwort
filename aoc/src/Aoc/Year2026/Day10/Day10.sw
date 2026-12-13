@@ -24,11 +24,11 @@ def Region.shelters (region: Region): List Position := region.tiles.positionsWhe
 def Region.graph (region: Region): Graph Position :=
   region.tiles.graph (position tile => if tile.isOpen then Some 1 else None)
 
-def Region.shortestPathLengthToShelter (region: Region) (graph: Graph Position) (robot: Position): {Fail} Nat :=
-  let distances := graph.breadthFirst [robot]
-  region.shelters.filterMap distances.get |> .minimum |> .orFail "the robot at ${robot} can reach no shelter"
-
 def Region.fewestInstructions (region: Region): {Fail} Nat :=
-  region.robots.sumBy (region.shortestPathLengthToShelter region.graph)
+  let graph := region.graph
+  def shortestPathLengthToShelter (robot: Position): {Fail} Nat :=
+    let distances := graph.breadthFirst [robot]
+    region.shelters.filterMap distances.get |> .minimum |> .orFail "the robot at ${robot} can reach no shelter"
+  region.robots.sumBy shortestPathLengthToShelter
 
 def solvePart1 (regions: NonEmptyList Region): {Fail} Nat := regions.map (.fewestInstructions) |> .product
