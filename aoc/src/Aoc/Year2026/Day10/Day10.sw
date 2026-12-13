@@ -11,19 +11,20 @@ type Tile = | Crystal | Path | Robot | Shelter
 
 def Tile.isOpen (tile: Tile): Bool := tile != Crystal
 
-type Region = { tiles: Grid Tile }
+type RobotPositions = NonEmptyList Position
+
+type Region = { tiles: Grid Tile, robots: RobotPositions }
 
 def parseRegions (input: Text): {Fail} NonEmptyList Region :=
   def parseRegion (section: Text): {Fail} Region :=
-    { tiles = section |> parseGridWith [('#', Crystal), ('.', Path), ('@', Robot), ('S', Shelter)] }
+    let tiles := section |> parseGridWith [('#', Crystal), ('.', Path), ('@', Robot), ('S', Shelter)]
+    let robots := tiles.positionsWhere (== Robot) |> .nonEmpty |> .orFail "a region has no robots"
+    { tiles, robots }
   input.splitOn "\n\n" |> .map parseRegion
-
-def Region.robots (region: Region): List Position := region.tiles.positionsWhere (== Robot)
 
 def Region.shelters (region: Region): List Position := region.tiles.positionsWhere (== Shelter)
 
-def Region.graph (region: Region): Graph Position :=
-  region.tiles.graph (position tile => if tile.isOpen then Some 1 else None)
+def Region.graph (region: Region): Graph Position := region.tiles.graph (_ tile => if tile.isOpen then Some 1 else None)
 
 def Region.fewestInstructions (region: Region): {Fail} Nat :=
   let graph := region.graph
@@ -39,30 +40,32 @@ def Region.isOpen (region: Region) (position: Position): Bool := region.tiles.at
 def Region.move (region: Region) (direction: Direction) (robot: Position): Position :=
   region.tiles.step robot direction |> .filter region.isOpen |> .getOrElse robot
 
-def Region.broadcast (region: Region) (robots: List Position) (direction: Direction): List Position :=
+def Region.moveAllRobots (region: Region) (robots: RobotPositions) (direction: Direction): RobotPositions :=
   robots.map (region.move direction)
 
-def Region.broadcastGraph (region: Region): InfiniteGraph (List Position) :=
-  InfiniteGraph.fromNeighbours (directions.map ∘ region.broadcast)
+def Region.instructionGraph (region: Region): InfiniteGraph RobotPositions :=
+  def RobotPositions.neighbours (robots: RobotPositions): List RobotPositions :=
+    directions.map (region.moveAllRobots robots)
+  InfiniteGraph.fromNeighbours (.neighbours)
 
-def Region.allSheltered (region: Region) (robots: List Position): Bool :=
+def Region.allSheltered (region: Region) (robots: RobotPositions): Bool :=
   robots.all (robot => region.tiles.at robot == Some Shelter)
 
 def Region.calculateShortestDistancesToShelter (region: Region): Map Position Nat :=
   region.graph.breadthFirst region.shelters
 
-def Region.fewestStillNeeded (region: Region) (shortestDistancesToShelter: Map Position Nat) (robots: List Position):
+def Region.fewestStillNeeded (region: Region) (shortestDistancesToShelter: Map Position Nat) (robots: RobotPositions):
     Nat :=
-  robots.map (robot => shortestDistancesToShelter.getOr robot 0) |> .maximum |> .getOrElse 0
+  robots.maximumOf (robot => shortestDistancesToShelter.getOr robot 0)
 
-def Region.fewestBroadcasts (region: Region): {Fail} Nat :=
+def Region.fewestSharedInstructions (region: Region): {Fail} Nat :=
   let shortestDistancesToShelter := region.calculateShortestDistancesToShelter
   let maxPossibleStatesBound := (region.tiles.positionsWhere (.isOpen)).length.pow region.robots.length
-  region.broadcastGraph.aStar
+  region.instructionGraph.aStar
     (sources := [region.robots])
     (heuristic := region.fewestStillNeeded shortestDistancesToShelter)
     (goal := region.allSheltered)
     (expansions := maxPossibleStatesBound)
-    |> .orFail "no broadcasts shelter every robot"
+    |> .orFail "no instructions shelter every robot"
 
-def solvePart2 (regions: NonEmptyList Region): {Fail} Nat := regions.productBy .fewestBroadcasts
+def solvePart2 (regions: NonEmptyList Region): {Fail} Nat := regions.productBy .fewestSharedInstructions

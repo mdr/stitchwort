@@ -57,7 +57,7 @@ test "a robot that can reach two shelters takes the nearer" := trySolve1 twoShel
 test "a robot with no shelter fails" :=
   trySolve1 noShelter == Err "the robot at { row = 1, column = 1 } can reach no shelter"
 
-def broadcastAll (input instructions: Text): Result (NonEmptyList Bool) Text :=
+def shelteredAfter (input instructions: Text): Result (NonEmptyList Bool) Text :=
   def direction (instruction: Char): Direction := match instruction with
     | 'U' => Up
     | 'D' => Down
@@ -67,17 +67,17 @@ def broadcastAll (input instructions: Text): Result (NonEmptyList Bool) Text :=
     parseRegions input
       |> .map (region =>
         instructions.toList.foldLeft region.robots (robots instruction =>
-          region.broadcast robots (direction instruction))
+          region.moveAllRobots robots (direction instruction))
           |> region.allSheltered))
 
-test "broadcasting the first region's example sequence shelters every robot" :=
-  broadcastAll example "RRRRDLLLLDDDDRRUURRDD" |> .map (.head) == Ok True
+test "the first region's example instructions shelter every robot" :=
+  shelteredAfter example "RRRRDLLLLDDDDRRUURRDD" |> .map (.head) == Ok True
 
-test "broadcasting the second region's example sequence shelters every robot" :=
-  broadcastAll example "DDRRRRDDLLDRDRRR" |> .map (.toList.get 1) == Ok (Some True)
+test "the second region's example instructions shelter every robot" :=
+  shelteredAfter example "DDRRRRDDLLDRDRRR" |> .map (.toList.get 1) == Ok (Some True)
 
-test "broadcasting the third region's example sequence shelters every robot" :=
-  broadcastAll example "RRRLDLLDDDDRRDDRRRRUULLLUURRRRDDDD" |> .map (.toList.get 2) == Ok (Some True)
+test "the third region's example instructions shelter every robot" :=
+  shelteredAfter example "RRRLDLLDDDDRRDDRRRRUULLLUURRRRDDDD" |> .map (.toList.get 2) == Ok (Some True)
 
 test "the example's robots start far from sheltered" :=
   Fail.toResult (() =>
@@ -86,13 +86,21 @@ test "the example's robots start far from sheltered" :=
     == Ok [12, 12, 24]
 
 test "one instruction short of the first region's sequence leaves a robot out" :=
-  broadcastAll example "RRRRDLLLLDDDDRRUURRD" |> .map (.head) == Ok False
+  shelteredAfter example "RRRRDLLLLDDDDRRUURRD" |> .map (.head) == Ok False
 
 def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => parseRegions input |> solvePart2)
 
 test "part 2, the example's regions" :=
-  Fail.toResult (() => parseRegions example |> .map (.fewestBroadcasts)) == Ok [21, 16, 34]
+  Fail.toResult (() => parseRegions example |> .map (.fewestSharedInstructions)) == Ok [21, 16, 34]
 
 test "part 2, example" := trySolve2 example == Ok 11424
 
-test "part 2, a robot with no shelter fails" := trySolve2 noShelter == Err "no broadcasts shelter every robot"
+test "part 2, a robot with no shelter fails" := trySolve2 noShelter == Err "no instructions shelter every robot"
+
+def noRobots: Text := """
+  ####
+  #.S#
+  ####
+  """
+
+test "a region with no robots fails" := trySolve1 noRobots == Err "a region has no robots"
