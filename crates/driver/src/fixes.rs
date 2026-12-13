@@ -1496,6 +1496,8 @@ fn sum_by_edit(text: &str, from: usize, to: usize, name: &str) -> Option<Edit> {
 /// `from..to`: the `.toList` is dropped, whatever the method.
 fn non_empty_method_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     use stitchwort_syntax::ast::Expr;
+    // A `(xs.toList).f` is reported from inside its brackets.
+    let (from, to) = bracket_range(text, from, to)?;
     let written = text.get(from..to)?;
     let mut sources = SourceMap::new();
     let file = sources.add("fix", written.to_string());
