@@ -1,5 +1,5 @@
 {
-  "next": 6787,
+  "next": 6789,
   "tickets": [
     {
       "id": 47,
@@ -56681,6 +56681,38 @@
       "where": "",
       "labels": [
         "kind:tooling",
+        "impact:internal"
+      ],
+      "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6787,
+      "title": "[Opus] Kernel: in crates/core/src/value.rs conversion, try core's alike walk (same_value) before same_spines for Recursion::Calls, so two alike 2,000-deep call chains convert without per-level recursion (2024 Day22 Proofs: 741 KiB left after SW-6785, kernel conv_with + same_spines); alike values convert anyway, so acceptance is unchanged; Fable review after (SW-6785 finding)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6787",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "editor-playground",
+      "body": "Started 13 Dec 05:03, Opus, est. 30 min.",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6788,
+      "title": "[Sonnet] Unifier: same_heads (alike chains of stuck calls) still recurses per level; give it the same alike_calls check as same_calls; plus a docs/testing.md note: nesting tests can't import std under a small guard, build chains with a local accumulator; STITCHWORT_TRACE_UNIFY without --no-cache (SW-6785 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
         "impact:internal"
       ],
       "epic": "editor-playground",
