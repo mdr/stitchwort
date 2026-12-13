@@ -56714,15 +56714,15 @@
     {
       "id": 6788,
       "title": "[Sonnet] Unifier: same_heads (alike chains of stuck calls) still recurses per level; give it the same alike_calls check as same_calls; plus a docs/testing.md note: nesting tests can't import std under a small guard, build chains with a local accumulator; STITCHWORT_TRACE_UNIFY without --no-cache (SW-6785 findings)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6788",
       "labels": [
         "kind:improvement",
         "impact:internal"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Started 13 Dec 06:01, Sonnet, est. 25 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
