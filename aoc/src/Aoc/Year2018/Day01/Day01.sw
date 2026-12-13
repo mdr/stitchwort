@@ -78,7 +78,7 @@ type Moment = { position: Nat, frequency: Int }
 
 --| The first pass's moments, after 0 changes up to one short of all of them.
 def Moment.firstPass (changes: NonEmptyList Int): List Moment :=
-  (changes.toList.scanLeft 0 (+)).toList.take changes.length
+  (changes.toList.scanLeft 0 (+)).take changes.length
     |> .withIndex
     |> .map ((position, frequency) => { position, frequency })
 

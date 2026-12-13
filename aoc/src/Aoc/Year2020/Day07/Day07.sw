@@ -99,7 +99,7 @@ type RuleBook = { byColour: Map Colour (NonEmptyList Rule) }
 def Rules.book (rules: Rules): RuleBook := { byColour = rules.all.groupBy .colour }
 
 def RuleBook.contentsOf (book: RuleBook) (colour: Colour): List Content := match book.byColour.get colour with
-  | Some found => found.toList.flatMap .contents
+  | Some found => found.flatMap .contents
   | None => []
 
 --| The bags inside a bag of `colour`: for each of its contents, `count`

@@ -27,7 +27,7 @@ theorem tableCorrect ∀ (patterns: List Pattern):
           else 0)
         (pattern =>
           if [first, ..rest].startsWith pattern.stripes.toList then
-            matching patterns count ([first, ..rest].drop pattern.stripes.toList.length)
+            matching patterns count ([first, ..rest].drop pattern.stripes.length)
           else 0)
         (pattern member =>
           match starts: [first, ..rest].startsWith pattern.stripes.toList with

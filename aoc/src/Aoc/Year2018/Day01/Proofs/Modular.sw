@@ -51,8 +51,10 @@ theorem firstPassHas ∀ (changes: NonEmptyList Int) (k: Nat)
   let got: (frequencies.take changes.length).get k = Some (frequencyAfter changes k) :=
     calc (frequencies.take changes.length).get k
       _ = frequencies.get k := List.getTake frequencies changes.length k within
-      _ = Some ((changes.toList.take k).foldLeft 0 (+)) := List.getScanLeft (+) changes.toList 0 k arithmetic
-      _ = Some (frequencyAfter changes k) := rewrite frequencyWithin changes k arithmetic
+      _ = Some ((changes.take k).foldLeft 0 (+)) :=
+        rewrite NonEmptyList.takeToList changes k then List.getScanLeft (+) changes.toList 0 k arithmetic
+      _ = Some (frequencyAfter changes k) :=
+        rewrite NonEmptyList.takeToList changes k, frequencyWithin changes k arithmetic
   let indexed := (List.memWithIndex (frequencies.take changes.length) k (frequencyAfter changes k)).backward got
   List.memMap _ _ indexed ((position, frequency) => { position, frequency })
 
@@ -74,8 +76,10 @@ theorem firstPassMoment ∀ (changes: NonEmptyList Int) (moment: Moment)
   let at: Some x = Some (frequencyAfter changes i) := calc Some x
     _ = pass.get i := got.flipped
     _ = frequencies.get i := List.getTake frequencies changes.length i below
-    _ = Some ((changes.toList.take i).foldLeft 0 (+)) := List.getScanLeft (+) changes.toList 0 i arithmetic
-    _ = Some (frequencyAfter changes i) := rewrite frequencyWithin changes i arithmetic
+    _ = Some ((changes.take i).foldLeft 0 (+)) :=
+      rewrite NonEmptyList.takeToList changes i then List.getScanLeft (+) changes.toList 0 i arithmetic
+    _ = Some (frequencyAfter changes i) :=
+      rewrite NonEmptyList.takeToList changes i, frequencyWithin changes i arithmetic
   rewrite <- made then (below, Option.someInjective at)
 
 --| The place of each first-pass moment, in order.

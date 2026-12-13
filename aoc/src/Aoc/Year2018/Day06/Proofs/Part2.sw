@@ -29,7 +29,7 @@ import Std (Eq, Int, List, Nat, NonEmptyList)
 theorem totalSplits ∀ (coordinates: NonEmptyList Location) (x y: Int):
     totalDistanceTo coordinates.toList { x, y } = columnTotal coordinates x + rowTotal coordinates y :=
   calc totalDistanceTo coordinates.toList { x, y }
-    _ = coordinates.toList.sumBy (.distance { x, y }) := byComputing
+    _ = coordinates.sumBy (.distance { x, y }) := byComputing
     _ = columnTotal coordinates x + rowTotal coordinates y := sumByDistance coordinates.toList { x, y }
 
 --| The box `solvePart2` searches: the coordinates' box, widened on every
