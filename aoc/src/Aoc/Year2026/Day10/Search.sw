@@ -132,7 +132,7 @@ theorem fewestStillNeededConsistent ∀ (region: Region):
   Both
     (robots next weight edge =>
       let (Both member _) :=
-        (InfiniteGraph.walkFromNeighbours region.afterEachInstruction robots next weight).forward edge
+        (InfiniteGraph.walkFromNeighbours (directions.map ∘ region.moveAllRobots) robots next weight).forward edge
       let (Witness direction (Both _ moved)) := List.memMapElim (region.moveAllRobots robots) next directions member
       let (furthest, isMember, attained) := NonEmptyList.maximumOfAttained robots distance
       let drop := moveDistance region direction furthest
@@ -186,15 +186,19 @@ theorem moveListed ∀ (region: Region) (direction: Direction) (robot: Position)
         | False => listed
         | True => openListed region next open
 
---| The robots can be in at most `maxPossibleStatesBound` states: each on
---| an open tile, so a list of that many open tiles (`List.atMostLists`).
+--| The robots can be in at most `maxPossibleStatesBound` states, the open
+--| tiles' count to the power of the robots': each on an open tile, so a
+--| list of that many open tiles (`List.atMostLists`).
 theorem robotStatesBounded ∀ (region: Region):
-    region.instructionGraph.Bounded [region.robots] region.maxPossibleStatesBound :=
+    region.instructionGraph.Bounded
+      [region.robots]
+      ((region.tiles.positionsWhere (.isOpen)).length.pow region.robots.length) :=
   let openTiles := region.tiles.positionsWhere (.isOpen)
+  let maxPossibleStatesBound := openTiles.length.pow region.robots.length
   InfiniteGraph.boundedOfInvariant region.instructionGraph
     [region.robots]
     (robots => region.PossibleState robots.toList)
-    region.maxPossibleStatesBound
+    maxPossibleStatesBound
     (source member =>
       match member with
         | Inr none => none.impossible
@@ -205,7 +209,7 @@ theorem robotStatesBounded ∀ (region: Region):
               openListed region robot (rewrite onRobot)))
     (robots possible next weight edge =>
       let (Both member _) :=
-        (InfiniteGraph.walkFromNeighbours region.afterEachInstruction robots next weight).forward edge
+        (InfiniteGraph.walkFromNeighbours (directions.map ∘ region.moveAllRobots) robots next weight).forward edge
       let (Witness direction (Both _ moved)) := List.memMapElim (region.moveAllRobots robots) next directions member
       let listedIs: next.toList = robots.toList.map (region.move direction) :=
         rewrite <- moved then NonEmptyList.mapToList robots (region.move direction)
@@ -214,5 +218,5 @@ theorem robotStatesBounded ∀ (region: Region):
           let (Witness from (Both wasMember same)) :=
             List.memMapElim (region.move direction) robot robots.toList isMember
           rewrite <- same then moveListed region direction from (possible.right from wasMember)))
-    (atMostNonEmpty _ region.maxPossibleStatesBound
+    (atMostNonEmpty _ maxPossibleStatesBound
       (List.atMostLists (robot => robot ∈ openTiles) openTiles.length region.robots.length (List.atMostMem openTiles)))

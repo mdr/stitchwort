@@ -74,10 +74,10 @@ test "the first region's example instructions shelter every robot" :=
   shelteredAfter example "RRRRDLLLLDDDDRRUURRDD" |> .map (.head) == Ok True
 
 test "the second region's example instructions shelter every robot" :=
-  shelteredAfter example "DDRRRRDDLLDRDRRR" |> .map (.toList.get 1) == Ok (Some True)
+  shelteredAfter example "DDRRRRDDLLDRDRRR" |> .map (.get 1) == Ok (Some True)
 
 test "the third region's example instructions shelter every robot" :=
-  shelteredAfter example "RRRLDLLDDDDRRDDRRRRUULLLUURRRRDDDD" |> .map (.toList.get 2) == Ok (Some True)
+  shelteredAfter example "RRRLDLLDDDDRRDDRRRRUULLLUURRRRDDDD" |> .map (.get 2) == Ok (Some True)
 
 test "the example's robots start far from sheltered" :=
   Fail.toResult (() =>
@@ -125,7 +125,20 @@ def raggedTiles: Grid Tile := {
   nonEmpty = byComputing
 }
 
+def raggedRobots: RobotPositions := [{ row = 1, column = 0 }]
+
+def raggedRegion: Region := {
+  tiles = raggedTiles,
+  robots = raggedRobots,
+  onRobotTiles = robotsOnRobotTiles raggedTiles raggedRobots byComputing,
+  ownTiles = robotsOwnTiles raggedTiles raggedRobots byComputing,
+  apart = robotsApart
+    (raggedTiles.graph (.isOpen))
+    raggedRobots
+    (robot => raggedRobots.any (other => other != robot && other ∈ (raggedTiles.graph (.isOpen)).reachable [robot]))
+    (_ => byComputing)
+    byComputing
+}
+
 test "part 2, a robot moves onto a tile past the first row's width, as the spec allows" :=
-  match Region.of raggedTiles with
-    | Ok region => region.fewestSharedInstructions == Some 1
-    | Err _ => False
+  raggedRegion.fewestSharedInstructions == Some 1

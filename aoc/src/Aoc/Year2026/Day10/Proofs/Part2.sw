@@ -168,7 +168,7 @@ theorem walkInstructions ∀ (region: Region) (robots: RobotPositions)
     | [], walked => Witness [] (Both (rewrite walked) byComputing)
     | [(next, weight), ..rest], (Both edge later) =>
       let (Both member isOne) :=
-        (InfiniteGraph.walkFromNeighbours region.afterEachInstruction robots next weight).forward edge
+        (InfiniteGraph.walkFromNeighbours (directions.map ∘ region.moveAllRobots) robots next weight).forward edge
       let (Witness direction (Both _ moved)) := List.memMapElim (region.moveAllRobots robots) next directions member
       let nextInReach: InReach region next.toList := rewrite <- moved then movedInReach region robots direction inReach
       let (Witness more (Both ran length)) := walkInstructions region next rest finish nextInReach later
@@ -192,7 +192,7 @@ theorem instructionsWalk ∀ (region: Region) (instructions: List Direction) (ro
     | [direction, ..more] =>
       let next := region.moveAllRobots robots direction
       let edge: (next, 1) ∈ region.instructionGraph.edges robots :=
-        (InfiniteGraph.walkFromNeighbours region.afterEachInstruction robots next 1).backward
+        (InfiniteGraph.walkFromNeighbours (directions.map ∘ region.moveAllRobots) robots next 1).backward
           (Both (List.memMap directions direction (memDirections direction) (region.moveAllRobots robots)) byComputing)
       let (Witness path (Witness finish (Both walked (Both ends cost)))) :=
         instructionsWalk region more next (movedInReach region robots direction inReach)
@@ -215,7 +215,7 @@ theorem fewestSharedInstructionsLeast ∀ (region: Region) (fewest: Nat)
         [region.robots]
         (region.fewestStillNeeded region.calculateShortestDistancesToShelter)
         region.allSheltered
-        region.maxPossibleStatesBound
+        ((region.tiles.positionsWhere (.isOpen)).length.pow region.robots.length)
         (fewestStillNeededConsistent region)
         (robotStatesBounded region)
         fewest).forward found
@@ -257,7 +257,7 @@ theorem fewestSharedInstructionsNone ∀ (region: Region)
         [region.robots]
         (region.fewestStillNeeded region.calculateShortestDistancesToShelter)
         region.allSheltered
-        region.maxPossibleStatesBound
+        ((region.tiles.positionsWhere (.isOpen)).length.pow region.robots.length)
         (fewestStillNeededConsistent region)
         (robotStatesBounded region)
         none

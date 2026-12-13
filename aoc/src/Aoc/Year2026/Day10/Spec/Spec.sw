@@ -79,7 +79,7 @@ def IsFewestSharedInstructions (region: Region) (fewest: Nat): Prop :=
 --| each region's count is the fewest by `isFewest`, and `answer` is their
 --| product.
 def IsProductOfFewest (isFewest: Region → Nat → Prop) (regions: NonEmptyList Region) (answer: Nat): Prop :=
-  ∃ (counts: List Nat) => counts.length = regions.toList.length
+  ∃ (counts: List Nat) => counts.length = regions.length
     ∧ (∀ (pair ∈ List.zip regions.toList counts) => isFewest pair.fst pair.snd)
     ∧ answer = counts.product
 
