@@ -99,11 +99,10 @@ theorem part1Correct ∀ (claims: List Claim):
         rewrite <- isPoint, <- coverageAt claims key, counted then arithmetic,
       backward = twice =>
         let atLeast: covering.count point ≥ 2 := rewrite coverageAt claims point then twice
-        let listed :=
-          (Bag.memEntries covering point (covering.count point)).backward (arithmetic [atLeast], byComputing)
+        let listed := (Bag.memEntries covering point (covering.count point)).backward (arithmetic, byComputing)
         List.memMap entries
           (point, covering.count point)
-          (List.memFilterIntro covering.entries overOne listed (arithmetic [atLeast]))
+          (List.memFilterIntro covering.entries overOne listed (arithmetic))
           Pair.fst
     }
   (

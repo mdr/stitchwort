@@ -71,10 +71,10 @@ theorem sweepFold ∀ (cover: Nat → Nat) (events: List (Nat, Nat)) (sweep: Swe
         Pair.isLessEqFst place q tag u le
       let holdsNext: ∀ (y: Nat) => next.at ≤ y → cover y + endsBy rest y = next.depth + startsBy rest y := y atLeast =>
         let placed: place ≤ y := atLeast
-        let whole := holds y (arithmetic [reached, placed])
+        let whole := holds y (arithmetic)
         let unfolded := rewrite endsByCons rest place tag y, startsByCons rest place tag y, placed at whole then whole
         match tag with
-          | Zero => arithmetic [unfolded]
+          | Zero => arithmetic
           | Succ k =>
             let atPlace := holds place reached
             let here :=
@@ -95,13 +95,13 @@ theorem sweepFold ∀ (cover: Nat → Nat) (events: List (Nat, Nat)) (sweep: Swe
                       member
                   arithmetic [Pair.isLessEqLessFst place q (Succ k) 0 le (arithmetic)]
                 | (_, Succ _) => byComputing)
-            arithmetic [unfolded, here, noStartsHere]
+            arithmetic
       let flat: ∀ (y: Nat) => sweep.at ≤ y → y < place → cover y = sweep.depth := y from below =>
         let (noStarts, noEnds) := byNone [(place, tag), ..rest] y (other member =>
           match member with
             | Inl same => rewrite <- same then below
             | Inr inRest => arithmetic [laterThanHead other inRest])
-        arithmetic [holds y from, noStarts, noEnds]
+        arithmetic [holds y from]
       let doubledAt: (sweep.at ..< place).count (isDoubled cover) = (sweep.at ..< place).count (_ => sweep.depth ≥ 2) :=
         List.countCongMem (sweep.at ..< place) _ _ (y member =>
           let (from, below) := List.memRangeBounds y sweep.at place member
@@ -112,7 +112,7 @@ theorem sweepFold ∀ (cover: Nat → Nat) (events: List (Nat, Nat)) (sweep: Swe
           | False => rewrite doubledAt, List.countFalse (sweep.at ..< place)
       let (atFinal, allFinal, doubledFinal) := sweepFold cover rest next sortedRest laterThanHead holdsNext
       (
-        arithmetic [atFinal],
+        arithmetic,
         (other member =>
           match member with
             | Inl same => rewrite <- same then atFinal
@@ -197,11 +197,11 @@ theorem doubledLengthCounts ∀ (rects: List Rect) (height: Nat)
             (final.at + height)
             (arithmetic)
             (arithmetic)
-            (y from _ => noneBelow y (rect member => arithmetic [ended rect member, from])) then
+            (y from _ => noneBelow y (rect member => arithmetic [ended rect member])) then
         arithmetic
     _ = (0 ..< height).count (isDoubled cover) :=
       List.countRangePast (isDoubled cover) 0 height (final.at + height) (arithmetic) (arithmetic) (y from _ =>
-        noneBelow y (rect member => arithmetic [within rect member, from]))
+        noneBelow y (rect member => arithmetic [within rect member]))
 
 --| Whether the claim covers column `x`.
 def Claim.spans (claim: Claim) (x: Nat): Bool := claim.rect.corner.x ≤ x && x < claim.rect.right
@@ -304,7 +304,7 @@ theorem sweepColumns ∀ (claims: List Claim) (width height: Nat)
         let (last, lastIs) := List.lastSome first rest
         let leRefl: ∀ (x: Nat) => Nat.leq x x = True := x => arithmetic
         let leTrans: ∀ (x y z: Nat) => Nat.leq x y = True → Nat.leq y z = True → Nat.leq x z = True := x y z h1 h2 =>
-          arithmetic [h1, h2]
+          arithmetic
         let adjacent :=
           List.sumByAdjacentRanges
             [first, ..rest]
@@ -334,13 +334,13 @@ theorem sweepColumns ∀ (claims: List Claim) (width height: Nat)
           _ = (first ..< last).sumBy column := adjacent
           _ = (0 ..< last).sumBy column :=
             (List.sumByRangeBefore column 0 first last (arithmetic) reaches (x _ below =>
-              empty x (claim member => arithmetic [starts claim member, below]))).flipped
+              empty x (claim member => arithmetic [starts claim member]))).flipped
           _ = (0 ..< last + width).sumBy column :=
             (List.sumByRangePast column 0 last (last + width) (arithmetic) (arithmetic) (x from _ =>
-              empty x (claim member => arithmetic [finishes claim member, from]))).flipped
+              empty x (claim member => arithmetic [finishes claim member]))).flipped
           _ = (0 ..< width).sumBy column :=
             List.sumByRangePast column 0 width (last + width) (arithmetic) (arithmetic) (x from _ =>
-              empty x (claim member => arithmetic [wide claim member, from]))
+              empty x (claim member => arithmetic [wide claim member]))
 
 --| The square inches in the fabric's first `width` columns and `height` rows.
 def grid (width height: Nat): List Point := [for x in 0 ..< width, y in 0 ..< height => ({ x, y }: Point)]

@@ -30,7 +30,7 @@ theorem intactOfOnce ∀ (claims: List Claim) (place: Nat) (claim: Claim)
           atOther
           inClaim
           inOther
-      arithmetic [once point inClaim, twice]
+      arithmetic [once point inClaim]
   )
 
 --| An intact claim is the only one covering each square inch it contains:

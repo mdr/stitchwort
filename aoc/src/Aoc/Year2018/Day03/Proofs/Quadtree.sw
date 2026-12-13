@@ -348,7 +348,7 @@ theorem quadPointsLength ∀ (level: Nat) (origin: Point): (quadPoints level ori
           quadPointsLength below topRight,
           quadPointsLength below bottomLeft,
           quadPointsLength below bottomRight then
-        arithmetic [four]
+        arithmetic
 
 --| A square inch of a square is in one of its quarters.
 theorem whichQuarter ∀ (below: Nat) (origin point: Point) (inside: (square (Succ below) origin).contains point):
@@ -506,8 +506,8 @@ theorem mostBelow ∀ (quad: Quad) (level: Nat) (origin: Point) (rect: Rect) (ab
       match quad, level with
         | Uniform count, level =>
           let counted := uniformCount count level origin shared
-          rewrite hit then arithmetic [here, counted]
-        | Split extra topLeft topRight bottomLeft bottomRight, Zero => rewrite hit then arithmetic [here]
+          rewrite hit then arithmetic
+        | Split extra topLeft topRight bottomLeft bottomRight, Zero => rewrite hit then arithmetic
         | Split extra topLeft topRight bottomLeft bottomRight, Succ below =>
           let half := Nat.pow 2 below
           let topRightCorner: Point := { x = origin.x + half, y = origin.y }
@@ -519,7 +519,7 @@ theorem mostBelow ∀ (quad: Quad) (level: Nat) (origin: Point) (rect: Rect) (ab
               bounded point
                 (quarterWithin below origin origin point (arithmetic) (arithmetic) (arithmetic) (arithmetic) inQuarter)
                 inRect
-            arithmetic [counted, whole])
+            arithmetic)
           let deeperB := mostBelow topRight below topRightCorner rect (above + extra) bound (point inQuarter inRect =>
             let counted := splitCountTopRight extra topLeft topRight bottomLeft bottomRight below origin point inQuarter
             let whole :=
@@ -531,7 +531,7 @@ theorem mostBelow ∀ (quad: Quad) (level: Nat) (origin: Point) (rect: Rect) (ab
                   (arithmetic)
                   inQuarter)
                 inRect
-            arithmetic [counted, whole])
+            arithmetic)
           let deeperC :=
             mostBelow bottomLeft below bottomLeftCorner rect (above + extra) bound (point inQuarter inRect =>
               let counted :=
@@ -545,7 +545,7 @@ theorem mostBelow ∀ (quad: Quad) (level: Nat) (origin: Point) (rect: Rect) (ab
                     (arithmetic)
                     inQuarter)
                   inRect
-              arithmetic [counted, whole])
+              arithmetic)
           let deeperD :=
             mostBelow bottomRight below bottomRightCorner rect (above + extra) bound (point inQuarter inRect =>
               let counted :=
@@ -559,7 +559,7 @@ theorem mostBelow ∀ (quad: Quad) (level: Nat) (origin: Point) (rect: Rect) (ab
                     (arithmetic)
                     inQuarter)
                   inRect
-              arithmetic [counted, whole])
+              arithmetic)
           rewrite hit then arithmetic
 
 --| The quadtree's count at a square inch of its square is how many claims
@@ -632,7 +632,7 @@ theorem part2QuadtreeSound ∀ (claims: List Claim) (id: Nat)
         let inside := claimInside claims claim member point inClaim
         let most := mostAbove tree.root tree.level Quadtree.origin claim.rect 0 point inside inClaim
         let counted := rootCount claims point inside
-        arithmetic [passes])
+        arithmetic)
       (place, claim, intact, Option.someInjective found)
 
 --| Part 2 is complete for the quadtree: an intact claim's square inches

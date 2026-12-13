@@ -24,15 +24,15 @@ theorem getOrBump ∀ (counts: Array Nat) (j i: Nat)
     | Some x =>
       match same: j == i with
         | True =>
-          let e: j = i := arithmetic [same]
+          let e: j = i := arithmetic
           let before: counts.getOr j 0 = x := List.getOrOfGet counts.toList j 0 x found
-          rewrite <- e, Array.getOrSet counts j (x + 1) 0 (arithmetic [inside, e]), before then arithmetic
-        | False => rewrite Array.getOrSetOther counts j (x + 1) i 0 (e => arithmetic [same, e]) then arithmetic
+          rewrite <- e, Array.getOrSet counts j (x + 1) 0 (arithmetic), before then arithmetic
+        | False => rewrite Array.getOrSetOther counts j (x + 1) i 0 (e => arithmetic) then arithmetic
     | None =>
       match same: j == i with
         | False => arithmetic
         | True =>
-          let e: j = i := arithmetic [same]
+          let e: j = i := arithmetic
           let there := Array.getLtGet counts i inside
           rewrite e, there at found then (Option.someNotNone _ found).impossible
 
@@ -152,7 +152,7 @@ theorem part2ArrayComplete ∀ (claims: List Claim)
     let member := List.memOfGet claims place claim intact.left
     let passes: alone claim := point inPoints =>
       let once := intactCoveredOnce claims place claim point intact ((memPoints claim.rect point).forward inPoints)
-      let (across, down) := coveredInside claims point (arithmetic [once])
+      let (across, down) := coveredInside claims point (arithmetic)
       rewrite fabricAt claims point across down, once
     match c: claims.find alone with | None => List.findNoneNotMem claims alone claim passes member c
 
@@ -211,9 +211,9 @@ theorem part1ArrayCorrect ∀ (claims: List Claim):
     {
       forward = member =>
         let (_, passes) := List.memFilter ((0 ..< cells).map (inchAt width)) twice member
-        arithmetic [passes],
+        arithmetic,
       backward = many =>
-        let (across, down) := coveredInside claims point (arithmetic [many])
+        let (across, down) := coveredInside claims point (arithmetic)
         let place := point.y * width + point.x
         let inside := Nat.mulAddLtMul point.x point.y width height across down
         let found: inchAt width place = point :=
@@ -222,8 +222,8 @@ theorem part1ArrayCorrect ∀ (claims: List Claim):
           match point with | { x, y } => rewrite columns, rows
         let listed: point ∈ (0 ..< cells).map (inchAt width) :=
           rewrite <- found then
-            List.memMap (0 ..< cells) place (List.memRangeOf place 0 cells (arithmetic [inside])) (inchAt width)
-        List.memFilterIntro ((0 ..< cells).map (inchAt width)) twice listed (arithmetic [many])
+            List.memMap (0 ..< cells) place (List.memRangeOf place 0 cells (arithmetic)) (inchAt width)
+        List.memFilterIntro ((0 ..< cells).map (inchAt width)) twice listed (arithmetic)
     }
   (
     inches,

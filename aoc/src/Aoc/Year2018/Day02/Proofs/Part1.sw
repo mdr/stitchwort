@@ -20,6 +20,6 @@ theorem hasLetterTimesCorrect ∀ (boxId: BoxId) (times: Nat)
       (letter, rewrite <- Bag.countFromList letters letter, counted then isTimes),
     backward = (letter, occurs) =>
       let counted: letters.toBag.count letter = times := rewrite Bag.countFromList letters letter then occurs
-      let listed := (Bag.memEntries letters.toBag letter times).backward (arithmetic [nonzero], counted)
+      let listed := (Bag.memEntries letters.toBag letter times).backward (arithmetic, counted)
       List.memMap letters.toBag.entries (letter, times) listed .snd
   }
