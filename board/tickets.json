@@ -57105,7 +57105,7 @@
     {
       "id": 6810,
       "title": "[Sonnet] L-MATCH-SOME's fix on a definition's whole body (def f … := match x with … → x |> match some | …) drops the definition's equations (f.eq.true etc.): SW-6799's std sweep broke examples/projects/reject/branch-note-visibility (List.maxUniqueByResult.eq.true unknown) and was reverted for std (List.maxBy/minBy/maxUniqueByResult/minUniqueByResult, Map/Raw, Array, NonEmptyList, Args). Decide: don't fire on a top-level body (only nested matches and lambdas), or keep equations through the fix; then re-sweep std (annotate with @[allow \"match-some\"] -- kept: proofs use its equations, as Show.sw does for fold, where needed). Check aoc's swept bodies too (Day08 repaired, Day21 digit, Day07, Day16 errorOf, Common/Solver) (SW-6799 regression)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6810",
       "labels": [
@@ -57113,10 +57113,12 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "SW-6807 adds: the own-arms fix also rewrites equations when a None arm isn't last (std List.maximum lost eq1; Result.toOption, Either.left changed); its std sweep (12 sites) was not kept. The lint-fix trial judges by hash/convertibility only; it should also refuse a fix that changes or drops generated equations. aoc Year2024/Day03/Spec setting stays a warning (trial refused).\n\nStarted 13 Dec 11:23, est. 35 min.",
+      "body": "SW-6807 adds: the own-arms fix also rewrites equations when a None arm isn't last (std List.maximum lost eq1; Result.toOption, Either.left changed); its std sweep (12 sites) was not kept. The lint-fix trial judges by hash/convertibility only; it should also refuse a fix that changes or drops generated equations. aoc Year2024/Day03/Spec setting stays a warning (trial refused).\n\nStarted 13 Dec 11:23, est. 35 min.\n\nDone 13 Dec: chose (a). L-MATCH-SOME no longer fires on a definition's whole body (or one equation's), nor on own arms unless the shape is trailing _ => None; nested matches, lambdas and trailing own arms still fire. Pre-SW-6799 the whole-body form also fired and also lost equations (old fix was the same x |> match some). Std: 1 site (Map.lookupLast nested), swept; aoc: 1 (Day17 Spec comboValue, trial refused, stays warning); tools/fmt: 0. Follow-up: L-MATCHES whole-body, L-OPTION-MAP and L-OR-FAIL whole-body fixes drop equations too. Commit 8bbb87c48.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "8bbb87c48"
+      ]
     },
     {
       "id": 6811,
