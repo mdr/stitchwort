@@ -56884,15 +56884,15 @@
     {
       "id": 6798,
       "title": "[DeepSeek] rewrite: share the SW-6743/SW-6762 'at was read as the keyword' note logic between rewrite_at and rewrite_repeatedly (repeatedly … at has no note), and add docs/codes/E-REWRITE-NOTHING.md like E-REWRITE-TARGET's (SW-6762 findings)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6798",
       "labels": [
         "kind:improvement",
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 13 Dec 09:03, DeepSeek, est. 20 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
