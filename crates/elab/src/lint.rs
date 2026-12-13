@@ -1938,6 +1938,7 @@ impl Elaborator {
         expr: &Expr,
         receiver: bool,
         tails: &mut stitchwort_core::collections::HashSet<*const Expr>,
+        site_name: Option<&str>,
     ) -> Option<Diagnostic> {
         let vec = self.kernel.env.registry().loaded_data(Builtin::Vec)?;
         let mut args = Vec::new();
@@ -2006,6 +2007,15 @@ impl Elaborator {
                 "write `VNil` as the list literal `[]`",
                 "a `Vec` is expected here, so `[]` builds one",
             ),
+            // The chain's end may be a `Vec.append`, which the literal
+            // writes as a spread: not where that isn't usable yet, such as
+            // in `Vec.append`'s own definition.
+            (Some(1), 2)
+                if self.chain_ends_in_append(expr)
+                    && !self.replacement_usable("Vec.append", site_name) =>
+            {
+                return None;
+            }
             (Some(1), 2) => (
                 "write `VCons x xs` as the list literal `[x, ..xs]`",
                 "a `Vec` is expected here, so `[x, ..xs]` builds one",
@@ -2017,6 +2027,32 @@ impl Elaborator {
             _ => return None,
         };
         Some(vec_brackets_diagnostic(expr.span(), message, label))
+    }
+
+    /// Whether the `VCons` chain `expr` ends in a `Vec.append u v` call.
+    fn chain_ends_in_append(&self, expr: &Expr) -> bool {
+        let mut e = strip_brackets(expr);
+        loop {
+            let mut args = Vec::new();
+            let mut head = e;
+            while let Expr::App(f, a) = head {
+                args.push(&**a);
+                head = f;
+            }
+            let Expr::Var(n) = head else {
+                return false;
+            };
+            match args.as_slice() {
+                [tail, _] if n.text.rsplit('.').next() == Some("VCons") => {
+                    e = strip_brackets(tail);
+                }
+                [_, _] => {
+                    return n.text.ends_with("append")
+                        && self.names_library_def(&n.text, "Vec.append");
+                }
+                _ => return false,
+            }
+        }
     }
 
     /// Whether `expr` is a `VCons` or `VNil` call, or a list literal.
@@ -3134,7 +3170,13 @@ impl Elaborator {
         }
         // The value a block gives is its last line: `let y := …` then
         // `Some e` is `.map`'s `e`.
-        Some(!matches!(block_last(body), Expr::App(f, _) if self.is_ctor_expr(f, Builtin::Some)))
+        // `Some { … }` is `Some` applied to a record: `CtorFields` before the
+        // elaborator decides.
+        Some(!match block_last(body) {
+            Expr::App(f, _) => self.is_ctor_expr(f, Builtin::Some),
+            Expr::CtorFields { ctor, .. } => self.names_builtin_ctor(&ctor.text, Builtin::Some),
+            _ => false,
+        })
     }
 
     /// For a `match` that is `.orFail`: whether it is on a `Result`. Its
@@ -3427,6 +3469,7 @@ impl Elaborator {
                 expr,
                 receivers.contains(&(expr as *const Expr)),
                 &mut vec_tails,
+                site.name,
             ) {
                 found.push(d);
             }

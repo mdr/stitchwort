@@ -543,6 +543,114 @@ fn option_map_is_a_convertible_fix_the_trial_decides_by_the_case_trees() {
     })
 }
 
+const NUMBER_MATCH: &str = "\
+namespace Numbers
+
+import Std (Nat, Option)
+
+type Registers = { a: Nat, b: Nat }
+
+def combo (registers: Registers) (operand: Nat): Option Nat :=
+  if operand ≤ 3 then Some operand
+  else
+    match operand with
+      | 4 => Some registers.a
+      | 5 => Some registers.b
+      | _ => None
+";
+
+/// `match-some` on a `match` with number patterns (`4 => …`, whose case
+/// tree is a `NumCase`) after an `if`: the trial finds the clause form
+/// convertible, as it does for constructor patterns (SW-6869).
+#[test]
+fn match_some_on_number_patterns_is_a_convertible_fix() {
+    run(|| {
+        let mut live = project(&[("src/numbers.sw", NUMBER_MATCH)], CONFIG);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("match-some"), &|_| true).expect("fixed");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert_eq!(
+            applied(&report),
+            [("match-some", Some("combo"))],
+            "{report:?}"
+        );
+        let text = live.text("src/numbers.sw").expect("the file");
+        assert!(text.contains("|> match some"), "{text}");
+    })
+}
+
+/// A rewrite of that `match` that gives another value for one number, or
+/// drops one, is still refused (SW-6869).
+#[test]
+fn the_convertible_trial_refuses_a_wrong_rewrite_of_a_number_match() {
+    run(|| {
+        let from = "      | 5 => Some registers.b\n";
+        let wrong = [
+            "      | 5 => Some registers.a\n",
+            "      | 6 => Some registers.b\n",
+            "",
+        ];
+        let mut accepted = Vec::new();
+        for to in wrong {
+            let mut live = project(&[("src/numbers.sw", NUMBER_MATCH)], CONFIG);
+            let find = rewrite(
+                "test-convertible",
+                FixClass::Convertible,
+                "src/numbers.sw",
+                from,
+                to,
+            );
+            let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+            if !report.applied.is_empty() || live.text("src/numbers.sw") != Some(NUMBER_MATCH) {
+                accepted.push(to);
+            }
+        }
+        assert!(accepted.is_empty(), "{accepted:?}");
+    })
+}
+
+const OPTION_SOME_RECORD: &str = "\
+namespace Records
+
+import Std (Nat, Option)
+
+type Pair = { first: Nat, second: Nat }
+
+def second (x y: Option Nat): Option Pair :=
+  let one :=
+    match x with
+      | Some n => Some { first = n, second = 0 }
+      | None => None
+  let two :=
+    match y with
+      | Some m =>
+        Some {
+          first = 0,
+          second = m
+        }
+      | None => None
+  one.orElse two
+";
+
+/// `option-map` where the `Some` arm is `Some { … }`: the fix writes `.map`
+/// with the record as the lambda's body (SW-6863).
+#[test]
+fn option_map_writes_map_for_a_some_with_a_record() {
+    run(|| {
+        let mut live = project(&[("src/records.sw", OPTION_SOME_RECORD)], CONFIG);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("option-map"), &|_| true).expect("fixed");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert_eq!(report.applied.len(), 2, "{report:?}");
+        let text = live.text("src/records.sw").expect("the file");
+        assert!(
+            text.contains("x.map (n => { first = n, second = 0 })"),
+            "{text}"
+        );
+        assert!(!text.contains("flatMap"), "{text}");
+    })
+}
+
 const STEPS: &str = "\
 namespace Steps
 

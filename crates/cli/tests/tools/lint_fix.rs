@@ -1325,3 +1325,53 @@ fn lint_std_is_quiet_where_the_replacement_is_circular_or_not_yet_defined() {
         assert!(!report.contains(code), "{code}:\n{table}\n{report}");
     }
 }
+
+/// SW-6860: `--std --fix=vec-brackets` on the library's own `Vec.sw` written
+/// with the constructors: the hint in `Vec.append`'s definition (its `VCons`
+/// tail is a `Vec.append`, which the literal would write as a spread, not
+/// yet bound there) is not given, so it can't make the trial refuse the
+/// fixes the real check accepts (`Vec.snoc`, `Vec.lengthToListAppend`).
+#[test]
+fn lint_std_fix_vec_brackets_is_not_refused_by_the_definition_of_append() {
+    let copy = std_copy(
+        "vec-brackets",
+        &[
+            (
+                "Vec/Vec.sw",
+                "  | [], v => v\n  | [x, ..xs], v => [x, ..Vec.append xs v]",
+                "  | VNil, v => v\n  | VCons x xs, v => VCons x (Vec.append xs v)",
+            ),
+            (
+                "Vec/Vec.sw",
+                "Vec a (Succ n) := [..v, x]",
+                "Vec a (Succ n) := Vec.append v (VCons x VNil)",
+            ),
+        ],
+    );
+    let dir = copy.to_str().unwrap();
+    let out = stitchwort(
+        &repository(),
+        &[
+            "--std-dir",
+            dir,
+            "lint",
+            "--std",
+            "--fix=vec-brackets",
+            "--dry-run",
+            "--std-root",
+            dir,
+            "Vec/Vec.sw",
+        ],
+    );
+    let _ = std::fs::remove_dir_all(&copy);
+    let text = String::from_utf8_lossy(&out.stdout);
+    let report = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        text.contains("0 refused") && text.contains("fixed vec-brackets (same term):"),
+        "{text}\n{report}"
+    );
+    assert!(
+        text.contains("+def Vec.snoc (v: Vec a n) (x: a): Vec a (Succ n) := [..v, x]"),
+        "{text}"
+    );
+}
