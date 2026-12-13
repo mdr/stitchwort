@@ -1,5 +1,5 @@
 {
-  "next": 6875,
+  "next": 6876,
   "tickets": [
     {
       "id": 47,
@@ -58247,6 +58247,22 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6875,
+      "title": "[Sonnet] server search::what_closes_a_goal snapshot drifts with the library: total.closing counts closers among the first 50 candidates tried (truncated), so new std lemmas change it (5 → 4 on 13 Dec). Mask total.closing/applicable like the library-size fields, or search a fixed small library",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:internal"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
