@@ -15,7 +15,7 @@ theorem recombine ∀ (stone half: Nat):
     Nat.fromDigits (stone.digits.toList.take half) * Nat.pow 10 (stone.digits.toList.drop half).length
       + Nat.fromDigits (stone.digits.toList.drop half)
       = stone :=
-  rewrite <- Nat.fromDigitsAppend ((Nat.digits stone).toList.take half) ((Nat.digits stone).toList.drop half),
+  rewrite <- Nat.fromDigitsAppend (List.take (Nat.digits stone).toList half) (List.drop (Nat.digits stone).toList half),
       List.appendTakeDrop (Nat.digits stone).toList half then
     Nat.fromDigitsDigits stone
 
@@ -31,7 +31,7 @@ theorem rightHalfLength ∀ (stone: Nat)
 theorem rightHalfSmall ∀ (stone: Nat)
     (even: stone.digitCount % 2 = 0):
     Nat.fromDigits (stone.digits.toList.drop (stone.digitCount / 2)) < Nat.pow 10 (stone.digitCount / 2) :=
-  let right := (Nat.digits stone).toList.drop (stone.digitCount / 2)
+  let right := List.drop (Nat.digits stone).toList (stone.digitCount / 2)
   Nat.ltCongRight
     (Nat.fromDigits right)
     (Nat.pow 10 right.length)
@@ -51,8 +51,8 @@ theorem recombineHalves ∀ (stone: Nat)
     (recombine stone half).flipped
     (Eq.cong
       (length =>
-        Nat.fromDigits ((Nat.digits stone).toList.take half) * Nat.pow 10 length
-          + Nat.fromDigits ((Nat.digits stone).toList.drop half))
+        Nat.fromDigits (List.take (Nat.digits stone).toList half) * Nat.pow 10 length
+          + Nat.fromDigits (List.drop (Nat.digits stone).toList half))
       (rightHalfLength stone even))
 
 --| Dividing by 10 to the half gives the left half of the digits.
@@ -62,8 +62,8 @@ theorem splitLeft ∀ (stone: Nat)
   let half := stone.digitCount / 2
   Nat.divUnique stone
     (Nat.pow 10 half)
-    (Nat.fromDigits ((Nat.digits stone).toList.take half))
-    (Nat.fromDigits ((Nat.digits stone).toList.drop half))
+    (Nat.fromDigits (List.take (Nat.digits stone).toList half))
+    (Nat.fromDigits (List.drop (Nat.digits stone).toList half))
     (rightHalfSmall stone even)
     (recombineHalves stone even)
 
@@ -74,8 +74,8 @@ theorem splitRight ∀ (stone: Nat)
   let half := stone.digitCount / 2
   Nat.modUnique stone
     (Nat.pow 10 half)
-    (Nat.fromDigits ((Nat.digits stone).toList.take half))
-    (Nat.fromDigits ((Nat.digits stone).toList.drop half))
+    (Nat.fromDigits (List.take (Nat.digits stone).toList half))
+    (Nat.fromDigits (List.drop (Nat.digits stone).toList half))
     (rightHalfSmall stone even)
     (recombineHalves stone even)
 

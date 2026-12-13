@@ -1869,6 +1869,51 @@ def report (xs: List Nat): Nat := runTotal xs\n";
     assert_eq!(lint_codes("product-by.sw", spec), vec!["L-PRODUCT-BY"]);
 }
 
+/// `non-empty-method` fires on `xs.toList.f …` for a `NonEmptyList` and a
+/// method it has, and its fix drops the `.toList`; a `List`'s own call, a
+/// method with no twin of the same meaning (`maximum`) and an allowed
+/// definition stay quiet (SW-6870).
+#[test]
+fn non_empty_method_fires_fixes_and_stays_quiet() {
+    let text = r#"import Std (List, Nat, NonEmptyList, Option)
+
+def found (xs: NonEmptyList Nat): Option Nat := xs.toList.find (x => x > 3)
+
+def bracketed (xs: NonEmptyList Nat): Nat := (xs.toList).count (x => x > 3)
+
+def chained (xs: NonEmptyList Nat): List Nat := xs.toList.takeWhile (x => x < 3)
+
+def ofList (xs: List Nat): Option Nat := xs.find (x => x > 3)
+
+def biggest (xs: NonEmptyList Nat): Option Nat := xs.toList.maximum
+
+def written (xs: NonEmptyList Nat): Option Nat := xs.find (x => x > 3)
+
+@[allow "non-empty-method"]
+def allowed (xs: NonEmptyList Nat): Option Nat := xs.toList.find (x => x > 3)
+"#;
+    let before = checked("non-empty-method.sw", text);
+    let found: Vec<_> = (lints(&before).into_iter())
+        .filter(|d| d.code == "L-NON-EMPTY-METHOD")
+        .collect();
+    assert_eq!(found.len(), 3, "{found:#?}");
+    let fixed = with_fixes("non-empty-method.sw", text, &before);
+    for piece in [
+        "Option Nat := xs.find (x => x > 3)\n\ndef bracketed",
+        "Nat := xs.count (x => x > 3)\n",
+        "List Nat := xs.takeWhile (x => x < 3)\n",
+        "Option Nat := xs.toList.maximum\n",
+        "Option Nat := xs.toList.find (x => x > 3)\n",
+    ] {
+        assert!(fixed.contains(piece), "no `{piece}` in\n{fixed}");
+    }
+    let after = checked("non-empty-method.sw", &fixed);
+    assert!(
+        lints(&after).iter().all(|d| d.code != "L-NON-EMPTY-METHOD"),
+        "fixed, still has it:\n{fixed}"
+    );
+}
+
 /// `named-arguments` stays quiet on the rows of a table, three or more calls
 /// of one function as a `match`'s arms or a list's items; a lone call and two
 /// rows still fire (SW-6839, T-N1).

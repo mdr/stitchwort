@@ -247,8 +247,8 @@ def evaluateAll: List Packet → List Nat
 
 --| An operation on its sub-packets' values.
 def Operation.apply (operation: Operation) (values: NonEmptyList Nat): Nat := match operation with
-  | Sum => values.toList.sum
-  | Product => values.toList.product
+  | Sum => values.sum
+  | Product => values.product
   | Minimum => values.minimum
   | Maximum => values.maximum
 

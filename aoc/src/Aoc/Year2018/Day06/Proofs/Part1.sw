@@ -64,7 +64,7 @@ def finiteOwners (coordinates: NonEmptyList Location): List Location :=
 
 --| The coordinates that own nothing on the box's edge: the finite areas.
 def finiteCoordinates (coordinates: NonEmptyList Location): List Location :=
-  coordinates.toList.filter (coordinate => coordinate ∉ edgeOwners coordinates)
+  coordinates.filter (coordinate => coordinate ∉ edgeOwners coordinates)
 
 --| How many of the box's locations a coordinate with nothing on the edge
 --| owns, from the bag of owners; 0 for a coordinate that owns none.

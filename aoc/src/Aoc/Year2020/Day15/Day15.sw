@@ -61,7 +61,7 @@ def Game.reply (game: Game): Nat :=
 --| then the rules' reply. `count` is the number of starting numbers; the
 --| game loop passes it in, so a turn does not count the list again.
 def Starting.nextAfter (starting: Starting) (count: Nat) (game: Game): Nat :=
-  if game.turn < count then starting.numbers.toList.getOr game.turn 0 else game.reply
+  if game.turn < count then starting.numbers.getOr game.turn 0 else game.reply
 
 def Starting.next (starting: Starting) (game: Game): Nat := starting.nextAfter starting.numbers.length game
 

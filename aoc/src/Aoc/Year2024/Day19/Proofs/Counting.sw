@@ -25,7 +25,7 @@ theorem matchingAfter ∀ (patterns: List Pattern) (count: Nat) (stripes: List S
     | True =>
       List.countCongMem _
         (towels => List.append pattern.stripes.toList (laid towels) == stripes)
-        (towels => laid towels == stripes.drop pattern.stripes.toList.length)
+        (towels => laid towels == stripes.drop pattern.stripes.length)
         (towels member => List.appendEqDrop stripes pattern.stripes.toList starts (laid towels))
     | False =>
       List.countNone
@@ -52,7 +52,7 @@ theorem matchingSucc ∀ (patterns: List Pattern) (count: Nat) (stripes: List St
         (first => (towelLists patterns count |> .map (Cons first)).count (towels => laid towels == stripes))
         (pattern =>
           if stripes.startsWith pattern.stripes.toList then
-            matching patterns count (stripes.drop pattern.stripes.toList.length)
+            matching patterns count (stripes.drop pattern.stripes.length)
           else 0)
         (pattern member =>
           rewrite List.countMap (towelLists patterns count) (towels => laid towels == stripes) (Cons pattern) then
@@ -67,6 +67,6 @@ theorem matchingEmpty ∀ (patterns: List Pattern) (count: Nat): matching patter
         List.sumByZeroIntro patterns
           (pattern =>
             if List.startsWith [] pattern.stripes.toList then
-              matching patterns count (List.drop [] pattern.stripes.toList.length)
+              matching patterns count (List.drop [] pattern.stripes.length)
             else 0)
           (pattern member => byComputing)

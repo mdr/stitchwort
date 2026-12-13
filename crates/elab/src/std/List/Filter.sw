@@ -1488,3 +1488,10 @@ theorem List.anyFind ∀ (p: a → Bool) (xs: List a): List.any xs p = Option.is
     match c: p x with
       | True => byComputing
       | False => List.anyFind p xs
+
+--| `find` finds nothing exactly when no element passes ([`List.findNoneFails`] and
+--| [`List.findNoneOfMem`] say it per element).
+theorem List.findNone ∀ (xs: List a) (p: a → Bool): xs.find p = None ↔ xs.any p = False := {
+  forward = none => rewrite List.anyFind p xs, none then byComputing,
+  backward = no => (Option.isSomeReadsFalse (xs.find p)).forward (rewrite <- List.anyFind p xs then no)
+}

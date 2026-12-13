@@ -209,10 +209,10 @@ theorem NonEmptyList.sortPerm ∀ [auto ord: Ord a] (xs: NonEmptyList a): List.P
 
 theorem NonEmptyList.sortLength ∀ [auto ord: Ord a] (xs: NonEmptyList a): xs.sort.length = xs.length :=
   calc xs.sort.length
-    _ = xs.sort.toList.length := Eq.flipped (NonEmptyList.lengthToList xs.sort)
+    _ = List.length xs.sort.toList := Eq.flipped (NonEmptyList.lengthToList xs.sort)
     _ = xs.toList.sort.length := Eq.cong (.length) (NonEmptyList.sortToList xs)
-    _ = xs.toList.length := List.sortLength xs.toList
-    _ = xs.toList.length := NonEmptyList.lengthToList xs
+    _ = List.length xs.toList := List.sortLength xs.toList
+    _ = xs.length := NonEmptyList.lengthToList xs
 
 theorem NonEmptyList.containsToList ∀ [auto eq: DecEq a] (xs: NonEmptyList a) (x: a):
     xs.contains x = List.contains xs.toList x :=
@@ -297,6 +297,61 @@ theorem NonEmptyList.mapWithIndexToList ∀ (xs: NonEmptyList a) (f: Nat → a �
 
 theorem NonEmptyList.findMapToList ∀ (xs: NonEmptyList a) (f: a → Option b): xs.findMap f = List.findMap xs.toList f :=
   byComputing
+
+theorem NonEmptyList.findToList ∀ (xs: NonEmptyList a) (p: a → Bool): xs.find p = List.find xs.toList p := byComputing
+
+theorem NonEmptyList.findIndexToList ∀ (xs: NonEmptyList a) (p: a → Bool):
+    xs.findIndex p = List.findIndex xs.toList p :=
+  byComputing
+
+theorem NonEmptyList.indexOfToList ∀ [auto eq: DecEq a] (xs: NonEmptyList a) (x: a):
+    xs.indexOf x = List.indexOf xs.toList x :=
+  byComputing
+
+theorem NonEmptyList.partitionToList ∀ (xs: NonEmptyList a) (p: a → Bool):
+    xs.partition p = List.partition xs.toList p :=
+  byComputing
+
+theorem NonEmptyList.takeWhileToList ∀ (xs: NonEmptyList a) (p: a → Bool):
+    xs.takeWhile p = List.takeWhile xs.toList p :=
+  byComputing
+
+theorem NonEmptyList.dropWhileToList ∀ (xs: NonEmptyList a) (p: a → Bool):
+    xs.dropWhile p = List.dropWhile xs.toList p :=
+  byComputing
+
+theorem NonEmptyList.spanToList ∀ (xs: NonEmptyList a) (p: a → Bool): xs.span p = List.span xs.toList p := byComputing
+
+theorem NonEmptyList.splitAtToList ∀ (xs: NonEmptyList a) (count: Nat):
+    xs.splitAt count = List.splitAt xs.toList count :=
+  byComputing
+
+theorem NonEmptyList.takeRightToList ∀ (xs: NonEmptyList a) (count: Nat):
+    xs.takeRight count = List.takeRight xs.toList count :=
+  byComputing
+
+theorem NonEmptyList.dropRightToList ∀ (xs: NonEmptyList a) (count: Nat):
+    xs.dropRight count = List.dropRight xs.toList count :=
+  byComputing
+
+--| `find` finds nothing exactly when no element passes: the twin of [`List.findNone`].
+theorem NonEmptyList.findNone ∀ (xs: NonEmptyList a) (p: a → Bool): xs.find p = None ↔ xs.any p = False := {
+  forward = none =>
+    Eq.trans
+      (NonEmptyList.anyToList xs p)
+      ((List.findNone xs.toList p).forward (Eq.trans (NonEmptyList.findToList xs p).flipped none)),
+  backward = no =>
+    Eq.trans
+      (NonEmptyList.findToList xs p)
+      ((List.findNone xs.toList p).backward (Eq.trans (NonEmptyList.anyToList xs p).flipped no))
+}
+
+--| Finding nothing means every element fails the test, each one by name: the twin of [`List.findNoneFails`].
+theorem NonEmptyList.findNoneFails ∀ (xs: NonEmptyList a) (p: a → Bool)
+    (none: xs.find p = None) (x: a)
+    (member: x ∈ xs):
+    p x = False :=
+  (NonEmptyList.anyReadsFalse xs p).forward ((NonEmptyList.findNone xs p).forward none) x member
 
 theorem NonEmptyList.joinToList ∀ (texts: NonEmptyList Text) (separator: Char):
     texts.join separator = Text.join texts.toList separator :=
@@ -776,7 +831,7 @@ theorem NonEmptyList.memFlatten ∀ (x: a) (xss: NonEmptyList (NonEmptyList a)):
     x ∈ xss.flatten ↔ ∃ (xs ∈ xss) => x ∈ xs :=
   {
     forward = m =>
-      let inFlat: x ∈ xss.toList.flatMap NonEmptyList.toList :=
+      let inFlat: x ∈ xss.flatMap NonEmptyList.toList :=
         J (l e => x ∈ l) ((NonEmptyList.memToList x xss.flatten).forward m) (NonEmptyList.flattenToList xss)
       Exists.elim ((List.memFlatMap NonEmptyList.toList x xss.toList).forward inFlat) (xs found =>
         Witness xs
@@ -784,7 +839,7 @@ theorem NonEmptyList.memFlatten ∀ (x: a) (xss: NonEmptyList (NonEmptyList a)):
             ((NonEmptyList.memToList xs xss).backward found.left)
             ((NonEmptyList.memToList x xs).backward found.right))),
     backward = found =>
-      let inFlat: x ∈ xss.toList.flatMap NonEmptyList.toList :=
+      let inFlat: x ∈ xss.flatMap NonEmptyList.toList :=
         (List.memFlatMap NonEmptyList.toList x xss.toList).backward
           (Exists.elim found (xs both =>
             Witness xs

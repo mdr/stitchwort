@@ -124,7 +124,7 @@ def blockError (lines: List Text): Option Text :=
     |> .withIndex
     |> .splitBy (indexed => isBlank indexed.snd)
     |> .findMap (block =>
-      let operators := block.toList.count (indexed => indexed.snd.last.flatMap Operator.parse |> .isSome)
+      let operators := block.count (indexed => indexed.snd.last.flatMap Operator.parse |> .isSome)
       let start := block.head |> .fst + 1
       if operators == 1 then None
       else if operators == 0 then Some "the problem starting at column ${start} has no operator"

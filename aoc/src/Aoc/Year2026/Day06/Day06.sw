@@ -31,7 +31,7 @@ def Instruction.wires (instruction: Instruction): List (LightId, LightId) :=
 
 type Wiring = UndirectedGraph LightId
 
-def Manual.toWiring (manual: Manual): Wiring := UndirectedGraph.fromEdges (manual.toList.flatMap .wires)
+def Manual.toWiring (manual: Manual): Wiring := UndirectedGraph.fromEdges (manual.flatMap .wires)
 
 def interiorDegree: Nat := 4
 

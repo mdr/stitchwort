@@ -270,7 +270,7 @@ theorem Parse.readsPick ∀ [inv: Parse.Invariant Char] (choices: NonEmptyList (
   Parse.readsWeaken
     [weaker := (read value => ∃ (word: Text) => (word, value) ∈ choices.toList ∧ read = word.toList)]
     (Parse.readsBind
-      (() => choices.toList.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
+      (() => choices.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
       (match
         | Some (word, value) => value
         | None =>

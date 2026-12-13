@@ -13,7 +13,7 @@ def Playing (starting: Starting) (room: Nat) (game: Game): Prop :=
 
 --| A starting number is at most the largest; past the end, `getOr` gives 0.
 theorem startingAtMost ∀ (starting: Starting) (i: Nat): starting.numbers.toList.getOr i 0 ≤ starting.numbers.maximum :=
-  match below: i < starting.numbers.toList.length with
+  match below: i < starting.numbers.length with
     | True => NonEmptyList.maximumLe starting.numbers _ (List.getOrMem starting.numbers.toList i 0 below)
     | False => rewrite List.getOrPast starting.numbers.toList i 0 (arithmetic) then arithmetic
 
@@ -29,7 +29,7 @@ theorem nextAgrees ∀ (starting: Starting) (room: Nat) (game: Game)
     starting.next game
       = (if game.turn < starting.numbers.toList.length then starting.numbers.toList.getOr game.turn 0
          else Spec.reply (Spec.spoken starting.numbers.toList game.turn)) :=
-  rewrite <- replyTracks game _ playing.left
+  rewrite <- NonEmptyList.getOrToList starting.numbers game.turn 0, <- replyTracks game _ playing.left
 
 --| Short of `room`'s count of turns, the next number has room.
 theorem nextFits ∀ (starting: Starting) (turns: Nat) (game: Game)
@@ -37,7 +37,8 @@ theorem nextFits ∀ (starting: Starting) (turns: Nat) (game: Game)
     (short: game.turn < turns):
     starting.next game < starting.room turns :=
   let reply := replyBelow game _ playing.left
-  let atMost := startingAtMost starting game.turn
+  let atMost: starting.numbers.getOr game.turn 0 ≤ starting.numbers.maximum :=
+    rewrite NonEmptyList.getOrToList starting.numbers game.turn 0 then startingAtMost starting game.turn
   match below: game.turn < starting.numbers.length with | True | False => arithmetic
 
 theorem takeTurnPlaying ∀ (starting: Starting) (turns: Nat) (game: Game)

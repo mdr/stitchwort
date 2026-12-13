@@ -125,7 +125,7 @@ def Parse.blankLine(): {Parse Char} () := Parse.labelWhole "a blank line" (() =>
 --| `{ "L" => …, "R" => … }`; else "expected 'L' or 'R'". Words are tried in
 --| order, so put a word before any that start it.
 def Parse.pick (choices: NonEmptyList (Text, a)): {Parse Char} a :=
-  match choices.toList.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }) with
+  match choices.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }) with
     | Some (_, value) => value
     | None =>
       Parse.noteWords choices

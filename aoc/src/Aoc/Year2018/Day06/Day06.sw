@@ -38,7 +38,7 @@ def solvePart1 (coordinates: NonEmptyList Location): Option Nat :=
   let owners := box.locations |> .map (location => (location, findNearestCoordinate coordinates.toList location))
   let infinite := owners.filterMap (match some | (location, Unique owner) if box.onEdge location => owner) |> .toSet
   let counts := owners.filterMap (match some | (_, Unique owner) if owner ∉ infinite => owner) |> .toBag
-  coordinates.toList.filter (coordinate => coordinate ∉ infinite) |> .maximumOf (coordinate => counts.count coordinate)
+  coordinates.filter (coordinate => coordinate ∉ infinite) |> .maximumOf (coordinate => counts.count coordinate)
 
 --| The sum of the distances along `x` from column `x` to every coordinate.
 --| A Manhattan distance is the distance along `x` plus the distance along
