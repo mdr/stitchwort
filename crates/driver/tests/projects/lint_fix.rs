@@ -457,7 +457,8 @@ def isDone (done: Bool): Bool := done == True
 def noneLeft (items: List Nat): Bool := items.length == 0
 
 def bump (found: Option Nat): Option Nat :=
-  match found with
+  let held := found
+  match held with
     | None => None
     | Some n => Some (n + 1)
 
@@ -538,7 +539,7 @@ fn option_map_is_a_convertible_fix_the_trial_decides_by_the_case_trees() {
         assert!(report.refused.is_empty(), "{report:?}");
         assert_eq!(report.applied.len(), 1, "{report:?}");
         let text = live.text("src/values.sw").expect("the file");
-        assert!(text.contains("found.map (n => "), "{text}");
+        assert!(text.contains("held.map (n => "), "{text}");
     })
 }
 
@@ -552,12 +553,14 @@ def next (n: Nat): Option Nat := match n with
   | Succ k => Some k
 
 def small (n: Nat): Option Nat :=
-  match next n with
+  let base := n
+  match next base with
     | Some k => if k == 3 then Some k else None
     | None => None
 
 def wrongSmall (n: Nat): Option Nat :=
-  match next n with
+  let base := n
+  match next base with
     | Some k => Some (k + 1)
     | None => None
 ";
@@ -582,8 +585,8 @@ fn every_option_map_hint_is_accounted_for() {
             .after
             .get("src/steps.sw")
             .map_or(STEPS, |t| t.as_str());
-        assert!(text.contains("(next n).flatMap"), "{text}");
-        assert!(text.contains("(next n).map (k => "), "{text}");
+        assert!(text.contains("(next base).flatMap"), "{text}");
+        assert!(text.contains("(next base).map (k => "), "{text}");
         let accounted = report.applied.len() + report.skipped.len() + report.refused.len();
         assert_eq!(accounted, hints, "{report:?}");
         assert!(report.refused.is_empty(), "{report:?}");
@@ -677,9 +680,11 @@ def headOfMap (xs: List Nat) (f: Nat -> Nat): {Fail} Nat := match xs.map f |> .h
   | Some n => n
   | None => Fail.fail \"empty\"
 
-def bumped (xs: List Nat) (f: Nat -> Nat): {Fail} Option Nat := match xs.map f |> .head with
-  | None => None
-  | Some n => Some (n + 1)
+def bumped (xs: List Nat) (f: Nat -> Nat): {Fail} Option Nat :=
+  let g := f
+  match xs.map g |> .head with
+    | None => None
+    | Some n => Some (n + 1)
 ";
 
 /// A definition with an ability row computes as `Done` of its result, and a
@@ -932,13 +937,10 @@ namespace Group
 
 import Std (Bool, List, Nat)
 
-type Tree = | Leaf (n: Nat) | Node (kids: List Tree)
-
-def Tree.small: Tree → Bool
-  | Leaf n => n < 3
-  | Node kids => firstSmall kids
-
-def firstSmall (kids: List Tree): Bool := match kids with | [kid, .._] => kid.small | _ => False
+def countDown (n: Nat) (xs: List Nat): Bool :=
+  match n with
+    | 0 => False
+    | Succ k => xs.any (x => match x with | 0 => countDown k xs | _ => False)
 ";
 
 /// A `match` in a definition of a recursive group, rewritten as a clause
@@ -955,19 +957,22 @@ fn the_convertible_trial_opens_a_helper_that_joins_a_recursive_group() {
         assert!(report.refused.is_empty(), "{report:?}");
         assert_eq!(
             applied(&report),
-            [("matches", Some("firstSmall"))],
+            [("matches", Some("countDown"))],
             "{report:?}"
         );
         let text = live.text("src/group.sw").expect("the file");
-        assert!(text.contains("kids |> matches"), "{text}");
-        let from = "match kids with | [kid, .._] => kid.small | _ => False";
+        assert!(
+            text.contains("xs.any (matches | 0 => countDown k xs)"),
+            "{text}"
+        );
+        let from = "x => match x with | 0 => countDown k xs | _ => False";
         let mut wrong = Vec::new();
         for to in [
             // Another leaf, a recursive call, or another tree, each behind
             // the helper's call.
-            "kids |> matches | [kid, .._] => !kid.small",
-            "kids |> matches | [_, ..rest] => firstSmall rest",
-            "kids |> matches | [_, kid, .._] => kid.small",
+            "matches | 0 => !countDown k xs",
+            "matches | 0 => countDown k []",
+            "matches | 1 => countDown k xs",
         ] {
             let mut live = project(&[("src/group.sw", RECURSIVE_GROUP)], CONFIG);
             let find = rewrite(
@@ -1574,9 +1579,11 @@ def Event.beginning: (event: Event) → Option Nat
   | Begins guard => Some guard
   | _ => None
 
-def firstGuard (event: Event): Option Nat := match event with
-  | Begins guard => Some guard
-  | _ => None
+def firstGuard (event: Event): Option Nat :=
+  let held := event
+  match held with
+    | Begins guard => Some guard
+    | _ => None
 ";
         let mut live = project(&[("src/clauses.sw", source)], CONFIG);
         let before = hashes(&live);
@@ -1601,7 +1608,7 @@ def firstGuard (event: Event): Option Nat := match event with
             "{after}"
         );
         assert!(
-            !after.contains("match event with") && after.contains("event |> match some"),
+            !after.contains("match held with") && after.contains("held |> match some"),
             "{after}"
         );
         // The generated equations are named differently, so compare the
