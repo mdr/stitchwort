@@ -41,8 +41,7 @@ def Item.kind (item: Item): Tok := item.leaf.token.kind
 
 def Item.text (item: Item): Text := item.leaf.token.text
 
-@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
-def items (leaves: List Leaf): List Item := itemsAfter None 0 0 0 leaves
+def items (leaves: List Leaf): List Item := itemsAfter None (index := 0) (depth := 0) (lineIndent := 0) leaves
 
 --| The column just past a token: a `"""` text spans lines, so its end is the
 --| length of its last line, which starts at column 0.

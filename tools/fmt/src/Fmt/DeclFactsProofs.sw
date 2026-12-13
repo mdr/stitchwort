@@ -83,13 +83,12 @@ theorem nameFacts ∀ (name: Word)
 --| What `printedHangs1` asks of a slice 1 declaration beyond the four tree facts: the type's `ElHangs` at 4 and the
 --| value's `BodyLays`, each from its first token's start (`startFor`): after its own-line comments, if it has any.
 --| Comments above the name, the `:` and the `:=` are not asked about: they come from `sound`.
-@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def DeclElements (kinds: Text → Tok): Decl → Prop
   | Definition [] header (Assigned colonEq value) =>
     (∃ (trails: Bool) => ElHangs kinds
       (header.result.el (declStartPlain.next header.colon.after.isSome 3))
-      4
-      4
+      (indent := 4)
+      (column := 4)
       header.colon.after.isSome
       trails
       (startFor header.result.noted))

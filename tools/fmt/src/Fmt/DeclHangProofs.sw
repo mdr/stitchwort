@@ -544,8 +544,8 @@ theorem headerHangs ∀ (kinds: Text → Tok) [headDoc colonDoc typeDoc: Doc] (n
 -- The body (`bodyAfter`): the value below at 2, or one of the choice's forms.
 
 --| An element that may stand after a space on the `:=`'s line.
-@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
-def OnLine (kinds: Text → Tok) (doc: Doc): Prop := ∃ (trails: Bool) => ElHangs kinds doc 0 0 False trails wordStart
+def OnLine (kinds: Text → Tok) (doc: Doc): Prop :=
+  ∃ (trails: Bool) => ElHangs kinds doc (indent := 0) (column := 0) (before := False) trails wordStart
 
 --| The value after a space on the `:=`'s line.
 theorem spaceDocHangs ∀ [kinds: Text → Tok] [doc: Doc]
@@ -620,9 +620,14 @@ def plainBody (value: Expr) (around: Around): Doc := bodyDoc value None around F
 --| How a value's document hangs after a `:=` that trails a comment if `before`: below at 2 (its first token after
 --| its own-line comments, if it has any), and, when no comment waits and it has none, on the `:=`'s line, and so does
 --| its hug, if it has one.
-@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def BodyLays (kinds: Text → Tok) (value: Expr) (around: Around) (before: Bool): Prop :=
-  (∃ (trails: Bool) => ElHangs kinds (plainBody value around) 2 2 before trails (startFor value.noted))
+  (∃ (trails: Bool) => ElHangs kinds
+    (plainBody value around)
+    (indent := 2)
+    (column := 2)
+    before
+    trails
+    (startFor value.noted))
     ∧ (before = False
       → value.noted = False
       → OnLine kinds (plainBody value around)

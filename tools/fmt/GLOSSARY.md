@@ -210,12 +210,12 @@ first), the type's or value's column, whether the next leaf starts an item, whet
 (`SourceFile.hung`, Fmt/OutputStatements.sw:154). "Read back over hung lines" is the parser reading such leaves
 (Syntax/ReadBackHung.sw). The many `…Hang…` names (`HangsFor`, `ItemHangs`, `DeclHangs`) are the printer's side:
 "this element, laid by the rules, ends up satisfying the line rule". **Defined:** `DeclHangs`
-(Fmt/DeclHangProofs.sw:852), `printedHangs1` (Fmt/DeclFactsProofs.sw:144).
+(Fmt/DeclHangProofs.sw:857), `printedHangs1` (Fmt/DeclFactsProofs.sw:143).
 
 **Element.** In the printer proofs, a node of the tree that is laid out as one unit: an atom, a bracket, a
 call's argument, an operator chain. `DeclElements` says every element of a declaration's type and value meets
 its hang facts; the proof is an induction over the expression (`AnyFacts`). **Defined:** `DeclElements`
-(Fmt/DeclFactsProofs.sw:87), `declElements1` (Fmt/ElementsProofs.sw:1228).
+(Fmt/DeclFactsProofs.sw:86), `declElements1` (Fmt/ElementsProofs.sw:1228).
 
 **Lays.** From a given place and trace, every way a document may print puts its words where the predicate
 `next` lists them. It does not follow the printer's modes: a `Line` may be a space or a break wherever it
@@ -239,7 +239,7 @@ line with a comment, whether its first token's own-line comments are printed by 
 and so on. **Defined:** `Around` (Fmt/Rules.sw:62).
 
 **Hug.** A call's last argument opening downwards from the call's line (`f (` … `)`): the call document carries
-a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:655).
+a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:654).
 
 ## Properties of a tree
 

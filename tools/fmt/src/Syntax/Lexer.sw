@@ -299,7 +299,6 @@ def readEscape (rest: List Char): {Parse Char} Nat := match escapeLength rest wi
 --| interpolated one `StrStart`, then for each `${…}` an `InterpOpen`, its
 --| tokens and an `InterpClose`, then `StrMid` pieces between and a
 --| `StrEnd`.
-@[allow "named-arguments"] -- the start state and flags of a walk, in the helper's own parameter order, as its equations and proofs spell them
 def textLiteral (self: Place → {Parse Char} List (Parse.Located Lexeme)) (source: Text) (place: Place):
     {Parse Char} List (Parse.Located Lexeme) :=
   let from := Parse.mark()
@@ -313,12 +312,12 @@ def textLiteral (self: Place → {Parse Char} List (Parse.Located Lexeme)) (sour
           | ['\n', .._] =>
             skip 1
             let body := Parse.mark().offset
-            pieces (from.left + 1) self source place True body True from None []
+            pieces (from.left + 1) self source place (block := True) body (first := True) from None []
           | [] => fail unclosedBlock
           | _ => fail blockOpeningLine
     | _ =>
       skip 1
-      pieces (from.left + 1) self source place False 0 True from None []
+      pieces (from.left + 1) self source place (block := False) (body := 0) (first := True) from None []
 
 --| The literal's pieces from `pieceStart`, after the `}` of a `${…}` (or
 --| at the opening quote, when `first`). `found` is newest first; `escape`
