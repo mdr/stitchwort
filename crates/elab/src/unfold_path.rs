@@ -22,6 +22,18 @@
 //!    and otherwise the call is kept, its unfolding thrown away.
 //! 3. Anything else is walked part by part.
 //!
+//! In step 2, where every term looked for is a call (or a definition), a
+//! call is opened only if one of their definitions can be reached from it:
+//! from its own definition's body, or from a definition its arguments
+//! mention (a function passed in), following the definitions each body
+//! mentions. Otherwise its unfolding, at any depth, never calls them, so it
+//! can't hold an occurrence. Without this, a call whose arguments mention
+//! the variable but which builds something unrelated (`Board.ofGrid grid`,
+//! looking for `(Board.ofGrid grid).asConstraintProblem.deduce`) spent the
+//! walk's [`MAX_TRIES`] opening its own calls before the one on the path
+//! was reached, and the search fell back to reading the whole target back
+//! unfolded (SW-6765).
+//!
 //! So `Follows (() => rowStart … lower second) …`, looking for `lower &&
 //! isSome Colon second`, opens `rowStart` (its arguments mention `lower`),
 //! finds the scrutinee as its `if`'s condition, and keeps `Follows` folded:
@@ -162,9 +174,18 @@ pub(crate) fn opened<'e>(
         return Ok(None);
     }
     let g = cx.g();
+    let heads = keys
+        .iter()
+        .map(|k| match k {
+            Key::Def(id, _) => Some(*id),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>();
     let walk = Walk {
         cx: RefCell::new(cx),
         keys,
+        heads,
+        reaches: RefCell::new(Default::default()),
         relevant: is_relevant,
         oracle,
         level,
@@ -196,6 +217,11 @@ pub(crate) fn opened<'e>(
 struct Walk<'c, 'e, 'k, 'o> {
     cx: RefCell<&'c mut Ctx<'e>>,
     keys: &'k [Key],
+    /// The definitions heading the terms looked for, when every one is a
+    /// definition's call: only a call that can reach one is opened.
+    heads: Option<Vec<DefId>>,
+    /// Whether each definition met so far can reach one of [`Walk::heads`].
+    reaches: RefCell<stitchwort_core::collections::HashMap<DefId, bool>>,
     /// By level, below `level`.
     relevant: Vec<bool>,
     oracle: &'o Oracle<'o, 'e>,
@@ -277,7 +303,11 @@ impl Walk<'_, '_, '_, '_> {
         for (a, i) in walked {
             call = Term::App(Rc::new(call), Rc::new(a), i);
         }
-        if !mentions || self.tries.get() >= MAX_TRIES || self.opening.borrow().contains(&id) {
+        if !mentions
+            || self.tries.get() >= MAX_TRIES
+            || self.opening.borrow().contains(&id)
+            || !self.may_reach(id, &call)
+        {
             return Ok(call);
         }
         self.tries.set(self.tries.get() + 1);
@@ -307,6 +337,52 @@ impl Walk<'_, '_, '_, '_> {
         }
         self.opened.set(self.opened.get() + 1);
         Ok(inside)
+    }
+
+    /// Whether the call `call` of `id` may unfold to a call of one of
+    /// [`Walk::heads`]: one of them is reachable from `id` or from a
+    /// definition the arguments mention. Always, when the terms looked for
+    /// aren't all calls.
+    fn may_reach(&self, id: DefId, call: &Term) -> bool {
+        let Some(heads) = &self.heads else {
+            return true;
+        };
+        let mut starts = vec![id];
+        starts.extend(call.subterms().filter_map(|(t, _)| match t {
+            Term::Def(d) => Some(*d),
+            _ => None,
+        }));
+        starts.into_iter().any(|start| self.reaches(start, heads))
+    }
+
+    /// Whether one of `heads` is `start` or mentioned in the body of a
+    /// definition reachable from it through the bodies' mentions.
+    fn reaches(&self, start: DefId, heads: &[DefId]) -> bool {
+        if let Some(&known) = self.reaches.borrow().get(&start) {
+            return known;
+        }
+        let g = self.cx.borrow().g();
+        let mut seen = stitchwort_core::collections::HashSet::default();
+        let mut pending = vec![start];
+        let mut found = false;
+        while let Some(d) = pending.pop() {
+            if heads.contains(&d) || self.reaches.borrow().get(&d) == Some(&true) {
+                found = true;
+                break;
+            }
+            if !seen.insert(d) {
+                continue;
+            }
+            let def = g.def(d);
+            if let Some(body) = def.body() {
+                pending.extend(body.subterms().filter_map(|(t, _)| match t {
+                    Term::Def(other) => Some(*other),
+                    _ => None,
+                }));
+            }
+        }
+        self.reaches.borrow_mut().insert(start, found);
+        found
     }
 
     /// Whether `t`, under `under` binders of the target, mentions a relevant

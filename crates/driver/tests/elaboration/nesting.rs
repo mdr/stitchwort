@@ -198,6 +198,43 @@ fn a_long_sum_in_arithmetic_checks_under_the_playground_guard() {
     );
 }
 
+/// A `rewrite` whose left side shows only once calls are unfolded, past an
+/// argument (`build x`) whose own unfolding has many calls of the
+/// variable but never the left side's head. The step that unfolds only
+/// the calls on the path to an occurrence (`unfold_path`) used its 64
+/// tries opening `build x`'s calls, found nothing, and the search read the
+/// whole goal back unfolded, with `total ys`'s `1000 * (c + 1)` as a sum a
+/// thousand deep, which ran out of the playground's guard: AoC 2026 day
+/// 9's `solvePart1Deduced`, whose `Board.ofGrid grid` and `totalPrintTime
+/// known` were these (SW-6765). Now a call that can't reach the left
+/// side's head is kept, and `total ys` stays folded.
+#[test]
+fn a_rewrite_past_a_busy_argument_keeps_the_rest_folded_under_the_playground_guard() {
+    isolated(
+        "a_rewrite_past_a_busy_argument_keeps_the_rest_folded_under_the_playground_guard",
+        || {
+            let mut session = Session::new();
+            session.elab.options.limits = Limits {
+                stack: guard(320),
+                ..Limits::default()
+            };
+            let calls = vec!["f x"; 80].join(", ");
+            let program = format!(
+                "opaque def look (xs: List Nat): Option (List Nat) := None\n\n\
+                 def f (x: Nat): Nat := x + 1\n\n\
+                 def build (x: Nat): List Nat := [{calls}]\n\n\
+                 def total (ys: List Nat): Nat := ys.foldLeft 0 (acc c => acc + 1000 * (c + 1))\n\n\
+                 def finish (xs: List Nat): Nat := match look xs with\n  \
+                 | Some ys => total ys\n  | None => 0\n\n\
+                 def run (x: Nat): Nat := finish (build x)\n\n\
+                 theorem t ∀ (x: Nat) (ys: List Nat) (h: look (build x) = Some ys): \
+                 run x = total ys :=\n  rewrite h\n"
+            );
+            assert_eq!(first_error(&mut session, "x.sw", &program), None);
+        },
+    );
+}
+
 /// The native stack a nested application takes, as the difference between
 /// the smallest guards that let 30 and 10 levels check, per level. Frames
 /// grew from 5.1 KiB a level (SW-3172) to 7.8 (SW-4849) over many small
