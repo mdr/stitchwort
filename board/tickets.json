@@ -1,5 +1,5 @@
 {
-  "next": 6851,
+  "next": 6852,
   "tickets": [
     {
       "id": 47,
@@ -57806,6 +57806,22 @@
       "labels": [
         "kind:bug",
         "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-13",
+      "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6851,
+      "title": "[DeepSeek] SW-6839 follow-ups: drop_spec_only_hints runs after apply_allows, so a spec-only definition still carrying @[allow \"sum-by\"] gets no L-ALLOW-UNUSED (run it before, test first); spec-only detection is per namespace (a use from another namespace isn't seen) — document or widen (SW-6839)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:internal"
       ],
       "epic": "diagnostics",
       "body": "",
