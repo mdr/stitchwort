@@ -56396,7 +56396,7 @@
     {
       "id": 6770,
       "title": "[Sonnet] Machine: the Unpack instruction is 7% of run time on both parsers (SW-6766 profile §8); look at why and what a cheaper form would save",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6770",
       "labels": [
@@ -56404,10 +56404,12 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "Started 13 Dec 05:41, Sonnet, est. 35 min.",
+      "body": "Started 13 Dec 05:41, Sonnet, est. 35 min.\n\nMerged 13 Dec, verified (rt tests 16, example kinds and hashes in the SW-6789 batch). -0.2% machine instructions, time within noise; kept as a small safe change (orchestrator's call, D3447). Bigger saving is codegen (fewer Unpacks / CtorReuse from the unique cell): for Matt. Model result: Sonnet, worked, 20 min (est. 35).",
       "created": "2026-12-12",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "c953d011e"
+      ]
     },
     {
       "id": 6771,
