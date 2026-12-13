@@ -58359,15 +58359,15 @@
     {
       "id": 6881,
       "title": "[Opus] Proposal: a match rewrites proof subterms of the goal whose type mentions the scrutinee (h n : f n ≠ None) by abstracting them to fresh variables first, as variables in scope are today; removes the E-MATCH-MOTIVE workaround (Search.toOption, Option.get helpers). Elaborator-only; short note in docs/proposals first (SW-6871 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6881",
       "labels": [
         "kind:design",
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 13 Dec 23:11, Opus paper lane, est. 30 min.",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
