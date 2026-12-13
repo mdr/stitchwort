@@ -58075,15 +58075,15 @@
     {
       "id": 6865,
       "title": "[Sonnet] A* result type Found cost | Unreachable | GaveUp (D4082) and aStarUnreachable (empty queue ⇒ no goal reachable); restate aStar/aStarTo/aStarWith theorems over Found; guide + syntax.md; hash snapshots. (docs/proposals/astar-termination.md §8 item 1; SW-6861 adopts the type)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6865",
       "labels": [
         "kind:feature",
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 13 Dec 20:36, Sonnet, est. 30 min (D4082).",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
