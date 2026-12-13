@@ -93,3 +93,5 @@ test "part 2, the example's regions" :=
   Fail.toResult (() => parseRegions example |> .map (.fewestBroadcasts)) == Ok [21, 16, 34]
 
 test "part 2, example" := trySolve2 example == Ok 11424
+
+test "part 2, a robot with no shelter fails" := trySolve2 noShelter == Err "no broadcasts shelter every robot"
