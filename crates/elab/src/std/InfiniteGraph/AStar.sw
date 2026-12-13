@@ -1,0 +1,683 @@
+--| A* search on an [`InfiniteGraph`]: the least cost of a walk from some
+--| sources to a goal, guided by a heuristic that guesses each vertex's
+--| remaining cost, and ended by a limit on how many vertices it expands.
+--|
+--| [`InfiniteGraph.aStar`] takes a goal test, [`InfiniteGraph.aStarTo`] one
+--| goal vertex. A returned cost is always some walk's to a goal
+--| ([`InfiniteGraph.aStarSound`]); with an admissible heuristic, one never
+--| above the cost left ([`InfiniteGraph.Admissible`]), it is the least
+--| ([`InfiniteGraph.aStarAdmissible`]), and a consistent heuristic
+--| ([`InfiniteGraph.Consistent`]) is admissible
+--| ([`InfiniteGraph.aStarShortest`]). The queue is Dijkstra's
+--| (`Graph.searchFrom`), keyed by the cost so far plus the heuristic.
+
+-- Heuristics
+
+--| `heuristic` drops by no more than an edge costs along each edge, and is 0
+--| at every goal. Then it never guesses above the cost of any walk to a goal
+--| ([`InfiniteGraph.consistentAdmissible`]), and A* finds the least cost
+--| ([`InfiniteGraph.aStarShortest`]). The heuristic that is 0 everywhere is
+--| consistent, and A* with it is Dijkstra's search.
+def InfiniteGraph.Consistent (graph: InfiniteGraph v) (heuristic: v → Nat) (goal: v → Bool): Prop :=
+  (∀ (vertex next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → heuristic vertex ≤ weight + heuristic next)
+    ∧ (∀ (vertex: v) => goal vertex → heuristic vertex = 0)
+
+--| `heuristic` never guesses above the cost of a walk from a vertex to a
+--| goal. A* with such a heuristic finds the least cost
+--| ([`InfiniteGraph.aStarAdmissible`]).
+def InfiniteGraph.Admissible (graph: InfiniteGraph v) (heuristic: v → Nat) (goal: v → Bool): Prop :=
+  ∀ (vertex: v) (path: List (v, Nat)) (finish: v) => graph.Walk vertex path finish
+    → goal finish
+    → heuristic vertex ≤ Graph.cost path
+
+--| A consistent heuristic is no more than the cost of a walk to a goal: it
+--| drops by at most each edge's cost along the walk, to 0 at the goal.
+theorem InfiniteGraph.consistentBelow ∀ (graph: InfiniteGraph v) (heuristic: v → Nat) (goal: v → Bool)
+    (consistent: graph.Consistent heuristic goal) (vertex: v) (path: List (v, Nat)) (finish: v)
+    (walked: graph.Walk vertex path finish) (atGoal: goal finish):
+    heuristic vertex ≤ Graph.cost path :=
+  let (dropsByEdges, zeroAtGoals) := consistent
+  match path, walked with
+    | [], walked => rewrite walked, Graph.costNil [v := v] then arithmetic [zeroAtGoals finish atGoal]
+    | [(next, weight), ..rest], (Both edge later) =>
+      let onward := InfiniteGraph.consistentBelow graph heuristic goal consistent next rest finish later atGoal
+      rewrite Graph.costCons next weight rest then arithmetic [dropsByEdges vertex next weight edge]
+
+--| A consistent heuristic is admissible.
+theorem InfiniteGraph.consistentAdmissible ∀ (graph: InfiniteGraph v) (heuristic: v → Nat)
+    (goal: v → Bool) (consistent: graph.Consistent heuristic goal):
+    graph.Admissible heuristic goal :=
+  InfiniteGraph.consistentBelow graph heuristic goal consistent
+
+-- The search
+
+--| One expansion's edges, out of a vertex reached for `cost`: each edge
+--| reaches its vertex for `cost` plus the edge's, and when that is less than
+--| `best` has for the vertex, the vertex is queued for it, keyed by it plus
+--| the heuristic, and the cost kept in `best`. A queue entry is `(key,
+--| (cost, vertex))`, so the queue pops the least key first.
+@[tailrec]
+def InfiniteGraph.aStarRelax [auto ord: Ord v] (costs: Graph.Costs v t) (heuristic: v → Nat) (cost: Nat):
+    (edges: List (v, Nat)) → (queue: Set (Nat, (Nat, v))) → (best: t) → (Set (Nat, (Nat, v)), t)
+  | [], queue, best => (queue, best)
+  | [(next, weight), ..rest], queue, best =>
+    if Graph.improves costs best next (cost + weight) then
+      InfiniteGraph.aStarRelax costs heuristic cost rest
+        (queue.insert (cost + weight + heuristic next, (cost + weight, next)))
+        (costs.set best next (cost + weight))
+    else InfiniteGraph.aStarRelax costs heuristic cost rest queue best
+
+--| A* from a popped queue: `popped` is the entry with the least key and the
+--| rest of the queue, or nothing when the queue is empty, and `best` the
+--| least cost each vertex has been queued for. A popped goal's cost is the
+--| answer. An entry whose vertex `best` has for less is dropped, as Dijkstra
+--| drops one whose vertex is settled. Any other entry expands its vertex,
+--| relaxing its edges, while `expansions` lasts; with none left the search
+--| gives up with `None`. A vertex may be expanded again, for less, when the
+--| heuristic is not consistent.
+@[tailrec]
+def InfiniteGraph.aStarFrom [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t) (heuristic: v → Nat)
+    (goal: v → Bool) (expansions: Nat) (best: t) (popped: Option ((Nat, (Nat, v)), Set (Nat, (Nat, v)))):
+    Option Nat
+    decreasing (expansions, Graph.poppedSize popped)
+:=
+  match popped with
+    | None => None
+    | Some ((_, (cost, vertex)), rest) =>
+      if goal vertex then Some cost
+      else if costs.get best vertex == Some cost then
+        match expansions with
+          | Zero => None
+          | Succ fewer =>
+            let relaxed := InfiniteGraph.aStarRelax costs heuristic cost (graph.edges vertex) rest best
+            graph.aStarFrom costs heuristic goal fewer relaxed.snd relaxed.fst.popMin
+      else
+        graph.aStarFrom costs heuristic goal expansions best rest.popMin
+          [decreasing := Nat.LexLess.Second byComputing (arithmetic [Graph.poppedSizeAtMost rest])]
+
+--| [`InfiniteGraph.aStar`] with its costs in tables of `costs`.
+def InfiniteGraph.aStarWith [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t) (sources: List v)
+    (heuristic: v → Nat) (goal: v → Bool) (expansions: Nat):
+    Option Nat :=
+  let start := InfiniteGraph.aStarRelax costs heuristic 0 (sources.map (source => (source, 0))) Set.empty costs.empty
+  graph.aStarFrom costs heuristic goal expansions start.snd start.fst.popMin
+
+--| A* search: the least cost of a walk from one of the `sources` to a
+--| vertex `goal` holds at, expanding at most `expansions` vertices, and
+--| `None` when it would need more or no goal is reachable.
+--|
+--| `heuristic` guesses each vertex's cost to a goal, and the search expands
+--| first the vertices whose cost so far plus guess is least. A returned cost
+--| is some walk's ([`InfiniteGraph.aStarSound`]). With a consistent
+--| heuristic, one that drops by no more than an edge costs and is 0 at the
+--| goals, it is the least of any walk's ([`InfiniteGraph.aStarShortest`]),
+--| and admissible is enough ([`InfiniteGraph.aStarAdmissible`]). With a
+--| heuristic of 0 it is Dijkstra's search. For a grid walk at a cost of 1 a
+--| step, the Manhattan distance to the goal is consistent.
+--|
+--| Each expansion does a map lookup per edge out of the vertex, and a map
+--| insert and a queue insert per edge that reaches its vertex for less than
+--| before. Unlike `Graph.distances` it needs no list of vertices, so it
+--| suits state spaces too large to list.
+def InfiniteGraph.aStar [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (heuristic: v → Nat)
+    (goal: v → Bool) (expansions: Nat):
+    Option Nat :=
+  graph.aStarWith Graph.mapCosts sources heuristic goal expansions
+
+--| [`InfiniteGraph.aStar`] to one `target` vertex: the least cost of a walk
+--| from one of the `sources` to it, expanding at most `expansions` vertices.
+--| [`InfiniteGraph.aStarToShortest`] says it is the least.
+def InfiniteGraph.aStarTo [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (heuristic: v → Nat)
+    (target: v) (expansions: Nat):
+    Option Nat :=
+  graph.aStar sources heuristic (vertex => vertex == target) expansions
+
+-- Tests
+
+test "InfiniteGraph.aStar on a grid" :=
+  -- A 6 by 4 grid, a step costing 1, with a wall down column 2 that leaves
+  -- a gap at row 3.
+  let grid := InfiniteGraph.fromNeighbours ((x, y) =>
+    [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)].filter ((nextX, nextY) =>
+      (nextX != x || nextY != y) && nextX < 6 && nextY < 4 && (nextX != 2 || nextY == 3)))
+  let distance := (a b: Nat) => if a < b then b - a else a - b
+  let target := (5, 0)
+  let manhattan := (x, y) => distance x target.fst + distance y target.snd
+  let levels := grid.breadthFirstWithin [(0, 0)] (steps := 100)
+  levels.get target == Some 11
+    ∧ grid.aStarTo [(0, 0)] (heuristic := _ => 0) target (expansions := 100) == Some 11
+    ∧ grid.aStarTo [(0, 0)] (heuristic := manhattan) target (expansions := 100) == Some 11
+    ∧ grid.aStarTo [(1, 1), (4, 3)] (heuristic := manhattan) target (expansions := 100) == Some 4
+    ∧ grid.aStar [(0, 0)] (heuristic := _ => 0) (goal := (x, _) => x == 3) (expansions := 100) == levels.get (3, 3)
+    ∧ grid.aStarTo [(0, 0)] (heuristic := manhattan) (0, 0) (expansions := 0) == Some 0
+    -- The wall leaves no shortcut: every other cell is expanded first.
+    ∧ grid.aStarTo [(0, 0)] (heuristic := manhattan) target (expansions := 19) == None
+    ∧ grid.aStarTo [(0, 0)] (heuristic := manhattan) target (expansions := 20) == Some 11
+    -- Nothing reaches (7, 7), nor anything from no sources.
+    ∧ grid.aStarTo [(0, 0)] (heuristic := _ => 0) (7, 7) (expansions := 1000) == None
+    ∧ grid.aStarTo [] (heuristic := _ => 0) (0, 0) (expansions := 1000) == None
+
+test "InfiniteGraph.aStar expands fewer vertices with a heuristic" :=
+  let grid := InfiniteGraph.fromNeighbours ((x, y) =>
+    [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)].filter ((nextX, nextY) =>
+      (nextX != x || nextY != y) && nextX < 10 && nextY < 10))
+  let target := (9, 0)
+  let manhattan := (x, y) => (if x < 9 then 9 - x else x - 9) + y
+  grid.aStarTo [(0, 0)] (heuristic := manhattan) target (expansions := 9) == Some 9
+    ∧ grid.aStarTo [(0, 0)] (heuristic := manhattan) target (expansions := 8) == None
+    ∧ grid.aStarTo [(0, 0)] (heuristic := _ => 0) target (expansions := 54) == Some 9
+    ∧ grid.aStarTo [(0, 0)] (heuristic := _ => 0) target (expansions := 53) == None
+
+test "InfiniteGraph.aStar follows the edges' costs" :=
+  let graph := InfiniteGraph.fromEdges (n =>
+    if n == 0 then [(1, 5), (2, 1)]
+    else if n == 2 then [(1, 1)]
+    else [])
+  graph.aStarTo [0] (heuristic := _ => 0) 1 (expansions := 10) == Some 2
+    ∧ graph.aStarTo [0] (heuristic := _ => 0) 3 (expansions := 10) == None
+
+test "InfiniteGraph.aStar gives up past its expansions on an infinite graph" :=
+  let counting := InfiniteGraph.fromNeighbours (n => [n + 1])
+  counting.aStarTo [0] (heuristic := n => 50 - n) 50 (expansions := 50) == Some 50
+    ∧ counting.aStarTo [0] (heuristic := n => 50 - n) 50 (expansions := 49) == None
+    ∧ counting.aStar [0] (heuristic := _ => 0) (goal := _ => False) (expansions := 1000) == None
+
+-- Its spec
+
+--| What A* returns, for a `reach`: a cost it returns reaches some goal, and
+--| when the heuristic is admissible, no walk from a source to a goal costs
+--| less.
+def InfiniteGraph.AStarResult (graph: InfiniteGraph v) (sources: List v) (reach: v → Nat → Prop) (heuristic: v → Nat)
+    (goal: v → Bool) (result: Option Nat):
+    Prop :=
+  ∀ (cost: Nat) => result = Some cost
+    → (∃ (vertex: v) => (goal vertex) ∧ reach vertex cost)
+      ∧ (graph.Admissible heuristic goal
+        → ∀ (source: v) (path: List (v, Nat)) (finish: v) => source ∈ sources
+          → graph.Walk source path finish
+          → goal finish
+          → cost ≤ Graph.cost path)
+
+--| What holds at each step of A*: each queued entry is keyed by its cost
+--| plus the heuristic, and reaches its vertex for its cost; each source is
+--| in `best` for 0; and each vertex in `best` is either still queued for its
+--| cost there, or expanded for it: not a goal, and each of its edges leads
+--| to a vertex `best` has for no more than the two together.
+def InfiniteGraph.AStarState [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t) (sources: List v)
+    (reach: v → Nat → Prop) (heuristic: v → Nat) (goal: v → Bool) (queue: Set (Nat, (Nat, v))) (best: t):
+    Prop :=
+  (∀ (key cost: Nat) (vertex: v) => (key, (cost, vertex)) ∈ queue → (key = cost + heuristic vertex) ∧ reach vertex cost)
+    ∧ ((∀ (source ∈ sources) => Graph.BoundBy (costs.get best) 0 source)
+      ∧ (∀ (vertex: v) (cost: Nat) => costs.get best vertex = Some cost
+        → ((cost + heuristic vertex, (cost, vertex)) ∈ queue)
+          ∨ ((goal vertex = False)
+            ∧ (∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex
+              → Graph.BoundBy (costs.get best) (cost + weight) next))))
+
+--| Relaxing edges keeps what the queue had.
+theorem InfiniteGraph.aStarRelaxKeeps ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (heuristic: v → Nat) (cost: Nat)
+    (edges: List (v, Nat)) (queue: Set (Nat, (Nat, v))) (best: t) (entry: (Nat, (Nat, v)))
+    (there: entry ∈ queue):
+    entry ∈ (InfiniteGraph.aStarRelax costs heuristic cost edges queue best).fst :=
+  match edges with
+    | [] => there
+    | [(next, weight), ..rest] =>
+      match better: Graph.improves costs best next (cost + weight) with
+        | True =>
+          InfiniteGraph.aStarRelaxKeeps costs heuristic cost rest
+            (queue.insert (cost + weight + heuristic next, (cost + weight, next)))
+            (costs.set best next (cost + weight))
+            entry
+            (Set.containsInsertMono queue (cost + weight + heuristic next, (cost + weight, next)) entry there)
+        | False => InfiniteGraph.aStarRelaxKeeps costs heuristic cost rest queue best entry there
+
+--| Relaxing edges queues nothing but each edge's vertex for `cost` plus the
+--| edge's, keyed by that plus the heuristic.
+theorem InfiniteGraph.aStarRelaxAdded ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (heuristic: v → Nat) (cost: Nat)
+    (edges: List (v, Nat)) (queue: Set (Nat, (Nat, v))) (best: t) (key total: Nat) (vertex: v)
+    (there: (key, (total, vertex)) ∈ (InfiniteGraph.aStarRelax costs heuristic cost edges queue best).fst):
+    ((key, (total, vertex)) ∈ queue)
+      ∨ (∃ (weight: Nat) => ((vertex, weight) ∈ edges) ∧ (total = cost + weight) ∧ (key = total + heuristic vertex)) :=
+  match edges with
+    | [] => Inl there
+    | [(next, weight), ..rest] =>
+      match better: Graph.improves costs best next (cost + weight) with
+        | False =>
+          match InfiniteGraph.aStarRelaxAdded costs heuristic cost rest queue best key total vertex there with
+            | Inl old => Inl old
+            | Inr (Witness found (Both member facts)) => Inr (Witness found (Both (Inr member) facts))
+        | True =>
+          let entry := (cost + weight + heuristic next, (cost + weight, next))
+          match InfiniteGraph.aStarRelaxAdded costs heuristic cost rest
+            (queue.insert entry)
+            (costs.set best next (cost + weight))
+            key
+            total
+            vertex
+            there with
+            | Inr (Witness found (Both member facts)) => Inr (Witness found (Both (Inr member) facts))
+            | Inl inserted =>
+              match Set.containsInsertElim queue entry (key, (total, vertex)) inserted with
+                | Inr old => Inl old
+                | Inl same =>
+                  let sameVertex: vertex = next := Eq.cong .snd.snd same
+                  let sameTotal: total = cost + weight := Eq.cong .snd.fst same
+                  let sameKey: key = cost + weight + heuristic next := Eq.cong Pair.fst same
+                  Inr
+                    (Witness weight
+                      (Both
+                        (Inl (Eq.cong (found => (found, weight)) sameVertex.flipped))
+                        (Both sameTotal (rewrite sameKey, sameTotal, sameVertex))))
+
+--| Each cost relaxing edges records in `best` was there before, or is
+--| queued, keyed by it plus the heuristic.
+theorem InfiniteGraph.aStarRelaxBest ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (heuristic: v → Nat) (cost: Nat)
+    (edges: List (v, Nat)) (queue: Set (Nat, (Nat, v))) (best: t) (vertex: v) (found: Nat)
+    (got: costs.get (InfiniteGraph.aStarRelax costs heuristic cost edges queue best).snd vertex = Some found):
+    (costs.get best vertex = Some found)
+      ∨ ((found + heuristic vertex, (found, vertex)) ∈ (InfiniteGraph.aStarRelax costs heuristic cost edges queue
+          best).fst) :=
+  match edges with
+    | [] => Inl got
+    | [(next, weight), ..rest] =>
+      match better: Graph.improves costs best next (cost + weight) with
+        | False => InfiniteGraph.aStarRelaxBest costs heuristic cost rest queue best vertex found got
+        | True =>
+          let entry := (cost + weight + heuristic next, (cost + weight, next))
+          let more := queue.insert entry
+          match InfiniteGraph.aStarRelaxBest costs heuristic cost rest more
+            (costs.set best next (cost + weight))
+            vertex
+            found
+            got with
+            | Inr queued => Inr queued
+            | Inl inserted =>
+              match costs.getSetCases inserted with
+                | Inr old => Inl old
+                | Inl (Both same costsEqual) =>
+                  Inr
+                    (rewrite same, costsEqual then
+                      InfiniteGraph.aStarRelaxKeeps costs heuristic cost rest more
+                        (costs.set best next (cost + weight))
+                        entry
+                        (Set.containsInsert entry queue))
+
+--| Relaxing edges never raises a cost `best` has.
+theorem InfiniteGraph.aStarRelaxLowers ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (heuristic: v → Nat) (cost: Nat)
+    (edges: List (v, Nat)) (queue: Set (Nat, (Nat, v))) (best: t) (vertex: v) (known: Nat)
+    (got: costs.get best vertex = Some known):
+    Graph.BoundBy (costs.get (InfiniteGraph.aStarRelax costs heuristic cost edges queue best).snd) known vertex :=
+  match edges with
+    | [] => Witness known (Both got (Nat.leRefl known))
+    | [(next, weight), ..rest] =>
+      match better: Graph.improves costs best next (cost + weight) with
+        | False => InfiniteGraph.aStarRelaxLowers costs heuristic cost rest queue best vertex known got
+        | True =>
+          let more := queue.insert (cost + weight + heuristic next, (cost + weight, next))
+          let lowered := costs.set best next (cost + weight)
+          match same: vertex == next with
+            | True =>
+              let equal := same.read
+              let less := Graph.improvesTrue costs best next (cost + weight) better known (rewrite <- equal then got)
+              let (Witness found (Both final le)) :=
+                InfiniteGraph.aStarRelaxLowers costs heuristic cost rest more lowered vertex
+                  (cost + weight)
+                  (rewrite equal then costs.getSet best next (cost + weight))
+              Witness found (Both final (arithmetic))
+            | False =>
+              InfiniteGraph.aStarRelaxLowers costs heuristic cost rest more lowered vertex known
+                (Eq.trans (costs.getSetOther best next (cost + weight) vertex same.read) got)
+
+--| A bound `best` gives still holds after relaxing edges.
+theorem InfiniteGraph.aStarRelaxBound ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (heuristic: v → Nat) (cost: Nat)
+    (edges: List (v, Nat)) (queue: Set (Nat, (Nat, v))) (best: t) (bound: Nat) (vertex: v)
+    (before: Graph.BoundBy (costs.get best) bound vertex):
+    Graph.BoundBy (costs.get (InfiniteGraph.aStarRelax costs heuristic cost edges queue best).snd) bound vertex :=
+  let (Witness known (Both got le)) := before
+  Graph.boundByWeaken _ known bound vertex
+    (InfiniteGraph.aStarRelaxLowers costs heuristic cost edges queue best vertex known got)
+    le
+
+--| After relaxing edges, `best` has each edge's vertex for no more than
+--| `cost` plus the edge's.
+theorem InfiniteGraph.aStarRelaxCovers ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (heuristic: v → Nat) (cost: Nat)
+    (edges: List (v, Nat)) (queue: Set (Nat, (Nat, v))) (best: t) (next: v) (weight: Nat)
+    (member: (next, weight) ∈ edges):
+    Graph.BoundBy
+      (costs.get (InfiniteGraph.aStarRelax costs heuristic cost edges queue best).snd)
+      (cost + weight)
+      next :=
+  match edges, member with
+    | [], member => member.impossible
+    | [(first, firstWeight), ..rest], Inr later =>
+      match better: Graph.improves costs best first (cost + firstWeight) with
+        | False => InfiniteGraph.aStarRelaxCovers costs heuristic cost rest queue best next weight later
+        | True =>
+          InfiniteGraph.aStarRelaxCovers costs heuristic cost rest
+            (queue.insert (cost + firstWeight + heuristic first, (cost + firstWeight, first)))
+            (costs.set best first (cost + firstWeight))
+            next
+            weight
+            later
+    | [(first, firstWeight), ..rest], Inl here =>
+      rewrite <- Eq.cong Pair.fst here, <- Eq.cong Pair.snd here then
+        match better: Graph.improves costs best first (cost + firstWeight) with
+          | False =>
+            let (Witness known (Both got le)) := Graph.improvesFalse costs best first (cost + firstWeight) better
+            Graph.boundByWeaken _ known
+              (cost + firstWeight)
+              first
+              (InfiniteGraph.aStarRelaxLowers costs heuristic cost rest queue best first known got)
+              le
+          | True =>
+            InfiniteGraph.aStarRelaxLowers costs heuristic cost rest
+              (queue.insert (cost + firstWeight + heuristic first, (cost + firstWeight, first)))
+              (costs.set best first (cost + firstWeight))
+              first
+              (cost + firstWeight)
+              (costs.getSet best first (cost + firstWeight))
+
+--| Dropping a popped entry whose vertex `best` doesn't have for its cost
+--| keeps the search state: no vertex in `best` is waiting on that entry.
+theorem InfiniteGraph.aStarSkipKeeps ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (reach: v → Nat → Prop) (heuristic: v → Nat) (goal: v → Bool) (queue: Set (Nat, (Nat, v)))
+    (best: t) (key cost: Nat) (vertex: v)
+    (stale: costs.get best vertex ≠ Some cost)
+    (invariant: InfiniteGraph.AStarState graph costs sources reach heuristic goal queue best):
+    InfiniteGraph.AStarState graph costs sources reach heuristic goal (queue.remove (key, (cost, vertex))) best :=
+  let (queuedReach, sourcesBound, bestOpen) := invariant
+  (
+    (otherKey otherCost other there =>
+      queuedReach otherKey otherCost other (Set.containsOfRemove queue (key, (cost, vertex)) _ there)),
+    sourcesBound,
+    (other otherCost got =>
+      match bestOpen other otherCost got with
+        | Inr expanded => Inr expanded
+        | Inl queued =>
+          if same: (otherCost + heuristic other, (otherCost, other)) = (key, (cost, vertex)) then
+            let sameVertex: other = vertex := Eq.cong .snd.snd same
+            let sameCost: otherCost = cost := Eq.cong .snd.fst same
+            Void.impossible (stale (rewrite <- sameVertex, <- sameCost then got))
+          else Inl (Eq.trans (Set.containsRemoveOther queue (key, (cost, vertex)) _ same) queued))
+  )
+
+--| Expanding the popped vertex, the one `best` has for the popped cost,
+--| keeps the search state: it is no longer queued for that cost, but it is
+--| now expanded for it.
+theorem InfiniteGraph.aStarExpandKeeps ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (reach: v → Nat → Prop) (heuristic: v → Nat) (goal: v → Bool)
+    (edgesReach: ∀ (vertex: v) (cost: Nat) => reach vertex cost
+      → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next (cost + weight))
+    (queue: Set (Nat, (Nat, v))) (best: t) (key cost: Nat) (vertex: v)
+    (least: queue.min = Some (key, (cost, vertex)))
+    (current: costs.get best vertex = Some cost)
+    (notGoal: goal vertex = False)
+    (invariant: InfiniteGraph.AStarState graph costs sources reach heuristic goal queue best):
+    InfiniteGraph.AStarState graph costs sources reach heuristic goal
+      (InfiniteGraph.aStarRelax costs heuristic cost (graph.edges vertex) (queue.remove (key, (cost, vertex))) best).fst
+      (InfiniteGraph.aStarRelax costs heuristic cost
+        (graph.edges vertex)
+        (queue.remove (key, (cost, vertex)))
+        best).snd :=
+  let (queuedReach, sourcesBound, bestOpen) := invariant
+  let popped := (key, (cost, vertex))
+  let rest := queue.remove popped
+  let edges := graph.edges vertex
+  let relaxed := InfiniteGraph.aStarRelax costs heuristic cost edges rest best
+  let (_, reached) := queuedReach key cost vertex (Set.containsMin queue popped least)
+  (
+    (otherKey otherCost other there =>
+      match InfiniteGraph.aStarRelaxAdded costs heuristic cost edges rest best otherKey otherCost other there with
+        | Inl inRest => queuedReach otherKey otherCost other (Set.containsOfRemove queue popped _ inRest)
+        | Inr (Witness weight (Both edge (Both sameCost sameKey))) =>
+          Both sameKey (rewrite sameCost then edgesReach vertex cost reached other weight edge)),
+    (source member =>
+      InfiniteGraph.aStarRelaxBound costs heuristic cost edges rest best 0 source (sourcesBound source member)),
+    (other otherCost got =>
+      match InfiniteGraph.aStarRelaxBest costs heuristic cost edges rest best other otherCost got with
+        | Inr queued => Inl queued
+        | Inl old =>
+          match bestOpen other otherCost old with
+            | Inr (Both otherNotGoal leads) =>
+              Inr
+                (Both otherNotGoal (neighbour weight edge =>
+                  InfiniteGraph.aStarRelaxBound costs heuristic cost edges rest best
+                    (otherCost + weight)
+                    neighbour
+                    (leads neighbour weight edge)))
+            | Inl queued =>
+              if same: (otherCost + heuristic other, (otherCost, other)) = popped then
+                let sameVertex: other = vertex := Eq.cong .snd.snd same
+                let sameCost: otherCost = cost := Eq.cong .snd.fst same
+                Inr
+                  (rewrite sameVertex, sameCost then
+                    Both notGoal (neighbour weight edge =>
+                      InfiniteGraph.aStarRelaxCovers costs heuristic cost edges rest best neighbour weight edge))
+              else
+                Inl
+                  (InfiniteGraph.aStarRelaxKeeps costs heuristic cost edges rest best _
+                    (Eq.trans (Set.containsRemoveOther queue popped _ same) queued)))
+  )
+
+--| With an admissible heuristic, the least key queued is no more than the
+--| cost of any walk to a goal from a vertex `best` has, plus what `best`
+--| has for it. Along the walk, each vertex in `best` is either queued, for
+--| a key no more than its cost plus the cost left, or expanded, not a goal,
+--| so the walk goes on to a vertex `best` has for no more.
+theorem InfiniteGraph.aStarLeast ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t) (sources: List v)
+    (reach: v → Nat → Prop) (heuristic: v → Nat) (goal: v → Bool) (admissible: graph.Admissible heuristic goal)
+    (queue: Set (Nat, (Nat, v))) (best: t) (key: Nat) (least: (Nat, v))
+    (found: queue.min = Some (key, least))
+    (invariant: InfiniteGraph.AStarState graph costs sources reach heuristic goal queue best):
+    ∀ (vertex: v) (bound: Nat) => Graph.BoundBy (costs.get best) bound vertex
+      → ∀ (path: List (v, Nat)) (finish: v) => graph.Walk vertex path finish
+        → goal finish
+        → key ≤ bound + Graph.cost path
+  | vertex, bound, before, path, finish, walked, atGoal =>
+    let (_, _, bestOpen) := invariant
+    let (Witness known (Both got le)) := before
+    match bestOpen vertex known got with
+      | Inl queued =>
+        let below := Graph.minLeast queue key least found (known + heuristic vertex) (known, vertex) queued
+        arithmetic [admissible vertex path finish walked atGoal]
+      | Inr (Both notGoal leads) =>
+        match path, walked with
+          | [], walked =>
+            let atVertex: goal vertex = True := rewrite walked then atGoal
+            Void.impossible (Bool.falseNotTrue (Eq.trans notGoal.flipped atVertex))
+          | [(next, weight), ..rest], (Both edge later) =>
+            let onward :=
+              InfiniteGraph.aStarLeast graph costs sources reach heuristic goal admissible queue best key least found
+                  invariant next
+                  (known + weight)
+                  (leads next weight edge)
+                  rest
+                  finish
+                  later
+                  atGoal
+            rewrite Graph.costCons next weight rest then arithmetic
+
+--| A* from any search state returns what `AStarResult` says. A popped goal
+--| is reached for its cost, and with an admissible heuristic,
+--| [`InfiniteGraph.aStarLeast`] from each source bounds every walk's cost
+--| below by the popped key, which is the cost plus the goal's heuristic.
+theorem InfiniteGraph.aStarFromCorrect ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (reach: v → Nat → Prop) (heuristic: v → Nat) (goal: v → Bool)
+    (edgesReach: ∀ (vertex: v) (cost: Nat) => reach vertex cost
+      → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next (cost + weight)) (expansions: Nat)
+    (queue: Set (Nat, (Nat, v))) (best: t) (popped: Option ((Nat, (Nat, v)), Set (Nat, (Nat, v))))
+    (found: queue.popMin = popped)
+    (invariant: InfiniteGraph.AStarState graph costs sources reach heuristic goal queue best):
+    InfiniteGraph.AStarResult graph sources reach heuristic goal
+      (graph.aStarFrom costs heuristic goal expansions best popped)
+    decreasing (expansions, queue.size)
+:=
+  rewrite InfiniteGraph.aStarFrom.unfold graph costs heuristic goal expansions best popped then
+    match popped with
+      | None => result none => (Option.noneNotSome result none).impossible
+      | Some ((key, (cost, vertex)), rest) =>
+        let (least, restIs) := Set.popMinSome queue (key, (cost, vertex)) rest found
+        match isGoal: goal vertex with
+          | True =>
+            let (queuedReach, sourcesBound, _) := invariant
+            let (sameKey, reached) := queuedReach key cost vertex (Set.containsMin queue (key, (cost, vertex)) least)
+            result returned =>
+              let same: cost = result := Option.someInjective returned
+              rewrite <- same then
+                Both (Witness vertex (Both isGoal reached)) (admissible source path finish member walked atGoal =>
+                  let bound :=
+                    InfiniteGraph.aStarLeast graph costs sources reach heuristic goal admissible queue best key
+                      (cost, vertex)
+                      least
+                      invariant
+                      source
+                      0
+                      (sourcesBound source member)
+                      path
+                      finish
+                      walked
+                      atGoal
+                  arithmetic)
+          | False =>
+            match current: costs.get best vertex == Some cost with
+              | False =>
+                InfiniteGraph.aStarFromCorrect graph costs sources reach heuristic goal edgesReach expansions rest best
+                    rest.popMin byComputing
+                    (rewrite restIs then
+                      InfiniteGraph.aStarSkipKeeps graph costs sources reach heuristic goal queue best key cost vertex
+                        (DecEq.soundFalse _ _ current)
+                        invariant)
+                    [decreasing := Nat.LexLess.Second byComputing
+                      (Set.sizePopMin queue (key, (cost, vertex)) rest found)]
+              | True =>
+                match expansions with
+                  | Zero => result none => (Option.noneNotSome result none).impossible
+                  | Succ fewer =>
+                    let relaxed := InfiniteGraph.aStarRelax costs heuristic cost (graph.edges vertex) rest best
+                    InfiniteGraph.aStarFromCorrect graph costs sources reach heuristic goal edgesReach fewer relaxed.fst
+                        relaxed.snd relaxed.fst.popMin byComputing
+                        (rewrite restIs then
+                          InfiniteGraph.aStarExpandKeeps graph costs sources reach heuristic goal edgesReach queue best
+                              key cost vertex least current.read isGoal invariant)
+
+--| A* over any cost table returns what `AStarResult` says, for any `reach`
+--| that holds at each source for 0 and along each edge.
+theorem InfiniteGraph.aStarWithCorrect ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (heuristic: v → Nat) (goal: v → Bool) (expansions: Nat) (reach: v → Nat → Prop)
+    (sourcesReach: ∀ (source ∈ sources) => reach source 0)
+    (edgesReach: ∀ (vertex: v) (cost: Nat) => reach vertex cost
+      → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next (cost + weight)):
+    InfiniteGraph.AStarResult graph sources reach heuristic goal
+      (graph.aStarWith costs sources heuristic goal expansions) :=
+  let starts := sources.map (source => (source, 0))
+  let start := InfiniteGraph.aStarRelax costs heuristic 0 starts Set.empty costs.empty
+  let initial: InfiniteGraph.AStarState graph costs sources reach heuristic goal start.fst start.snd := (
+    (key cost vertex there =>
+      match InfiniteGraph.aStarRelaxAdded costs heuristic 0 starts Set.empty costs.empty key cost vertex there with
+        | Inl none => cases
+        | Inr (Witness weight (Both member (Both sameCost sameKey))) =>
+          let (Witness source (Both inSources made)) :=
+            List.memMapElim (source => (source, 0)) (vertex, weight) sources member
+          let sameVertex: source = vertex := Eq.cong Pair.fst made
+          let zero: 0 = weight := Eq.cong Pair.snd made
+          Both sameKey (rewrite sameCost, <- zero, <- sameVertex then sourcesReach source inSources)),
+    (source member =>
+      InfiniteGraph.aStarRelaxCovers costs heuristic 0 starts Set.empty costs.empty source 0
+        (List.memMap sources source member (source => (source, 0)))),
+    (vertex cost got =>
+      match InfiniteGraph.aStarRelaxBest costs heuristic 0 starts Set.empty costs.empty vertex cost got with
+        | Inl none => (Option.noneNotSome cost (Eq.trans (costs.getEmpty vertex).flipped none)).impossible
+        | Inr queued => Inl queued)
+  )
+  InfiniteGraph.aStarFromCorrect graph costs sources reach heuristic goal edgesReach expansions start.fst start.snd
+      start.fst.popMin byComputing initial
+
+--| A walk from one of the `sources` to a goal costs `cost`, and none costs
+--| less: what A* returns, as `Graph.Shortest` is what Dijkstra's search
+--| returns.
+def InfiniteGraph.LeastCost (graph: InfiniteGraph v) (sources: List v) (goal: v → Bool) (cost: Nat): Prop :=
+  (∃ (source: v) (path: List (v, Nat)) (finish: v) => (source ∈ sources)
+    ∧ (graph.Walk source path finish)
+    ∧ (goal finish)
+    ∧ (Graph.cost path = cost))
+    ∧ (∀ (source: v) (path: List (v, Nat)) (finish: v) => source ∈ sources
+      → graph.Walk source path finish
+      → goal finish
+      → cost ≤ Graph.cost path)
+
+--| `InfiniteGraph.aStar` returns what `AStarResult` says, with reaching
+--| taken as a walk from a source of that cost.
+theorem InfiniteGraph.aStarCorrect ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (heuristic: v → Nat)
+    (goal: v → Bool) (expansions: Nat):
+    InfiniteGraph.AStarResult graph sources
+      (vertex cost =>
+        ∃ (source: v) (path: List (v, Nat)) => (source ∈ sources)
+          ∧ (graph.Walk source path vertex)
+          ∧ (Graph.cost path = cost))
+      heuristic
+      goal
+      (graph.aStar sources heuristic goal expansions) :=
+  InfiniteGraph.aStarWithCorrect graph Graph.mapCosts sources heuristic goal expansions
+    (vertex cost =>
+      ∃ (source: v) (path: List (v, Nat)) => (source ∈ sources)
+        ∧ (graph.Walk source path vertex)
+        ∧ (Graph.cost path = cost))
+    (source member => (source, [], member, byComputing, byComputing))
+    (vertex cost (source, path, member, walked, costs) next weight edge =>
+      (
+        source,
+        path ++ [(next, weight)],
+        member,
+        InfiniteGraph.walkSnoc graph source path vertex walked next weight edge,
+        (rewrite Graph.costAppend path [(next, weight)], Graph.costCons next weight [], Graph.costNil [v := v] then
+          arithmetic)
+      ))
+
+--| A cost `InfiniteGraph.aStar` returns is the cost of a walk from one of
+--| the `sources` to a goal, whatever the heuristic.
+theorem InfiniteGraph.aStarSound ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (heuristic: v → Nat)
+    (goal: v → Bool) (expansions cost: Nat)
+    (returned: graph.aStar sources heuristic goal expansions = Some cost):
+    ∃ (source: v) (path: List (v, Nat)) (finish: v) => (source ∈ sources)
+      ∧ (graph.Walk source path finish)
+      ∧ (goal finish)
+      ∧ (Graph.cost path = cost) :=
+  let (found, _) := InfiniteGraph.aStarCorrect graph sources heuristic goal expansions cost returned
+  let (Witness finish (Both atGoal (source, path, member, walked, costs))) := found
+  (source, path, finish, member, walked, atGoal, costs)
+
+--| With an admissible heuristic, a cost `InfiniteGraph.aStar` returns is
+--| the least cost of a walk from one of the `sources` to a goal.
+theorem InfiniteGraph.aStarAdmissible ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (heuristic: v → Nat) (goal: v → Bool) (expansions cost: Nat) (admissible: graph.Admissible heuristic goal)
+    (returned: graph.aStar sources heuristic goal expansions = Some cost):
+    graph.LeastCost sources goal cost :=
+  let (_, least) := InfiniteGraph.aStarCorrect graph sources heuristic goal expansions cost returned
+  Both (InfiniteGraph.aStarSound graph sources heuristic goal expansions cost returned) (least admissible)
+
+--| With a consistent heuristic, a cost `InfiniteGraph.aStar` returns is the
+--| least cost of a walk from one of the `sources` to a goal.
+theorem InfiniteGraph.aStarShortest ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (heuristic: v → Nat)
+    (goal: v → Bool) (expansions cost: Nat) (consistent: graph.Consistent heuristic goal)
+    (returned: graph.aStar sources heuristic goal expansions = Some cost):
+    graph.LeastCost sources goal cost :=
+  InfiniteGraph.aStarAdmissible graph sources heuristic goal expansions cost
+    (InfiniteGraph.consistentAdmissible graph heuristic goal consistent)
+    returned
+
+--| With a heuristic that drops by no more than an edge costs along each edge
+--| and is 0 at `target`, a cost `InfiniteGraph.aStarTo` returns is the least
+--| cost of a walk from one of the `sources` to `target`.
+theorem InfiniteGraph.aStarToShortest ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (heuristic: v → Nat) (target: v) (expansions cost: Nat)
+    (drops: ∀ (vertex next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex
+      → heuristic vertex ≤ weight + heuristic next)
+    (zero: heuristic target = 0)
+    (returned: graph.aStarTo sources heuristic target expansions = Some cost):
+    graph.LeastCost sources (vertex => vertex == target) cost :=
+  InfiniteGraph.aStarShortest graph sources heuristic
+    (vertex => vertex == target)
+    expansions
+    cost
+    (Both drops (vertex atTarget => rewrite atTarget.read then zero))
+    returned

@@ -253,6 +253,9 @@ def presses: InfiniteGraph Nat := InfiniteGraph.fromNeighbours (value => [value 
 test "within two presses" := (presses.reachableWithin [0] (steps := 2)).toList == [0, 1, 2, 3]
 test "fewest presses" := (presses.breadthFirstWithin [1] (steps := 2)).get 9 == Some 2
 
+-- A* to one value, expanding at most 1,000: no heuristic, so it is Dijkstra's search.
+test "fewest presses to 30" := presses.aStarTo [0] (heuristic := _ => 0) 30 (expansions := 1000) == Some 5
+
 -- Halving and counting down from 4 meets five values in all.
 def halving: InfiniteGraph Nat := InfiniteGraph.fromNeighbours (n => if n == 0 then [] else [n / 2, n - 1])
 
