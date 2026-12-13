@@ -445,6 +445,7 @@ fn tree(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Option<Result<Term>> {
 
 /// A probe's step for a `match` at `span` against `goal`: its head is
 /// `match … with`, and it numbers its arms.
+#[inline(never)]
 fn note_match_step(cx: &Ctx, alts: &[Alt], span: stitchwort_syntax::Span, goal: &Value) {
     let Some(first) = alts.first() else {
         return;
@@ -534,14 +535,23 @@ pub(crate) fn check_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Ter
 fn check_match_once(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
     matches_gives_bool(cx, expr, goal)?;
     let kept = cx.kept_matches;
-    if crate::patlet::applies(cx, expr, goal)?
-        && let Some(term) = crate::patlet::check_let(cx, expr, goal)?
-    {
+    if let Some(term) = as_pattern_let(cx, expr, goal)? {
         return Ok(term);
     }
     let result = check_match_as_match(cx, expr, goal);
     cx.kept_matches = kept;
     result
+}
+
+/// `expr` as a pattern `let` made into projections, if it is one. Out of
+/// line, as are the other steps of [`check_match_once`]: every level of
+/// nested matches stands on its frame (SW-6776).
+#[inline(never)]
+fn as_pattern_let(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Option<Term>> {
+    if crate::patlet::applies(cx, expr, goal)? {
+        return crate::patlet::check_let(cx, expr, goal);
+    }
+    Ok(None)
 }
 
 /// A `matches` whose type is still unknown is a `Bool`, whatever its arms
@@ -550,6 +560,7 @@ fn check_match_once(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
 /// operator; checked against the unknown, a first arm that reads as a
 /// proposition would make the whole `matches` one, which nothing then
 /// decides (SW-6545).
+#[inline(never)]
 fn matches_gives_bool(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<()> {
     if !matches!(
         expr,
@@ -669,6 +680,7 @@ pub(crate) fn check_clause_result(cx: &Ctx, expr: &Expr, expected: &Value) -> Re
 /// terms, only equal once the helpers exist (SW-422). Where the goal
 /// mentions the parameter (a proof of `(u: ()) -> P u`), the split refines
 /// it to `P ()`, so the `match` is kept.
+#[inline(never)]
 fn unit_parameter<'e>(cx: &mut Ctx, expr: &'e Expr, goal: &Value) -> Result<Option<&'e Expr>> {
     let (scrutinees, alts, _, kind) = parts(expr);
     let ([scrutinee], [alt], MatchKind::Lambda) = (scrutinees, alts, kind) else {
@@ -2024,21 +2036,11 @@ fn generalised_now(
     let snapshot = crate::undo::Snapshot::take(cx);
     let mut kept = None;
     if let Some(w) = &written {
-        // Any error on this path but running out of resources falls back.
-        let bound = crate::undo::attempt(cx, |cx| {
-            let bound = bind_generalised(cx, &exprs, &today, Some(w), base, None)?;
-            let checks = motive_checks_now(cx, base, &bound.extra, &bound.motive, span)?;
-            Ok(checks.then_some(bound))
-        })?
-        .flatten();
-        if let Some(bound) = bound {
-            as_written::report(w.outcome, span);
-            as_written::note_kept(w.outcome);
+        if let Some(bound) = bind_as_written(cx, &exprs, &today, w, base, span)? {
             // Found as written, so not "not found".
             not_found.retain(|(i, _)| !w.found[*i]);
             kept = Some(bound);
         } else {
-            as_written::report(as_written::Outcome::Unchecked, span);
             snapshot.restore(cx);
         }
     }
@@ -2064,78 +2066,7 @@ fn generalised_now(
     };
     let (bound, motive_later) = match kept {
         Some(bound) => (bound, false),
-        None => {
-            let usual = |cx: &mut Ctx, exprs: &[Scrut], transport| -> Result<_> {
-                let bound = bind_generalised(cx, exprs, &today, None, base, transport)?;
-                let later = skip.is_none() && check_motive(cx, base, &bound, span)?;
-                Ok((bound, later))
-            };
-            let retry = crate::undo::Snapshot::take(cx);
-            let split = crate::undo::Snapshot::take(cx);
-            let first = usual(cx, &exprs, None);
-            // `cases`' motive is otherwise left to the kernel; checked here,
-            // so that a split that would need the proofs carried has them.
-            let first = match first {
-                Ok((bound, _))
-                    if skip.is_some()
-                        && !motive_checks_now(cx, base, &bound.extra, &bound.motive, span)? =>
-                {
-                    split.restore(cx);
-                    let again = crate::undo::Snapshot::take(cx);
-                    match usual(cx, &exprs, Some(Transport::new(cx)?)) {
-                        Ok(found) => Ok(found),
-                        Err(e) if crate::undo::fatal(&e) => return Err(e),
-                        Err(_) => {
-                            again.restore(cx);
-                            usual(cx, &exprs, None)
-                        }
-                    }
-                }
-                other => other,
-            };
-            // A decision's test, generalised where the decision is, takes
-            // the decision's proofs with it ([`Transport`]). Tried second, so
-            // nothing that checks the usual way changes.
-            let first = match first {
-                Err(e) if e.code == "E-MATCH-MOTIVE" && skip.is_none() => {
-                    retry.restore(cx);
-                    let named: Vec<Scrut> = (exprs.iter())
-                        .map(|s| {
-                            let mut s = s.clone();
-                            s.name.get_or_insert_with(|| ast::Name {
-                                text: TESTED.into(),
-                                span: s.span,
-                            });
-                            s
-                        })
-                        .collect();
-                    let calls = crate::undo::Snapshot::take(cx);
-                    let found = match usual(cx, &named, Some(Transport::new(cx)?)) {
-                        Err(again) if crate::undo::fatal(&again) => return Err(again),
-                        // Then with `d.sound a` met as a call of the accessor
-                        // too, as a goal read back folded holds it: third, so
-                        // that what carried the projections alone is
-                        // unchanged, which carrying the calls as well can
-                        // break where their proposition mentions the test.
-                        Err(_) => {
-                            calls.restore(cx);
-                            usual(cx, &named, Some(Transport::with_calls(cx)?))
-                        }
-                        found => found,
-                    };
-                    match found {
-                        Ok(found) => {
-                            exprs = named;
-                            Ok(found)
-                        }
-                        Err(again) if crate::undo::fatal(&again) => return Err(again),
-                        Err(_) => Err(e),
-                    }
-                }
-                other => other,
-            };
-            first?
-        }
+        None => bind_usual(cx, &mut exprs, &today, base, skip, span)?,
     };
     let arms = |cx: &mut Ctx, exprs: &[Scrut], bound, motive_later, not_found| {
         in_arms(
@@ -2182,6 +2113,120 @@ fn generalised_now(
         (bound, motive_later),
     );
     warn(cx, term)
+}
+
+/// [`generalised_now`]'s usual binding of the scrutinees, where the one as
+/// written wasn't kept: the binding and whether the motive is checked
+/// later. A decision's test generalised with its proofs renames `exprs`.
+/// Out of line: its attempts' snapshots take stack only while it runs, not
+/// under the arms, which nest (SW-6776).
+#[inline(never)]
+fn bind_usual(
+    cx: &mut Ctx,
+    exprs: &mut Vec<Scrut>,
+    today: &as_written::Today,
+    base: usize,
+    skip: Option<Skip>,
+    span: stitchwort_syntax::Span,
+) -> Result<(Bound, bool)> {
+    let usual = |cx: &mut Ctx, exprs: &[Scrut], transport| -> Result<_> {
+        let bound = bind_generalised(cx, exprs, today, None, base, transport)?;
+        let later = skip.is_none() && check_motive(cx, base, &bound, span)?;
+        Ok((bound, later))
+    };
+    let retry = crate::undo::Snapshot::take(cx);
+    let split = crate::undo::Snapshot::take(cx);
+    let first = usual(cx, exprs, None);
+    // `cases`' motive is otherwise left to the kernel; checked here,
+    // so that a split that would need the proofs carried has them.
+    let first = match first {
+        Ok((bound, _))
+            if skip.is_some()
+                && !motive_checks_now(cx, base, &bound.extra, &bound.motive, span)? =>
+        {
+            split.restore(cx);
+            let again = crate::undo::Snapshot::take(cx);
+            match usual(cx, exprs, Some(Transport::new(cx)?)) {
+                Ok(found) => Ok(found),
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(_) => {
+                    again.restore(cx);
+                    usual(cx, exprs, None)
+                }
+            }
+        }
+        other => other,
+    };
+    // A decision's test, generalised where the decision is, takes
+    // the decision's proofs with it ([`Transport`]). Tried second, so
+    // nothing that checks the usual way changes.
+    let first = match first {
+        Err(e) if e.code == "E-MATCH-MOTIVE" && skip.is_none() => {
+            retry.restore(cx);
+            let named: Vec<Scrut> = (exprs.iter())
+                .map(|s| {
+                    let mut s = s.clone();
+                    s.name.get_or_insert_with(|| ast::Name {
+                        text: TESTED.into(),
+                        span: s.span,
+                    });
+                    s
+                })
+                .collect();
+            let calls = crate::undo::Snapshot::take(cx);
+            let found = match usual(cx, &named, Some(Transport::new(cx)?)) {
+                Err(again) if crate::undo::fatal(&again) => return Err(again),
+                // Then with `d.sound a` met as a call of the accessor
+                // too, as a goal read back folded holds it: third, so
+                // that what carried the projections alone is
+                // unchanged, which carrying the calls as well can
+                // break where their proposition mentions the test.
+                Err(_) => {
+                    calls.restore(cx);
+                    usual(cx, &named, Some(Transport::with_calls(cx)?))
+                }
+                found => found,
+            };
+            match found {
+                Ok(found) => {
+                    *exprs = named;
+                    Ok(found)
+                }
+                Err(again) if crate::undo::fatal(&again) => return Err(again),
+                Err(_) => Err(e),
+            }
+        }
+        other => other,
+    };
+    first
+}
+
+/// [`generalised_now`]'s binding as written, `w`, if its motive checks now;
+/// `None` (reported as unchecked) otherwise. Any error on this path but
+/// running out of resources falls back.
+#[inline(never)]
+fn bind_as_written(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    today: &as_written::Today,
+    w: &as_written::Written,
+    base: usize,
+    span: stitchwort_syntax::Span,
+) -> Result<Option<Bound>> {
+    let bound = crate::undo::attempt(cx, |cx| {
+        let bound = bind_generalised(cx, exprs, today, Some(w), base, None)?;
+        let checks = motive_checks_now(cx, base, &bound.extra, &bound.motive, span)?;
+        Ok(checks.then_some(bound))
+    })?
+    .flatten();
+    match &bound {
+        Some(_) => {
+            as_written::report(w.outcome, span);
+            as_written::note_kept(w.outcome);
+        }
+        None => as_written::report(as_written::Outcome::Unchecked, span),
+    }
+    Ok(bound)
 }
 
 /// Where `W-MATCH-UNCONFIRMED` points: the (first) scrutinee.
