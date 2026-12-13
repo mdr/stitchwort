@@ -39,49 +39,67 @@ theorem Nat.partitionPointDone ∀ (low high: Nat) (p: Nat → Bool)
   rewrite Nat.partitionPoint.unfold low high p then
     Decidable.elimEq _ _ _ _ (isApart => cases) (notApart => byComputing)
 
---| For any test: the answer is from `low` to `high`; `p` holds just before
---| it, unless it is `low`; and `p` fails at it, unless it is `high`.
-@[allow "conjunction-record"] -- users destructure the conjunction; a record would change the statement's type
+--| What the search's answer is, for any test: from `low` to `high`; `p` holds just before it, unless it is `low`;
+--| and `p` fails at it, unless it is `high`.
+--| * `atLeastLow`: the answer is at least `low`.
+--| * `atMostHigh`: the answer is at most `high`.
+--| * `holdsBefore`: the answer is `low`, or `p` holds at the number before it.
+--| * `failsAt`: the answer is `high`, or `p` fails at it.
+type Nat.PartitionPointBounds (low high: Nat) (p: Nat → Bool): Prop = {
+  atLeastLow: low ≤ Nat.partitionPoint low high p,
+  atMostHigh: Nat.partitionPoint low high p ≤ high,
+  holdsBefore: (Nat.partitionPoint low high p = low) ∨ (p (Nat.partitionPoint low high p - 1) = True),
+  failsAt: (Nat.partitionPoint low high p = high) ∨ (p (Nat.partitionPoint low high p) = False)
+}
+
+--| The search's answer is within the range, `p` holds just before it and fails at it, except at the ends
+--| (`Nat.PartitionPointBounds`).
 theorem Nat.partitionPointBounds ∀ (low high: Nat) (p: Nat → Bool)
     (ordered: low ≤ high):
-    (low ≤ Nat.partitionPoint low high p)
-      ∧ ((Nat.partitionPoint low high p ≤ high)
-        ∧ (((Nat.partitionPoint low high p = low) ∨ (p (Nat.partitionPoint low high p - 1) = True))
-          ∧ ((Nat.partitionPoint low high p = high) ∨ (p (Nat.partitionPoint low high p) = False))))
+    Nat.PartitionPointBounds low high p
     decreasing high - low
 :=
   match apart: Nat.leq (Succ low) high with
     | True =>
       let middle := (low + high) / 2
-      rewrite Nat.partitionPointSplit low high p apart then
-        match held: p middle with
-          | True =>
-            let (Both above (Both below (Both before after))) :=
-              Nat.partitionPointBounds (middle + 1) high p (arithmetic)
-            let found := Nat.partitionPoint (middle + 1) high p
-            Both
-              (arithmetic)
-              (Both below
-                (Both
-                  (match before with
-                    | Inr holds => Inr holds
-                    | Inl first =>
-                      let previous: found - 1 = middle := arithmetic
-                      Inr (rewrite previous then held))
-                  after))
-          | False =>
-            let (Both above (Both below (Both before after))) := Nat.partitionPointBounds low middle p (arithmetic)
-            let found := Nat.partitionPoint low middle p
-            Both above
-              (Both
-                (arithmetic)
-                (Both before
-                  (match after with
-                    | Inr fails => Inr fails
-                    | Inl last => Inr (rewrite last then held))))
+      match held: p middle with
+        | True =>
+          let { atLeastLow, atMostHigh, holdsBefore, failsAt } :=
+            Nat.partitionPointBounds (middle + 1) high p (arithmetic)
+          let found := Nat.partitionPoint (middle + 1) high p
+          let same: Nat.partitionPoint low high p = found := rewrite Nat.partitionPointSplit low high p apart.read, held
+          {
+            atLeastLow = rewrite same then arithmetic,
+            atMostHigh = rewrite same then atMostHigh,
+            holdsBefore = rewrite same then
+              match holdsBefore with
+                | Inr holds => Inr holds
+                | Inl first =>
+                  let previous: found - 1 = middle := arithmetic
+                  Inr (rewrite previous then held),
+            failsAt = rewrite same then failsAt
+          }
+        | False =>
+          let { atLeastLow, atMostHigh, holdsBefore, failsAt } := Nat.partitionPointBounds low middle p (arithmetic)
+          let found := Nat.partitionPoint low middle p
+          let same: Nat.partitionPoint low high p = found := rewrite Nat.partitionPointSplit low high p apart.read, held
+          {
+            atLeastLow = rewrite same then atLeastLow,
+            atMostHigh = rewrite same then arithmetic,
+            holdsBefore = rewrite same then holdsBefore,
+            failsAt = rewrite same then
+              match failsAt with
+                | Inr fails => Inr fails
+                | Inl last => Inr (rewrite last then held)
+          }
     | False =>
-      rewrite Nat.partitionPointDone low high p apart.read then
-        Both (Nat.leRefl low) (Both ordered (Both (Inl byComputing) (Inl (arithmetic))))
+      let done := Nat.partitionPointDone low high p apart.read
+      {
+        atLeastLow = rewrite done then Nat.leRefl low,
+        atMostHigh = rewrite done then ordered,
+        holdsBefore = rewrite done then Inl byComputing,
+        failsAt = rewrite done then Inl (arithmetic)
+      }
 
 --| When `p` holds up to some point and fails after it, the answer is that
 --| point. That is, `p` holds at every number from `low` before it, and fails
@@ -91,7 +109,8 @@ theorem Nat.partitionPointSpec ∀ (low high: Nat) (p: Nat → Bool)
     (monotone: ∀ (smaller larger: Nat) => smaller ≤ larger → p larger = True → p smaller = True):
     (∀ (n: Nat) => low ≤ n → n < Nat.partitionPoint low high p → p n = True)
       ∧ (∀ (n: Nat) => Nat.partitionPoint low high p ≤ n → n < high → p n = False) :=
-  let (Both above (Both below (Both before after))) := Nat.partitionPointBounds low high p ordered
+  let { atLeastLow = above, atMostHigh = below, holdsBefore = before, failsAt = after } :=
+    Nat.partitionPointBounds low high p ordered
   let found := Nat.partitionPoint low high p
   Both
     (n atLeast under =>

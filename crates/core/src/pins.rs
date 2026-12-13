@@ -142,7 +142,7 @@ pub const PINS: &[Pin] = &[
     ),
     kernel(
         Builtin::FloatToInt,
-        "333b00241e0d3551d40c53d39c1aed97abdd4d2298d8924ee8b5d49d8ece285d",
+        "af44c09be4194db63cd5b66646935ed33e7be0a2919c39cfc06f24d63903faab",
     ),
     kernel(
         Builtin::FloatAdd,

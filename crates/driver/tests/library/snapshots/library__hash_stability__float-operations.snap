@@ -25,14 +25,14 @@ Main.test "round NaN" f95db01a3166f795d25d922c4ed12efb14b42ecb571da38b7420a23c88
 Main.test "ofInt" f75996bbe343b6b336a0a0b235f8da6aad520703bdaf53eb214ccd3fc8ab57d5
 Main.test "ofNat ties to even" 3fd06c527908b6cc2833f0cca2778cde0c78a9171e0e6e079b98636f307dff83
 Main.test "ofNat beyond the largest" ed3e21356977a180398b2fdbdc0b4964459e3be9b8e95fed2ee8ba30b9073f93
-Main.test "toInt of minus zero" 8d242f762456abffa2ea75fa15daf128b38e55ac4d1d0c2e1343ab7ccdece8da
-Main.test "toInt of a whole number" c60a7ac9bfcd268430c3139149da184682d66a6a235a518e83106ff75db6d249
-Main.test "toInt of a fraction" 3cea34c9be86eb73cc149fa80e7ad5c6b535c457e841a773bc294fab76dd0a68
-Main.test "toInt of infinity" 5284b0b5c766f976331681623912d93988f2c056c398686baa3bf7f5dfa7ed24
-Main.test "toInt of 1e100, which isn't 10^100" 60c4aa88608b9d00b0dac7ef21f9637fc55c69cd74bb032f038c4b54790484d5
-Main.test "toInt of the largest" 6a34102fb3d3989cd54f3e44468f2334c519c2483c4ae93d5a3137fdbac86e5d
-Main.test "toSafeInt" f8b9c8da2bf7cce93fb8008ab1b8d8415c0b4ce77f85af136bee232f74b74bdf
-Main.test "toSafeNat of a negative" 0caa4b790024bfc071c50b59f1ef542aeae6f457427edc7f40084d39e8d4d31e
+Main.test "toInt of minus zero" 1df9afa9f73950b148869bea3e94176af826552efe0460020ba347b1e4557119
+Main.test "toInt of a whole number" 3853f50189fed9bdd44a9f2e60eb0a20c7e7d4ab147337c73a98c772d46ebe2f
+Main.test "toInt of a fraction" e5fd55305a5031c674ebcffccf25f65654b8db2f98c411c9ae0ab9de2220037c
+Main.test "toInt of infinity" 961afa81ed0de74962e887c2dd7a11ead2c522153cac316934c1cf193a122916
+Main.test "toInt of 1e100, which isn't 10^100" 0e3ccca4e4013cc3a06b641d697aa8e9e4fea0cc5940ee330b01f5d6673bba1e
+Main.test "toInt of the largest" b30b4318fbc1a8c64d96a8c0ce75cf1b2c0508713aed425c9dd32a4a9349663d
+Main.test "toSafeInt" 85a7084254931593250fbd4746c0b10e44f7a1386ad5428ebc67c9ff5fc462df
+Main.test "toSafeNat of a negative" 891706cd01c059ebf4eb713806dad633b7435ea05af2406b3f061f8acd9e572d
 Main.test "SafeNat.toFloat" 300b2f66cc752f7c3dc8c983f0b73f546c00bca122c6e8803b4b494450974630
 Main.test "isFinite" 895b71056c14fbd4b28ee960faf37205aa6f2a43d1acff163f0f8c07556956e4
 Main.zeros 691c82f5f543c75f65ec4bc5eecea154b634c3b2df493eaf0aaec003f1d7cffb

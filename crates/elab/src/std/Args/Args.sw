@@ -287,11 +287,10 @@ def Args.suggest (items: List Args.Info) (name: Text): Option Text :=
 type Args.Scan = | Scanned (found: Args.Found) | HelpAsked
 
 --| Records an option's value or flag, unless it is a second one for something that doesn't repeat.
-@[allow "membership-list"] -- `Args.scan`'s meaning is read through this term; `∈` is the same value but not the same term
 def Args.record (items: List Args.Info) (found: Args.Found) (info: Args.Info) (value: Option Text):
     Result Args.Found Args.Error :=
   let name := "--${info.long}"
-  let seen := found.flags.contains info.long || found.values.any (.fst == info.long)
+  let seen := info.long ∈ found.flags || found.values.any (.fst == info.long)
   match info.kind, value with
     | Flag, Some given => Err (TakesNoValue name given)
     | Flag, None => if seen then Err (Repeated name) else Ok { found | flags = found.flags ++ [info.long] }
