@@ -56599,7 +56599,7 @@
     {
       "id": 6782,
       "title": "[Opus] Playground stack, remaining WebKit failures: 2021 D16 Proofs 196 KiB (generalised_now 1,408 B x12, check_value 480 B x34), 2018 D06 Proofs 250 KiB (cases::node 1,440 B x24, omega::split_first 1,088 B x18, linear_split 752 B x18), 2024 D22 Proofs 2 MiB (probably deep evaluation, not frames) (SW-6776 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6782",
       "labels": [
@@ -56607,7 +56607,7 @@
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 03:25, Opus, est. 45 min.",
+      "body": "Started 13 Dec 03:25, Opus, est. 45 min.\n13 Dec 04:21: done (lane, Opus, 56 min). Linear wasm peaks (stack:wasm --peak-only, KiB, before -> after): 2018 D06 Proofs 251 -> 182, 2021 D16 Proofs 196 -> 176, Aoc.Common 148 -> 149, Common.Proofs 175 -> 165, 2026 D09 Proofs 175 -> 165. Frames out of line in cases::node (split into node_closers/node_splits), split_on, generalised_now, generalised, in_arms, check_leaf_in, omega::linear_split and split_first. No hash moves, speed unchanged. 2024 D22 Proofs (2,078 KiB) not fixed: a 2,000-deep comparison of calls by their arguments in the unifier (run_tasks -> calls_step -> same_calls -> same_arguments_solving_nothing -> same_arguments -> unify_pair -> run, ~1 KiB a level); needs an explicit work list, out of scope for this lane.\n",
       "created": "2026-12-13",
       "updated": "2026-12-13",
       "commits": []
