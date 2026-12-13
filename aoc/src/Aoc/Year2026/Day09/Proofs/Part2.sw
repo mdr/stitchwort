@@ -837,6 +837,28 @@ theorem settleEmpty ∀ (board: Board) (loopTiles: Set Position) (known: Map Pos
     Fail.toResult (() => board.settlePockets loopTiles known) = Ok known :=
   rewrite Board.settlePockets.unfold board loopTiles known, empty
 
+--| An `if` whose condition is false runs its `else`: stated for any condition, so that
+--| `settleSome` needn't rewrite inside its large goal.
+theorem ifFalse ∀ (c: Bool)
+    (no: c = False)
+    (x: b) (y: () → {Fail} b):
+    Fail.toResult (() => if c then x else y ()) = Fail.toResult y :=
+  rewrite no
+
+--| With tiles still open, a round of settling runs.
+theorem settleSome ∀ (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
+    (empty: (board.openTiles known).isEmpty = False):
+    Fail.toResult (() => board.settlePockets loopTiles known)
+      = Fail.toResult (() =>
+        let settled := board.settleRound loopTiles known (board.openTiles known)
+        if (board.openTiles settled).size < (board.openTiles known).size then board.settlePockets loopTiles settled
+        else board.searchRest loopTiles known (chainEnds known) (board.openTiles known)) :=
+  rewrite Board.settlePockets.unfold board loopTiles known then
+    ifFalse (board.openTiles known).isEmpty empty known (() =>
+      let settled := board.settleRound loopTiles known (board.openTiles known)
+      if (board.openTiles settled).size < (board.openTiles known).size then board.settlePockets loopTiles settled
+      else board.searchRest loopTiles known (chainEnds known) (board.openTiles known))
+
 theorem settleProgress ∀ (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
     (empty: (board.openTiles known).isEmpty = False)
     (less: (board.openTiles (board.settleRound loopTiles known (board.openTiles known))).size
@@ -845,7 +867,7 @@ theorem settleProgress ∀ (board: Board) (loopTiles: Set Position) (known: Map 
       = Fail.toResult (() =>
         board.settlePockets loopTiles (board.settleRound loopTiles known (board.openTiles known))) :=
   let settled := board.settleRound loopTiles known (board.openTiles known)
-  rewrite Board.settlePockets.unfold board loopTiles known, empty then
+  rewrite settleSome board loopTiles known empty then
     ifLess _ _ less (() => board.settlePockets loopTiles settled) (() =>
       board.searchRest loopTiles known (chainEnds known) (board.openTiles known))
 
@@ -856,7 +878,7 @@ theorem settleStuck ∀ (board: Board) (loopTiles: Set Position) (known: Map Pos
     Fail.toResult (() => board.settlePockets loopTiles known)
       = Fail.toResult (() => board.searchRest loopTiles known (chainEnds known) (board.openTiles known)) :=
   let settled := board.settleRound loopTiles known (board.openTiles known)
-  rewrite Board.settlePockets.unfold board loopTiles known, empty then
+  rewrite settleSome board loopTiles known empty then
     ifNotLess _ _ more (() => board.settlePockets loopTiles settled) (() =>
       board.searchRest loopTiles known (chainEnds known) (board.openTiles known))
 
