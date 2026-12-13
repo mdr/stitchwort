@@ -29,6 +29,9 @@ impl<'f> Lower<'f> {
             return;
         }
         let mut stack = vec![root];
+        // One buffer for every node's children: a fresh `Vec` per node cost
+        // an allocation per level of a deeply nested expression.
+        let mut children: Vec<Element<'f>> = Vec::new();
         while let Some(node) = stack.pop() {
             if node.kind() == NodeKind::Error {
                 continue;
@@ -43,7 +46,8 @@ impl<'f> Lower<'f> {
                 | NodeKind::Pipe => Some(0),
                 _ => None,
             };
-            let children: Vec<Element<'f>> = node.children().collect();
+            children.clear();
+            children.extend(node.children());
             if let Some(skip) = operands {
                 for child in children.iter().skip(skip) {
                     if let Element::Node(paren) = child
@@ -54,9 +58,9 @@ impl<'f> Lower<'f> {
                     }
                 }
             }
-            for child in children.into_iter().rev() {
+            for child in children.iter().rev() {
                 if let Element::Node(child) = child {
-                    stack.push(child);
+                    stack.push(*child);
                 }
             }
         }
@@ -66,14 +70,16 @@ impl<'f> Lower<'f> {
     /// nothing but blanks, written where dropping it is safe.
     fn redundant_pair(&self, paren: Node<'f>) -> Option<Span> {
         let span = paren.span()?;
-        let parts: Vec<Element<'f>> = paren.children().collect();
-        let [Element::Leaf(open), inner, Element::Leaf(close)] = parts.as_slice() else {
+        let mut parts = paren.children();
+        let (Some(Element::Leaf(open)), Some(inner), Some(Element::Leaf(close)), None) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
             return None;
         };
         if open.tok() != &Tok::LParen || close.tok() != &Tok::RParen {
             return None;
         }
-        let atom = match inner {
+        let atom = match &inner {
             Element::Leaf(leaf) => matches!(
                 leaf.tok(),
                 Tok::Lower(_)
