@@ -729,7 +729,7 @@ theorem followsImportAliasWord ∀ (modes: Modes) (name nameTwin: Word)
       let guards := importNameGuard modes alias aliasTwin same.left
       let texts: alias.text = aliasTwin.text := deafItem Item.text itemTextDeaf alias aliasTwin same.left
       let upper: startsUpper (importedPart name.text) = startsUpper (importedPart nameTwin.text) :=
-        Eq.cong (text => startsUpper (importedPart text)) (wordTextSame name nameTwin names)
+        Eq.cong (startsUpper ∘ importedPart) (wordTextSame name nameTwin names)
       match first: (alias.kind == Lower || alias.kind == Upper)
         && !isQualified alias
         && !modes.stops alias, second: (aliasTwin.kind == Lower || aliasTwin.kind == Upper)
