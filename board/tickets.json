@@ -56576,7 +56576,7 @@
     {
       "id": 6781,
       "title": "[Sonnet] Playground stack: box the Session in Session::start_cached / Session::start / library_session (28 KB frames each, ~93 KB under every namespace's setup) and trim the one-off frames under every check (check_prepared 6 KB, check_project_namespace_inner 6 KB, elaborate_namespace_untimed 6.4 KB, elaborate_namespace_cached 4.3 KB) (SW-6776 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6781",
       "labels": [
@@ -56584,10 +56584,12 @@
         "impact:user"
       ],
       "epic": "editor-playground",
-      "body": "Started 13 Dec 03:15, Sonnet, est. 30 min.",
+      "body": "Started 13 Dec 03:15, Sonnet, est. 30 min.\n\nDone 03:48 (33 min). Session.elab is a Box<Elaborator> built out of line (new_elaborator); check_project_namespace_inner, check_prepared, elaborate_namespace_untimed and elaborate_namespace_cached split so only the check call stays in their frames. Peaks (KiB, stack:wasm --peak-only): Aoc.Common 148 to 115, Aoc.Common.Proofs 175 to 165, Day09.Proofs 175 to 165, 2021 Day16.Proofs 196 to 186 (under 192). Tests: 3 nesting tests, hash_stability::prelude, native check Aoc.Common pass. Next: generalised_now (1408 B x 12), check_match_once (1120 B), check_value (480 B) lead the remaining frames.\n",
       "created": "2026-12-13",
       "updated": "2026-12-13",
-      "commits": []
+      "commits": [
+        "ba337a92e"
+      ]
     },
     {
       "id": 6782,
