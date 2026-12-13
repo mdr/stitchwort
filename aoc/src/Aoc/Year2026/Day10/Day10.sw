@@ -24,7 +24,7 @@ def parseRegions (input: Text): {Fail} NonEmptyList Region :=
 
 def Region.shelters (region: Region): List Position := region.tiles.positionsWhere (== Shelter)
 
-def Region.graph (region: Region): Graph Position := region.tiles.graph (_ tile => if tile.isOpen then Some 1 else None)
+def Region.graph (region: Region): Graph Position := region.tiles.graph (.isOpen)
 
 def Region.fewestInstructions (region: Region): {Fail} Nat :=
   let graph := region.graph
