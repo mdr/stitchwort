@@ -2067,12 +2067,7 @@ fn instantiate(
         }
         let found = match force(g, dom)? {
             Value::Data(d, params) if d == decidable => {
-                let cost = if size(&g.ev, &params[0])? < size(&g.ev, prop)? {
-                    1
-                } else {
-                    LEVEL
-                };
-                decide(cx, &params[0], depth + cost)
+                decide(cx, &params[0], depth + premise_cost(g, &params[0], prop)?)
             }
             dom if icit == Icit::Auto => prove(cx, &dom, depth + LEVEL),
             dom @ Value::Pi(..) => match decide_under(cx, dom, decidable, prop, depth) {
@@ -2134,9 +2129,12 @@ fn decide_under(
     let under = |cx: &mut Ctx| -> Result<Option<Term>> {
         let mut ty = force(g, ty)?;
         while let Value::Pi(name, icit, dom, cod, _) = ty {
+            // The variable's mark, as `bind_hidden` gives it, is the
+            // lambda's too.
+            let proof = cx.mark_of_type(&dom);
             let x = cx.fresh_var(&dom);
             cx.bind_hidden(name.clone(), (*dom).clone());
-            binders.push((name, icit));
+            binders.push((name, icit, proof));
             ty = force(g, cod.apply(g, x)?)?;
         }
         let Value::Data(d, params) = ty else {
@@ -2145,25 +2143,27 @@ fn decide_under(
         if d != decidable {
             return Ok(None);
         }
-        let cost = if size(&g.ev, &params[0])? < size(&g.ev, prop)? {
-            1
-        } else {
-            LEVEL
-        };
+        let cost = premise_cost(g, &params[0], prop)?;
         decide(cx, &params[0], depth + cost).map(Some)
     };
     let found = under(cx);
     cx.reset(mark);
     Ok(found?.map(|body| {
-        (binders.into_iter().rev()).fold(body, |body, (name, icit)| {
-            Term::Lam(
-                name,
-                icit,
-                Rc::new(body),
-                stitchwort_core::ProofMark::Unknown,
-            )
+        (binders.into_iter().rev()).fold(body, |body, (name, icit, proof)| {
+            Term::Lam(name, icit, Rc::new(body), proof)
         })
     }))
+}
+
+/// How much deeper deciding an instance's premise `part` goes than deciding
+/// `prop`: a little for a smaller proposition, a whole level otherwise, so a
+/// premise as large as the goal can't recurse far.
+fn premise_cost(g: &crate::unify::Unifier<'_>, part: &Value, prop: &Value) -> Result<usize> {
+    Ok(if size(&g.ev, part)? < size(&g.ev, prop)? {
+        1
+    } else {
+        LEVEL
+    })
 }
 
 /// The number of data types, constructors and equations in a proposition: a

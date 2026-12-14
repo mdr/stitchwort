@@ -31,3 +31,17 @@ def zeroAt (xs: List Nat) (i: Nat): Bool := ZeroAt xs i
 
 theorem zeroAtOne: zeroAt [1, 0] 1 = True := byComputing
 theorem zeroAtPast: zeroAt [1, 0] 2 = False := byComputing
+
+-- Nested: a branch that is itself a dependent `if`, decided under the
+-- outer condition's proof.
+def C (n: Nat) (h: 5 < n): Nat := n - 5
+
+def Q (n: Nat): Prop := if h: 3 < n then (if k: 5 < n then C n k = 1 else A n h = 1) else n = 0
+
+def q (n: Nat): Bool := Q n
+
+theorem qAtZero: q 0 = True := byComputing
+theorem qAtFour: q 4 = True := byComputing
+theorem qAtFive: q 5 = False := byComputing
+theorem qAtSix: q 6 = True := byComputing
+theorem qAtSeven: q 7 = False := byComputing
