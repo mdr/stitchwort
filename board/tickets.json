@@ -60176,7 +60176,7 @@
     {
       "id": 6983,
       "title": "[Opus] note_equation_wanted and Ctx::scrutinees cover scrutinees with no normal form, compared as written, so arithmetic, byComputing and an omitted record proof field (find_left_out_proof) below let Some x := e else … get the equation; memo the older error-path retry as SW-6971 did the [auto] path (SW-6971 findings)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -60184,7 +60184,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 14 Dec): commit 2d69f5b45. Scrutinees without a normal form go in Ctx::unread_scrutinees, read back (within READ_STEPS) only once an arm fails: folded for note_equation_wanted, unfolded for refined_again. arithmetic, byComputing and a left-out record proof field now get the equation below let … else and in unnamed match arms (examples/accept/let-else-closers-hidden-equation.sw; reject …-not-enough.sw, error unchanged). Error-path retry memoised in Decl::wanted_equation: named way per context; after a failed retry, retried only once every enclosing equation it wanted is in scope (a plain per-span skip would break a nested match needing both equations, which checks today; now in the accept example). Cost: let-else chain wanting every equation, depth 4/8/12: 0.19M/0.72M/1.67M steps (quadratic); exact-context memo was 2^d (3.8M at depth 8). Tests: test:example (hidden-equation, let-else, record-proof-field), hash_stability::prelude and ::examples pass; no existing hash changed.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
