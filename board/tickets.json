@@ -1,5 +1,5 @@
 {
-  "next": 6938,
+  "next": 6939,
   "tickets": [
     {
       "id": 47,
@@ -59227,7 +59227,7 @@
     {
       "id": 6929,
       "title": "[Opus] Effectful let facts: the fast runtime and JavaScript run Effect.bindAlways/bindAlwaysIn (map to the bind native, dropping the erased fact argument from next); blocks stage 3 (SW-6924 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6929",
       "labels": [
@@ -59235,7 +59235,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-6924 found the runtimes replace bind with a native on their own computation nodes; bindAlways's library body matches Done/Call, wrong at run time, and the erased fact may stay a closure parameter. Orchestrator's call (14 Dec): make the runtimes understand bindAlways (one body, as the proposal's 'runtime running bindAlways as fast as bind'), not a separate run-time body from the elaborator. Also the other places naming bind: consume.rs, walk/source.rs, walk/mod.rs, equations.rs, runtime clauses.rs/specialise.rs, lib.rs divergence_case_body — audit which need bindAlways. Test: a program with a hand-admitted bindAlways runs on all backends.\n\nStarted 14 Dec 10:17, Opus, est. 45 min.\n\nMerged 14 Dec 10:41. Model result: Opus, worked, 18 min (est. 45).\n\nVerifier: rt profile::a_lambda_is_charged_to_the_definition_that_makes_it fails (no Main.shifted.λ row); fix on lane/SW-6929b, 11:05.",
+      "body": "SW-6924 found the runtimes replace bind with a native on their own computation nodes; bindAlways's library body matches Done/Call, wrong at run time, and the erased fact may stay a closure parameter. Orchestrator's call (14 Dec): make the runtimes understand bindAlways (one body, as the proposal's 'runtime running bindAlways as fast as bind'), not a separate run-time body from the elaborator. Also the other places naming bind: consume.rs, walk/source.rs, walk/mod.rs, equations.rs, runtime clauses.rs/specialise.rs, lib.rs divergence_case_body — audit which need bindAlways. Test: a program with a hand-admitted bindAlways runs on all backends.\n\nStarted 14 Dec 10:17, Opus, est. 45 min.\n\nMerged 14 Dec 10:41. Model result: Opus, worked, 18 min (est. 45).\n\nVerifier: rt profile::a_lambda_is_charged_to_the_definition_that_makes_it fails (no Main.shifted.λ row); fix on lane/SW-6929b, 11:05.\n\nNot SW-6929: profile::a_lambda_is_charged_to_the_definition_that_makes_it fails on 74bb0fd79 and earlier too (SW-6938).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": [
@@ -59371,6 +59371,22 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6938,
+      "title": "[Sonnet] rt profile::a_lambda_is_charged_to_the_definition_that_makes_it fails on main: the fast-run profile has no Main.shifted.λ (nor Main.shifted) row for def shifted (by: Nat) (xs: List Nat) := xs.map (x => x + by). Broke between 2e4ac8b94 (SW-6656, the test's last change) and 74bb0fd79; bisect with that one test (~1.5 min a step with kache), then fix or explain",
+      "status": "next",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
