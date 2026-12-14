@@ -1536,37 +1536,37 @@ theorem List.foldLeftHits ∀ [q: b → Prop] (f: b → a → b) (xs: List a) (z
 theorem List.mapCongRange ∀ (f1 f2: Nat → b) (from until: Nat)
     (ef: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => f1 x = f2 x):
     List.map (List.range from until) f1 = List.map (List.range from until) f2 :=
-  List.mapCongMem (from ..< until) f1 f2 (x m =>
+  List.mapCongMem (List.range from until) f1 f2 (x m =>
     ef x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.filterCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.filter (List.range from until) p1 = List.filter (List.range from until) p2 :=
-  List.filterCongMem (from ..< until) p1 p2 (x m =>
+  List.filterCongMem (List.range from until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.anyCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.any (List.range from until) p1 = List.any (List.range from until) p2 :=
-  List.anyCongMem (from ..< until) p1 p2 (x m =>
+  List.anyCongMem (List.range from until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.allCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.all (List.range from until) p1 = List.all (List.range from until) p2 :=
-  List.allCongMem (from ..< until) p1 p2 (x m =>
+  List.allCongMem (List.range from until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.occurrencesCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.occurrences (List.range from until) p1 = List.occurrences (List.range from until) p2 :=
-  List.occurrencesCongMem (from ..< until) p1 p2 (x m =>
+  List.occurrencesCongMem (List.range from until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.foldLeftCongRange ∀ (f1 f2: b → Nat → b) (z: b) (from until: Nat)
     (ef: ∀ (acc: b) (x: Nat) (low: from ≤ x) (high: x < until) => f1 acc x = f2 acc x):
     List.foldLeft (List.range from until) z f1 = List.foldLeft (List.range from until) z f2 :=
-  List.foldLeftCongMem (from ..< until) z f1 f2 (acc x m =>
+  List.foldLeftCongMem (List.range from until) z f1 f2 (acc x m =>
     ef acc x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 --| `sumBy` and `count` are folds, so their congruence lemmas are the fold's.
