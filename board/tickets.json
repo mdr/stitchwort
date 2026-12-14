@@ -1,5 +1,5 @@
 {
-  "next": 6918,
+  "next": 6921,
   "tickets": [
     {
       "id": 47,
@@ -59015,6 +59015,54 @@
         "impact:user"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6918,
+      "title": "[Sonnet] Share proof and match helpers with identical hashes: wordStarts (cases-hypotheses-first) has 80 helpers of which 35 repeat an earlier hash (identical sub-matches from two case-tree branches); Probe.nested %proof4 = %proof3. Measure definitions and check time saved before building (SW-6907 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6919,
+      "title": "[Sonnet] let f := match | (a, b) => a < b then [(1, 2)].find f fails with E-TYPE-MISMATCH 'f can't be used as a Bool test' after a late_literals retry; a let-bound clause lambda's type isn't settled for a later call. Reproduce and find why (SW-6907 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6920,
+      "title": "[DeepSeek] dev term --helpers prints each helper's DefId beside its name, so --raw's DefId(n) maps back to a helper; and a STITCHWORT_TRACE_PREADMIT switch (like STITCHWORT_RETRY_METRICS) tracing preadmit, deferred and declining. Also pure_first's failed first try isn't undone by a Snapshot (note for the next undo audit) (SW-6907 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
