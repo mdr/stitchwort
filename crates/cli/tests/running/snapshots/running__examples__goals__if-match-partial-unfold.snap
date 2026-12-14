@@ -9,6 +9,7 @@ expression: output
     │                  ┬  
     │                  ╰── lower: Bool
     │                      n: Nat
+    │                      _: n == 0
     │                      ⊢ Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))
 ────╯
 [GOAL] Goal: in `followsStart`
@@ -18,6 +19,7 @@ expression: output
     │                  ┬  
     │                  ╰── lower: Bool
     │                      n: Nat
+    │                      _: ¬(n == 0)
     │                      ⊢ Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))
 ────╯
 [L-IF-NAME-UNUSED] Hint: drop the name `h`: nothing uses it

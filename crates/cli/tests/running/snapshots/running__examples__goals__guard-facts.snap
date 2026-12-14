@@ -9,7 +9,7 @@ expression: output
    │                      ┬  
    │                      ╰── p: Char → Prop
    │                          c: Char
-   │                          c == '('
+   │                          _: c == '('
    │                          ⊢ p c
 ───╯
 [GOAL] Goal: in `characters`
@@ -19,8 +19,8 @@ expression: output
    │                      ┬  
    │                      ╰── p: Char → Prop
    │                          c: Char
-   │                          (c == '(') = False
-   │                          c == ')'
+   │                          _: (c == '(') = False
+   │                          _: c == ')'
    │                          ⊢ p c
 ───╯
 [GOAL] Goal: in `characters`
@@ -30,8 +30,8 @@ expression: output
     │          ┬  
     │          ╰── p: Char → Prop
     │              c: Char
-    │              (c == '(') = False
-    │              (c == ')') = False
+    │              _: (c == '(') = False
+    │              _: (c == ')') = False
     │              ⊢ p c
 ────╯
 [GOAL] Goal: in `propositions`
@@ -41,7 +41,7 @@ expression: output
     │                   ┬  
     │                   ╰── p: Nat → Prop
     │                       n: Nat
-    │                       n < 3
+    │                       _: n < 3
     │                       ⊢ p n
 ────╯
 [GOAL] Goal: in `propositions`
@@ -51,7 +51,7 @@ expression: output
     │          ┬  
     │          ╰── p: Nat → Prop
     │              n: Nat
-    │              ¬(n < 3)
+    │              _: ¬(n < 3)
     │              ⊢ p n
 ────╯
 [GOAL] Goal: in `named`
@@ -71,6 +71,6 @@ expression: output
     │          ┬  
     │          ╰── p: Nat → Prop
     │              n: Nat
-    │              (n == 0) = False
+    │              _: (n == 0) = False
     │              ⊢ p n
 ────╯

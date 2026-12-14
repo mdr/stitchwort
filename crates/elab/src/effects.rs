@@ -4183,6 +4183,8 @@ fn sequence_in(
         let base = cx.mark();
         cx.bind(name, ty.clone());
         let fact = apply(&cx.g(), spec.property.clone(), cx.last_var())?;
+        // Unnamed, but `auto` reads it, so goals list it (`_: P`).
+        cx.guard_facts.push(cx.level());
         cx.bind("_", fact);
         let level = cx.level();
         let result = body(cx).and_then(|r| {

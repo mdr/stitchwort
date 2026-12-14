@@ -8,6 +8,9 @@ expression: json
     "file": 0,
     "fixes": [],
     "goal": {
+      "facts": [
+        "_: xs.head = Some first"
+      ],
       "hypotheses": [
         {
           "name": "xs",
@@ -18,13 +21,13 @@ expression: json
           "type": "Nat"
         }
       ],
-      "lemma": "theorem firstPlusOneGoal1 (xs: List Nat) (first: Nat): xs.head = Some first := ?",
+      "lemma": "theorem firstPlusOneGoal1 (xs: List Nat) (first: Nat) (h: xs.head = Some first): xs.head = Some first := ?",
       "target": "xs.head = Some first"
     },
     "labels": [
       {
         "file": 0,
-        "message": "xs: List Nat\nfirst: Nat\n⊢ xs.head = Some first",
+        "message": "xs: List Nat\nfirst: Nat\n_: xs.head = Some first\n⊢ xs.head = Some first",
         "range": [
           7,
           38,

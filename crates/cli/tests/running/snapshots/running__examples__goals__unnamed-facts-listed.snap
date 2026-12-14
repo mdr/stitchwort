@@ -1,0 +1,33 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `zeroOrPositive`
+   ╭─[ goals/unnamed-facts-listed.sw:7:67 ]
+   │
+ 7 │ theorem zeroOrPositive ∀ (n: Nat): n = 0 ∨ n > 0 := if n = 0 then ? else Inr ?
+   │                                                                   ┬  
+   │                                                                   ╰── n: Nat
+   │                                                                       _: n = 0
+   │                                                                       ⊢ n = 0 ∨ 0 < n
+───╯
+[GOAL] Goal: in `zeroOrPositive`
+   ╭─[ goals/unnamed-facts-listed.sw:7:78 ]
+   │
+ 7 │ theorem zeroOrPositive ∀ (n: Nat): n = 0 ∨ n > 0 := if n = 0 then ? else Inr ?
+   │                                                                              ┬  
+   │                                                                              ╰── n: Nat
+   │                                                                                  _: n ≠ 0
+   │                                                                                  ⊢ 0 < n
+   │                                                                                    computes to 1 ≤ n
+───╯
+[GOAL] Goal: in `firstPlusOne`
+    ╭─[ goals/unnamed-facts-listed.sw:11:39 ]
+    │
+ 11 │   let isHead: xs.head = Some first := ?
+    │                                       ┬  
+    │                                       ╰── xs: List Nat
+    │                                           first: Nat
+    │                                           _: xs.head = Some first
+    │                                           ⊢ xs.head = Some first
+────╯

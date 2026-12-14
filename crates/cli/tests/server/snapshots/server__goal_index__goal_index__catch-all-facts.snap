@@ -524,7 +524,7 @@ expression: json
     "fixes": [],
     "goal": {
       "facts": [
-        "b"
+        "_: b"
       ],
       "hypotheses": [
         {
@@ -542,7 +542,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "p: Nat → Prop\nb: Bool\nb\n⊢ p 5",
+        "message": "p: Nat → Prop\nb: Bool\n_: b\n⊢ p 5",
         "range": [
           32,
           14,

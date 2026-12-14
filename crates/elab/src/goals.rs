@@ -2160,7 +2160,9 @@ impl Elaborator {
             .filter(|(l, _)| p.guard_facts.contains(l))
             .map(|(_, ty)| show(ty))
             .collect();
-        lines.extend(guards.iter().cloned());
+        // Unnamed, so listed as `_: P`; the lemma below takes the bare types.
+        let listed_guards: Vec<String> = guards.iter().map(|g| format!("_: {g}")).collect();
+        lines.extend(listed_guards.iter().cloned());
         lines.push(format!("⊢ {}", written.as_deref().unwrap_or(&target)));
         if written.is_some()
             && let Some(computed) = computes_to_shown(&target)
@@ -2244,7 +2246,7 @@ impl Elaborator {
             facts: arm
                 .map_or(&[][..], |a| a.facts.as_slice())
                 .iter()
-                .chain(&guards)
+                .chain(&listed_guards)
                 .cloned()
                 .collect(),
             target,

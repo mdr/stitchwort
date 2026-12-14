@@ -9,7 +9,7 @@ expression: json
     "fixes": [],
     "goal": {
       "facts": [
-        "c == '('"
+        "_: c == '('"
       ],
       "hypotheses": [
         {
@@ -27,7 +27,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "p: Char → Prop\nc: Char\nc == '('\n⊢ p c",
+        "message": "p: Char → Prop\nc: Char\n_: c == '('\n⊢ p c",
         "range": [
           7,
           21,
@@ -52,8 +52,8 @@ expression: json
     "fixes": [],
     "goal": {
       "facts": [
-        "(c == '(') = False",
-        "c == ')'"
+        "_: (c == '(') = False",
+        "_: c == ')'"
       ],
       "hypotheses": [
         {
@@ -71,7 +71,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "p: Char → Prop\nc: Char\n(c == '(') = False\nc == ')'\n⊢ p c",
+        "message": "p: Char → Prop\nc: Char\n_: (c == '(') = False\n_: c == ')'\n⊢ p c",
         "range": [
           8,
           21,
@@ -96,8 +96,8 @@ expression: json
     "fixes": [],
     "goal": {
       "facts": [
-        "(c == '(') = False",
-        "(c == ')') = False"
+        "_: (c == '(') = False",
+        "_: (c == ')') = False"
       ],
       "hypotheses": [
         {
@@ -115,7 +115,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "p: Char → Prop\nc: Char\n(c == '(') = False\n(c == ')') = False\n⊢ p c",
+        "message": "p: Char → Prop\nc: Char\n_: (c == '(') = False\n_: (c == ')') = False\n⊢ p c",
         "range": [
           9,
           9,
@@ -140,7 +140,7 @@ expression: json
     "fixes": [],
     "goal": {
       "facts": [
-        "n < 3"
+        "_: n < 3"
       ],
       "hypotheses": [
         {
@@ -158,7 +158,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "p: Nat → Prop\nn: Nat\nn < 3\n⊢ p n",
+        "message": "p: Nat → Prop\nn: Nat\n_: n < 3\n⊢ p n",
         "range": [
           12,
           18,
@@ -183,7 +183,7 @@ expression: json
     "fixes": [],
     "goal": {
       "facts": [
-        "¬(n < 3)"
+        "_: ¬(n < 3)"
       ],
       "hypotheses": [
         {
@@ -201,7 +201,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "p: Nat → Prop\nn: Nat\n¬(n < 3)\n⊢ p n",
+        "message": "p: Nat → Prop\nn: Nat\n_: ¬(n < 3)\n⊢ p n",
         "range": [
           13,
           9,
@@ -270,7 +270,7 @@ expression: json
     "fixes": [],
     "goal": {
       "facts": [
-        "(n == 0) = False"
+        "_: (n == 0) = False"
       ],
       "hypotheses": [
         {
@@ -288,7 +288,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "p: Nat → Prop\nn: Nat\n(n == 0) = False\n⊢ p n",
+        "message": "p: Nat → Prop\nn: Nat\n_: (n == 0) = False\n⊢ p n",
         "range": [
           17,
           9,
