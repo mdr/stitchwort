@@ -58653,15 +58653,15 @@
     {
       "id": 6896,
       "title": "[Sonnet] .read goes through layers: when a reading's result is itself a readable test fact (h.right.read gives (List.decMem x xs).holds = False), keep reading, so one .read gives x ∉ xs; and the type-mismatch note stops suggesting a .read that leads to an intermediate (SW-6879 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6896",
       "labels": [
         "kind:feature",
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 14 Dec 05:03, Sonnet, est. 35 min (filler).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -58969,15 +58969,15 @@
     {
       "id": 6914,
       "title": "[Sonnet] In a proof's match, arithmetic doesn't record that it wanted the match's equation, so the hidden-equation retry never runs: | 0 => Void.impossible (h n arithmetic) with h : ∀ k => f k ≠ 0 fails where Std.byDecision checks (SW-6912 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6914",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 14 Dec 05:03, Sonnet, est. 35 min (filler).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
