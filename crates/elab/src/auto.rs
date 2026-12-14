@@ -1569,6 +1569,12 @@ fn decide_unglued(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
     {
         return interfaces::decide_eq(cx, &ty, &x, &y);
     }
+    // A `match` not lifted yet: decided arm by arm (`decide_match.rs`).
+    if depth <= MAX_DEPTH
+        && let Some(term) = attempt(cx, |cx| crate::decide_match::decide_match(cx, prop, depth))?
+    {
+        return Ok(term);
+    }
     let shown = cx.show(prop);
     let mut error = cx
         .error(
