@@ -58815,7 +58815,7 @@
     {
       "id": 6906,
       "title": "[Sonnet] Test StdHost (crates/cli/src/lint_std.rs) end to end with a small fake library, so lint --std --fix's E-STD blame and SW-6874's halving run on the real path, not a mock; add a unit test of bisect_budget's exhaustion (SW-6874 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6906",
       "labels": [
@@ -58823,10 +58823,12 @@
         "impact:internal"
       ],
       "epic": "test-infra",
-      "body": "Started 14 Dec 03:14 (filler after the D4084 queue).",
+      "body": "Started 14 Dec 03:14 (filler after the D4084 queue).\n\nMerged 14 Dec (part 2 only), verified: lint_fix 49. Part 1 not possible: a fake std must be a full copy and no real lint fix breaks a later std file; write-path test filed as SW-6911. Model result: Sonnet, partly, 15 min (est. 40).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "e03851a1d"
+      ]
     },
     {
       "id": 6907,
