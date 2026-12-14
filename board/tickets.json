@@ -58686,7 +58686,7 @@
     {
       "id": 6900,
       "title": "[DeepSeek] stitchwort fmt write mode reformats examples/reject files while --check says they are deliberately unformatted and skipped; make write mode skip them too, and say so in examples/README.md (SW-6889 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -58694,7 +58694,7 @@
         "impact:user"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Closed 14 Dec by orchestrator: by design (crates/fmt DELIBERATELY_UNFORMATTED doc: a plain fmt FILE formats what it's told; dirs and --check skip). examples/README.md now says so.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []

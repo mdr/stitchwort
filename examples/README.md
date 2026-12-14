@@ -6,6 +6,11 @@ file's `mod` name), in the test binary named after its folder (`running`,
 `extraction`, `library`), so the nextest filter for one of them is
 `-E 'binary(NAME) & test(/MODULE::/)'`.
 
+`reject/`, `soundness/` and `projects/reject/` are kept as written, since
+their error positions are snapshot-tested: `stitchwort fmt DIR` and
+`stitchwort fmt --check FILE` skip them, but a plain `stitchwort fmt FILE`
+formats a file it is named, so don't name one of them.
+
 ## Which tests run which folder
 
 | Folder | Test binary (package) | Tests that run it | What they check |
