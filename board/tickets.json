@@ -59243,7 +59243,7 @@
     {
       "id": 6930,
       "title": "[Sonnet] std: Effect.bindAlwaysCong for decreasing through a fact bind, as bindCong for bind (SW-6924 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
