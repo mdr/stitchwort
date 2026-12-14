@@ -1,5 +1,5 @@
 {
-  "next": 6985,
+  "next": 6986,
   "tickets": [
     {
       "id": 47,
@@ -59212,10 +59212,13 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 4. Syntax waits on D4088.\n\n14 Dec: per SW-6970, becomes stage 4a 'an omitted proof field is found' (Opus, 45 min), waits on D4088/D4091. Not the found: syntax.\n\n14 Dec: D4091 answered (every omitted proof field is found). Stage 4a ready.\n\nStarted 14 Dec 22:13, Opus, stage 4a per SW-6970/D4091, est. 45 min.\n\n14 Dec 22:32: lane done (Opus, ~18 min, est. 45); Opus review running.\n\n14 Dec 22:34: Opus review: merge with small fixes (docs/reviews/SW-6927-review.md). Fixes queued for the next build slot (6971 rework and 6974 running).\n\n14 Dec 22:48: review fixes sent to the same Opus lane.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 4. Syntax waits on D4088.\n\n14 Dec: per SW-6970, becomes stage 4a 'an omitted proof field is found' (Opus, 45 min), waits on D4088/D4091. Not the found: syntax.\n\n14 Dec: D4091 answered (every omitted proof field is found). Stage 4a ready.\n\nStarted 14 Dec 22:13, Opus, stage 4a per SW-6970/D4091, est. 45 min.\n\n14 Dec 22:32: lane done (Opus, ~18 min, est. 45); Opus review running.\n\n14 Dec 22:34: Opus review: merge with small fixes (docs/reviews/SW-6927-review.md). Fixes queued for the next build slot (6971 rework and 6974 running).\n\n14 Dec 22:48: review fixes sent to the same Opus lane.\n\nMerged 14 Dec 23:17 in the stage 4 batch.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "103a2daaf",
+        "e30ff2154"
+      ]
     },
     {
       "id": 6928,
@@ -59980,10 +59983,13 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 21:38, Opus, est. 45 min.\n\n14 Dec 22:15: Opus review: needs rework (docs/reviews/SW-6971-review.md): exponential re-elaboration in let … else chains, unbounded unfolding of every ground goal, term-change gap with unsolved context. Rework queued for the next build slot (two running).\n\n14 Dec 22:32: rework started on the same Opus lane, est. 40 min.\n\n14 Dec 22:48: rework done (16 min, est. 40): per-declaration memo (quadratic, measured 4/8/16-line chains 34k/119k/537k steps), bounded reads with recovered, unsolved-context skip, or_skip; viaNamed hash = viaMatch. Merge after the SW-6973 verifier.",
+      "body": "Started 14 Dec 21:38, Opus, est. 45 min.\n\n14 Dec 22:15: Opus review: needs rework (docs/reviews/SW-6971-review.md): exponential re-elaboration in let … else chains, unbounded unfolding of every ground goal, term-change gap with unsolved context. Rework queued for the next build slot (two running).\n\n14 Dec 22:32: rework started on the same Opus lane, est. 40 min.\n\n14 Dec 22:48: rework done (16 min, est. 40): per-declaration memo (quadratic, measured 4/8/16-line chains 34k/119k/537k steps), bounded reads with recovered, unsolved-context skip, or_skip; viaNamed hash = viaMatch. Merge after the SW-6973 verifier.\n\nMerged 14 Dec 23:17 in the stage 4 batch.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "c03545ffc",
+        "ce46274c3"
+      ]
     },
     {
       "id": 6972,
@@ -60012,7 +60018,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 21:43, Sonnet, est. 30 min.\n\nMerged 14 Dec 22:33. Model result: Sonnet, worked (overran: 48 min, est. 30; ~25 min builds). goal_index lemma-roundtrip test loosened for unnamed facts (types not compared, self-lemma check skipped) pending a written term for hidden facts.",
+      "body": "Started 14 Dec 21:43, Sonnet, est. 30 min.\n\nMerged 14 Dec 22:33. Model result: Sonnet, worked (overran: 48 min, est. 30; ~25 min builds). goal_index lemma-roundtrip test loosened for unnamed facts (types not compared, self-lemma check skipped) pending a written term for hidden facts.\n\n14 Dec 23:17: verifier: one failure, lsp::record_updates_hover_as_written (L-REDUNDANT-BRACKETS now fires on the fixture's ({ shape | id = newId }) = shape); cause not yet known; lane SW-6985.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": [
@@ -60030,10 +60036,12 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "Started 14 Dec 22:34, Sonnet, est. 20 min.\n\n14 Dec 22:49: lane done (Sonnet, worked, 15 min, est. 20); reviewed by orchestrator; merge after the SW-6973 verifier (verifier must run guide::the_guide_quotes_its_examples_and_the_compiler).",
+      "body": "Started 14 Dec 22:34, Sonnet, est. 20 min.\n\n14 Dec 22:49: lane done (Sonnet, worked, 15 min, est. 20); reviewed by orchestrator; merge after the SW-6973 verifier (verifier must run guide::the_guide_quotes_its_examples_and_the_compiler).\n\nMerged 14 Dec 23:17 in the stage 4 batch.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "f1e619790"
+      ]
     },
     {
       "id": 6975,
@@ -60192,6 +60200,22 @@
         "impact:medium"
       ],
       "epic": "docs-tutorials",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6985,
+      "title": "[Sonnet] lsp::record_updates_hover_as_written fails on main: the fixture's (same: ({ shape | id = newId }) = shape) now gets L-REDUNDANT-BRACKETS. Find which commit (SW-6973 suspected: Overmind's 613891963 cycle was green) and whether the lint or the test is right; fix",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
