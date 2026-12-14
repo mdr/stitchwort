@@ -551,6 +551,78 @@ fn lint_std_fix_writes_a_fix_that_keeps_every_hash() {
     assert!(after.contains("| [token, .._] => token.offset"), "{after}");
 }
 
+/// SW-6911: without `--dry-run`, `--std --fix=NAME` writes the fixed sites
+/// into the library's source folder (`--std-root`), a copy here, and the
+/// written copy checks. Three `option-map` hints are planted in
+/// `Option/Option.sw`, each a `let`'s value, where the hint fires.
+#[test]
+fn lint_std_fix_without_dry_run_writes_the_fixed_file_and_it_checks() {
+    let copy = std_copy("writes-option-map", &[PLANTED_OPTION_MAPS]);
+    let dir = copy.to_str().unwrap();
+    let path = copy.join("Option/Option.sw");
+    let dry = stitchwort(
+        &repository(),
+        &[
+            "--std-dir",
+            dir,
+            "lint",
+            "--std",
+            "--fix=option-map",
+            "--dry-run",
+            "--std-root",
+            dir,
+            "Option/Option.sw",
+        ],
+    );
+    let dry_text = String::from_utf8_lossy(&dry.stdout);
+    assert!(
+        dry_text.contains("3 fixes, 0 refused, 0 skipped")
+            && dry_text.contains("not written (--dry-run)"),
+        "{dry_text}\n{}",
+        String::from_utf8_lossy(&dry.stderr)
+    );
+    assert!(
+        std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("| Some x => Some (f x)")
+    );
+
+    let out = stitchwort(
+        &repository(),
+        &[
+            "--std-dir",
+            dir,
+            "lint",
+            "--std",
+            "--fix=option-map",
+            "--std-root",
+            dir,
+            "Option/Option.sw",
+        ],
+    );
+    let text = String::from_utf8_lossy(&out.stdout);
+    let report = String::from_utf8_lossy(&out.stderr);
+    let after = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        text.contains("3 fixes, 0 refused, 0 skipped") && text.contains("in 1 file: written"),
+        "{text}\n{report}"
+    );
+    assert!(report.contains("wrote Option/Option.sw"), "{report}");
+    assert!(!after.contains("| Some x => Some (f x)"), "{after}");
+    assert!(after.contains("option.map (x => f x)"), "{after}");
+    assert!(after.contains("option.map (x => x + 1)"), "{after}");
+    assert!(after.contains("option.flatMap (x => f x)"), "{after}");
+
+    let check = stitchwort(
+        &repository(),
+        &["--std-dir", dir, "check", "--std", "Option/Option.sw"],
+    );
+    let checked = check.status.success();
+    let errors = String::from_utf8_lossy(&check.stderr).to_string();
+    let _ = std::fs::remove_dir_all(&copy);
+    assert!(checked, "{errors}\n{after}");
+}
+
 /// SW-5356, SW-5424, SW-6848: one site the library's trial refuses (`Float.decEqFrom`'s method
 /// section, its allow removed in the copy, which breaks what the kernel's natives were written for; the
 /// `List.decMem` site this once used was fixed by SW-6443) is skipped and
@@ -945,6 +1017,33 @@ const PLANTED_MEMBERSHIP: Edit = (
     "List/Toolkit.sw",
     "test \"List.decMem\" :=",
     "theorem List.plantedMembership ∀ (x: a) (xs: List a) (h: List.Mem x xs): List.Mem x xs := h\n\ntest \"List.decMem\" :=",
+);
+
+/// `option-map` hints in `Option/Option.sw`: each `match` is the value of a
+/// `let`, as the hint is quiet on a definition's whole body.
+const PLANTED_OPTION_MAPS: Edit = (
+    "Option/Option.sw",
+    "theorem Option.toListExample: (Some 3).toList = [3] := byComputing",
+    "\
+def Option.plantedMap (option: Option Nat) (f: Nat → Nat): Option Nat :=
+  let mapped := match option with
+    | Some x => Some (f x)
+    | None => None
+  mapped
+
+def Option.plantedAdd (option: Option Nat): Option Nat :=
+  let bumped := match option with
+    | Some x => Some (x + 1)
+    | None => None
+  bumped
+
+def Option.plantedFlat (option: Option Nat) (f: Nat → Option Nat): Option Nat :=
+  let flat := match option with
+    | None => None
+    | Some x => f x
+  flat
+
+theorem Option.toListExample: (Some 3).toList = [3] := byComputing",
 );
 
 fn copy_dir(from: &Path, to: &Path) {
