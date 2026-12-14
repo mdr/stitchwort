@@ -59968,7 +59968,7 @@
     {
       "id": 6971,
       "title": "[Opus] Stage 4c (effectful let facts): an unnamed match and let … else give their equation to [auto] arguments (extend SW-6914's hidden-equation retry); first re-run the proposal's §2 probes (docs/proposals/effectful-let-facts.md §11)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -59976,7 +59976,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 14 Dec): §2 probes reproduced on the unchanged binary (E-AUTO-STUCK in the unnamed match's arm and below let … else; named match checks). Fix in crates/elab/src/matching.rs with_hidden_equation + auto_wants_equation: after an unnamed match's arms check, [auto] obligations made in them whose settled goal mentions an unnamed scrutinee are tried (undone); one that fails has the arms re-checked with the equation bound, kept only if that proves every such obligation, else today's term and error. Covers let … else (same path). New examples/accept/match-auto-hidden-equation.sw, examples/reject/match-auto-hidden-equation-not-enough.sw; hash_stability prelude and examples unchanged. Docs: syntax.md (match equation bullet, let … else Meaning), guide 10-proofs. Commit c03545ffc.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
