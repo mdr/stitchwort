@@ -59822,15 +59822,15 @@
     {
       "id": 6963,
       "title": "[Sonnet] std: a Decidable instance for a dependent if (if h: c then A else B) from decisions of c and both branches (like Lean's instDecidableIte), so guarded clause-lambda arms (| (a, b) if a > 3 => b = 0) are decided too (SW-6921 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6963",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 14 Dec 17:01, Sonnet, est. 30 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
