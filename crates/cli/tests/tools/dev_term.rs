@@ -92,6 +92,50 @@ fn prints_a_declaration_from_a_file_with_no_project() {
     assert!(!dir.join("stitchwort.yaml").exists());
 }
 
+/// `--raw` prints the kernel's own tree, Rust's Debug form, so node names
+/// the readable form hides (`Lam(`, `App(`) are there: for explaining a hash
+/// move.
+#[test]
+fn raw_prints_every_node_of_a_term() {
+    let out = run(&project(), &["Demo.double"]);
+    let plain = text(&out.stdout);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert_eq!(plain, "value: n => n + n\n");
+    assert!(
+        !plain.contains("Lam(") && !plain.contains("App("),
+        "{plain}"
+    );
+    let out = run(&project(), &["--raw", "Demo.double"]);
+    let raw = text(&out.stdout);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert!(raw.starts_with("value: Lam(\n"), "{raw}");
+    for node in ["App(", "Def(", "Var(", "NotProof"] {
+        assert!(raw.contains(node), "no `{node}` in {raw}");
+    }
+}
+
+/// A value made a computation is printed as the value, without the `doneIn`
+/// wrapper the compiler put around it, unless `--raw` shows the node
+/// (SW-6878: a hash move its wrapper caused had no visible cause).
+#[test]
+fn raw_shows_the_wrapper_the_readable_form_hides() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-dev-term-raw-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    std::fs::write(
+        dir.join("probe.sw"),
+        "namespace Probe\n\nimport Std (Effect)\n\ndef pure (n: Nat) [e: Effect.Effects]: {e} Nat := n\n",
+    )
+    .expect("write source");
+    let out = run(&dir, &["probe.sw", "Probe.pure"]);
+    let plain = text(&out.stdout);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert_eq!(plain, "value: n [e: _] => n\n");
+    let out = run(&dir, &["--raw", "probe.sw", "Probe.pure"]);
+    let raw = text(&out.stdout);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert!(raw.contains("Def(") && raw.contains("App("), "{raw}");
+}
+
 #[test]
 fn prints_a_derived_time_declaration() {
     let out = run(&project(), &["--type", "Demo.double.time"]);

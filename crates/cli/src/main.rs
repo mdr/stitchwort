@@ -504,6 +504,11 @@ enum DevCommand {
         /// Print case trees with their arms, not as `case x of …`
         #[arg(long)]
         full: bool,
+        /// Print each term as the kernel's own tree (Rust's Debug form), every
+        /// node visible — the `done`/`pure` wrappers the readable form hides
+        /// included — for explaining a hash move
+        #[arg(long)]
+        raw: bool,
         /// Print, after `value: …`, what the runtimes run for it as
         /// `run: …`, or `run: (the value)` when it has no run body of its
         /// own. Run bodies (a local definition's calls routed through run
@@ -2588,10 +2593,11 @@ fn run(mut cli: Cli) -> ExitCode {
             names,
             r#type,
             full,
+            raw,
             run,
             std,
             project,
-        }) => term_command(&names, r#type, full, run, std, project.as_deref()),
+        }) => term_command(&names, r#type, full, raw, run, std, project.as_deref()),
         Command::Dev(DevCommand::StdCache { out }) => std_cache_command(&out),
         Command::Dev(DevCommand::NativeSpike { rounds, memory }) => {
             native_spike(rounds, memory.as_deref())
@@ -8278,6 +8284,7 @@ fn term_command(
     names: &[String],
     show_type: bool,
     cases: bool,
+    raw: bool,
     run: bool,
     std: bool,
     project: Option<&Path>,
@@ -8424,7 +8431,9 @@ fn term_command(
             println!("== {name}");
         }
         let show = |term: &stitchwort_core::Term| {
-            if cases {
+            if raw {
+                format!("{term:#?}")
+            } else if cases {
                 stitchwort_core::pretty::term_with_cases(g, &[], term)
             } else {
                 stitchwort_core::pretty::term(g, &[], term)
