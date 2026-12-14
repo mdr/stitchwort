@@ -8,6 +8,7 @@
 mod diagnostics;
 
 mod ability_errors;
+mod admitted_matches;
 mod at;
 mod bool_clash;
 mod bool_props;
