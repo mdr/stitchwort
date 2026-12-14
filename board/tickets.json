@@ -59361,10 +59361,13 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 14:51, Opus, est. 30 min; Fable review after.\n\nLane done 14 Dec 15:11, Opus, 19 min (est. 30). Fable review running.",
+      "body": "Started 14 Dec 14:51, Opus, est. 30 min; Fable review after.\n\nLane done 14 Dec 15:11, Opus, 19 min (est. 30). Fable review running.\n\nMerged 14 Dec 15:22 after Fable review (merge; docs wording + wider tests added). Model result: Opus, worked, 28 min (est. 30).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "19d51249e",
+        "3e979d737"
+      ]
     },
     {
       "id": 6937,
