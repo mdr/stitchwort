@@ -58286,7 +58286,7 @@
     {
       "id": 6876,
       "title": "[Sonnet] Formatter P4 merges typed binders in ∀ and lambdas but not ∃: ∃ (a: Nat) (b: Nat) stays as written. Add ∃ (Rust formatter), mirror in tools/fmt within its slices, reformat (SW-6872 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6876",
       "labels": [
@@ -58294,10 +58294,13 @@
         "impact:user"
       ],
       "epic": "syntax-language",
-      "body": "Started 14 Dec 01:24, Sonnet, est. 40 min (D4084).",
+      "body": "Started 14 Dec 01:24, Sonnet, est. 40 min (D4084).\n\nMerged 14 Dec, verified: stitchwort-fmt 176, hash+pins 26 (no moves), lints 75, fmt --check clean, Fmt+Syntax check no-cache, Day02/Day18, std lint 0. Orchestrator checked ∃ (a b: T) and ∃ (a: T) (b: T) give identical kernel terms (dev term --raw), so the Meaning change is faithful and the proved tool accepts the same input. Fixup ce544758e: two unused imports. Model result: Sonnet, worked, 15 min (est. 40).",
       "created": "2026-12-13",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "4c9f551c5",
+        "ce544758e"
+      ]
     },
     {
       "id": 6877,
@@ -58709,7 +58712,7 @@
     {
       "id": 6901,
       "title": "[DeepSeek] spec-only detection (lint_spec_only.rs mentions) scans equation bodies only, not Decl::Signature types: a definition used only in a theorem's statement isn't spec-only, so its L-SUM-BY/L-PRODUCT-BY hints still fire; scan signature types too, with a test (SW-6851 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6901",
       "labels": [
@@ -58717,10 +58720,12 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 14 Dec 01:26, DeepSeek, est. 20 min.",
+      "body": "Started 14 Dec 01:26, DeepSeek, est. 20 min.\n\nMerged 14 Dec, verified with SW-6876: lints 75, std lint 0. Model result: DeepSeek, worked, ~20 min (est. 20).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "f06c60110"
+      ]
     },
     {
       "id": 6902,
