@@ -5,7 +5,7 @@
 -- `need`, `ensure` and `toNatOrFail` have specs, and a program's own
 -- function gets one the same way, by stating it.
 
-import Std (Fail, List, Option, Result, Effect)
+import Std (Fail, List, Option, Result, Effect, Empty)
 
 def headOf (xs: List Nat) (first: Nat) [auto isHead: xs.head = Some first]: Nat := first
 
@@ -63,6 +63,46 @@ def unused (xs: List Nat): {Fail} Nat :=
   let first := xs.head.orFail "empty"
   first + 1
 
+-- An argument that performs runs first, so the line is `bind (ask()) (a =>
+-- call a)`: the fact bind goes around the call, inside the continuation, as
+-- if the argument had its own `let`.
+ability Ask where
+  ask: () → {Ask} Option Nat
+
+--| The number in `o` below ten, or fail.
+def clamp (o: Option Nat): {Fail} Nat := match o with
+  | Some x => x % 10
+  | None => Fail.fail "none"
+
+--| Every result of `clamp o` is below ten.
+theorem clampSpec ∀ (o: Option Nat): Effect.Always (x => x < 10) (clamp o) := match o with
+  | Some x =>
+    let bound: x % 10 < 10 := arithmetic
+    bound
+  | None => y => Empty.impossible y
+
+def small (n: Nat) [auto isSmall: n < 10]: Nat := n
+
+def viaPerformingArgument: {Ask, Fail} Nat :=
+  let x := clamp (ask())
+  small x
+
+-- Two performing arguments in a row, the second line's fact too.
+def viaTwoArguments: {Ask, Fail} Nat :=
+  let x := clamp (ask())
+  let y := clamp (ask())
+  small y
+
+-- Nothing below uses the fact: the plain `bind` of a bind.
+def unusedPerformingArgument: {Ask, Fail} Nat :=
+  let x := clamp (ask())
+  x + 1
+
+def withAnswer (answer: Option Nat) (program: () → {Ask, Fail} Nat): {Fail} Nat :=
+  handle program() with
+    | return x => x
+    | ask(), k => k answer
+
 def run (program: () → {Fail} Nat): Result Nat Text := Fail.toResult program
 
 test "pipe" := run (() => viaPipe [3, 4]) == Ok 3
@@ -77,6 +117,10 @@ test "arithmetic fails" := run (() => viaArithmetic 12) == Err "too big"
 test "to nat" := run (() => viaToNat " 12 ") == Ok 12
 test "own spec" := run (() => viaOwnSpec [9, 1]) == Ok 9
 test "unused" := run (() => unused [6]) == Ok 7
+test "performing argument" := run (() => withAnswer (Some 37) (() => viaPerformingArgument)) == Ok 7
+test "performing argument fails" := run (() => withAnswer None (() => viaPerformingArgument)) == Err "none"
+test "two arguments" := run (() => withAnswer (Some 25) (() => viaTwoArguments)) == Ok 5
+test "unused argument" := run (() => withAnswer (Some 12) (() => unusedPerformingArgument)) == Ok 3
 
 def main (): {IO, Fail} () :=
   let results := [
