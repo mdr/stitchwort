@@ -58331,7 +58331,7 @@
     {
       "id": 6879,
       "title": "[Sonnet] Std reading lemma for ∉: the Bool next ∉ positions shows as (List.decMem next positions).holds.not in proofs; add a reads-family lemma (like anyReads) taking it to ¬ (next ∈ positions) without Decidable.notSound/notComplete; consider ∈ too (AoC day 10 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6879",
       "labels": [
@@ -58339,7 +58339,7 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 14 Dec 00:34, Sonnet, est. 30 min (D4084).",
+      "body": "Started 14 Dec 00:34, Sonnet, est. 30 min (D4084).\n\n14 Dec: no new lemma needed. x ∉ xs as a Bool is Bool.not (List.decMem x xs).holds; existing readings already reach x ∉ xs, but one .read stops at (decMem ..).holds = False; .read.read, auto and byFacts get there, and a proof of x ∉ xs builds the fact. Added examples/accept/readings-list-not-member.sw and a proving-guide line (00f4e1714). Follow-up idea: make .read go through layers.\n",
       "created": "2026-12-13",
       "updated": "2026-12-14",
       "commits": []
