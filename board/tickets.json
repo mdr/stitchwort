@@ -58917,7 +58917,7 @@
     {
       "id": 6912,
       "title": "[Opus] Other places that rebind a match or rewrite (matching.rs rebind closures, rewrite.rs retries) may skip the D4085/D4086 step the way with_hidden_equation did (SW-6910); audit them, and when the retry still fails add a note 'an arm wanted this match's equation; name it' (SW-6910 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6912",
       "labels": [
@@ -58925,7 +58925,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 14 Dec 03:33, Opus, est. 45 min (filler).",
+      "body": "Started 14 Dec 03:33, Opus, est. 45 min (filler).\n\nProgress 04:05: audit done. Gap found: a guard in a proof's match (refined_guard, D3701) never took the goal's proofs out; it now does, last, once the unrefined split fails (accept/guard-refinement-proof-taken.sw, reject twin guard-refinement-data-not-taken.sw). Other paths (bind_usual incl. cases' split, generalised_usual's rebind, waiting matches, walk, unconfirmed_now, rewrite's attempt loop/as-written/rescue/unconfirmed, motive_later at lift, match induct, refined_in_place) take the step or can't reach it. Note added to with_hidden_equation's failure, only where the named retry failed elsewhere and the error doesn't already say to name the equation (reject/match-equation-wanted-note.sw).\n\nDone 04:14: commit 5f0b2fed4. Tests: examples accepted|rejected (all, then mine), elaboration match|cases|rewrite (35), proofs function_equations (14), core recursion (5), snap:hashes (one new snapshot, none moved), pinned_hashes + no_unreachable_arms (6), clippy + fmt clean.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
