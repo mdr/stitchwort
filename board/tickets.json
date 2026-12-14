@@ -58832,15 +58832,15 @@
     {
       "id": 6908,
       "title": "[DeepSeek] dev term --helpers: list a declaration's lifted helpers with names and hashes, to spot duplicate helpers (SW-6882 friction)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6908",
       "labels": [
         "kind:feature",
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 14 Dec 02:20, DeepSeek, est. 20 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
