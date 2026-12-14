@@ -57862,17 +57862,17 @@
     {
       "id": 6852,
       "title": "[Sonnet] BiMap.insertNew does two lookups then an insert; use the new one-pass Map.insertNew (SW-6841), keeping its lemmas' statements and time bounds (SW-6841 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6852",
       "labels": [
         "kind:improvement",
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 14 Dec 02:42, Sonnet, est. 35 min (D4084).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
