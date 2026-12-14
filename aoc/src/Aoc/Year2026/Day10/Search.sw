@@ -153,20 +153,6 @@ theorem fewestStillNeededConsistent ∀ (region: Region):
 def Region.PossibleState (region: Region) (robots: List Position): Prop :=
   robots.length = region.robots.length ∧ robots ⊆ region.tiles.positionsWhere (.isOpen)
 
---| Bounds on lists carry over to the non-empty lists they are.
-theorem atMostNonEmpty ∀ (holds: List a → Prop) (count: Nat)
-    (few: List.AtMost holds count):
-    List.AtMost ((xs: NonEmptyList a) => holds xs.toList) count :=
-  items distinct each =>
-    let mapped :=
-      few
-        (items.map NonEmptyList.toList)
-        (List.distinctMap items distinct NonEmptyList.toList NonEmptyList.toListInjective)
-        (list member =>
-          let (Witness xs (Both inItems same)) := List.memMapElim NonEmptyList.toList list items member
-          rewrite <- same then each xs inItems)
-    rewrite <- List.lengthMap items NonEmptyList.toList then mapped
-
 --| An open tile is listed among them.
 theorem openListed ∀ (region: Region) (position: Position)
     (open: region.isOpen position = True):
@@ -218,5 +204,5 @@ theorem robotStatesBounded ∀ (region: Region):
           let (Witness from (Both wasMember same)) :=
             List.memMapElim (region.move direction) robot robots.toList isMember
           rewrite <- same then moveListed region direction from (possible.right from wasMember)))
-    (atMostNonEmpty _ maxPossibleStatesBound
+    (List.atMostNonEmpty _ maxPossibleStatesBound
       (List.atMostLists (robot => robot ∈ openTiles) openTiles.length region.robots.length (List.atMostMem openTiles)))
