@@ -78,6 +78,7 @@ mod lint_match_some;
 mod lint_redundant_brackets;
 mod lint_shadow;
 mod lint_spec_only;
+mod lint_spec_shape;
 mod lint_unused_ability;
 mod lint_unused_import;
 mod lint_unused_pattern;
@@ -4229,6 +4230,10 @@ impl Elaborator {
                 test: false,
                 name: match decl {
                     Decl::Signature { name, .. } => Some(name.text.as_str()),
+                    _ => None,
+                },
+                name_span: match decl {
+                    Decl::Signature { name, .. } => Some(name.span),
                     _ => None,
                 },
                 group: (members.iter())
