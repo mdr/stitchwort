@@ -466,3 +466,62 @@ fn adding_the_declaration_that_writes_the_hidden_constructor_adds_the_warning() 
     assert_verifies(&dir, &cache);
     clean(&dir, &cache);
 }
+
+/// A function, and a caller above its spec whose last line needs the
+/// spec's fact about the `let`'s result.
+const SPEC_CALLER: &str = "namespace P.A
+import Std (Fail, List, Option, Effect)
+
+def headOf (xs: List Nat) (first: Nat) [auto isHead: xs.head = Some first]: Nat := first
+
+def caller (xs: List Nat): {Fail} Nat :=
+  let first := firstOf xs
+  headOf xs first
+
+def firstOf (xs: List Nat): {Fail} Nat := xs.head.orFail \"empty\"
+";
+
+/// `firstOf`'s spec, below its caller.
+const SPEC: &str = "
+theorem firstOfSpec ∀ (xs: List Nat): Effect.Always (x => xs.head = Some x) (firstOf xs) :=
+  Option.orFailSpec xs.head \"empty\"
+";
+
+/// A spec added below a caller that needs its fact gives the caller the
+/// fact on a warm check too, as on a fresh one (SW-6943): the caller asked
+/// for `firstOfSpec` and found nothing, and that answer changes.
+#[test]
+fn adding_a_spec_below_its_caller_gives_the_caller_the_fact() {
+    let dir = project("def-spec-added", SPEC_CALLER);
+    let cache = temp_cache("def-spec-added-cache");
+    let cold = checked_dump(&dir, &cache);
+    assert!(cold.contains("E-AUTO-STUCK"), "{cold}");
+    write_file(&dir, "src/P/A.sw", &format!("{SPEC_CALLER}{SPEC}"));
+    let warm = checked_dump(&dir, &cache);
+    assert!(!warm.contains("E-AUTO-STUCK"), "{warm}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
+
+/// And removing the spec, or changing it so that it no longer fits the
+/// call, takes the fact away from a caller recorded with it (SW-6943).
+#[test]
+fn removing_or_changing_a_spec_takes_the_fact_away() {
+    let dir = project("def-spec-removed", &format!("{SPEC_CALLER}{SPEC}"));
+    let cache = temp_cache("def-spec-removed-cache");
+    let cold = checked_dump(&dir, &cache);
+    assert!(!cold.contains("E-AUTO-STUCK"), "{cold}");
+    write_file(&dir, "src/P/A.sw", SPEC_CALLER);
+    let removed = checked_dump(&dir, &cache);
+    assert!(removed.contains("E-AUTO-STUCK"), "{removed}");
+    write_file(&dir, "src/P/A.sw", &format!("{SPEC_CALLER}{SPEC}"));
+    let back = checked_dump(&dir, &cache);
+    assert!(!back.contains("E-AUTO-STUCK"), "{back}");
+    // A parameter the call doesn't fix: the spec no longer fits.
+    let unfit = SPEC.replace("(xs: List Nat):", "(xs: List Nat) (n: Nat):");
+    write_file(&dir, "src/P/A.sw", &format!("{SPEC_CALLER}{unfit}"));
+    let changed = checked_dump(&dir, &cache);
+    assert!(changed.contains("E-AUTO-STUCK"), "{changed}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}

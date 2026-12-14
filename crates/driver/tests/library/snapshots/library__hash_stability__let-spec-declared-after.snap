@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.headOf 419d97e15fc899687c3b6ef14bc8ff719bed510e1bbd5820d6bfa72c123f5a85
+Main.firstOf d0355c226445f626d5da73e02c8e1fe9b3316359c6a398491ab6a98b759732dd
+Main.firstOfSpec 5be457523127228d949ed4511ae2be6baabefb8354a913a9549eb99121b2aea7
+Main.viaLaterSpec 2883346e6590bda0122a6a5fe4078ecea2a09cc81aba0da26864040c9556861d
+Main.run 661399ca74264be2d74e3aac655f3971e04a800e3cd21b2e7d3f7e0cfde798c1
+Main.test "via a later spec" a131b4d069387e51f290aa501c4897126765c54a22b577ddb1ca0446aae131fc
