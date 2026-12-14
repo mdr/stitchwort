@@ -9,7 +9,5 @@ expression: output
    │                         ─┬─  
    │                          ╰─── this is a proposition, and nothing decides it
    │ 
-   │ Note 1: a `Bool` is expected here, and a proposition is turned into one only if it has a decision procedure: an `instance` returning `Decidable …`
-   │ 
-   │ Note 2: the `match` is checked where it's written: hold it in a small helper definition, and state the theorem about the helper (docs/proving-guide.md, "A statement that spells out a match")
+   │ Note: a `Bool` is expected here, and a proposition is turned into one only if it has a decision procedure: an `instance` returning `Decidable …`
 ───╯

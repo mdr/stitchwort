@@ -1630,13 +1630,17 @@ fn give_up_on<T>(e: Diagnostic) -> Result<Option<T>> {
 
 /// Whether `prop` mentions a `match` written in source, which the compiler
 /// lifted to a helper (`owner.%matchN`): a statement that spells one out
-/// needs a decision for the helper, which the search can't find.
+/// needs a decision for the helper, which the search can't find. The
+/// helper an `if` computes to (`carry::elim_helper`) isn't one the user wrote.
 fn mentions_match(cx: &Ctx, prop: &Value) -> bool {
     let Ok(term) = cx.quote_folded(prop) else {
         return false;
     };
-    term.subterms()
-        .any(|(t, _)| matches!(t, Term::Def(id) if cx.g().def(*id).name().contains(".%match")))
+    let if_helper = crate::carry::elim_helper(&cx.g());
+    term.subterms().any(|(t, _)| {
+        matches!(t, Term::Def(id)
+            if Some(*id) != if_helper && cx.g().def(*id).name().contains(".%match"))
+    })
 }
 
 fn decidable(cx: &Ctx) -> Result<DataId> {
