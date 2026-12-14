@@ -1,5 +1,5 @@
 {
-  "next": 6893,
+  "next": 6894,
   "tickets": [
     {
       "id": 47,
@@ -58556,6 +58556,22 @@
       "body": "",
       "created": "2026-12-13",
       "updated": "2026-12-13",
+      "commits": []
+    },
+    {
+      "id": 6893,
+      "title": "[DeepSeek] Std: List.all2MapRight (right-hand twin of List.all2MapLeft; AoC 2026 day 10 Proofs/Part2.sw:52) and an AtMost carry-over to NonEmptyList via toList (day 10 Search.sw:157 atMostNonEmpty); same statements, std names, tests; day 10 switches itself",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
       "commits": []
     }
   ]
