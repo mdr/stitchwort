@@ -128,7 +128,7 @@ theorem followRoute ∀ (region: Region) (index: Nat) (steps: List Position)
   match steps with
     | [] =>
       let stays: from = to := DecEq.sound route
-      Witness [] (Both (rewrite <- stays, setSame positions index from here) byComputing)
+      Witness [] (Both (rewrite <- stays, List.setSame positions index from here) byComputing)
     | [next, ..rest] =>
       let (Witness direction stepped) := adjacentStep from next route.left
       let below := List.getSomeLt positions index from here
@@ -151,6 +151,6 @@ theorem followRoute ∀ (region: Region) (index: Nat) (steps: List Position)
         [(index, direction), ..instructions]
         (Both
           (rewrite moveOneIntro region positions index direction from next here stepped route.right.left free,
-              <- setSet positions index next to then
+              <- List.setSet positions index next to then
             ran)
           (arithmetic))
