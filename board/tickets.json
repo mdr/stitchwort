@@ -60000,15 +60000,15 @@
     {
       "id": 6973,
       "title": "[Sonnet] Stage 4d (effectful let facts, D4089 yes): goals list unnamed facts as _: P (let facts, unnamed if facts, hidden match equations once SW-6971 lands); docs/proposals/effectful-let-facts.md §11",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6973",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 21:43, Sonnet, est. 30 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
