@@ -2003,10 +2003,14 @@ fn get_or_is_applied_beside_a_let_with_a_case_and_for_a_record_key() {
 struct Cascade {
     files: BTreeMap<String, String>,
     trials: usize,
+    /// The library stops at the first bad declaration, as a load that fails
+    /// reports one cluster (it and what uses it) at a time: the other bad
+    /// ones show up in later trials.
+    first_only: bool,
 }
 
 impl Cascade {
-    fn broken(text: &str) -> Vec<String> {
+    fn broken(text: &str, first_only: bool) -> Vec<String> {
         let decls: Vec<(&str, &str)> = text
             .lines()
             .filter_map(|l| Some((l.strip_prefix("def ")?.split(':').next()?, l)))
@@ -2014,6 +2018,7 @@ impl Cascade {
         let bad: Vec<&str> = (decls.iter())
             .filter(|(_, l)| l.contains("bad"))
             .map(|(n, _)| *n)
+            .take(if first_only { 1 } else { usize::MAX })
             .collect();
         (decls.iter())
             .filter(|(n, l)| {
@@ -2048,7 +2053,7 @@ impl lint_fix::FixHost for Cascade {
         for (path, new) in files {
             before.push((path.clone(), self.files[path].clone()));
             self.files.insert(path.clone(), new.clone());
-            for name in Cascade::broken(new) {
+            for name in Cascade::broken(new, self.first_only) {
                 problems.diagnostics.push(NewDiagnostic {
                     path: path.clone(),
                     range: [0; 4],
@@ -2081,6 +2086,7 @@ fn fixes_blamed_together_for_a_library_cascade_are_halved_to_the_bad_one() {
         let mut host = Cascade {
             files: BTreeMap::from([("std/m.sw".to_string(), text.to_string())]),
             trials: 0,
+            first_only: false,
         };
         let find = |host: &Cascade| -> Vec<Candidate> {
             let text = &host.files["std/m.sw"];
@@ -2120,6 +2126,73 @@ fn fixes_blamed_together_for_a_library_cascade_are_halved_to_the_bad_one() {
         done.sort();
         assert_eq!(done, ["b", "c", "d"], "{report:?}");
         assert!(host.trials <= 12, "{} trials", host.trials);
+    })
+}
+
+/// When the halving budget (`bisect_budget`) runs out, the fixes blamed
+/// together are all refused, the innocent ones with the bad (SW-6906). Forty
+/// pairs `x<i>` (bad) and `d<i>` (uses it) in one file, and a library that
+/// reports one cluster per trial: the budget for the first cluster's two
+/// blamed fixes is spent on the later pairs, so some `d` is applied by the
+/// halving and some is refused with its `x`. Every bad fix is refused either
+/// way.
+#[test]
+fn halving_that_runs_out_of_budget_refuses_the_fixes_blamed_together() {
+    run(|| {
+        let pairs = 40;
+        let text: String = (0..pairs)
+            .map(|i| format!("def x{i}: Nat := oldX\ndef d{i}: Nat := x{i} oldD\n"))
+            .collect();
+        let mut host = Cascade {
+            files: BTreeMap::from([("std/m.sw".to_string(), text)]),
+            trials: 0,
+            first_only: true,
+        };
+        let find = |host: &Cascade| -> Vec<Candidate> {
+            let mut out = Vec::new();
+            for (line, l) in host.files["std/m.sw"].lines().enumerate() {
+                for (from, to) in [("oldX", "bad"), ("oldD", "ok")] {
+                    if let Some(column) = l.find(from) {
+                        let (line, column) = (line as u32, column as u32);
+                        let range = [line, column, line, column + from.len() as u32];
+                        out.push(Candidate {
+                            lint: "test-cascade",
+                            class: FixClass::SameTerm,
+                            level: Level::Warning,
+                            path: "std/m.sw".to_string(),
+                            at: range,
+                            edits: vec![fixes::Edit {
+                                range,
+                                new_text: to.to_string(),
+                            }],
+                        });
+                    }
+                }
+            }
+            out
+        };
+        let report = lint_fix::fix_host(&mut host, Selection::Unasked, &find).expect("fixed");
+        let names = |fixed: &[lint_fix::Fixed]| -> Vec<String> {
+            fixed.iter().filter_map(|f| f.declaration.clone()).collect()
+        };
+        let (applied, refused) = (names(&report.applied), names(&report.refused));
+        assert!(
+            applied.iter().all(|n| n.starts_with('d')),
+            "a bad fix was applied: {applied:?}"
+        );
+        assert_eq!(
+            refused.iter().filter(|n| n.starts_with('x')).count(),
+            pairs,
+            "{refused:?}"
+        );
+        let refused_innocent = refused.iter().filter(|n| n.starts_with('d')).count();
+        assert!(
+            !applied.is_empty() && refused_innocent > 0,
+            "halving found {} of the {pairs} good fixes and refused {refused_innocent} with \
+             the bad: {report:?}",
+            applied.len()
+        );
+        assert_eq!(applied.len() + refused_innocent, pairs, "{report:?}");
     })
 }
 
