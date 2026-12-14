@@ -3594,9 +3594,9 @@ fn wait_for_method(
 /// sequence's first line, an `if`'s condition, the left of `&&` or `||`,
 /// or else `expr` itself), and only where it performs nothing else, so
 /// running the call first keeps the order of effects; within it, only
-/// places that always run ([`take_waiting_dot`]). Not a `match`'s
-/// scrutinee: a variable in its place, of unknown type, can't be matched
-/// against number patterns. A bare call is [`waiting_dot`]'s, which keeps
+/// places that always run ([`take_waiting_dot`]). A `match` on such a call
+/// waits whole instead: a variable in the scrutinee's place, of unknown
+/// type, can't be matched against number patterns. A bare call is [`waiting_dot`]'s, which keeps
 /// its term the one a known method gives.
 fn waiting_dot_inside(
     cx: &mut Ctx,
@@ -3617,10 +3617,21 @@ fn waiting_dot_inside(
         Expr::Binary(BinOp::And | BinOp::Or, a, _, _) => a,
         Expr::If { .. }
         | Expr::IfLine { .. }
-        | Expr::Match { .. }
         | Expr::Handle { .. }
         | Expr::LocalDefs { .. }
         | Expr::Interpolated(..) => return Ok(None),
+        Expr::Match { scrutinees, .. } => {
+            // The scrutinee alone decides the method, so the whole `match`
+            // waits for it, with nothing checked meanwhile that could get
+            // stuck.
+            let Some(first) = scrutinees.first() else {
+                return Ok(None);
+            };
+            let Some((blocker, error)) = blocked_call(cx, &first.expr)? else {
+                return Ok(None);
+            };
+            return Ok(Some(wait_for_method(cx, expr, row, t, blocker, error)?));
+        }
         whole => {
             if blocked_call(cx, whole)?.is_some() {
                 return Ok(None);
