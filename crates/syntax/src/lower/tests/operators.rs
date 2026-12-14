@@ -19,9 +19,12 @@ fn field_access_binds_tighter_than_application() {
     assert!(matches!(&e, Expr::Field(inner, _, _) if matches!(**inner, Expr::Field(..))));
     assert!(matches!(expression("(f x).age").unwrap(), Expr::Field(..)));
     // No spaces around the dot, and a field name after it.
-    for bad in ["p. name", "p.1", "p.Foo.Bar"] {
+    for bad in ["p. name", "p.1"] {
         assert!(expression(bad).is_err(), "{bad}");
     }
+    // A qualified field is a local method's outside name, `total.Shape.score`.
+    let e = expression("total.Shape.score").unwrap();
+    assert!(matches!(&e, Expr::Field(_, n, _) if n.text == "Shape.score"));
     // A capitalised field names a function of the value's type, as in
     // `xs.Distinct` for `List.Distinct xs`.
     let e = expression("xs.Distinct").unwrap();

@@ -137,6 +137,7 @@ def above (limit: Nat) (xs: List Nat): List Nat :=
   xs.filter (.isBig)
 
 test "a local method" := above 2 [1, 3, 5] == [3, 5]
+test "a local method named from outside" := above.Nat.isBig 2 3
 -- end local-method
 
 -- begin clauses

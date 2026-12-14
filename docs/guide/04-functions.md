@@ -247,7 +247,7 @@ test "local definition" := sumOfSquares 3 == 14
 test "named from outside" := sumOfSquares.go 2 0 == 5
 ```
 
-A local definition whose name has a type in front, `def Nat.isBig`, is a *local method*: in the lines below it, dot notation on a value of that type finds it, so it reads as a method while using the values around it. It works on any named type, the library's included, and only in its block; it can't take a name the type already has (`E-EXTENSION-CLASH`):
+A local definition whose name has a type in front, `def Nat.isBig`, is a *local method*: in the lines below it, dot notation on a value of that type finds it, so it reads as a method while using the values around it. It works on any named type, the library's included, and dot notation finds it only in its block; it can't take a name the type already has (`E-EXTENSION-CLASH`). Like any local definition it can be named from outside, with its owner's name in front of its full name (`above.Nat.isBig`), after the values it captures:
 
 <!-- snippet: functions.sw#local-method -->
 ```stitchwort
@@ -256,6 +256,7 @@ def above (limit: Nat) (xs: List Nat): List Nat :=
   xs.filter (.isBig)
 
 test "a local method" := above 2 [1, 3, 5] == [3, 5]
+test "a local method named from outside" := above.Nat.isBig 2 3
 ```
 
 A theorem's proof can have local definitions too, and lemmas about them, but they belong to the proof: a proof is sealed, so nothing outside it can depend on how it was done, and naming `t.go` outside the proof of `t` is an error (`E-PROOF-PRIVATE`). If a helper is useful elsewhere, make it a top-level `def` or `theorem`.

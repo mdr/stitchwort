@@ -86,6 +86,10 @@ be written today: `count.Shape.big` is `E-PARSE` ("expected a field name
 after `.`"). *Recommendation (D4043):* keep it nameable only inside its
 block, like a proof's local definitions (D3736), rather than change the
 parser; a fact wanted outside belongs to a top-level method.
+*Reopened (SW-6886):* a proof of AoC 2026 day 10 needed a fact about one, so
+the parser now reads `total.Shape.score` after a lowercase name (a field
+whose qualified name starts uppercase), and it names the lifted definition
+as `total.go` does.
 
 **Proofs and hashes.** Nothing new: it is lifted like any local definition
 (captures first, `board` and `position` here), its equations are

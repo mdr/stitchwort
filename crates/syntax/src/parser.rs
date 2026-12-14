@@ -5266,7 +5266,12 @@ impl<'t> Parser<'t> {
                     tok: Tok::Lower(text) | Tok::Upper(text),
                     span,
                     ..
-                }) if !text.contains('.') && self.peek_at(1).is_some() => (text, *span),
+                }) if (!text.contains('.')
+                    || text.starts_with(|c: char| c.is_ascii_uppercase()))
+                    && self.peek_at(1).is_some() =>
+                {
+                    (text, *span)
+                }
                 _ => {
                     return Err(error(dot, "expected a field name after `.`")
                         .with_note("`.` is for field access, as in `p.name`")
