@@ -12038,7 +12038,7 @@ fn decide_results(
                  procedure: an `instance` returning `Decidable …`",
             )
             .with_note("write the test as a function returning `Bool` instead");
-        if let Some(note) = let_match_note(cx, term, found) {
+        if let Some(note) = let_match_note(cx, term, found, expected) {
             error = error.with_note(note);
         }
         return Err(error);
@@ -12050,8 +12050,11 @@ fn decide_results(
 /// function returning `Bool` is expected: nothing annotated its result, so
 /// the `match` — checked where it's written — reads as a proposition, which
 /// nothing decides. `None` unless `term` is such a `let` and its value's
-/// head, under its lambdas, is a `match`.
-fn let_match_note(cx: &Ctx, term: &Term, found: &Value) -> Option<String> {
+/// head, under its lambdas, is a `match`. The suggested type is the wanted
+/// one, `expected`, with its result `Bool`; if that still has unknowns, one
+/// worked out at this span by another attempt, or else the found type with
+/// a `Bool` result, which is what the message shows.
+fn let_match_note(cx: &Ctx, term: &Term, found: &Value, expected: &Value) -> Option<String> {
     let Term::Var(ix) = term.strip_loc() else {
         return None;
     };
@@ -12062,12 +12065,33 @@ fn let_match_note(cx: &Ctx, term: &Term, found: &Value) -> Option<String> {
     }
     let name = cx.show_term(term);
     let bool_ty = Term::Data(builtin_data(cx, Builtin::Bool).ok()?, Vec::new());
-    let ty = with_bool_result(&cx.quote_folded(found).ok()?, &bool_ty);
+    let suggested = |ty: &Value| {
+        let ty = cx.quote_folded(ty).ok()?;
+        Some(with_bool_result(&ty, &bool_ty))
+    };
+    let good = suggested(expected)
+        .filter(|ty| !mentions_unknown(ty))
+        .map(|ty| cx.show_term(&ty));
+    if let Some(shown) = &good {
+        cx.e.decl
+            .bool_result_hints
+            .borrow_mut()
+            .insert(cx.span, shown.clone());
+    }
+    let shown = good
+        .or_else(|| cx.e.decl.bool_result_hints.borrow().get(&cx.span).cloned())
+        .or_else(|| suggested(found).map(|ty| cx.show_term(&ty)))?;
     Some(format!(
-        "annotate `{name}` with a `Bool` result, `{name} : {}`: its result is a `match`, \
-         which is checked where it's written, so it reads as a proposition here",
-        cx.show_term(&ty)
+        "annotate `{name}` with a `Bool` result, `{name} : {shown}`: its result is a `match`, \
+         which is checked where it's written, so it reads as a proposition here"
     ))
+}
+
+/// Whether `term` mentions an unknown still to be solved: such a type is no
+/// use as the annotation a message suggests.
+fn mentions_unknown(term: &Term) -> bool {
+    term.subterms()
+        .any(|(term, _)| matches!(term, Term::Meta(_)))
 }
 
 /// A function type, `ty`, with its result `Bool`: what a `let` might be

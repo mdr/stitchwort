@@ -85,6 +85,12 @@ pub(crate) struct Decl {
     /// checked: a mismatch in the body that shows one says so
     /// (`numbers::explain_header_default`).
     pub(crate) header_literals: RefCell<Vec<crate::numbers::HeaderLiteral>>,
+    /// For a `let` of a `match` used where a `Bool` test is expected, the
+    /// annotation a message suggested at each span, once one was worked out
+    /// without unknowns: another attempt at the same body may have the
+    /// call's expected type still unknown where the message is built
+    /// (`check::decide_results`, SW-6919).
+    pub(crate) bool_result_hints: RefCell<HashMap<Span, String>>,
     /// Above zero while an application is elaborated again the old way
     /// after its expected result type was used first and failed: no
     /// application inside uses its expected type first
@@ -503,6 +509,7 @@ impl Decl {
             sides_capture,
             arm_reach,
             header_literals,
+            bool_result_hints,
             no_propagation,
             no_hole_propagation,
             no_variable_propagation,
@@ -576,6 +583,7 @@ impl Decl {
             ("sides_capture", sides_capture.borrow().is_empty()),
             ("arm_reach", arm_reach.borrow().is_empty()),
             ("header_literals", header_literals.borrow().is_empty()),
+            ("bool_result_hints", bool_result_hints.borrow().is_empty()),
             ("no_propagation", no_propagation.get() == 0),
             ("no_hole_propagation", no_hole_propagation.get() == 0),
             (

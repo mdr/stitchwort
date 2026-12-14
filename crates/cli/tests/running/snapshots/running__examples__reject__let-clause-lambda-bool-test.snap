@@ -13,5 +13,5 @@ expression: output
    │ 
    │ Note 2: write the test as a function returning `Bool` instead
    │ 
-   │ Note 3: annotate `f` with a `Bool` result, `f : (_, _) → Bool`: its result is a `match`, which is checked where it's written, so it reads as a proposition here
+   │ Note 3: annotate `f` with a `Bool` result, `f : (Nat, Nat) → Bool`: its result is a `match`, which is checked where it's written, so it reads as a proposition here
 ───╯
