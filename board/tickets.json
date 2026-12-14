@@ -1,5 +1,5 @@
 {
-  "next": 6897,
+  "next": 6901,
   "tickets": [
     {
       "id": 47,
@@ -58626,6 +58626,70 @@
         "impact:user"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6897,
+      "title": "[Opus] match generalises proofs: also take proofs out of constructor fields (Term::Ctor lacks its type's parameters; read them from the Data decl or expected type) (SW-6889 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6898,
+      "title": "[Sonnet] match generalises proofs: run the step, or at least the 'names the argument' note, on the check_motive_when_lifted (goal-later) path too; reject/match-motive-goal-later still says only 'type mismatch' (SW-6889 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6899,
+      "title": "[Sonnet] cases with a taken-out proof shows it as 'proof' in the case goal (e.g. Some (proof byComputing).absurd = None); show the proof as written (h n) as match arms do (SW-6889 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6900,
+      "title": "[DeepSeek] stitchwort fmt write mode reformats examples/reject files while --check says they are deliberately unformatted and skipped; make write mode skip them too, and say so in examples/README.md (SW-6889 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "dev-loop-speed",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
