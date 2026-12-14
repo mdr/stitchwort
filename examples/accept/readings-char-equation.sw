@@ -23,7 +23,7 @@ def Reacts (unit other: Unit): Prop := unit.kind = other.kind ∧ unit.polarity 
 
 theorem reactsRead ∀ (unit other: Unit) (h: unit.reactsWith other): Reacts unit other :=
   let (same, opposite) := h
-  (same.read, opposite.read.read)
+  (same.read, opposite.read)
 
 -- The parts of `h` are `byFacts`'s facts too, each read as what its test
 -- decides: `unit.kind = other.kind`, not `unit.kind.code = other.kind.code`.

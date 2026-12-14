@@ -11,8 +11,7 @@ theorem sumsToSound ∀ (window: Window) (number: Nat)
     SumOfTwo window.numbers number :=
   let Witness a (Both member (Both fits (Both differ partner))) := sums
   let present := (Set.containsFromListIff window.numbers (number - a)).forward partner
-  Witness a
-    (Witness (number - a) (Both member (Both present (Both (same => differ.read.read (arithmetic)) (arithmetic)))))
+  Witness a (Witness (number - a) (Both member (Both present (Both (same => differ.read (arithmetic)) (arithmetic)))))
 
 theorem sumsToComplete ∀ (window: Window) (number: Nat)
     (sum: SumOfTwo window.numbers number):
