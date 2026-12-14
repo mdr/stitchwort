@@ -57983,17 +57983,17 @@
     {
       "id": 6859,
       "title": "[Sonnet] Nested Vec spread literals ([..u, ..[..v, ..w]]) fail with E-VEC-LITERAL: a spread's operand gets no expected type; give it the Vec type (blocks Vec.appendAssoc's allow, SW-6842)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6859",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Started 14 Dec 02:15, Sonnet, est. 35 min (D4084).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
