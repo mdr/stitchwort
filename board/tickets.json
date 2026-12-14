@@ -59739,10 +59739,13 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 15:15, Opus, est. 35 min; Fable review after.\n\n14 Dec 15:20: orchestrator's call: fix A (an 'ill-typed' internal error outside a running program, not a new stuck form); accepts nothing new, reversible; B would be a kernel-evaluator design for an unreached case. No source repro found; core unit test.\n\nLane done 14 Dec 15:31, Opus, ~35 min in two rounds (est. 35). Fable review running.\n\nFable review 14 Dec 15:35: merge with fixes (docs wording: in attempts it is a 'no answer', never accepted; reference.rs:2439 swallows every error; spine/rule-K/running/fatal tests). Sent back to the lane.",
+      "body": "Started 14 Dec 15:15, Opus, est. 35 min; Fable review after.\n\n14 Dec 15:20: orchestrator's call: fix A (an 'ill-typed' internal error outside a running program, not a new stuck form); accepts nothing new, reversible; B would be a kernel-evaluator design for an unreached case. No source repro found; core unit test.\n\nLane done 14 Dec 15:31, Opus, ~35 min in two rounds (est. 35). Fable review running.\n\nFable review 14 Dec 15:35: merge with fixes (docs wording: in attempts it is a 'no answer', never accepted; reference.rs:2439 swallows every error; spine/rule-K/running/fatal tests). Sent back to the lane.\n\nMerged 14 Dec 15:52 after Fable review (merge with fixes, made). Model result: Opus, worked (fix A chosen by orchestrator), ~45 min over three rounds (est. 35).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "c028f5b4f",
+        "db56fde66"
+      ]
     },
     {
       "id": 6959,
