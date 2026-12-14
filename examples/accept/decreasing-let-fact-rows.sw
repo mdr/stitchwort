@@ -32,7 +32,8 @@ def open (n: Nat) (xs: List Nat) (g: Nat → {e} Nat): {Fail | e} Nat
       let rest := open m xs g
       headOf xs first + rest
 
--- A row stored in data has no divergence index.
+-- A row stored in data has no divergence index, so the line is passed to
+-- `Effect.bindAlways`, as in a closed row.
 type Step (e: Effects) = { run: Nat → {e} Nat }
 
 def stored (n: Nat) (xs: List Nat) (step: Step e): {Fail | e} Nat
