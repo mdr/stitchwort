@@ -1,5 +1,5 @@
 {
-  "next": 6950,
+  "next": 6951,
   "tickets": [
     {
       "id": 47,
@@ -59477,7 +59477,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "SW-6947 finding, same family: lazy std loading means any lemma the elaborator picks without the source naming it must be in core (alwaysTranslate/alwaysWidenIn moved there) or loaded by a marker; fSpec in a different file from its function has the same exposure. Cover both here.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59533,7 +59533,7 @@
     {
       "id": 6947,
       "title": "[Opus] Effectful let facts stage 3b: hand on a spec's fact through a lifted call ({Fail} call in an {IO, Fail} or {Fail | e} definition) with Effect.alwaysTranslate / alwaysWidenIn, and in row-polymorphic and partial rows with bindAlwaysDv / bindAlwaysD (SW-6935); tests for each row kind; no existing hash moves",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6947",
       "labels": [
@@ -59541,10 +59541,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 12:09, Opus, est. 45 min.",
+      "body": "Started 14 Dec 12:09, Opus, est. 45 min.\n\nMerged 14 Dec 12:58. alwaysTranslate/alwaysWidenIn moved into std core (lazy loading hid them). Still no fact: bare {e} rows, liftIn/lowerIn (SW-6946), mapSig/translateD, lines already CompD/Delay, performing arguments, let … else. Model result: Opus, worked, 48 min (est. 45).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "35d7c8038"
+      ]
     },
     {
       "id": 6948,
@@ -59573,6 +59575,22 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6950,
+      "title": "[DeepSeek] task test:example doesn't run run_js / run_reference; add them (EXAMPLES=NAME) so a new example is checked on every backend, or say so in examples/README.md (SW-6947 friction)",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
