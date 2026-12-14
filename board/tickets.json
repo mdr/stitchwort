@@ -58490,17 +58490,17 @@
     {
       "id": 6887,
       "title": "[Sonnet] Lint fixes: (1) lint --fix=non-empty-method leaves a section (.toList.get 1) alone and the editor offers no fix; (2) lint --fix takes one lint; accept a comma-separated list (AoC session finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6887",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 14 Dec 02:43, Sonnet, est. 35 min (D4084 small fixes).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
