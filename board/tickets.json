@@ -59864,9 +59864,9 @@
     {
       "id": 6965,
       "title": "[DeepSeek] docs: syntax crib line on the clause-lambda limit (number patterns and nested tuple patterns inside Option in a clause lambda fail with 'argument's type isn't known here'; write (p: T) => match p with), and a doc comment on check.rs decided saying it overwrites an E-AUTO-NONE error's first note (SW-6921 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
-      "where": "",
+      "where": ".claude/worktrees/scratch-sw-6968",
       "labels": [
         "kind:docs",
         "impact:low"
@@ -59896,15 +59896,15 @@
     {
       "id": 6967,
       "title": "[Sonnet] E-AUTO-NONE for an undecided dependent if says 'the match is checked where it's written…' (mentions_match fires because if lifts a helper); give the if its own wording; re-record decide-dependent-if-undecided.snap (SW-6963 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6967",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 14 Dec 18:01, Sonnet, est. 20 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59912,15 +59912,15 @@
     {
       "id": 6968,
       "title": "[DeepSeek] Add SW-6921's guarded clause-lambda arm to examples/accept/decide-dependent-if.sw: xs.filter (match | (a, b) if a > 3 => b = 0 | (a, b) => b = 1) with a byComputing theorem, now that SW-6921 and SW-6963 are both on main (SW-6963 follow-up)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
-      "where": "",
+      "where": ".claude/worktrees/scratch-sw-6968",
       "labels": [
         "kind:test",
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 14 Dec 18:01, DeepSeek, with SW-6965, est. 20 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
