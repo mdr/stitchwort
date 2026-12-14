@@ -1,5 +1,5 @@
 {
-  "next": 6957,
+  "next": 6958,
   "tickets": [
     {
       "id": 47,
@@ -59361,7 +59361,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 14:51, Opus, est. 30 min; Fable review after.",
+      "body": "Started 14 Dec 14:51, Opus, est. 30 min; Fable review after.\n\nLane done 14 Dec 15:11, Opus, 19 min (est. 30). Fable review running.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59702,6 +59702,22 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6957,
+      "title": "[Sonnet] Elaborator unifier (unify.rs) lambda-eta arm applies a glued call without computing it first, so a call whose unfolding isn't a function could panic, as core did before SW-6936; force it first, as core now does (SW-6936 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
