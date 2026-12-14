@@ -28,11 +28,7 @@ theorem moveOneElim ∀ (region: Region) (positions: List Position) (index: Nat)
               Witness from
                 (Witness next
                   (Both byComputing
-                    (Both byComputing
-                      (Both free.left
-                        (Both
-                          (Decidable.notSound (List.decMem next positions) free.right)
-                          (Option.someInjective followed).flipped)))))
+                    (Both byComputing (Both free.left (Both free.right.read (Option.someInjective followed).flipped)))))
 
 --| ...and such a step can be followed.
 theorem moveOneIntro ∀ (region: Region) (positions: List Position) (index: Nat)
