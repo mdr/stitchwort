@@ -58702,15 +58702,15 @@
     {
       "id": 6901,
       "title": "[DeepSeek] spec-only detection (lint_spec_only.rs mentions) scans equation bodies only, not Decl::Signature types: a definition used only in a theorem's statement isn't spec-only, so its L-SUM-BY/L-PRODUCT-BY hints still fire; scan signature types too, with a test (SW-6851 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6901",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 14 Dec 01:26, DeepSeek, est. 20 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
