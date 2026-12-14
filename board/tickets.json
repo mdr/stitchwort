@@ -59701,15 +59701,15 @@
     {
       "id": 6956,
       "title": "[DeepSeek] docs/testing.md: task test:one takes one plain test name, never a filter expression (binary(...) words split into name substrings and start a workspace-wide run, ~15 min lost in SW-6945); redirect a long run to a log, not | tail, to watch progress (SW-6945 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
-      "where": "",
+      "where": ".claude/worktrees/scratch-sw-6956",
       "labels": [
         "kind:docs",
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Started 14 Dec 16:06, DeepSeek, with SW-6961, est. 15 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59752,15 +59752,15 @@
     {
       "id": 6959,
       "title": "[Opus] Apply-to-non-function and projection-of-non-record still panic in core (value.rs apply_step ~2069, project ~4184; reference.rs ~799/826); give them SW-6958's IllTyped outside a running program in both evaluators (apply_step returns Control with no Result; project is public and returns Value) — kernel-evaluator change, Fable review (SW-6958 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6959",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 16:06, Opus, est. 35 min; Fable review after.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59784,9 +59784,9 @@
     {
       "id": 6961,
       "title": "[DeepSeek] docs/testing.md: recording a new example's hash snapshot (task snap:hashes NAME=…, not hand-renaming .snap.new and deleting assertion_line), and that stitchwort check/test FILE works on a single example file (SW-6954 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
-      "where": "",
+      "where": ".claude/worktrees/scratch-sw-6956",
       "labels": [
         "kind:docs",
         "impact:low"
