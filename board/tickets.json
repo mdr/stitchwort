@@ -59512,7 +59512,7 @@
     {
       "id": 6945,
       "title": "[Sonnet] Effectful let facts: a call whose argument performs ((ask()).orFail m) gets no fact, since the argument is bound first and the call sits in its continuation; look through that bind (SW-6926 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6945",
       "labels": [
