@@ -57414,7 +57414,7 @@
     {
       "id": 6827,
       "title": "[DeepSeek] remove the dead generalised_skipping path and generalised_named's always-None skip parameter; update generalised's doc (cases no longer goes through it). Terms unchanged: hash_stability must pass with no snapshot changes (SW-6823 finding 2)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6827",
       "labels": [
@@ -57422,7 +57422,7 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 00:20, DeepSeek, est. 20 min (D4084).\n\nHeld 14 Dec: matching.rs clashes with SW-6889 (running); after it merges.",
+      "body": "Started 14 Dec 00:20, DeepSeek, est. 20 min (D4084).\n\nHeld 14 Dec: matching.rs clashes with SW-6889 (running); after it merges.\n\nStarted 14 Dec 01:45, DeepSeek (D4084).",
       "created": "2026-12-13",
       "updated": "2026-12-14",
       "commits": []
@@ -58254,17 +58254,17 @@
     {
       "id": 6874,
       "title": "[Sonnet] Lint trial blame: when several fixes in a batch are blamed for E-STD cascades, halve the group to find the bad one instead of refusing every fix (crates/driver/src/lint_fix.rs blame); also walk_open's other NumCase-as-different shapes in same_trees_of (SW-6869 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6874",
       "labels": [
         "kind:bug",
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 14 Dec 01:45, Sonnet (D4084).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
