@@ -1,5 +1,5 @@
 {
-  "next": 6967,
+  "next": 6969,
   "tickets": [
     {
       "id": 47,
@@ -59833,10 +59833,13 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Started 14 Dec 17:01, Sonnet, est. 30 min.\n\n14 Dec 17:04: Sonnet stopped (needs elaborator change: instantiate can't search Pi premises); instance patch at scratchpad/SW-6963/dite-instance.patch. Rerun on Opus from the branch, est. 40 min. Model result (Sonnet part): stopped correctly, 3 min.\n\nOpus lane done 14 Dec 17:25, 20 min (est. 40). Opus review running. Follow-up after merge: add SW-6921's guarded arm to decide-dependent-if.sw.",
+      "body": "Started 14 Dec 17:01, Sonnet, est. 30 min.\n\n14 Dec 17:04: Sonnet stopped (needs elaborator change: instantiate can't search Pi premises); instance patch at scratchpad/SW-6963/dite-instance.patch. Rerun on Opus from the branch, est. 40 min. Model result (Sonnet part): stopped correctly, 3 min.\n\nOpus lane done 14 Dec 17:25, 20 min (est. 40). Opus review running. Follow-up after merge: add SW-6921's guarded arm to decide-dependent-if.sw.\n\nMerged 14 Dec 17:40 after Opus review (merge; exact proof marks on decide_under's lambdas + nested/multi-binder/implicit/reject tests added). Model result: Opus (after Sonnet stopped at the elaborator gap), worked, 32 min (est. 40).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "531c78e4a",
+        "28b2e3c33"
+      ]
     },
     {
       "id": 6964,
@@ -59878,6 +59881,38 @@
       "where": "",
       "labels": [
         "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6967,
+      "title": "[Sonnet] E-AUTO-NONE for an undecided dependent if says 'the match is checked where it's written…' (mentions_match fires because if lifts a helper); give the if its own wording; re-record decide-dependent-if-undecided.snap (SW-6963 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6968,
+      "title": "[DeepSeek] Add SW-6921's guarded clause-lambda arm to examples/accept/decide-dependent-if.sw: xs.filter (match | (a, b) if a > 3 => b = 0 | (a, b) => b = 1) with a byComputing theorem, now that SW-6921 and SW-6963 are both on main (SW-6963 follow-up)",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:test",
         "impact:low"
       ],
       "epic": "proof-automation",
