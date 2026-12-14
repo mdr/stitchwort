@@ -10,8 +10,12 @@ use crate::common::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use stitchwort_core::ev::{Ev, Metas};
-use stitchwort_core::value::{eval, force};
-use stitchwort_core::{DataId, ResourceError, Sort, Term, Value, check, reference};
+use stitchwort_core::value::{
+    Apart, Elim, Ends, Head, eval, fire_cast, force, is_folded, unfold_folded, unfold_once,
+};
+use stitchwort_core::{
+    DataId, DefId, Icit, ProofMark, ResourceError, Sort, Term, Value, check, reference,
+};
 
 /// `type Pos = MkPos (row: Nat) (column: Nat)`, a record with eta, under
 /// the name `name`.
@@ -189,4 +193,164 @@ fn a_running_program_taking_a_field_of_a_number_panics_in_the_reference() {
     let env = seven(&p);
     let _running = g.machine.erasure.running();
     let _ = reference::eval(&g, &env, &row(pos));
+}
+
+/// `f : Nat -> Nat := n => 7`, whose call has no field to take.
+fn constant_seven(p: &mut Prelude) -> DefId {
+    let nat = p.nat_ty();
+    let seven = p.num(7);
+    define(&mut p.g, "f", arrow(nat.clone(), nat), lam("n", seven)).expect("f")
+}
+
+/// `f : Nat -> Other := n => MkPos 3 4`, a record of another type.
+fn other_record(p: &mut Prelude, other: DataId) -> DefId {
+    let nat = p.nat_ty();
+    let built = Term::ctor(other, 0, vec![p.num(3), p.num(4)]);
+    define(
+        &mut p.g,
+        "f",
+        arrow(nat, Term::Data(other, vec![])),
+        lam("n", built),
+    )
+    .expect("f")
+}
+
+/// The glued form of `(f 1).row`: the call's arguments, then the field.
+fn folded_row(f: DefId, pos: DataId, p: &Prelude) -> Value {
+    let arg = eval(&p.g.ev(), &[], &p.num(1)).unwrap();
+    Value::Neutral(
+        Head::Def(f),
+        vec![Elim::App(arg, Icit::Explicit), Elim::Proj(pos, 0)].into(),
+    )
+}
+
+/// `(f 1).row` as a term.
+fn call_row(f: DefId, pos: DataId, p: &Prelude) -> Term {
+    Term::Proj(pos, 0, Rc::new(app(Term::Def(f), [p.num(1)])))
+}
+
+/// A field of a folded call that unfolds to a number
+/// (`Folded::field`, through `unfold_folded`) is ill-typed.
+#[test]
+fn a_field_of_a_folded_call_that_unfolds_to_a_number_is_ill_typed() {
+    let mut p = Prelude::new();
+    let pos = position(&mut p, "Pos");
+    let f = constant_seven(&mut p);
+    let g = p.g.ev();
+    let folded = folded_row(f, pos, &p);
+    assert!(is_folded(&g, &folded));
+    assert_eq!(
+        unfold_folded(&g, &folded).err(),
+        Some(ResourceError::IllTyped)
+    );
+    let term = call_row(f, pos, &p);
+    assert_eq!(eval(&g, &[], &term).err(), Some(ResourceError::IllTyped));
+    assert_eq!(
+        reference::eval(&g, &[], &term).err(),
+        Some(ResourceError::IllTyped)
+    );
+}
+
+/// The same where the call unfolds to another record's constructor.
+#[test]
+fn a_field_of_a_folded_call_that_unfolds_to_another_record_is_ill_typed() {
+    let mut p = Prelude::new();
+    let pos = position(&mut p, "Pos");
+    let other = position(&mut p, "Other");
+    let f = other_record(&mut p, other);
+    let g = p.g.ev();
+    let folded = folded_row(f, pos, &p);
+    assert_eq!(
+        unfold_folded(&g, &folded).err(),
+        Some(ResourceError::IllTyped)
+    );
+    let term = call_row(f, pos, &p);
+    assert_eq!(eval(&g, &[], &term).err(), Some(ResourceError::IllTyped));
+    assert_eq!(
+        reference::eval(&g, &[], &term).err(),
+        Some(ResourceError::IllTyped)
+    );
+}
+
+/// `unfold_once` takes the call's fields one by one, and a call that steps
+/// to a non-record is ill-typed there too.
+#[test]
+fn unfolding_a_call_once_with_a_field_of_a_non_record_is_ill_typed() {
+    let mut p = Prelude::new();
+    let pos = position(&mut p, "Pos");
+    let f = constant_seven(&mut p);
+    let g = p.g.ev();
+    let Value::Neutral(_, spine) = folded_row(f, pos, &p) else {
+        unreachable!()
+    };
+    assert_eq!(
+        unfold_once(&g, f, spine).err(),
+        Some(ResourceError::IllTyped)
+    );
+}
+
+/// A cast whose ends meet, stuck on an unknown with a field after it,
+/// reduces to its base with the field taken: of a number, ill-typed.
+#[test]
+fn firing_a_cast_with_a_field_of_a_non_record_is_ill_typed() {
+    let mut p = Prelude::new();
+    let pos = position(&mut p, "Pos");
+    let g = p.g.ev();
+    let num = |n| eval(&g, &[], &p.num(n)).unwrap();
+    let nat = eval(&g, &[], &p.nat_ty()).unwrap();
+    let cast = Elim::J {
+        motive: Box::new(num(0)),
+        base: Box::new(num(7)),
+        result: ProofMark::NotProof,
+        ends: Some(Box::new(Ends {
+            ty: nat,
+            x: num(0),
+            y: num(0),
+        })),
+    };
+    let stuck = Value::Neutral(
+        Head::Var(0, Apart::NONE, ProofMark::NotProof),
+        vec![cast, Elim::Proj(pos, 0)].into(),
+    );
+    assert_eq!(fire_cast(&g, &stuck).err(), Some(ResourceError::IllTyped));
+}
+
+/// `Proj 5` of a two-field constructor: no such field, in both evaluators.
+#[test]
+fn an_out_of_range_field_is_ill_typed_in_both_evaluators() {
+    let mut p = Prelude::new();
+    let pos = position(&mut p, "Pos");
+    let g = p.g.ev();
+    let built = Term::ctor(pos, 0, vec![p.num(3), p.num(4)]);
+    let term = Term::Proj(pos, 5, Rc::new(built));
+    assert_eq!(eval(&g, &[], &term).err(), Some(ResourceError::IllTyped));
+    assert_eq!(
+        reference::eval(&g, &[], &term).err(),
+        Some(ResourceError::IllTyped)
+    );
+}
+
+/// Applying a constructor, `Refl` or a sort: none is a function.
+#[test]
+fn applying_a_constructor_refl_or_a_sort_is_ill_typed_in_both_evaluators() {
+    let p = Prelude::new();
+    let g = p.g.ev();
+    let heads = [
+        Term::Ctor(p.nat, 0, vec![]),
+        Term::Refl,
+        Term::Sort(Sort::Type(0)),
+    ];
+    for head in heads {
+        let term = app(head, [p.num(1)]);
+        assert_eq!(
+            eval(&g, &[], &term).err(),
+            Some(ResourceError::IllTyped),
+            "{term:?}"
+        );
+        assert_eq!(
+            reference::eval(&g, &[], &term).err(),
+            Some(ResourceError::IllTyped),
+            "{term:?}"
+        );
+    }
 }

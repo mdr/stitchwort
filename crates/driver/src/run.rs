@@ -271,11 +271,7 @@ impl Session {
                         goals: self.elab.goals_relied_on(id),
                     });
                 }
-                Err(d)
-                    if d.is_resource()
-                        || stitchwort_core::ResourceError::is_ill_typed_message(&d.message)
-                        || d.code == "E-UNFINISHED" =>
-                {
+                Err(d) if d.is_resource() || d.is_ill_typed() || d.code == "E-UNFINISHED" => {
                     return Err(CallError::Other(d));
                 }
                 Err(_) => {}

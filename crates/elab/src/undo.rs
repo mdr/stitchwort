@@ -133,7 +133,7 @@ impl Snapshot {
 /// way tried, so taking it as "no" could pick another way on a false
 /// premise.
 pub(crate) fn fatal(e: &Diagnostic) -> bool {
-    e.is_resource() || ResourceError::is_ill_typed_message(&e.message)
+    e.is_resource() || e.is_ill_typed()
 }
 
 /// Whether `e` is running out of resources in a way the declaration can go
@@ -267,10 +267,15 @@ mod tests {
                 .with_label(span(), "here")
         ));
         assert!(fatal(&Diagnostic::from(ResourceError::Work)));
+        // The marker decides, not the wording.
         assert!(!fatal(&Diagnostic::error(
             "E-INTERNAL",
             "internal error: something else"
         )));
+        let mut reworded = Diagnostic::error("E-INTERNAL", "any other words");
+        reworded.detail_mut().ill_typed = true;
+        assert!(fatal(&reworded));
+        assert!(!fatal(&Diagnostic::error("E-INTERNAL", d.message.clone())));
     }
 
     /// `a = b`: a value with two parts, unified left to right.

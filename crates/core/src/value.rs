@@ -4217,12 +4217,17 @@ pub fn project(d: DataId, i: usize, value: Value) -> Value {
 /// value for the projection to be stuck as, and a running program with one
 /// fails loudly.
 fn project_or_ill_typed(g: &Ev, d: DataId, i: usize, value: Value) -> Result<Value> {
-    try_project(d, i, value).map_err(|other| {
-        if g.machine.erasure.program_running() {
-            panic!("{}", not_a_record(i, &other));
-        }
-        ResourceError::IllTyped
-    })
+    try_project(d, i, value).map_err(|other| projecting_non_record(g, i, &other))
+}
+
+/// The error for field `i` of `value`, which is no record of the type
+/// projected from ([`project_or_ill_typed`]).
+#[cold]
+fn projecting_non_record(g: &Ev, i: usize, value: &Value) -> ResourceError {
+    if g.machine.erasure.program_running() {
+        panic!("{}", not_a_record(i, value));
+    }
+    ResourceError::IllTyped
 }
 
 /// [`project`]'s value, or the value given back when it is not of record

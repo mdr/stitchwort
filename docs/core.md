@@ -340,6 +340,8 @@ Proj(D, i, n)               stuck, for a neutral n: n.i
 
 A glued call is forced first, and a field of a call can be kept as the stuck form `(f x).i`, which means the field of what the call computes to (`project_call`; a lazy form of [the equality rule](#the-equality-rule)). A constructor of another type, or any other value that isn't this type's constructor or stuck, is never taken apart: only an ill-typed term could reach one, and it fails with the same internal error as a `J` on a non-proof ([Equality](#equality); `ResourceError::IllTyped`, SW-6959), or fails loudly in a running program. While a program runs, a field of an erased value is erased.
 
+**A constructor of the wrong type** is treated differently by a `case` and by a projection, outside a running program. A `case` on another type's constructor stays stuck (as a neutral would): it doesn't compute, and no branch is picked from the constructor's index. A projection of one is `ResourceError::IllTyped`. Either way the kernel checks the result again, so neither is trusted; the difference is only that a `case` has a stuck form to be left as (its definition's call), and a projection has none, since the stuck form `(f x).i` means the field of a call's value and is not made of a value already known not to be a record. A running program with either fails loudly.
+
 **Rule 1, conversion** (`conv`, docs/proposals/record-eta.md §6.3). For `D` with eta and `n` a neutral (an unknown, or a stuck elimination of one):
 
 ```
