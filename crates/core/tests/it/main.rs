@@ -14,6 +14,7 @@ mod glue;
 mod groups;
 mod hash;
 mod indexed;
+mod j_non_proof;
 mod kernel;
 mod kernel_bugs_2026;
 mod let_term;

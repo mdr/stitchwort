@@ -129,9 +129,11 @@ impl Snapshot {
 }
 
 /// Whether `e` means elaboration must stop, rather than that this way
-/// didn't work.
+/// didn't work. Core's ill-typed error is one: it says nothing about the
+/// way tried, so taking it as "no" could pick another way on a false
+/// premise.
 pub(crate) fn fatal(e: &Diagnostic) -> bool {
-    e.is_resource()
+    e.is_resource() || ResourceError::is_ill_typed_message(&e.message)
 }
 
 /// Whether `e` is running out of resources in a way the declaration can go

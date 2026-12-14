@@ -1571,6 +1571,20 @@ pub fn call_args(spine: &Spine) -> Vec<(Value, Icit)> {
         .collect()
 }
 
+/// The error for a `J` whose proof is `proof`, neither `byComputing` nor
+/// stuck: only an ill-typed term has one, which the elaborator may evaluate
+/// before the kernel sees it ([`ResourceError::IllTyped`]). There is no
+/// value for such a `J` to be stuck as (a `case` is stuck as its
+/// definition's call; a `J` has no such call), so it ends the operation. A
+/// running program with one is a compiler bug, and fails loudly, as a
+/// `case` given another type's constructor does.
+pub(crate) fn j_on_non_proof(g: &Ev, proof: &Value) -> ResourceError {
+    if g.machine.erasure.program_running() {
+        panic!("internal error: J applied to {}", describe(proof));
+    }
+    ResourceError::IllTyped
+}
+
 /// A short description of a value for internal errors, which mustn't print
 /// a value that may be arbitrarily deep.
 fn describe(value: &Value) -> &'static str {
@@ -3101,7 +3115,7 @@ fn resume_rare(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<
                     )?;
                     Control::Eval(motive, env)
                 }
-                other => panic!("internal error: J applied to {}", describe(&other)),
+                other => return Err(j_on_non_proof(g, &other)),
             }
         }
         Frame::CallField(field) if !field.unfolded && folded_call(g, &value) => {
@@ -3363,7 +3377,7 @@ fn resume_rare(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<
                         s.push(elim.clone());
                         Value::Neutral(head, s)
                     }
-                    other => panic!("internal error: J applied to {}", describe(&other)),
+                    other => return Err(j_on_non_proof(g, &other)),
                 },
                 Elim::App(..) => unreachable!("a `ReplayElim` frame is for a `J` or a projection"),
             };
