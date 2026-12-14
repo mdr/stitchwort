@@ -482,12 +482,12 @@ pub(crate) struct TakenDisplay {
 impl TakenDisplay {
     /// `value` with each proof written as it was. `None` if none is kept.
     pub(crate) fn value(&self, g: &Ev, value: &Value) -> Option<Value> {
-        with_taken_proofs(g, &self.env, &self.values, value)
+        proofs_as_written(g, &self.env, &self.values, value)
     }
 
     /// [`TakenDisplay::value`] for a term already read back.
     pub(crate) fn term(&self, g: &Ev, term: &Term) -> Option<Term> {
-        with_taken_proofs_term(g, self.level, &self.terms, term)
+        proofs_as_written_term(g, self.level, &self.terms, term)
     }
 }
 
@@ -495,7 +495,7 @@ impl TakenDisplay {
 /// for it and the value it was written with) written as they were
 /// (`(Some v).get (h n)`): display only, the value and the term are what they
 /// were (SW-6899). `None` if no such proof is in scope, the usual case.
-fn with_taken_proofs(
+fn proofs_as_written(
     g: &Ev,
     env: &[Value],
     taken: &[(usize, Value)],
@@ -518,10 +518,10 @@ fn with_taken_proofs(
     Some(value)
 }
 
-/// [`with_taken_proofs`] for a term already read back: each proof written as
+/// [`proofs_as_written`] for a term already read back: each proof written as
 /// it was, from `taken` (each its variable's level and its term, shifted into
 /// a context of `level` variables). `None` if `taken` is empty.
-fn with_taken_proofs_term(
+fn proofs_as_written_term(
     g: &Ev,
     level: usize,
     taken: &[(usize, Term)],
@@ -1469,7 +1469,7 @@ impl<'e> Ctx<'e> {
     fn with_taken_proofs(&self, value: &Value) -> Option<Value> {
         let taken = self.taken_proofs_in_scope();
         let g = self.g();
-        with_taken_proofs(&g, &self.env, &taken, value)
+        proofs_as_written(&g, &self.env, &taken, value)
     }
 
     /// What [`Ctx::with_taken_proofs`] needs, kept for a goal printed later
@@ -1494,7 +1494,7 @@ impl<'e> Ctx<'e> {
     fn with_taken_proofs_term(&self, term: &Term) -> Option<Term> {
         let taken = self.taken_terms_in_scope();
         let g = self.g();
-        with_taken_proofs_term(&g, self.level(), &taken, term)
+        proofs_as_written_term(&g, self.level(), &taken, term)
     }
 
     /// [`Ctx::show`], but every call stays a call: the value as written,

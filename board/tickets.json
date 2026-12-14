@@ -58619,7 +58619,7 @@
     {
       "id": 6894,
       "title": "[Opus] Lambda against an effectful function type: a blocked method call that isn't the whole body still fails (region => region.cost + 1, region => (let c := region.cost; c)) where the receiver's type is not yet known; needs a design for waiting on a larger expression without getting stuck (r.cost + other r). Repro: scratchpad SW-6878 repro3.sw shape (SW-6878 follow-up)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6894",
       "labels": [
@@ -58627,11 +58627,12 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 09:07, Opus, est. 40 min.\n\nMerged 14 Dec 09:41. Findings: SW-6932 (traverse crash), SW-6933 (match on the call). Model result: Opus, worked, 33 min (est. 40).\n\nVerifier: prelude and examples hashes moved (Map.Raw.*Respects, List.splitGroupsDone, a test); push held. Fix rerun on lane/SW-6894b, 09:52.",
+      "body": "Started 14 Dec 09:07, Opus, est. 40 min.\n\nMerged 14 Dec 09:41. Findings: SW-6932 (traverse crash), SW-6933 (match on the call). Model result: Opus, worked, 33 min (est. 40).\n\nVerifier: prelude and examples hashes moved (Map.Raw.*Respects, List.splitGroupsDone, a test); push held. Fix rerun on lane/SW-6894b, 09:52.\n\nSW-6894b merged 10:28: pure methods keep their terms (prelude and examples hashes back to main's). Verified: hashes 26, examples 4, aoc Year2026, Fmt. Model result: Opus, needed fixes (moved hashes in pure callbacks; open rows), 51 min (est. 40).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": [
-        "bc9bdb8db"
+        "bc9bdb8db",
+        "30e8ab1aa"
       ]
     },
     {
@@ -59116,7 +59117,7 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 14 Dec 09:08, DeepSeek, est. 20 min.\n\nMerged 14 Dec 10:02, verified: cli goal_at, open_goals, reject examples (50 passed). Model result: DeepSeek, worked, 39 min (est. 20).",
+      "body": "Started 14 Dec 09:08, DeepSeek, est. 20 min.\n\nMerged 14 Dec 10:02, verified: cli goal_at, open_goals, reject examples (50 passed). Model result: DeepSeek, worked, 39 min (est. 20).\n\nFixup: the free helpers renamed proofs_as_written(_term), since the recursion check matches by name (same name as the Ctx methods).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": [
