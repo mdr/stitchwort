@@ -1,5 +1,5 @@
 {
-  "next": 6902,
+  "next": 6903,
   "tickets": [
     {
       "id": 47,
@@ -58710,6 +58710,22 @@
         "impact:user"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6902,
+      "title": "[DeepSeek] std: List.adjacentPairs (or zipTail) for consecutive pairs, since List.pairs is all ordered pairs; and check whether List.tail exists under another name (SW-6861 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
