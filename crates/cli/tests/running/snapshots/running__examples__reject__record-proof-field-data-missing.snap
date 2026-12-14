@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-RECORD-FIELD] Error: this `Sized` is missing `item`, `positive`
+   ╭─[ reject/record-proof-field-data-missing.sw:7:23 ]
+   │
+ 7 │ def one: Sized Nat := { size = 1 }
+   │                       ──────┬─────  
+   │                             ╰─────── every field must be given
+───╯

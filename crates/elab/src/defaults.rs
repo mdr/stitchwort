@@ -701,7 +701,16 @@ pub(crate) fn ctor_with_defaults(
             params
         }
     };
-    let mut missing = |cx: &mut Ctx, _: usize, ty: &Value| Ok(implicit_arg(cx, Icit::Implicit, ty));
+    // An implicit field is unified; an explicit one left out without a
+    // default is a proof, looked for (`records::ctor_fields`).
+    let ctor = &data.ctors()[c];
+    let mut missing = |cx: &mut Ctx, i: usize, ty: &Value| {
+        if ctor.implicit.get(i).copied().unwrap_or(false) {
+            Ok(implicit_arg(cx, Icit::Implicit, ty))
+        } else {
+            crate::records::find_left_out_proof(cx, &ctor.name, &ctor.fields[i].0, ty)
+        }
+    };
     let (term, env) = construct(cx, d, c, &params, written, &mut missing)?;
     let mut args = params;
     for index in &data.ctors()[c].result {

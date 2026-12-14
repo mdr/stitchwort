@@ -861,12 +861,18 @@ pub(crate) fn ctor_fields(
         seen.push(name);
     }
     let left_out = |i: &usize| !fields.iter().any(|(n, _)| *n.text == *ctor.fields[*i].0);
-    let missing: Vec<String> = explicit
+    let missing: Vec<usize> = explicit
         .iter()
-        .filter(|i| left_out(i) && cx.e.field_default(d, c, **i).is_none())
-        .map(|&i| format!("`{}`", ctor.fields[i].0))
+        .copied()
+        .filter(|i| left_out(i) && cx.e.field_default(d, c, *i).is_none())
         .collect();
-    if !missing.is_empty() {
+    // Proof fields left out are looked for (`defaults::ctor_with_defaults`);
+    // any other field left out is today's error, naming every field missing.
+    if missing.iter().any(|&i| !is_proof_field(&g, d, c, i)) {
+        let missing: Vec<String> = missing
+            .iter()
+            .map(|&i| format!("`{}`", ctor.fields[i].0))
+            .collect();
         let defaulted = cx.e.defaulted_fields(d, c);
         let mut error = Diagnostic::error(
             "E-RECORD-FIELD",
@@ -1441,7 +1447,7 @@ fn literal(
         Some(info) => info.supers.iter().map(|(i, _)| *i).collect(),
         None => Vec::new(),
     };
-    let missing: Vec<String> = ctor
+    let missing: Vec<(usize, String)> = ctor
         .fields
         .iter()
         .enumerate()
@@ -1450,9 +1456,12 @@ fn literal(
                 && cx.e.field_default(d, 0, *i).is_none()
                 && !fields.iter().any(|(n, _)| *n.text == **f)
         })
-        .map(|(_, (f, _))| format!("`{f}`"))
+        .map(|(i, (f, _))| (i, format!("`{f}`")))
         .collect();
-    if !missing.is_empty() {
+    // Proof fields left out are looked for below; any other field left out
+    // is today's error, naming every field missing.
+    if missing.iter().any(|(i, _)| !is_proof_field(&g, d, 0, *i)) {
+        let missing: Vec<String> = missing.into_iter().map(|(_, f)| f).collect();
         let defaulted = cx.e.defaulted_fields(d, 0);
         let mut error = cx.error(
             "E-RECORD-FIELD",
@@ -1475,11 +1484,12 @@ fn literal(
     if cx.e.tables.field_defaults.contains_key(&d) {
         // Fields left out are their defaults (docs/proposals/named-arguments.md
         // §5.1); a record with defaults isn't an interface, so none is a
-        // superclass.
-        let mut none = |_: &mut Ctx, _: usize, _: &Value| -> Result<Term> {
-            unreachable!("every field without a default is given")
+        // superclass, and the others left out are proofs.
+        let record = g.data(d).name().to_string();
+        let mut proof = |cx: &mut Ctx, i: usize, ty: &Value| -> Result<Term> {
+            find_left_out_proof(cx, &record, &ctor.fields[i].0, ty)
         };
-        return Ok(crate::defaults::construct(cx, d, 0, params, fields, &mut none)?.0);
+        return Ok(crate::defaults::construct(cx, d, 0, params, fields, &mut proof)?.0);
     }
     let mut env = params.to_vec();
     let mut terms = Vec::new();
@@ -1487,6 +1497,9 @@ fn literal(
         let ty = eval(&g, &env, field_ty)?;
         let term = match fields.iter().find(|(n, _)| *n.text == **field) {
             Some((_, expr)) => check(cx, expr, &ty)?,
+            None if !supers.contains(&i) => {
+                find_left_out_proof(cx, g.data(d).name().as_ref(), field, &ty)?
+            }
             None => {
                 // An omitted superclass: a typed unknown, with an obligation
                 // to find it, before the later fields are checked; solved now
@@ -1504,6 +1517,73 @@ fn literal(
         terms.push(term);
     }
     Ok(Term::ctor(d, 0, terms))
+}
+
+/// Whether field `i` of constructor `c` of `d` is a proof: its declared
+/// type is a proposition. Decided from the declaration, never from a
+/// literal's values, so a field `x: a` is never one whatever `a` is.
+pub(crate) fn is_proof_field(g: &Ev, d: DataId, c: usize, i: usize) -> bool {
+    g.data(d).ctors()[c].field_sorts.get(i) == Some(&Sort::Prop)
+}
+
+/// A proof field `field` of a `record` left out of a literal, `{ … }` or
+/// `C { … }`: found now as an `[auto]` argument's proof is (a fact in
+/// scope, a decision procedure, a short step from the facts;
+/// docs/proposals/effectful-let-facts.md §4(c1)). Not found is
+/// `E-RECORD-FIELD` with the reason; decided false is `E-AUTO-FALSE` naming
+/// the field. A goal that still has an unknown in it is left as an
+/// ordinary `[auto]` obligation, solved with the declaration's others, as
+/// unification may yet settle it.
+pub(crate) fn find_left_out_proof(
+    cx: &mut Ctx,
+    record: &str,
+    field: &str,
+    ty: &Value,
+) -> Result<Term> {
+    if crate::interfaces::has_unsolved(cx, ty)? {
+        return Ok(crate::check::implicit_arg(cx, Icit::Auto, ty));
+    }
+    let call = cx.auto_call.take();
+    let mut failure = None;
+    let found = crate::undo::transaction(cx, |cx| {
+        match crate::queue::counted_search(cx, ty, crate::queue::Search::Auto, |cx| {
+            auto::prove(cx, ty, 0)
+        }) {
+            Ok(proof) => Ok(Some(proof)),
+            Err(e) if crate::undo::fatal(&e) => Err(e),
+            Err(e) => {
+                failure = Some(e);
+                Ok(None)
+            }
+        }
+    });
+    cx.auto_call = call;
+    if let Some(proof) = found? {
+        return Ok(proof);
+    }
+    let failure = failure.expect("a failed search gives its error");
+    if failure.code == "E-AUTO-FALSE" {
+        let mut failure = failure;
+        failure.message = format!("{}, so `{field}` can't be filled", failure.message);
+        return Err(failure);
+    }
+    let shown = cx.show(ty);
+    let mut error = cx
+        .error(
+            "E-RECORD-FIELD",
+            format!("this `{record}` is missing `{field}`"),
+            format!(
+                "a proof field left out is looked for among the facts here, and `{shown}` \
+                 isn't one of them"
+            ),
+        )
+        .with_note(format!(
+            "give it (`{field} = …`), or establish it above this line"
+        ));
+    if failure.code != "E-AUTO-STUCK" {
+        error = error.with_note(format!("looking for it: {}", failure.message));
+    }
+    Err(error)
 }
 
 /// `{ base | f = e, … }`, where `base : ty`: a new record with the given
