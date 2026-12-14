@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DECREASING] Error: can't show `Succ m < Succ m` here, which `decreasing Succ m` needs for this call
+    ╭─[ reject/decreasing-let-fact-no-progress.sw:19:19 ]
+    │
+ 19 │       let rest := open n xs g
+    │                   ─────┬─────  
+    │                        ╰─────── this recursive call
+    │ 
+    │ Note 1: in scope: `_: xs.head = Some first`
+    │ 
+    │ Note 2: give a proof with `[decreasing := …]`, or test it with `if Succ m < Succ m then … else …`
+────╯
+[E-DECREASING] Error: can't show `Succ m < Succ m` here, which `decreasing Succ m` needs for this call
+    ╭─[ reject/decreasing-let-fact-no-progress.sw:31:19 ]
+    │
+ 31 │       let rest := stored n xs step
+    │                   ────────┬───────  
+    │                           ╰───────── this recursive call
+    │ 
+    │ Note 1: in scope: `_: xs.head = Some first`
+    │ 
+    │ Note 2: give a proof with `[decreasing := …]`, or test it with `if Succ m < Succ m then … else …`
+────╯

@@ -268,9 +268,14 @@ pub(crate) fn lookup(e: &Elaborator, f: DefId) -> Result<Lookup> {
     let name = g.def(f).name().to_string();
     let lemma_name = format!("{name}Cong");
     let r = &g.env.registry();
-    if [Builtin::BindDv, Builtin::BindIn]
-        .iter()
-        .any(|&b| r.def(b) == Some(f))
+    if [
+        Builtin::BindDv,
+        Builtin::BindIn,
+        Builtin::BindAlwaysDv,
+        Builtin::BindAlwaysIn,
+    ]
+    .iter()
+    .any(|&b| r.def(b) == Some(f))
         && let Some((proof, statement)) = funext_cong(e, f)?
     {
         let name = format!("the built-in congruence of `{name}`");
@@ -314,6 +319,11 @@ pub(crate) fn lookup(e: &Elaborator, f: DefId) -> Result<Lookup> {
 /// `(x: A) → c1 x = c2 x`, proving `F … c1 … = F … c2 …`; its proof is
 /// `Eq.cong (c => F … c …) (Quot.funext A (x => B) c1 c2 same)`, annotated
 /// with the statement. The kernel checks it where `decreasing` uses it.
+/// `Effect.bindAlwaysDv` and `Effect.bindAlwaysIn` are built the same way,
+/// but their `next` also takes the fact, `(x: A) → (h: P x) → B`: the
+/// premise is `(x: A) → (h: P x) → c1 x h = c2 x h`, and `funext`'s
+/// pointwise proof is `x => Prop.funextFrom (P x) (h => B) (c1 x) (c2 x)
+/// (same x)`, since `funext` itself needs a domain in `Type`.
 /// `None` when `F` doesn't have that shape (exactly one explicit function
 /// parameter, of one explicit argument, that nothing after it depends on)
 /// or `Quot.funext` isn't loaded.
@@ -347,6 +357,22 @@ fn funext_cong(e: &Elaborator, f: DefId) -> Result<Option<(Term, Term)>> {
     if (i + 1..n).any(|l| ftel[l].ty.mentions(l - 1 - i)) || fres.mentions(n - 1 - i) {
         return Ok(None);
     }
+    // A `bindAlways` twin's continuation also takes the fact, `(h: P x) →
+    // B`, whose domain is a proposition, so `Quot.funext` can't take it.
+    let r = &g.env.registry();
+    let takes_fact = [Builtin::BindAlwaysDv, Builtin::BindAlwaysIn]
+        .iter()
+        .any(|&b| r.def(b) == Some(f));
+    let fact = match cod.strip_loc() {
+        Term::Pi(h, Icit::Explicit, pdom, cod2, mark) if takes_fact => {
+            let Some(from_proof) = found("Prop.funextFrom") else {
+                return Ok(None);
+            };
+            Some((h.clone(), pdom, cod2, *mark, from_proof))
+        }
+        _ if takes_fact => return Ok(None),
+        _ => None,
+    };
     let c = &ftel[i];
     let copy = |suffix: &str, ty: Term| Binder {
         name: format!("{}{suffix}", c.name).as_str().into(),
@@ -364,13 +390,27 @@ fn funext_cong(e: &Elaborator, f: DefId) -> Result<Option<(Term, Term)>> {
             ty: b.ty.shift(g, 1, j - 1 - i)?,
         });
     }
-    // The premise, `(x: A) → c1 x = c2 x`, under the n + 1 parameters.
-    let applied = |ix: usize| {
-        Term::App(
-            Rc::new(Term::Var(ix)),
-            Rc::new(Term::Var(0)),
+    // The premise, `(x: A) → c1 x = c2 x` (with a fact, `(x: A) → (h: P x)
+    // → c1 x h = c2 x h`), under the n + 1 parameters.
+    let app =
+        |fun: Term, arg: usize| Term::App(Rc::new(fun), Rc::new(Term::Var(arg)), Icit::Explicit);
+    let equation = match &fact {
+        None => Term::Eq(
+            Some(Rc::new(cod.shift(g, n + 1 - i, 1)?)),
+            Rc::new(app(Term::Var(n + 1 - i), 0)),
+            Rc::new(app(Term::Var(n - i), 0)),
+        ),
+        Some((h, pdom, cod2, mark, _)) => Term::Pi(
+            h.clone(),
             Icit::Explicit,
-        )
+            Rc::new(pdom.shift(g, n + 1 - i, 1)?),
+            Rc::new(Term::Eq(
+                Some(Rc::new(cod2.shift(g, n + 1 - i, 2)?)),
+                Rc::new(app(app(Term::Var(n + 2 - i), 1), 0)),
+                Rc::new(app(app(Term::Var(n + 1 - i), 1), 0)),
+            )),
+            *mark,
+        ),
     };
     tel.push(Binder {
         name: "same".into(),
@@ -379,11 +419,7 @@ fn funext_cong(e: &Elaborator, f: DefId) -> Result<Option<(Term, Term)>> {
             x.clone(),
             Icit::Explicit,
             Rc::new(dom.shift(g, n + 1 - i, 0)?),
-            Rc::new(Term::Eq(
-                Some(Rc::new(cod.shift(g, n + 1 - i, 1)?)),
-                Rc::new(applied(n + 1 - i)),
-                Rc::new(applied(n - i)),
-            )),
+            Rc::new(equation),
             ProofMark::Unknown,
         ),
     });
@@ -414,6 +450,27 @@ fn funext_cong(e: &Elaborator, f: DefId) -> Result<Option<(Term, Term)>> {
     );
     let (c1, c2) = (Term::Var(n + 1 - i), Term::Var(n - i));
     let lifted = |t: &Term, cutoff: usize| t.shift(g, depth - i, cutoff);
+    // `x => Prop.funextFrom (P x) (h => B) (c1 x) (c2 x) (same x)`: `c1 x =
+    // c2 x` at each `x`, from the premise's equation at each fact.
+    let same = match &fact {
+        None => Term::Var(0),
+        Some((h, pdom, cod2, mark, from_proof)) => Term::Lam(
+            x.clone(),
+            Icit::Explicit,
+            Rc::new(apps(
+                Term::Def(*from_proof),
+                [
+                    lifted(pdom, 1)?,
+                    Term::Lam(h.clone(), Icit::Explicit, Rc::new(lifted(cod2, 2)?), *mark),
+                    app(Term::Var(n + 2 - i), 0),
+                    app(Term::Var(n + 1 - i), 0),
+                    app(Term::Var(1), 0),
+                ]
+                .map(|a| (a, Icit::Explicit)),
+            )),
+            ProofMark::Unknown,
+        ),
+    };
     let pointwise = apps(
         Term::Def(funext),
         [
@@ -426,7 +483,7 @@ fn funext_cong(e: &Elaborator, f: DefId) -> Result<Option<(Term, Term)>> {
             ),
             c1.clone(),
             c2.clone(),
-            Term::Var(0),
+            same,
         ]
         .map(|a| (a, Icit::Explicit)),
     );
