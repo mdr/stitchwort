@@ -1,5 +1,5 @@
 {
-  "next": 6958,
+  "next": 6959,
   "tickets": [
     {
       "id": 47,
@@ -59716,6 +59716,22 @@
       "labels": [
         "kind:bug",
         "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Fable (SW-6936 review): not reachable at the lambda arm, since forced_rules (unify.rs:2421) forces both sides first; the push_eta call at unify.rs:2968 wasn't traced. Low priority.",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6958,
+      "title": "[Opus] J panics on a non-proof (value.rs ~3104/3366, reference.rs ~770/843 'internal error: J applied to …'); unify::first_order can solve an unknown with a wrong-typed value (SW-919, SW-2961), and case already answers stuck for that. Hunt a source reproducer first; then make J stuck outside a running program, as case is; kernel change, Fable review (SW-6936 Fable review)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
       ],
       "epic": "elaborator-kernel",
       "body": "",
