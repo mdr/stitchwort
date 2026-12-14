@@ -58510,7 +58510,7 @@
     {
       "id": 6888,
       "title": "[Sonnet] Named extension imports follow-ups (SW-6758): E-UNKNOWN-FIELD hint (dot.rs ~2194) also suggests import ns (Type.method); hidden_extenders and the editor quick fix learn the named form; tools/fmt's type-initial check is ASCII-only where Rust accepts any Unicode capital (the formatters should agree)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6888",
       "labels": [
@@ -58518,10 +58518,12 @@
         "impact:user"
       ],
       "epic": "syntax-language",
-      "body": "Started 14 Dec 03:31 (filler after the D4084 queue).",
+      "body": "Started 14 Dec 03:31 (filler after the D4084 queue).\n\nMerged 14 Dec, verified: check_fix + codes 8, extension examples 16, elaboration 8. Part 3 needed no change (lexers ASCII-only); tidy in SW-6913. Model result: Sonnet, worked, 10 min (est. 45).",
       "created": "2026-12-13",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "d18d6416f"
+      ]
     },
     {
       "id": 6889,
@@ -58904,7 +58906,7 @@
     {
       "id": 6911,
       "title": "[DeepSeek] CLI test of lint --std --fix's write path (StdHost::kept_files into --std-root, non-dry-run) on a std copy (std_copy) with three planted option-map hints inside lets; ~0.5 s a trial (SW-6906 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6911",
       "labels": [
@@ -58912,10 +58914,12 @@
         "impact:internal"
       ],
       "epic": "test-infra",
-      "body": "Started 14 Dec 03:31 (filler after the D4084 queue).",
+      "body": "Started 14 Dec 03:31 (filler after the D4084 queue).\n\nMerged 14 Dec, verified with SW-6888 (lint_std_fix_without_dry_run in tools 8). Model result: DeepSeek, worked, ~25 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "cca25e445"
+      ]
     },
     {
       "id": 6912,
