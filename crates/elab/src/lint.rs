@@ -196,6 +196,7 @@ pub const CONDITIONAL_ITEM: &str = "L-CONDITIONAL-ITEM";
 pub const LITERAL_DIVISION: &str = "L-LITERAL-DIVISION";
 pub const LITERAL_ZERO_DIVISOR: &str = "L-LITERAL-ZERO-DIVISOR";
 pub const NUMERAL_WRAPS: &str = "L-NUMERAL-WRAPS";
+pub const SPEC_SHAPE: &str = "L-SPEC-SHAPE";
 pub const NAT_ORDER: &str = "L-NAT-ORDER";
 pub const DECREASING_REDUNDANT: &str = "L-DECREASING-REDUNDANT";
 pub const GENERATOR_TO_LIST: &str = "L-GENERATOR-TO-LIST";
@@ -938,6 +939,17 @@ pub const LINTS: &[Lint] = &[
         doc: "a numeral `k` (or `-k`) at `Mod n`, for a known `n`, with `k` at or past `n`: \
               it is the ring's `ofNat k`, so it wraps, and `(150: Mod 100)` is `50`. Not a \
               numeral below `n`, or at a `Mod n` whose `n` isn't a known number",
+    },
+    Lint {
+        name: "spec-shape",
+        code: SPEC_SHAPE,
+        level: Level::Warning,
+        class: FixClass::None,
+        looks: "theorems named `fSpec`",
+        fix: None,
+        doc: "a theorem named like a spec for a function `f` with effects, which a `let` \
+              running `f` uses for a fact, whose statement isn't `Effect.Always … (f …)` \
+              (or `Effect.AlwaysIn`): no `let` will use it",
     },
 ];
 
@@ -3401,6 +3413,7 @@ impl Elaborator {
             found.extend(self.signature_membership(site, &mut seen_members));
         }
         found.extend(self.unused_abilities(site, bodies));
+        found.extend(self.spec_shape(site));
         found.extend(self.length_in_loop(site, bodies));
         while let Some(expr) = stack.pop() {
             // Whether `L-RANGE` fired on this call: `a ..< b` has no
@@ -3684,6 +3697,8 @@ pub(crate) struct Site<'a> {
     pub test: bool,
     /// The name it is declared with, as written.
     pub name: Option<&'a str>,
+    /// Where `name` is written.
+    pub name_span: Option<Span>,
     /// The names of every definition in its mutual group, itself included:
     /// the calls that recurse.
     pub group: Vec<&'a str>,

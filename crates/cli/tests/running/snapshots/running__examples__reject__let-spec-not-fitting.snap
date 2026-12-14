@@ -2,6 +2,15 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-SPEC-SHAPE] Warning: `lastOfSpec` is named like a spec for `lastOf`, but its statement isn't `Effect.Always … (lastOf …)`
+    ╭─[ reject/let-spec-not-fitting.sw:11:9 ]
+    │
+ 11 │ theorem lastOfSpec ∀ (xs: List Nat): Effect.Always (x => xs.head = Some x) (firstOf xs) :=
+    │         ─────┬────  
+    │              ╰────── no `let` running `lastOf` will use this
+    │ 
+    │ Note: a `let` running `lastOf` uses a theorem named `lastOfSpec` for a fact, but only one that states `Effect.Always P (lastOf …)`; rename it or restate it
+────╯
 [E-AUTO-STUCK] Error: can't decide `xs.head = Some last` here
     ╭─[ reject/let-spec-not-fitting.sw:18:3 ]
     │
