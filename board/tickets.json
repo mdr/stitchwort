@@ -59665,7 +59665,7 @@
     {
       "id": 6954,
       "title": "[Opus] decreasing can't go through bindD (so not bindAlwaysD either): a {Partial} definition with decreasing fails at its first let of a call (no bindDCong). Either a built-in congruence in funext_cong for bindD/bindAlwaysD, or decide partial rows don't take decreasing (SW-6939 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6954",
       "labels": [
