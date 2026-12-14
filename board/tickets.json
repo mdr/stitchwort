@@ -59331,7 +59331,7 @@
     {
       "id": 6935,
       "title": "[Opus] Effectful let facts: bindAlwaysDv (and bindAlwaysD if Delay allows) for row-polymorphic {e} code, which sequences with bindDv, not bindIn; add to bind_always_as_bind's table, the runtimes, divergence_case_body, and the cross-backend test with a row-polymorphic copy. Needed before stage 3 hands facts on in effect-polymorphic code (SW-6929 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6935",
       "labels": [
