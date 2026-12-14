@@ -58283,7 +58283,7 @@
     {
       "id": 6876,
       "title": "[Sonnet] Formatter P4 merges typed binders in ∀ and lambdas but not ∃: ∃ (a: Nat) (b: Nat) stays as written. Add ∃ (Rust formatter), mirror in tools/fmt within its slices, reformat (SW-6872 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6876",
       "labels": [
@@ -58291,7 +58291,7 @@
         "impact:user"
       ],
       "epic": "syntax-language",
-      "body": "Started 14 Dec 01:24, Sonnet, est. 40 min (D4084).",
+      "body": "Started 14 Dec 01:24, Sonnet, est. 40 min (D4084).\n\nDone: Rust P4 merges typed ∃ binders (bounded ∃ already merged); tools/fmt: meaning splits ∃ groups, P4 merges them, proofs unchanged and check; 5 files reformatted. Hash snapshots unmoved.",
       "created": "2026-12-13",
       "updated": "2026-12-14",
       "commits": []
