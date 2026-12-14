@@ -60000,7 +60000,7 @@
     {
       "id": 6973,
       "title": "[Sonnet] Stage 4d (effectful let facts, D4089 yes): goals list unnamed facts as _: P (let facts, unnamed if facts, hidden match equations once SW-6971 lands); docs/proposals/effectful-let-facts.md §11",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
