@@ -9,7 +9,7 @@ expression: output
     │                                                                                                          ──────────┬──────────  
     │                                                                                                                    ╰──────────── it involves values that aren't known here, and computing it doesn't settle it
     │ 
-    │ Note 1: establish it first, with `if h: … then … else …`
+    │ Note 1: establish it first, with `if h: … then … else …` or `match h: … with`
     │ 
     │ Note 2: computing it gives `q.size ≤ (helper 1 of Packet.size) items`
     │ 

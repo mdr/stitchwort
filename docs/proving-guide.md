@@ -1433,7 +1433,7 @@ Each was run on the example named; the output is quoted, shortened.
   ```
   [E-AUTO-STUCK] Error: can't decide `(b || not b) = True` here
     ╰── it involves values that aren't known here, and computing it doesn't settle it
-    Note: establish it first, with `if h: … then … else …`
+    Note: establish it first, with `if h: … then … else …` or `match h: … with`
   ```
 - **`E-TERMINATION`**: a recursive call isn't on a piece of an argument.
   Add `decreasing e`, or recurse on the pattern's own variable:

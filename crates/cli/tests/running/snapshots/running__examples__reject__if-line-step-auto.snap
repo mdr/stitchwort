@@ -12,7 +12,7 @@ expression: output
    │   ─────┬────  
    │        ╰────── it involves values that aren't known here, and computing it doesn't settle it
    │ 
-   │ Note 1: establish it first, with `if h: … then … else …`
+   │ Note 1: establish it first, with `if h: … then … else …` or `match h: … with`
    │ 
    │ Note 2: an `if` without `else` whose branch can return (as `Fail.fail` can't) does its branch and then carries on with the lines below whether or not the condition held, so the lines below don't know its condition is false; they would if the branch couldn't return
 ───╯

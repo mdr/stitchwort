@@ -364,7 +364,9 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                     // didn't compute (games/rogue/NOTES.md §2).
                     "it involves values that aren't known here, and computing it doesn't settle it",
                 )
-                .with_generic_note("establish it first, with `if h: … then … else …`");
+                .with_generic_note(
+                    "establish it first, with `if h: … then … else …` or `match h: … with`",
+                );
             // What the goal computes to, where that isn't how it is shown
             // (`E-REFL`'s "computing gives" note).
             let computed = cx.show_unfolded(&goal);

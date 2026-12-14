@@ -9,5 +9,5 @@ expression: output
    │                                                                                   ───┬───  
    │                                                                                      ╰───── it involves values that aren't known here, and computing it doesn't settle it
    │ 
-   │ Note: establish it first, with `if h: … then … else …`
+   │ Note: establish it first, with `if h: … then … else …` or `match h: … with`
 ───╯
