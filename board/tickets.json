@@ -1,5 +1,5 @@
 {
-  "next": 6935,
+  "next": 6936,
   "tickets": [
     {
       "id": 47,
@@ -59169,10 +59169,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 2. After stage 1.\n\nStarted 14 Dec 10:17, Sonnet, est. 30 min.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 2. After stage 1.\n\nStarted 14 Dec 10:17, Sonnet, est. 30 min.\n\nMerged 14 Dec 10:31. Named fSpec (Option.orFailSpec), not f.spec: a declared lowercase-dotted name doesn't parse. Orchestrator's call: keep fSpec, consistent with std's suffix names (alwaysBind, inRangeReads); stage 3 looks up fSpec. 10 new prelude hashes, none moved. Model result: Sonnet, worked, 14 min (est. 30).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "5f0fc765d"
+      ]
     },
     {
       "id": 6926,
@@ -59185,7 +59187,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 3. After stages 1-2. Goals listing unnamed facts is D4089, still open.\n\nWaits on SW-6929 (runtimes run bindAlways) and SW-6930 (bindAlwaysCong). Partial rows emit plain bind (SW-6924).",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 3. After stages 1-2. Goals listing unnamed facts is D4089, still open.\n\nWaits on SW-6929 (runtimes run bindAlways) and SW-6930 (bindAlwaysCong). Partial rows emit plain bind (SW-6924).\n\nStage 2 merged: specs are named fSpec (Option.orFailSpec, Fail.needSpec, …), look those up. Each property is a lambda over the result; Search.orNoneSpec's is a match on the result.\n\nSW-6929: runtimes run bindAlways/bindAlwaysIn as bind; write next as x h => body for identical code. Bare rows {e} use bindDv: no fact twin yet (SW-6935). The walk refuses bindAlways with its own message; following it is stage 3's design.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59315,6 +59317,22 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6935,
+      "title": "[Opus] Effectful let facts: bindAlwaysDv (and bindAlwaysD if Delay allows) for row-polymorphic {e} code, which sequences with bindDv, not bindIn; add to bind_always_as_bind's table, the runtimes, divergence_case_body, and the cross-backend test with a row-polymorphic copy. Needed before stage 3 hands facts on in effect-polymorphic code (SW-6929 finding)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
