@@ -1428,13 +1428,12 @@ theorem InfiniteGraph.aStarBoundedNone ∀ [auto ord: Ord v] (graph: InfiniteGra
     (none: graph.aStarBounded sources heuristic goal vertices consistent bounded = None)
     (vertex: v) (reachable: graph.Reachable sources vertex):
     goal vertex = False :=
-  InfiniteGraph.aStarUnreachable graph sources heuristic goal vertices
-    ((InfiniteGraph.Search.toOptionNone
-          (graph.aStar sources heuristic goal vertices)
-          (InfiniteGraph.aStarOfBound graph sources heuristic goal vertices vertices consistent bounded
-            (Nat.leRefl vertices))).forward none)
-    vertex
-    reachable
+  match returned: graph.aStar sources heuristic goal vertices with
+    | Unreachable => InfiniteGraph.aStarUnreachable graph sources heuristic goal vertices returned vertex reachable
+    | GaveUp =>
+      (InfiniteGraph.aStarOfBound graph sources heuristic goal vertices vertices consistent bounded
+        (Nat.leRefl vertices)
+        returned).impossible
 
 --| With a consistent heuristic, a cost [`InfiniteGraph.aStarBoundedTo`]
 --| returns is the least cost of a walk from a source to `target`, and the

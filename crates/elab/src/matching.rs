@@ -2064,14 +2064,30 @@ fn generalised_usual(
     // Binds the scrutinees again, as they were bound above, for
     // [`with_hidden_equation`]: the usual way's other two attempts (a
     // `cases`' and a decision's) name every scrutinee, so never retry.
+    // Its last attempt, with the goal's proofs taken out, names none, so a
+    // motive that needed it needs it again here (SW-6910); tried only
+    // after the usual way fails, as in [`bind_usual`].
     let rebind = |cx: &mut Ctx, exprs: &[Scrut]| -> Result<(Bound, bool)> {
         let occurrences = p.targets.occurrences();
         let needs_goal = std::cell::Cell::new(false);
         let today = p.targets.today(&occurrences, &needs_goal);
         let w = p.written.as_ref().filter(|_| as_written);
-        let bound = bind_generalised(cx, exprs, &today, w, base, None)?;
-        let later = w.is_none() && check_motive(cx, base, &bound, span)?;
-        Ok((bound, later))
+        let before = crate::undo::Snapshot::take(cx);
+        let usual = (|| -> Result<(Bound, bool)> {
+            let bound = bind_generalised(cx, exprs, &today, w, base, None)?;
+            let later = w.is_none() && check_motive(cx, base, &bound, span)?;
+            Ok((bound, later))
+        })();
+        match usual {
+            Err(e) if e.code == "E-MATCH-MOTIVE" && w.is_none() => {
+                before.restore(cx);
+                match with_proofs_taken(cx, exprs, &today, base, span)? {
+                    Some(bound) => Ok((bound, false)),
+                    None => Err(e),
+                }
+            }
+            other => other,
+        }
     };
     let term = with_hidden_equation(
         cx,
