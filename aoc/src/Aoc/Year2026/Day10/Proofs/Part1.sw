@@ -170,8 +170,8 @@ theorem sheltersInSum ∀ (region: Region) (counts: List Nat)
       (List.distinctRangeFrom robots.length 0)
       (index member =>
         let (Both low high) := List.memRangeFrom index robots.length 0 member
-        let (Witness robot found) := getOfLt robots index (arithmetic)
-        let (Witness count (Both counted near)) := all2GetLeft _ robots counts each index robot found
+        let (Witness robot found) := List.getOfLt robots index (arithmetic)
+        let (Witness count (Both counted near)) := List.all2GetLeft _ robots counts each index robot found
         let (Witness steps (Witness shelter (Both route (Both isShelter stepCount)))) :=
           nearestRoute region robot count near
         Witness robot
@@ -196,13 +196,13 @@ theorem sheltersInSum ∀ (region: Region) (counts: List Nat)
         let zero: index - 0 = index := arithmetic
         rewrite zero)
   Witness instructions
-    (Both (Witness final (Both ran allIn)) (rewrite length, shifted, sameLength then sumByRangeGetOr counts 0))
+    (Both (Witness final (Both ran allIn)) (rewrite length, shifted, sameLength then List.sumByRangeGetOr counts 0))
 
 --| Instructions that shelter every robot number at least the counts' sum.
 --| Proof idea: each robot ends on a shelter, and its instructions trace a
 --| route there (`trail`), so its count is at most how many instructions are
 --| its own (`nearestLeast`); summed over the robots, at most them all
---| (`sumIndexedLe`).
+--| (`List.sumIndexedLe`).
 theorem sumAtMost ∀ (region: Region) (counts: List Nat)
     (each: RobotCounts region counts) (instructions: List (Nat, Direction))
     (shelters: Shelters region instructions):
@@ -210,10 +210,10 @@ theorem sumAtMost ∀ (region: Region) (counts: List Nat)
   let robots := region.robots.toList
   let (Witness final (Both ran allIn)) := shelters
   let finalLength := afterEachLength region robots instructions final ran
-  let sumAtMostCount := sumIndexedLe counts 0 instructions (index count counted =>
-    let (Witness robot (Both found near)) := all2GetRight _ robots counts each index count counted
+  let sumAtMostCount := List.sumIndexedLe counts 0 instructions (index count counted =>
+    let (Witness robot (Both found near)) := List.all2GetRight _ robots counts each index count counted
     let below := List.getSomeLt robots index robot found
-    let (Witness tile ends) := getOfLt final index (arithmetic)
+    let (Witness tile ends) := List.getOfLt final index (arithmetic)
     let isShelter: IsShelter region tile :=
       DecEq.sound (List.allMember _ final allIn tile (List.memOfGet final index tile ends))
     let (Witness steps (Both route length)) := trail region instructions robots final ran index robot tile found ends
@@ -231,7 +231,7 @@ theorem fewestInstructionsSteps ∀ (region: Region):
         (Result.traverse region.robots.toList (robot =>
           Fail.toResult (() => Region.fewestInstructions.shortestPathLengthToShelter region robot)))
         (counts => counts.sum) :=
-  sumByToResult (robot => Region.fewestInstructions.shortestPathLengthToShelter region robot) region.robots
+  NonEmptyList.sumByToResult (robot => Region.fewestInstructions.shortestPathLengthToShelter region robot) region.robots
 
 --| A robot's count, when it has one, is what `shortestPathLengthToShelter`
 --| found.
@@ -284,12 +284,12 @@ theorem fewestInstructionsFails ∀ (region: Region) (message: Text)
   match traversed: Result.traverse robots (robot =>
     Fail.toResult (() => Region.fewestInstructions.shortestPathLengthToShelter region robot)) with
     | Err error =>
-      let (robot, member, Witness other robotFailed) := traverseErr _ robots error traversed
+      let (robot, member, Witness other robotFailed) := Result.traverseErr _ robots error traversed
       let none := robotCountMissing region robot other robotFailed
       (Witness instructions (Witness final (Both ran allIn))) =>
         let (Witness index found) := List.getOfMem robots robot member
         let finalLength := afterEachLength region robots instructions final ran
-        let (Witness tile ends) := getOfLt final index (arithmetic [List.getSomeLt robots index robot found])
+        let (Witness tile ends) := List.getOfLt final index (arithmetic [List.getSomeLt robots index robot found])
         let isShelter: IsShelter region tile :=
           DecEq.sound (List.allMember _ final allIn tile (List.memOfGet final index tile ends))
         let (Witness route (Both followed length)) :=
@@ -301,7 +301,7 @@ theorem fewestInstructionsFails ∀ (region: Region) (message: Text)
 theorem part1Sound ∀ (regions: NonEmptyList Region) (answer: Nat)
     (found: Fail.toResult (() => solvePart1 regions) = Ok answer):
     Part1 regions answer :=
-  let steps := Eq.trans (productByToResult Region.fewestInstructions regions).flipped found
+  let steps := Eq.trans (NonEmptyList.productByToResult Region.fewestInstructions regions).flipped found
   match traversed: Result.traverse regions.toList (region => Fail.toResult (() => region.fewestInstructions)) with
     | Ok counts =>
       let each :=
@@ -313,17 +313,17 @@ theorem part1Sound ∀ (regions: NonEmptyList Region) (answer: Nat)
       Witness counts
         (Both
           (List.all2Length _ regions.toList counts each).flipped
-          (Both (all2Zip IsFewestInstructions regions.toList counts each) (Result.okInjective steps).flipped))
+          (Both (List.all2Zip IsFewestInstructions regions.toList counts each) (Result.okInjective steps).flipped))
 
 --| When part 1 fails, some region has no instructions that shelter every
 --| robot.
 theorem part1Fails ∀ (regions: NonEmptyList Region) (message: Text)
     (failed: Fail.toResult (() => solvePart1 regions) = Err message):
     ∃ (region ∈ regions) => ¬∃ (instructions: List (Nat, Direction)) => Shelters region instructions :=
-  let steps := Eq.trans (productByToResult Region.fewestInstructions regions).flipped failed
+  let steps := Eq.trans (NonEmptyList.productByToResult Region.fewestInstructions regions).flipped failed
   match traversed: Result.traverse regions.toList (region => Fail.toResult (() => region.fewestInstructions)) with
     | Err error =>
-      let (region, member, Witness other regionFailed) := traverseErr _ regions.toList error traversed
+      let (region, member, Witness other regionFailed) := Result.traverseErr _ regions.toList error traversed
       (
         region,
         (NonEmptyList.memToList region regions).backward member,

@@ -131,9 +131,9 @@ theorem moveFree ∀ (region: Region) (positions: List Position) (direction: Dir
             let (Witness index atIndex) := List.getOfMem positions robot member
             let (Witness other atOther) := List.getOfMem positions next taken
             let (Witness start (Both started reaches)) :=
-              all2GetRight (Reaches region) region.robots.toList positions inReach index robot atIndex
+              List.all2GetRight (Reaches region) region.robots.toList positions inReach index robot atIndex
             let (Witness otherStart (Both otherStarted otherReaches)) :=
-              all2GetRight (Reaches region) region.robots.toList positions inReach other next atOther
+              List.all2GetRight (Reaches region) region.robots.toList positions inReach other next atOther
             match DecEq.split index other with
               | Inl same =>
                 let stays: robot = next := Option.someInjective (Eq.trans atIndex.flipped (rewrite same then atOther))
@@ -290,7 +290,7 @@ theorem sharedCountMissing ∀ (region: Region) (message: Text)
 theorem part2Sound ∀ (regions: NonEmptyList Region) (answer: Nat)
     (found: Fail.toResult (() => solvePart2 regions) = Ok answer):
     Part2 regions answer :=
-  let steps := Eq.trans (productByToResult sharedCount regions).flipped found
+  let steps := Eq.trans (NonEmptyList.productByToResult sharedCount regions).flipped found
   match traversed: Result.traverse regions.toList (region => Fail.toResult (() => sharedCount region)) with
     | Ok counts =>
       let each :=
@@ -302,17 +302,19 @@ theorem part2Sound ∀ (regions: NonEmptyList Region) (answer: Nat)
       Witness counts
         (Both
           (List.all2Length _ regions.toList counts each).flipped
-          (Both (all2Zip IsFewestSharedInstructions regions.toList counts each) (Result.okInjective steps).flipped))
+          (Both
+            (List.all2Zip IsFewestSharedInstructions regions.toList counts each)
+            (Result.okInjective steps).flipped))
 
 --| When part 2 fails, some region has no instructions that shelter every
 --| robot at once.
 theorem part2Fails ∀ (regions: NonEmptyList Region) (message: Text)
     (failed: Fail.toResult (() => solvePart2 regions) = Err message):
     ∃ (region ∈ regions) => ¬∃ (instructions: List Direction) => SheltersAll region instructions :=
-  let steps := Eq.trans (productByToResult sharedCount regions).flipped failed
+  let steps := Eq.trans (NonEmptyList.productByToResult sharedCount regions).flipped failed
   match traversed: Result.traverse regions.toList (region => Fail.toResult (() => sharedCount region)) with
     | Err error =>
-      let (region, member, Witness other regionFailed) := traverseErr _ regions.toList error traversed
+      let (region, member, Witness other regionFailed) := Result.traverseErr _ regions.toList error traversed
       (
         region,
         (NonEmptyList.memToList region regions).backward member,
