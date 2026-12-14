@@ -1,5 +1,5 @@
 {
-  "next": 6922,
+  "next": 6923,
   "tickets": [
     {
       "id": 47,
@@ -58701,7 +58701,7 @@
     {
       "id": 6899,
       "title": "[Sonnet] cases with a taken-out proof shows it as 'proof' in the case goal (e.g. Some (proof byComputing).absurd = None); show the proof as written (h n) as match arms do (SW-6889 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6899",
       "labels": [
@@ -58709,10 +58709,12 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 14 Dec 04:07, DeepSeek (filler).",
+      "body": "Started 14 Dec 04:07, DeepSeek (filler).\n\nMerged 14 Dec, verified: examples 4, hashes+pins 26 (none moved), match|cases|guard 42, recursion 5. Display only; also fixes match arms, which showed 'proof' too. Proofs closed over the goal's binders still print 'proof'; the LSP goal printer (goals.rs) is unchanged. Model result: DeepSeek, worked, ~30 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "1cc6fd991"
+      ]
     },
     {
       "id": 6900,
@@ -59085,6 +59087,22 @@
         "impact:user"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6922,
+      "title": "[DeepSeek] The editor's goal view (crates/elab/src/goals.rs, pretty directly) still shows a proof taken out of a match's goal as 'proof'; route it through Ctx's taken-proof display as messages now do (SW-6899 follow-up)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
