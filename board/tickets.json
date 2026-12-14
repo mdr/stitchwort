@@ -1,5 +1,5 @@
 {
-  "next": 6986,
+  "next": 6987,
   "tickets": [
     {
       "id": 47,
@@ -60217,6 +60217,22 @@
       ],
       "epic": "diagnostics",
       "body": "Started 14 Dec 23:19, Sonnet, est. 25 min.\n\n14 Dec 23:29: lane done (Sonnet, worked, ~10 min, est. 25): the lint is right; the fixture had brackets since SW-6698 (12 Dec); fails at 613891963 too, so not the batch. Merge after the stage 4 verifier.",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6986,
+      "title": "[Sonnet] lsp::record_updates_hover_as_written failed from 12 Dec (SW-6698's lint) to 14 Dec unnoticed: check whether Overmind's rolling check (tools/overmind or its script) runs the whole server binary (lsp.rs); add it if not (SW-6985 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
