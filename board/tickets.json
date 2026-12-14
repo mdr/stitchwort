@@ -58527,7 +58527,7 @@
     {
       "id": 6890,
       "title": "[Sonnet] Match generalises proofs, stage 2 (D4086): rewrite takes the same proofs out, carried along the rule as carry.rs does; after stage 1",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6890",
       "labels": [
@@ -58535,10 +58535,12 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 00:56, Opus (rewrite is core per D2506, not Sonnet as titled), est. 45 min (D4084, D4086).",
+      "body": "Started 14 Dec 00:56, Opus (rewrite is core per D2506, not Sonnet as titled), est. 45 min (D4084, D4086).\n\nMerged 14 Dec, verified: hash+pins 27 (no moves), examples 4, elaboration rewrite|match|cases|decid 38, tools 13, AoC 2025+2026 (89 ns), Fmt, Rogue no-cache. carry.rs refactor reviewed: same terms. Model result: Opus, worked, 34 min (est. 45).",
       "created": "2026-12-13",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "1a79c8364"
+      ]
     },
     {
       "id": 6891,
@@ -58609,7 +58611,7 @@
     {
       "id": 6895,
       "title": "[DeepSeek] dev term --raw: print terms with done/pure wrappers visible so hash moves can be explained (SW-6878, SW-6871 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6895",
       "labels": [
@@ -58617,10 +58619,12 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 14 Dec 01:13, DeepSeek, est. 20 min (D4084 filler).",
+      "body": "Started 14 Dec 01:13, DeepSeek, est. 20 min (D4084 filler).\n\nMerged 14 Dec, verified with SW-6890 (dev_term tests in tools 13). Used by orchestrator to check SW-6876's ∃ terms. Model result: DeepSeek, worked, ~20 min (est. 20).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "27a3048c8"
+      ]
     },
     {
       "id": 6896,
