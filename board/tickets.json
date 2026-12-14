@@ -1,5 +1,5 @@
 {
-  "next": 6947,
+  "next": 6948,
   "tickets": [
     {
       "id": 47,
@@ -59187,10 +59187,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 3. After stages 1-2. Goals listing unnamed facts is D4089, still open.\n\nWaits on SW-6929 (runtimes run bindAlways) and SW-6930 (bindAlwaysCong). Partial rows emit plain bind (SW-6924).\n\nStage 2 merged: specs are named fSpec (Option.orFailSpec, Fail.needSpec, …), look those up. Each property is a lambda over the result; Search.orNoneSpec's is a match on the result.\n\nSW-6929: runtimes run bindAlways/bindAlwaysIn as bind; write next as x h => body for identical code. Bare rows {e} use bindDv: no fact twin yet (SW-6935). The walk refuses bindAlways with its own message; following it is stage 3's design.\n\nStarted 14 Dec 10:49, Opus, est. 60 min. Goal display of the unnamed fact left as today pending D4089.\n\nStart deferred 10:49: load 25 (limit 15).\n\nStarted 14 Dec 11:15, Opus, est. 60 min.\n\nSW-6935 merged: bindAlwaysDv (row-polymorphic: computation liftD d row c with c a spec'd call → bindAlwaysDv d row c holds (x fact => rest)), bindAlwaysD (concrete partial rows: lift c → bindAlwaysD c holds …). Callbacks' own CompD can't carry a fact. Widening needs an Always-preserving lemma (new ticket). A stage 3b can use these after stage 3.\n\n(Widening lemma: SW-6940. decreasing congruence: SW-6939. Silent Delay-result drop: SW-6941.)",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 3. After stages 1-2. Goals listing unnamed facts is D4089, still open.\n\nWaits on SW-6929 (runtimes run bindAlways) and SW-6930 (bindAlwaysCong). Partial rows emit plain bind (SW-6924).\n\nStage 2 merged: specs are named fSpec (Option.orFailSpec, Fail.needSpec, …), look those up. Each property is a lambda over the result; Search.orNoneSpec's is a match on the result.\n\nSW-6929: runtimes run bindAlways/bindAlwaysIn as bind; write next as x h => body for identical code. Bare rows {e} use bindDv: no fact twin yet (SW-6935). The walk refuses bindAlways with its own message; following it is stage 3's design.\n\nStarted 14 Dec 10:49, Opus, est. 60 min. Goal display of the unnamed fact left as today pending D4089.\n\nStart deferred 10:49: load 25 (limit 15).\n\nStarted 14 Dec 11:15, Opus, est. 60 min.\n\nSW-6935 merged: bindAlwaysDv (row-polymorphic: computation liftD d row c with c a spec'd call → bindAlwaysDv d row c holds (x fact => rest)), bindAlwaysD (concrete partial rows: lift c → bindAlwaysD c holds …). Callbacks' own CompD can't carry a fact. Widening needs an Always-preserving lemma (new ticket). A stage 3b can use these after stage 3.\n\n(Widening lemma: SW-6940. decreasing congruence: SW-6939. Silent Delay-result drop: SW-6941.)\n\nMerged 14 Dec 12:08. Closed rows only; lifted calls ({Fail} in {IO, Fail}) need SW-6940's lemmas (stage 3b). Model result: Opus, worked, 37 min (est. 60).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "bc0030bd3"
+      ]
     },
     {
       "id": 6927,
@@ -59423,10 +59425,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 11:50, Sonnet, est. 25 min.",
+      "body": "Started 14 Dec 11:50, Sonnet, est. 25 min.\n\nMerged 14 Dec 12:08. alwaysTranslate, alwaysWidenIn; no translateD lemma (a CompD can't carry Always). Model result: Sonnet, worked, 9 min (est. 25).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "4eb6095b7"
+      ]
     },
     {
       "id": 6941,
@@ -59517,6 +59521,22 @@
       "labels": [
         "kind:feature",
         "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6947,
+      "title": "[Opus] Effectful let facts stage 3b: hand on a spec's fact through a lifted call ({Fail} call in an {IO, Fail} or {Fail | e} definition) with Effect.alwaysTranslate / alwaysWidenIn, and in row-polymorphic and partial rows with bindAlwaysDv / bindAlwaysD (SW-6935); tests for each row kind; no existing hash moves",
+      "status": "next",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
       ],
       "epic": "elaborator-kernel",
       "body": "",
