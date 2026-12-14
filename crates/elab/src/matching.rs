@@ -2557,13 +2557,31 @@ fn bind_usual(
         {
             split.restore(cx);
             let again = crate::undo::Snapshot::take(cx);
-            match usual(cx, exprs, Some(Transport::new(cx)?)) {
-                Ok(found) => Ok(found),
-                Err(e) if crate::undo::fatal(&e) => return Err(e),
-                Err(_) => {
-                    again.restore(cx);
-                    usual(cx, exprs, None)
+            let carried = match usual(cx, exprs, Some(Transport::new(cx)?)) {
+                Ok(found) => {
+                    let checks =
+                        motive_checks_now(cx, base, &found.0.extra, &found.0.motive, span)?;
+                    match checks {
+                        true => return Ok(found),
+                        false => true,
+                    }
                 }
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(_) => false,
+            };
+            // With the proofs written in the goal taken out, last; else as
+            // before, the motive left to the kernel. Not while an unknown is
+            // read: the motive may only be waiting for it, and would check
+            // as it is once solved.
+            again.restore(cx);
+            let found = match reads_unknown(today) {
+                true => None,
+                false => with_proofs_taken(cx, exprs, today, base, span)?,
+            };
+            match found {
+                Some(found) => Ok((found, false)),
+                None if carried => usual(cx, exprs, Some(Transport::new(cx)?)),
+                None => usual(cx, exprs, None),
             }
         }
         other => other,
@@ -2574,6 +2592,7 @@ fn bind_usual(
     match first {
         Err(e) if e.code == "E-MATCH-MOTIVE" && skip.is_none() => {
             retry.restore(cx);
+            let last = crate::undo::Snapshot::take(cx);
             let named: Vec<Scrut> = (exprs.iter())
                 .map(|s| {
                     let mut s = s.clone();
@@ -2604,11 +2623,60 @@ fn bind_usual(
                     Ok(found)
                 }
                 Err(again) if crate::undo::fatal(&again) => Err(again),
-                Err(_) => Err(e),
+                Err(_) => {
+                    last.restore(cx);
+                    match with_proofs_taken(cx, exprs, today, base, span)? {
+                        Some(found) => Ok((found, false)),
+                        None => match ill_typed_place(cx, today, base)? {
+                            Some(note) => Err(e.with_note(note)),
+                            None => Err(e),
+                        },
+                    }
+                }
             }
         }
         other => other,
     }
+}
+
+/// Whether the goal or a copied variable's type, as the usual occurrence
+/// test read them, holds an unknown.
+fn reads_unknown(today: &as_written::Today) -> bool {
+    let goal = today.goal_folded.unwrap_or(today.goal_term);
+    (today.copied.iter().map(|&l| &today.type_terms[l]))
+        .chain([goal])
+        .any(|t| t.subterms().any(|(s, _)| matches!(s, Term::Meta(_))))
+}
+
+/// [`bind_usual`]'s last attempt, when the motive is ill-formed every
+/// other way: with the proofs written in the goal and the copies' types
+/// whose places the generalisation changes taken out as variables
+/// ([`proofs_to_take`]). Tried last, so that nothing that checks another
+/// way changes. The binding if its motive checks now; `None`, with what it
+/// bound undone, otherwise.
+#[inline(never)]
+fn with_proofs_taken(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    today: &as_written::Today,
+    base: usize,
+    span: stitchwort_syntax::Span,
+) -> Result<Option<Bound>> {
+    let taken = proofs_to_take(&cx.g(), today, base)?;
+    if taken.is_empty() {
+        return Ok(None);
+    }
+    let before = crate::undo::Snapshot::take(cx);
+    let bound = crate::undo::attempt(cx, |cx| {
+        let bound = bind_generalised_with(cx, exprs, today, None, base, None, &taken)?;
+        let checks = motive_checks_now(cx, base, &bound.extra, &bound.motive, span)?;
+        Ok(checks.then_some(bound))
+    })?
+    .flatten();
+    if bound.is_none() {
+        before.restore(cx);
+    }
+    Ok(bound)
 }
 
 /// [`generalised_now`]'s binding as written, `w`, if its motive checks now;
@@ -3149,6 +3217,22 @@ fn bind_generalised(
     base: usize,
     transport: Option<Transport>,
 ) -> Result<Bound> {
+    bind_generalised_with(cx, exprs, today, written, base, transport, &[])
+}
+
+/// [`bind_generalised`], with the proofs `taken` out of the goal and the
+/// copies' types as variables of their own: each bound after the scrutinees
+/// and among the copies, after what its type mentions, and passed as
+/// written.
+fn bind_generalised_with(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    today: &as_written::Today,
+    written: Option<&as_written::Written>,
+    base: usize,
+    transport: Option<Transport>,
+    taken: &[Taken],
+) -> Result<Bound> {
     let g = cx.g();
     let e = exprs.len();
     let mut extra = Vec::new();
@@ -3204,9 +3288,38 @@ fn bind_generalised(
         None => free_levels(&today.type_terms[copied[i]], base),
     };
     let mut copies = HashMap::default();
-    for i in dependency_order(&copied, mentions) {
-        let l = copied[i];
+    let mut proofs: Vec<(&Taken, usize)> = Vec::new();
+    // The copies (`Ok`, by position in `copied`) and the proofs taken out
+    // (`Err`, by position in `taken`), each after what its type mentions.
+    let order: Vec<std::result::Result<usize, usize>> = match taken {
+        [] => dependency_order(&copied, mentions)
+            .into_iter()
+            .map(Ok)
+            .collect(),
+        _ => taken_order(&copied, today.type_terms, taken, base),
+    };
+    for item in order {
         let depth = cx.level();
+        let i = match item {
+            Ok(i) => i,
+            Err(j) => {
+                let generalise = Generalise {
+                    base,
+                    depth,
+                    exprs: today.occurrences,
+                    copies: &copies,
+                    transport: None,
+                    proofs: &proofs,
+                };
+                let ty = taken[j].expected(&g, &generalise)?;
+                let value = cx.eval(&ty)?;
+                cx.bind_hidden(TAKEN.into(), value);
+                proofs.push((&taken[j], depth));
+                extra.push(taken[j].passed());
+                continue;
+            }
+        };
+        let l = copied[i];
         let ty = match written {
             Some(w) => as_written::moved(&g, &w.copied[i].1, base, e, depth, &copies)?,
             None => Generalise {
@@ -3215,6 +3328,7 @@ fn bind_generalised(
                 exprs: today.occurrences,
                 copies: &copies,
                 transport: transport.as_ref(),
+                proofs: &proofs,
             }
             .apply(&g, &today.type_terms[l])?,
         };
@@ -3237,6 +3351,7 @@ fn bind_generalised(
             exprs: today.occurrences,
             copies: &copies,
             transport: transport.as_ref(),
+            proofs: &proofs,
         }
         .apply(&g, today.goal_term)?,
     };
@@ -4192,6 +4307,388 @@ fn dependency_order(copied: &[usize], mentions: impl Fn(usize) -> Vec<usize>) ->
     order
 }
 
+/// The name of a proof taken out of a `match`'s goal ([`proofs_to_take`]).
+/// No source can name it.
+const TAKEN: &str = "%proof";
+
+/// A proof written in a generalised `match`'s goal, or in a copied
+/// variable's type, that the generalisation would leave at a place whose
+/// expected type it changes (`(f n).get (h n)`, generalising `f n`): taken
+/// out as a variable of the changed type, which the helper is passed `proof`
+/// for. Proofs only: any two proofs of a proposition are the same to the
+/// kernel (docs/core.md, rule I), so the goal with the variable is the goal
+/// with `proof`, refined (docs/proposals/match-generalise-proofs.md §3).
+///
+/// A proof that mentions variables the goal binds with `∀` is closed over
+/// them: taken out as `p: ∀ (k: Nat) => …`, passed as `k => proof`, and
+/// used as `p k` (§2.1).
+struct Taken {
+    /// The proof where it is written: under `binders`, in the `match`'s
+    /// context and theirs.
+    at: Term,
+    /// The goal's binders it is closed over, outermost first: each `∀`'s
+    /// name, icity and domain, the domain in the context of the `match`'s
+    /// and the binders before it. Empty when it mentions none, and is then
+    /// read in the `match`'s context.
+    binders: Vec<(Name, stitchwort_core::Icit, Term)>,
+    /// The type of the definition it is an argument of (closed).
+    head_ty: Term,
+    /// The arguments before it, in the same context as `at`.
+    before: Vec<Term>,
+}
+
+impl Taken {
+    fn under(&self) -> usize {
+        self.binders.len()
+    }
+
+    /// What the helper is passed for it: the proof closed over its binders,
+    /// in the `match`'s context.
+    fn passed(&self) -> Term {
+        (self.binders.iter().rev()).fold(self.at.clone(), |body, (x, i, _)| {
+            Term::Lam(
+                x.clone(),
+                *i,
+                Rc::new(body),
+                stitchwort_core::ProofMark::Unknown,
+            )
+        })
+    }
+
+    /// The proof's variable at its place, `ix` (its index there), applied to
+    /// the binders it is closed over.
+    fn used(&self, ix: usize) -> Term {
+        let n = self.under();
+        (self.binders.iter().enumerate()).fold(Term::Var(ix), |f, (j, (_, i, _))| {
+            Term::App(Rc::new(f), Rc::new(Term::Var(n - 1 - j)), *i)
+        })
+    }
+
+    /// The type the proof's place expects once the arguments before it are
+    /// generalised, the domain of the head's type at its position, closed
+    /// over its binders, also generalised.
+    fn expected(&self, g: &Ev, generalise: &Generalise) -> Result<Term> {
+        let n = self.under();
+        let mut ty = self.head_ty.clone();
+        for a in &self.before {
+            let Term::Pi(_, _, _, cod, _) = ty.strip_loc() else {
+                unreachable!("checked by `proofs_to_take`")
+            };
+            ty = cod.instantiate(g, &generalise.apply_under(g, a, n)?)?;
+        }
+        let mut ty = match ty.strip_loc() {
+            Term::Pi(_, _, dom, _, _) => (**dom).clone(),
+            _ => unreachable!("checked by `proofs_to_take`"),
+        };
+        for (j, (x, i, dom)) in self.binders.iter().enumerate().rev() {
+            let dom = generalise.apply_under(g, dom, j)?;
+            ty = Term::Pi(
+                x.clone(),
+                *i,
+                Rc::new(dom),
+                Rc::new(ty),
+                stitchwort_core::ProofMark::Unknown,
+            );
+        }
+        Ok(ty)
+    }
+
+    /// Whether `t`, under `under` binders of a term in the `match`'s
+    /// context, mentions this proof (one closed over no binders).
+    fn in_term(&self, t: &Term, under: usize) -> bool {
+        self.binders.is_empty()
+            && (t.subterms()).any(|(s, inner)| same_shifted(&self.at, s, under + inner, 0))
+    }
+}
+
+/// The binders of a goal a subterm is under, innermost first: each `∀`'s
+/// name, icity and domain, `None` for any other binder (a lambda's, a
+/// `let`'s, a case's fields).
+#[derive(Clone, Default)]
+struct GoalBinders<'t>(Option<Rc<(Option<GoalBinder<'t>>, GoalBinders<'t>)>>);
+
+type GoalBinder<'t> = (&'t Name, stitchwort_core::Icit, &'t Term);
+
+impl<'t> GoalBinders<'t> {
+    fn with(&self, binder: Option<GoalBinder<'t>>) -> GoalBinders<'t> {
+        GoalBinders(Some(Rc::new((binder, self.clone()))))
+    }
+
+    /// The `n` innermost, outermost first, if they are all `∀`s.
+    fn foralls(&self, n: usize) -> Option<Vec<GoalBinder<'t>>> {
+        let mut out = Vec::with_capacity(n);
+        let mut node = self;
+        for _ in 0..n {
+            let (binder, outer) = &**node.0.as_ref()?;
+            out.push((*binder)?);
+            node = outer;
+        }
+        out.reverse();
+        Some(out)
+    }
+}
+
+/// Calls `f` on each subterm of `term` with the binders it is under within
+/// `term`, outermost first. A work list, not recursion: a goal read back
+/// unfolded can nest a thousand levels deep (SW-6774).
+fn each_under_binders<'t>(
+    term: &'t Term,
+    mut f: impl FnMut(&'t Term, usize, &GoalBinders<'t>) -> Result<()>,
+) -> Result<()> {
+    let mut pending: Vec<(&'t Term, usize, GoalBinders<'t>)> =
+        vec![(term, 0, GoalBinders::default())];
+    while let Some((t, under, binders)) = pending.pop() {
+        f(t, under, &binders)?;
+        let first = pending.len();
+        match t {
+            Term::Pi(x, i, a, b, _) => {
+                pending.push((a, under, binders.clone()));
+                pending.push((b, under + 1, binders.with(Some((x, *i, a)))));
+            }
+            _ => t.for_each_child(|child, inner| {
+                let mut bs = binders.clone();
+                for _ in 0..inner {
+                    bs = bs.with(None);
+                }
+                pending.push((child, under + inner, bs));
+            }),
+        }
+        pending[first..].reverse();
+    }
+    Ok(())
+}
+
+/// The proofs a generalised `match` takes out as variables when its usual
+/// motive is ill-formed ([`bind_usual`]'s last attempt), from its goal and
+/// its copied variables' types, outermost first: each argument at a proof
+/// position of a definition (a parameter whose type is a proposition) whose
+/// earlier arguments the generalisation changes, so its expected type may
+/// change too. One that, with the arguments before it, mentions a variable
+/// the goal binds is closed over the binders it is under, if they are all
+/// `∀`s, and left alone otherwise (it can't be bound outside them).
+fn proofs_to_take(g: &Ev, today: &as_written::Today, base: usize) -> Result<Vec<Taken>> {
+    let copied = today.copied;
+    let mut found: Vec<Taken> = Vec::new();
+    let goal = today.goal_folded.is_none().then_some(today.goal_term);
+    let targets = (copied.iter().map(|&l| &today.type_terms[l])).chain(goal);
+    for target in targets {
+        each_under_binders(target, |t, under, binders| {
+            if !matches!(t.strip_loc(), Term::App(..)) {
+                return Ok(());
+            }
+            let (head, args) = spine(t);
+            let Term::Def(f) = head else { return Ok(()) };
+            let Some(def) = g.env.get_def(*f) else {
+                return Ok(());
+            };
+            for k in 0..args.len() {
+                if !proof_parameter(def, k) {
+                    continue;
+                }
+                // In the `match`'s context if nothing bound in the goal is
+                // mentioned; else closed over the binders it is under.
+                let outside = (args[..=k].iter())
+                    .map(|(a, _)| outside_binders(g, a, under))
+                    .collect::<Result<Option<Vec<Term>>>>()?;
+                let (mut args, closed) = match outside {
+                    Some(outside) => (outside, Vec::new()),
+                    None => match binders.foralls(under) {
+                        Some(foralls) => (
+                            args[..=k].iter().map(|(a, _)| (*a).clone()).collect(),
+                            foralls,
+                        ),
+                        None => continue,
+                    },
+                };
+                let n = closed.len();
+                let proof = args.pop().expect("k + 1 arguments");
+                let changes = |a: &Term| {
+                    (a.subterms()).any(|(s, inner)| {
+                        (today.occurrences.iter().flatten())
+                            .any(|o| same_shifted(o, s, n + inner, 0))
+                    }) || free_levels(a, base + n).iter().any(|l| copied.contains(l))
+                        || found.iter().any(|p| p.in_term(a, n))
+                };
+                let seen = found.iter().any(|p| {
+                    (p.under() == n && same(&p.at, &proof))
+                        || (n == 0 && p.under() == 0 && occurs(&proof, &p.at))
+                });
+                if seen || !args.iter().any(changes) {
+                    continue;
+                }
+                found.push(Taken {
+                    at: proof,
+                    binders: (closed.into_iter())
+                        .map(|(x, i, d)| (x.clone(), i, d.clone()))
+                        .collect(),
+                    head_ty: def.ty().clone(),
+                    before: args,
+                });
+            }
+            Ok(())
+        })?;
+    }
+    Ok(found)
+}
+
+/// `a`, under `under` binders of a term in some context, as a term in that
+/// context, if it mentions none of them.
+fn outside_binders(g: &Ev, a: &Term, under: usize) -> Result<Option<Term>> {
+    if (0..under).any(|ix| a.mentions(ix)) {
+        return Ok(None);
+    }
+    let mut a = a.clone();
+    for _ in 0..under {
+        // Variable 0 isn't mentioned: this only lowers the others.
+        a = a.instantiate_var(g, 0)?;
+    }
+    Ok(Some(a))
+}
+
+/// The order [`bind_generalised_with`] binds the copies (`Ok`, positions in
+/// `copied`) and the proofs taken out (`Err`, positions in `taken`) in: the
+/// proofs first, then the copies, each after the others its type mentions
+/// ([`dependency_order`] for copies alone).
+fn taken_order(
+    copied: &[usize],
+    type_terms: &[Term],
+    taken: &[Taken],
+    base: usize,
+) -> Vec<std::result::Result<usize, usize>> {
+    let items: Vec<std::result::Result<usize, usize>> = (0..taken.len())
+        .map(Err)
+        .chain((0..copied.len()).map(Ok))
+        .collect();
+    // What each item's type mentions: copies by level, proofs by position.
+    let needs = |item: std::result::Result<usize, usize>| -> (Vec<usize>, Vec<usize>) {
+        // Each term the item's type is made from, with the binders it is
+        // under.
+        let terms: Vec<(&Term, usize)> = match item {
+            Ok(i) => vec![(&type_terms[copied[i]], 0)],
+            Err(j) => {
+                let n = taken[j].under();
+                (taken[j].before.iter().map(|a| (a, n)))
+                    .chain(
+                        taken[j]
+                            .binders
+                            .iter()
+                            .enumerate()
+                            .map(|(k, (_, _, d))| (d, k)),
+                    )
+                    .collect()
+            }
+        };
+        let own = |l: &usize| matches!(item, Ok(i) if copied[i] == *l);
+        let levels = (terms.iter())
+            .flat_map(|(t, n)| free_levels(t, base + n))
+            .filter(|l| copied.contains(l) && !own(l))
+            .collect();
+        let proofs = (0..taken.len())
+            .filter(|&p| Err(p) != item && terms.iter().any(|(t, n)| taken[p].in_term(t, *n)))
+            .collect();
+        (levels, proofs)
+    };
+    let mut left = items;
+    let mut order = Vec::with_capacity(left.len());
+    while !left.is_empty() {
+        let ready = (left.iter())
+            .position(|&item| {
+                let (levels, proofs) = needs(item);
+                levels.iter().all(|l| {
+                    let i = copied.iter().position(|c| c == l).expect("copied");
+                    !left.contains(&Ok(i))
+                }) && proofs.iter().all(|p| !left.contains(&Err(*p)))
+            })
+            // A cycle can't be ordered: the first left, as before.
+            .unwrap_or(0);
+        order.push(left.remove(ready));
+    }
+    order
+}
+
+/// Why a generalised `match`'s motive is still ill-formed with the proofs
+/// taken out ([`with_proofs_taken`]), as a note: the first argument of a
+/// definition, in the goal or a copied variable's type, that the
+/// generalisation leaves as it is while changing the type its place
+/// expects. Either data, which is never taken out (what the arms prove
+/// would no longer be about it), or a proof that mentions a variable bound
+/// inside the goal. `None` if there is none, or the context isn't the
+/// `match`'s.
+fn ill_typed_place(cx: &Ctx, today: &as_written::Today, base: usize) -> Result<Option<String>> {
+    if cx.level() != base {
+        return Ok(None);
+    }
+    let g = cx.g();
+    let copied = today.copied;
+    let changes = |a: &Term| {
+        any_occurs(today.occurrences, a) || free_levels(a, base).iter().any(|l| copied.contains(l))
+    };
+    let goal = today.goal_folded.is_none().then_some(today.goal_term);
+    let targets = (copied.iter().map(|&l| &today.type_terms[l])).chain(goal);
+    let mut found = None;
+    for target in targets {
+        each_under_binders(target, |t, under, binders| {
+            if found.is_some() || !matches!(t.strip_loc(), Term::App(..)) {
+                return Ok(());
+            }
+            let (head, args) = spine(t);
+            let Term::Def(f) = head else { return Ok(()) };
+            let Some(def) = g.env.get_def(*f) else {
+                return Ok(());
+            };
+            let mut ty = def.ty().clone();
+            let mut before_change = false;
+            for (k, (a, _)) in args.iter().enumerate() {
+                let (dom, cod, mark) = match ty.strip_loc() {
+                    Term::Pi(_, _, dom, cod, mark) => (dom.clone(), cod.clone(), *mark),
+                    _ => break,
+                };
+                let Some(a) = outside_binders(&g, a, under)? else {
+                    // Mentions a variable bound in the goal: a proof whose
+                    // place changes is taken out only closed over `∀`s.
+                    if before_change
+                        && mark.is_proof()
+                        && changes(&dom)
+                        && binders.foralls(under).is_none()
+                    {
+                        found = Some(format!(
+                            "argument {} of `{}` is a proof whose type the generalisation \
+                             changes, but it mentions a variable bound inside the goal other \
+                             than by `∀` (by a function, a `let` or a `match`), so it can't be \
+                             taken out as a variable: state the lemma with that proof as a \
+                             parameter",
+                            k + 1,
+                            cx.show_term(&Term::Def(*f)),
+                        ));
+                    }
+                    break;
+                };
+                let a_changes = changes(&a);
+                // A function here is a branch, not data the arms prove things
+                // about.
+                let branch = matches!(a.strip_loc(), Term::Lam(..));
+                if before_change && !a_changes && !mark.is_proof() && !branch && changes(&dom) {
+                    found = Some(format!(
+                        "`{}`, an argument of `{}`, has type `{}`, which the generalisation \
+                         changes, but it is data, not a proof, so it isn't taken out as a \
+                         variable: what the arms prove would no longer be about it. Match on \
+                         both in a helper that takes each as a parameter, or state the lemma \
+                         with it as one",
+                        cx.show_term(&a),
+                        cx.show_term(&Term::Def(*f)),
+                        cx.show_term(&dom),
+                    ));
+                    break;
+                }
+                before_change |= a_changes;
+                ty = cod.instantiate(&g, &a)?;
+            }
+            Ok(())
+        })?;
+    }
+    Ok(found)
+}
+
 /// Replaces occurrences of the scrutinees by their variables and copied
 /// variables by their copies, in a term in the `match`'s context (`base`
 /// variables), giving a term in `depth` variables. Scrutinee `i` is the
@@ -4205,6 +4702,9 @@ struct Generalise<'a> {
     /// Set when a decision's test is generalised with its proofs carried
     /// along ([`Transport`]).
     transport: Option<&'a Transport>,
+    /// The proofs taken out so far ([`proofs_to_take`]), each with the level
+    /// of the variable standing for it.
+    proofs: &'a [(&'a Taken, usize)],
 }
 
 /// A `Bool` scrutinee that is a decision's whole test, generalised with the
@@ -4245,6 +4745,16 @@ impl Generalise<'_> {
 
     fn apply_under(&self, g: &Ev, term: &Term, under: usize) -> Result<Term> {
         let hook = |t: &Term, under: usize| {
+            // Outermost first: a proof taken out takes what it holds with it.
+            for (p, l) in self.proofs {
+                let at = match p.under() {
+                    0 => same_shifted(&p.at, t, under, 0),
+                    n => n == under && same(&p.at, t),
+                };
+                if at {
+                    return Some(p.used(self.depth + under - 1 - l));
+                }
+            }
             if let Some(found) = self.transported(g, t, under) {
                 return found.ok();
             }

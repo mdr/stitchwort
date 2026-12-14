@@ -592,6 +592,7 @@ fn search<'e>(
         exprs: today.occurrences,
         copies: &Default::default(),
         transport: None,
+        proofs: &[],
     };
     let mut pairs = Vec::new();
     if !goal_converts {

@@ -1,17 +1,19 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-MATCH-MOTIVE] Error: generalising this `match`'s scrutinee makes its type ill-formed
-    ╭─[ reject/match-motive-hypothesis-annotated.sw:16:42 ]
+    ╭─[ reject/match-motive-hypothesis-annotated.sw:23:7 ]
     │
- 16 │ ╭─▶   apply ((q: one 1 byComputing b = 1) => match List.length [1] with
+ 23 │ ╭─▶       match List.length [1] with
     ┆ ┆   
- 18 │ ├─▶     | Succ k => k) x.pf
-    │ │                             
-    │ ╰───────────────────────────── this `match`
+ 25 │ ├─▶         | Succ k => k)
+    │ │                            
+    │ ╰──────────────────────────── this `match`
     │     
     │     Note 1: a top-level helper with a written signature can always do what this `match` would: define one and call it
     │     
-    │     Note 2: checking the type it would have: `byComputing` can't prove this
+    │     Note 2: checking the type it would have: type mismatch
+    │     
+    │     Note 3: `One`, an argument of `one`, has type `Tagged 1`, which the generalisation changes, but it is data, not a proof, so it isn't taken out as a variable: what the arms prove would no longer be about it. Match on both in a helper that takes each as a parameter, or state the lemma with it as one
 ────╯

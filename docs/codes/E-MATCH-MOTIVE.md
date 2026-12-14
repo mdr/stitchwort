@@ -1,3 +1,5 @@
 # E-MATCH-MOTIVE: A match that can't be generalised
 
-A `match` whose scrutinees can't be generalised in this version: the same variable twice, one scrutinee part of another, or one's type mentioning another; or the generalised type is ill-formed. Match on the scrutinees one at a time.
+A `match` whose scrutinees can't be generalised in this version: the same variable twice, one scrutinee part of another, or one's type mentioning another; or the generalised type is ill-formed. Match on the scrutinees one at a time, or write a top-level helper with a written signature.
+
+The generalised type is ill-formed when replacing the scrutinee leaves something at a place whose type now wants the replaced form. A proof there is taken out as a hidden variable of the new type, so `Some ((f n).get (h n)) = f n` can be matched on `f n` as it is. What is left is data (`Two: Tagged 2` where a `Tagged x` is now wanted), which is never taken out, since the arms would then prove the goal for every `Tagged x` rather than for `Two`; or a proof that mentions a variable bound in the goal by a function, a `let` or a `match`. The message names the argument when it finds it. State the lemma with that argument as a parameter, which the `match` then copies with its type replaced, or match on both in a helper that takes each as a parameter.
