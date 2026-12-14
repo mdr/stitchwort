@@ -1,5 +1,5 @@
 {
-  "next": 6936,
+  "next": 6938,
   "tickets": [
     {
       "id": 47,
@@ -59235,7 +59235,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-6924 found the runtimes replace bind with a native on their own computation nodes; bindAlways's library body matches Done/Call, wrong at run time, and the erased fact may stay a closure parameter. Orchestrator's call (14 Dec): make the runtimes understand bindAlways (one body, as the proposal's 'runtime running bindAlways as fast as bind'), not a separate run-time body from the elaborator. Also the other places naming bind: consume.rs, walk/source.rs, walk/mod.rs, equations.rs, runtime clauses.rs/specialise.rs, lib.rs divergence_case_body — audit which need bindAlways. Test: a program with a hand-admitted bindAlways runs on all backends.\n\nStarted 14 Dec 10:17, Opus, est. 45 min.\n\nMerged 14 Dec 10:41. Model result: Opus, worked, 18 min (est. 45).",
+      "body": "SW-6924 found the runtimes replace bind with a native on their own computation nodes; bindAlways's library body matches Done/Call, wrong at run time, and the erased fact may stay a closure parameter. Orchestrator's call (14 Dec): make the runtimes understand bindAlways (one body, as the proposal's 'runtime running bindAlways as fast as bind'), not a separate run-time body from the elaborator. Also the other places naming bind: consume.rs, walk/source.rs, walk/mod.rs, equations.rs, runtime clauses.rs/specialise.rs, lib.rs divergence_case_body — audit which need bindAlways. Test: a program with a hand-admitted bindAlways runs on all backends.\n\nStarted 14 Dec 10:17, Opus, est. 45 min.\n\nMerged 14 Dec 10:41. Model result: Opus, worked, 18 min (est. 45).\n\nVerifier: rt profile::a_lambda_is_charged_to_the_definition_that_makes_it fails (no Main.shifted.λ row); fix on lane/SW-6929b, 11:05.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": [
@@ -59253,10 +59253,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Needed before stage 3 (SW-6926) emits bindAlways in decreasing proofs. congruence.rs uses bindCong.\n\nStarted 14 Dec 10:36, Sonnet, est. 20 min.",
+      "body": "Needed before stage 3 (SW-6926) emits bindAlways in decreasing proofs. congruence.rs uses bindCong.\n\nStarted 14 Dec 10:36, Sonnet, est. 20 min.\n\nMerged 14 Dec 11:05. Found by name beside bindAlways (congruence.rs, no Rust). Model result: Sonnet, worked, 12 min (est. 20).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "844417432"
+      ]
     },
     {
       "id": 6931,
@@ -59287,10 +59289,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Repro:\nimport Std (Fail)\ntype Region = { size: Nat }\ndef other (region: Region): Nat := region.size\ndef bare (rs: List Region): {Fail} List Nat := rs.traverse (r => other r)\n(Crashes even with a pure callback.)\n\nStarted 14 Dec 10:36, Opus, est. 35 min.",
+      "body": "Repro:\nimport Std (Fail)\ntype Region = { size: Nat }\ndef other (region: Region): Nat := region.size\ndef bare (rs: List Region): {Fail} List Nat := rs.traverse (r => other r)\n(Crashes even with a pure callback.)\n\nStarted 14 Dec 10:36, Opus, est. 35 min.\n\nMerged 14 Dec 11:05. Cause: unify_guessing_instance built Data(head, []) for interfaces over type functions (Monad Option); now reads the instance's declared type. Program now E-TYPE-MISMATCH. Findings SW-6936 (core hardening, Fable review), SW-6937 (hint). Model result: Opus, worked, 24 min (est. 35).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "f1f8e5d67"
+      ]
     },
     {
       "id": 6933,
@@ -59335,6 +59339,38 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6936,
+      "title": "[Fable review] Core hardening: conversion returns 'not equal' instead of panicking ('applying a data type', value.rs ~2069) when one side is a lambda and the other can't be applied. Accepts nothing new; kernel change, needs a Fable review before merge (SW-6932 finding)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6937,
+      "title": "[Sonnet] traverse with a callback whose type has no Monad instance gives 'expected _ _ … which of its arguments the type constructor leaves open'; add a hint suggesting map (or naming the missing Monad instance plainly) (SW-6932 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
