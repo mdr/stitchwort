@@ -3,7 +3,8 @@
 --| whose states are lists or tuples proves its state space is small by
 --| building the bound up: [`List.atMostMem`] for a listed few,
 --| [`List.atMostPairs`] for pairs, [`List.atMostLists`] for lists of a fixed
---| length, and [`List.atMostWeaken`] to loosen a bound or a property.
+--| length, [`List.atMostWeaken`] to loosen a bound or a property, and
+--| [`List.atMostNonEmpty`] to carry a bound over to non-empty lists.
 
 --| At most `count` different values satisfy `holds`: no list without
 --| repeats whose items all satisfy `holds` is longer than `count`. It is
@@ -211,6 +212,26 @@ theorem List.atMostLists ∀ [auto eq: DecEq a] (holds: a → Prop) (count lengt
                   [first, ..rest]
                   distinct
                   each
+
+--| A bound carries over to the non-empty lists built from the values: a list
+--| of distinct `NonEmptyList`s whose `toList`s satisfy `holds` is at most
+--| `count` long.
+--|
+--| Proof idea: map each to its `toList` ([`List.distinctMap`], injective by
+--| [`NonEmptyList.toListInjective`]) and apply the bound, then rewrite by
+--| [`List.lengthMap`].
+theorem List.atMostNonEmpty ∀ (holds: List a → Prop) (count: Nat)
+    (few: List.AtMost holds count):
+    List.AtMost ((xs: NonEmptyList a) => holds xs.toList) count :=
+  items distinct each =>
+    let mapped :=
+      few
+        (items.map NonEmptyList.toList)
+        (List.distinctMap items distinct NonEmptyList.toList NonEmptyList.toListInjective)
+        (list member =>
+          let (Witness xs (Both inItems same)) := List.memMapElim NonEmptyList.toList list items member
+          rewrite <- same then each xs inItems)
+    rewrite <- List.lengthMap items NonEmptyList.toList then mapped
 
 --| At most 3 values are members of `[1, 2, 3]`.
 theorem List.atMostMemExample: List.AtMost (item => item ∈ [1, 2, 3]) 3 := List.atMostMem [1, 2, 3]

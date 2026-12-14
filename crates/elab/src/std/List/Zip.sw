@@ -327,6 +327,15 @@ theorem List.all2MapLeft ∀ (f: a → c) (r: c → b → Prop) (xs: List a) (ys
     | [], [] => Trivial
     | [x, ..xs], [y, ..ys] => Both all.left (List.all2MapLeft f r xs ys all.right)
 
+--| The right-hand counterpart of [`List.all2MapLeft`]: a relation that holds
+--| of each pair through the second's image holds of the list mapped by `f`.
+theorem List.all2MapRight ∀ (f: b → c) (r: a → c → Prop) (xs: List a) (ys: List b)
+    (all: List.All2 (x y => r x (f y)) xs ys):
+    List.All2 r xs (ys.map f) :=
+  match xs, ys with
+    | [], [] => Trivial
+    | [x, ..xs], [y, ..ys] => Both all.left (List.all2MapRight f r xs ys all.right)
+
 --| The converse of [`List.all2MapLeft`]: a relation between the mapped list
 --| and the values holds of each element's image.
 theorem List.all2OfMapLeft ∀ (f: a → c) (r: c → b → Prop) (xs: List a) (ys: List b)
