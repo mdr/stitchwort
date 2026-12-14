@@ -12082,7 +12082,7 @@ fn let_match_note(cx: &Ctx, term: &Term, found: &Value, expected: &Value) -> Opt
         .or_else(|| cx.e.decl.bool_result_hints.borrow().get(&cx.span).cloned())
         .or_else(|| suggested(found).map(|ty| cx.show_term(&ty)))?;
     Some(format!(
-        "annotate `{name}` with a `Bool` result, `{name} : {shown}`: its result is a `match`, \
+        "annotate `{name}` with a `Bool` result, `let {name}: {shown} := …`: its result is a `match`, \
          which is checked where it's written, so it reads as a proposition here"
     ))
 }
@@ -12102,6 +12102,7 @@ fn with_bool_result(ty: &Term, bool_ty: &Term) -> Term {
             name.clone(),
             *icit,
             dom.clone(),
+            // Depth: one level per parameter of a type the user wrote.
             Rc::new(with_bool_result(body, bool_ty)),
             *mark,
         ),
