@@ -33,7 +33,7 @@ type Person = { answers: Set Char }
 --| One person's line: the letters of their "yes" answers.
 def person(): {Parse Char} Person :=
   let letters := Parse.many1 (() => Parse.satisfy "a question, 'a' to 'z'" isQuestion)
-  { answers = letters.toList.toSet }
+  { answers = letters.toSet }
 
 --| The people travelling together, a line each.
 type Group = { people: NonEmptyList Person }
