@@ -58833,7 +58833,7 @@
     {
       "id": 6907,
       "title": "[Opus] A test that reaches elaborated_again / declining (early-admitted helpers re-drafted after a failed attempt): no shipped example exercises them; it is the regression test for SW-6882's Snapshot fix of Preadmitted::deferred. Also check cases-hypotheses-first's identical wordStarts helpers (SW-6882 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6907",
       "labels": [
@@ -58841,7 +58841,7 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-6908 found identical proof helpers in a nested if (dev_term.rs helpers_marks_a_helper_that_repeats_an_earlier_one: Probe.nested.%proof4 = %proof3). Check whether that is the duplicate SW-6882 was after.\n\nStarted 14 Dec 03:46 (filler).",
+      "body": "SW-6908 found identical proof helpers in a nested if (dev_term.rs helpers_marks_a_helper_that_repeats_an_earlier_one: Probe.nested.%proof4 = %proof3). Check whether that is the duplicate SW-6882 was after.\n\nStarted 14 Dec 03:46 (filler).\n\nLane 14 Dec (Opus): declining is reachable from small programs (a failed body whose clause lambda is admitted, then called where its ability row is unknown, then fails again): test admitted_matches:: in the driver's elaboration tests, which fails with declining switched off. Every deferral found that reached declining was in the attempt itself, not only in a trial, so SW-6882's undo of deferred changes nothing there; a trial-only leak can at most add one more identical failing attempt. %proof4 = %proof3 and wordStarts' 35 repeated %match hashes are all called from their terms: genuine repeats, not trial leftovers. No elaborator change, no hash moves.\n",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
