@@ -122,6 +122,10 @@ pub struct Detail {
     /// proposition that nothing decides, as shown, for the caller that
     /// words the error for the `match`'s use.
     pub undecided_arm: Option<String>,
+    /// Set on core's ill-typed error (a `J` on a non-proof, a call of a
+    /// non-function, a field of a non-record), which the elaborator must
+    /// stop on rather than take as "this way didn't work".
+    pub ill_typed: bool,
 }
 
 /// [`Detail::alternative`].
@@ -305,6 +309,11 @@ impl Diagnostic {
 
     pub fn import_data(&self) -> Option<&SuggestedImport> {
         self.detail.as_ref()?.import.as_ref()
+    }
+
+    /// Whether this is core's ill-typed error ([`Detail::ill_typed`]).
+    pub fn is_ill_typed(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.ill_typed)
     }
 
     /// [`Detail::undecided_arm`].

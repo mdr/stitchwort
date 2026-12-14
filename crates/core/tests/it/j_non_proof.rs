@@ -125,14 +125,12 @@ fn the_ill_typed_error_reads_as_a_stitchwort_bug() {
     let d = Diagnostic::from(ResourceError::IllTyped);
     assert_eq!(d.code, "E-INTERNAL");
     assert!(!d.is_resource(), "not reported as running out");
-    assert!(ResourceError::is_ill_typed_message(&d.message));
+    assert!(d.is_ill_typed());
     assert!(d.message.contains("wrong type"), "{}", d.message);
     assert!(
         d.notes.iter().any(|n| n.contains("bug in Stitchwort")),
         "{:?}",
         d.notes
     );
-    assert!(!ResourceError::is_ill_typed_message(
-        &Diagnostic::from(ResourceError::Work).message
-    ));
+    assert!(!Diagnostic::from(ResourceError::Work).is_ill_typed());
 }

@@ -87,9 +87,7 @@ pub enum ResourceError {
     IllTyped,
 }
 
-/// The start of [`ResourceError::IllTyped`]'s message, by which the
-/// elaborator tells it from other internal errors
-/// ([`ResourceError::is_ill_typed_message`]).
+/// The start of [`ResourceError::IllTyped`]'s message.
 const WRONG_TYPE: &str = "internal error: the checker met a value of the wrong type";
 
 /// The start of [`ResourceError::Size`]'s message, which callers that
@@ -113,11 +111,6 @@ impl ResourceError {
     /// Whether a diagnostic's message is that of [`ResourceError::Size`].
     pub fn is_size_message(message: &str) -> bool {
         message.contains(TOO_LARGE_TO_WRITE_OUT)
-    }
-
-    /// Whether a diagnostic's message is that of [`ResourceError::IllTyped`].
-    pub fn is_ill_typed_message(message: &str) -> bool {
-        message.starts_with(WRONG_TYPE)
     }
 
     /// What ran out, in a word or two, for the header
@@ -374,7 +367,7 @@ impl From<ResourceError> for Diagnostic {
             );
         }
         if e == ResourceError::IllTyped {
-            return Diagnostic::error(
+            let mut d = Diagnostic::error(
                 "E-INTERNAL",
                 format!(
                     "{WRONG_TYPE} here (a `J` on something that isn't a proof, a call of \
@@ -383,6 +376,8 @@ impl From<ResourceError> for Diagnostic {
                 ),
             )
             .with_note("this is a bug in Stitchwort, not in your program: please report it");
+            d.detail_mut().ill_typed = true;
+            return d;
         }
         trace_resource_error(&e);
         Diagnostic::error("E-RESOURCE", format!("ran out of resources: {e}")).with_note(NO_ANSWER)
