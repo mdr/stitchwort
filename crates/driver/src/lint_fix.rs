@@ -52,6 +52,11 @@ pub enum Selection {
     Unasked,
     /// `--fix=NAME`: every fix of this lint, at any level and of any class.
     Named(&'static str),
+    /// `--fix=NAME,NAME…`: every fix of each of these lints. The fixes of
+    /// all of them are found together each round; two whose edits overlap
+    /// are not applied together (the first is, the other found again in the
+    /// next round, in the text as it is then).
+    Listed(&'static [&'static str]),
 }
 
 impl Selection {
@@ -61,6 +66,7 @@ impl Selection {
                 class.fixed_unasked() && matches!(level, Level::Warning | Level::Error)
             }
             Selection::Named(name) => name == lint,
+            Selection::Listed(names) => names.contains(&lint),
         }
     }
 }
@@ -1193,14 +1199,21 @@ pub fn whole_file(path: &str, old: &str, new: &str) -> crate::live::Edit {
     }
 }
 
+/// The lints `--fix=NAME,NAME…` names, in the order written and each once,
+/// or what's wrong with the first bad name.
+pub fn named_list(list: &str) -> Result<Vec<&'static Lint>, String> {
+    let mut out: Vec<&'static Lint> = Vec::new();
+    for name in list.split(',') {
+        let lint = named(name.trim())?;
+        if !out.iter().any(|seen| seen.name == lint.name) {
+            out.push(lint);
+        }
+    }
+    Ok(out)
+}
+
 /// The lint `name` names, for `--fix=NAME`, or what's wrong with it.
 pub fn named(name: &str) -> Result<&'static Lint, String> {
-    if name.contains(',') {
-        return Err(format!(
-            "`--fix` takes one lint at a time, `--fix=NAME`, not a list (`{name}`); \
-             run it again for another lint"
-        ));
-    }
     match stitchwort_elab::lint::by_name(name) {
         Some(lint) if lint.class != FixClass::None => Ok(lint),
         Some(_) => Err(format!("`{name}` has no fix")),

@@ -1140,9 +1140,12 @@ fn the_convertible_trial_checks_a_declaration_named_under_an_accepted_one() {
 }
 
 #[test]
-fn fix_names_one_lint_not_a_list() {
-    let error = lint_fix::named("option-map,to-set").expect_err("a list");
-    assert!(error.contains("one lint at a time"), "{error}");
+fn fix_takes_a_comma_list_and_names_an_unknown_one() {
+    let lints = lint_fix::named_list("option-map, to-set,option-map").expect("a list");
+    let names: Vec<_> = lints.iter().map(|lint| lint.name).collect();
+    assert_eq!(names, ["option-map", "to-set"]);
+    let error = lint_fix::named_list("option-map,no-such-lint").expect_err("unknown");
+    assert!(error.contains("`no-such-lint` isn't a lint"), "{error}");
 }
 
 const KEYS: &str = "\
@@ -2117,5 +2120,71 @@ fn fixes_blamed_together_for_a_library_cascade_are_halved_to_the_bad_one() {
         done.sort();
         assert_eq!(done, ["b", "c", "d"], "{report:?}");
         assert!(host.trials <= 12, "{} trials", host.trials);
+    })
+}
+
+const SECTION_DEFS: &str = "\
+def seconds (xss: List (NonEmptyList Nat)): List (Option Nat) := xss.map (.toList.get 1)
+
+def sizes (xss: List (NonEmptyList Nat)): List Nat := xss.map .toList.length
+";
+
+const SECTIONS_IMPORT: &str = "import Std (List, Nat, NonEmptyList, Option)";
+
+/// A method section, `(.toList.get 1)` or `.toList.length`, gets the fix
+/// `xs.toList.get 1` gets (SW-6887).
+#[test]
+fn non_empty_method_fix_takes_a_section() {
+    run(|| {
+        let source = format!("namespace Fixes\n\n{SECTIONS_IMPORT}\n\n{SECTION_DEFS}");
+        let mut live = project(&[("src/fixes.sw", &source)], CONFIG);
+        let report = lint_fix::fix(&mut live, Selection::Named("non-empty-method"), &|_| true)
+            .expect("fixed");
+        assert!(report.skipped.is_empty(), "{report:?}");
+        assert_eq!(
+            applied(&report),
+            [
+                ("non-empty-method", Some("seconds")),
+                ("non-empty-method", Some("sizes"))
+            ]
+        );
+        let text = &report.after["src/fixes.sw"];
+        assert!(text.contains("xss.map (.get 1)"), "{text}");
+        assert!(text.contains("xss.map .length"), "{text}");
+    })
+}
+
+/// `--fix=NAME,NAME` applies the fixes of each lint named, the overlapping
+/// ones one after the other (SW-6887): here `matches` and
+/// `non-empty-method`, and `match-lambda` stays alone.
+#[test]
+fn fix_listed_applies_each_lint_named() {
+    run(|| {
+        let source = format!(
+            "{}\n{SECTION_DEFS}",
+            LAMBDAS.replace(
+                "import Std (List, Nat, Bool)",
+                "import Std (List, Nat, Bool, NonEmptyList, Option)"
+            )
+        );
+        let mut live = project(&[("src/fixes.sw", &source)], CONFIG);
+        let report = lint_fix::fix(
+            &mut live,
+            Selection::Listed(&["matches", "non-empty-method"]),
+            &|_| true,
+        )
+        .expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        let mut lints: Vec<_> = applied(&report).into_iter().map(|(l, _)| l).collect();
+        lints.sort();
+        assert_eq!(
+            lints,
+            ["matches", "non-empty-method", "non-empty-method"],
+            "{report:?}"
+        );
+        let text = &report.after["src/fixes.sw"];
+        assert!(text.contains("operators.filter (matches | Add)"), "{text}");
+        assert!(text.contains("xss.map (.get 1)"), "{text}");
+        assert!(text.contains("operators.map (op =>"), "{text}");
     })
 }

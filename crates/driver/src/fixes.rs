@@ -1501,7 +1501,17 @@ fn non_empty_method_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     use stitchwort_syntax::ast::Expr;
     // A `(xs.toList).f` is reported from inside its brackets.
     let (from, to) = bracket_range(text, from, to)?;
-    let written = text.get(from..to)?;
+    let original = text.get(from..to)?;
+    // A section `.toList.f` has no receiver to parse: give it the name `x`
+    // for the parse, and take it off the result again.
+    let section = original.starts_with('.');
+    let wrapped;
+    let written = if section {
+        wrapped = format!("x{original}");
+        wrapped.as_str()
+    } else {
+        original
+    };
     let mut sources = SourceMap::new();
     let file = sources.add("fix", written.to_string());
     let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
@@ -1539,6 +1549,11 @@ fn non_empty_method_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
                 format!("({receiver}).{name}")
             }
         }
+    };
+    let new_text = if section {
+        new_text.strip_prefix('x')?.to_string()
+    } else {
+        new_text
     };
     Some(Edit {
         range: span(text, from, to),

@@ -60,14 +60,29 @@ fn is_file(target: &str) -> bool {
 pub(super) fn selection(only: &[String]) -> Result<Selection, String> {
     match only {
         [] => unreachable!("`--fix` was given"),
-        [name] if name.is_empty() => Ok(Selection::Unasked),
-        [name] => lint_fix::named(name).map(|lint| Selection::Named(lint.name)),
-        _ => Err(
-            "`--fix` takes one lint at a time: `--fix=NAME`, not a list or repeated; \
-                  run it again for another lint"
-                .to_string(),
-        ),
+        [name] if name.is_empty() => return Ok(Selection::Unasked),
+        _ => {}
     }
+    if only.iter().any(|name| name.is_empty()) {
+        return Err(
+            "a bare `--fix` can't be combined with `--fix=NAME`: name every lint, \
+             `--fix=NAME,NAME`"
+                .to_string(),
+        );
+    }
+    let mut names: Vec<&'static str> = Vec::new();
+    for list in only {
+        for lint in lint_fix::named_list(list)? {
+            if !names.contains(&lint.name) {
+                names.push(lint.name);
+            }
+        }
+    }
+    Ok(match names[..] {
+        [name] => Selection::Named(name),
+        // The selection lives as long as the run.
+        _ => Selection::Listed(Box::leak(names.into_boxed_slice())),
+    })
 }
 
 /// Whether every target is a file and there is no project to open: a lone
@@ -316,7 +331,7 @@ pub(super) fn fix(args: &Args) -> ExitCode {
     // What a bare `--fix` leaves: hints, which `--fix=NAME` applies.
     let hints = match selection {
         Selection::Unasked => lint_fix::hints_left(&live, &wanted),
-        Selection::Named(_) => BTreeMap::new(),
+        Selection::Named(_) | Selection::Listed(_) => BTreeMap::new(),
     };
     let rendered = live.errors_rendered(super::color_on_stderr());
     print_report(
