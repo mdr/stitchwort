@@ -69,22 +69,7 @@
 
 namespace Fmt
 import Std (Bool, List, Nat, Option, Text)
-import Syntax (
-  BindingKind,
-  Comments,
-  DefKind,
-  Expr,
-  Group,
-  Header,
-  Leaf,
-  Lexed,
-  Param,
-  Pattern,
-  SourceFile,
-  Steps,
-  Tok,
-  Trivia
-)
+import Syntax (Comments, DefKind, Expr, Group, Header, Leaf, Lexed, Param, Pattern, SourceFile, Steps, Tok, Trivia)
 
 --| A file's tree with the formatter's freedoms set to one spelling.
 --| Wrapped so that it isn't printed by mistake: it may not spell a file

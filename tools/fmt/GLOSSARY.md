@@ -111,7 +111,7 @@ matches Rust's (see `settledOnce`). **Defined:** `withBareLastCommas` (Syntax/Se
 **`calmTop` and `meaning`.** `meaning` is a file's tree with each freedom the formatter has set to one spelling
 and every comment gone: two files are "the same program" when their meanings are equal. `calmTop` is a tree as
 the second run will parse it: blank-line flags that nothing prints are cleared (see Calm), and the first thing
-in the file loses its blank line. **Defined:** `SourceFile.meaning` (Fmt/Meaning.sw:97), `SourceFile.calmTop`
+in the file loses its blank line. **Defined:** `SourceFile.meaning` (Fmt/Meaning.sw:82), `SourceFile.calmTop`
 (Fmt/OutputStatements.sw:171).
 
 **Printed text (`printed1`).** The text the file loop prints for a tree. **Defined:** `SourceFile.printed1`
@@ -190,7 +190,7 @@ lexed comment is unreturned; the printed tree's comments must be. **Defined:** `
 there. **Defined:** `Expr.autoPlaced` (Syntax/AutoPlaced.sw:30).
 
 **Comments kept.** The formatter keeps every comment's text and the place it belongs, up to the blank lines the
-printer sets by rule. **Defined:** `CommentsKept` (Fmt/Meaning.sw:288), proved for slice 1 by
+printer sets by rule. **Defined:** `CommentsKept` (Fmt/Meaning.sw:273), proved for slice 1 by
 `slice1KeepsComments` (Fmt/CommentsKeptProof.sw:599).
 
 ## Layout and the line rule

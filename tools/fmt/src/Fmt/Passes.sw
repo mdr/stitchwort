@@ -23,7 +23,6 @@
 namespace Fmt
 import Std (Bool, Fail, List, Nat, Option, Result, Text)
 import Syntax (
-  BindingKind,
   Comments,
   Decl,
   DefKind,
