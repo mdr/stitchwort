@@ -58699,15 +58699,15 @@
     {
       "id": 6899,
       "title": "[Sonnet] cases with a taken-out proof shows it as 'proof' in the case goal (e.g. Some (proof byComputing).absurd = None); show the proof as written (h n) as match arms do (SW-6889 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6899",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 14 Dec 04:07, DeepSeek (filler).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
