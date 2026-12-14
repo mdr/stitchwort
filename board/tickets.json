@@ -1,5 +1,5 @@
 {
-  "next": 6903,
+  "next": 6905,
   "tickets": [
     {
       "id": 47,
@@ -58646,7 +58646,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "SW-6890 adds: proofs passed to local functions and record literals aren't taken out either, in both stages.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -58724,6 +58724,38 @@
       "labels": [
         "kind:feature",
         "impact:user"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6903,
+      "title": "[Sonnet] E-REWRITE-MOTIVE names the ill-typed data argument as E-MATCH-MOTIVE now does (split ill_typed_place from as_written::Today to share it) (SW-6890 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6904,
+      "title": "[Sonnet] aStarBoundedSpec (std/InfiniteGraph/AStar.sw) can now rewrite/match on graph.aStar … directly instead of toOptionSome-style lemmas: readability follow-up of D4085/D4086 (SW-6890 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:refactor",
+        "impact:internal"
       ],
       "epic": "std-library",
       "body": "",
