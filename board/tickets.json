@@ -59223,15 +59223,15 @@
     {
       "id": 6928,
       "title": "[Sonnet] Effectful let facts stage 5: hints (§6.5) and sweep; then AoC 2026 day 10 can restore Matt's let robots … |> .orFail line (AoC session)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6928",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 5.\n\nBlocked on D4088: §6.5's hints point at named forms (let x := h: e …). Orchestrator's call, 14 Dec.\n\n14 Dec: per SW-6970, becomes two hints (match h: with a Fail.fail arm -> let … orFail; Fail.require -> ensure) and the sweep; waits on 4a-4c.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 5.\n\nBlocked on D4088: §6.5's hints point at named forms (let x := h: e …). Orchestrator's call, 14 Dec.\n\n14 Dec: per SW-6970, becomes two hints (match h: with a Fail.fail arm -> let … orFail; Fail.require -> ensure) and the sweep; waits on 4a-4c.\n\nStarted 14 Dec 23:29, Sonnet, est. 40 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -60018,7 +60018,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 21:43, Sonnet, est. 30 min.\n\nMerged 14 Dec 22:33. Model result: Sonnet, worked (overran: 48 min, est. 30; ~25 min builds). goal_index lemma-roundtrip test loosened for unnamed facts (types not compared, self-lemma check skipped) pending a written term for hidden facts.\n\n14 Dec 23:17: verifier: one failure, lsp::record_updates_hover_as_written (L-REDUNDANT-BRACKETS now fires on the fixture's ({ shape | id = newId }) = shape); cause not yet known; lane SW-6985.",
+      "body": "Started 14 Dec 21:43, Sonnet, est. 30 min.\n\nMerged 14 Dec 22:33. Model result: Sonnet, worked (overran: 48 min, est. 30; ~25 min builds). goal_index lemma-roundtrip test loosened for unnamed facts (types not compared, self-lemma check skipped) pending a written term for hidden facts.\n\n14 Dec 23:17: verifier: one failure, lsp::record_updates_hover_as_written (L-REDUNDANT-BRACKETS now fires on the fixture's ({ shape | id = newId }) = shape); cause not yet known; lane SW-6985.\n\nHover failure was not this lane's (SW-6985).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": [
@@ -60216,7 +60216,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Started 14 Dec 23:19, Sonnet, est. 25 min.",
+      "body": "Started 14 Dec 23:19, Sonnet, est. 25 min.\n\n14 Dec 23:29: lane done (Sonnet, worked, ~10 min, est. 25): the lint is right; the fixture had brackets since SW-6698 (12 Dec); fails at 613891963 too, so not the batch. Merge after the stage 4 verifier.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
