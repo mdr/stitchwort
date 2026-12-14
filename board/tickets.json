@@ -59864,7 +59864,7 @@
     {
       "id": 6965,
       "title": "[DeepSeek] docs: syntax crib line on the clause-lambda limit (number patterns and nested tuple patterns inside Option in a clause lambda fail with 'argument's type isn't known here'; write (p: T) => match p with), and a doc comment on check.rs decided saying it overwrites an E-AUTO-NONE error's first note (SW-6921 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6968",
       "labels": [
@@ -59916,7 +59916,7 @@
     {
       "id": 6968,
       "title": "[DeepSeek] Add SW-6921's guarded clause-lambda arm to examples/accept/decide-dependent-if.sw: xs.filter (match | (a, b) if a > 3 => b = 0 | (a, b) => b = 1) with a byComputing theorem, now that SW-6921 and SW-6963 are both on main (SW-6963 follow-up)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6968",
       "labels": [
