@@ -271,8 +271,10 @@ pub(crate) fn lookup(e: &Elaborator, f: DefId) -> Result<Lookup> {
     if [
         Builtin::BindDv,
         Builtin::BindIn,
+        Builtin::BindD,
         Builtin::BindAlwaysDv,
         Builtin::BindAlwaysIn,
+        Builtin::BindAlwaysD,
     ]
     .iter()
     .any(|&b| r.def(b) == Some(f))
@@ -314,14 +316,16 @@ pub(crate) fn lookup(e: &Elaborator, f: DefId) -> Result<Lookup> {
 /// and `Effect.bindIn`, whose two sides are computations in a row variable,
 /// which the elaborator runs rather than compares (`check::pure_first`; the
 /// same gap as the `{Fail} b` binder in docs/proposals/effect-polymorphism.md,
-/// "As built (stage 0)"). Its statement
+/// "As built (stage 0)"). `Effect.bindD`, which `bindDv` is at `MayDiverge`,
+/// gets the same built-in lemma, so a call reached through either is
+/// followed alike. Its statement
 /// is `F`'s parameters with its one function parameter `c` twice, then
 /// `(x: A) → c1 x = c2 x`, proving `F … c1 … = F … c2 …`; its proof is
 /// `Eq.cong (c => F … c …) (Quot.funext A (x => B) c1 c2 same)`, annotated
 /// with the statement. The kernel checks it where `decreasing` uses it.
-/// `Effect.bindAlwaysDv` and `Effect.bindAlwaysIn` are built the same way,
-/// but their `next` also takes the fact, `(x: A) → (h: P x) → B`: the
-/// premise is `(x: A) → (h: P x) → c1 x h = c2 x h`, and `funext`'s
+/// `Effect.bindAlwaysDv`, `Effect.bindAlwaysIn` and `Effect.bindAlwaysD`
+/// are built the same way, but their `next` also takes the fact, `(x: A) →
+/// (h: P x) → B`: the premise is `(x: A) → (h: P x) → c1 x h = c2 x h`, and `funext`'s
 /// pointwise proof is `x => Prop.funextFrom (P x) (h => B) (c1 x) (c2 x)
 /// (same x)`, since `funext` itself needs a domain in `Type`.
 /// `None` when `F` doesn't have that shape (exactly one explicit function
@@ -360,9 +364,13 @@ fn funext_cong(e: &Elaborator, f: DefId) -> Result<Option<(Term, Term)>> {
     // A `bindAlways` twin's continuation also takes the fact, `(h: P x) →
     // B`, whose domain is a proposition, so `Quot.funext` can't take it.
     let r = &g.env.registry();
-    let takes_fact = [Builtin::BindAlwaysDv, Builtin::BindAlwaysIn]
-        .iter()
-        .any(|&b| r.def(b) == Some(f));
+    let takes_fact = [
+        Builtin::BindAlwaysDv,
+        Builtin::BindAlwaysIn,
+        Builtin::BindAlwaysD,
+    ]
+    .iter()
+    .any(|&b| r.def(b) == Some(f));
     let fact = match cod.strip_loc() {
         Term::Pi(h, Icit::Explicit, pdom, cod2, mark) if takes_fact => {
             let Some(from_proof) = found("Prop.funextFrom") else {
