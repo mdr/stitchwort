@@ -162,6 +162,40 @@ fn goal_at_errors() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A goal at a `match` that takes a proof written in its goal out as a
+/// variable shows the proof as written (`h n`), not by the compiler-made
+/// variable's name, which reads as a bare `proof` (SW-6922).
+#[test]
+fn goal_at_shows_a_taken_out_proof_as_written() {
+    let dir = folder("taken-proof");
+    let file = "\
+import Std (Option, Void)
+
+theorem withTerm ∀ (f: Nat → Option Nat) (h: ∀ (k: Nat) => f k ≠ None) (n: Nat):
+    Some ((f n).get (h n)) = f n :=
+  match f n with
+    | None => ?
+    | Some k => ?
+
+";
+    std::fs::write(dir.join("t.sw"), file).unwrap();
+    let (code, out, err) = goal(&dir, &["--at", "t.sw:6:15"]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(
+        out.contains("⊢ Some (h n byComputing).absurd = None"),
+        "{out}"
+    );
+    assert!(!out.contains("proof byComputing"), "{out}");
+    let (code, out, err) = goal(&dir, &["--at", "t.sw:6:15", "--json"]);
+    assert_eq!(code, 0, "{out}{err}");
+    let answer: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        answer["context"]["target"],
+        "Some (h n byComputing).absurd = None"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A file of a small project is read in the project, from any folder.
 #[test]
 fn goal_at_in_a_project() {

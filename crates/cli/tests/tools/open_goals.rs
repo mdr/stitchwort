@@ -61,6 +61,35 @@ fn warn_reports_open_goals_as_warnings_and_passes() {
     );
 }
 
+/// A goal at an arm of a `match` that takes a proof written in its goal out
+/// as a variable shows the proof as written in what it computes to (`h n`),
+/// not by the compiler-made variable's name, which reads as a bare `proof`
+/// (SW-6922).
+#[test]
+fn a_goal_at_an_arm_shows_a_taken_out_proof_as_written() {
+    let dir = project("taken", "check:\n  open-goals: warn\n");
+    std::fs::write(
+        dir.join("src/a.sw"),
+        "namespace Book\n\n\
+         import Std (Option, Void)\n\n\
+         theorem withTerm ∀ (f: Nat → Option Nat) (h: ∀ (k: Nat) => f k ≠ None) (n: Nat):\n    \
+         Some ((f n).get (h n)) = f n :=\n  \
+         match f n with\n    \
+         | None => ?\n    \
+         | Some k => ?\n",
+    )
+    .unwrap();
+    let out = stitchwort(&dir, &["check"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    let stderr = text(&out.stderr);
+    assert_eq!(out.status.code(), Some(0), "{stderr}");
+    assert!(
+        stderr.contains("computes to Some (h n byComputing).absurd = None"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("proof byComputing"), "{stderr}");
+}
+
 /// With no setting, open goals are warnings, and `check` passes (D3817).
 #[test]
 fn by_default_open_goals_are_warnings_and_the_check_passes() {

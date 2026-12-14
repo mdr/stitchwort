@@ -460,6 +460,85 @@ pub struct Mark {
     epoch: u64,
 }
 
+/// The proofs a generalised `match` (`cases`) took out of its goal that are
+/// in scope where a goal is noted, and the environment to read them in: kept
+/// so that the goal, printed at the end of the declaration, writes each proof
+/// as it was (`h n`) rather than by the compiler-made name of the variable
+/// standing for it (`proof`) (SW-6899, SW-6922, display only).
+#[derive(Clone)]
+pub(crate) struct TakenDisplay {
+    /// The context level where the goal was noted.
+    level: usize,
+    /// The environment there, for [`substitute_folded`](kernel::substitute_folded).
+    env: Vec<Value>,
+    /// Each proof taken out, its variable's level and the value it was
+    /// written with ([`Ctx::taken_proofs_in_scope`]).
+    values: Vec<(usize, Value)>,
+    /// The same, as terms shifted into that context
+    /// ([`Ctx::taken_terms_in_scope`]), for a term already read back.
+    terms: Vec<(usize, Term)>,
+}
+
+impl TakenDisplay {
+    /// `value` with each proof written as it was. `None` if none is kept.
+    pub(crate) fn value(&self, g: &Ev, value: &Value) -> Option<Value> {
+        with_taken_proofs(g, &self.env, &self.values, value)
+    }
+
+    /// [`TakenDisplay::value`] for a term already read back.
+    pub(crate) fn term(&self, g: &Ev, term: &Term) -> Option<Term> {
+        with_taken_proofs_term(g, self.level, &self.terms, term)
+    }
+}
+
+/// `value` with the proofs `taken` (each the level of the variable standing
+/// for it and the value it was written with) written as they were
+/// (`(Some v).get (h n)`): display only, the value and the term are what they
+/// were (SW-6899). `None` if no such proof is in scope, the usual case.
+fn with_taken_proofs(
+    g: &Ev,
+    env: &[Value],
+    taken: &[(usize, Value)],
+    value: &Value,
+) -> Option<Value> {
+    if taken.is_empty() {
+        return None;
+    }
+    let mut value = value.clone();
+    for (level, proof) in taken {
+        let Ok(mut out) =
+            kernel::substitute_folded(g, env, *level, proof, std::slice::from_ref(&value))
+        else {
+            continue;
+        };
+        if let Some(next) = out.pop() {
+            value = next;
+        }
+    }
+    Some(value)
+}
+
+/// [`with_taken_proofs`] for a term already read back: each proof written as
+/// it was, from `taken` (each its variable's level and its term, shifted into
+/// a context of `level` variables). `None` if `taken` is empty.
+fn with_taken_proofs_term(
+    g: &Ev,
+    level: usize,
+    taken: &[(usize, Term)],
+    term: &Term,
+) -> Option<Term> {
+    if taken.is_empty() {
+        return None;
+    }
+    let f = |l: usize| -> Result<Term> {
+        match taken.iter().find(|(x, _)| *x == l) {
+            Some((_, term)) => Ok(term.clone()),
+            None => Ok(Term::Var(level - 1 - l)),
+        }
+    };
+    crate::lift::replace_with(g, term, level, &f, &|_, _| None).ok()
+}
+
 /// The values and types of a [`Ctx`]'s variables as they were, with the
 /// context's identity then, to put back with [`Ctx::restore_values`] after
 /// a narrowing.
@@ -1389,44 +1468,33 @@ impl<'e> Ctx<'e> {
     /// were (SW-6899). `None` if no such proof is in scope, the usual case.
     fn with_taken_proofs(&self, value: &Value) -> Option<Value> {
         let taken = self.taken_proofs_in_scope();
-        if taken.is_empty() {
+        let g = self.g();
+        with_taken_proofs(&g, &self.env, &taken, value)
+    }
+
+    /// What [`Ctx::with_taken_proofs`] needs, kept for a goal printed later
+    /// (at the end of the declaration, after the proofs are dropped from the
+    /// declaration): `None` if no such proof is in scope.
+    pub(crate) fn taken_display(&self) -> Option<TakenDisplay> {
+        let values = self.taken_proofs_in_scope();
+        let terms = self.taken_terms_in_scope();
+        if values.is_empty() && terms.is_empty() {
             return None;
         }
-        let g = self.g();
-        let mut value = value.clone();
-        for (level, proof) in taken {
-            let Ok(mut out) = kernel::substitute_folded(
-                &g,
-                &self.env,
-                level,
-                &proof,
-                std::slice::from_ref(&value),
-            ) else {
-                continue;
-            };
-            if let Some(next) = out.pop() {
-                value = next;
-            }
-        }
-        Some(value)
+        Some(TakenDisplay {
+            level: self.level(),
+            env: self.env.clone(),
+            values,
+            terms,
+        })
     }
 
     /// [`Ctx::with_taken_proofs`] for a term already read back: each proof
     /// written as it was. `None` if no such proof is in scope.
     fn with_taken_proofs_term(&self, term: &Term) -> Option<Term> {
         let taken = self.taken_terms_in_scope();
-        if taken.is_empty() {
-            return None;
-        }
         let g = self.g();
-        let level = self.level();
-        let f = |l: usize| -> Result<Term> {
-            match taken.iter().find(|(x, _)| *x == l) {
-                Some((_, term)) => Ok(term.clone()),
-                None => Ok(Term::Var(level - 1 - l)),
-            }
-        };
-        crate::lift::replace_with(&g, term, level, &f, &|_, _| None).ok()
+        with_taken_proofs_term(&g, self.level(), &taken, term)
     }
 
     /// [`Ctx::show`], but every call stays a call: the value as written,
