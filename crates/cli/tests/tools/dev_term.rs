@@ -166,7 +166,9 @@ fn helpers_lists_lifted_helpers_with_hashes() {
 }
 
 /// A later helper whose body lifts to the same hash as an earlier one is
-/// marked, which is what the flag is for spotting.
+/// marked, which is what the flag is for spotting. Here the two are real:
+/// each `rem a c` gets its own proof of `c ≠ 0` from the outer condition,
+/// and both are called from `nested`'s term (SW-6907).
 #[test]
 fn helpers_marks_a_helper_that_repeats_an_earlier_one() {
     let dir = std::env::temp_dir().join(format!("stitchwort-dev-term-same-{}", std::process::id()));
