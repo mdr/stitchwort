@@ -1,5 +1,5 @@
 {
-  "next": 6929,
+  "next": 6931,
   "tickets": [
     {
       "id": 47,
@@ -59138,7 +59138,7 @@
     {
       "id": 6924,
       "title": "[Opus] Effectful let facts stage 1: Effect.bindAlways and row twins in std/core/Effect.sw, bindAlwaysDone/alwaysBindAlways; registered beside Bind (registry.rs), read through in value.rs, plumbing in cost, known to tailrec.rs and time.rs; std core pins (D4087)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6924",
       "labels": [
@@ -59146,10 +59146,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §4(b), §8 stage 1. D4087 answered 14 Dec: (b) specs. Opus review of the crates/core registry change afterwards (proposal).\n\nStarted 14 Dec 08:46, Opus, est. 50 min (proposal said 60-90; actuals run ~0.3-0.5).",
+      "body": "From docs/proposals/effectful-let-facts.md §4(b), §8 stage 1. D4087 answered 14 Dec: (b) specs. Opus review of the crates/core registry change afterwards (proposal).\n\nStarted 14 Dec 08:46, Opus, est. 50 min (proposal said 60-90; actuals run ~0.3-0.5).\n\nMerged 14 Dec 09:19 (56fa94462). 6 new prelude hashes, none moved. No partial-row twin (Delay is opaque; stage 3 emits plain bind there). Findings: SW-6929 runtimes, SW-6930 bindAlwaysCong. Model result: Opus, worked, 32 min (est. 50).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "685b7b112"
+      ]
     },
     {
       "id": 6925,
@@ -59178,7 +59180,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 3. After stages 1-2. Goals listing unnamed facts is D4089, still open.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 3. After stages 1-2. Goals listing unnamed facts is D4089, still open.\n\nWaits on SW-6929 (runtimes run bindAlways) and SW-6930 (bindAlwaysCong). Partial rows emit plain bind (SW-6924).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59211,6 +59213,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From docs/proposals/effectful-let-facts.md §8 stage 5.",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6929,
+      "title": "[Opus] Effectful let facts: the fast runtime and JavaScript run Effect.bindAlways/bindAlwaysIn (map to the bind native, dropping the erased fact argument from next); blocks stage 3 (SW-6924 finding)",
+      "status": "next",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-6924 found the runtimes replace bind with a native on their own computation nodes; bindAlways's library body matches Done/Call, wrong at run time, and the erased fact may stay a closure parameter. Orchestrator's call (14 Dec): make the runtimes understand bindAlways (one body, as the proposal's 'runtime running bindAlways as fast as bind'), not a separate run-time body from the elaborator. Also the other places naming bind: consume.rs, walk/source.rs, walk/mod.rs, equations.rs, runtime clauses.rs/specialise.rs, lib.rs divergence_case_body — audit which need bindAlways. Test: a program with a hand-admitted bindAlways runs on all backends.",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6930,
+      "title": "[Sonnet] std: Effect.bindAlwaysCong for decreasing through a fact bind, as bindCong for bind (SW-6924 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Needed before stage 3 (SW-6926) emits bindAlways in decreasing proofs. congruence.rs uses bindCong.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
