@@ -1,0 +1,46 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "first",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem firstPlusOneGoal1 (xs: List Nat) (first: Nat): xs.head = Some first := ?",
+      "target": "xs.head = Some first"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\nfirst: Nat\n⊢ xs.head = Some first",
+        "range": [
+          7,
+          38,
+          7,
+          39
+        ]
+      }
+    ],
+    "message": "in `firstPlusOne`",
+    "notes": [],
+    "range": [
+      7,
+      38,
+      7,
+      39
+    ],
+    "severity": "goal"
+  }
+]

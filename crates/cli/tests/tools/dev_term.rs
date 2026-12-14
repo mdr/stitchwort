@@ -92,6 +92,30 @@ fn prints_a_declaration_from_a_file_with_no_project() {
     assert!(!dir.join("stitchwort.yaml").exists());
 }
 
+/// A `let` of a call with a spec is sequenced with `bindAlways`, handing the
+/// spec's fact on, only where a later line uses the fact; where none does it
+/// is the plain `bind` a call without a spec gives, so the term (and hash)
+/// is what it was before specs (SW-6926).
+#[test]
+fn a_let_with_a_spec_binds_its_fact_only_when_used() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/accept");
+    let out = run(&dir, &["let-spec-facts.sw", "Main.unused", "Main.viaDot"]);
+    let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+    assert!(out.status.success(), "{stderr}");
+    assert!(
+        stdout.contains(
+            "== Main.unused\nvalue: xs => Effect.bind (xs.head.orFail \"empty\") (first => Done (first + 1))\n"
+        ),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains(
+            "== Main.viaDot\nvalue: xs => Effect.bindAlways (xs.head.orFail \"empty\") (xs.head.orFailSpec \"empty\") (first _ => "
+        ),
+        "{stdout}"
+    );
+}
+
 /// `--raw` prints the kernel's own tree, Rust's Debug form, so node names
 /// the readable form hides (`Lam(`, `App(`) are there: for explaining a hash
 /// move.

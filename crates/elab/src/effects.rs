@@ -3298,7 +3298,7 @@ fn comp_check_in(
                 }
             };
             cx.e.note_let_binder(cx, name, &ty);
-            sequence(cx, row, t, &name.text, term, ty, effectful, |cx| {
+            sequence_with_fact(cx, row, t, &name.text, term, ty, effectful, |cx| {
                 if let Some(w) = written {
                     cx.set_written(w);
                 }
@@ -3335,7 +3335,7 @@ fn comp_check_in(
                 crate::no_effect::check_value(cx, first, &term, &ty)?;
                 (term, ty, false)
             };
-            sequence(cx, row, t, "_", term, ty, effectful, |cx| {
+            sequence_with_fact(cx, row, t, "_", term, ty, effectful, |cx| {
                 let checked = comp_check_in(cx, rest, row, t, as_written);
                 match checked {
                     Err(e) if missing => {
@@ -4106,6 +4106,38 @@ fn sequence(
     effectful: bool,
     body: impl FnOnce(&mut Ctx) -> Result<Term>,
 ) -> Result<Term> {
+    sequence_in(cx, row, t, name, term, ty, effectful, false, body)
+}
+
+/// [`sequence`], for a `let` or a statement line: where `term` is a call
+/// of a function with a spec, `body` also has the fact about its result,
+/// unnamed ([`crate::let_facts`]).
+#[allow(clippy::too_many_arguments)]
+fn sequence_with_fact(
+    cx: &mut Ctx,
+    row: &Row,
+    t: &Value,
+    name: &str,
+    term: Term,
+    ty: Value,
+    effectful: bool,
+    body: impl FnOnce(&mut Ctx) -> Result<Term>,
+) -> Result<Term> {
+    sequence_in(cx, row, t, name, term, ty, effectful, true, body)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sequence_in(
+    cx: &mut Ctx,
+    row: &Row,
+    t: &Value,
+    name: &str,
+    term: Term,
+    ty: Value,
+    effectful: bool,
+    with_fact: bool,
+    body: impl FnOnce(&mut Ctx) -> Result<Term>,
+) -> Result<Term> {
     let mark = cx.mark();
     // In the empty row an effectful value is run in place, and then bound
     // as a pure one is.
@@ -4124,6 +4156,42 @@ fn sequence(
         let result = body(cx);
         cx.reset(mark);
         return Ok(Term::let_(name.into(), ty_term, term, result?));
+    }
+    let row = &settle_div(cx, row.clone())?;
+    if with_fact && let Some(spec) = crate::let_facts::spec_fact(cx, row, &term, &ty)? {
+        cx.bind(name, ty.clone());
+        let fact = apply(&cx.g(), spec.property.clone(), cx.last_var())?;
+        cx.bind("_", fact);
+        let level = cx.level();
+        let result = body(cx).and_then(|r| {
+            let used = crate::let_facts::uses_fact(cx, level, &r)?;
+            Ok((r, used))
+        });
+        cx.reset(mark);
+        let (result, used) = result?;
+        if used {
+            let lam = |x: &str, body: Term| {
+                Term::Lam(x.into(), Icit::Explicit, Rc::new(body), ProofMark::Unknown)
+            };
+            let next = lam(name, lam("_", result));
+            return call(
+                cx,
+                Builtin::BindAlways,
+                &[ops(cx, row)?, res(cx, row)?, ty, t.clone(), spec.property],
+                vec![term, spec.holds, next],
+            );
+        }
+        // Nothing below needs the fact: the plain `bind`, the term a call
+        // without a spec gives. The fact's variable occurs only in the
+        // arguments of solved unknowns, whose solutions ignore it.
+        let result = result.instantiate_var(&cx.g(), 0)?;
+        let lam = Term::Lam(
+            name.into(),
+            Icit::Explicit,
+            Rc::new(result),
+            ProofMark::Unknown,
+        );
+        return bind_term(cx, row, ty, t.clone(), term, lam);
     }
     cx.bind(name, ty.clone());
     let result = body(cx);

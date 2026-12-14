@@ -254,6 +254,27 @@ test "no moves" := toResult (() => firstMove []) == Err "no moves"
 
 For an `Option`, `need (prices.get item) "no price"` says the same in a call; `let … else` takes apart any pattern, a list's first item or a `Result`'s `Ok`, and can give a value instead of failing.
 
+A `let` of a call that can fail tells the lines below what its result is. After `let first := xs.head |> .orFail "no items"`, they know `xs.head = Some first`, so `withHead`, which needs that fact, finds it with `auto`; `arithmetic` reads it too. The fact comes from the function's **spec**, a theorem named after it with `Spec` on the end that says what every result satisfies, in `Effect.Always`. The library states them for `need`, `Option.orFail`, `Result.orFail` (`r = Ok x`), `ensure` (`ok = True`, on a line of its own), `Text.toNatOrFail` and `toIntOrFail`, and the search results' `orFail` and `orNone`. Your own function gets one the same way, `lastItemSpec` for `lastItem`:
+
+<!-- snippet: abilities.sw#let-spec -->
+```stitchwort
+def withHead (xs: List Nat) (first: Nat) [auto isHead: xs.head = Some first]: Nat := first * 10
+
+def headTimesTen (xs: List Nat): {Fail} Nat :=
+  let first := xs.head |> .orFail "no items"
+  withHead xs first
+
+--| The last item of `xs`, or fail.
+def lastItem (xs: List Nat): {Fail} Nat := xs.last.orFail "no items"
+
+theorem lastItemSpec ∀ (xs: List Nat): Always (x => xs.last = Some x) (lastItem xs) :=
+  Option.orFailSpec xs.last "no items"
+
+test "head" := toResult (() => headTimesTen [4, 5]) == Ok 40
+```
+
+The fact has no name, so goals don't list it.
+
 `Fail.context` puts a label in front of a failure's message. Other handlers: `Fail.toOption`, `Fail.orElse` (a default) and `Fail.recover` (a function of the message). `Option.orFail` and `Text.toNatOrFail` are dot-notation forms.
 
 `Fail.require` is `ensure` that keeps the check's result: `require ok msg` fails with `msg` unless `ok`, and gives the lines after it the proof that `ok = True`, for a check the rest of the function needs to prove something, such as a recursive call's decreasing measure. Bind it with `let { proof = positive } := require (rounds != 0) "ran out"`; the proof comes in a `ProofBox`, since an effectful function can't return a proof itself. Where no proof is needed, `ensure` is simpler.
