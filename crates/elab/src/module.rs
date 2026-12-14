@@ -550,6 +550,7 @@ impl Elaborator {
         // Readings order the library too, so a library use of a test is
         // checked after the test's reading wherever it is written.
         self.reading_edges();
+        self.spec_edges();
         // The core and the library are written in an order that works,
         // instances after what the rest of them uses: their uses of syntax
         // (`if`, `<=`) refer to declarations no name does.
@@ -2728,6 +2729,52 @@ impl Elaborator {
                     span,
                     in_header: false,
                     speculative: Some("it may read a test through its reading".to_string()),
+                });
+            }
+        }
+    }
+
+    /// Ordering edges for specs (`let_facts.rs`): a `let` running a call of
+    /// `f` looks up the theorem `fSpec` by name, though nothing in the
+    /// source names it. So every definition and test that names `f` is
+    /// checked after this module's `fSpec`, and which calls get the fact is
+    /// decided by dependencies, not by where things are written. Except
+    /// what the spec itself reaches (`f`, a lemma its proof uses), which
+    /// can't wait for it and never sees it; an edge into the spec never
+    /// closes a cycle, since that is left out. Specs are taken by key, so
+    /// the edges don't depend on the order of the declarations.
+    fn spec_edges(&mut self) {
+        let mut specs: Vec<(&String, usize, usize)> = (self.unit.module.names.iter())
+            .filter_map(|key| {
+                let f = key.strip_suffix("Spec")?;
+                match (self.scope.get(f), self.scope.get(key)) {
+                    (Some((Global::Unchecked(f), _)), Some((Global::Unchecked(s), _)))
+                        if self.unit.module.items[f].kind == Kind::Def && f != s =>
+                    {
+                        Some((key, f, s))
+                    }
+                    _ => None,
+                }
+            })
+            .collect();
+        specs.sort_unstable();
+        let specs: Vec<(usize, usize)> = specs.into_iter().map(|(_, f, s)| (f, s)).collect();
+        for (f, s) in specs {
+            let reached = self.reachable(s);
+            let span = self.unit.module.items[s].span;
+            for x in 0..self.unit.module.items.len() {
+                let item = &self.unit.module.items[x];
+                if reached.contains(&x)
+                    || !matches!(item.kind, Kind::Def | Kind::Test)
+                    || !item.deps.iter().any(|d| d.item == f)
+                {
+                    continue;
+                }
+                self.unit.module.items[x].deps.push(Dep {
+                    item: s,
+                    span,
+                    in_header: false,
+                    speculative: Some("a call of its function may use the spec".to_string()),
                 });
             }
         }

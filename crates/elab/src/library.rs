@@ -2205,6 +2205,46 @@ fn internal(message: String) -> Diagnostic {
 mod tests {
     use super::*;
 
+    /// A library function's spec `fSpec` (`let_facts.rs`), a theorem in
+    /// `Effect.Always`, is in the same
+    /// file as `f`. A `let` of a call of `f` looks the spec up by name, and
+    /// a library file loads only when something names it, so a spec in
+    /// another file would give the fact only to programs that happened to
+    /// load that file too.
+    #[test]
+    fn library_specs_are_in_their_functions_files() {
+        let index = LibraryIndex::standard(stitchwort_syntax::DEFAULT_STACK)
+            .expect("the standard library's index");
+        let mut specs = 0;
+        let mut apart = Vec::new();
+        for (file, indexed) in index.files.iter().enumerate() {
+            for name in &indexed.names {
+                let Some(f) = name.key.strip_suffix("Spec") else {
+                    continue;
+                };
+                let Some(owner) = index.owner(f) else {
+                    continue;
+                };
+                // Only a statement in `Effect.Always` is a spec a `let`
+                // reads; `Set.popMinSpec` is an equation.
+                let statement = (indexed.text.get(name.span.end as usize..)).unwrap_or_default();
+                let statement = statement.split(":=").next().unwrap_or_default();
+                if !statement.contains("Always") {
+                    continue;
+                }
+                specs += 1;
+                if owner != file {
+                    apart.push(format!(
+                        "`{}` is in {}, `{f}` in {}",
+                        name.key, indexed.path, index.files[owner].path
+                    ));
+                }
+            }
+        }
+        assert!(specs >= 6, "only {specs} specs found: the search is wrong");
+        assert!(apart.is_empty(), "{}", apart.join("\n"));
+    }
+
     /// The arity a library name is written with tells apart the two `print`s
     /// a bare `print` could mean: `IO.print` takes the text, `Std.Doc.print`
     /// a document and a width (SW-3978).

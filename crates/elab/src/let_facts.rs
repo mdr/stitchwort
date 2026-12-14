@@ -40,7 +40,13 @@ pub(crate) struct SpecFact {
     pub twin: Twin,
 }
 
-/// `f`'s spec, the theorem `fSpec` declared beside `f`.
+/// `f`'s spec, the theorem `fSpec` declared beside `f`. Nothing names it
+/// where it is used, so the same program must find it whatever its order
+/// and load set: in a module, everything that names `f` is checked after
+/// `fSpec` (`module.rs`' `spec_edges`); in the library, `fSpec` is in
+/// `f`'s file, so it is loaded whenever `f` is (a library test says so).
+/// A check cache's read list holds the lookup, found or not
+/// (`Scope::get`), and the spec's statement when it was read.
 fn spec_of(cx: &Ctx, f: DefId) -> Option<DefId> {
     let name = cx.g().def(f).name().to_string();
     let scope = &cx.e.scope;
