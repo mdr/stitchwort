@@ -58969,7 +58969,7 @@
     {
       "id": 6914,
       "title": "[Sonnet] In a proof's match, arithmetic doesn't record that it wanted the match's equation, so the hidden-equation retry never runs: | 0 => Void.impossible (h n arithmetic) with h : ∀ k => f k ≠ 0 fails where Std.byDecision checks (SW-6912 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6914",
       "labels": [
@@ -58977,10 +58977,12 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 14 Dec 05:03, Sonnet, est. 35 min (filler).",
+      "body": "Started 14 Dec 05:03, Sonnet, est. 35 min (filler).\n\nMerged 14 Dec, verified: examples 4, hashes+pins 26 (none moved), elaboration match|arith|omega 29, AoC 2026 53 ns. Model result: Sonnet, worked, 13 min (est. 35).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "5ce6b70fc"
+      ]
     },
     {
       "id": 6915,
