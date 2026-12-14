@@ -58313,7 +58313,7 @@
     {
       "id": 6878,
       "title": "[Opus] Elaborator: lambda vs function argument inconsistency for effectful parameters: productByToResult (region => region.fewestInstructions) regions fails 'expected Nat, but this has type {Fail} Nat' while passing Region.fewestInstructions works, and sumByToResult (robot => robotCount region robot) works. Repro: AoC 2026 day 10 part 1 proof (aoc/day10-part1). Reproduce first, failing test",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6878",
       "labels": [
@@ -58321,9 +58321,9 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 23:51, Opus, est. 45 min (D4084).",
+      "body": "Started 14 Dec 23:51, Opus, est. 45 min (D4084).\n\nProgress (lane, 14 Dec 00:30): reproduced in a minimal file. Cause: in computation mode a lambda body `region.cost` whose receiver's type is still unknown (the `a` of `f: a → {Fail} Nat`, set by a later argument) is judged pure by may_perform (the method can't be found), checked against `Nat` and queued as a dot call; resumed, the call is `{Fail} Nat`. Name form and plain calls (`robotCount region robot`) know their type up front, hence the difference; productBy vs sumBy is irrelevant. Fix (effects.rs waiting_dot/WaitingComp, dot.rs lookup_blocker): such a body waits as a whole computation and is checked in computation mode once the method is known. Also fixes the bare-row case (`mapPoly (r => r.cost) rs` gave List ({Fail} Nat)). Not covered: the dot call as an operand (`region.cost + 1`) or a let value inside the lambda body. Test: examples/accept/effectful-method-in-lambda-unknown-receiver.sw. No existing hash moves.\n\nDone (lane, 00:33): commit 5e64ac905. Tests: new example (fails on main's binary, 4 errors; passes), elaboration lints/natives/effects/lambda 99 passed, cli examples accepted+rejected 4 passed, snap:hashes + library hash_stability/pinned_hashes 26 passed (only the new example's snapshot added), aoc Day10 --no-cache checks; day 10 Part1 rewritten to the lambda form checks with the fix and fails on main (reverted). Follow-up: the same bug for a blocked dot call as an operand or a let value inside the body (`region => region.cost + 1`).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
