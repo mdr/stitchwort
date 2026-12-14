@@ -1,5 +1,5 @@
 {
-  "next": 6931,
+  "next": 6932,
   "tickets": [
     {
       "id": 47,
@@ -59146,7 +59146,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §4(b), §8 stage 1. D4087 answered 14 Dec: (b) specs. Opus review of the crates/core registry change afterwards (proposal).\n\nStarted 14 Dec 08:46, Opus, est. 50 min (proposal said 60-90; actuals run ~0.3-0.5).\n\nMerged 14 Dec 09:19 (56fa94462). 6 new prelude hashes, none moved. No partial-row twin (Delay is opaque; stage 3 emits plain bind there). Findings: SW-6929 runtimes, SW-6930 bindAlwaysCong. Model result: Opus, worked, 32 min (est. 50).",
+      "body": "From docs/proposals/effectful-let-facts.md §4(b), §8 stage 1. D4087 answered 14 Dec: (b) specs. Opus review of the crates/core registry change afterwards (proposal).\n\nStarted 14 Dec 08:46, Opus, est. 50 min (proposal said 60-90; actuals run ~0.3-0.5).\n\nMerged 14 Dec 09:19 (56fa94462). 6 new prelude hashes, none moved. No partial-row twin (Delay is opaque; stage 3 emits plain bind there). Findings: SW-6929 runtimes, SW-6930 bindAlwaysCong. Model result: Opus, worked, 32 min (est. 50).\n\nVerifier: 74/75 library tests, cost_audit 14, examples 4, recursion 5, aoc Year2026 all pass; std_library::small_programs_load_only_the_library_files_they_can_use fails (extra Int/Range.sw) → SW-6931. Pushed per D3546.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": [
@@ -59245,6 +59245,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Needed before stage 3 (SW-6926) emits bindAlways in decreasing proofs. congruence.rs uses bindCong.",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6931,
+      "title": "[Sonnet] std_library::small_programs_load_only_the_library_files_they_can_use fails on main: 'import Std (List)' + List.range now also loads Int/Range.sw. Found by SW-6924's verifier; first suspect the SW-6924 merge 56fa94462 (Effect.Always moved into std core, bindAlways/AlwaysIn/bindAlwaysIn with 'Empty'/'Ops' row patterns), but the test wasn't in earlier verifiers, so check the commit before it too. Find why, fix the loader or std so it doesn't load, or justify and update the test",
+      "status": "next",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
