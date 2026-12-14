@@ -1912,7 +1912,47 @@ fn replace_occurrences_as(
             Err(_) => {}
         }
     }
-    Err(e)
+    match data_blocking_note(cx, place, equation, shape, reading)? {
+        Some(note) => Err(e.with_note(note)),
+        None => Err(e),
+    }
+}
+
+/// Why the motive is still ill-formed with the proofs carried
+/// ([`Search::proofs_carried`]), as a note: the first argument of a
+/// definition's call in the searched terms that the rewrite leaves as it is
+/// while changing the type its place expects, when it is data. Data is
+/// never carried along the rule, since the rewritten goal would no longer
+/// be about it. `None` if there is none, or if the terms read back are not
+/// in `cx`'s context.
+fn data_blocking_note(
+    cx: &Ctx,
+    place: Place,
+    equation: &Equation,
+    shape: Shape,
+    reading: Reading,
+) -> Result<Option<String>> {
+    let lhs = reading.quote(cx, &equation.lhs)?;
+    let changes = |a: &Term| crate::matching::occurs(&lhs, a);
+    let targets: Vec<&Term> = match shape {
+        Shape::Whole(term) => vec![term],
+        Shape::Right { ty, left, right } => vec![ty, left, right],
+    };
+    let found = crate::matching::ill_typed_argument(cx, targets, &changes, false)?;
+    Ok(match found {
+        Some(crate::matching::IllTypedArgument::Data {
+            argument,
+            function,
+            ty,
+        }) => Some(format!(
+            "`{argument}`, an argument of `{function}`, has type `{ty}`, which rewriting \
+             changes, but it is data, not a proof, so it isn't carried along the rule: what \
+             {} would say would no longer be about it. Rewrite in a lemma that takes \
+             `{argument}` as a parameter, or rewrite a larger term that contains both",
+            place.the()
+        )),
+        _ => None,
+    })
 }
 
 /// Where [`replace_occurrences_carrying`] carries decisions' proofs along

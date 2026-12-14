@@ -14,4 +14,6 @@ expression: output
     │ Note 2: something in the goal can depend on the term being replaced, such as the proof an `auto` argument carries (the `d != 0` in `x % d`)
     │ 
     │ Note 3: rewrite a larger term that contains it (such as `x % d`), or state the step with `calc`
+    │ 
+    │ Note 4: `t`, an argument of `two`, has type `Tagged (g n)`, which rewriting changes, but it is data, not a proof, so it isn't carried along the rule: what the goal would say would no longer be about it. Rewrite in a lemma that takes `t` as a parameter, or rewrite a larger term that contains both
 ────╯
