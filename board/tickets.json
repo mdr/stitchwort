@@ -1,5 +1,5 @@
 {
-  "next": 6959,
+  "next": 6960,
   "tickets": [
     {
       "id": 47,
@@ -59737,7 +59737,23 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 15:15, Opus, est. 35 min; Fable review after.\n\n14 Dec 15:20: orchestrator's call: fix A (an 'ill-typed' internal error outside a running program, not a new stuck form); accepts nothing new, reversible; B would be a kernel-evaluator design for an unreached case. No source repro found; core unit test.",
+      "body": "Started 14 Dec 15:15, Opus, est. 35 min; Fable review after.\n\n14 Dec 15:20: orchestrator's call: fix A (an 'ill-typed' internal error outside a running program, not a new stuck form); accepts nothing new, reversible; B would be a kernel-evaluator design for an unreached case. No source repro found; core unit test.\n\nLane done 14 Dec 15:31, Opus, ~35 min in two rounds (est. 35). Fable review running.",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6959,
+      "title": "[Opus] Apply-to-non-function and projection-of-non-record still panic in core (value.rs apply_step ~2069, project ~4184; reference.rs ~799/826); give them SW-6958's IllTyped outside a running program in both evaluators (apply_step returns Control with no Result; project is public and returns Value) — kernel-evaluator change, Fable review (SW-6958 finding)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
