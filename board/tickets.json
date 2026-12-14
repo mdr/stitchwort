@@ -1,5 +1,5 @@
 {
-  "next": 6955,
+  "next": 6957,
   "tickets": [
     {
       "id": 47,
@@ -59520,10 +59520,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 14:27, Sonnet, est. 30 min.",
+      "body": "Started 14 Dec 14:27, Sonnet, est. 30 min.\n\nMerged 14 Dec 15:02. Model result: Sonnet, worked, 33 min (est. 30). Review note: Term::drop_vars maps a dropped variable to the innermost one, relying on it not occurring except under unknowns that ignore it; a stray use would be a kernel refusal (not unsound) — filed SW-6955 to make it an error instead.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "948d777b3"
+      ]
     },
     {
       "id": 6946,
@@ -59668,6 +59670,38 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6955,
+      "title": "[Sonnet] Term::drop_vars (core term.rs, SW-6945) silently maps a dropped variable to the innermost one; make it return an error (and SW-6945's fallback keep the plain bind) when a dropped variable occurs outside an unknown's ignored argument, with a unit test (SW-6945 review)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6956,
+      "title": "[DeepSeek] docs/testing.md: task test:one takes one plain test name, never a filter expression (binary(...) words split into name substrings and start a workspace-wide run, ~15 min lost in SW-6945); redirect a long run to a log, not | tail, to watch progress (SW-6945 friction)",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
