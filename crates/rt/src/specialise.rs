@@ -102,7 +102,7 @@ pub struct Specialiser<'g> {
     bodies: RefCell<HashMap<DefId, Option<Rc<Term>>>>,
     inlines: RefCell<HashMap<DefId, Option<Rc<Inline>>>>,
     /// Per definition: its body simplified, if it calls a row eliminator
-    /// with `Empty`.
+    /// with `Empty` or sequences with a fact.
     generics: RefCell<HashMap<DefId, Option<Rc<Term>>>>,
 }
 
@@ -309,7 +309,8 @@ impl<'g> Specialiser<'g> {
     /// The body to generate for `id` (under its parameters), if it isn't
     /// its own: where it calls a row eliminator with `Empty` (a pure
     /// callback is `x => doneIn Empty v`, say), that call inlined, as in a
-    /// variant. `None` if it has no such call.
+    /// variant; and each `bindAlways` written as the `bind` it runs as
+    /// ([`crate::erasure::bind_always_as_bind`]). `None` if it has neither.
     pub fn generic_body(&self, id: DefId) -> std::result::Result<Option<Rc<Term>>, Diagnostic> {
         if let Some(body) = self.generics.borrow().get(&id) {
             return Ok(body.clone());
@@ -331,7 +332,9 @@ impl<'g> Specialiser<'g> {
         Ok(body)
     }
 
-    /// Whether `term` calls a row eliminator with `Empty` for its row.
+    /// Whether `term` calls a row eliminator with `Empty` for its row, or
+    /// sequences with a fact, which [`Self::simp`] rewrites
+    /// ([`crate::erasure::bind_always_as_bind`]).
     fn calls_empty_eliminator(&self, term: &Term) -> bool {
         term.subterms().any(|(t, _)| {
             let Term::App(..) = t else {
@@ -341,9 +344,10 @@ impl<'g> Specialiser<'g> {
             let Term::Def(id) = head.strip_loc() else {
                 return false;
             };
-            self.inline(*id).is_some_and(|inline| {
-                args.len() >= inline.arity && self.is_empty_row(args[inline.row])
-            })
+            crate::erasure::is_bind_always(self.g, *id)
+                || self.inline(*id).is_some_and(|inline| {
+                    args.len() >= inline.arity && self.is_empty_row(args[inline.row])
+                })
         })
     }
 
@@ -474,7 +478,8 @@ impl<'g> Specialiser<'g> {
     }
 
     /// `head` applied to `args`, both simplified: a lambda applied is
-    /// beta-reduced, and a row eliminator applied to `Empty` inlined.
+    /// beta-reduced, a row eliminator applied to `Empty` inlined, and a
+    /// `bindAlways` or `bindAlwaysIn` made the `bind` or `bindIn` it runs as.
     fn reduce(&self, head: Term, mut args: Vec<Term>, fuel: &mut usize) -> Step<Term> {
         if args.is_empty() || *fuel == 0 {
             return Ok(rebuild(head, args));
@@ -511,6 +516,15 @@ impl<'g> Specialiser<'g> {
                 self.reduce(h, all, fuel)
             }
             Term::Def(id) => {
+                if crate::erasure::is_bind_always(self.g, *id) {
+                    let refs: Vec<&Term> = args.iter().collect();
+                    if let Some(plain) = crate::erasure::bind_always_as_bind(self.g, *id, &refs)? {
+                        *fuel -= 1;
+                        let (h, more) = plain.spine();
+                        let more = more.into_iter().cloned().collect();
+                        return self.reduce(h.clone(), more, fuel);
+                    }
+                }
                 let Some(inline) = self.inline(*id) else {
                     return Ok(rebuild(head, args));
                 };
@@ -898,6 +912,21 @@ pub fn reachable_inlining(
     Ok(reach)
 }
 
+/// The definition a call of `id` runs as, if it is `bindAlways` or
+/// `bindAlwaysIn` ([`crate::erasure::bind_always_as_bind`]): used wherever
+/// one is, since a backend may make the call there.
+fn runs_as(g: &Ev, id: DefId) -> Option<(DefId, bool)> {
+    let r = g.env.registry();
+    let plain = if r.loaded_def(Builtin::BindAlways) == Some(id) {
+        Builtin::Bind
+    } else if r.loaded_def(Builtin::BindAlwaysIn) == Some(id) {
+        Builtin::BindIn
+    } else {
+        return None;
+    };
+    Some((r.loaded_def(plain)?, false))
+}
+
 /// The definitions `term` refers to, each with whether it's called at the
 /// empty row (so through its variant).
 fn scan(
@@ -914,6 +943,7 @@ fn scan(
             let (head, args) = term.spine();
             if let Term::Def(id) = head.strip_loc() {
                 let id = *id;
+                found.extend(runs_as(sp.g, id));
                 match inline(id, &args) {
                     Inlined::No => {
                         let variant = !opaque(id) && sp.empty_call(id, &args)?;
@@ -952,6 +982,7 @@ fn scan(
         }
         if let Term::Def(id) = term {
             found.push((*id, false));
+            found.extend(runs_as(sp.g, *id));
         }
         if let Term::Ctor(d, c, fields) = term {
             let erased = &sp.g.data(*d).ctors()[*c].field_erased;

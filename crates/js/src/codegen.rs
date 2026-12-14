@@ -1829,7 +1829,11 @@ impl<'g> Gen<'g> {
         call: &SelfCall,
     ) -> Fallible<Option<String>> {
         let def = self.g.def(id);
-        if id == call.id || def.arity() != args.len() || self.is_native(id) {
+        if id == call.id
+            || def.arity() != args.len()
+            || self.is_native(id)
+            || stitchwort_rt::erasure::is_bind_always(self.g, id)
+        {
             return Ok(None);
         }
         let Some(info) = self.infos[id.0].get() else {

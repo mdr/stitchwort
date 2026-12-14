@@ -5923,6 +5923,7 @@ fn pure_at_empty(g: &Ev, t: &Term, depth: usize) -> stitchwort_core::budget::Res
         Builtin::CompIn,
         Builtin::DoneIn,
         Builtin::BindIn,
+        Builtin::BindAlwaysIn,
         Builtin::CompD,
         Builtin::DoneD,
         Builtin::BindDv,

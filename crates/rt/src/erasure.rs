@@ -184,6 +184,134 @@ pub fn beta_variable(
     Ok(Some(out))
 }
 
+/// Where the parts of a sequencing form with a fact are among its
+/// arguments, and the form without a fact it runs as.
+struct WithFact {
+    /// `bind` or `bindIn`.
+    plain: DefId,
+    arity: usize,
+    /// The arguments `plain` takes before the computation, in order.
+    leading: &'static [usize],
+    property: usize,
+    comp: usize,
+    next: usize,
+}
+
+/// The parts of `id`'s calls, if it is `Effect.bindAlways` or
+/// `bindAlwaysIn` and the core has the form each runs as.
+fn with_fact(g: &Ev, id: DefId) -> Option<WithFact> {
+    let r = g.env.registry();
+    if r.loaded_def(Builtin::BindAlways) == Some(id) {
+        // `[op] [res] [a] [b] [property] comp holds next`
+        return Some(WithFact {
+            plain: r.loaded_def(Builtin::Bind)?,
+            arity: 8,
+            leading: &[0, 1, 2, 3],
+            property: 4,
+            comp: 5,
+            next: 7,
+        });
+    }
+    if r.loaded_def(Builtin::BindAlwaysIn) == Some(id) {
+        // `[a] [b] [property] row comp holds next`
+        return Some(WithFact {
+            plain: r.loaded_def(Builtin::BindIn)?,
+            arity: 7,
+            leading: &[0, 1, 3],
+            property: 2,
+            comp: 4,
+            next: 6,
+        });
+    }
+    None
+}
+
+/// Whether `id` is `Effect.bindAlways` or `bindAlwaysIn`, which the
+/// backends never run as their library bodies ([`bind_always_as_bind`]).
+pub fn is_bind_always(g: &Ev, id: DefId) -> bool {
+    with_fact(g, id).is_some()
+}
+
+/// `Effect.bindAlways c holds next` (`id` applied to `args`) as the
+/// backends run it: `Effect.bind c (x => next x _)`, the fact erased, as
+/// it is a proof; `bindAlwaysIn row c holds next` likewise as `bindIn row
+/// c (x => next x _)`. Where `next` is written `x h => body`, the
+/// continuation is `x => body` with `h` an erased `let`, the code `bind`
+/// would be given. A call with arguments missing is eta-expanded first.
+/// `None` for any other `id`.
+///
+/// `bindAlways`'s library body takes the computation apart as a tree, which
+/// the runtimes' computations aren't (their `bind` is native), and `next`
+/// takes the fact as a second argument, which `bind` doesn't pass. So both
+/// backends rewrite every call with this, as does the empty-row specialiser
+/// in the bodies it simplifies, which both backends and the clause
+/// classifier read.
+pub fn bind_always_as_bind(
+    g: &Ev,
+    id: DefId,
+    args: &[&Term],
+) -> stitchwort_core::budget::Result<Option<Term>> {
+    let Some(form) = with_fact(g, id) else {
+        return Ok(None);
+    };
+    let missing = form.arity.saturating_sub(args.len());
+    let mut all = args
+        .iter()
+        .map(|a| a.shift(g, missing, 0))
+        .collect::<stitchwort_core::budget::Result<Vec<Term>>>()?;
+    all.extend((0..missing).rev().map(Term::Var));
+    let next = continuation(g, &all[form.property], &all[form.next])?;
+    let mut out = Term::Def(form.plain);
+    for &i in form.leading {
+        out = Term::app(out, all[i].clone());
+    }
+    out = Term::app(Term::app(out, all[form.comp].clone()), next);
+    for extra in &all[form.arity..] {
+        out = Term::app(out, extra.clone());
+    }
+    for _ in 0..missing {
+        out = Term::Lam(
+            "x".into(),
+            stitchwort_core::Icit::Explicit,
+            std::rc::Rc::new(out),
+            stitchwort_core::ProofMark::Unknown,
+        );
+    }
+    Ok(Some(out))
+}
+
+/// `x => next x _` for a `next` taking a result and the fact `property x`
+/// about it: `x => let h := _; body` for `next` written `x h => body`.
+fn continuation(g: &Ev, property: &Term, next: &Term) -> stitchwort_core::budget::Result<Term> {
+    use std::rc::Rc;
+    use stitchwort_core::{Icit, ProofMark};
+    let mut lam = next;
+    while let Term::Loc(_, t) | Term::Ann(t, _) = lam {
+        lam = t;
+    }
+    if let Term::Lam(x, icit, inner, mark) = lam
+        && let Term::Lam(h, _, body, fact_mark) = inner.strip_loc()
+    {
+        let fact = Term::app(property.shift(g, 1, 0)?, Term::Var(0));
+        let body = Term::Let(
+            h.clone(),
+            Rc::new(fact),
+            Rc::new(Term::Refl),
+            body.clone(),
+            true,
+            *fact_mark,
+        );
+        return Ok(Term::Lam(x.clone(), *icit, Rc::new(body), *mark));
+    }
+    let applied = Term::app(Term::app(next.shift(g, 1, 0)?, Term::Var(0)), Term::Refl);
+    Ok(Term::Lam(
+        "x".into(),
+        Icit::Explicit,
+        Rc::new(applied),
+        ProofMark::Unknown,
+    ))
+}
+
 thread_local! {
     /// Whether lowering on this thread checks every rebuilt field
     /// ([`checking_rebuilds`]).
