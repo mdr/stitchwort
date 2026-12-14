@@ -58504,7 +58504,7 @@
     {
       "id": 6889,
       "title": "[Opus] Match generalises proofs, stage 1 (D4085, docs/proposals/match-generalise-proofs.md): when the usual motive fails, proof arguments of the goal whose expected type mentions the scrutinee become hidden parameters of the helper; proofs only; E-MATCH-MOTIVE names the ill-typed place for data; twins for the reject examples that start to check",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6889",
       "labels": [
@@ -58512,10 +58512,12 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 00:04, Opus, est. 90 min (D4085).",
+      "body": "Started 14 Dec 00:04, Opus, est. 90 min (D4085).\n\nMerged 14 Dec, verified: hash+pins 27 (no moves), examples 4, elaboration match|cases|lints|natives 108, codes+guide 2, all of AoC 2026 (53 ns), whole Fmt, Rogue — no-cache. Reviewed by orchestrator (Opus): step runs last; transport path now checks the motive first, hashes unchanged. Follow-ups SW-6897..6900. Model result: Opus, worked, 50 min (est. 90).",
       "created": "2026-12-13",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "6276f727d"
+      ]
     },
     {
       "id": 6890,
