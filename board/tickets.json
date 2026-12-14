@@ -59277,7 +59277,7 @@
     {
       "id": 6932,
       "title": "[Opus] Crash 'internal error: applying a data type' (crates/core/src/value.rs:2069) for rs.traverse (r => other r) in a {Fail} definition, where List.traverse takes [auto monad: Monad f]; on main before SW-6894 too. Repro in the body (SW-6894 finding). Reproduce first, failing test",
-      "status": "next",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -59285,7 +59285,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Repro:\nimport Std (Fail)\ntype Region = { size: Nat }\ndef other (region: Region): Nat := region.size\ndef bare (rs: List Region): {Fail} List Nat := rs.traverse (r => other r)\n(Crashes even with a pure callback.)",
+      "body": "Repro:\nimport Std (Fail)\ntype Region = { size: Nat }\ndef other (region: Region): Nat := region.size\ndef bare (rs: List Region): {Fail} List Nat := rs.traverse (r => other r)\n(Crashes even with a pure callback.)\n\nLane (Opus, 14 Dec): cause: unify_guessing_instance tried each instance head as Value::Data(head, []), ill-formed for Monad (Type → Type); the no-instance hint scan's conv then eta-applied that Data and core panicked. Fix: the guess reads the type argument from the instance's declared type (interfaces.rs). The repro is now E-TYPE-MISMATCH (no Monad instance fits); reject example traverse-without-monad. Prelude hashes unchanged.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
