@@ -1771,7 +1771,7 @@ fn bound_lines_show_fixed_parameters_and_open_proofs() {
 
 const FACT_SOURCE: &str = "namespace CostAuditFact
 
-import Std (Fail, List, Nat)
+import Std (Fail, IO, List, Nat, Show)
 import Std.Effect (alwaysUnit)
 
 def small (n: Nat): {Fail} Nat := if n < 3 then n else Fail.fail \"too big\"
@@ -1793,6 +1793,21 @@ def walkLate: List Nat → {Fail} Nat
     small y
 
 theorem unitAlways (n: Nat): Std.Effect.Always (x => Unit) (small n) := alwaysUnit (small n)
+
+def twice (f: () → {e} Nat): {e} Nat :=
+  let x := f ()
+  let y := f ()
+  x + y
+
+def main (): {IO} () :=
+  IO.print (Show.toText [
+    Fail.toOption (() => addSmall 1),
+    Fail.toOption (() => addSmall 4),
+    Fail.toOption (() => walk [0, 1, 2]),
+    Fail.toOption (() => walk [1, 7]),
+    Fail.toOption (() => twice (() => small 2)),
+    Fail.toOption (() => twice (() => small 3)),
+    Some (twice (() => 5))])
 ";
 
 /// A copy of `plain` admitted as `key`, with each `Effect.bind op res a b
@@ -1806,6 +1821,18 @@ fn with_facts(
     plain: &str,
     key: &str,
     tailrec: bool,
+) -> Result<DefId, String> {
+    with_facts_calling(session, plain, key, tailrec, &[])
+}
+
+/// [`with_facts`], with the calls of each `(plain, copy)` of `copies` made
+/// calls of the copy.
+fn with_facts_calling(
+    session: &mut Session,
+    plain: &str,
+    key: &str,
+    tailrec: bool,
+    copies: &[(DefId, DefId)],
 ) -> Result<DefId, String> {
     use std::rc::Rc;
     use stitchwort_core::ProofMark;
@@ -1835,10 +1862,17 @@ fn with_facts(
         (args.into_iter()).fold(head, |f, (a, icit)| Term::App(Rc::new(f), Rc::new(a), icit))
     };
     let g = session.elab.ev();
+    let mut rewritten = false;
     let body = body
         .rewrite_up(&g, &mut |t| {
             if matches!(t, Term::Def(id) if *id == old) {
                 return Ok(Some(Term::Def(next_id)));
+            }
+            if let Term::Def(id) = t
+                && let Some((_, copy)) = copies.iter().find(|(plain, _)| plain == id)
+            {
+                rewritten = true;
+                return Ok(Some(Term::Def(*copy)));
             }
             let (head, args) = spine(t);
             let (Term::Def(id), [op, res, a, b, comp, next]) = (head, args.as_slice()) else {
@@ -1883,6 +1917,7 @@ fn with_facts(
                     (comp.clone(), Icit::Explicit),
                 ],
             );
+            rewritten = true;
             Ok(Some(app(
                 Term::Def(bind_always),
                 vec![
@@ -1898,11 +1933,7 @@ fn with_facts(
             )))
         })
         .unwrap();
-    assert!(
-        body.subterms()
-            .any(|(t, _)| matches!(t, Term::Def(id) if *id == bind_always)),
-        "`{plain}` has no `bind` to rewrite"
-    );
+    assert!(rewritten, "`{plain}` has no `bind` to rewrite");
     let id = session
         .elab
         .admit_term_for_test(key, &ty, &body, tailrec)
@@ -1996,6 +2027,120 @@ fn a_bind_with_a_fact_runs_counts_and_costs_as_bind() {
                     "{fact} {arg}"
                 );
             }
+        }
+    });
+}
+
+/// What `name`, a `main`, prints on each backend that runs programs here:
+/// the reference evaluator, the fast runtime's machine, and JavaScript
+/// under Node. (Native code compiles the machine's lowered program, so it
+/// sees what the machine does; its tests are in `stitchwort-cli`.)
+fn printed_by_each_backend(session: &mut Session, name: &str) -> Vec<(&'static str, String)> {
+    let main = session.main_named(name, "cost-pilot").unwrap();
+    let mut out = Vec::new();
+    let mut printed = Vec::new();
+    session
+        .run_main(&main, &mut &b""[..], &mut printed)
+        .unwrap_or_else(|e| panic!("{name} on the reference evaluator: {e}"));
+    out.push(("reference", String::from_utf8(printed).unwrap()));
+    let mut printed = Vec::new();
+    session
+        .run_main_fast(&main, &mut &b""[..], &mut printed)
+        .unwrap_or_else(|e| panic!("{name} on the machine: {e}"));
+    out.push(("machine", String::from_utf8(printed).unwrap()));
+    let program = session
+        .extract_program(&main)
+        .unwrap_or_else(|d| panic!("{name} as JavaScript: {}", d.message));
+    let dir = std::env::temp_dir().join(format!(
+        "stitchwort-bind-always-{}-{}",
+        std::process::id(),
+        name
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("program.mjs"), &program.module).unwrap();
+    std::fs::write(dir.join("run.mjs"), &program.launcher).unwrap();
+    let ran = std::process::Command::new("node")
+        .arg(dir.join("run.mjs"))
+        .arg(dir.join("error.txt"))
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("run node (in the nix dev shell)");
+    let error = std::fs::read_to_string(dir.join("error.txt")).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        ran.status.success(),
+        "{name} under Node: {:?} {error} {}",
+        ran.status,
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    out.push(("js", String::from_utf8(ran.stdout).unwrap()));
+    out
+}
+
+/// A program whose `bind`s are made `bindAlways` prints what the original
+/// prints on every backend: the runtimes run it as `bind`, with the fact
+/// erased (SW-6929). (`twice`'s `{e}` sequences with `bindDv`, which has no
+/// twin with a fact yet, so it is left as it is.)
+#[test]
+fn a_bind_with_a_fact_runs_as_bind_on_every_backend() {
+    with_pilot(Some(FACT_SOURCE), |session| {
+        let mut copies = Vec::new();
+        for (plain, tailrec) in [("addSmall", false), ("walk", true)] {
+            let plain = format!("CostAuditFact.{plain}");
+            let old = session.elab.lookup_def(&plain).unwrap();
+            let copy = with_facts(session, &plain, &format!("{plain}Fact"), tailrec).unwrap();
+            copies.push((old, copy));
+        }
+        with_facts_calling(
+            session,
+            "CostAuditFact.main",
+            "CostAuditFact.mainFact",
+            false,
+            &copies,
+        )
+        .unwrap();
+        let expected = "[Some 2, None, Some 0, None, Some 4, None, Some 10]\n";
+        for name in ["CostAuditFact.main", "CostAuditFact.mainFact"] {
+            for (backend, printed) in printed_by_each_backend(session, name) {
+                assert_eq!(printed, expected, "{name} on {backend}");
+            }
+        }
+        // As fast as `bind`: the library's `bindAlways` is neither called
+        // nor generated, and the copies lower to their originals' code.
+        let main = session
+            .main_named("CostAuditFact.mainFact", "cost-pilot")
+            .unwrap();
+        let program = session.lower_fast(&main).unwrap().to_string();
+        let js = session.extract_program(&main).unwrap().module;
+        for (backend, code) in [("machine", &program), ("js", &js)] {
+            assert!(!code.contains("bindAlways"), "{backend}: {code}");
+        }
+        let plain_main = session
+            .main_named("CostAuditFact.main", "cost-pilot")
+            .unwrap();
+        let lowered = |f: &str| {
+            let main = if f.ends_with("Fact") {
+                &main
+            } else {
+                &plain_main
+            };
+            let code = session.lower_fast(main).unwrap().display_named(f);
+            assert!(!code.is_empty(), "{f} isn't in the program");
+            // Lambdas are numbered across the program.
+            let mut out = String::new();
+            let mut chars = code.chars().peekable();
+            while let Some(c) = chars.next() {
+                out.push(c);
+                if c == 'λ' {
+                    while chars.peek().is_some_and(char::is_ascii_digit) {
+                        chars.next();
+                    }
+                }
+            }
+            out.replace("Fact", "")
+        };
+        for f in ["addSmall", "walk"] {
+            assert_eq!(lowered(f), lowered(&format!("{f}Fact")), "{f}");
         }
     });
 }

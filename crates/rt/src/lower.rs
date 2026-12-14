@@ -990,6 +990,9 @@ impl<'g> Lowerer<'g> {
     /// A definition applied to `args`: erased arguments are left out, and
     /// with all its runtime arguments it's a saturated call.
     fn apply_def(&mut self, id: DefId, args: &[&Term]) -> Result<Expr> {
+        if let Some(plain) = crate::erasure::bind_always_as_bind(self.g, id, args)? {
+            return self.expr(&plain);
+        }
         if let Some(dispatch) = &self.dispatch
             && id == dispatch.handle_plus
             && let Some(step) = dispatch.rewrite(self.g, args, false)?

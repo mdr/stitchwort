@@ -267,6 +267,9 @@ impl<'g> Gen<'g> {
         args: &[&Term],
         env: &mut Vec<bool>,
     ) -> Fallible<String> {
+        if let Some(plain) = stitchwort_rt::erasure::bind_always_as_bind(self.g, id, args)? {
+            return self.expr(&plain, env);
+        }
         if !args.is_empty() {
             let arity = self.g.def(id).arity();
             if args.len() >= arity
