@@ -58442,7 +58442,7 @@
     {
       "id": 6884,
       "title": "[Sonnet] E-MATCH-MOTIVE's 'type mismatch' note gives no expected/actual types, unlike E-REWRITE-MOTIVE; report the ill-typed place with both types (SW-6881 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6884",
       "labels": [
@@ -58450,10 +58450,12 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 14 Dec 04:15, Sonnet, est. 30 min (filler).",
+      "body": "Started 14 Dec 04:15, Sonnet, est. 30 min (filler).\n\nMerged 14 Dec, verified: match- examples 16, elaboration match|rewrite 28. Note appends the kernel error's label (expected/found); 11 reject snapshots gained types. Model result: Sonnet, worked, 11 min (est. 30).",
       "created": "2026-12-13",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "28b4af792"
+      ]
     },
     {
       "id": 6885,
