@@ -6,7 +6,7 @@
 --| `alwaysBind` steps over a part that is stuck, such as a loop over a list of
 --| unknown length.
 
-import Effect (Comp, bind, bindAlways)
+import Effect (Comp, bind, bindAlways, SigMap, Effects, NoOp, NoRes, rowOp, rowRes, sigReply, translate, widenIn)
 import Effect.Comp (Done, Call)
 import Effect.AlwaysTreeOf (AlwaysDone, AlwaysCall)
 
@@ -80,3 +80,32 @@ theorem Effect.alwaysBindAlways ∀ [op: Type] [res: op → Type] [a b: Type] [f
   match computation with
     | Done x => after x holds
     | Call o rest => y => Effect.alwaysBindAlways property next (rest y) (holds y) after
+
+--| Moving a computation along a signature mapping keeps `Always`: the results
+--| are the same, only the operations' names change, and an answer to a
+--| translated operation is an answer to the original one. Stage 3 of
+--| effectful let facts applies it to a call's spec when the elaborator
+--| translates the call into a bigger row.
+theorem Effect.alwaysTranslate ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type]
+    [a: Type] (property: a → Prop)
+    (m: SigMap op1 res1 op2 res2)
+    (computation: Comp op1 res1 a)
+    (holds: Effect.Always property computation):
+    Effect.Always property (Effect.translate m computation) :=
+  match computation with
+    | Done x => holds
+    | Call o rest => r => Effect.alwaysTranslate property m (rest (sigReply m o r)) (holds (sigReply m o r))
+
+--| Widening a computation over closed abilities into the same abilities
+--| followed by a row keeps `Always`: `widenIn` is the computation itself in
+--| the empty row and `translate` in any other, and both keep it. This is the
+--| shape of the term the elaborator produces for `{A}` code used in `{A | e}`.
+theorem Effect.alwaysWidenIn ∀ [a: Type] (pre: Type → Type) (preRes: (t: Type) → (t → Type) → pre t → Type)
+    (property: a → Prop) (row: Effects)
+    (m: SigMap (pre NoOp) (preRes NoOp NoRes) (pre (rowOp row)) (preRes (rowOp row) (rowRes row)))
+    (computation: Comp (pre NoOp) (preRes NoOp NoRes) a)
+    (holds: Effect.Always property computation):
+    Effect.Always property (Effect.widenIn pre preRes row m computation) :=
+  match row with
+    | Effects.Empty => holds
+    | Effects.Ops _ _ => Effect.alwaysTranslate property m computation holds
