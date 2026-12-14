@@ -58315,7 +58315,7 @@
     {
       "id": 6878,
       "title": "[Opus] Elaborator: lambda vs function argument inconsistency for effectful parameters: productByToResult (region => region.fewestInstructions) regions fails 'expected Nat, but this has type {Fail} Nat' while passing Region.fewestInstructions works, and sumByToResult (robot => robotCount region robot) works. Repro: AoC 2026 day 10 part 1 proof (aoc/day10-part1). Reproduce first, failing test",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6878",
       "labels": [
@@ -58323,10 +58323,12 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 23:51, Opus, est. 45 min (D4084).",
+      "body": "Started 14 Dec 23:51, Opus, est. 45 min (D4084).\n\nMerged 14 Dec, verified: hash+pins+unreachable 27 (no moves), examples 4, elaboration 111, navigation 23, aoc Day10+Day15, whole Fmt, Rogue. Cause: dot_performs answers pure for an unknown receiver; fix waits on the blocked dot call (dot::lookup_blocker, effects.rs WaitingComp). Follow-up SW-6894. Model result: Opus, worked, 42 min (est. 45).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
-      "commits": []
+      "updated": "2026-12-14",
+      "commits": [
+        "5e64ac905"
+      ]
     },
     {
       "id": 6879,
