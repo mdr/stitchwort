@@ -1,5 +1,5 @@
 {
-  "next": 6924,
+  "next": 6929,
   "tickets": [
     {
       "id": 47,
@@ -58460,7 +58460,7 @@
     {
       "id": 6885,
       "title": "[Opus] Proposal: in an effectful definition, let x := o |> .orFail msg (and Fail.need, Option/Result orFail forms, let … else) gives the lines below the fact o = Some x (as match h: o with would), so proofs don't force reshaping programs. Today an effectful let is a bind with an opaque variable. Requested by Matt via the AoC session, 13 Dec ('We shouldn't have to make changes to a program to prove things about it'); first user AoC 2026 day 10 parseRegion",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6885",
       "labels": [
@@ -58468,9 +58468,9 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 13 Dec 23:27, Opus paper lane, est. 35 min.\n\nProposal merged 13 Dec: docs/proposals/effectful-let-facts.md, rec (b) specs + Effect.bindAlways in std core (crates/core registry: Opus review). D4087-D4089 on the page.",
+      "body": "Started 13 Dec 23:27, Opus paper lane, est. 35 min.\n\nProposal merged 13 Dec: docs/proposals/effectful-let-facts.md, rec (b) specs + Effect.bindAlways in std core (crates/core registry: Opus review). D4087-D4089 on the page.\n\nD4087 answered 14 Dec 08:32: (b) specs, recommendation accepted. Stages filed as tickets (see the effectful let facts stage 1-5 tickets). D4088, D4089 still open.\n\nStages: SW-6924 (1, bindAlways), SW-6925 (2, specs), SW-6926 (3, elaborator), SW-6927 (4, naming, D4088), SW-6928 (5, hints and sweep).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": [
         "747c8d4d1"
       ]
@@ -59128,6 +59128,86 @@
       ],
       "epic": "proof-automation",
       "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6924,
+      "title": "[Opus] Effectful let facts stage 1: Effect.bindAlways and row twins in std/core/Effect.sw, bindAlwaysDone/alwaysBindAlways; registered beside Bind (registry.rs), read through in value.rs, plumbing in cost, known to tailrec.rs and time.rs; std core pins (D4087)",
+      "status": "next",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From docs/proposals/effectful-let-facts.md §4(b), §8 stage 1. D4087 answered 14 Dec: (b) specs. Opus review of the crates/core registry change afterwards (proposal).",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6925,
+      "title": "[Sonnet] Effectful let facts stage 2: std specs (Option.orFail.spec, Fail.need, Result.orFail, Fail.ensure, Text.toNatOrFail/toIntOrFail, Search.orFail/orNone) as Effect.Always theorems (D4087)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 2. After stage 1.",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6926,
+      "title": "[Opus] Effectful let facts stage 3: elaborator finds f.spec for a let/statement call, binds the fact unnamed, emits bindAlways only when used; tests (D4087; goal display waits on D4089)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 3. After stages 1-2. Goals listing unnamed facts is D4089, still open.",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6927,
+      "title": "[Opus] Effectful let facts stage 4: naming the fact, let x := h: e and let … else (waits on D4088); Rust formatter, tools/fmt refuses; syntax.md, guide",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 4. Syntax waits on D4088.",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6928,
+      "title": "[Sonnet] Effectful let facts stage 5: hints (§6.5) and sweep; then AoC 2026 day 10 can restore Matt's let robots … |> .orFail line (AoC session)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 5.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
