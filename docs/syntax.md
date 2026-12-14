@@ -3209,6 +3209,25 @@ def priceOf (prices: Map Text Nat) (item: Text): {Fail} Nat :=
 
 (`examples/accept/let-else.sw`, `let-else-same-term.sw`, `let-else-cannot-fail.sw`, `examples/goals/let-else-refines.sw`, `examples/reject/let-else-if-value.sw`, `let-arrow-else.sw`.)
 
+### Facts from an effectful `let`: specs
+
+A `let` (or a line run for its effects) of a call whose function has a **spec** gives the lines below the fact the spec states about the result ([proposals/effectful-let-facts.md](proposals/effectful-let-facts.md), stage 3):
+
+```
+def headOf (xs: List Nat) (first: Nat) [auto isHead: xs.head = Some first]: Nat := first
+
+def firstOf (xs: List Nat): {Fail} Nat :=
+  let first := xs.head |> .orFail "empty"   -- below: xs.head = Some first
+  headOf xs first
+```
+
+- **A spec** is the theorem `fSpec` beside the function `f` (`Option.orFailSpec` for `Option.orFail`), of the form `Effect.Always (x => P x) (f args)`: every result `f args` can finish with satisfies `P`. It is found by name, from the call's function however it was written (a dot call, a pipe, the full name). Std states them for `Fail.need`, `Option.orFail` (`option = Some x`), `Result.orFail` (`result = Ok x`), `Fail.ensure` (`ok = True`), `Text.toNatOrFail` and `toIntOrFail` (`text.trim.toNat = Some x`), and `InfiniteGraph.Search.orFail` and `orNone`. A program states one for its own function the same way (`theorem firstItemSpec ∀ (xs: List Nat): Effect.Always (x => xs.head = Some x) (firstItem xs) := …`).
+- **The fact** is `P` at the `let`'s variable, bound unnamed as an unnamed `if`'s is: `auto` and `arithmetic` read it; goals don't list it. Naming it is stage 4 (D4088).
+- **The term.** A line whose fact something below uses is `Effect.bindAlways c (fSpec args) (x _ => rest)`; one whose fact nothing uses is the plain `Effect.bind c (x => rest)`, the same term and hash as a call without a spec. Both run the same: `bindAlways` runs as `bind`, the proof erased.
+- **Where.** In a closed row (`{Fail}`), where the call is in the row's own signature. A spec that isn't about the call (another function's, or not an `Effect.Always`) gives no fact, silently. Not yet: a call lifted into a larger row (a `{Fail}` call in `{IO, Fail}`), a bare `{e}` row or a partial one, a call whose argument performs (the argument is bound first), and `let … else`.
+
+(`examples/accept/let-spec-facts.sw`, `examples/goals/let-spec-fact-goal.sw`, `examples/reject/let-spec-not-fitting.sw`.)
+
 ### Logic notation: `in`, `<->` and `exists`
 
 ([proposals/logic-notation.md](proposals/logic-notation.md), D1200–D1211, D3458.) Four forms for statements about collections and logic, each with a Unicode spelling:

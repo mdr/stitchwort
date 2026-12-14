@@ -1,6 +1,6 @@
 -- Chapter 8: abilities and handlers.
 import Std (Abort, Char, Each, Fail, IO, List, Map, Nat, Option, Parse, Random, Result, State, Text)
-import Std.Effect (Effects)
+import Std.Effect (Always, Effects)
 import Std.Fail (fail, need, ensure, toResult)
 import Std.Parse (char, nat)
 
@@ -130,6 +130,22 @@ test "a price" := toResult (() => priceOf (Map.fromList [("tea", 3)]) "tea") == 
 test "no price" := toResult (() => priceOf (Map.fromList [("tea", 3)]) "cake") == Err "no price for cake"
 test "no moves" := toResult (() => firstMove []) == Err "no moves"
 -- end let-else-fail
+
+-- begin let-spec
+def withHead (xs: List Nat) (first: Nat) [auto isHead: xs.head = Some first]: Nat := first * 10
+
+def headTimesTen (xs: List Nat): {Fail} Nat :=
+  let first := xs.head |> .orFail "no items"
+  withHead xs first
+
+--| The last item of `xs`, or fail.
+def lastItem (xs: List Nat): {Fail} Nat := xs.last.orFail "no items"
+
+theorem lastItemSpec ∀ (xs: List Nat): Always (x => xs.last = Some x) (lastItem xs) :=
+  Option.orFailSpec xs.last "no items"
+
+test "head" := toResult (() => headTimesTen [4, 5]) == Ok 40
+-- end let-spec
 
 -- begin abort
 def halfOf (n: Nat): {Abort} Nat :=
