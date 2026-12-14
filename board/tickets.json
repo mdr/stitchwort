@@ -1,5 +1,5 @@
 {
-  "next": 6969,
+  "next": 6970,
   "tickets": [
     {
       "id": 47,
@@ -59904,10 +59904,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 14 Dec 18:01, Sonnet, est. 20 min.",
+      "body": "Started 14 Dec 18:01, Sonnet, est. 20 min.\n\nMerged 14 Dec 18:11. Model result: Sonnet, worked, 9 min (est. 20). Lane noted ~8 other contains(\".%match\") tests (check.rs, opaque.rs, equation_notes.rs) that may also catch the if helper; only check.rs let_value_heads_match looked like it could matter.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "05f4e6b16"
+      ]
     },
     {
       "id": 6968,
@@ -59921,6 +59923,22 @@
       ],
       "epic": "proof-automation",
       "body": "Started 14 Dec 18:01, DeepSeek, with SW-6965, est. 20 min.",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6969,
+      "title": "[Sonnet] A shared predicate for 'a match the user wrote' (name contains .%match but not carry::elim_helper, the if's helper) used at the ~8 contains(\".%match\") sites (check.rs incl. let_value_heads_match ~12236, opaque.rs, equation_notes.rs …); test a let whose value is an if (SW-6967 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
