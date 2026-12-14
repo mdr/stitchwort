@@ -59160,7 +59160,7 @@
     {
       "id": 6925,
       "title": "[Sonnet] Effectful let facts stage 2: std specs (Option.orFail.spec, Fail.need, Result.orFail, Fail.ensure, Text.toNatOrFail/toIntOrFail, Search.orFail/orNone) as Effect.Always theorems (D4087)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -59168,7 +59168,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 2. After stage 1.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 2. After stage 1.\n\nLane (Sonnet): eight specs proved (Fail.needSpec, Option.orFailSpec, Result.orFailSpec, Fail.ensureSpec, Text.toNatOrFailSpec, Text.toIntOrFailSpec, InfiniteGraph.Search.orFailSpec/orNoneSpec) plus Empty.impossible. Named FSpec, not f.spec: a name like Fail.need.spec does not parse as a declaration (lexer: a dot after a lowercase component is field access); stage 3 must either look up fSpec or the parser must accept the declared name.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
