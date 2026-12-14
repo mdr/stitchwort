@@ -13,6 +13,7 @@ mod fuzz;
 mod glue;
 mod groups;
 mod hash;
+mod ill_typed_elim;
 mod indexed;
 mod j_non_proof;
 mod kernel;

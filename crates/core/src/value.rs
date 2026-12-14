@@ -1402,7 +1402,7 @@ pub fn unfold_once(g: &Ev, id: DefId, spine: Spine) -> Result<Value> {
     for (d, i) in fields {
         value = match value {
             call @ Value::Call(..) => project_call(d, i, call),
-            other => project(d, i, force(g, other)?),
+            other => project_or_ill_typed(g, d, i, force(g, other)?)?,
         };
     }
     Ok(value)
@@ -1581,6 +1581,18 @@ pub fn call_args(spine: &Spine) -> Vec<(Value, Icit)> {
 pub(crate) fn j_on_non_proof(g: &Ev, proof: &Value) -> ResourceError {
     if g.machine.erasure.program_running() {
         panic!("internal error: J applied to {}", describe(proof));
+    }
+    ResourceError::IllTyped
+}
+
+/// The error for applying `f`, which is no function (nor stuck, nor erased):
+/// as with [`j_on_non_proof`], only an ill-typed term does that, there is
+/// no value for the application to be stuck as, and a running program with
+/// one fails loudly.
+#[cold]
+fn applying_non_function(g: &Ev, f: &Value) -> ResourceError {
+    if g.machine.erasure.program_running() {
+        panic!("internal error: applying {}", describe(f));
     }
     ResourceError::IllTyped
 }
@@ -2059,13 +2071,14 @@ pub fn machine_runs() -> usize {
     RUNS.with(|r| r.get())
 }
 
-/// Applying `f` to `arg`: the next state.
-fn apply_step(f: Value, arg: Value, icit: Icit) -> Control {
+/// Applying `f` to `arg`: the next state. `f` neither a function nor stuck
+/// is ill-typed ([`applying_non_function`]).
+fn apply_step(g: &Ev, f: Value, arg: Value, icit: Icit) -> Result<Control> {
     if erase::is_erased(&f) {
         // An erased function's result is erased too.
-        return Control::Return(f);
+        return Ok(Control::Return(f));
     }
-    match f {
+    Ok(match f {
         Value::Lam(_, _, closure, _) => enter(&closure, arg),
         // A stuck field of a call names a projection, not a call short of
         // arguments: `run` computes it first ([`apply_field`]).
@@ -2080,8 +2093,8 @@ fn apply_step(f: Value, arg: Value, icit: Icit) -> Control {
         }
         // Its unfolding is a function: `run` forces it first.
         f @ Value::Call(..) => apply_later(f, arg, icit),
-        other => panic!("internal error: applying {}", describe(&other)),
-    }
+        other => return Err(applying_non_function(g, &other)),
+    })
 }
 
 // The machine's steps for calls (`Value::Call`), out of line: they only
@@ -2209,7 +2222,7 @@ fn run_on(g: &Ev, mut control: Control, mut stack: Stack) -> Result<Value> {
                     Value::Neutral(Head::Def(_), _) if ends_in_field(&f) => {
                         apply_field(g, &mut stack, f, arg, icit)?
                     }
-                    f => apply_step(f, arg, icit),
+                    f => apply_step(g, f, arg, icit)?,
                 }
             }
             Control::Unfold(id, spine) => unfold(g, &mut stack, id, spine)?,
@@ -2560,7 +2573,7 @@ fn eval_step(g: &Ev, term: Rc<Term>, env: Env, stack: &mut Stack) -> Result<Cont
             if g.machine.erasure.active() && quick(g, a, &env).is_none() && erased_arg(g, f) =>
         {
             match quick(g, f, &env) {
-                Some(f) => apply_step(f, erased(), *i),
+                Some(f) => apply_step(g, f, erased(), *i)?,
                 None => {
                     push(g, stack, Frame::AppErased(*i))?;
                     Control::Eval(f.clone(), env)
@@ -2569,7 +2582,7 @@ fn eval_step(g: &Ev, term: Rc<Term>, env: Env, stack: &mut Stack) -> Result<Cont
         }
         Term::App(f, a, i) => match quick(g, f, &env) {
             Some(f) => match quick(g, a, &env) {
-                Some(a) => apply_step(f, a, *i),
+                Some(a) => apply_step(g, f, a, *i)?,
                 None => {
                     push(g, stack, Frame::AppFun(f, *i))?;
                     Control::Eval(a.clone(), env)
@@ -2784,8 +2797,8 @@ fn resume(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<Contr
             push(g, stack, Frame::AppFun(value, icit))?;
             Control::Eval(arg, env)
         }
-        Frame::AppFun(f, icit) => apply_step(f, value, icit),
-        Frame::AppErased(icit) => apply_step(value, erased(), icit),
+        Frame::AppFun(f, icit) => apply_step(g, f, value, icit)?,
+        Frame::AppErased(icit) => apply_step(g, value, erased(), icit)?,
         Frame::NativeArg { id, spine, next } => {
             // Forcing an argument whose head is no number, `native::run`
             // stops there and forces no more (`run_partial` may).
@@ -2926,10 +2939,12 @@ fn resume(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<Contr
             let (d, i, named) = *field;
             Control::Return(match value {
                 Value::Neutral(head, _) if !matches!(head, Head::Meta(_)) => named,
-                other => project(d, i, other),
+                other => project_or_ill_typed(g, d, i, other)?,
             })
         }
-        Frame::ProjForced(d, i) | Frame::ProjReady(d, i) => Control::Return(project(d, i, value)),
+        Frame::ProjForced(d, i) | Frame::ProjReady(d, i) => {
+            Control::Return(project_or_ill_typed(g, d, i, value)?)
+        }
         // A folded call is taken apart: it unfolds.
         Frame::Scrutinee { tree, env, stuck } if folded_call(g, &value) => {
             unfold_for(g, stack, value, Frame::ScrutineeReady { tree, env, stuck })?
@@ -2937,7 +2952,7 @@ fn resume(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<Contr
         Frame::Scrutinee { tree, env, stuck } | Frame::ScrutineeReady { tree, env, stuck } => {
             branch(g, stack, tree, env, stuck, value)?
         }
-        Frame::AppTo(arg, icit) => apply_step(value, arg, icit),
+        Frame::AppTo(arg, icit) => apply_step(g, value, arg, icit)?,
         // A native's call that a call unfolds to is run in this frame's
         // place, with both waiting for what it computes, so a recursion
         // through a native (`1 + outer k x`) takes two frames a level (this
@@ -3167,7 +3182,7 @@ fn resume_rare(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<
                 Value::Neutral(head, _) if !matches!(head, Head::Meta(_)) => {
                     Value::Neutral(Head::Def(id), spine)
                 }
-                other => project(d, i, other),
+                other => project_or_ill_typed(g, d, i, other)?,
             })
         }
         Frame::JMotive {
@@ -3244,7 +3259,7 @@ fn resume_rare(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<
         } => run_float(g, stack, id, spine, glue, asked)?,
         Frame::Reread(mut reread) => {
             let folded = reread.folded.as_mut().expect("an unfolding is waiting");
-            let need = folded.answer(g, value);
+            let need = folded.answer(g, value)?;
             reread_go(g, stack, reread, RereadStep::Fold(need))?
         }
         Frame::FieldOf(field) => {
@@ -3319,7 +3334,7 @@ fn resume_rare(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<
                         next: next + 1,
                     },
                 )?;
-                apply_step(value, arg, icit)
+                apply_step(g, value, arg, icit)?
             }
             // A field of a glued call waits for the call, as with `ProjOf`.
             Some(&Elim::Proj(d, i)) if matches!(value, Value::Call(..)) => {
@@ -3361,9 +3376,9 @@ fn resume_rare(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<
                         && folded_call(g, &value)
                         && matches!(&unfolded, Some(Value::Neutral(head, _)) if !matches!(head, Head::Meta(_))) =>
                 {
-                    project(*d, *i, value)
+                    project_or_ill_typed(g, *d, *i, value)?
                 }
-                Elim::Proj(d, i) => project(*d, *i, unfolded.unwrap_or(value)),
+                Elim::Proj(d, i) => project_or_ill_typed(g, *d, *i, unfolded.unwrap_or(value))?,
                 Elim::J { base, ends, .. } => match unfolded.unwrap_or(value) {
                     Value::Refl => (**base).clone(),
                     // Rule K, again: an unknown in the ends may have been
@@ -3969,7 +3984,7 @@ fn reread_go(
                 }
             }
             RereadStep::Walk(Need::Unfold(call)) => {
-                let (folded, need) = Folded::start(g, call);
+                let (folded, need) = Folded::start(g, call)?;
                 reread.folded = Some(folded);
                 RereadStep::Fold(need)
             }
@@ -3981,7 +3996,7 @@ fn reread_go(
             RereadStep::Fold(FoldNeed::Force(value)) => match forced_free(g, &value) {
                 Some(forced) => {
                     let folded = reread.folded.as_mut().expect("an unfolding is going on");
-                    RereadStep::Fold(folded.answer(g, forced))
+                    RereadStep::Fold(folded.answer(g, forced)?)
                 }
                 None => {
                     push_segment(g, stack, Frame::Reread(reread))?;
@@ -4044,7 +4059,7 @@ fn forced_free(g: &Ev, value: &Value) -> Option<Value> {
 
 impl Folded {
     /// [`unfold_folded`] of `value`, with what it needs first.
-    fn start(g: &Ev, value: Value) -> (Folded, FoldNeed) {
+    fn start(g: &Ev, value: Value) -> Result<(Folded, FoldNeed)> {
         let mut folded = Folded {
             levels: vec![FoldLevel {
                 value,
@@ -4052,20 +4067,20 @@ impl Folded {
                 at: FoldAt::Idle,
             }],
         };
-        let need = folded.go(g, None);
-        (folded, need)
+        let need = folded.go(g, None)?;
+        Ok((folded, need))
     }
 
     /// Goes on with `value`, what the last [`FoldNeed::Run`] ran to or the
     /// last [`FoldNeed::Force`] forced to.
-    fn answer(&mut self, g: &Ev, value: Value) -> FoldNeed {
+    fn answer(&mut self, g: &Ev, value: Value) -> Result<FoldNeed> {
         self.go(g, Some(value))
     }
 
     /// `unfold_folded`'s loop, for the innermost level, from `answer` to
     /// what it was waiting for (`None`: from the top of the loop), until
     /// it needs something.
-    fn go(&mut self, g: &Ev, mut answer: Option<Value>) -> FoldNeed {
+    fn go(&mut self, g: &Ev, mut answer: Option<Value>) -> Result<FoldNeed> {
         loop {
             let level = self.levels.last_mut().expect("a level");
             let at = std::mem::replace(&mut level.at, FoldAt::Idle);
@@ -4085,7 +4100,7 @@ impl Folded {
                         let tree = Term::peel_lams_rc(body, def.arity);
                         let stuck = Some((id, call.clone(), false));
                         level.at = FoldAt::Ran { id, call, fields };
-                        return FoldNeed::Run(tree, args, stuck);
+                        return Ok(FoldNeed::Run(tree, args, stuck));
                     }
                 }
                 (FoldAt::Ran { id, call, fields }, Some(next)) => {
@@ -4097,13 +4112,13 @@ impl Folded {
                     } else if fields.is_empty() && needs_forcing(g, &next) {
                         // Another folded call, perhaps (`unfold_folded`).
                         level.at = FoldAt::Forced(next.clone());
-                        return FoldNeed::Force(next);
+                        return Ok(FoldNeed::Force(next));
                     } else if fields.is_empty() {
                         level.current = Some(next);
                         continue;
                     } else {
                         level.at = FoldAt::FieldBase { fields, i: 0 };
-                        return FoldNeed::Force(next);
+                        return Ok(FoldNeed::Force(next));
                     }
                 }
                 (FoldAt::Forced(next), Some(forced)) => {
@@ -4128,8 +4143,8 @@ impl Folded {
                     continue;
                 }
                 (FoldAt::FieldUnfolded { fields, i }, Some(base)) => {
-                    if let Some(need) = Self::field(level, fields, i, base) {
-                        return need;
+                    if let Some(need) = Self::field(g, level, fields, i, base)? {
+                        return Ok(need);
                     }
                     continue;
                 }
@@ -4141,7 +4156,7 @@ impl Folded {
             // `finished`, to the level below if there is one.
             self.levels.pop();
             let Some(level) = self.levels.last_mut() else {
-                return FoldNeed::Done(finished);
+                return Ok(FoldNeed::Done(finished));
             };
             let FoldAt::FieldInner { fields, i, base } =
                 std::mem::replace(&mut level.at, FoldAt::Idle)
@@ -4151,11 +4166,11 @@ impl Folded {
             match finished {
                 Some(unfolded) => {
                     level.at = FoldAt::FieldUnfolded { fields, i };
-                    return FoldNeed::Force(unfolded);
+                    return Ok(FoldNeed::Force(unfolded));
                 }
                 None => {
-                    if let Some(need) = Self::field(level, fields, i, base) {
-                        return need;
+                    if let Some(need) = Self::field(g, level, fields, i, base)? {
+                        return Ok(need);
                     }
                 }
             }
@@ -4164,20 +4179,23 @@ impl Folded {
 
     /// `level` takes field `fields[i]` of `base`, the forced value of the
     /// call or of what it unfolds to, then the next field, if any, of that.
+    /// A `base` not of the field's record type is ill-typed
+    /// ([`project_or_ill_typed`]).
     fn field(
+        g: &Ev,
         level: &mut FoldLevel,
         fields: Vec<(DataId, usize)>,
         i: usize,
         base: Value,
-    ) -> Option<FoldNeed> {
+    ) -> Result<Option<FoldNeed>> {
         let (d, field) = fields[i];
-        let next = project(d, field, base);
+        let next = project_or_ill_typed(g, d, field, base)?;
         if i + 1 == fields.len() {
             level.current = Some(next);
-            return None;
+            return Ok(None);
         }
         level.at = FoldAt::FieldBase { fields, i: i + 1 };
-        Some(FoldNeed::Force(next))
+        Ok(Some(FoldNeed::Force(next)))
     }
 }
 
@@ -4186,20 +4204,50 @@ impl Folded {
 /// on an unknown. A constructor of another type (the Lean projection bug,
 /// docs/proposals/records.md §7.6) is never taken apart: the kernel's typing
 /// refuses such a projection, so only an ill-typed term could reach it.
+///
+/// For a value known to be a neutral or this type's constructor. Where an
+/// ill-typed term may have put anything there, the evaluator uses
+/// [`project_or_ill_typed`], which fails instead of panicking.
 pub fn project(d: DataId, i: usize, value: Value) -> Value {
+    try_project(d, i, value).unwrap_or_else(|other| panic!("{}", not_a_record(i, &other)))
+}
+
+/// [`project`], or the error for a value that is not of record type `d`
+/// ([`ResourceError::IllTyped`]): as with [`j_on_non_proof`], there is no
+/// value for the projection to be stuck as, and a running program with one
+/// fails loudly.
+fn project_or_ill_typed(g: &Ev, d: DataId, i: usize, value: Value) -> Result<Value> {
+    try_project(d, i, value).map_err(|other| {
+        if g.machine.erasure.program_running() {
+            panic!("{}", not_a_record(i, &other));
+        }
+        ResourceError::IllTyped
+    })
+}
+
+/// [`project`]'s value, or the value given back when it is not of record
+/// type `d`.
+#[inline(always)]
+fn try_project(d: DataId, i: usize, value: Value) -> std::result::Result<Value, Value> {
     match value {
-        Value::Ctor(d2, 0, fields) if d2 == d && i < fields.len() => fields[i].clone(),
+        Value::Ctor(d2, 0, fields) if d2 == d && i < fields.len() => Ok(fields[i].clone()),
         Value::Neutral(head, mut spine) => {
             spine.push(Elim::Proj(d, i));
-            Value::Neutral(head, spine)
+            Ok(Value::Neutral(head, spine))
         }
         // While running, an erased value's parts are erased too.
-        v if erase::is_erased(&v) => v,
-        other => panic!(
-            "internal error: projecting field {i} of {}",
-            describe(&other)
-        ),
+        v if erase::is_erased(&v) => Ok(v),
+        other => Err(other),
     }
+}
+
+/// The panic message for field `i` of `value`, which is not a record.
+#[cold]
+fn not_a_record(i: usize, value: &Value) -> String {
+    format!(
+        "internal error: projecting field {i} of {}",
+        describe(value)
+    )
 }
 
 /// Field `i` of glued call `call`, of eta type `d`, still a call: `(f x).i`.
@@ -5164,16 +5212,16 @@ fn wrapped_quotient(leaf: &Term, field: usize) -> Rc<Term> {
 /// (`(f x).i`), the field is taken of the call's value, forced, and
 /// unfolded and forced again if that is another folded call.
 pub fn unfold_folded(g: &Ev, value: &Value) -> Result<Option<Value>> {
-    let (mut folded, mut need) = Folded::start(g, value.clone());
+    let (mut folded, mut need) = Folded::start(g, value.clone())?;
     loop {
         need = match need {
             FoldNeed::Run(tree, env, stuck) => {
                 let next = run(g, Control::Tree(tree, env, stuck))?;
-                folded.answer(g, next)
+                folded.answer(g, next)?
             }
             FoldNeed::Force(value) => {
                 let forced = force(g, value)?;
-                folded.answer(g, forced)
+                folded.answer(g, forced)?
             }
             FoldNeed::Done(unfolded) => return Ok(unfolded),
         }
@@ -7053,7 +7101,7 @@ pub fn fire_cast(g: &Ev, value: &Value) -> Result<Option<Value>> {
             Elim::App(arg, icit) => apply_icit(g, value, arg.clone(), *icit)?,
             Elim::Proj(d, k) => match value {
                 call @ Value::Call(..) => project_call(*d, *k, call),
-                other => project(*d, *k, force(g, other)?),
+                other => project_or_ill_typed(g, *d, *k, force(g, other)?)?,
             },
             Elim::J { .. } => unreachable!("checked above"),
         };

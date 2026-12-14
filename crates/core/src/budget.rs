@@ -72,8 +72,9 @@ pub enum ResourceError {
     /// for the evaluator, and the runtime's own for compiled code.
     Unreachable,
     /// Not a resource: the checker met a value of the wrong type where an
-    /// elimination needed its own (a `J` given something that isn't a
-    /// proof). Only an ill-typed term gets there, which the kernel never
+    /// elimination needed its own: a `J` given something that isn't a
+    /// proof, an application of something that isn't a function, or a
+    /// field of something that isn't a record (SW-6959). Only an ill-typed term gets there, which the kernel never
     /// evaluates; the elaborator can, before the kernel sees it, since
     /// unification's first-order rule may solve an unknown whose type it
     /// doesn't know with a value of another type (SW-919, SW-2961). Where
@@ -376,8 +377,9 @@ impl From<ResourceError> for Diagnostic {
             return Diagnostic::error(
                 "E-INTERNAL",
                 format!(
-                    "{WRONG_TYPE} here (a `J` whose proof isn't a proof), so it can't go on \
-                     checking this declaration"
+                    "{WRONG_TYPE} here (a `J` on something that isn't a proof, a call of \
+                     something that isn't a function, or a field of something that isn't a \
+                     record), so it can't go on checking this declaration"
                 ),
             )
             .with_note("this is a bug in Stitchwort, not in your program: please report it");
