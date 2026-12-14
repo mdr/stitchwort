@@ -58341,7 +58341,7 @@
     {
       "id": 6880,
       "title": "[Sonnet] AoC 2024 day 11 Proofs/Split.sw: SW-6870's sweep dodged 9 non-empty-method hints by writing List.take (Nat.digits stone).toList half (prefix form the hint misses). Restate with NonEmptyList take/drop and their ToList lemmas, adjusting changeAgrees/leftStoneDigits; and make L-NON-EMPTY-METHOD see the prefix form List.f xs.toList and the pipe form xs.toList |> .f",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6880",
       "labels": [
@@ -58349,9 +58349,9 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Added 13 Dec (Matt: audit for other missing NonEmptyList methods we reach via .toList, add the worthwhile ones and put them in the hint). Grep audit (orchestrator): dot form .toList.f mostly Map/Array/Text receivers, not NonEmptyList; NEL-receiver candidates seen: many1 … |> .toList |> .concat (AoC 2024 day 15). Missing from NonEmptyList: concat, intersperse, windows, pairs, chunksOf, startsWith, endsWith, isPrefixOf, headOr, maxLength. Step 1: a throwaway build where the hint fires for EVERY List method reached through NonEmptyList.toList (dot, pipe and prefix forms) and lint the repo, to list real uses by method with type info; step 2: add the worthwhile ones (real uses, or clearly natural) with …ToList lemmas, add them to the hint's table, sweep.\n\nStarted 13 Dec 22:58, Sonnet, est. 45 min.\n\n23:50 lane: audit done; hint now sees dot/pipe/prefix forms; added NonEmptyList concat, startsWith, chunksOf, windows (+ table: init, scanLeft, toSet); std swept (26 firings). STOPPED before the aoc sweep: 44 firings (> 25), awaiting go-ahead; Split.sw not yet done. Commit d97eb25af.",
+      "body": "Added 13 Dec (Matt: audit for other missing NonEmptyList methods we reach via .toList, add the worthwhile ones and put them in the hint). Grep audit (orchestrator): dot form .toList.f mostly Map/Array/Text receivers, not NonEmptyList; NEL-receiver candidates seen: many1 … |> .toList |> .concat (AoC 2024 day 15). Missing from NonEmptyList: concat, intersperse, windows, pairs, chunksOf, startsWith, endsWith, isPrefixOf, headOr, maxLength. Step 1: a throwaway build where the hint fires for EVERY List method reached through NonEmptyList.toList (dot, pipe and prefix forms) and lint the repo, to list real uses by method with type info; step 2: add the worthwhile ones (real uses, or clearly natural) with …ToList lemmas, add them to the hint's table, sweep.\n\nStarted 13 Dec 22:58, Sonnet, est. 45 min.\n\n23:50 lane: audit done; hint now sees dot/pipe/prefix forms; added NonEmptyList concat, startsWith, chunksOf, windows (+ table: init, scanLeft, toSet); std swept (26 firings). STOPPED before the aoc sweep: 44 firings (> 25), awaiting go-ahead; Split.sw not yet done. Commit d97eb25af.\n\n00:10 aoc sweep done (44 sites), aoc lint 0 hints, changed namespaces check clean; to review.",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
