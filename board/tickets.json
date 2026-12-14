@@ -59665,7 +59665,7 @@
     {
       "id": 6954,
       "title": "[Opus] decreasing can't go through bindD (so not bindAlwaysD either): a {Partial} definition with decreasing fails at its first let of a call (no bindDCong). Either a built-in congruence in funext_cong for bindD/bindAlwaysD, or decide partial rows don't take decreasing (SW-6939 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -59673,7 +59673,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 14 Dec): reproduced both (E-DECREASING, no Effect.bindDCong / Effect.bindAlwaysDCong) in a {Fail, Partial} definition. Docs don't bar decreasing in partial rows (partial-stage-2 §10.2 calls decreasing 'the route'; bindDv's built-in congruence already covers MayDiverge). Fix: BindD and BindAlwaysD routed to funext_cong (bindAlwaysD via Prop.funextFrom), no kernel change. Tests: examples/accept/decreasing-partial-row.sw, examples/reject/decreasing-partial-row-no-progress.sw; test:example decreasing (7 pass), hash_stability::examples and ::prelude pass, one new snapshot, none moved.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
