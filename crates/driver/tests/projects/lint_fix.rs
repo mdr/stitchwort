@@ -14,7 +14,9 @@ use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_driver::fixes;
 use stitchwort_driver::lint_fix::{self, Candidate, Report, Selection};
 use stitchwort_driver::live::{LiveProject, Progress};
+use stitchwort_driver::live::{NewDiagnostic, Problems};
 use stitchwort_elab::lint::{FixClass, Level};
+use stitchwort_syntax::Severity;
 
 const STACK: usize = 16 * 1024 * 1024;
 
@@ -1989,5 +1991,131 @@ fn get_or_is_applied_beside_a_let_with_a_case_and_for_a_record_key() {
         let text = live.text("src/lookups.sw").expect("the file");
         assert!(text.contains("acc + row + solved.getOr y 0"), "{text}");
         assert!(text.contains("grid.getOr { row, column } 0"), "{text}");
+    })
+}
+
+/// A library whose error cascade names every declaration that depends on a
+/// bad one, as `lint --std --fix` sees it: a declaration whose text holds
+/// `bad`, or mentions one that does, is reported as an `E-STD` error.
+struct Cascade {
+    files: BTreeMap<String, String>,
+    trials: usize,
+}
+
+impl Cascade {
+    fn broken(text: &str) -> Vec<String> {
+        let decls: Vec<(&str, &str)> = text
+            .lines()
+            .filter_map(|l| Some((l.strip_prefix("def ")?.split(':').next()?, l)))
+            .collect();
+        let bad: Vec<&str> = (decls.iter())
+            .filter(|(_, l)| l.contains("bad"))
+            .map(|(n, _)| *n)
+            .collect();
+        (decls.iter())
+            .filter(|(n, l)| {
+                bad.contains(n)
+                    || (l.split(":= ").nth(1).unwrap_or("").split_whitespace())
+                        .any(|w| bad.contains(&w))
+            })
+            .map(|(n, _)| n.to_string())
+            .collect()
+    }
+}
+
+impl lint_fix::FixHost for Cascade {
+    type Attempt = Vec<(String, String)>;
+
+    fn text(&self, path: &str) -> Option<String> {
+        self.files.get(path).cloned()
+    }
+
+    fn excluded(&self, _path: &str) -> bool {
+        false
+    }
+
+    fn attempt(
+        &mut self,
+        files: &[(String, String)],
+        _class: FixClass,
+    ) -> Result<(Problems, Self::Attempt), lint_fix::FixError> {
+        self.trials += 1;
+        let mut before = Vec::new();
+        let mut problems = Problems::default();
+        for (path, new) in files {
+            before.push((path.clone(), self.files[path].clone()));
+            self.files.insert(path.clone(), new.clone());
+            for name in Cascade::broken(new) {
+                problems.diagnostics.push(NewDiagnostic {
+                    path: path.clone(),
+                    range: [0; 4],
+                    severity: Severity::Error,
+                    code: "E-STD",
+                    message: format!("`{name}` doesn't load"),
+                    declaration: Some(name),
+                });
+            }
+        }
+        Ok((problems, before))
+    }
+
+    fn keep(&mut self, _attempt: Self::Attempt) {}
+
+    fn restore(&mut self, attempt: Self::Attempt) -> Result<(), lint_fix::FixError> {
+        self.files.extend(attempt);
+        Ok(())
+    }
+}
+
+/// Fixes that are blamed together for one bad fix's cascade are halved to
+/// find it: the others are applied, and only the bad one is refused
+/// (SW-6874). `a` is bad, `b` and `c` use it, `d` is unrelated.
+#[test]
+fn fixes_blamed_together_for_a_library_cascade_are_halved_to_the_bad_one() {
+    run(|| {
+        let text =
+            "def a: Nat := oldA\ndef b: Nat := a oldB\ndef c: Nat := a oldC\ndef d: Nat := oldD\n";
+        let mut host = Cascade {
+            files: BTreeMap::from([("std/m.sw".to_string(), text.to_string())]),
+            trials: 0,
+        };
+        let find = |host: &Cascade| -> Vec<Candidate> {
+            let text = &host.files["std/m.sw"];
+            let mut out = Vec::new();
+            for (line, l) in text.lines().enumerate() {
+                for (from, to) in [
+                    ("oldA", "bad"),
+                    ("oldB", "ok"),
+                    ("oldC", "ok"),
+                    ("oldD", "ok"),
+                ] {
+                    if let Some(column) = l.find(from) {
+                        let (line, column) = (line as u32, column as u32);
+                        let range = [line, column, line, column + from.len() as u32];
+                        out.push(Candidate {
+                            lint: "test-cascade",
+                            class: FixClass::SameTerm,
+                            level: Level::Warning,
+                            path: "std/m.sw".to_string(),
+                            at: range,
+                            edits: vec![fixes::Edit {
+                                range,
+                                new_text: to.to_string(),
+                            }],
+                        });
+                    }
+                }
+            }
+            out
+        };
+        let report = lint_fix::fix_host(&mut host, Selection::Unasked, &find).expect("fixed");
+        let declarations = |fixed: &[lint_fix::Fixed]| -> Vec<String> {
+            fixed.iter().filter_map(|f| f.declaration.clone()).collect()
+        };
+        assert_eq!(declarations(&report.refused), ["a"], "{report:?}");
+        let mut done = declarations(&report.applied);
+        done.sort();
+        assert_eq!(done, ["b", "c", "d"], "{report:?}");
+        assert!(host.trials <= 12, "{} trials", host.trials);
     })
 }

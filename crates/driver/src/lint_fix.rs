@@ -608,6 +608,10 @@ fn fix_class<H: FixHost>(
     // fixes are tried in smaller groups, halving the group each time, down
     // to one, so the problem has a fix to blame without a round per fix.
     let mut limit = usize::MAX;
+    // The halvings still allowed for the group the library's error cascade
+    // blamed together: set when one starts (see `bisect_budget`), spent one
+    // per halving, and dropped when a group that was all that was left passes.
+    let mut halvings_left: Option<usize> = None;
     let mut rounds = 0;
     loop {
         rounds += 1;
@@ -762,6 +766,9 @@ fn fix_class<H: FixHost>(
             started.elapsed().as_secs_f64()
         ));
         if problems.is_empty() {
+            if tried.len() < limit {
+                halvings_left = None;
+            }
             // The group that got through was found by halving: the fixes
             // left have probably no problem of their own, so the next group
             // is twice as large (until it is all of them), not one trial
@@ -794,6 +801,18 @@ fn fix_class<H: FixHost>(
         host.restore(attempt)?;
         let doing = format!("fixing the {} lints", class.name());
         let mut blamed = blame(&problems, &tried, class, host.convertible_reason());
+        // A library that doesn't load reports every declaration that
+        // depends on the broken one, so several fixes blamed together may
+        // be innocent: halve the group to find the bad ones, within a bound.
+        if blamed.len() > 1 && problems.diagnostics.iter().any(|d| d.code == "E-STD") {
+            let left =
+                halvings_left.get_or_insert_with(|| bisect_budget(tried.len(), blamed.len()));
+            if *left > 0 {
+                *left -= 1;
+                limit = (tried.len() / 2).max(1);
+                continue;
+            }
+        }
         if blamed.is_empty() {
             blamed = blame_by_uses(host, &problems, &tried, &doing);
         }
@@ -830,6 +849,14 @@ fn fix_class<H: FixHost>(
             }
         }
     }
+}
+
+/// How many extra halving trials to spend on `blamed` of `tried` fixes
+/// blamed together: two per level of the halving for each fix that may be bad
+/// (at most `blamed` are), and a few more. Past it the blamed are all refused.
+fn bisect_budget(tried: usize, blamed: usize) -> usize {
+    let levels = (usize::BITS - tried.saturating_sub(1).leading_zeros()) as usize;
+    2 * levels * blamed + 8
 }
 
 fn fixed(
