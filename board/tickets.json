@@ -59821,16 +59821,16 @@
     },
     {
       "id": 6963,
-      "title": "[Sonnet] std: a Decidable instance for a dependent if (if h: c then A else B) from decisions of c and both branches (like Lean's instDecidableIte), so guarded clause-lambda arms (| (a, b) if a > 3 => b = 0) are decided too (SW-6921 finding)",
+      "title": "[Opus] Decide a dependent if (if h: c then A h else B h, as Decidable.elim d yes no): std instance Decidable.dite (patch drafted by Sonnet) plus auto.rs instantiate support for Pi-typed Decidable premises (∀ h => Decidable (yes h)) (SW-6921 finding)",
       "status": "doing",
-      "agent": "Sonnet",
+      "agent": "Opus",
       "where": ".claude/worktrees/SW-6963",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Started 14 Dec 17:01, Sonnet, est. 30 min.",
+      "body": "Started 14 Dec 17:01, Sonnet, est. 30 min.\n\n14 Dec 17:04: Sonnet stopped (needs elaborator change: instantiate can't search Pi premises); instance patch at scratchpad/SW-6963/dite-instance.patch. Rerun on Opus from the branch, est. 40 min. Model result (Sonnet part): stopped correctly, 3 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
