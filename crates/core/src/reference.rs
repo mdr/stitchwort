@@ -794,11 +794,22 @@ fn j_on_non_proof(g: &Ev) -> crate::budget::ResourceError {
     crate::budget::ResourceError::IllTyped
 }
 
+/// The error for an elimination of something not of its type (`what`:
+/// applying a non-function, a field of a non-record), as for a `J` on a
+/// non-proof ([`j_on_non_proof`]); a running program with one fails loudly.
+fn ill_typed(g: &Ev, what: &str) -> crate::budget::ResourceError {
+    if g.machine.erasure.program_running() {
+        panic!("internal error: {what}");
+    }
+    crate::budget::ResourceError::IllTyped
+}
+
 /// Field `i` of a value of data type `d`, which has eta: the constructor's
-/// field, or the projection stuck on an unknown.
+/// field, or the projection stuck on an unknown. Anything else is ill-typed
+/// ([`ill_typed`]).
 fn project(g: &Ev, d: crate::term::DataId, i: usize, value: Value) -> Result<Value> {
     Ok(match unfold_folded(g, force(g, value)?)? {
-        Value::Ctor(d2, 0, fields) if d2 == d => {
+        Value::Ctor(d2, 0, fields) if d2 == d && i < fields.len() => {
             charge_array_copy(g, d, &fields[i])?;
             fields[i].clone()
         }
@@ -806,7 +817,7 @@ fn project(g: &Ev, d: crate::term::DataId, i: usize, value: Value) -> Result<Val
             spine.push(Elim::Proj(d, i));
             Value::Neutral(head, spine)
         }
-        _ => panic!("internal error: a projection of a non-record"),
+        _ => return Err(ill_typed(g, "a projection of a non-record")),
     })
 }
 
@@ -833,7 +844,7 @@ pub fn apply_icit(g: &Ev, f: Value, arg: Value, icit: Icit) -> Result<Value> {
             spine.push(Elim::App(arg, icit));
             Ok(Value::Neutral(head, spine))
         }
-        _ => panic!("internal error: applying a non-function"),
+        _ => Err(ill_typed(g, "applying a non-function")),
     }
 }
 
