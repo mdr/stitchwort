@@ -59457,7 +59457,7 @@
     {
       "id": 6942,
       "title": "[Sonnet] Effectful let facts: a spec theorem that doesn't fit its function's calls (fooSpec not about foo's calls) is ignored silently and the user sees a later E-AUTO-STUCK; warn at the spec (SW-6926 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
