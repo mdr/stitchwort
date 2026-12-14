@@ -58013,17 +58013,17 @@
     {
       "id": 6861,
       "title": "[Sonnet] A* returns the path too (SW-6857 follow-up): parent pointers or a record result, with a proof it is an InfiniteGraph.Walk of the returned cost from a source to a goal; keep aStar's cost-only form",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6861",
       "labels": [
         "kind:feature",
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 14 Dec 00:52, Sonnet, est. 50 min (D4084).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
