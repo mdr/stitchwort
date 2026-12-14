@@ -58550,13 +58550,14 @@
       "created": "2026-12-13",
       "updated": "2026-12-14",
       "commits": [
-        "1a79c8364"
+        "1a79c8364",
+        "1b19541c4"
       ]
     },
     {
       "id": 6891,
       "title": "[Sonnet] E-AUTO-STUCK's note suggests only if h:; also suggest match h: (SW-6885 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6891",
       "labels": [
@@ -58564,10 +58565,12 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 14 Dec 02:11, DeepSeek, est. 15 min. Wording (orchestrator's call): establish it first, with `if h: … then … else …` or `match h: … with`.",
+      "body": "Started 14 Dec 02:11, DeepSeek, est. 15 min. Wording (orchestrator's call): establish it first, with `if h: … then … else …` or `match h: … with`.\n\nMerged 14 Dec, verified: auto 15 (with rewrite), the 7 reject examples, codes 1. Model result: DeepSeek, worked, ~15 min (est. 15).",
       "created": "2026-12-13",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "a570db489"
+      ]
     },
     {
       "id": 6892,
