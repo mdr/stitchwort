@@ -1,0 +1,24 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DECREASING] Error: can't show `Succ m < Succ m` here, which `decreasing Succ m` needs for this call
+    ╭─[ reject/decreasing-partial-row-no-progress.sw:18:19 ]
+    │
+ 18 │       let rest := plain n
+    │                   ───┬───  
+    │                      ╰───── this recursive call
+    │ 
+    │ Note: give a proof with `[decreasing := …]`, or test it with `if Succ m < Succ m then … else …`
+────╯
+[E-DECREASING] Error: can't show `Succ m < Succ m` here, which `decreasing Succ m` needs for this call
+    ╭─[ reject/decreasing-partial-row-no-progress.sw:28:19 ]
+    │
+ 28 │       let rest := withFact n xs
+    │                   ──────┬──────  
+    │                         ╰──────── this recursive call
+    │ 
+    │ Note 1: in scope: `_: xs.head = Some first`
+    │ 
+    │ Note 2: give a proof with `[decreasing := …]`, or test it with `if Succ m < Succ m then … else …`
+────╯

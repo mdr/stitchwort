@@ -1488,7 +1488,11 @@ theorem evensShort ∀ (n: Nat): List.length (evens n) <= n
   passed to `Effect.bindDv` or `Effect.bindIn`: their congruences can't be
   stated in source (an equation between computations in a row variable is
   run, not compared), so `decreasing` builds them itself from
-  `Quot.funext`, and the kernel checks them.
+  `Quot.funext`, and the kernel checks them. A partial definition
+  (`{Partial} Nat`, `{Fail, Partial} Nat`) may say `decreasing` too, for
+  its own recursion: its steps are passed to `Effect.bindD`, and after a
+  `let` with a fact to `Effect.bindAlwaysD`, whose congruences `decreasing`
+  builds the same way (`examples/accept/decreasing-partial-row.sw`).
 - When there's no cheap guard to test, `List.attach` (stage 3b) gives the
   function its proof instead: `xs.attach` is the elements of `xs`, each a
   `List.Member a xs`, a record of the element (`value`) and the proof that
