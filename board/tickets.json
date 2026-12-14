@@ -59405,7 +59405,7 @@
     {
       "id": 6939,
       "title": "[Opus] decreasing through a fact bind in rows that may be partial: a built-in congruence in funext_cong for bindAlwaysIn/bindAlwaysDv whose continuation takes the fact too (bindAlwaysDvCong can't be stated in source: E-PARTIAL); Opus review of the congruence change (SW-6935 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -59413,7 +59413,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 14 Dec 14:01-14:24): reproduced: `{Fail | e}` recursion after `let first := xs.head |> .orFail ..` gave E-DECREASING (no Effect.bindAlwaysDvCong). Fix: funext_cong builds the congruence for bindAlwaysDv/bindAlwaysIn (premise over x and the fact; pointwise via new core lemma Prop.funextFrom, funext for a Prop domain through Prop.Box). Test: examples/accept/decreasing-let-fact-rows.sw (closed, row variable, stored row). Prelude snapshot: 3 added lines (Prop.funextFrom), none moved. Not done: bindAlwaysD (partial rows) - plain bindD has no congruence either, so a {Partial} decreasing def fails with or without a spec.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
