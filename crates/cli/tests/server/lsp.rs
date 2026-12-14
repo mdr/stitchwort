@@ -3163,8 +3163,8 @@ fn record_updates_hover_as_written() {
     let file = dir.join("updates.sw");
     let text = "type Shape =\n  | Dot (ref: Nat) (id: Text)\n  | Circle (ref: Nat) (id: Text) (radius: Nat)\n\
                 type Player = { name: Text, gold: Nat }\n\
-                def renamed (shape: Shape) (newId: Text) (same: ({ shape | id = newId }) = shape): ({ shape | id = newId }) = shape := same\n\
-                def paid (player: Player) (amount: Nat) (same: ({ player | gold = amount }) = player): ({ player | gold = amount }) = player := same\n";
+                def renamed (shape: Shape) (newId: Text) (same: { shape | id = newId } = shape): { shape | id = newId } = shape := same\n\
+                def paid (player: Player) (amount: Nat) (same: { player | gold = amount } = player): { player | gold = amount } = player := same\n";
     std::fs::write(&file, text).unwrap();
     let uri = uri(&file);
     let mut client = Client::start();
