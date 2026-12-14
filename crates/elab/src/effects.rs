@@ -3235,6 +3235,9 @@ fn comp_check_in(
     ) {
         cx.e.note_expr(cx, expr.span(), t, false);
     }
+    if let Some(c) = waiting_dot_inside(cx, expr, row, t, as_written)? {
+        return Ok(c);
+    }
     match expr {
         Expr::Interpolated(text, _) => comp_check_in(cx, text, row, t, as_written),
         Expr::LocalDefs { defs, body, .. } => {
@@ -3554,6 +3557,19 @@ fn waiting_dot(cx: &mut Ctx, expr: &Expr, row: &Row, t: &Value) -> Result<Option
     let Some((blocker, error)) = crate::dot::lookup_blocker(cx, recv, field)? else {
         return Ok(None);
     };
+    Ok(Some(wait_for_method(cx, expr, row, t, blocker, error)?))
+}
+
+/// The placeholder of `expr`, a computation in `row` returning a `t`,
+/// waiting on `blocker` to know its dot call's method ([`WaitingComp`]).
+fn wait_for_method(
+    cx: &mut Ctx,
+    expr: &Expr,
+    row: &Row,
+    t: &Value,
+    blocker: usize,
+    error: Diagnostic,
+) -> Result<Term> {
     let waiting = WaitingComp {
         expr: expr.clone(),
         row: row.clone(),
@@ -3561,13 +3577,159 @@ fn waiting_dot(cx: &mut Ctx, expr: &Expr, row: &Row, t: &Value) -> Result<Option
     };
     let needs = Value::Neutral(Head::Meta(blocker), Default::default());
     let ty = comp_type(cx, row, t.clone())?;
-    Ok(Some(crate::queue::queue(
-        cx,
-        Rc::new(waiting),
-        needs,
-        ty,
-        error,
-    )?))
+    crate::queue::queue(cx, Rc::new(waiting), needs, ty, error)
+}
+
+/// A dot call whose method isn't known yet ([`waiting_dot`]) inside a larger
+/// computation, in a row that isn't empty: `region => region.cost + 1` or
+/// `region => (let c := region.cost; c)` passed where `a -> {Fail} Nat` is
+/// expected, with `a` given by a later argument (SW-6894). The call runs
+/// first, as a computation of its own that waits for its method, and its
+/// result is bound to a variable that stands for it in the rest, which is
+/// checked at once. Waiting for the whole expression instead could get
+/// stuck: in `r.cost + other r`, `other r` may be what says `r`'s type.
+///
+/// Only the part of `expr` that runs first is searched (a `let`'s value, a
+/// sequence's first line, an `if`'s condition, the left of `&&` or `||`,
+/// or else `expr` itself), and only where it performs nothing else, so
+/// running the call first keeps the order of effects; within it, only
+/// places that always run ([`take_waiting_dot`]). Not a `match`'s
+/// scrutinee: a variable in its place, of unknown type, can't be matched
+/// against number patterns. A bare call is [`waiting_dot`]'s, which keeps
+/// its term the one a known method gives.
+fn waiting_dot_inside(
+    cx: &mut Ctx,
+    expr: &Expr,
+    row: &Row,
+    t: &Value,
+    as_written: bool,
+) -> Result<Option<Term>> {
+    if row.is_empty() {
+        return Ok(None);
+    }
+    let part: &Expr = match expr {
+        Expr::Let { value, .. } => value,
+        Expr::Seq(first, _) => first,
+        Expr::If {
+            binder: None, cond, ..
+        } => cond,
+        Expr::Binary(BinOp::And | BinOp::Or, a, _, _) => a,
+        Expr::If { .. }
+        | Expr::IfLine { .. }
+        | Expr::Match { .. }
+        | Expr::Handle { .. }
+        | Expr::LocalDefs { .. }
+        | Expr::Interpolated(..) => return Ok(None),
+        whole => {
+            if blocked_call(cx, whole)?.is_some() {
+                return Ok(None);
+            }
+            whole
+        }
+    };
+    if may_perform(cx, part)? {
+        return Ok(None);
+    }
+    // Only the part is copied to search it, as this runs at each line of
+    // a long block.
+    let mut taken = part.clone();
+    let Some((call, blocker, error)) = take_waiting_dot(cx, &mut taken)? else {
+        return Ok(None);
+    };
+    let rewritten = if std::ptr::eq(part, expr) {
+        taken
+    } else {
+        let mut rewritten = expr.clone();
+        if let Expr::Let { value: slot, .. }
+        | Expr::Seq(slot, _)
+        | Expr::If { cond: slot, .. }
+        | Expr::Binary(BinOp::And | BinOp::Or, slot, _, _) = &mut rewritten
+        {
+            **slot = taken;
+        }
+        rewritten
+    };
+    let span = call.span();
+    let name = format!("%dot{}", span.start);
+    let result = cx.fresh_meta();
+    let result = cx.eval(&result)?;
+    let c = wait_for_method(cx, &call, row, &result, blocker, error)?;
+    Ok(Some(sequence(cx, row, t, &name, c, result, true, |cx| {
+        comp_check_in(cx, &rewritten, row, t, as_written)
+    })?))
+}
+
+/// The unknown `expr`, a dot call `recv.field args`, waits on for its
+/// method, with the error if it stays unknown ([`crate::dot::lookup_blocker`]).
+fn blocked_call(cx: &Ctx, expr: &Expr) -> Result<Option<(usize, Diagnostic)>> {
+    let mut head = expr;
+    while let Expr::App(f, _) = head {
+        head = f;
+    }
+    match head {
+        Expr::Field(recv, field, _) => crate::dot::lookup_blocker(cx, recv, field),
+        _ => Ok(None),
+    }
+}
+
+/// The first dot call in `e`, in evaluation order, whose method isn't known
+/// yet ([`blocked_call`]), replaced in `e` by a variable named after its
+/// position (`%dot` and its start), with what it waits on. Only places that
+/// always run when `e` does are searched: a call's head and arguments, an
+/// operand of an operator that isn't a proposition or short-circuiting, a
+/// receiver, a list's items and a tuple's parts; not a lambda's body, a
+/// branch, or an implicit argument.
+// Depth: each call goes one written node in, so the parser's nesting limit
+// bounds it.
+fn take_waiting_dot(cx: &Ctx, e: &mut Expr) -> Result<Option<(Expr, usize, Diagnostic)>> {
+    if let Some((blocker, error)) = blocked_call(cx, e)? {
+        let span = e.span();
+        let var = Expr::Var(AstName {
+            text: format!("%dot{}", span.start),
+            span,
+        });
+        return Ok(Some((std::mem::replace(e, var), blocker, error)));
+    }
+    let parts: Vec<&mut Expr> = match e {
+        Expr::App(f, a) => match &mut **a {
+            Expr::NamedArg(.., Bracket::Square) => vec![&mut **f],
+            Expr::NamedArg(_, value, ..) => vec![&mut **f, &mut **value],
+            a => vec![&mut **f, a],
+        },
+        Expr::Bracketed(x, _)
+        | Expr::Neg(x, ..)
+        | Expr::Ann(x, ..)
+        | Expr::Spread(x, _)
+        | Expr::Field(x, ..) => vec![&mut **x],
+        Expr::Binary(
+            BinOp::EqEq
+            | BinOp::Lt
+            | BinOp::Le
+            | BinOp::Append
+            | BinOp::Range
+            | BinOp::RangeThrough
+            | BinOp::Add
+            | BinOp::Sub
+            | BinOp::Mul
+            | BinOp::Div
+            | BinOp::Mod
+            | BinOp::In
+            | BinOp::Union
+            | BinOp::Intersect,
+            a,
+            b,
+            _,
+        )
+        | Expr::Tuple(a, b, _) => vec![&mut **a, &mut **b],
+        Expr::List(items, _) => items.iter_mut().collect(),
+        _ => Vec::new(),
+    };
+    for part in parts {
+        if let Some(found) = take_waiting_dot(cx, part)? {
+            return Ok(Some(found));
+        }
+    }
+    Ok(None)
 }
 
 /// A computation waiting for its dot call's method ([`waiting_dot`]).
