@@ -59775,9 +59775,9 @@
     {
       "id": 6960,
       "title": "[Sonnet] Replace is_ill_typed_message (message-prefix match on Diagnostic, SW-6958) with a typed marker on Diagnostic, so undo::fatal can't miss a reworded or decorated ill-typed error (SW-6958 Fable review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6962",
       "labels": [
         "kind:improvement",
         "impact:low"
@@ -59809,15 +59809,15 @@
     {
       "id": 6962,
       "title": "[Sonnet] Core ill-typed follow-ups from SW-6959's Fable review: tests for Folded::field on a non-record ((f x).row), an out-of-range field (Proj 5 of MkPos 3 4), unfold_once/fire_cast with a non-record base, applying a constructor/Refl/sort; #[cold] helper for project_or_ill_typed's panic; one stated policy for a wrong-type constructor (case stays stuck, projection is IllTyped) in docs/core.md; reference erased arms if differential tests ever run with erasure",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6962",
       "labels": [
         "kind:test",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 17:32, Sonnet, with SW-6960, est. 35 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
