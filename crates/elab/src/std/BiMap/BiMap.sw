@@ -140,19 +140,65 @@ def BiMap.insertFresh [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v)
     agree = BiMap.agreeInsert m.forward m.backward m.agree key value freshKey freshValue
   }
 
---| `insertNew` after the two lookups, so a proof can split on their results.
+--| What `insertNew` does, stated after two lookups (a `get` on each map) instead of the walks `insertNew`
+--| makes, so a proof can split on their results; `insertNew` is not defined by it.
 def BiMap.insertNewFrom [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v):
     (a: Option v) → (b: Option k) → m.forward.get key = a → m.backward.get value = b → Option (BiMap k v)
   | None, None, freshKey, freshValue => Some (m.insertFresh key value freshKey freshValue)
   | _, _, _, _ => None
 
+--| What `Map.insertNew` giving a map says: the key was absent, and the map is the insert.
+theorem BiMap.mapInsertNewSome ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (result: Map k v)
+    (built: m.insertNew key value = Some result):
+    m.get key = None ∧ result = m.insert key value :=
+  rewrite Map.insertNewEq m key value at built then
+    match g: m.get key with | None => Both byComputing (Option.someInjective built).flipped
+
+--| `insertNew` after the two one-walk `Map.insertNew`s, so a proof can split on their results.
+def BiMap.insertNewWalks [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v):
+    (a: Option (Map k v))
+      → (b: Option (Map v k))
+      → m.forward.insertNew key value = a
+      → m.backward.insertNew value key = b
+      → Option (BiMap k v)
+  | Some forward, Some backward, walkedKey, walkedValue =>
+    let factKey := BiMap.mapInsertNewSome m.forward key value forward walkedKey
+    let factValue := BiMap.mapInsertNewSome m.backward value key backward walkedValue
+    Some {
+      forward = forward,
+      backward = backward,
+      agree = rewrite factKey.right, factValue.right then
+        BiMap.agreeInsert m.forward m.backward m.agree key value factKey.left factValue.left
+    }
+  | _, _, _, _ => None
+
 --| `Some` of the bimap with the pair added, or `None` when `key` or `value` is already bound (even to
 --| each other): [`BiMap.insertNewNone`], [`BiMap.insertNewFresh`], [`BiMap.getInsertNew`],
 --| [`BiMap.getInsertNewOther`], [`BiMap.keyOfInsertNew`], [`BiMap.keyOfInsertNewOther`],
---| [`BiMap.sizeInsertNew`]. O(log n).
+--| [`BiMap.sizeInsertNew`]. Two walks of the trees, one `Map.insertNew` on each (the second is skipped
+--| when the key is taken), not a lookup and an insert on each. O(log n).
 def BiMap.insertNew [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v):
     Option (BiMap k v) :=
-  m.insertNewFrom key value (m.forward.get key) (m.backward.get value) byComputing byComputing
+  m.insertNewWalks key value (m.forward.insertNew key value) (m.backward.insertNew value key) byComputing byComputing
+
+--| What `insertNewWalks` returning `Some` says: both walks gave maps, the key and the value were free, and
+--| the maps are the old ones with the pair inserted.
+@[allow "conjunction-record"] -- as `insertNewFromSome`: a conjunction is the only way to state these facts here
+theorem BiMap.insertNewWalksSome ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v)
+    (a: Option (Map k v)) (b: Option (Map v k))
+    (ek: m.forward.insertNew key value = a)
+    (ev: m.backward.insertNew value key = b) (result: BiMap k v)
+    (built: m.insertNewWalks key value a b ek ev = Some result):
+    m.forward.get key = None
+      ∧ m.backward.get value = None
+      ∧ result.forward = m.forward.insert key value
+      ∧ result.backward = m.backward.insert value key :=
+  match a, b with
+    | Some forward, Some backward =>
+      let factKey := BiMap.mapInsertNewSome m.forward key value forward ek
+      let factValue := BiMap.mapInsertNewSome m.backward value key backward ev
+      rewrite <- Option.someInjective built then
+        Both factKey.left (Both factValue.left (Both factKey.right factValue.right))
 
 --| What `insertNewFrom` returning `Some` says: both lookups were empty and the maps are the old ones with the pair inserted.
 @[allow "conjunction-record"] -- a record type for these facts reads `result.forward`, and a `type` declaration is not inside `BiMap`'s home (`E-ABSTRACT`), so only a conjunction can state them here
@@ -165,6 +211,22 @@ theorem BiMap.insertNewFromSome ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] 
   match a, b with
     | None, None =>
       rewrite <- Option.someInjective built then Both byComputing (Both byComputing (Both byComputing byComputing))
+
+--| `Map.insertNew` gives a map when the key is absent.
+theorem BiMap.mapInsertNewIsSome ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v)
+    (absent: m.get key = None):
+    (m.insertNew key value).isSome = True :=
+  rewrite Map.insertNewEq m key value, absent
+
+--| `insertNewWalks` returns `Some` when both walks gave maps.
+theorem BiMap.insertNewWalksFresh ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v)
+    (a: Option (Map k v)) (b: Option (Map v k))
+    (ek: m.forward.insertNew key value = a)
+    (ev: m.backward.insertNew value key = b)
+    (ka: a.isSome = True)
+    (kb: b.isSome = True):
+    (m.insertNewWalks key value a b ek ev).isSome = True :=
+  match a, b with | Some _, Some _ => byComputing
 
 --| `insertNewFrom` returns `Some` when both lookups were empty.
 theorem BiMap.insertNewFromFresh ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v)
@@ -455,7 +517,13 @@ theorem BiMap.insertNewSome ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: 
       ∧ m.keyOf value = None
       ∧ result.forward = m.forward.insert key value
       ∧ result.backward = m.backward.insert value key :=
-  BiMap.insertNewFromSome m key value (m.forward.get key) (m.backward.get value) byComputing byComputing result inserted
+  BiMap.insertNewWalksSome m key value
+    (m.forward.insertNew key value)
+    (m.backward.insertNew value key)
+    byComputing
+    byComputing
+    result
+    inserted
 
 --| After a successful `insertNew`, neither the key nor the value was contained.
 theorem BiMap.insertNewFreshBoth ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k)
@@ -522,13 +590,13 @@ theorem BiMap.insertNewFresh ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m:
     (freshKey: m.contains key = False)
     (freshValue: m.containsValue value = False):
     (m.insertNew key value).isSome = True :=
-  BiMap.insertNewFromFresh m key value
-    (m.forward.get key)
-    (m.backward.get value)
+  BiMap.insertNewWalksFresh m key value
+    (m.forward.insertNew key value)
+    (m.backward.insertNew value key)
     byComputing
     byComputing
-    (match g: Map.get m.forward key with | None => byComputing)
-    (match g: Map.get m.backward value with | None => byComputing)
+    (BiMap.mapInsertNewIsSome m.forward key value (match g: Map.get m.forward key with | None => byComputing))
+    (BiMap.mapInsertNewIsSome m.backward value key (match g: Map.get m.backward value with | None => byComputing))
 
 --| `insertNew` refuses exactly when the key or the value is taken.
 theorem BiMap.insertNewNone ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v):
