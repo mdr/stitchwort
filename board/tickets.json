@@ -59752,7 +59752,7 @@
     {
       "id": 6959,
       "title": "[Opus] Apply-to-non-function and projection-of-non-record still panic in core (value.rs apply_step ~2069, project ~4184; reference.rs ~799/826); give them SW-6958's IllTyped outside a running program in both evaluators (apply_step returns Control with no Result; project is public and returns Value) — kernel-evaluator change, Fable review (SW-6958 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -59760,7 +59760,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane 14 Dec 16:06-16:20, Opus (est. 35 min). Repro: core it test ill_typed_elim (both evaluators; direct, through a solved unknown's spine, another record's constructor); 4 tests panicked before the fix. No source repro looked for (SW-6958/SW-6936 found none). Fix: apply_step returns Result<Control>; machine projection sites use project_or_ill_typed (public project unchanged, still panics, for neutral-only callers); Folded::start/answer/go return Result; reference apply_icit/project return IllTyped (and project guards i < fields.len()). Running programs still panic. Tests: ill_typed_elim + j_non_proof, core it (506 pass), cli running soundness_examples_fail_for_the_expected_reason, hash_stability::prelude: all pass. Fable review next.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
