@@ -4,6 +4,8 @@
 -- is decided arm by arm, as a `match` of the same shape whose arms are the
 -- arms' decisions, which the kernel checks like any definition (SW-6921).
 
+import Std (Option)
+
 type Shape = | Circle (r: Nat) | Rect (w: Nat) (h: Nat) | Dot
 
 -- Pairs, passed as the test itself.
@@ -60,3 +62,28 @@ def odd (xs: List Nat): List Nat :=
   xs.filter isOdd
 
 theorem oddKept: odd [1, 2, 3, 4, 11] = [1, 3, 11] := byComputing
+
+-- An arm that is a call of another `let` of a `match`: decided arm by arm
+-- in turn.
+def letArm (xs: List (Option Nat)): List (Option Nat) :=
+  let small := (k: Nat) =>
+    match k with
+      | 0 => 0 = 0
+      | n => n < 3
+  let f := match
+    | Some n => small n
+    | None => 0 = 1
+  xs.filter f
+
+theorem letArmKept: letArm [Some 0, Some 5, None, Some 2] = [Some 0, Some 2] := byComputing
+
+-- A hypothesis whose type mentions the matched variable, refined in each
+-- branch as the kernel refines it.
+def dependent (o: Option Nat) (h: o ≠ None) (xs: List Nat): List Nat :=
+  let f := (k: Nat) =>
+    match o with
+      | Some n => k < n
+      | None => 0 = 1
+  xs.filter f
+
+theorem dependentKept: dependent (Some 3) (Option.someNotNone 3) [1, 4, 2] = [1, 2] := byComputing

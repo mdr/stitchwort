@@ -39,36 +39,26 @@ use crate::lift::Draft;
 
 type Result<T> = std::result::Result<T, Diagnostic>;
 
-/// What ends the message of the error for an arm nothing decides, which
-/// `check::decide_results` looks for. In the message, not a note: the
-/// callers that reword a decision's error replace its first note.
-pub(crate) const ARM_SUFFIX: &str = ", one of the arms of a `match` decided arm by arm";
-
 /// A decision of `prop`, a `match` not lifted yet applied to variables, by
 /// deciding each of its arms: `None` unless `prop` has that shape. An
-/// error if an arm has no decision: that arm's, its message ending in
-/// [`ARM_SUFFIX`].
+/// error if an arm has no decision: that arm's, with the arm's proposition
+/// in [`Detail::undecided_arm`](stitchwort_syntax::diagnostic::Detail).
 pub(crate) fn decide_match(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Option<Term>> {
-    let Value::Neutral(stitchwort_core::value::Head::Meta(m), _) = force(&cx.g(), prop.clone())?
-    else {
+    let forced = force(&cx.g(), prop.clone())?;
+    let Value::Neutral(stitchwort_core::value::Head::Meta(m), _) = &forced else {
         return Ok(None);
     };
+    let m = *m;
     if cx.g().meta_solution(m).is_some() {
         return Ok(None);
     }
-    let Some(draft) = plain_match_draft(cx, m) else {
-        return Ok(None);
-    };
-    let written = cx.quote_folded(prop)?;
+    let written = cx.quote_folded(&forced)?;
     let (Term::Meta(_), args) = written.spine_icit() else {
         return Ok(None);
     };
-    // The `match` itself must be the proposition: not a function returning
-    // one, applied to more than its call passes.
-    let spine = crate::lift::spine(&draft.env, &draft.lets);
-    if args.len() != spine.len() {
+    let Some((draft, spine)) = plain_match_draft(cx, m, args.len()) else {
         return Ok(None);
-    }
+    };
     let mut inner = Ctx::from_draft(cx.e, &draft, cx.span);
     let goal = inner.eval(&draft.goal)?;
     if !matches!(
@@ -128,8 +118,11 @@ pub(crate) fn decide_match(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<O
 /// if it is one this module decides: a `match` (not a local definition, a
 /// lifted proof or a computation through sealed definitions) that adds no
 /// variables of its own (no generalised scrutinee, whose call passes terms
-/// rather than variables), and whose motive is settled.
-fn plain_match_draft(cx: &Ctx, m: usize) -> Option<Draft> {
+/// rather than variables), and whose motive is settled; and whose call
+/// passes exactly `arity` arguments, so that the `match` itself is the
+/// proposition, not a function returning one applied further. With the
+/// levels of its call's spine.
+fn plain_match_draft(cx: &Ctx, m: usize, arity: usize) -> Option<(Draft, Vec<usize>)> {
     let drafts = cx.e.attempt.drafts.try_borrow().ok()?;
     let d = drafts.iter().find(|d| d.meta == m)?;
     let plain = d.local.is_none()
@@ -139,7 +132,14 @@ fn plain_match_draft(cx: &Ctx, m: usize) -> Option<Draft> {
         && !d.motive_later
         && d.extra.is_empty()
         && d.base == d.env.len();
-    plain.then(|| Draft {
+    if !plain {
+        return None;
+    }
+    let spine = crate::lift::spine(&d.env, &d.lets);
+    if spine.len() != arity {
+        return None;
+    }
+    let draft = Draft {
         meta: d.meta,
         span: d.span,
         env: d.env.clone(),
@@ -153,14 +153,15 @@ fn plain_match_draft(cx: &Ctx, m: usize) -> Option<Draft> {
         lets: d.lets.clone(),
         order: d.order.clone(),
         local: None,
-        in_body: d.in_body,
+        in_body: false,
         update: None,
         motive_later: false,
         columns: None,
         unfolding: None,
         proof: false,
         in_scope: Vec::new(),
-    })
+    };
+    Some((draft, spine))
 }
 
 /// `tree`, a case tree elaborated in `cx`, with each leaf replaced by its
@@ -170,7 +171,9 @@ fn plain_match_draft(cx: &Ctx, m: usize) -> Option<Draft> {
 /// `None` if a split is on an indexed type (whose branches also refine its
 /// indices, which this doesn't follow); an error if a leaf has no decision.
 // Depth: one frame per split of the `match`'s case tree, so as deep as its
-// patterns are nested.
+// patterns are nested; and each leaf's decision may come back here through
+// `auto::decide` (a `match` inside an arm), one level deeper each time, so
+// that recursion is bounded by `auto`'s `MAX_DEPTH`.
 fn decide_tree(cx: &mut Ctx, tree: &Term, depth: usize) -> Result<Option<Term>> {
     match tree {
         Term::Loc(span, inner) => {
@@ -259,9 +262,9 @@ fn decide_tree(cx: &mut Ctx, tree: &Term, depth: usize) -> Result<Option<Term>> 
                 .map_err(|mut e| {
                     if !crate::undo::fatal(&e)
                         && e.code == "E-AUTO-NONE"
-                        && !e.message.ends_with(ARM_SUFFIX)
+                        && e.undecided_arm().is_none()
                     {
-                        e.message.push_str(ARM_SUFFIX);
+                        e.detail_mut().undecided_arm = Some(cx.show(&prop));
                     }
                     e
                 })
