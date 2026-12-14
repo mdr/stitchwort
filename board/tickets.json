@@ -58393,17 +58393,17 @@
     {
       "id": 6882,
       "title": "[Sonnet] if's performs_nothing trial elaboration in the empty row leaves a duplicate lifted helper (%match6 = %match2 in clause-lambda-in-proof); check for leftover helpers from trial elaborations and drop them (SW-6871 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6882",
       "labels": [
         "kind:bug",
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 01:46, Sonnet, est. 40 min (D4084).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
