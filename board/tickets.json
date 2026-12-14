@@ -58811,15 +58811,15 @@
     {
       "id": 6906,
       "title": "[Sonnet] Test StdHost (crates/cli/src/lint_std.rs) end to end with a small fake library, so lint --std --fix's E-STD blame and SW-6874's halving run on the real path, not a mock; add a unit test of bisect_budget's exhaustion (SW-6874 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6906",
       "labels": [
         "kind:test",
         "impact:internal"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Started 14 Dec 03:14 (filler after the D4084 queue).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -58879,15 +58879,15 @@
     {
       "id": 6910,
       "title": "[Opus] match on graph.aStar … in aStarBoundedNone fails with E-MATCH-MOTIVE unless a let never := aStarOfBound … is in scope; with it, it checks. Find whether SW-6889's step misses this shape (proof written in the goal vs bound by let) and fix or explain (SW-6904 finding; repro: AStar.sw aStarBoundedNone body as a direct match)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6910",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 14 Dec 03:14 (filler after the D4084 queue).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
