@@ -78,10 +78,13 @@ fn project(name: &str) -> PathBuf {
 
 /// A report's share of the library as placeholders: how many declarations
 /// matched the goal, in the budget and in the warning that says the list was
-/// truncated. Both grow whenever std gains a lemma the goal fits, which says
-/// nothing about the answers these snapshots are for.
+/// truncated, and how many of the first 50 candidates (a truncated list)
+/// closed or applied to it. All grow whenever std gains a lemma the goal
+/// fits, which says nothing about the answers these snapshots are for.
 fn without_library_size(report: &mut Value) {
     report["budget"]["matched"] = "(the library's size)".into();
+    report["total"]["closing"] = "(the library's size)".into();
+    report["total"]["applicable"] = "(the library's size)".into();
     let warnings = report.get_mut("warnings").and_then(Value::as_array_mut);
     for warning in warnings.into_iter().flatten() {
         let text = warning.as_str().unwrap();
@@ -639,6 +642,12 @@ fn what_closes_a_goal() {
     assert_eq!(code, 0, "{report}");
     assert_eq!(report["goal"]["line"], 5);
     assert_eq!(report["results"][0]["proof"], "Nat.leTrans a b c h1 h2");
+    // The counts among the first 50 candidates drift with std (masked below);
+    // something in the library still closes this goal.
+    assert!(
+        report["total"]["closing"].as_u64().unwrap() >= 1,
+        "{report}"
+    );
     let mut report = report;
     report["budget"]["candidates"] = "(the library's size)".into();
     report["budget"]["checks"] = "(varies)".into();
@@ -746,6 +755,12 @@ fn what_closes_a_goal_in_a_project() {
     assert_eq!(code, 0, "{report}");
     assert_eq!(report["results"][0]["proof"], "Shop.Spec.doubleSwap a b");
     assert_eq!(report["budget"]["inFile"]["rejected"], 0);
+    // As in `what_closes_a_goal`, the counts among the first 50 candidates
+    // drift with std; something still closes this goal.
+    assert!(
+        report["total"]["closing"].as_u64().unwrap() >= 1,
+        "{report}"
+    );
     let mut report = report;
     report["budget"]["candidates"] = "(the library's size)".into();
     report["budget"]["checks"] = "(varies)".into();

@@ -103,8 +103,8 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
     "cases"
   ],
   "total": {
-    "applicable": 0,
-    "closing": 5,
+    "applicable": "(the library's size)",
+    "closing": "(the library's size)",
     "rewrites": 8
   },
   "version": 1,
