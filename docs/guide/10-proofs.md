@@ -1093,6 +1093,19 @@ theorem groupKept ∀ (bookings: List Booking) (booking: Booking)
 
 `Booking.IsGroup` stays a statement, so the proof uses the one name both ways: as the test `filter` ran, and for the hypothesis `big`. A statement with no way to decide it, such as an `exists` over all numbers, can't be used as a test: the error says so, and the answer is to write the test as a function returning `Bool`.
 
+A function whose statement is a `match` works too: each arm is decided on its own, so the test takes the arm the argument picks and decides that arm's statement.
+
+<!-- snippet: tests-and-propositions.sw#predicate-match -->
+```stitchwort
+def tight (pairs: List (Nat, Nat)): Option (Nat, Nat) :=
+  let snug := match | (seats, capacity) => seats ≤ capacity ∧ capacity ≤ seats + 1
+  pairs.find snug
+
+test "tight" := tight [(2, 6), (4, 5)] == Some (4, 5)
+```
+
+If one arm can't be decided, the error names that arm's statement.
+
 ### Taking a fact apart
 
 `booking.fits capacity` is true only if both of its parts are. A pattern takes the fact apart as it would a statement `0 < booking.seats ∧ booking.seats ≤ capacity`, using `Both`, and a part can be picked out with `.left` and `.right`:

@@ -97,3 +97,11 @@ theorem groupKept ∀ (bookings: List Booking) (booking: Booking)
     booking ∈ groups bookings :=
   List.memFilterIntro bookings Booking.IsGroup member big
 -- end predicate
+
+-- begin predicate-match
+def tight (pairs: List (Nat, Nat)): Option (Nat, Nat) :=
+  let snug := match | (seats, capacity) => seats ≤ capacity ∧ capacity ≤ seats + 1
+  pairs.find snug
+
+test "tight" := tight [(2, 6), (4, 5)] == Some (4, 5)
+-- end predicate-match

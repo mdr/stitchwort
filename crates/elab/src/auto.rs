@@ -1488,6 +1488,7 @@ pub fn decide(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
         None
     };
     let written = cx.quote_folded(prop);
+    let drafts_before = cx.e.attempt.drafts.borrow().len();
     let mut found = decide_from(cx, written, depth);
     if matches!(&found, Err(e) if e.code == "E-AUTO-NONE")
         && let Some(term) = decision_as_written(cx, prop, depth)?
@@ -1497,9 +1498,12 @@ pub fn decide(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
     // A part of a goal `auto` retries as written ([`decide_as_written`]):
     // `Nat.pow 2 (Succ k) ≠ 0` in a conjunction computes to `Nat.pow 2 k * 2
     // ≠ 0`, whose decision is stuck, while the one for the power as written
-    // settles.
+    // settles. Not when the decision drafted a helper (a `match` decided
+    // arm by arm, `decide_match.rs`): replacing it would leave that helper
+    // lifted with nothing calling it.
     if cx.parts_as_written
         && depth <= MAX_DEPTH
+        && cx.e.attempt.drafts.borrow().len() == drafts_before
         && let Ok(term) = &found
         && verdict(cx, term)?.is_none()
     {
@@ -1568,6 +1572,12 @@ fn decide_unglued(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
         && interfaces::dec_eq(cx.e).is_some()
     {
         return interfaces::decide_eq(cx, &ty, &x, &y);
+    }
+    // A `match` not lifted yet: decided arm by arm (`decide_match.rs`).
+    if depth <= MAX_DEPTH
+        && let Some(term) = attempt(cx, |cx| crate::decide_match::decide_match(cx, prop, depth))?
+    {
+        return Ok(term);
     }
     let shown = cx.show(prop);
     let mut error = cx

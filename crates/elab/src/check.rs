@@ -646,6 +646,17 @@ impl<'e> Ctx<'e> {
         }
     }
 
+    /// The context a helper's draft was elaborated in, with its bindings'
+    /// kinds, `let`s and capture order, so that what is elaborated in it
+    /// lifts as the draft's own body does.
+    pub(crate) fn from_draft(e: &'e Elaborator, d: &crate::lift::Draft, span: Span) -> Self {
+        let mut cx = Ctx::from_parts(e, d.env.clone(), d.types.clone(), d.names.clone(), span);
+        cx.kinds = Frozen(d.kinds.clone());
+        cx.lets = Frozen(d.lets.clone());
+        cx.order = d.order.clone();
+        cx
+    }
+
     /// Everything but the elaborator, for a queued check ([`Saved`]).
     pub(crate) fn save(&self) -> Saved {
         self.save_sharing(None)
@@ -12054,6 +12065,9 @@ fn decide_results(
     }
     let span = cx.span;
     let mut undecidable = false;
+    // The arm of a `match` decided arm by arm (`decide_match.rs`) that
+    // nothing decides, as shown, if that is why the decision failed.
+    let mut undecided_arm: Option<String> = None;
     let decided = crate::undo::transaction(cx, |cx| {
         let mark = cx.mark();
         let mut names: Vec<Name> = Vec::new();
@@ -12096,6 +12110,7 @@ fn decide_results(
                 Ok(decided) => Ok(Some(decided)),
                 Err(e) if e.code == "E-AUTO-NONE" => {
                     undecidable = true;
+                    undecided_arm = e.undecided_arm().map(str::to_string);
                     Ok(None)
                 }
                 Err(e) => Err(e),
@@ -12128,7 +12143,15 @@ fn decide_results(
                  procedure: an `instance` returning `Decidable …`",
             )
             .with_note("write the test as a function returning `Bool` instead");
-        if let Some(note) = let_match_note(cx, term, found, expected) {
+        // A `match` taken apart arm by arm: annotating its result `Bool`
+        // would meet the same arm, so the note names the arm instead. Else,
+        // where the `match` itself wasn't taken apart, the annotation.
+        if let Some(arm) = undecided_arm {
+            error = error.with_note(format!(
+                "its result is a `match`, decided arm by arm, and nothing decides one of its \
+                 arms: `{arm}`"
+            ));
+        } else if let Some(note) = let_match_note(cx, term, found, expected) {
             error = error.with_note(note);
         }
         return Err(error);

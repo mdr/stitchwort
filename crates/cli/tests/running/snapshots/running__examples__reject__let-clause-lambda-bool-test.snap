@@ -3,15 +3,15 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-TYPE-MISMATCH] Error: `f` can't be used as a `Bool` test
-   ╭─[ reject/let-clause-lambda-bool-test.sw:7:17 ]
-   │
- 7 │   [(1, 2)].find f
-   │                 ┬  
-   │                 ╰── a function returning `Bool` is expected, and this has type `(_, _) → Prop`: nothing decides its proposition
-   │ 
-   │ Note 1: where a function returning `Bool` is expected, one returning a proposition is decided at each argument, but only if the proposition has a decision procedure: an `instance` returning `Decidable …`
-   │ 
-   │ Note 2: write the test as a function returning `Bool` instead
-   │ 
-   │ Note 3: annotate `f` with a `Bool` result, `let f: (Nat, Nat) → Bool := …`: its result is a `match`, which is checked where it's written, so it reads as a proposition here
-───╯
+    ╭─[ reject/let-clause-lambda-bool-test.sw:11:13 ]
+    │
+ 11 │   xs.filter f
+    │             ┬  
+    │             ╰── a function returning `Bool` is expected, and this has type `Option Nat → Prop`: nothing decides its proposition
+    │ 
+    │ Note 1: where a function returning `Bool` is expected, one returning a proposition is decided at each argument, but only if the proposition has a decision procedure: an `instance` returning `Decidable …`
+    │ 
+    │ Note 2: write the test as a function returning `Bool` instead
+    │ 
+    │ Note 3: its result is a `match`, decided arm by arm, and nothing decides one of its arms: `∃ (k: Nat) => n = k + k`
+────╯

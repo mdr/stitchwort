@@ -118,6 +118,10 @@ pub struct Detail {
     /// which alternatives it is in, so that the same error in several is
     /// reported once.
     pub alternative: Option<AlternativeError>,
+    /// For `E-AUTO-NONE` from deciding a `match` arm by arm: the arm's
+    /// proposition that nothing decides, as shown, for the caller that
+    /// words the error for the `match`'s use.
+    pub undecided_arm: Option<String>,
 }
 
 /// [`Detail::alternative`].
@@ -301,6 +305,11 @@ impl Diagnostic {
 
     pub fn import_data(&self) -> Option<&SuggestedImport> {
         self.detail.as_ref()?.import.as_ref()
+    }
+
+    /// [`Detail::undecided_arm`].
+    pub fn undecided_arm(&self) -> Option<&str> {
+        self.detail.as_ref()?.undecided_arm.as_deref()
     }
 
     pub fn build_site(&self) -> Option<&BuildSite> {

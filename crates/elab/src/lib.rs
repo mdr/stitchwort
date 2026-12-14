@@ -40,6 +40,7 @@ mod arrow_forall;
 mod body_reads_tests;
 pub mod counterexample;
 mod data_auto;
+mod decide_match;
 mod decreasing;
 mod defaults;
 mod derive;
