@@ -59681,7 +59681,7 @@
     {
       "id": 6955,
       "title": "[Sonnet] Term::drop_vars (core term.rs, SW-6945) silently maps a dropped variable to the innermost one; make it return an error (and SW-6945's fallback keep the plain bind) when a dropped variable occurs outside an unknown's ignored argument, with a unit test (SW-6945 review)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
