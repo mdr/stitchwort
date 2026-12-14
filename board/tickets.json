@@ -58759,7 +58759,7 @@
     {
       "id": 6903,
       "title": "[Sonnet] E-REWRITE-MOTIVE names the ill-typed data argument as E-MATCH-MOTIVE now does (split ill_typed_place from as_written::Today to share it) (SW-6890 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6903",
       "labels": [
