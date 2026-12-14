@@ -59051,7 +59051,7 @@
     {
       "id": 6919,
       "title": "[Sonnet] A let-bound clause lambda with a Prop result (let f := match | (a, b) => a < b) used as a Bool test (.find f) fails with a bare E-TYPE-MISMATCH; say to annotate the let, let f: (Nat, Nat) → Bool (SW-6907 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6919",
       "labels": [
@@ -59059,10 +59059,14 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 04:16, Sonnet, est. 35 min (filler).\n\n14 Dec 04:18, Sonnet investigation (2 min of work, no build): unannotated let f := match | (a, b) => a < b gets type (_, _) → Prop; at .find f, decide_results (check.rs ~11850) must decide a match-headed proposition, and decide_unglued (auto.rs) has no rule for a stuck match → E-AUTO-NONE → E-TYPE-MISMATCH. Annotated let, inline, ordinary lambdas (e.snd > 1) and == work. Orchestrator's call: the error now says to annotate the let (this ticket, narrowed to the message); the general fix, a decision rule for a stuck match deciding each arm, is SW-6921 (Opus, with a soundness review). Model result: Sonnet, worked (diagnosis), 2 min (est. 35).\n\nStarted 14 Dec 04:38, DeepSeek (message only).",
+      "body": "Started 14 Dec 04:16, Sonnet, est. 35 min (filler).\n\n14 Dec 04:18, Sonnet investigation (2 min of work, no build): unannotated let f := match | (a, b) => a < b gets type (_, _) → Prop; at .find f, decide_results (check.rs ~11850) must decide a match-headed proposition, and decide_unglued (auto.rs) has no rule for a stuck match → E-AUTO-NONE → E-TYPE-MISMATCH. Annotated let, inline, ordinary lambdas (e.snd > 1) and == work. Orchestrator's call: the error now says to annotate the let (this ticket, narrowed to the message); the general fix, a decision rule for a stuck match deciding each arm, is SW-6921 (Opus, with a soundness review). Model result: Sonnet, worked (diagnosis), 2 min (est. 35).\n\nStarted 14 Dec 04:38, DeepSeek (message only).\n\nMerged 14 Dec, verified: examples 4, elaboration lambda|bool|auto|decide 46, recursion 5. Note: annotate `f` with a `Bool` result, `let f: (Nat, Nat) → Bool := …`. Model result: DeepSeek, needed fixes (showed f : (_, _) → Bool; wording and a Depth reason fixed in review), ~35 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "8ab48448b",
+        "963279320",
+        "e619c1362"
+      ]
     },
     {
       "id": 6920,
