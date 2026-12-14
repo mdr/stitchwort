@@ -59367,15 +59367,15 @@
     {
       "id": 6937,
       "title": "[Sonnet] traverse with a callback whose type has no Monad instance gives 'expected _ _ … which of its arguments the type constructor leaves open'; add a hint suggesting map (or naming the missing Monad instance plainly) (SW-6932 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6937",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 14 Dec 12:09, Sonnet, est. 25 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59531,15 +59531,15 @@
     {
       "id": 6947,
       "title": "[Opus] Effectful let facts stage 3b: hand on a spec's fact through a lifted call ({Fail} call in an {IO, Fail} or {Fail | e} definition) with Effect.alwaysTranslate / alwaysWidenIn, and in row-polymorphic and partial rows with bindAlwaysDv / bindAlwaysD (SW-6935); tests for each row kind; no existing hash moves",
-      "status": "next",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6947",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 12:09, Opus, est. 45 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
