@@ -1,5 +1,5 @@
 {
-  "next": 6984,
+  "next": 6985,
   "tickets": [
     {
       "id": 47,
@@ -60030,7 +60030,7 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "Started 14 Dec 22:34, Sonnet, est. 20 min.",
+      "body": "Started 14 Dec 22:34, Sonnet, est. 20 min.\n\n14 Dec 22:49: lane done (Sonnet, worked, 15 min, est. 20); reviewed by orchestrator; merge after the SW-6973 verifier (verifier must run guide::the_guide_quotes_its_examples_and_the_compiler).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -60176,6 +60176,22 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6984,
+      "title": "[Sonnet] Docs for [auto] and std auto say 'a short step from the facts', but auto doesn't do arithmetic steps (0 < n from 2 ≤ n is E-AUTO-STUCK): say exactly what a short step is (conjunction unpacking, …), or decide whether auto should try arithmetic (SW-6974 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "docs-tutorials",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
