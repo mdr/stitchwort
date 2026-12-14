@@ -1,0 +1,78 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "o",
+          "type": "Option Nat"
+        }
+      ],
+      "lemma": "theorem someOrNoneGoal1 (o: Option Nat): o = None ∨ (∃ (x: Nat) => o = Some x) := ?",
+      "target": "o = None ∨ (∃ (x: Nat) => o = Some x)"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "o: Option Nat\n⊢ o = None ∨ (∃ (x: Nat) => o = Some x)",
+        "range": [
+          7,
+          23,
+          7,
+          24
+        ]
+      }
+    ],
+    "message": "in `someOrNone`",
+    "notes": [],
+    "range": [
+      7,
+      23,
+      7,
+      24
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "x",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem someOrNoneGoal2 (x: Nat): Some x = None ∨ (∃ (x1: Nat) => Some x = Some x1) := ?",
+      "target": "Some x = None ∨ (∃ (x1: Nat) => Some x = Some x1)"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "x: Nat\n⊢ Some x = None ∨ (∃ (x1: Nat) => Some x = Some x1)",
+        "range": [
+          8,
+          2,
+          8,
+          3
+        ]
+      }
+    ],
+    "message": "in `someOrNone`",
+    "notes": [],
+    "range": [
+      8,
+      2,
+      8,
+      3
+    ],
+    "severity": "goal"
+  }
+]

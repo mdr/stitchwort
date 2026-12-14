@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-235 lemmas, 54 goals without one
+239 lemmas, 54 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -164,6 +164,7 @@ guard-hypotheses-as-written goal 4: theorem variableGoal2 (n: Nat) (b: Bool) (h:
 hypothesis-keeps-calls goal 1: theorem fromAFactGoal1 (x: Nat) (k: Nat) (deep: depthAt k (grow 2 (Leaf x)) = k): k = k := ?
 hypothesis-keeps-calls goal 2: theorem fromABigFactGoal1 (x: Nat) (k: Nat) (deep: depthAt k (grow 6 (Leaf x)) = k): k = k := ?
 hypothesis-keeps-calls goal 3: theorem afterRewriteGoal1 (x: Nat) (k: Nat) (b: Nat) (same: k = b) (deep: depthAt b (grow 2 (Leaf x)) = b): b = b := ?
+if-line-proof-goal goal 1: theorem zeroOrPositiveGoal1 (n: Nat) (h: n = 0): n = 0 ∨ 0 < n := ?
 if-match-partial-unfold goal 1: no lemma
 if-match-partial-unfold goal 2: no lemma
 if-match-partial-unfold goal 3: theorem followsStartHGoal1 (lower: Bool) (n: Nat) (h: n = 0): Parse.Follows SameNat SameNat (arg => start lower n) (arg => start lower n) := ?
@@ -177,9 +178,12 @@ lambda-propagated-alias goal 1: def withGoalGoal1 (n: Nat) (counts: Counts): Nat
 large-hypothesis-goal goal 1: no lemma
 lemma-used-later goal 1: theorem addZeroGoal1 (n: Nat): n + 0 = n := ?
 let-arrow-goal goal 1: theorem bothFindsFirstGoal1 (m: List (Nat, Nat)) (a: Nat) (b: Nat) (v: Nat) (h: both m a b = Some v) (u: Nat) (found: m.lookup a = Some u) (rest: (m.lookup b).map (y => u + y) = Some v): m.lookup a ≠ None := ?
+let-else-refines goal 1: theorem someOrNoneGoal1 (o: Option Nat): o = None ∨ (∃ (x: Nat) => o = Some x) := ?
+let-else-refines goal 2: theorem someOrNoneGoal2 (x: Nat): Some x = None ∨ (∃ (x1: Nat) => Some x = Some x1) := ?
 let-match-partial-unfold goal 1: no lemma
 let-name-in-hypotheses goal 1: no lemma
 let-proofs goal 1: no lemma
+let-spec-fact-goal goal 1: theorem firstPlusOneGoal1 (xs: List Nat) (first: Nat): xs.head = Some first := ?
 let-values goal 1: no lemma
 lifted-match goal 1: theorem followsConsGoal1 (x: Nat) (rest: List Nat) (flag: Bool): Follows [x, ..rest] flag := ?
 lifted-match goal 2: no lemma

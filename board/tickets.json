@@ -59179,7 +59179,7 @@
     {
       "id": 6926,
       "title": "[Opus] Effectful let facts stage 3: elaborator finds f.spec for a let/statement call, binds the fact unnamed, emits bindAlways only when used; tests (D4087; goal display waits on D4089)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6926",
       "labels": [
@@ -59417,7 +59417,7 @@
     {
       "id": 6940,
       "title": "[Sonnet] std: widening a computation keeps Always (widenIn/translate of a closed-row call into {A | e}), so a spec stated for a closed row applies after widening; stage 3 needs it for row-polymorphic code (SW-6935 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6940",
       "labels": [
@@ -59491,7 +59491,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "14 Dec 12:31: recorded on main (if-line-proof-goal, let-else-refines from SW-6686/SW-6692 never recorded; comparison-false-and-iff-printed gains its counterexample note; let-spec-fact-goal from SW-6926). Left: why merges' verifiers didn't catch it (goal_index wasn't in their filters).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []

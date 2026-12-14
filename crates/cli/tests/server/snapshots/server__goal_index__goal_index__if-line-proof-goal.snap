@@ -1,0 +1,74 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "L-IF-NAME-UNUSED",
+    "file": 0,
+    "fixes": [],
+    "labels": [
+      {
+        "file": 0,
+        "message": "`h` isn't mentioned in either branch",
+        "range": [
+          6,
+          2,
+          7,
+          16
+        ]
+      }
+    ],
+    "message": "drop the name `h`: nothing uses it",
+    "notes": [
+      "`if cond then … else …` puts the same condition in scope for `arithmetic` and `auto` unnamed; the quick fix drops `h:`"
+    ],
+    "range": [
+      6,
+      2,
+      7,
+      16
+    ],
+    "severity": "hint"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "h",
+          "type": "n = 0"
+        }
+      ],
+      "lemma": "theorem zeroOrPositiveGoal1 (n: Nat) (h: n = 0): n = 0 ∨ 0 < n := ?",
+      "target": "n = 0 ∨ 0 < n"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nh: n = 0\n⊢ n = 0 ∨ 0 < n",
+        "range": [
+          6,
+          19,
+          6,
+          20
+        ]
+      }
+    ],
+    "message": "in `zeroOrPositive`",
+    "notes": [],
+    "range": [
+      6,
+      19,
+      6,
+      20
+    ],
+    "severity": "goal"
+  }
+]

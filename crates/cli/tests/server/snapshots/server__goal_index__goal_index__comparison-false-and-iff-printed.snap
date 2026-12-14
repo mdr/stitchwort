@@ -137,6 +137,16 @@ expression: json
   },
   {
     "code": "GOAL",
+    "counterexample": {
+      "bindings": [
+        {
+          "name": "a",
+          "value": "True"
+        }
+      ],
+      "types": [],
+      "verdict": "false"
+    },
     "file": 0,
     "fixes": [],
     "goal": {
@@ -162,7 +172,9 @@ expression: json
       }
     ],
     "message": "in `iffFalse`",
-    "notes": [],
+    "notes": [
+      "this statement is false; a counterexample:\n  a = True\n`a ↔ (False = True)` is false"
+    ],
     "range": [
       11,
       43,
