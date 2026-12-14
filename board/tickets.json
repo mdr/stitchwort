@@ -1,5 +1,5 @@
 {
-  "next": 6989,
+  "next": 6990,
   "tickets": [
     {
       "id": 47,
@@ -59231,10 +59231,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 5.\n\nBlocked on D4088: §6.5's hints point at named forms (let x := h: e …). Orchestrator's call, 14 Dec.\n\n14 Dec: per SW-6970, becomes two hints (match h: with a Fail.fail arm -> let … orFail; Fail.require -> ensure) and the sweep; waits on 4a-4c.\n\nStarted 14 Dec 23:29, Sonnet, est. 40 min.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 5.\n\nBlocked on D4088: §6.5's hints point at named forms (let x := h: e …). Orchestrator's call, 14 Dec.\n\n14 Dec: per SW-6970, becomes two hints (match h: with a Fail.fail arm -> let … orFail; Fail.require -> ensure) and the sweep; waits on 4a-4c.\n\nStarted 14 Dec 23:29, Sonnet, est. 40 min.\n\nMerged 14 Dec 23:58. Model result: Sonnet, worked, 35 min (est. 40). No firings in std/rogue/fmt/aoc.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "375bdff33"
+      ]
     },
     {
       "id": 6929,
@@ -60266,6 +60268,22 @@
         "impact:high"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6989,
+      "title": "[Sonnet] L-MATCH-OR-FAIL / L-REQUIRE-ENSURE trials (lint_fact_hints.rs note_fact_hints): a resource error in the trial propagates (fits?) and fails a linted declaration that checks; nested matching shapes trial at every level (2^d under lint). Map all trial errors to 'no hint', and skip trials inside a trial; add quick fixes from the built trial form (SW-6928 findings)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
