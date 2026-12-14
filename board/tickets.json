@@ -57414,7 +57414,7 @@
     {
       "id": 6827,
       "title": "[DeepSeek] remove the dead generalised_skipping path and generalised_named's always-None skip parameter; update generalised's doc (cases no longer goes through it). Terms unchanged: hash_stability must pass with no snapshot changes (SW-6823 finding 2)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6827",
       "labels": [
@@ -57422,7 +57422,7 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 00:20, DeepSeek, est. 20 min (D4084).",
+      "body": "Started 14 Dec 00:20, DeepSeek, est. 20 min (D4084).\n\nHeld 14 Dec: matching.rs clashes with SW-6889 (running); after it merges.",
       "created": "2026-12-13",
       "updated": "2026-12-14",
       "commits": []
@@ -57842,17 +57842,17 @@
     {
       "id": 6851,
       "title": "[DeepSeek] SW-6839 follow-ups: drop_spec_only_hints runs after apply_allows, so a spec-only definition still carrying @[allow \"sum-by\"] gets no L-ALLOW-UNUSED (run it before, test first); spec-only detection is per namespace (a use from another namespace isn't seen) — document or widen (SW-6839)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6851",
       "labels": [
         "kind:bug",
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 14 Dec 00:21, DeepSeek, est. 25 min (D4084).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
