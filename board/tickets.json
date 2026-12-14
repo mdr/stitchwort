@@ -1,5 +1,5 @@
 {
-  "next": 6976,
+  "next": 6978,
   "tickets": [
     {
       "id": 47,
@@ -59203,7 +59203,7 @@
     },
     {
       "id": 6927,
-      "title": "[Opus] Effectful let facts stage 4: naming the fact, let x := h: e and let … else (waits on D4088); Rust formatter, tools/fmt refuses; syntax.md, guide",
+      "title": "[Opus] Effectful let facts stage 4a (D4091): a record literal may leave out a proof field, found as an [auto] argument from facts in scope; E-RECORD-FIELD with reason if not; docs (replaces the dropped found: naming, D4088)",
       "status": "doing",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6927",
@@ -60050,6 +60050,38 @@
       "commits": [
         "675e66a52"
       ]
+    },
+    {
+      "id": 6976,
+      "title": "[Sonnet] E-AUTO-STUCK inside an unnamed match whose equation doesn't help still suggests 'match h: … with', which wouldn't help either; reword (SW-6971 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6977,
+      "title": "[Sonnet] with_hidden_equation's older error-retry path doesn't clear this match's equation_wanted entries after its second and third checks (SW-6971 cleared them on the new path only); tidy (SW-6971 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
     }
   ]
 }
