@@ -58924,7 +58924,7 @@
     {
       "id": 6912,
       "title": "[Opus] Other places that rebind a match or rewrite (matching.rs rebind closures, rewrite.rs retries) may skip the D4085/D4086 step the way with_hidden_equation did (SW-6910); audit them, and when the retry still fails add a note 'an arm wanted this match's equation; name it' (SW-6910 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6912",
       "labels": [
@@ -58932,10 +58932,12 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 14 Dec 03:33, Opus, est. 45 min (filler).",
+      "body": "Started 14 Dec 03:33, Opus, est. 45 min (filler).\n\nMerged 14 Dec, verified: hash+pins 27, examples 4, match|cases|rewrite|guard 44, proofs 15, recursion 5, AoC 2026 53 ns. One gap fixed (guards take proofs out, D4085 scope); note when the arms wanted the equation. Findings SW-6914..6917. Model result: Opus, worked, 41 min (est. 45).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "5f0b2fed4"
+      ]
     },
     {
       "id": 6913,
