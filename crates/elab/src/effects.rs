@@ -3498,6 +3498,9 @@ fn comp_check_in(
             }
         }
         _ => {
+            if let Some(c) = waiting_dot(cx, expr, row, t)? {
+                return Ok(c);
+            }
             // In the empty row, a value that is already a computation
             // (`Done 3`, `Effect.bind c k`) is the computation itself, not
             // the result of one (stage 0 of
@@ -3525,6 +3528,98 @@ fn comp_check_in(
             done(cx, row, t, v)
         }
     }
+}
+
+/// `recv.field args` in computation mode, in a row that isn't empty, whose
+/// method isn't known yet ([`crate::dot::lookup_blocker`]): `region =>
+/// region.cost` passed where `a -> {Fail} Nat` (or `a -> {e} b`) is
+/// expected, with `a` given by a later argument. Whether the call performs
+/// depends on the method, so it can't be checked as a plain value now, to be
+/// found effectful once resumed (SW-6878): the whole computation waits for
+/// the unknown, its placeholder of the computation's type, and is checked in
+/// computation mode then. Only the call's head is looked at: its arguments
+/// are kept as syntax by a waiting dot call too, so nothing that could solve
+/// the unknown is held back. `None` for any other expression.
+fn waiting_dot(cx: &mut Ctx, expr: &Expr, row: &Row, t: &Value) -> Result<Option<Term>> {
+    if row.is_empty() {
+        return Ok(None);
+    }
+    let mut head = expr;
+    while let Expr::App(f, _) = head {
+        head = f;
+    }
+    let Expr::Field(recv, field, _) = head else {
+        return Ok(None);
+    };
+    let Some((blocker, error)) = crate::dot::lookup_blocker(cx, recv, field)? else {
+        return Ok(None);
+    };
+    let waiting = WaitingComp {
+        expr: expr.clone(),
+        row: row.clone(),
+        t: t.clone(),
+    };
+    let needs = Value::Neutral(Head::Meta(blocker), Default::default());
+    let ty = comp_type(cx, row, t.clone())?;
+    Ok(Some(crate::queue::queue(
+        cx,
+        Rc::new(waiting),
+        needs,
+        ty,
+        error,
+    )?))
+}
+
+/// A computation waiting for its dot call's method ([`waiting_dot`]).
+struct WaitingComp {
+    expr: Expr,
+    row: Row,
+    t: Value,
+}
+
+impl crate::queue::Check for WaitingComp {
+    fn display(&self, _cx: &Ctx) -> Option<String> {
+        Some(crate::queue::syntax(&self.expr))
+    }
+
+    fn resume(&self, cx: &mut Ctx) -> Result<crate::queue::Resumed> {
+        let mut head = &self.expr;
+        while let Expr::App(f, _) = head {
+            head = f;
+        }
+        // Further along the receiver's view, another unknown: wait on it.
+        if let Expr::Field(recv, field, _) = head
+            && let Some((blocker, _)) = crate::dot::lookup_blocker(cx, recv, field)?
+        {
+            return Ok(crate::queue::Resumed::Waiting(Value::Neutral(
+                Head::Meta(blocker),
+                Default::default(),
+            )));
+        }
+        // A bare row settled empty meanwhile (`List.map`'s callback in pure
+        // code): `CompIn Empty t` is `t`, so the body is the value itself,
+        // as it is when its method is known from the start.
+        if settled_empty(cx, &self.row)? {
+            return Ok(crate::queue::Resumed::Done(check(cx, &self.expr, &self.t)?));
+        }
+        Ok(crate::queue::Resumed::Done(comp_check(
+            cx, &self.expr, &self.row, &self.t,
+        )?))
+    }
+}
+
+/// Whether `row` is a bare row whose variable is now the empty row, with
+/// its divergence index, if any, `Total`.
+fn settled_empty(cx: &Ctx, row: &Row) -> Result<bool> {
+    let row = settle_div(cx, row.clone())?;
+    if !row.is_bare() || row.div.is_some() {
+        return Ok(false);
+    }
+    let tail = row.tail.as_ref().expect("a bare row has a tail");
+    Ok(match force(&cx.g(), tail.clone())? {
+        Value::Ctor(d, c, _) => cx.g().env.registry().ctor(Builtin::RowEmpty) == Some((d, c)),
+        _ => false,
+    })
 }
 
 /// [`passed_not_allowed`] for `e`, an error from checking the call `expr`
