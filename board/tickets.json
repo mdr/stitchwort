@@ -59833,7 +59833,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Started 14 Dec 17:01, Sonnet, est. 30 min.\n\n14 Dec 17:04: Sonnet stopped (needs elaborator change: instantiate can't search Pi premises); instance patch at scratchpad/SW-6963/dite-instance.patch. Rerun on Opus from the branch, est. 40 min. Model result (Sonnet part): stopped correctly, 3 min.",
+      "body": "Started 14 Dec 17:01, Sonnet, est. 30 min.\n\n14 Dec 17:04: Sonnet stopped (needs elaborator change: instantiate can't search Pi premises); instance patch at scratchpad/SW-6963/dite-instance.patch. Rerun on Opus from the branch, est. 40 min. Model result (Sonnet part): stopped correctly, 3 min.\n\nOpus lane done 14 Dec 17:25, 20 min (est. 40). Opus review running. Follow-up after merge: add SW-6921's guarded arm to decide-dependent-if.sw.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
