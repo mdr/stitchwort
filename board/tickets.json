@@ -59221,7 +59221,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 5.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 5.\n\nBlocked on D4088: §6.5's hints point at named forms (let x := h: e …). Orchestrator's call, 14 Dec.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59447,10 +59447,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 13:35, Sonnet, est. 30 min.",
+      "body": "Started 14 Dec 13:35, Sonnet, est. 30 min.\n\nMerged 14 Dec 13:59. Model result: Sonnet, worked, 14 min (est. 30).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "0a9615b46"
+      ]
     },
     {
       "id": 6942,
