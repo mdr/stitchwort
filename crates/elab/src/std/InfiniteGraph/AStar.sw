@@ -19,6 +19,9 @@
 --| ([`InfiniteGraph.aStarGaveUp`]), and a limit no smaller than a proved
 --| bound on them ([`InfiniteGraph.Bounded`]) is never passed
 --| ([`InfiniteGraph.aStarOfBound`]).
+--|
+--| [`InfiniteGraph.aStarPath`] also returns the path of vertices it found,
+--| and answers exactly as `aStar` does ([`InfiniteGraph.aStarPathAgrees`]).
 
 import InfiniteGraph.Search (Found, Unreachable, GaveUp)
 
@@ -1487,3 +1490,627 @@ test "InfiniteGraph.aStar within a proved bound finds or rules out" :=
   grid.aStarTo [(0, 0)] (heuristic := _ => 0) (2, 2) (expansions := 9) == Found 4
     ∧ grid.aStarTo [(0, 0)] (heuristic := _ => 0) (1, 0) (expansions := 9) == Found 1
     ∧ grid.aStarTo [(0, 0)] (heuristic := _ => 0) (5, 5) (expansions := 9) == Unreachable
+
+-- The path
+
+--| A search with its value changed by `f`; `Unreachable` and `GaveUp` stay.
+def InfiniteGraph.Search.map (search: InfiniteGraph.Search a) (f: a → b): InfiniteGraph.Search b := match search with
+  | Found value => Found (f value)
+  | Unreachable => Unreachable
+  | GaveUp => GaveUp
+
+--| `InfiniteGraph.aStarRelax` that also keeps a trail for each vertex it
+--| queues: `trailOf next weight` is the trail of the vertex an edge `(next,
+--| weight)` reaches, taken when the edge improves on `best`, so a vertex's
+--| trail is always the one of the cost `best` has for it. A trail is a source
+--| and the steps from it, last step first, so extending one is a cons and
+--| trails share their tails, as parent pointers would.
+@[tailrec]
+def InfiniteGraph.aStarPathRelax [auto ord: Ord v] (costs: Graph.Costs v t) (heuristic: v → Nat)
+    (cost: Nat) (trailOf: v → Nat → (v, List (v, Nat))):
+    (edges: List (v, Nat))
+      → (queue: Set (Nat, (Nat, v)))
+      → (best: t)
+      → (trails: Map v (v, List (v, Nat)))
+      → (Set (Nat, (Nat, v)), t, Map v (v, List (v, Nat)))
+  | [], queue, best, trails => (queue, best, trails)
+  | [(next, weight), ..rest], queue, best, trails =>
+    if Graph.improves costs best next (cost + weight) then
+      InfiniteGraph.aStarPathRelax costs heuristic cost trailOf rest
+        (queue.insert (cost + weight + heuristic next, (cost + weight, next)))
+        (costs.set best next (cost + weight))
+        (trails.insert next (trailOf next weight))
+    else InfiniteGraph.aStarPathRelax costs heuristic cost trailOf rest queue best trails
+
+--| The trail `trails` has for a vertex; a vertex without one is a source
+--| reached by no steps (the search never asks for one it has not got).
+def InfiniteGraph.aStarTrail [auto ord: Ord v] (trails: Map v (v, List (v, Nat))) (vertex: v): (v, List (v, Nat)) :=
+  match trails.get vertex with
+    | Some trail => trail
+    | None => (vertex, [])
+
+--| [`InfiniteGraph.aStarFrom`] that also returns the path of the goal it
+--| pops. `trails` has the trail of each vertex `best` has, and a popped
+--| goal's trail is the path: its source, then the vertices of the steps.
+--| The queue, `best` and the expansions are those of `aStarFrom` step for
+--| step ([`InfiniteGraph.aStarPathFromAgrees`]).
+@[tailrec]
+def InfiniteGraph.aStarPathFrom [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t) (heuristic: v → Nat)
+    (goal: v → Bool) (expansions: Nat) (best: t)
+    (trails: Map v (v, List (v, Nat))) (popped: Option ((Nat, (Nat, v)), Set (Nat, (Nat, v)))):
+    InfiniteGraph.Search (List v, Nat)
+    decreasing (expansions, Graph.poppedSize popped)
+:=
+  match popped with
+    | None => Unreachable
+    | Some ((_, (cost, vertex)), rest) =>
+      if goal vertex then
+        let here := InfiniteGraph.aStarTrail trails vertex
+        Found ([here.fst, ..here.snd.reverse.map Pair.fst], cost)
+      else if costs.get best vertex == Some cost then
+        match expansions with
+          | Zero => GaveUp
+          | Succ fewer =>
+            let here := InfiniteGraph.aStarTrail trails vertex
+            let relaxed :=
+              InfiniteGraph.aStarPathRelax costs heuristic cost
+                (onto weight => (here.fst, [(onto, weight), ..here.snd]))
+                (graph.edges vertex)
+                rest
+                best
+                trails
+            graph.aStarPathFrom costs heuristic goal fewer relaxed.snd.fst relaxed.snd.snd relaxed.fst.popMin
+      else
+        graph.aStarPathFrom costs heuristic goal expansions best trails rest.popMin
+          [decreasing := Nat.LexLess.Second byComputing (arithmetic [Graph.poppedSizeAtMost rest])]
+
+--| [`InfiniteGraph.aStarPath`] with its costs in tables of `costs`.
+def InfiniteGraph.aStarPathWith [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t) (sources: List v)
+    (heuristic: v → Nat) (goal: v → Bool) (expansions: Nat):
+    InfiniteGraph.Search (List v, Nat) :=
+  let start :=
+    InfiniteGraph.aStarPathRelax costs heuristic 0
+      (source _ => (source, []))
+      (sources.map (source => (source, 0)))
+      Set.empty
+      costs.empty
+      Map.empty
+  graph.aStarPathFrom costs heuristic goal expansions start.snd.fst start.snd.snd start.fst.popMin
+
+--| [`InfiniteGraph.aStar`] that also returns a path: `Found (path, cost)`
+--| where `path` lists the vertices of a cheapest walk found, from a source
+--| to a goal, and `cost` is what `aStar` returns. It does what `aStar` does,
+--| and `Unreachable` and `GaveUp` come exactly when `aStar`'s do
+--| ([`InfiniteGraph.aStarPathAgrees`]). The path is a walk in the graph
+--| costing `cost` ([`InfiniteGraph.aStarPathSound`]), the least cost with a
+--| consistent heuristic ([`InfiniteGraph.aStarPathShortest`]).
+--|
+--| Each vertex keeps the steps that reached it for the cost it is queued at,
+--| last step first, so a step costs one cons and the path is read off the
+--| popped goal, with no walk back through parents.
+def InfiniteGraph.aStarPath [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (heuristic: v → Nat)
+    (goal: v → Bool) (expansions: Nat):
+    InfiniteGraph.Search (List v, Nat) :=
+  graph.aStarPathWith Graph.mapCosts sources heuristic goal expansions
+
+--| [`InfiniteGraph.aStarPath`] to one `target` vertex.
+def InfiniteGraph.aStarPathTo [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (heuristic: v → Nat)
+    (target: v) (expansions: Nat):
+    InfiniteGraph.Search (List v, Nat) :=
+  graph.aStarPath sources heuristic (vertex => vertex == target) expansions
+
+--| The path relaxing queues and keeps is that of `aStarRelax`: the same queue
+--| and the same costs.
+theorem InfiniteGraph.aStarPathRelaxAgrees ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (heuristic: v → Nat) (cost: Nat)
+    (trailOf: v → Nat → (v, List (v, Nat))) (edges: List (v, Nat)) (queue: Set (Nat, (Nat, v)))
+    (best: t) (trails: Map v (v, List (v, Nat))):
+    (
+      (InfiniteGraph.aStarPathRelax costs heuristic cost trailOf edges queue best trails).fst,
+      (InfiniteGraph.aStarPathRelax costs heuristic cost trailOf edges queue best trails).snd.fst
+    )
+      = InfiniteGraph.aStarRelax costs heuristic cost edges queue best :=
+  match edges with
+    | [] => byComputing
+    | [(next, weight), ..rest] =>
+      match better: Graph.improves costs best next (cost + weight) with
+        | True =>
+          InfiniteGraph.aStarPathRelaxAgrees costs heuristic cost trailOf rest
+            (queue.insert (cost + weight + heuristic next, (cost + weight, next)))
+            (costs.set best next (cost + weight))
+            (trails.insert next (trailOf next weight))
+        | False => InfiniteGraph.aStarPathRelaxAgrees costs heuristic cost trailOf rest queue best trails
+
+--| A* with paths takes the search's steps: the same answer, with the path
+--| dropped.
+theorem InfiniteGraph.aStarPathFromAgrees ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (heuristic: v → Nat) (goal: v → Bool) (expansions: Nat) (queue: Set (Nat, (Nat, v))) (best: t)
+    (trails: Map v (v, List (v, Nat))) (popped: Option ((Nat, (Nat, v)), Set (Nat, (Nat, v))))
+    (found: queue.popMin = popped):
+    (graph.aStarPathFrom costs heuristic goal expansions best trails popped).map Pair.snd
+      = graph.aStarFrom costs heuristic goal expansions best popped
+    decreasing (expansions, queue.size)
+:=
+  rewrite InfiniteGraph.aStarPathFrom.unfold graph costs heuristic goal expansions best trails popped,
+      InfiniteGraph.aStarFrom.unfold graph costs heuristic goal expansions best popped then
+    match popped with
+      | None => byComputing
+      | Some ((key, (cost, vertex)), rest) =>
+        let (least, restIs) := Set.popMinSome queue (key, (cost, vertex)) rest found
+        match isGoal: goal vertex with
+          | True => byComputing
+          | False =>
+            match current: costs.get best vertex == Some cost with
+              | False =>
+                InfiniteGraph.aStarPathFromAgrees graph costs heuristic goal expansions rest best trails rest.popMin
+                    byComputing
+                    [decreasing := Nat.LexLess.Second byComputing
+                      (Set.sizePopMin queue (key, (cost, vertex)) rest found)]
+              | True =>
+                match expansions with
+                  | Zero => byComputing
+                  | Succ fewer =>
+                    let here := InfiniteGraph.aStarTrail trails vertex
+                    let trailOf := (onto weight => (here.fst, [(onto, weight), ..here.snd]))
+                    let relaxed :=
+                      InfiniteGraph.aStarPathRelax costs heuristic cost trailOf (graph.edges vertex) rest best trails
+                    let same :=
+                      InfiniteGraph.aStarPathRelaxAgrees costs heuristic cost trailOf
+                        (graph.edges vertex)
+                        rest
+                        best
+                        trails
+                    let next :=
+                      InfiniteGraph.aStarPathFromAgrees graph costs heuristic goal fewer relaxed.fst relaxed.snd.fst
+                          relaxed.snd.snd relaxed.fst.popMin byComputing
+                    rewrite <- Eq.cong Pair.fst same, <- Eq.cong Pair.snd same then next
+
+--| A trail is good for a `vertex` reached for `cost`: it starts at a source,
+--| and its steps, put in order, are a walk from there to the vertex that
+--| costs `cost`.
+def InfiniteGraph.AStarTrailGood (graph: InfiniteGraph v) (sources: List v) (vertex: v)
+    (cost: Nat) (trail: (v, List (v, Nat))):
+    Prop :=
+  (trail.fst ∈ sources) ∧ (graph.Walk trail.fst trail.snd.reverse vertex) ∧ (Graph.cost trail.snd.reverse = cost)
+
+--| One more step on a good trail keeps it good.
+theorem InfiniteGraph.aStarTrailExtend ∀ (graph: InfiniteGraph v) (sources: List v) (vertex: v) (cost: Nat)
+    (trail: (v, List (v, Nat))) (good: graph.AStarTrailGood sources vertex cost trail) (next: v) (weight: Nat)
+    (edge: (next, weight) ∈ graph.edges vertex):
+    graph.AStarTrailGood sources next (cost + weight) (trail.fst, [(next, weight), ..trail.snd]) :=
+  let (member, walked, costs) := good
+  (
+    member,
+    (rewrite List.reverseCons (next, weight) trail.snd then
+      InfiniteGraph.walkSnoc graph trail.fst trail.snd.reverse vertex walked next weight edge),
+    (rewrite List.reverseCons (next, weight) trail.snd,
+        Graph.costAppend trail.snd.reverse [(next, weight)],
+        Graph.costCons next weight [],
+        Graph.costNil [v := v],
+        costs then
+      arithmetic)
+  )
+
+--| Relaxing edges keeps each vertex's trail good for the cost `best` has for
+--| it, when the trail of each edge's vertex is good for `cost` plus the
+--| edge's.
+theorem InfiniteGraph.aStarPathRelaxTrails ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (heuristic: v → Nat) (cost: Nat) (trailOf: v → Nat → (v, List (v, Nat))) (edges: List (v, Nat))
+    (queue: Set (Nat, (Nat, v))) (best: t) (trails: Map v (v, List (v, Nat)))
+    (made: ∀ (next: v) (weight: Nat) => (next, weight) ∈ edges
+      → graph.AStarTrailGood sources next (cost + weight) (trailOf next weight))
+    (before: ∀ (vertex: v) (found: Nat) => costs.get best vertex = Some found
+      → ∃ (trail: (v, List (v, Nat))) => (trails.get vertex = Some trail)
+        ∧ graph.AStarTrailGood sources vertex found trail):
+    ∀ (vertex: v) (found: Nat) => costs.get
+      (InfiniteGraph.aStarPathRelax costs heuristic cost trailOf edges queue best trails).snd.fst
+      vertex
+      = Some found
+      → ∃ (trail: (v, List (v, Nat))) =>
+        ((InfiniteGraph.aStarPathRelax costs heuristic cost trailOf edges queue best trails).snd.snd.get vertex
+          = Some trail)
+          ∧ graph.AStarTrailGood sources vertex found trail :=
+  match edges with
+    | [] => before
+    | [(next, weight), ..rest] =>
+      match better: Graph.improves costs best next (cost + weight) with
+        | False =>
+          InfiniteGraph.aStarPathRelaxTrails graph costs sources heuristic cost trailOf rest queue best trails
+            (other otherWeight member => made other otherWeight (Inr member))
+            before
+        | True =>
+          InfiniteGraph.aStarPathRelaxTrails graph costs sources heuristic cost trailOf rest
+            (queue.insert (cost + weight + heuristic next, (cost + weight, next)))
+            (costs.set best next (cost + weight))
+            (trails.insert next (trailOf next weight))
+            (other otherWeight member => made other otherWeight (Inr member))
+            (vertex found got =>
+              match same: vertex == next with
+                | True =>
+                  let equal := same.read
+                  let total: found = cost + weight :=
+                    Option.someInjective
+                      (Eq.trans got.flipped (rewrite equal then costs.getSet best next (cost + weight)))
+                  Witness
+                    (trailOf next weight)
+                    (Both
+                      (rewrite equal then Map.getInsert next (trailOf next weight) trails)
+                      (rewrite equal, total then made next weight (Inl byComputing)))
+                | False =>
+                  let unchanged := Eq.trans (costs.getSetOther best next (cost + weight) vertex same.read).flipped got
+                  let (Witness trail (Both there good)) := before vertex found unchanged
+                  Witness trail
+                    (Both
+                      (Eq.trans (Map.getInsertOther next (trailOf next weight) vertex same.read trails) there)
+                      good))
+
+--| The state of A* with paths: the state of `aStarFrom`, each vertex `best`
+--| has has a good trail for its cost, and each queued entry has `best`
+--| holding its vertex for no more than its cost.
+def InfiniteGraph.AStarPathState [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t) (sources: List v)
+    (heuristic: v → Nat) (goal: v → Bool) (queue: Set (Nat, (Nat, v))) (best: t) (trails: Map v (v, List (v, Nat))):
+    Prop :=
+  InfiniteGraph.AStarState graph costs sources (vertex cost => Unit) heuristic goal queue best
+    ∧ (∀ (vertex: v) (found: Nat) => costs.get best vertex = Some found
+      → ∃ (trail: (v, List (v, Nat))) => (trails.get vertex = Some trail)
+        ∧ graph.AStarTrailGood sources vertex found trail)
+    ∧ (∀ (key cost: Nat) (vertex: v) => (key, (cost, vertex)) ∈ queue → Graph.BoundBy (costs.get best) cost vertex)
+
+--| Dropping a popped entry whose vertex `best` doesn't have for its cost
+--| keeps the state of A* with paths.
+theorem InfiniteGraph.aStarPathSkipKeeps ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (heuristic: v → Nat) (goal: v → Bool) (queue: Set (Nat, (Nat, v))) (best: t)
+    (trails: Map v (v, List (v, Nat))) (key cost: Nat) (vertex: v)
+    (stale: costs.get best vertex ≠ Some cost)
+    (invariant: InfiniteGraph.AStarPathState graph costs sources heuristic goal queue best trails):
+    InfiniteGraph.AStarPathState graph costs sources heuristic goal (queue.remove (key, (cost, vertex))) best trails :=
+  let (state, trailsGood, queueBound) := invariant
+  (
+    InfiniteGraph.aStarSkipKeeps graph costs sources
+      (vertex cost => Unit)
+      heuristic
+      goal
+      queue
+      best
+      key
+      cost
+      vertex
+      stale
+      state,
+    trailsGood,
+    (otherKey otherCost other there =>
+      queueBound otherKey otherCost other (Set.containsOfRemove queue (key, (cost, vertex)) _ there))
+  )
+
+--| Expanding the popped vertex, one `best` has for the popped cost, keeps the
+--| state of A* with paths: each edge's vertex gets the popped vertex's trail
+--| and one more step.
+theorem InfiniteGraph.aStarPathExpandKeeps ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (heuristic: v → Nat) (goal: v → Bool) (queue: Set (Nat, (Nat, v))) (best: t)
+    (trails: Map v (v, List (v, Nat))) (key cost: Nat) (vertex: v)
+    (least: queue.min = Some (key, (cost, vertex)))
+    (current: costs.get best vertex = Some cost)
+    (notGoal: goal vertex = False)
+    (invariant: InfiniteGraph.AStarPathState graph costs sources heuristic goal queue best trails):
+    InfiniteGraph.AStarPathState graph costs sources heuristic goal
+      (InfiniteGraph.aStarPathRelax costs heuristic cost
+        (onto weight =>
+          (
+            (InfiniteGraph.aStarTrail trails vertex).fst,
+            [(onto, weight), ..(InfiniteGraph.aStarTrail trails vertex).snd]
+          ))
+        (graph.edges vertex)
+        (queue.remove (key, (cost, vertex)))
+        best
+        trails).fst
+      (InfiniteGraph.aStarPathRelax costs heuristic cost
+        (onto weight =>
+          (
+            (InfiniteGraph.aStarTrail trails vertex).fst,
+            [(onto, weight), ..(InfiniteGraph.aStarTrail trails vertex).snd]
+          ))
+        (graph.edges vertex)
+        (queue.remove (key, (cost, vertex)))
+        best
+        trails).snd.fst
+      (InfiniteGraph.aStarPathRelax costs heuristic cost
+        (onto weight =>
+          (
+            (InfiniteGraph.aStarTrail trails vertex).fst,
+            [(onto, weight), ..(InfiniteGraph.aStarTrail trails vertex).snd]
+          ))
+        (graph.edges vertex)
+        (queue.remove (key, (cost, vertex)))
+        best
+        trails).snd.snd :=
+  let (state, trailsGood, queueBound) := invariant
+  let popped := (key, (cost, vertex))
+  let rest := queue.remove popped
+  let edges := graph.edges vertex
+  let (Witness here (Both hereGot hereGood)) := trailsGood vertex cost current
+  let hereIs: InfiniteGraph.aStarTrail trails vertex = here := rewrite hereGot
+  let trailOf :=
+    (onto weight =>
+      ((InfiniteGraph.aStarTrail trails vertex).fst, [(onto, weight), ..(InfiniteGraph.aStarTrail trails vertex).snd]))
+  let same := InfiniteGraph.aStarPathRelaxAgrees costs heuristic cost trailOf edges rest best trails
+  let sameQueue := Eq.cong Pair.fst same
+  let sameBest := Eq.cong Pair.snd same
+  (
+    rewrite sameQueue, sameBest then
+      InfiniteGraph.aStarExpandKeeps graph costs sources
+        (vertex cost => Unit)
+        heuristic
+        goal
+        (vertex cost reached next weight edge => Trivial)
+        queue
+        best
+        key
+        cost
+        vertex
+        least
+        current
+        notGoal
+        state,
+    InfiniteGraph.aStarPathRelaxTrails graph costs sources heuristic cost trailOf edges rest best trails
+      (onto weight edge =>
+        rewrite hereIs then InfiniteGraph.aStarTrailExtend graph sources vertex cost here hereGood onto weight edge)
+      trailsGood,
+    (otherKey otherCost other there =>
+      rewrite sameQueue at there then
+        rewrite sameBest then
+          match InfiniteGraph.aStarRelaxAdded costs heuristic cost edges rest best otherKey otherCost other there with
+            | Inl inRest =>
+              InfiniteGraph.aStarRelaxBound costs heuristic cost edges rest best otherCost other
+                (queueBound otherKey otherCost other (Set.containsOfRemove queue popped _ inRest))
+            | Inr (Witness weight (Both edge (Both sameCost sameKey))) =>
+              rewrite sameCost then
+                InfiniteGraph.aStarRelaxCovers costs heuristic cost edges rest best other weight edge)
+  )
+
+--| What `Found (path, cost)` says: the steps are a walk from one of the
+--| `sources` to a goal that costs `cost`, and `path` is the source and then
+--| the vertex each step reaches.
+def InfiniteGraph.AStarPathResult (graph: InfiniteGraph v) (sources: List v)
+    (goal: v → Bool) (result: InfiniteGraph.Search (List v, Nat)):
+    Prop :=
+  ∀ (path: List v) (cost: Nat) => result = Found (path, cost)
+    → ∃ (source: v) (steps: List (v, Nat)) (finish: v) => (source ∈ sources)
+      ∧ (graph.Walk source steps finish)
+      ∧ (goal finish)
+      ∧ (Graph.cost steps = cost)
+      ∧ (path = [source, ..steps.map Pair.fst])
+
+--| A* with paths from any state of it returns what `AStarPathResult` says. A
+--| popped goal is the one `best` has for the popped cost, because the least
+--| key is no more than the key of the entry its vertex is queued by, so its
+--| trail is good for that cost.
+theorem InfiniteGraph.aStarPathFromSound ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (heuristic: v → Nat) (goal: v → Bool) (expansions: Nat) (queue: Set (Nat, (Nat, v))) (best: t)
+    (trails: Map v (v, List (v, Nat))) (popped: Option ((Nat, (Nat, v)), Set (Nat, (Nat, v))))
+    (found: queue.popMin = popped)
+    (invariant: InfiniteGraph.AStarPathState graph costs sources heuristic goal queue best trails):
+    InfiniteGraph.AStarPathResult graph sources goal
+      (graph.aStarPathFrom costs heuristic goal expansions best trails popped)
+    decreasing (expansions, queue.size)
+:=
+  rewrite InfiniteGraph.aStarPathFrom.unfold graph costs heuristic goal expansions best trails popped then
+    match popped with
+      | None => path cost none => (InfiniteGraph.Search.unreachableNotFound (path, cost) none).impossible
+      | Some ((key, (cost, vertex)), rest) =>
+        let (least, restIs) := Set.popMinSome queue (key, (cost, vertex)) rest found
+        match isGoal: goal vertex with
+          | True =>
+            let (state, trailsGood, queueBound) := invariant
+            let (queuedReach, _, bestOpen) := state
+            let member := Set.containsMin queue (key, (cost, vertex)) least
+            let (sameKey, _) := queuedReach key cost vertex member
+            let (Witness known (Both got le)) := queueBound key cost vertex member
+            let atCost: known = cost := match bestOpen vertex known got with
+              | Inl queued =>
+                let below :=
+                  Graph.minLeast queue key (cost, vertex) least (known + heuristic vertex) (known, vertex) queued
+                Nat.leAntisym known cost le arithmetic
+              | Inr (Both notGoal _) => Void.impossible (Bool.falseNotTrue (Eq.trans notGoal.flipped isGoal))
+            let gotCost: costs.get best vertex = Some cost := rewrite <- atCost then got
+            let (Witness trail (Both trailGot good)) := trailsGood vertex cost gotCost
+            let hereIs: InfiniteGraph.aStarTrail trails vertex = trail := rewrite trailGot
+            let (inSources, walked, walkCost) := good
+            path total returned =>
+              let same := InfiniteGraph.Search.foundInjective returned
+              let pathIs: path = [trail.fst, ..trail.snd.reverse.map Pair.fst] :=
+                Eq.trans (Eq.cong Pair.fst same).flipped (rewrite hereIs)
+              let totalIs: total = cost := (Eq.cong Pair.snd same).flipped
+              (
+                trail.fst,
+                trail.snd.reverse,
+                vertex,
+                inSources,
+                walked,
+                isGoal,
+                Eq.trans walkCost totalIs.flipped,
+                pathIs
+              )
+          | False =>
+            match current: costs.get best vertex == Some cost with
+              | False =>
+                InfiniteGraph.aStarPathFromSound graph costs sources heuristic goal expansions rest best trails
+                    rest.popMin byComputing
+                    (rewrite restIs then
+                      InfiniteGraph.aStarPathSkipKeeps graph costs sources heuristic goal queue best trails key cost
+                          vertex
+                          (DecEq.soundFalse _ _ current)
+                          invariant)
+                    [decreasing := Nat.LexLess.Second byComputing
+                      (Set.sizePopMin queue (key, (cost, vertex)) rest found)]
+              | True =>
+                match expansions with
+                  | Zero => path total none => (InfiniteGraph.Search.gaveUpNotFound (path, total) none).impossible
+                  | Succ fewer =>
+                    let here := InfiniteGraph.aStarTrail trails vertex
+                    let relaxed :=
+                      InfiniteGraph.aStarPathRelax costs heuristic cost
+                        (onto weight => (here.fst, [(onto, weight), ..here.snd]))
+                        (graph.edges vertex)
+                        rest
+                        best
+                        trails
+                    InfiniteGraph.aStarPathFromSound graph costs sources heuristic goal fewer relaxed.fst
+                        relaxed.snd.fst relaxed.snd.snd relaxed.fst.popMin byComputing
+                        (rewrite restIs then
+                          InfiniteGraph.aStarPathExpandKeeps graph costs sources heuristic goal queue best trails key
+                              cost vertex least current.read isGoal invariant)
+
+--| The state A* with paths starts from: the sources relaxed into an empty
+--| queue and table, each with the trail of no steps.
+theorem InfiniteGraph.aStarPathStartState ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (heuristic: v → Nat) (goal: v → Bool):
+    InfiniteGraph.AStarPathState graph costs sources heuristic goal
+      (InfiniteGraph.aStarPathRelax costs heuristic 0
+        (source _ => (source, []))
+        (sources.map (source => (source, 0)))
+        Set.empty
+        costs.empty
+        Map.empty).fst
+      (InfiniteGraph.aStarPathRelax costs heuristic 0
+        (source _ => (source, []))
+        (sources.map (source => (source, 0)))
+        Set.empty
+        costs.empty
+        Map.empty).snd.fst
+      (InfiniteGraph.aStarPathRelax costs heuristic 0
+        (source _ => (source, []))
+        (sources.map (source => (source, 0)))
+        Set.empty
+        costs.empty
+        Map.empty).snd.snd :=
+  let starts := sources.map (source => (source, 0))
+  let trailOf: v → Nat → (v, List (v, Nat)) := source _ => (source, [])
+  let same := InfiniteGraph.aStarPathRelaxAgrees costs heuristic 0 trailOf starts Set.empty costs.empty Map.empty
+  let sameQueue := Eq.cong Pair.fst same
+  let sameBest := Eq.cong Pair.snd same
+  (
+    rewrite sameQueue, sameBest then
+      InfiniteGraph.aStarStartState graph costs sources heuristic goal (vertex cost => Unit) (source member => Trivial),
+    InfiniteGraph.aStarPathRelaxTrails graph costs sources heuristic 0 trailOf starts Set.empty costs.empty Map.empty
+      (next weight member =>
+        let (Witness source (Both inSources made)) :=
+          List.memMapElim (source => (source, 0)) (next, weight) sources member
+        let sameVertex: source = next := Eq.cong Pair.fst made
+        let zero: 0 = weight := Eq.cong Pair.snd made
+        (rewrite <- sameVertex then inSources, byComputing, rewrite <- zero))
+      (vertex found got => (Option.noneNotSome found (Eq.trans (costs.getEmpty vertex).flipped got)).impossible),
+    (key cost vertex there =>
+      rewrite sameQueue at there then
+        rewrite sameBest then
+          match InfiniteGraph.aStarRelaxAdded costs heuristic 0 starts Set.empty costs.empty key cost vertex there with
+            | Inl none => cases
+            | Inr (Witness weight (Both member (Both sameCost sameKey))) =>
+              rewrite sameCost then
+                InfiniteGraph.aStarRelaxCovers costs heuristic 0 starts Set.empty costs.empty vertex weight member)
+  )
+
+--| A* with paths over any cost table returns what `AStarPathResult` says.
+theorem InfiniteGraph.aStarPathWithSound ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (heuristic: v → Nat) (goal: v → Bool) (expansions: Nat):
+    InfiniteGraph.AStarPathResult graph sources goal (graph.aStarPathWith costs sources heuristic goal expansions) :=
+  let start :=
+    InfiniteGraph.aStarPathRelax costs heuristic 0
+      (source _ => (source, []))
+      (sources.map (source => (source, 0)))
+      Set.empty
+      costs.empty
+      Map.empty
+  InfiniteGraph.aStarPathFromSound graph costs sources heuristic goal expansions start.fst start.snd.fst start.snd.snd
+      start.fst.popMin byComputing
+      (InfiniteGraph.aStarPathStartState graph costs sources heuristic goal)
+
+--| A* with paths takes the search's steps over any cost table: the same
+--| answer, with the path dropped.
+theorem InfiniteGraph.aStarPathWithAgrees ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (costs: Graph.Costs v t)
+    (sources: List v) (heuristic: v → Nat) (goal: v → Bool) (expansions: Nat):
+    (graph.aStarPathWith costs sources heuristic goal expansions).map Pair.snd
+      = graph.aStarWith costs sources heuristic goal expansions :=
+  let starts := sources.map (source => (source, 0))
+  let trailOf: v → Nat → (v, List (v, Nat)) := source _ => (source, [])
+  let start := InfiniteGraph.aStarPathRelax costs heuristic 0 trailOf starts Set.empty costs.empty Map.empty
+  let same := InfiniteGraph.aStarPathRelaxAgrees costs heuristic 0 trailOf starts Set.empty costs.empty Map.empty
+  let result :=
+    InfiniteGraph.aStarPathFromAgrees graph costs heuristic goal expansions start.fst start.snd.fst start.snd.snd
+        start.fst.popMin byComputing
+  rewrite <- Eq.cong Pair.fst same, <- Eq.cong Pair.snd same then result
+
+--| A path `InfiniteGraph.aStarPath` returns is a walk: its steps lead from
+--| one of the `sources` to a goal, they cost the returned cost, and the
+--| path is the source then the vertices the steps reach. It is true of any
+--| heuristic, as [`InfiniteGraph.aStarSound`] is.
+theorem InfiniteGraph.aStarPathSound ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (heuristic: v → Nat)
+    (goal: v → Bool) (expansions cost: Nat) (path: List v)
+    (returned: graph.aStarPath sources heuristic goal expansions = Found (path, cost)):
+    ∃ (source: v) (steps: List (v, Nat)) (finish: v) => (source ∈ sources)
+      ∧ (graph.Walk source steps finish)
+      ∧ (goal finish)
+      ∧ (Graph.cost steps = cost)
+      ∧ (path = [source, ..steps.map Pair.fst]) :=
+  InfiniteGraph.aStarPathWithSound graph Graph.mapCosts sources heuristic goal expansions path cost returned
+
+--| `InfiniteGraph.aStarPath` agrees with [`InfiniteGraph.aStar`]: dropping
+--| the path from its answer gives `aStar`'s. So it finds, finds nothing, or
+--| gives up exactly when `aStar` does, with the same cost, and each theorem
+--| about `aStar`'s answer holds for it
+--| ([`InfiniteGraph.aStarPathShortest`], [`InfiniteGraph.aStarUnreachable`]).
+theorem InfiniteGraph.aStarPathAgrees ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (heuristic: v → Nat) (goal: v → Bool) (expansions: Nat):
+    (graph.aStarPath sources heuristic goal expansions).map Pair.snd = graph.aStar sources heuristic goal expansions :=
+  InfiniteGraph.aStarPathWithAgrees graph Graph.mapCosts sources heuristic goal expansions
+
+--| With a consistent heuristic, the cost `InfiniteGraph.aStarPath` returns is
+--| the least cost of a walk from one of the `sources` to a goal.
+theorem InfiniteGraph.aStarPathShortest ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (heuristic: v → Nat) (goal: v → Bool) (expansions cost: Nat)
+    (path: List v) (consistent: graph.Consistent heuristic goal)
+    (returned: graph.aStarPath sources heuristic goal expansions = Found (path, cost)):
+    graph.LeastCost sources goal cost :=
+  InfiniteGraph.aStarShortest graph sources heuristic goal expansions cost consistent
+    (Eq.trans
+      (Eq.cong (.map Pair.snd) returned).flipped
+      (InfiniteGraph.aStarPathAgrees graph sources heuristic goal expansions)).flipped
+
+test "InfiniteGraph.aStarPath returns the path and cost aStar finds" :=
+  -- The grid of the `aStar` test: 6 by 4, a wall down column 2 with a gap at row 3.
+  let grid := InfiniteGraph.fromNeighbours ((x, y) =>
+    [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)].filter ((nextX, nextY) =>
+      (nextX != x || nextY != y) && nextX < 6 && nextY < 4 && (nextX != 2 || nextY == 3)))
+  let distance := (a b: Nat) => if a < b then b - a else a - b
+  let target := (5, 0)
+  let manhattan := (x, y) => distance x target.fst + distance y target.snd
+  let steps := (path: List (Nat, Nat)) => path.zip (path.drop 1)
+  match grid.aStarPathTo [(0, 0)] (heuristic := manhattan) target (expansions := 100) with
+    | Found (path, cost) =>
+      cost == 11
+        ∧ path.length == 12
+        ∧ path.head == Some (0, 0)
+        ∧ path.last == Some target
+        -- Each step moves to a neighbour, and the walk passes the wall's gap.
+        ∧ (steps path).all ((from, onto) => distance from.fst onto.fst + distance from.snd onto.snd == 1)
+        ∧ path.contains (2, 3)
+    | _ => False
+
+test "InfiniteGraph.aStarPath agrees with aStar on every outcome" :=
+  let grid := InfiniteGraph.fromNeighbours ((x, y) =>
+    [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)].filter ((nextX, nextY) =>
+      (nextX != x || nextY != y) && nextX < 6 && nextY < 4 && (nextX != 2 || nextY == 3)))
+  let cost := (search: InfiniteGraph.Search (List (Nat, Nat), Nat)) => search.map Pair.snd
+  cost (grid.aStarPathTo [(0, 0)] (heuristic := _ => 0) (5, 0) (expansions := 100))
+    == grid.aStarTo [(0, 0)] (heuristic := _ => 0) (5, 0) (expansions := 100)
+    ∧ cost (grid.aStarPathTo [(0, 0)] (heuristic := _ => 0) (5, 0) (expansions := 19)) == GaveUp
+    ∧ cost (grid.aStarPathTo [(0, 0)] (heuristic := _ => 0) (7, 7) (expansions := 1000)) == Unreachable
+    ∧ grid.aStarPathTo [(0, 0)] (heuristic := _ => 0) (0, 0) (expansions := 0) == Found ([(0, 0)], 0)
+
+test "InfiniteGraph.aStarPath follows the edges' costs and picks the nearest source" :=
+  let graph := InfiniteGraph.fromEdges (n =>
+    if n == 0 then [(1, 5), (2, 1)]
+    else if n == 2 then [(1, 1)]
+    else [])
+  graph.aStarPathTo [0] (heuristic := _ => 0) 1 (expansions := 10) == Found ([0, 2, 1], 2)
+    ∧ graph.aStarPathTo [0, 2] (heuristic := _ => 0) 1 (expansions := 10) == Found ([2, 1], 1)
+    ∧ graph.aStarPath [0] (heuristic := _ => 0) (goal := n => n == 2) (expansions := 10) == Found ([0, 2], 1)
+    ∧ graph.aStarPathTo [0] (heuristic := _ => 0) 3 (expansions := 10) == Unreachable
