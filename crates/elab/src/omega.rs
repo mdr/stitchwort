@@ -252,6 +252,10 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let lib = Lib::new(cx, *span)?;
     let proof = crate::queue::counted_search(cx, expected, crate::queue::Search::Omega, |cx| {
         prove_goal(cx, &lib, expected, &extra, *span)
+    })
+    .inspect_err(|_| {
+        // The enclosing `match` may check this arm again with its equation.
+        cx.note_equation_wanted(&[expected]);
     })?;
     note_redundant_items(cx, &lib, facts, &extra, expected, *span)?;
     Ok(proof)
