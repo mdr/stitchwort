@@ -1,5 +1,5 @@
 {
-  "next": 6960,
+  "next": 6961,
   "tickets": [
     {
       "id": 47,
@@ -59737,7 +59737,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 15:15, Opus, est. 35 min; Fable review after.\n\n14 Dec 15:20: orchestrator's call: fix A (an 'ill-typed' internal error outside a running program, not a new stuck form); accepts nothing new, reversible; B would be a kernel-evaluator design for an unreached case. No source repro found; core unit test.\n\nLane done 14 Dec 15:31, Opus, ~35 min in two rounds (est. 35). Fable review running.",
+      "body": "Started 14 Dec 15:15, Opus, est. 35 min; Fable review after.\n\n14 Dec 15:20: orchestrator's call: fix A (an 'ill-typed' internal error outside a running program, not a new stuck form); accepts nothing new, reversible; B would be a kernel-evaluator design for an unreached case. No source repro found; core unit test.\n\nLane done 14 Dec 15:31, Opus, ~35 min in two rounds (est. 35). Fable review running.\n\nFable review 14 Dec 15:35: merge with fixes (docs wording: in attempts it is a 'no answer', never accepted; reference.rs:2439 swallows every error; spine/rule-K/running/fatal tests). Sent back to the lane.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59750,6 +59750,22 @@
       "where": "",
       "labels": [
         "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6960,
+      "title": "[Sonnet] Replace is_ill_typed_message (message-prefix match on Diagnostic, SW-6958) with a typed marker on Diagnostic, so undo::fatal can't miss a reworded or decorated ill-typed error (SW-6958 Fable review)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:improvement",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
