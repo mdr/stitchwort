@@ -59415,15 +59415,15 @@
     {
       "id": 6940,
       "title": "[Sonnet] std: widening a computation keeps Always (widenIn/translate of a closed-row call into {A | e}), so a spec stated for a closed row applies after widening; stage 3 needs it for row-polymorphic code (SW-6935 finding)",
-      "status": "next",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6940",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 11:50, Sonnet, est. 25 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
