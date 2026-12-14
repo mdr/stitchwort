@@ -1,5 +1,5 @@
 {
-  "next": 6975,
+  "next": 6976,
   "tickets": [
     {
       "id": 47,
@@ -60028,6 +60028,22 @@
         "impact:high"
       ],
       "epic": "std-library",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6975,
+      "title": "[Opus paper] Proofs reach inside a definition without copying it: (1) a theorem names a let-bound value or lambda inside a def from outside (settlePockets.settled, fewestInstructions.printableIn), as local defs/methods already can (D4090); (2) a decreasing proof given from a later or proof-side namespace, so program files hold no lemmas. AoC session finding 14 Dec (2026 day 9 settleRound, day 4 Correct.sw/Search.sw copies)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
