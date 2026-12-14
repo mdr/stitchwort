@@ -59405,7 +59405,7 @@
     {
       "id": 6939,
       "title": "[Opus] decreasing through a fact bind in rows that may be partial: a built-in congruence in funext_cong for bindAlwaysIn/bindAlwaysDv whose continuation takes the fact too (bindAlwaysDvCong can't be stated in source: E-PARTIAL); Opus review of the congruence change (SW-6935 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6939",
       "labels": [
