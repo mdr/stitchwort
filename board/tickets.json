@@ -58879,7 +58879,7 @@
     {
       "id": 6910,
       "title": "[Opus] match on graph.aStar … in aStarBoundedNone fails with E-MATCH-MOTIVE unless a let never := aStarOfBound … is in scope; with it, it checks. Find whether SW-6889's step misses this shape (proof written in the goal vs bound by let) and fix or explain (SW-6904 finding; repro: AStar.sw aStarBoundedNone body as a direct match)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6910",
       "labels": [
@@ -58887,7 +58887,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 14 Dec 03:14 (filler after the D4084 queue).",
+      "body": "Started 14 Dec 03:14 (filler after the D4084 queue).\n\n03:33 (Opus lane): cause found and fixed. An unnamed `match` whose motive needed D4085's last rung (proofs taken out) and whose arm needed the equation went through with_hidden_equation's retry, whose `rebind` (generalised_usual) tried only the usual binding: E-MATCH-MOTIVE. `rebind` now tries with_proofs_taken after the usual way fails. Within D4085's scope (proofs only). Not SW-6897/6898. Examples accept/match-generalise-proof-hidden-equation.sw (main rejects it) + reject/match-motive-data-hidden-equation.sw. aStarBoundedNone rewritten as a named direct match (one line shorter; that form already checked on main). Only aStarBoundedNone's hash moves.\n",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
