@@ -59533,15 +59533,15 @@
     {
       "id": 6946,
       "title": "[Sonnet] std: Always through Lift/liftIn/lowerIn (a closed-row call widened into a row that adds Partial), if stage 3's widening path wraps in Lift (SW-6940 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6946",
       "labels": [
         "kind:feature",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 16:16, Sonnet, est. 35 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
