@@ -131,6 +131,39 @@ def Text.toIntOrFail (text: Text): {Fail} Int := Fail.need text.trim.toInt "expe
 -- Theorems. A handled computation computes, so each holds by `byComputing`, case
 -- by case.
 
+-- Specs: what every result of a call satisfies (`Effect.Always`), named
+-- `fSpec` for the function `f` (`Option.orFailSpec`). A failing branch has
+-- no result, so each spec is about the passing one.
+
+--| Every value `Fail.need option msg` gives is the one in `option`.
+theorem Fail.needSpec ∀ (option: Option a) (msg: Text): Effect.Always (x => option = Some x) (Fail.need option msg) :=
+  match option with
+    | Some x => byComputing
+    | None => y => Empty.impossible y
+
+--| Every value `option.orFail msg` gives is the one in `option`.
+theorem Option.orFailSpec ∀ (option: Option a) (msg: Text): Effect.Always (x => option = Some x) (option.orFail msg) :=
+  Fail.needSpec option msg
+
+--| Every value `result.orFail` gives is the one in `result`'s `Ok`.
+theorem Result.orFailSpec ∀ (result: Result a Text): Effect.Always (x => result = Ok x) (result.orFail) :=
+  match result with
+    | Ok x => byComputing
+    | Err m => y => Empty.impossible y
+
+--| After `Fail.ensure ok msg` finishes, `ok` is `True`.
+theorem Fail.ensureSpec ∀ (ok: Bool) (msg: Text): Effect.Always (u => ok = True) (Fail.ensure ok msg) := match ok with
+  | True => byComputing
+  | False => y => Empty.impossible y
+
+--| Every number `text.toNatOrFail` gives is what `text.trim.toNat` read.
+theorem Text.toNatOrFailSpec ∀ (text: Text): Effect.Always (x => text.trim.toNat = Some x) (text.toNatOrFail) :=
+  Fail.needSpec text.trim.toNat "expected a whole number, got '${text}'"
+
+--| Every number `text.toIntOrFail` gives is what `text.trim.toInt` read.
+theorem Text.toIntOrFailSpec ∀ (text: Text): Effect.Always (x => text.trim.toInt = Some x) (text.toIntOrFail) :=
+  Fail.needSpec text.trim.toInt "expected a whole number, got '${text}'"
+
 theorem Fail.toResultPure ∀ (v: a): Fail.toResult (() => v) = Ok v := byComputing
 
 theorem Fail.toResultFail ∀ (msg: Text): Fail.toResult (() => (Fail.fail msg: a)) = Err msg := byComputing
