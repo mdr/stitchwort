@@ -58653,7 +58653,7 @@
     {
       "id": 6896,
       "title": "[Sonnet] .read goes through layers: when a reading's result is itself a readable test fact (h.right.read gives (List.decMem x xs).holds = False), keep reading, so one .read gives x ∉ xs; and the type-mismatch note stops suggesting a .read that leads to an intermediate (SW-6879 finding)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6896",
       "labels": [
@@ -58661,7 +58661,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 14 Dec 05:03, Sonnet, est. 35 min (filler).",
+      "body": "Started 14 Dec 05:03, Sonnet, est. 35 min (filler).\n\n14 Dec 05:52: merged then reverted (a0c030369). The verifier found a .read passed as an argument has no expected type recorded when read, so it read through past the wanted test fact: aoc Year2026 Day06 Fit.sw:62 (DecEq.soundFalse a b nextOther.read wants (a == b) = False, got a ≠ b), Part2.sw:226, Sound.sw:54, and 3 in Year2020. Also bool-ne-read-as-bool-test's found type changes to a ≠ b (acceptable). Branch lane/SW-6896 (501324a47) kept for the rerun: handle argument positions (read at the argument's expected type, or keep the single-layer read when the expected type is unknown), then whole AoC 2020+2026 check. Model result: Sonnet, needed fixes (missed argument positions), 35 min (est. 40).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
