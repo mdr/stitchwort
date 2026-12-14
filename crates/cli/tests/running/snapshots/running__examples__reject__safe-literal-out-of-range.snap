@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-SAFE-LITERAL] Error: `9007199254740992` is out of range for a `SafeNat`

@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-AMBIGUOUS] Error: `Spec.answer` could mean `Day12.Spec.answer` or `Day13.Spec.answer`

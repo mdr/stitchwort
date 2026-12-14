@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-POSITIVITY] Error: `CellOp` is used inside `Effect.Comp`, and the type of `Effect.Comp`'s later parameter `res` mentions its parameter `op`

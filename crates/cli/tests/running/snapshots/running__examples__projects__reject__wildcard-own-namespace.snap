@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-IMPORT-WILDCARD] Error: `Day` is this file's own namespace, so its names are visible already

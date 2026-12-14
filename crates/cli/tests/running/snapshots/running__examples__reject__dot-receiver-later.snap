@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [L-RECEIVER-FIRST] Warning: `Meter.scale` takes a `Meter` but not as its first parameter, so `m.scale` and `m |> Meter.scale` won't work

@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-PARSE] Error: `import M as A` isn't Stitchwort: a namespace is imported as an item of the namespace above it

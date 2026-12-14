@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-LOCAL-DEFINITION] Error: `go` is recursive and partial, which a local definition can't be yet

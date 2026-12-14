@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-MUTUAL-CONSTRUCTOR] Error: `A` can't be used in the constructors of `T`, which declares it

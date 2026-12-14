@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-DECREASING] Error: `offsets` is called inside a function passed to `List.map` whose result is itself a function, which `decreasing` can't handle

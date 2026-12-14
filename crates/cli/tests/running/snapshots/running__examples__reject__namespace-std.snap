@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-STD-NAMESPACE] Error: `Std` is the standard library's namespace, which a program can't add to

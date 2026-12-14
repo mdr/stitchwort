@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-INCLUDE-NOT-TEXT] Error: `src/data.bin` is not UTF-8 text

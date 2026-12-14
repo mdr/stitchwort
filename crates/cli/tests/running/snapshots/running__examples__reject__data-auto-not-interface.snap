@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-DATA-AUTO] Error: a type's `auto` parameter must ask for an interface, but `n = n` isn't one

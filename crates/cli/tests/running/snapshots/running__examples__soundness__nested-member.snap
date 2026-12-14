@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-POSITIVITY] Error: `Q` is used inside `List.Member`, and the type of `List.Member`'s later parameter `xs` mentions its parameter `a`

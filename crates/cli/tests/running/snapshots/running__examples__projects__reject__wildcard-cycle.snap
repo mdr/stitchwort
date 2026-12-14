@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-NAMESPACE-CYCLE] Error: these namespaces use each other: A → B → A

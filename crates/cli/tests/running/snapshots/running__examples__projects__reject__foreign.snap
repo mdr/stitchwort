@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-FOREIGN-NAMESPACE] Error: `Lib` is a namespace of the project, and Day can't add to it

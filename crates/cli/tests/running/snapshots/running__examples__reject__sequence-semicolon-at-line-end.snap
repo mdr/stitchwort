@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-PARSE] Error: `;` needs an expression after it: `(a; b)` runs `a`, then gives `b`'s value

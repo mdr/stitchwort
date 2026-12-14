@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-POSITIVITY] Error: `Bad` is used inside `Neg`, and `Neg`'s field `consume` takes its parameter `a` as a function's input

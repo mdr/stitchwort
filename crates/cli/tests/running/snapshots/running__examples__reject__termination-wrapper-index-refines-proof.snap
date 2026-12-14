@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [L-FORALL-ARROW] Warning: this statement is written as a function type: `∀` is for a statement

@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-IMPORT-CLASH] Error: `map` is imported, but `map` is also defined in another file of namespace N

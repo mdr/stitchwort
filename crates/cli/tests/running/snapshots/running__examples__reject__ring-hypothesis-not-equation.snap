@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-ALGEBRA] Error: `algebra` takes equations between `Nat`s, and this is `n ≤ 3`

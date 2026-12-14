@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-INSTANCE-SUPER] Error: the `Base Bool` inside `Child.instBool` (its `base`) isn't `Base.instBool`

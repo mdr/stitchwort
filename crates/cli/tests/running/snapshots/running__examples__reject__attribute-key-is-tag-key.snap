@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-JS-NAME-CLASH] Error: field `kind` of `Circle` would cross to JavaScript as the key "kind", which is `Shape`'s tag key

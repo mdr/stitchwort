@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-FIN-LITERAL] Error: `2` can't be checked to be below the bound of `Fin n`

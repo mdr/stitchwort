@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-INSTANCE-AMBIGUOUS] Error: two different `Root a` dictionaries are in scope: `d.left.root` and `d.right.root`

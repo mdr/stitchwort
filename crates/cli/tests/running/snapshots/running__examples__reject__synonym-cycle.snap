@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-SYNONYM-CYCLE] Error: the type synonyms `A` and `B` are defined in terms of each other, so neither has a meaning

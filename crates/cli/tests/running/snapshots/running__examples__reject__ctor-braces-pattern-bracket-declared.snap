@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-NOT-A-RECORD] Error: this is a record pattern, but it matches a `Nat`, which isn't a record

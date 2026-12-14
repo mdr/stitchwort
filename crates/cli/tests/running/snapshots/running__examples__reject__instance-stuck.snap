@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-INSTANCE-STUCK] Error: can't tell whether `p` gives `Pretty (List _)` until `_` is known

@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-INSTANCE-HEAD] Error: `Pretty.instNat` is declared as an instance, but `Pretty Nat` isn't an interface

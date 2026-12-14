@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-REWRITE-MOTIVE] Error: replacing `d` everywhere in the goal doesn't give a valid proposition

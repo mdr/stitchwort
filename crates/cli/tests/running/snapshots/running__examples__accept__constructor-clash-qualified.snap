@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
 [W-CTOR-HIDES] Warning: the constructor `None` hides `Option.None` in this file

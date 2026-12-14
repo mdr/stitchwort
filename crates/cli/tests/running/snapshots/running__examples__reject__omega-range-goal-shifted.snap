@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-ARITHMETIC] Error: `arithmetic` can't prove `List.Any (y => y + 1 = x) (0 ..< n)`

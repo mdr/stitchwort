@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-NOT-A-PROP] Error: `three` is declared as a theorem, but its type isn't a proposition

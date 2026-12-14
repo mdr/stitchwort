@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-NOT-OPAQUE] Error: `double` isn't opaque, so it always unfolds

@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-EFFECT-ORDER] Error: this runs first, where it's written, but its type needs `n`, which is found from `k`, which comes later

@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-INSTANCE-HEAD] Error: an instance must be for a type name applied to distinct variables, like `Pretty (List a)`; `Pretty Grid` isn't

@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-DECREASING] Error: can't show `d < n` here, which `decreasing n` needs for this call

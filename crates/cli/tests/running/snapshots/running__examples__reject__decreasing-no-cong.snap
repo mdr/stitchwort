@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-DECREASING] Error: `weight` is called inside a function passed to `total`, and there is no `totalCong`

@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-MUTUAL-KIND] Error: `Ask` and `Box` refer to each other, but an ability can't be defined together with what it uses

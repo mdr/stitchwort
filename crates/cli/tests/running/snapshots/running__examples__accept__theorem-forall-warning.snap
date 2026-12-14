@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
 [L-THEOREM-BINDERS] Warning: the statement of `addZero` starts with `∀`

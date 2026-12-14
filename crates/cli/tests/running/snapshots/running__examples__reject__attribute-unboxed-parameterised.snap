@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-ATTRIBUTE] Error: `js.unboxed` can't be used on `Id`: it has type parameters

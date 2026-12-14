@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-REWRITE-CONG] Error: `rewrite` can't go inside the function passed to `total`: there is no `totalCong`

@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-DOT-NO-RECEIVER] Error: `Meter.parse` doesn't take a `Meter` first, so `m.parse` can't put `m` there

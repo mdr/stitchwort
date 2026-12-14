@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-NAMESPACE-NOT-FIRST] Error: the namespace line must come first, before imports and declarations

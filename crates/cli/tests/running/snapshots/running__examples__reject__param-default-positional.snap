@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-DEFAULT-POSITIONAL] Error: this argument comes after all of `scaler`'s parameters, but `factor` was left out and has a default

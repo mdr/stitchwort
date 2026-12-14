@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-UNIVERSE] Error: this index is too large for `Ty`: its type is in `Type 1`, but `Ty` is in `Type`

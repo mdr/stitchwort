@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-MUTUAL-PARAMETERS] Error: `Vec` and `Box` are defined together, so they must have the same parameters

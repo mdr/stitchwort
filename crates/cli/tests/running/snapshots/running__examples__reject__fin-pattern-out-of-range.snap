@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-FIN-LITERAL] Error: 2 isn't below 2, so it can't match a `Fin 2`

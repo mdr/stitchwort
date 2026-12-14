@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-PARSE] Error: expected `else`, but the line starting with `else` (in column 3) is at or left of the enclosing block's column (5), so it starts a new statement
