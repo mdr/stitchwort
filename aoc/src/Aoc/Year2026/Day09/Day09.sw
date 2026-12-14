@@ -273,28 +273,23 @@ def Board.searchRest (board: Board) (loopTiles: Set Position) (known: Map Positi
     | Complete _ => Fail.fail "more than one single loop completes the board"
     | Unbounded _ _ => Fail.fail "the remaining tiles aren't bounded"
 
---| What one round of `settlePockets` knows: `known`, and each shape on which every completion of its
---| pocket of `open` tiles agrees.
-def Board.settleRound (board: Board) (loopTiles: Set Position) (known: Map Position Shape) (open: Set Position):
-    Map Position Shape :=
-  let pockets :=
-    Graph.fromNeighbours (position => directions.filterMap position.step |> .filter (∈ open)) open.toList |> .components
-  let chains := chainEnds known
-  let agreed := pockets.flatMap (pocket =>
-    match (board.pocketProblem loopTiles known chains pocket).solutions with
-      | Complete found => agreedShapes pocket found
-      | Unbounded _ _ => [])
-  known.union agreed.toMap
-
 def Board.settlePockets (board: Board) (loopTiles: Set Position) (known: Map Position Shape): {Fail} Map Position Shape
     decreasing (board.openTiles known).size
 :=
   let open := board.openTiles known
   if open.isEmpty then known
   else
-    let settled := board.settleRound loopTiles known open
+    let pockets :=
+      Graph.fromNeighbours (position => directions.filterMap position.step |> .filter (∈ open)) open.toList
+        |> .components
+    let chains := chainEnds known
+    let agreed := pockets.flatMap (pocket =>
+      match (board.pocketProblem loopTiles known chains pocket).solutions with
+        | Complete found => agreedShapes pocket found
+        | Unbounded _ _ => [])
+    let settled := known.union agreed.toMap
     if (board.openTiles settled).size < open.size then board.settlePockets loopTiles settled
-    else board.searchRest loopTiles known (chainEnds known) open
+    else board.searchRest loopTiles known chains open
 
 def solvePart2 (grid: Grid Tile): {Fail} Nat :=
   let board := Board.ofGrid grid

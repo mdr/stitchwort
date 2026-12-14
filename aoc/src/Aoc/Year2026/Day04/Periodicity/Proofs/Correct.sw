@@ -8,10 +8,23 @@
 
 namespace Aoc.Year2026.Day04.Periodicity.Proofs
 import Aoc.Year2026.Day04 (..)
-import Aoc.Year2026.Day04.Periodicity (periodFits, shortestPeriod, stripeCode)
+import Aoc.Year2026.Day04.Periodicity (fewestInstructions, mismatches, stripeCode)
 import Aoc.Year2026.Day04.Proofs (fewestCorrect, printableIff)
 import Aoc.Year2026.Day04.Spec (IsFewest)
 import Std (Array, Bool, DecEq, Eq, List, Mod, Nat, Option)
+
+--| `fewestInstructions` as a search over each shift's mismatch count.
+def shortestPeriod (fewestPossible length: Nat) (mismatchCounts: List Nat): Nat :=
+  let goodShift := mismatchCounts.map (count => count == 0) |> Array.fromList
+  (fewestPossible ..< length).find (periodFits length goodShift) |> .getOrElse length
+
+def periodFits (length: Nat) (goodShift: Array Bool) (period: Nat): Bool :=
+  List.stepRange period length period |> .all (shift => goodShift.getOr shift False)
+
+theorem fewestInstructionsSearch ∀ (barcode: Barcode):
+    fewestInstructions barcode
+      = shortestPeriod barcode.fewestPossible barcode.length (mismatches (barcode.map stripeCode)) :=
+  byComputing
 
 --| Each shift's mismatch count, from the definition.
 def trueMismatches (barcode: Barcode): List Nat := (0 ..< barcode.length).map (mismatchCount (barcode.map stripeCode))

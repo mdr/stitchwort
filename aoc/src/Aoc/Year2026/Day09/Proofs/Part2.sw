@@ -145,10 +145,23 @@ theorem unionListGet ∀ (known: Map Position Shape) (agreed: List (Position, Sh
     | None =>
       Inr (Map.lookupLastMem position agreed shape (rewrite Map.getFromList position agreed at either then either))
 
+--| What one round of `settlePockets` knows, as the program computes it: `known`, and each shape on which
+--| every completion of its pocket of `open` tiles agrees.
+def settleRound (board: Board) (loopTiles: Set Position) (known: Map Position Shape) (open: Set Position):
+    Map Position Shape :=
+  let pockets :=
+    Graph.fromNeighbours (position => directions.filterMap position.step |> .filter (∈ open)) open.toList |> .components
+  let chains := chainEnds known
+  let agreed := pockets.flatMap (pocket =>
+    match (board.pocketProblem loopTiles known chains pocket).solutions with
+      | Complete found => agreedShapes pocket found
+      | Unbounded _ _ => [])
+  known.union agreed.toMap
+
 --| What a round knows is what was known, or a shape every completion of a pocket agrees on.
 theorem roundGet ∀ (board: Board) (loopTiles: Set Position) (known: Map Position Shape) (open: Set Position)
     (position: Position) (shape: Shape)
-    (got: (board.settleRound loopTiles known open).get position = Some shape):
+    (got: (settleRound board loopTiles known open).get position = Some shape):
     known.get position = Some shape
       ∨ ∃ (pocket: Set Position) (found: List (Map Position Shape)) => pocket ∈ (Graph.fromNeighbours
         (position => directions.filterMap position.step |> .filter (∈ open))
@@ -776,10 +789,10 @@ theorem candidateKept ∀ (grid: Grid Tile) (position: Position) (shape own: Sha
 --| with, and every single-loop repair cut down to the pocket is one of them.
 theorem roundSettled ∀ (grid: Grid Tile) (known: Map Position Shape)
     (settled: Settled grid known):
-    Settled grid ((Board.ofGrid grid).settleRound (traceTiles grid) known ((Board.ofGrid grid).openTiles known)) :=
+    Settled grid (settleRound (Board.ofGrid grid) (traceTiles grid) known ((Board.ofGrid grid).openTiles known)) :=
   let board := Board.ofGrid grid
   let open := board.openTiles known
-  let next := board.settleRound (traceTiles grid) known open
+  let next := settleRound board (traceTiles grid) known open
   let inOpen :=
     (pocket: Set Position)
         (inPockets: pocket ∈ (Graph.fromNeighbours
@@ -850,34 +863,34 @@ theorem settleSome ∀ (board: Board) (loopTiles: Set Position) (known: Map Posi
     (empty: (board.openTiles known).isEmpty = False):
     Fail.toResult (() => board.settlePockets loopTiles known)
       = Fail.toResult (() =>
-        let settled := board.settleRound loopTiles known (board.openTiles known)
+        let settled := settleRound board loopTiles known (board.openTiles known)
         if (board.openTiles settled).size < (board.openTiles known).size then board.settlePockets loopTiles settled
         else board.searchRest loopTiles known (chainEnds known) (board.openTiles known)) :=
   rewrite Board.settlePockets.unfold board loopTiles known then
     ifFalse (board.openTiles known).isEmpty empty known (() =>
-      let settled := board.settleRound loopTiles known (board.openTiles known)
+      let settled := settleRound board loopTiles known (board.openTiles known)
       if (board.openTiles settled).size < (board.openTiles known).size then board.settlePockets loopTiles settled
       else board.searchRest loopTiles known (chainEnds known) (board.openTiles known))
 
 theorem settleProgress ∀ (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
     (empty: (board.openTiles known).isEmpty = False)
-    (less: (board.openTiles (board.settleRound loopTiles known (board.openTiles known))).size
+    (less: (board.openTiles (settleRound board loopTiles known (board.openTiles known))).size
       < (board.openTiles known).size):
     Fail.toResult (() => board.settlePockets loopTiles known)
       = Fail.toResult (() =>
-        board.settlePockets loopTiles (board.settleRound loopTiles known (board.openTiles known))) :=
-  let settled := board.settleRound loopTiles known (board.openTiles known)
+        board.settlePockets loopTiles (settleRound board loopTiles known (board.openTiles known))) :=
+  let settled := settleRound board loopTiles known (board.openTiles known)
   rewrite settleSome board loopTiles known empty then
     ifLess _ _ less (() => board.settlePockets loopTiles settled) (() =>
       board.searchRest loopTiles known (chainEnds known) (board.openTiles known))
 
 theorem settleStuck ∀ (board: Board) (loopTiles: Set Position) (known: Map Position Shape)
     (empty: (board.openTiles known).isEmpty = False)
-    (more: ¬((board.openTiles (board.settleRound loopTiles known (board.openTiles known))).size
+    (more: ¬((board.openTiles (settleRound board loopTiles known (board.openTiles known))).size
       < (board.openTiles known).size)):
     Fail.toResult (() => board.settlePockets loopTiles known)
       = Fail.toResult (() => board.searchRest loopTiles known (chainEnds known) (board.openTiles known)) :=
-  let settled := board.settleRound loopTiles known (board.openTiles known)
+  let settled := settleRound board loopTiles known (board.openTiles known)
   rewrite settleSome board loopTiles known empty then
     ifNotLess _ _ more (() => board.settlePockets loopTiles settled) (() =>
       board.searchRest loopTiles known (chainEnds known) (board.openTiles known))
@@ -965,7 +978,7 @@ theorem settleSound ∀ (grid: Grid Tile) (known result: Map Position Shape)
     decreasing ((Board.ofGrid grid).openTiles known).size
 :=
   let board := Board.ofGrid grid
-  let next := board.settleRound (traceTiles grid) known (board.openTiles known)
+  let next := settleRound board (traceTiles grid) known (board.openTiles known)
   match boolCases (board.openTiles known).isEmpty with
     | Inl empty =>
       let same: known = result :=
@@ -1518,7 +1531,7 @@ theorem settleAnswers ∀ (grid: Grid Tile) (known shapes: Map Position Shape)
     decreasing ((Board.ofGrid grid).openTiles known).size
 :=
   let board := Board.ofGrid grid
-  let next := board.settleRound (traceTiles grid) known (board.openTiles known)
+  let next := settleRound board (traceTiles grid) known (board.openTiles known)
   let settled := uniqueSettled grid known shapes loop only held within
   match boolCases (board.openTiles known).isEmpty with
     | Inl empty =>
