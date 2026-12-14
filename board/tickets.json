@@ -59642,7 +59642,7 @@
     {
       "id": 6953,
       "title": "[DeepSeek] docs: a 'new lint checklist' (lint.rs, codes.txt, docs/codes, docs/syntax.md lint table, the two all-lints snapshots) in docs/codes/README.md; and in docs/testing.md how to run a tools-binary test by name (-E 'package(stitchwort-cli) & binary(tools) & test(…)') (SW-6942 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6953",
       "labels": [
@@ -59650,10 +59650,12 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "Started 14 Dec 14:45, DeepSeek, est. 15 min.",
+      "body": "Started 14 Dec 14:45, DeepSeek, est. 15 min.\n\nMerged 14 Dec 14:50. Model result: DeepSeek, worked, 6 min (est. 15).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "10d167314"
+      ]
     },
     {
       "id": 6954,
