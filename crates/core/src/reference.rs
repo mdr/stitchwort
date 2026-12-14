@@ -785,7 +785,7 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
 }
 
 /// The error for a `J` on something neither `byComputing` nor stuck, which
-/// only an ill-typed term the elaborator ran has: it ends the operation,
+/// only an ill-typed term the elaborator ran has: evaluation fails with it,
 /// as in `value.rs`, and a running program with one fails loudly.
 fn j_on_non_proof(g: &Ev) -> crate::budget::ResourceError {
     if g.machine.erasure.program_running() {
@@ -2436,7 +2436,14 @@ pub fn validate_marks(
                 validate_computed_marks(g, &mut cx, &rest, def.arity, &mut binders)
             })),
             Ok(None) => Some(Ok(())),
-            Err(_) => None,
+            // Running out skips the re-check, as before; any other error
+            // means the kernel admitted a type its own checker can't read.
+            Err(e) if e.is_resource() => None,
+            Err(e) => panic!(
+                "internal error: re-checking the proof marks of `{name}`'s parameters off its \
+                 written type failed: [{}] {}",
+                e.code, e.message
+            ),
         };
         g.machine.glue.set(glued);
         match walked {

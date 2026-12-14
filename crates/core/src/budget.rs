@@ -76,10 +76,13 @@ pub enum ResourceError {
     /// proof). Only an ill-typed term gets there, which the kernel never
     /// evaluates; the elaborator can, before the kernel sees it, since
     /// unification's first-order rule may solve an unknown whose type it
-    /// doesn't know with a value of another type (SW-919, SW-2961). Nothing
-    /// can be said about such a term, so this ends the operation: no caller
-    /// takes it as "different" or "equal" (the elaborator's
-    /// `undo::fatal`). A running program with one still panics.
+    /// doesn't know with a value of another type (SW-919, SW-2961). Where
+    /// the elaborator turns it into a `Diagnostic`, it stops elaboration
+    /// (`undo::fatal`); inside a budgeted attempt it is a "no answer", like
+    /// the attempt running out. It is never taken as "equal" or as a proof.
+    /// Rule K comes first: a `J` into data whose ends are equal never looks
+    /// at its proof, so it computes to its base whatever the proof is. A
+    /// running program with one still panics.
     IllTyped,
 }
 

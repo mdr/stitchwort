@@ -255,6 +255,24 @@ mod tests {
         Value::Sort(Sort::Type(n))
     }
 
+    /// Core's ill-typed error stops elaboration, with or without the notes
+    /// and labels a caller adds on the way out (SW-6958).
+    #[test]
+    fn an_ill_typed_value_is_fatal() {
+        let d = Diagnostic::from(ResourceError::IllTyped);
+        assert!(fatal(&d));
+        assert!(fatal(
+            &d.clone()
+                .with_note("while checking")
+                .with_label(span(), "here")
+        ));
+        assert!(fatal(&Diagnostic::from(ResourceError::Work)));
+        assert!(!fatal(&Diagnostic::error(
+            "E-INTERNAL",
+            "internal error: something else"
+        )));
+    }
+
     /// `a = b`: a value with two parts, unified left to right.
     fn eq(a: Value, b: Value) -> Value {
         Value::Eq(Rc::new(ty(5)).into(), Rc::new(a).into(), Rc::new(b).into())

@@ -1575,7 +1575,7 @@ pub fn call_args(spine: &Spine) -> Vec<(Value, Icit)> {
 /// stuck: only an ill-typed term has one, which the elaborator may evaluate
 /// before the kernel sees it ([`ResourceError::IllTyped`]). There is no
 /// value for such a `J` to be stuck as (a `case` is stuck as its
-/// definition's call; a `J` has no such call), so it ends the operation. A
+/// definition's call; a `J` has no such call), so evaluation fails with it. A
 /// running program with one is a compiler bug, and fails loudly, as a
 /// `case` given another type's constructor does.
 pub(crate) fn j_on_non_proof(g: &Ev, proof: &Value) -> ResourceError {
