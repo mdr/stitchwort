@@ -12022,7 +12022,7 @@ fn decide_results(
     })?;
     if undecidable {
         let shown = cx.show_term(term);
-        return Err(cx
+        let mut error = cx
             .error(
                 "E-TYPE-MISMATCH",
                 format!("`{shown}` can't be used as a `Bool` test"),
@@ -12037,9 +12037,73 @@ fn decide_results(
                  decided at each argument, but only if the proposition has a decision \
                  procedure: an `instance` returning `Decidable …`",
             )
-            .with_note("write the test as a function returning `Bool` instead"));
+            .with_note("write the test as a function returning `Bool` instead");
+        if let Some(note) = let_match_note(cx, term, found) {
+            error = error.with_note(note);
+        }
+        return Err(error);
     }
     Ok(decided)
+}
+
+/// A note for a transparent `let` whose value is a `match`, met where a
+/// function returning `Bool` is expected: nothing annotated its result, so
+/// the `match` — checked where it's written — reads as a proposition, which
+/// nothing decides. `None` unless `term` is such a `let` and its value's
+/// head, under its lambdas, is a `match`.
+fn let_match_note(cx: &Ctx, term: &Term, found: &Value) -> Option<String> {
+    let Term::Var(ix) = term.strip_loc() else {
+        return None;
+    };
+    let level = cx.names.len().checked_sub(ix + 1)?;
+    let def = cx.lets[level].as_ref()?;
+    if !let_value_heads_match(cx, &def.value) {
+        return None;
+    }
+    let name = cx.show_term(term);
+    let bool_ty = Term::Data(builtin_data(cx, Builtin::Bool).ok()?, Vec::new());
+    let ty = with_bool_result(&cx.quote_folded(found).ok()?, &bool_ty);
+    Some(format!(
+        "annotate `{name}` with a `Bool` result, `{name} : {}`: its result is a `match`, \
+         which is checked where it's written, so it reads as a proposition here",
+        cx.show_term(&ty)
+    ))
+}
+
+/// A function type, `ty`, with its result `Bool`: what a `let` might be
+/// annotated with to make it a test.
+fn with_bool_result(ty: &Term, bool_ty: &Term) -> Term {
+    match ty.strip_loc() {
+        Term::Pi(name, icit, dom, body, mark) => Term::Pi(
+            name.clone(),
+            *icit,
+            dom.clone(),
+            Rc::new(with_bool_result(body, bool_ty)),
+            *mark,
+        ),
+        _ => bool_ty.clone(),
+    }
+}
+
+/// Whether a `let`'s value, under its lambdas, is headed by a `match`: a
+/// lifted helper, or the frozen metavariable standing for one before it is
+/// lifted.
+fn let_value_heads_match(cx: &Ctx, value: &Term) -> bool {
+    let mut term = value.strip_loc();
+    while let Term::Ann(inner, _) | Term::Lam(_, _, inner, _) = term {
+        term = inner.strip_loc();
+    }
+    let (head, _) = term.spine();
+    match head.strip_loc() {
+        Term::Def(id) => cx.g().def(*id).name().contains(".%match"),
+        Term::Meta(m) => {
+            cx.e.attempt
+                .drafts
+                .try_borrow()
+                .is_ok_and(|drafts| drafts.iter().any(|d| d.meta == *m && d.local.is_none()))
+        }
+        _ => false,
+    }
 }
 
 /// Whether `found` and `expected` unify within [`READ_STEPS`] steps:
