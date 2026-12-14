@@ -58619,7 +58619,7 @@
     {
       "id": 6894,
       "title": "[Opus] Lambda against an effectful function type: a blocked method call that isn't the whole body still fails (region => region.cost + 1, region => (let c := region.cost; c)) where the receiver's type is not yet known; needs a design for waiting on a larger expression without getting stuck (r.cost + other r). Repro: scratchpad SW-6878 repro3.sw shape (SW-6878 follow-up)",
-      "status": "done",
+      "status": "doing",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6894",
       "labels": [
@@ -58627,7 +58627,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 09:07, Opus, est. 40 min.\n\nMerged 14 Dec 09:41. Findings: SW-6932 (traverse crash), SW-6933 (match on the call). Model result: Opus, worked, 33 min (est. 40).",
+      "body": "Started 14 Dec 09:07, Opus, est. 40 min.\n\nMerged 14 Dec 09:41. Findings: SW-6932 (traverse crash), SW-6933 (match on the call). Model result: Opus, worked, 33 min (est. 40).\n\nVerifier: prelude and examples hashes moved (Map.Raw.*Respects, List.splitGroupsDone, a test); push held. Fix rerun on lane/SW-6894b, 09:52.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": [
@@ -59254,15 +59254,15 @@
     {
       "id": 6931,
       "title": "[Sonnet] std_library::small_programs_load_only_the_library_files_they_can_use fails on main: 'import Std (List)' + List.range now also loads Int/Range.sw. Found by SW-6924's verifier; first suspect the SW-6924 merge 56fa94462 (Effect.Always moved into std core, bindAlways/AlwaysIn/bindAlwaysIn with 'Empty'/'Ops' row patterns), but the test wasn't in earlier verifiers, so check the commit before it too. Find why, fix the loader or std so it doesn't load, or justify and update the test",
-      "status": "next",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6931",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 09:52, Sonnet, est. 25 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
