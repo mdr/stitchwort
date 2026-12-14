@@ -89,7 +89,8 @@ theorem mismatchesTrue ∀ (barcode: Barcode): mismatches (barcode.map stripeCod
 theorem fewestInstructionsCorrect ∀ (barcode: Barcode): IsFewest barcode (fewestInstructions barcode) :=
   let same: fewestInstructions barcode
     = shortestPeriod barcode.fewestPossible barcode.length (trueMismatches barcode) :=
-    Eq.trans (fewestInstructionsSearch barcode)
+    Eq.trans
+      (fewestInstructionsSearch barcode)
       (Eq.cong (counts => shortestPeriod barcode.fewestPossible barcode.length counts) (mismatchesTrue barcode))
   let correct := shortestPeriodCorrect barcode
   rewrite <- same at correct then correct

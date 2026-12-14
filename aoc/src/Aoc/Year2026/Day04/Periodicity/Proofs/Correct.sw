@@ -22,7 +22,8 @@ def periodFits (length: Nat) (goodShift: Array Bool) (period: Nat): Bool :=
   List.stepRange period length period |> .all (shift => goodShift.getOr shift False)
 
 theorem fewestInstructionsSearch ∀ (barcode: Barcode):
-    fewestInstructions barcode = shortestPeriod barcode.fewestPossible barcode.length (mismatches (barcode.map stripeCode)) :=
+    fewestInstructions barcode
+      = shortestPeriod barcode.fewestPossible barcode.length (mismatches (barcode.map stripeCode)) :=
   byComputing
 
 --| Each shift's mismatch count, from the definition.
