@@ -2062,3 +2062,42 @@ def afterLet (r: Result Nat Text): {Parse Char} Option Text :=
         "{found:?}"
     );
 }
+
+/// The names of the definitions whose body (a `match` or `let`) the lint
+/// `code` reports, found by the line the report's span starts on.
+fn definitions_reported(session: &Session, text: &str, code: &str) -> Vec<String> {
+    (session.warnings.iter())
+        .filter(|d| d.code == code)
+        .map(|d| {
+            let start = d.labels[0].span.start as usize;
+            let line = text[..start].lines().count();
+            let above: Vec<&str> = text.lines().take(line).collect();
+            let def = above.iter().rev().find(|l| l.starts_with("def "));
+            let def = def.expect("a definition above the report");
+            def.split([' ', '(']).nth(1).unwrap().to_string()
+        })
+        .collect()
+}
+
+/// `L-MATCH-OR-FAIL` fires on a named `match` in either arm order whose `h`
+/// the rest never writes, and stays quiet where `h` is given as an `[auto]`
+/// argument or a field's value, with an unnamed scrutinee, or without
+/// `Fail.fail`.
+#[test]
+fn match_or_fail_fires_in_either_order_and_not_where_h_is_written() {
+    let (path, text) = example("lint-match-or-fail.sw");
+    let session = checked(&path, &text);
+    let mut reported = definitions_reported(&session, &text, "L-MATCH-OR-FAIL");
+    reported.sort();
+    assert_eq!(reported, ["viaNone", "viaSome"], "{:#?}", lints(&session));
+}
+
+/// `L-REQUIRE-ENSURE` fires on a `Fail.require` whose proof the rest never
+/// writes, and stays quiet where it is given by name.
+#[test]
+fn require_ensure_fires_where_the_proof_is_never_written() {
+    let (path, text) = example("lint-require-ensure.sw");
+    let session = checked(&path, &text);
+    let reported = definitions_reported(&session, &text, "L-REQUIRE-ENSURE");
+    assert_eq!(reported, ["divided"], "{:#?}", lints(&session));
+}

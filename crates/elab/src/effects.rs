@@ -3223,6 +3223,22 @@ fn comp_check_in(
     t: &Value,
     as_written: bool,
 ) -> Result<Term> {
+    let term = comp_check_in_unhinted(cx, expr, row, t, as_written)?;
+    if matches!(expr, Expr::Match { .. }) {
+        crate::lint_fact_hints::note_fact_hints(cx, expr, |cx, rewritten| {
+            comp_check_in_unhinted(cx, rewritten, row, t, as_written)
+        })?;
+    }
+    Ok(term)
+}
+
+fn comp_check_in_unhinted(
+    cx: &mut Ctx,
+    expr: &Expr,
+    row: &Row,
+    t: &Value,
+    as_written: bool,
+) -> Result<Term> {
     cx.g().machine.budget.nesting(crate::check::PASS)?;
     let _memo = crate::performs_memo::scope(cx.e, expr);
     // The forms that branch or handle have no call to note their type

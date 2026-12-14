@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-REQUIRE-ENSURE] Hint: write `Fail.ensure c msg`: the proof it gives is never named
+    ╭─[ accept/lint-require-ensure.sw:13:3 ]
+    │
+ 13 │ ╭─▶   let { proof = _ } := Fail.require (d != 0) "zero divisor"
+ 14 │ ├─▶   safeDiv n d
+    │ │                   
+    │ ╰─────────────────── this `Fail.require` is `Fail.ensure c msg`
+    │     
+    │     Note: `Fail.ensure c msg` as a line gives the lines below it the fact `c = True` unnamed, and `auto` finds it; the program here doesn't write the proof's name where it would be needed, and the rewritten form checks. There is no quick fix: the term changes
+────╯

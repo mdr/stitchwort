@@ -197,6 +197,8 @@ pub const LITERAL_DIVISION: &str = "L-LITERAL-DIVISION";
 pub const LITERAL_ZERO_DIVISOR: &str = "L-LITERAL-ZERO-DIVISOR";
 pub const NUMERAL_WRAPS: &str = "L-NUMERAL-WRAPS";
 pub const SPEC_SHAPE: &str = "L-SPEC-SHAPE";
+pub const MATCH_OR_FAIL: &str = "L-MATCH-OR-FAIL";
+pub const REQUIRE_ENSURE: &str = "L-REQUIRE-ENSURE";
 pub const NAT_ORDER: &str = "L-NAT-ORDER";
 pub const DECREASING_REDUNDANT: &str = "L-DECREASING-REDUNDANT";
 pub const GENERATOR_TO_LIST: &str = "L-GENERATOR-TO-LIST";
@@ -941,6 +943,31 @@ pub const LINTS: &[Lint] = &[
               numeral below `n`, or at a `Mod n` whose `n` isn't a known number",
     },
     Lint {
+        name: "match-or-fail",
+        code: MATCH_OR_FAIL,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: None,
+        doc: "a `match h: o with` on an `Option` with `None => Fail.fail msg` and `Some x => rest`, \
+              in either order, where `rest` doesn't write `h` and `let x := o.orFail msg` checks \
+              in its place: that `let` gives the lines below the fact `o = Some x` unnamed, \
+              which `auto` finds. Not where `h` is written in `rest` (even as `[p := h]` or a \
+              field's value), on a `Result`, or where the rewritten form doesn't check",
+    },
+    Lint {
+        name: "require-ensure",
+        code: REQUIRE_ENSURE,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: None,
+        doc: "a `let { proof = h } := Fail.require c msg` where the rest doesn't write `h` and \
+              `Fail.ensure c msg` as a line checks in its place: it gives the lines below the \
+              fact `c = True` unnamed, which `auto` finds. Not where `h` is written in the \
+              rest, or where the rewritten form doesn't check",
+    },
+    Lint {
         name: "spec-shape",
         code: SPEC_SHAPE,
         level: Level::Warning,
@@ -1235,6 +1262,10 @@ pub(crate) struct LintFacts {
     /// make a proof, or one of their functions has a dependent type
     /// ([`note_composition`]).
     proof_compositions: stitchwort_core::collections::HashSet<Span>,
+    /// The `match h: o with` and `let { proof = h } := Fail.require …` (their
+    /// spans) whose rewritten forms check ([`crate::lint_fact_hints`]).
+    match_or_fail: stitchwort_core::collections::HashSet<Span>,
+    require_ensure: stitchwort_core::collections::HashSet<Span>,
     /// The binders (their names' spans) of an `if h:` that nothing needs
     /// ([`crate::lint_if_name`]).
     if_name_unused: stitchwort_core::collections::HashSet<Span>,
@@ -1283,6 +1314,8 @@ enum Noted {
     ProofComposition(Span),
     DecreasingRedundant(Span),
     IfNameUnused(Span),
+    MatchOrFail(Span),
+    RequireEnsure(Span),
     BoolLiteralProp(Span),
     ArithmeticItem(Span, Option<bool>),
     NatDefaultedGroup(Span),
@@ -1334,6 +1367,12 @@ impl LintFacts {
                 }
                 Noted::IfNameUnused(s) => {
                     self.if_name_unused.remove(&s);
+                }
+                Noted::MatchOrFail(s) => {
+                    self.match_or_fail.remove(&s);
+                }
+                Noted::RequireEnsure(s) => {
+                    self.require_ensure.remove(&s);
                 }
                 Noted::BoolLiteralProp(s) => {
                     self.bool_literal_props.remove(&s);
@@ -1689,6 +1728,33 @@ impl Elaborator {
     /// Whether lint facts are being recorded for the code being checked.
     pub(crate) fn records_lint_facts(&self) -> bool {
         self.recording_facts()
+    }
+
+    /// The named `match` at `span` is `let x := o.orFail m` too.
+    pub(crate) fn note_lint_match_or_fail(&self, span: Span) {
+        if self.recording_facts() {
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            LintFacts::add(
+                &mut facts.match_or_fail,
+                &mut facts.log,
+                span,
+                Noted::MatchOrFail,
+            );
+        }
+    }
+
+    /// The `let { proof = h } := Fail.require …` at `span` is `Fail.ensure …`
+    /// too.
+    pub(crate) fn note_lint_require_ensure(&self, span: Span) {
+        if self.recording_facts() {
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            LintFacts::add(
+                &mut facts.require_ensure,
+                &mut facts.log,
+                span,
+                Noted::RequireEnsure,
+            );
+        }
     }
 
     /// The `if h:` whose name `h` is written at `binder` needs no name.
@@ -2661,6 +2727,15 @@ impl Elaborator {
                      the definition's hash",
                 ),
             );
+        }
+        if let Expr::Match { span, .. } = expr {
+            let facts = self.goals.borrow();
+            if facts.lint_facts.match_or_fail.contains(span) {
+                found.push(match_or_fail_diagnostic(*span));
+            }
+            if facts.lint_facts.require_ensure.contains(span) {
+                found.push(require_ensure_diagnostic(*span));
+            }
         }
         let named_if = match expr {
             Expr::If {
@@ -6043,6 +6118,34 @@ fn generator_to_list_diagnostic(span: Span) -> Diagnostic {
     .with_note(
         "`for x in xs` on a `NonEmptyList` reads it through its `toList` first, so this is the same \
          term; the quick fix \"Drop `.toList`\" does it",
+    )
+}
+
+fn match_or_fail_diagnostic(span: Span) -> Diagnostic {
+    Diagnostic::hint(
+        MATCH_OR_FAIL,
+        "write `let x := o.orFail msg`: the `match` only names an equation the lines below find"
+            .to_string(),
+    )
+    .with_label(span, "this `match` is `let x := o.orFail msg`")
+    .with_note(
+        "`let x := o.orFail msg` gives the lines below it the fact `o = Some x` unnamed, as \
+         the named `match` does, and `auto` finds it in an `[auto]` argument. The program here \
+         doesn't write the equation's name where it would be needed, and the rewritten form \
+         checks. There is no quick fix: the term changes",
+    )
+}
+
+fn require_ensure_diagnostic(span: Span) -> Diagnostic {
+    Diagnostic::hint(
+        REQUIRE_ENSURE,
+        "write `Fail.ensure c msg`: the proof it gives is never named".to_string(),
+    )
+    .with_label(span, "this `Fail.require` is `Fail.ensure c msg`")
+    .with_note(
+        "`Fail.ensure c msg` as a line gives the lines below it the fact `c = True` unnamed, \
+         and `auto` finds it; the program here doesn't write the proof's name where it would \
+         be needed, and the rewritten form checks. There is no quick fix: the term changes",
     )
 }
 

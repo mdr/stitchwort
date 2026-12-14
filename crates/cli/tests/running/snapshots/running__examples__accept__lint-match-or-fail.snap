@@ -1,0 +1,35 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MATCH-OR-FAIL] Hint: write `let x := o.orFail msg`: the `match` only names an equation the lines below find
+    ╭─[ accept/lint-match-or-fail.sw:15:46 ]
+    │
+ 15 │ ╭─▶ def viaNone (xs: List Nat): {Fail} Headed := match h: xs.head with
+    ┆ ┆   
+ 17 │ ├─▶   | Some first => headed xs first
+    │ │                                       
+    │ ╰─────────────────────────────────────── this `match` is `let x := o.orFail msg`
+    │     
+    │     Note: `let x := o.orFail msg` gives the lines below it the fact `o = Some x` unnamed, as the named `match` does, and `auto` finds it in an `[auto]` argument. The program here doesn't write the equation's name where it would be needed, and the rewritten form checks. There is no quick fix: the term changes
+────╯
+[L-MATCH-OR-FAIL] Hint: write `let x := o.orFail msg`: the `match` only names an equation the lines below find
+    ╭─[ accept/lint-match-or-fail.sw:19:46 ]
+    │
+ 19 │ ╭─▶ def viaSome (xs: List Nat): {Fail} Headed := match h: xs.head with
+    ┆ ┆   
+ 21 │ ├─▶   | None => Fail.fail "empty"
+    │ │                                   
+    │ ╰─────────────────────────────────── this `match` is `let x := o.orFail msg`
+    │     
+    │     Note: `let x := o.orFail msg` gives the lines below it the fact `o = Some x` unnamed, as the named `match` does, and `auto` finds it in an `[auto]` argument. The program here doesn't write the equation's name where it would be needed, and the rewritten form checks. There is no quick fix: the term changes
+────╯
+[L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
+    ╭─[ accept/lint-match-or-fail.sw:38:28 ]
+    │
+ 38 │ def plain (xs: List Nat): {Fail} Nat := match h: xs.head with
+    │                            ──┬─  
+    │                              ╰─── nothing here performs `Fail`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
