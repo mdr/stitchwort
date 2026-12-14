@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-VEC-LENGTH] Error: this list is a `Vec a (n + (m + k))`, but a `Vec a (n + (k + m))` is expected
+   ╭─[ reject/vec-spread-nested-length.sw:6:74 ]
+   │
+ 6 │ def wrong (u: Vec a n) (v: Vec a m) (w: Vec a k): Vec a (n + (k + m)) := [..u, ..[..v, ..w]]
+   │                                                                          ─────────┬─────────  
+   │                                                                                   ╰─────────── a `Vec a (n + (k + m))` is expected here
+   │ 
+   │ Note: lengths are compared by computing, so `n + m` and `m + n` are equal only by `Nat.addComm`: write the spreads in the order of the expected length, or cast the vector, `v.cast (Nat.addComm n m)` for a `v: Vec a (n + m)`
+───╯
