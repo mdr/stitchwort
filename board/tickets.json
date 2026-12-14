@@ -59609,8 +59609,8 @@
     },
     {
       "id": 6951,
-      "title": "[DeepSeek] Rename std's plain-equation …Spec theorems (Std.Set.popMinSpec, Std.List.mapAccumLeftGoSpec) to …Eq so the fSpec name means an Effect.Always spec only; update uses (SW-6943 finding)",
-      "status": "doing",
+      "title": "[DeepSeek] (dropped, not needed) Rename std's plain-equation …Spec theorems — they fit std-naming rule 9; L-SPEC-SHAPE ignores pure functions",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6951",
       "labels": [
