@@ -58604,15 +58604,15 @@
     {
       "id": 6895,
       "title": "[DeepSeek] dev term --raw: print terms with done/pure wrappers visible so hash moves can be explained (SW-6878, SW-6871 friction)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6895",
       "labels": [
         "kind:feature",
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 14 Dec 01:13, DeepSeek, est. 20 min (D4084 filler).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
