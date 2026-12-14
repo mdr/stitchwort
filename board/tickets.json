@@ -59413,10 +59413,13 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 14:01, Opus, est. 40 min.\n\nLane done 14 Dec 14:24, Opus, 23 min (est. 40). Opus review of the congruence change started (paper).",
+      "body": "Started 14 Dec 14:01, Opus, est. 40 min.\n\nLane done 14 Dec 14:24, Opus, 23 min (est. 40). Opus review of the congruence change started (paper).\n\nMerged 14 Dec 14:27 after an Opus review (merge; added the no-progress reject example). bindAlwaysIn arm built but nothing emits it yet. Model result: Opus, worked, 25 min (est. 40).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "0d5afe5a8",
+        "8a13986ff"
+      ]
     },
     {
       "id": 6940,
