@@ -4191,7 +4191,28 @@ fn sequence_in(
         });
         cx.reset(base);
         let (result, used) = result?;
-        if used {
+        // Without the fact, the plain `bind`, the term a call without a spec
+        // gives: the fact's variable and those of the arguments occur only in
+        // the arguments of solved unknowns, whose solutions ignore them. If
+        // one occurs elsewhere after all, the term keeps the fact's binds.
+        let plain = if used {
+            None
+        } else {
+            result
+                .instantiate_var(&cx.g(), 0)?
+                .drop_vars(&cx.g(), 1, links.len())?
+        };
+        if let Some(result) = plain {
+            cx.reset(mark);
+            let lam = Term::Lam(
+                name.into(),
+                Icit::Explicit,
+                Rc::new(result),
+                ProofMark::Unknown,
+            );
+            return bind_term(cx, row, ty, t.clone(), term, lam);
+        }
+        {
             let lam = |x: &str, body: Term| {
                 Term::Lam(x.into(), Icit::Explicit, Rc::new(body), ProofMark::Unknown)
             };
@@ -4225,21 +4246,6 @@ fn sequence_in(
             }
             return Ok(sequenced);
         }
-        // Nothing below needs the fact: the plain `bind`, the term a call
-        // without a spec gives. The fact's variable and those of the
-        // arguments occur only in the arguments of solved unknowns, whose
-        // solutions ignore them.
-        cx.reset(mark);
-        let result = result
-            .instantiate_var(&cx.g(), 0)?
-            .drop_vars(&cx.g(), 1, links.len())?;
-        let lam = Term::Lam(
-            name.into(),
-            Icit::Explicit,
-            Rc::new(result),
-            ProofMark::Unknown,
-        );
-        return bind_term(cx, row, ty, t.clone(), term, lam);
     }
     cx.bind(name, ty.clone());
     let result = body(cx);

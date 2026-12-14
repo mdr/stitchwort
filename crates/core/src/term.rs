@@ -644,10 +644,23 @@ impl Term {
 
     /// `self`, in a context with `drop` variables to remove, which sit just
     /// outside the innermost `keep` ones, with those removed and the outer
-    /// variables lowered by `drop`. A removed variable is replaced by the
-    /// innermost one, so it must not matter where it occurs: an argument of
-    /// an unknown whose solution ignores it.
-    pub fn drop_vars(&self, g: &Ev, keep: usize, drop: usize) -> Result<Term> {
+    /// variables lowered by `drop`. `None` if a removed variable occurs,
+    /// except in the arguments of an unknown (`Term::Meta` applied), whose
+    /// solution is assumed to ignore it: there it is replaced by the
+    /// innermost variable, which is harmless.
+    pub fn drop_vars(&self, g: &Ev, keep: usize, drop: usize) -> Result<Option<Term>> {
+        let mut pending = vec![(self, 0)];
+        while let Some((term, binders)) = pending.pop() {
+            let removed = binders + keep..binders + keep + drop;
+            match term {
+                Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) if removed.contains(i) => {
+                    return Ok(None);
+                }
+                Term::App(..) if term.spine_head().strip_loc().is_meta() => continue,
+                _ => {}
+            }
+            term.for_each_child(|child, under| pending.push((child, binders + under)));
+        }
         self.map_vars(g, 0, &|ix, depth| {
             if ix < depth + keep {
                 ix
@@ -657,6 +670,21 @@ impl Term {
                 ix - drop
             }
         })
+        .map(Some)
+    }
+
+    /// The function at the head of a chain of applications, looking through
+    /// locations.
+    fn spine_head(&self) -> &Term {
+        let mut head = self.strip_loc();
+        while let Term::App(f, ..) = head {
+            head = f.strip_loc();
+        }
+        head
+    }
+
+    fn is_meta(&self) -> bool {
+        matches!(self, Term::Meta(_))
     }
 
     /// The body of a `let` or a lambda (`self`, under one binder) with
@@ -1108,6 +1136,39 @@ mod tests {
             let _operation = g.machine.budget.start(crate::budget::Limits::default());
             self.shift(&g.ev(), by, cutoff).unwrap()
         }
+    }
+
+    fn dropped(t: &Term, keep: usize, drop: usize) -> Option<Term> {
+        let g = crate::globals::Kernel::default();
+        let _operation = g.machine.budget.start(crate::budget::Limits::default());
+        t.drop_vars(&g.ev(), keep, drop).unwrap()
+    }
+
+    #[test]
+    fn drop_vars_lowers_when_no_removed_variable_occurs() {
+        // keep 1, drop 2: variable 0 stays, 1 and 2 go, 3 becomes 1.
+        let t = Term::app(v(0), v(3));
+        assert_same(dropped(&t, 1, 2).unwrap(), Term::app(v(0), v(1)));
+        // Under a binder the removed range moves with it.
+        assert_same(dropped(&lam(v(4)), 1, 2).unwrap(), lam(v(2)));
+    }
+
+    #[test]
+    fn drop_vars_refuses_a_removed_variable_that_occurs() {
+        assert!(dropped(&v(1), 1, 2).is_none());
+        assert!(dropped(&v(2), 1, 2).is_none());
+        assert!(dropped(&lam(v(2)), 1, 1).is_none(), "under a binder");
+        assert!(
+            dropped(&case(1, 0, Term::Refl), 1, 1).is_none(),
+            "scrutinee"
+        );
+    }
+
+    #[test]
+    fn drop_vars_allows_a_removed_variable_in_an_unknowns_arguments() {
+        let t = Term::app(Term::app(Term::Meta(0), v(1)), v(0));
+        let expected = Term::app(Term::app(Term::Meta(0), v(0)), v(0));
+        assert_same(dropped(&t, 1, 1).unwrap(), expected);
     }
 
     /// Compares terms by their debug output (binder names are all the same here).
