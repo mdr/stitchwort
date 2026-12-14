@@ -1038,6 +1038,29 @@ pub(crate) fn helper(cx: &Ctx, recv: &Expr, field: &AstName) -> Option<DefId> {
     helper_keyed(cx, recv, field).map(|(_, id)| id)
 }
 
+/// The unknown `recv.field` would wait on (K2), with the error it gives if
+/// that stays unknown: where the receiver's type can be read off without
+/// elaborating it ([`receiver_type`]), and its view meets an unknown before
+/// any namespace with a `field`, as for a lambda's parameter whose type a
+/// later argument settles. Until then, whether the call performs isn't
+/// known (`effects.rs`, `WaitingComp`).
+pub(crate) fn lookup_blocker(
+    cx: &Ctx,
+    recv: &Expr,
+    field: &AstName,
+) -> Result<Option<(usize, Diagnostic)>> {
+    if generator_target(cx, field).is_some() || helper(cx, recv, field).is_some() {
+        return Ok(None);
+    }
+    let Some(ty) = receiver_type(cx, recv, 8)? else {
+        return Ok(None);
+    };
+    Ok(match find_or_block_with(cx, recv, field, ty, true, true) {
+        Ok(Lookup::Blocked(blocker, error)) => Some((blocker, error)),
+        _ => None,
+    })
+}
+
 /// [`helper`], with the local definition's key.
 fn helper_keyed(cx: &Ctx, recv: &Expr, field: &AstName) -> Option<(String, DefId)> {
     let key = format!("{}.{}", helper_owner(cx, recv)?, field.text);
