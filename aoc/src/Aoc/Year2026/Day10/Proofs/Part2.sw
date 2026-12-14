@@ -47,15 +47,6 @@ def InReach (region: Region) (positions: List Position): Prop :=
 theorem startInReach ∀ (region: Region): InReach region region.robots.toList :=
   List.all2Refl (Reaches region) (robot => Witness [] (DecEq.refl robot)) region.robots.toList
 
---| Lists related pairwise, the second through `f`, are related to the
---| second mapped by `f`.
-theorem all2MapRight ∀ (f: b → c) (r: a → c → Prop) (xs: List a) (ys: List b)
-    (all: List.All2 (x y => r x (f y)) xs ys):
-    List.All2 r xs (ys.map f) :=
-  match xs, ys with
-    | [], [] => Trivial
-    | [x, ..xs], [y, ..ys] => Both all.left (all2MapRight f r xs ys all.right)
-
 --| Moving every robot moves each.
 theorem moveAllToList ∀ (region: Region) (robots: RobotPositions) (direction: Direction):
     (region.moveAllRobots robots direction).toList = robots.toList.map (region.move direction) :=
@@ -106,7 +97,7 @@ theorem moveReaches ∀ (region: Region) (direction: Direction) (start robot: Po
 theorem movedInReach ∀ (region: Region) (robots: RobotPositions) (direction: Direction)
     (inReach: InReach region robots.toList):
     InReach region (region.moveAllRobots robots direction).toList :=
-  all2MapRight
+  List.all2MapRight
     (region.move direction)
     (Reaches region)
     region.robots.toList
