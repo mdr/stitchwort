@@ -41,6 +41,32 @@ def matchOnLet (r: Region): {Fail} Nat :=
         | n => n)
     r
 
+def matchOnCall (r: Region): {Fail} Nat :=
+  applyTo
+    (region =>
+      match region.cost with
+        | 1 => 10
+        | n => n)
+    r
+
+def matchOnPureCall (r: Region): List Nat :=
+  mapPoly
+    (region =>
+      match region.size with
+        | 1 => 10
+        | n => n)
+    [r]
+
+def Region.big (region: Region): {Fail} Bool := region.cost > 2
+
+def matchOnCallPattern (r: Region): {Fail} Nat :=
+  applyTo
+    (region =>
+      match region.big with
+        | True => 1
+        | False => 0)
+    r
+
 def inList (rs: List Region): {Fail} List (List Nat) := mapFail (region => [region.cost, region.size]) rs
 
 -- `region`'s type is known only once `other region` is checked.
@@ -67,6 +93,16 @@ test "twice" := Fail.toResult (() => twice (regionOf 2)) == Ok 4
 test "in a condition" := Fail.toResult (() => inCondition (regionOf 5)) == Ok 1
 
 test "a match on the result" := Fail.toResult (() => matchOnLet (regionOf 1)) == Ok 10
+
+test "a match on the call" := Fail.toResult (() => matchOnCall (regionOf 1)) == Ok 10
+
+test "a match on the call, other branch" := Fail.toResult (() => matchOnCall (regionOf 7)) == Ok 7
+
+test "a match on the call fails as the method does" := Fail.toResult (() => matchOnCall (regionOf 0)) == Err "empty"
+
+test "a match on a pure call" := matchOnPureCall (regionOf 1) == [10]
+
+test "a match on a Bool call" := Fail.toResult (() => matchOnCallPattern (regionOf 4)) == Ok 1
 
 test "in a list" := Fail.toResult (() => inList [regionOf 3, regionOf 1]) == Ok [[3, 3], [1, 1]]
 
