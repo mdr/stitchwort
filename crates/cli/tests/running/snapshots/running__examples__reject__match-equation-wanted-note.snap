@@ -1,0 +1,27 @@
+---
+source: crates/cli/tests/running/examples.rs
+assertion_line: 1042
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/match-equation-wanted-note.sw:15:33 ]
+    │
+ 15 │     | 0 => Void.impossible (h n byComputing)
+    │                                 ─────┬─────  
+    │                                      ╰─────── `weight (f n)` and `5` aren't equal
+    │ 
+    │ Note 1: the left side is stuck on `f`: it can't compute further until `f` is known; a `match` on `f` (or `cases f`) splits it
+    │ 
+    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+    │ 
+    │ Note 3: an arm needed this `match`'s equation (`f n = …`): checked again with it, the arms fail elsewhere instead. Name it, `match h: … with`, so that the arms have it
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/match-equation-wanted-note.sw:16:17 ]
+    │
+ 16 │     | Succ v => byComputing
+    │                 ─────┬─────  
+    │                      ╰─────── `Succ v` and `1` aren't equal
+    │ 
+    │ Note: (see the note above: "`byComputing` proves `a =…")
+────╯

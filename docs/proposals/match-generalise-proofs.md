@@ -148,6 +148,14 @@ through the usual path; it needs no change of its own [checked:
 `bind_as_written`'s doc, "Any error on this path but running out of
 resources falls back"].
 
+Two other paths bind a `match`'s scrutinees again and take the step the
+same way, last: the retry with the hidden equation named
+(`with_hidden_equation`'s rebinding, SW-6910), and a guard in a proof's
+`match` (`refined_guard`, D3701), which never reports `E-MATCH-MOTIVE` but
+splits unrefined when its goal can't be generalised. A guard takes the
+proofs out only once that unrefined split has failed, so a guard that
+checks unrefined keeps its term (SW-6912).
+
 The decision transport may become a special case: a decision record built
 in place, `{ holds = X, sound = S, complete = C }`, has `sound` and
 `complete` in proof positions, which this step would take out. It doesn't

@@ -10385,7 +10385,8 @@ pub(crate) fn check_guard_if(
     let refine = |cx: &mut Ctx,
                   then: &mut dyn IfBranch,
                   otherwise: &mut dyn IfBranch,
-                  in_place: bool|
+                  in_place: bool,
+                  proofs_taken: bool|
      -> Result<Option<Term>> {
         let mut arm = |cx: &mut Ctx, holds: bool, goal: &Value, equation: usize| -> Result<Term> {
             let body: &mut dyn IfBranch = if holds { &mut *then } else { &mut *otherwise };
@@ -10428,7 +10429,15 @@ pub(crate) fn check_guard_if(
             cx.reset(mark);
             Ok(Term::let_(name.into(), ty_term, fact, result?))
         };
-        crate::matching::refined_guard(cx, scrutinee.clone(), span, expected, in_place, &mut arm)
+        crate::matching::refined_guard(
+            cx,
+            scrutinee.clone(),
+            span,
+            expected,
+            in_place,
+            proofs_taken,
+            &mut arm,
+        )
     };
     let decl = &cx.e.decl;
     if decl.unrefined_guards.get() > 0 {
@@ -10442,7 +10451,7 @@ pub(crate) fn check_guard_if(
     // attempt's arms failed (with the error's code), or the goal couldn't
     // be generalised at all.
     let mut fallback = "the goal could not be generalised".to_string();
-    let generalised = match refine(cx, then, otherwise, false) {
+    let generalised = match refine(cx, then, otherwise, false, false) {
         Ok(Some(term)) => {
             trace_guard("refined", None, span);
             return Ok(term);
@@ -10469,10 +10478,46 @@ pub(crate) fn check_guard_if(
         let in_place = counted(
             cx,
             |d| &d.guard_no_retry,
-            |cx| crate::undo::attempt(cx, |cx| refine(cx, then, otherwise, true)),
+            |cx| crate::undo::attempt(cx, |cx| refine(cx, then, otherwise, true, false)),
         )?;
         if let Some(Some(term)) = in_place {
             trace_guard("split in place", None, span);
+            return Ok(term);
+        }
+    }
+    // A goal that generalises only with the proofs written in it taken out
+    // as variables, as a `match` on the condition would take them (D4085),
+    // is refined that way once the unrefined split has failed: last, so
+    // that a proof that checks unrefined keeps its term.
+    if !generalised && retry && crate::matching::guard_takes_proofs(cx, &scrutinee, span, expected)?
+    {
+        let unrefined = crate::undo::attempt(cx, |cx| {
+            proof_if(
+                cx,
+                name,
+                prop.clone(),
+                decision.clone(),
+                then,
+                otherwise,
+                expected,
+                expected,
+            )
+        })?;
+        if let Some(term) = unrefined {
+            trace_guard(
+                "fell back to the unrefined split",
+                Some(fallback.as_str()),
+                span,
+            );
+            return Ok(term);
+        }
+        let taken = counted(
+            cx,
+            |d| &d.guard_no_retry,
+            |cx| crate::undo::attempt(cx, |cx| refine(cx, then, otherwise, false, true)),
+        )?;
+        if let Some(Some(term)) = taken {
+            trace_guard("refined, the goal's proofs taken out", None, span);
             return Ok(term);
         }
     }
@@ -10521,7 +10566,7 @@ pub(crate) fn check_guard_if(
     match counted(
         cx,
         |d| &d.guard_no_retry,
-        |cx| refine(cx, then, otherwise, false),
+        |cx| refine(cx, then, otherwise, false, false),
     )? {
         Some(term) => {
             trace_guard("refined", None, span);

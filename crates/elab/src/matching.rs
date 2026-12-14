@@ -25,7 +25,7 @@ use crate::kernel;
 use stitchwort_core::budget::ResourceError;
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::value::{Head, proof_field, proof_param, quote_at_most};
-use stitchwort_core::{DefId, Ev, Name, Term, Value, pretty};
+use stitchwort_core::{DataId, DefId, Ev, Name, Term, Value, pretty};
 use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{self, Alt, Expr, MatchKind, Pattern, Scrutinee};
 
@@ -1167,15 +1167,21 @@ const GUARD_EQUATION: &str = "%guard";
 /// unfolded, or the motive doesn't check. The caller then splits as before,
 /// without refining, so that no proof that checks unrefined stops checking.
 /// An error from `arm` is passed on.
+///
+/// With `proofs_taken`, the goal is generalised only with the proofs
+/// written in it taken out as variables ([`with_proofs_taken`]), which a
+/// `match` on the condition does last (D4085): for the caller to try once
+/// the unrefined split has failed ([`guard_takes_proofs`]), so that a proof
+/// that checks unrefined keeps its term.
 pub(crate) fn refined_guard(
     cx: &mut Ctx,
     scrutinee: Term,
     span: stitchwort_syntax::Span,
     goal: &Value,
     in_place: bool,
+    proofs_taken: bool,
     arm: &mut dyn FnMut(&mut Ctx, bool, &Value, usize) -> Result<Term>,
 ) -> Result<Option<Term>> {
-    let g = cx.g();
     let base = cx.level();
     if in_place {
         return match in_place_level(cx, &scrutinee, base)? {
@@ -1184,10 +1190,56 @@ pub(crate) fn refined_guard(
         };
     }
     let mark = cx.mark();
+    let bool_data = crate::check::builtin_data(cx, stitchwort_core::registry::Builtin::Bool)?;
+    let Some((bound, normal)) = guard_bound(cx, &scrutinee, span, goal, bool_data, proofs_taken)?
+    else {
+        return Ok(None);
+    };
+    guard_arms(
+        cx,
+        bound,
+        normal,
+        &scrutinee,
+        span,
+        bool_data,
+        (mark, base),
+        arm,
+    )
+}
+
+/// Whether [`refined_guard`] with the goal's proofs taken out would
+/// generalise the goal for the guard `scrutinee`. Nothing it does is kept.
+pub(crate) fn guard_takes_proofs(
+    cx: &mut Ctx,
+    scrutinee: &Term,
+    span: stitchwort_syntax::Span,
+    goal: &Value,
+) -> Result<bool> {
+    let mark = cx.mark();
     let snapshot = crate::undo::Snapshot::take(cx);
     let bool_data = crate::check::builtin_data(cx, stitchwort_core::registry::Builtin::Bool)?;
+    let found = guard_bound(cx, scrutinee, span, goal, bool_data, true)?.is_some();
+    snapshot.restore(cx);
+    cx.reset(mark);
+    Ok(found)
+}
+
+/// [`refined_guard`]'s binding: the generalisation and the condition's
+/// normal form, or `None`, with nothing done, where the goal can't be
+/// generalised.
+fn guard_bound(
+    cx: &mut Ctx,
+    scrutinee: &Term,
+    span: stitchwort_syntax::Span,
+    goal: &Value,
+    bool_data: DataId,
+    proofs_taken: bool,
+) -> Result<Option<(Bound, Term)>> {
+    let g = cx.g();
+    let base = cx.level();
+    let snapshot = crate::undo::Snapshot::take(cx);
     let prepared = (|| -> Result<Option<(Bound, Term)>> {
-        let normal = quote_unfolded(&g, base, &cx.eval(&scrutinee)?)?;
+        let normal = quote_unfolded(&g, base, &cx.eval(scrutinee)?)?;
         let exprs = vec![Scrut {
             term: scrutinee.clone(),
             normal: Some(normal.clone()),
@@ -1256,6 +1308,10 @@ pub(crate) fn refined_guard(
             goal_folded: goal_folded.as_ref(),
             untouched: &read.untouched,
         };
+        if proofs_taken {
+            let bound = with_proofs_taken(cx, &exprs, &today, base, span)?;
+            return Ok(bound.map(|bound| (bound, normal)));
+        }
         // The goal and the hypotheses are looked at as written first, as
         // `match` does ([`as_written`]), so that the arms show `0 < pick
         // True` and `0 < 1`, not what they compute to (`True = True`). No
@@ -1296,9 +1352,9 @@ pub(crate) fn refined_guard(
         }
         Ok(None)
     })();
-    let (bound, normal) = match prepared {
-        Ok(Some(prepared)) => prepared,
-        Err(e) if crate::undo::fatal(&e) && !crate::undo::recoverable(cx, &e) => return Err(e),
+    match prepared {
+        Ok(Some(prepared)) => Ok(Some(prepared)),
+        Err(e) if crate::undo::fatal(&e) && !crate::undo::recoverable(cx, &e) => Err(e),
         failed => {
             if let Err(e) = &failed
                 && crate::undo::recoverable(cx, e)
@@ -1306,9 +1362,26 @@ pub(crate) fn refined_guard(
                 crate::undo::recovered(cx);
             }
             snapshot.restore(cx);
-            return Ok(None);
+            Ok(None)
         }
-    };
+    }
+}
+
+/// [`refined_guard`]'s two cases, once the goal is generalised as `bound`
+/// with the condition's normal form `normal`; `mark` is where the context
+/// stood before.
+#[allow(clippy::too_many_arguments)]
+fn guard_arms(
+    cx: &mut Ctx,
+    bound: Bound,
+    normal: Term,
+    scrutinee: &Term,
+    span: stitchwort_syntax::Span,
+    bool_data: DataId,
+    (mark, base): (crate::check::Mark, usize),
+    arm: &mut dyn FnMut(&mut Ctx, bool, &Value, usize) -> Result<Term>,
+) -> Result<Option<Term>> {
+    let g = cx.g();
     let Bound {
         extra,
         equations,
@@ -1325,7 +1398,7 @@ pub(crate) fn refined_guard(
     let known = cx.scrutinees.len();
     cx.scrutinees.push((base, normal, span, x, Some(equation)));
     cx.e.decl.guard_refined.borrow_mut().push(span);
-    let shown = crate::arm_display::note_scrutinees(cx, [&scrutinee].into_iter(), base, &equations);
+    let shown = crate::arm_display::note_scrutinees(cx, [scrutinee].into_iter(), base, &equations);
     let body = (|| -> Result<Term> {
         let goal_term = cx.quote_folded(&motive)?;
         let mut cases: [Option<Term>; 2] = [None, None];
@@ -2712,14 +2785,16 @@ fn with_hidden_equation(
         .map(|s| s.span)
         .collect();
     let first = arms(cx, exprs, Some(bound), not_found.clone());
-    let wanted = {
+    let wanted: Vec<stitchwort_syntax::Span> = {
         let mut wanted = cx.e.decl.equation_wanted.borrow_mut();
-        let ours = wanted.iter().any(|w| unnamed.contains(w));
+        let ours = (wanted.iter().copied())
+            .filter(|w| unnamed.contains(w))
+            .collect();
         wanted.retain(|w| !unnamed.contains(w));
         ours
     };
     match first {
-        Err(e) if wanted && !crate::undo::fatal(&e) => {
+        Err(e) if !wanted.is_empty() && !crate::undo::fatal(&e) => {
             before.restore(cx);
             let named: Vec<Scrut> = (exprs.iter())
                 .map(|s| {
@@ -2731,14 +2806,64 @@ fn with_hidden_equation(
                     s
                 })
                 .collect();
-            let again = crate::undo::attempt(cx, |cx| arms(cx, &named, None, not_found.clone()))?;
-            match again {
-                Some(term) => Ok(term),
-                None => arms(cx, exprs, None, not_found),
-            }
+            let retry = crate::undo::Snapshot::take(cx);
+            let again = match arms(cx, &named, None, not_found.clone()) {
+                Ok(term) => return Ok(term),
+                Err(again) if crate::undo::fatal(&again) => return Err(again),
+                Err(again) => again,
+            };
+            retry.restore(cx);
+            // Named, the equation took the first error away and the arms
+            // failed elsewhere: worth saying, since naming it by hand would
+            // do the same. The same error again means the equation didn't
+            // help (SW-1538), and a motive that fails with it named would
+            // fail named by hand too.
+            let elsewhere = again.code != "E-MATCH-MOTIVE"
+                && (again.code != e.code || primary_span(&again) != primary_span(&e));
+            let note = elsewhere
+                .then(|| equation_wanted_note(cx, exprs, &wanted))
+                .flatten();
+            // Not where the error already says to name it (SW-1538's notes).
+            let says_so = |e: &Diagnostic| e.notes.iter().any(|n| n.contains("`match h: … with`"));
+            arms(cx, exprs, None, not_found).map_err(|e| match note {
+                Some(note) if !crate::undo::fatal(&e) && !says_so(&e) => e.with_note(note),
+                _ => e,
+            })
         }
         other => other,
     }
+}
+
+fn primary_span(d: &Diagnostic) -> Option<stitchwort_syntax::Span> {
+    d.labels.first().map(|l| l.span)
+}
+
+/// The note for a `match` whose arms failed without the equations of its
+/// unnamed scrutinees at `wanted`, and failed elsewhere with them
+/// ([`with_hidden_equation`]): naming them keeps what they fixed. `None`
+/// where errors are only tested.
+fn equation_wanted_note(
+    cx: &Ctx,
+    exprs: &[Scrut],
+    wanted: &[stitchwort_syntax::Span],
+) -> Option<String> {
+    if cx.e.only_tested() {
+        return None;
+    }
+    let g = cx.g();
+    let equations: Vec<String> = (exprs.iter())
+        .filter(|s| wanted.contains(&s.span))
+        .map(|s| format!("`{} = …`", pretty::term(&g, &cx.names, &s.term)))
+        .collect();
+    let (which, it, these) = match equations.len() {
+        0 => return None,
+        1 => ("equation", "it", equations[0].clone()),
+        _ => ("equations", "them", equations.join(", ")),
+    };
+    Some(format!(
+        "an arm needed this `match`'s {which} ({these}): checked again with {it}, the arms \
+         fail elsewhere instead. Name {it}, `match h: … with`, so that the arms have {it}"
+    ))
 }
 
 /// The generalisation as written, for when the goal or a variable's type is
