@@ -642,6 +642,23 @@ impl Term {
         })
     }
 
+    /// `self`, in a context with `drop` variables to remove, which sit just
+    /// outside the innermost `keep` ones, with those removed and the outer
+    /// variables lowered by `drop`. A removed variable is replaced by the
+    /// innermost one, so it must not matter where it occurs: an argument of
+    /// an unknown whose solution ignores it.
+    pub fn drop_vars(&self, g: &Ev, keep: usize, drop: usize) -> Result<Term> {
+        self.map_vars(g, 0, &|ix, depth| {
+            if ix < depth + keep {
+                ix
+            } else if ix < depth + keep + drop {
+                depth
+            } else {
+                ix - drop
+            }
+        })
+    }
+
     /// The body of a `let` or a lambda (`self`, under one binder) with
     /// `value` (a term outside the binder) in place of its variable, and the
     /// rest lowered by one. Unless `value` is a variable, the binder's

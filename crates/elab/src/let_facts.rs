@@ -119,6 +119,75 @@ pub(crate) fn spec_fact(cx: &mut Ctx, row: &Row, c: &Term) -> Result<Option<Spec
     }))
 }
 
+/// A performing argument of the line's call, run first: the line is
+/// `bind arg (name => …call…)`.
+pub(crate) struct Link {
+    pub name: String,
+    /// The argument's result type.
+    pub ty: Value,
+    pub arg: Term,
+    /// The context before `name` is bound.
+    pub mark: crate::check::Mark,
+}
+
+/// The performing argument and continuation of `term`, when it is one of
+/// `bind`'s twins: the argument's result type, the argument, the
+/// continuation.
+fn split_bind<'t>(cx: &Ctx, term: &'t Term) -> Option<(&'t Term, &'t Term, &'t Term)> {
+    [
+        (Builtin::Bind, 6, 2, 4, 5),
+        (Builtin::BindD, 6, 2, 4, 5),
+        (Builtin::BindIn, 5, 0, 3, 4),
+        (Builtin::BindDv, 6, 0, 4, 5),
+    ]
+    .into_iter()
+    .find_map(|(b, n, ty, arg, next)| {
+        let args = builtin_args(cx, term, b, n)?;
+        Some((args[ty], args[arg], args[next]))
+    })
+}
+
+/// [`spec_fact`] for a line whose call's arguments perform
+/// (`let x := (ask()).orFail "m"`): the line's computation is then
+/// `bind arg (a => call …)`, with the arguments run first, and the fact is
+/// about the call in the continuation. Each such argument's variable is
+/// bound in `cx` (the links, outermost first), which the caller resets;
+/// `None`, with `cx` as it was, if there is no spec.
+pub(crate) fn spec_fact_through(
+    cx: &mut Ctx,
+    row: &Row,
+    term: &Term,
+) -> Result<Option<(Vec<Link>, SpecFact)>> {
+    let first = cx.mark();
+    let mut links = Vec::new();
+    let mut inner = term.clone();
+    while let Some((ty, arg, next)) = split_bind(cx, &inner) {
+        let Term::Lam(name, _, body, _) = next.strip_loc() else {
+            break;
+        };
+        let (ty, arg, name, body) = (
+            cx.eval(ty)?,
+            arg.clone(),
+            name.to_string(),
+            (**body).clone(),
+        );
+        let mark = cx.mark();
+        cx.bind(&name, ty.clone());
+        links.push(Link {
+            name,
+            ty,
+            arg,
+            mark,
+        });
+        if let Some(spec) = spec_fact(cx, row, &body)? {
+            return Ok(Some((links, spec)));
+        }
+        inner = body;
+    }
+    cx.reset(first);
+    Ok(None)
+}
+
 /// A proof of `Effect.Always P comp` and its `P`, for `comp` a call of a
 /// function with a spec, perhaps moved by `translate` or `widenIn`.
 // Depth: one level per move around the call; the elaborator nests at most
@@ -218,8 +287,9 @@ fn solved(cx: &Ctx, term: &Term) -> Result<Option<Term>> {
 }
 
 /// Whether `body`, checked with `level` variables in scope, the last being
-/// a `let`'s fact, uses the fact once what is solved is put in.
-pub(crate) fn uses_fact(cx: &Ctx, level: usize, body: &Term) -> Result<bool> {
+/// a `let`'s fact, uses the fact once what is solved is put in, or one of the
+/// `hidden` variables of performing arguments just outside the result.
+pub(crate) fn uses_fact(cx: &Ctx, level: usize, body: &Term, hidden: usize) -> Result<bool> {
     let zonked =
         crate::unify::zonk_in(&cx.u(), level, body, &|_| true, &[]).map_err(|e| match e {
             crate::unify::ZonkError::Resource(e) => stitchwort_syntax::Diagnostic::from(e),
@@ -227,5 +297,5 @@ pub(crate) fn uses_fact(cx: &Ctx, level: usize, body: &Term) -> Result<bool> {
                 unreachable!("every unsolved metavariable is kept")
             }
         })?;
-    Ok(zonked.mentions(0))
+    Ok(zonked.mentions(0) || (2..2 + hidden).any(|ix| zonked.mentions(ix)))
 }

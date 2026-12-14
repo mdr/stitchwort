@@ -116,6 +116,49 @@ fn a_let_with_a_spec_binds_its_fact_only_when_used() {
     );
 }
 
+/// A call whose argument performs (`clamp (ask())`) runs the argument first,
+/// so the line is `bind (ask()) (x => call x)`; the fact bind goes inside the
+/// continuation, around the call, where a later line uses the fact, and
+/// where none does the line is the plain `bind` of a bind it was before
+/// (SW-6945).
+#[test]
+fn a_call_with_a_performing_argument_binds_its_fact_inside_the_argument() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/accept");
+    let names = [
+        "Main.viaPerformingArgument",
+        "Main.viaTwoArguments",
+        "Main.unusedPerformingArgument",
+    ];
+    let out = run(&dir, &[&["let-spec-facts.sw"][..], &names].concat());
+    let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+    assert!(out.status.success(), "{stderr}");
+    let value = |name: &str| {
+        let start = stdout.find(&format!("== {name}\nvalue: ")).expect(name);
+        stdout[start..]
+            .lines()
+            .nth(1)
+            .unwrap_or_default()
+            .to_string()
+    };
+    let one = value("Main.viaPerformingArgument");
+    assert!(
+        one.starts_with("value: Effect.bind (Call ")
+            && one.contains("(x => Effect.bindAlways (Effect.translate ")
+            && one.contains("(clampSpec x)")
+            && one.ends_with("(x _ => Done (small x)))"),
+        "{one}"
+    );
+    let two = value("Main.viaTwoArguments");
+    assert_eq!(two.matches("Effect.bindAlways").count(), 2, "{two}");
+    let unused = value("Main.unusedPerformingArgument");
+    assert!(
+        unused.starts_with("value: Effect.bind (Effect.bind (Call ")
+            && unused.ends_with("(x => Done (x + 1))")
+            && !unused.contains("lways"),
+        "{unused}"
+    );
+}
+
 /// A `{Fail}` call's fact reaches the lines below it wherever the call runs
 /// (SW-6947): moved into `{IO, Fail}` (`alwaysTranslate`), into `{Fail | e}`
 /// (`bindAlwaysDv` and `alwaysWidenIn`), or in a partial definition

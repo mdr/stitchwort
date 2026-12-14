@@ -4170,16 +4170,26 @@ fn sequence_in(
         return Ok(Term::let_(name.into(), ty_term, term, result?));
     }
     let row = &settle_div(cx, row.clone())?;
-    if with_fact && let Some(spec) = crate::let_facts::spec_fact(cx, row, &term)? {
+    let found = if !with_fact {
+        None
+    } else if let Some(spec) = crate::let_facts::spec_fact(cx, row, &term)? {
+        Some((Vec::new(), spec))
+    } else {
+        crate::let_facts::spec_fact_through(cx, row, &term)?
+    };
+    if let Some((links, spec)) = found {
+        // The context with the performing arguments' variables bound, which
+        // the fact may be about.
+        let base = cx.mark();
         cx.bind(name, ty.clone());
         let fact = apply(&cx.g(), spec.property.clone(), cx.last_var())?;
         cx.bind("_", fact);
         let level = cx.level();
         let result = body(cx).and_then(|r| {
-            let used = crate::let_facts::uses_fact(cx, level, &r)?;
+            let used = crate::let_facts::uses_fact(cx, level, &r, links.len())?;
             Ok((r, used))
         });
-        cx.reset(mark);
+        cx.reset(base);
         let (result, used) = result?;
         if used {
             let lam = |x: &str, body: Term| {
@@ -4187,7 +4197,7 @@ fn sequence_in(
             };
             let next = lam(name, lam("_", result));
             let (comp, holds, property) = (spec.comp, spec.holds, spec.property);
-            return match spec.twin {
+            let mut sequenced = match spec.twin {
                 Twin::Always => call(
                     cx,
                     Builtin::BindAlways,
@@ -4206,12 +4216,23 @@ fn sequence_in(
                     &[ty, t.clone(), property],
                     vec![d, row, comp, holds, next],
                 ),
-            };
+            }?;
+            // The arguments run first, around the call.
+            for link in links.into_iter().rev() {
+                cx.reset(link.mark);
+                let lam = lam(&link.name, sequenced);
+                sequenced = bind_term(cx, row, link.ty, t.clone(), link.arg, lam)?;
+            }
+            return Ok(sequenced);
         }
         // Nothing below needs the fact: the plain `bind`, the term a call
-        // without a spec gives. The fact's variable occurs only in the
-        // arguments of solved unknowns, whose solutions ignore it.
-        let result = result.instantiate_var(&cx.g(), 0)?;
+        // without a spec gives. The fact's variable and those of the
+        // arguments occur only in the arguments of solved unknowns, whose
+        // solutions ignore them.
+        cx.reset(mark);
+        let result = result
+            .instantiate_var(&cx.g(), 0)?
+            .drop_vars(&cx.g(), 1, links.len())?;
         let lam = Term::Lam(
             name.into(),
             Icit::Explicit,
