@@ -1,5 +1,5 @@
 {
-  "next": 6942,
+  "next": 6947,
   "tickets": [
     {
       "id": 47,
@@ -59437,6 +59437,86 @@
       "labels": [
         "kind:bug",
         "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6942,
+      "title": "[Sonnet] Effectful let facts: a spec theorem that doesn't fit its function's calls (fooSpec not about foo's calls) is ignored silently and the user sees a later E-AUTO-STUCK; warn at the spec (SW-6926 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6943,
+      "title": "[Opus] Effectful let facts: a program's fooSpec declared after a definition that calls foo may not be checked yet (nothing in the source names it), and the check cache records no dependency on a spec that went unused; make spec lookup order-independent and cache-correct, with tests (SW-6926 finding)",
+      "status": "next",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6944,
+      "title": "[Sonnet] goal_index::goal_examples_in_the_index snapshots drift on main: recording rewrites comparison-false-and-iff-printed.snap (a counterexample now added) and creates if-line-proof-goal and let-else-refines snapshots; record them deliberately and find why they weren't (SW-6926 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6945,
+      "title": "[Sonnet] Effectful let facts: a call whose argument performs ((ask()).orFail m) gets no fact, since the argument is bound first and the call sits in its continuation; look through that bind (SW-6926 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6946,
+      "title": "[Sonnet] std: Always through Lift/liftIn/lowerIn (a closed-row call widened into a row that adds Partial), if stage 3's widening path wraps in Lift (SW-6940 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "elaborator-kernel",
       "body": "",
