@@ -58759,15 +58759,15 @@
     {
       "id": 6903,
       "title": "[Sonnet] E-REWRITE-MOTIVE names the ill-typed data argument as E-MATCH-MOTIVE now does (split ill_typed_place from as_written::Today to share it) (SW-6890 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6903",
       "labels": [
         "kind:feature",
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 14 Dec 02:55 (filler after the D4084 queue).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -58857,15 +58857,15 @@
     {
       "id": 6909,
       "title": "[DeepSeek] Remove BiMap.insertNewFrom and its two lemmas (insertNewFromSome, insertNewFromFresh): dead since SW-6852 (insertNew no longer defined by it; nothing in std/aoc/games/tools uses it). Orchestrator's call: unused std code, statements are only about itself (SW-6852 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6909",
       "labels": [
         "kind:cleanup",
         "impact:internal"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 14 Dec 02:55 (filler after the D4084 queue).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
