@@ -58550,17 +58550,17 @@
     {
       "id": 6891,
       "title": "[Sonnet] E-AUTO-STUCK's note suggests only if h:; also suggest match h: (SW-6885 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6891",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 14 Dec 02:11, DeepSeek, est. 15 min. Wording (orchestrator's call): establish it first, with `if h: … then … else …` or `match h: … with`.",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
