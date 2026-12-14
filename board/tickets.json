@@ -59224,7 +59224,7 @@
     {
       "id": 6929,
       "title": "[Opus] Effectful let facts: the fast runtime and JavaScript run Effect.bindAlways/bindAlwaysIn (map to the bind native, dropping the erased fact argument from next); blocks stage 3 (SW-6924 finding)",
-      "status": "next",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -59232,7 +59232,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-6924 found the runtimes replace bind with a native on their own computation nodes; bindAlways's library body matches Done/Call, wrong at run time, and the erased fact may stay a closure parameter. Orchestrator's call (14 Dec): make the runtimes understand bindAlways (one body, as the proposal's 'runtime running bindAlways as fast as bind'), not a separate run-time body from the elaborator. Also the other places naming bind: consume.rs, walk/source.rs, walk/mod.rs, equations.rs, runtime clauses.rs/specialise.rs, lib.rs divergence_case_body — audit which need bindAlways. Test: a program with a hand-admitted bindAlways runs on all backends.",
+      "body": "SW-6924 found the runtimes replace bind with a native on their own computation nodes; bindAlways's library body matches Done/Call, wrong at run time, and the erased fact may stay a closure parameter. Orchestrator's call (14 Dec): make the runtimes understand bindAlways (one body, as the proposal's 'runtime running bindAlways as fast as bind'), not a separate run-time body from the elaborator. Also the other places naming bind: consume.rs, walk/source.rs, walk/mod.rs, equations.rs, runtime clauses.rs/specialise.rs, lib.rs divergence_case_body — audit which need bindAlways. Test: a program with a hand-admitted bindAlways runs on all backends.\n\nProgress (lane, Opus, 14 Dec): shared rewrite erasure::bind_always_as_bind (bindAlways -> bind c (x => let h := _; body), bindAlwaysIn -> bindIn); applied by the empty-row specialiser's simp (generic bodies and variants) and as a fallback in rt apply_def and JS def_ref; JS inline_helper skips bindAlways; reachable_inlining counts bind/bindIn for the twins. Walk: explicit Code::Other for bindAlways; walk/source.rs plain() treats it as code; equations pure_at_empty computes bindAlwaysIn. consume.rs, clauses.rs, lib.rs divergence_case_body unchanged (reasons in the lane report). Test cost_audit::a_bind_with_a_fact_runs_as_bind_on_every_backend (reference, machine, Node; same machine IR; no bindAlways generated); failed before (machine index out of bounds). bindAlwaysIn not covered by a program test: bare rows sequence with bindDv, which has no fact twin yet (stage 3 needs bindAlwaysDv/bindAlwaysD).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
