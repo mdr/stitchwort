@@ -47,14 +47,10 @@ def mismatches (codes: NonEmptyList Nat): List Nat :=
   inverseTransform root combined |> .toList |> .take length |> .map .value
 
 def fewestInstructions (barcode: Barcode): Nat :=
-  shortestPeriod barcode.fewestPossible barcode.length (mismatches (barcode.map stripeCode))
-
-def shortestPeriod (fewestPossible length: Nat) (mismatchCounts: List Nat): Nat :=
-  let goodShift := mismatchCounts.map (count => count == 0) |> Array.fromList
-  (fewestPossible ..< length).find (periodFits length goodShift) |> .getOrElse length
-
-def periodFits (length: Nat) (goodShift: Array Bool) (period: Nat): Bool :=
-  List.stepRange period length period |> .all (shift => goodShift.getOr shift False)
+  let length := barcode.length
+  let goodShift := mismatches (barcode.map stripeCode) |> .map (mismatch => mismatch == 0) |> Array.fromList
+  let printableIn := (period: Nat) => List.stepRange period length period |> .all (shift => goodShift.getOr shift False)
+  (barcode.fewestPossible ..< length).find printableIn |> .getOrElse length
 
 def solvePart1 (barcodes: NonEmptyList Barcode): Nat := barcodes.sumBy fewestInstructions
 

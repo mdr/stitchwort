@@ -24,7 +24,7 @@ def IsPowerOfTwo (n: Nat): Prop := ∃ (k: Nat) => n = Nat.pow 2 k
 
 theorem nextPowerOfTwoIs ∀ (n: Nat): IsPowerOfTwo (Nat.nextPowerOfTwo n) := (Nat.ceilLog2 n, byComputing)
 
---| The candidate `rootFrom` tries at `base`.
+--| The candidate `rootFrom` tries at `base`, for the lemmas about it.
 def rootCandidate (modulus size base: Nat): TransformModulus :=
   { modulus, root = (Mod.pow (Mod.ofNat base: Mod modulus) ((modulus - 1) / size)).value }
 
@@ -34,7 +34,8 @@ def rootFrom (modulus size bound base: Nat): Option TransformModulus
     decreasing modulus - base
 :=
   if base < modulus then
-    let candidate := rootCandidate modulus size base
+    let power := Mod.pow (Mod.ofNat base: Mod modulus) ((modulus - 1) / size)
+    let candidate := { modulus, root = power.value }
     if candidate.suits size bound then Some candidate else rootFrom modulus size bound (base + 1)
   else None
 
