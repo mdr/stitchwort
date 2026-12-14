@@ -7,20 +7,37 @@
 //! When a `let` or a statement line runs a call of `f`, the lines below get
 //! the fact about its result, bound unnamed (`_`) where `auto`, `arithmetic`
 //! and `cases` read it, and the line is sequenced with `Effect.bindAlways`
-//! instead of `Effect.bind`. Where nothing below uses the fact, the plain
+//! (or its twin for the row: `bindAlwaysD`, `bindAlwaysDv`) instead of
+//! `Effect.bind`. Where nothing below uses the fact, the plain
 //! `bind` is built, so such programs keep their terms and hashes.
 
+use stitchwort_core::registry::Builtin;
 use stitchwort_core::{DefId, Icit, Term, Value};
 
 use crate::Global;
 use crate::check::{Ctx, Result};
 use crate::effects::Row;
 
+/// How a line with a fact is sequenced, as `bind_term` would sequence it
+/// without one.
+pub(crate) enum Twin {
+    /// `bindAlways`: a row with abilities, closed or with a tail.
+    Always,
+    /// `bindAlwaysD`: a partial row, where the line runs `lift comp`.
+    Delayed,
+    /// `bindAlwaysDv d row`: a row whose divergence index isn't known,
+    /// where the line runs `liftD d row comp`.
+    Divergent { d: Term, row: Term },
+}
+
 /// A call's spec, instantiated at the call: `holds` proves
-/// `Effect.Always property c`.
+/// `Effect.Always property comp`, where `comp` is the computation the
+/// line's twin of `bind` takes.
 pub(crate) struct SpecFact {
+    pub comp: Term,
     pub holds: Term,
     pub property: Value,
+    pub twin: Twin,
 }
 
 /// `f`'s spec, the theorem `fSpec` declared beside `f`.
@@ -36,59 +53,153 @@ fn spec_of(cx: &Ctx, f: DefId) -> Option<DefId> {
         })
 }
 
-/// The spec of `c`, a computation in `row` returning a `ty`, when `c` is a
-/// call of a function with a spec whose statement is about that call:
-/// `Effect.Always P (f args)`, with its parameters found by unifying its
-/// call with `c`. Only in a row `bind` sequences (not a bare `{e}` or a
-/// partial one, which have no `bindAlways` twin yet). `None`, with nothing
-/// changed, otherwise: a spec that doesn't fit gives no fact.
-pub(crate) fn spec_fact(cx: &mut Ctx, row: &Row, c: &Term, ty: &Value) -> Result<Option<SpecFact>> {
-    if row.div.is_some() || row.tail.is_some() || row.partial || row.labels.is_empty() {
+/// A definition of std's, by its full name. The lemmas used here are in the
+/// core, so they are always loaded.
+fn std_def(cx: &Ctx, name: &str) -> Option<DefId> {
+    match cx.e.scope.get(name) {
+        Some((Global::Def(id), _)) => Some(id),
+        _ => None,
+    }
+}
+
+/// `term`'s arguments, when it is `b` applied to exactly `n` of them.
+fn builtin_args<'t>(cx: &Ctx, term: &'t Term, b: Builtin, n: usize) -> Option<Vec<&'t Term>> {
+    let (head, args) = term.spine();
+    let id = cx.g().env.registry().def(b)?;
+    (matches!(head, Term::Def(f) if *f == id) && args.len() == n).then_some(args)
+}
+
+/// The spec of `c`, a computation in `row`, when the computation the line
+/// runs is a call of a function with a spec, perhaps moved into `row` (`translate`, `widenIn`): `Effect.Always P (f args)`,
+/// with its parameters found by unifying its call with the computation,
+/// carried through each move by `alwaysTranslate` or `alwaysWidenIn`. A
+/// partial row's line runs `lift comp`, and one whose divergence isn't known
+/// `liftD d row comp`; the fact is about `comp`. `None`, with nothing
+/// changed, otherwise: in a row with no abilities, through a move with no
+/// lemma (`liftIn`, `lowerIn`, `mapSig`), or where a spec doesn't fit.
+pub(crate) fn spec_fact(cx: &mut Ctx, row: &Row, c: &Term) -> Result<Option<SpecFact>> {
+    if row.labels.is_empty() {
         return Ok(None);
     }
-    let Term::Def(f) = c.spine().0 else {
+    let (comp, twin) = if row.div.is_some() {
+        if row.partial {
+            return Ok(None);
+        }
+        let Some(args) = builtin_args(cx, c, Builtin::LiftD, 4) else {
+            return Ok(None);
+        };
+        let twin = Twin::Divergent {
+            d: args[1].clone(),
+            row: args[2].clone(),
+        };
+        (args[3].clone(), twin)
+    } else if row.partial {
+        let Some(args) = builtin_args(cx, c, Builtin::Lift, 4) else {
+            return Ok(None);
+        };
+        (args[3].clone(), Twin::Delayed)
+    } else {
+        (c.clone(), Twin::Always)
+    };
+    let Some((holds, property)) = crate::undo::transaction(cx, |cx| fact_of(cx, &comp))? else {
+        return Ok(None);
+    };
+    let property = cx.eval(&property)?;
+    Ok(Some(SpecFact {
+        comp,
+        holds,
+        property,
+        twin,
+    }))
+}
+
+/// A proof of `Effect.Always P comp` and its `P`, for `comp` a call of a
+/// function with a spec, perhaps moved by `translate` or `widenIn`.
+// Depth: one level per move around the call; the elaborator nests at most
+// a few.
+fn fact_of(cx: &mut Ctx, comp: &Term) -> Result<Option<(Term, Term)>> {
+    if let Some(args) = builtin_args(cx, comp, Builtin::Translate, 7) {
+        // `translate [op1] [res1] [op2] [res2] [a] m inner`.
+        let (Some((holds, property)), Some(lemma)) = (
+            fact_of(cx, args[6])?,
+            std_def(cx, "Std.Effect.alwaysTranslate"),
+        ) else {
+            return Ok(None);
+        };
+        let mut proof = Term::Def(lemma);
+        for implicit in &args[..5] {
+            proof = Term::app_icit(proof, (*implicit).clone(), Icit::Implicit);
+        }
+        for explicit in [property.clone(), args[5].clone(), args[6].clone(), holds] {
+            proof = Term::app(proof, explicit);
+        }
+        return Ok(Some((proof, property)));
+    }
+    if let Some(args) = builtin_args(cx, comp, Builtin::WidenIn, 6) {
+        // `widenIn [a] pre preRes row m inner`.
+        let (Some((holds, property)), Some(lemma)) = (
+            fact_of(cx, args[5])?,
+            std_def(cx, "Std.Effect.alwaysWidenIn"),
+        ) else {
+            return Ok(None);
+        };
+        let mut proof = Term::app_icit(Term::Def(lemma), args[0].clone(), Icit::Implicit);
+        for explicit in [
+            args[1].clone(),
+            args[2].clone(),
+            property.clone(),
+            args[3].clone(),
+            args[4].clone(),
+            args[5].clone(),
+            holds,
+        ] {
+            proof = Term::app(proof, explicit);
+        }
+        return Ok(Some((proof, property)));
+    }
+    call_fact(cx, comp)
+}
+
+/// [`fact_of`] for a call itself: its function's spec, with each parameter
+/// found by unifying the spec's statement with `Effect.Always ?P comp`.
+fn call_fact(cx: &mut Ctx, comp: &Term) -> Result<Option<(Term, Term)>> {
+    let Term::Def(f) = comp.spine().0 else {
         return Ok(None);
     };
     let Some(spec) = spec_of(cx, *f) else {
         return Ok(None);
     };
-    let Some((Global::Def(always), _)) = cx.e.scope.get("Std.Effect.Always") else {
+    let Some(always) = std_def(cx, "Std.Effect.Always") else {
         return Ok(None);
     };
-    let ops = cx.quote_folded(&crate::effects::ops(cx, row)?)?;
-    let res = cx.quote_folded(&crate::effects::res(cx, row)?)?;
-    let a = cx.quote_folded(ty)?;
-    crate::undo::transaction(cx, |cx| {
-        // The spec with each of its parameters an unknown.
-        let g = cx.g();
-        let mut holds = Term::Def(spec);
-        let mut stated = crate::kernel::def_ty(&g, spec)?;
-        while let Value::Pi(_, icit, dom, body, _) =
-            stitchwort_core::value::force(&g, stated.clone())?
-        {
-            let unknown = cx.fresh_meta_of(&dom);
-            let value = cx.eval(&unknown)?;
-            holds = Term::app_icit(holds, unknown, icit);
-            stated = body.apply(&g, value)?;
-        }
-        // `Effect.Always [ops] [res] [a] ?property c`.
-        let property = cx.fresh_meta();
-        let mut wanted = Term::Def(always);
-        for implicit in [ops, res, a] {
-            wanted = Term::app_icit(wanted, implicit, Icit::Implicit);
-        }
-        let wanted = Term::app(Term::app(wanted, property.clone()), c.clone());
-        let wanted = cx.eval(&wanted)?;
-        if !crate::unify::unify(&cx.u(), cx.level(), &wanted, &stated)? {
-            return Ok(None);
-        }
-        // Every parameter of the spec must be fixed by the call.
-        let (Some(holds), Some(property)) = (solved(cx, &holds)?, solved(cx, &property)?) else {
-            return Ok(None);
-        };
-        let property = cx.eval(&property)?;
-        Ok(Some(SpecFact { holds, property }))
-    })
+    // The spec with each of its parameters an unknown.
+    let g = cx.g();
+    let mut holds = Term::Def(spec);
+    let mut stated = crate::kernel::def_ty(&g, spec)?;
+    while let Value::Pi(_, icit, dom, body, _) = stitchwort_core::value::force(&g, stated.clone())?
+    {
+        let unknown = cx.fresh_meta_of(&dom);
+        let value = cx.eval(&unknown)?;
+        holds = Term::app_icit(holds, unknown, icit);
+        stated = body.apply(&g, value)?;
+    }
+    // `Effect.Always [?op] [?res] [?a] ?property comp`: the call's own row,
+    // which a move around it may differ from.
+    let property = cx.fresh_meta();
+    let mut wanted = Term::Def(always);
+    for _ in 0..3 {
+        wanted = Term::app_icit(wanted, cx.fresh_meta(), Icit::Implicit);
+    }
+    let wanted = Term::app(Term::app(wanted, property.clone()), comp.clone());
+    let wanted = cx.eval(&wanted)?;
+    if !crate::unify::unify(&cx.u(), cx.level(), &wanted, &stated)? {
+        return Ok(None);
+    }
+    // Every parameter of the spec must be fixed by the call.
+    let (Some(holds), Some(property)) = (solved(cx, &holds)?, solved(cx, &property)?) else {
+        return Ok(None);
+    };
+    Ok(Some((holds, property)))
 }
 
 /// `term` with its unknowns' solutions put in; `None` if one is unsolved.

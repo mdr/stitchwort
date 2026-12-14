@@ -273,7 +273,7 @@ theorem lastItemSpec ∀ (xs: List Nat): Always (x => xs.last = Some x) (lastIte
 test "head" := toResult (() => headTimesTen [4, 5]) == Ok 40
 ```
 
-The fact has no name, so goals don't list it.
+The fact has no name, so goals don't list it. It is there wherever the call runs: a `{Fail}` call's fact reaches the lines below it in an `{IO, Fail}` definition, in an effect-polymorphic `{Fail | e}` one, and in one that may not finish.
 
 `Fail.context` puts a label in front of a failure's message. Other handlers: `Fail.toOption`, `Fail.orElse` (a default) and `Fail.recover` (a function of the message). `Option.orFail` and `Text.toNatOrFail` are dot-notation forms.
 
