@@ -301,6 +301,34 @@ theorem Effect.bindCong ∀ [op: Type] [res: op → Type] [a b: Type]
     bind computation next1 = bind computation next2 :=
   Eq.cong (next => bind computation next) (Quot.funext a (x => Comp op res b) next1 next2 same)
 
+--| [`Effect.bindCong`] for `bindAlways`: two continuations that agree on
+--| every result and every proof that it satisfies the property give the
+--| same computation. Found beside `bindAlways` by its name, as `bindCong`
+--| is, once `let`s of calls with specs elaborate to `bindAlways`.
+-- By induction on the computation, not `Quot.funext` on the continuations:
+-- that would need extensionality over the proof argument, a `Prop` domain.
+-- Only the responses of a call, which are data, need it.
+theorem Effect.bindAlwaysCong ∀ [op: Type] [res: op → Type] [a b: Type] [property: a → Prop]
+    (computation: Comp op res a)
+    (holds: Effect.Always property computation)
+    (next1 next2: (x: a) → property x → Comp op res b)
+    (same: ∀ (x: a) (h: property x) => next1 x h = next2 x h):
+    Effect.bindAlways computation holds next1 = Effect.bindAlways computation holds next2 :=
+  match computation with
+    | Done x => same x holds
+    | Call o rest =>
+      let pointwise: ∀ (y: res o) => Effect.bindAlways (rest y) (holds y) next1
+        = Effect.bindAlways (rest y) (holds y) next2 :=
+        y => Effect.bindAlwaysCong (rest y) (holds y) next1 next2 same
+      Eq.cong
+        (Call o)
+        (Quot.funext
+          (res o)
+          (y => Comp op res b)
+          (y => Effect.bindAlways (rest y) (holds y) next1)
+          (y => Effect.bindAlways (rest y) (holds y) next2)
+          pointwise)
+
 --| Folding a finished computation gives `done` of its result.
 theorem Effect.foldCompDone ∀ [op: Type] [res: op → Type] [a r: Type] (done: a → r)
     (call: (o: op) → (res o → r) → r) (x: a):
