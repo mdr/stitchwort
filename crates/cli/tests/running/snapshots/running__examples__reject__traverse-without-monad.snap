@@ -9,7 +9,7 @@ expression: output
     │                                                                  ───┬───  
     │                                                                     ╰───── expected `_ _`, but this has type `Nat`
     │ 
-    │ Note 1: this has to be a value inside a monad (such as `Option Nat`), but it is a plain `Nat`. To change each element with a callback that can't fail, or that has an effect such as `{Fail}`, use `map`: `traverse` takes a monad, not an effect row
+    │ Note 1: this has to be a value inside a monad (such as `Option Nat`), but it is a plain `Nat`. If this is a callback to `traverse` or `flatMap` that needs no monad, `map` changes each element; an effect such as `{Fail}` goes in the callback's own row, not in a monad
     │ 
     │ Note 2: the call's own type `_ (List _)` also does not match the expected type `List Nat`
 ────╯

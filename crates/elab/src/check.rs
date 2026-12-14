@@ -1961,9 +1961,9 @@ impl<'e> Ctx<'e> {
     fn monad_callback_note(&self, type_name: &str) -> String {
         format!(
             "this has to be a value inside a monad (such as `Option {type_name}`), but it is a \
-             plain `{type_name}`. To change each element with a callback that can't fail, or \
-             that has an effect such as `{{Fail}}`, use `map`: `traverse` takes a monad, not an \
-             effect row"
+             plain `{type_name}`. If this is a callback to `traverse` or `flatMap` that needs \
+             no monad, `map` changes each element; an effect such as `{{Fail}}` goes in the \
+             callback's own row, not in a monad"
         )
     }
 
