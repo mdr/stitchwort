@@ -59610,15 +59610,15 @@
     {
       "id": 6951,
       "title": "[DeepSeek] Rename std's plain-equation …Spec theorems (Std.Set.popMinSpec, Std.List.mapAccumLeftGoSpec) to …Eq so the fSpec name means an Effect.Always spec only; update uses (SW-6943 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
-      "where": "",
+      "where": ".claude/worktrees/scratch-sw-6951",
       "labels": [
         "kind:refactor",
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 14 Dec 14:44, DeepSeek, est. 20 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
