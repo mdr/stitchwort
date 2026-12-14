@@ -59533,7 +59533,7 @@
     {
       "id": 6946,
       "title": "[Sonnet] std: Always through Lift/liftIn/lowerIn (a closed-row call widened into a row that adds Partial), if stage 3's widening path wraps in Lift (SW-6940 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6946",
       "labels": [
@@ -59541,7 +59541,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 16:16, Sonnet, est. 35 min.",
+      "body": "Started 14 Dec 16:16, Sonnet, est. 35 min.\n\nClosed 14 Dec 16:17, no code change: liftIn/lowerIn only wrap bare-row {e} calls, whose spec would need Effect.AlwaysIn (std-internal, E-STD-INTERNAL from source; no std function has one); Lift into partial rows is already covered by stage 3b (bindAlwaysD + alwaysTranslate, probed). Worth doing only if std ever gives a bare-row function an AlwaysIn spec. Model result: Sonnet, worked (finding only), 1 min (est. 35).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
