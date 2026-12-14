@@ -2075,6 +2075,11 @@ fn instantiate(
                 decide(cx, &params[0], depth + cost)
             }
             dom if icit == Icit::Auto => prove(cx, &dom, depth + LEVEL),
+            dom @ Value::Pi(..) => match decide_under(cx, dom, decidable, prop, depth) {
+                Ok(Some(found)) => Ok(found),
+                Ok(None) => return Ok(None),
+                Err(e) => Err(e),
+            },
             _ => return Ok(None),
         };
         let found = match found {
@@ -2098,6 +2103,67 @@ fn instantiate(
     let term =
         (arg_terms.into_iter()).fold(Term::Def(id), |f, (arg, icit)| Term::app_icit(f, arg, icit));
     Ok(Some(term))
+}
+
+/// A family of decisions, for an instance's premise of type `ty`, a chain
+/// of `∀`s ending in `Decidable X` (`Decidable.dite`'s `∀ (h: p) =>
+/// Decidable (yes h)`): `X` decided with the binders bound as fresh
+/// variables, abstracted over them as `h₁ … hₖ => decision`. `None` if the
+/// chain ends in something else.
+///
+/// The decision is a term in the context with the binders, so wrapping it
+/// in one lambda per binder makes it a term in the context without them:
+/// the binders' de Bruijn indices are the lambdas' own. Nothing found under
+/// them can escape them otherwise: an unknown made under them takes them as
+/// arguments ([`Ctx::fresh_meta`]), and one made before can't be solved
+/// with a value that mentions them, since its arguments don't cover them
+/// (`unify.rs`, `rename`). The caller's transaction undoes the unknowns
+/// made here if the instance fails.
+// Depth: not recursive itself; `decide` re-enters `instantiate` at a
+// greater `depth`, bounded by MAX_DEPTH as for a `Decidable X` premise.
+fn decide_under(
+    cx: &mut Ctx,
+    ty: Value,
+    decidable: DataId,
+    prop: &Value,
+    depth: usize,
+) -> Result<Option<Term>> {
+    let g = &cx.u();
+    let mark = cx.mark();
+    let mut binders = Vec::new();
+    let under = |cx: &mut Ctx| -> Result<Option<Term>> {
+        let mut ty = force(g, ty)?;
+        while let Value::Pi(name, icit, dom, cod, _) = ty {
+            let x = cx.fresh_var(&dom);
+            cx.bind_hidden(name.clone(), (*dom).clone());
+            binders.push((name, icit));
+            ty = force(g, cod.apply(g, x)?)?;
+        }
+        let Value::Data(d, params) = ty else {
+            return Ok(None);
+        };
+        if d != decidable {
+            return Ok(None);
+        }
+        let cost = if size(&g.ev, &params[0])? < size(&g.ev, prop)? {
+            1
+        } else {
+            LEVEL
+        };
+        decide(cx, &params[0], depth + cost).map(Some)
+    };
+    let found = under(cx);
+    cx.reset(mark);
+    Ok(found?.map(|body| {
+        (binders.into_iter().rev()).fold(body, |body, (name, icit)| {
+            Term::Lam(
+                name,
+                icit,
+                Rc::new(body),
+                stitchwort_core::ProofMark::Unknown,
+            )
+        })
+    }))
 }
 
 /// The number of data types, constructors and equations in a proposition: a
