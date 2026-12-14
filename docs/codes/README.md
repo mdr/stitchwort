@@ -21,3 +21,25 @@ with its title. The one-line table is in [core.md](../core.md#error-codes).
     that code (`check` still has to succeed on it), and its fixed example
     lints without that code.
 - A code with a line in `codes.txt` and no file prints "no explanation yet".
+
+## Adding a lint
+
+A new lint (`L-NAME`, name `name`) touches:
+
+- `crates/elab/src/lint_<name>.rs`, its module, and `mod lint_<name>;` in
+  `crates/elab/src/lib.rs`.
+- `crates/elab/src/lint.rs`: the `L-NAME` constant, its entry in `LINTS`
+  (name, code, level, class, looks, fix, doc), and the call in `lints_found`;
+  any field on `Site` it needs too (such as `name_span` for `L-SPEC-SHAPE`).
+- `docs/codes/L-NAME.md`, the entry described above (the tests here check
+  its examples).
+- `docs/codes/codes.txt`, one sorted line for the code.
+- `docs/syntax.md`: a row in the lint table, and any prose in the Lints
+  section or elsewhere that describes what the lint does.
+- The snapshots that list every lint name, under
+  `crates/cli/tests/running/snapshots/`:
+  `running__examples__projects__reject__config-unknown-lint.snap` and
+  `running__examples__reject__lint-allow-unknown.snap`. Re-record them
+  (`task snap:examples NAME=…`), and re-record any example snapshot whose
+  output gains the new warning (for `L-SPEC-SHAPE`,
+  `running__examples__reject__let-spec-not-fitting.snap`).
