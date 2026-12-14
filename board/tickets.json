@@ -58510,17 +58510,17 @@
     {
       "id": 6888,
       "title": "[Sonnet] Named extension imports follow-ups (SW-6758): E-UNKNOWN-FIELD hint (dot.rs ~2194) also suggests import ns (Type.method); hidden_extenders and the editor quick fix learn the named form; tools/fmt's type-initial check is ASCII-only where Rust accepts any Unicode capital (the formatters should agree)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6888",
       "labels": [
         "kind:feature",
         "impact:user"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Started 14 Dec 03:31 (filler after the D4084 queue).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
@@ -58899,15 +58899,15 @@
     {
       "id": 6911,
       "title": "[DeepSeek] CLI test of lint --std --fix's write path (StdHost::kept_files into --std-root, non-dry-run) on a std copy (std_copy) with three planted option-map hints inside lets; ~0.5 s a trial (SW-6906 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6911",
       "labels": [
         "kind:test",
         "impact:internal"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Started 14 Dec 03:31 (filler after the D4084 queue).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
