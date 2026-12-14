@@ -59754,7 +59754,7 @@
     {
       "id": 6959,
       "title": "[Opus] Apply-to-non-function and projection-of-non-record still panic in core (value.rs apply_step ~2069, project ~4184; reference.rs ~799/826); give them SW-6958's IllTyped outside a running program in both evaluators (apply_step returns Control with no Result; project is public and returns Value) — kernel-evaluator change, Fable review (SW-6958 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6959",
       "labels": [
