@@ -59161,7 +59161,7 @@
     {
       "id": 6925,
       "title": "[Sonnet] Effectful let facts stage 2: std specs (Option.orFail.spec, Fail.need, Result.orFail, Fail.ensure, Text.toNatOrFail/toIntOrFail, Search.orFail/orNone) as Effect.Always theorems (D4087)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6925",
       "labels": [
