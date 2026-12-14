@@ -2165,7 +2165,7 @@ fn generalised_usual(
     let term = with_hidden_equation(
         cx,
         &p.exprs,
-        base,
+        (base, &p.targets.normals),
         before_bind,
         not_found,
         |cx, exprs, first, not_found| {
@@ -2776,15 +2776,22 @@ fn warn_unconfirmed(cx: &mut Ctx, at: stitchwort_syntax::Span) {
 /// (c3)): such a proof is looked for only once the declaration is
 /// elaborated, after the arms are left, so instead of an error the sign is
 /// one whose goal mentions an unnamed scrutinee and that can't be proved
-/// now ([`auto_wants_equation`]). The arms are then checked again named,
-/// kept if that proves every such argument, and checked the first way
-/// again otherwise, so that the error at the end of the declaration is
-/// today's.
+/// now ([`auto_wants_equation`]). The arms are then checked again with
+/// every scrutinee named, and that is kept only if no such argument made
+/// in them, about any of the `match`'s scrutinees, named ones included, is
+/// still unproved: conservative, since one that an enclosing `match`'s
+/// equation would prove counts against it. Otherwise the arms are checked
+/// the first way again, so that the error at the end of the declaration is
+/// today's. Which way won is remembered for the declaration
+/// ([`crate::state::Decl::auto_equation`]), so a `match` checked again
+/// (inside an enclosing one's retry) goes straight to it: each `match` is
+/// retried at most once, and a chain of them costs a check per level, not
+/// two or three to the power of its depth.
 #[inline(never)]
 fn with_hidden_equation(
     cx: &mut Ctx,
     exprs: &[Scrut],
-    base: usize,
+    (base, normals): (usize, &[Option<Term>]),
     before: crate::undo::Snapshot,
     not_found: Vec<(usize, Diagnostic)>,
     arms: impl Fn(&mut Ctx, &[Scrut], Option<(Bound, bool)>, Vec<(usize, Diagnostic)>) -> Result<Term>,
@@ -2794,8 +2801,6 @@ fn with_hidden_equation(
         .filter(|s| s.name.is_none())
         .map(|s| s.span)
         .collect();
-    let obligations_before = obligation_metas(cx);
-    let first = arms(cx, exprs, Some(bound), not_found.clone());
     let take_wanted = |cx: &Ctx| -> Vec<stitchwort_syntax::Span> {
         let mut wanted = cx.e.decl.equation_wanted.borrow_mut();
         let ours = (wanted.iter().copied())
@@ -2804,27 +2809,41 @@ fn with_hidden_equation(
         wanted.retain(|w| !unnamed.contains(w));
         ours
     };
+    let key = unnamed.first().copied();
+    let remembered = key.and_then(|k| cx.e.decl.auto_equation.borrow().get(&k).copied());
+    if remembered == Some(true) {
+        before.restore(cx);
+        let term = arms(cx, &named_scrutinees(exprs), None, not_found);
+        take_wanted(cx);
+        return term;
+    }
+    let obligations_before = obligation_metas(cx);
+    let first = arms(cx, exprs, Some(bound), not_found.clone());
     let wanted = take_wanted(cx);
-    let auto_wanted = match &first {
-        Ok(_) if !unnamed.is_empty() => {
-            auto_wants_equation(cx, exprs, &unnamed, base, &obligations_before)?
+    let auto_wanted = match (&first, key) {
+        (Ok(_), Some(_)) if remembered.is_none() => {
+            let at = (base, normals, &obligations_before);
+            auto_wants_equation(cx, exprs, &unnamed, at)?
         }
-        _ => Vec::new(),
+        _ => false,
     };
-    if !auto_wanted.is_empty() {
+    if auto_wanted {
         before.restore(cx);
         let named = named_scrutinees(exprs);
         let spans: Vec<stitchwort_syntax::Span> = exprs.iter().map(|s| s.span).collect();
         let retry = crate::undo::Snapshot::take(cx);
-        match arms(cx, &named, None, not_found.clone()) {
-            Ok(term)
-                if auto_wants_equation(cx, &named, &spans, base, &obligations_before)?
-                    .is_empty() =>
-            {
-                return Ok(term);
+        let kept = match arms(cx, &named, None, not_found.clone()) {
+            Ok(term) => {
+                let at = (base, normals, &obligations_before);
+                (!auto_wants_equation(cx, &named, &spans, at)?).then_some(term)
             }
             Err(again) if crate::undo::fatal(&again) => return Err(again),
-            _ => {}
+            Err(_) => None,
+        };
+        let memo = &cx.e.decl.auto_equation;
+        memo.borrow_mut().extend(key.map(|k| (k, kept.is_some())));
+        if let Some(term) = kept {
+            return Ok(term);
         }
         retry.restore(cx);
         let term = arms(cx, exprs, None, not_found);
@@ -2887,55 +2906,93 @@ fn obligation_metas(cx: &Ctx) -> HashSet<usize> {
         .collect()
 }
 
-/// For [`with_hidden_equation`]: the scrutinees of `exprs` at `spans` (a
-/// `match`'s, bound at level `base`) that occur in the goal of an `[auto]`
-/// argument made since `before` (the obligations outstanding then) that
-/// `auto` can't prove now. Only obligations still unsolved, not an
-/// interface's instance, and whose goal has no unknown left are judged:
-/// one that may yet change is left to the end of the declaration, as
-/// today. Each proof is tried and undone, so nothing here shows in the
-/// terms.
+/// For [`with_hidden_equation`]: whether an `[auto]` argument made since
+/// `before` (the obligations outstanding then) mentions one of the
+/// scrutinees of `exprs` at `spans` (a `match`'s, bound at level `base`,
+/// `normals` as its occurrence test computed them) and can't be proved now.
+/// Only an obligation still unsolved, not an interface's instance, and with
+/// no unknown left in its goal or in the types of its context is judged:
+/// one whose proof may yet change by the end of the declaration is left to
+/// it, as today. The goal is searched as written first, and computed only
+/// within [`crate::check::READ_STEPS`] and only for a scrutinee whose normal
+/// form the `match` has. Each proof is tried and undone, so nothing here
+/// shows in the terms, and an error here only means the test didn't fire.
 fn auto_wants_equation(
     cx: &mut Ctx,
     exprs: &[Scrut],
     spans: &[stitchwort_syntax::Span],
-    base: usize,
-    before: &HashSet<usize>,
-) -> Result<Vec<stitchwort_syntax::Span>> {
+    (base, normals, before): (usize, &[Option<Term>], &HashSet<usize>),
+) -> Result<bool> {
     let made: Vec<crate::auto::Obligation> = (cx.e.attempt.obligations.borrow().iter())
         .filter(|ob| matches!(ob.meta.spine().0, Term::Meta(m) if !before.contains(m)))
         .cloned()
         .collect();
-    let mut wanted = Vec::new();
     for ob in made {
         let level = ob.env.len();
-        if level < base || crate::interfaces::interface_goal(cx.e, &ob.goal)?.is_some() {
+        let instance = crate::interfaces::interface_goal(cx.e, &ob.goal);
+        if level < base || !matches!(or_skip(cx, instance)?, Some(None)) {
             continue;
         }
+        let types = ob.types.clone();
         let mut ocx = Ctx::from_parts(cx.e, ob.env, ob.types, ob.names, ob.span);
         ocx.set_written_scope(ob.written, ob.scope);
         ocx.auto_call = ob.call;
         let g = ocx.g();
-        let placeholder = ocx.eval(&ob.meta)?;
-        if !matches!(
-            stitchwort_core::value::force(&g, placeholder)?,
-            Value::Neutral(Head::Meta(_), _)
-        ) || crate::interfaces::has_unsolved(&ocx, &ob.goal)?
-        {
+        let open = (|| -> Result<bool> {
+            let placeholder = stitchwort_core::value::force(&g, ocx.eval(&ob.meta)?)?;
+            Ok(!matches!(placeholder, Value::Neutral(Head::Meta(_), _))
+                || crate::interfaces::has_unsolved(&ocx, &ob.goal)?)
+        })();
+        if or_skip(&ocx, open)? != Some(false) {
             continue;
         }
-        let Ok(goal) = quote_unfolded(&g, level, &ob.goal) else {
+        let written = |v: &Value| -> Result<Option<Term>> {
+            Ok(crate::check::within_read_steps(&g, || {
+                crate::check::quote_folded(&g, level, v)
+            })?)
+        };
+        let Some(Some(goal_written)) = or_skip(&ocx, written(&ob.goal))? else {
             continue;
         };
-        let mentioned: Vec<stitchwort_syntax::Span> = (exprs.iter())
-            .filter(|s| spans.contains(&s.span) && !wanted.contains(&s.span))
-            .filter_map(|s| {
-                let at = s.term.shift(&g, level - base, 0).ok()?;
-                let normal = quote_unfolded(&g, level, &ocx.eval(&at).ok()?).ok()?;
-                occurs(&normal, &goal).then_some(s.span)
-            })
-            .collect();
-        if mentioned.is_empty() {
+        let mut goal_unfolded: Option<Option<Term>> = None;
+        let mut mentioned = false;
+        for (s, normal) in exprs.iter().zip(normals) {
+            if !spans.contains(&s.span) {
+                continue;
+            }
+            let needle = (|| written(&ocx.eval(&s.term.shift(&g, level - base, 0)?)?))();
+            if or_skip(&ocx, needle)?
+                .flatten()
+                .is_some_and(|n| occurs(&n, &goal_written))
+            {
+                mentioned = true;
+                break;
+            }
+            let Some(normal) = normal else {
+                continue;
+            };
+            let goal = goal_unfolded.get_or_insert_with(|| {
+                let read = (|| -> Result<Option<Term>> {
+                    Ok(crate::check::within_read_steps(&g, || {
+                        quote_unfolded(&g, level, &ob.goal)
+                    })?)
+                })();
+                or_skip(&ocx, read).ok().flatten().flatten()
+            });
+            if let (Some(goal), Ok(normal)) = (goal, normal.shift(&g, level - base, 0))
+                && occurs(&normal, goal)
+            {
+                mentioned = true;
+                break;
+            }
+        }
+        if !mentioned {
+            continue;
+        }
+        let context_open = types.iter().try_fold(false, |open, ty| -> Result<bool> {
+            Ok(open || crate::interfaces::has_unsolved(&ocx, ty)?)
+        });
+        if or_skip(&ocx, context_open)? != Some(false) {
             continue;
         }
         let tried = crate::undo::Snapshot::take(&ocx);
@@ -2944,10 +3001,27 @@ fn auto_wants_equation(
         match proved {
             Ok(_) => {}
             Err(e) if crate::undo::fatal(&e) => return Err(e),
-            Err(_) => wanted.extend(mentioned),
+            Err(_) => {
+                crate::undo::recovered(&ocx);
+                return Ok(true);
+            }
         }
     }
-    Ok(wanted)
+    Ok(false)
+}
+
+/// `Some` of what `result` holds, or `None` for an error that only means
+/// [`auto_wants_equation`]'s test can't tell, after which the budget is
+/// usable again ([`crate::undo::recovered`]). A fatal error is passed on.
+fn or_skip<T>(cx: &Ctx, result: Result<T>) -> Result<Option<T>> {
+    match result {
+        Ok(v) => Ok(Some(v)),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(_) => {
+            crate::undo::recovered(cx);
+            Ok(None)
+        }
+    }
 }
 
 fn primary_span(d: &Diagnostic) -> Option<stitchwort_syntax::Span> {
