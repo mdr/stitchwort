@@ -70,6 +70,7 @@ mod lift;
 pub mod lint;
 mod lint_arbitrary_fuel;
 pub mod lint_comprehension;
+mod lint_fact_hints;
 pub mod lint_guard_repeat;
 pub mod lint_if_name;
 mod lint_import_shadow;
