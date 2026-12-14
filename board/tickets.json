@@ -58270,17 +58270,17 @@
     {
       "id": 6875,
       "title": "[Sonnet] server search::what_closes_a_goal snapshot drifts with the library: total.closing counts closers among the first 50 candidates tried (truncated), so new std lemmas change it (5 → 4 on 13 Dec). Mask total.closing/applicable like the library-size fields, or search a fixed small library",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6875",
       "labels": [
         "kind:bug",
         "impact:internal"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Started 14 Dec 01:59, DeepSeek, est. 20 min (D4084 queue).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
