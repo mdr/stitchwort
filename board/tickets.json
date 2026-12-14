@@ -58256,7 +58256,7 @@
     {
       "id": 6874,
       "title": "[Sonnet] Lint trial blame: when several fixes in a batch are blamed for E-STD cascades, halve the group to find the bad one instead of refusing every fix (crates/driver/src/lint_fix.rs blame); also walk_open's other NumCase-as-different shapes in same_trees_of (SW-6869 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6874",
       "labels": [
@@ -58264,15 +58264,17 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Started 14 Dec 01:45, Sonnet (D4084).",
+      "body": "Started 14 Dec 01:45, Sonnet (D4084).\n\nMerged 14 Dec (halving only), verified: lint_fix 46, clippy clean. The walk_tree NumCase-on-sum commit 588104323 is held on branch lane/SW-6874: walk_tree is also used by unfolding, so it's a kernel reduction rule → SW-6905 (Fable + Matt). Model result: Sonnet, worked, 20 min (est. 45).",
       "created": "2026-12-13",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "238c276aa"
+      ]
     },
     {
       "id": 6875,
       "title": "[Sonnet] server search::what_closes_a_goal snapshot drifts with the library: total.closing counts closers among the first 50 candidates tried (truncated), so new std lemmas change it (5 → 4 on 13 Dec). Mask total.closing/applicable like the library-size fields, or search a fixed small library",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6875",
       "labels": [
@@ -58280,10 +58282,12 @@
         "impact:internal"
       ],
       "epic": "test-infra",
-      "body": "Started 14 Dec 01:59, DeepSeek, est. 20 min (D4084 queue).",
+      "body": "Started 14 Dec 01:59, DeepSeek, est. 20 min (D4084 queue).\n\nMerged 14 Dec, verified: what_closes_a_goal 2. Model result: DeepSeek, worked, ~20 min (est. 20).",
       "created": "2026-12-13",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "3fea248fc"
+      ]
     },
     {
       "id": 6876,
