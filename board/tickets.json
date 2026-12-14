@@ -59531,7 +59531,7 @@
     {
       "id": 6947,
       "title": "[Opus] Effectful let facts stage 3b: hand on a spec's fact through a lifted call ({Fail} call in an {IO, Fail} or {Fail | e} definition) with Effect.alwaysTranslate / alwaysWidenIn, and in row-polymorphic and partial rows with bindAlwaysDv / bindAlwaysD (SW-6935); tests for each row kind; no existing hash moves",
-      "status": "next",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -59539,7 +59539,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 12:10-12:58, est. 45 min): done in 35d7c8038. Lifted calls carry facts: translate via Effect.alwaysTranslate, widenIn via Effect.alwaysWidenIn; {Fail | e} rows (divergence a parameter) use bindAlwaysDv over liftD's computation; partial rows bindAlwaysD over lift's. The two lemmas moved from std/Effect/Always.sw to core Effect.sw so they are always loaded (lazy loading otherwise hid them; prelude snapshot unchanged). Still no fact: bare {e} rows, liftIn/lowerIn/mapSig moves (SW-6946). Tests: examples/accept/let-spec-facts-lifted.sw (checks, tests, main on machine/js/reference), dev_term a_moved_call_binds_its_fact_with_the_rows_twin; hash_stability prelude/examples pass with one new snapshot; Day10 checks.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
