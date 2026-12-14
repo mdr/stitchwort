@@ -1,5 +1,5 @@
 {
-  "next": 6970,
+  "next": 6971,
   "tickets": [
     {
       "id": 47,
@@ -59942,6 +59942,22 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6970,
+      "title": "[Fable paper] How a program gets proofs without annotations: instead of naming let facts (found:), should a record literal fill missing proof fields by auto over facts in scope? Weigh options, end state, soundness, errors, terms/hashes, formatters; revise docs/proposals/effectful-let-facts.md part (c) (D4088, Matt 14 Dec)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
