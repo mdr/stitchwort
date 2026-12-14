@@ -1,5 +1,5 @@
 {
-  "next": 6914,
+  "next": 6918,
   "tickets": [
     {
       "id": 47,
@@ -58955,6 +58955,70 @@
         "d8e8085cf",
         "b082e58fd"
       ]
+    },
+    {
+      "id": 6914,
+      "title": "[Sonnet] In a proof's match, arithmetic doesn't record that it wanted the match's equation, so the hidden-equation retry never runs: | 0 => Void.impossible (h n arithmetic) with h : ∀ k => f k ≠ 0 fails where Std.byDecision checks (SW-6912 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6915,
+      "title": "[Sonnet] Under a guard (| n if p n =>), byComputing carries the goal through the guard's equation when the definition uses 'if b' but not when it uses 'match b with'; same goal and guard (SW-6912 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6916,
+      "title": "[Sonnet] E-REFL's note 'stuck on f … a match on f (or cases f) splits it' is misleading inside an arm that already matched on f n; see examples/reject/match-equation-wanted-note.sw. Also unconfirmed_now's doc mentions a record-scrutinee fallback caller that no longer exists (SW-6912 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6917,
+      "title": "[DeepSeek] task load:wait: wait until the 5-minute load (sysctl vm.loadavg, 3rd field since the output starts with '{') is under 15; lanes hand-roll this and misread the field (SW-6912 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
     }
   ]
 }
