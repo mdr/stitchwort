@@ -1,5 +1,5 @@
 {
-  "next": 6907,
+  "next": 6909,
   "tickets": [
     {
       "id": 47,
@@ -58804,6 +58804,38 @@
         "impact:internal"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6907,
+      "title": "[Opus] A test that reaches elaborated_again / declining (early-admitted helpers re-drafted after a failed attempt): no shipped example exercises them; it is the regression test for SW-6882's Snapshot fix of Preadmitted::deferred. Also check cases-hypotheses-first's identical wordStarts helpers (SW-6882 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:internal"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6908,
+      "title": "[DeepSeek] dev term --helpers: list a declaration's lifted helpers with names and hashes, to spot duplicate helpers (SW-6882 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
