@@ -140,13 +140,6 @@ def BiMap.insertFresh [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v)
     agree = BiMap.agreeInsert m.forward m.backward m.agree key value freshKey freshValue
   }
 
---| What `insertNew` does, stated after two lookups (a `get` on each map) instead of the walks `insertNew`
---| makes, so a proof can split on their results; `insertNew` is not defined by it.
-def BiMap.insertNewFrom [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v):
-    (a: Option v) → (b: Option k) → m.forward.get key = a → m.backward.get value = b → Option (BiMap k v)
-  | None, None, freshKey, freshValue => Some (m.insertFresh key value freshKey freshValue)
-  | _, _, _, _ => None
-
 --| What `Map.insertNew` giving a map says: the key was absent, and the map is the insert.
 theorem BiMap.mapInsertNewSome ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (result: Map k v)
     (built: m.insertNew key value = Some result):
@@ -183,7 +176,7 @@ def BiMap.insertNew [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (
 
 --| What `insertNewWalks` returning `Some` says: both walks gave maps, the key and the value were free, and
 --| the maps are the old ones with the pair inserted.
-@[allow "conjunction-record"] -- as `insertNewFromSome`: a conjunction is the only way to state these facts here
+@[allow "conjunction-record"] -- a record type for these facts reads `result.forward`, and a `type` declaration is not inside `BiMap`'s home (`E-ABSTRACT`), so only a conjunction can state them here
 theorem BiMap.insertNewWalksSome ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v)
     (a: Option (Map k v)) (b: Option (Map v k))
     (ek: m.forward.insertNew key value = a)
@@ -200,18 +193,6 @@ theorem BiMap.insertNewWalksSome ∀ [auto ordKey: Ord k] [auto ordValue: Ord v]
       rewrite <- Option.someInjective built then
         Both factKey.left (Both factValue.left (Both factKey.right factValue.right))
 
---| What `insertNewFrom` returning `Some` says: both lookups were empty and the maps are the old ones with the pair inserted.
-@[allow "conjunction-record"] -- a record type for these facts reads `result.forward`, and a `type` declaration is not inside `BiMap`'s home (`E-ABSTRACT`), so only a conjunction can state them here
-theorem BiMap.insertNewFromSome ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v)
-    (a: Option v) (b: Option k)
-    (ek: m.forward.get key = a)
-    (ev: m.backward.get value = b) (result: BiMap k v)
-    (built: m.insertNewFrom key value a b ek ev = Some result):
-    a = None ∧ b = None ∧ result.forward = m.forward.insert key value ∧ result.backward = m.backward.insert value key :=
-  match a, b with
-    | None, None =>
-      rewrite <- Option.someInjective built then Both byComputing (Both byComputing (Both byComputing byComputing))
-
 --| `Map.insertNew` gives a map when the key is absent.
 theorem BiMap.mapInsertNewIsSome ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v)
     (absent: m.get key = None):
@@ -227,16 +208,6 @@ theorem BiMap.insertNewWalksFresh ∀ [auto ordKey: Ord k] [auto ordValue: Ord v
     (kb: b.isSome = True):
     (m.insertNewWalks key value a b ek ev).isSome = True :=
   match a, b with | Some _, Some _ => byComputing
-
---| `insertNewFrom` returns `Some` when both lookups were empty.
-theorem BiMap.insertNewFromFresh ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v)
-    (a: Option v) (b: Option k)
-    (ek: m.forward.get key = a)
-    (ev: m.backward.get value = b)
-    (ka: a = None)
-    (kb: b = None):
-    (m.insertNewFrom key value a b ek ev).isSome = True :=
-  match a, b with | None, None => byComputing
 
 --| Whether `key` is bound ([`BiMap.containsReads`]). O(log n).
 def BiMap.contains [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k): Bool := key ∈ m.forward
