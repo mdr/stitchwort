@@ -59179,7 +59179,7 @@
     {
       "id": 6926,
       "title": "[Opus] Effectful let facts stage 3: elaborator finds f.spec for a let/statement call, binds the fact unnamed, emits bindAlways only when used; tests (D4087; goal display waits on D4089)",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -59187,7 +59187,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 3. After stages 1-2. Goals listing unnamed facts is D4089, still open.\n\nWaits on SW-6929 (runtimes run bindAlways) and SW-6930 (bindAlwaysCong). Partial rows emit plain bind (SW-6924).\n\nStage 2 merged: specs are named fSpec (Option.orFailSpec, Fail.needSpec, …), look those up. Each property is a lambda over the result; Search.orNoneSpec's is a match on the result.\n\nSW-6929: runtimes run bindAlways/bindAlwaysIn as bind; write next as x h => body for identical code. Bare rows {e} use bindDv: no fact twin yet (SW-6935). The walk refuses bindAlways with its own message; following it is stage 3's design.\n\nStarted 14 Dec 10:49, Opus, est. 60 min. Goal display of the unnamed fact left as today pending D4089.\n\nStart deferred 10:49: load 25 (limit 15).",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 3. After stages 1-2. Goals listing unnamed facts is D4089, still open.\n\nWaits on SW-6929 (runtimes run bindAlways) and SW-6930 (bindAlwaysCong). Partial rows emit plain bind (SW-6924).\n\nStage 2 merged: specs are named fSpec (Option.orFailSpec, Fail.needSpec, …), look those up. Each property is a lambda over the result; Search.orNoneSpec's is a match on the result.\n\nSW-6929: runtimes run bindAlways/bindAlwaysIn as bind; write next as x h => body for identical code. Bare rows {e} use bindDv: no fact twin yet (SW-6935). The walk refuses bindAlways with its own message; following it is stage 3's design.\n\nStarted 14 Dec 10:49, Opus, est. 60 min. Goal display of the unnamed fact left as today pending D4089.\n\nStart deferred 10:49: load 25 (limit 15).\n\nLane 14 Dec 11:16-12:00 (Opus): new crates/elab/src/let_facts.rs; effects.rs sequence_with_fact for Expr::Let and statement lines. Spec found by name (the call term's head def + Spec), instantiated by unifying Effect.Always [ops] [res] [a] ?P c with the spec's statement; fact bound unnamed (_); body zonked to see whether it mentions the fact: bindAlways if so, else the plain bind (fact variable dropped). Closed rows only (not bare, partial, or a call lifted into a wider row via translate). No existing hash moved (hash_stability prelude + examples). Day 10's let robots ... |> .orFail line checks once robotsOnRobotTiles/robotsOwnTiles take [auto read: ...] (tried and reverted).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
