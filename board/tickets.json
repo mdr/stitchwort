@@ -58763,7 +58763,7 @@
     {
       "id": 6903,
       "title": "[Sonnet] E-REWRITE-MOTIVE names the ill-typed data argument as E-MATCH-MOTIVE now does (split ill_typed_place from as_written::Today to share it) (SW-6890 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6903",
       "labels": [
@@ -58771,15 +58771,17 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 14 Dec 02:55 (filler after the D4084 queue).",
+      "body": "Started 14 Dec 02:55 (filler after the D4084 queue).\n\nMerged 14 Dec, verified: examples 4, rewrite|match|cases 35, recursion 5, hashes unmoved. E-MATCH-MOTIVE notes byte-identical. Model result: Sonnet, worked, 17 min (est. 40).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "5cbf2688f"
+      ]
     },
     {
       "id": 6904,
       "title": "[Sonnet] aStarBoundedSpec (std/InfiniteGraph/AStar.sw) can now rewrite/match on graph.aStar … directly instead of toOptionSome-style lemmas: readability follow-up of D4085/D4086 (SW-6890 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6904",
       "labels": [
@@ -58787,10 +58789,12 @@
         "impact:internal"
       ],
       "epic": "std-library",
-      "body": "Started 14 Dec 03:02, Sonnet, est. 30 min (filler).",
+      "body": "Started 14 Dec 03:02, Sonnet, est. 30 min (filler).\n\nMerged 14 Dec, verified: hash+pins 27 (only aStarBoundedSpec moved), AStar check, navigation 23. One proof simplified; two left (longer). Follow-up SW-6910. Model result: Sonnet, worked, 10 min (est. 30).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "5600e252c"
+      ]
     },
     {
       "id": 6905,
