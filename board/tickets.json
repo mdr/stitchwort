@@ -1,5 +1,5 @@
 {
-  "next": 6971,
+  "next": 6973,
   "tickets": [
     {
       "id": 47,
@@ -59208,7 +59208,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 4. Syntax waits on D4088.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 4. Syntax waits on D4088.\n\n14 Dec: per SW-6970, becomes stage 4a 'an omitted proof field is found' (Opus, 45 min), waits on D4088/D4091. Not the found: syntax.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59224,7 +59224,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 5.\n\nBlocked on D4088: §6.5's hints point at named forms (let x := h: e …). Orchestrator's call, 14 Dec.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 5.\n\nBlocked on D4088: §6.5's hints point at named forms (let x := h: e …). Orchestrator's call, 14 Dec.\n\n14 Dec: per SW-6970, becomes two hints (match h: with a Fail.fail arm -> let … orFail; Fail.require -> ensure) and the sweep; waits on 4a-4c.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59950,14 +59950,49 @@
     {
       "id": 6970,
       "title": "[Fable paper] How a program gets proofs without annotations: instead of naming let facts (found:), should a record literal fill missing proof fields by auto over facts in scope? Weigh options, end state, soundness, errors, terms/hashes, formatters; revise docs/proposals/effectful-let-facts.md part (c) (D4088, Matt 14 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-6970",
       "labels": [
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 21:27, Fable paper, est. 40 min.",
+      "body": "Started 14 Dec 21:27, Fable paper, est. 40 min.\n\nMerged 14 Dec 21:37. Fable paper, 10 min (est. 40). Rec: no naming syntax; omitted proof fields found as [auto] args (D4091); std term auto (D4092); D4088 reframed on the page. Stages 4a-4e, 5 in effectful-let-facts.md §11.",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": [
+        "c6c009918",
+        "3a7562f3c"
+      ]
+    },
+    {
+      "id": 6971,
+      "title": "[Opus] Stage 4c (effectful let facts): an unnamed match and let … else give their equation to [auto] arguments (extend SW-6914's hidden-equation retry); first re-run the proposal's §2 probes (docs/proposals/effectful-let-facts.md §11)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6972,
+      "title": "[Sonnet] docs/proposals/match-refinement.md §7: the moved reject examples are listed by old names; give their new examples/accept names (SW-6970 friction)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
