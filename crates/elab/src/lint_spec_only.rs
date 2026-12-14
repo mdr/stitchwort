@@ -5,8 +5,10 @@
 //!
 //! Read from the namespace's own declarations, found by name, once
 //! everything is checked, like `L-ARBITRARY-FUEL`; a use from another
-//! namespace isn't seen. A definition nothing uses is a program as far as
-//! this goes.
+//! namespace isn't seen, and a use is a name in a declaration's type or in
+//! the right-hand sides and guards of its equations, a theorem's statement
+//! and proof alike. A definition nothing uses is a program as far as this
+//! goes.
 
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_syntax::ast::{Attribute, Decl};
@@ -53,8 +55,9 @@ impl Elaborator {
         if !hinted && !allowed {
             return;
         }
-        // What each declaration names, by last segment; `spec` marks theorems,
-        // `Prop` definitions and tests.
+        // What each declaration names, in its signature type and its
+        // equations, by last segment; `spec` marks theorems, `Prop`
+        // definitions and tests.
         let mut spec: HashSet<&str> = HashSet::default();
         let mut mentions: HashMap<&str, HashSet<String>> = HashMap::default();
         let mut tests: HashSet<String> = HashSet::default();
@@ -63,6 +66,8 @@ impl Elaborator {
                 Decl::Signature {
                     name, ty, theorem, ..
                 } => {
+                    let entry = mentions.entry(&name.text).or_default();
+                    entry.extend(refs(ty));
                     if *theorem || result_is_prop(ty) {
                         spec.insert(&name.text);
                     }

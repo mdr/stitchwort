@@ -1785,6 +1785,28 @@ def report (xs: List Nat): Nat := runTotal xs\n";
     assert_eq!(lint_codes("sum-by.sw", text), vec!["L-SUM-BY"]);
 }
 
+/// A theorem's statement uses a definition as surely as its proof does, so
+/// `sum-by` stays quiet in one that only a statement uses (SW-6901).
+#[test]
+fn sum_by_stays_quiet_in_a_theorem_statement() {
+    let text = "namespace X\n\nimport Std (List, Nat)\n\n\
+def specTotal (xs: List Nat): Nat := xs.map (x => x * 2) |> .sum\n\n\
+theorem specTotalNil: specTotal [] = 0 := byComputing\n";
+    assert_eq!(lint_codes("sum-by-statement.sw", text), Vec::<&str>::new());
+}
+
+/// A use in an ordinary definition's type is a program use, so `sum-by`
+/// still fires on a definition a program's type and a theorem's statement
+/// use (SW-6901).
+#[test]
+fn sum_by_fires_when_a_definitions_type_uses_it() {
+    let text = "namespace X\n\nimport Std (List, Nat)\n\n\
+def specTotal (xs: List Nat): Nat := xs.map (x => x * 2) |> .sum\n\n\
+def check (pf: specTotal [] = 0): Nat := 0\n\n\
+theorem specTotalNil: specTotal [] = 0 := byComputing\n";
+    assert_eq!(lint_codes("sum-by-type.sw", text), vec!["L-SUM-BY"]);
+}
+
 /// An `@[allow "sum-by"]` on a definition only spec code uses silences
 /// nothing, since the hint stays quiet there: it is reported unused
 /// (SW-6851).
