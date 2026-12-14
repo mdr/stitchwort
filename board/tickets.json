@@ -58331,17 +58331,17 @@
     {
       "id": 6879,
       "title": "[Sonnet] Std reading lemma for ∉: the Bool next ∉ positions shows as (List.decMem next positions).holds.not in proofs; add a reads-family lemma (like anyReads) taking it to ¬ (next ∈ positions) without Decidable.notSound/notComplete; consider ∈ too (AoC day 10 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6879",
       "labels": [
         "kind:feature",
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 14 Dec 00:34, Sonnet, est. 30 min (D4084).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
