@@ -1,5 +1,5 @@
 {
-  "next": 6974,
+  "next": 6975,
   "tickets": [
     {
       "id": 47,
@@ -58486,10 +58486,14 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 08:31, Sonnet, est. 30 min (Matt: proceed, morning 14 Dec).\n\nLane done 14 Dec 08:46 (lane/SW-6886, 25 min, est. 30). Held before merge: it reverses D4043 (Matt, 11 Dec: local methods only in their block), so D4090 asks him to reopen it. Before merging: confirm tools/fmt refuses or matches x.Foo.Bar.",
+      "body": "Started 14 Dec 08:31, Sonnet, est. 30 min (Matt: proceed, morning 14 Dec).\n\nLane done 14 Dec 08:46 (lane/SW-6886, 25 min, est. 30). Held before merge: it reverses D4043 (Matt, 11 Dec: local methods only in their block), so D4090 asks him to reopen it. Before merging: confirm tools/fmt refuses or matches x.Foo.Bar.\n\n14 Dec: D4090 yes (reopens D4043). Merged 21:45.",
       "created": "2026-12-13",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "1a9b92c17",
+        "e72830246",
+        "2ee3b0e54"
+      ]
     },
     {
       "id": 6887,
@@ -59208,7 +59212,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 4. Syntax waits on D4088.\n\n14 Dec: per SW-6970, becomes stage 4a 'an omitted proof field is found' (Opus, 45 min), waits on D4088/D4091. Not the found: syntax.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 4. Syntax waits on D4088.\n\n14 Dec: per SW-6970, becomes stage 4a 'an omitted proof field is found' (Opus, 45 min), waits on D4088/D4091. Not the found: syntax.\n\n14 Dec: D4091 answered (every omitted proof field is found). Stage 4a ready.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -60009,6 +60013,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Started 14 Dec 21:43, Sonnet, est. 30 min.",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6974,
+      "title": "[Sonnet] Stage 4b (effectful let facts, D4092 yes): std proof term auto (same definition as byDecision), documented for facts in scope; byDecision doc points at it; test auto naming beside [auto h: P] binders (effectful-let-facts.md §11)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "std-library",
+      "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
