@@ -754,7 +754,8 @@ enum Command {
         /// Apply the fixes, each tried first with the promise its class
         /// makes: alone, those of warning-level lints that keep meaning
         /// (same term, same statement, convertible); `--fix=NAME`, every
-        /// fix of that lint, proved-equal ones too. In a theorem's statement
+        /// fix of that lint, proved-equal ones too; `--fix=NAME,NAME`, those
+        /// of each lint named (also `--fix=NAME --fix=NAME`). In a theorem's statement
         /// only same-term fixes are applied (and `theorem-binders`); fixes in
         /// excluded files are left alone. A plain `--fix` leaves hints
         /// alone and says how many it found and which `--fix=NAME` fixes
