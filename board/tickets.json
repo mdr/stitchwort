@@ -1,5 +1,5 @@
 {
-  "next": 6966,
+  "next": 6967,
   "tickets": [
     {
       "id": 47,
@@ -59101,7 +59101,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 14 Dec 16:18, Opus, est. 45 min; soundness review after.\n\nLane done 14 Dec 16:56, Opus, 37 min (est. 45). Opus review running.",
+      "body": "Started 14 Dec 16:18, Opus, est. 45 min; soundness review after.\n\nLane done 14 Dec 16:56, Opus, 37 min (est. 45). Opus review running.\n\nOpus review 14 Dec 17:00: merge with fixes (F2 false arm note via message matching; F3 SW-6919 note untested; F1 orphaned draft in parts_as_written; small cleanups). Sent back; F4 filed separately.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59862,6 +59862,22 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6966,
+      "title": "[Opus] SW-6921's arm-by-arm decision stops applying after an early-admission retry (D admitted as owner.%match1, not a frozen draft), so acceptance depends on whether an unrelated failure caused a retry; decide an admitted non-opaque %match helper's call the same way, or reuse D′ (SW-6921 review F4)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
