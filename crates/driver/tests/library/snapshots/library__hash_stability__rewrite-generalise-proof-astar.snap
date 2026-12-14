@@ -1,0 +1,5 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.boundedFound da89cc448d983383fbc423f9abe568adb1872dcb3b7f2d744caf0a5a66db79bb

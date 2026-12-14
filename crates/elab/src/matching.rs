@@ -4119,7 +4119,7 @@ fn proofs_skipped(g: Option<&Ev>, x: &Term, y: &Term) -> bool {
 /// Whether parameter `k` of definition `def` is a proof: the mark on the
 /// `k`th binder of its type, as far as the type is written as function
 /// types.
-fn proof_parameter(def: &stitchwort_core::globals::Def, k: usize) -> bool {
+pub(crate) fn proof_parameter(def: &stitchwort_core::globals::Def, k: usize) -> bool {
     let mut ty = def.ty().strip_loc();
     for _ in 0..k {
         match ty {
@@ -4271,7 +4271,7 @@ fn push_args<'t>(
 }
 
 /// An application's head and its arguments, in order, through locations.
-fn spine(t: &Term) -> (&Term, Vec<(&Term, stitchwort_core::Icit)>) {
+pub(crate) fn spine(t: &Term) -> (&Term, Vec<(&Term, stitchwort_core::Icit)>) {
     let mut args = Vec::new();
     let mut head = t.strip_loc();
     while let Term::App(f, x, icit) = head {
