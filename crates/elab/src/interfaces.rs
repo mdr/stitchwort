@@ -2800,26 +2800,38 @@ pub(crate) fn unify_guessing_instance(
     // closure, declares would be tried only in a run that happened to load
     // it, so whether a guess is made (and the steps trials spend) would
     // depend on what else is in the run.
-    let heads: Vec<Option<DataId>> = if matches!(
+    //
+    // Each guess is the type the instance is declared for, read from its
+    // type rather than rebuilt from its head: for an interface over type
+    // functions (`Monad f`), `Monad Option`'s type is `Option` as a
+    // function, which the head's data type alone isn't (SW-6932).
+    let heads: Vec<Option<Value>> = if matches!(
         force(&g, refresh(cx, arg)?)?,
         Value::Neutral(Head::Meta(_), _)
     ) {
-        (cx.e.tables.instances.iter())
-            .filter(|((i, _), info)| {
-                i == interface
-                    && info.valid
-                    && info.params.is_empty()
-                    && crate::auto::visible(cx.e, info.def)
-            })
-            .map(|((_, head), _)| Some(*head))
-            .collect()
+        let mut heads = Vec::new();
+        for ((i, _), info) in cx.e.tables.instances.iter() {
+            if i != interface
+                || !info.valid
+                || !info.params.is_empty()
+                || !crate::auto::visible(cx.e, info.def)
+            {
+                continue;
+            }
+            if let Value::Data(_, args) = force(&g, g.def(info.def).ty_value().clone())?
+                && let Some(first) = args.first()
+            {
+                heads.push(Some(first.clone()));
+            }
+        }
+        heads
     } else {
         vec![None]
     };
     let mut fitting = Vec::new();
     for head in heads {
         let snapshot = crate::undo::Snapshot::take(cx);
-        let fits = guess_with(cx, ob, *interface, arg, head, ty, expected);
+        let fits = guess_with(cx, ob, *interface, arg, head.as_ref(), ty, expected);
         snapshot.restore(cx);
         // A trial that errors (an ambiguous instance, a spent budget) is a
         // guess that doesn't fit: the caller reports the original mismatch.
@@ -2831,7 +2843,8 @@ pub(crate) fn unify_guessing_instance(
         return Ok(false);
     };
     let done = crate::undo::transaction(cx, |cx| {
-        let fits = guess_with(cx, ob, *interface, arg, *head, ty, expected).or_else(not_fatal)?;
+        let fits =
+            guess_with(cx, ob, *interface, arg, head.as_ref(), ty, expected).or_else(not_fatal)?;
         Ok(fits.then_some(()))
     })?;
     Ok(done.is_some())
@@ -2853,13 +2866,12 @@ fn guess_with(
     ob: &Obligation,
     interface: DataId,
     arg: &Value,
-    head: Option<DataId>,
+    head: Option<&Value>,
     ty: &Value,
     expected: &Value,
 ) -> Result<bool> {
-    let head_type = head.map(|head| Value::Data(head, Vec::new().into()));
-    let typed = match head_type {
-        Some(t) => cx.unify(arg, &t)?,
+    let typed = match head {
+        Some(t) => cx.unify(arg, t)?,
         None => true,
     };
     Ok(typed

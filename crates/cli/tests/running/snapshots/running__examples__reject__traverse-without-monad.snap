@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/traverse-without-monad.sw:13:66 ]
+    │
+ 13 │ def bare (rs: List Region): {Fail} List Nat := rs.traverse (r => other r)
+    │                                                                  ───┬───  
+    │                                                                     ╰───── expected `_ _`, but this has type `Nat`
+    │ 
+    │ Note 1: `Nat` has no `Monad` instance, which is what would say which of its arguments the type constructor leaves open
+    │ 
+    │ Note 2: the call's own type `_ (List _)` also does not match the expected type `List Nat`
+────╯
