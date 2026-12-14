@@ -10,8 +10,9 @@
 //! [`Snapshot`]:
 //! - the metavariables (the attempt's `MetaStore`): their solutions are
 //!   undone from its trail, and those created since are dropped;
-//! - lifted helpers not yet resolved (`lift.rs`), and the local
-//!   definitions' keys met so far (`local.rs`);
+//! - lifted helpers not yet resolved (`lift.rs`), whether a call of one
+//!   admitted early has waited for a row (`Preadmitted::deferred`), and the
+//!   local definitions' keys met so far (`local.rs`);
 //! - pending auto obligations and defaulted-literal records;
 //! - the queued checks and the resumption log of their states
 //!   (`queue.rs`): an attempt undone takes back both the checks it queued
@@ -66,6 +67,7 @@ pub(crate) struct Snapshot {
     steps: usize,
     lint_facts: usize,
     step_lines: usize,
+    deferred: bool,
     probe_pending: Option<Box<crate::goals::ProbePending>>,
 }
 
@@ -80,6 +82,7 @@ impl Snapshot {
             steps: cx.e.pending_steps(),
             lint_facts: cx.e.pending_lint_facts(),
             step_lines: cx.e.decl.step_lines.borrow().len(),
+            deferred: cx.e.decl.preadmitted.borrow().deferred.get(),
             probe_pending: cx.e.probe_pending(),
         }
     }
@@ -118,6 +121,7 @@ impl Snapshot {
         cx.e.drop_steps_since(self.steps);
         cx.e.drop_lint_facts_since(self.lint_facts);
         cx.e.decl.step_lines.borrow_mut().truncate(self.step_lines);
+        cx.e.decl.preadmitted.borrow().deferred.set(self.deferred);
         cx.e.restore_probe_pending(self.probe_pending);
         cx.reset(self.mark);
         cx.span = self.span;
