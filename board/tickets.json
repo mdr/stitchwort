@@ -1,5 +1,5 @@
 {
-  "next": 6913,
+  "next": 6914,
   "tickets": [
     {
       "id": 47,
@@ -58926,6 +58926,22 @@
       ],
       "epic": "proof-automation",
       "body": "Started 14 Dec 03:33, Opus, est. 45 min (filler).",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6913,
+      "title": "[DeepSeek] One-time sweep of stale insta source: headers (crates/cli/tests/examples.rs → crates/cli/tests/running/examples.rs) in crates/cli/tests/running/snapshots, so re-records stop showing it as noise; and make the Rust parser's extension_item type-initial check is_ascii_uppercase/lowercase to match the ASCII-only lexer and tools/fmt (SW-6888, SW-6891 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:internal"
+      ],
+      "epic": "test-infra",
+      "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
