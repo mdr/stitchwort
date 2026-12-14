@@ -58969,7 +58969,7 @@
     {
       "id": 6914,
       "title": "[Sonnet] In a proof's match, arithmetic doesn't record that it wanted the match's equation, so the hidden-equation retry never runs: | 0 => Void.impossible (h n arithmetic) with h : ∀ k => f k ≠ 0 fails where Std.byDecision checks (SW-6912 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6914",
       "labels": [
