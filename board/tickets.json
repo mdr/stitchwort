@@ -1,5 +1,5 @@
 {
-  "next": 6987,
+  "next": 6988,
   "tickets": [
     {
       "id": 47,
@@ -60184,7 +60184,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 23:19, Opus, est. 45 min.",
+      "body": "Started 14 Dec 23:19, Opus, est. 45 min.\n\n14 Dec 23:49: lane done (Opus, ~30 min, est. 45); memo keyed on equations a failure asked for (plain memo broke needBoth); Opus review running.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -60234,6 +60234,22 @@
         "impact:medium"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6987,
+      "title": "[Opus] Hidden-equation memos (SW-6971 Decl::auto_equation span-keyed, SW-6983 wanted_equation): check the [auto] memo for the nested two-equation weakness (needBoth), bound note_equation_wanted's quote_unfolded with recovered, and whether a match re-checked per cases branch may share a memo answer (SW-6983 findings)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
