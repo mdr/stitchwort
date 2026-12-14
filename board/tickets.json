@@ -58497,17 +58497,17 @@
     {
       "id": 6889,
       "title": "[Opus] Match generalises proofs, stage 1 (D4085, docs/proposals/match-generalise-proofs.md): when the usual motive fails, proof arguments of the goal whose expected type mentions the scrutinee become hidden parameters of the helper; proofs only; E-MATCH-MOTIVE names the ill-typed place for data; twins for the reject examples that start to check",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6889",
       "labels": [
         "kind:feature",
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 00:04, Opus, est. 90 min (D4085).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
