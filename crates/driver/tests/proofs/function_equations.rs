@@ -882,13 +882,14 @@ theorem byRfl (x: Nat) (rest: List Nat) (h: Nat.leq 10 x = True):
             let mut session = Session::for_stack(STACK);
             let errors = session
                 .load("wall.sw", source)
-                .expect_err("the three proofs fail");
+                .expect_err("two of the three proofs fail");
             // `rewrite h then byComputing` also draws L-REWRITE-THEN-COMPUTING
-            // (SW-3648); only the errors are under test.
+            // (SW-3648); only the errors are under test. `byRewrite` checks:
+            // `rewrite` carries the proof `h` in the goal along (SW-6890).
             let errors: Vec<_> = errors.iter().filter(|d| d.code.starts_with("E-")).collect();
             let mut codes: Vec<&str> = errors.iter().map(|d| d.code).collect();
             codes.sort_unstable();
-            assert_eq!(codes, ["E-MATCH-MOTIVE", "E-REFL", "E-REWRITE-MOTIVE"]);
+            assert_eq!(codes, ["E-MATCH-MOTIVE", "E-REFL"]);
             for d in &errors {
                 assert!(
                     d.notes

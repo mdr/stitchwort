@@ -2344,8 +2344,8 @@ fn proofs_equation(cx: &Ctx, place: Place, equation: &Equation, lhs: &Term) -> R
             let g = cx.g();
             let ty = cx.quote_unfolded(&equation.carrier)?;
             let rhs = cx.quote_unfolded(&equation.rhs)?;
-            let to_rhs = crate::carry::sym(&g, &ty, &rhs, equation.to_lhs.clone())?;
-            crate::carry::then(
+            let to_rhs = crate::carry::sym_of(&g, &ty, &rhs, equation.to_lhs.clone())?;
+            crate::carry::then_of(
                 &g,
                 &ty.shift(&g, 2, 0)?,
                 &lhs.shift(&g, 2, 0)?,

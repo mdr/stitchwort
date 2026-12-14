@@ -265,18 +265,18 @@ impl Carry {
     /// `lhs = y` from `k: lhs = rhs` and `q: rhs = y`: `J (y _ => lhs = y) k q`.
     /// `lhs` is a term in the result's context.
     pub(crate) fn then(&self, g: &Ev, lhs: &Term, k: Term, q: Term) -> Result<Term> {
-        then(g, &self.bool_ty, lhs, k, q)
+        then_of(g, &self.bool_ty, lhs, k, q)
     }
 
     /// `lhs = rhs` from `p: rhs = lhs`: `J (y _ => y = rhs) byComputing p`.
     pub(crate) fn sym(&self, g: &Ev, rhs: &Term, p: Term) -> Result<Term> {
-        sym(g, &self.bool_ty, rhs, p)
+        sym_of(g, &self.bool_ty, rhs, p)
     }
 }
 
 /// [`Carry::then`] for an equation between terms of type `ty`, a term in
 /// the result's context.
-pub(crate) fn then(g: &Ev, ty: &Term, lhs: &Term, k: Term, q: Term) -> Result<Term> {
+pub(crate) fn then_of(g: &Ev, ty: &Term, lhs: &Term, k: Term, q: Term) -> Result<Term> {
     let body = Term::Eq(
         Some(Rc::new(ty.shift(g, 2, 0)?)),
         Rc::new(lhs.shift(g, 2, 0)?),
@@ -292,7 +292,7 @@ pub(crate) fn then(g: &Ev, ty: &Term, lhs: &Term, k: Term, q: Term) -> Result<Te
 
 /// [`Carry::sym`] for an equation between terms of type `ty`, a term in the
 /// result's context.
-pub(crate) fn sym(g: &Ev, ty: &Term, rhs: &Term, p: Term) -> Result<Term> {
+pub(crate) fn sym_of(g: &Ev, ty: &Term, rhs: &Term, p: Term) -> Result<Term> {
     let body = Term::Eq(
         Some(Rc::new(ty.shift(g, 2, 0)?)),
         Rc::new(Term::Var(1)),
