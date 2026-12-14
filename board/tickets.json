@@ -59954,8 +59954,7 @@
       "agent": "Fable",
       "where": ".claude/worktrees/SW-6970",
       "labels": [
-        "kind:docs",
-        "impact:user"
+        "impact:high"
       ],
       "epic": "elaborator-kernel",
       "body": "Started 14 Dec 21:27, Fable paper, est. 40 min.",
