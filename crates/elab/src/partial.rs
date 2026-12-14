@@ -274,13 +274,36 @@ impl Elaborator {
         ids: &[DefId],
     ) -> Result<Vec<(usize, Diagnostic)>> {
         let g = &self.ev();
-        // A prelude whose partial primitives were refused (E-BUILTIN) has
-        // already reported that; there is nothing to describe against.
-        if [Primitive::Delay, Primitive::Lift, Primitive::Pfix]
+        // Tying a group needs the three primitives. Without them, either
+        // the prelude refused one (E-BUILTIN, already reported) or the
+        // definition comes before the line of the library that declares
+        // them: that one must say so, or the definition is dropped and the
+        // next use of it fails as "isn't finished".
+        let missing: Vec<&str> = [Primitive::Delay, Primitive::Lift, Primitive::Pfix]
             .into_iter()
-            .any(|p| g.env.builtins().primitive_id(p).is_none())
-        {
-            return Ok(Vec::new());
+            .filter(|p| g.env.builtins().primitive_id(*p).is_none())
+            .map(Primitive::name)
+            .collect();
+        if !missing.is_empty() {
+            let first = &members[0];
+            let span = match first.1 {
+                Decl::Signature { name, .. } => name.span,
+                _ => unreachable!(),
+            };
+            return Err(Diagnostic::error(
+                "E-BUILTIN",
+                format!(
+                    "this recursive definition returns a `Delay`, so it is tied as a partial \
+                     definition, which needs {}",
+                    missing.join(", ")
+                ),
+            )
+            .with_label(span, "tied as a partial definition")
+            .with_note(
+                "a recursive definition with a `Delay` result is always tied with \
+                 `Effect.pfix`, even when its recursion is structural: in the library's \
+                 core, define it after `Effect.pfix`",
+            ));
         }
         let names = {
             let prim = |p: Primitive| {

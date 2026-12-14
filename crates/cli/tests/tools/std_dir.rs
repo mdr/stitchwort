@@ -731,3 +731,57 @@ fn a_broken_doc_link_in_the_std_source_is_only_a_warning() {
         let _ = std::fs::remove_dir_all(&scratch);
     }
 }
+
+/// A recursive library definition whose result is a `Delay` is tied with
+/// `Effect.pfix`; written before the core declares `pfix`, it used to be
+/// dropped without an error and only failed at a use, as "isn't finished"
+/// (SW-6941). Now the definition itself gets an error saying why.
+#[test]
+fn a_recursive_delay_definition_before_pfix_is_an_error_at_the_definition() {
+    let scratch = scratch_dir("delay-before-pfix");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    let effect = std.join("core/Effect.sw");
+    let source = std::fs::read_to_string(&effect).unwrap();
+    let marker = "\n--| Moves a computation along a mapping";
+    let at = source
+        .find(marker)
+        .expect("the marker is in core/Effect.sw");
+    let probe = "\ndef Effect.probeD [op: Type] [res: op → Type] [a: Type] (n: Nat) (x: a): \
+                 Delay op res a :=\n  match n with\n    | Zero => now x\n    | Succ k => \
+                 bindD (Effect.probeD k x) (y => now y)\n";
+    std::fs::write(
+        &effect,
+        format!("{}{probe}{}", &source[..at], &source[at..]),
+    )
+    .unwrap();
+    std::fs::write(scratch.join("ok.sw"), "theorem t: 1 = 1 := byComputing\n").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args([
+            "--std-dir",
+            &std.display().to_string(),
+            "check",
+            "--no-cache",
+            "ok.sw",
+        ])
+        .env("STITCHWORT_JOBS", "2")
+        .current_dir(&scratch)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr:\n{stderr}");
+    for want in [
+        "E-STD-BROKEN",
+        "E-BUILTIN",
+        "returns a `Delay`",
+        "Effect.pfix",
+        "std/core/Effect.sw:",
+    ] {
+        assert!(stderr.contains(want), "want {want}:\n{stderr}");
+    }
+    let _ = std::fs::remove_dir_all(&scratch);
+}
