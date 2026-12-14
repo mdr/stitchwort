@@ -59245,7 +59245,7 @@
     {
       "id": 6930,
       "title": "[Sonnet] std: Effect.bindAlwaysCong for decreasing through a fact bind, as bindCong for bind (SW-6924 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6930",
       "labels": [
@@ -59281,7 +59281,7 @@
     {
       "id": 6932,
       "title": "[Opus] Crash 'internal error: applying a data type' (crates/core/src/value.rs:2069) for rs.traverse (r => other r) in a {Fail} definition, where List.traverse takes [auto monad: Monad f]; on main before SW-6894 too. Repro in the body (SW-6894 finding). Reproduce first, failing test",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6932",
       "labels": [
