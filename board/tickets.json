@@ -58402,7 +58402,7 @@
     {
       "id": 6882,
       "title": "[Sonnet] if's performs_nothing trial elaboration in the empty row leaves a duplicate lifted helper (%match6 = %match2 in clause-lambda-in-proof); check for leftover helpers from trial elaborations and drop them (SW-6871 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6882",
       "labels": [
@@ -58410,10 +58410,12 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 01:46, Sonnet, est. 40 min (D4084).",
+      "body": "Started 14 Dec 01:46, Sonnet, est. 40 min (D4084).\n\nMerged 14 Dec as a precaution, verified: hash+pins 27 (no moves), navigation 23, elaboration 103, examples 4. Duplicate helper not reproduced on main; fix restores Preadmitted::deferred in undo snapshots. Regression test: SW-6907. Model result: Sonnet, partly (not reproduced), 26 min (est. 40).",
       "created": "2026-12-13",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "d0139f01e"
+      ]
     },
     {
       "id": 6883,
