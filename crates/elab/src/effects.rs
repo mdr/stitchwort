@@ -50,6 +50,7 @@ use crate::check::{
     Arg, Ctx, Result, builtin_data, builtin_def, check, check_if, check_type, infer, infer_head,
     insert,
 };
+use crate::let_facts::Twin;
 
 /// An ability declared with `ability`.
 pub struct AbilityInfo {
@@ -4158,7 +4159,7 @@ fn sequence_in(
         return Ok(Term::let_(name.into(), ty_term, term, result?));
     }
     let row = &settle_div(cx, row.clone())?;
-    if with_fact && let Some(spec) = crate::let_facts::spec_fact(cx, row, &term, &ty)? {
+    if with_fact && let Some(spec) = crate::let_facts::spec_fact(cx, row, &term)? {
         cx.bind(name, ty.clone());
         let fact = apply(&cx.g(), spec.property.clone(), cx.last_var())?;
         cx.bind("_", fact);
@@ -4174,12 +4175,27 @@ fn sequence_in(
                 Term::Lam(x.into(), Icit::Explicit, Rc::new(body), ProofMark::Unknown)
             };
             let next = lam(name, lam("_", result));
-            return call(
-                cx,
-                Builtin::BindAlways,
-                &[ops(cx, row)?, res(cx, row)?, ty, t.clone(), spec.property],
-                vec![term, spec.holds, next],
-            );
+            let (comp, holds, property) = (spec.comp, spec.holds, spec.property);
+            return match spec.twin {
+                Twin::Always => call(
+                    cx,
+                    Builtin::BindAlways,
+                    &[ops(cx, row)?, res(cx, row)?, ty, t.clone(), property],
+                    vec![comp, holds, next],
+                ),
+                Twin::Delayed => call(
+                    cx,
+                    Builtin::BindAlwaysD,
+                    &[ops(cx, row)?, res(cx, row)?, ty, t.clone(), property],
+                    vec![comp, holds, next],
+                ),
+                Twin::Divergent { d, row } => call(
+                    cx,
+                    Builtin::BindAlwaysDv,
+                    &[ty, t.clone(), property],
+                    vec![d, row, comp, holds, next],
+                ),
+            };
         }
         // Nothing below needs the fact: the plain `bind`, the term a call
         // without a spec gives. The fact's variable occurs only in the

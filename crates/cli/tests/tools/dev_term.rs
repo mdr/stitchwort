@@ -116,6 +116,55 @@ fn a_let_with_a_spec_binds_its_fact_only_when_used() {
     );
 }
 
+/// A `{Fail}` call's fact reaches the lines below it wherever the call runs
+/// (SW-6947): moved into `{IO, Fail}` (`alwaysTranslate`), into `{Fail | e}`
+/// (`bindAlwaysDv` and `alwaysWidenIn`), or in a partial definition
+/// (`bindAlwaysD`, of the call `lift` would wrap); where nothing uses it the
+/// line is still the plain `bind`.
+#[test]
+fn a_moved_call_binds_its_fact_with_the_rows_twin() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/accept");
+    let names = [
+        "Main.withIo",
+        "Main.anyRow",
+        "Main.partial",
+        "Main.unusedWithIo",
+    ];
+    let out = run(&dir, &[&["let-spec-facts-lifted.sw"][..], &names].concat());
+    let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+    assert!(out.status.success(), "{stderr}");
+    let value = |name: &str| {
+        let start = stdout.find(&format!("== {name}\nvalue: ")).expect(name);
+        stdout[start..]
+            .lines()
+            .nth(1)
+            .unwrap_or_default()
+            .to_string()
+    };
+    let with_io = value("Main.withIo");
+    assert!(
+        with_io.starts_with("value: xs => Effect.bindAlways (Effect.translate ")
+            && with_io.contains("(Effect.alwaysTranslate (x => xs.head = Some x) "),
+        "{with_io}"
+    );
+    let any_row = value("Main.anyRow");
+    assert!(
+        any_row.starts_with("value: [e: _] [div: _] xs => Effect.bindAlwaysDv div ")
+            && any_row.contains("(Effect.alwaysWidenIn "),
+        "{any_row}"
+    );
+    assert_eq!(
+        value("Main.partial"),
+        "value: xs => Effect.bindAlwaysD (xs.head.orFail \"empty\") (xs.head.orFailSpec \"empty\") (first _ => Effect.now (headOf xs first))"
+    );
+    let unused = value("Main.unusedWithIo");
+    assert!(
+        unused.starts_with("value: xs => Effect.bind (Effect.translate ")
+            && !unused.contains("lways"),
+        "{unused}"
+    );
+}
+
 /// `--raw` prints the kernel's own tree, Rust's Debug form, so node names
 /// the readable form hides (`Lam(`, `App(`) are there: for explaining a hash
 /// move.
