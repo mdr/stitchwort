@@ -1528,41 +1528,47 @@ theorem List.foldLeftHits ∀ [q: b → Prop] (f: b → a → b) (xs: List a) (z
 
 -- These write `List.range from until`, not `from ..< until`: a file that writes
 -- a range needs `Int/Range.sw`, which every program importing `List` would
--- then load (L-RANGE's hint on them is deliberate).
+-- then load (hence their `@[allow "range"]`).
 
 --| Over a run of numbers, the facts are the run's bounds. `rewrite` tries a
 --| function's `…CongRange` lemma first, then `…CongMem`, then `…Cong`, and
 --| rewriting inside the function has the facts as hypotheses.
+@[allow "range"] -- `..<` here would make every program importing `List` load `Int/Range.sw`
 theorem List.mapCongRange ∀ (f1 f2: Nat → b) (from until: Nat)
     (ef: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => f1 x = f2 x):
     List.map (List.range from until) f1 = List.map (List.range from until) f2 :=
   List.mapCongMem (List.range from until) f1 f2 (x m =>
     ef x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
+@[allow "range"] -- `..<` here would make every program importing `List` load `Int/Range.sw`
 theorem List.filterCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.filter (List.range from until) p1 = List.filter (List.range from until) p2 :=
   List.filterCongMem (List.range from until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
+@[allow "range"] -- `..<` here would make every program importing `List` load `Int/Range.sw`
 theorem List.anyCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.any (List.range from until) p1 = List.any (List.range from until) p2 :=
   List.anyCongMem (List.range from until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
+@[allow "range"] -- `..<` here would make every program importing `List` load `Int/Range.sw`
 theorem List.allCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.all (List.range from until) p1 = List.all (List.range from until) p2 :=
   List.allCongMem (List.range from until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
+@[allow "range"] -- `..<` here would make every program importing `List` load `Int/Range.sw`
 theorem List.occurrencesCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.occurrences (List.range from until) p1 = List.occurrences (List.range from until) p2 :=
   List.occurrencesCongMem (List.range from until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
+@[allow "range"] -- `..<` here would make every program importing `List` load `Int/Range.sw`
 theorem List.foldLeftCongRange ∀ (f1 f2: b → Nat → b) (z: b) (from until: Nat)
     (ef: ∀ (acc: b) (x: Nat) (low: from ≤ x) (high: x < until) => f1 acc x = f2 acc x):
     List.foldLeft (List.range from until) z f1 = List.foldLeft (List.range from until) z f2 :=

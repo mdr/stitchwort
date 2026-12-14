@@ -146,7 +146,7 @@ theorem Option.orFailSpec ∀ (option: Option a) (msg: Text): Effect.Always (x =
   Fail.needSpec option msg
 
 --| Every value `result.orFail` gives is the one in `result`'s `Ok`.
-theorem Result.orFailSpec ∀ (result: Result a Text): Effect.Always (x => result = Ok x) (result.orFail) :=
+theorem Result.orFailSpec ∀ (result: Result a Text): Effect.Always (x => result = Ok x) result.orFail :=
   match result with
     | Ok x => byComputing
     | Err m => y => Empty.impossible y
@@ -157,11 +157,11 @@ theorem Fail.ensureSpec ∀ (ok: Bool) (msg: Text): Effect.Always (u => ok = Tru
   | False => y => Empty.impossible y
 
 --| Every number `text.toNatOrFail` gives is what `text.trim.toNat` read.
-theorem Text.toNatOrFailSpec ∀ (text: Text): Effect.Always (x => text.trim.toNat = Some x) (text.toNatOrFail) :=
+theorem Text.toNatOrFailSpec ∀ (text: Text): Effect.Always (x => text.trim.toNat = Some x) text.toNatOrFail :=
   Fail.needSpec text.trim.toNat "expected a whole number, got '${text}'"
 
 --| Every number `text.toIntOrFail` gives is what `text.trim.toInt` read.
-theorem Text.toIntOrFailSpec ∀ (text: Text): Effect.Always (x => text.trim.toInt = Some x) (text.toIntOrFail) :=
+theorem Text.toIntOrFailSpec ∀ (text: Text): Effect.Always (x => text.trim.toInt = Some x) text.toIntOrFail :=
   Fail.needSpec text.trim.toInt "expected a whole number, got '${text}'"
 
 theorem Fail.toResultPure ∀ (v: a): Fail.toResult (() => v) = Ok v := byComputing
