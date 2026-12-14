@@ -60208,7 +60208,7 @@
     {
       "id": 6985,
       "title": "[Sonnet] lsp::record_updates_hover_as_written fails on main: the fixture's (same: ({ shape | id = newId }) = shape) now gets L-REDUNDANT-BRACKETS. Find which commit (SW-6973 suspected: Overmind's 613891963 cycle was green) and whether the lint or the test is right; fix",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6985",
       "labels": [
