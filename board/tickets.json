@@ -58442,17 +58442,17 @@
     {
       "id": 6884,
       "title": "[Sonnet] E-MATCH-MOTIVE's 'type mismatch' note gives no expected/actual types, unlike E-REWRITE-MOTIVE; report the ill-typed place with both types (SW-6881 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6884",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 14 Dec 04:15, Sonnet, est. 30 min (filler).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
