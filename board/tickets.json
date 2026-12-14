@@ -58619,15 +58619,15 @@
     {
       "id": 6894,
       "title": "[Opus] Lambda against an effectful function type: a blocked method call that isn't the whole body still fails (region => region.cost + 1, region => (let c := region.cost; c)) where the receiver's type is not yet known; needs a design for waiting on a larger expression without getting stuck (r.cost + other r). Repro: scratchpad SW-6878 repro3.sw shape (SW-6878 follow-up)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6894",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 09:07, Opus, est. 40 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
