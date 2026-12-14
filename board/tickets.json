@@ -58510,7 +58510,7 @@
     {
       "id": 6888,
       "title": "[Sonnet] Named extension imports follow-ups (SW-6758): E-UNKNOWN-FIELD hint (dot.rs ~2194) also suggests import ns (Type.method); hidden_extenders and the editor quick fix learn the named form; tools/fmt's type-initial check is ASCII-only where Rust accepts any Unicode capital (the formatters should agree)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6888",
       "labels": [
@@ -58518,7 +58518,7 @@
         "impact:user"
       ],
       "epic": "syntax-language",
-      "body": "Started 14 Dec 03:31 (filler after the D4084 queue).",
+      "body": "Started 14 Dec 03:31 (filler after the D4084 queue).\n\nLane note 14 Dec: E-UNKNOWN-FIELD note and the quick fix / check --fix now offer `import ns (Type.method)` (merging into an existing list from that namespace). Part 3 needs no change: both lexers are ASCII-only, so a non-ASCII capital never reaches the type-initial check (`Ünit.method` is E-PARSE unexpected character in both). Tests: check_fix two new.\n",
       "created": "2026-12-13",
       "updated": "2026-12-14",
       "commits": []
