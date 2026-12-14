@@ -1407,8 +1407,7 @@ theorem InfiniteGraph.aStarBoundedSpec ∀ [auto ord: Ord v] (graph: InfiniteGra
             Nat.leAntisym found cost
               (rewrite Eq.flipped costs2 then foundBelow source2 path2 finish2 member2 walked2 atGoal2)
               (rewrite Eq.flipped costs then below source path finish member walked atGoal)
-          (InfiniteGraph.Search.toOptionSome (graph.aStar sources heuristic goal vertices) never cost).backward
-            (rewrite <- same then returned)
+          rewrite returned, same
         | Inr returned =>
           let (Witness source (Witness path (Witness finish (Both member (Both walked (Both atGoal costs)))))) :=
             reaches
