@@ -59106,15 +59106,15 @@
     {
       "id": 6922,
       "title": "[DeepSeek] The editor's goal view (crates/elab/src/goals.rs, pretty directly) still shows a proof taken out of a match's goal as 'proof'; route it through Ctx's taken-proof display as messages now do (SW-6899 follow-up)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6922",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 14 Dec 09:08, DeepSeek, est. 20 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
