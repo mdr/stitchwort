@@ -59353,15 +59353,15 @@
     {
       "id": 6936,
       "title": "[Fable review] Core hardening: conversion returns 'not equal' instead of panicking ('applying a data type', value.rs ~2069) when one side is a lambda and the other can't be applied. Accepts nothing new; kernel change, needs a Fable review before merge (SW-6932 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6936",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 14:51, Opus, est. 30 min; Fable review after.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
