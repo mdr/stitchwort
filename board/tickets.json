@@ -59618,7 +59618,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Started 14 Dec 14:44, DeepSeek, est. 20 min.",
+      "body": "Started 14 Dec 14:44, DeepSeek, est. 20 min.\n\nDropped 14 Dec 14:44 before work started (orchestrator's call): std-naming.md rule 9 defines …Spec for full descriptions (Map.popMinSpec), and L-SPEC-SHAPE (SW-6942) fires only for functions with abilities, so std lint is 0/0/0 and the names don't clash.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
