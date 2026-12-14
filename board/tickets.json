@@ -60022,15 +60022,15 @@
     {
       "id": 6974,
       "title": "[Sonnet] Stage 4b (effectful let facts, D4092 yes): std proof term auto (same definition as byDecision), documented for facts in scope; byDecision doc points at it; test auto naming beside [auto h: P] binders (effectful-let-facts.md §11)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6974",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 14 Dec 22:34, Sonnet, est. 20 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
