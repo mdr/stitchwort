@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `2 ≤ xs.length`
+    ╭─[ reject/let-else-closers-hidden-equation-not-enough.sw:12:15 ]
+    │
+ 12 │   needsTwo xs arithmetic
+    │               ─────┬────  
+    │                    ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: none in scope
+    │ 
+    │ Note 2: atoms: `xs.length`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): xs.length = 0
+────╯
