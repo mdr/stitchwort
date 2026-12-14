@@ -59367,7 +59367,7 @@
     {
       "id": 6937,
       "title": "[Sonnet] traverse with a callback whose type has no Monad instance gives 'expected _ _ … which of its arguments the type constructor leaves open'; add a hint suggesting map (or naming the missing Monad instance plainly) (SW-6932 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
