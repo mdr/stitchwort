@@ -122,3 +122,52 @@ fn json_reports_what_was_applied_and_what_remains() {
     assert_eq!(v["files"][0]["file"], "src/a.sw");
     assert_eq!(v["exit"], 0);
 }
+
+/// A project where `P.Spec` adds `Grid.probe` and `Grid.other` to `P`'s
+/// `Grid`, and `Q` (whose source is `q`) calls `probe` on one.
+fn extension_project(name: &str, q: &str) -> PathBuf {
+    let dir = project(name, "namespace P\n\ntype Grid = { width: Nat }\n");
+    std::fs::write(
+        dir.join("src/spec.sw"),
+        "namespace P.Spec\n\nimport P (Grid)\n\n\
+         def Grid.probe (grid: Grid): Nat := grid.width + 1\n\n\
+         def Grid.other (grid: Grid): Nat := grid.width\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("src/q.sw"), q).unwrap();
+    dir
+}
+
+#[test]
+fn an_extension_not_imported_gets_a_named_import_line() {
+    let dir = extension_project(
+        "named-new",
+        "namespace Q\n\nimport P (Grid)\n\ndef use (grid: Grid): Nat := grid.probe\n",
+    );
+    let out = stitchwort(&dir, &["check", "--fix"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let fixed = std::fs::read_to_string(dir.join("src/q.sw")).unwrap();
+    assert!(
+        fixed.contains("import P (Grid)\nimport P.Spec (Grid.probe)\n"),
+        "{fixed}\n{stdout}"
+    );
+    assert_eq!(out.status.code(), Some(0), "{stdout}");
+}
+
+#[test]
+fn an_extension_not_imported_joins_the_names_already_imported_from_its_namespace() {
+    let dir = extension_project(
+        "named-join",
+        "namespace Q\n\nimport P (Grid)\nimport P.Spec (Grid.other)\n\n\
+         def use (grid: Grid): Nat := grid.probe\n",
+    );
+    let out = stitchwort(&dir, &["check", "--fix"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let fixed = std::fs::read_to_string(dir.join("src/q.sw")).unwrap();
+    assert!(
+        fixed.contains("import P.Spec (Grid.other, Grid.probe)\n"),
+        "{fixed}\n{stdout}"
+    );
+    assert_eq!(fixed.matches("import P.Spec").count(), 1, "{fixed}");
+    assert_eq!(out.status.code(), Some(0), "{stdout}");
+}

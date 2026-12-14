@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/running/examples.rs
+source: crates/cli/tests/examples.rs
 expression: output
 ---
 [E-UNKNOWN-FIELD] Error: `Shapes.Shape` has no field or function `area`
@@ -9,5 +9,6 @@ expression: output
    │                                      ──┬─  
    │                                        ╰─── looked in `Shapes.Shape`
    │ 
-   │ Note: `Area` adds `Shape.area`; import it with `import Area (..)`
+   │ Note: `Area` adds `Shape.area`; import just it with `import Area (Shape.area)`, or all of `Area` with `import Area (..)`
 ───╯
+try: add `import Area (Shape.area)`

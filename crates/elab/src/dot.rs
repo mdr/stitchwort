@@ -2202,7 +2202,7 @@ fn unknown_member_worded(
         }
     }
     // An extension in a namespace this file doesn't import.
-    let hidden: Vec<String> = tried
+    let hidden: Vec<(String, String, String)> = tried
         .iter()
         .flat_map(|h| {
             let target = format!("{}.{}", namespace(cx, *h), field.text);
@@ -2212,15 +2212,15 @@ fn unknown_member_worded(
         })
         .map(|(ns, target)| {
             let ty = target.rsplit_once('.').map_or(target.as_str(), |(t, _)| t);
-            let owner = scope::short(ty);
-            format!(
-                "`{ns}` adds `{owner}.{}`; import it with `import {ns} (..)`",
-                field.text
-            )
+            let item = format!("{}.{}", scope::short(ty), field.text);
+            let note = format!(
+                "`{ns}` adds `{item}`; import just it with `import {ns} ({item})`, or all of `{ns}` with `import {ns} (..)`"
+            );
+            (note, ns, item)
         })
         .collect();
-    if let Some(first) = hidden.first() {
-        return d.with_note(first.clone());
+    if let Some((note, ns, item)) = hidden.into_iter().next() {
+        return d.with_note(note).with_import(ns, item);
     }
     if last == TyHead::Function
         && let Ok(Some(note)) = apply_first(cx, recv, field, receiver_ty.clone())

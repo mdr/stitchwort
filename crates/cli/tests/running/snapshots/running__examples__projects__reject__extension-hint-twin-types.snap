@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/running/examples.rs
+source: crates/cli/tests/examples.rs
 expression: output
 ---
 [E-UNKNOWN-FIELD] Error: `Scanner.Barcode` has no field or function `extra`
@@ -9,5 +9,6 @@ expression: output
    │                                              ──┬──  
    │                                                ╰──── looked in `Scanner.Barcode`
    │ 
-   │ Note: `Tags` adds `Barcode.extra`; import it with `import Tags (..)`
+   │ Note: `Tags` adds `Barcode.extra`; import just it with `import Tags (Barcode.extra)`, or all of `Tags` with `import Tags (..)`
 ───╯
+try: add `import Tags (Barcode.extra)`
