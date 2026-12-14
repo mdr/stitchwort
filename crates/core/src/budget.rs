@@ -71,7 +71,25 @@ pub enum ResourceError {
     /// kept by the runner that reached it: [`crate::erase::Erasure::reached`]
     /// for the evaluator, and the runtime's own for compiled code.
     Unreachable,
+    /// Not a resource: the checker met a value of the wrong type where an
+    /// elimination needed its own (a `J` given something that isn't a
+    /// proof). Only an ill-typed term gets there, which the kernel never
+    /// evaluates; the elaborator can, before the kernel sees it, since
+    /// unification's first-order rule may solve an unknown whose type it
+    /// doesn't know with a value of another type (SW-919, SW-2961). Where
+    /// the elaborator turns it into a `Diagnostic`, it stops elaboration
+    /// (`undo::fatal`); inside a budgeted attempt it is a "no answer", like
+    /// the attempt running out. It is never taken as "equal" or as a proof.
+    /// Rule K comes first: a `J` into data whose ends are equal never looks
+    /// at its proof, so it computes to its base whatever the proof is. A
+    /// running program with one still panics.
+    IllTyped,
 }
+
+/// The start of [`ResourceError::IllTyped`]'s message, by which the
+/// elaborator tells it from other internal errors
+/// ([`ResourceError::is_ill_typed_message`]).
+const WRONG_TYPE: &str = "internal error: the checker met a value of the wrong type";
 
 /// The start of [`ResourceError::Size`]'s message, which callers that
 /// treat that error specially look for ([`ResourceError::is_size_message`]).
@@ -96,6 +114,11 @@ impl ResourceError {
         message.contains(TOO_LARGE_TO_WRITE_OUT)
     }
 
+    /// Whether a diagnostic's message is that of [`ResourceError::IllTyped`].
+    pub fn is_ill_typed_message(message: &str) -> bool {
+        message.starts_with(WRONG_TYPE)
+    }
+
     /// What ran out, in a word or two, for the header
     /// `STITCHWORT_TRACE_RESOURCE` prints (SW-4332).
     fn kind(&self) -> String {
@@ -107,6 +130,7 @@ impl ResourceError {
             ResourceError::Deadline => "deadline".to_owned(),
             ResourceError::Cancelled => "cancelled".to_owned(),
             ResourceError::Unreachable => "unreachable".to_owned(),
+            ResourceError::IllTyped => "ill-typed".to_owned(),
         }
     }
 }
@@ -326,6 +350,7 @@ impl fmt::Display for ResourceError {
             ResourceError::Deadline => "it took longer than the time allowed",
             ResourceError::Cancelled => "the check was cancelled",
             ResourceError::Unreachable => "it reached code with nothing to run",
+            ResourceError::IllTyped => "it met a value of the wrong type",
         })
     }
 }
@@ -346,6 +371,16 @@ impl From<ResourceError> for Diagnostic {
                 "the program reached code with nothing to run: an open goal (`?`), or a branch \
                  only a false goal can reach",
             );
+        }
+        if e == ResourceError::IllTyped {
+            return Diagnostic::error(
+                "E-INTERNAL",
+                format!(
+                    "{WRONG_TYPE} here (a `J` whose proof isn't a proof), so it can't go on \
+                     checking this declaration"
+                ),
+            )
+            .with_note("this is a bug in Stitchwort, not in your program: please report it");
         }
         trace_resource_error(&e);
         Diagnostic::error("E-RESOURCE", format!("ran out of resources: {e}")).with_note(NO_ANSWER)

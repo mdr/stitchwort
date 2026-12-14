@@ -767,7 +767,7 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
                         });
                         Value::Neutral(head, spine)
                     }
-                    _ => panic!("internal error: J applied to a non-proof"),
+                    _ => return Err(j_on_non_proof(g)),
                 }
             }
         }
@@ -782,6 +782,16 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
         Term::Loc(_, t) => eval(g, env, t)?,
         Term::Proj(d, i, t) => project(g, *d, *i, eval(g, env, t)?)?,
     })
+}
+
+/// The error for a `J` on something neither `byComputing` nor stuck, which
+/// only an ill-typed term the elaborator ran has: evaluation fails with it,
+/// as in `value.rs`, and a running program with one fails loudly.
+fn j_on_non_proof(g: &Ev) -> crate::budget::ResourceError {
+    if g.machine.erasure.program_running() {
+        panic!("internal error: J applied to a non-proof");
+    }
+    crate::budget::ResourceError::IllTyped
 }
 
 /// Field `i` of a value of data type `d`, which has eta: the constructor's
@@ -840,7 +850,7 @@ fn apply_spine(g: &Ev, mut value: Value, spine: &[Elim]) -> Result<Value> {
                     spine.push(elim.clone());
                     Value::Neutral(head, spine)
                 }
-                _ => panic!("internal error: J applied to a non-proof"),
+                _ => return Err(j_on_non_proof(g)),
             },
             Elim::Proj(d, i) => project(g, *d, *i, value)?,
         };
@@ -2440,7 +2450,14 @@ pub fn validate_marks(
                 validate_computed_marks(g, &mut cx, &rest, def.arity, &mut binders)
             })),
             Ok(None) => Some(Ok(())),
-            Err(_) => None,
+            // Running out skips the re-check, as before; any other error
+            // means the kernel admitted a type its own checker can't read.
+            Err(e) if e.is_resource() => None,
+            Err(e) => panic!(
+                "internal error: re-checking the proof marks of `{name}`'s parameters off its \
+                 written type failed: [{}] {}",
+                e.code, e.message
+            ),
         };
         g.machine.glue.set(glued);
         match walked {

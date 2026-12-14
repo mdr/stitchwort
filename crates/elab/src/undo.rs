@@ -129,9 +129,11 @@ impl Snapshot {
 }
 
 /// Whether `e` means elaboration must stop, rather than that this way
-/// didn't work.
+/// didn't work. Core's ill-typed error is one: it says nothing about the
+/// way tried, so taking it as "no" could pick another way on a false
+/// premise.
 pub(crate) fn fatal(e: &Diagnostic) -> bool {
-    e.is_resource()
+    e.is_resource() || ResourceError::is_ill_typed_message(&e.message)
 }
 
 /// Whether `e` is running out of resources in a way the declaration can go
@@ -251,6 +253,24 @@ mod tests {
 
     fn ty(n: u32) -> Value {
         Value::Sort(Sort::Type(n))
+    }
+
+    /// Core's ill-typed error stops elaboration, with or without the notes
+    /// and labels a caller adds on the way out (SW-6958).
+    #[test]
+    fn an_ill_typed_value_is_fatal() {
+        let d = Diagnostic::from(ResourceError::IllTyped);
+        assert!(fatal(&d));
+        assert!(fatal(
+            &d.clone()
+                .with_note("while checking")
+                .with_label(span(), "here")
+        ));
+        assert!(fatal(&Diagnostic::from(ResourceError::Work)));
+        assert!(!fatal(&Diagnostic::error(
+            "E-INTERNAL",
+            "internal error: something else"
+        )));
     }
 
     /// `a = b`: a value with two parts, unified left to right.
