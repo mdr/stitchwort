@@ -59204,15 +59204,15 @@
     {
       "id": 6927,
       "title": "[Opus] Effectful let facts stage 4: naming the fact, let x := h: e and let … else (waits on D4088); Rust formatter, tools/fmt refuses; syntax.md, guide",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6927",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 4. Syntax waits on D4088.\n\n14 Dec: per SW-6970, becomes stage 4a 'an omitted proof field is found' (Opus, 45 min), waits on D4088/D4091. Not the found: syntax.\n\n14 Dec: D4091 answered (every omitted proof field is found). Stage 4a ready.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 4. Syntax waits on D4088.\n\n14 Dec: per SW-6970, becomes stage 4a 'an omitted proof field is found' (Opus, 45 min), waits on D4088/D4091. Not the found: syntax.\n\n14 Dec: D4091 answered (every omitted proof field is found). Stage 4a ready.\n\nStarted 14 Dec 22:13, Opus, stage 4a per SW-6970/D4091, est. 45 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
