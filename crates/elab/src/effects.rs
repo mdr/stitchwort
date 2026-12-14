@@ -3583,11 +3583,11 @@ fn wait_for_method(
 /// A dot call whose method isn't known yet ([`waiting_dot`]) inside a larger
 /// computation, in a row that isn't empty: `region => region.cost + 1` or
 /// `region => (let c := region.cost; c)` passed where `a -> {Fail} Nat` is
-/// expected, with `a` given by a later argument (SW-6894). The call runs
-/// first, as a computation of its own that waits for its method, and its
-/// result is bound to a variable that stands for it in the rest, which is
-/// checked at once. Waiting for the whole expression instead could get
-/// stuck: in `r.cost + other r`, `other r` may be what says `r`'s type.
+/// expected, with `a` given by a later argument (SW-6894). The rest is
+/// checked at once, with a variable in the call's place, and the whole
+/// waits for the method ([`WaitingRest`]) to know whether the call runs
+/// first. Waiting before checking the rest could get stuck: in `r.cost +
+/// other r`, `other r` may be what says `r`'s type.
 ///
 /// Only the part of `expr` that runs first is searched (a `let`'s value, a
 /// sequence's first line, an `if`'s condition, the left of `&&` or `||`,
@@ -3653,10 +3653,80 @@ fn waiting_dot_inside(
     let name = format!("%dot{}", span.start);
     let result = cx.fresh_meta();
     let result = cx.eval(&result)?;
-    let c = wait_for_method(cx, &call, row, &result, blocker, error)?;
-    Ok(Some(sequence(cx, row, t, &name, c, result, true, |cx| {
-        comp_check_in(cx, &rewritten, row, t, as_written)
-    })?))
+    let mark = cx.mark();
+    cx.bind(&name, result.clone());
+    let rest = comp_check_in(cx, &rewritten, row, t, as_written);
+    cx.reset(mark);
+    let waiting = WaitingRest {
+        call,
+        name,
+        row: row.clone(),
+        t: t.clone(),
+        result,
+        rest: rest?,
+    };
+    let needs = Value::Neutral(Head::Meta(blocker), Default::default());
+    let ty = comp_type(cx, row, t.clone())?;
+    Ok(Some(crate::queue::queue(
+        cx,
+        Rc::new(waiting),
+        needs,
+        ty,
+        error,
+    )?))
+}
+
+/// A computation whose first dot call waits for its method
+/// ([`waiting_dot_inside`]), with the rest already checked: `rest`, under
+/// the binder `name` for the call's result, a `result`. Once the method is
+/// known, an effectful call runs first and binds its result for the rest;
+/// a pure one's value is put in the rest in its variable's place, which
+/// gives the term the computation gets when the method is pure from the
+/// start, so pure code keeps its terms.
+struct WaitingRest {
+    call: Expr,
+    name: String,
+    row: Row,
+    t: Value,
+    result: Value,
+    rest: Term,
+}
+
+impl crate::queue::Check for WaitingRest {
+    fn display(&self, _cx: &Ctx) -> Option<String> {
+        Some(crate::queue::syntax(&self.call))
+    }
+
+    fn resume(&self, cx: &mut Ctx) -> Result<crate::queue::Resumed> {
+        // Further along the receiver's view, another unknown: wait on it.
+        if let Some((blocker, _)) = blocked_call(cx, &self.call)? {
+            return Ok(crate::queue::Resumed::Waiting(Value::Neutral(
+                Head::Meta(blocker),
+                Default::default(),
+            )));
+        }
+        if !may_perform(cx, &self.call)? {
+            let value = check(cx, &self.call, &self.result)?;
+            return Ok(crate::queue::Resumed::Done(
+                self.rest.instantiate(&cx.g(), &value)?,
+            ));
+        }
+        let c = comp_check(cx, &self.call, &self.row, &self.result)?;
+        let next = Term::Lam(
+            self.name.as_str().into(),
+            Icit::Explicit,
+            Rc::new(self.rest.clone()),
+            ProofMark::Unknown,
+        );
+        Ok(crate::queue::Resumed::Done(bind_term(
+            cx,
+            &self.row,
+            self.result.clone(),
+            self.t.clone(),
+            c,
+            next,
+        )?))
+    }
 }
 
 /// The unknown `expr`, a dot call `recv.field args`, waits on for its
