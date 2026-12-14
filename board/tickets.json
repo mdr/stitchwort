@@ -58347,7 +58347,7 @@
     {
       "id": 6880,
       "title": "[Sonnet] AoC 2024 day 11 Proofs/Split.sw: SW-6870's sweep dodged 9 non-empty-method hints by writing List.take (Nat.digits stone).toList half (prefix form the hint misses). Restate with NonEmptyList take/drop and their ToList lemmas, adjusting changeAgrees/leftStoneDigits; and make L-NON-EMPTY-METHOD see the prefix form List.f xs.toList and the pipe form xs.toList |> .f",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6880",
       "labels": [
@@ -58355,10 +58355,13 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Added 13 Dec (Matt: audit for other missing NonEmptyList methods we reach via .toList, add the worthwhile ones and put them in the hint). Grep audit (orchestrator): dot form .toList.f mostly Map/Array/Text receivers, not NonEmptyList; NEL-receiver candidates seen: many1 … |> .toList |> .concat (AoC 2024 day 15). Missing from NonEmptyList: concat, intersperse, windows, pairs, chunksOf, startsWith, endsWith, isPrefixOf, headOr, maxLength. Step 1: a throwaway build where the hint fires for EVERY List method reached through NonEmptyList.toList (dot, pipe and prefix forms) and lint the repo, to list real uses by method with type info; step 2: add the worthwhile ones (real uses, or clearly natural) with …ToList lemmas, add them to the hint's table, sweep.\n\nStarted 13 Dec 22:58, Sonnet, est. 45 min.",
+      "body": "Added 13 Dec (Matt: audit for other missing NonEmptyList methods we reach via .toList, add the worthwhile ones and put them in the hint). Grep audit (orchestrator): dot form .toList.f mostly Map/Array/Text receivers, not NonEmptyList; NEL-receiver candidates seen: many1 … |> .toList |> .concat (AoC 2024 day 15). Missing from NonEmptyList: concat, intersperse, windows, pairs, chunksOf, startsWith, endsWith, isPrefixOf, headOr, maxLength. Step 1: a throwaway build where the hint fires for EVERY List method reached through NonEmptyList.toList (dot, pipe and prefix forms) and lint the repo, to list real uses by method with type info; step 2: add the worthwhile ones (real uses, or clearly natural) with …ToList lemmas, add them to the hint's table, sweep.\n\nStarted 13 Dec 22:58, Sonnet, est. 45 min.\n\nMerged 14 Dec, verified: hash 21 + pins 27, navigation 23, lints 71, lint_fix 45, codes+guide 2, std 3 files + 34 tests, aoc 27 namespaces checked + 0 hints. 13 aoc statements reworded .toList.take → .take (provably equal; checked by orchestrator). Model result: Sonnet, worked, ~65 min (est. 45) incl. a sweep round trip.",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
-      "commits": []
+      "updated": "2026-12-14",
+      "commits": [
+        "d97eb25af",
+        "8c1bf21cc"
+      ]
     },
     {
       "id": 6881,
