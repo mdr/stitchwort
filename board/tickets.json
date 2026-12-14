@@ -1,5 +1,5 @@
 {
-  "next": 6961,
+  "next": 6962,
   "tickets": [
     {
       "id": 47,
@@ -59673,10 +59673,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 15:44, Opus, est. 35 min.",
+      "body": "Started 14 Dec 15:44, Opus, est. 35 min.\n\nMerged 14 Dec 16:05; same congruence construction the SW-6939 Opus review passed, so no separate review (orchestrator's call). Model result: Opus, worked, 16 min (est. 35).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "cd1db8b12"
+      ]
     },
     {
       "id": 6955,
@@ -59774,6 +59776,22 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6961,
+      "title": "[DeepSeek] docs/testing.md: recording a new example's hash snapshot (task snap:hashes NAME=…, not hand-renaming .snap.new and deleting assertion_line), and that stitchwort check/test FILE works on a single example file (SW-6954 friction)",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
