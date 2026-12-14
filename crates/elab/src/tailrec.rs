@@ -636,7 +636,10 @@ impl Walk<'_> {
         // `x fact => rest`, and the proof is erased, so it is never a call.
         if matches!(
             path.as_str(),
-            "Std.Effect.bindAlways" | "Std.Effect.bindAlwaysIn"
+            "Std.Effect.bindAlways"
+                | "Std.Effect.bindAlwaysIn"
+                | "Std.Effect.bindAlwaysD"
+                | "Std.Effect.bindAlwaysDv"
         ) && let [.., computation, _, next] = explicit[..]
             && let Term::Lam(_, _, next, _) = peel(next)
             && let Term::Lam(_, _, rest, _) = peel(next)

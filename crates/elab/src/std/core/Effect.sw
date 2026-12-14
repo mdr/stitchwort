@@ -373,6 +373,26 @@ def Effect.bindD: [op: Type]
       → (next: a → Delay op res b)
       → Delay op res b
 
+--| `bindAlways` into a computation that may not finish: run `comp`, which
+--| finishes, then `next` with its result and the proof that the result
+--| satisfies `property`, which `holds` gives for every result `comp` can
+--| finish with. It runs as `bindD (lift comp)` does, with the proof
+--| erased.
+-- Nothing can look inside a `Delay`, so `bindD (lift comp)` can't hand its
+-- continuation a fact about what `lift comp` finishes with. Instead
+-- `bindAlways` runs `comp` with the fact and finishes with what `next`
+-- makes of it, and `bindD` runs that. For the same reason no twin takes a
+-- `Delay`: `Always` can't be stated of one. Not by recursion on `comp`: a
+-- recursive definition whose result is a `Delay` is taken for a partial
+-- one, tied with `pfix`.
+def Effect.bindAlwaysD [op: Type] [res: op → Type] [a b: Type] [property: a → Prop]
+    (comp: Comp op res a)
+    (holds: Effect.Always property comp)
+    (next: (x: a) → property x → Delay op res b):
+    Delay op res b :=
+  let finished: Comp op res (Delay op res b) := Effect.bindAlways comp holds (x fact => Done (next x fact))
+  bindD (lift finished) (later => later)
+
 --| Moves a computation along a mapping between signatures.
 def Effect.mapSig: [op1: Type]
       → [res1: op1 → Type]
@@ -435,6 +455,23 @@ def Effect.bindDv [a b: Type]:
     (d: Divergence) → (row: Effects) → (comp: CompD d row a) → (next: a → CompD d row b) → CompD d row b
   | Total, row, c, next => bindIn row c next
   | MayDiverge, _, c, next => bindD c next
+
+--| `bindAlwaysIn`, where `e` may be partial: run `comp`, which finishes,
+--| then `next` with its result and the proof that the result satisfies
+--| `property`, which `holds` gives. It runs as `bindDv d row (liftD d row
+--| comp)` does, with the proof erased. `comp` is a total computation,
+--| not a `CompD`, because a fact can only be stated of one that finishes
+--| (see [`Effect.bindAlwaysD`]).
+def Effect.bindAlwaysDv [a b: Type] [property: a → Prop]:
+    (d: Divergence)
+      → (row: Effects)
+      → (comp: CompIn row a)
+      → (holds: Effect.AlwaysIn property row comp)
+      → (next: (x: a) → property x → CompD d row b)
+      → CompD d row b
+  | Total, row, c, holds, next => Effect.bindAlwaysIn row c holds next
+  | MayDiverge, Empty, value, holds, next => next value holds
+  | MayDiverge, Ops _ _, c, holds, next => Effect.bindAlwaysD c holds next
 
 --| A total computation in `{e}`, moved to where `e` may be partial.
 def Effect.liftD [a: Type]: (d: Divergence) → (row: Effects) → (comp: CompIn row a) → CompD d row a

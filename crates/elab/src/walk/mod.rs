@@ -934,13 +934,22 @@ fn classify(cx: &Ctx, body: &Value, through: Option<DefId>) -> Result<Code> {
         };
         return Ok(Code::Bind(c, k));
     }
-    for b in [Builtin::BindIn, Builtin::BindD, Builtin::BindDv] {
+    for b in [
+        Builtin::BindIn,
+        Builtin::BindD,
+        Builtin::BindDv,
+        Builtin::BindAlwaysDv,
+    ] {
         if reg.def(b) == Some(id) {
             return Ok(Code::Other("effect-polymorphic code (a bare row `{e}`)"));
         }
     }
     // Its rest takes the fact too, which a then-lemma has no place for.
-    for b in [Builtin::BindAlways, Builtin::BindAlwaysIn] {
+    for b in [
+        Builtin::BindAlways,
+        Builtin::BindAlwaysIn,
+        Builtin::BindAlwaysD,
+    ] {
         if reg.def(b) == Some(id) {
             return Ok(Code::Other(
                 "a `let` that hands on a fact about its result (`Effect.bindAlways`)",

@@ -1799,6 +1799,13 @@ def twice (f: () → {e} Nat): {e} Nat :=
   let y := f ()
   x + y
 
+def addTo (f: () → {Fail | e} Nat): {Fail | e} Nat :=
+  let x := small 2
+  let y := f ()
+  x + y
+
+def positive (n: Nat): {Fail, Partial} Nat := if n == 0 then Fail.fail \"zero\" else n
+
 def main (): {IO} () :=
   IO.print (Show.toText [
     Fail.toOption (() => addSmall 1),
@@ -1807,7 +1814,12 @@ def main (): {IO} () :=
     Fail.toOption (() => walk [1, 7]),
     Fail.toOption (() => twice (() => small 2)),
     Fail.toOption (() => twice (() => small 3)),
-    Some (twice (() => 5))])
+    Some (twice (() => 5)),
+    Fail.toOption (() => addTo (() => small 1)),
+    Fail.toOption (() => addTo (() => small 3))])
+
+def mainPartial (): {IO, Fail, Partial} () :=
+  IO.print (Show.toText [addTo (() => positive 4), addTo (() => small 0)])
 ";
 
 /// A copy of `plain` admitted as `key`, with each `Effect.bind op res a b
@@ -1858,6 +1870,14 @@ fn with_facts_calling(
             DefId(g.env.defs().len()),
         )
     };
+    let [bind_dv, bind_always_dv, lift_d, row_op, row_res] = [
+        Builtin::BindDv,
+        Builtin::BindAlwaysDv,
+        Builtin::LiftD,
+        Builtin::RowOp,
+        Builtin::RowRes,
+    ]
+    .map(|b| session.elab.ev().env.registry().def(b).unwrap());
     let app = |head: Term, args: Vec<(Term, Icit)>| {
         (args.into_iter()).fold(head, |f, (a, icit)| Term::App(Rc::new(f), Rc::new(a), icit))
     };
@@ -1885,16 +1905,6 @@ fn with_facts_calling(
             let Term::Lam(x, icit, rest, mark) = lam else {
                 return Ok(None);
             };
-            if *id != bind {
-                return Ok(None);
-            }
-            let (op, res, a, b, comp) = (
-                op.0.clone(),
-                res.0.clone(),
-                a.0.clone(),
-                b.0.clone(),
-                comp.0.clone(),
-            );
             let fact = Term::Lam(
                 "fact".into(),
                 Icit::Explicit,
@@ -1907,6 +1917,54 @@ fn with_facts_calling(
                 Icit::Explicit,
                 Rc::new(unit.clone()),
                 ProofMark::Unknown,
+            );
+            // `bindDv a b d row (liftD a d row c) next`, a total computation
+            // in a row that may be partial: `bindAlwaysDv a b (x => Unit) d
+            // row c (alwaysUnit c) (x fact => …)`.
+            if *id == bind_dv {
+                let (a, b, d, row) = (op.0.clone(), res.0.clone(), a.0.clone(), b.0.clone());
+                let (lift, lifted) = spine(comp.0);
+                let (Term::Def(lift), [_, _, _, c]) = (lift, lifted.as_slice()) else {
+                    return Ok(None);
+                };
+                if *lift != lift_d {
+                    return Ok(None);
+                }
+                let c = c.0.clone();
+                let of_row = |f: DefId| app(Term::Def(f), vec![(row.clone(), Icit::Explicit)]);
+                let holds = app(
+                    Term::Def(always_unit),
+                    vec![
+                        (of_row(row_op), Icit::Implicit),
+                        (of_row(row_res), Icit::Implicit),
+                        (a.clone(), Icit::Implicit),
+                        (c.clone(), Icit::Explicit),
+                    ],
+                );
+                rewritten = true;
+                return Ok(Some(app(
+                    Term::Def(bind_always_dv),
+                    vec![
+                        (a, Icit::Implicit),
+                        (b, Icit::Implicit),
+                        (property, Icit::Implicit),
+                        (d, Icit::Explicit),
+                        (row, Icit::Explicit),
+                        (c, Icit::Explicit),
+                        (holds, Icit::Explicit),
+                        (next, Icit::Explicit),
+                    ],
+                )));
+            }
+            if *id != bind {
+                return Ok(None);
+            }
+            let (op, res, a, b, comp) = (
+                op.0.clone(),
+                res.0.clone(),
+                a.0.clone(),
+                b.0.clone(),
+                comp.0.clone(),
             );
             let holds = app(
                 Term::Def(always_unit),
@@ -2079,68 +2137,88 @@ fn printed_by_each_backend(session: &mut Session, name: &str) -> Vec<(&'static s
 
 /// A program whose `bind`s are made `bindAlways` prints what the original
 /// prints on every backend: the runtimes run it as `bind`, with the fact
-/// erased (SW-6929). (`twice`'s `{e}` sequences with `bindDv`, which has no
-/// twin with a fact yet, so it is left as it is.)
+/// erased (SW-6929). Likewise in a row that may be partial (`addTo`'s
+/// `{Fail | e}`, total in `main` and partial in `mainPartial`), where a total
+/// computation's `bindDv (liftD c)` is made `bindAlwaysDv c` (SW-6935).
+/// (`twice`'s computations are its callback's, which may be partial, so no
+/// fact can be stated of them and it is left as it is.)
 #[test]
 fn a_bind_with_a_fact_runs_as_bind_on_every_backend() {
     with_pilot(Some(FACT_SOURCE), |session| {
         let mut copies = Vec::new();
-        for (plain, tailrec) in [("addSmall", false), ("walk", true)] {
+        for (plain, tailrec) in [("addSmall", false), ("walk", true), ("addTo", false)] {
             let plain = format!("CostAuditFact.{plain}");
             let old = session.elab.lookup_def(&plain).unwrap();
             let copy = with_facts(session, &plain, &format!("{plain}Fact"), tailrec).unwrap();
             copies.push((old, copy));
         }
-        with_facts_calling(
-            session,
-            "CostAuditFact.main",
-            "CostAuditFact.mainFact",
-            false,
-            &copies,
-        )
-        .unwrap();
-        let expected = "[Some 2, None, Some 0, None, Some 4, None, Some 10]\n";
-        for name in ["CostAuditFact.main", "CostAuditFact.mainFact"] {
-            for (backend, printed) in printed_by_each_backend(session, name) {
-                assert_eq!(printed, expected, "{name} on {backend}");
-            }
-        }
-        // As fast as `bind`: the library's `bindAlways` is neither called
-        // nor generated, and the copies lower to their originals' code.
-        let main = session
-            .main_named("CostAuditFact.mainFact", "cost-pilot")
+        for main in ["main", "mainPartial"] {
+            with_facts_calling(
+                session,
+                &format!("CostAuditFact.{main}"),
+                &format!("CostAuditFact.{main}Fact"),
+                false,
+                &copies,
+            )
             .unwrap();
-        let program = session.lower_fast(&main).unwrap().to_string();
-        let js = session.extract_program(&main).unwrap().module;
-        for (backend, code) in [("machine", &program), ("js", &js)] {
-            assert!(!code.contains("bindAlways"), "{backend}: {code}");
         }
-        let plain_main = session
-            .main_named("CostAuditFact.main", "cost-pilot")
-            .unwrap();
-        let lowered = |f: &str| {
-            let main = if f.ends_with("Fact") {
-                &main
-            } else {
-                &plain_main
-            };
-            let code = session.lower_fast(main).unwrap().display_named(f);
-            assert!(!code.is_empty(), "{f} isn't in the program");
-            // Lambdas are numbered across the program.
-            let mut out = String::new();
-            let mut chars = code.chars().peekable();
-            while let Some(c) = chars.next() {
-                out.push(c);
-                if c == 'λ' {
-                    while chars.peek().is_some_and(char::is_ascii_digit) {
-                        chars.next();
-                    }
+        for (main, expected) in [
+            (
+                "main",
+                "[Some 2, None, Some 0, None, Some 4, None, Some 10, Some 3, None]\n",
+            ),
+            ("mainPartial", "[6, 2]\n"),
+        ] {
+            for name in [main.to_string(), format!("{main}Fact")] {
+                let name = format!("CostAuditFact.{name}");
+                for (backend, printed) in printed_by_each_backend(session, &name) {
+                    assert_eq!(printed, expected, "{name} on {backend}");
                 }
             }
-            out.replace("Fact", "")
-        };
-        for f in ["addSmall", "walk"] {
-            assert_eq!(lowered(f), lowered(&format!("{f}Fact")), "{f}");
+        }
+        // As fast as `bind`: the library's twins with a fact are neither
+        // called nor generated, and the copies lower to their originals'
+        // code. In `main`, `addTo` runs only at the empty row, as its variant
+        // `addTo[empty]`, so through the specialiser; in `mainPartial` at a
+        // partial row, through the backends' own rewrite.
+        for (main, functions) in [
+            ("main", &["addSmall", "walk", "addTo"][..]),
+            ("mainPartial", &["addTo"][..]),
+        ] {
+            let [plain_main, fact_main] = [main.to_string(), format!("{main}Fact")].map(|m| {
+                session
+                    .main_named(&format!("CostAuditFact.{m}"), "cost-pilot")
+                    .unwrap()
+            });
+            let program = session.lower_fast(&fact_main).unwrap().to_string();
+            let js = session.extract_program(&fact_main).unwrap().module;
+            for (backend, code) in [("machine", &program), ("js", &js)] {
+                assert!(!code.contains("bindAlways"), "{main} on {backend}: {code}");
+            }
+            let lowered = |main, f: &str| {
+                let program = session.lower_fast(main).unwrap();
+                let code = program.display_named(&format!("CostAuditFact.{f}*"));
+                assert!(!code.is_empty(), "{f} isn't in the program: {program}");
+                // Lambdas are numbered across the program.
+                let mut out = String::new();
+                let mut chars = code.chars().peekable();
+                while let Some(c) = chars.next() {
+                    out.push(c);
+                    if c == 'λ' {
+                        while chars.peek().is_some_and(char::is_ascii_digit) {
+                            chars.next();
+                        }
+                    }
+                }
+                out.replace("Fact", "")
+            };
+            for f in functions {
+                assert_eq!(
+                    lowered(&plain_main, f),
+                    lowered(&fact_main, &format!("{f}Fact")),
+                    "{f} in {main}"
+                );
+            }
         }
     });
 }

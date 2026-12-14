@@ -1496,6 +1496,7 @@ impl Elaborator {
                     name,
                     "Effect.doneD"
                         | "Effect.bindDv"
+                        | "Effect.bindAlwaysDv"
                         | "Effect.liftD"
                         | "Effect.delayD"
                         | "Effect.foldCompD"

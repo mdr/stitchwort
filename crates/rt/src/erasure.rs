@@ -187,7 +187,7 @@ pub fn beta_variable(
 /// Where the parts of a sequencing form with a fact are among its
 /// arguments, and the form without a fact it runs as.
 struct WithFact {
-    /// `bind` or `bindIn`.
+    /// `bind`, `bindIn`, `bindD` or `bindDv`.
     plain: DefId,
     arity: usize,
     /// The arguments `plain` takes before the computation, in order.
@@ -195,10 +195,15 @@ struct WithFact {
     property: usize,
     comp: usize,
     next: usize,
+    /// What moves the computation to where `plain` takes it, and the
+    /// arguments it takes before the computation: the twins into a row that
+    /// may not finish take a computation that does (`bindAlwaysD` a `Comp`,
+    /// which `bindD` takes `lift`ed).
+    lift: Option<(DefId, &'static [usize])>,
 }
 
-/// The parts of `id`'s calls, if it is `Effect.bindAlways` or
-/// `bindAlwaysIn` and the core has the form each runs as.
+/// The parts of `id`'s calls, if it is one of `Effect.bind`'s twins that
+/// hand on a fact and the core has the form it runs as.
 fn with_fact(g: &Ev, id: DefId) -> Option<WithFact> {
     let r = g.env.registry();
     if r.loaded_def(Builtin::BindAlways) == Some(id) {
@@ -210,6 +215,7 @@ fn with_fact(g: &Ev, id: DefId) -> Option<WithFact> {
             property: 4,
             comp: 5,
             next: 7,
+            lift: None,
         });
     }
     if r.loaded_def(Builtin::BindAlwaysIn) == Some(id) {
@@ -221,21 +227,64 @@ fn with_fact(g: &Ev, id: DefId) -> Option<WithFact> {
             property: 2,
             comp: 4,
             next: 6,
+            lift: None,
+        });
+    }
+    if r.loaded_def(Builtin::BindAlwaysD) == Some(id) {
+        // `[op] [res] [a] [b] [property] comp holds next`, as `bindD [op]
+        // [res] [a] [b] (lift [op] [res] [a] comp) next`
+        return Some(WithFact {
+            plain: r.loaded_def(Builtin::BindD)?,
+            arity: 8,
+            leading: &[0, 1, 2, 3],
+            property: 4,
+            comp: 5,
+            next: 7,
+            lift: Some((r.loaded_def(Builtin::Lift)?, &[0, 1, 2])),
+        });
+    }
+    if r.loaded_def(Builtin::BindAlwaysDv) == Some(id) {
+        // `[a] [b] [property] d row comp holds next`, as `bindDv [a] [b] d
+        // row (liftD [a] d row comp) next`
+        return Some(WithFact {
+            plain: r.loaded_def(Builtin::BindDv)?,
+            arity: 8,
+            leading: &[0, 1, 3, 4],
+            property: 2,
+            comp: 5,
+            next: 7,
+            lift: Some((r.loaded_def(Builtin::LiftD)?, &[0, 3, 4])),
         });
     }
     None
 }
 
-/// Whether `id` is `Effect.bindAlways` or `bindAlwaysIn`, which the
+/// Whether `id` is one of `Effect.bind`'s twins that hand on a fact
+/// (`bindAlways`, `bindAlwaysIn`, `bindAlwaysD`, `bindAlwaysDv`), which the
 /// backends never run as their library bodies ([`bind_always_as_bind`]).
 pub fn is_bind_always(g: &Ev, id: DefId) -> bool {
     with_fact(g, id).is_some()
 }
 
+/// The definitions a call of `id` runs as, if it is one of the twins of
+/// [`is_bind_always`]: the sequencing form without a fact, and what moves
+/// its computation there, if anything does.
+pub fn bind_always_runs_as(g: &Ev, id: DefId) -> Vec<DefId> {
+    with_fact(g, id)
+        .map(|form| {
+            std::iter::once(form.plain)
+                .chain(form.lift.map(|(l, _)| l))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// `Effect.bindAlways c holds next` (`id` applied to `args`) as the
 /// backends run it: `Effect.bind c (x => next x _)`, the fact erased, as
 /// it is a proof; `bindAlwaysIn row c holds next` likewise as `bindIn row
-/// c (x => next x _)`. Where `next` is written `x h => body`, the
+/// c (x => next x _)`, `bindAlwaysD c holds next` as `bindD (lift c) (x =>
+/// next x _)`, and `bindAlwaysDv d row c holds next` as `bindDv d row
+/// (liftD d row c) (x => next x _)`. Where `next` is written `x h => body`, the
 /// continuation is `x => body` with `h` an erased `let`, the code `bind`
 /// would be given. A call with arguments missing is eta-expanded first.
 /// `None` for any other `id`.
@@ -265,7 +314,16 @@ pub fn bind_always_as_bind(
     for &i in form.leading {
         out = Term::app(out, all[i].clone());
     }
-    out = Term::app(Term::app(out, all[form.comp].clone()), next);
+    let comp = match form.lift {
+        None => all[form.comp].clone(),
+        Some((lift, takes)) => {
+            let lifted = takes
+                .iter()
+                .fold(Term::Def(lift), |f, &i| Term::app(f, all[i].clone()));
+            Term::app(lifted, all[form.comp].clone())
+        }
+    };
+    out = Term::app(Term::app(out, comp), next);
     for extra in &all[form.arity..] {
         out = Term::app(out, extra.clone());
     }
