@@ -58,7 +58,8 @@ is already a `match` underneath: it gives no fact either (§2).
 
 **What it should do.** Day 10's `parseRegion` is back to Matt's `let
 robots := … |> .orFail "a region has no robots"` already, with no name
-(`aoc/src/Aoc/Year2026/Day10/Day10.sw:28`, commit `36827a7ca`). Every `.orFail`, `need`, `Result.orFail`, `ensure`,
+(`aoc/src/Aoc/Year2026/Day10/Day10.sw:28`, commit `36827a7ca`). Every
+`.orFail`, `need`, `Result.orFail`, `ensure`,
 `toNatOrFail` and `Search.orFail` line in AoC and std gives its fact at
 once, with no change to the program. The kernel doesn't change. Programs
 that don't use the fact keep their terms and hashes (§6.2).
