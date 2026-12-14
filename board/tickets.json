@@ -57842,7 +57842,7 @@
     {
       "id": 6851,
       "title": "[DeepSeek] SW-6839 follow-ups: drop_spec_only_hints runs after apply_allows, so a spec-only definition still carrying @[allow \"sum-by\"] gets no L-ALLOW-UNUSED (run it before, test first); spec-only detection is per namespace (a use from another namespace isn't seen) — document or widen (SW-6839)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6851",
       "labels": [
@@ -57850,10 +57850,12 @@
         "impact:internal"
       ],
       "epic": "diagnostics",
-      "body": "Started 14 Dec 00:21, DeepSeek, est. 25 min (D4084).",
+      "body": "Started 14 Dec 00:21, DeepSeek, est. 25 min (D4084).\n\nMerged 14 Dec, verified: lints 73, lint_fix 45, codes 1, std/AoC 2026/Fmt lint 0 hints. Follow-up SW-6901 (statements not scanned). Model result: DeepSeek, worked (first run's commit lost by orchestrator, rerun), ~25+20 min (est. 25).",
       "created": "2026-12-13",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "bbfaf556f"
+      ]
     },
     {
       "id": 6852,
