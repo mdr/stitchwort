@@ -57414,7 +57414,7 @@
     {
       "id": 6827,
       "title": "[DeepSeek] remove the dead generalised_skipping path and generalised_named's always-None skip parameter; update generalised's doc (cases no longer goes through it). Terms unchanged: hash_stability must pass with no snapshot changes (SW-6823 finding 2)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6827",
       "labels": [
@@ -57422,10 +57422,12 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 00:20, DeepSeek, est. 20 min (D4084).\n\nHeld 14 Dec: matching.rs clashes with SW-6889 (running); after it merges.\n\nStarted 14 Dec 01:45, DeepSeek (D4084).",
+      "body": "Started 14 Dec 00:20, DeepSeek, est. 20 min (D4084).\n\nHeld 14 Dec: matching.rs clashes with SW-6889 (running); after it merges.\n\nStarted 14 Dec 01:45, DeepSeek (D4084).\n\nMerged 14 Dec, verified: hash+pins 26 with no snapshot change, match|cases 29, examples 4. Removed generalised_skipping and skip from five functions (net −54 lines). Model result: DeepSeek, worked, ~15 min (est. 20).",
       "created": "2026-12-13",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "b91c84088"
+      ]
     },
     {
       "id": 6828,
