@@ -409,7 +409,7 @@ theorem exponentSpells ∀ (chars: List Char) (spells: exponentText1 chars = Tru
 --| What `fractionRest1` reads after a fraction's first digit: digits, then perhaps an exponent.
 theorem fractionRestSpells ∀ (chars: List Char)
     (spells: fractionRest1 chars = True):
-    ∃ (digits: List Char) (exponent: List Char) => chars = digits ++ exponent
+    ∃ (digits exponent: List Char) => chars = digits ++ exponent
       ∧ digits.all Char.isAsciiDigit = True
       ∧ (exponent = [] ∨ ExponentAs exponent) :=
   match chars with
@@ -424,9 +424,7 @@ theorem fractionRestSpells ∀ (chars: List Char)
 --| What `floatRest1` reads after a float's first digit is digits and a tail of a float.
 theorem floatRestSpells ∀ (chars: List Char)
     (spells: floatRest1 chars = True):
-    ∃ (digits: List Char) (tail: List Char) => chars = digits ++ tail
-      ∧ digits.all Char.isAsciiDigit = True
-      ∧ FloatTailAs tail :=
+    ∃ (digits tail: List Char) => chars = digits ++ tail ∧ digits.all Char.isAsciiDigit = True ∧ FloatTailAs tail :=
   match chars with
     | [char, ..rest] =>
       match digit: char.isAsciiDigit with

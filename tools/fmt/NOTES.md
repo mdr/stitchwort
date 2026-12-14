@@ -622,7 +622,7 @@ Sonnet, 17 November 2026.
 - **P1** is a `header` step (a theorem with an explicit `(` group and no `∀` gets one). It is also applied to local definitions, as `each_node` does.
 - **P2** is `expr`, `pattern`, `fields`, `attributes` and `ruleSet` steps that clear the trailing-comma flag. A one-item tuple can't exist (`(a,)` is a parse error), so no pass has to turn one into a bracketed item.
 - **P3** is an `expr` step on `Effect` (the brackets at the left end of a row's result) and a `decl` step on a top-level definition (the brackets around a binder's whole type, found down the spine of the header's type and not inside brackets). The Rust pass asks the parser whether a candidate still reads as the same declaration; here the answer is the grammar's ladder: `Expr.level` says how tightly an expression binds at its top and `leftNeeds` how tightly an operator needs its left side to bind, read off the Rust pass's answers (a matrix of 24 expressions against 16 operator positions) and `Syntax/Parser.sw`. Three cases are special in the Rust answers: a negative numeral (`{Fail} (-1)` stays), a `!` before `∈`, and a row that reads as a record (`rowReadsAsRecord`: `{e}`, `{e, f}`, `{}`, `{E.e}`: first ability lowercase-led) keeps the bracket of anything `startsApart` (a section, a prefix operator, `match`, `if`, `include`…; SW-3876).
-- **P4** is a `header` step (kinds `def` and `theorem` only; an `instance` isn't merged) and an `expr` step on `∀` and lambda (not `∃`).
+- **P4** is a `header` step (kinds `def` and `theorem` only; an `instance` isn't merged) and an `expr` step on `∀`, `∃` and lambda (SW-6876).
 
 Each pass is `file.apply steps`: the declarations traversed one by one under `Fail.toResult`, since the traversal's steps have the ability `Fail` (a step can't have a row variable there, see stage 2b's friction) and a tidy step never fails. Nothing is `Partial`.
 
@@ -689,7 +689,7 @@ All 98 of the Rust `NodeKind`s, as the real tree holds them:
 | Kinds | Count | In `meaning` |
 |---|---|---|
 | `Paren` | 1 | forgotten at a row's result's left end (through `Binary` and its kin's left operand, `Chain`'s first, `App`'s head, `FieldAccess`'s target) and as a binder's or annotation's whole type; at an application's head only around an atomic form; never around a negative numeral |
-| `Param`, `Binder`, `LambdaParam` | 3 | a header's (not an instance's), `∀`'s or lambda's group split one a name where P4 could have merged it; an `∃`'s and a function type's binder kept whole; the whole type unwrapped as above |
+| `Param`, `Binder`, `LambdaParam` | 3 | a header's (not an instance's), `∀`'s, `∃`'s or lambda's group split one a name where P4 could have merged it; a function type's binder kept whole; the whole type unwrapped as above |
 | `Theorem` | 1 | `∀` absent (SW-3882; was: where P1 writes it) |
 | `Tuple`, `List`, `Record`, `PatternTuple`, `PatternList`, `PatternRecord`, `PatternCtorFields`, `Fields`, `Attributes`, `RewriteRules` | 10 | the comma flag `False` (`Import` has none in the tree: the parser keeps no flag for it) |
 | `Effect`, `Annotation`, `FunctionType`, `Forall`, `Exists`, `Lambda`, `PatternTyped` | 7 | where the rows above apply; otherwise kept |

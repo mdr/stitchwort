@@ -315,7 +315,7 @@ theorem readsCmpExpr ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
 --| What `conjunctionOf` made of some links, read as items: the part of what the links read that the conjunction took,
 --| the links left over and what they read. At most `count` links are left.
 def ConjunctionKept (before rest: List Item) (count: Nat) (pair: (Expr, List (Word, Expr))): Prop :=
-  ∃ (taken: List Item) (others: List Item) => rest = taken ++ others
+  ∃ (taken others: List Item) => rest = taken ++ others
     ∧ KeptTree (before ++ taken) pair.fst
     ∧ Parse.Rounds (Parse.Maybe LinkKept) others pair.snd
     ∧ pair.snd.length <= count

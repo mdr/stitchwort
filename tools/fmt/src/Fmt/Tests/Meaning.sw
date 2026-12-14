@@ -54,7 +54,8 @@ test "meaning: a group is split where P4 could have merged it" :=
     && sameMeaning "def f: Nat := fun (a b: Nat) => a" "def f: Nat := fun (a: Nat) (b: Nat) => a"
     && differentMeaning "def f (x y: P x): Nat := 1" "def f (x: P x) (y: P x): Nat := 1"
     && differentMeaning "def f (a b: Nat := 1): Nat := a" "def f (a: Nat := 1) (b: Nat := 1): Nat := a"
-    && differentMeaning "theorem t: ∃ (a b: Nat) => a = b := h" "theorem t: ∃ (a: Nat) (b: Nat) => a = b := h"
+    && sameMeaning "theorem t: ∃ (a b: Nat) => a = b := h" "theorem t: ∃ (a: Nat) (b: Nat) => a = b := h"
+    && differentMeaning "theorem t: ∃ (x y: P x) => x = y := h" "theorem t: ∃ (x: P x) (y: P x) => x = y := h"
 
 test "meaning: ∀ and trailing commas are forgotten" :=
   sameMeaning "theorem t (a: Nat): a = a := byComputing" "theorem t ∀ (a: Nat): a = a := byComputing"
