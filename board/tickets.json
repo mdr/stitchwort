@@ -58333,7 +58333,7 @@
     {
       "id": 6879,
       "title": "[Sonnet] Std reading lemma for ∉: the Bool next ∉ positions shows as (List.decMem next positions).holds.not in proofs; add a reads-family lemma (like anyReads) taking it to ¬ (next ∈ positions) without Decidable.notSound/notComplete; consider ∈ too (AoC day 10 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6879",
       "labels": [
@@ -58341,10 +58341,12 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 14 Dec 00:34, Sonnet, est. 30 min (D4084).",
+      "body": "Started 14 Dec 00:34, Sonnet, est. 30 min (D4084).\n\nMerged 14 Dec: no lemma needed (List.memContains / containsReadsFalse exist; .read.read reads ∉); example + proving-guide line; snapshot recorded by orchestrator. Follow-up SW-6896 (.read through layers). Model result: Sonnet, worked, 5 min (est. 30).",
       "created": "2026-12-13",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "00f4e1714"
+      ]
     },
     {
       "id": 6880,
