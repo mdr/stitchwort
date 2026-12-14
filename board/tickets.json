@@ -1,5 +1,5 @@
 {
-  "next": 6912,
+  "next": 6913,
   "tickets": [
     {
       "id": 47,
@@ -58910,6 +58910,22 @@
       ],
       "epic": "test-infra",
       "body": "Started 14 Dec 03:31 (filler after the D4084 queue).",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6912,
+      "title": "[Opus] Other places that rebind a match or rewrite (matching.rs rebind closures, rewrite.rs retries) may skip the D4085/D4086 step the way with_hidden_equation did (SW-6910); audit them, and when the retry still fails add a note 'an arm wanted this match's equation; name it' (SW-6910 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
+      "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
