@@ -59968,15 +59968,15 @@
     {
       "id": 6971,
       "title": "[Opus] Stage 4c (effectful let facts): an unnamed match and let … else give their equation to [auto] arguments (extend SW-6914's hidden-equation retry); first re-run the proposal's §2 probes (docs/proposals/effectful-let-facts.md §11)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6971",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 21:38, Opus, est. 45 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
