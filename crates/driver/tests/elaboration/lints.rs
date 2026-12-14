@@ -1785,6 +1785,35 @@ def report (xs: List Nat): Nat := runTotal xs\n";
     assert_eq!(lint_codes("sum-by.sw", text), vec!["L-SUM-BY"]);
 }
 
+/// An `@[allow "sum-by"]` on a definition only spec code uses silences
+/// nothing, since the hint stays quiet there: it is reported unused
+/// (SW-6851).
+#[test]
+fn an_allow_on_a_spec_only_definition_is_reported_unused() {
+    let text = "namespace X\n\nimport Std (List, Nat)\n\n\
+@[allow \"sum-by\"]\n\
+def specTotal (xs: List Nat): Nat := xs.map (x => x * 2) |> .sum\n\n\
+def Total (xs: List Nat) (n: Nat): Prop := specTotal xs = n\n";
+    assert_eq!(
+        lint_codes("spec-only-allow.sw", text),
+        vec!["L-ALLOW-UNUSED"]
+    );
+}
+
+/// The same allow on a spec-only definition that draws no hint is reported
+/// once, by the allow audit, and not a second time here (SW-6851).
+#[test]
+fn an_allow_on_a_spec_only_definition_that_draws_no_hint_is_reported_once() {
+    let text = "namespace X\n\nimport Std (Nat)\n\n\
+@[allow \"sum-by\"]\n\
+def helper (n: Nat): Nat := n + 1\n\n\
+def Total (n: Nat): Prop := helper n = n\n";
+    assert_eq!(
+        lint_codes("spec-only-allow-none.sw", text),
+        vec!["L-ALLOW-UNUSED"]
+    );
+}
+
 /// `product-by` fires on each spelling of a `map` straight into a `product`,
 /// on a list and a `NonEmptyList`, and its fix writes `productBy` (SW-6855).
 #[test]

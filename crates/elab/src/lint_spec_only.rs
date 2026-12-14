@@ -9,16 +9,27 @@
 //! this goes.
 
 use stitchwort_core::collections::{HashMap, HashSet};
-use stitchwort_syntax::Diagnostic;
-use stitchwort_syntax::ast::Decl;
+use stitchwort_syntax::ast::{Attribute, Decl};
+use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Elaborator;
-use crate::lint::{PRODUCT_BY, SUM_BY, result_is_prop};
+use crate::lint::{ALLOW, ALLOW_UNUSED, PRODUCT_BY, SUM_BY, allow_unused, by_name, result_is_prop};
 use crate::module::{Ref, free_names_of};
 use crate::project::SourceUnit;
 
 fn last(name: &str) -> &str {
     name.rsplit('.').next().unwrap_or(name)
+}
+
+/// Whether `attrs` allows `sum-by` or `product-by`: the hints this pass may
+/// drop, whose allows it then has to judge.
+fn allows_an_efficiency_hint(attrs: &[Attribute]) -> bool {
+    (attrs.iter()).any(|a| {
+        a.name.text == ALLOW
+            && a.arg.as_ref().is_some_and(|(name, _)| {
+                by_name(name).is_some_and(|l| l.code == SUM_BY || l.code == PRODUCT_BY)
+            })
+    })
 }
 
 impl Elaborator {
@@ -29,13 +40,19 @@ impl Elaborator {
         files: &[SourceUnit],
         diagnostics: &mut Vec<Diagnostic>,
     ) {
-        if !diagnostics
+        let decls: Vec<&Decl> = files.iter().flat_map(|f| &f.module.decls).collect();
+        // Run for an allow of either hint too: the hint's own diagnostic was
+        // what made the allow look used, and this pass is about to drop it
+        // (SW-6851).
+        let hinted = diagnostics
             .iter()
-            .any(|d| d.code == SUM_BY || d.code == PRODUCT_BY)
-        {
+            .any(|d| d.code == SUM_BY || d.code == PRODUCT_BY);
+        let allowed = decls.iter().any(|decl| {
+            matches!(decl, Decl::Signature { attrs, .. } if allows_an_efficiency_hint(attrs))
+        });
+        if !hinted && !allowed {
             return;
         }
-        let decls: Vec<&Decl> = files.iter().flat_map(|f| &f.module.decls).collect();
         // What each declaration names, by last segment; `spec` marks theorems,
         // `Prop` definitions and tests.
         let mut spec: HashSet<&str> = HashSet::default();
@@ -91,13 +108,27 @@ impl Elaborator {
         if only.is_empty() {
             return;
         }
-        // Where each such definition is written.
+        // Where each such definition is written, and the allows on its
+        // signature.
         let mut spans = Vec::new();
+        let mut allows: Vec<(&str, Span)> = Vec::new();
         for decl in &decls {
-            if let Decl::Equation { name, span, .. } = decl
-                && only.contains(name.text.as_str())
-            {
-                spans.push(*span);
+            match decl {
+                Decl::Signature { name, attrs, .. } if only.contains(name.text.as_str()) => {
+                    for attr in attrs {
+                        if attr.name.text == ALLOW
+                            && let Some((allowed, _)) = &attr.arg
+                            && by_name(allowed)
+                                .is_some_and(|l| l.code == SUM_BY || l.code == PRODUCT_BY)
+                        {
+                            allows.push((allowed.as_str(), attr.span));
+                        }
+                    }
+                }
+                Decl::Equation { name, span, .. } if only.contains(name.text.as_str()) => {
+                    spans.push(*span);
+                }
+                _ => {}
             }
         }
         diagnostics.retain(|d| {
@@ -108,6 +139,18 @@ impl Elaborator {
                     })
                 })
         });
+        // An allow of a hint dropped here silences nothing: report it unless
+        // the allow audit already did (it saw the hint fire) (SW-6851).
+        if self.lints_on() {
+            for (name, span) in allows {
+                let reported = diagnostics.iter().any(|d| {
+                    d.code == ALLOW_UNUSED && d.labels.first().is_some_and(|l| l.span == span)
+                });
+                if !reported {
+                    diagnostics.push(allow_unused(name, span));
+                }
+            }
+        }
     }
 }
 

@@ -981,6 +981,16 @@ pub fn by_code(code: &str) -> Option<&'static Lint> {
     LINTS.iter().find(|l| l.code == code)
 }
 
+/// The hint for an `@[allow "name"]` written where its lint doesn't fire.
+pub(crate) fn allow_unused(name: &str, span: Span) -> Diagnostic {
+    Diagnostic::hint(
+        ALLOW_UNUSED,
+        format!("`{name}` doesn't fire here, so this allows nothing"),
+    )
+    .with_label(span, format!("`{name}` finds nothing in this declaration"))
+    .with_note("remove the attribute")
+}
+
 /// The lint name nearest `name`, for a message about a misspelt one.
 pub fn nearest(name: &str) -> Option<&'static str> {
     LINTS
@@ -3654,15 +3664,7 @@ impl Elaborator {
                     && lint.code != THEOREM_BINDERS
                     && !fired.contains(&lint.code)
                 {
-                    found.push((
-                        item,
-                        Diagnostic::hint(
-                            ALLOW_UNUSED,
-                            format!("`{name}` doesn't fire here, so this allows nothing"),
-                        )
-                        .with_label(*span, format!("`{name}` finds nothing in this declaration"))
-                        .with_note("remove the attribute"),
-                    ));
+                    found.push((item, allow_unused(name, *span)));
                 }
             }
         }
