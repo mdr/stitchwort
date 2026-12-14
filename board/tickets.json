@@ -58490,7 +58490,7 @@
     {
       "id": 6887,
       "title": "[Sonnet] Lint fixes: (1) lint --fix=non-empty-method leaves a section (.toList.get 1) alone and the editor offers no fix; (2) lint --fix takes one lint; accept a comma-separated list (AoC session finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6887",
       "labels": [
