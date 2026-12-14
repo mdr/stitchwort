@@ -59726,7 +59726,7 @@
     {
       "id": 6958,
       "title": "[Opus] J panics on a non-proof (value.rs ~3104/3366, reference.rs ~770/843 'internal error: J applied to …'); unify::first_order can solve an unknown with a wrong-typed value (SW-919, SW-2961), and case already answers stuck for that. Hunt a source reproducer first; then make J stuck outside a running program, as case is; kernel change, Fable review (SW-6936 Fable review)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -59734,7 +59734,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Lane (Opus, 14 Dec): reproduced in core only (J on a number panics in value.rs:3104 and reference.rs:770; patch in lane scratch). No source repro: every proof-position unknown is typed and first_order's type guard refuses known-apart pairs. Stopped at a design fork: case's 'stuck' is the enclosing definition's call (stuck_tree), which J has no equivalent of; a J on a non-neutral proof has no Value to be stuck as. Options: (A) an error instead of the panic outside a running program; (B) a new stuck form (sentinel head or Head variant) needing readback/type-lookup support. Waiting for the orchestrator's choice.",
+      "body": "Lane (Opus, 14 Dec): reproduced in core only (J on a number panics in value.rs:3104 and reference.rs:770; patch in lane scratch). No source repro: every proof-position unknown is typed and first_order's type guard refuses known-apart pairs. Stopped at a design fork: case's 'stuck' is the enclosing definition's call (stuck_tree), which J has no equivalent of; a J on a non-neutral proof has no Value to be stuck as. Options: (A) an error instead of the panic outside a running program; (B) a new stuck form (sentinel head or Head variant) needing readback/type-lookup support. Waiting for the orchestrator's choice.\n\nFix A (orchestrator's call): ResourceError::IllTyped (E-INTERNAL) at the four J sites outside a running program; undo::fatal stops on it. Apply/projection panics left (no Result/g in apply_step, project). Tests: j_non_proof (2), core budget unit tests (16), soundness_examples_fail_for_the_expected_reason, hash_stability::prelude: all pass. Commit c028f5b4f.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
