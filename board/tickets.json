@@ -59734,7 +59734,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 15:15, Opus, est. 35 min; Fable review after.",
+      "body": "Started 14 Dec 15:15, Opus, est. 35 min; Fable review after.\n\n14 Dec 15:20: orchestrator's call: fix A (an 'ill-typed' internal error outside a running program, not a new stuck form); accepts nothing new, reversible; B would be a kernel-evaluator design for an unreached case. No source repro found; core unit test.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
