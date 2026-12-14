@@ -89,10 +89,10 @@ record literal). Don't write a helper that converts a test to its
 statement, or a `= True ↔` lemma, where a pattern or `.read` does it; `auto`
 and `cases` already use the test facts in scope as what they read as, and
 apply a `∀` once. A fact about `x ∉ xs` used as a `Bool` (the right side of
-`&&`, say) reads in two layers, `not` and then the list's decision, and `.read`
-keeps reading while the result is a test fact, so one `.read` gives `x ∉ xs`
-(not `Decidable.notSound (List.decMem x xs)`); a proof of `x ∉ xs` stands for
-the fact as it is (`examples/accept/readings-list-not-member.sw`). A new test with a statement of its own gets a
+`&&`, say) reads in two layers, `not` and then the list's decision, so it takes
+`.read.read` to get `x ∉ xs`, not `Decidable.notSound (List.decMem x xs)`;
+`x ∈ xs` needs one `.read`, and a proof of `x ∉ xs` stands for the fact as it
+is (`examples/accept/readings-list-not-member.sw`). A new test with a statement of its own gets a
 `@[reading]` theorem beside it.
 
 Build, open and project `∃` and `∧` proofs with tuples (D3631,

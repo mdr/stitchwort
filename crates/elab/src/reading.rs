@@ -1211,39 +1211,6 @@ pub(crate) fn read_through(cx: &Ctx, test: &Value, polarity: bool) -> Result<Rea
     Ok(Read::Found(found))
 }
 
-/// What `.read` gives: the reading of a test, then the reading of what that
-/// reads as while it is a test fact, up to [`UNFOLD_LIMIT`] readings. It
-/// stops at the first layer that is `wanted`, where the reading is checked
-/// against a type (a `.read` that reached it in fewer layers keeps meaning
-/// that), and where a layer reads as a proposition the same as itself
-/// (`1 ≤ x` is a test fact and reads as `1 ≤ x`): a pattern's
-/// [`read_through`] takes those steps, a `.read` doesn't.
-fn read_until(cx: &Ctx, test: &Value, polarity: bool, wanted: Option<&Value>) -> Result<Read> {
-    let mut found = match read(cx, test, polarity)? {
-        Read::Found(found) => found,
-        leaf => return Ok(leaf),
-    };
-    for _ in 1..UNFOLD_LIMIT {
-        if let Some(wanted) = wanted
-            && reads_as(cx, &found.prop, wanted)?
-        {
-            break;
-        }
-        let Some((inner, polarity)) = test_fact(cx, &found.prop)? else {
-            break;
-        };
-        let Read::Found(next) = read(cx, &inner, polarity)? else {
-            break;
-        };
-        if stitchwort_core::value::conv(&cx.g(), cx.level(), &next.prop, &found.prop)? {
-            break;
-        }
-        found.steps.extend(next.steps);
-        found.prop = next.prop;
-    }
-    Ok(Read::Found(found))
-}
-
 /// Definition `f` applied to `args`, each passed as `f`'s type says.
 fn applied(cx: &Ctx, f: DefId, args: Vec<Term>) -> Term {
     let mut term = Term::Def(f);
@@ -1631,17 +1598,7 @@ pub(crate) fn dot_read(
     let Some((test, polarity)) = test_fact(cx, &term_as_written(cx, rterm, rty)?)? else {
         return Ok(None);
     };
-    let wanted = {
-        let mut builds = cx.e.decl.builds.borrow_mut();
-        match builds.wanted.take() {
-            Some((at, ty)) if at == span => Some(ty),
-            other => {
-                builds.wanted = other;
-                None
-            }
-        }
-    };
-    match read_until(cx, &test, polarity, wanted.as_ref())? {
+    match read(cx, &test, polarity)? {
         Read::Found(found) => {
             let term = found.forward(cx, rterm.clone())?;
             Ok(Some((term, found.prop)))
@@ -2116,36 +2073,7 @@ impl Elaborator {
 /// What a test fact type `ty` reads as (§5.4): the proposition `ty`'s test
 /// reads as, with the leaf's `¬e` for an `e = False` fact. `None` where
 /// `ty` isn't a test fact, or its test has no reading.
-///
-/// It reads through layers as `.read` does: while the reading is itself a
-/// test fact with a reading, up to [`UNFOLD_LIMIT`] readings, so a note
-/// never suggests a `.read` that stops at an intermediate fact.
 fn reading_prop(cx: &Ctx, ty: &Value) -> Result<Option<Value>> {
-    Ok(reading_layers(cx, ty)?.pop())
-}
-
-/// Each proposition `ty` reads as, first layer to last. A `.read` checked
-/// against a type stops at the first one that has it ([`read_until`]).
-fn reading_layers(cx: &Ctx, ty: &Value) -> Result<Vec<Value>> {
-    let Some(mut prop) = reading_layer(cx, ty, true)? else {
-        return Ok(Vec::new());
-    };
-    let mut layers = vec![prop.clone()];
-    for _ in 1..UNFOLD_LIMIT {
-        match reading_layer(cx, &prop, false)? {
-            Some(next) if !conv(&cx.g(), cx.level(), &next, &prop)? => {
-                layers.push(next.clone());
-                prop = next;
-            }
-            _ => break,
-        }
-    }
-    Ok(layers)
-}
-
-/// One layer of [`reading_prop`]: `leaf` says whether a negative leaf
-/// reads as its `¬e` (only for the fact itself, as in [`dot_read`]).
-fn reading_layer(cx: &Ctx, ty: &Value, leaf: bool) -> Result<Option<Value>> {
     let g = &cx.g();
     let Some((test, polarity)) = test_fact(cx, ty)? else {
         return Ok(None);
@@ -2155,7 +2083,7 @@ fn reading_layer(cx: &Ctx, ty: &Value, leaf: bool) -> Result<Option<Value>> {
             Some(statement(g, theorem, &info, &args, |_, _| Ok(()))?.1[1].clone())
         }
         Lookup::Decision(p, _) => Some(decision_reads(g, &p, polarity)?),
-        Lookup::Leaf(_) if leaf && !polarity => {
+        Lookup::Leaf(_) if !polarity => {
             let h = Term::Var(0);
             Some(refutes(cx, &h, &test)?.1)
         }
@@ -2184,16 +2112,12 @@ fn reads_as(cx: &Ctx, prop: &Value, expected: &Value) -> Result<bool> {
 /// For a type mismatch where `found` is a test fact and `expected` is what
 /// it reads as (§6.7): the note saying so, and that `.read` gives it.
 pub(crate) fn read_note(cx: &Ctx, expected: &Value, found: &Value) -> Result<Option<String>> {
-    let mut reached = None;
-    for prop in reading_layers(cx, found)? {
-        if reads_as(cx, &prop, expected)? {
-            reached = Some(prop);
-            break;
-        }
-    }
-    let Some(prop) = reached else {
+    let Some(prop) = reading_prop(cx, found)? else {
         return Ok(None);
     };
+    if !reads_as(cx, &prop, expected)? {
+        return Ok(None);
+    }
     Ok(Some(format!(
         "this is the test fact `{}`, which reads as `{}`: add `.read` to use it as that",
         cx.show(found),
@@ -2247,16 +2171,12 @@ pub(crate) fn under_head_note(cx: &Ctx, expected: &Value, found: &Value) -> Resu
         if conv(g, cx.level(), expected, found)? {
             continue;
         }
-        let mut reached = None;
-        for prop in reading_layers(cx, found)? {
-            if reads_as(cx, &prop, expected)? {
-                reached = Some(prop);
-                break;
-            }
-        }
-        let Some(prop) = reached else {
+        let Some(prop) = reading_prop(cx, found)? else {
             return Ok(None);
         };
+        if !reads_as(cx, &prop, expected)? {
+            return Ok(None);
+        }
         reads.push((cx.show(found), cx.show(&prop)));
     }
     Ok(match reads.as_slice() {

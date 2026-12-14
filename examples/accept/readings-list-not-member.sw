@@ -1,17 +1,17 @@
 -- `x ∉ xs` and `x ∈ xs` as a `Bool` (an operand of `&&`, a `match`
 -- scrutinee) are the list's decision's test, `(List.decMem x xs).holds`,
 -- under `.not` for `∉`. A fact about one reads in layers: `not` first
--- (`… = False`), then `x ∉ xs` through the decision. `.read` keeps reading
--- while the result is a test fact, so one `.read` gives `x ∉ xs`; a fact
--- built from the proposition needs no conversion.
+-- (`… = False`), then `x ∉ xs` through the decision, so `.read.read` takes
+-- it to the proposition; a fact built from the proposition needs no
+-- conversion.
 import Std (Bool, List, Nat)
 
 theorem memberOf ∀ (a: Bool) (x: Nat) (xs: List Nat) (h: (a && x ∈ xs) = True): x ∈ xs := h.right.read
 
-theorem notMemberOf ∀ (a: Bool) (x: Nat) (xs: List Nat) (h: (a && x ∉ xs) = True): x ∉ xs := h.right.read
+theorem notMemberOf ∀ (a: Bool) (x: Nat) (xs: List Nat) (h: (a && x ∉ xs) = True): x ∉ xs := h.right.read.read
 
 theorem notMemberByPattern ∀ (a: Bool) (x: Nat) (xs: List Nat) (h: (a && x ∉ xs) = True): x ∉ xs := match h with
-  | Both _ free => free.read
+  | Both _ free => free.read.read
 
 theorem notMemberBuilt ∀ (a: Bool) (x: Nat) (xs: List Nat) (ha: a = True) (absent: x ∉ xs): (a && x ∉ xs) = True :=
   Both ha absent

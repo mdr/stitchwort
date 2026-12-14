@@ -36,9 +36,6 @@ pub(crate) struct Builds {
     /// field: a term read and then built would turn one test into another
     /// with the same reading, so a written `.read` is never built from.
     pub(crate) reads: Vec<Span>,
-    /// The type a written `.read` is checked against, with the span of its
-    /// field: `.read` stops at the first layer that has that type.
-    pub(crate) wanted: Option<(Span, stitchwort_core::value::Value)>,
 }
 
 impl Builds {
@@ -325,7 +322,6 @@ pub(crate) fn start_attempt(e: &crate::Elaborator) {
     let mut builds = e.decl.builds.borrow_mut();
     builds.made.clear();
     builds.reads.clear();
-    builds.wanted = None;
 }
 
 /// After an attempt at a body failed with `d`, the first error, and left

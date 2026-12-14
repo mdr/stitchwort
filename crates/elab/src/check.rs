@@ -8404,11 +8404,6 @@ enum ListPart {
 }
 
 fn check_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
-    if let Expr::Field(_, field, _) = expr
-        && field.text == "read"
-    {
-        cx.e.decl.builds.borrow_mut().wanted = Some((field.span, expected.clone()));
-    }
     let forced = match check_special(cx, expr, expected)? {
         Special::Done(term) => return Ok(term),
         Special::Value(forced) => forced,
