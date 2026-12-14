@@ -58811,7 +58811,7 @@
     {
       "id": 6906,
       "title": "[Sonnet] Test StdHost (crates/cli/src/lint_std.rs) end to end with a small fake library, so lint --std --fix's E-STD blame and SW-6874's halving run on the real path, not a mock; add a unit test of bisect_budget's exhaustion (SW-6874 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6906",
       "labels": [
@@ -58819,10 +58819,12 @@
         "impact:internal"
       ],
       "epic": "test-infra",
-      "body": "Started 14 Dec 03:14 (filler after the D4084 queue).",
+      "body": "Started 14 Dec 03:14 (filler after the D4084 queue).\n\nPart 2 done (e03851a1d): halving_that_runs_out_of_budget_refuses_the_fixes_blamed_together (mock Cascade gets first_only), pinned between budget 0 and unlimited. Part 1 (real StdHost end-to-end) NOT done: no real lint fix found that breaks a later std file; a tiny fake std is impossible (the compiler panics: the prelude lacks Int, Map, Float, Fail ... names), so a test needs a copy of the real std with planted hints. Tried: option-map, subset, membership, method-section, conditional-item, theorem-binders, to-set, unused-ability; all kept or refused cleanly.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "e03851a1d"
+      ]
     },
     {
       "id": 6907,
