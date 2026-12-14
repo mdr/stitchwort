@@ -1,0 +1,11 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.two 77c987bcef6e7484859d05692f96f3ef04ef886ef6cd1ce0ce6711c50a34ec0c
+Main.two.eq1 459acc7d993ebe361ff1d109036238a273cffac18a9e4a5f823152d520320bb9
+Main.two.eq2 6b8870a5681fad3eaf5c7245c82572535b223c726b15d70528cc6bc392375fc5
+Main.fine c62f9b5b21493c11aa006c79d34e673934305c7fad6f425917890db8a1f14996
+Main.fine.%match1 c8ffffaed9ef604f0781c44731c66255e193259d17aaa0195de2a541aa6232d9
+Main.fine.%match2 ac05b9d479ea22bac269f4b70d6b95d81fb055dcb23eb39cfe9a85c1a0fc0a09
+Main.test "the proof taken out" 7db145e85a4ce405a9194e9671a80eb7e20637f0c794161de5853829e540f446
