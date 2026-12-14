@@ -11,5 +11,6 @@ expression: output
    │ 
    │ Note 1: its fields are `width`
    │ 
-   │ Note 2: `P.Spec` adds `Grid.probe`; import it with `import P.Spec (..)`
+   │ Note 2: `P.Spec` adds `Grid.probe`; import just it with `import P.Spec (Grid.probe)`, or all of `P.Spec` with `import P.Spec (..)`
 ───╯
+try: add `import P.Spec (Grid.probe)`
