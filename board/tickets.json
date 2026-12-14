@@ -1,5 +1,5 @@
 {
-  "next": 6923,
+  "next": 6924,
   "tickets": [
     {
       "id": 47,
@@ -59111,6 +59111,22 @@
         "impact:user"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6923,
+      "title": "[Sonnet] read_through (patterns) takes identity steps on facts that read as themselves (1 ≤ x), up to the 8-step limit, adding proof terms; stop at a fixpoint as dot .read now does (moves hashes) (SW-6896 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
