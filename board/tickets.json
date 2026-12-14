@@ -60096,15 +60096,15 @@
     {
       "id": 6978,
       "title": "[Sonnet] Hidden facts (unnamed if, let spec facts, guard facts) get a written term like hypotheses, so goals print `letters.length` not `Text.length letters`; then restore goal_index lemmas_check_as_the_same_goal's full fact-type and self-lemma checks that SW-6973 loosened",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6978",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 14 Dec 23:49, Sonnet, est. 35 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
