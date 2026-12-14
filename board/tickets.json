@@ -59439,15 +59439,15 @@
     {
       "id": 6941,
       "title": "[Sonnet] A recursive definition whose result is a Delay is classed partial and tied with pfix even when its recursion is structural; in the prelude this dropped the definition with no error (seen later as 'isn't finished'). Report an error at the definition, at least (SW-6935 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6941",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 13:35, Sonnet, est. 30 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
