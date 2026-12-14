@@ -59179,15 +59179,15 @@
     {
       "id": 6926,
       "title": "[Opus] Effectful let facts stage 3: elaborator finds f.spec for a let/statement call, binds the fact unnamed, emits bindAlways only when used; tests (D4087; goal display waits on D4089)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6926",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 3. After stages 1-2. Goals listing unnamed facts is D4089, still open.\n\nWaits on SW-6929 (runtimes run bindAlways) and SW-6930 (bindAlwaysCong). Partial rows emit plain bind (SW-6924).\n\nStage 2 merged: specs are named fSpec (Option.orFailSpec, Fail.needSpec, …), look those up. Each property is a lambda over the result; Search.orNoneSpec's is a match on the result.\n\nSW-6929: runtimes run bindAlways/bindAlwaysIn as bind; write next as x h => body for identical code. Bare rows {e} use bindDv: no fact twin yet (SW-6935). The walk refuses bindAlways with its own message; following it is stage 3's design.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 3. After stages 1-2. Goals listing unnamed facts is D4089, still open.\n\nWaits on SW-6929 (runtimes run bindAlways) and SW-6930 (bindAlwaysCong). Partial rows emit plain bind (SW-6924).\n\nStage 2 merged: specs are named fSpec (Option.orFailSpec, Fail.needSpec, …), look those up. Each property is a lambda over the result; Search.orNoneSpec's is a match on the result.\n\nSW-6929: runtimes run bindAlways/bindAlwaysIn as bind; write next as x h => body for identical code. Bare rows {e} use bindDv: no fact twin yet (SW-6935). The walk refuses bindAlways with its own message; following it is stage 3's design.\n\nStarted 14 Dec 10:49, Opus, est. 60 min. Goal display of the unnamed fact left as today pending D4089.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59235,10 +59235,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-6924 found the runtimes replace bind with a native on their own computation nodes; bindAlways's library body matches Done/Call, wrong at run time, and the erased fact may stay a closure parameter. Orchestrator's call (14 Dec): make the runtimes understand bindAlways (one body, as the proposal's 'runtime running bindAlways as fast as bind'), not a separate run-time body from the elaborator. Also the other places naming bind: consume.rs, walk/source.rs, walk/mod.rs, equations.rs, runtime clauses.rs/specialise.rs, lib.rs divergence_case_body — audit which need bindAlways. Test: a program with a hand-admitted bindAlways runs on all backends.\n\nStarted 14 Dec 10:17, Opus, est. 45 min.",
+      "body": "SW-6924 found the runtimes replace bind with a native on their own computation nodes; bindAlways's library body matches Done/Call, wrong at run time, and the erased fact may stay a closure parameter. Orchestrator's call (14 Dec): make the runtimes understand bindAlways (one body, as the proposal's 'runtime running bindAlways as fast as bind'), not a separate run-time body from the elaborator. Also the other places naming bind: consume.rs, walk/source.rs, walk/mod.rs, equations.rs, runtime clauses.rs/specialise.rs, lib.rs divergence_case_body — audit which need bindAlways. Test: a program with a hand-admitted bindAlways runs on all backends.\n\nStarted 14 Dec 10:17, Opus, est. 45 min.\n\nMerged 14 Dec 10:41. Model result: Opus, worked, 18 min (est. 45).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "32ee98f7e"
+      ]
     },
     {
       "id": 6930,
