@@ -1562,6 +1562,41 @@ impl Elaborator {
         }
     }
 
+    /// Admits the definition `key` (its full name) of type `ty` with body
+    /// `body`, both kernel terms, and puts it in scope; with `tailrec`, it is
+    /// `@[tailrec]` and checked as one (`E-TAILREC`). For tests of terms no
+    /// source elaborates to yet, such as an `Effect.bindAlways` before the
+    /// elaborator emits one (docs/proposals/effectful-let-facts.md).
+    #[cfg(feature = "test-bypass")]
+    pub fn admit_term_for_test(
+        &mut self,
+        key: &str,
+        ty: &Term,
+        body: &Term,
+        tailrec: bool,
+    ) -> Result<DefId> {
+        let name = Name::from(key);
+        let id = stitchwort_core::check::declare_def(
+            &mut self.kernel,
+            &name,
+            &name,
+            ty,
+            false,
+            false,
+            Span::NOWHERE,
+        )?;
+        if tailrec {
+            stitchwort_core::check::mark_tailrec(&mut self.kernel, id);
+        }
+        stitchwort_core::check::define_def(&mut self.kernel, id, body)?;
+        self.scope
+            .insert(key, Global::Def(id), Span::NOWHERE, false);
+        if tailrec {
+            self.check_tailrec(id)?;
+        }
+        Ok(id)
+    }
+
     /// The helpers lifted out of declarations so far (a `match`'s, or a
     /// plain view's), as indices into `globals.defs`. Source never writes
     /// them, and an edit can renumber them, so their names don't say which

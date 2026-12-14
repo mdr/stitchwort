@@ -7543,11 +7543,9 @@ fn walk_open(
         // `bind (Done v) next` is `next v`, and `bind (let x := e; Done v)
         // next` is `let x := e; next v` with `x` replaced: how a call whose
         // row is open in a definition with abilities is read as a
-        // computation.
-        if let Term::Def(id) = head
-            && g.env.registry().is_def(Builtin::Bind, *id)
-            && let [_, _, _, _, comp, next] = args.as_slice()
-        {
+        // computation. `bindAlways (Done v) holds next` is `next v holds`
+        // alike.
+        if let Some((comp, next, rest)) = bind_call(g, head, &args) {
             let done = |t: &Term| match strip_ann(t) {
                 Term::Ctor(d, 0, fields)
                     if fields.len() == 1 && g.env.registry().is_data(Builtin::Comp, *d) =>
@@ -7556,18 +7554,18 @@ fn walk_open(
                 }
                 _ => None,
             };
-            let apply = |next: &Term, value: Rc<Term>| {
-                Term::App(Rc::new(next.clone()), value, Icit::Explicit)
-            };
             let applied = match strip_ann(comp) {
                 Term::Let(_, _, value, body, _, _) => match done(body) {
                     Some(result) => {
-                        let call = Term::App(Rc::new(next.shift(g, 1, 0)?), result, Icit::Explicit);
+                        let call = apply_next(g, next, result, &rest, 1)?;
                         let_body(g, &call, value).map(|t| (*t).clone())
                     }
                     None => None,
                 },
-                other => done(other).map(|result| apply(next, result)),
+                other => match done(other) {
+                    Some(result) => Some(apply_next(g, next, result, &rest, 0)?),
+                    None => None,
+                },
             };
             if let Some(applied) = applied {
                 end = TreeEnd::Leaf(Rc::new(applied), env.clone());
@@ -7709,6 +7707,47 @@ fn rc_spine(term: &Term) -> (&Term, Vec<(&Rc<Term>, Icit)>) {
     (head, args)
 }
 
+/// `comp`, `next` and what `next` takes after the result, for a call of
+/// `Effect.bind comp next` (nothing after it) or of `Effect.bindAlways comp
+/// holds next` (`holds`), which run alike: on `Done v` each is `next v`
+/// applied to the rest.
+fn bind_call<'t>(
+    g: &Ev,
+    head: &Term,
+    args: &[&'t Term],
+) -> Option<(&'t Term, &'t Term, Vec<&'t Term>)> {
+    let Term::Def(id) = head else { return None };
+    let registry = g.env.registry();
+    if registry.is_def(Builtin::Bind, *id)
+        && let [_, _, _, _, comp, next] = args
+    {
+        return Some((comp, next, Vec::new()));
+    }
+    if registry.is_def(Builtin::BindAlways, *id)
+        && let [_, _, _, _, _, comp, holds, next] = args
+    {
+        return Some((comp, next, vec![*holds]));
+    }
+    None
+}
+
+/// `next` applied to `result` and then to `rest`, every one of them
+/// shifted past `by` binders.
+fn apply_next(g: &Ev, next: &Term, result: Rc<Term>, rest: &[&Term], by: usize) -> Result<Term> {
+    let shift = |t: &Term| {
+        if by == 0 {
+            Ok(t.clone())
+        } else {
+            t.shift(g, by, 0)
+        }
+    };
+    let mut call = Term::App(Rc::new(shift(next)?), result, Icit::Explicit);
+    for arg in rest {
+        call = Term::App(Rc::new(call), Rc::new(shift(arg)?), Icit::Explicit);
+    }
+    Ok(call)
+}
+
 /// The value of `Done value`.
 fn done_value(g: &Ev, term: &Term) -> Option<Rc<Term>> {
     match strip_ann(term) {
@@ -7739,8 +7778,9 @@ fn let_body(g: &Ev, body: &Term, value: &Term) -> Option<Rc<Term>> {
 /// `let` is substituted, a lifted helper applied to `args` more arguments
 /// has it taken off the helper's own body (a beta step moves the `Done` out
 /// of the call), and `bind (Done v) next`, or `bind (let x := e; Done v)
-/// next`, is `next v`: how a call whose row is open is read in a
-/// definition with abilities.
+/// next`, is `next v` (and `bindAlways (Done v) holds next` is `next v
+/// holds`): how a call whose row is open is read in a definition with
+/// abilities.
 fn strip_done(g: &Ev, term: &Rc<Term>, args: usize) -> Option<Rc<Term>> {
     // Substituting a `let` can grow the term, so each step is budgeted; out
     // of budget, the bodies are compared as they are.
@@ -7769,19 +7809,16 @@ fn strip_done(g: &Ev, term: &Rc<Term>, args: usize) -> Option<Rc<Term>> {
         Term::Ann(inner, _) => strip_done(g, inner, args),
         Term::App(f, a, icit) => {
             if args == 0
-                && let (Term::Def(id), spine) = node.spine()
-                && g.env.registry().is_def(Builtin::Bind, *id)
-                && let [_, _, _, _, comp, next] = spine.as_slice()
+                && let (head, spine) = node.spine()
+                && let Some((comp, next, rest)) = bind_call(g, head, &spine)
             {
-                let next = Rc::new((*next).clone());
                 let applied = match strip_ann(comp) {
                     Term::Let(_, _, value, body, _, _) => {
                         let result = done_value(g, body)?;
-                        let call =
-                            Term::App(Rc::new(next.shift(g, 1, 0).ok()?), result, Icit::Explicit);
+                        let call = apply_next(g, next, result, &rest, 1).ok()?;
                         let_body(g, &call, value)?
                     }
-                    other => Rc::new(Term::App(next, done_value(g, other)?, Icit::Explicit)),
+                    other => Rc::new(apply_next(g, next, done_value(g, other)?, &rest, 0).ok()?),
                 };
                 return strip_done(g, &applied, 0);
             }

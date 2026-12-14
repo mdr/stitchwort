@@ -1768,3 +1768,234 @@ fn bound_lines_show_fixed_parameters_and_open_proofs() {
         );
     });
 }
+
+const FACT_SOURCE: &str = "namespace CostAuditFact
+
+import Std (Fail, List, Nat)
+import Std.Effect (alwaysUnit)
+
+def small (n: Nat): {Fail} Nat := if n < 3 then n else Fail.fail \"too big\"
+
+def addSmall (n: Nat): {Fail} Nat :=
+  let x := small n
+  x + x
+
+def walk: List Nat → {Fail} Nat
+  | [] => 0
+  | [x, ..rest] =>
+    let y := small x
+    walk rest
+
+def walkLate: List Nat → {Fail} Nat
+  | [] => 0
+  | [x, ..rest] =>
+    let y := walkLate rest
+    small y
+
+theorem unitAlways (n: Nat): Std.Effect.Always (x => Unit) (small n) := alwaysUnit (small n)
+";
+
+/// A copy of `plain` admitted as `key`, with each `Effect.bind op res a b
+/// comp (x => body)` in its body made `Effect.bindAlways op res a b (x =>
+/// Unit) comp (alwaysUnit comp) (x fact => body)`, and its calls of itself
+/// made calls of the copy: what stage 3 of
+/// docs/proposals/effectful-let-facts.md will emit for a `let` whose fact
+/// is used, which no source elaborates to yet.
+fn with_facts(
+    session: &mut Session,
+    plain: &str,
+    key: &str,
+    tailrec: bool,
+) -> Result<DefId, String> {
+    use std::rc::Rc;
+    use stitchwort_core::ProofMark;
+    use stitchwort_core::registry::Builtin;
+    let unit = elaborate(session, "Unit");
+    let old = session
+        .elab
+        .lookup_def(plain)
+        .expect("the plain definition");
+    let always_unit = session
+        .elab
+        .lookup_def("Std.Effect.alwaysUnit")
+        .expect("`alwaysUnit`");
+    let (ty, body, bind, bind_always, next_id) = {
+        let g = session.elab.ev();
+        let registry = g.env.registry();
+        let def = g.def(old);
+        (
+            def.ty().clone(),
+            (**def.body().expect("a body")).clone(),
+            registry.def(Builtin::Bind).unwrap(),
+            registry.def(Builtin::BindAlways).unwrap(),
+            DefId(g.env.defs().len()),
+        )
+    };
+    let app = |head: Term, args: Vec<(Term, Icit)>| {
+        (args.into_iter()).fold(head, |f, (a, icit)| Term::App(Rc::new(f), Rc::new(a), icit))
+    };
+    let g = session.elab.ev();
+    let body = body
+        .rewrite_up(&g, &mut |t| {
+            if matches!(t, Term::Def(id) if *id == old) {
+                return Ok(Some(Term::Def(next_id)));
+            }
+            let (head, args) = spine(t);
+            let (Term::Def(id), [op, res, a, b, comp, next]) = (head, args.as_slice()) else {
+                return Ok(None);
+            };
+            let mut lam = next.0;
+            while let Term::Loc(_, inner) | Term::Ann(inner, _) = lam {
+                lam = inner;
+            }
+            let Term::Lam(x, icit, rest, mark) = lam else {
+                return Ok(None);
+            };
+            if *id != bind {
+                return Ok(None);
+            }
+            let (op, res, a, b, comp) = (
+                op.0.clone(),
+                res.0.clone(),
+                a.0.clone(),
+                b.0.clone(),
+                comp.0.clone(),
+            );
+            let fact = Term::Lam(
+                "fact".into(),
+                Icit::Explicit,
+                Rc::new(rest.shift(&g, 1, 0)?),
+                ProofMark::Unknown,
+            );
+            let next = Term::Lam(x.clone(), *icit, Rc::new(fact), *mark);
+            let property = Term::Lam(
+                "x".into(),
+                Icit::Explicit,
+                Rc::new(unit.clone()),
+                ProofMark::Unknown,
+            );
+            let holds = app(
+                Term::Def(always_unit),
+                vec![
+                    (op.clone(), Icit::Implicit),
+                    (res.clone(), Icit::Implicit),
+                    (a.clone(), Icit::Implicit),
+                    (comp.clone(), Icit::Explicit),
+                ],
+            );
+            Ok(Some(app(
+                Term::Def(bind_always),
+                vec![
+                    (op, Icit::Implicit),
+                    (res, Icit::Implicit),
+                    (a, Icit::Implicit),
+                    (b, Icit::Implicit),
+                    (property, Icit::Implicit),
+                    (comp, Icit::Explicit),
+                    (holds, Icit::Explicit),
+                    (next, Icit::Explicit),
+                ],
+            )))
+        })
+        .unwrap();
+    assert!(
+        body.subterms()
+            .any(|(t, _)| matches!(t, Term::Def(id) if *id == bind_always)),
+        "`{plain}` has no `bind` to rewrite"
+    );
+    let id = session
+        .elab
+        .admit_term_for_test(key, &ty, &body, tailrec)
+        .map_err(|d| format!("{}: {}", d.code, d.message))?;
+    assert_eq!(id, next_id, "the copy's id was guessed wrong");
+    Ok(id)
+}
+
+/// `Effect.bindAlways` is `Effect.bind` handing on a proof
+/// (docs/proposals/effectful-let-facts.md, stage 1): run, counted, timed
+/// and checked for `@[tailrec]` as `bind` is. Each definition here is a
+/// copy of one the source elaborates with `bind`, rewritten to
+/// `bindAlways`.
+#[test]
+fn a_bind_with_a_fact_runs_counts_and_costs_as_bind() {
+    with_pilot(Some(FACT_SOURCE), |session| {
+        with_facts(
+            session,
+            "CostAuditFact.addSmall",
+            "CostAuditFact.addSmallFact",
+            false,
+        )
+        .unwrap();
+        // A tail call in the rest after a `bindAlways` is a tail call.
+        with_facts(
+            session,
+            "CostAuditFact.walk",
+            "CostAuditFact.walkFact",
+            true,
+        )
+        .unwrap();
+        // A recursive call in the computation isn't.
+        let late = with_facts(
+            session,
+            "CostAuditFact.walkLate",
+            "CostAuditFact.walkLateFact",
+            true,
+        );
+        assert!(
+            late.as_ref().is_err_and(|e| e.starts_with("E-TAILREC")),
+            "{late:?}"
+        );
+        let pairs = [
+            Pair {
+                f: "CostAuditFact.addSmallFact",
+                time: "CostAuditFact.addSmallFact.time",
+                args: |n| vec![n.to_string()],
+                audited: true,
+            },
+            Pair {
+                f: "CostAuditFact.walkFact",
+                time: "CostAuditFact.walkFact.time",
+                args: |n| vec![numbers(n)],
+                audited: true,
+            },
+        ];
+        let mismatches = audit(session, &pairs);
+        assert!(mismatches.is_empty(), "{mismatches:#?}");
+        for (plain, fact) in [("addSmall", "addSmallFact"), ("walk", "walkFact")] {
+            ensure_time(session, &format!("CostAuditFact.{plain}.time"));
+            for n in SIZES {
+                let arg = if plain == "walk" {
+                    numbers(n)
+                } else {
+                    n.to_string()
+                };
+                // Same result, same calls but for the sequencing (free
+                // either way), same time.
+                let ran = |session: &mut Session, f: &str| {
+                    let term = elaborate(
+                        session,
+                        &format!("Std.Fail.toOption (() => CostAuditFact.{f} {arg})"),
+                    );
+                    let g = &session.elab.ev();
+                    let _sealed = unsealed(g);
+                    format!("{:?}", reference::eval(g, &[], &term).unwrap())
+                };
+                assert_eq!(ran(session, plain), ran(session, fact), "{fact} {arg}");
+                let (counted_plain, breakdown) =
+                    count(session, &format!("CostAuditFact.{plain} {arg}"));
+                let (counted, fact_breakdown) =
+                    count(session, &format!("CostAuditFact.{fact} {arg}"));
+                assert_eq!(
+                    counted_plain, counted,
+                    "{breakdown} against {fact_breakdown}"
+                );
+                assert!(!fact_breakdown.contains("bindAlways"), "{fact_breakdown}");
+                assert_eq!(
+                    time(session, &format!("CostAuditFact.{plain}.time {arg}")),
+                    time(session, &format!("CostAuditFact.{fact}.time {arg}")),
+                    "{fact} {arg}"
+                );
+            }
+        }
+    });
+}

@@ -632,6 +632,25 @@ impl Walk<'_> {
             self.walk(rest, pos, depth + 1);
             return;
         }
+        // The same, handing the rest a proof about the result: `next` is
+        // `x fact => rest`, and the proof is erased, so it is never a call.
+        if matches!(
+            path.as_str(),
+            "Std.Effect.bindAlways" | "Std.Effect.bindAlwaysIn"
+        ) && let [.., computation, _, next] = explicit[..]
+            && let Term::Lam(_, _, next, _) = peel(next)
+            && let Term::Lam(_, _, rest, _) = peel(next)
+        {
+            let returned = matches!(
+                peel(rest),
+                Term::Ctor(d, 0, fields)
+                    if g.env.registry().data(Builtin::Comp) == Some(*d)
+                        && matches!(fields[..], [ref v] if matches!(peel(v), Term::Var(1)))
+            );
+            self.walk(computation, &Pos::Not(Why::Effect { returned }), depth);
+            self.walk(rest, pos, depth + 2);
+            return;
+        }
         if matches!(
             path.as_str(),
             "Std.Effect.foldComp" | "Std.Effect.foldCompD" | "Std.Effect.foldD"
