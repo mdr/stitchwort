@@ -58564,7 +58564,7 @@
     {
       "id": 6893,
       "title": "[DeepSeek] Std: List.all2MapRight (right-hand twin of List.all2MapLeft; AoC 2026 day 10 Proofs/Part2.sw:52) and an AtMost carry-over to NonEmptyList via toList (day 10 Search.sw:157 atMostNonEmpty); same statements, std names, tests; day 10 switches itself",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6893",
       "labels": [
@@ -58572,10 +58572,12 @@
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "Started 14 Dec 00:01, DeepSeek, est. 20 min.",
+      "body": "Started 14 Dec 00:01, DeepSeek, est. 20 min.\n\nMerged 14 Dec, verified: prelude hash + pins + unreachable 7, navigation 23, Zip/AtMost checked. Names: List.all2MapRight, List.atMostNonEmpty (statements verbatim from day 10). Model result: DeepSeek, worked, ~20 min (est. 20).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "00b8ba4db"
+      ]
     }
   ]
 }
