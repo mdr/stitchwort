@@ -6682,14 +6682,23 @@ fn conv_step(
             ));
             true
         }
-        // Eta: `f` and `x => f x` are equal.
+        // Eta: `f` and `x => f x` are equal. A glued call is applied as its
+        // unfolding, so that is computed first, to see whether it may be
+        // applied at all.
         (Value::Lam(_, i, b, mark), other) | (other, Value::Lam(_, i, b, mark)) => {
+            let other = match other {
+                Value::Call(..) => force(g, other.clone())?,
+                _ => other.clone(),
+            };
+            if !may_be_function(&other) {
+                return Ok(Step::Answer(false));
+            }
             let next = fresh_past(g, level, 1)?;
             let fresh = Value::var_marked(level, *mark);
             work.push(ConvTask::Values(
                 next,
                 b.apply(g, fresh.clone())?,
-                apply_icit(g, other.clone(), fresh, *i)?,
+                apply_icit(g, other, fresh, *i)?,
             ));
             true
         }
@@ -7107,8 +7116,12 @@ fn def_head(head: &Head) -> Option<DefId> {
 /// compared with the other side by applying both to a fresh variable (as for
 /// lambdas); `SCRes` defined as `SCRes o = PlusRes … o` then equals
 /// `PlusRes …`. Pushes that comparison, or returns `false` if neither side is
-/// a partially applied definition.
+/// a partially applied definition, or if either can't be applied
+/// ([`may_be_function`]). The callers have computed glued calls already.
 fn push_eta(g: &Ev, level: usize, a: &Value, b: &Value, work: &mut Vec<ConvTask>) -> Result<bool> {
+    if !may_be_function(a) || !may_be_function(b) {
+        return Ok(false);
+    }
     let Some((icit, mark)) = next_parameter(g, a).or_else(|| next_parameter(g, b)) else {
         return Ok(false);
     };
@@ -7120,6 +7133,16 @@ fn push_eta(g: &Ev, level: usize, a: &Value, b: &Value, work: &mut Vec<ConvTask>
         apply_icit(g, b.clone(), fresh, icit)?,
     ));
     Ok(true)
+}
+
+/// Whether eta may apply `value` to a fresh variable: a lambda, or a stuck
+/// term or glued call, which may be a function. Nothing else can be applied
+/// (the machine has no step for it), and no value of a function type takes
+/// its form, so a function compared with it is different: the comparison
+/// was ill-typed, an ordinary mismatch rather than an internal error
+/// (SW-6936).
+fn may_be_function(value: &Value) -> bool {
+    matches!(value, Value::Lam(..) | Value::Neutral(..) | Value::Call(..))
 }
 
 /// If `value` is a definition applied to fewer arguments than it takes (so
@@ -9367,6 +9390,135 @@ mod tests {
         let after = g.machine.budget.total_work();
         assert_eq!(with, without, "the shortcut changed conv's answer");
         (with, middle - before, after - middle)
+    }
+
+    /// `name : ty := body` declared and defined in `g`.
+    fn define(g: &mut crate::globals::Kernel, name: &str, ty: &Term, body: &Term) -> DefId {
+        let name: Name = name.into();
+        let span = stitchwort_syntax::Span::NOWHERE;
+        let id = crate::check::declare_def(g, &name, &name, ty, false, false, span).unwrap();
+        crate::check::define_def(g, id, body).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        id
+    }
+
+    fn type_to_type() -> Term {
+        let ty = || rc(Term::Sort(Sort::Type(0)));
+        Term::Pi("_".into(), Icit::Explicit, ty(), ty(), ProofMark::Unknown)
+    }
+
+    /// `a` and `b` compare as `expected` in both conversions and both
+    /// orders.
+    fn conv_everywhere(g: &Ev, a: &Value, b: &Value, expected: bool) {
+        assert_eq!(conv(g, 0, a, b).unwrap(), expected);
+        assert_eq!(conv(g, 0, b, a).unwrap(), expected);
+        assert_eq!(crate::reference::conv(g, 0, a, b).unwrap(), expected);
+        assert_eq!(crate::reference::conv(g, 0, b, a).unwrap(), expected);
+    }
+
+    /// A function against a value that can't be applied (a sort, a
+    /// function type, a data type, a constructor, a number, an equation,
+    /// `Refl`, or a glued call that computes to one of these) is unequal,
+    /// in both conversions and either order: eta has nothing to apply,
+    /// and the comparison is ill-typed, so it is an ordinary mismatch, not
+    /// an internal error from applying it (SW-6936).
+    #[test]
+    fn a_function_is_unequal_to_a_value_that_cannot_be_applied() {
+        let (mut kernel, pair) = kernel_with_pair();
+        let small = define(
+            &mut kernel,
+            "small",
+            &Term::Sort(Sort::Type(1)),
+            &Term::Sort(Sort::Type(0)),
+        );
+        let span = stitchwort_syntax::Span::NOWHERE;
+        let two = crate::check::declare_data(
+            &mut kernel,
+            "Two".into(),
+            "Two".into(),
+            vec![],
+            Sort::Type(0),
+            span,
+        )
+        .unwrap();
+        let ctor = |name: &str| crate::check::CtorDecl {
+            name: name.into(),
+            fields: vec![],
+            result: vec![],
+            implicit: vec![],
+            braced: false,
+        };
+        crate::check::define_ctors(&mut kernel, two, vec![ctor("A"), ctor("B")]).unwrap();
+        let g = kernel.ev();
+        let ty = Value::Sort(Sort::Type(0));
+        let function = lam(closure(vec![], Term::Var(0)));
+        let pi = Value::Pi(
+            "_".into(),
+            Icit::Explicit,
+            Shared::new(ty.clone()),
+            closure(vec![], Term::Sort(Sort::Type(0))),
+            ProofMark::Unknown,
+        );
+        // `pair Type`, a partially applied definition: a function by eta.
+        let partial = Value::Neutral(
+            Head::Def(pair),
+            Spine::from(vec![Elim::App(ty.clone(), Icit::Explicit)]),
+        );
+        let data = Value::Data(two, DataArgs::default());
+        let a = Value::Ctor(two, 0, Values::from(vec![]));
+        let number = Value::Nat(Rc::new(BigUint::from(3u32)));
+        let equation = Value::Eq(
+            Shared::new(data.clone()),
+            Shared::new(a.clone()),
+            Shared::new(a.clone()),
+        );
+        let call = Value::Call(small, Spine::new(), Rc::default());
+        for f in [&function, &partial] {
+            for other in [&ty, &pi, &data, &a, &number, &equation, &Value::Refl, &call] {
+                conv_everywhere(&g, f, other, false);
+            }
+        }
+    }
+
+    /// The force before eta keeps what was equal equal: a lambda against a
+    /// glued call whose unfolding is the same lambda, or a partially
+    /// applied definition that is the lambda by eta (SW-6936).
+    #[test]
+    fn a_function_equals_a_glued_call_that_computes_to_it() {
+        let (mut kernel, pair) = kernel_with_pair();
+        let span = stitchwort_syntax::Span::NOWHERE;
+        let one = crate::check::declare_data(
+            &mut kernel,
+            "One".into(),
+            "One".into(),
+            vec![],
+            Sort::Type(0),
+            span,
+        )
+        .unwrap();
+        crate::check::define_ctors(&mut kernel, one, vec![]).unwrap();
+        // `same : Type → Type := (x => x : Type → Type)`, of arity 0, so
+        // its call is glued and unfolds to the lambda.
+        let identity = Term::Lam(
+            "x".into(),
+            Icit::Explicit,
+            rc(Term::Var(0)),
+            ProofMark::Unknown,
+        );
+        let ann = Term::Ann(rc(identity), rc(type_to_type()));
+        let same = define(&mut kernel, "same", &type_to_type(), &ann);
+        // `half : Type → Type := pair One`, which unfolds to `pair`
+        // partially applied.
+        let one = rc(Term::Data(one, vec![]));
+        let pair_type = Term::App(rc(Term::Def(pair)), one, Icit::Explicit);
+        let half = define(&mut kernel, "half", &type_to_type(), &pair_type);
+        let g = kernel.ev();
+        let call = |id| Value::Call(id, Spine::new(), Rc::default());
+        let function = lam(closure(vec![], Term::Var(0)));
+        conv_everywhere(&g, &function, &call(same), true);
+        // `y => pair One y`.
+        let applied = Term::App(rc(pair_type.clone()), rc(Term::Var(0)), Icit::Explicit);
+        let eta_expanded = lam(closure(vec![], applied));
+        conv_everywhere(&g, &eta_expanded, &call(half), true);
     }
 
     /// A kernel with `pair : Type → Type → Type := x y => x → y`, whose

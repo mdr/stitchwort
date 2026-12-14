@@ -1903,6 +1903,9 @@ fn conv_in(g: &Ev, level: usize, a: &Value, b: &Value) -> Result<bool> {
                 &apply(b2, fresh)?,
             )?
         }
+        // Calls were computed above, so `other` is a function only if it's
+        // stuck; anything else is different (`value::may_be_function`).
+        (Value::Lam(..), other) | (other, Value::Lam(..)) if !may_apply(other) => false,
         (Value::Lam(_, i, b, mark), other) | (other, Value::Lam(_, i, b, mark)) => {
             let fresh = fresh(*mark);
             conv_in(
@@ -2289,7 +2292,11 @@ fn conv_spines(g: &Ev, level: usize, s1: &[Elim], s2: &[Elim]) -> Result<bool> {
 /// Eta for partially applied definitions: both sides applied to a fresh
 /// variable. A definition whose body isn't [`seen`] (a theorem, or a hidden
 /// opaque definition) offers no parameters: its body's lambdas are its own.
+/// A side that can't be applied ([`may_apply`]) makes them different.
 fn eta(g: &Ev, level: usize, a: &Value, b: &Value) -> Result<bool> {
+    if !may_apply(a) || !may_apply(b) {
+        return Ok(false);
+    }
     let next = |v: &Value| -> Option<(Icit, ProofMark)> {
         let Value::Neutral(Head::Def(id), spine) = v else {
             return None;
@@ -2314,6 +2321,13 @@ fn eta(g: &Ev, level: usize, a: &Value, b: &Value) -> Result<bool> {
         &apply_icit(g, a.clone(), fresh.clone(), icit)?,
         &apply_icit(g, b.clone(), fresh, icit)?,
     )
+}
+
+/// Whether [`apply_icit`] can apply `value`: a lambda or a stuck term (calls
+/// are computed before conversion looks at a value). Nothing else is a
+/// function, so a function compared with it is different (SW-6936).
+fn may_apply(value: &Value) -> bool {
+    matches!(value, Value::Lam(..) | Value::Neutral(..))
 }
 
 /// Whether `value` is plainly not a proof: a type, a number, or a
