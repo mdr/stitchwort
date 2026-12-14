@@ -115,14 +115,25 @@ fn a_lambda_is_charged_to_the_definition_that_makes_it() {
     let (output, rows) = profiled(
         r#"import Std (IO, List, Nat, Text)
 
-def shifted (by: Nat) (xs: List Nat): List Nat := xs.map (x => x + by)
+-- The closure is built after a `let`, so the optimiser can't merge it into
+-- `shifted` as a parameter, and `applyAll` calls it as an unknown function.
+-- (`xs.map (x => ..)` in a helper gets its lambda specialised into the `map`
+-- copy, which leaves no lambda to charge.)
+def shifted (by: Nat): Nat -> Nat :=
+  let step := by + 1
+  x => x + step
+
+def applyAll (fs: List (Nat -> Nat)) (x: Nat): Nat :=
+  match fs with
+    | [] => x
+    | [f, ..rest] => applyAll rest (f x)
 
 def main(): {IO} () :=
   let xs := List.range 0 4
-  IO.print (shifted xs.length xs).sum.toText
+  IO.print (applyAll (xs.map shifted) 0).toText
 "#,
     );
-    assert_eq!(output, "22\n");
+    assert_eq!(output, "10\n");
     let (calls, own, total) = row(&rows, "Main.shifted.λ");
     assert_eq!(calls, 4, "{rows:#?}");
     assert_eq!((own, total), (4, 4));
