@@ -59254,7 +59254,7 @@
     {
       "id": 6931,
       "title": "[Sonnet] std_library::small_programs_load_only_the_library_files_they_can_use fails on main: 'import Std (List)' + List.range now also loads Int/Range.sw. Found by SW-6924's verifier; first suspect the SW-6924 merge 56fa94462 (Effect.Always moved into std core, bindAlways/AlwaysIn/bindAlwaysIn with 'Empty'/'Ops' row patterns), but the test wasn't in earlier verifiers, so check the commit before it too. Find why, fix the loader or std so it doesn't load, or justify and update the test",
-      "status": "next",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
