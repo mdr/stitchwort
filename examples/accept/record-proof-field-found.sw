@@ -67,6 +67,30 @@ def intRing: CommutativeRing Int := {
   powSucc = x k => byComputing
 }
 
+-- A record with defaults: the default is filled first, then the proof
+-- about it is decided.
+type Counted = { n: Nat := 1, positive: n ≠ 0 }
+
+def counted: Counted := {}
+
+-- Fields written out of order: the goal is about the values given.
+def headedSwapped (xs: List Nat): {Fail} Headed :=
+  let first := xs.head |> .orFail "empty"
+  { first, items = xs }
+
+-- A goal about the record's parameter.
+type Pos (n: Nat) = { ok: n ≠ 0 }
+
+def three: Pos 3 := {}
+
+-- A goal with an unknown in it: `C {}` has no expected type, so `n` is
+-- unknown where the field is left out; the proof is found once `n` is 2.
+type Tagged (n: Nat) = | Tag { above: n > 0 }
+
+def tagged: Tagged 2 :=
+  let tag := Tag {}
+  tag
+
 -- A field that's given keeps its term.
 def given: Seed := { letters = ['a', 'b'], long = byComputing }
 

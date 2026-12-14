@@ -708,6 +708,10 @@ pub(crate) fn ctor_with_defaults(
         if ctor.implicit.get(i).copied().unwrap_or(false) {
             Ok(implicit_arg(cx, Icit::Implicit, ty))
         } else {
+            debug_assert!(
+                crate::records::is_proof_field(&g, d, c, i),
+                "only a proof is looked for"
+            );
             crate::records::find_left_out_proof(cx, &ctor.name, &ctor.fields[i].0, ty)
         }
     };

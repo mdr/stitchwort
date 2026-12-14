@@ -1487,6 +1487,7 @@ fn literal(
         // superclass, and the others left out are proofs.
         let record = g.data(d).name().to_string();
         let mut proof = |cx: &mut Ctx, i: usize, ty: &Value| -> Result<Term> {
+            debug_assert!(is_proof_field(&g, d, 0, i), "only a proof is looked for");
             find_left_out_proof(cx, &record, &ctor.fields[i].0, ty)
         };
         return Ok(crate::defaults::construct(cx, d, 0, params, fields, &mut proof)?.0);
@@ -1520,8 +1521,10 @@ fn literal(
 }
 
 /// Whether field `i` of constructor `c` of `d` is a proof: its declared
-/// type is a proposition. Decided from the declaration, never from a
-/// literal's values, so a field `x: a` is never one whatever `a` is.
+/// type's sort is `Prop`. Decided from the declaration, never from a
+/// literal's values: a field `x: a` is a proof only when the declaration
+/// gives `a` the sort `Prop` (a parameter `(a: Prop)`), not because a
+/// literal happens to instantiate it with a proposition.
 pub(crate) fn is_proof_field(g: &Ev, d: DataId, c: usize, i: usize) -> bool {
     g.data(d).ctors()[c].field_sorts.get(i) == Some(&Sort::Prop)
 }
@@ -1558,6 +1561,10 @@ pub(crate) fn find_left_out_proof(
         }
     });
     cx.auto_call = call;
+    if found.as_ref().is_ok_and(Option::is_none) {
+        // The enclosing `match` may check this arm again with its equation.
+        cx.note_equation_wanted(&[ty]);
+    }
     if let Some(proof) = found? {
         return Ok(proof);
     }
