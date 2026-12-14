@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-RECORD-FIELD] Error: this `Headed` is missing `isHead`
+   ╭─[ reject/record-proof-field-not-found.sw:7:51 ]
+   │
+ 7 │ def headed (xs: List Nat) (first: Nat): Headed := { items = xs, first }
+   │                                                   ──────────┬──────────  
+   │                                                             ╰──────────── a proof field left out is looked for among the facts here, and `xs.head = Some first` isn't one of them
+   │ 
+   │ Note: give it (`isHead = …`), or establish it above this line
+───╯

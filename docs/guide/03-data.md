@@ -173,6 +173,23 @@ def everything: Query := { limit = 100 }
 
 Use an `Option` field when a value can really be missing.
 
+### Proof fields
+
+A field can be a proof, a fact about the other fields ([chapter 10](10-proofs.md#types-that-mention-values)). A literal may leave a proof field out, and the compiler finds the proof the way it finds an `[auto]` argument's: from a fact in scope, such as an `if`'s condition, or by running a check when the values are known:
+
+<!-- snippet: data.sw#proof-fields -->
+```stitchwort
+type Room = { width: Nat, height: Nat, wide: width ≠ 0, tall: height ≠ 0 }
+
+def standard: Room := { width = 101, height = 103 }
+
+def Room.of (width height: Nat): Option Room := if width ≠ 0 ∧ height ≠ 0 then Some { width, height } else None
+
+test "a room needs a width" := (Room.of (width := 0) (height := 5)).isNone
+```
+
+In `standard`, `101 ≠ 0` and `103 ≠ 0` are checked by computing them; in `Room.of`, the `if` gives the branch both facts. A fact from a step that can fail does too: after `Fail.ensure (width != 0) "no width"`, `width ≠ 0` is known on the lines below. When no fact gives the proof, the field is missing, and the message says what it looked for; write it then, `wide = …`, or establish it first. Only proof fields are found: a field that holds data is always given, or has a default.
+
 ### Constructors with named fields
 
 A constructor can be declared with its fields in braces instead of brackets, and then it is built and matched by field name. The fields can have defaults. `Meeting { … }` builds a `Meeting` from named fields, in any order, and the pattern `Meeting { minutes, .. }` reads them:

@@ -62,6 +62,16 @@ test "defaults fill in" := simple.limit == 10 ∧ ¬simple.caseSensitive
 test "or are given" := ({ text = "tea", limit = 3 }: Query).limit == 3
 -- end defaults
 
+-- begin proof-fields
+type Room = { width: Nat, height: Nat, wide: width ≠ 0, tall: height ≠ 0 }
+
+def standard: Room := { width = 101, height = 103 }
+
+def Room.of (width height: Nat): Option Room := if width ≠ 0 ∧ height ≠ 0 then Some { width, height } else None
+
+test "a room needs a width" := (Room.of (width := 0) (height := 5)).isNone
+-- end proof-fields
+
 -- begin named-construction
 type Event =
   | Meeting { title: Text, minutes: Nat := 30, room: Text }
