@@ -59301,7 +59301,7 @@
     {
       "id": 6933,
       "title": "[Sonnet] match region.cost with | 1 => … in an effectful lambda whose parameter's type isn't known yet still fails ('the argument's type isn't known here'); let c := region.cost; match c with … works. A match should wait when its scrutinee is a blocked dot call (SW-6894 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
