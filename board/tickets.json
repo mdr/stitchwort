@@ -59135,7 +59135,7 @@
     {
       "id": 6924,
       "title": "[Opus] Effectful let facts stage 1: Effect.bindAlways and row twins in std/core/Effect.sw, bindAlwaysDone/alwaysBindAlways; registered beside Bind (registry.rs), read through in value.rs, plumbing in cost, known to tailrec.rs and time.rs; std core pins (D4087)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6924",
       "labels": [
@@ -59143,7 +59143,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §4(b), §8 stage 1. D4087 answered 14 Dec: (b) specs. Opus review of the crates/core registry change afterwards (proposal).\n\nStarted 14 Dec 08:46, Opus, est. 50 min (proposal said 60-90; actuals run ~0.3-0.5).",
+      "body": "From docs/proposals/effectful-let-facts.md §4(b), §8 stage 1. D4087 answered 14 Dec: (b) specs. Opus review of the crates/core registry change afterwards (proposal).\n\nStarted 14 Dec 08:46, Opus, est. 50 min (proposal said 60-90; actuals run ~0.3-0.5).\n\nDone 14 Dec 09:18 (Opus, 31 min of est. 50): bindAlways, AlwaysIn, bindAlwaysIn in core (Effect.Always moved into core, hash unchanged); lemmas bindAlwaysDone, alwaysBindAlways, bindAlwaysBind; registry, proof-only/internal (scope.rs), value.rs read-through, plumbing, time.rs, tailrec.rs; test cost_audit::a_bind_with_a_fact_runs_counts_and_costs_as_bind (fails without the tailrec and plumbing changes). Prelude snapshot: 6 new hashes, none moved; pins unchanged. Not done: partial-row twins (bindD/bindDv: Delay is opaque, needs a kernel primitive), rt/js natives (stage 3 prerequisite, see report).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
