@@ -58520,7 +58520,7 @@
     {
       "id": 6890,
       "title": "[Sonnet] Match generalises proofs, stage 2 (D4086): rewrite takes the same proofs out, carried along the rule as carry.rs does; after stage 1",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6890",
       "labels": [
@@ -58528,7 +58528,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 00:56, Opus (rewrite is core per D2506, not Sonnet as titled), est. 45 min (D4084, D4086).",
+      "body": "Started 14 Dec 00:56, Opus (rewrite is core per D2506, not Sonnet as titled), est. 45 min (D4084, D4086).\n\nLane 14 Dec 01:30 (Opus): done in 1a79c8364. Last attempt in rewrite.rs's replace_occurrences_as (usual unfolded search only): proofs at a definition's proof parameter whose earlier arguments change are carried along the motive's equation as J (Search::proofs_carried), reusing matching::proof_parameter/spine and carry.rs's sym/then (now typed). New examples: accept/rewrite-proof-term.sw, accept/rewrite-generalise-proof-astar.sw, reject/rewrite-motive-data-term.sw; main's binary rejects both accept files. Hashes: new snapshots only. Tests: example sweeps (selected and full), elaboration rewrite|match|cases, hash_stability/pinned/unreachable-arms, codes + guide, Aoc.Year2026.Day10 --no-cache, clippy, fmt: all pass.",
       "created": "2026-12-13",
       "updated": "2026-12-14",
       "commits": []
