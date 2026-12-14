@@ -59469,7 +59469,7 @@
     {
       "id": 6943,
       "title": "[Opus] Effectful let facts: a program's fooSpec declared after a definition that calls foo may not be checked yet (nothing in the source names it), and the check cache records no dependency on a spec that went unused; make spec lookup order-independent and cache-correct, with tests (SW-6926 finding)",
-      "status": "next",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -59477,7 +59477,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-6947 finding, same family: lazy std loading means any lemma the elaborator picks without the source naming it must be in core (alwaysTranslate/alwaysWidenIn moved there) or loaded by a marker; fSpec in a different file from its function has the same exposure. Cover both here.",
+      "body": "SW-6947 finding, same family: lazy std loading means any lemma the elaborator picks without the source naming it must be in core (alwaysTranslate/alwaysWidenIn moved there) or loaded by a marker; fSpec in a different file from its function has the same exposure. Cover both here.\n\nProgress (lane, 14 Dec): order fixed by dependency edges (module.rs spec_edges: everything naming f depends on the module's fSpec unless the spec reaches it); cache needed no change (lookup on the read list found or not, spec statement via the read mark), two def_records tests show it; library test that every Effect.Always fSpec is in f's file. Example let-spec-declared-after.sw (new hashes only). No existing hash moved (prelude, examples). Commit 8e0a4ad62.\n",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
