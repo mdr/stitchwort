@@ -59331,7 +59331,7 @@
     {
       "id": 6935,
       "title": "[Opus] Effectful let facts: bindAlwaysDv (and bindAlwaysD if Delay allows) for row-polymorphic {e} code, which sequences with bindDv, not bindIn; add to bind_always_as_bind's table, the runtimes, divergence_case_body, and the cross-backend test with a row-polymorphic copy. Needed before stage 3 hands facts on in effect-polymorphic code (SW-6929 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -59339,7 +59339,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 14 Dec 11:26-11:50): bindAlwaysDv and bindAlwaysD in std/core/Effect.sw, both over a computation that finishes (CompIn row a / Comp), the form stage 3 gets by peeling liftD/lift off a total call; no twin over a Delay (Always can't be stated of one without a kernel primitive). Registered, plumbing, time/tailrec/walk/equations, runtimes through bind_always_as_bind's new lift column; cost_audit cross-backend test extended with addTo in {Fail | e}, total and partial. 2 new prelude hashes, none moved. No bindAlwaysDvCong: unstatable in source (E-PARTIAL); decreasing would need a built-in one (same gap for bindAlwaysIn). Commit dd6192e16.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
