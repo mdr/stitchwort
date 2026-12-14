@@ -2342,7 +2342,7 @@ fn split(
         text: equation,
         span,
     });
-    crate::matching::generalised_named(cx, term, ty, span, name, None, &alts, &[], span, expected)
+    crate::matching::generalised_named(cx, term, ty, span, name, &alts, &[], span, expected)
 }
 
 /// A condition as source: `a == b` is shown as the derived instance's

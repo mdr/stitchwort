@@ -855,7 +855,7 @@ fn lifted(
             Some((levels, eqs)),
         );
     }
-    generalised(cx, columns, exprs, alts, &[], span, kind, goal, base, None)
+    generalised(cx, columns, exprs, alts, &[], span, kind, goal, base)
 }
 
 /// The name of a `match`'s equation when the source doesn't name it and a
@@ -905,7 +905,6 @@ pub(crate) fn generalised_term(
         ty,
         scrutinee_span,
         None,
-        None,
         alts,
         absurd,
         span,
@@ -919,8 +918,7 @@ pub(crate) fn generalised_term(
 pub(crate) type Skip = fn(&Ctx, usize) -> bool;
 
 /// [`generalised_term`], with the equation `name : term = s` bound in the
-/// alternatives when `name` is given, as `match name: e with` binds it, and
-/// the variables `skip` says left uncopied (`cases.rs`).
+/// alternatives when `name` is given, as `match name: e with` binds it.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn generalised_named(
     cx: &mut Ctx,
@@ -928,7 +926,6 @@ pub(crate) fn generalised_named(
     ty: Value,
     scrutinee_span: stitchwort_syntax::Span,
     name: Option<ast::Name>,
-    skip: Option<Skip>,
     alts: &[Alt],
     absurd: &[Vec<Pattern>],
     span: stitchwort_syntax::Span,
@@ -940,7 +937,6 @@ pub(crate) fn generalised_named(
         ty,
         scrutinee_span,
         name,
-        skip,
         alts,
         absurd,
         span,
@@ -949,12 +945,11 @@ pub(crate) fn generalised_named(
     )
 }
 
-/// [`generalised_named`] for `cases`' split, whose variables `skip` says
-/// to leave uncopied: the steps [`generalised_scrut`], [`generalised`],
-/// [`generalised_now`] and [`generalised_skipping`] take, in that order,
-/// with what lives across the alternatives' checks in one box. The cases
-/// nested splits make stand on this frame, not on those four (SW-6814).
-/// Such a split never waits ([`generalised`]).
+/// A written `match` generalised for `cases`' split, whose variables `skip`
+/// says to leave uncopied: [`generalised_now`]'s reading, binding and
+/// alternatives, with what lives across the alternatives' checks in one
+/// box, so that the splits nested `cases` make stand on this frame and not
+/// on the generalisation's (SW-6814). A split never waits ([`blocked`]).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn generalised_split(
     cx: &mut Ctx,
@@ -1096,7 +1091,8 @@ fn split_leave(
     term
 }
 
-/// [`generalised_named`], with [`Scrut::on_path`] as given.
+/// [`generalised_term`] and [`generalised_named`], with [`Scrut::on_path`]
+/// as given.
 #[allow(clippy::too_many_arguments)]
 fn generalised_scrut(
     cx: &mut Ctx,
@@ -1104,7 +1100,6 @@ fn generalised_scrut(
     ty: Value,
     scrutinee_span: stitchwort_syntax::Span,
     name: Option<ast::Name>,
-    skip: Option<Skip>,
     alts: &[Alt],
     absurd: &[Vec<Pattern>],
     span: stitchwort_syntax::Span,
@@ -1124,7 +1119,6 @@ fn generalised_scrut(
             MatchKind::Match,
             goal,
             base,
-            skip,
         )
     });
     cx.reset(mark);
@@ -1514,8 +1508,8 @@ fn refined_in_place(
 /// outcome (which hypotheses are refined, whether the `match` is
 /// accepted), so neither is made from an unknown: the `match` waits, whole,
 /// as a queued [`WaitingMatch`], and a placeholder stands for it. What it
-/// waits for is [`blocker`]'s. `cases`' split (`skip`) doesn't wait: it is a
-/// proof search, which step 4.2 makes wait when it fails.
+/// waits for is [`blocker`]'s. (`cases`' split doesn't come here: it never
+/// waits, [`generalised_split`].)
 #[allow(clippy::too_many_arguments)]
 fn generalised(
     cx: &mut Ctx,
@@ -1527,14 +1521,13 @@ fn generalised(
     kind: MatchKind,
     goal: &Value,
     base: usize,
-    skip: Option<Skip>,
 ) -> Result<Term> {
-    let read = match blocked(cx, &exprs, goal, base, skip, span)? {
+    let read = match blocked(cx, &exprs, goal, base, span)? {
         Ok(read) => read,
         Err(m) => return waiting(cx, columns, exprs, alts, absurd, span, kind, goal, m),
     };
     generalised_now(
-        cx, columns, exprs, alts, absurd, span, kind, goal, base, skip, read,
+        cx, columns, exprs, alts, absurd, span, kind, goal, base, read,
     )
 }
 
@@ -1547,13 +1540,11 @@ fn blocked(
     exprs: &[Scrut],
     goal: &Value,
     base: usize,
-    skip: Option<Skip>,
     span: stitchwort_syntax::Span,
 ) -> Result<std::result::Result<Box<Read>, usize>> {
     let mut read = Box::<Read>::default();
-    if skip.is_none()
-        && let Some(m) = blocker(cx, exprs, goal, base, None, &mut read)
-            .map_err(|e| ran_out_at(e, span, "while generalising this `match`"))?
+    if let Some(m) = blocker(cx, exprs, goal, base, None, &mut read)
+        .map_err(|e| ran_out_at(e, span, "while generalising this `match`"))?
     {
         return Ok(Err(m));
     }
@@ -1939,7 +1930,6 @@ impl crate::queue::Check for WaitingMatch {
             self.kind,
             &goal,
             base,
-            None,
             Box::new(read),
         );
         cx.reset(mark);
@@ -1981,65 +1971,21 @@ fn generalised_now(
     kind: MatchKind,
     goal: &Value,
     base: usize,
-    skip: Option<Skip>,
     // What [`blocker`] read back, and found too large to read back: the
     // read-back below would run out the same way.
     read_before: Box<Read>,
 ) -> Result<Term> {
-    let mut p = match generalised_read(cx, columns, exprs, span, goal, base, skip, read_before)? {
+    let mut p = match generalised_read(cx, columns, exprs, span, goal, base, None, read_before)? {
         Readied::Ready(p) => p,
         Readied::Unconfirmed(u) => {
             let (columns, exprs, e) = *u;
             return unconfirmed_now(
-                cx, columns, exprs, alts, absurd, span, kind, goal, base, skip, e, true,
+                cx, columns, exprs, alts, absurd, span, kind, goal, base, None, e, true,
             );
         }
     };
-    let binding = generalised_bind(cx, &mut p, base, skip, span)?;
-    match skip {
-        Some(_) => generalised_skipping(cx, p, binding, alts, absurd, span, kind, base),
-        None => generalised_usual(cx, p, binding, alts, absurd, span, kind, base),
-    }
-}
-
-/// [`generalised_now`]'s alternatives for `cases`' split (`skip`), which
-/// never retries with a hidden equation: only what the warnings after
-/// need is kept across the alternatives' checks (SW-6809).
-#[allow(clippy::too_many_arguments)]
-#[inline(never)]
-fn generalised_skipping(
-    cx: &mut Ctx,
-    mut p: Box<Prepared>,
-    binding: Box<Binding>,
-    alts: &[Alt],
-    absurd: &[Vec<Pattern>],
-    span: stitchwort_syntax::Span,
-    kind: MatchKind,
-    base: usize,
-) -> Result<Term> {
-    let Binding {
-        bound,
-        motive_later,
-        refined_as_shown,
-        ..
-    } = *binding;
-    let not_found = std::mem::take(&mut p.not_found);
-    let term = in_arms(
-        cx,
-        &p.columns,
-        &p.exprs,
-        alts,
-        absurd,
-        span,
-        kind,
-        base,
-        Box::new(bound),
-        motive_later,
-        &p.targets.normals,
-        not_found,
-        false,
-    );
-    after_generalised(cx, &mut p, refined_as_shown, span, term)
+    let binding = generalised_bind(cx, &mut p, base, None, span)?;
+    generalised_usual(cx, p, binding, alts, absurd, span, kind, base)
 }
 
 /// [`generalised_now`]'s warnings once the alternatives checked as `term`.
