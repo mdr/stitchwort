@@ -1339,23 +1339,113 @@ impl<'e> Ctx<'e> {
     }
 
     pub fn show(&self, value: &Value) -> String {
-        pretty::value_for_message_in(&self.g(), self.e, &self.shown_names(false), value)
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs(value) {
+            Some(shown) => pretty::value_for_message_in(&g, self.e, &names, &shown),
+            None => pretty::value_for_message_in(&g, self.e, &names, value),
+        }
+    }
+
+    /// The proofs a generalised `match` (`cases`) took out of its goal that
+    /// are in scope ([`crate::matching::TakenProof`]), each with the value
+    /// it was written with.
+    fn taken_proofs_in_scope(&self) -> Vec<(usize, Value)> {
+        let taken = self.e.decl.taken_proofs.borrow();
+        let level = self.level();
+        if taken.iter().all(|t| t.level >= level) {
+            return Vec::new();
+        }
+        let g = self.g();
+        taken
+            .iter()
+            .filter(|t| t.level < level && t.vars <= self.env.len())
+            .filter_map(|t| {
+                let value = eval(&g, &self.env[..t.vars], &t.term).ok()?;
+                Some((t.level, value))
+            })
+            .collect()
+    }
+
+    /// [`Ctx::taken_proofs_in_scope`], as terms shifted into the current
+    /// context, for one already read back.
+    fn taken_terms_in_scope(&self) -> Vec<(usize, Term)> {
+        let taken = self.e.decl.taken_proofs.borrow();
+        let level = self.level();
+        if taken.iter().all(|t| t.level >= level) {
+            return Vec::new();
+        }
+        let g = self.g();
+        taken
+            .iter()
+            .filter(|t| t.level < level && t.vars <= level)
+            .filter_map(|t| Some((t.level, t.term.shift(&g, level - t.vars, 0).ok()?)))
+            .collect()
+    }
+
+    /// `value` with the proofs a generalised `match` took out of its goal
+    /// written as they were (`(Some v).get (h n)`), the goal at an arm as
+    /// the user wrote it: display only, the value and the term are what they
+    /// were (SW-6899). `None` if no such proof is in scope, the usual case.
+    fn with_taken_proofs(&self, value: &Value) -> Option<Value> {
+        let taken = self.taken_proofs_in_scope();
+        if taken.is_empty() {
+            return None;
+        }
+        let g = self.g();
+        let mut value = value.clone();
+        for (level, proof) in taken {
+            let Ok(mut out) = kernel::substitute_folded(
+                &g,
+                &self.env,
+                level,
+                &proof,
+                std::slice::from_ref(&value),
+            ) else {
+                continue;
+            };
+            if let Some(next) = out.pop() {
+                value = next;
+            }
+        }
+        Some(value)
+    }
+
+    /// [`Ctx::with_taken_proofs`] for a term already read back: each proof
+    /// written as it was. `None` if no such proof is in scope.
+    fn with_taken_proofs_term(&self, term: &Term) -> Option<Term> {
+        let taken = self.taken_terms_in_scope();
+        if taken.is_empty() {
+            return None;
+        }
+        let g = self.g();
+        let level = self.level();
+        let f = |l: usize| -> Result<Term> {
+            match taken.iter().find(|(x, _)| *x == l) {
+                Some((_, term)) => Ok(term.clone()),
+                None => Ok(Term::Var(level - 1 - l)),
+            }
+        };
+        crate::lift::replace_with(&g, term, level, &f, &|_, _| None).ok()
     }
 
     /// [`Ctx::show`], but every call stays a call: the value as written,
     /// after filling in the arguments, rather than what it computes to.
     pub fn show_as_written(&self, value: &Value) -> String {
         match stitchwort_core::value::quote_as_written_shown(&self.g(), self.level(), value) {
-            Ok(term) => {
-                pretty::term_for_message_in(&self.g(), self.e, &self.shown_names(false), &term)
-            }
+            Ok(term) => self.show_term(&term),
             Err(_) => "…".into(),
         }
     }
 
     /// [`Ctx::show`] for one side of an equation written `a = b`.
     pub fn show_side(&self, value: &Value) -> String {
-        pretty::side_for_message_in(&self.g(), self.e, &self.shown_names(false), value)
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs(value) {
+            Some(shown) => pretty::side_for_message_in(&g, self.e, &names, &shown),
+            None => pretty::side_for_message_in(&g, self.e, &names, value),
+        }
     }
 
     /// [`Ctx::show`], but with calls unfolded: what `value` computes to,
@@ -1373,6 +1463,7 @@ impl<'e> Ctx<'e> {
             UNFOLD_DEPTH,
         ) {
             Ok(Some(term)) => {
+                let term = self.with_taken_proofs_term(&term).unwrap_or(term);
                 pretty::term_for_message_in(&self.g(), self.e, &self.shown_names(false), &term)
             }
             Ok(None) | Err(_) => "…".into(),
@@ -1486,7 +1577,12 @@ impl<'e> Ctx<'e> {
 
     /// [`Ctx::show`], with the arguments the compiler fills in.
     pub fn show_hidden(&self, value: &Value) -> String {
-        pretty::value_for_message_hidden_in(&self.g(), self.e, &self.shown_names(false), value)
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs(value) {
+            Some(shown) => pretty::value_for_message_hidden_in(&g, self.e, &names, &shown),
+            None => pretty::value_for_message_hidden_in(&g, self.e, &names, value),
+        }
     }
 
     /// Whether `a` and `b` differ only in arguments the compiler fills in,
@@ -1718,7 +1814,12 @@ impl<'e> Ctx<'e> {
     }
 
     pub(crate) fn show_term(&self, term: &Term) -> String {
-        pretty::term_for_message_in(&self.g(), self.e, &self.shown_names(false), term)
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs_term(term) {
+            Some(shown) => pretty::term_for_message_in(&g, self.e, &names, &shown),
+            None => pretty::term_for_message_in(&g, self.e, &names, term),
+        }
     }
 
     /// For a mismatch of an unknown type constructor applied to an argument

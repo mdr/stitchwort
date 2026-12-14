@@ -410,6 +410,12 @@ pub(crate) struct Decl {
     /// The failed instance the last instance search reached, if any: a
     /// derive records it so a use waits for it (SW-3078).
     pub(crate) failed_instance: RefCell<Option<DefId>>,
+    /// While a generalised `match`'s (`cases`') alternatives are checked:
+    /// the proofs it took out of its goal, each with the level of the
+    /// variable standing for it and where it was written, so that a goal
+    /// shown at an arm writes the proof as written (`h n`), not by the
+    /// variable's compiler-made name (`proof`) (SW-6899, display only).
+    pub(crate) taken_proofs: RefCell<Vec<crate::matching::TakenProof>>,
     /// While a search pattern is elaborated: its rows with abilities left
     /// open (`effects::open_row_type`); `None` otherwise, when `_` in a row
     /// is an error.
@@ -563,6 +569,7 @@ impl Decl {
             builds,
             ne_ascii,
             failed_instance,
+            taken_proofs,
             search_rows,
         } = self;
         let fields = [
@@ -641,6 +648,7 @@ impl Decl {
             ("builds", builds.borrow().is_empty()),
             ("ne_ascii", ne_ascii.borrow().is_empty()),
             ("failed_instance", failed_instance.borrow().is_none()),
+            ("taken_proofs", taken_proofs.borrow().is_empty()),
             ("search_rows", search_rows.borrow().is_none()),
         ];
         fields

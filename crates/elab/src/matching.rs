@@ -3049,6 +3049,8 @@ struct Arms<'a> {
     known: usize,
     /// What `arm_display::note_scrutinees` noted.
     shown: usize,
+    /// How many proofs `Decl::taken_proofs` held before this `match`'s.
+    taken_before: usize,
     saved_statement: Option<Rc<crate::check::Statement>>,
 }
 
@@ -3100,6 +3102,7 @@ fn enter_arms<'a>(
         depth,
         motive,
         copies,
+        taken,
         ..
     } = *bound;
     let levels: Vec<usize> = columns
@@ -3127,6 +3130,11 @@ fn enter_arms<'a>(
     );
     let shown =
         crate::arm_display::note_scrutinees(cx, exprs.iter().map(|s| &s.term), base, &equations);
+    // While the alternatives are checked, a goal shown writes each proof
+    // taken out of it as it was written (`h n`), not as the variable
+    // standing for it (SW-6899).
+    let taken_before = cx.e.decl.taken_proofs.borrow().len();
+    cx.e.decl.taken_proofs.borrow_mut().extend(taken);
     // The arms of a `match` on the statement are checked against its motive:
     // the statement with each scrutinee written in it replaced by the
     // variable standing for it, which an arm's pattern then fills in
@@ -3157,6 +3165,7 @@ fn enter_arms<'a>(
         compiled,
         known,
         shown,
+        taken_before,
         saved_statement,
     }))
 }
@@ -3184,12 +3193,14 @@ fn leave_arms(cx: &mut Ctx, arms: Box<Arms>, body: Result<Term>) -> Result<Term>
         levels,
         compiled,
         shown,
+        taken_before,
         saved_statement,
         ..
     } = *arms;
     drop(compiled);
     cx.statement = saved_statement;
     crate::arm_display::forget_scrutinees(cx, shown);
+    cx.e.decl.taken_proofs.borrow_mut().truncate(taken_before);
     let motive = &motive;
     let equations = &equations[..];
     // A pattern `let` is a `match` the compiler makes, not one written in the
@@ -3291,6 +3302,9 @@ struct Bound {
     /// Whether the motive is the goal as given, read back folded
     /// ([`unrefined_goal`]): nothing in it was generalised.
     as_given: bool,
+    /// The proofs taken out of the goal, for showing them as written in a
+    /// goal at an arm ([`TakenProof`]).
+    taken: Vec<TakenProof>,
 }
 
 /// Binds the scrutinees' variables, then the copies, then the equations,
@@ -3376,6 +3390,10 @@ fn bind_generalised_with(
     };
     let mut copies = HashMap::default();
     let mut proofs: Vec<(&Taken, usize)> = Vec::new();
+    // The proofs taken out, as they were written, for showing them so in a
+    // goal at an arm. Only those bound outside the goal's binders: one
+    // closed over them is applied to the binders where it is used.
+    let mut shown: Vec<TakenProof> = Vec::new();
     // The copies (`Ok`, by position in `copied`) and the proofs taken out
     // (`Err`, by position in `taken`), each after what its type mentions.
     let order: Vec<std::result::Result<usize, usize>> = match taken {
@@ -3402,6 +3420,13 @@ fn bind_generalised_with(
                 let value = cx.eval(&ty)?;
                 cx.bind_hidden(TAKEN.into(), value);
                 proofs.push((&taken[j], depth));
+                if taken[j].binders.is_empty() {
+                    shown.push(TakenProof {
+                        level: depth,
+                        term: taken[j].at.clone(),
+                        vars: base,
+                    });
+                }
                 extra.push(taken[j].passed());
                 continue;
             }
@@ -3453,6 +3478,7 @@ fn bind_generalised_with(
         depth,
         motive,
         as_given,
+        taken: shown,
     })
 }
 
@@ -4405,6 +4431,20 @@ fn dependency_order(copied: &[usize], mentions: impl Fn(usize) -> Vec<usize>) ->
 /// The name of a proof taken out of a `match`'s goal ([`proofs_to_take`]).
 /// No source can name it.
 const TAKEN: &str = "%proof";
+
+/// A proof taken out of a generalised `match`'s goal, recorded so that a
+/// goal shown at an arm writes it as it was written (`h n`) rather than by
+/// the compiler-made name of the variable standing for it (`proof`):
+/// display only (SW-6899).
+pub(crate) struct TakenProof {
+    /// The level of the variable standing for the proof.
+    pub(crate) level: usize,
+    /// The proof where it was written, in the context of the variables
+    /// before the `match`'s scrutinees.
+    pub(crate) term: Term,
+    /// How many variables are in scope there.
+    pub(crate) vars: usize,
+}
 
 /// A proof written in a generalised `match`'s goal, or in a copied
 /// variable's type, that the generalisation would leave at a place whose
