@@ -1872,13 +1872,23 @@ fn replace_occurrences_as(
         by_instances,
         reading,
         compare,
-        first,
+        (first.0, first.1, false),
         remaining,
     ) {
         Err(e) if e.code == "E-REWRITE-MOTIVE" => e,
         other => return other,
     };
-    for &carrying in rest {
+    // Last, with the proofs written in the goal whose places the rewrite
+    // changes carried along the rule (docs/proposals/match-generalise-proofs.md
+    // §7, [`Search::proofs_carried`]). Only in the usual search, over the
+    // goal unfolded: a motive the search as written finds ill-formed falls
+    // back to it today (`as_written`), and that must not change.
+    let proofs: &[(Carrying, bool, bool)] = match reading {
+        Reading::Unfolded => &[(Carrying::No, false, true)],
+        Reading::Folded | Reading::AsWritten => &[],
+    };
+    for carrying in (rest.iter().map(|&(c, calls)| (c, calls, false))).chain(proofs.iter().copied())
+    {
         let mut again = before;
         match replace_occurrences_carrying(
             cx,
@@ -1957,7 +1967,9 @@ fn is_bool(cx: &Ctx, ty: &Value) -> Result<bool> {
 }
 
 /// [`replace_occurrences_as`], carrying decisions' proofs along as
-/// `carrying` says, meeting accessor calls too if `calls` is set.
+/// `carrying` says, meeting accessor calls too if `calls` is set, and
+/// carrying the proofs written in the goal whose places it changes if
+/// `proofs` is ([`Search::proofs_carried`]).
 #[allow(clippy::too_many_arguments)]
 fn replace_occurrences_carrying(
     cx: &mut Ctx,
@@ -1970,7 +1982,7 @@ fn replace_occurrences_carrying(
     by_instances: bool,
     reading: Reading,
     compare: Compare,
-    (carrying, calls): (Carrying, bool),
+    (carrying, calls, proofs): (Carrying, bool, bool),
     remaining: &mut u64,
 ) -> Result<Replaced> {
     let g = cx.g();
@@ -1986,6 +1998,10 @@ fn replace_occurrences_carrying(
         Carrying::No => None,
         _ => Some(carried_equation(cx, place, equation, &lhs_term, calls)?),
     };
+    let proofs = match proofs {
+        true => Some(proofs_equation(cx, place, equation, &lhs_term)?),
+        false => None,
+    };
     let mut search = Search::new(
         cx,
         rule,
@@ -2000,6 +2016,7 @@ fn replace_occurrences_carrying(
         *remaining,
     )?;
     search.carry = carried.map(|(carry, equation)| (carry, level, equation, carrying));
+    search.proofs = proofs.map(|equation| (level, equation));
     // The goal with the occurrences replaced by `x`, under `x _ =>`.
     let moved = |l| Ok(Term::Var(level + 2 - 1 - l));
     let searched_term = match shape {
@@ -2197,7 +2214,13 @@ struct Search<'a, 'e> {
     /// generalise: the carrier, the goal's level, the equation `lhs = x'`
     /// in the motive's context, and where.
     carry: Option<(crate::carry::Carry, usize, Term, Carrying)>,
-    /// Whether a decision's proofs were carried along.
+    /// Set only for the last attempt, to carry the proofs written in the
+    /// goal whose places the rewrite changes along the motive's equation
+    /// ([`Search::proofs_carried`]): the goal's level, and the equation
+    /// `lhs = x'` in the motive's context.
+    proofs: Option<(usize, Term)>,
+    /// Whether a decision's proofs, or a proof written in the goal, were
+    /// carried along.
     carried: Cell<bool>,
     /// The left side refreshed ([`crate::interfaces::refresh`]) for a
     /// candidate that solved nothing on the way, when `by_instances`. The
@@ -2272,6 +2295,7 @@ impl<'a, 'e> Search<'a, 'e> {
             error: RefCell::new(None),
             first: RefCell::new(None),
             carry: None,
+            proofs: None,
             carried: Cell::new(false),
             refreshed: RefCell::new(None),
             positions: RefCell::new(Vec::new()),
@@ -2309,6 +2333,29 @@ fn carried_equation(
     Ok((carry, equation))
 }
 
+/// [`carried_equation`] for proofs written in the goal, whose equation is
+/// between terms of the rule's own type: `lhs = x'` in the motive `x' q =>
+/// …`.
+fn proofs_equation(cx: &Ctx, place: Place, equation: &Equation, lhs: &Term) -> Result<Term> {
+    let q = Term::Var(0);
+    Ok(match place {
+        Place::Target(_) | Place::Inside => q,
+        Place::Goal => {
+            let g = cx.g();
+            let ty = cx.quote_unfolded(&equation.carrier)?;
+            let rhs = cx.quote_unfolded(&equation.rhs)?;
+            let to_rhs = crate::carry::sym(&g, &ty, &rhs, equation.to_lhs.clone())?;
+            crate::carry::then(
+                &g,
+                &ty.shift(&g, 2, 0)?,
+                &lhs.shift(&g, 2, 0)?,
+                to_rhs.shift(&g, 2, 0)?,
+                q,
+            )?
+        }
+    })
+}
+
 impl Search<'_, '_> {
     /// The hook of [`replace_with`]: replaces `t`, a subterm under `under`
     /// binders of the goal, by the motive's variable if it's an occurrence.
@@ -2330,6 +2377,13 @@ impl Search<'_, '_> {
         if let Some(found) = self.carried(t, under) {
             return Some(found);
         }
+        self.occurrence(t, under)
+            .or_else(|| self.proofs_carried(t, under))
+    }
+
+    /// [`Search::visit`] for `t` as a candidate: the motive's variable if
+    /// it's an occurrence.
+    fn occurrence(&self, t: &Term, under: usize) -> Option<Term> {
         if key(t, under).as_ref() != Some(&self.key) {
             return None;
         }
@@ -2393,6 +2447,106 @@ impl Search<'_, '_> {
         })();
         match found {
             Ok(found) => found,
+            Err(e) => {
+                *self.error.borrow_mut() = Some(e);
+                Some(t.clone())
+            }
+        }
+    }
+
+    /// `t`, a call of a definition with a proof parameter, rebuilt with each
+    /// proof argument whose earlier arguments the rewrite changes carried
+    /// along the motive's equation `c: lhs = x'`, so that it has the type
+    /// its place then expects: `J (y _ => T[y]) p c`, where `T[x']` is the
+    /// parameter's type with the earlier arguments as rewritten
+    /// (docs/proposals/match-generalise-proofs.md §7). Proofs only: data in
+    /// such a place stays, and the motive is ill-formed as before, since
+    /// what the rewritten goal says would no longer be about it. Any two
+    /// proofs of a proposition are the same to the kernel (docs/core.md,
+    /// rule I), so putting the left side back gives the goal. The places
+    /// are those stage 1's `match` takes proofs out of
+    /// ([`crate::matching::proof_parameter`]); a proof under the goal's
+    /// binders is carried where it is, so it needs no closing over them.
+    /// Only in the last attempt (`proofs` set), and `None` for anything
+    /// else, whose parts the search then visits as usual.
+    fn proofs_carried(&self, t: &Term, under: usize) -> Option<Term> {
+        let (level, c) = self.proofs.as_ref()?;
+        if !matches!(t.strip_loc(), Term::App(..)) {
+            return None;
+        }
+        let (head, args) = crate::matching::spine(t);
+        let Term::Def(f) = head else { return None };
+        let g = self.cx.borrow().g();
+        let def = g.env.get_def(*f)?;
+        if !(1..args.len()).any(|k| crate::matching::proof_parameter(def, k)) {
+            return None;
+        }
+        let found = (|| -> Result<Term> {
+            let level = *level;
+            let moved = |l| Ok(Term::Var(level + 2 - 1 - l));
+            let part = |p: &Term| {
+                crate::lift::replace_with_under(&g, p, level, under, &moved, &|t, under| {
+                    self.visit(t, under)
+                })
+            };
+            // The rebuilt call's context: the goal's, `x'`, `_`, and the
+            // binders `t` is under. A `J` motive's body adds `y` and `q`.
+            let depth = level + 2 + under;
+            let in_motive = |a: &Term| {
+                crate::lift::replace(&g, a, depth, &|l| {
+                    Ok(Term::Var(if l == level { 1 } else { depth + 1 - l }))
+                })
+            };
+            let c = c.shift(&g, under, 0)?;
+            let mut call = head.clone();
+            // The head's type with the arguments so far, as the motive's
+            // body would see them: `None` past its function types.
+            let mut ty = Some(def.ty().clone());
+            let mut changed = false;
+            for (k, (a, icit)) in args.iter().enumerate() {
+                let parts = match ty.as_ref().map(Term::strip_loc) {
+                    Some(Term::Pi(_, _, dom, cod, _)) => Some((dom.clone(), cod.clone())),
+                    _ => None,
+                };
+                let (rebuilt, seen) = match &parts {
+                    Some((dom, _)) if changed && crate::matching::proof_parameter(def, k) => {
+                        let motive = crate::carry::motive((**dom).clone());
+                        let p = a.shift(&g, 2, under)?;
+                        let carried = Term::J(
+                            Rc::new(motive.clone()),
+                            Rc::new(p.clone()),
+                            Rc::new(c.clone()),
+                            ProofMark::Proof,
+                        );
+                        self.carried.set(true);
+                        // In a later motive's body the proof is carried
+                        // along its own `q: lhs = y`.
+                        let seen = Term::J(
+                            Rc::new(motive.shift(&g, 2, 0)?),
+                            Rc::new(p.shift(&g, 2, 0)?),
+                            Rc::new(Term::Var(0)),
+                            ProofMark::Proof,
+                        );
+                        (carried, seen)
+                    }
+                    _ => {
+                        let matched = self.stats.borrow().matched;
+                        let rebuilt = part(a)?;
+                        changed |= self.stats.borrow().matched > matched;
+                        let seen = in_motive(&rebuilt)?;
+                        (rebuilt, seen)
+                    }
+                };
+                ty = match parts {
+                    Some((_, cod)) => Some(cod.instantiate(&g, &seen)?),
+                    None => None,
+                };
+                call = Term::App(Rc::new(call), Rc::new(rebuilt), *icit);
+            }
+            Ok(call)
+        })();
+        match found {
+            Ok(found) => Some(found),
             Err(e) => {
                 *self.error.borrow_mut() = Some(e);
                 Some(t.clone())

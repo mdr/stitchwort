@@ -265,37 +265,49 @@ impl Carry {
     /// `lhs = y` from `k: lhs = rhs` and `q: rhs = y`: `J (y _ => lhs = y) k q`.
     /// `lhs` is a term in the result's context.
     pub(crate) fn then(&self, g: &Ev, lhs: &Term, k: Term, q: Term) -> Result<Term> {
-        let body = Term::Eq(
-            Some(Rc::new(self.bool_ty.clone())),
-            Rc::new(lhs.shift(g, 2, 0)?),
-            Rc::new(Term::Var(1)),
-        );
-        Ok(Term::J(
-            Rc::new(motive(body)),
-            Rc::new(k),
-            Rc::new(q),
-            ProofMark::Unknown,
-        ))
+        then(g, &self.bool_ty, lhs, k, q)
     }
 
     /// `lhs = rhs` from `p: rhs = lhs`: `J (y _ => y = rhs) byComputing p`.
     pub(crate) fn sym(&self, g: &Ev, rhs: &Term, p: Term) -> Result<Term> {
-        let body = Term::Eq(
-            Some(Rc::new(self.bool_ty.clone())),
-            Rc::new(Term::Var(1)),
-            Rc::new(rhs.shift(g, 2, 0)?),
-        );
-        Ok(Term::J(
-            Rc::new(motive(body)),
-            Rc::new(Term::Refl),
-            Rc::new(p),
-            ProofMark::Unknown,
-        ))
+        sym(g, &self.bool_ty, rhs, p)
     }
 }
 
+/// [`Carry::then`] for an equation between terms of type `ty`, a term in
+/// the result's context.
+pub(crate) fn then(g: &Ev, ty: &Term, lhs: &Term, k: Term, q: Term) -> Result<Term> {
+    let body = Term::Eq(
+        Some(Rc::new(ty.shift(g, 2, 0)?)),
+        Rc::new(lhs.shift(g, 2, 0)?),
+        Rc::new(Term::Var(1)),
+    );
+    Ok(Term::J(
+        Rc::new(motive(body)),
+        Rc::new(k),
+        Rc::new(q),
+        ProofMark::Unknown,
+    ))
+}
+
+/// [`Carry::sym`] for an equation between terms of type `ty`, a term in the
+/// result's context.
+pub(crate) fn sym(g: &Ev, ty: &Term, rhs: &Term, p: Term) -> Result<Term> {
+    let body = Term::Eq(
+        Some(Rc::new(ty.shift(g, 2, 0)?)),
+        Rc::new(Term::Var(1)),
+        Rc::new(rhs.shift(g, 2, 0)?),
+    );
+    Ok(Term::J(
+        Rc::new(motive(body)),
+        Rc::new(Term::Refl),
+        Rc::new(p),
+        ProofMark::Unknown,
+    ))
+}
+
 /// `y q => body`, a `J` motive.
-fn motive(body: Term) -> Term {
+pub(crate) fn motive(body: Term) -> Term {
     let lam =
         |b: Term, x: &str| Term::Lam(x.into(), Icit::Explicit, Rc::new(b), ProofMark::Unknown);
     lam(lam(body, "q"), "y")
