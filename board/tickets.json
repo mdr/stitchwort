@@ -58619,7 +58619,7 @@
     {
       "id": 6894,
       "title": "[Opus] Lambda against an effectful function type: a blocked method call that isn't the whole body still fails (region => region.cost + 1, region => (let c := region.cost; c)) where the receiver's type is not yet known; needs a design for waiting on a larger expression without getting stuck (r.cost + other r). Repro: scratchpad SW-6878 repro3.sw shape (SW-6878 follow-up)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -58627,7 +58627,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 14 Dec 09:07-09:42): reproduced (5 errors: region.cost + 1, let c := region.cost; c, region.cost + other region, region.cost + region.cost, productByToResult with +1). Fix in effects.rs (waiting_dot_inside, take_waiting_dot): in a non-empty row, the first blocked dot call in the run-first part of a computation (let value, Seq first line, if condition, left of &&/||, or the expression itself; only where nothing else there performs, only in always-run positions) is bound first as its own WaitingComp, and the rest is checked at once with a variable in its place, so r.cost + other r can't get stuck. Gap left: match region.cost with ... (direct scrutinee) still fails; let c := region.cost; match c works. Example effectful-method-in-larger-lambda-body (+ hash snapshot); no existing hash moved. Commit bc9bdb8db.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
