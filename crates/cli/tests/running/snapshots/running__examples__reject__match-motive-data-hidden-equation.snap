@@ -13,7 +13,7 @@ expression: output
     │     
     │     Note 1: a top-level helper with a written signature can always do what this `match` would: define one and call it
     │     
-    │     Note 2: checking the type it would have: type mismatch
+    │     Note 2: checking the type it would have: type mismatch (expected `Tag s`, but this has type `Tag (f n)`)
     │     
     │     Note 3: `t n`, an argument of `label`, has type `Tag (f n)`, which the generalisation changes, but it is data, not a proof, so it isn't taken out as a variable: what the arms prove would no longer be about it. Match on both in a helper that takes each as a parameter, or state the lemma with it as one
 ────╯
