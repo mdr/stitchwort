@@ -822,6 +822,15 @@ def safeAt (v: Vec Nat 3) (i: Nat): Option Nat := if inRange: i < 3 then Some (v
 
 `Vec.getLt` takes `[auto ok: i < n]`, so it can't be called out of range. Inside the `then` branch of `if inRange: i < 3`, the fact is in scope and `auto` finds it.
 
+Where a proof is written out rather than asked for by a parameter (a lemma's premise that is an ordinary parameter, or a record's proof field), the term `auto` (`import Std (auto)`) stands for whatever an `[auto]` parameter would be given: a fact in scope, a check that can be run, or a short step from the facts. `(auto: used + 1 < capacity)` says which fact is meant. When nothing is found, the error is the `[auto]` parameter's (`E-AUTO-FALSE`, `E-AUTO-STUCK`, `E-AUTO-NONE`). `byDecision` is the same definition, for a closed statement.
+
+<!-- snippet: proofs.sw#auto-term -->
+```stitchwort
+def spaceLeft (used capacity: Nat) (room: used < capacity): Nat := capacity - used
+
+def spaceAfterOne (used capacity: Nat) (room: used + 1 < capacity): Nat := spaceLeft (used + 1) capacity auto
+```
+
 A `Bool` can be stated too. Where a statement is expected (after the colon, in a parameter's type, in `if h: …`, or beside `∧`, `∨`, `¬`, `→` and `↔`), a `Bool` `b` means `b = True`, the statement that it computes to `True`. `∧`, `∨` and `¬` there are always the statement operators, each `Bool` beside them read on its own: `isSmall m ∧ isSmall n` is `isSmall m = True ∧ isSmall n = True`.
 
 <!-- snippet: proofs.sw#bool-statement -->
