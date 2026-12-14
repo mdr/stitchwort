@@ -25,22 +25,20 @@ type Region = {
 def parseRegions (input: Text): {Fail} NonEmptyList Region :=
   def parseRegion (section: Text): {Fail} Region :=
     let tiles := section |> parseGridWith [('#', Crystal), ('.', Path), ('@', Robot), ('S', Shelter)]
-    match read: tiles.positionsWhere (== Robot) |> .nonEmpty with
-      | None => Fail.fail "a region has no robots"
-      | Some robots =>
-        let graph := tiles.graph (.isOpen)
-        def reachesAnother (robot: Position): Bool :=
-          let reached := graph.reachable [robot]
-          robots.any (other => other != robot && other ∈ reached)
-        match found: robots.find reachesAnother with
-          | Some robot => Fail.fail "the robot at ${robot} can reach another robot"
-          | None => {
-            tiles,
-            robots,
-            onRobotTiles = robotsOnRobotTiles tiles robots read,
-            ownTiles = robotsOwnTiles tiles robots read,
-            apart = robotsApart graph robots reachesAnother (_ => byComputing) found
-          }
+    let robots := tiles.positionsWhere (== Robot) |> .nonEmpty |> .orFail "a region has no robots"
+    let graph := tiles.graph (.isOpen)
+    def reachesAnother (robot: Position): Bool :=
+      let reached := graph.reachable [robot]
+      robots.any (other => other != robot && other ∈ reached)
+    match found: robots.find reachesAnother with
+      | Some robot => Fail.fail "the robot at ${robot} can reach another robot"
+      | None => {
+        tiles,
+        robots,
+        onRobotTiles = robotsOnRobotTiles tiles robots,
+        ownTiles = robotsOwnTiles tiles robots,
+        apart = robotsApart graph robots reachesAnother (_ => byComputing) found
+      }
   input.splitOn "\n\n" |> .map parseRegion
 
 def Region.shelters (region: Region): List Position := region.tiles.positionsWhere (== Shelter)
@@ -111,7 +109,7 @@ theorem robotsApart ∀ (graph: Graph Position) (robots: RobotPositions) (reache
 
 --| The robots read from the Robot tiles are on Robot tiles...
 theorem robotsOnRobotTiles ∀ (tiles: Grid Tile) (robots: RobotPositions)
-    (read: (tiles.positionsWhere (== Robot)).nonEmpty = Some robots):
+    [auto read: (tiles.positionsWhere (== Robot)).nonEmpty = Some robots]:
     ∀ (robot ∈ robots) => tiles.at robot = Some Robot :=
   let listed := List.toListOfNonEmpty (tiles.positionsWhere (== Robot)) robots read
   robot member =>
@@ -122,7 +120,7 @@ theorem robotsOnRobotTiles ∀ (tiles: Grid Tile) (robots: RobotPositions)
 
 --| ...and no two are on the same tile.
 theorem robotsOwnTiles ∀ (tiles: Grid Tile) (robots: RobotPositions)
-    (read: (tiles.positionsWhere (== Robot)).nonEmpty = Some robots):
+    [auto read: (tiles.positionsWhere (== Robot)).nonEmpty = Some robots]:
     robots.toList.Distinct :=
   let listed := List.toListOfNonEmpty (tiles.positionsWhere (== Robot)) robots read
   let kept :=

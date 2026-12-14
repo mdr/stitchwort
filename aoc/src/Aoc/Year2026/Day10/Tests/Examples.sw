@@ -130,8 +130,8 @@ def raggedRobots: RobotPositions := [{ row = 1, column = 0 }]
 def raggedRegion: Region := {
   tiles = raggedTiles,
   robots = raggedRobots,
-  onRobotTiles = robotsOnRobotTiles raggedTiles raggedRobots byComputing,
-  ownTiles = robotsOwnTiles raggedTiles raggedRobots byComputing,
+  onRobotTiles = robotsOnRobotTiles raggedTiles raggedRobots [read := byComputing],
+  ownTiles = robotsOwnTiles raggedTiles raggedRobots [read := byComputing],
   apart = robotsApart
     (raggedTiles.graph (.isOpen))
     raggedRobots
