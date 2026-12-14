@@ -59223,7 +59223,7 @@
     {
       "id": 6928,
       "title": "[Sonnet] Effectful let facts stage 5: hints (§6.5) and sweep; then AoC 2026 day 10 can restore Matt's let robots … |> .orFail line (AoC session)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6928",
       "labels": [
@@ -59231,7 +59231,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 5.\n\nBlocked on D4088: §6.5's hints point at named forms (let x := h: e …). Orchestrator's call, 14 Dec.\n\n14 Dec: per SW-6970, becomes two hints (match h: with a Fail.fail arm -> let … orFail; Fail.require -> ensure) and the sweep; waits on 4a-4c.\n\nStarted 14 Dec 23:29, Sonnet, est. 40 min.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 5.\n\nBlocked on D4088: §6.5's hints point at named forms (let x := h: e …). Orchestrator's call, 14 Dec.\n\n14 Dec: per SW-6970, becomes two hints (match h: with a Fail.fail arm -> let … orFail; Fail.require -> ensure) and the sweep; waits on 4a-4c.\n\nStarted 14 Dec 23:29, Sonnet, est. 40 min.\n\nDone in lane 15 Dec: L-MATCH-OR-FAIL and L-REQUIRE-ENSURE (hints, no fix), noted where the rewritten form checks; sweep of aoc/rogue/fmt/std found 0 firings; tests lints::match_or_fail_fires_*, require_ensure_fires_*, codes::*, example snapshots.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
