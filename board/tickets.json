@@ -59726,15 +59726,15 @@
     {
       "id": 6958,
       "title": "[Opus] J panics on a non-proof (value.rs ~3104/3366, reference.rs ~770/843 'internal error: J applied to …'); unify::first_order can solve an unknown with a wrong-typed value (SW-919, SW-2961), and case already answers stuck for that. Hunt a source reproducer first; then make J stuck outside a running program, as case is; kernel change, Fable review (SW-6936 Fable review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6958",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 15:15, Opus, est. 35 min; Fable review after.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
