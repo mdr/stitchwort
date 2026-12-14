@@ -58721,15 +58721,15 @@
     {
       "id": 6902,
       "title": "[DeepSeek] std: List.adjacentPairs (or zipTail) for consecutive pairs, since List.pairs is all ordered pairs; and check whether List.tail exists under another name (SW-6861 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6902",
       "labels": [
         "kind:feature",
         "impact:user"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 14 Dec 01:39, DeepSeek, est. 20 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
