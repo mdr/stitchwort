@@ -59822,7 +59822,7 @@
     {
       "id": 6963,
       "title": "[Sonnet] std: a Decidable instance for a dependent if (if h: c then A else B) from decisions of c and both branches (like Lean's instDecidableIte), so guarded clause-lambda arms (| (a, b) if a > 3 => b = 0) are decided too (SW-6921 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -59830,7 +59830,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Lane note (Sonnet, 14 Dec): `if h: c then A h else B h` is `Decidable.elim d (h => A h) (r => B r)` (Builtin::ElimDec) when a branch needs the proof (otherwise a plain Bool if). Reproduced: `def P (n: Nat): Prop := if h: 3 < n then A n h = 0 else B n h = 1`, `def t (n: Nat): Bool := P n` gives E-AUTO-NONE. An instance `Decidable.dite [p] (d: Decidable p) (yes: p -> Prop) (no: ¬p -> Prop) (dyes: ∀ (h: p) => Decidable (yes h)) (dno: ...): Decidable (Decidable.elim d yes no)` with its two proofs checks in std core and works when passed explicitly, but the search can't use it: `instantiate` in crates/elab/src/auto.rs only recurses into a parameter whose type is `Decidable X`; a Pi-typed one (`∀ h => Decidable (yes h)`) hits `_ => return Ok(None)`. Needs: in that loop, for a Pi domain ending in Decidable, bind a fresh local, decide the body, and abstract to a lambda. Patch kept at the lane's scratch (dite-instance.patch); not committed.\n",
+      "body": "Lane note (Sonnet, 14 Dec): `if h: c then A h else B h` is `Decidable.elim d (h => A h) (r => B r)` (Builtin::ElimDec) when a branch needs the proof (otherwise a plain Bool if). Reproduced: `def P (n: Nat): Prop := if h: 3 < n then A n h = 0 else B n h = 1`, `def t (n: Nat): Bool := P n` gives E-AUTO-NONE. An instance `Decidable.dite [p] (d: Decidable p) (yes: p -> Prop) (no: ¬p -> Prop) (dyes: ∀ (h: p) => Decidable (yes h)) (dno: ...): Decidable (Decidable.elim d yes no)` with its two proofs checks in std core and works when passed explicitly, but the search can't use it: `instantiate` in crates/elab/src/auto.rs only recurses into a parameter whose type is `Decidable X`; a Pi-typed one (`∀ h => Decidable (yes h)`) hits `_ => return Ok(None)`. Needs: in that loop, for a Pi domain ending in Decidable, bind a fresh local, decide the body, and abstract to a lambda. Patch kept at the lane's scratch (dite-instance.patch); not committed.\n\nLane note (Opus, 14 Dec): Sonnet's Decidable.dite instance applied (formatted, docs reworded). auto.rs: instantiate's premise loop gains a case for a Pi-typed premise (decide_under): binds the Pi chain's binders as hidden variables, decides the Decidable X it ends in at the usual depth cost, resets the context, and wraps the decision in one lambda per binder. Outer unknowns can't take the bound variables (unifier rename), unknowns made under them take them as arguments, and the caller's transaction undoes everything if the instance fails. Example examples/accept/decide-dependent-if.sw (P/t repro, inline filter, conjunction) with byComputing theorems; fails with E-AUTO-NONE on main's binary. Prelude hashes: three additions. SW-6921's guarded arm not on main yet, so not tested here.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
