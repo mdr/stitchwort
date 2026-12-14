@@ -479,7 +479,7 @@ impl<'g> Specialiser<'g> {
 
     /// `head` applied to `args`, both simplified: a lambda applied is
     /// beta-reduced, a row eliminator applied to `Empty` inlined, and a
-    /// `bindAlways` or `bindAlwaysIn` made the `bind` or `bindIn` it runs as.
+    /// twin of `bind` that hands on a fact made the form it runs as.
     fn reduce(&self, head: Term, mut args: Vec<Term>, fuel: &mut usize) -> Step<Term> {
         if args.is_empty() || *fuel == 0 {
             return Ok(rebuild(head, args));
@@ -912,19 +912,13 @@ pub fn reachable_inlining(
     Ok(reach)
 }
 
-/// The definition a call of `id` runs as, if it is `bindAlways` or
-/// `bindAlwaysIn` ([`crate::erasure::bind_always_as_bind`]): used wherever
-/// one is, since a backend may make the call there.
-fn runs_as(g: &Ev, id: DefId) -> Option<(DefId, bool)> {
-    let r = g.env.registry();
-    let plain = if r.loaded_def(Builtin::BindAlways) == Some(id) {
-        Builtin::Bind
-    } else if r.loaded_def(Builtin::BindAlwaysIn) == Some(id) {
-        Builtin::BindIn
-    } else {
-        return None;
-    };
-    Some((r.loaded_def(plain)?, false))
+/// The definitions a call of `id` runs as, if it is a twin of `bind` that
+/// hands on a fact ([`crate::erasure::bind_always_as_bind`]): used
+/// wherever one is, since a backend may make the calls there.
+fn runs_as(g: &Ev, id: DefId) -> impl Iterator<Item = (DefId, bool)> {
+    crate::erasure::bind_always_runs_as(g, id)
+        .into_iter()
+        .map(|plain| (plain, false))
 }
 
 /// The definitions `term` refers to, each with whether it's called at the

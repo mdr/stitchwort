@@ -1627,6 +1627,7 @@ impl Elaborator {
                 Builtin::CompD,
                 Builtin::DoneD,
                 Builtin::BindDv,
+                Builtin::BindAlwaysDv,
                 Builtin::LiftD,
                 Builtin::DelayD,
                 Builtin::FoldCompD,
@@ -1663,6 +1664,7 @@ impl Elaborator {
                 Builtin::FoldComp,
                 Builtin::Bind,
                 Builtin::BindAlways,
+                Builtin::BindAlwaysD,
                 Builtin::Translate,
                 Builtin::RunPure,
             ]

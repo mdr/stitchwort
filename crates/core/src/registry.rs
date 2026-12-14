@@ -584,6 +584,9 @@ builtins! {
     Now = "Effect.now": Def => "[op] [res] [a] x",
     Lift = "Effect.lift": Def => "[op] [res] [a] comp",
     BindD = "Effect.bindD": Def => "[op] [res] [a] [b] delay next",
+    // `bindAlways` into a partial computation: read through and charged as
+    // `bindD (lift comp) next` is
+    BindAlwaysD = "Effect.bindAlwaysD": Def => "[op] [res] [a] [b] [property] comp holds next",
     MapSig = "Effect.mapSig": Def => "[op1] [res1] [op2] [res2] [a] m delay",
     Pfix = "Effect.pfix": Def => "[op] [res] [req] [ans] step x",
     FoldD = "Effect.foldD": Def => "[op1] [res1] [op2] [res2] [a] [b] done call delay",
@@ -594,6 +597,7 @@ builtins! {
     CompD = "Effect.CompD": Def => "d row a",
     DoneD = "Effect.doneD": Def => "[a] d row x",
     BindDv = "Effect.bindDv": Def => "[a] [b] d row comp next",
+    BindAlwaysDv = "Effect.bindAlwaysDv": Def => "[a] [b] [property] d row comp holds next",
     LiftD = "Effect.liftD": Def => "[a] d row comp",
     DelayD = "Effect.delayD": Def => "[a] d row comp",
     // Partiality through a row with abilities (docs/proposals/partial-handlers.md)

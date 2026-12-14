@@ -21,6 +21,8 @@ fn plain(cx: &Ctx, names: &[stitchwort_core::Name], term: &Term) -> Option<Strin
         Builtin::BindDv,
         Builtin::BindAlways,
         Builtin::BindAlwaysIn,
+        Builtin::BindAlwaysD,
+        Builtin::BindAlwaysDv,
     ]
     .map(|b| reg.def(b));
     if term.subterms().any(|(t, _)| match t {

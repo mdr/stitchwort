@@ -2773,8 +2773,15 @@ impl Walk<'_> {
                 if registry.def(Builtin::BindAlways) == Some(*id) {
                     return self.bind_cost(&args, true, d);
                 }
-                if registry.def(Builtin::BindAlwaysIn) == Some(*id) {
+                if registry.def(Builtin::BindAlwaysIn) == Some(*id)
+                    || registry.def(Builtin::BindAlwaysDv) == Some(*id)
+                {
                     return self.bind_always_in_cost(*id, &args, d);
+                }
+                // A partial computation has no time; this one is plumbing
+                // for the counter only.
+                if registry.def(Builtin::BindAlwaysD) == Some(*id) {
+                    return Err("it sequences a computation that may not finish".into());
                 }
                 // Moving a computation between rows (`translate` and the
                 // maps it takes) builds data and runs no code of the
@@ -2961,7 +2968,8 @@ impl Walk<'_> {
     }
 
     /// `bindAlwaysIn row comp holds next`, costed as `bindIn row comp next`
-    /// is ([`Self::row_glue_cost`]), its proof erased. Not a row
+    /// is ([`Self::row_glue_cost`]), its proof erased; `bindAlwaysDv d row
+    /// comp holds next` alike, at `d` `Total`. Not a row
     /// eliminator in `Env::row_glue`'s sense, since the runtimes don't
     /// specialise it away; at the empty row it is one call that applies
     /// `next`, charged as free as `Effect.bind` is.
