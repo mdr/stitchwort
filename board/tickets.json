@@ -58777,7 +58777,7 @@
     {
       "id": 6904,
       "title": "[Sonnet] aStarBoundedSpec (std/InfiniteGraph/AStar.sw) can now rewrite/match on graph.aStar … directly instead of toOptionSome-style lemmas: readability follow-up of D4085/D4086 (SW-6890 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6904",
       "labels": [
