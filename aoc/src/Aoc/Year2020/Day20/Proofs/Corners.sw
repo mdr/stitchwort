@@ -25,7 +25,7 @@ theorem matchesIff ∀ (jigsaw: Jigsaw) (tile: Tile) (edge: Edge):
       let Witness otherEdge (Both onEdge fits) := found
       Witness other
         (Both member
-          (Both different.read.read
+          (Both different.read
             (Witness otherEdge.pixels
               (Both (List.memMap _ otherEdge onEdge (.pixels)) ((fitsIff edge otherEdge).forward fits))))),
     backward = match

@@ -73,7 +73,7 @@ theorem countNeighbours ∀ (cube other: Cube):
         match e: here != there with
           | True =>
             rewrite List.countFilter (within1 here) (== there) (coordinates => coordinates != here) (coordinates same =>
-                  rewrite same.read then (differ => e.read.read differ.flipped)) then
+                  rewrite same.read then (differ => e.read differ.flipped)) then
               countWithin1 here there
           | False =>
             rewrite DecEq.neFalse here there e then
