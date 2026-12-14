@@ -9,7 +9,7 @@ expression: json
     "fixes": [],
     "goal": {
       "facts": [
-        "a = y"
+        "_: a = y"
       ],
       "hypotheses": [
         {
@@ -31,7 +31,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "p: Nat → Nat → Prop\na: Nat\ny: Nat\na = y\n⊢ p a y",
+        "message": "p: Nat → Nat → Prop\na: Nat\ny: Nat\n_: a = y\n⊢ p a y",
         "range": [
           11,
           12,
@@ -56,7 +56,7 @@ expression: json
     "fixes": [],
     "goal": {
       "facts": [
-        "a ≠ b"
+        "_: a ≠ b"
       ],
       "hypotheses": [
         {
@@ -78,7 +78,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "p: Nat → Nat → Prop\na: Nat\nb: Nat\na ≠ b\n⊢ p a b",
+        "message": "p: Nat → Nat → Prop\na: Nat\nb: Nat\n_: a ≠ b\n⊢ p a b",
         "range": [
           12,
           12,
@@ -103,7 +103,7 @@ expression: json
     "fixes": [],
     "goal": {
       "facts": [
-        "(a == a✝¹ && a == a✝) = True"
+        "_: (a == a✝¹ && a == a✝) = True"
       ],
       "hypotheses": [
         {
@@ -120,7 +120,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "p: (Nat, Nat, Nat) → Prop\na: Nat\n(a == a✝¹ && a == a✝) = True\n⊢ p (a, a✝¹, a✝)",
+        "message": "p: (Nat, Nat, Nat) → Prop\na: Nat\n_: (a == a✝¹ && a == a✝) = True\n⊢ p (a, a✝¹, a✝)",
         "range": [
           15,
           17,
@@ -145,7 +145,7 @@ expression: json
     "fixes": [],
     "goal": {
       "facts": [
-        "(a✝² == a✝¹ && a✝² == a✝) = False"
+        "_: (a✝² == a✝¹ && a✝² == a✝) = False"
       ],
       "hypotheses": [
         {
@@ -162,7 +162,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "p: (Nat, Nat, Nat) → Prop\nt: (Nat, Nat, Nat)\n(a✝² == a✝¹ && a✝² == a✝) = False\n⊢ p t",
+        "message": "p: (Nat, Nat, Nat) → Prop\nt: (Nat, Nat, Nat)\n_: (a✝² == a✝¹ && a✝² == a✝) = False\n⊢ p t",
         "range": [
           16,
           9,

@@ -36,6 +36,7 @@ expression: output
  16 │   | "-" ++ letters if letters.length > 1 => ?
     │                                             ┬  
     │                                             ╰── letters: Text
+    │                                                 _: 1 < Text.length letters
     │                                                 ⊢ Nat
 ────╯
 [GOAL] Goal: in `lookahead`

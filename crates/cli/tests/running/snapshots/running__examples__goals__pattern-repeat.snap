@@ -10,7 +10,7 @@ expression: output
     │             ╰── p: Nat → Nat → Prop
     │                 a: Nat
     │                 y: Nat
-    │                 a = y
+    │                 _: a = y
     │                 ⊢ p a y
 ────╯
 [GOAL] Goal: in `pairs`
@@ -21,7 +21,7 @@ expression: output
     │             ╰── p: Nat → Nat → Prop
     │                 a: Nat
     │                 b: Nat
-    │                 a ≠ b
+    │                 _: a ≠ b
     │                 ⊢ p a b
 ────╯
 [GOAL] Goal: in `triples`
@@ -31,7 +31,7 @@ expression: output
     │                  ┬  
     │                  ╰── p: (Nat, Nat, Nat) → Prop
     │                      a: Nat
-    │                      (a == a✝¹ && a == a✝) = True
+    │                      _: (a == a✝¹ && a == a✝) = True
     │                      ⊢ p (a, a✝¹, a✝)
 ────╯
 [GOAL] Goal: in `triples`
@@ -41,6 +41,6 @@ expression: output
     │          ┬  
     │          ╰── p: (Nat, Nat, Nat) → Prop
     │              t: (Nat, Nat, Nat)
-    │              (a✝² == a✝¹ && a✝² == a✝) = False
+    │              _: (a✝² == a✝¹ && a✝² == a✝) = False
     │              ⊢ p t
 ────╯

@@ -10801,6 +10801,20 @@ fn counted<T>(
     result
 }
 
+/// Binds an `if` branch's assumption. Unnamed, it is still a fact `auto`
+/// reads, so goals list it as `_: P` ([`Ctx::guard_facts`]); a `Unit` (a
+/// `Bool` condition's branch) is no fact.
+fn bind_branch_fact(cx: &mut Ctx, name: &str, ty: Value) -> Result<()> {
+    if name == "_" {
+        let unit = builtin_data(cx, Builtin::Unit)?;
+        if !matches!(&ty, Value::Data(d, _) if *d == unit) {
+            cx.guard_facts.push(cx.level());
+        }
+    }
+    cx.bind(name, ty);
+    Ok(())
+}
+
 /// [`check_proof_if`] with its condition elaborated, the branches checked
 /// against `named`.
 #[allow(clippy::too_many_arguments)]
@@ -10822,7 +10836,7 @@ fn proof_if(
     let branch = |cx: &mut Ctx, ty: Value, body: &mut dyn IfBranch| -> Result<Term> {
         let name = if body.hides_proof() { "_" } else { name };
         let mark = cx.mark();
-        cx.bind(name, ty);
+        bind_branch_fact(cx, name, ty)?;
         let result = body.check(cx, named);
         cx.reset(mark);
         Ok(Term::Lam(
@@ -10903,7 +10917,7 @@ fn check_if_in(
     let branch = |cx: &mut Ctx, name: &str, ty: Value, body: &mut dyn IfBranch| -> Result<Term> {
         let name = if body.hides_proof() { "_" } else { name };
         let mark = cx.mark();
-        cx.bind(name, ty);
+        bind_branch_fact(cx, name, ty)?;
         let result = body.check(cx, named);
         cx.reset(mark);
         Ok(Term::Lam(

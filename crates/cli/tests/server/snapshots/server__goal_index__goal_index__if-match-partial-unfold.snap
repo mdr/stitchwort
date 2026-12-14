@@ -8,6 +8,9 @@ expression: json
     "file": 0,
     "fixes": [],
     "goal": {
+      "facts": [
+        "_: n == 0"
+      ],
       "hypotheses": [
         {
           "name": "lower",
@@ -24,7 +27,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "lower: Bool\nn: Nat\n⊢ Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))",
+        "message": "lower: Bool\nn: Nat\n_: n == 0\n⊢ Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))",
         "range": [
           17,
           17,
@@ -48,6 +51,9 @@ expression: json
     "file": 0,
     "fixes": [],
     "goal": {
+      "facts": [
+        "_: ¬(n == 0)"
+      ],
       "hypotheses": [
         {
           "name": "lower",
@@ -64,7 +70,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "lower: Bool\nn: Nat\n⊢ Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))",
+        "message": "lower: Bool\nn: Nat\n_: ¬(n == 0)\n⊢ Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))",
         "range": [
           21,
           17,

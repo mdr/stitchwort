@@ -9,5 +9,6 @@ expression: output
    │                                       ┬  
    │                                       ╰── xs: List Nat
    │                                           first: Nat
+   │                                           _: xs.head = Some first
    │                                           ⊢ xs.head = Some first
 ───╯

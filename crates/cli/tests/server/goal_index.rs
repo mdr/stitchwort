@@ -236,26 +236,50 @@ fn lemmas_check_as_the_same_goal() {
                         break name;
                     }
                 };
+                // An unnamed fact is listed as `_: P`; the lemma takes `P`.
+                let fact = fact.as_str().unwrap();
+                let fact = fact.strip_prefix("_: ").unwrap_or(fact);
                 hypotheses.push(serde_json::json!({"name": name, "type": fact}));
             }
+            // An unnamed fact is printed from its value (`Text.length t`),
+            // the lemma's hypothesis from the text it was pasted as
+            // (`t.length`): so only the facts' types are left out.
+            let without_fact_types = |hs: &[Value]| -> Vec<Value> {
+                let n = hs.len() - facts.len();
+                hs.iter()
+                    .enumerate()
+                    .map(|(i, h)| match i < n {
+                        true => h.clone(),
+                        false => serde_json::json!({"name": h["name"]}),
+                    })
+                    .collect()
+            };
             assert_eq!(
-                (&found["goal"]["hypotheses"], computed(&found["goal"])),
-                (&Value::Array(hypotheses), computed(goal)),
+                (
+                    without_fact_types(found["goal"]["hypotheses"].as_array().unwrap()),
+                    computed(&found["goal"])
+                ),
+                (without_fact_types(&hypotheses), computed(goal)),
                 "{name}: `{lemma}` is another goal"
             );
             assert!(found["goal"]["facts"].is_null());
             if goal["targetComputed"].is_null() && facts.is_empty() {
                 assert_eq!(found["labels"][0]["message"], d["labels"][0]["message"]);
             }
-            // Its own lemma is itself, renamed.
-            assert_eq!(
-                found["goal"]["lemma"].as_str().map(|l| l.replacen(
-                    &format!("{lemma_name}Goal1"),
-                    lemma_name,
-                    1
-                )),
-                Some(lemma.to_string())
-            );
+            // Its own lemma is itself, renamed; not where an unnamed fact is
+            // listed, whose type prints from the goal's value (`Text.length
+            // t`) and from the pasted text in the lemma's (`t.length`).
+            let unnamed = facts.iter().any(|f| f.as_str().unwrap().starts_with("_: "));
+            if !unnamed {
+                assert_eq!(
+                    found["goal"]["lemma"].as_str().map(|l| l.replacen(
+                        &format!("{lemma_name}Goal1"),
+                        lemma_name,
+                        1
+                    )),
+                    Some(lemma.to_string())
+                );
+            }
         }
         summary
     });

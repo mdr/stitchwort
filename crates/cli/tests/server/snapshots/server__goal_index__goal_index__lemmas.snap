@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-239 lemmas, 54 goals without one
+242 lemmas, 54 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -140,7 +140,7 @@ counterexample-weak-evidence goal 1: theorem shortIncreasingGoal1 (xs: List Nat)
 ctor-implicit-fields goal 1: theorem twoMoreGoal1 (n: Nat) (x: Nat) (y: Nat) (v: Seq Nat n): SCons x (SCons y v) = SCons y (SCons x v) := ?
 ctor-implicit-fields goal 2: theorem closedGoal1: (SCons 1 (SCons 2 SNil): Seq Nat 2) = SCons 1 (SCons 2 SNil) := ?
 decided-tests-as-written goal 1: theorem shownGoal1 (x: Nat) (xs: List Nat) (h1: xs == []) (h2: (x != 4) = True) (h3: (xs == [] && x != 4) = True): guarded x xs = 0 := ?
-decreasing-callback-argument goal 1: theorem gGoal1 (xs: List Nat) (k: Nat) (other: Nat): (xs.filter (c => c == other)).length < xs.length := ?
+decreasing-callback-argument goal 1: theorem gGoal1 (xs: List Nat) (k: Nat) (other: Nat) (h: ¬(k == 0)): (xs.filter (c => c == other)).length < xs.length := ?
 decreasing-callback-argument goal 2: no lemma
 decreasing-goal-beside-match goal 1: theorem walkDownGoal1 (k: Nat): k < Succ k := ?
 distinct-names goal 1: theorem belowGoal1 (x: Nat) (xs: List Nat): Below x xs := ?
@@ -183,7 +183,7 @@ let-else-refines goal 2: theorem someOrNoneGoal2 (x: Nat): Some x = None ∨ (�
 let-match-partial-unfold goal 1: no lemma
 let-name-in-hypotheses goal 1: no lemma
 let-proofs goal 1: no lemma
-let-spec-fact-goal goal 1: theorem firstPlusOneGoal1 (xs: List Nat) (first: Nat): xs.head = Some first := ?
+let-spec-fact-goal goal 1: theorem firstPlusOneGoal1 (xs: List Nat) (first: Nat) (h: xs.head = Some first): xs.head = Some first := ?
 let-values goal 1: no lemma
 lifted-match goal 1: theorem followsConsGoal1 (x: Nat) (rest: List Nat) (flag: Bool): Follows [x, ..rest] flag := ?
 lifted-match goal 2: no lemma
@@ -280,11 +280,14 @@ text-pattern-catch-all goal 2: no lemma
 text-pattern-catch-all goal 3: no lemma
 text-patterns-prefix goal 1: no lemma
 text-patterns-prefix goal 2: no lemma
-text-patterns-prefix goal 3: def sizeGoal1 (letters: Text): Nat := ?
+text-patterns-prefix goal 3: def sizeGoal1 (letters: Text) (h: 1 < Text.length letters): Nat := ?
 text-patterns-prefix goal 4: def lookaheadGoal1 (rest: List Char): Nat := ?
 two-holes goal 1: def pairGoal1 (n: Nat): Nat := ?
 two-holes goal 2: def pairGoal2 (n: Nat): Text := ?
 undone-attempt goal 1: def firstDoubledGoal1 (xs: List Nat) (x: Nat): Nat := ?
+unnamed-facts-listed goal 1: theorem zeroOrPositiveGoal1 (n: Nat) (h: n = 0): n = 0 ∨ 0 < n := ?
+unnamed-facts-listed goal 2: theorem zeroOrPositiveGoal2 (n: Nat) (h: n ≠ 0): 0 < n := ?
+unnamed-facts-listed goal 3: theorem firstPlusOneGoal1 (xs: List Nat) (first: Nat) (h: xs.head = Some first): xs.head = Some first := ?
 vec-brackets goal 1: theorem twoMoreGoal1 (n: Nat) (x: Nat) (y: Nat) (v: Vec Nat n): ([x, y, ..v]: Vec Nat (Succ (Succ n))) = [y, x, ..v] := ?
 vec-brackets goal 2: theorem closedGoal1: ([1, 2]: Vec Nat 2) = [2, 1] := ?
 vec-brackets goal 3: theorem appendedGoal1 (n: Nat) (u: Vec Nat n) (v: Vec Nat n): ([..u, ..v]: Vec Nat (n + n)) = [..v, ..u] := ?

@@ -10,6 +10,7 @@ expression: output
     │                                                                                                     ╰── xs: List Nat
     │                                                                                                         k: Nat
     │                                                                                                         other: Nat
+    │                                                                                                         _: ¬(k == 0)
     │                                                                                                         ⊢ (xs.filter (c => c == other)).length < xs.length
 ────╯
 [GOAL] Goal: in `withLet`
@@ -21,5 +22,6 @@ expression: output
     │                                                               k: Nat
     │                                                               other: Nat
     │                                                               left: List Nat := xs.filter (c => c == other)
+    │                                                               _: ¬(k == 0)
     │                                                               ⊢ (xs.filter (c => c == other)).length < xs.length
 ────╯
