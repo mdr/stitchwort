@@ -58835,7 +58835,7 @@
     {
       "id": 6907,
       "title": "[Opus] A test that reaches elaborated_again / declining (early-admitted helpers re-drafted after a failed attempt): no shipped example exercises them; it is the regression test for SW-6882's Snapshot fix of Preadmitted::deferred. Also check cases-hypotheses-first's identical wordStarts helpers (SW-6882 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6907",
       "labels": [
@@ -58843,10 +58843,12 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-6908 found identical proof helpers in a nested if (dev_term.rs helpers_marks_a_helper_that_repeats_an_earlier_one: Probe.nested.%proof4 = %proof3). Check whether that is the duplicate SW-6882 was after.\n\nStarted 14 Dec 03:46 (filler).",
+      "body": "SW-6908 found identical proof helpers in a nested if (dev_term.rs helpers_marks_a_helper_that_repeats_an_earlier_one: Probe.nested.%proof4 = %proof3). Check whether that is the duplicate SW-6882 was after.\n\nStarted 14 Dec 03:46 (filler).\n\nMerged 14 Dec, verified: admitted_matches 2, dev_term 13. declining is reachable (test pins it); SW-6882's leak has no observable effect in 12 programs; %proof4=%proof3 and wordStarts repeats are genuine. Findings SW-6918..6920. Model result: Opus, worked, 28 min (est. 50).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "0ad101856"
+      ]
     },
     {
       "id": 6908,
