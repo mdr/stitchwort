@@ -1637,6 +1637,8 @@ impl Elaborator {
                 Builtin::CompIn,
                 Builtin::DoneIn,
                 Builtin::BindIn,
+                Builtin::BindAlwaysIn,
+                Builtin::AlwaysIn,
                 Builtin::LiftIn,
                 Builtin::LowerIn,
                 Builtin::WidenIn,
@@ -1660,6 +1662,7 @@ impl Elaborator {
             Global::Def(id) => [
                 Builtin::FoldComp,
                 Builtin::Bind,
+                Builtin::BindAlways,
                 Builtin::Translate,
                 Builtin::RunPure,
             ]

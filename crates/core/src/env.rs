@@ -264,7 +264,9 @@ impl Env {
 
     /// Whether `id` is part of the machinery that sequences a computation
     /// or moves it between rows: `Effect.bind` (what `bindIn` is at a row
-    /// with abilities), `translate` (what `widenIn` is there) and the
+    /// with abilities), `bindAlways` and `bindAlwaysIn` (`bind` and
+    /// `bindIn` handing on a proof, which is erased), `translate` (what
+    /// `widenIn` is there) and the
     /// signature maps they take. The derived time functions time code at a
     /// row whose abilities can only fail (`Fail`, `Abort`; D3880), where
     /// each is a bounded amount of work per call of the program's own, so
@@ -277,6 +279,8 @@ impl Env {
         let registry = self.registry();
         [
             Builtin::Bind,
+            Builtin::BindAlways,
+            Builtin::BindAlwaysIn,
             Builtin::Translate,
             Builtin::SigInject,
             Builtin::SigReply,

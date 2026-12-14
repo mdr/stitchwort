@@ -541,6 +541,10 @@ builtins! {
     Call = "Call": Ctor(Builtin::Comp),
     FoldComp = "Effect.foldComp": Def => "[op] [res] [a] [r] done call comp",
     Bind = "Effect.bind": Def => "[op] [res] [a] [b] comp next",
+    // `bind` that hands `next` the fact `holds` gives about the result
+    // (docs/proposals/effectful-let-facts.md): read through and charged as
+    // `bind` is
+    BindAlways = "Effect.bindAlways": Def => "[op] [res] [a] [b] [property] comp holds next",
     Plus = "Effect.Plus": Data,
     PlusRes = "Effect.PlusRes": Def => "[l] [r] lres rres o",
     SigMap = "Effect.SigMap": Data,
@@ -568,6 +572,8 @@ builtins! {
     CompIn = "Effect.CompIn": Def => "row a",
     DoneIn = "Effect.doneIn": Def => "[a] row x",
     BindIn = "Effect.bindIn": Def => "[a] [b] row comp next",
+    AlwaysIn = "Effect.AlwaysIn": Def => "[a] property row comp",
+    BindAlwaysIn = "Effect.bindAlwaysIn": Def => "[a] [b] [property] row comp holds next",
     LiftIn = "Effect.liftIn": Def => "[a] row comp",
     LowerIn = "Effect.lowerIn": Def => "[a] row comp",
     WidenIn = "Effect.widenIn": Def => "[a] pre preRes row m comp",

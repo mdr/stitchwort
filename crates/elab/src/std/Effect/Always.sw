@@ -6,14 +6,9 @@
 --| `alwaysBind` steps over a part that is stuck, such as a loop over a list of
 --| unknown length.
 
-import Effect (Comp, bind)
+import Effect (Comp, bind, bindAlways)
 import Effect.Comp (Done, Call)
 import Effect.AlwaysTreeOf (AlwaysDone, AlwaysCall)
-
---| Every result of `computation` satisfies `property`.
-def Effect.Always [op: Type] [res: op → Type] [a: Type] (property: a → Prop): (comp: Comp op res a) → Prop
-  | Done x => property x
-  | Call o rest => ∀ (y: res o) => Effect.Always property (rest y)
 
 --| Every result satisfies a property that always holds.
 theorem Effect.alwaysUnit ∀ [op: Type] [res: op → Type] [a: Type]
@@ -64,3 +59,24 @@ theorem Effect.Always.tree ∀ [op: Type] [res: op → Type] [a: Type] (property
 theorem Effect.AlwaysTree.done ∀ [op: Type] [res: op → Type] [a: Type] (property: a → Prop) (x: a):
     Effect.AlwaysTree property (Done x: Comp op res a) → property x
   | AlwaysDone _ holds => holds
+
+--| Sequencing a finished computation with a fact runs the rest on its
+--| result and the fact.
+theorem Effect.bindAlwaysDone ∀ [op: Type] [res: op → Type] [a b: Type] [property: a → Prop] (x: a) (holds: property x)
+    (next: (x: a) → property x → Comp op res b):
+    bindAlways (Done x: Comp op res a) holds next = next x holds :=
+  byComputing
+
+--| Sequencing with a fact: running `computation` and then `next` always
+--| gives results satisfying `property`, if `next` always does when given
+--| any result of `computation` and the fact about it. The twin of
+--| [`Effect.alwaysBind`] for `bindAlways`.
+theorem Effect.alwaysBindAlways ∀ [op: Type] [res: op → Type] [a b: Type] [first: a → Prop] (property: b → Prop)
+    (next: (x: a) → first x → Comp op res b)
+    (computation: Comp op res a)
+    (holds: Effect.Always first computation)
+    (after: ∀ (x: a) (fact: first x) => Effect.Always property (next x fact)):
+    Effect.Always property (bindAlways computation holds next) :=
+  match computation with
+    | Done x => after x holds
+    | Call o rest => y => Effect.alwaysBindAlways property next (rest y) (holds y) after

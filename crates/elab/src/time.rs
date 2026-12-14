@@ -2766,8 +2766,15 @@ impl Walk<'_> {
                 if let Some(glue) = self.e.kernel.env.row_glue(*id) {
                     return self.row_glue_cost(glue, *id, &args, d);
                 }
-                if self.e.kernel.env.registry().def(Builtin::Bind) == Some(*id) {
-                    return self.bind_cost(&args, d);
+                let registry = self.e.kernel.env.registry();
+                if registry.def(Builtin::Bind) == Some(*id) {
+                    return self.bind_cost(&args, false, d);
+                }
+                if registry.def(Builtin::BindAlways) == Some(*id) {
+                    return self.bind_cost(&args, true, d);
+                }
+                if registry.def(Builtin::BindAlwaysIn) == Some(*id) {
+                    return self.bind_always_in_cost(*id, &args, d);
                 }
                 // Moving a computation between rows (`translate` and the
                 // maps it takes) builds data and runs no code of the
@@ -2949,74 +2956,129 @@ impl Walk<'_> {
                     .map(|((a, _), _)| &***a),
                 d,
             ),
-            RowGlue::Bind if rows.contains(&RowArg::Failing) => {
-                let registry = self.e.kernel.env.registry();
-                let n = args.len();
-                let (ty, comp, next) = (args[0].0, args[n - 2].0, args[n - 1].0);
-                let row = (args.iter().zip(&rows))
-                    .find(|(_, r)| **r == RowArg::Failing)
-                    .map(|((a, _), _)| (***a).clone())
-                    .expect("a failing row");
-                let (row_op, row_res, lift) = (
-                    registry.def(Builtin::RowOp).ok_or("no `Effect.rowOp`")?,
-                    registry.def(Builtin::RowRes).ok_or("no `Effect.rowRes`")?,
-                    registry.def(Builtin::LiftIn).ok_or("no `Effect.liftIn`")?,
-                );
-                let app = |f: DefId, xs: &[(Term, Icit)]| {
-                    (xs.iter()).fold(Term::Def(f), |f, (x, i)| {
-                        Term::App(Rc::new(f), Rc::new(x.clone()), *i)
-                    })
-                };
-                let op = app(row_op, &[(row.clone(), Icit::Explicit)]);
-                let res = app(row_res, &[(row.clone(), Icit::Explicit)]);
-                // `comp` as a `Comp`: at the empty row `Done comp`.
-                let tree = app(
-                    lift,
-                    &[
-                        ((**ty).clone(), Icit::Implicit),
-                        (row, Icit::Explicit),
-                        ((**comp).clone(), Icit::Explicit),
-                    ],
-                );
-                let first = self.cost(comp, d)?;
-                let then = self.after_cost(op, res, (**ty).clone(), tree, next, d)?;
-                Ok(self.plus(first, then))
-            }
-            RowGlue::Bind => {
-                let n = args.len();
-                let (ty, comp, next) = (args[0].0, args[n - 2].0, args[n - 1].0);
-                let mut lam = &**next;
-                while let Term::Loc(_, t) | Term::Ann(t, _) = lam {
-                    lam = t;
-                }
-                let applied = match lam {
-                    Term::Lam(x, _, body, _) => Term::let_(
-                        x.clone(),
-                        (**ty).clone(),
-                        (**comp).clone(),
-                        (**body).clone(),
-                    ),
-                    _ => Term::App(next.clone(), comp.clone(), Icit::Explicit),
-                };
-                self.cost(&applied, d)
-            }
+            RowGlue::Bind => self.glue_bind_cost(args, &rows, false, d),
         }
+    }
+
+    /// `bindAlwaysIn row comp holds next`, costed as `bindIn row comp next`
+    /// is ([`Self::row_glue_cost`]), its proof erased. Not a row
+    /// eliminator in `Env::row_glue`'s sense, since the runtimes don't
+    /// specialise it away; at the empty row it is one call that applies
+    /// `next`, charged as free as `Effect.bind` is.
+    fn bind_always_in_cost(
+        &self,
+        id: DefId,
+        args: &[(&Rc<Term>, Icit)],
+        d: usize,
+    ) -> std::result::Result<Option<Term>, Why> {
+        let plain: Vec<&Term> = args.iter().map(|(a, _)| &***a).collect();
+        let rows = pure_glue_rows(self.e, id, &plain, &|t| self.own_row(t, d))?;
+        self.glue_bind_cost(args, &rows, true, d)
+    }
+
+    /// The cost of `bindIn`'s or `bindDv`'s call on `args`, or with `fact`,
+    /// `bindAlwaysIn`'s, whose `holds` comes before `next`. `rows` says
+    /// which arguments are rows ([`pure_glue_rows`]).
+    fn glue_bind_cost(
+        &self,
+        args: &[(&Rc<Term>, Icit)],
+        rows: &[RowArg],
+        fact: bool,
+        d: usize,
+    ) -> std::result::Result<Option<Term>, Why> {
+        let n = args.len();
+        let comp_at = if fact { n - 3 } else { n - 2 };
+        let (ty, comp, next) = (args[0].0, args[comp_at].0, args[n - 1].0);
+        if rows.contains(&RowArg::Failing) {
+            let registry = self.e.kernel.env.registry();
+            let row = (args.iter().zip(rows))
+                .find(|(_, r)| **r == RowArg::Failing)
+                .map(|((a, _), _)| (***a).clone())
+                .expect("a failing row");
+            let (row_op, row_res, lift) = (
+                registry.def(Builtin::RowOp).ok_or("no `Effect.rowOp`")?,
+                registry.def(Builtin::RowRes).ok_or("no `Effect.rowRes`")?,
+                registry.def(Builtin::LiftIn).ok_or("no `Effect.liftIn`")?,
+            );
+            let app = |f: DefId, xs: &[(Term, Icit)]| {
+                (xs.iter()).fold(Term::Def(f), |f, (x, i)| {
+                    Term::App(Rc::new(f), Rc::new(x.clone()), *i)
+                })
+            };
+            let op = app(row_op, &[(row.clone(), Icit::Explicit)]);
+            let res = app(row_res, &[(row.clone(), Icit::Explicit)]);
+            // `comp` as a `Comp`: at the empty row `Done comp`.
+            let tree = app(
+                lift,
+                &[
+                    ((**ty).clone(), Icit::Implicit),
+                    (row, Icit::Explicit),
+                    ((**comp).clone(), Icit::Explicit),
+                ],
+            );
+            let first = self.cost(comp, d)?;
+            let then = self.after_cost(op, res, (**ty).clone(), tree, next, fact, d)?;
+            return Ok(self.plus(first, then));
+        }
+        let applied = match peel_ann(next) {
+            Term::Lam(x, _, body, _) if !fact => Term::let_(
+                x.clone(),
+                (**ty).clone(),
+                (**comp).clone(),
+                (**body).clone(),
+            ),
+            // `let x := comp; let fact: property x := holds; body`.
+            Term::Lam(x, _, inner, _) if let Term::Lam(h, _, body, _) = peel_ann(inner) => {
+                let ev = self.e.ev();
+                let property = args[2].0.shift(&ev, 1, 0).map_err(|d| d.to_string())?;
+                let holds = args[n - 2].0.shift(&ev, 1, 0).map_err(|d| d.to_string())?;
+                let fact_ty = Term::App(Rc::new(property), Rc::new(Term::Var(0)), Icit::Explicit);
+                let inner = Term::Let(
+                    h.clone(),
+                    Rc::new(fact_ty),
+                    Rc::new(holds),
+                    body.clone(),
+                    false,
+                    ProofMark::from_bool(true),
+                );
+                Term::let_(x.clone(), (**ty).clone(), (**comp).clone(), inner)
+            }
+            _ if fact => Term::App(
+                Rc::new(Term::App(next.clone(), comp.clone(), Icit::Explicit)),
+                args[n - 2].0.clone(),
+                Icit::Explicit,
+            ),
+            _ => Term::App(next.clone(), comp.clone(), Icit::Explicit),
+        };
+        self.cost(&applied, d)
     }
 
     /// `Effect.bind comp next` written directly (`Fail.fail`'s body), in a
     /// row that can only fail: `comp`'s calls, then `next`'s if `comp`
     /// finished. In a row that may resume, `next` runs once per resumption,
     /// as the handler decides, so it is refused.
+    /// `Effect.bindAlways comp holds next` is costed alike (`fact`), its
+    /// proof erased.
     fn bind_cost(
         &self,
         args: &[(&Rc<Term>, Icit)],
+        fact: bool,
         d: usize,
     ) -> std::result::Result<Option<Term>, Why> {
-        let [op, res, a, _, comp, next] = args else {
-            return Err(format!(
-                "it applies `Effect.bind` to {} arguments where it takes 6",
-                args.len()
-            ));
+        let (op, res, a, comp, next) = match (fact, args) {
+            (false, [op, res, a, _, comp, next]) => (op, res, a, comp, next),
+            (true, [op, res, a, _, _, comp, _, next]) => (op, res, a, comp, next),
+            _ => {
+                let (name, takes) = if fact {
+                    ("Effect.bindAlways", 8)
+                } else {
+                    ("Effect.bind", 6)
+                };
+                return Err(format!(
+                    "it applies `{name}` to {} arguments where it takes {takes}",
+                    args.len()
+                ));
+            }
         };
         if !self.e.failing_ops(op.0, res.0) {
             return Err(
@@ -3032,6 +3094,7 @@ impl Walk<'_> {
             (**a.0).clone(),
             (**comp.0).clone(),
             next.0,
+            fact,
             d,
         )?;
         Ok(self.plus(first, then))
@@ -3042,7 +3105,9 @@ impl Walk<'_> {
     /// finished, and nothing if it stopped at an operation, which no
     /// handler can resume. As `Fail.toOption` would read it:
     /// `foldComp (x => cost of next x) (o rest => 0) tree`. `None` if
-    /// `next` makes no calls.
+    /// `next` makes no calls. With `fact`, `next` is a `bindAlways`'s, which
+    /// takes the proof about the result after it ([`Self::fact_next_cost`]).
+    #[allow(clippy::too_many_arguments)]
     fn after_cost(
         &self,
         op: Term,
@@ -3050,18 +3115,23 @@ impl Walk<'_> {
         a: Term,
         tree: Term,
         next: &Term,
+        fact: bool,
         d: usize,
     ) -> std::result::Result<Option<Term>, Why> {
-        let mut lam = next;
-        while let Term::Loc(_, t) | Term::Ann(t, _) = lam {
-            lam = t;
-        }
-        let (x, then) = match lam {
-            Term::Lam(x, _, body, _) => (x.clone(), self.cost(body, d + 1)?),
-            _ => {
-                let next = next.shift(&self.e.ev(), 1, 0).map_err(|d| d.to_string())?;
-                let applied = Term::App(Rc::new(next), Rc::new(Term::Var(0)), Icit::Explicit);
-                ("x".into(), self.cost(&applied, d + 1)?)
+        let (x, then) = if fact {
+            self.fact_next_cost(next, d)?
+        } else {
+            let mut lam = next;
+            while let Term::Loc(_, t) | Term::Ann(t, _) = lam {
+                lam = t;
+            }
+            match lam {
+                Term::Lam(x, _, body, _) => (x.clone(), self.cost(body, d + 1)?),
+                _ => {
+                    let next = next.shift(&self.e.ev(), 1, 0).map_err(|d| d.to_string())?;
+                    let applied = Term::App(Rc::new(next), Rc::new(Term::Var(0)), Icit::Explicit);
+                    ("x".into(), self.cost(&applied, d + 1)?)
+                }
             }
         };
         let Some(then) = then else {
@@ -3086,6 +3156,39 @@ impl Walk<'_> {
         Ok(Some(args.into_iter().fold(Term::Def(fold), |f, (x, i)| {
             Term::App(Rc::new(f), Rc::new(x), i)
         })))
+    }
+
+    /// The cost of `next x fact`, for the `next` of a `bindAlways` (`x fact
+    /// => body`), as a term under `x` alone, with `x`'s name. The fact is a
+    /// proof, erased at run time, so a cost that still mentions it (in a
+    /// type argument, say) is refused rather than guessed.
+    fn fact_next_cost(
+        &self,
+        next: &Term,
+        d: usize,
+    ) -> std::result::Result<(Name, Option<Term>), Why> {
+        let (x, cost) = match peel_ann(next) {
+            Term::Lam(x, _, inner, _) if let Term::Lam(_, _, body, _) = peel_ann(inner) => {
+                (x.clone(), self.cost(body, d + 2)?)
+            }
+            _ => {
+                let next = next.shift(&self.e.ev(), 2, 0).map_err(|d| d.to_string())?;
+                let applied = [Term::Var(1), Term::Var(0)].into_iter().fold(next, |f, a| {
+                    Term::App(Rc::new(f), Rc::new(a), Icit::Explicit)
+                });
+                ("x".into(), self.cost(&applied, d + 2)?)
+            }
+        };
+        let Some(cost) = cost else {
+            return Ok((x, None));
+        };
+        if cost.mentions(0) {
+            return Err("its cost depends on the fact a `bindAlways` hands on".into());
+        }
+        let lowered = cost
+            .instantiate_var(&self.e.ev(), 0)
+            .map_err(|d| d.to_string())?;
+        Ok((x, Some(lowered)))
     }
 
     /// The cost function for a function argument: a parameter's own cost

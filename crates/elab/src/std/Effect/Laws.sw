@@ -5,7 +5,7 @@
 --| core/Effect.sw.
 -- (docs/proposals/effect-polymorphism.md, "Proof tooling")
 
-import Effect (Comp, foldComp, bind, NoOp, NoRes, translate, noInject, noReply, runPure, SigMap)
+import Effect (Comp, foldComp, bind, bindAlways, Always, NoOp, NoRes, translate, noInject, noReply, runPure, SigMap)
 import Effect.Comp (Done, Call)
 import Effect.SigMap (MkSigMap)
 
@@ -73,3 +73,24 @@ theorem Effect.translateNoOp ∀ [op: Type] [res: op → Type] [a: Type] (comput
   match computation with
     | Done x => byComputing
     | Call () rest
+
+--| Sequencing that hands on a fact is sequencing, when the rest doesn't use
+--| the fact: `bindAlways` runs as `bind` does.
+theorem Effect.bindAlwaysBind ∀ [op: Type] [res: op → Type] [a b: Type] [property: a → Prop]
+    (next: a → Comp op res b)
+    (computation: Comp op res a)
+    (holds: Always property computation):
+    bindAlways computation holds (x _ => next x) = bind computation next :=
+  match computation with
+    | Done x => byComputing
+    | Call o rest =>
+      let pointwise: ∀ (y: res o) => bindAlways (rest y) (holds y) (x _ => next x) = bind (rest y) next := y =>
+        Effect.bindAlwaysBind next (rest y) (holds y)
+      let same :=
+        Quot.funext
+          (res o)
+          (y => Comp op res b)
+          (y => bindAlways (rest y) (holds y) (x _ => next x))
+          (y => bind (rest y) next)
+          pointwise
+      Eq.cong (Call o) same

@@ -31,6 +31,29 @@ def Effect.bind: [op: Type]
   | Done x, next => next x
   | Call o rest, next => Call o (y => bind (rest y) next)
 
+--| Every result of `computation` satisfies `property`.
+-- In the core, not in `Effect/Always.sw` with its lemmas, because
+-- `bindAlways` below takes one.
+def Effect.Always [op: Type] [res: op → Type] [a: Type] (property: a → Prop): (comp: Comp op res a) → Prop
+  | Done x => property x
+  | Call o rest => ∀ (y: res o) => Effect.Always property (rest y)
+
+--| Sequencing that hands on a fact: run `comp`, then `next` with its
+--| result and the proof that the result satisfies `property`, which
+--| `holds` gives for every result `comp` can finish with. It runs as
+--| `bind` does; the proof is erased. What a `let` of a call whose function
+--| has a spec elaborates to (docs/proposals/effectful-let-facts.md).
+def Effect.bindAlways: [op: Type]
+      → [res: op → Type]
+      → [a b: Type]
+      → [property: a → Prop]
+      → (comp: Comp op res a)
+      → (holds: Effect.Always property comp)
+      → (next: (x: a) → property x → Comp op res b)
+      → Comp op res b
+  | Done x, holds, next => next x holds
+  | Call o rest, holds, next => Call o (y => Effect.bindAlways (rest y) (holds y) next)
+
 -- Rows: signatures side by side, and mappings between signatures.
 
 --| The operations of two signatures: the row `{l, r}`.
@@ -218,6 +241,23 @@ def Effect.doneIn [a: Type]: (row: Effects) → (x: a) → CompIn row a
 def Effect.bindIn [a b: Type]: (row: Effects) → (comp: CompIn row a) → (next: a → CompIn row b) → CompIn row b
   | Empty, computation, next => next computation
   | Ops _ _, computation, next => bind computation next
+
+--| `Always`, in any row: in the empty row a computation is its result, so
+--| it is `property` of it.
+def Effect.AlwaysIn [a: Type] (property: a → Prop): (row: Effects) → (comp: CompIn row a) → Prop
+  | Empty, value => property value
+  | Ops _ _, computation => Effect.Always property computation
+
+--| `bindAlways`, in any row. In the empty row it is application to the
+--| result and the fact.
+def Effect.bindAlwaysIn [a b: Type] [property: a → Prop]:
+    (row: Effects)
+      → (comp: CompIn row a)
+      → (holds: Effect.AlwaysIn property row comp)
+      → (next: (x: a) → property x → CompIn row b)
+      → CompIn row b
+  | Empty, computation, holds, next => next computation holds
+  | Ops _ _, computation, holds, next => Effect.bindAlways computation holds next
 
 --| A computation in `{e}` as a tree, to move into a row with abilities.
 def Effect.liftIn [a: Type]: (row: Effects) → (comp: CompIn row a) → Comp (rowOp row) (rowRes row) a
