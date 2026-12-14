@@ -1218,15 +1218,24 @@ pub(crate) fn read_through(cx: &Ctx, test: &Value, polarity: bool) -> Result<Rea
 /// that), and where a layer reads as a proposition the same as itself
 /// (`1 ≤ x` is a test fact and reads as `1 ≤ x`): a pattern's
 /// [`read_through`] takes those steps, a `.read` doesn't.
+///
+/// Where nothing says which layer is wanted, the reading is the first layer
+/// alone, as `.read` was before it went through layers: a `.read` that is
+/// inferred rather than checked (a `rewrite` rule, a `let`'s value), and one
+/// whose `wanted` still has an unknown that no layer settles (an argument of
+/// `DecEq.soundFalse a b`, whose dictionary is found after the argument).
 fn read_until(cx: &Ctx, test: &Value, polarity: bool, wanted: Option<&Value>) -> Result<Read> {
+    let Some(wanted) = wanted else {
+        return read(cx, test, polarity);
+    };
     let mut found = match read(cx, test, polarity)? {
         Read::Found(found) => found,
         leaf => return Ok(leaf),
     };
+    let mut matched = false;
     for _ in 1..UNFOLD_LIMIT {
-        if let Some(wanted) = wanted
-            && reads_as(cx, &found.prop, wanted)?
-        {
+        if reads_as(cx, &found.prop, wanted)? {
+            matched = true;
             break;
         }
         let Some((inner, polarity)) = test_fact(cx, &found.prop)? else {
@@ -1240,6 +1249,12 @@ fn read_until(cx: &Ctx, test: &Value, polarity: bool, wanted: Option<&Value>) ->
         }
         found.steps.extend(next.steps);
         found.prop = next.prop;
+    }
+    if !matched
+        && !reads_as(cx, &found.prop, wanted)?
+        && crate::interfaces::has_unsolved(cx, wanted)?
+    {
+        return read(cx, test, polarity);
     }
     Ok(Read::Found(found))
 }

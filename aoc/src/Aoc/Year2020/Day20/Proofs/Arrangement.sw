@@ -39,7 +39,7 @@ theorem neighbourFound ∀ (jigsaw: Jigsaw) (tile: Tile) (edge: Edge) (placed: T
             candidate with
             | Both inTiles kept =>
               let Both different _ := kept
-              Both fits (Witness original (Both inTiles (Both different.read turned)))
+              Both fits (Witness original (Both inTiles (Both different.read.read turned)))
 
 theorem rightOfFits ∀ (jigsaw: Jigsaw) (tile next: Tile)
     (found: jigsaw.rightOf tile = Some next):
