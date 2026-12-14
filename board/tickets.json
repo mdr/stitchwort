@@ -59353,7 +59353,7 @@
     {
       "id": 6936,
       "title": "[Fable review] Core hardening: conversion returns 'not equal' instead of panicking ('applying a data type', value.rs ~2069) when one side is a lambda and the other can't be applied. Accepts nothing new; kernel change, needs a Fable review before merge (SW-6932 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -59361,7 +59361,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 14:51, Opus, est. 30 min. Done ~15:10: both conversions (value.rs lambda-eta arm and push_eta; reference.rs lambda arm and eta) answer 'different' when the other side can't be applied (not a lambda, stuck term or glued call); a glued call against a lambda is forced first. Unit test value::tests::a_function_is_unequal_to_a_value_that_cannot_be_applied (panicked 'applying a sort' before). docs/core.md conversion bullet updated. Needs the Fable review before merge.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
