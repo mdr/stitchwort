@@ -19,6 +19,11 @@ type Empty: Type
 def Empty.absurd: (empty: Empty) → a
   | ()
 
+--| From a value of `Empty`, any proposition follows: what a proof about a
+--| computation's results uses for the branch that stops.
+def Empty.impossible: [p: Prop] → (empty: Empty) → p
+  | ()
+
 --| Giving up without a reason: a computation that may stop, through its one
 --| operation, `stop`. It returns `Empty`, so no handler can resume the
 --| computation: there's no value to resume it with. Code calls

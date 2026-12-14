@@ -54,6 +54,30 @@ def InfiniteGraph.Search.orFail (search: InfiniteGraph.Search a) (unreachable ga
     | Unreachable => Fail.fail unreachable
     | GaveUp => Fail.fail gaveUp
 
+--| Every value `search.orNone gaveUp` gives says what the search found: `Some
+--| v` when it `Found v`, and `None` when it was `Unreachable`; a search that
+--| `GaveUp` has no result. This is the form a proof needs, since `None` alone
+--| would not tell it which of the two the search was.
+theorem InfiniteGraph.Search.orNoneSpec ∀ (search: InfiniteGraph.Search a) (gaveUp: Text):
+    Effect.Always
+      (match
+        | Some v => search = Found v
+        | None => search = Unreachable)
+      (search.orNone gaveUp) :=
+  match search with
+    | Found value => byComputing
+    | Unreachable => byComputing
+    | GaveUp => y => Empty.impossible y
+
+--| Every value `search.orFail unreachable gaveUp` gives is what the search
+--| found.
+theorem InfiniteGraph.Search.orFailSpec ∀ (search: InfiniteGraph.Search a) (unreachable gaveUp: Text):
+    Effect.Always (x => search = Found x) (search.orFail unreachable gaveUp) :=
+  match search with
+    | Found value => byComputing
+    | Unreachable => y => Empty.impossible y
+    | GaveUp => y => Empty.impossible y
+
 --| `Unit` (true) for a `Found` and `Void` (false) for the other two: how
 --| `Found x ≠ Unreachable` is proved.
 def InfiniteGraph.Search.IsFound: (search: InfiniteGraph.Search a) → Prop
