@@ -1,5 +1,5 @@
 {
-  "next": 6939,
+  "next": 6942,
   "tickets": [
     {
       "id": 47,
@@ -59187,7 +59187,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 3. After stages 1-2. Goals listing unnamed facts is D4089, still open.\n\nWaits on SW-6929 (runtimes run bindAlways) and SW-6930 (bindAlwaysCong). Partial rows emit plain bind (SW-6924).\n\nStage 2 merged: specs are named fSpec (Option.orFailSpec, Fail.needSpec, …), look those up. Each property is a lambda over the result; Search.orNoneSpec's is a match on the result.\n\nSW-6929: runtimes run bindAlways/bindAlwaysIn as bind; write next as x h => body for identical code. Bare rows {e} use bindDv: no fact twin yet (SW-6935). The walk refuses bindAlways with its own message; following it is stage 3's design.\n\nStarted 14 Dec 10:49, Opus, est. 60 min. Goal display of the unnamed fact left as today pending D4089.\n\nStart deferred 10:49: load 25 (limit 15).\n\nStarted 14 Dec 11:15, Opus, est. 60 min.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 3. After stages 1-2. Goals listing unnamed facts is D4089, still open.\n\nWaits on SW-6929 (runtimes run bindAlways) and SW-6930 (bindAlwaysCong). Partial rows emit plain bind (SW-6924).\n\nStage 2 merged: specs are named fSpec (Option.orFailSpec, Fail.needSpec, …), look those up. Each property is a lambda over the result; Search.orNoneSpec's is a match on the result.\n\nSW-6929: runtimes run bindAlways/bindAlwaysIn as bind; write next as x h => body for identical code. Bare rows {e} use bindDv: no fact twin yet (SW-6935). The walk refuses bindAlways with its own message; following it is stage 3's design.\n\nStarted 14 Dec 10:49, Opus, est. 60 min. Goal display of the unnamed fact left as today pending D4089.\n\nStart deferred 10:49: load 25 (limit 15).\n\nStarted 14 Dec 11:15, Opus, est. 60 min.\n\nSW-6935 merged: bindAlwaysDv (row-polymorphic: computation liftD d row c with c a spec'd call → bindAlwaysDv d row c holds (x fact => rest)), bindAlwaysD (concrete partial rows: lift c → bindAlwaysD c holds …). Callbacks' own CompD can't carry a fact. Widening needs an Always-preserving lemma (new ticket). A stage 3b can use these after stage 3.\n\n(Widening lemma: SW-6940. decreasing congruence: SW-6939. Silent Delay-result drop: SW-6941.)",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59339,10 +59339,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 11:25, Opus, est. 45 min.",
+      "body": "Started 14 Dec 11:25, Opus, est. 45 min.\n\nMerged 14 Dec 11:48. Both twins take a total computation (a fact about a Delay can't be stated). No bindAlwaysDvCong (E-PARTIAL). Model result: Opus, worked, 21 min (est. 45).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "dd6192e16"
+      ]
     },
     {
       "id": 6936,
@@ -59393,6 +59395,54 @@
       "commits": [
         "2e6e5065a"
       ]
+    },
+    {
+      "id": 6939,
+      "title": "[Opus] decreasing through a fact bind in rows that may be partial: a built-in congruence in funext_cong for bindAlwaysIn/bindAlwaysDv whose continuation takes the fact too (bindAlwaysDvCong can't be stated in source: E-PARTIAL); Opus review of the congruence change (SW-6935 finding)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6940,
+      "title": "[Sonnet] std: widening a computation keeps Always (widenIn/translate of a closed-row call into {A | e}), so a spec stated for a closed row applies after widening; stage 3 needs it for row-polymorphic code (SW-6935 finding)",
+      "status": "next",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6941,
+      "title": "[Sonnet] A recursive definition whose result is a Delay is classed partial and tied with pfix even when its recursion is structural; in the prelude this dropped the definition with no error (seen later as 'isn't finished'). Report an error at the definition, at least (SW-6935 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
     }
   ]
 }
