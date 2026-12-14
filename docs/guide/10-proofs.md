@@ -1091,7 +1091,7 @@ theorem groupKept ∀ (bookings: List Booking) (booking: Booking)
   List.memFilterIntro bookings Booking.IsGroup member big
 ```
 
-`Booking.IsGroup` stays a statement, so the proof uses the one name both ways: as the test `filter` ran, and for the hypothesis `big`. A statement with no way to decide it, such as an `exists` over all numbers, can't be used as a test: the error says so, and the answer is to write the test as a function returning `Bool`.
+`Booking.IsGroup` stays a statement, so the proof uses the one name both ways: as the test `filter` ran, and for the hypothesis `big`. A statement that is an `if` whose branch uses the condition's proof, `if i < xs.length then xs.getLt i = 0 else False` (`getLt` needs `i < xs.length`), is decided too: the condition first, then the branch it picks, with the proof in hand. A statement with no way to decide it, such as an `exists` over all numbers, can't be used as a test: the error says so, and the answer is to write the test as a function returning `Bool`.
 
 A function whose statement is a `match` works too: each arm is decided on its own, so the test takes the arm the argument picks and decides that arm's statement.
 

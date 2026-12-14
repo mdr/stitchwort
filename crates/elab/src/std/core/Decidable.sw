@@ -243,6 +243,43 @@ instance Decidable.iff [p q: Prop] (dp: Decidable p) (dq: Decidable q): Decidabl
   complete = Decidable.iffComplete dp dq
 }
 
+--| What [`Decidable.dite`]'s test says when it is `True`.
+theorem Decidable.diteSound ∀ [p: Prop] (d: Decidable p) (yes: p → Prop) (no: ¬p → Prop)
+    (dyes: ∀ (h: p) => Decidable (yes h))
+    (dno: ∀ (r: ¬p) => Decidable (no r))
+    (h: Decidable.elim d (x => (dyes x).holds) (r => (dno r).holds) = True):
+    Decidable.elim d yes no :=
+  match d with
+    | { holds = True, sound = s, complete = c } => (dyes (s byComputing)).sound h
+    | { holds = False, sound = s, complete = c } => (dno _).sound h
+
+--| What [`Decidable.dite`]'s test says when `if h: p then yes h else no h` holds.
+theorem Decidable.diteComplete ∀ [p: Prop] (d: Decidable p) (yes: p → Prop) (no: ¬p → Prop)
+    (dyes: ∀ (h: p) => Decidable (yes h))
+    (dno: ∀ (r: ¬p) => Decidable (no r)) (h: Decidable.elim d yes no):
+    Decidable.elim d (x => (dyes x).holds) (r => (dno r).holds) = True :=
+  match d with
+    | { holds = True, sound = s, complete = c } => (dyes (s byComputing)).complete h
+    | { holds = False, sound = s, complete = c } => (dno _).complete h
+
+--| `if h: p then yes h else no h` is decided from a decision of `p`, and of
+--| `yes h` for every `h: p` and `no r` for every `r: ¬p`: its test is
+--| `p`'s, then the matching branch's. An `if` whose branch uses the
+--| condition's proof (`if i < xs.length then xs.getLt i = 0 else False`) is
+--| `Decidable.elim d yes no`, so a proposition written that way is decided
+--| by this, wherever a `Bool` is wanted; the search finds `dyes` and `dno`
+--| by deciding each branch with its proof bound. An `if` whose branches
+--| don't use the proof is the `Bool` test, and needs no instance.
+instance Decidable.dite [p: Prop] (d: Decidable p) (yes: p → Prop) (no: ¬p → Prop)
+    (dyes: ∀ (h: p) => Decidable (yes h))
+    (dno: ∀ (r: ¬p) => Decidable (no r)):
+    Decidable (Decidable.elim d yes no) :=
+  {
+    holds = Decidable.elim d (x => (dyes x).holds) (r => (dno r).holds),
+    sound = Decidable.diteSound d yes no dyes dno,
+    complete = Decidable.diteComplete d yes no dyes dno
+  }
+
 --| `m <= n` is decided by computing `Nat.leq m n`.
 instance Nat.decLessEq (m: Nat) (n: Nat): Decidable (m ≤ n) :=
   { holds = Nat.leq m n, sound = h => h, complete = h => h }

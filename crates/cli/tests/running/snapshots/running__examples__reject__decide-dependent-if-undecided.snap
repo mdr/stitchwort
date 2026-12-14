@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-NONE] Error: no way to decide `if 4 ≤ n then n - 3 = 1 else ∃ (m: Nat) => m + n = 7`
+   ╭─[ reject/decide-dependent-if-undecided.sw:8:25 ]
+   │
+ 8 │ def t (n: Nat): Bool := P n
+   │                         ─┬─  
+   │                          ╰─── this is a proposition, and nothing decides it
+   │ 
+   │ Note 1: a `Bool` is expected here, and a proposition is turned into one only if it has a decision procedure: an `instance` returning `Decidable …`
+   │ 
+   │ Note 2: the `match` is checked where it's written: hold it in a small helper definition, and state the theorem about the helper (docs/proving-guide.md, "A statement that spells out a match")
+───╯
