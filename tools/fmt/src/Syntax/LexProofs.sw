@@ -1471,11 +1471,11 @@ theorem itemReadsQualified ∀ (first: Char) (others rest: List Char)
 
 --| An exponent's text: `e` or `E`, perhaps a sign, and digits.
 def ExponentAs (exponent: List Char): Prop :=
-  (∃ (marker: Char) (digit: Char) (digits: List Char) => exponent = [marker, digit, ..digits]
+  (∃ (marker digit: Char) (digits: List Char) => exponent = [marker, digit, ..digits]
     ∧ (marker == 'e' || marker == 'E') = True
     ∧ digit.isAsciiDigit = True
     ∧ digits.all Char.isAsciiDigit = True)
-    ∨ (∃ (marker: Char) (sign: Char) (digit: Char) (digits: List Char) => exponent = [marker, sign, digit, ..digits]
+    ∨ (∃ (marker sign digit: Char) (digits: List Char) => exponent = [marker, sign, digit, ..digits]
       ∧ (marker == 'e' || marker == 'E') = True
       ∧ (sign == '+' || sign == '-') = True
       ∧ digit.isAsciiDigit = True
@@ -1902,9 +1902,7 @@ theorem itemReadsNum ∀ (first: Char) (others rest: List Char)
 
 --| What follows a float's digits: a fraction, an exponent, or both.
 def FloatTailAs (tail: List Char): Prop :=
-  (∃ (fraction: List Char) (exponent: List Char) => tail = fraction ++ exponent
-    ∧ FractionAs fraction
-    ∧ ExponentAs exponent)
+  (∃ (fraction exponent: List Char) => tail = fraction ++ exponent ∧ FractionAs fraction ∧ ExponentAs exponent)
     ∨ FractionAs tail
     ∨ ExponentAs tail
 
@@ -2050,7 +2048,7 @@ def Spells: Tok → Text → Prop
       ∧ first.isAsciiDigit = True
       ∧ others.all Char.isAsciiDigit = True
   | Float, text =>
-    ∃ (first: Char) (others: List Char) (tail: List Char) => text.toList = [first, ..others] ++ tail
+    ∃ (first: Char) (others tail: List Char) => text.toList = [first, ..others] ++ tail
       ∧ first.isAsciiDigit = True
       ∧ others.all Char.isAsciiDigit = True
       ∧ FloatTailAs tail

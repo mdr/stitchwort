@@ -99,6 +99,8 @@ test "P4: adjacent parameters of one type merge" :=
         "theorem g ∀ (xs ys: List Nat): xs = ys := h"
     && sameTree "def h: Nat := forall (x: Nat) (y: Nat) => (p: Nat) (q: Nat) => x" SourceFile.withMergedParameters
         "def h: Nat := forall (x y: Nat) => (p q: Nat) => x"
+    && sameTree "def k: Prop := ∃ (a: Nat) (b: Nat) => a = b" SourceFile.withMergedParameters
+        "def k: Prop := ∃ (a b: Nat) => a = b"
 
 test "P4: dependent types, defaults, comments and other brackets keep parameters apart" :=
   unchanged "def f (x: P x) (y: P x): Nat := a" SourceFile.withMergedParameters

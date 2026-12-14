@@ -190,7 +190,7 @@ lexed comment is unreturned; the printed tree's comments must be. **Defined:** `
 there. **Defined:** `Expr.autoPlaced` (Syntax/AutoPlaced.sw:30).
 
 **Comments kept.** The formatter keeps every comment's text and the place it belongs, up to the blank lines the
-printer sets by rule. **Defined:** `CommentsKept` (Fmt/Meaning.sw:292), proved for slice 1 by
+printer sets by rule. **Defined:** `CommentsKept` (Fmt/Meaning.sw:288), proved for slice 1 by
 `slice1KeepsComments` (Fmt/CommentsKeptProof.sw:599).
 
 ## Layout and the line rule

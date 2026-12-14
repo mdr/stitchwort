@@ -72,7 +72,7 @@ theorem closeShares ∀ (a b: BoxId) (close: Close a b): a ≠ b ∧ ∃ (templa
 --| IDs share the template (`sharedTemplate`).
 theorem part2Sound ∀ (boxIds: List BoxId) (letters: Text)
     (found: solvePart2 boxIds = Some letters):
-    ∃ (a: BoxId) (b: BoxId) => a ∈ boxIds ∧ b ∈ boxIds ∧ Close a b ∧ letters = commonLetters a b :=
+    ∃ (a b: BoxId) => a ∈ boxIds ∧ b ∈ boxIds ∧ Close a b ∧ letters = commonLetters a b :=
   let groups := groupByMulti boxIds.unique .templates
   match c: groups.findKey (_ ids => ids.length > 1) with
     | Some template =>

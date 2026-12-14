@@ -116,7 +116,7 @@ def plainExpr: Expr → Expr
   | Effect row result => Effect row (forgetLeft False result)
   | Annotation open value colon annotation close => Annotation open value colon annotation.unwrapped close
   | FunctionType binder arrow result => FunctionType binder.plainType arrow result
-  | Binding kind keyword params arrow body => Binding kind keyword (plainParams kind params) arrow body
+  | Binding kind keyword params arrow body => Binding kind keyword (plainParams params) arrow body
   | other => other
 
 def plainPattern: Pattern → Pattern
@@ -189,11 +189,7 @@ def Expr.atomic: Expr → Bool := matches
 
 -- Parameter groups.
 
-def plainParams (kind: BindingKind) (params: List Param): List Param :=
-  let typed := params.map Param.plainType
-  match kind with
-    | BindsExists => typed
-    | _ => splitParams typed
+def plainParams (params: List Param): List Param := splitParams (params.map Param.plainType)
 
 --| Whether the group's type has a token with one of its names' text.
 def Group.namesItself (group: Group): Bool := match group.annotation with

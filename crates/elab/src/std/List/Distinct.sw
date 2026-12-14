@@ -365,7 +365,7 @@ test "List.unique agrees with uniqueDecEq" := [5, 2, 5, 9, 2, 0].unique == [5, 2
 theorem List.apartOfDistinct ∀ (xs: List a)
     (distinct: List.Distinct xs)
     (long: 1 < xs.length):
-    ∃ (x: a) (y: a) => x ∈ xs ∧ y ∈ xs ∧ x ≠ y :=
+    ∃ (x y: a) => x ∈ xs ∧ y ∈ xs ∧ x ≠ y :=
   match xs, distinct with
     | [x, y, ..rest], (notLater, _) =>
       (x, y, Inl byComputing, Inr (Inl byComputing), same => notLater (Inl same.flipped))

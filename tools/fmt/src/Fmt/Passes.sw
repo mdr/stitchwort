@@ -390,7 +390,6 @@ def mergeHeader (header: Header): Header := match header.kind with
   | _ => { header | params = mergeGroups header.params }
 
 def mergeBinding: Expr → Expr
-  | Binding BindsExists keyword params arrow body => Binding BindsExists keyword params arrow body
   | Binding kind keyword params arrow body => Binding kind keyword (mergeParams params) arrow body
   | other => other
 

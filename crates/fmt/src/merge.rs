@@ -261,7 +261,7 @@ pub fn merge_parameters(tree: &SyntaxFile, text: &str) -> Vec<Edit> {
             }
             let kind = match node.kind() {
                 NodeKind::Def | NodeKind::Theorem => NodeKind::Param,
-                NodeKind::Forall | NodeKind::Lambda => NodeKind::LambdaParam,
+                NodeKind::Forall | NodeKind::Exists | NodeKind::Lambda => NodeKind::LambdaParam,
                 _ => return,
             };
             // Runs of adjacent parameters that merge, as (first, params).
@@ -376,6 +376,23 @@ mod tests {
         );
         // Six in the first round; the copied inner `∀` of `t` in the next.
         assert_eq!(groups, 7);
+    }
+
+    #[test]
+    fn adjacent_typed_exists_binders_merge_like_forall_ones() {
+        let text = "def p: Prop := ∃ (a: Nat) (b: Nat) => a = b\n\
+                    def q: Prop := exists (a: Nat) (b: Nat) (c: Nat) => a = c\n\
+                    def r: Prop := ∃ (a: Nat) (b: Int) => a = a\n\
+                    def s (xs: List Nat): Prop := ∃ (a: Nat) (x ∈ xs) (y ∈ xs) => a = x\n";
+        let (out, groups) = merged(text);
+        assert_eq!(groups, 3);
+        assert_eq!(
+            out,
+            "def p: Prop := ∃ (a b: Nat) => a = b\n\
+             def q: Prop := exists (a b c: Nat) => a = c\n\
+             def r: Prop := ∃ (a: Nat) (b: Int) => a = a\n\
+             def s (xs: List Nat): Prop := ∃ (a: Nat) (x y ∈ xs) => a = x\n"
+        );
     }
 
     #[test]
