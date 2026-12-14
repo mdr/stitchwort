@@ -1,5 +1,5 @@
 {
-  "next": 6910,
+  "next": 6911,
   "tickets": [
     {
       "id": 47,
@@ -58870,6 +58870,22 @@
       ],
       "epic": "std-library",
       "body": "Started 14 Dec 02:55 (filler after the D4084 queue).",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6910,
+      "title": "[Opus] match on graph.aStar … in aStarBoundedNone fails with E-MATCH-MOTIVE unless a let never := aStarOfBound … is in scope; with it, it checks. Find whether SW-6889's step misses this shape (proof written in the goal vs bound by let) and fix or explain (SW-6904 finding; repro: AStar.sw aStarBoundedNone body as a direct match)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
+      "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
