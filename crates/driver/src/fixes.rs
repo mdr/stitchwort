@@ -1492,9 +1492,12 @@ fn sum_by_edit(text: &str, from: usize, to: usize, name: &str) -> Option<Edit> {
     })
 }
 
-/// `xs.find` for the `xs.toList.find` or `(xs.toList).find` written at
-/// `from..to`: the `.toList` is dropped, whatever the method.
+/// The `.toList` dropped from the call written at `from..to`, whatever the
+/// method: `xs.toList.find p` and `(xs.toList).find p` become `xs.find p`,
+/// `xs.toList |> .find p` becomes `xs |> .find p`, and `List.find xs.toList`
+/// (the first application of a prefix call) becomes `xs.find`.
 fn non_empty_method_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_elab::lint::{NonEmptyForm, non_empty_call};
     use stitchwort_syntax::ast::Expr;
     // A `(xs.toList).f` is reported from inside its brackets.
     let (from, to) = bracket_range(text, from, to)?;
@@ -1502,19 +1505,44 @@ fn non_empty_method_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     let mut sources = SourceMap::new();
     let file = sources.add("fix", written.to_string());
     let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
-    let Expr::Field(receiver, method, _) = &expr else {
-        return None;
+    let call = non_empty_call(&expr)?;
+    let (mut a, mut b) = (
+        call.receiver.span().start as usize,
+        call.receiver.span().end as usize,
+    );
+    // A bracketed receiver's span is inside its brackets.
+    while written.get(..a)?.trim_end().ends_with('(')
+        && written.get(b..)?.trim_start().starts_with(')')
+    {
+        a = written.get(..a)?.trim_end().len() - 1;
+        b += written.get(b..)?.len() - written.get(b..)?.trim_start().len() + 1;
+    }
+    // `.toList` may follow the receiver after whitespace or a line break,
+    // or be the section of a pipe.
+    let tail = written.get(b..call.to_list.span.end as usize)?.trim_start();
+    ((tail.starts_with('.') || tail.starts_with("|>")) && tail.ends_with("toList")).then_some(())?;
+    let receiver = written.get(a..b)?;
+    let new_text = match call.form {
+        NonEmptyForm::Dot => format!("{receiver}.{}", call.method.text),
+        NonEmptyForm::Pipe => {
+            let Expr::Pipe(value, _) = &expr else {
+                return None;
+            };
+            let (start, end) = (value.span().start as usize, value.span().end as usize);
+            format!("{}{receiver}{}", written.get(..start)?, written.get(end..)?)
+        }
+        NonEmptyForm::Prefix => {
+            let name = call.method.text.rsplit('.').next()?;
+            if is_atom(receiver) {
+                format!("{receiver}.{name}")
+            } else {
+                format!("({receiver}).{name}")
+            }
+        }
     };
-    let Expr::Field(inner, to_list, _) = stitchwort_elab::lint::strip_brackets(receiver) else {
-        return None;
-    };
-    let (a, b) = (inner.span().start as usize, inner.span().end as usize);
-    // `.toList` may follow the receiver after whitespace or a line break.
-    let tail = written.get(b..to_list.span.end as usize)?;
-    (tail.trim_start().starts_with('.') && tail.ends_with("toList")).then_some(())?;
     Some(Edit {
         range: span(text, from, to),
-        new_text: format!("{}.{}", written.get(a..b)?, method.text),
+        new_text,
     })
 }
 

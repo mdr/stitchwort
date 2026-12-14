@@ -371,7 +371,7 @@ theorem dividesOfWritten ∀ (x n: Nat)
   let per :=
     periodCong
       (digitAt (Nat.digits x).toList)
-      (List.length (Nat.digits x).toList)
+      ((Nat.digits x).length)
       (digitCount x)
       (digitListNonZero x)
       (Nat.nonzeroOfPos (digitCount x) (Nat.digitCountPos x))
@@ -419,7 +419,7 @@ theorem writtenOfDivides ∀ (x n: Nat) (hn: 2 ≤ n) (t: Nat) (e: blockCount x 
         (periodCong
           (digitAt (Nat.digits x).toList)
           (digitCount x)
-          (List.length (Nat.digits x).toList)
+          ((Nat.digits x).length)
           (Nat.nonzeroOfPos (digitCount x) (Nat.digitCountPos x))
           (digitListNonZero x)
           (Nat.digitCountLength x)

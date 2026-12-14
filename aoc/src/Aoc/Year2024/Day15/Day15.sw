@@ -46,7 +46,7 @@ def move(): {Parse Char} Direction := pick [("^", Up), ("v", Down), ("<", Left),
 --| The map, a blank line, then the moves, over as many lines as they take.
 def document(): {Parse Char} (List (List Tile), List Direction) :=
   let rows := section (() => many1 tile |> .toList) |> .toList
-  let moves := lines (() => many1 move |> .toList) |> .toList |> .concat
+  let moves := lines (() => many1 move |> .toList) |> .concat
   (rows, moves)
 
 --| The positions of every `wanted` tile, row by row.

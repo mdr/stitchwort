@@ -18,22 +18,22 @@ theorem frequencyPasses ∀ (changes: NonEmptyList Int) (q r: Nat):
 --| Up to one pass, the frequency is the running sum of the changes.
 theorem frequencyWithin ∀ (changes: NonEmptyList Int) (r: Nat)
     (within: r ≤ changes.length):
-    frequencyAfter changes r = List.foldLeft (List.take changes.toList r) 0 (+) :=
-  rewrite Stream.cycleTakeWithin changes r within
+    frequencyAfter changes r = List.foldLeft (changes.take r) 0 (+) :=
+  rewrite Stream.cycleTakeWithin changes r within, NonEmptyList.takeToList changes r
 
 --| Part 1's answer is the frequency after one pass.
 theorem sumIsFrequency ∀ (changes: NonEmptyList Int): changes.sum = frequencyAfter changes changes.length :=
   calc changes.sum
-    _ = List.foldLeft (List.take changes.toList changes.length) 0 (+) :=
-      rewrite List.takeAll changes.toList changes.length arithmetic
+    _ = List.foldLeft (changes.take changes.length) 0 (+) :=
+      rewrite NonEmptyList.takeToList changes changes.length, List.takeAll changes.toList changes.length arithmetic
     _ = frequencyAfter changes changes.length := (frequencyWithin changes changes.length arithmetic).flipped
 
 --| A pass's net change is the frequency after one pass.
 theorem netIsFrequency ∀ (changes: NonEmptyList Int):
     (Pass.ofChanges changes).net = frequencyAfter changes changes.length :=
   calc (Pass.ofChanges changes).net
-    _ = (List.scanLeft changes.toList 0 (+)).last := byComputing
-    _ = List.foldLeft changes.toList 0 (+) := List.scanLeftLast _ _ _
+    _ = (changes.scanLeft 0 (+)).last := byComputing
+    _ = changes.foldLeft 0 (+) := List.scanLeftLast _ _ _
     _ = frequencyAfter changes changes.length := sumIsFrequency changes
 
 --| Within the first pass, counting its end, the frequency lies in the pass's range.
@@ -42,10 +42,15 @@ theorem inPassRange ∀ (changes: NonEmptyList Int) (r: Nat)
     (Pass.ofChanges changes).lowest ≤ frequencyAfter changes r
       ∧ frequencyAfter changes r ≤ (Pass.ofChanges changes).highest :=
   let frequencies := changes.scanLeft 0 (+)
-  let got: List.get frequencies.toList r = Some (frequencyAfter changes r) := calc List.get frequencies.toList r
-    _ = Some (List.foldLeft (List.take changes.toList r) 0 (+)) := List.getScanLeft (+) changes.toList 0 r arithmetic
+  let got: frequencies.get r = Some (frequencyAfter changes r) := calc frequencies.get r
+    _ = Some (List.foldLeft (changes.take r) 0 (+)) :=
+      rewrite NonEmptyList.getToList frequencies r, NonEmptyList.takeToList changes r then
+        List.getScanLeft (+) changes.toList 0 r arithmetic
     _ = Some (frequencyAfter changes r) := rewrite frequencyWithin changes r within
-  let mem := List.memOfGet frequencies.toList r (frequencyAfter changes r) got
+  let mem :=
+    List.memOfGet frequencies.toList r
+      (frequencyAfter changes r)
+      (Eq.trans (NonEmptyList.getToList frequencies r).flipped got)
   (
     NonEmptyList.minimumLe frequencies (frequencyAfter changes r) mem,
     NonEmptyList.maximumLe frequencies (frequencyAfter changes r) mem

@@ -13,7 +13,7 @@ import Aoc.Common (..)
 import Aoc.Common.Proofs (..)
 import Aoc.Year2025.Day02 (..)
 import Aoc.Year2025.Day02.Spec (..)
-import Std (Bool, Decidable, Eq, List, Nat, Void)
+import Std (Bool, Decidable, Eq, List, Nat, NonEmptyList, Void)
 
 -- Why `RepetitionTemplate.sumIn` is right (a):
 -- `RepetitionTemplate.sumIn template r` equals `repeatedSpec r k n`, the
@@ -261,27 +261,30 @@ theorem fromDigitsRep ∀ (p: List Nat) (n: Nat):
 
 theorem repAppend ∀ (x k n: Nat)
     (hq: writtenAs x.digits.toList k n = True):
-    List.concat (List.replicate n (x.digits.toList.take k)) = x.digits.toList :=
-  hq.read
+    List.concat (List.replicate n (x.digits.take k)) = x.digits.toList :=
+  rewrite NonEmptyList.takeToList (Nat.digits x) k then hq.read
+
+--| The digit count is the length of the digits.
+theorem digitCountLen ∀ (x: Nat): x.digitCount = (Nat.digits x).length := Nat.digitCountLength x
 
 --| Two or more copies of a k-digit block fill the digits: there are n * k.
 theorem repCount ∀ (x k n: Nat) (hn: 2 ≤ n) (hq: writtenAs x.digits.toList k n = True): n * k = x.digitCount :=
   -- The digits are n copies of their first k digits, so there are n times as many.
-  let counted: n * List.length (List.take (Nat.digits x).toList k) = List.length (Nat.digits x).toList :=
-    Eq.trans
-      (Eq.flipped (List.lengthConcatReplicate (List.take (Nat.digits x).toList k) n))
-      (Eq.cong List.length (repAppend x k n hq))
-  rewrite Nat.digitCountLength x then
-    match room: Nat.leq k (List.length (Nat.digits x).toList) with
-      -- There are k digits to take, so that is how many the first block has.
-      | True => rewrite List.lengthTake (Nat.digits x).toList k room at counted
-      -- Taking more digits than there are takes all of them: then n times as
-      -- many digits as there are would be as many as there are, which two or
-      -- more copies can't be.
-      | False =>
-        let sameCount: n * List.length (Nat.digits x).toList = List.length (Nat.digits x).toList :=
-          rewrite List.takeAll (Nat.digits x).toList k arithmetic at counted
-        arithmetic [Nat.leMulRight 2 n (List.length (Nat.digits x).toList) hn]
+  let counted: n * (x.digits.take k).length = x.digitCount := calc n * (x.digits.take k).length
+    _ = List.length (List.concat (List.replicate n (x.digits.take k))) :=
+      Eq.flipped (List.lengthConcatReplicate (x.digits.take k) n)
+    _ = (Nat.digits x).length := Eq.cong List.length (repAppend x k n hq)
+    _ = x.digitCount := (digitCountLen x).flipped
+  match room: Nat.leq k (Nat.digits x).length with
+    -- There are k digits to take, so that is how many the first block has.
+    | True => rewrite NonEmptyList.takeToList (Nat.digits x) k, List.lengthTake (Nat.digits x).toList k room at counted
+    -- Taking more digits than there are takes all of them: then n times as
+    -- many digits as there are would be as many as there are, which two or
+    -- more copies can't be.
+    | False =>
+      let sameCount: n * (Nat.digits x).length = x.digitCount :=
+        rewrite NonEmptyList.takeToList (Nat.digits x) k, List.takeAll (Nat.digits x).toList k arithmetic at counted
+      arithmetic [Nat.leMulRight 2 n (Nat.digits x).length hn, digitCountLen x]
 
 --| So the block is no longer than the digits, and is k digits long.
 theorem blockAtMost ∀ (x k n: Nat) (hn: 2 ≤ n) (hq: writtenAs x.digits.toList k n = True): k ≤ x.digitCount :=
@@ -290,24 +293,20 @@ theorem blockAtMost ∀ (x k n: Nat) (hn: 2 ≤ n) (hq: writtenAs x.digits.toLis
 theorem repBlockLength ∀ (x k n: Nat)
     (hn: 2 ≤ n)
     (hq: writtenAs x.digits.toList k n = True):
-    (x.digits.toList.take k).length = k :=
-  List.lengthTake (Nat.digits x).toList k (arithmetic [blockAtMost x k n hn hq, Nat.digitCountLength x])
+    (x.digits.take k).length = k :=
+  rewrite NonEmptyList.takeToList (Nat.digits x) k then
+    List.lengthTake (Nat.digits x).toList k (arithmetic [blockAtMost x k n hn hq, Nat.digitCountLength x])
 
 --| x is its first k digits written n times.
 theorem repValue ∀ (x k n: Nat)
     (hn: 2 ≤ n)
     (hq: writtenAs x.digits.toList k n = True):
-    writeTimes k (Nat.fromDigits (x.digits.toList.take k)) n = x :=
-  calc writeTimes k (Nat.fromDigits (List.take (Nat.digits x).toList k)) n
-    _ = writeTimes
-        (List.length (List.take (Nat.digits x).toList k))
-        (Nat.fromDigits (List.take (Nat.digits x).toList k))
-        n :=
-      Eq.cong
-        (t => writeTimes t (Nat.fromDigits (List.take (Nat.digits x).toList k)) n)
-        (repBlockLength x k n hn hq).flipped
-    _ = Nat.fromDigits (List.concat (List.replicate n (List.take (Nat.digits x).toList k))) :=
-      Eq.flipped (fromDigitsRep (List.take (Nat.digits x).toList k) n)
+    writeTimes k (Nat.fromDigits (x.digits.take k)) n = x :=
+  calc writeTimes k (Nat.fromDigits (x.digits.take k)) n
+    _ = writeTimes (x.digits.take k).length (Nat.fromDigits (x.digits.take k)) n :=
+      Eq.cong (t => writeTimes t (Nat.fromDigits (x.digits.take k)) n) (repBlockLength x k n hn hq).flipped
+    _ = Nat.fromDigits (List.concat (List.replicate n (x.digits.take k))) :=
+      Eq.flipped (fromDigitsRep (x.digits.take k) n)
     _ = Nat.fromDigits (Nat.digits x).toList := Eq.cong Nat.fromDigits (repAppend x k n hq)
     _ = x := Nat.fromDigitsDigits x
 
@@ -321,27 +320,31 @@ theorem posOfCount ∀ (n: Nat) (hn: 2 ≤ n) (x k: Nat) (hk: 1 ≤ k) (e: n * k
 theorem repBelow ∀ (x k n: Nat)
     (hn: 2 ≤ n)
     (hq: writtenAs x.digits.toList k n = True):
-    Nat.fromDigits (x.digits.toList.take k) < Nat.pow 10 k :=
-  calc Nat.fromDigits (List.take (Nat.digits x).toList k)
-    _ < Nat.pow 10 (List.length (List.take (Nat.digits x).toList k)) :=
+    Nat.fromDigits (x.digits.take k) < Nat.pow 10 k :=
+  calc Nat.fromDigits (x.digits.take k)
+    _ < Nat.pow 10 (x.digits.take k).length :=
       Nat.fromDigitsBound
-        (List.take (Nat.digits x).toList k)
-        (Nat.digitsTake k (Nat.digits x).toList (Nat.digitsDigits x))
+        (x.digits.take k)
+        (J
+          (l e => Nat.Digits l)
+          (Nat.digitsTake k (Nat.digits x).toList (Nat.digitsDigits x))
+          (NonEmptyList.takeToList (Nat.digits x) k).flipped)
     _ = Nat.pow 10 k := rewrite repBlockLength x k n hn hq
 
 theorem repAbove ∀ (x k n: Nat)
     (hk: 1 ≤ k)
     (hn: 2 ≤ n)
     (hq: writtenAs x.digits.toList k n = True):
-    Nat.pow 10 (k - 1) ≤ Nat.fromDigits (x.digits.toList.take k) :=
-  J
-    (t q => Nat.pow 10 (t - 1) ≤ Nat.fromDigits (List.take (Nat.digits x).toList k))
-    (Nat.fromDigitsHeadBound
-      (List.take (Nat.digits x).toList k)
-      (arithmetic [
+    Nat.pow 10 (k - 1) ≤ Nat.fromDigits (x.digits.take k) :=
+  let leading: 1 ≤ (x.digits.take k).headOr 0 :=
+    rewrite NonEmptyList.takeToList (Nat.digits x) k then
+      arithmetic [
         List.headTake (Nat.digits x).toList 0 k hk,
         Nat.digitsHead x (posOfCount n hn x k hk (repCount x k n hn hq))
-      ]))
+      ]
+  J
+    (t q => Nat.pow 10 (t - 1) ≤ Nat.fromDigits (x.digits.take k))
+    (Nat.fromDigitsHeadBound (x.digits.take k) leading)
     (repBlockLength x k n hn hq)
 
 --| The other way: a block of k digits (no leading 0) written n >= 1 times
@@ -433,14 +436,14 @@ theorem repBlockCount ∀ (x n: Nat)
           List.sumRangeFromOne
             (b => writeTimes (Succ j) b n == x)
             (b => x)
-            (Nat.fromDigits (List.take (Nat.digits x).toList (Succ j)))
-            ((Nat.decEq (writeTimes (Succ j) (Nat.fromDigits (List.take (Nat.digits x).toList (Succ j))) n) x).complete
+            (Nat.fromDigits ((Nat.digits x).take (Succ j)))
+            ((Nat.decEq (writeTimes (Succ j) (Nat.fromDigits ((Nat.digits x).take (Succ j))) n) x).complete
               (repValue x (Succ j) n hn hq))
             (b hb =>
               repInjective
                 (Succ j)
                 b
-                (Nat.fromDigits (List.take (Nat.digits x).toList (Succ j)))
+                (Nat.fromDigits ((Nat.digits x).take (Succ j)))
                 n
                 arithmetic
                 (Eq.trans hb.read (Eq.flipped (repValue x (Succ j) n hn hq))))

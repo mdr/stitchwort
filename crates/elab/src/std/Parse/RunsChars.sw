@@ -303,8 +303,7 @@ theorem Parse.runsPickOf ∀ (choices: NonEmptyList (Text, a)) (before: List (Te
     (split: choices.toList = before ++ [(word, value), ..later]):
     Parse.Runs (() => Parse.pick choices) word.toList rest value :=
   Parse.runsBind
-    -- Written `List.find choices.toList` (what `choices.find` computes to) so that `rewrite split` finds `choices.toList`.
-    (() => List.find choices.toList (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
+    (() => choices.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
     (match
       | Some (word2, value2) => value2
       | None =>
@@ -317,7 +316,15 @@ theorem Parse.runsPickOf ∀ (choices: NonEmptyList (Text, a)) (before: List (Te
     (Some (word, value))
     value
     (List.appendNil word.toList).flipped
-    (rewrite split then Parse.runsFindWord (word, value) later rest before absent)
+    (J
+      (l e =>
+        Parse.Runs
+          (() => List.find l (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
+          word.toList
+          rest
+          (Some (word, value)))
+      (Parse.runsFindWord (word, value) later rest before absent)
+      split.flipped)
     (Parse.runsPure value rest)
 
 --| `noteWords` reads nothing.

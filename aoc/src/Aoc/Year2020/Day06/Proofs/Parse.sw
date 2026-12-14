@@ -32,7 +32,7 @@ theorem readsPerson: Parse.Reads person PersonWritten :=
     match eachLetters lettersRead letters.toList each with
       | Both same questions =>
         Parse.readsDone
-          { answers = letters.toList.toSet }
+          { answers = letters.toSet }
           (rewrite List.appendNil lettersRead, same then
             Both
               (NonEmptyList.toListNotNil letters)

@@ -2162,6 +2162,14 @@ impl Elaborator {
         site_name: Option<&str>,
     ) {
         found.retain(|d| {
+            // `NonEmptyList.fToList` says `NonEmptyList.f` is `List.f` on
+            // `xs.toList`: that is its statement.
+            if d.code == NON_EMPTY_METHOD
+                && let (Some(key), Some(site)) = (Self::hint_replacement(d), site_name)
+                && site.strip_prefix(key) == Some("ToList")
+            {
+                return false;
+            }
             Self::hint_replacement(d).is_none_or(|key| self.replacement_usable(key, site_name))
         });
     }
@@ -2733,6 +2741,7 @@ impl Elaborator {
                 found.extend(self.sum_by(expr, statement));
                 found.extend(self.product_by(expr, statement));
                 found.extend(self.get_or(expr, statement));
+                found.extend(self.non_empty_method(expr));
                 found.extend(self.memo_applied(expr, 0, statement));
             }
             Expr::Pipe(lhs, rhs) => {
@@ -2749,6 +2758,7 @@ impl Elaborator {
                 found.extend(self.sum_by(expr, statement));
                 found.extend(self.product_by(expr, statement));
                 found.extend(self.get_or(expr, statement));
+                found.extend(self.non_empty_method(expr));
                 found.extend(self.memo_applied(rhs, 1, statement));
             }
             Expr::Field(..) => {
@@ -2992,26 +3002,32 @@ impl Elaborator {
         Some(to_set_to_list_diagnostic(expr.span()))
     }
 
-    /// `xs.toList.f …` where `xs` is a `NonEmptyList` and `NonEmptyList.f` is
-    /// the same function (`NON_EMPTY_METHODS`, each with a `…ToList` lemma),
-    /// with the names the library's: `(xs.toList).f …` too.
+    /// `xs.toList.f …`, `(xs.toList).f …`, `xs.toList |> .f …` or `List.f
+    /// xs.toList …` where `xs` is a `NonEmptyList` and `NonEmptyList.f` is the
+    /// same function (`NON_EMPTY_METHODS`, each with a `…ToList` lemma), with
+    /// the names the library's.
     fn non_empty_method(&self, expr: &Expr) -> Option<Diagnostic> {
-        let Expr::Field(receiver, method, _) = expr else {
-            return None;
-        };
-        let Expr::Field(_, to_list, _) = strip_brackets(receiver) else {
-            return None;
-        };
-        if to_list.text != "toList"
-            || !self.field_is_library_def(to_list.span, "NonEmptyList.toList")
+        let call = non_empty_call(expr)?;
+        if call.to_list.text != "toList"
+            || !self.field_is_library_def(call.to_list.span, "NonEmptyList.toList")
         {
             return None;
         }
-        let (name, list_key, non_empty_key) = NON_EMPTY_METHODS
+        let name = call.method.text.rsplit('.').next()?;
+        let (list_key, non_empty_key) = match NON_EMPTY_METHODS
             .iter()
-            .find(|(name, ..)| *name == method.text)?;
-        self.field_is_library_def(method.span, list_key)
-            .then(|| non_empty_method_diagnostic(expr.span(), name, non_empty_key))
+            .find(|(table_name, ..)| *table_name == name)
+        {
+            Some((_, list_key, non_empty_key)) => (list_key.to_string(), non_empty_key.to_string()),
+            None => return None,
+        };
+        let library = match call.form {
+            NonEmptyForm::Prefix => self.names_library_def(&call.method.text, &list_key),
+            NonEmptyForm::Dot | NonEmptyForm::Pipe => {
+                self.field_is_library_def(call.method.span, &list_key)
+            }
+        };
+        library.then(|| non_empty_method_diagnostic(expr.span(), name, &non_empty_key))
     }
 
     /// `xs.map f |> .sum`, `(xs.map f).sum`, `xs |> .map f |> .sum`,
@@ -6097,6 +6113,82 @@ fn sum_by_diagnostic(span: Span, container: Option<SumByContainer>) -> Diagnosti
     ))
 }
 
+/// How a `List` function is called on `xs.toList`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum NonEmptyForm {
+    /// `xs.toList.f …`
+    Dot,
+    /// `xs.toList |> .f …`
+    Pipe,
+    /// `List.f xs.toList …`
+    Prefix,
+}
+
+/// A call of a `List` function on `xs.toList`, by its syntax alone.
+pub struct NonEmptyCall<'a> {
+    pub form: NonEmptyForm,
+    /// The method: the field after `.toList`, or the written `List.f`.
+    pub method: &'a stitchwort_syntax::ast::Name,
+    /// The `toList` written after `xs`.
+    pub to_list: &'a stitchwort_syntax::ast::Name,
+    /// `xs`.
+    pub receiver: &'a Expr,
+}
+
+/// `expr` as a call of a method on `xs.toList` (`NonEmptyForm`); whether the
+/// names are the library's is for the checker's facts to say. A prefix call
+/// is seen at its first application, `List.f xs.toList`, so that the rest of
+/// the arguments are left as written.
+pub fn non_empty_call(expr: &Expr) -> Option<NonEmptyCall<'_>> {
+    match expr {
+        Expr::Field(receiver, method, _) => {
+            let Expr::Field(inner, to_list, _) = strip_brackets(receiver) else {
+                return None;
+            };
+            Some(NonEmptyCall {
+                form: NonEmptyForm::Dot,
+                method,
+                to_list,
+                receiver: inner,
+            })
+        }
+        Expr::Pipe(value, section) => {
+            let Expr::Lam(names, body, _) = &**section else {
+                return None;
+            };
+            let [param] = &names[..] else { return None };
+            if param.text != stitchwort_syntax::ast::SECTION {
+                return None;
+            }
+            let (head, _) = call_parts(strip_brackets(body));
+            let Expr::Field(on, method, _) = head else {
+                return None;
+            };
+            if !matches!(&**on, Expr::Var(v) if v.text == param.text) {
+                return None;
+            }
+            let (to_list, inner) = dot_step(strip_brackets(value))?;
+            Some(NonEmptyCall {
+                form: NonEmptyForm::Pipe,
+                method,
+                to_list,
+                receiver: inner,
+            })
+        }
+        Expr::App(f, arg) => {
+            let Expr::Var(method) = &**f else { return None };
+            let (to_list, inner) = dot_step(strip_brackets(arg))?;
+            Some(NonEmptyCall {
+                form: NonEmptyForm::Prefix,
+                method,
+                to_list,
+                receiver: inner,
+            })
+        }
+        _ => None,
+    }
+}
+
 /// The `List` functions that `NonEmptyList` has a twin of with the same
 /// meaning and a `NonEmptyList.…ToList` lemma saying so: the method's name,
 /// the `List` function and the `NonEmptyList` one. Not those whose twin
@@ -6133,6 +6225,13 @@ const NON_EMPTY_METHODS: &[(&str, &str, &str)] = &[
     ("sumBy", "List.sumBy", "NonEmptyList.sumBy"),
     ("productBy", "List.productBy", "NonEmptyList.productBy"),
     ("only", "List.only", "NonEmptyList.only"),
+    ("init", "List.init", "NonEmptyList.init"),
+    ("scanLeft", "List.scanLeft", "NonEmptyList.scanLeft"),
+    ("toSet", "List.toSet", "NonEmptyList.toSet"),
+    ("concat", "List.concat", "NonEmptyList.concat"),
+    ("startsWith", "List.startsWith", "NonEmptyList.startsWith"),
+    ("chunksOf", "List.chunksOf", "NonEmptyList.chunksOf"),
+    ("windows", "List.windows", "NonEmptyList.windows"),
 ];
 
 fn non_empty_method_diagnostic(span: Span, method: &str, key: &str) -> Diagnostic {

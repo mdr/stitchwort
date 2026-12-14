@@ -7,75 +7,81 @@
 namespace Aoc.Year2024.Day11.Proofs
 import Aoc.Year2024.Day11 (..)
 import Aoc.Year2024.Day11.Spec (..)
-import Std (Bool, Eq, List, Nat)
+import Std (Bool, Eq, List, Nat, NonEmptyList)
 
 --| The stone is its left half shifted past the right half's digits, plus its
 --| right half.
 theorem recombine ∀ (stone half: Nat):
-    Nat.fromDigits (stone.digits.toList.take half) * Nat.pow 10 (stone.digits.toList.drop half).length
-      + Nat.fromDigits (stone.digits.toList.drop half)
+    Nat.fromDigits (stone.digits.take half) * Nat.pow 10 (stone.digits.drop half).length
+      + Nat.fromDigits (stone.digits.drop half)
       = stone :=
-  rewrite <- Nat.fromDigitsAppend (List.take (Nat.digits stone).toList half) (List.drop (Nat.digits stone).toList half),
-      List.appendTakeDrop (Nat.digits stone).toList half then
+  let halves: List.append (stone.digits.take half) (stone.digits.drop half) = (Nat.digits stone).toList :=
+    rewrite NonEmptyList.takeToList (Nat.digits stone) half, NonEmptyList.dropToList (Nat.digits stone) half then
+      List.appendTakeDrop (Nat.digits stone).toList half
+  rewrite <- Nat.fromDigitsAppend (stone.digits.take half) (stone.digits.drop half), halves then
     Nat.fromDigitsDigits stone
 
 --| With an even number of digits, the right half has half of them.
 theorem rightHalfLength ∀ (stone: Nat)
     (even: stone.digitCount % 2 = 0):
-    (stone.digits.toList.drop (stone.digitCount / 2)).length = stone.digitCount / 2 :=
-  let split :=
-    List.lengthDrop (Nat.digits stone).toList (stone.digitCount / 2) (arithmetic [Nat.digitCountLength stone])
-  arithmetic [Nat.digitCountLength stone]
+    (stone.digits.drop (stone.digitCount / 2)).length = stone.digitCount / 2 :=
+  rewrite NonEmptyList.dropToList (Nat.digits stone) (stone.digitCount / 2) then
+    let split :=
+      List.lengthDrop (Nat.digits stone).toList (stone.digitCount / 2) (arithmetic [Nat.digitCountLength stone])
+    arithmetic [Nat.digitCountLength stone]
 
 --| The right half, as a number, is below 10 to the half.
 theorem rightHalfSmall ∀ (stone: Nat)
     (even: stone.digitCount % 2 = 0):
-    Nat.fromDigits (stone.digits.toList.drop (stone.digitCount / 2)) < Nat.pow 10 (stone.digitCount / 2) :=
-  let right := List.drop (Nat.digits stone).toList (stone.digitCount / 2)
+    Nat.fromDigits (stone.digits.drop (stone.digitCount / 2)) < Nat.pow 10 (stone.digitCount / 2) :=
+  let right := stone.digits.drop (stone.digitCount / 2)
   Nat.ltCongRight
     (Nat.fromDigits right)
     (Nat.pow 10 right.length)
     (Nat.pow 10 (stone.digitCount / 2))
     (Eq.cong (Nat.pow 10) (rightHalfLength stone even))
     (Nat.fromDigitsBound right
-      (Nat.digitsDrop (stone.digitCount / 2) (Nat.digits stone).toList (Nat.digitsDigits stone)))
+      (J
+        (l e => Nat.Digits l)
+        (Nat.digitsDrop (stone.digitCount / 2) (Nat.digits stone).toList (Nat.digitsDigits stone))
+        (NonEmptyList.dropToList (Nat.digits stone) (stone.digitCount / 2)).flipped))
 
 --| `recombine`, with the right half's length as half the digits.
 theorem recombineHalves ∀ (stone: Nat)
     (even: stone.digitCount % 2 = 0):
     stone
-      = Nat.fromDigits (stone.digits.toList.take (stone.digitCount / 2)) * Nat.pow 10 (stone.digitCount / 2)
-        + Nat.fromDigits (stone.digits.toList.drop (stone.digitCount / 2)) :=
+      = Nat.fromDigits (stone.digits.take (stone.digitCount / 2)) * Nat.pow 10 (stone.digitCount / 2)
+        + Nat.fromDigits (stone.digits.drop (stone.digitCount / 2)) :=
   let half := stone.digitCount / 2
   Eq.trans
     (recombine stone half).flipped
     (Eq.cong
       (length =>
-        Nat.fromDigits (List.take (Nat.digits stone).toList half) * Nat.pow 10 length
-          + Nat.fromDigits (List.drop (Nat.digits stone).toList half))
+        Nat.fromDigits ((Nat.digits stone).take half) * Nat.pow 10 length
+          + Nat.fromDigits ((Nat.digits stone).drop half))
       (rightHalfLength stone even))
 
 --| Dividing by 10 to the half gives the left half of the digits.
 theorem splitLeft ∀ (stone: Nat)
     (even: stone.digitCount % 2 = 0):
-    stone / Nat.pow 10 (stone.digitCount / 2) = Nat.fromDigits (stone.digits.toList.take (stone.digitCount / 2)) :=
+    stone / Nat.pow 10 (stone.digitCount / 2) = Nat.fromDigits (stone.digits.take (stone.digitCount / 2)) :=
   let half := stone.digitCount / 2
   Nat.divUnique stone
     (Nat.pow 10 half)
-    (Nat.fromDigits (List.take (Nat.digits stone).toList half))
-    (Nat.fromDigits (List.drop (Nat.digits stone).toList half))
+    (Nat.fromDigits ((Nat.digits stone).take half))
+    (Nat.fromDigits ((Nat.digits stone).drop half))
     (rightHalfSmall stone even)
     (recombineHalves stone even)
 
 --| The remainder is the right half.
 theorem splitRight ∀ (stone: Nat)
     (even: stone.digitCount % 2 = 0):
-    stone % Nat.pow 10 (stone.digitCount / 2) = Nat.fromDigits (stone.digits.toList.drop (stone.digitCount / 2)) :=
+    stone % Nat.pow 10 (stone.digitCount / 2) = Nat.fromDigits (stone.digits.drop (stone.digitCount / 2)) :=
   let half := stone.digitCount / 2
   Nat.modUnique stone
     (Nat.pow 10 half)
-    (Nat.fromDigits (List.take (Nat.digits stone).toList half))
-    (Nat.fromDigits (List.drop (Nat.digits stone).toList half))
+    (Nat.fromDigits ((Nat.digits stone).take half))
+    (Nat.fromDigits ((Nat.digits stone).drop half))
     (rightHalfSmall stone even)
     (recombineHalves stone even)
 
@@ -86,7 +92,10 @@ theorem changeAgrees ∀ (stone: Nat): changeStone stone = change stone := match
     match even: stone.digitCount % 2 == 0 with
       | True =>
         let evenEq := even.read
-        rewrite splitRight stone evenEq, splitLeft stone evenEq
+        rewrite splitRight stone evenEq,
+            splitLeft stone evenEq,
+            NonEmptyList.takeToList (Nat.digits stone) (stone.digitCount / 2),
+            NonEmptyList.dropToList (Nat.digits stone) (stone.digitCount / 2)
       | False => byComputing
 
 --| A digit list starting with a digit other than 0 is the digits of its
@@ -109,8 +118,8 @@ theorem digitsOfLeading ∀ (xs: List Nat) (count: Nat)
 theorem leftStoneDigits ∀ (stone: Nat)
     (positive: 1 ≤ stone)
     (even: stone.digitCount % 2 = 0):
-    (stone / Nat.pow 10 (stone.digitCount / 2)).digits.toList = stone.digits.toList.take (stone.digitCount / 2) :=
-  rewrite splitLeft stone even then
+    (stone / Nat.pow 10 (stone.digitCount / 2)).digits.toList = stone.digits.take (stone.digitCount / 2) :=
+  rewrite splitLeft stone even, NonEmptyList.takeToList (Nat.digits stone) (stone.digitCount / 2) then
     digitsOfLeading
       (Nat.digits stone).toList
       (stone.digitCount / 2)

@@ -224,11 +224,8 @@ theorem NonEmptyList.sortPerm ∀ [auto ord: Ord a] (xs: NonEmptyList a): List.P
   J (l e => List.Perm l xs.toList) (List.sortPerm xs.toList) (NonEmptyList.sortToList xs).flipped
 
 theorem NonEmptyList.sortLength ∀ [auto ord: Ord a] (xs: NonEmptyList a): xs.sort.length = xs.length :=
-  calc xs.sort.length
-    _ = List.length xs.sort.toList := Eq.flipped (NonEmptyList.lengthToList xs.sort)
-    _ = xs.toList.sort.length := Eq.cong (.length) (NonEmptyList.sortToList xs)
-    _ = List.length xs.toList := List.sortLength xs.toList
-    _ = xs.length := NonEmptyList.lengthToList xs
+  rewrite (NonEmptyList.lengthToList xs.sort).flipped, NonEmptyList.sortToList xs then
+    Eq.trans (List.sortLength xs.toList) (NonEmptyList.lengthToList xs)
 
 theorem NonEmptyList.containsToList ∀ [auto eq: DecEq a] (xs: NonEmptyList a) (x: a):
     xs.contains x = List.contains xs.toList x :=
@@ -377,6 +374,21 @@ theorem NonEmptyList.joinWithToList ∀ (texts: NonEmptyList Text) (separator: T
     texts.joinWith separator = List.joinWith texts.toList separator :=
   byComputing
 
+theorem NonEmptyList.concatToList ∀ (xss: NonEmptyList (List a)): xss.concat = List.concat xss.toList := byComputing
+
+theorem NonEmptyList.startsWithToList ∀ [auto eq: DecEq a] (xs: NonEmptyList a) (prefix: List a):
+    xs.startsWith prefix = List.startsWith xs.toList prefix :=
+  byComputing
+
+theorem NonEmptyList.chunksOfToList ∀ (xs: NonEmptyList a) (size: Nat):
+    xs.chunksOf size = List.chunksOf xs.toList size :=
+  byComputing
+
+theorem NonEmptyList.windowsToList ∀ (xs: NonEmptyList a) (size: Nat): xs.windows size = List.windows xs.toList size :=
+  byComputing
+
+theorem NonEmptyList.initToList ∀ (xs: NonEmptyList a): xs.init = List.init xs.toList := byComputing
+
 --| The smallest key `xs.minimumOf f` is at most the key of every element.
 theorem NonEmptyList.minimumOfLe ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b) (x: a)
     (m: x ∈ xs):
@@ -462,7 +474,7 @@ theorem NonEmptyList.lengthFlatten ∀ (xss: NonEmptyList (NonEmptyList a)):
 theorem NonEmptyList.replaceToList ∀ [auto eq: DecEq a] (xs pattern replacement: NonEmptyList a):
     (xs.replace pattern replacement).toList = xs.toList.replace pattern.toList replacement.toList :=
   rewrite List.replace.unfold xs.toList pattern.toList replacement.toList then
-    match starts: xs.toList.startsWith pattern.toList with
+    match starts: xs.startsWith pattern.toList with
       | True => byComputing
       | False => byComputing
 
@@ -747,23 +759,19 @@ theorem NonEmptyList.reverseAppend ∀ (xs ys: NonEmptyList a): (xs.append ys).r
 
 --| `append` has a member that passes if either list does.
 theorem NonEmptyList.anyAppend ∀ (xs ys: NonEmptyList a) (p: a → Bool): (xs.append ys).any p = (xs.any p ∨ ys.any p) :=
-  calc (xs.append ys).any p
-    _ = List.any (xs.append ys).toList p := NonEmptyList.anyToList (xs.append ys) p
-    _ = List.any (List.append xs.toList ys.toList) p := Eq.cong (l => List.any l p) (NonEmptyList.appendToList xs ys)
-    _ = (List.any xs.toList p ∨ List.any ys.toList p) := List.anyAppend xs.toList ys.toList p
-    _ = (xs.any p ∨ List.any ys.toList p) :=
-      Eq.cong (b => b ∨ List.any ys.toList p) (NonEmptyList.anyToList xs p).flipped
-    _ = (xs.any p ∨ ys.any p) := Eq.cong (b => xs.any p ∨ b) (NonEmptyList.anyToList ys p).flipped
+  rewrite NonEmptyList.anyToList (xs.append ys) p,
+      NonEmptyList.appendToList xs ys,
+      NonEmptyList.anyToList xs p,
+      NonEmptyList.anyToList ys p then
+    List.anyAppend xs.toList ys.toList p
 
 --| Every element of `append` passes if every element of both lists does, and only then.
 theorem NonEmptyList.allAppend ∀ (xs ys: NonEmptyList a) (p: a → Bool): (xs.append ys).all p = (xs.all p ∧ ys.all p) :=
-  calc (xs.append ys).all p
-    _ = List.all (xs.append ys).toList p := NonEmptyList.allToList (xs.append ys) p
-    _ = List.all (List.append xs.toList ys.toList) p := Eq.cong (l => List.all l p) (NonEmptyList.appendToList xs ys)
-    _ = (List.all xs.toList p ∧ List.all ys.toList p) := List.allAppendBool xs.toList ys.toList p
-    _ = (xs.all p ∧ List.all ys.toList p) :=
-      Eq.cong (b => b ∧ List.all ys.toList p) (NonEmptyList.allToList xs p).flipped
-    _ = (xs.all p ∧ ys.all p) := Eq.cong (b => xs.all p ∧ b) (NonEmptyList.allToList ys p).flipped
+  rewrite NonEmptyList.allToList (xs.append ys) p,
+      NonEmptyList.appendToList xs ys,
+      NonEmptyList.allToList xs p,
+      NonEmptyList.allToList ys p then
+    List.allAppendBool xs.toList ys.toList p
 
 --| `all` over a mapped list tests the composition.
 theorem NonEmptyList.allMap ∀ (xs: NonEmptyList a) (f: a → b) (p: b → Bool): (xs.map f).all p = xs.all (x => p (f x)) :=
@@ -775,32 +783,24 @@ theorem NonEmptyList.allMap ∀ (xs: NonEmptyList a) (f: a → b) (p: b → Bool
 theorem NonEmptyList.anyFilter ∀ (xs: NonEmptyList a) (p q: a → Bool)
     (h: ∀ (x: a) => p x = True → q x = True):
     List.any (xs.filter q) p = xs.any p :=
-  calc List.any (xs.filter q) p
-    _ = List.any (List.filter xs.toList q) p := Eq.cong (l => List.any l p) (NonEmptyList.filterToList xs q)
-    _ = List.any xs.toList p := List.anyFilter xs.toList p q h
-    _ = xs.any p := (NonEmptyList.anyToList xs p).flipped
+  rewrite NonEmptyList.filterToList xs q, NonEmptyList.anyToList xs p then List.anyFilter xs.toList p q h
 
 --| Counting and filtering.
 
 --| `append` adds the counts.
 theorem NonEmptyList.countAppend ∀ (xs ys: NonEmptyList a) (p: a → Bool):
     (xs.append ys).count p = xs.count p + ys.count p :=
-  calc (xs.append ys).count p
-    _ = List.count (xs.append ys).toList p := NonEmptyList.countToList (xs.append ys) p
-    _ = List.count (List.append xs.toList ys.toList) p :=
-      Eq.cong (l => List.count l p) (NonEmptyList.appendToList xs ys)
-    _ = List.count xs.toList p + List.count ys.toList p := List.countAppend xs.toList ys.toList p
-    _ = xs.count p + List.count ys.toList p :=
-      Eq.cong (n => n + List.count ys.toList p) (NonEmptyList.countToList xs p).flipped
-    _ = xs.count p + ys.count p := Eq.cong (n => xs.count p + n) (NonEmptyList.countToList ys p).flipped
+  rewrite NonEmptyList.countToList (xs.append ys) p,
+      NonEmptyList.appendToList xs ys,
+      NonEmptyList.countToList xs p,
+      NonEmptyList.countToList ys p then
+    List.countAppend xs.toList ys.toList p
 
 --| Filtering twice is filtering once by both tests.
 theorem NonEmptyList.filterFilter ∀ (xs: NonEmptyList a) (p q: a → Bool):
     List.filter (xs.filter p) q = xs.filter (x => p x ∧ q x) :=
-  calc List.filter (xs.filter p) q
-    _ = List.filter (List.filter xs.toList p) q := Eq.cong (l => List.filter l q) (NonEmptyList.filterToList xs p)
-    _ = List.filter xs.toList (x => p x ∧ q x) := List.filterFilter p q xs.toList
-    _ = xs.filter (x => p x ∧ q x) := (NonEmptyList.filterToList xs (x => p x ∧ q x)).flipped
+  rewrite NonEmptyList.filterToList xs p, NonEmptyList.filterToList xs (x => p x ∧ q x) then
+    List.filterFilter p q xs.toList
 
 --| Indexing `append`, and `zip`.
 
@@ -868,8 +868,6 @@ theorem NonEmptyList.memFlatten ∀ (x: a) (xss: NonEmptyList (NonEmptyList a)):
 --| A flattened list's sum is the sum of its lists' sums.
 theorem NonEmptyList.sumByFlatten ∀ (xss: NonEmptyList (NonEmptyList a)) (f: a → Nat):
     xss.flatten.sumBy f = xss.sumBy (xs => xs.sumBy f) :=
-  let same: List.sumBy xss.tail (xs => List.sumBy xs.toList f) = List.sumBy xss.tail (.sumBy f) :=
-    List.sumByCong xss.tail (xs => List.sumBy xs.toList f) (.sumBy f) (xs => (NonEmptyList.sumByToList xs f).flipped)
   arithmetic [
     NonEmptyList.sumByHead xss.flatten f,
     NonEmptyList.sumByHead xss (.sumBy f),
