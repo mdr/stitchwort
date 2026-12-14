@@ -68,7 +68,7 @@ type Linear.Pivot (v k: Type) [auto field: Field k] = {
 def Linear.pivotOf [auto field: Field k] (terms: List (v, k)): Option (Linear.Pivot v k) := match terms with
   | [] => None
   | [(variable, coefficient), ..rest] =>
-    if nonzero: coefficient ≠ Add.zero then Some { variable, coefficient, nonzero } else Linear.pivotOf rest
+    if coefficient ≠ Add.zero then Some { variable, coefficient } else Linear.pivotOf rest
 
 --| Adds `pending` to `solved` one equation at a time. Each solved row is keyed by its pivot, has
 --| coefficient one there, and mentions no other row's pivot. `None` when an equation reduces to
