@@ -59160,15 +59160,15 @@
     {
       "id": 6925,
       "title": "[Sonnet] Effectful let facts stage 2: std specs (Option.orFail.spec, Fail.need, Result.orFail, Fail.ensure, Text.toNatOrFail/toIntOrFail, Search.orFail/orNone) as Effect.Always theorems (D4087)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6925",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 2. After stage 1.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 2. After stage 1.\n\nStarted 14 Dec 10:17, Sonnet, est. 30 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59224,15 +59224,15 @@
     {
       "id": 6929,
       "title": "[Opus] Effectful let facts: the fast runtime and JavaScript run Effect.bindAlways/bindAlwaysIn (map to the bind native, dropping the erased fact argument from next); blocks stage 3 (SW-6924 finding)",
-      "status": "next",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6929",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-6924 found the runtimes replace bind with a native on their own computation nodes; bindAlways's library body matches Done/Call, wrong at run time, and the erased fact may stay a closure parameter. Orchestrator's call (14 Dec): make the runtimes understand bindAlways (one body, as the proposal's 'runtime running bindAlways as fast as bind'), not a separate run-time body from the elaborator. Also the other places naming bind: consume.rs, walk/source.rs, walk/mod.rs, equations.rs, runtime clauses.rs/specialise.rs, lib.rs divergence_case_body — audit which need bindAlways. Test: a program with a hand-admitted bindAlways runs on all backends.",
+      "body": "SW-6924 found the runtimes replace bind with a native on their own computation nodes; bindAlways's library body matches Done/Call, wrong at run time, and the erased fact may stay a closure parameter. Orchestrator's call (14 Dec): make the runtimes understand bindAlways (one body, as the proposal's 'runtime running bindAlways as fast as bind'), not a separate run-time body from the elaborator. Also the other places naming bind: consume.rs, walk/source.rs, walk/mod.rs, equations.rs, runtime clauses.rs/specialise.rs, lib.rs divergence_case_body — audit which need bindAlways. Test: a program with a hand-admitted bindAlways runs on all backends.\n\nStarted 14 Dec 10:17, Opus, est. 45 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
