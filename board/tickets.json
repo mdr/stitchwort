@@ -58486,7 +58486,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 08:31, Sonnet, est. 30 min (Matt: proceed, morning 14 Dec).",
+      "body": "Started 14 Dec 08:31, Sonnet, est. 30 min (Matt: proceed, morning 14 Dec).\n\nLane done 14 Dec 08:46 (lane/SW-6886, 25 min, est. 30). Held before merge: it reverses D4043 (Matt, 11 Dec: local methods only in their block), so D4090 asks him to reopen it. Before merging: confirm tools/fmt refuses or matches x.Foo.Bar.",
       "created": "2026-12-13",
       "updated": "2026-12-14",
       "commits": []
@@ -59135,15 +59135,15 @@
     {
       "id": 6924,
       "title": "[Opus] Effectful let facts stage 1: Effect.bindAlways and row twins in std/core/Effect.sw, bindAlwaysDone/alwaysBindAlways; registered beside Bind (registry.rs), read through in value.rs, plumbing in cost, known to tailrec.rs and time.rs; std core pins (D4087)",
-      "status": "next",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6924",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §4(b), §8 stage 1. D4087 answered 14 Dec: (b) specs. Opus review of the crates/core registry change afterwards (proposal).",
+      "body": "From docs/proposals/effectful-let-facts.md §4(b), §8 stage 1. D4087 answered 14 Dec: (b) specs. Opus review of the crates/core registry change afterwards (proposal).\n\nStarted 14 Dec 08:46, Opus, est. 50 min (proposal said 60-90; actuals run ~0.3-0.5).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
