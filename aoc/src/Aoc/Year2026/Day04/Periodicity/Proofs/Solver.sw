@@ -11,7 +11,6 @@ import Aoc.Year2026.Day04.Periodicity (
   inverseTransform,
   nextPowerOfTwoIs,
   mismatches,
-  shortestPeriod,
   solvePart1,
   solvePart2,
   stripeCode
@@ -90,7 +89,8 @@ theorem mismatchesTrue ∀ (barcode: Barcode): mismatches (barcode.map stripeCod
 theorem fewestInstructionsCorrect ∀ (barcode: Barcode): IsFewest barcode (fewestInstructions barcode) :=
   let same: fewestInstructions barcode
     = shortestPeriod barcode.fewestPossible barcode.length (trueMismatches barcode) :=
-    Eq.cong (counts => shortestPeriod barcode.fewestPossible barcode.length counts) (mismatchesTrue barcode)
+    Eq.trans (fewestInstructionsSearch barcode)
+      (Eq.cong (counts => shortestPeriod barcode.fewestPossible barcode.length counts) (mismatchesTrue barcode))
   let correct := shortestPeriodCorrect barcode
   rewrite <- same at correct then correct
 
