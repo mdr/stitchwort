@@ -59039,15 +59039,15 @@
     {
       "id": 6919,
       "title": "[Sonnet] let f := match | (a, b) => a < b then [(1, 2)].find f fails with E-TYPE-MISMATCH 'f can't be used as a Bool test' after a late_literals retry; a let-bound clause lambda's type isn't settled for a later call. Reproduce and find why (SW-6907 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6919",
       "labels": [
         "kind:bug",
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 04:16, Sonnet, est. 35 min (filler).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
