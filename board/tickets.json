@@ -59439,7 +59439,7 @@
     {
       "id": 6941,
       "title": "[Sonnet] A recursive definition whose result is a Delay is classed partial and tied with pfix even when its recursion is structural; in the prelude this dropped the definition with no error (seen later as 'isn't finished'). Report an error at the definition, at least (SW-6935 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -59447,10 +59447,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Cause: describe_group (partial.rs) returned no errors when Delay/Lift/Pfix weren't declared yet (std core defines pfix after bindD, so a recursive Delay def before it was silently dropped). Now E-BUILTIN at the definition. Structural recursion for Delay results stays a language decision. Commit 0a9615b46.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "0a9615b46"
+      ]
     },
     {
       "id": 6942,
