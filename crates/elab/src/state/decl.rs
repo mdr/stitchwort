@@ -380,6 +380,14 @@ pub(crate) struct Decl {
     /// purpose: the attempt that wanted the equation is undone before the
     /// `match` reads it.
     pub(crate) equation_wanted: RefCell<Vec<Span>>,
+    /// For each unnamed generalised `match` (by its first unnamed
+    /// scrutinee's span) whose arms made an `[auto]` argument that wanted
+    /// its equation (effectful-let-facts.md (c3)): whether checking them
+    /// with the equation bound was kept. A `match` checked again in the
+    /// same declaration goes straight to that way
+    /// (`matching::with_hidden_equation`), so nested retries cost a check
+    /// per level, not one per combination.
+    pub(crate) auto_equation: RefCell<stitchwort_core::collections::HashMap<Span, bool>>,
     /// The conditions (by span) of the guards whose refined arms are being
     /// checked (`matching::refined_guard`): a `rewrite` in them that finds
     /// nothing because the refinement already replaced the condition is a
@@ -568,6 +576,7 @@ impl Decl {
             coverage_only,
             only_tested,
             equation_wanted,
+            auto_equation,
             guard_refined,
             unrefined_guards,
             guard_no_retry,
@@ -648,6 +657,7 @@ impl Decl {
             ("coverage_only", coverage_only.get() == 0),
             ("only_tested", only_tested.get() == 0),
             ("equation_wanted", equation_wanted.borrow().is_empty()),
+            ("auto_equation", auto_equation.borrow().is_empty()),
             ("guard_refined", guard_refined.borrow().is_empty()),
             ("unrefined_guards", unrefined_guards.get() == 0),
             ("guard_no_retry", guard_no_retry.get() == 0),

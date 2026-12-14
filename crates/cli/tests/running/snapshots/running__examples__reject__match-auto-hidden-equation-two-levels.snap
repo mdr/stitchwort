@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `xs.head = ys.head` here
+    ╭─[ reject/match-auto-hidden-equation-two-levels.sw:14:19 ]
+    │
+ 14 │       | Some _ => sameHeads xs ys
+    │                   ───────┬───────  
+    │                          ╰───────── it involves values that aren't known here, and computing it doesn't settle it
+    │ 
+    │ Note: establish it first, with `if h: … then … else …` or `match h: … with`
+────╯
