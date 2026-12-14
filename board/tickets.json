@@ -1,5 +1,5 @@
 {
-  "next": 6978,
+  "next": 6980,
   "tickets": [
     {
       "id": 47,
@@ -60012,10 +60012,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 21:43, Sonnet, est. 30 min.",
+      "body": "Started 14 Dec 21:43, Sonnet, est. 30 min.\n\nMerged 14 Dec 22:33. Model result: Sonnet, worked (overran: 48 min, est. 30; ~25 min builds). goal_index lemma-roundtrip test loosened for unnamed facts (types not compared, self-lemma check skipped) pending a written term for hidden facts.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "94dd92955"
+      ]
     },
     {
       "id": 6974,
@@ -60078,6 +60080,38 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6978,
+      "title": "[Sonnet] Hidden facts (unnamed if, let spec facts, guard facts) get a written term like hypotheses, so goals print `letters.length` not `Text.length letters`; then restore goal_index lemmas_check_as_the_same_goal's full fact-type and self-lemma checks that SW-6973 loosened",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6979,
+      "title": "[DeepSeek] examples/goals let-spec-fact-goal's header comment says goals don't list the fact; since SW-6973 they do (as _: P). Update the comment (SW-6973 finding)",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
