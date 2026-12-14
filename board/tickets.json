@@ -58940,7 +58940,7 @@
     {
       "id": 6913,
       "title": "[DeepSeek] One-time sweep of stale insta source: headers (crates/cli/tests/examples.rs → crates/cli/tests/running/examples.rs) in crates/cli/tests/running/snapshots, so re-records stop showing it as noise; and make the Rust parser's extension_item type-initial check is_ascii_uppercase/lowercase to match the ASCII-only lexer and tools/fmt (SW-6888, SW-6891 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6913",
       "labels": [
@@ -58948,10 +58948,13 @@
         "impact:internal"
       ],
       "epic": "test-infra",
-      "body": "Started 14 Dec 03:46 (filler).",
+      "body": "Started 14 Dec 03:46 (filler).\n\nMerged 14 Dec, verified: syntax 369, extension examples 16, no .snap.new. 825 snapshot headers fixed; three parser case checks ASCII. Model result: DeepSeek, worked, ~20 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "d8e8085cf",
+        "b082e58fd"
+      ]
     }
   ]
 }
