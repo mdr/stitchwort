@@ -60184,7 +60184,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 23:19, Opus, est. 45 min.\n\n14 Dec 23:49: lane done (Opus, ~30 min, est. 45); memo keyed on equations a failure asked for (plain memo broke needBoth); Opus review running.",
+      "body": "Started 14 Dec 23:19, Opus, est. 45 min.\n\n14 Dec 23:49: lane done (Opus, ~30 min, est. 45); memo keyed on equations a failure asked for (plain memo broke needBoth); Opus review running.\n\n14 Dec 23:52: Opus review: needs rework, memo only (docs/reviews/SW-6983-review.md): memo ignores the goal so cases re-checks can turn acceptances into rejections. Rework queued for the next build slot.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
