@@ -93,8 +93,8 @@ fn name_text(token: &Token) -> &str {
 /// function's, as in `import Fmt (Tok.within1)`.
 fn extension_item(text: &str) -> bool {
     text.split_once('.').is_some_and(|(ty, method)| {
-        ty.starts_with(|c: char| c.is_uppercase())
-            && method.starts_with(|c: char| c.is_lowercase() || c == '_')
+        ty.starts_with(|c: char| c.is_ascii_uppercase())
+            && method.starts_with(|c: char| c.is_ascii_lowercase() || c == '_')
             && !method.contains('.')
     })
 }
@@ -1637,7 +1637,7 @@ impl<'t> Parser<'t> {
                     .into());
             }
         };
-        let upper = |n: &str| n.starts_with(|c: char| c.is_uppercase());
+        let upper = |n: &str| n.starts_with(|c: char| c.is_ascii_uppercase());
         if upper(name) != upper(alias) {
             let (case, example) = if upper(name) {
                 ("a capital letter", "`Tree as T`")
