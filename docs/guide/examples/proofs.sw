@@ -18,6 +18,7 @@ import Std (
   Set,
   Vec,
   Void,
+  auto,
   byDecision
 )
 import Std.Cost (O)
@@ -369,6 +370,12 @@ def firstOr (fallback: Nat) (xs: List Nat): Nat := if nonempty: 0 < xs.length th
 
 def safeAt (v: Vec Nat 3) (i: Nat): Option Nat := if inRange: i < 3 then Some (v.getLt i) else None
 -- end decide
+
+-- begin auto-term
+def spaceLeft (used capacity: Nat) (room: used < capacity): Nat := capacity - used
+
+def spaceAfterOne (used capacity: Nat) (room: used + 1 < capacity): Nat := spaceLeft (used + 1) capacity auto
+-- end auto-term
 
 -- begin bool-statement
 def isSmall (n: Nat): Bool := n <= 3

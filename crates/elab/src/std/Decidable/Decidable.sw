@@ -46,14 +46,16 @@ theorem DecEq.eqComm ∀ [auto eq: DecEq a] (x y: a): (x == y) = (y == x) :=
   Bool.eqOf (x == y) (y == x) (h => rewrite DecEq.sound h then DecEq.refl y) (h =>
     rewrite DecEq.sound h then DecEq.refl x)
 
---| Proves a yes-or-no statement by running a checker for it. Write `2 + 2 < 5
---| := byDecision`, or `Enter ∈ keys := byDecision`: Stitchwort finds the
---| checker for that kind of statement, runs it, and accepts the proof if the
+--| Proves a closed yes-or-no statement by running a checker for it. Write
+--| `2 + 2 < 5 := byDecision`, or `Enter ∈ keys := byDecision`: Stitchwort finds
+--| the checker for that kind of statement, runs it, and accepts the proof if the
 --| answer is yes. Reach for it when the statement has no variables and its kind
 --| is decidable (comparisons, membership, `∧`, `∨`, `¬`). It won't work when
 --| the statement is false (`E-AUTO-FALSE`), when a variable blocks the checker
 --| (`E-AUTO-STUCK`: split the variable with `cases`, or check every value with
---| [`Finite.check`]), or when the checking would take too long.
+--| [`Finite.check`]), or when the checking would take too long. To use a fact
+--| already in scope or a short step from the facts, write [`auto`] instead:
+--| it is the same definition, named for that job.
 --|
 --| Details: a closed decidable statement, proved by deciding it. `auto` finds
 --| its decision procedure, the elaborator runs it, and the proof is `d.sound
@@ -62,3 +64,14 @@ theorem DecEq.eqComm ∀ [auto eq: DecEq a] (x y: a): (x == y) = (y == x) :=
 --| byDecision`.
 -- (docs/proposals/decide.md §2, §6.2)
 def byDecision [p: Prop] [auto h: p]: p := h
+
+--| Gives whatever an `[auto]` parameter would be given, where a proof is
+--| written out: a fact in scope, a check that can be run, or a short step from
+--| the facts. Use it where a lemma's premise is an explicit parameter,
+--| `Set.sizePopMin candidates candidate others auto`, or a record's proof
+--| field, `{ first, isHead = auto }`, and write `(auto: xs.head = Some first)`
+--| to say which fact is meant. When nothing is found, the error is the `[auto]`
+--| parameter's (`E-AUTO-FALSE`, `E-AUTO-STUCK`, `E-AUTO-NONE`) with the
+--| reason. `byDecision` is the same definition for a closed statement.
+-- (docs/proposals/effectful-let-facts.md §4(c2), D4092)
+def auto [p: Prop] [auto h: p]: p := h
