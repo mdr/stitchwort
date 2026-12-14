@@ -58478,7 +58478,7 @@
     {
       "id": 6886,
       "title": "[Sonnet] Local methods have no name a proof can use from outside: RobotPositions.neighbours defined inside Region.instructionGraph (AoC 2026 day 10) can't be named, while plain local defs can (Region.fewestInstructions.shortestPathLengthToShelter). Investigate how local methods are lifted and named; give them a documented outside name like local defs, or document why not (AoC session finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -58488,7 +58488,7 @@
       "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
