@@ -1,5 +1,5 @@
 {
-  "next": 6909,
+  "next": 6910,
   "tickets": [
     {
       "id": 47,
@@ -58853,6 +58853,22 @@
       "commits": [
         "c60955b8c"
       ]
+    },
+    {
+      "id": 6909,
+      "title": "[DeepSeek] Remove BiMap.insertNewFrom and its two lemmas (insertNewFromSome, insertNewFromFresh): dead since SW-6852 (insertNew no longer defined by it; nothing in std/aoc/games/tools uses it). Orchestrator's call: unused std code, statements are only about itself (SW-6852 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:internal"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
     }
   ]
 }
