@@ -7849,6 +7849,12 @@ fn vec_literal(
         if generated_item(item) {
             return Err(vec_for_item(item.span()));
         }
+        // A nested literal has no type of its own to look at (inferred, it is
+        // a `List`): it is checked below as a `Vec` literal, which refuses its
+        // own wrong items.
+        if matches!(**source, Expr::List(..)) {
+            continue;
+        }
         // Inferred only to look at the type, and undone: the spread is
         // checked below, in order with the items.
         let before = crate::undo::Snapshot::take(cx);

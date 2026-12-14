@@ -376,21 +376,19 @@ theorem Vec.appendNil ∀ (v: Vec a n): Vec.append v VNil = v := match v with
 
 --| `append` is associative, up to the cast between the lengths `n + m + k`
 --| and `n + (m + k)`.
-@[allow "vec-brackets"] -- nested, `[..u, ..[..v, ..w]]` doesn't elaborate: a spread's operand has no expected type, so the inner literal is a `List` (`E-VEC-LITERAL`)
 theorem Vec.appendAssoc ∀ (u: Vec a n) (v: Vec a m) (w: Vec a k):
-    Vec.append (Vec.append u v) w = Vec.cast (Vec.append u (Vec.append v w)) (Nat.addAssoc n m k).flipped :=
+    ([..[..u, ..v], ..w]: Vec a (n + m + k)) = Vec.cast [..u, ..[..v, ..w]] (Nat.addAssoc n m k).flipped :=
   Vec.toListInjective
-    (Vec.append (Vec.append u v) w)
-    (Vec.cast (Vec.append u (Vec.append v w)) (Nat.addAssoc n m k).flipped)
-    (calc Vec.toList (Vec.append (Vec.append u v) w)
+    [..Vec.append u v, ..w]
+    (Vec.cast [..u, ..v, ..w] (Nat.addAssoc n m k).flipped)
+    (calc Vec.toList [..Vec.append u v, ..w]
       _ = List.append (List.append (Vec.toList u) (Vec.toList v)) (Vec.toList w) :=
-        rewrite Vec.toListAppend (Vec.append u v) w, Vec.toListAppend u v
+        rewrite Vec.toListAppend [..u, ..v] w, Vec.toListAppend u v
       _ = List.append (Vec.toList u) (List.append (Vec.toList v) (Vec.toList w)) :=
         List.appendAssoc (Vec.toList u) (Vec.toList v) (Vec.toList w)
-      _ = Vec.toList (Vec.append u (Vec.append v w)) :=
-        rewrite Vec.toListAppend u (Vec.append v w), Vec.toListAppend v w
-      _ = Vec.toList (Vec.cast (Vec.append u (Vec.append v w)) (Nat.addAssoc n m k).flipped) :=
-        Eq.flipped (Vec.toListCast (Vec.append u (Vec.append v w)) (Nat.addAssoc n m k).flipped))
+      _ = Vec.toList [..u, ..v, ..w] := rewrite Vec.toListAppend u [..v, ..w], Vec.toListAppend v w
+      _ = Vec.toList (Vec.cast [..u, ..v, ..w] (Nat.addAssoc n m k).flipped) :=
+        Eq.flipped (Vec.toListCast [..u, ..v, ..w] (Nat.addAssoc n m k).flipped))
 
 --| A cast keeps the elements: only the length's form changes.
 theorem Vec.toListCast ∀ [n m: Nat] (v: Vec a n) (h: n = m): Vec.toList (Vec.cast v h) = Vec.toList v :=
