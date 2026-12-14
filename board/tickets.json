@@ -60176,15 +60176,15 @@
     {
       "id": 6983,
       "title": "[Opus] note_equation_wanted and Ctx::scrutinees cover scrutinees with no normal form, compared as written, so arithmetic, byComputing and an omitted record proof field (find_left_out_proof) below let Some x := e else … get the equation; memo the older error-path retry as SW-6971 did the [auto] path (SW-6971 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6983",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 23:19, Opus, est. 45 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -60210,13 +60210,13 @@
       "title": "[Sonnet] lsp::record_updates_hover_as_written fails on main: the fixture's (same: ({ shape | id = newId }) = shape) now gets L-REDUNDANT-BRACKETS. Find which commit (SW-6973 suspected: Overmind's 613891963 cycle was green) and whether the lint or the test is right; fix",
       "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6985",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 14 Dec 23:19, Sonnet, est. 25 min.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
