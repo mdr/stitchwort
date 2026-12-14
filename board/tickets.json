@@ -1,5 +1,5 @@
 {
-  "next": 6921,
+  "next": 6922,
   "tickets": [
     {
       "id": 47,
@@ -59038,8 +59038,8 @@
     },
     {
       "id": 6919,
-      "title": "[Sonnet] let f := match | (a, b) => a < b then [(1, 2)].find f fails with E-TYPE-MISMATCH 'f can't be used as a Bool test' after a late_literals retry; a let-bound clause lambda's type isn't settled for a later call. Reproduce and find why (SW-6907 finding)",
-      "status": "doing",
+      "title": "[Sonnet] A let-bound clause lambda with a Prop result (let f := match | (a, b) => a < b) used as a Bool test (.find f) fails with a bare E-TYPE-MISMATCH; say to annotate the let, let f: (Nat, Nat) → Bool (SW-6907 finding)",
+      "status": "backlog",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6919",
       "labels": [
@@ -59047,7 +59047,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 04:16, Sonnet, est. 35 min (filler).",
+      "body": "Started 14 Dec 04:16, Sonnet, est. 35 min (filler).\n\n14 Dec 04:18, Sonnet investigation (2 min of work, no build): unannotated let f := match | (a, b) => a < b gets type (_, _) → Prop; at .find f, decide_results (check.rs ~11850) must decide a match-headed proposition, and decide_unglued (auto.rs) has no rule for a stuck match → E-AUTO-NONE → E-TYPE-MISMATCH. Annotated let, inline, ordinary lambdas (e.snd > 1) and == work. Orchestrator's call: the error now says to annotate the let (this ticket, narrowed to the message); the general fix, a decision rule for a stuck match deciding each arm, is SW-6921 (Opus, with a soundness review). Model result: Sonnet, worked (diagnosis), 2 min (est. 35).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59063,6 +59063,22 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6921,
+      "title": "[Opus] Decide a stuck match-headed proposition (match x with | (a, b) => P a b) by deciding each arm and rebuilding the match as a Bool, so a let-bound clause lambda with a Prop result works as a Bool test (.find f, .find (p => f p)); new decision-search case, soundness review after (SW-6919 option 1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
