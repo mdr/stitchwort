@@ -1,5 +1,5 @@
 {
-  "next": 6894,
+  "next": 6896,
   "tickets": [
     {
       "id": 47,
@@ -58578,6 +58578,38 @@
       "commits": [
         "00b8ba4db"
       ]
+    },
+    {
+      "id": 6894,
+      "title": "[Opus] Lambda against an effectful function type: a blocked method call that isn't the whole body still fails (region => region.cost + 1, region => (let c := region.cost; c)) where the receiver's type is not yet known; needs a design for waiting on a larger expression without getting stuck (r.cost + other r). Repro: scratchpad SW-6878 repro3.sw shape (SW-6878 follow-up)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6895,
+      "title": "[DeepSeek] dev term --raw: print terms with done/pure wrappers visible so hash moves can be explained (SW-6878, SW-6871 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
     }
   ]
 }
