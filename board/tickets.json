@@ -1,5 +1,5 @@
 {
-  "next": 6954,
+  "next": 6955,
   "tickets": [
     {
       "id": 47,
@@ -59413,7 +59413,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 14:01, Opus, est. 40 min.",
+      "body": "Started 14 Dec 14:01, Opus, est. 40 min.\n\nLane done 14 Dec 14:24, Opus, 23 min (est. 40). Opus review of the congruence change started (paper).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59647,6 +59647,22 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6954,
+      "title": "[Opus] decreasing can't go through bindD (so not bindAlwaysD either): a {Partial} definition with decreasing fails at its first let of a call (no bindDCong). Either a built-in congruence in funext_cong for bindD/bindAlwaysD, or decide partial rows don't take decreasing (SW-6939 finding)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
