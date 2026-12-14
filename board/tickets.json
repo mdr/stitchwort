@@ -59980,7 +59980,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 21:38, Opus, est. 45 min.",
+      "body": "Started 14 Dec 21:38, Opus, est. 45 min.\n\n14 Dec 22:15: Opus review: needs rework (docs/reviews/SW-6971-review.md): exponential re-elaboration in let … else chains, unbounded unfolding of every ground goal, term-change gap with unsolved context. Rework queued for the next build slot (two running).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
