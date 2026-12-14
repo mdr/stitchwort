@@ -59093,7 +59093,7 @@
     {
       "id": 6921,
       "title": "[Opus] Decide a stuck match-headed proposition (match x with | (a, b) => P a b) by deciding each arm and rebuilding the match as a Bool, so a let-bound clause lambda with a Prop result works as a Bool test (.find f, .find (p => f p)); new decision-search case, soundness review after (SW-6919 option 1)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6921",
       "labels": [
