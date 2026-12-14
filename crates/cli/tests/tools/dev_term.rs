@@ -136,6 +136,59 @@ fn raw_shows_the_wrapper_the_readable_form_hides() {
     assert!(raw.contains("Def(") && raw.contains("App("), "{raw}");
 }
 
+/// `--helpers` lists the helpers the elaborator lifted out of a declaration,
+/// each with its hash.
+#[test]
+fn helpers_lists_lifted_helpers_with_hashes() {
+    let dir = std::env::temp_dir().join(format!(
+        "stitchwort-dev-term-helpers-{}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    std::fs::write(
+        dir.join("probe.sw"),
+        "namespace Probe\n\nimport Std (Bool, Nat)\n\ndef sum (a b: Bool): Nat :=\n  (match a with\n    | True => 1\n    | False => 0) + (match b with\n    | True => 2\n    | False => 3)\n",
+    )
+    .expect("write source");
+    let out = run(&dir, &["--helpers", "probe.sw", "Probe.sum"]);
+    let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+    assert!(out.status.success(), "{stderr}");
+    for helper in ["Probe.sum.%match1", "Probe.sum.%match2"] {
+        let prefix = format!("helper: {helper} ");
+        let line = stdout
+            .lines()
+            .find(|l| l.starts_with(&prefix))
+            .unwrap_or_else(|| panic!("no `{helper}` in {stdout}"));
+        let hash = line.rsplit(' ').next().unwrap();
+        assert_eq!(hash.len(), 64, "{line}");
+        assert!(hash.chars().all(|c| c.is_ascii_hexdigit()), "{line}");
+    }
+}
+
+/// A later helper whose body lifts to the same hash as an earlier one is
+/// marked, which is what the flag is for spotting.
+#[test]
+fn helpers_marks_a_helper_that_repeats_an_earlier_one() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-dev-term-same-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    std::fs::write(
+        dir.join("probe.sw"),
+        "namespace Probe\n\nimport Std (Nat)\n\ndef rem (a b: Nat) [auto ok: b ≠ 0]: Nat := a % b\n\ndef nested (a b c d: Nat): Nat :=\n  if b ≠ 0 ∧ c ≠ 0 then if d ≠ 0 ∧ a > b then rem (rem a b) d + rem a c else rem a c else 0\n",
+    )
+    .expect("write source");
+    let out = run(&dir, &["--helpers", "probe.sw", "Probe.nested"]);
+    let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+    assert!(out.status.success(), "{stderr}");
+    let later = stdout
+        .lines()
+        .find(|l| l.starts_with("helper: Probe.nested.%proof4 "))
+        .unwrap_or_else(|| panic!("no `Probe.nested.%proof4` in {stdout}"));
+    assert!(
+        later.ends_with(" (same as Probe.nested.%proof3)"),
+        "{later}"
+    );
+}
+
 #[test]
 fn prints_a_derived_time_declaration() {
     let out = run(&project(), &["--type", "Demo.double.time"]);

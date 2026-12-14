@@ -509,6 +509,10 @@ enum DevCommand {
         /// included — for explaining a hash move
         #[arg(long)]
         raw: bool,
+        /// Also list the helpers the elaborator lifted out of the declaration
+        /// (`NAME.%match1`, `NAME.%if1`, …), with their hashes
+        #[arg(long)]
+        helpers: bool,
         /// Print, after `value: …`, what the runtimes run for it as
         /// `run: …`, or `run: (the value)` when it has no run body of its
         /// own. Run bodies (a local definition's calls routed through run
@@ -2594,10 +2598,20 @@ fn run(mut cli: Cli) -> ExitCode {
             r#type,
             full,
             raw,
+            helpers,
             run,
             std,
             project,
-        }) => term_command(&names, r#type, full, raw, run, std, project.as_deref()),
+        }) => term_command(
+            &names,
+            r#type,
+            full,
+            raw,
+            helpers,
+            run,
+            std,
+            project.as_deref(),
+        ),
         Command::Dev(DevCommand::StdCache { out }) => std_cache_command(&out),
         Command::Dev(DevCommand::NativeSpike { rounds, memory }) => {
             native_spike(rounds, memory.as_deref())
@@ -8279,12 +8293,14 @@ fn tokens_command(paths: &[PathBuf]) -> ExitCode {
 /// `dev doc`: each declaration's layout document and printed text, per file.
 /// `dev keys`: the project's namespaces' check cache keys.
 /// `dev term`: the kernel terms of the declarations named, or of the names in
-/// the file given first.
+/// the file given first, and with `helpers` the helpers lifted out of them.
+#[allow(clippy::too_many_arguments)]
 fn term_command(
     names: &[String],
     show_type: bool,
     cases: bool,
     raw: bool,
+    helpers: bool,
     run: bool,
     std: bool,
     project: Option<&Path>,
@@ -8452,9 +8468,40 @@ fn term_command(
                 None => println!("run: (the value)"),
             }
         }
+        if helpers {
+            print_helpers(g, &full);
+        }
     }
     discard(session);
     status
+}
+
+/// `dev term --helpers`: the declarations lifted out of `owner` (`f.%match1`,
+/// `f.%if1`, …), one per line with its hash, marked where a later one has the
+/// same hash as an earlier one: the elaborator can lift the same body twice.
+fn print_helpers(g: &stitchwort_core::Ev, owner: &str) {
+    let prefix = format!("{owner}.%");
+    // Each helper already printed with a hash, in order.
+    let mut seen: Vec<(String, String)> = Vec::new();
+    for (i, def) in g.env.defs().iter().enumerate() {
+        let name = def.path().to_string();
+        if !name.starts_with(&prefix) {
+            continue;
+        }
+        let hash = match stitchwort_core::hash::def_hash(g, stitchwort_core::DefId(i)) {
+            Ok(Some(hash)) => hash.hex(),
+            _ => "<none>".to_string(),
+        };
+        let same = seen
+            .iter()
+            .find(|(_, earlier)| *earlier == hash)
+            .map(|(earlier, _)| earlier.clone());
+        match same {
+            Some(earlier) => println!("helper: {name} {hash} (same as {earlier})"),
+            None => println!("helper: {name} {hash}"),
+        }
+        seen.push((name, hash));
+    }
 }
 
 fn keys_command(project: Option<&Path>, cache: &CacheArgs) -> ExitCode {
