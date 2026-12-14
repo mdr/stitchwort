@@ -1,5 +1,5 @@
 {
-  "next": 6983,
+  "next": 6984,
   "tickets": [
     {
       "id": 47,
@@ -59212,7 +59212,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 4. Syntax waits on D4088.\n\n14 Dec: per SW-6970, becomes stage 4a 'an omitted proof field is found' (Opus, 45 min), waits on D4088/D4091. Not the found: syntax.\n\n14 Dec: D4091 answered (every omitted proof field is found). Stage 4a ready.\n\nStarted 14 Dec 22:13, Opus, stage 4a per SW-6970/D4091, est. 45 min.\n\n14 Dec 22:32: lane done (Opus, ~18 min, est. 45); Opus review running.\n\n14 Dec 22:34: Opus review: merge with small fixes (docs/reviews/SW-6927-review.md). Fixes queued for the next build slot (6971 rework and 6974 running).",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 4. Syntax waits on D4088.\n\n14 Dec: per SW-6970, becomes stage 4a 'an omitted proof field is found' (Opus, 45 min), waits on D4088/D4091. Not the found: syntax.\n\n14 Dec: D4091 answered (every omitted proof field is found). Stage 4a ready.\n\nStarted 14 Dec 22:13, Opus, stage 4a per SW-6970/D4091, est. 45 min.\n\n14 Dec 22:32: lane done (Opus, ~18 min, est. 45); Opus review running.\n\n14 Dec 22:34: Opus review: merge with small fixes (docs/reviews/SW-6927-review.md). Fixes queued for the next build slot (6971 rework and 6974 running).\n\n14 Dec 22:48: review fixes sent to the same Opus lane.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -59980,7 +59980,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 21:38, Opus, est. 45 min.\n\n14 Dec 22:15: Opus review: needs rework (docs/reviews/SW-6971-review.md): exponential re-elaboration in let … else chains, unbounded unfolding of every ground goal, term-change gap with unsolved context. Rework queued for the next build slot (two running).\n\n14 Dec 22:32: rework started on the same Opus lane, est. 40 min.",
+      "body": "Started 14 Dec 21:38, Opus, est. 45 min.\n\n14 Dec 22:15: Opus review: needs rework (docs/reviews/SW-6971-review.md): exponential re-elaboration in let … else chains, unbounded unfolding of every ground goal, term-change gap with unsolved context. Rework queued for the next build slot (two running).\n\n14 Dec 22:32: rework started on the same Opus lane, est. 40 min.\n\n14 Dec 22:48: rework done (16 min, est. 40): per-declaration memo (quadratic, measured 4/8/16-line chains 34k/119k/537k steps), bounded reads with recovered, unsolved-context skip, or_skip; viaNamed hash = viaMatch. Merge after the SW-6973 verifier.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
@@ -60160,6 +60160,22 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6983,
+      "title": "[Opus] note_equation_wanted and Ctx::scrutinees cover scrutinees with no normal form, compared as written, so arithmetic, byComputing and an omitted record proof field (find_left_out_proof) below let Some x := e else … get the equation; memo the older error-path retry as SW-6971 did the [auto] path (SW-6971 findings)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
