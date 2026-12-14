@@ -1,5 +1,5 @@
 {
-  "next": 6911,
+  "next": 6912,
   "tickets": [
     {
       "id": 47,
@@ -58892,6 +58892,22 @@
       ],
       "epic": "proof-automation",
       "body": "Started 14 Dec 03:14 (filler after the D4084 queue).",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6911,
+      "title": "[DeepSeek] CLI test of lint --std --fix's write path (StdHost::kept_files into --std-root, non-dry-run) on a std copy (std_copy) with three planted option-map hints inside lets; ~0.5 s a trial (SW-6906 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:internal"
+      ],
+      "epic": "test-infra",
+      "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
