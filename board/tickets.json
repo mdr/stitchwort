@@ -57414,17 +57414,17 @@
     {
       "id": 6827,
       "title": "[DeepSeek] remove the dead generalised_skipping path and generalised_named's always-None skip parameter; update generalised's doc (cases no longer goes through it). Terms unchanged: hash_stability must pass with no snapshot changes (SW-6823 finding 2)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6827",
       "labels": [
         "kind:cleanup",
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 00:20, DeepSeek, est. 20 min (D4084).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
