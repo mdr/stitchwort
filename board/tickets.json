@@ -59101,10 +59101,13 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 14 Dec 16:18, Opus, est. 45 min; soundness review after.\n\nLane done 14 Dec 16:56, Opus, 37 min (est. 45). Opus review running.\n\nOpus review 14 Dec 17:00: merge with fixes (F2 false arm note via message matching; F3 SW-6919 note untested; F1 orphaned draft in parts_as_written; small cleanups). Sent back; F4 filed separately.",
+      "body": "Started 14 Dec 16:18, Opus, est. 45 min; soundness review after.\n\nLane done 14 Dec 16:56, Opus, 37 min (est. 45). Opus review running.\n\nOpus review 14 Dec 17:00: merge with fixes (F2 false arm note via message matching; F3 SW-6919 note untested; F1 orphaned draft in parts_as_written; small cleanups). Sent back; F4 filed separately.\n\nMerged 14 Dec 17:15 after Opus review (merge with fixes, made: structured undecided_arm flag, orphan-draft guard, SW-6919 note tests). Model result: Opus, worked, 51 min in two rounds (est. 45).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "511cd7d77",
+        "baa21931e"
+      ]
     },
     {
       "id": 6922,
