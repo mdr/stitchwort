@@ -58478,17 +58478,17 @@
     {
       "id": 6886,
       "title": "[Sonnet] Local methods have no name a proof can use from outside: RobotPositions.neighbours defined inside Region.instructionGraph (AoC 2026 day 10) can't be named, while plain local defs can (Region.fewestInstructions.shortestPathLengthToShelter). Investigate how local methods are lifted and named; give them a documented outside name like local defs, or document why not (AoC session finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6886",
       "labels": [
         "kind:feature",
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 14 Dec 08:31, Sonnet, est. 30 min (Matt: proceed, morning 14 Dec).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-14",
       "commits": []
     },
     {
@@ -58653,7 +58653,7 @@
     {
       "id": 6896,
       "title": "[Sonnet] .read goes through layers: when a reading's result is itself a readable test fact (h.right.read gives (List.decMem x xs).holds = False), keep reading, so one .read gives x ∉ xs; and the type-mismatch note stops suggesting a .read that leads to an intermediate (SW-6879 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6896",
       "labels": [
@@ -58661,7 +58661,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 14 Dec 05:03, Sonnet, est. 35 min (filler).\n\n14 Dec 05:52: merged then reverted (a0c030369). The verifier found a .read passed as an argument has no expected type recorded when read, so it read through past the wanted test fact: aoc Year2026 Day06 Fit.sw:62 (DecEq.soundFalse a b nextOther.read wants (a == b) = False, got a ≠ b), Part2.sw:226, Sound.sw:54, and 3 in Year2020. Also bool-ne-read-as-bool-test's found type changes to a ≠ b (acceptable). Branch lane/SW-6896 (501324a47) kept for the rerun: handle argument positions (read at the argument's expected type, or keep the single-layer read when the expected type is unknown), then whole AoC 2020+2026 check. Model result: Sonnet, needed fixes (missed argument positions), 35 min (est. 40).",
+      "body": "Started 14 Dec 05:03, Sonnet, est. 35 min (filler).\n\n14 Dec 05:52: merged then reverted (a0c030369). The verifier found a .read passed as an argument has no expected type recorded when read, so it read through past the wanted test fact: aoc Year2026 Day06 Fit.sw:62 (DecEq.soundFalse a b nextOther.read wants (a == b) = False, got a ≠ b), Part2.sw:226, Sound.sw:54, and 3 in Year2020. Also bool-ne-read-as-bool-test's found type changes to a ≠ b (acceptable). Branch lane/SW-6896 (501324a47) kept for the rerun: handle argument positions (read at the argument's expected type, or keep the single-layer read when the expected type is unknown), then whole AoC 2020+2026 check. Model result: Sonnet, needed fixes (missed argument positions), 35 min (est. 40).\n\nRerun started 14 Dec 08:31, Sonnet, est. 30 min: branch rebuilt from main with 501324a47 cherry-picked; fix argument positions.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
