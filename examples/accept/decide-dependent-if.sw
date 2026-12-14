@@ -45,3 +45,13 @@ theorem qAtFour: q 4 = True := byComputing
 theorem qAtFive: q 5 = False := byComputing
 theorem qAtSix: q 6 = True := byComputing
 theorem qAtSeven: q 7 = False := byComputing
+
+-- A guarded alternative of a clause lambda, standing in for a `Bool`
+-- test: the guard decides a comparison, and each result is a decided
+-- proposition.
+def guarded (xs: List (Nat, Nat)): List (Nat, Nat) :=
+  xs.filter (match
+    | (a, b) if a > 3 => b = 0
+    | (a, b) => b = 1)
+
+theorem guardedSome: guarded [(5, 0), (5, 1), (1, 1), (2, 0)] = [(5, 0), (1, 1)] := byComputing

@@ -11841,6 +11841,11 @@ impl crate::queue::Check for DecideTerm {
 
 /// [`decide_to_bool`]'s decision of `term`, a proposition written at `span`,
 /// as a `Bool`.
+///
+/// An `E-AUTO-NONE` from deciding it is adjusted for this position: its
+/// labels are cleared and its first note overwritten with the one about a
+/// `Bool` being expected here, keeping any notes after it (a variable's,
+/// added below), and it gets the label at `span`.
 fn decided(cx: &mut Ctx, span: Span, term: &Term) -> Result<Term> {
     // Its operators as they are once their dictionaries are known
     // ([`decision_blocker`]).
