@@ -58497,7 +58497,7 @@
     {
       "id": 6889,
       "title": "[Opus] Match generalises proofs, stage 1 (D4085, docs/proposals/match-generalise-proofs.md): when the usual motive fails, proof arguments of the goal whose expected type mentions the scrutinee become hidden parameters of the helper; proofs only; E-MATCH-MOTIVE names the ill-typed place for data; twins for the reject examples that start to check",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6889",
       "labels": [
@@ -58505,7 +58505,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 00:04, Opus, est. 90 min (D4085).",
+      "body": "Started 14 Dec 00:04, Opus, est. 90 min (D4085).\n\n14 Dec 00:55: built. Fourth rung in bind_usual (with_proofs_taken, matching.rs): proof arguments of definitions whose earlier arguments the generalisation changes are taken out as hidden variables (closed over the goal's ∀s when they mention them); cases too (skip branch, not while an unknown is read). E-MATCH-MOTIVE gets a note naming the data argument (or the proof bound by a non-∀ binder). 9 reject examples moved to accept (goal-later as match-motive-goal-later-proof), reject twins rewritten with a Tagged index (data), new reject/match-motive-data-term.sw and accept/match-generalise-proof-astar.sw. Hashes: only new examples' snapshots. syntax.md, guide ch. 10, docs/codes/E-MATCH-MOTIVE.md updated.\n\n14 Dec 00:54: done, commit 6276f727d. Tests: examples accepted/rejected (sweep + EXAMPLES run), elaboration match|cases|lints|natives (108 pass), snap:hashes (only 10 new example snapshots) + library hash_stability/pinned_hashes/unreachable-arms (27 pass), tools codes/guide (2 pass), std check AStar.sw Option/Lemmas.sw. To review.",
       "created": "2026-12-13",
       "updated": "2026-12-14",
       "commits": []
