@@ -13,7 +13,7 @@ expression: output
     │     
     │     Note 1: a top-level helper with a written signature can always do what this `match` would: define one and call it
     │     
-    │     Note 2: checking the type it would have: type mismatch
+    │     Note 2: checking the type it would have: type mismatch (expected `position < xs.length`, but this has type `s`)
     │     
     │     Note 3: if the `match` is on the condition of an `if h:` in `pick`'s body, `match induct (pick …)` splits the goal along the function's own cases instead, without generalising the condition: its cases are `eqIfTrue`, `eqIfFalseIfTrue`, `eqIfFalseIfFalse`, each taking the case's variables, then its hypotheses (the condition's proof or refutation), then its induction hypotheses
 ────╯
