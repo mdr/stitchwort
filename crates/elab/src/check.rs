@@ -1918,6 +1918,9 @@ impl<'e> Ctx<'e> {
             let shown = shown.rsplit('.').next().unwrap_or(shown).to_string();
             match crate::interfaces::open_argument(&g, instances, *interface, d).ok()? {
                 Some(k) => open.push((shown, k)),
+                None if shown == "Monad" => {
+                    return Some(self.monad_callback_note(type_name));
+                }
                 None => {
                     return Some(format!(
                         "`{type_name}` has no `{shown}` instance, which is what would say which \
@@ -1948,6 +1951,20 @@ impl<'e> Ctx<'e> {
             name(*k),
             name(*j)
         ))
+    }
+
+    /// The note for a value of the plain type `type_name` where a `Monad`'s
+    /// applied type `f b` is wanted, as when a callback to `traverse` or
+    /// `flatMap` returns no container. It can't name the callee: the unknown
+    /// `f` here is the one a retry made, without the origin the first
+    /// attempt recorded.
+    fn monad_callback_note(&self, type_name: &str) -> String {
+        format!(
+            "this has to be a value inside a monad (such as `Option {type_name}`), but it is a \
+             plain `{type_name}`. To change each element with a callback that can't fail, or \
+             that has an effect such as `{{Fail}}`, use `map`: `traverse` takes a monad, not an \
+             effect row"
+        )
     }
 
     pub(crate) fn mismatch(&self, expected: &Value, found: &Value) -> Diagnostic {
