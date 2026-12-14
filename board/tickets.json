@@ -59830,7 +59830,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Lane note (Sonnet, 14 Dec): `if h: c then A h else B h` is `Decidable.elim d (h => A h) (r => B r)` (Builtin::ElimDec) when a branch needs the proof (otherwise a plain Bool if). Reproduced: `def P (n: Nat): Prop := if h: 3 < n then A n h = 0 else B n h = 1`, `def t (n: Nat): Bool := P n` gives E-AUTO-NONE. An instance `Decidable.dite [p] (d: Decidable p) (yes: p -> Prop) (no: ¬p -> Prop) (dyes: ∀ (h: p) => Decidable (yes h)) (dno: ...): Decidable (Decidable.elim d yes no)` with its two proofs checks in std core and works when passed explicitly, but the search can't use it: `instantiate` in crates/elab/src/auto.rs only recurses into a parameter whose type is `Decidable X`; a Pi-typed one (`∀ h => Decidable (yes h)`) hits `_ => return Ok(None)`. Needs: in that loop, for a Pi domain ending in Decidable, bind a fresh local, decide the body, and abstract to a lambda. Patch kept at the lane's scratch (dite-instance.patch); not committed.\n",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
