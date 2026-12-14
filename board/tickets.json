@@ -58393,7 +58393,7 @@
     {
       "id": 6882,
       "title": "[Sonnet] if's performs_nothing trial elaboration in the empty row leaves a duplicate lifted helper (%match6 = %match2 in clause-lambda-in-proof); check for leftover helpers from trial elaborations and drop them (SW-6871 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6882",
       "labels": [
@@ -58401,7 +58401,7 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 01:46, Sonnet, est. 40 min (D4084).",
+      "body": "Started 14 Dec 01:46, Sonnet, est. 40 min (D4084).\n\nNot reproduced (14 Dec): no shipped example or probe shows a leftover helper from performs_nothing; drafts are truncated by Snapshot restore. The %match6 = %match2 may be two legitimately identical source matches (cf. prelude BiMap.insertNewFresh), or SW-6871 intermediate state. Found one real leak: Preadmitted::deferred (a Cell) was not in Snapshot, so a trial could leave it set and make a failing attempt go on to \"declining\" (drafting early-admitted helpers afresh, a duplicate). Fixed in undo.rs (d0139f01e). No hash moves; no failing test shown.",
       "created": "2026-12-13",
       "updated": "2026-12-14",
       "commits": []
