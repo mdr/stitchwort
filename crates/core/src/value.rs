@@ -6682,14 +6682,23 @@ fn conv_step(
             ));
             true
         }
-        // Eta: `f` and `x => f x` are equal.
+        // Eta: `f` and `x => f x` are equal. A glued call is applied as its
+        // unfolding, so that is computed first, to see whether it may be
+        // applied at all.
         (Value::Lam(_, i, b, mark), other) | (other, Value::Lam(_, i, b, mark)) => {
+            let other = match other {
+                Value::Call(..) => force(g, other.clone())?,
+                _ => other.clone(),
+            };
+            if !may_be_function(&other) {
+                return Ok(Step::Answer(false));
+            }
             let next = fresh_past(g, level, 1)?;
             let fresh = Value::var_marked(level, *mark);
             work.push(ConvTask::Values(
                 next,
                 b.apply(g, fresh.clone())?,
-                apply_icit(g, other.clone(), fresh, *i)?,
+                apply_icit(g, other, fresh, *i)?,
             ));
             true
         }
@@ -7107,8 +7116,12 @@ fn def_head(head: &Head) -> Option<DefId> {
 /// compared with the other side by applying both to a fresh variable (as for
 /// lambdas); `SCRes` defined as `SCRes o = PlusRes … o` then equals
 /// `PlusRes …`. Pushes that comparison, or returns `false` if neither side is
-/// a partially applied definition.
+/// a partially applied definition, or if either can't be applied
+/// ([`may_be_function`]). The callers have computed glued calls already.
 fn push_eta(g: &Ev, level: usize, a: &Value, b: &Value, work: &mut Vec<ConvTask>) -> Result<bool> {
+    if !may_be_function(a) || !may_be_function(b) {
+        return Ok(false);
+    }
     let Some((icit, mark)) = next_parameter(g, a).or_else(|| next_parameter(g, b)) else {
         return Ok(false);
     };
@@ -7120,6 +7133,16 @@ fn push_eta(g: &Ev, level: usize, a: &Value, b: &Value, work: &mut Vec<ConvTask>
         apply_icit(g, b.clone(), fresh, icit)?,
     ));
     Ok(true)
+}
+
+/// Whether eta may apply `value` to a fresh variable: a lambda, or a stuck
+/// term or glued call, which may be a function. Nothing else can be applied
+/// (the machine has no step for it), and no value of a function type takes
+/// its form, so a function compared with it is different: the comparison
+/// was ill-typed, an ordinary mismatch rather than an internal error
+/// (SW-6936).
+fn may_be_function(value: &Value) -> bool {
+    matches!(value, Value::Lam(..) | Value::Neutral(..) | Value::Call(..))
 }
 
 /// If `value` is a definition applied to fewer arguments than it takes (so
@@ -9367,6 +9390,48 @@ mod tests {
         let after = g.machine.budget.total_work();
         assert_eq!(with, without, "the shortcut changed conv's answer");
         (with, middle - before, after - middle)
+    }
+
+    /// A function against a value that can't be applied (a sort, a
+    /// function type) is unequal, in both conversions and either order:
+    /// eta has nothing to apply, and the comparison is ill-typed, so it is
+    /// an ordinary mismatch, never a crash (SW-6936).
+    #[test]
+    fn a_function_is_unequal_to_a_value_that_cannot_be_applied() {
+        let (mut kernel, pair) = kernel_with_pair();
+        // `small : Type 1 := Type`, whose glued call is applied as its
+        // unfolding, a sort.
+        let name: Name = "small".into();
+        let span = stitchwort_syntax::Span::NOWHERE;
+        let type1 = Term::Sort(Sort::Type(1));
+        let small =
+            crate::check::declare_def(&mut kernel, &name, &name, &type1, false, false, span)
+                .unwrap();
+        crate::check::define_def(&mut kernel, small, &Term::Sort(Sort::Type(0))).unwrap();
+        let g = kernel.ev();
+        let ty = Value::Sort(Sort::Type(0));
+        let function = lam(closure(vec![], Term::Var(0)));
+        let pi = Value::Pi(
+            "_".into(),
+            Icit::Explicit,
+            Shared::new(ty.clone()),
+            closure(vec![], Term::Sort(Sort::Type(0))),
+            ProofMark::Unknown,
+        );
+        // `pair Type`, a partially applied definition: a function by eta.
+        let partial = Value::Neutral(
+            Head::Def(pair),
+            Spine::from(vec![Elim::App(ty.clone(), Icit::Explicit)]),
+        );
+        let call = Value::Call(small, Spine::new(), Rc::default());
+        for f in [&function, &partial] {
+            for other in [&ty, &pi, &call] {
+                assert!(!conv(&g, 0, f, other).unwrap());
+                assert!(!conv(&g, 0, other, f).unwrap());
+                assert!(!crate::reference::conv(&g, 0, f, other).unwrap());
+                assert!(!crate::reference::conv(&g, 0, other, f).unwrap());
+            }
+        }
     }
 
     /// A kernel with `pair : Type → Type → Type := x y => x → y`, whose
