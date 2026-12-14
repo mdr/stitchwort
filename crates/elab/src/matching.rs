@@ -4564,13 +4564,64 @@ fn ill_typed_place(cx: &Ctx, today: &as_written::Today, base: usize) -> Result<O
     if cx.level() != base {
         return Ok(None);
     }
-    let g = cx.g();
     let copied = today.copied;
     let changes = |a: &Term| {
         any_occurs(today.occurrences, a) || free_levels(a, base).iter().any(|l| copied.contains(l))
     };
     let goal = today.goal_folded.is_none().then_some(today.goal_term);
     let targets = (copied.iter().map(|&l| &today.type_terms[l])).chain(goal);
+    Ok(
+        ill_typed_argument(cx, targets, &changes, true)?.map(|found| match found {
+            IllTypedArgument::Proof { position, function } => format!(
+                "argument {position} of `{function}` is a proof whose type the generalisation \
+                 changes, but it mentions a variable bound inside the goal other than by `∀` \
+                 (by a function, a `let` or a `match`), so it can't be taken out as a \
+                 variable: state the lemma with that proof as a parameter"
+            ),
+            IllTypedArgument::Data {
+                argument,
+                function,
+                ty,
+            } => format!(
+                "`{argument}`, an argument of `{function}`, has type `{ty}`, which the \
+                 generalisation changes, but it is data, not a proof, so it isn't taken out \
+                 as a variable: what the arms prove would no longer be about it. Match on \
+                 both in a helper that takes each as a parameter, or state the lemma with it \
+                 as one"
+            ),
+        }),
+    )
+}
+
+/// An argument of a definition's call that something being generalised or
+/// rewritten leaves as it is while changing the type its place expects
+/// ([`ill_typed_argument`]), shown for a note.
+pub(crate) enum IllTypedArgument {
+    /// A proof that mentions a variable bound inside the goal other than by
+    /// `∀`: `position` counts from 1.
+    Proof { position: usize, function: String },
+    /// Data, which is never carried or taken out: what the result says
+    /// would no longer be about it.
+    Data {
+        argument: String,
+        function: String,
+        ty: String,
+    },
+}
+
+/// The first argument of a definition's call in `targets` (terms in `cx`'s
+/// context) that the change leaves as it is while
+/// changing the type its place expects: a data argument whose parameter's
+/// type has a changed earlier argument in it, or, if `proofs`, a proof that
+/// mentions a variable bound inside the goal. `changes` says whether a term
+/// is one the change touches. `None` if there is none.
+pub(crate) fn ill_typed_argument<'t>(
+    cx: &Ctx,
+    targets: impl IntoIterator<Item = &'t Term>,
+    changes: &dyn Fn(&Term) -> bool,
+    proofs: bool,
+) -> Result<Option<IllTypedArgument>> {
+    let g = cx.g();
     let mut found = None;
     for target in targets {
         each_under_binders(target, |t, under, binders| {
@@ -4592,20 +4643,16 @@ fn ill_typed_place(cx: &Ctx, today: &as_written::Today, base: usize) -> Result<O
                 let Some(a) = outside_binders(&g, a, under)? else {
                     // Mentions a variable bound in the goal: a proof whose
                     // place changes is taken out only closed over `∀`s.
-                    if before_change
+                    if proofs
+                        && before_change
                         && mark.is_proof()
                         && changes(&dom)
                         && binders.foralls(under).is_none()
                     {
-                        found = Some(format!(
-                            "argument {} of `{}` is a proof whose type the generalisation \
-                             changes, but it mentions a variable bound inside the goal other \
-                             than by `∀` (by a function, a `let` or a `match`), so it can't be \
-                             taken out as a variable: state the lemma with that proof as a \
-                             parameter",
-                            k + 1,
-                            cx.show_term(&Term::Def(*f)),
-                        ));
+                        found = Some(IllTypedArgument::Proof {
+                            position: k + 1,
+                            function: cx.show_term(&Term::Def(*f)),
+                        });
                     }
                     break;
                 };
@@ -4614,16 +4661,11 @@ fn ill_typed_place(cx: &Ctx, today: &as_written::Today, base: usize) -> Result<O
                 // about.
                 let branch = matches!(a.strip_loc(), Term::Lam(..));
                 if before_change && !a_changes && !mark.is_proof() && !branch && changes(&dom) {
-                    found = Some(format!(
-                        "`{}`, an argument of `{}`, has type `{}`, which the generalisation \
-                         changes, but it is data, not a proof, so it isn't taken out as a \
-                         variable: what the arms prove would no longer be about it. Match on \
-                         both in a helper that takes each as a parameter, or state the lemma \
-                         with it as one",
-                        cx.show_term(&a),
-                        cx.show_term(&Term::Def(*f)),
-                        cx.show_term(&dom),
-                    ));
+                    found = Some(IllTypedArgument::Data {
+                        argument: cx.show_term(&a),
+                        function: cx.show_term(&Term::Def(*f)),
+                        ty: cx.show_term(&dom),
+                    });
                     break;
                 }
                 before_change |= a_changes;
