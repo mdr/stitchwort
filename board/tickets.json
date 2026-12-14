@@ -1,5 +1,5 @@
 {
-  "next": 6896,
+  "next": 6897,
   "tickets": [
     {
       "id": 47,
@@ -58606,6 +58606,22 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6896,
+      "title": "[Sonnet] .read goes through layers: when a reading's result is itself a readable test fact (h.right.read gives (List.decMem x xs).holds = False), keep reading, so one .read gives x ∉ xs; and the type-mismatch note stops suggesting a .read that leads to an intermediate (SW-6879 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
