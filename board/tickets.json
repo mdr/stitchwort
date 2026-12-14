@@ -1,5 +1,5 @@
 {
-  "next": 6951,
+  "next": 6953,
   "tickets": [
     {
       "id": 47,
@@ -59471,7 +59471,7 @@
     {
       "id": 6943,
       "title": "[Opus] Effectful let facts: a program's fooSpec declared after a definition that calls foo may not be checked yet (nothing in the source names it), and the check cache records no dependency on a spec that went unused; make spec lookup order-independent and cache-correct, with tests (SW-6926 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6943",
       "labels": [
@@ -59479,10 +59479,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-6947 finding, same family: lazy std loading means any lemma the elaborator picks without the source naming it must be in core (alwaysTranslate/alwaysWidenIn moved there) or loaded by a marker; fSpec in a different file from its function has the same exposure. Cover both here.\n\nStarted 14 Dec 13:18, Opus, est. 45 min.",
+      "body": "SW-6947 finding, same family: lazy std loading means any lemma the elaborator picks without the source naming it must be in core (alwaysTranslate/alwaysWidenIn moved there) or loaded by a marker; fSpec in a different file from its function has the same exposure. Cover both here.\n\nStarted 14 Dec 13:18, Opus, est. 45 min.\n\nMerged 14 Dec 13:44: spec_edges in module.rs (callers of f checked after fSpec); cache already recorded lookups (Scope::get reads absent names too); std specs live with their functions (library test). Model result: Opus, worked, 22 min (est. 45).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "8e0a4ad62"
+      ]
     },
     {
       "id": 6944,
@@ -59593,6 +59595,38 @@
         "impact:low"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6951,
+      "title": "[DeepSeek] Rename std's plain-equation …Spec theorems (Std.Set.popMinSpec, Std.List.mapAccumLeftGoSpec) to …Eq so the fSpec name means an Effect.Always spec only; update uses (SW-6943 finding)",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:refactor",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6952,
+      "title": "Recursive definitions with a Delay result are always tied with pfix, even when structural; accepting structural ones as total would be a language change (D question for Matt if pursued; no current need: std core can define them after pfix). Also docs/codes/E-BUILTIN.md doesn't mention SW-6941's use (SW-6941 finding)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
