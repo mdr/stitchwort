@@ -1,5 +1,5 @@
 {
-  "next": 6932,
+  "next": 6934,
   "tickets": [
     {
       "id": 47,
@@ -58619,7 +58619,7 @@
     {
       "id": 6894,
       "title": "[Opus] Lambda against an effectful function type: a blocked method call that isn't the whole body still fails (region => region.cost + 1, region => (let c := region.cost; c)) where the receiver's type is not yet known; needs a design for waiting on a larger expression without getting stuck (r.cost + other r). Repro: scratchpad SW-6878 repro3.sw shape (SW-6878 follow-up)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6894",
       "labels": [
@@ -58627,10 +58627,12 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 09:07, Opus, est. 40 min.",
+      "body": "Started 14 Dec 09:07, Opus, est. 40 min.\n\nMerged 14 Dec 09:41. Findings: SW-6932 (traverse crash), SW-6933 (match on the call). Model result: Opus, worked, 33 min (est. 40).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "bc9bdb8db"
+      ]
     },
     {
       "id": 6895,
@@ -59253,6 +59255,38 @@
       "id": 6931,
       "title": "[Sonnet] std_library::small_programs_load_only_the_library_files_they_can_use fails on main: 'import Std (List)' + List.range now also loads Int/Range.sw. Found by SW-6924's verifier; first suspect the SW-6924 merge 56fa94462 (Effect.Always moved into std core, bindAlways/AlwaysIn/bindAlwaysIn with 'Empty'/'Ops' row patterns), but the test wasn't in earlier verifiers, so check the commit before it too. Find why, fix the loader or std so it doesn't load, or justify and update the test",
       "status": "next",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6932,
+      "title": "[Opus] Crash 'internal error: applying a data type' (crates/core/src/value.rs:2069) for rs.traverse (r => other r) in a {Fail} definition, where List.traverse takes [auto monad: Monad f]; on main before SW-6894 too. Repro in the body (SW-6894 finding). Reproduce first, failing test",
+      "status": "next",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Repro:\nimport Std (Fail)\ntype Region = { size: Nat }\ndef other (region: Region): Nat := region.size\ndef bare (rs: List Region): {Fail} List Nat := rs.traverse (r => other r)\n(Crashes even with a pure callback.)",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6933,
+      "title": "[Sonnet] match region.cost with | 1 => … in an effectful lambda whose parameter's type isn't known yet still fails ('the argument's type isn't known here'); let c := region.cost; match c with … works. A match should wait when its scrutinee is a blocked dot call (SW-6894 finding)",
+      "status": "backlog",
       "agent": "Sonnet",
       "where": "",
       "labels": [
