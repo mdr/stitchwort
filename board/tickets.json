@@ -1,5 +1,5 @@
 {
-  "next": 6905,
+  "next": 6907,
   "tickets": [
     {
       "id": 47,
@@ -58770,6 +58770,38 @@
         "impact:internal"
       ],
       "epic": "std-library",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6905,
+      "title": "[Fable review + Matt] SW-6874's held commit 588104323 (branch lane/SW-6874): walk_tree in crates/core/src/value.rs reduces a NumCase on k + x (NatAdd) to its default arm when k is above every arm's number. walk_tree is used by unfolding (value.rs ~7292), not only the lint trial, so this is a new reduction rule in the kernel's evaluator: needs docs/core.md, a Fable soundness review and Matt's go (overnight plan excludes kernel changes). Sound on its face (k + x ≥ k).",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:internal"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-14",
+      "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6906,
+      "title": "[Sonnet] Test StdHost (crates/cli/src/lint_std.rs) end to end with a small fake library, so lint --std --fix's E-STD blame and SW-6874's halving run on the real path, not a mock; add a unit test of bisect_budget's exhaustion (SW-6874 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:internal"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
