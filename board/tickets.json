@@ -60022,7 +60022,7 @@
     {
       "id": 6974,
       "title": "[Sonnet] Stage 4b (effectful let facts, D4092 yes): std proof term auto (same definition as byDecision), documented for facts in scope; byDecision doc points at it; test auto naming beside [auto h: P] binders (effectful-let-facts.md §11)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60030,7 +60030,7 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Stage 4b done on lane/SW-6974: std auto (standalone, same definition as byDecision, its hash unchanged); no parser clash (probe with a local def auto passed on the main binary); accept auto-term, reject auto-term-not-found; prelude snapshot adds one line; lint --std clean. Docs: syntax.md, guide ch.10, proposal 11.",
       "created": "2026-12-14",
       "updated": "2026-12-14",
       "commits": []
