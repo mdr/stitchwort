@@ -58685,7 +58685,7 @@
     {
       "id": 6898,
       "title": "[Sonnet] match generalises proofs: run the step, or at least the 'names the argument' note, on the check_motive_when_lifted (goal-later) path too; reject/match-motive-goal-later still says only 'type mismatch' (SW-6889 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6898",
       "labels": [
