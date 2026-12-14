@@ -4098,7 +4098,60 @@ pub(crate) fn check_motive_when_lifted(e: &crate::Elaborator, d: &Draft) -> Resu
         in_scope: Vec::new(),
     };
     let ty = e.lifted_type(&draft)?;
-    motive_holds(e, &ty, d.span)
+    match motive_holds(e, &ty, d.span) {
+        Err(error) if !crate::undo::fatal(&error) => match argument_note_when_lifted(e, d)? {
+            Some(note) => Err(error.with_note(note)),
+            None => Err(error),
+        },
+        result => result,
+    }
+}
+
+/// The note [`ill_typed_place`] gives, for a motive that was checked when
+/// its `match` was lifted: an argument in the goal or a copy's type that
+/// the generalisation leaves as it is while changing the type its place
+/// expects, when it is data. What is generalised is what mentions a
+/// variable the `match` added (level `base` or above). Proofs aren't
+/// taken out here (too late to rebind), so only data is named.
+fn argument_note_when_lifted(e: &crate::Elaborator, d: &Draft) -> Result<Option<String>> {
+    // `ty` is the type the argument's place expects now that the scrutinee
+    // is a variable (the goal read back is the generalised one), not the
+    // argument's own type.
+    let note = |found: IllTypedArgument| match found {
+        IllTypedArgument::Data {
+            argument,
+            function,
+            ty,
+        } => Some(format!(
+            "`{argument}`, an argument of `{function}`, is data, and the generalisation \
+             changes the type its place expects to `{ty}`, but data isn't taken out as a \
+             variable: what the arms prove would no longer be about it. Match on both in a \
+             helper that takes each as a parameter, or state the lemma with it as one"
+        )),
+        IllTypedArgument::Proof { .. } => None,
+    };
+    let at = |depth: usize| {
+        Ctx::from_parts(
+            e,
+            d.env[..depth].to_vec(),
+            d.types[..depth].to_vec(),
+            d.names[..depth].to_vec(),
+            d.span,
+        )
+    };
+    // Each added variable's type, in the context before it.
+    for l in d.base..d.env.len() {
+        let cx = at(l);
+        let ty = cx.quote_or_written(&d.types[l])?;
+        let changes = |a: &Term| free_levels(a, l).iter().any(|&x| x >= d.base);
+        if let Some(n) = ill_typed_argument(&cx, [&ty], &changes, false)?.and_then(note) {
+            return Ok(Some(n));
+        }
+    }
+    let depth = d.env.len();
+    let cx = at(depth);
+    let changes = |a: &Term| free_levels(a, depth).iter().any(|&l| l >= d.base);
+    Ok(ill_typed_argument(&cx, [&d.goal], &changes, false)?.and_then(note))
 }
 
 /// Checks `ty`, a generalised `match`'s helper's type with every variable it

@@ -14,4 +14,6 @@ expression: output
     │     Note 1: a top-level helper with a written signature can always do what this `match` would: define one and call it
     │     
     │     Note 2: checking the type it would have: type mismatch (`One` builds a `Tagged 1`, but the expected type is `Tagged s`)
+    │     
+    │     Note 3: `One`, an argument of `one`, is data, and the generalisation changes the type its place expects to `Tagged s`, but data isn't taken out as a variable: what the arms prove would no longer be about it. Match on both in a helper that takes each as a parameter, or state the lemma with it as one
 ────╯
