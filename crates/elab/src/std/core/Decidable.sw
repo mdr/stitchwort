@@ -267,6 +267,20 @@ def Prop.Box.unbox [a: Prop]: Prop.Box a → a
 theorem Prop.irrel ∀ (a: Prop) (p q: a): p = q :=
   J (y e => p = Prop.Box.unbox y) byComputing (byComputing: Prop.Box.Mk p = Prop.Box.Mk q)
 
+--| Functions that take a proof of `p`, and agree on every proof, are equal:
+--| [`Quot.funext`] for a domain that is a proposition. `decreasing` uses it
+--| to follow a recursive call inside a continuation that takes a fact, such
+--| as `Effect.bindAlwaysDv`'s.
+-- `Quot.funext` needs a domain in `Type`, so apply it to the functions
+-- precomposed with unboxing, then unbox again: `h => f (unbox (Mk h))`
+-- computes to `f`.
+theorem Prop.funextFrom ∀ (p: Prop) (b: p → Type) (f g: (h: p) → b h) (same: ∀ (h: p) => f h = g h): f = g :=
+  let boxF: (k: Prop.Box p) → b (Prop.Box.unbox k) := match | Prop.Box.Mk h => f h
+  let boxG: (k: Prop.Box p) → b (Prop.Box.unbox k) := match | Prop.Box.Mk h => g h
+  let boxes: boxF = boxG :=
+    Quot.funext (Prop.Box p) (k => b (Prop.Box.unbox k)) boxF boxG (match | Prop.Box.Mk h => same h)
+  J (m e => f = (h => m (Prop.Box.Mk h))) byComputing boxes
+
 --| Proofs of an equation in a type with decidable equality are unique. This
 --| follows from [`Prop.irrel`] with no use of the decision.
 theorem Decidable.uniqueEq ∀ (decide: (x: a) → (y: a) → Decidable (x = y)) (x y: a) (p q: x = y): p = q :=
