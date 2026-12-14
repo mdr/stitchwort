@@ -58885,7 +58885,7 @@
     {
       "id": 6910,
       "title": "[Opus] match on graph.aStar … in aStarBoundedNone fails with E-MATCH-MOTIVE unless a let never := aStarOfBound … is in scope; with it, it checks. Find whether SW-6889's step misses this shape (proof written in the goal vs bound by let) and fix or explain (SW-6904 finding; repro: AStar.sw aStarBoundedNone body as a direct match)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6910",
       "labels": [
@@ -58893,10 +58893,13 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 14 Dec 03:14 (filler after the D4084 queue).",
+      "body": "Started 14 Dec 03:14 (filler after the D4084 queue).\n\nMerged 14 Dec, verified: hash+pins 27 (only aStarBoundedNone moved), examples 4, match|cases|rewrite 35, function_equations 14, AStar, AoC 2026 53 ns, Fmt 149 ns. Cause: with_hidden_equation's rebind skipped the D4085 step. Follow-up SW-6912. Model result: Opus, worked, 18 min (est. 45).",
       "created": "2026-12-14",
       "updated": "2026-12-14",
-      "commits": []
+      "commits": [
+        "ff61afdff",
+        "56d89da4a"
+      ]
     },
     {
       "id": 6911,
