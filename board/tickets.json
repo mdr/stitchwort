@@ -60741,15 +60741,15 @@
     {
       "id": 7014,
       "title": "[Sonnet] Elaborator fuzzer: the shared library cache grows across cases (783 MB at case 1015, 1.4 GB at 6875/9331, seed 0x26121602 on Overmind); find what it accumulates and bound it (SW-7007 left it, different cause)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-7014",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Started 15 Dec 10:35, Sonnet, est. 40 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -61005,15 +61005,15 @@
     {
       "id": 7029,
       "title": "[DeepSeek] lint.rs is_list_type tests the written name List / Std.List; a user type List might draw a wrong fold hint (unconfirmed, SW-7026 audit): reproduce, and if real, test the data's identity",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
-      "where": "",
+      "where": ".claude/worktrees/scratch-sw-7029",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 15 Dec 10:35, DeepSeek, est. 20 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
