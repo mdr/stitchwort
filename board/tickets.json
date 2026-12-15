@@ -60991,7 +60991,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 13:03, Opus, est. 40 min.",
+      "body": "Started 15 Dec 13:03, Opus, est. 40 min.\n\n15 Dec 13:19: lane done (Opus, worked, 25 min, est. 40). The redex is SW-412's deliberate binding (avoid kernel computing costly operands); now substituted only when every operand is 'stuck' on a local variable (<=64 nodes). 220 hash snapshots re-recorded. Opus review before merge.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
