@@ -60460,10 +60460,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 02:28, DeepSeek, est. 20 min.\n\n15 Dec 02:39: DeepSeek done (worked, ~12 min, est. 20), example shown failing without the fix; reviewed; cherry-pick after the SW-6989 verifier.",
+      "body": "Started 15 Dec 02:28, DeepSeek, est. 20 min.\n\n15 Dec 02:39: DeepSeek done (worked, ~12 min, est. 20), example shown failing without the fix; reviewed; cherry-pick after the SW-6989 verifier.\n\nMerged 15 Dec 02:45. Model result: DeepSeek, worked, ~12 min (est. 20).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "261303f68"
+      ]
     },
     {
       "id": 6999,
