@@ -16,7 +16,8 @@ use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Closure, Head, apply, eval, force, quote, quote_at_most, unused};
 use stitchwort_core::{DataId, Ev, Icit, MAX_LEVEL, Name, Sort, Term, Value, pretty};
 use stitchwort_syntax::ast::{
-    BinOp, Bracket, Expr, Mode, Name as AstName, NegForm, NodeId, SECTION,
+    Alt, BinOp, Bracket, Expr, MatchKind, Mode, Name as AstName, NegForm, NodeId, Pattern, SECTION,
+    Scrutinee,
 };
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -10504,11 +10505,22 @@ pub(crate) trait IfBranch {
     fn hides_proof(&self) -> bool {
         false
     }
+
+    /// The branch as written, where it is an expression: what
+    /// [`bool_if_as_match`] re-reads when the plain `if` on a `Bool` test
+    /// wants the test's fact.
+    fn as_expr(&self) -> Option<&Expr> {
+        None
+    }
 }
 
 impl IfBranch for &Expr {
     fn check(&mut self, cx: &mut Ctx, expected: &Value) -> Result<Term> {
         check(cx, self, expected)
+    }
+
+    fn as_expr(&self) -> Option<&Expr> {
+        Some(self)
     }
 }
 
@@ -11078,6 +11090,7 @@ fn check_if_in(
     };
     match binder {
         None => {
+            let cond_expr = cond;
             let unit_data = builtin_data(cx, Builtin::Unit)?;
             let condition = crate::logic::condition(cx, cond, "if")?;
             let condition_span = cond.span();
@@ -11098,11 +11111,54 @@ fn check_if_in(
                 crate::logic::Condition::Bool(cond) => {
                     cx.e.note_lint_bool_condition(condition_span);
                     let unit = Value::Data(unit_data, Vec::new().into());
-                    let then = branch(cx, "_", unit.clone(), None, then)?;
-                    let otherwise = branch(cx, "_", unit, None, otherwise)?;
-                    let ite = builtin_def(cx, Builtin::IfThenElse)?;
-                    let head = Term::app_icit(Term::Def(ite), result_ty, Icit::Implicit);
-                    return Ok(Term::app(Term::app(Term::app(head, cond), then), otherwise));
+                    let plain = |cx: &mut Ctx,
+                                 then: &mut dyn IfBranch,
+                                 otherwise: &mut dyn IfBranch|
+                     -> Result<Term> {
+                        let then = branch(cx, "_", unit.clone(), None, then)?;
+                        let otherwise = branch(cx, "_", unit.clone(), None, otherwise)?;
+                        let ite = builtin_def(cx, Builtin::IfThenElse)?;
+                        let head =
+                            Term::app_icit(Term::Def(ite), result_ty.clone(), Icit::Implicit);
+                        Ok(Term::app(
+                            Term::app(Term::app(head, cond.clone()), then),
+                            otherwise,
+                        ))
+                    };
+                    // The branches have no fact of the test. Where they
+                    // want one (an `auto` that finds nothing), the `if` is
+                    // checked again as `match %if: test with`, whose
+                    // branches have it, and that is kept only if every
+                    // `auto` made in it is then found. Otherwise the plain
+                    // `if` is checked again, so its term and error are
+                    // today's. Inside an `if` being checked plainly, this
+                    // is left to the outer one (`Decl::plain_bool_ifs`).
+                    let retry = then.as_expr().is_some()
+                        && otherwise.as_expr().is_some()
+                        && cx.e.decl.plain_bool_ifs.get() == 0;
+                    if !retry {
+                        return plain(cx, then, otherwise);
+                    }
+                    let queued = cx.e.obligations_queued();
+                    let before = crate::undo::Snapshot::take(cx);
+                    let first = counted(cx, |d| &d.plain_bool_ifs, |cx| plain(cx, then, otherwise));
+                    let wanted = match &first {
+                        // An `auto` in a branch is searched for once the
+                        // declaration is elaborated: asked now whether it
+                        // would find nothing.
+                        Ok(_) => cx.e.unprovable_since(queued)?.is_some(),
+                        Err(e) => !crate::undo::fatal(e) && wants_test_fact(e),
+                    };
+                    if !wanted {
+                        return first;
+                    }
+                    before.restore(cx);
+                    if let Some(term) =
+                        bool_if_as_match(cx, cond_expr, then, otherwise, named, queued)?
+                    {
+                        return Ok(term);
+                    }
+                    return counted(cx, |d| &d.plain_bool_ifs, |cx| plain(cx, then, otherwise));
                 }
                 crate::logic::Condition::Waiting { .. } => {
                     unreachable!("decided_now decides a waiting condition")
@@ -11120,6 +11176,69 @@ fn check_if_in(
             )
         }
     }
+}
+
+/// Whether `e` is an error `auto` gives where a fact of the plain `if`'s
+/// test would have helped: a proof field or an `[auto]` argument, or the
+/// `auto` term, that found nothing.
+fn wants_test_fact(e: &Diagnostic) -> bool {
+    matches!(
+        e.code,
+        "E-RECORD-FIELD" | "E-AUTO-STUCK" | "E-AUTO-NONE" | "E-AUTO-FALSE" | "E-AUTO"
+    )
+}
+
+/// `if cond then a else b` on a `Bool` `cond` as `match %if: cond with | True
+/// => a | False => b`, whose branches have `cond = True` and `cond = False`
+/// (which `auto` reads as the test's proposition, `a == b` as `a = b`,
+/// `a != b` as `a ≠ b`). `None` where a branch isn't an expression, or this
+/// doesn't check, or an `auto` made in it since the `queued`th still finds
+/// nothing; what it did is then undone.
+fn bool_if_as_match(
+    cx: &mut Ctx,
+    cond: &Expr,
+    then: &mut dyn IfBranch,
+    otherwise: &mut dyn IfBranch,
+    named: &Value,
+    queued: usize,
+) -> Result<Option<Term>> {
+    let (Some(then), Some(otherwise)) = (then.as_expr(), otherwise.as_expr()) else {
+        return Ok(None);
+    };
+    let span = cond.span();
+    let arm = |ctor: &str, body: &Expr| Alt {
+        patterns: vec![Pattern::Ctor(
+            AstName {
+                text: ctor.to_string(),
+                span,
+            },
+            Vec::new(),
+            span,
+        )],
+        guard: None,
+        body: Some(body.clone()),
+        span: body.span(),
+    };
+    let expr = Expr::Match {
+        scrutinees: vec![Scrutinee {
+            name: Some(AstName {
+                text: "%if".to_string(),
+                span,
+            }),
+            expr: cond.clone(),
+        }],
+        alts: vec![arm("True", then), arm("False", otherwise)],
+        span: then.span().to(otherwise.span()),
+        kind: MatchKind::Match,
+    };
+    crate::undo::transaction(cx, |cx| {
+        let term = match check(cx, &expr, named) {
+            Ok(term) => term,
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            Err(_) => return Ok(None),
+        };
+        Ok(cx.e.unprovable_since(queued)?.is_none().then_some(term))
+    })
 }
 
 /// Whether `cond` is `… = True`, an `if h:` guard written as a `Bool` test.

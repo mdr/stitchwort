@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-RECORD-FIELD] Error: this `Third` is missing `third`
+   ╭─[ reject/bool-if-reads-wrong-fact.sw:7:60 ]
+   │
+ 7 │ def make (n: Nat): Option Third := if n % 2 == 1 then Some { n } else None
+   │                                                            ──┬──  
+   │                                                              ╰──── a proof field left out is looked for among the facts here, and `n % 3 = 1` isn't one of them
+   │ 
+   │ Note: give it (`third = …`), or establish it above this line
+───╯
