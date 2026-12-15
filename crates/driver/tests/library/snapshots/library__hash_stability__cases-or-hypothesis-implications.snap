@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.splitIt e3a7d04cf2d74ae78a69b202030985509a3689b18cf43e45c636d7c9ebf26c7e
+Main.splitIt.%match1 4771aaa55c544fbb3ecb304019d26c19f1556024f6edaf50ec731a31e3471125

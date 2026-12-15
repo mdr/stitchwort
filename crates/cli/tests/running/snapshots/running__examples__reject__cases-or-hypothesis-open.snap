@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` split the `∨` hypothesis `h`, and found nothing more to split on and nothing that closes the goal in the case where `a` holds
+   ╭─[ reject/cases-or-hypothesis-open.sw:7:50 ]
+   │
+ 7 │ theorem splitIt ∀ (a b c: Prop) (h: a ∨ b): c := cases
+   │                                                  ──┬──  
+   │                                                    ╰──── this `cases`
+   │ 
+   │ Note 1: h: a ∨ b
+   │ 
+   │ Note 2: goal: c
+   │ 
+   │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ 
+   │ Note 4: 1 other case couldn't be closed either
+───╯
