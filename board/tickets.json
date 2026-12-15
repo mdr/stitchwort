@@ -60805,7 +60805,7 @@
     {
       "id": 7018,
       "title": "[Opus] rewrite under a decided != if builds a term the kernel refuses (E-TYPE-MISMATCH 'expected m.equal 1, but this has type x'.equal 1' in Main.mkOk.%match1), though rewrite's own motive check accepted it; blocks AoC day 6 going back to ==. Repro scratchpad/aoc-repro/E5.sw (needs SW-7011), day 6 shapes D6q.sw, D6m.sw (SW-7011 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-7018",
       "labels": [
