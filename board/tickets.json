@@ -1,5 +1,5 @@
 {
-  "next": 7004,
+  "next": 7006,
   "tickets": [
     {
       "id": 47,
@@ -60518,7 +60518,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 03:13, Opus, est. 40 min.",
+      "body": "Started 15 Dec 03:13, Opus, est. 40 min.\n\n15 Dec 03:17: not a bug: cases then t rolls back a failing t (obligations included) when another step closes the case; kernel term has no trace (STITCHWORT_DUMP_KERNEL). Docs paragraph added. Model result: Opus, worked, ~5 min (est. 40). D4096 (lint L-CASES-THEN-UNUSED) for Matt in the morning.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60548,6 +60548,38 @@
       "labels": [
         "kind:improvement",
         "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7004,
+      "title": "[Sonnet] cases then t: a W-MATCH-NOT-FOUND from a rolled-back t attempt is still shown while t's real error isn't; drop the rolled-back attempt's W-MATCH-NOT-FOUND as local_retries does (SW-7001 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7005,
+      "title": "[Sonnet] Under an unnamed cases then t, t's [auto] arguments don't see the case's own equation (%caseN: on = True): whenOn on with [auto] on = True is E-AUTO-STUCK in the True case, while 'cases on then …' works (SW-7001 finding; probes m3/ex.sw)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
       ],
       "epic": "elaborator-kernel",
       "body": "",
