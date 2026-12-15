@@ -61156,13 +61156,13 @@
       "title": "[Opus] SW-7027 follow-up: two message regressions the verifier caught. (1) goal display in goal_examples (a gentle example): goal now shows 'b <= 3 + a' with a 'computes to' line instead of the written 'b <= a + 3'; (2) a tail-call rejection now says 'its result is passed to Nat.decEq' (internal) instead of 'used by the expression around it'. Restore the as-written forms; keep SW-7027's term change",
       "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-7037",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 13:53, Opus (SW-7027's agent resumed), est. 25 min. main holds SW-7027 merged but unpushed until this lands.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
