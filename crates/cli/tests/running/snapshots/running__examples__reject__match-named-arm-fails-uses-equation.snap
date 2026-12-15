@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-named-arm-fails-uses-equation.sw:12:17 ]
+    │
+ 10 │   match h: n * 2 with
+    │            ──┬──  
+    │              ╰──── the `match`'s scrutinee, still in this type
+    │ 
+ 12 │     | Succ k => h
+    │                 ┬  
+    │                 ╰── expected `double n = n + n`, but this has type `n * 2 = Succ k`
+    │ 
+    │ Note: a term written out inside a branch (an explicit argument, or a type you wrote) isn't refined by the `match`: only the goal and the variables in scope are, so it still has the scrutinee in it. Write `_` for such an argument, so it is inferred from the hypothesis (docs/syntax.md, "Proving things about a definition with an inner `match`")
+────╯
