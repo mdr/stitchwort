@@ -1,5 +1,5 @@
 {
-  "next": 7034,
+  "next": 7035,
   "tickets": [
     {
       "id": 47,
@@ -61085,6 +61085,22 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7034,
+      "title": "[DeepSeek] task load:wait: exit once the 5-minute load average is under a threshold (default 15), for lanes before building; parse sysctl -n vm.loadavg numerically (its output starts with '{', so the 5-minute figure is field 3). Lanes wrote their own loops and got it wrong twice (SW-7013, SW-6991). Mention it in docs/workflow.md 'Lane count and load'",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
       "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
