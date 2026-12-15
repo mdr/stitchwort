@@ -2138,7 +2138,7 @@
         "sev:minor"
       ],
       "epic": "effects-native",
-      "body": "From the SW-1325 Opus review; the same programs without effects check. Pass the slot type to every argument run first; needs a hash run.\n\nAudit note (22 Nov): Audit 22 Nov: partly covered. Option/List/Cons/Vec cases are accepted by examples/accept/list-spread-effect-polymorphic.sw:43-46 and a NonEmptyList by non-empty-list-brackets.sw:47 (SW-1325, a3e7f8116, 341b2fcf5). Not covered: nested lists ([[len() < 3]]) and tuples.\n\nTriage (D3799, 2026-11-29): Reproduced on the current build: a performing comparison inside a nested list or a tuple is not decided into Bool. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1332.sw: [[len () < 3]] gives E-TYPE-MISMATCH (List Prop), (len () < 3, len () < 4) at (Bool, Bool) gives E-AUTO-NONE\n\nStarted 15 Dec 21:38, Sonnet, est. 30 min.",
+      "body": "From the SW-1325 Opus review; the same programs without effects check. Pass the slot type to every argument run first; needs a hash run.\n\nAudit note (22 Nov): Audit 22 Nov: partly covered. Option/List/Cons/Vec cases are accepted by examples/accept/list-spread-effect-polymorphic.sw:43-46 and a NonEmptyList by non-empty-list-brackets.sw:47 (SW-1325, a3e7f8116, 341b2fcf5). Not covered: nested lists ([[len() < 3]]) and tuples.\n\nTriage (D3799, 2026-11-29): Reproduced on the current build: a performing comparison inside a nested list or a tuple is not decided into Bool. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1332.sw: [[len () < 3]] gives E-TYPE-MISMATCH (List Prop), (len () < 3, len () < 4) at (Bool, Bool) gives E-AUTO-NONE\n\nStarted 15 Dec 21:38, Sonnet, est. 30 min.\n\n15 Dec 21:59: lane done (Sonnet, worked, 20 min, est. 30). run_argument checks performing lists/tuples against list/pair slots; Tuple branch passes component types. Only its own hash moved. Waits for the running verifier.",
       "created": "2026-11-05",
       "updated": "2026-12-15",
       "commits": []
@@ -61181,7 +61181,7 @@
     {
       "id": 7038,
       "title": "[Sonnet] Operation::drop (crates/core/src/budget.rs:~683) passes on out-of-stack but not a passed deadline, so attempts in core (conversion 'no's, aside) can turn a passed deadline into a 'no' for up to POLL steps; pass the deadline on too, sharing one helper with Budget::restore_attempt (SW-1886 review F5)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -61189,7 +61189,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 21:59, Sonnet, est. 20 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
