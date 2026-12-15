@@ -60898,7 +60898,7 @@
     {
       "id": 7023,
       "title": "[Sonnet] Debug aids: STITCHWORT_TRACE_REWRITE (each attempt, its motive, checked or skipped and why) and a raw mode for STITCHWORT_DUMP_KERNEL that shows a decided if's helper with its test and proof arguments (SW-7018 friction: ~16 min of debug rebuilds)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
