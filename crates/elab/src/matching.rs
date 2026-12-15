@@ -2849,7 +2849,7 @@ fn with_hidden_equation(
     let auto_wanted = match (&first, key) {
         (Ok(_), Some(_)) if remembered.is_none() => {
             let at = (base, normals, &obligations_before);
-            auto_wants_equation(cx, exprs, &unnamed, at)?
+            auto_wants_equation(cx, exprs, &unnamed, at)?.is_some()
         }
         _ => false,
     };
@@ -2861,7 +2861,13 @@ fn with_hidden_equation(
         let kept = match arms(cx, &named, None, not_found.clone()) {
             Ok(term) => {
                 let at = (base, normals, &obligations_before);
-                (!auto_wants_equation(cx, &named, &spans, at)?).then_some(term)
+                match auto_wants_equation(cx, &named, &spans, at)? {
+                    None => Some(term),
+                    Some(call) => {
+                        cx.e.decl.auto_equation_failed.borrow_mut().insert(call);
+                        None
+                    }
+                }
             }
             Err(again) if crate::undo::fatal(&again) => return Err(again),
             Err(_) => None,
@@ -2956,7 +2962,9 @@ fn with_hidden_equation(
             let note = elsewhere
                 .then(|| equation_wanted_note(cx, &cx.names, exprs, &wanted))
                 .flatten();
-            arms(cx, exprs, None, not_found).map_err(|e| with_wanted_note(note, e))
+            let last = arms(cx, exprs, None, not_found);
+            take_wanted(cx);
+            last.map_err(|e| with_wanted_note(note, e))
         }
         other => other,
     }
@@ -3072,10 +3080,11 @@ fn obligation_metas(cx: &Ctx) -> HashSet<usize> {
         .collect()
 }
 
-/// For [`with_hidden_equation`]: whether an `[auto]` argument made since
+/// For [`with_hidden_equation`]: the span of an `[auto]` call made since
 /// `before` (the obligations outstanding then) mentions one of the
 /// scrutinees of `exprs` at `spans` (a `match`'s, bound at level `base`,
-/// `normals` as its occurrence test computed them) and can't be proved now.
+/// `normals` as its occurrence test computed them) and can't be proved now,
+/// if there is one.
 /// Only an obligation still unsolved, not an interface's instance, and with
 /// no unknown left in its goal or in the types of its context is judged:
 /// one whose proof may yet change by the end of the declaration is left to
@@ -3088,13 +3097,14 @@ fn auto_wants_equation(
     exprs: &[Scrut],
     spans: &[stitchwort_syntax::Span],
     (base, normals, before): (usize, &[Option<Term>], &HashSet<usize>),
-) -> Result<bool> {
+) -> Result<Option<stitchwort_syntax::Span>> {
     let made: Vec<crate::auto::Obligation> = (cx.e.attempt.obligations.borrow().iter())
         .filter(|ob| matches!(ob.meta.spine().0, Term::Meta(m) if !before.contains(m)))
         .cloned()
         .collect();
     for ob in made {
         let level = ob.env.len();
+        let call_span = ob.span;
         let instance = crate::interfaces::interface_goal(cx.e, &ob.goal);
         if level < base || !matches!(or_skip(cx, instance)?, Some(None)) {
             continue;
@@ -3169,11 +3179,11 @@ fn auto_wants_equation(
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(_) => {
                 crate::undo::recovered(&ocx);
-                return Ok(true);
+                return Ok(Some(call_span));
             }
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
 /// `Some` of what `result` holds, or `None` for an error that only means

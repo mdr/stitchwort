@@ -369,6 +369,9 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 Some(Wanted::Field(field)) => Some(field.clone()),
                 _ => None,
             };
+            // Inside an unnamed `match` whose equation was bound and still
+            // didn't prove it, naming the `match` wouldn't either.
+            let named_match_tried = cx.e.decl.auto_equation_failed.borrow().contains(&cx.span);
             let mut error = cx
                 .error(
                     "E-AUTO-STUCK",
@@ -378,9 +381,11 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                     // didn't compute (games/rogue/NOTES.md §2).
                     "it involves values that aren't known here, and computing it doesn't settle it",
                 )
-                .with_generic_note(
-                    "establish it first, with `if h: … then … else …` or `match h: … with`",
-                );
+                .with_generic_note(if named_match_tried {
+                    "establish it first, with `if h: … then … else …`"
+                } else {
+                    "establish it first, with `if h: … then … else …` or `match h: … with`"
+                });
             if let Some(field) = for_field {
                 error = error.with_note(format!(
                     "it is for the proof field `{field}`, which was left out"
@@ -1656,11 +1661,9 @@ fn mentions_match(cx: &Ctx, prop: &Value) -> bool {
     let Ok(term) = cx.quote_folded(prop) else {
         return false;
     };
-    let if_helper = crate::carry::elim_helper(&cx.g());
-    term.subterms().any(|(t, _)| {
-        matches!(t, Term::Def(id)
-            if Some(*id) != if_helper && cx.g().def(*id).name().contains(".%match"))
-    })
+    let g = cx.g();
+    term.subterms()
+        .any(|(t, _)| matches!(t, Term::Def(id) if crate::carry::is_user_match_helper(&g, *id)))
 }
 
 fn decidable(cx: &Ctx) -> Result<DataId> {
