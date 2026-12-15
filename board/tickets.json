@@ -60571,7 +60571,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "15 Dec 03:37: lane done (Sonnet, worked, 40 min, est. 35). Root cause: cases then t accepted t at the root with its [auto] obligation queued, so the case never split; fix pre-proves t's obligations in a restored snapshot (auto.rs failing_obligation). Opus review before merge (changes which proof is kept).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60587,7 +60587,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 03:18, Sonnet, with SW-7004, est. 35 min.",
+      "body": "Started 15 Dec 03:18, Sonnet, with SW-7004, est. 35 min.\n\n15 Dec 03:37: lane done (Sonnet, worked, 40 min, est. 35). Root cause: cases then t accepted t at the root with its [auto] obligation queued, so the case never split; fix pre-proves t's obligations in a restored snapshot (auto.rs failing_obligation). Opus review before merge (changes which proof is kept).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
