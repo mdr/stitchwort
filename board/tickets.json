@@ -21890,7 +21890,7 @@
     {
       "id": 4518,
       "title": "[Sonnet] The && fallback (auto::AndSides, SW-4485/SW-4507) silently does nothing in a module that never names Std, because Std.Bool.andLeft/andRight load only when the source names Std: make them load whenever cases or auto may need them (add them to the names that trigger loading), with an example using only cases or [auto]; document how a std lemma used by a tactic gets loaded in docs/workflow.md",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -21900,7 +21900,7 @@
         "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): AndSides fallback silent in module not naming Std Size S. Evidence: crates/elab/src/auto.rs:727,748 Std.Bool.andLeft loaded only if named\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache (auto-long-conjunction.sw minus import)` Saw: with no Std.* lemma named in code: E-AUTO-STUCK on g.fine; with a theorem naming Std.byDecision kept, usesIt checks Expected: fallback works whatever the module names Note: Overmind, at 10e6df74a. import Std (Nat) alone doesn't fix it\n\nStarted 15 Dec 22:23, Sonnet, est. 20 min.",
+      "body": "Triage (D3799, 2026-11-29): AndSides fallback silent in module not naming Std Size S. Evidence: crates/elab/src/auto.rs:727,748 Std.Bool.andLeft loaded only if named\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache (auto-long-conjunction.sw minus import)` Saw: with no Std.* lemma named in code: E-AUTO-STUCK on g.fine; with a theorem naming Std.byDecision kept, usesIt checks Expected: fallback works whatever the module names Note: Overmind, at 10e6df74a. import Std (Nat) alone doesn't fix it\n\nStarted 15 Dec 22:23, Sonnet, est. 20 min.\n\nFixed: module::AND_SIDES_MARKER (an auto parameter in the source) loads Std.Bool.andLeft/andRight via dependencies(); example auto-conjunction-no-std; hashes: only the new snapshot. Note: cases already loads them via REWRITE_MARKER (omega library).",
       "created": "2026-11-21",
       "updated": "2026-12-15",
       "commits": []
