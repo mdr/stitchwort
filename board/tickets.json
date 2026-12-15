@@ -60224,10 +60224,12 @@
         "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "15 Dec 02:48: docs list auto's exact steps. Finding: auto tries arithmetic only when the module reaches arithmetic's library (omega_for_auto), so 0 < n from 2 ≤ n works or not depending on unrelated code; filed as a follow-up and a morning D question.",
+      "body": "15 Dec 02:48: docs list auto's exact steps. Finding: auto tries arithmetic only when the module reaches arithmetic's library (omega_for_auto), so 0 < n from 2 ≤ n works or not depending on unrelated code; filed as a follow-up and a morning D question.\n\nMerged 15 Dec 02:50. Model result: Sonnet, worked, 35 min (est. 30).",
       "created": "2026-12-14",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "8270c3e29"
+      ]
     },
     {
       "id": 6985,
@@ -60478,10 +60480,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 02:39, Sonnet, with SW-6984, est. 30 min.\n\n15 Dec 02:48: premise didn't hold: Budget::aside already restores the outer count (budget.rs:806); test added guarding it; LSP panic message names the declaration. Merge after the SW-6998 verifier.",
+      "body": "Started 15 Dec 02:39, Sonnet, with SW-6984, est. 30 min.\n\n15 Dec 02:48: premise didn't hold: Budget::aside already restores the outer count (budget.rs:806); test added guarding it; LSP panic message names the declaration. Merge after the SW-6998 verifier.\n\nMerged 15 Dec 02:50. Model result: Sonnet, worked, 35 min (est. 30).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "8270c3e29"
+      ]
     },
     {
       "id": 7000,
