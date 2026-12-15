@@ -2786,11 +2786,12 @@ fn warn_unconfirmed(cx: &mut Ctx, at: stitchwort_syntax::Span) {
 /// still unproved: conservative, since one that an enclosing `match`'s
 /// equation would prove counts against it. Otherwise the arms are checked
 /// the first way again, so that the error at the end of the declaration is
-/// today's. Which way won is remembered for the declaration
-/// ([`crate::state::Decl::auto_equation`]), so a `match` checked again
-/// (inside an enclosing one's retry) goes straight to it: each `match` is
-/// retried at most once, and a chain of them costs a check per level, not
-/// two or three to the power of its depth.
+/// today's. Which way won is remembered for the declaration, against the
+/// same goal and hypotheses ([`AutoEquation`]), so a `match` checked again
+/// (inside an enclosing one's retry) goes straight to it, unless the
+/// equation wasn't kept and every enclosing one then missing is now in
+/// scope: a chain of them costs a check per level, not two or three to the
+/// power of its depth.
 #[inline(never)]
 fn with_hidden_equation(
     cx: &mut Ctx,
@@ -2814,8 +2815,14 @@ fn with_hidden_equation(
         ours
     };
     let key = unnamed.first().copied();
-    let remembered = key.and_then(|k| cx.e.decl.auto_equation.borrow().get(&k).copied());
     let scope = equations_in_scope(cx);
+    // The enclosing scrutinees with no equation in scope, whose equations
+    // an `[auto]` argument made in the arms may want besides this one's.
+    let missing: Vec<stitchwort_syntax::Span> = (cx.scrutinees.iter())
+        .chain(&cx.unread_scrutinees)
+        .filter(|s| s.4.is_none())
+        .map(|s| s.2)
+        .collect();
     // What this `match` learnt checked before against the same goal and
     // hypotheses: a `cases` checks its body again at each split, and other
     // retries check a `match` again against other goals, where it may go
@@ -2826,7 +2833,10 @@ fn with_hidden_equation(
     // back for the read (`here`).
     let memo_key = key.map(|k| (span, k));
     let mut context: Option<Option<String>> = None;
-    let seen = memo_key.is_some_and(|k| cx.e.decl.wanted_equation.borrow().contains_key(&k));
+    let seen = memo_key.is_some_and(|k| {
+        cx.e.decl.wanted_equation.borrow().contains_key(&k)
+            || cx.e.decl.auto_equation.borrow().contains_key(&k)
+    });
     if seen {
         context = Some(wanted_context(cx, base, goal));
     }
@@ -2837,7 +2847,12 @@ fn with_hidden_equation(
         _ => None,
     }
     .unwrap_or_default();
-    if remembered == Some(true) || learnt.named.contains(&scope) {
+    let remembered = match (&memo_key, &context) {
+        (Some(k), Some(c)) => (cx.e.decl.auto_equation.borrow().get(k))
+            .and_then(|all| all.iter().find(|(at, _)| at == c).map(|(_, l)| l.clone())),
+        _ => None,
+    };
+    if matches!(remembered, Some(AutoEquation::Kept)) || learnt.named.contains(&scope) {
         before.restore(cx);
         let term = arms(cx, &named_scrutinees(exprs), None, not_found);
         take_wanted(cx);
@@ -2846,14 +2861,30 @@ fn with_hidden_equation(
     let obligations_before = obligation_metas(cx);
     let first = arms(cx, exprs, Some(bound), not_found.clone());
     let wanted = take_wanted(cx);
+    let retry_auto = match &remembered {
+        None => true,
+        Some(AutoEquation::Failed(wants)) => {
+            !wants.is_empty() && wants.iter().all(|w| scope.contains(w))
+        }
+        Some(AutoEquation::Kept) => false,
+    };
     let auto_wanted = match (&first, key) {
-        (Ok(_), Some(_)) if remembered.is_none() => {
+        (Ok(_), Some(_)) if retry_auto => {
             let at = (base, normals, &obligations_before);
             auto_wants_equation(cx, exprs, &unnamed, at)?.is_some()
         }
         _ => false,
     };
     if auto_wanted {
+        // Read as the arms found it, as the look-up above reads it.
+        let context = match (context, here) {
+            (Some(context), _) => context,
+            (None, Some(here)) => {
+                here.restore(cx);
+                wanted_context(cx, base, goal)
+            }
+            (None, None) => None,
+        };
         before.restore(cx);
         let named = named_scrutinees(exprs);
         let spans: Vec<stitchwort_syntax::Span> = exprs.iter().map(|s| s.span).collect();
@@ -2872,8 +2903,18 @@ fn with_hidden_equation(
             Err(again) if crate::undo::fatal(&again) => return Err(again),
             Err(_) => None,
         };
-        let memo = &cx.e.decl.auto_equation;
-        memo.borrow_mut().extend(key.map(|k| (k, kept.is_some())));
+        let way = match kept {
+            Some(_) => AutoEquation::Kept,
+            None => AutoEquation::Failed(missing.clone()),
+        };
+        if let Some(k) = memo_key {
+            let mut memo = cx.e.decl.auto_equation.borrow_mut();
+            let all = memo.entry(k).or_default();
+            match all.iter_mut().find(|(seen, _)| *seen == context) {
+                Some((_, old)) => *old = way,
+                None => all.push((context, way)),
+            }
+        }
         if let Some(term) = kept {
             return Ok(term);
         }
@@ -2987,6 +3028,31 @@ pub(crate) type WantedMemo = stitchwort_core::collections::HashMap<
     (stitchwort_syntax::Span, stitchwort_syntax::Span),
     Vec<(String, WantedEquation)>,
 >;
+
+/// [`crate::state::Decl::auto_equation`]: by a `match`'s span and its first
+/// unnamed scrutinee's, for each context ([`wanted_context`], `None` where
+/// it couldn't be read) it met.
+pub(crate) type AutoMemo = stitchwort_core::collections::HashMap<
+    (stitchwort_syntax::Span, stitchwort_syntax::Span),
+    Vec<(Option<String>, AutoEquation)>,
+>;
+
+/// How checking a `match`'s arms with its equation bound went, for an
+/// `[auto]` argument made in them that wanted it ([`with_hidden_equation`]).
+#[derive(Clone)]
+pub(crate) enum AutoEquation {
+    /// Kept: checked again in that context, the arms go straight to it,
+    /// whichever enclosing equations are in scope (one more doesn't take a
+    /// proof away).
+    Kept,
+    /// Not kept, while the enclosing unnamed scrutinees listed had no
+    /// equation in scope: tried again only in a context that has all of
+    /// them (and so not at all if there were none), as
+    /// [`WantedEquation::failed`]. An argument that wants an enclosing
+    /// `match`'s equation as well as this one's is proved once the
+    /// enclosing one is checked with its own.
+    Failed(Vec<stitchwort_syntax::Span>),
+}
 
 /// What [`with_hidden_equation`] learnt, in a declaration, about a `match`
 /// whose arms failed wanting its equation, and were checked again with it.
