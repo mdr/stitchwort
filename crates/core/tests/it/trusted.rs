@@ -360,8 +360,11 @@ fn running_out_of_steps_on_proof_params_fails_the_admission() {
         eq(Some(p.nat_ty()), p.plus(p.num(30), p.num(30)), p.num(60)),
     )];
     let ids = {
-        let _operation = p.g.machine.budget.start(Limits::default());
-        check::admit_trusted_data_decls(&mut p.g, params.clone(), Sort::Type(0), vec![decl()])
+        let saved = p.g.machine.budget.start(Limits::default());
+        let ids =
+            check::admit_trusted_data_decls(&mut p.g, params.clone(), Sort::Type(0), vec![decl()]);
+        p.g.machine.budget.restore(saved);
+        ids
     };
     assert_eq!(p.g.data(ids.unwrap()[0]).proof_params(), [true]);
     let tiny = Limits {
@@ -393,4 +396,20 @@ fn restore_attempt_passes_a_deadline_on() {
         b.exhausted(),
         Some(stitchwort_core::budget::ResourceError::Deadline)
     );
+}
+
+/// SW-1886: an attempt that runs out of steps is the attempt's "no", not
+/// the operation's: nothing is passed on.
+#[test]
+fn restore_attempt_keeps_running_out_of_steps_to_the_attempt() {
+    let b = stitchwort_core::budget::Budget::default();
+    let _op = b.operation(Limits::default());
+    let saved = b.start_attempt(Limits {
+        work: 1,
+        ..Limits::default()
+    });
+    assert!((0..10).any(|_| b.step().is_err()));
+    assert!(!b.restore_attempt(saved));
+    assert_eq!(b.exhausted(), None);
+    assert_eq!(b.step(), Ok(()));
 }

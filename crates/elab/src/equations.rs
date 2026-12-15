@@ -2778,8 +2778,10 @@ impl Elaborator {
     }
 
     /// `f`, with a step, size and frame budget of its own ([`ATTEMPT`]):
-    /// running out of it skips the equation, with the reason, instead of
-    /// failing the definition. An equation whose `byComputing` the kernel can only
+    /// running out of steps, size or frames skips the equation, with the
+    /// reason, instead of failing the definition. Running out of stack or
+    /// time stops the declaration instead, since whether that happens
+    /// depends on the build or the clock. An equation whose `byComputing` the kernel can only
     /// check by computing far (a body that calls a definition on a known
     /// number, `digits 40 (k + n) 0`, compared without sharing) would
     /// otherwise take the time and memory of that computation.
