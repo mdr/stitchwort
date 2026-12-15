@@ -1,5 +1,5 @@
 {
-  "next": 7033,
+  "next": 7034,
   "tickets": [
     {
       "id": 47,
@@ -60349,10 +60349,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 11:24, Opus, est. 40 min.",
+      "body": "Started 15 Dec 11:24, Opus, est. 40 min.\n\nMerged 15 Dec 11:44. Model result: Opus, worked, 20 min (est. 40). No repro found (Bool cases keep contexts apart); key made exact anyway (text AND same_term on goal and hypotheses); can only miss more. Watch: unknowns now in the key by number, so fresh unknowns miss every time (time only).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "9f3d63b33"
+      ]
     },
     {
       "id": 6992,
@@ -61068,6 +61070,22 @@
       ],
       "epic": "diagnostics",
       "body": "Started 15 Dec 11:07, DeepSeek, est. 20 min.",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7033,
+      "title": "[Sonnet] STITCHWORT_TRACE_MATCH: also print the hidden-equation memo key and hit/miss (SW-6991 friction); and AutoMemo stores every unreadable context under one None entry (rare: read past READ_STEPS) — key those apart or don't memo them",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
