@@ -1893,6 +1893,7 @@ impl Elaborator {
                     innermost_draft(&drafts, span).is_some_and(|i| component.contains(&i))
                 };
                 self.check_settled_awaiting(&ids, &in_group)?;
+                self.check_kept_motives()?;
                 kernel::define_group(&mut self.kernel, &self.tables, &bodies)
                     .map_err(|d| self.explain_lifted(d))?;
                 for (_, id) in &members {
