@@ -60341,7 +60341,7 @@
     {
       "id": 6991,
       "title": "[Opus] Hidden-equation memo key (SW-6983 wanted_context) prints goal and hypotheses without hidden implicits: two contexts differing only there share an entry and can turn an acceptance into a rejection; print with implicits or key on a hash of the folded terms (SW-6983 re-review)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -60349,7 +60349,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "15 Dec (lane, Opus): key is now matching.rs WantedContext (printed text plus goal/hypothesis terms, same_term; enclosing %tested dropped where unmentioned); equal only where the text was, so no narrowing. No repro: under cases on a Bool the leaves differ by %case1 (b = False / b) and the root lacks it. Hash snapshots unchanged; match-/auto-/cases-match- examples pass.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
