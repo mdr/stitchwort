@@ -9053,7 +9053,12 @@ fn check_num_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> 
             let default = default.map_err(|d| {
                 let ix = cx.level() - 1 - x;
                 let mentioned = |v: &Value| cx.quote_unfolded(v).is_ok_and(|t| t.mentions(ix));
-                let depends = mentioned(goal) || cx.types[*x + 1..].iter().any(mentioned);
+                let depends = mentioned(goal)
+                    || cx
+                        .types
+                        .iter()
+                        .enumerate()
+                        .any(|(l, t)| l != *x && mentioned(t));
                 if depends && ["E-TYPE-MISMATCH", "E-NOT-EMPTY", "E-REFL"].contains(&d.code) {
                     let n = default_name;
                     d.with_note(format!(
