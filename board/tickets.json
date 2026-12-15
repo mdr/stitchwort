@@ -60457,7 +60457,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 12:25, Opus, est. 40 min.",
+      "body": "Started 15 Dec 12:25, Opus, est. 40 min.\n\n15 Dec 12:38: lane done (Opus, worked, 12 min, est. 40). onEdge's terms changed (equation copied too). Opus review before merge (term-changing).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
