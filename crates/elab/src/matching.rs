@@ -4993,7 +4993,7 @@ struct Taken {
     /// The definition it is an argument of, when the proof is known by its
     /// place there rather than by its term: a `byComputing` (`Refl`) says
     /// nothing of what it proves, so two of them are the same proof only at
-    /// the same place (the same call, with the same arguments before it).
+    /// the same position (the same call, with the same arguments before it).
     /// A named `match`'s helper is passed one for its equation, `test =
     /// test`, which generalising `test` makes `test = s`, while a `byComputing`
     /// elsewhere in the goal proves something else (SW-7011).
@@ -5018,14 +5018,21 @@ impl Taken {
         if !matches!(t.strip_loc(), Term::App(..)) {
             return None;
         }
-        let (f, args) = spine(t);
+        // The head first, before the arguments are collected.
+        let mut f = t.strip_loc();
+        while let Term::App(g, ..) = f {
+            f = g.strip_loc();
+        }
+        if !matches!(f, Term::Def(d) if *d == head) {
+            return None;
+        }
+        let (_, args) = spine(t);
         let k = self.before.len();
         let at = |mine: &Term, theirs: &Term| match self.under() {
             0 => same_shifted(mine, theirs, under, 0),
             n => n == under && same(mine, theirs),
         };
-        let here = matches!(f, Term::Def(d) if *d == head)
-            && args.len() > k
+        let here = args.len() > k
             && at(&self.at, args[k].0)
             && (self.before.iter().zip(&args)).all(|(mine, (theirs, _))| at(mine, theirs));
         here.then_some(args)
@@ -5228,6 +5235,7 @@ fn proofs_to_take(
                         (p.by_place == by_place
                             && p.under() == n
                             && same(&p.at, &taken.at)
+                            && p.before.len() == taken.before.len()
                             && (p.before.iter().zip(&taken.before)).all(|(a, b)| same(a, b)))
                             || (n == 0
                                 && p.under() == 0
@@ -5504,14 +5512,12 @@ impl Generalise<'_> {
     }
 
     fn apply_under(&self, g: &Ev, term: &Term, under: usize) -> Result<Term> {
+        let fatal = std::cell::RefCell::new(None);
         let hook = |t: &Term, under: usize| {
             // Outermost first: a proof taken out takes what it holds with it.
             for (p, l) in self.proofs {
                 if p.by_place.is_some() {
-                    match p.place_in(t, under) {
-                        Some(args) => return self.at_place(g, p, *l, t, &args, under).ok(),
-                        None => continue,
-                    }
+                    continue;
                 }
                 let at = match p.under() {
                     0 => same_shifted(&p.at, t, under, 0),
@@ -5527,12 +5533,38 @@ impl Generalise<'_> {
             if let Some(found) = self.decided_if(g, t, under) {
                 return found.ok();
             }
-            self.exprs.iter().enumerate().find_map(|(i, e)| {
+            let scrutinee = self.exprs.iter().enumerate().find_map(|(i, e)| {
                 e.is_some_and(|e| same_shifted(e, t, under, 0))
                     .then(|| Term::Var(self.depth + under - 1 - (self.base + i)))
-            })
+            });
+            if scrutinee.is_some() {
+                return scrutinee;
+            }
+            // A `byComputing` known by its place stands for a whole call, so
+            // it comes last: a scrutinee or a decided `if` that is such a
+            // call is that first.
+            for (p, _) in self.proofs {
+                if p.by_place.is_none() {
+                    continue;
+                }
+                if let Some(args) = p.place_in(t, under) {
+                    return match self.at_place(g, p, t, &args, under) {
+                        Ok(found) => Some(found),
+                        Err(e) if crate::undo::fatal(&e) => {
+                            *fatal.borrow_mut() = Some(e);
+                            Some(Term::Refl)
+                        }
+                        Err(_) => None,
+                    };
+                }
+            }
+            None
         };
-        lift::replace_with_under(g, term, self.base, under, &|l| self.var(l), &hook)
+        let out = lift::replace_with_under(g, term, self.base, under, &|l| self.var(l), &hook)?;
+        match fatal.into_inner() {
+            Some(e) => Err(e),
+            None => Ok(out),
+        }
     }
 
     fn var(&self, l: usize) -> Result<Term> {
@@ -5540,25 +5572,28 @@ impl Generalise<'_> {
         Ok(Term::Var(self.depth - 1 - new))
     }
 
-    /// `t`, a call at the place of `p` (a proof known by its place, whose
-    /// variable is at level `l`) with arguments `args`, generalised: the
-    /// proof's variable in its place, the other arguments generalised.
+    /// `t`, a call at the place of `p` (a proof known by its place) with
+    /// arguments `args`, generalised: each argument that is a proof taken
+    /// out by its place is that proof's variable, the others generalised.
     fn at_place(
         &self,
         g: &Ev,
         p: &Taken,
-        l: usize,
         t: &Term,
         args: &[(&Term, stitchwort_core::Icit)],
         under: usize,
     ) -> Result<Term> {
         let (head, _) = spine(t);
-        let k = p.before.len();
         let mut out = head.clone();
         for (j, (a, icit)) in args.iter().enumerate() {
-            let a = match j == k {
-                true => p.used(self.depth + under - 1 - l),
-                false => self.apply_under(g, a, under)?,
+            // Every place of the call that is a proof taken out, not only
+            // `p`'s: `f a byComputing byComputing` has two.
+            let proof = (self.proofs.iter()).find(|(q, _)| {
+                q.by_place == p.by_place && q.before.len() == j && q.place_in(t, under).is_some()
+            });
+            let a = match proof {
+                Some((q, lq)) => q.used(self.depth + under - 1 - lq),
+                None => self.apply_under(g, a, under)?,
             };
             out = Term::App(Rc::new(out), Rc::new(a), *icit);
         }
