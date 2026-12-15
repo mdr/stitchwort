@@ -60598,7 +60598,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "15 Dec 03:27: reproduces on head ce976a6c6. File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-1374.sw = accept/io.sw with (u => echo 2) → (u > echo 2) and Pair → MkPair in numbered's type. Next free slot.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60614,7 +60614,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "15 Dec 03:27: Overmind: the file alone peaks 3.8 GB RSS in 23 s, no cache (inGoal: (count 2^128).length goal; ends E-TYPE-MISMATCH). File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-3508.sw. Cache growth across cases may be separate.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
