@@ -342,6 +342,44 @@ fn long_goal_lines_are_cut_in_the_middle() {
     assert!(!full.contains("left out"), "{full}");
 }
 
+/// `--full-goals` also shows the terms in error messages whole: the sides of
+/// an `E-REFL` and the goal in an `E-REWRITE-NOTHING`'s notes are otherwise
+/// cut with `…` once they pass about 240 characters (SW-7012).
+#[test]
+fn full_goals_shows_error_terms_whole() {
+    let dir = scratch("full-terms");
+    let sum = (1..=60)
+        .map(|i| (i * 1_000_003).to_string())
+        .collect::<Vec<_>>()
+        .join(" + ");
+    let branches = format!(
+        "if x == 1 then {sum} else if x == 2 then {sum} else if x == 3 then {sum} else {sum}"
+    );
+    std::fs::write(
+        dir.join("long.sw"),
+        format!(
+            "theorem refl1: {sum} = 5 := byComputing\n\
+             theorem rw1 (x z w: Nat) (h: z = w) (p: Nat -> Prop) (k: p w): p ({branches}) :=\n  \
+             rewrite h then k\n"
+        ),
+    )
+    .unwrap();
+    let text = |args: &[&str]| String::from_utf8(stitchwort(&dir, args).stderr).unwrap();
+    let cut = text(&["check", "long.sw"]);
+    assert!(cut.contains('…'), "{cut}");
+    assert!(!cut.contains(&format!("`{sum} = 5` is false")), "{cut}");
+    assert!(!cut.contains(&format!("`p ({branches})`")), "{cut}");
+
+    let full = text(&["check", "--full-goals", "long.sw"]);
+    // The one `…` left is the note's own `rewrite <- …`.
+    assert_eq!(full.matches('…').count(), 1, "{full}");
+    assert!(full.contains(&format!("`{sum} = 5` is false")), "{full}");
+    assert!(
+        full.contains(&format!("goal as written: `p ({branches})`")),
+        "{full}"
+    );
+}
+
 /// `--color=always` colours the messages on a pipe, and `never` and the
 /// default (a pipe isn't a terminal) leave the same text without codes.
 #[test]
