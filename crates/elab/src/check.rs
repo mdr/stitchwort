@@ -172,6 +172,17 @@ pub struct Ctx<'e> {
     /// proof whose type has the scrutinee where what's expected has the
     /// branch's value is rewritten along the equation (SW-1538).
     pub(crate) scrutinees: Vec<(usize, Term, Span, usize, Option<usize>)>,
+    /// The expression scrutinees of those `match`es that `scrutinees`
+    /// leaves out because the `match` didn't compute their normal form
+    /// (`matching::normals`: one that can't occur in the goal or the
+    /// hypotheses, or a `match` refined as written), with the scrutinee as
+    /// elaborated (in the context of the variables in scope at the `match`)
+    /// in place of its normal form. Read back only once an arm fails: as
+    /// written, for whether the failure wanted an unnamed one's equation
+    /// ([`Ctx::note_equation_wanted`]), and unfolded within
+    /// [`READ_STEPS`], for rewriting a goal along a named one's
+    /// ([`Ctx::refined_again`]).
+    pub(crate) unread_scrutinees: Vec<(usize, Term, Span, usize, Option<usize>)>,
     /// How to show the goal of a `?` that is a `match reify`'s `return`
     /// clause (`reify.rs`); display only.
     pub(crate) reify_display: Option<ReifyDisplay>,
@@ -321,6 +332,7 @@ struct SavedContext {
     order: Vec<usize>,
     tree_start: usize,
     scrutinees: Vec<(usize, Term, Span, usize, Option<usize>)>,
+    unread_scrutinees: Vec<(usize, Term, Span, usize, Option<usize>)>,
     reify_display: Option<ReifyDisplay>,
     cases: Option<Rc<crate::cases::Run>>,
 }
@@ -353,6 +365,7 @@ impl Saved {
             order: c.order.clone(),
             tree_start: c.tree_start,
             scrutinees: c.scrutinees.clone(),
+            unread_scrutinees: c.unread_scrutinees.clone(),
             reify_display: c.reify_display.clone(),
             cases: c.cases.clone(),
             auto_call: None,
@@ -398,6 +411,8 @@ impl SavedContext {
             && cx.locals.is_empty()
             && self.scrutinees.is_empty()
             && cx.scrutinees.is_empty()
+            && self.unread_scrutinees.is_empty()
+            && cx.unread_scrutinees.is_empty()
             && self.reify_display.is_none()
             && cx.reify_display.is_none()
             && self.kinds == cx.kinds.0
@@ -587,6 +602,7 @@ impl<'e> Ctx<'e> {
             order: Vec::new(),
             tree_start: 0,
             scrutinees: Vec::new(),
+            unread_scrutinees: Vec::new(),
             reify_display: None,
             cases: None,
             auto_call: None,
@@ -631,6 +647,7 @@ impl<'e> Ctx<'e> {
             order: Vec::new(),
             tree_start: 0,
             scrutinees: Vec::new(),
+            unread_scrutinees: Vec::new(),
             reify_display: None,
             cases: None,
             auto_call: None,
@@ -682,6 +699,7 @@ impl<'e> Ctx<'e> {
                 order: self.order.clone(),
                 tree_start: self.tree_start,
                 scrutinees: self.scrutinees.clone(),
+                unread_scrutinees: self.unread_scrutinees.clone(),
                 reify_display: self.reify_display.clone(),
                 cases: self.cases.clone(),
             }),
@@ -2659,6 +2677,7 @@ impl<'e> Ctx<'e> {
     /// if the arms fail, the `match` checks them again with a hidden one
     /// (`matching::in_arms_or_equation`, match-refinement.md R2).
     pub(crate) fn note_equation_wanted(&self, sides: &[&Value]) {
+        self.note_unread_equation_wanted(sides);
         if self.scrutinees.iter().all(|s| s.4.is_some()) {
             return;
         }
@@ -2682,6 +2701,71 @@ impl<'e> Ctx<'e> {
         }
     }
 
+    /// [`Ctx::note_equation_wanted`] for the unnamed scrutinees the `match`
+    /// left uncomputed ([`Ctx::unread_scrutinees`]): compared as written,
+    /// each side and the scrutinee read back folded, within [`READ_STEPS`]
+    /// each. A read that takes more, or fails, only means the scrutinee
+    /// isn't noted.
+    fn note_unread_equation_wanted(&self, sides: &[&Value]) {
+        if self.unread_scrutinees.iter().all(|s| s.4.is_some()) {
+            return;
+        }
+        let g = self.g();
+        let level = self.level();
+        let read = |value: &Value| -> Option<Term> {
+            match within_read_steps(&g, || quote_folded(&g, level, value)) {
+                Ok(read) => read,
+                Err(_) => {
+                    crate::undo::recovered(self);
+                    None
+                }
+            }
+        };
+        let mut quoted: Option<Vec<Term>> = None;
+        for (base, term, span, _, equation) in &self.unread_scrutinees {
+            if equation.is_some() || self.e.decl.equation_wanted.borrow().contains(span) {
+                continue;
+            }
+            let needle = within_read_steps(&g, || -> Result<Term> {
+                let value = self.eval(&term.shift(&g, level - base, 0)?)?;
+                Ok(quote_folded(&g, level, &value)?)
+            });
+            let Some(needle) = needle.unwrap_or_else(|_| {
+                crate::undo::recovered(self);
+                None
+            }) else {
+                continue;
+            };
+            let quoted =
+                quoted.get_or_insert_with(|| sides.iter().filter_map(|s| read(s)).collect());
+            if quoted.iter().any(|t| crate::matching::occurs(&needle, t)) {
+                self.e.decl.equation_wanted.borrow_mut().push(*span);
+            }
+        }
+    }
+
+    /// The normal form, here, of a scrutinee of [`Ctx::unread_scrutinees`]
+    /// (`term`, elaborated at level `base`), as [`crate::matching`]'s
+    /// occurrence test would have computed it, within [`READ_STEPS`].
+    /// `None` if it takes more, or fails, or if it isn't stuck (a literal or
+    /// a constructor's value): rewriting every copy of that in the goal
+    /// could reach into a type, as an index, and make the motive ill-typed.
+    fn unread_normal(&self, base: usize, term: &Term) -> Option<Term> {
+        let g = self.g();
+        let level = self.level();
+        let read = within_read_steps(&g, || -> Result<Option<Term>> {
+            let value = force(&g, self.eval(&term.shift(&g, level - base, 0)?)?)?;
+            if !matches!(value, Value::Neutral(..)) {
+                return Ok(None);
+            }
+            Ok(Some(quote_unfolded(&g, level, &value)?))
+        });
+        read.map(Option::flatten).unwrap_or_else(|_| {
+            crate::undo::recovered(self);
+            None
+        })
+    }
+
     /// `prove(goal)`, where `goal` is `expected` with an enclosing
     /// `match`'s scrutinee `e` rewritten to the arm's value `p` along the
     /// `match`'s equation, carried back to a proof of `expected`: for a
@@ -2698,11 +2782,14 @@ impl<'e> Ctx<'e> {
         expected: &Value,
         prove: &dyn Fn(&mut Ctx, &Value) -> Result<Term>,
     ) -> Result<Option<Term>> {
-        if self.scrutinees.is_empty() {
+        if self.scrutinees.is_empty() && self.unread_scrutinees.is_empty() {
             return Ok(None);
         }
         self.note_equation_wanted(&[expected]);
-        if self.scrutinees.iter().all(|s| s.4.is_none()) {
+        if (self.scrutinees.iter())
+            .chain(&self.unread_scrutinees)
+            .all(|s| s.4.is_none())
+        {
             return Ok(None);
         }
         let attempt = crate::undo::transaction(self, |cx| {
@@ -2743,9 +2830,27 @@ impl<'e> Ctx<'e> {
         let g = self.g();
         let level = self.level();
         let goal_term = quote_unfolded(&g, level, goal)?;
-        for (base, needle, span, _, equation) in self.scrutinees.clone().iter().rev() {
-            let Some(equation) = *equation else { continue };
-            let Ok(needle) = needle.shift(&g, level - base, 0) else {
+        // Those whose normal form the `match` has first, as before; then
+        // those it left uncomputed, read back here.
+        let candidates: Vec<(usize, Term, Span, usize, bool)> =
+            (self.scrutinees.iter().rev())
+                .map(|(base, needle, span, _, equation)| {
+                    (*base, needle.clone(), *span, *equation, false)
+                })
+                .chain((self.unread_scrutinees.iter().rev()).map(
+                    |(base, term, span, _, equation)| (*base, term.clone(), *span, *equation, true),
+                ))
+                .filter_map(|(base, t, span, equation, unread)| {
+                    Some((base, t, span, equation?, unread))
+                })
+                .collect();
+        for (base, needle, span, equation, unread) in &candidates {
+            let (span, equation) = (span, *equation);
+            let needle = match unread {
+                false => needle.shift(&g, level - base, 0).ok(),
+                true => self.unread_normal(*base, needle),
+            };
+            let Some(needle) = needle else {
                 continue;
             };
             if !crate::matching::occurs(&needle, &goal_term) {
@@ -9722,7 +9827,7 @@ fn rfl_against_equation(
 /// scrutinee is still in it: on the equation rewritten along the `match`'s
 /// ([`Ctx::refined_again`]).
 fn refl_refined_again(cx: &mut Ctx, expected: &Value) -> Result<Option<Term>> {
-    if cx.scrutinees.is_empty() {
+    if cx.scrutinees.is_empty() && cx.unread_scrutinees.is_empty() {
         return Ok(None);
     }
     cx.refined_again(expected, &|cx, goal| {

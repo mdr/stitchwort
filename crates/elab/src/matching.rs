@@ -2165,7 +2165,7 @@ fn generalised_usual(
     let term = with_hidden_equation(
         cx,
         &p.exprs,
-        (base, &p.targets.normals),
+        (base, &p.targets.normals, span, &p.targets.goal_term),
         before_bind,
         not_found,
         |cx, exprs, first, not_found| {
@@ -2770,7 +2770,11 @@ fn warn_unconfirmed(cx: &mut Ctx, at: stitchwort_syntax::Span) {
 /// comparisons that carry proofs along a named `match`'s equation
 /// ([`Ctx::along_match_equation`], [`Ctx::refined_again`]) have one. If that
 /// fails too, the first way is checked again, so that its error and
-/// everything it noted are what is reported. A `match` that checks the
+/// everything it noted are what is reported. How that went is remembered
+/// for the declaration ([`WantedEquation`]): a `match` checked again in a
+/// context where it checked with the equation goes straight to that, and
+/// one whose retry failed is retried only once every enclosing equation
+/// that failure wanted is in scope. A `match` that checks the
 /// first time is unchanged, and so is its helper, unless an `[auto]`
 /// argument made in an arm wants the equation (effectful-let-facts.md
 /// (c3)): such a proof is looked for only once the declaration is
@@ -2791,7 +2795,7 @@ fn warn_unconfirmed(cx: &mut Ctx, at: stitchwort_syntax::Span) {
 fn with_hidden_equation(
     cx: &mut Ctx,
     exprs: &[Scrut],
-    (base, normals): (usize, &[Option<Term>]),
+    (base, normals, span, goal): (usize, &[Option<Term>], stitchwort_syntax::Span, &Term),
     before: crate::undo::Snapshot,
     not_found: Vec<(usize, Diagnostic)>,
     arms: impl Fn(&mut Ctx, &[Scrut], Option<(Bound, bool)>, Vec<(usize, Diagnostic)>) -> Result<Term>,
@@ -2811,7 +2815,29 @@ fn with_hidden_equation(
     };
     let key = unnamed.first().copied();
     let remembered = key.and_then(|k| cx.e.decl.auto_equation.borrow().get(&k).copied());
-    if remembered == Some(true) {
+    let scope = equations_in_scope(cx);
+    // What this `match` learnt checked before against the same goal and
+    // hypotheses: a `cases` checks its body again at each split, and other
+    // retries check a `match` again against other goals, where it may go
+    // another way. The context is read only for a `match` that learnt
+    // something, or is about to, and always as it is here, before the
+    // arms run: what they solve would make the key one no later look-up
+    // finds. Where it is first wanted after the arms, the state here is put
+    // back for the read (`here`).
+    let memo_key = key.map(|k| (span, k));
+    let mut context: Option<Option<String>> = None;
+    let seen = memo_key.is_some_and(|k| cx.e.decl.wanted_equation.borrow().contains_key(&k));
+    if seen {
+        context = Some(wanted_context(cx, base, goal));
+    }
+    let here = (memo_key.is_some() && !seen).then(|| crate::undo::Snapshot::take(cx));
+    let learnt = match (&memo_key, &context) {
+        (Some(k), Some(Some(c))) => (cx.e.decl.wanted_equation.borrow().get(k))
+            .and_then(|all| all.iter().find(|(at, _)| at == c).map(|(_, l)| l.clone())),
+        _ => None,
+    }
+    .unwrap_or_default();
+    if remembered == Some(true) || learnt.named.contains(&scope) {
         before.restore(cx);
         let term = arms(cx, &named_scrutinees(exprs), None, not_found);
         take_wanted(cx);
@@ -2852,11 +2878,63 @@ fn with_hidden_equation(
     }
     match first {
         Err(e) if !wanted.is_empty() && !crate::undo::fatal(&e) => {
+            // The retry failed before, wanting no enclosing equation, or one
+            // still missing from scope: it would fail again, and `e` is the
+            // first way's error again.
+            if let Some((elsewhere, wants)) = &learnt.failed
+                && (wants.is_empty() || !wants.iter().all(|w| scope.contains(w)))
+            {
+                // As the scrutinees were named before they were bound.
+                let names = &cx.names[..base.min(cx.names.len())];
+                let note = elsewhere
+                    .then(|| equation_wanted_note(cx, names, exprs, &wanted))
+                    .flatten();
+                return Err(with_wanted_note(note, e));
+            }
+            let context = match (context, here) {
+                (Some(context), _) => context,
+                (None, Some(here)) => {
+                    here.restore(cx);
+                    wanted_context(cx, base, goal)
+                }
+                (None, None) => None,
+            };
             before.restore(cx);
             let named = named_scrutinees(exprs);
             let retry = crate::undo::Snapshot::take(cx);
-            let again = match arms(cx, &named, None, not_found.clone()) {
-                Ok(term) => return Ok(term),
+            // The enclosing scrutinees whose equations the retry wants are
+            // noted afresh, then added to those noted before.
+            let noted = std::mem::take(&mut *cx.e.decl.equation_wanted.borrow_mut());
+            let outcome = arms(cx, &named, None, not_found.clone());
+            let wants = {
+                let mut list = cx.e.decl.equation_wanted.borrow_mut();
+                let wants = std::mem::replace(&mut *list, noted);
+                for w in &wants {
+                    if !list.contains(w) {
+                        list.push(*w);
+                    }
+                }
+                wants
+            };
+            // Nothing is learnt where the context couldn't be read.
+            let learn = |cx: &Ctx, learnt: WantedEquation| {
+                let (Some(k), Some(at)) = (memo_key, &context) else {
+                    return;
+                };
+                let mut memo = cx.e.decl.wanted_equation.borrow_mut();
+                let all = memo.entry(k).or_default();
+                match all.iter_mut().find(|(seen, _)| seen == at) {
+                    Some((_, old)) => *old = learnt,
+                    None => all.push((at.clone(), learnt)),
+                }
+            };
+            let again = match outcome {
+                Ok(term) => {
+                    let mut learnt = learnt;
+                    learnt.named.push(scope);
+                    learn(cx, learnt);
+                    return Ok(term);
+                }
                 Err(again) if crate::undo::fatal(&again) => return Err(again),
                 Err(again) => again,
             };
@@ -2868,18 +2946,100 @@ fn with_hidden_equation(
             // fail named by hand too.
             let elsewhere = again.code != "E-MATCH-MOTIVE"
                 && (again.code != e.code || primary_span(&again) != primary_span(&e));
+            learn(
+                cx,
+                WantedEquation {
+                    failed: Some((elsewhere, wants)),
+                    ..learnt
+                },
+            );
             let note = elsewhere
-                .then(|| equation_wanted_note(cx, exprs, &wanted))
+                .then(|| equation_wanted_note(cx, &cx.names, exprs, &wanted))
                 .flatten();
-            // Not where the error already says to name it (SW-1538's notes).
-            let says_so = |e: &Diagnostic| e.notes.iter().any(|n| n.contains("`match h: … with`"));
-            arms(cx, exprs, None, not_found).map_err(|e| match note {
-                Some(note) if !crate::undo::fatal(&e) && !says_so(&e) => e.with_note(note),
-                _ => e,
-            })
+            arms(cx, exprs, None, not_found).map_err(|e| with_wanted_note(note, e))
         }
         other => other,
     }
+}
+
+/// `e`, from a `match`'s arms checked the first way after the retry with
+/// its equations failed, with `note` ([`equation_wanted_note`]), unless `e`
+/// already says to name them (SW-1538's notes).
+fn with_wanted_note(note: Option<String>, e: Diagnostic) -> Diagnostic {
+    let says_so = |e: &Diagnostic| e.notes.iter().any(|n| n.contains("`match h: … with`"));
+    match note {
+        Some(note) if !crate::undo::fatal(&e) && !says_so(&e) => e.with_note(note),
+        _ => e,
+    }
+}
+
+/// [`crate::state::Decl::wanted_equation`]: by a `match`'s span and its
+/// first unnamed scrutinee's, for each context ([`wanted_context`]) it met.
+pub(crate) type WantedMemo = stitchwort_core::collections::HashMap<
+    (stitchwort_syntax::Span, stitchwort_syntax::Span),
+    Vec<(String, WantedEquation)>,
+>;
+
+/// What [`with_hidden_equation`] learnt, in a declaration, about a `match`
+/// whose arms failed wanting its equation, and were checked again with it.
+/// The contexts below are the spans of the enclosing scrutinees with an
+/// equation in scope ([`equations_in_scope`]): what an enclosing `match`'s
+/// retry changes.
+#[derive(Clone, Default)]
+pub(crate) struct WantedEquation {
+    /// The contexts in which the arms checked with the equation: checked
+    /// in one again, they go straight to that.
+    named: Vec<Vec<stitchwort_syntax::Span>>,
+    /// If the last retry failed: whether it failed elsewhere (for the
+    /// note), and the enclosing unnamed scrutinees whose equations it
+    /// wanted. It is made again only in a context that has all of those
+    /// (and so not at all if there were none): only an equation the
+    /// failure wanted is taken to change its outcome. That keeps a chain of
+    /// `match`es whose innermost arm wants every equation to a number of
+    /// checks quadratic in its depth, where retrying in each new context
+    /// would be exponential.
+    failed: Option<(bool, Vec<stitchwort_syntax::Span>)>,
+}
+
+/// The spans of the enclosing scrutinees whose equations are in scope, a
+/// named `match`'s or one checked again with its equation.
+fn equations_in_scope(cx: &Ctx) -> Vec<stitchwort_syntax::Span> {
+    (cx.scrutinees.iter())
+        .chain(&cx.unread_scrutinees)
+        .filter(|s| s.4.is_some())
+        .map(|s| s.2)
+        .collect()
+}
+
+/// The goal and the hypotheses a `match` is checked against (`goal`, read
+/// back at level `base`, where its scrutinees are bound), written out by
+/// name: [`crate::state::Decl::wanted_equation`]'s key within a `match`.
+/// An enclosing `match`'s hidden equation is left out, since
+/// [`equations_in_scope`] tells those contexts apart, and being written by
+/// name the rest doesn't move with it. `None` if a type can't be read
+/// within [`crate::check::READ_STEPS`], or the read fails: then nothing is
+/// learnt or looked up.
+fn wanted_context(cx: &Ctx, base: usize, goal: &Term) -> Option<String> {
+    let g = cx.g();
+    let names = &cx.names[..base.min(cx.names.len())];
+    let mut written = pretty::term(&g, names, goal);
+    for (level, (name, ty)) in names.iter().zip(cx.types.iter()).enumerate() {
+        if &**name == TESTED {
+            continue;
+        }
+        let read =
+            crate::check::within_read_steps(&g, || crate::check::quote_folded(&g, level, ty));
+        let ty = match read {
+            Ok(read) => read?,
+            Err(_) => {
+                crate::undo::recovered(cx);
+                return None;
+            }
+        };
+        let ty = pretty::term(&g, &names[..level], &ty);
+        written.push_str(&format!("\n{name}: {ty}"));
+    }
+    Some(written)
 }
 
 /// `exprs`, each unnamed one named [`TESTED`].
@@ -3030,10 +3190,12 @@ fn primary_span(d: &Diagnostic) -> Option<stitchwort_syntax::Span> {
 
 /// The note for a `match` whose arms failed without the equations of its
 /// unnamed scrutinees at `wanted`, and failed elsewhere with them
-/// ([`with_hidden_equation`]): naming them keeps what they fixed. `None`
-/// where errors are only tested.
+/// ([`with_hidden_equation`]): naming them keeps what they fixed, written
+/// with `names`, the `match`'s context's. `None` where errors are only
+/// tested.
 fn equation_wanted_note(
     cx: &Ctx,
+    names: &[Name],
     exprs: &[Scrut],
     wanted: &[stitchwort_syntax::Span],
 ) -> Option<String> {
@@ -3043,7 +3205,7 @@ fn equation_wanted_note(
     let g = cx.g();
     let equations: Vec<String> = (exprs.iter())
         .filter(|s| wanted.contains(&s.span))
-        .map(|s| format!("`{} = …`", pretty::term(&g, &cx.names, &s.term)))
+        .map(|s| format!("`{} = …`", pretty::term(&g, names, &s.term)))
         .collect();
     let (which, it, these) = match equations.len() {
         0 => return None,
@@ -3237,6 +3399,9 @@ struct Arms<'a> {
     compiled: Compiled<'a>,
     /// How many scrutinees were noted before this `match`'s.
     known: usize,
+    /// How many of `Ctx::unread_scrutinees` were noted before this
+    /// `match`'s.
+    unread: usize,
     /// What `arm_display::note_scrutinees` noted.
     shown: usize,
     /// How many proofs `Decl::taken_proofs` held before this `match`'s.
@@ -3258,6 +3423,7 @@ fn check_arms(cx: &mut Ctx, arms: &Arms) -> Result<Term> {
             check_tree_here(cx, &arms.compiled.tree, &arms.motive)
         });
         cx.scrutinees.truncate(arms.known);
+        cx.unread_scrutinees.truncate(arms.unread);
         body
     })
 }
@@ -3318,6 +3484,26 @@ fn enter_arms<'a>(
                     .then(|| (base, normal.clone(), s.span, base + i, equation))
             }),
     );
+    // Those left uncomputed, as elaborated: read back only if an arm fails
+    // (`Ctx::note_equation_wanted`, `Ctx::refined_again`). Not one the
+    // source names: rewriting along its equation would change what such a
+    // `match` checks to on its first check, so only a retry's are kept.
+    let unread = cx.unread_scrutinees.len();
+    cx.unread_scrutinees.extend(
+        exprs
+            .iter()
+            .enumerate()
+            .zip(normals)
+            .filter(|((_, s), normal)| {
+                normal.is_none()
+                    && !matches!(s.term.strip_loc(), Term::Var(_))
+                    && s.name.as_ref().is_none_or(|n| n.text == TESTED)
+            })
+            .map(|((i, s), _)| {
+                let equation = equations.iter().find(|&&(j, _)| j == i).map(|&(_, l)| l);
+                (base, s.term.clone(), s.span, base + i, equation)
+            }),
+    );
     let shown =
         crate::arm_display::note_scrutinees(cx, exprs.iter().map(|s| &s.term), base, &equations);
     // While the alternatives are checked, a goal shown writes each proof
@@ -3354,6 +3540,7 @@ fn enter_arms<'a>(
         levels,
         compiled,
         known,
+        unread,
         shown,
         taken_before,
         saved_statement,

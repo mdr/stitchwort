@@ -388,6 +388,15 @@ pub(crate) struct Decl {
     /// (`matching::with_hidden_equation`), so nested retries cost a check
     /// per level, not one per combination.
     pub(crate) auto_equation: RefCell<stitchwort_core::collections::HashMap<Span, bool>>,
+    /// For each unnamed generalised `match` (by its span and its first
+    /// unnamed scrutinee's) whose arms failed and wanted its equation
+    /// (match-refinement.md R2), and for each goal and hypotheses it met
+    /// (`matching::wanted_context`): how checking them again with the
+    /// equation bound went, and in which contexts of enclosing equations.
+    /// A `match` checked again in the same declaration against the same
+    /// goal and hypotheses goes by it (`matching::with_hidden_equation`),
+    /// so a chain of them isn't checked three times per level.
+    pub(crate) wanted_equation: RefCell<crate::matching::WantedMemo>,
     /// The conditions (by span) of the guards whose refined arms are being
     /// checked (`matching::refined_guard`): a `rewrite` in them that finds
     /// nothing because the refinement already replaced the condition is a
@@ -577,6 +586,7 @@ impl Decl {
             only_tested,
             equation_wanted,
             auto_equation,
+            wanted_equation,
             guard_refined,
             unrefined_guards,
             guard_no_retry,
@@ -658,6 +668,7 @@ impl Decl {
             ("only_tested", only_tested.get() == 0),
             ("equation_wanted", equation_wanted.borrow().is_empty()),
             ("auto_equation", auto_equation.borrow().is_empty()),
+            ("wanted_equation", wanted_equation.borrow().is_empty()),
             ("guard_refined", guard_refined.borrow().is_empty()),
             ("unrefined_guards", unrefined_guards.get() == 0),
             ("guard_no_retry", guard_no_retry.get() == 0),
