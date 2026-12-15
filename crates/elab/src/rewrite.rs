@@ -3115,7 +3115,7 @@ pub(crate) fn kernel_context<'e>(cx: &Ctx<'e>) -> Result<kernel::Ctx<'e>> {
 /// comparison is left to decide. That comparison is unification, not
 /// conversion (`conv_now`, which needs one type for both, SW-4496): a
 /// function against a constructor under eta is simply unequal there
-/// (`unify::can_apply`), and a match at another type than the goal's is
+/// (`unify::applicable`), and a match at another type than the goal's is
 /// refused when the motive is checked (`E-REWRITE-MOTIVE`).
 fn has_carrier(cx: &mut Ctx, kcx: &mut kernel::Ctx, term: &Term, carrier: &Value) -> Result<bool> {
     if let Some(ty) = kernel::without_glue(&cx.g(), || read_off_type(cx, term))? {
