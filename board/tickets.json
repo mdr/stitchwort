@@ -60362,7 +60362,7 @@
     {
       "id": 6994,
       "title": "[Opus] tools/fmt check --no-cache panics on main (local, unpushed): E-INTERNAL in Syntax.SettleProofs 'variable at level 5 read back with 3 in scope: the caller is quoting outside the context the value was made in'. Green before the SW-6983 + SW-6978 merges (SW-6928 verifier checked fmt). Find which, fix",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -60370,7 +60370,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus): cause is SW-6983's wanted_context (crates/elab/src/matching.rs), which quoted each hypothesis type at its own level; a split substitutes later variables into earlier types (Syntax.SettleProofs.movedTexts: quiet's type mentions target). Fixed by quoting at cx.level() and printing with all names; regression example examples/accept/match-hidden-equation-refined-hypothesis.sw panics before, passes after. tools/fmt check --no-cache: 150 namespaces clean. Commit 4f4c09887.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
