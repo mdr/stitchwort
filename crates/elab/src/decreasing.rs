@@ -707,6 +707,7 @@ impl Leaf {
 
 /// A part of a leaf, with the recursive calls in it marked (`Site`): what
 /// the proof rewrites, one at a time.
+#[derive(Clone)]
 enum Tpl {
     Plain(Term),
     Site(usize),
@@ -745,6 +746,12 @@ enum Tpl {
 struct Site {
     pre: Term,
     proof: Term,
+    /// For a site that isn't a plain call (a congruence, a call with calls
+    /// in its arguments, a helper's call): the term it was made for and its
+    /// template, so the same term written again (an `if`'s proposition and
+    /// its `Decidable` instance) is rewritten with it at once, keeping the
+    /// terms between well typed.
+    made_for: Option<(Term, Tpl)>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -2213,6 +2220,13 @@ impl Elaborator {
                 Tpl::Ctor(*d, *c, out)
             }
             Term::App(..) => {
+                if let Some((_, tpl)) = sites
+                    .iter()
+                    .filter_map(|s| s.made_for.as_ref())
+                    .find(|(made_for, _)| same_term(made_for, t))
+                {
+                    return Ok(tpl.clone());
+                }
                 let (head, args) = t.spine_icit();
                 let head = head.clone();
                 let args: Vec<(Term, Icit)> =
@@ -2256,6 +2270,7 @@ impl Elaborator {
                         sites.push(Site {
                             pre: Term::Refl,
                             proof: site_proof(post),
+                            made_for: None,
                         });
                         (
                             Tpl::Call {
@@ -2281,7 +2296,11 @@ impl Elaborator {
                             Some(index) => index,
                             None => {
                                 let proof = site_proof(args[..leaf.arity].to_vec());
-                                sites.push(Site { pre, proof });
+                                sites.push(Site {
+                                    pre,
+                                    proof,
+                                    made_for: None,
+                                });
                                 sites.len() - 1
                             }
                         };
@@ -2329,6 +2348,7 @@ impl Elaborator {
                     sites.push(Site {
                         pre: Term::Refl,
                         proof,
+                        made_for: None,
                     });
                     (
                         Tpl::Helper {
@@ -2366,10 +2386,19 @@ impl Elaborator {
                     }
                     (Tpl::Plain(head.clone()), 0)
                 };
+                let site = match &core {
+                    Tpl::Call { site, .. } | Tpl::Helper { site, .. } | Tpl::Cong { site, .. } => {
+                        Some(*site)
+                    }
+                    _ => None,
+                };
                 let mut tpl = core;
                 for (a, icit) in &args[used..] {
                     let a = self.template(st, a, leaf, sites, span)?;
                     tpl = Tpl::App(Box::new(tpl), Box::new(a), *icit);
+                }
+                if let Some(site) = site {
+                    sites[site].made_for = Some((t.clone(), tpl.clone()));
                 }
                 tpl
             }
@@ -2560,6 +2589,7 @@ impl Elaborator {
         sites.push(Site {
             pre: Term::Refl,
             proof,
+            made_for: None,
         });
         // The call as written, its effect-row arguments (the empty row) back
         // in their places.
@@ -2595,6 +2625,7 @@ impl Elaborator {
 }
 
 /// An argument of a call rewritten by a congruence lemma.
+#[derive(Clone)]
 enum CongArg {
     Ordinary(Tpl, Icit),
     Callback(Term, Icit),

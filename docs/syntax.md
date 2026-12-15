@@ -1523,7 +1523,7 @@ theorem evensShort ∀ (n: Nat): List.length (evens n) <= n
   stored in data, passed to a local variable, or returning a function
   (comparing functions would need function extensionality); a measure that
   uses no header parameter, definitions that call each other, a recursive
-  call in an `if`'s condition, a decrease that depends on an earlier
+  call in the condition of an `if` whose branches call it too, a decrease that depends on an earlier
   recursive call's result (take the result apart and guard the call, or pass
   the bound in an argument), a measure with more than two parts, and a
   body that returns a function. A measure that isn't a
