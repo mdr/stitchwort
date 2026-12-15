@@ -11,3 +11,7 @@ Hidden equation below let … else for arithmetic, byComputing, omitted proof fi
 7. The `failed` shortcut's note uses an earlier context's `elsewhere` (2870): nested rejected chains' text may differ from main's; snapshot one.
 
 Tests to add: cases body needing the retry only at a leaf; a rejected nested chain with its error snapshot; issue 2 term stability.
+
+## Re-review (15 Dec, rework 4a3747f5d): merge with one small fix
+
+(a) Issue 1 fixed (key: match span, first unnamed scrutinee span, goal and hypotheses printed; matching.rs:2820-2835, 3011). A printed-key collision (goals differing only in hidden implicits) can still turn an acceptance into a rejection (never a wrong acceptance); rare: ticket. (b) `%tested` after E-MATCH-MOTIVE (matching.rs:3489) still puts uncomputed scrutinees in unread_scrutinees: a different checked term in a narrow case; ticket. (c) Learning key computed after the first way's arms, before restore (2890-2891): stored key can contain metas the lookup never sees, so the memo may never match (cost only). Fix before merge: compute once before `first` (2843).

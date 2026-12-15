@@ -1,5 +1,5 @@
 {
-  "next": 6991,
+  "next": 6993,
   "tickets": [
     {
       "id": 47,
@@ -60186,7 +60186,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 23:19, Opus, est. 45 min.\n\n14 Dec 23:49: lane done (Opus, ~30 min, est. 45); memo keyed on equations a failure asked for (plain memo broke needBoth); Opus review running.\n\n14 Dec 23:52: Opus review: needs rework, memo only (docs/reviews/SW-6983-review.md): memo ignores the goal so cases re-checks can turn acceptances into rejections. Rework queued for the next build slot.\n\n15 Dec 00:17: memo rework done (20 min); Opus re-review running.",
+      "body": "Started 14 Dec 23:19, Opus, est. 45 min.\n\n14 Dec 23:49: lane done (Opus, ~30 min, est. 45); memo keyed on equations a failure asked for (plain memo broke needBoth); Opus review running.\n\n14 Dec 23:52: Opus review: needs rework, memo only (docs/reviews/SW-6983-review.md): memo ignores the goal so cases re-checks can turn acceptances into rejections. Rework queued for the next build slot.\n\n15 Dec 00:17: memo rework done (20 min); Opus re-review running.\n\n15 Dec 00:18: re-review: merge with one small fix (learning key read before the first way); sent to the lane.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
@@ -60300,6 +60300,38 @@
         "impact:low"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 6991,
+      "title": "[Opus] Hidden-equation memo key (SW-6983 wanted_context) prints goal and hypotheses without hidden implicits: two contexts differing only there share an entry and can turn an acceptance into a rejection; print with implicits or key on a hash of the folded terms (SW-6983 re-review)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 6992,
+      "title": "[Opus] After E-MATCH-MOTIVE the decision-transport retry names scrutinees %tested, which still go into unread_scrutinees (matching.rs:3489): a byComputing in a recovered attempt can then succeed with a different term for a program that checks today; restrict to source-unnamed retries' own equations (SW-6983 re-review)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
