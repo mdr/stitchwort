@@ -1,5 +1,5 @@
 {
-  "next": 7038,
+  "next": 7039,
   "tickets": [
     {
       "id": 47,
@@ -61172,6 +61172,22 @@
       "commits": [
         "61e4c8d44"
       ]
+    },
+    {
+      "id": 7038,
+      "title": "[Sonnet] Operation::drop (crates/core/src/budget.rs:~683) passes on out-of-stack but not a passed deadline, so attempts in core (conversion 'no's, aside) can turn a passed deadline into a 'no' for up to POLL steps; pass the deadline on too, sharing one helper with Budget::restore_attempt (SW-1886 review F5)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
     }
   ]
 }
