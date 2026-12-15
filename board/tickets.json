@@ -60791,15 +60791,15 @@
     {
       "id": 7017,
       "title": "[Sonnet] A namespace with any {Abort} test (or a test performing an ability) is never cached: SW-7006 loads std/Fail part way through, and the recorders refuse such units, so it is elaborated every run and the shadow check disagrees. Make testOutcome's file a need ahead of elaboration (e.g. a cheap pre-scan for tests whose body performs an ability), measure (SW-7010 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-7017",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 15 Dec 09:48, Sonnet, est. 40 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
