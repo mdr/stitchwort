@@ -60651,15 +60651,15 @@
     {
       "id": 7009,
       "title": "[DeepSeek] failing_obligation (auto.rs ~344, SW-7005): also skip an obligation when any of its context types (ob.types) still has an unknown, not just the goal; and reword the doc comment at auto.rs:311-318 to 'would, with the context as it is, fail the same way' (SW-7005 review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
-      "where": "",
+      "where": ".claude/worktrees/scratch-sw-7009",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 04:20, DeepSeek, est. 20 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
