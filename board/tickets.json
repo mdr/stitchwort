@@ -60531,7 +60531,7 @@
     {
       "id": 7002,
       "title": "[Opus] auto can't combine hypotheses: with both matches named, [auto h: xs.head = Some a ∧ ys.head = Some b], a pair equality, or sumHeads xs ys = Some (a + b) is E-AUTO-STUCK; only arithmetic-shaped goals combine facts. Consider ∧-introduction from facts (and pairs) within the bound (SW-6987 finding; ties to SW-7000)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-7002",
       "labels": [
@@ -60539,7 +60539,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 03:49, Opus, est. 40 min.",
+      "body": "Started 15 Dec 03:49, Opus, est. 40 min.\n\n04:15: auto now proves P ∧ Q from its sides and C xs = C ys (pairs, records) from the fields' equations, last in prove (by_parts), each part one LEVEL deeper. Unnamed matches still report the whole conjunction when stuck (the retry keeps the first attempt's error). sumHeads xs ys = Some (a + b) is not covered: a computed goal, not ∧ or a constructor equation. Commit 7b5dfa1de.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
