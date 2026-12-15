@@ -61154,7 +61154,7 @@
     {
       "id": 7037,
       "title": "[Opus] SW-7027 follow-up: two message regressions the verifier caught. (1) goal display in goal_examples (a gentle example): goal now shows 'b <= 3 + a' with a 'computes to' line instead of the written 'b <= a + 3'; (2) a tail-call rejection now says 'its result is passed to Nat.decEq' (internal) instead of 'used by the expression around it'. Restore the as-written forms; keep SW-7027's term change",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -61162,7 +61162,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "15 Dec 14:11: lane done (Opus). Goal display: decisions with an unknown keep their binders (bind.rs keeps_binders). Tail-call: operands of holds's decision are Why::Used (tailrec.rs). Both snapshots unchanged; examples:: 16/16; 75 hash snapshots move vs main.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
