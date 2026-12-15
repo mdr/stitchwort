@@ -55613,7 +55613,7 @@
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 23:57, Sonnet, est. 20 min.",
+      "body": "Started 16 Dec 23:57, Sonnet, est. 20 min.\n\n(Correction: started 15 Dec 23:57, not 16 Dec.)",
       "created": "2026-12-12",
       "updated": "2026-12-15",
       "commits": []
