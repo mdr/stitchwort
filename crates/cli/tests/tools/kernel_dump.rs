@@ -366,6 +366,30 @@ fn traces_a_proof_match_only_when_asked() {
     assert!(!run(Some("0")).contains("[match]"));
 }
 
+/// `STITCHWORT_TRACE_MATCH` also prints the hidden-equation memos' key and
+/// whether each look-up hit (SW-7033).
+#[test]
+fn traces_the_hidden_equation_memos() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/accept/cases-match-auto-hidden-equation-at-leaf.sw");
+    let run = |value: Option<&str>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+        command.args(["check", "--no-cache"]).arg(&path);
+        if let Some(value) = value {
+            command.env("STITCHWORT_TRACE_MATCH", value);
+        }
+        let out = command.output().expect("run stitchwort");
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(out.status.success(), "check failed:\n{stderr}");
+        stderr
+    };
+    let on = run(Some("leafNeeds"));
+    assert!(on.contains("memo key: "), "{on}");
+    assert!(on.contains("WantedMemo: "), "{on}");
+    assert!(on.contains("AutoMemo: miss"), "{on}");
+    assert!(!run(None).contains("memo key"));
+}
+
 /// `STITCHWORT_TRACE_REWRITE` prints each search of a `rewrite` step (its
 /// reading, what it carries, the motive and whether it was checked), only
 /// while a declaration matching the filter is checked (SW-7023).
