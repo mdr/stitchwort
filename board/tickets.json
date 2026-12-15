@@ -60066,7 +60066,7 @@
     {
       "id": 6976,
       "title": "[Sonnet] E-AUTO-STUCK inside an unnamed match whose equation doesn't help still suggests 'match h: … with', which wouldn't help either; reword (SW-6971 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60076,7 +60076,7 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
