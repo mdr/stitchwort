@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Key 53b1a40b68abb2bf6c86bb00775cf604b109725aa73afac27f99e5702c6c089a
 data Main.Color 2189f3b2adfe8b34cd335434df183a6cc7b9ac419f05e18390350532b312665d
@@ -53,10 +53,10 @@ Main.Key.beforeIndex 665521ebc07586fd6aeebd658fdc077dccd70b86fe162561beac6ebb4bf
 Main.Key.beforeZero 889e0c9cc9ccb6a6fb135fa1ac52e4202c8abaed8d2ff72156dcc6185a2ee25f
 Main.Key.beforeAfter e06d4f077abf8997242219946f5220a3dcddf68a5bfa80e9538836bc4841dde8
 Main.Key.afterBefore 7df1cfaef6a51f9b82ff9b637664700fb1a0617eb8ca74e8e99429d84a6f9c96
-Main.Key.valid 939a8c01384e2a7df6cc191741af56861aab58acde8625190d64795add94f4cc
-Main.Key.valid.eq1 7a5fc6a296e7588145b16cb75c4f8d6380cb4e6e7f4d569c882090f01d0a2554
-Main.Key.valid.eq2 0b16457bee6d511df61b5f9d81560a5e0c92a39607412d82020354436f9848ca
-Main.test "a constructor's dot call" 07eb8a908b69d91ae642c94b592e5ad991fed28286f7ffbe0e80f9fd4d951be9
+Main.Key.valid d562a8d6ea86cbb9f5f7770d074abebe1ac343148654cfeb038923406d829b22
+Main.Key.valid.eq1 4f99fe99e1a1215eaa41819e4dc4e3dd8f4bca838b024e312b583d23144e8065
+Main.Key.valid.eq2 b8f6b1e6712f805f0056c6333901e93ed3a9f88336c3f0963408a068525a00a7
+Main.test "a constructor's dot call" c53ac47b20911e7b61dad22979406beccdc25af17e837c22459cfeba1e481bb1
 Main.Color.%tag 21e881d76776d177c91249dd56648205a63e2103076d68dc8e0f9c4671db5f59
 Main.Color.%view 5338dad915981a9cd63319855bb5208ef23c92079ce11abd361e2b096a1d2920
 Main.Color.%eta a9ef92c8480147d02207894c4fefc7665fa99a939af117c94fbd4b429cb861c9

@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data A.Cat c43d1cb2f1d552c54e84b22bb85eb6adf5c976349c71ba4feeaeb65c640792a7
 data B.Cat ce4961af53d53a51ab7eb7c6e5d3159e485996457e7d469d2986aa501f89a371
@@ -94,4 +94,4 @@ B.Cat.beforeAfter 29fdc6b87ec110faedf1a3750f27fcde60b7fad0ffc74575c58169281d3171
 B.Cat.afterBefore 61f2526c1aa39cd53104b9aec5c7d04977e82f3b3e9d644d7f4e9702656543e6
 Cat.f b91fbe0bc9277de80a84a3626937d79646cb24a986585af40490ea4f6bc4f55a
 Day.g 7f2f2a5b95263d5c0227cea9c7ef0350145f1dfeabf43801f284c26526923f1f
-Day.test "the project namespace" 7e1a93364bbc446f5ca29e175d01159b9757dee8c9752a05ab889e6edce0b999
+Day.test "the project namespace" 4720dd670706f71215115ee5984a2d63a8b06ea63afcef7af51a569129d9b059

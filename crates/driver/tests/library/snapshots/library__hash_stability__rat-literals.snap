@@ -4,56 +4,56 @@ expression: lines
 ---
 Main.next 045ddbf8ae8be7e9701e3514ebc551f30c906103ef59f35caca33b7b8c9b46f7
 Main.line d028a8f83234b5435ebc58be374526fc07bd2188b0d7c411b0e8148a0e4aa8d3
-Main.isNegative 81162103af241d1b2e11b2e79a25c3a01b62947c92708374bfcd9f4335cda8d5
-Main.test "a numeral at Rat" b03550775f0220345dd53f2e728d5881d3623f1e9a2b949f28d55ecbc2c7a394
-Main.test "a negative numeral" 7a842e6b335e213359d224f35da469c15121fadba8f1d05ef913c36aeb6f02bc
+Main.isNegative 9486385b71d3f8154e5a7827fa9e0a820a5031ba3f92369586adbea1bfb54c3b
+Main.test "a numeral at Rat" f60c964918e91fcae909bc51a93ef039a246fef8c82087ee4a7eaff82b6f4c39
+Main.test "a negative numeral" a23073febb9ee99409f0c1cbbcfc607628b9cc6d5ed414a65eb3681349b2d7f7
 Main.test "a list of Rats" 3bd256a3cf8f2dc99a65235d98cfd8d0520538f6035776f6a86b1f13d65ca327
-Main.half 89e4d6797c4eeb695ea87dda593fa2f874a325e5578e18b3a20622e0f7ef1132
-Main.test "a half" 5a576c48d6e514f87e6253b17fcfd28943f58b7226a5f43b8f6304c9e859fd25
-Main.test "1 / 2 + 1 / 3 is 5 / 6" d79c415cea33756d2b2496d3cf10b00f499d32772b4b8ca215efdc14f8c379e5
-Main.test "dividing every element" 5c413857f01154555a294183c48e849e09af82af78a2e474bdfff5e2d12608cb
-Main.test "7 / 2 at Rat is 3.5" 448f4946e9c5474cea9a77b64ffa25dd7fc1050dff5cdd95e501cd20753c2306
+Main.half 14d9c14a1fb6e93df3adaa7d8c440895aac41e00eda1bf1dbd0474aa11093b42
+Main.test "a half" cecc4f64a15ab010b1293ccead4b707af9c8b1e74bb9c5590f897296e0bf98aa
+Main.test "1 / 2 + 1 / 3 is 5 / 6" 0032bb740bb4ae03c44f2840938089d41cab7cbfda8d4428d5affcd35f976271
+Main.test "dividing every element" a68c7fb041eba96bdec0f1f9ee1c4deaaf7557132c32886d95347993fe03f574
+Main.test "7 / 2 at Rat is 3.5" 1ca049672464056d29660d4f8de2d1339b18493a392b2c932ce31c49d17eaa82
 Main.test "7 / 2 at Nat still rounds down" 8b054d8b5f91700f70a212df33e2316ac9e0a8c7c396b7ffb068c2d04dde9e83
-Main.test "dividing by zero gives zero" dc95696d62a62a0e3fa899b26967e0950ece5725fb2f6a1a956db7bafb2aae93
-Main.test "0.1 + 0.2 == 0.3 at Rat" bd3898b69306654e6a27ca79d4b68379010a352d90c813d3e2453f6f89b2c10c
-Main.test "three quarters" e6c0b303ad7a8449315f7c0d338531b4d3a9cecc857eb6831578d8b9b4102a39
-Main.test "minus three quarters" d6f4838f4aa7fd414261736b879b21d5d80e1435ed3144c763770bd8573172a6
-Main.test "an exponent" 456b549aa4e0c87efbc102e0c3b3e7d45cc202fc3c726187bf8e6c5da77c6004
-Main.test "trailing zeros" fcaebe00f1ed75c5e2a5f2485f2031c62e39220e2a7850c4c929fc9f0feeaa84
-Main.test "forty digits survive" 5dfdbf447bc8169d52a6b5f2913b08a85a558079b6ef6b6af43cd67a61b9b017
-Main.test "a sum shows as a decimal" 52d7d5af10df5731d78d2a06c6d8b92121c3cc8ded57f94701935ab888bb832a
-Main.test "decimals show in full" 1a5fc2513a463fe2e4f45b6a31f52b0032e69807030b4310e6ac26c71e0ac4e1
-Main.test "a quotient shows as a decimal or a fraction" 938d6410eac709ad3c90d0599c339d8cf09d280625696112889e3566094a488d
-Main.test "what shows as a decimal reads back as the same Rat" 4fd8213dc900eedc6427151bf906b4c0b941a2b88c72360a5fa7a1877a94d78c
+Main.test "dividing by zero gives zero" cb7764dbe5f30c0036384c30838b37965848bb7e7538ce5b81820a134a1cb58f
+Main.test "0.1 + 0.2 == 0.3 at Rat" 6ed96093982fd53f5be6c76e023116d7730a094d92695bd918ab5af47f64a2c7
+Main.test "three quarters" 8686859e95e984f855c9e0aa387fdfa54603e4ce83a8b078dfda62ff9570cd99
+Main.test "minus three quarters" d20e49a9c433053674e0e296ad0b96caa3ac8a6ab94c9b32c9946138df779e91
+Main.test "an exponent" 74420449f3236c3af326093d9cd75f21423cfd00804ca31633c02cddad1ce74a
+Main.test "trailing zeros" cf0fdb4e261e5ba7eb9d9cbbd3ae95b549fcf2b938d0ee34ba2632d98e37b757
+Main.test "forty digits survive" 803b69500159aa283727f0b7d4e2c73386d7503d44f0d25732bb81f0f223306e
+Main.test "a sum shows as a decimal" 8af550946935b4c6edc22ccf14a67d4c0b77f6cfa915146df7dbab01f05e8bf5
+Main.test "decimals show in full" 1613747786fdf175d762937098508298c90e19d9a5046b1526b6134e8fa7938b
+Main.test "a quotient shows as a decimal or a fraction" 349d7e8eb57b8a07f8d85bee6fc52347ed9c55002cb2c679dab0886516998cfa
+Main.test "what shows as a decimal reads back as the same Rat" 38a517f2b548c0d732366f23a52ced3d0b14311a4df63708f72f2ffd5b09c7bd
 Main.plusHalf 3d0429a571d7cc7e3473a972e9f3cd74673eca657ca9114a0406b6b872e3f3c4
-Main.test "r + 0.5" 342e6b5b8504a6f147d186af124857abd97d6210e0e0b8ea7f3058e22452c68f
-Main.belowAQuarter c347963dac4afa8f3e55791251d7857caf52b40cda0104c2b49e6181c597aac2
-Main.test "r < 0.25" 73c860c334a38dae04877e1d8f3c7ec5a707d73aa1181ad539f2128efb3cd5f9
+Main.test "r + 0.5" 4c1e7b39faff616b212a52e1212825c18ef6f3ef49a3e62abadd9b2b06029fea
+Main.belowAQuarter e4bf303a18936545fc2025bf451250fd03be48d4237d1ae686d3edf2a7fe9f1b
+Main.test "r < 0.25" 99aa8d8d7f737c77ca339842e30673c64d1508906aedf4abd5c257d3bc2682cf
 Main.tenths 5659d353014bb98313f1440abdc266a09c5bbb72a910ae289eac6c4355b07c10
 Main.test "a let used as a Float is a Float" 4d9cea3bdd47bdd351ef36fd70a701296eefceaa5800122463db5e9372aeb96f
-Main.test "0.1 + 0.2 is 0.3 with nothing said" 4a6da5532c05b051fb3927af9a89b6168a14e0ef68e9ce69c72f15308d6b5a13
+Main.test "0.1 + 0.2 is 0.3 with nothing said" b0dc5f78690134695250a37dd5c323ebc07dcef8cb24e30d7b160c5c3d0b32b3
 Main.test "0.1 + 0.2 isn't 0.3 at Float" ee0bbbbc1f5156b0a5385d312453e53a6fe57cc046344f42a2749cc596760b2e
-Main.test "a let with no type is a Rat" 5886ae147058c74c388096784269967c20eeb8b4c7684823e48261d2fcda79ca
-Main.test "an exponent is a Rat too" d93a22d24398993b5051deb3a99e8bdf2def3312536020d0fa5bf986e23f716c
+Main.test "a let with no type is a Rat" 5227975e0b5a7ca63bd3815ac448e77954da9c9b462e49ad3ea16d626d452886
+Main.test "an exponent is a Rat too" 58a9ea9e12dd4faaf6563c65d2a0946345791c76eb90878c90f119a892fc488d
 Main.test "a Float function's argument is a Float" 6f5be1b344673bce64052fd2374a261d7f9e2b9c84ff5c08bf9abe791eb5477b
 Main.test "a let passed to a Float function is a Float" e71c55c741f76d7ae6b1ba7a384fd7c07c551b9404a86587100e610ad72ffbb0
 Main.tenthsUnsaid 049a7d0a36af8749dd4e938a6de72987492a9eaf4615e88c7016c9aa8480a8e6
 Main.addHalf 581a15543d3557cb863d5dded7dfe22590294c369a6165f78e270bdfa3f36924
 Main.addHalfFloat 45344b9cc804ec7f4e4754f3cf4e84dea83b97ca00a3a0e7b79f0fbec62c44b1
-Main.test "let-bound decimals follow their use" d25db829ea6e3c7b8a989eb949bf23c0da8d7b46003bce77c19dc37b2ae9505c
-Main.test "a numeral and a decimal default together" 9edc2057c30683621793b986d3ffe74968418ba06510479788c7f9a87d0a3c70
-Main.test "a negative decimal next to a Rat" ef340ef69ec1ce7dea66930bf77024ee0e678130c3fdec059428bf449b55c105
+Main.test "let-bound decimals follow their use" be36e4985f9809890a1012a92a1cb9664920317c846d51af77601af62de2acbe
+Main.test "a numeral and a decimal default together" c0f5306da04a91949bac043f0ceb47f91dcdbfc128d2d55b70e0142731f93839
+Main.test "a negative decimal next to a Rat" 24da71399f9a353af291f1a808e0ab6b21843504473b45e1620566f6a66b69aa
 Main.test "methods on decimals" 890cc3906bc37f5e07a7accdc13461aca8b53df266461517c2598b4e270a7520
-Main.test "a Set of Rats" 4c1dce0078a476cd12d93609076fb6928f1e46bffd78901aef945a050444e804
+Main.test "a Set of Rats" ed3f23cb74d1c5cd0b7ee96432533a63899d21ccbb70f7a3fc3cca15f60c8354
 Main.square 43b8108fa02638c48747db882d83a257fe1bcc2d33b2d3314fa353d353de8fe9
 Main.test "floor and ceil of a decimal" 11389fb6748752d4a79f1b2dcade34bc626c6a1077e1c128c53b2a779d098afc
 Main.test "trunc of a decimal" 0f2b1c8d65c0674afd2af15b65d43b85101ef00245319513c4171545e752d7ac
 Main.test "round of a decimal, a half going up" e8b1804cecf11f212b7e25c7c8c3ab9709cffa175d2dcf2ffee7d086f7fe58b4
 Main.test "round agrees with Float.round on the same numbers" 7e9cf8bb223f95e597b2d8658d711bee0c4a55ae2ae8911e4d0fbefbdc0a20c1
-Main.test "abs and sign of a decimal" 2db0dd9b39888220cb695774574e265ba627763e69d300cc15aa666cdebcb061
+Main.test "abs and sign of a decimal" f0c3d2308f1fe1f9f60710e0f7605494c53f44b0727dba0accdc22adbdd685e9
 Main.test "ofText" 65e403da289b007bbf2158edef5c1402d3ecb8790ad24109d9e204a16b4a4b1d
-Main.test "ofText reads back toText" 75a11c96c392e156beb37c29020df91c2a9a35a2d2ca90196f171500279e0ea8
-Main.test "toDecimalText" 30809dfea2c9352ff2b0394422df227a4f7fcb1642aa85139136b0f2e4bff37e
-Main.test "Float.toRat 0.1 is not 1/10" 1c07ee0b9b79ece2da79a8537282cc346cb3fe001dc127d77bc2f447944a986b
+Main.test "ofText reads back toText" 6030b2517bc02a82b742d7984ac5be20278679a7fc8c7476971a1724fecda3ba
+Main.test "toDecimalText" d21c1a2a84815de847a3cd2f7fee0ad2d1e62437f50ec3656d89fed5452bc9f2
+Main.test "Float.toRat 0.1 is not 1/10" 76b05624888d9a3fe925394934b49f5559a6a0a8421149a41cce627b7ce36bb7
 Main.test "Float.toRat has no value for the NaN or an infinity" be15a2628381bf35a2a194be86149e8d70b520fb780dddc7a866b5dbf3671f21
-Main.test "Rat.toFloat rounds to the nearest double" e0aa1a7301407fa777ded2677952c34efd7314179476461ae99c980a5a59bc01
+Main.test "Rat.toFloat rounds to the nearest double" 77ec73ba8228a595ba4e5c616c3c0bfa9b99c377d3c466bca6a788fd751a89bd

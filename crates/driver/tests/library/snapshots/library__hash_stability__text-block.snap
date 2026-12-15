@@ -1,11 +1,11 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.example 4284ae2fabf6f18161a36fcfb59120f38a29aea66e92346a49c4418d4b763096
 Main.test "the example has ten lines" 7a89e8f62eca87db5d9022055bb1e61e724f8bee1d826157ca0c83a6dc5676d8
 Main.test "its first line" 8f5db12f05737c69e3ef4e730992d907681df1fc38405b92aa86ce463d23b1ad
-Main.test "it is the same as one line" 05e00f263a3f2d8d78baa58156c36eb74a104ff83ccef154c4ac86bd39cb269f
+Main.test "it is the same as one line" 8cea2930617b92929b0aaae1e21c1a66cbbefc30c85227a03acb274d9b9350e4
 Main.test "no trailing newline" 774ac5a8f07432ae13f0ed3d2e147c53d0d508dc1a9aac87ec8435a4348789f3
 Main.test "relative indentation and blank lines" ef95a56058bf2404d98b5a8ac081f5fa5e43a223cee9cc21e9ef65583f4fb057
 Main.test "the closing line sets the indentation" b393d444ab3310ef3c4d88de7897ab8dcf927dbe43618d4518d448cb8894f6fe

@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.inc b64f3067c458c3ff8187530de2e4f55b191a8a8c57eb859b4b8cc9c7ec3e214c
 Main.test "named function then compare" 63d571f007a6869b885006e563e8bfc9f4f79815e570477591404c825103d8cc
@@ -12,5 +12,5 @@ Main.describe 4b6c4fd6b2949e9aa2be975c5be96e725d21002e8479a8ebe5a0bf9f2ee447f7
 Main.describe.eq.ifTrue fef6803361b7d9d6697321f59cbd8a0d551ab231daecbffb04a7ab24da8d3254
 Main.describe.eq.ifFalse c088d84037ecb5427c962dbe5759dcf08c41ce2d41dc88643a81f7085d023aff
 Main.test "bracketed comparison" 4f9e42c711d0950af5c4822bd0b7a02f121e9ca7398064729ab4c693a27c72fd
-Main.test "multi-line" 2f51251ebbbedb7cebaa48a9b9893d1fc1c6b86bfa75ebc514f9e805179790d4
+Main.test "multi-line" 2669a9fc7a226fed818b04d99555b966b9b7b09e61a7d3724d4d6ca668c63f2a
 Main.lengthOfPipe de23601b0b7fc056f5d9b7712b96113c684766cf2ba39c01ed4209958c94caa7

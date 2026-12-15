@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.Code cae94701a621eaba73f65bcd0bc07fc9822e6d6c9f7d773c1abed2aa6cd39111
 Main.Code.numericPart 0aeeb8cade2e8b1cf390aec6cb4586783f3bd96b183df5c0767884049c7cb43c
@@ -25,7 +25,7 @@ Main.test "annotated" 3c62646c8437b5dc4425c281829c2c42aa04df057964e7616f5d50c510
 Main.test "section" 81280ae415737341ff6785aaa55c094ca39fe24b1326588ff01b31aa2ed43551
 Main.test "map" d9564606ee597fa9faef4b7fd84cd849a0b56e8c30ebaea1edc89f68d47fca70
 Main.test "generic" bae9cda3ef4c8ed783d43ca6305d44aabdf50875c637daefaeac4c5a813d10be
-Main.test "constant" cd94f38ccbf0b587e25007b6e1956e250167ccaf19829d7beda885a4f2783686
+Main.test "constant" 8112589fc0f590917c23f4167835c1872353a283d1a197ddee4ada6f0da56371
 Main.test "result" 82e02fc57062929b2530b4e99cd87fbcf571e92455b83d3f4c27682e1d97af9e
 Main.test "underlying" c50663fd84bd7b76922a1e5e0c6856eb5991cfcb94b5d2144a8f58340961e5c6
 Main.test "scan" f0d9ca4af6321f0f132a33c696af4e4b17b31dd1283d1e26628da165dae3ac7c

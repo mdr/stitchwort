@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Checked b5b530bc3b6d37503a666d780662fb143ee7773b6fe6ee4120dd442bf38a2f1a
 data Main.T 40039909d97a4994f79810a7ca1cb761872eac6647f77c1ca90a3bf36c6ce6f1
@@ -147,13 +147,13 @@ Main.Rose.%m1%induct 7a47f2677c54d9277c4dae212ab2e694229ead7313a7453d4aae5055ffd
 Main.Rose.%m2%induct af3af600e345f7262bbfde3e4d5eeb6891f07bdad148fbc2c564ccd25dd1fb13
 Main.one f153f7a83846e2637ab9c26d1d9fb482b1c17cfe01e28f4442bdca7b1358eb8e
 Main.two e0058945951360f6813e363628301e545f8de12997d9932c0c10d6d6a1d6a18f
-Main.test "equal" 6926a02dac66109fa51f5c9aaec3447b4366bcc0872a8858496ca8fdce445871
-Main.test "differs in the nested field" 240cf259628d397763f6173796c3bfb23b1026eb2cc716a2ff7105ad691bd1a2
-Main.test "differs in the data next to the proof" e32d33e85c3437236b61642f4899f310fa0b771ccff85ec236d5ffb7f32cc92c
-Main.test "order by constructor" 058a3a857a816e5a35dc5c993eb082446b31b07017da535dd64a039ad9c42aba
-Main.test "order by field" 6b85419a4fdf22065a6d3132547510e68d64ec79c09f00d92befe643b1d5b386
-Main.test "irreflexive" 3d60a4a7ac35a260e16cff9d28f3935af7c76ce11768bcbb7e332e5cbefaf0dd
+Main.test "equal" 8b99a49909cdc8a59ca44c16797db967414ae8bd0a3383f5d59453a10ccb9139
+Main.test "differs in the nested field" 07bad5f0b4dc61f2f7a956977b4a965cd906ec727ff806b20d38ec04d7567e37
+Main.test "differs in the data next to the proof" 39a379a82dd55d4acb1d01f304ca0cad7ea7c6724a96f5c789496ae51c72a085
+Main.test "order by constructor" 7a1dbf12271111d1370779f2c91a788a6c47d3ad540910a7c2565cd63de16f00
+Main.test "order by field" 6d6ead93596e447f90323630cc005a41ec0bf28198b4907997516c1f975a7fcd
+Main.test "irreflexive" b9385da4e9bffc2f23a5da0cee8a26d45ea05376436b99f6bdf3f32be06b4df7
 Main.test "show" 4a761532429df585bc7dd3fedb3934417a98e7c696825d15bb9e6a896daf6150
 Main.rose 462a8628531a60524319e1dec5494244e914739ceb08e00979dbc19d7ddc78d7
-Main.test "a parameterised group" 2cf8bfbdf77f525f9750bb344da439d30568387c56297c024a5e1055a49032f5
-Main.test "its order" 279ba5194377b294383bc5256e95dc262a14a2dfbb5e743a483b765e3dc4a073
+Main.test "a parameterised group" ee165b6e3717d97a816dca33d22a4a1867adaf5293dd0275725e7a1f42457942
+Main.test "its order" da25dc53dc462dcf5447ccbc2c6059ac303fc22afb2c0839d9662d1f97fcb3f2

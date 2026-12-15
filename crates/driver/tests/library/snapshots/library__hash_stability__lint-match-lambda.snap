@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Op 58d00e0d8bc2bb18290cfcfc8c993186acc926ded3f0cbf252e9aceef1f5179f
 Main.Op.%tag 24fdefe324e31c7354255acf496758d8eb500d6645a04832474458eb121a6de3
@@ -52,8 +52,8 @@ Main.Op.beforeIndex a457e58be7d432caf066b4e9c7ef53d1ce2a9470d0630c477677d53e27d2
 Main.Op.beforeZero a2fbfe67dcd63efbb4c54895e0c3bc1f7fb1163d77b54c57baea1d6bf4e55b2b
 Main.Op.beforeAfter 0fe1ce10d94e11f62867f9af8f7dc3caad4e76410f431f19859d5a5167bd420a
 Main.Op.afterBefore 86b7cca721e087f13ed4345e4987eb5ddf83b393fb74923f8f3d80b24ce514ad
-Main.fits d84b9fb369825a7653b6df05fd8f0adb374e691880f061f409381f67561dbf57
-Main.fits.%match1 befee2512981a763a56d990898d2fc3fc8e80faf9f14e8396bd2809033957356
+Main.fits e7c57d51a6a2406b2cbe831aec77d3be9bec3c81217b0e94b3326cc2ecf7d647
+Main.fits.%match1 aed644c929c532788d224f1ff672826fd09b744bc489c7abc291d98948ed680f
 Main.costs 25493c8e10e663481a3ffa5473c246e3867455b872140d289e723db92ae3c2d3
 Main.costs.%match1 377f6a84e1a371da8c9525836c6c1427cd4901a78336231bf608843f122f9f74
 Main.sizes 0d4440c84016882f5b67de947271ef606c0ab4e5d01cf9bdb2154af3add1fdd1

@@ -1,7 +1,7 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Top.f b91fbe0bc9277de80a84a3626937d79646cb24a986585af40490ea4f6bc4f55a
-Top.test "f" 104a92959ae3723edd52fed23c7b5f4783db87f59bf5119d3fbc1f81cf21fceb
-Inner.test "top" 104a92959ae3723edd52fed23c7b5f4783db87f59bf5119d3fbc1f81cf21fceb
+Top.test "f" 830a8db08ab7100082e96179789508ee780a104688912bb9f949daec6e1ed0c4
+Inner.test "top" 830a8db08ab7100082e96179789508ee780a104688912bb9f949daec6e1ed0c4

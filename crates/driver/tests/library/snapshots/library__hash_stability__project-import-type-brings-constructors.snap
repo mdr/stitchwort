@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Turns.Move 044778ea807fafbc9716f18bfc0e273fdf3502db6805e12b4d9470ca32457a58
 Turns.Move.%tag 975fce6d2e89214db062370bf6ed4cdbf1d8d4cbd76f6ed3b8906e7f2f483652
@@ -54,4 +54,4 @@ Turns.Move.beforeZero 9e8bfff5401a08cb547746e3debd0fb91eac3e54b39f15a64166552cd8
 Turns.Move.beforeAfter 4b72faf273a8af6a6e48d473d425c8ddc67a0c322c9871993b4cc51717184158
 Turns.Move.afterBefore b8ddab0f293ce9a1870ae42b2728ef8903aac0fd96ac6e58417d08e2d05d72d3
 Day.turn 74443afee04e8dd2a6f3a7b8e288c45c1a9507ecf2e47033619d1e24b024bf91
-Day.test "a constructor imported with its type" b92b357cfa5595a838e7375fa37c811c5945b3b6c1f973642809d46582b3d7eb
+Day.test "a constructor imported with its type" 4ce48cf57ca73cf0ab87ece4275d4f14a5f26660dd0a6cde05217e29748dfd0d

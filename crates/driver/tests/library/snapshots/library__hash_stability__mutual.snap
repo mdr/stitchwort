@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Counter a80962457703be3da2341b8712127f289227af50b52051c7d785c2a8c268b103
 Main.isEven 7bffc0904cd6cfc7ab28e4e15161f419506611d9a18147ae67391a554dea0b41
@@ -34,7 +34,7 @@ Main.stepBy ba075407ed362f08e53ef110a4a244e317edf6e47629ded8d655e58dac9abcad
 Main.walk.eq1 8d81d9ae9e8e43b3b13f8ca80ca56cee70efe6cd4f4f62b79b08c6f411a138ab
 Main.walk.eq2 3e99c4f8e9839eb0ee867fa0600b98af4788614ef4d5e8e0241f04012f6d7a68
 Main.shadows aabf62ef52dc3bfc8a7719360c580caf09fdb2aa728c2d9d68e69c7646d0a8f2
-Main.test "top-down" 66066989cc94e088494b3892fefb137700aa5d8df894151ae5707c6937a67a14
+Main.test "top-down" 20a2b52b92b5ad8abe8b53170ab9c1f288e712e91794d391f402cf76d6f8f8b0
 Main.test "isEven 10" 9200e38d78c8f9270a244a6ce5954162428c1b2d5acf218ba079b584b57bedba
 Main.test "isOdd 7" 5f9ce69317041bbf0df306a2a038f4efd27ce59fd57ba07b0b93d9dbbc3dca36
 Main.test "total" 67e141ca748934f178dfd8b65c8cab7941f2c95fddd4cd19c6c6692959119ef0
