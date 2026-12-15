@@ -60999,7 +60999,7 @@
     {
       "id": 7028,
       "title": "[Opus] rewrite kept motives (SW-7022 review): finish runs at the end of each declaration part (parameter types too), dropping motives whose unknowns are solved later, which then reach the kernel's bare message; and when the deferred check refuses a motive, the later rewrite attempts aren't retried (would only accept more)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-7028",
       "labels": [
