@@ -3509,7 +3509,7 @@
     {
       "id": 1614,
       "title": "W-MATCH-NOT-FOUND after failing arms: also given for a match used only for its equation h (arms can't be checked for using h when they fail); look at whether the failing arm mentions h in the source (SW-1485); also real matching up to eta (SW-706 stage 2)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -3520,7 +3520,7 @@
         "sev:cosmetic"
       ],
       "epic": "diagnostics",
-      "body": "From SW-1485, 6 Nov 2026. Seen in examples match-equation-not-rfl, match-refl-false-premise.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; W-MATCH-NOT-FOUND is in the diagnostics done list for unnamed failing matches (SW-1721), this is the named-match case.\n\nTriage (D3799, 2026-11-29): Spurious W-MATCH-NOT-FOUND for a match used only for its equation; the examples are the repro. Size S. Evidence: seen in examples match-equation-not-rfl and match-refl-false-premise; SW-1721 covered only unnamed failing matches\n\nStarted 15 Dec 23:40, Sonnet, est. 20 min.",
+      "body": "From SW-1485, 6 Nov 2026. Seen in examples match-equation-not-rfl, match-refl-false-premise.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; W-MATCH-NOT-FOUND is in the diagnostics done list for unnamed failing matches (SW-1721), this is the named-match case.\n\nTriage (D3799, 2026-11-29): Spurious W-MATCH-NOT-FOUND for a match used only for its equation; the examples are the repro. Size S. Evidence: seen in examples match-equation-not-rfl and match-refl-false-premise; SW-1721 covered only unnamed failing matches\n\nStarted 15 Dec 23:40, Sonnet, est. 20 min.\n\nFix in matching.rs leave_arms: a named match whose arms failed and write the equation's name no longer warns. New example match-named-arm-fails-uses-equation; match-chooses-unknown-goal-let snapshot loses one warning.",
       "created": "2026-11-06",
       "updated": "2026-12-15",
       "commits": []
