@@ -12261,7 +12261,7 @@ fn compare_as_is(
 /// key kk` in full).
 fn applies_to_own_scope(cx: &Ctx, ty: &Value) -> Result<bool> {
     let g = cx.g();
-    let term = cx.quote_folded(ty)?;
+    let term = quote_folded_for_scan(&g, cx.level(), ty)?;
     Ok(term.subterms().any(|(t, _)| {
         let (Term::Meta(m), args) = t.spine() else {
             return false;
@@ -15030,6 +15030,24 @@ pub(crate) fn within_read_steps<T, E>(
         budget.set_ran_out_in(ran_out_in);
     }
     Ok(read)
+}
+
+/// [`quote_folded`] for a scan that only looks for parts of a kind (an
+/// unknown, a stuck projection), which every convertible form shows: the
+/// folded read-back within [`READ_STEPS`] steps, else calls as written.
+/// Steps bound the memory too: what a folded read-back forces stays kept
+/// in the value's calls (`(count 2^128).length` unfolded `Succ` by `Succ`
+/// to the size limit kept about 2 GB, SW-7007), and a failed comparison
+/// scans each side more than once.
+pub(crate) fn quote_folded_for_scan(
+    g: &Ev,
+    level: usize,
+    value: &Value,
+) -> std::result::Result<Term, ResourceError> {
+    match within_read_steps(g, || quote_folded(g, level, value))? {
+        Some(term) => Ok(term),
+        None => stitchwort_core::value::quote_as_written(g, level, value),
+    }
 }
 
 /// `value` read back unfolded, or as written if that is too large or takes
