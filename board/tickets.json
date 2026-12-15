@@ -59943,17 +59943,17 @@
     {
       "id": 6969,
       "title": "[Sonnet] A shared predicate for 'a match the user wrote' (name contains .%match but not carry::elim_helper, the if's helper) used at the ~8 contains(\".%match\") sites (check.rs incl. let_value_heads_match ~12236, opaque.rs, equation_notes.rs …); test a let whose value is an if (SW-6967 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6969",
       "labels": [
         "kind:cleanup",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 15 Dec 01:43, Sonnet, with SW-6976 and SW-6977, est. 35 min.",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
@@ -60066,9 +60066,9 @@
     {
       "id": 6976,
       "title": "[Sonnet] E-AUTO-STUCK inside an unnamed match whose equation doesn't help still suggests 'match h: … with', which wouldn't help either; reword (SW-6971 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6969",
       "labels": [
         "kind:cleanup",
         "impact:low"
@@ -60076,15 +60076,15 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
       "id": 6977,
       "title": "[Sonnet] with_hidden_equation's older error-retry path doesn't clear this match's equation_wanted entries after its second and third checks (SW-6971 cleared them on the new path only); tidy (SW-6971 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6969",
       "labels": [
         "kind:cleanup",
         "impact:low"
@@ -60092,7 +60092,7 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
