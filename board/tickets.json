@@ -60164,7 +60164,7 @@
     {
       "id": 6982,
       "title": "[Sonnet] Named-argument constructor calls (Square (side := 1)) don't find an omitted proof field though Square { side = 1 } does; make the forms agree (SW-6927 review; D4091 scope)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60174,7 +60174,7 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
