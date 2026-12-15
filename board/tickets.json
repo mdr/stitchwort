@@ -59231,9 +59231,9 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/effectful-let-facts.md §8 stage 5.\n\nBlocked on D4088: §6.5's hints point at named forms (let x := h: e …). Orchestrator's call, 14 Dec.\n\n14 Dec: per SW-6970, becomes two hints (match h: with a Fail.fail arm -> let … orFail; Fail.require -> ensure) and the sweep; waits on 4a-4c.\n\nStarted 14 Dec 23:29, Sonnet, est. 40 min.\n\nMerged 14 Dec 23:58. Model result: Sonnet, worked, 35 min (est. 40). No firings in std/rogue/fmt/aoc.",
+      "body": "From docs/proposals/effectful-let-facts.md §8 stage 5.\n\nBlocked on D4088: §6.5's hints point at named forms (let x := h: e …). Orchestrator's call, 14 Dec.\n\n14 Dec: per SW-6970, becomes two hints (match h: with a Fail.fail arm -> let … orFail; Fail.require -> ensure) and the sweep; waits on 4a-4c.\n\nStarted 14 Dec 23:29, Sonnet, est. 40 min.\n\nMerged 14 Dec 23:58. Model result: Sonnet, worked, 35 min (est. 40). No firings in std/rogue/fmt/aoc.\n\n15 Dec: verifier caught the two new examples' hash snapshots left as .snap.new; accepted and committed by the orchestrator.",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": [
         "375bdff33"
       ]
@@ -60106,10 +60106,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Started 14 Dec 23:49, Sonnet, est. 35 min.\n\n15 Dec 00:20: lane done (Sonnet, worked, 30 min, est. 35); if and guard facts print as written; let spec facts unchanged (print fine today); goal_index checks restored. Merge after the SW-6928 verifier.",
+      "body": "Started 14 Dec 23:49, Sonnet, est. 35 min.\n\n15 Dec 00:20: lane done (Sonnet, worked, 30 min, est. 35); if and guard facts print as written; let spec facts unchanged (print fine today); goal_index checks restored. Merge after the SW-6928 verifier.\n\nMerged 15 Dec 00:30.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "0b2a76206"
+      ]
     },
     {
       "id": 6979,
@@ -60186,10 +60188,14 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 14 Dec 23:19, Opus, est. 45 min.\n\n14 Dec 23:49: lane done (Opus, ~30 min, est. 45); memo keyed on equations a failure asked for (plain memo broke needBoth); Opus review running.\n\n14 Dec 23:52: Opus review: needs rework, memo only (docs/reviews/SW-6983-review.md): memo ignores the goal so cases re-checks can turn acceptances into rejections. Rework queued for the next build slot.\n\n15 Dec 00:17: memo rework done (20 min); Opus re-review running.\n\n15 Dec 00:18: re-review: merge with one small fix (learning key read before the first way); sent to the lane.",
+      "body": "Started 14 Dec 23:19, Opus, est. 45 min.\n\n14 Dec 23:49: lane done (Opus, ~30 min, est. 45); memo keyed on equations a failure asked for (plain memo broke needBoth); Opus review running.\n\n14 Dec 23:52: Opus review: needs rework, memo only (docs/reviews/SW-6983-review.md): memo ignores the goal so cases re-checks can turn acceptances into rejections. Rework queued for the next build slot.\n\n15 Dec 00:17: memo rework done (20 min); Opus re-review running.\n\n15 Dec 00:18: re-review: merge with one small fix (learning key read before the first way); sent to the lane.\n\nMerged 15 Dec 00:30.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "2d69f5b45",
+        "4a3747f5d",
+        "b87fbd014"
+      ]
     },
     {
       "id": 6984,
