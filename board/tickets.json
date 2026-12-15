@@ -60448,15 +60448,15 @@
     {
       "id": 6998,
       "title": "[DeepSeek] The 'number patterns only test values' note (crates/elab/src/lib.rs ~9055) looks only at hypotheses after the split variable; an earlier refined hypothesis mentioning it is missed. Scan all levels; add a reject example (SW-6995 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
-      "where": "",
+      "where": ".claude/worktrees/scratch-sw-6998",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 15 Dec 02:28, DeepSeek, est. 20 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
