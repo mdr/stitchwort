@@ -191,7 +191,7 @@ pub struct Ctx<'e> {
     pub(crate) cases: Option<Rc<crate::cases::Run>>,
     /// The call whose automatic argument is being proved, named in an
     /// `E-AUTO-FALSE` message (`auto.rs`).
-    pub(crate) auto_call: Option<String>,
+    pub(crate) auto_call: Option<crate::auto::Wanted>,
     /// Whether [`crate::auto::decide`] also matches a proposition as
     /// written when the decision it finds for the computed form is stuck:
     /// set only while `auto` retries a stuck goal as written, so the parts
@@ -7446,6 +7446,18 @@ pub(crate) fn implicit_arg(cx: &mut Ctx, icit: Icit, ty: &Value) -> Term {
     implicit_arg_for_call(cx, icit, ty, None)
 }
 
+/// [`implicit_arg`] for the proof field `field`, left out of a record
+/// literal, named in a message if its automatic proof fails.
+pub(crate) fn proof_field_arg(cx: &mut Ctx, field: &str, ty: &Value) -> Term {
+    implicit_arg_in_tree(
+        cx,
+        Icit::Auto,
+        ty,
+        Some(crate::auto::Wanted::Field(field.to_string())),
+        None,
+    )
+}
+
 /// [`implicit_arg`] for an automatic argument that belongs to the step
 /// budget of the obligation `tree` (a prerequisite of an instance being
 /// applied), not to a budget of its own.
@@ -7461,14 +7473,14 @@ pub(crate) fn implicit_arg_for_call(
     ty: &Value,
     call: Option<String>,
 ) -> Term {
-    implicit_arg_in_tree(cx, icit, ty, call, None)
+    implicit_arg_in_tree(cx, icit, ty, call.map(crate::auto::Wanted::Call), None)
 }
 
 fn implicit_arg_in_tree(
     cx: &mut Ctx,
     icit: Icit,
     ty: &Value,
-    call: Option<String>,
+    call: Option<crate::auto::Wanted>,
     budget_tree: Option<usize>,
 ) -> Term {
     let meta = cx.fresh_meta_of(ty);

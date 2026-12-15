@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CANNOT-INFER] Error: can't tell which record type this literal is
+   ╭─[ reject/record-literal-proof-field-untyped.sw:9:15 ]
+   │
+ 9 │   let seed := { letters }
+   │               ─────┬─────  
+   │                    ╰─────── nothing here says what type it should have
+   │ 
+   │ Note 1: add a type annotation, as in `({ x = 0, y = 0 }: Point)`
+   │ 
+   │ Note 2: no record type in scope has exactly these fields
+   │ 
+   │ Note 3: `Seed` has these fields and proof fields, which a literal of known type may leave out; annotate the literal, as in `({ letters = … }: Seed)`
+───╯
