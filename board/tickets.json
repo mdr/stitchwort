@@ -1,5 +1,5 @@
 {
-  "next": 6995,
+  "next": 6997,
   "tickets": [
     {
       "id": 47,
@@ -60140,10 +60140,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 00:31, Sonnet, with SW-6981 (note only) and SW-6982, est. 40 min.\n\n15 Dec 00:51: lane done (Sonnet, worked, 20 min, est. 40). SW-6982 scope: only all-named calls look for proof fields (orchestrator's call: mixed calls hand positional args to the proof field first). Merge after the SW-6983 verifier.",
+      "body": "Started 15 Dec 00:31, Sonnet, with SW-6981 (note only) and SW-6982, est. 40 min.\n\n15 Dec 00:51: lane done (Sonnet, worked, 20 min, est. 40). SW-6982 scope: only all-named calls look for proof fields (orchestrator's call: mixed calls hand positional args to the proof field first). Merge after the SW-6983 verifier.\n\nMerged 15 Dec 01:28.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "92971d347"
+      ]
     },
     {
       "id": 6981,
@@ -60156,10 +60158,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "15 Dec 00:51: lane done (Sonnet, worked, 20 min, est. 40). SW-6982 scope: only all-named calls look for proof fields (orchestrator's call: mixed calls hand positional args to the proof field first). Merge after the SW-6983 verifier.",
+      "body": "15 Dec 00:51: lane done (Sonnet, worked, 20 min, est. 40). SW-6982 scope: only all-named calls look for proof fields (orchestrator's call: mixed calls hand positional args to the proof field first). Merge after the SW-6983 verifier.\n\nMerged 15 Dec 01:28.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "92971d347"
+      ]
     },
     {
       "id": 6982,
@@ -60172,10 +60176,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "15 Dec 00:51: lane done (Sonnet, worked, 20 min, est. 40). SW-6982 scope: only all-named calls look for proof fields (orchestrator's call: mixed calls hand positional args to the proof field first). Merge after the SW-6983 verifier.",
+      "body": "15 Dec 00:51: lane done (Sonnet, worked, 20 min, est. 40). SW-6982 scope: only all-named calls look for proof fields (orchestrator's call: mixed calls hand positional args to the proof field first). Merge after the SW-6983 verifier.\n\nMerged 15 Dec 01:28.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "92971d347"
+      ]
     },
     {
       "id": 6983,
@@ -60370,7 +60376,41 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 01:05, Opus, est. 30 min.",
+      "body": "Started 15 Dec 01:05, Opus, est. 30 min.\n\nMerged 15 Dec 01:28. Model result: Opus, worked, 22 min (est. 30). Cause: SW-6983's wanted_context read each hypothesis type at its own level, but splits rewrite earlier types in place.",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": [
+        "4f4c09887"
+      ]
+    },
+    {
+      "id": 6995,
+      "title": "[Opus] Audit for code that quotes cx.types[l] at level l (or otherwise assumes a hypothesis's type only mentions earlier variables): splits rewrite earlier hypothesis types in place (arm_display.rs), so the context isn't a strict telescope; SW-6994's panic came from one such site in matching.rs (SW-6994 finding)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 6996,
+      "title": "[Sonnet] A checker panic report (E-INTERNAL 'the checker panicked while checking namespace …') should name the declaration being checked, not just the namespace (SW-6994 friction)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
