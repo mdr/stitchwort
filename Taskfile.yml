@@ -169,12 +169,14 @@ tasks:
       - '{{.GUARD}} --cap-gb {{.MEM_CAP_LANE}} -- cargo nextest run --release $({{.SCOPE}} --profile lane-{{.AREA}} -- {{.CLI_ARGS}}) --profile lane-{{.AREA}} {{.CLI_ARGS}}'
 
   test:one:
-    desc: 'Tests whose names match a filter, at the broad sample (task test:one -- named_calls)'
+    desc: "Tests matching a filter that names a package, at the broad sample (task test:one -- -E 'package(stitchwort-core) & test(name)')"
     summary: |
-      Runs the tests matching the nextest arguments after `--`: a name
-      substring (`task test:one -- named_calls`) or a filterset
-      (`task test:one -- -E 'binary(server) & test(/^lsp::/)'`). A bare name matches test names
-      only, so for a whole test binary use `-E 'binary(name)'`.
+      Runs the tests matching the nextest arguments after `--`, a filterset
+      that names a package:
+      `task test:one -- -E 'package(stitchwort-cli) & binary(server) & test(/^lsp::/)'`.
+      A filter with no `package(...)` (a bare name, or `binary(...)` alone) would
+      build every test target in the workspace, so the task refuses it unless
+      WORKSPACE=1 is set (SW-6993).
       Corpus sweeps take the broad sample; set STITCHWORT_TIER=lane for the
       smallest, all for everything.
       It builds every test binary of the packages the filter names. When the
@@ -188,6 +190,24 @@ tasks:
       of running it.
     cmds:
       - |
+        set -- {{.CLI_ARGS}}
+        case " $* " in
+          *'package('*|*' -p '*|*' --package '*) ;;
+          *)
+            if [ -z "$WORKSPACE" ]; then
+              cat >&2 <<'MSG'
+        task test:one: the filter names no package(...), so cargo would build every test
+        target in the workspace (4 to 6 minutes). Name the package and binary:
+          task test:one -- -E 'package(stitchwort-driver) & binary(library) & test(/hash_stability::examples/)'
+          task test:one -- -E 'package(stitchwort-core) & test(name)'      (a unit test)
+        The binary is the file under crates/*/tests/ that holds the test (a folder's main.rs),
+        found with: grep -rn 'fn name' crates/*/tests. `cargo nextest list` would build
+        every test target too, so don't use it. Set WORKSPACE=1 to build the whole
+        workspace anyway (the orchestrator's verifier does; lanes don't).
+        MSG
+              exit 2
+            fi ;;
+        esac
         bin='{{.BIN}}'
         if [ -z "$bin" ]; then
           bin=$('{{.ROOT_DIR}}/dev/test-one-bin' -- {{.CLI_ARGS}})

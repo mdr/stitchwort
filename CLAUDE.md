@@ -404,8 +404,9 @@ Matt. Every `-E` filter names a `binary(...)` or `package(...)`.
 - Except in compute mode: then the orchestrator may run these without
   asking (D3427; see "Choosing work by usage" above).
 - Lanes are very selective about tests. Run only targeted, fast tests that
-  check the work your change directly affects: `task test:one -- NAME` for
-  the tests you touched, and `task test:lane AREA=…` when it fits. No single
+  check the work your change directly affects: `task test:one -- -E
+  'package(..) & binary(..) & test(..)'` for the tests you touched (a bare
+  name is refused: it builds every test target), and `task test:lane AREA=…` when it fits. No single
   run takes more than a minute or two. Don't run broader suites "to be
   safe"; the orchestrator's verifier checks each batch after merging. After a
   failure, rerun only the failing tests.
