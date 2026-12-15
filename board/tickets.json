@@ -60667,15 +60667,15 @@
     {
       "id": 7010,
       "title": "[Sonnet] SW-7006 loads std/Fail/Fail.sw on demand when a test is rechecked as testOutcome; the module's recorded needs don't include it, so a cached passing test through that path may replay without the file loaded. Check with a project check run twice (cache on) on an {Abort} test, and record the read if it's missing (SW-7006 report)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-7010",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 04:27, Sonnet, est. 30 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
