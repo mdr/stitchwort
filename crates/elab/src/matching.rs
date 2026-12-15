@@ -4396,9 +4396,29 @@ fn not_found(
                  argument (`f x`) is not the same term as `y => f x y`, so write the lambda",
             );
         }
+        if let Some(note) = unsplit_match_note(&goal_shown) {
+            warning = warning.with_note(note);
+        }
         out.push((i, warning));
     }
     Ok(Some(out))
+}
+
+/// For a search that found nothing in `goal_shown`, a printed goal: when it
+/// holds a lifted `match` stuck on its test (`(match t with …)`), says that
+/// the arms are out of the search's reach. The helper is a definition, so
+/// only its test and the values it is passed are in the goal: a term written
+/// in an arm (an inner `if`), or one an earlier `rewrite` would have changed
+/// there, is in neither (SW-7025). A `(match …)` printed without its test is
+/// one that doesn't compute for another reason, with its own note.
+pub(crate) fn unsplit_match_note(goal_shown: &str) -> Option<&'static str> {
+    let at = goal_shown.find("(match ")?;
+    (!goal_shown[at..].starts_with("(match …)") && goal_shown[at..].contains(" with …)")).then_some(
+        "the goal holds a `(match … with …)` whose test isn't known, so it hasn't computed to \
+         one arm: the search looks at its test and the values it is passed, never inside its \
+         arms, and an earlier `rewrite` doesn't change the arms either; `match` on its test \
+         first, and look for the term in the arm",
+    )
 }
 
 /// A `match` whose goal held an unknown applied to a variable one of its
