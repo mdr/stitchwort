@@ -1889,9 +1889,11 @@ fn replace_occurrences_as(
     // test (`DecEq.trueOfNe h`) changes both the decision and the proof
     // its helper is passed (`d.holds = t`); these leave the proofs that
     // mention the goal's own binders as they are ([`Search::proofs_carried`]).
-    // With no decision to carry, those would repeat the search before them.
+    // With no decision in the term, those would repeat the search before
+    // them. Not [`has_decision`]: a carrier still unknown here may yet be
+    // solved to `Bool` by these passes.
     let proofs: &[(Carrying, bool, Option<bool>)] = match reading {
-        Reading::Unfolded if decided => &[
+        Reading::Unfolded if holds_decision(cx, shape)? => &[
             (Carrying::No, false, Some(true)),
             (Carrying::No, false, Some(false)),
             (Carrying::WhereOther, false, Some(false)),
@@ -1991,18 +1993,30 @@ fn has_decision(cx: &Ctx, equation: &Equation, shape: Shape, calls: bool) -> Res
     if !is_bool(cx, &equation.carrier)? {
         return Ok(false);
     }
+    if !calls {
+        return holds_decision(cx, shape);
+    }
     let carry = crate::carry::Carry::new(cx)?;
     let searched = match shape {
         Shape::Whole(term) => term,
         Shape::Right { right, .. } => right,
     };
-    if !calls {
-        return Ok(searched.subterms().any(|(t, _)| carry.met(t).is_some()));
-    }
     let with_calls = crate::carry::Carry::with_calls(cx)?;
     Ok(searched
         .subterms()
         .any(|(t, _)| carry.met(t).is_none() && with_calls.met(t).is_some()))
+}
+
+/// Whether the searched term holds a decision met as its projections,
+/// whatever the rule's carrier: where it holds none, carrying decisions
+/// can't change a search.
+fn holds_decision(cx: &Ctx, shape: Shape) -> Result<bool> {
+    let carry = crate::carry::Carry::new(cx)?;
+    let searched = match shape {
+        Shape::Whole(term) => term,
+        Shape::Right { right, .. } => right,
+    };
+    Ok(searched.subterms().any(|(t, _)| carry.met(t).is_some()))
 }
 
 /// Whether the terms `shape` keeps in the motive hold an unknown.
@@ -2192,6 +2206,7 @@ fn replace_occurrences_carrying(
             carrier: equation.carrier.clone(),
             from: from.clone(),
             lhs: lhs.clone(),
+            checked: Cell::new(false),
         });
     }
     Ok(Replaced {
@@ -3446,6 +3461,8 @@ pub(crate) struct KeptMotive {
     carrier: Value,
     from: Value,
     lhs: Value,
+    /// Whether it has been checked and found well-formed.
+    checked: Cell<bool>,
 }
 
 /// A [`Place`] that owns its target's name.
@@ -3491,11 +3508,13 @@ impl crate::Elaborator {
     /// say) leaves the motive to the kernel too, rather than refusing a
     /// program the kernel might accept.
     pub(crate) fn check_kept_motives(&self) -> Result<()> {
-        let kept = std::mem::take(&mut *self.attempt.kept_motives.borrow_mut());
-        let mut unsettled = Vec::new();
-        for k in kept {
+        // Marked rather than removed, so the list's length stays what an
+        // attempt's mark counted, and an error caught by an alternative
+        // leaves the others kept.
+        let kept = self.attempt.kept_motives.borrow();
+        for k in kept.iter().filter(|k| !k.checked.get()) {
             let cx = k.saved.ctx(self);
-            let checked = match settled_motive(&cx, &k) {
+            let checked = match settled_motive(&cx, k) {
                 Some(true) => check_motive(
                     &cx,
                     k.rule_span,
@@ -3509,12 +3528,11 @@ impl crate::Elaborator {
                 _ => Ok(Motive::Unsolved),
             };
             match checked {
-                Ok(Motive::Checked) => {}
+                Ok(Motive::Checked) => k.checked.set(true),
                 Err(d) if d.code == "E-REWRITE-MOTIVE" => return Err(d),
-                Ok(Motive::Unsolved) | Err(_) => unsettled.push(k),
+                Ok(Motive::Unsolved) | Err(_) => {}
             }
         }
-        self.attempt.kept_motives.borrow_mut().extend(unsettled);
         Ok(())
     }
 }
