@@ -22300,7 +22300,7 @@
     {
       "id": 4636,
       "title": "[Sonnet] A match on a proof h: P ∧ Q in a Prop-valued definition (def bothOk (h) : Prop := match h with | Both _ _ => 0 = 0) then byComputing against bothOk h fails after a match on h, on main too; the Bool version works: find whether refining a goal into a Prop-valued definition is missing (SW-4629 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -22310,9 +22310,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Prop-valued definition refinement Size M. Evidence: Inline def bothOk on ticket; works with Bool version",
+      "body": "Triage (D3799, 2026-11-29): Prop-valued definition refinement Size M. Evidence: Inline def bothOk on ticket; works with Bool version\n\nStarted 15 Dec 23:16, Sonnet, est. 25 min.",
       "created": "2026-11-22",
-      "updated": "2026-11-29",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
