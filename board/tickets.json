@@ -61057,15 +61057,15 @@
     {
       "id": 7032,
       "title": "[DeepSeek] E-REWRITE-NOTHING notes print the compiler-made name Fail.%elim when the goal holds a {Fail} computation (assert_no_compiler_names rejects it; day 6's error had it): show it as the source form (SW-7025 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
-      "where": "",
+      "where": ".claude/worktrees/scratch-sw-7032",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 15 Dec 11:07, DeepSeek, est. 20 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
