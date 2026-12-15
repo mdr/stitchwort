@@ -60386,7 +60386,7 @@
     {
       "id": 6995,
       "title": "[Opus] Audit for code that quotes cx.types[l] at level l (or otherwise assumes a hypothesis's type only mentions earlier variables): splits rewrite earlier hypothesis types in place (arm_display.rs), so the context isn't a strict telescope; SW-6994's panic came from one such site in matching.rs (SW-6994 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -60394,7 +60394,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 15 Dec): audit in docs/reviews/SW-6995-telescope-audit.md. Two bugs fixed with accept examples that fail before: cases' substitution copied a refined hypothesis before the fields its type mentions (panic), now dependency-ordered (cases-refined-earlier-hypothesis); byFacts' substitution missed a refined dependent bound before x (ill-typed goal, E-TYPE-MISMATCH), now looks at every level (facts-refined-earlier-hypothesis). No existing hash changed. Left as findings: cases' reach scan still looks only after x (widening it changed cases-goal-sides onEdge's hash); lib.rs number-pattern note looks only after x.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
