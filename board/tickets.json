@@ -1,5 +1,5 @@
 {
-  "next": 6997,
+  "next": 6999,
   "tickets": [
     {
       "id": 47,
@@ -60406,10 +60406,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 01:54, Opus, est. 40 min.",
+      "body": "Started 15 Dec 01:54, Opus, est. 40 min.\n\nMerged 15 Dec 02:18. Model result: Opus, worked, 23 min (est. 40). Two bugs fixed (cases panic, byFacts ill-typed goal); audit docs/reviews/SW-6995-telescope-audit.md.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "0ba8a1501"
+      ]
     },
     {
       "id": 6996,
@@ -60419,6 +60421,38 @@
       "where": "",
       "labels": [
         "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 6997,
+      "title": "[Opus] cases' substitution scan (cases.rs ~3131) misses hypotheses bound before x whose type a split refined to mention x: they aren't copied, so cases can't use them after substituting. Widening it changed onEdge's hash in cases-goal-sides; completeness, not soundness (SW-6995 finding)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 6998,
+      "title": "[DeepSeek] The 'number patterns only test values' note (crates/elab/src/lib.rs ~9055) looks only at hypotheses after the split variable; an earlier refined hypothesis mentioning it is missed. Scan all levels; add a reject example (SW-6995 finding)",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
