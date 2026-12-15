@@ -277,6 +277,9 @@ impl<'g> Inputs<'g> {
     /// A key that tells two types apart exactly: data types by their ids, all
     /// the way down their arguments, and any other argument (a number, an
     /// instance) by its term.
+    ///
+    /// Depth: one frame for each level of type arguments, as deep as the
+    /// written type a theorem's variable has.
     fn identity(&self, v: &Value) -> Option<String> {
         let g = self.g;
         Some(match force(g, v.clone()).ok()? {
