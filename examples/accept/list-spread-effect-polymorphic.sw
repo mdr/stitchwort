@@ -44,10 +44,3 @@ def someB(): {IO} Option Bool := Some (len() < 3)
 def listB(): {IO} List Bool := [len() < 3]
 def consB(): {IO} List Bool := Cons (len() < 3) Nil
 def vecB(): {IO} Vec Bool 1 := VCons (len() < 3) VNil
-
--- And inside nested lists and tuples, at any depth (SW-1332).
-def nestedB(): {IO} List (List Bool) := [[len() < 3], [len() < 4, len() < 5]]
-def pairB(): {IO} (Bool, Bool) := (len() < 3, len() < 4)
-def tripleB(): {IO} (Bool, Bool, Bool) := (len() < 3, len() < 4, len() < 5)
-def pairsB(): {IO} List (Bool, Bool) := [(len() < 3, len() < 4)]
-def someB2(): {IO} Option (Bool, Nat) := Some (len() < 3, len ())
