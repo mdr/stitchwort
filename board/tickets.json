@@ -60823,7 +60823,7 @@
     {
       "id": 7019,
       "title": "[Sonnet] STITCHWORT_TRACE_MATCH: print a proof match's taken-out proofs, the motive and why it is ill-formed, like STITCHWORT_TRACE_UNIFY (SW-7011 friction: three debug rebuilds); also n % 2 == 1 elaborates as a beta-redex (x => (x.decEq 1).holds) (n % 2), not (n % 2).equal 1 (SW-7011 findings)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60831,7 +60831,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Lane (Sonnet): STITCHWORT_TRACE_MATCH added (trace.rs switch; hooks in matching.rs bind_generalised_with, motive_holds, motive_checks_now, check_motive, waiting, bind_usual passes; docs/testing.md; test kernel_dump::traces_a_proof_match_only_when_asked). Second part (n % 2 == 1 beta-redex) not done: changes terms.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
