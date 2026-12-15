@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `total - (total - target) = target`
+   ╭─[ reject/omega-nat-subtraction-needs-order.sw:7:78 ]
+   │
+ 7 │ theorem priceMatch (total target: Nat): total - (total - target) = target := arithmetic
+   │                                                                              ─────┬────  
+   │                                                                                   ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           total = 0
+   │           target = 1
+   │         `total - (total - target) = target` is false:
+   │           left:  0
+   │           right: 1
+   │ 
+   │ Note 2: facts: none in scope
+   │ 
+   │ Note 3: atoms: `total - (total - target)`, `total`, `total - target`, `target`
+   │ 
+   │ Note 4: `Nat` subtraction stops at 0: `total - target` is only `total` minus `target` when `target ≤ total`, and no fact says so
+   │ 
+   │ Note 5: an integer model of the arithmetic abstraction (it may not be a real counterexample): total - (total - target) = 0, total = 0, total - target = 0, target = 1
+───╯
