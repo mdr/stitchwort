@@ -5434,7 +5434,7 @@
     {
       "id": 1886,
       "title": "[Sonnet] Core limits fail, never choose: group_marks and proof_params install empty marks when they run out; restore lacks attempt()'s stack and deadline propagation, so equations.rs can skip an equation by build or clock",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-1886",
       "labels": [
