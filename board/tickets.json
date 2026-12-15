@@ -60539,10 +60539,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 03:49, Opus, est. 40 min.\n\n15 Dec 04:15: lane done (Opus, worked, 19 min, est. 40). auto proves P ∧ Q and constructor equations by parts, only after every other step fails. Independent Opus review before merge.\n\n15 Dec 04:19: Opus review: merge (docs/reviews/SW-7002-review.md). Verifier runs all hash_stability (F1). Merge after the SW-7007 verifier.",
+      "body": "Started 15 Dec 03:49, Opus, est. 40 min.\n\n15 Dec 04:15: lane done (Opus, worked, 19 min, est. 40). auto proves P ∧ Q and constructor equations by parts, only after every other step fails. Independent Opus review before merge.\n\n15 Dec 04:19: Opus review: merge (docs/reviews/SW-7002-review.md). Verifier runs all hash_stability (F1). Merge after the SW-7007 verifier.\n\nMerged 15 Dec 04:35. Model result: Opus, worked, 19 min (est. 40).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "7b5dfa1de"
+      ]
     },
     {
       "id": 7003,
@@ -60659,10 +60661,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 04:20, DeepSeek, est. 20 min.\n\n15 Dec 04:27: DeepSeek done (worked, ~10 min, est. 20); reviewed: also skips when a context type has an unknown. Risk noted: could make SW-6988's Bool-if retry fire less in contexts with unknown types; bool-if examples pass. Cherry-pick after the SW-7007 verifier.",
+      "body": "Started 15 Dec 04:20, DeepSeek, est. 20 min.\n\n15 Dec 04:27: DeepSeek done (worked, ~10 min, est. 20); reviewed: also skips when a context type has an unknown. Risk noted: could make SW-6988's Bool-if retry fire less in contexts with unknown types; bool-if examples pass. Cherry-pick after the SW-7007 verifier.\n\nMerged 15 Dec 04:35. Model result: DeepSeek, worked, ~10 min (est. 20).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "6ee2b3375"
+      ]
     },
     {
       "id": 7010,
@@ -60675,10 +60679,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 04:27, Sonnet, est. 30 min.\n\n15 Dec 04:33: not a bug: a unit that loads a library file part way through is never cached (def_record.rs:445 etc.); guard test added. Model result: Sonnet, worked, ~6 min (est. 30).",
+      "body": "Started 15 Dec 04:27, Sonnet, est. 30 min.\n\n15 Dec 04:33: not a bug: a unit that loads a library file part way through is never cached (def_record.rs:445 etc.); guard test added. Model result: Sonnet, worked, ~6 min (est. 30).\n\nMerged 15 Dec 04:35.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "f4ff91c56"
+      ]
     },
     {
       "id": 7011,
