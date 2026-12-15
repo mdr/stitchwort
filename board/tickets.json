@@ -60298,17 +60298,17 @@
     {
       "id": 6989,
       "title": "[Sonnet] L-MATCH-OR-FAIL / L-REQUIRE-ENSURE trials (lint_fact_hints.rs note_fact_hints): a resource error in the trial propagates (fits?) and fails a linted declaration that checks; nested matching shapes trial at every level (2^d under lint). Map all trial errors to 'no hint', and skip trials inside a trial; add quick fixes from the built trial form (SW-6928 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6989",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 15 Dec 02:19, Sonnet, with SW-6996, est. 30 min.",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
@@ -60416,9 +60416,9 @@
     {
       "id": 6996,
       "title": "[Sonnet] A checker panic report (E-INTERNAL 'the checker panicked while checking namespace …') should name the declaration being checked, not just the namespace (SW-6994 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6989",
       "labels": [
         "kind:improvement",
         "impact:low"
