@@ -2127,7 +2127,7 @@
     {
       "id": 1332,
       "title": "Effectful code: decide a performing comparison into Bool inside nested lists ([[len() < 3]]) and tuples ((len() < 3, len() < 4) at (Bool, Bool)); the Option, List and Cons cases already work",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
