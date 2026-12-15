@@ -978,9 +978,20 @@ fn node_splits(
 fn by_body(cx: &mut Ctx, run: &Run, body: &Expr, goal: &Value) -> Result<Result<Term>> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let errors = cx.e.attempt.branch_errors.borrow().len();
+    let warnings = cx.e.attempt.lambda_warnings.borrow().len();
+    let queued = cx.e.attempt.obligations.borrow().len();
     let mark = cx.mark();
-    let checked = named_aliases(cx, run)
-        .and_then(|aliases| Ok((crate::check::check(cx, body, goal)?, aliases)));
+    // `t`'s `[auto]` arguments are proved only at the end of the
+    // declaration, in the context of this case; one that already fails
+    // here fails `t`, so the case splits and `t` is tried again with the
+    // split's equation in scope (SW-7005).
+    let checked = named_aliases(cx, run).and_then(|aliases| {
+        let term = crate::check::check(cx, body, goal)?;
+        match cx.e.failing_obligation(queued)? {
+            Some(e) => Err(e),
+            None => Ok((term, aliases)),
+        }
+    });
     cx.reset(mark);
     match checked {
         Ok((mut term, aliases)) => {
@@ -993,6 +1004,10 @@ fn by_body(cx: &mut Ctx, run: &Run, body: &Expr, goal: &Value) -> Result<Result<
         Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(e) => {
             cx.e.attempt.branch_errors.borrow_mut().truncate(errors);
+            // The warnings are the attempt's own, as its errors are: the case
+            // closes another way, and `t`'s real error is what `open_case`
+            // reports if nothing does.
+            cx.e.attempt.lambda_warnings.borrow_mut().truncate(warnings);
             snapshot.restore(cx);
             Ok(Err(e))
         }
@@ -4361,7 +4376,7 @@ impl<'a, 'e> Finder<'a, 'e> {
     }
 }
 
-fn has_meta(cx: &Ctx, value: &Value) -> Result<bool> {
+pub(crate) fn has_meta(cx: &Ctx, value: &Value) -> Result<bool> {
     // Too large to read back: not split, as if it had one.
     let Some(t) = read_back(&cx.g(), cx.level(), value)? else {
         return Ok(true);

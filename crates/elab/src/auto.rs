@@ -308,6 +308,55 @@ impl Elaborator {
     }
 }
 
+impl Elaborator {
+    /// The error of the first auto obligation queued from index `from` on
+    /// that is already known to fail: its goal has no unsolved metavariable,
+    /// so the proof search at the end of the declaration would run on the
+    /// same goal and fail the same way. Nothing is solved or kept. `cases
+    /// then t` asks it of `t`, whose calls' `[auto]` arguments are checked
+    /// only at the end of the declaration, in the context they were made in:
+    /// a `t` that fails there, such as one tried before the split that
+    /// settles them, mustn't close the case (SW-7005).
+    pub(crate) fn failing_obligation(&self, from: usize) -> Result<Option<Diagnostic>> {
+        let pending: Vec<Obligation> = self
+            .attempt
+            .obligations
+            .borrow()
+            .iter()
+            .skip(from)
+            .cloned()
+            .collect();
+        for ob in pending {
+            if interfaces::interface_goal(self, &ob.goal)?.is_some() {
+                continue;
+            }
+            let goal = ob.goal.clone();
+            let mut cx = Ctx::from_parts(self, ob.env, ob.types, ob.names, ob.span);
+            cx.set_written_scope(ob.written, ob.scope);
+            cx.auto_call = ob.call;
+            let placeholder = cx.eval(&ob.meta)?;
+            if !matches!(
+                force(&cx.g(), placeholder)?,
+                Value::Neutral(Head::Meta(_), _)
+            ) {
+                continue;
+            }
+            if crate::cases::has_meta(&cx, &goal)? {
+                continue;
+            }
+            let snapshot = crate::undo::Snapshot::take(&cx);
+            let proved = prove(&mut cx, &goal, 0);
+            snapshot.restore(&mut cx);
+            match proved {
+                Ok(_) => {}
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(e) => return Ok(Some(e)),
+            }
+        }
+        Ok(None)
+    }
+}
+
 /// A proof of `goal`. (For an instance, an obligation to find it, solved
 /// with the declaration's others.)
 pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
