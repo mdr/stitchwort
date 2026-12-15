@@ -3824,7 +3824,7 @@
     {
       "id": 1661,
       "title": "Brace syntax gaps: f Meeting { e | … } with brace-declared Meeting isn't refused (parser makes it a bracketed argument first; needs a base field on CtorFields); the pipe refusal misses a literal left side (3 |> keep Meeting { … }) (SW-1632)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -9264,7 +9264,7 @@
     {
       "id": 2230,
       "title": "[Opus] Internal error: a recursive call inside a named if's condition in a decreasing body (an unnamed one is cleanly refused); the guard at decreasing.rs ~2468 (ordinary_used && (f == p.elim || …)) misses it",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -20395,7 +20395,7 @@
     {
       "id": 4100,
       "title": "[Sonnet] parser: def x: T := f [\\n\\n  a -- c\\n  ] fails with 'expected an expression, but found ]' while f\\n\\n  [a -- c\\n  ] parses (SW-4096); triage, add a failing test first",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -21666,7 +21666,7 @@
     {
       "id": 4490,
       "title": "[Sonnet] Parse errors for a proof word as a bare argument: Both byFacts y and the same with byWalking give an unhelpful parse error; suggest brackets (SW-4489 finding 11). Also: cases reports 'found nothing to split on' for h: a ∨ b with goal c (pre-existing, SW-4489)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -21902,7 +21902,7 @@
     {
       "id": 4518,
       "title": "[Sonnet] The && fallback (auto::AndSides, SW-4485/SW-4507) silently does nothing in a module that never names Std, because Std.Bool.andLeft/andRight load only when the source names Std: make them load whenever cases or auto may need them (add them to the names that trigger loading), with an example using only cases or [auto]; document how a std lemma used by a tactic gets loaded in docs/workflow.md",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61195,7 +61195,7 @@
     {
       "id": 7038,
       "title": "[Sonnet] Operation::drop (crates/core/src/budget.rs:~683) passes on out-of-stack but not a passed deadline, so attempts in core (conversion 'no's, aside) can turn a passed deadline into a 'no' for up to POLL steps; pass the deadline on too, sharing one helper with Budget::restore_attempt (SW-1886 review F5)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -61213,7 +61213,7 @@
     {
       "id": 7039,
       "title": "[Sonnet] E-INTERNAL 'Key.valid is used before it's checked' when a method's result type names a constructor, not a type: in examples/accept/constructor-dot-call.sw change 'def Key.valid (key: Key) (text: Text): Bool := match key with' to ': Green := …' (Green a Color constructor); the test using BirthYear.valid then hits E-INTERNAL instead of an ordinary error. Overmind elaborator fuzz, seed 0x26121802 case 7541, at c31c93f87",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
