@@ -60991,10 +60991,13 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 13:03, Opus, est. 40 min.\n\n15 Dec 13:19: lane done (Opus, worked, 25 min, est. 40). The redex is SW-412's deliberate binding (avoid kernel computing costly operands); now substituted only when every operand is 'stuck' on a local variable (<=64 nodes). 220 hash snapshots re-recorded. Opus review before merge.",
+      "body": "Started 15 Dec 13:03, Opus, est. 40 min.\n\n15 Dec 13:19: lane done (Opus, worked, 25 min, est. 40). The redex is SW-412's deliberate binding (avoid kernel computing costly operands); now substituted only when every operand is 'stuck' on a local variable (<=64 nodes). 220 hash snapshots re-recorded. Opus review before merge.\n\nMerged 15 Dec 13:34. Opus review: merge with small fixes (docs/reviews/SW-7027-review.md), done in 6d05e3184 (constants and lets stay bound; shared SMALL). 181 hash snapshots changed. Model result: Opus, worked, 35 min (est. 40).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "f78fff8c7",
+        "6d05e3184"
+      ]
     },
     {
       "id": 7028,
