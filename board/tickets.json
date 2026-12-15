@@ -61013,10 +61013,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 10:35, DeepSeek, est. 20 min.",
+      "body": "Started 15 Dec 10:35, DeepSeek, est. 20 min.\n\nMerged 15 Dec 10:50. Model result: DeepSeek, worked, ~25 min (est. 20). A program's own List data type can't reach the lint ([] patterns are std's); a program's own synonym named List did draw a wrong L-FOLD (List.sumBy) and no longer does. Reviewed line by line.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "53c9d7401"
+      ]
     }
   ]
 }
