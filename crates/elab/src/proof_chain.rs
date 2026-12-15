@@ -208,7 +208,10 @@ pub(crate) fn sub_expressions<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
             out.extend(base.as_deref());
             out.extend(fields.iter().map(|(_, v)| v));
         }
-        Expr::CtorFields { fields, .. } => out.extend(fields.iter().map(|(_, v)| v)),
+        Expr::CtorFields { base, fields, .. } => {
+            out.extend(base.as_deref());
+            out.extend(fields.iter().map(|(_, v)| v));
+        }
         Expr::Calc { first, steps, .. } => {
             out.push(first);
             for step in steps {

@@ -301,7 +301,9 @@ impl<'f> Lower<'f> {
     /// read as construction by name or a record argument, as `C` is
     /// declared; `argument` says it is an application's argument. An
     /// update `C { r | x = e }` is never a construction: `C` applied to the
-    /// updated record.
+    /// updated record, except as an argument, where it stays a
+    /// [`Expr::CtorFields`] with its base for a brace-declared `C` to be
+    /// refused.
     #[inline(never)]
     fn ctor_fields(&self, node: Node<'f>, argument: bool) -> Lowering<Argument> {
         let kind = NodeKind::CtorFields;
@@ -312,13 +314,14 @@ impl<'f> Lower<'f> {
         let Expr::Record { base, fields, span } = &mut record else {
             unreachable!("a record lowers to a record")
         };
-        if base.is_some() {
+        if base.is_some() && !argument {
             return Ok(Argument::Two(Expr::Var(ctor), record));
         }
-        let (fields, span) = (std::mem::take(fields), *span);
+        let (base, fields, span) = (base.take(), std::mem::take(fields), *span);
         Ok(Argument::One(Expr::CtorFields {
             span: ctor.span.to(span),
             ctor,
+            base,
             fields,
             argument,
         }))
@@ -386,19 +389,14 @@ impl<'f> Lower<'f> {
         Ok(())
     }
 
-    /// `f C { … }`: `f` applied to the construction, or to `C` and then the
-    /// updated record. Apart from [`Self::apply`], whose frame would
-    /// otherwise hold the two.
+    /// `f C { … }`: `f` applied to the [`Expr::CtorFields`], which the
+    /// elaborator reads by how `C` is declared. Apart from [`Self::apply`],
+    /// whose frame would otherwise hold it.
     #[inline(never)]
     pub(super) fn apply_ctor_fields(&self, f: &mut Expr, node: Node<'f>) -> Lowering<()> {
         let head = std::mem::replace(f, Expr::Hole(Span::NOWHERE));
-        *f = match self.ctor_fields(node, true)? {
-            Argument::One(arg) => Expr::App(Box::new(head), Box::new(arg)),
-            Argument::Two(first, second) => Expr::App(
-                Box::new(Expr::App(Box::new(head), Box::new(first))),
-                Box::new(second),
-            ),
-        };
+        let arg = self.ctor_fields(node, true)?.into_expr();
+        *f = Expr::App(Box::new(head), Box::new(arg));
         Ok(())
     }
 

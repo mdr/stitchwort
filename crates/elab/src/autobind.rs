@@ -488,7 +488,10 @@ fn walk_at(
                 walk(e, value, bound, false, uses)?;
             }
         }
-        Expr::CtorFields { fields, .. } => {
+        Expr::CtorFields { base, fields, .. } => {
+            if let Some(base) = base {
+                walk(e, base, bound, false, uses)?;
+            }
             for (_, value) in fields {
                 walk(e, value, bound, false, uses)?;
             }

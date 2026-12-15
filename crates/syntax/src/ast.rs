@@ -355,8 +355,14 @@ pub enum Expr {
     ///
     /// `argument`: written as an argument of an application, `f C { … }`,
     /// where a brace-declared `C` is refused.
+    ///
+    /// `base`: the record an update `f C { r | … }` starts from. Only an
+    /// argument has one, kept so a brace-declared `C` is refused there as
+    /// the literal is; anywhere else an update is never a construction, so
+    /// `C { r | … }` lowers to `C` applied to the updated record.
     CtorFields {
         ctor: Name,
+        base: Option<Box<Expr>>,
         fields: Vec<(Name, Expr)>,
         span: Span,
         argument: bool,
@@ -892,7 +898,7 @@ fn has_nested(expr: &Expr) -> bool {
         Expr::List(items, _) => !items.is_empty(),
         Expr::Spread(e, _) => nested(e),
         Expr::Record { base, fields, .. } => base.is_some() || !fields.is_empty(),
-        Expr::CtorFields { fields, .. } => !fields.is_empty(),
+        Expr::CtorFields { base, fields, .. } => base.is_some() || !fields.is_empty(),
         Expr::Field(e, _, _) => nested(e),
         _ => false,
     }
@@ -1066,7 +1072,10 @@ fn take_children(expr: &mut Expr, pending: &mut Vec<Expr>) {
                 pending.push(std::mem::replace(value, Expr::Prop(Span::NOWHERE)));
             }
         }
-        Expr::CtorFields { fields, .. } => {
+        Expr::CtorFields { base, fields, .. } => {
+            if let Some(base) = base {
+                take(base);
+            }
             for (_, value) in fields {
                 pending.push(std::mem::replace(value, Expr::Prop(Span::NOWHERE)));
             }

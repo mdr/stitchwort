@@ -3,11 +3,20 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-PARSE] Error: braces after `Dot` as an argument need brackets
-   ╭─[ reject/ctor-construction-as-argument.sw:8:29 ]
+   ╭─[ reject/ctor-construction-as-argument.sw:9:29 ]
    │
- 8 │ def d: Option Shape := Some Dot { ref = 1, id = "a" }
+ 9 │ def d: Option Shape := Some Dot { ref = 1, id = "a" }
    │                             ────────────┬────────────  
    │                                         ╰────────────── braces after `Dot` as an argument need brackets
    │ 
    │ Note: `Dot` is declared with its fields in braces, so braces after it name its fields: write `(Dot { … })` to build a `Dot` by its fields, or `Dot ({ … })` to pass a record
 ───╯
+[E-PARSE] Error: braces after `Dot` as an argument need brackets
+    ╭─[ reject/ctor-construction-as-argument.sw:11:40 ]
+    │
+ 11 │ def u (s: Shape): Option Shape := Some Dot { s | ref = 2 }
+    │                                        ─────────┬─────────  
+    │                                                 ╰─────────── braces after `Dot` as an argument need brackets
+    │ 
+    │ Note: `Dot` is declared with its fields in braces, so braces after it name its fields and can't update a value: to pass the updated value, write `({ s | … })`, without `Dot`
+────╯

@@ -2817,8 +2817,9 @@ fn compound_performs(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool
             any(&mut base.iter().map(|b| &**b))?
                 || parts(&fields.iter().map(|(_, e)| e).collect::<Vec<_>>())?
         }
-        Expr::CtorFields { fields, .. } => {
-            parts(&fields.iter().map(|(_, e)| e).collect::<Vec<_>>())?
+        Expr::CtorFields { base, fields, .. } => {
+            any(&mut base.iter().map(|b| &**b))?
+                || parts(&fields.iter().map(|(_, e)| e).collect::<Vec<_>>())?
         }
         Expr::Field(e, field, _) => {
             (may_perform(cx, e)? && !receiver_passed(cx, e, field)?)
@@ -5451,16 +5452,22 @@ fn comp_compound(
         // order written (docs/proposals/variant-fields.md §4.5).
         Expr::CtorFields {
             ctor,
+            base,
             fields,
             span,
             argument,
         } => {
+            let base = match base {
+                Some(b) => Some(Box::new(run_first(cx, b, row, &mut bound)?)),
+                None => None,
+            };
             let mut pure = Vec::new();
             for (i, (name, value)) in fields.iter().enumerate() {
                 pure.push((name.clone(), part(cx, i, value, &mut bound)?));
             }
             Expr::CtorFields {
                 ctor: ctor.clone(),
+                base,
                 fields: pure,
                 span: *span,
                 argument: *argument,
