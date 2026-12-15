@@ -21661,7 +21661,7 @@
     {
       "id": 4490,
       "title": "[Sonnet] Parse errors for a proof word as a bare argument: Both byFacts y and the same with byWalking give an unhelpful parse error; suggest brackets (SW-4489 finding 11). Also: cases reports 'found nothing to split on' for h: a ∨ b with goal c (pre-existing, SW-4489)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -21671,9 +21671,9 @@
         "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): Parse error for bare proof word argument should suggest brackets Size S. Evidence: SW-4489 finding 11\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-4490.sw` Saw: E-PARSE expected end of declaration, found `byFacts` (no bracket hint); E-CASES `cases` found nothing to split on for h: a ∨ b, goal c Expected: the parse error suggests brackets; cases splits the ∨ hypothesis Note: Both halves of the ticket reproduce.\n\nProbe (SW-4490.sw):\n\n```\ndef first (a b: Nat): Nat := a\n\ndef probe: Nat := first byFacts 1\n\ntheorem splitIt ∀ (a b c: Prop) (h: a ∨ b): c := cases\n```",
+      "body": "Triage (D3799, 2026-11-29): Parse error for bare proof word argument should suggest brackets Size S. Evidence: SW-4489 finding 11\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-4490.sw` Saw: E-PARSE expected end of declaration, found `byFacts` (no bracket hint); E-CASES `cases` found nothing to split on for h: a ∨ b, goal c Expected: the parse error suggests brackets; cases splits the ∨ hypothesis Note: Both halves of the ticket reproduce.\n\nProbe (SW-4490.sw):\n\n```\ndef first (a b: Nat): Nat := a\n\ndef probe: Nat := first byFacts 1\n\ntheorem splitIt ∀ (a b c: Prop) (h: a ∨ b): c := cases\n```\n\nStarted 15 Dec 22:44, Sonnet, est. 25 min.",
       "created": "2026-11-21",
-      "updated": "2026-11-29",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
