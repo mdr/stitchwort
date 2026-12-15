@@ -188,7 +188,7 @@ def Room.of (width height: Nat): Option Room := if width ≠ 0 ∧ height ≠ 0 
 test "a room needs a width" := (Room.of (width := 0) (height := 5)).isNone
 ```
 
-In `standard`, `101 ≠ 0` and `103 ≠ 0` are checked by computing them; in `Room.of`, the `if` gives the branch both facts. A fact from a step that can fail does too: after `Fail.ensure (width != 0) "no width"`, `width ≠ 0` is known on the lines below. When no fact gives the proof, the field is missing, and the message says what it looked for; write it then, `wide = …`, or establish it first. Only proof fields are found: a field that holds data is always given, or has a default.
+In `standard`, `101 ≠ 0` and `103 ≠ 0` are checked by computing them; in `Room.of`, the `if` gives the branch both facts. A plain `Bool` test gives its facts too: `if side % 2 == 1 then { side } else …` fills `odd: side % 2 = 1`, and `!=` gives `≠`. A fact from a step that can fail does too: after `Fail.ensure (width != 0) "no width"`, `width ≠ 0` is known on the lines below. When no fact gives the proof, the field is missing, and the message says what it looked for; write it then, `wide = …`, or establish it first. Only proof fields are found: a field that holds data is always given, or has a default.
 
 ### Constructors with named fields
 

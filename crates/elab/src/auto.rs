@@ -298,6 +298,62 @@ impl Elaborator {
     }
 }
 
+impl Elaborator {
+    /// How many auto obligations are queued, to ask later about those queued
+    /// after this point ([`Elaborator::unprovable_since`]).
+    pub(crate) fn obligations_queued(&self) -> usize {
+        self.attempt.obligations.borrow().len()
+    }
+
+    /// The first error of searching now, as the queue will later, for an
+    /// obligation queued since `since` whose goal is settled (no unknown in
+    /// it) and not an interface's. Nothing is kept: the proofs found are
+    /// dropped, so the queue still proves them as it would have. `None`
+    /// where each can be proved, or may yet be (a goal with an unknown, or
+    /// an error that isn't the search's).
+    pub(crate) fn unprovable_since(&self, since: usize) -> Result<Option<Diagnostic>> {
+        let new: Vec<Obligation> = self
+            .attempt
+            .obligations
+            .borrow()
+            .iter()
+            .skip(since)
+            .cloned()
+            .collect();
+        for ob in new {
+            if interfaces::interface_goal(self, &ob.goal)?.is_some() {
+                continue;
+            }
+            let mut cx = Ctx::from_parts(self, ob.env, ob.types, ob.names, ob.span);
+            cx.set_written_scope(ob.written, ob.scope);
+            cx.auto_call = ob.call.clone();
+            if interfaces::has_unsolved(&cx, &ob.goal)? {
+                continue;
+            }
+            let placeholder = cx.eval(&ob.meta)?;
+            if !matches!(
+                force(&cx.g(), placeholder)?,
+                Value::Neutral(Head::Meta(_), _)
+            ) {
+                continue;
+            }
+            let mut failure = None;
+            crate::undo::transaction(&mut cx, |cx| {
+                match prove(cx, &ob.goal, 0) {
+                    Err(e) if !crate::undo::fatal(&e) => failure = Some(e),
+                    Err(e) => return Err(e),
+                    Ok(_) => {}
+                }
+                Ok(None::<()>)
+            })?;
+            if failure.is_some() {
+                return Ok(failure);
+            }
+        }
+        Ok(None)
+    }
+}
+
 /// A proof of `goal`. (For an instance, an obligation to find it, solved
 /// with the declaration's others.)
 pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
