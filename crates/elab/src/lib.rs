@@ -2198,11 +2198,14 @@ impl Elaborator {
         self.settle_rows(stuck)?;
         self.specialise_fills()?;
         self.check_kept_motives()?;
-        self.attempt.kept_motives.borrow_mut().clear();
         let zonked = match self.specialise_operators(term, level)? {
             Some(term) => self.zonk(&term, level)?,
             None => self.zonk(term, level)?,
         };
+        // The zonk can solve an unknown with its fallback
+        // (`zonk_reporting`), settling a motive the check above skipped.
+        self.check_kept_motives()?;
+        self.attempt.kept_motives.borrow_mut().clear();
         Ok(zonked)
     }
 
