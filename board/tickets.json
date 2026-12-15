@@ -60757,7 +60757,7 @@
     {
       "id": 7015,
       "title": "[Sonnet] Unnamed match hidden-equation retry: when the retry with the equation also fails, matching.rs (~2880-2920) reports the first try's error even when the retry got further (e.g. naming the failing side of a conjunction); report the retry's error when it's more specific (SW-7002 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-7015",
       "labels": [
