@@ -1,5 +1,5 @@
 {
-  "next": 7013,
+  "next": 7015,
   "tickets": [
     {
       "id": 47,
@@ -60625,7 +60625,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "15 Dec 03:27: Overmind: the file alone peaks 3.8 GB RSS in 23 s, no cache (inGoal: (count 2^128).length goal; ends E-TYPE-MISMATCH). File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-3508.sw. Cache growth across cases may be separate.\n\nStarted 15 Dec 03:38, Opus (unbounded memory in the elaborator), est. 40 min.",
+      "body": "15 Dec 03:27: Overmind: the file alone peaks 3.8 GB RSS in 23 s, no cache (inGoal: (count 2^128).length goal; ends E-TYPE-MISMATCH). File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-3508.sw. Cache growth across cases may be separate.\n\nStarted 15 Dec 03:38, Opus (unbounded memory in the elaborator), est. 40 min.\n\n15 Dec 04:10: lane done (Opus, worked, 30 min, est. 40). Mismatch path bounded: example 2.38 GB → 0.53 GB; fuzzer repro 4.07 → 2.33 GB (rest is rewrite's own folded read-back, by design). Orchestrator's call: accept the scan change (folded read within 2M steps, else as written) in stuck_on_found/applies_to_own_scope; no example or hash changed. Merge after the SW-7005 verifier.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60705,6 +60705,38 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7013,
+      "title": "[Opus] rewrite_once's quote_folded reads a goal to FOLDED_NODES (2M nodes), but unfolded calls stay cached at ~2 KB per level, so a node cap allows ~N KB of memory: the SW-7007 reproducer still peaks 2.3 GB. Measure bounding it by READ_STEPS or a lower FOLDED_NODES/SHOWN_NODES against hashes (examples, prelude, aoc) before deciding; has_unsolved (interfaces.rs) also still uses the 2M-node read (SW-7007 findings)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7014,
+      "title": "[Sonnet] Elaborator fuzzer: the shared library cache grows across cases (783 MB at case 1015, 1.4 GB at 6875/9331, seed 0x26121602 on Overmind); find what it accumulates and bound it (SW-7007 left it, different cause)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
