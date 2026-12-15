@@ -60268,7 +60268,7 @@
     {
       "id": 6987,
       "title": "[Opus] Hidden-equation memos (SW-6971 Decl::auto_equation span-keyed, SW-6983 wanted_equation): check the [auto] memo for the nested two-equation weakness (needBoth), bound note_equation_wanted's quote_unfolded with recovered, and whether a match re-checked per cases branch may share a memo answer (SW-6983 findings)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -60276,7 +60276,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Also: SW-6983's rework found the [auto] memo (span-keyed) has the cases re-check problem too (cases by_body re-checks against new goals); key it by goal as wanted_context does.",
+      "body": "Also: SW-6983's rework found the [auto] memo (span-keyed) has the cases re-check problem too (cases by_body re-checks against new goals); key it by goal as wanted_context does.\n\nLane (Opus, 15 Dec): (1) reproduced: a cases body whose [auto] argument the root can't prove even with the hidden equation, but each leaf (hypothesis substituted) can: rejected on main (E-AUTO-STUCK), accepted named (examples/accept/cases-match-auto-hidden-equation-at-leaf.sw). Fix: Decl::auto_equation keyed like wanted_equation, by (match span, first unnamed scrutinee span) and wanted_context (None where unreadable, which keeps the old span-only replay there). (2) needBoth reproduced (2 ≤ xs.length + ys.length via auto's arithmetic over both equations): rejected on main, accepted named. Fix: a 'not kept' answer records the enclosing unnamed scrutinees then missing an equation, and is retried once all of them are in scope (as WantedEquation::failed); 'kept' replays in any scope as before. Example: examples/accept/match-auto-hidden-equation-both.sw. Depth-10 let-else chain needing all equations: 1.79 s vs 1.66 s on main (and now accepted). (3) note_equation_wanted's quote_unfolded runs within READ_STEPS with recovered() on error.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
