@@ -4283,7 +4283,7 @@ impl Elaborator {
                 // A member of a mutual group recurses through the others: a
                 // fold's step calling them back wouldn't be structural.
                 let mut folds = if members.len() == 1 {
-                    lint::fold_lints(decl, equations)
+                    lint::fold_lints(decl, equations, &|ty| self.is_std_list_type(ty))
                 } else {
                     Vec::new()
                 };
