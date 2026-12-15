@@ -366,6 +366,70 @@ fn traces_a_proof_match_only_when_asked() {
     assert!(!run(Some("0")).contains("[match]"));
 }
 
+/// `STITCHWORT_TRACE_REWRITE` prints each search of a `rewrite` step (its
+/// reading, what it carries, the motive and whether it was checked), only
+/// while a declaration matching the filter is checked (SW-7023).
+#[test]
+fn traces_a_rewrite_only_when_asked() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/accept/rewrite-under-decided-ne-if.sw");
+    let run = |value: Option<&str>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+        command.args(["check", "--no-cache"]).arg(&path);
+        if let Some(value) = value {
+            command.env("STITCHWORT_TRACE_REWRITE", value);
+        }
+        let out = command.output().expect("run stitchwort");
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(out.status.success(), "check failed:\n{stderr}");
+        stderr
+    };
+
+    let on = run(Some("mkOk"));
+    assert!(on.contains("[rewrite] attempt (unfolded"), "{on}");
+    assert!(on.contains("[rewrite]   rule: "), "{on}");
+    assert!(on.contains("[rewrite]   motive: "), "{on}");
+    assert!(on.contains("check_motive: checked, well-formed"), "{on}");
+    assert!(on.contains("decision proofs carried"), "{on}");
+
+    assert!(!run(Some("NoSuchDeclaration")).contains("[rewrite]"));
+    assert!(!run(None).contains("[rewrite]"));
+    assert!(!run(Some("0")).contains("[rewrite]"));
+}
+
+/// `STITCHWORT_DUMP_KERNEL_RAW=1` prints the dumped terms without sugar: a
+/// decided `if` shows as its helper's call, not `if … then … else …`
+/// (SW-7023).
+#[test]
+fn dumps_a_decided_if_as_its_helper_call_in_raw_mode() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-kernel-raw-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let path = dir.join("raw.sw");
+    std::fs::write(&path, "def pick (n: Nat): Nat := if n != 1 then 2 else 3\n")
+        .expect("write source");
+    let run = |raw: bool| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+        command
+            .args(["check", "--no-cache"])
+            .arg(&path)
+            .env("STITCHWORT_DUMP_KERNEL", "Main.pick");
+        if raw {
+            command.env("STITCHWORT_DUMP_KERNEL_RAW", "1");
+        } else {
+            command.env_remove("STITCHWORT_DUMP_KERNEL_RAW");
+        }
+        let out = command.output().expect("run stitchwort");
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(out.status.success(), "check failed:\n{stderr}");
+        stderr
+    };
+    let plain = run(false);
+    assert!(plain.contains("if n ≠ 1 then"), "{plain}");
+    let raw = run(true);
+    assert!(raw.contains("kernel dump: Main.pick"), "{raw}");
+    assert!(!raw.contains(" then "), "{raw}");
+}
+
 /// `STITCHWORT_TRACE_UNIFY` must not read a recorded type back outside the
 /// context it was recorded in: that panicked on a dependent result type with
 /// an effect row (SW-5814).

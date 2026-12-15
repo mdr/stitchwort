@@ -1,5 +1,5 @@
-//! `STITCHWORT_TRACE_UNIFY`, `STITCHWORT_TRACE_ROWS` and
-//! `STITCHWORT_TRACE_MATCH`: a stderr trace of what the unifier compares,
+//! `STITCHWORT_TRACE_UNIFY`, `STITCHWORT_TRACE_ROWS`,
+//! `STITCHWORT_TRACE_MATCH` and `STITCHWORT_TRACE_REWRITE`: a stderr trace of what the unifier compares,
 //! what the effect rows decide and what a proof `match` generalises (the
 //! scrutinees, the proofs taken out, the motive and whether it is
 //! well-formed), for finding out why an inference went the way it did (docs/testing.md, "Debugging
@@ -75,10 +75,28 @@ fn match_switch() -> &'static Switch {
     MATCH.get_or_init(|| Switch::read("STITCHWORT_TRACE_MATCH"))
 }
 
+static REWRITE: OnceLock<Switch> = OnceLock::new();
+
+fn rewrite_switch() -> &'static Switch {
+    REWRITE.get_or_init(|| Switch::read("STITCHWORT_TRACE_REWRITE"))
+}
+
 /// Whether any trace is on for some declaration: the elaborator then
 /// keeps the name of the declaration it is checking, for the filters.
 pub fn wanted() -> bool {
-    unify_switch().on || rows_switch().on || match_switch().on
+    unify_switch().on || rows_switch().on || match_switch().on || rewrite_switch().on
+}
+
+/// Whether the `rewrite` trace is on, for the declaration being checked.
+#[inline]
+pub(crate) fn rewrite_on() -> bool {
+    let s = rewrite_switch();
+    s.on && s.active()
+}
+
+/// A line of the `rewrite` trace.
+pub(crate) fn rewrite_line(text: &str) {
+    eprintln!("[rewrite] {text}");
 }
 
 /// Whether the proof `match` trace is on, for the declaration being
