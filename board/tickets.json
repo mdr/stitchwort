@@ -60531,7 +60531,7 @@
     {
       "id": 7002,
       "title": "[Opus] auto can't combine hypotheses: with both matches named, [auto h: xs.head = Some a ∧ ys.head = Some b], a pair equality, or sumHeads xs ys = Some (a + b) is E-AUTO-STUCK; only arithmetic-shaped goals combine facts. Consider ∧-introduction from facts (and pairs) within the bound (SW-6987 finding; ties to SW-7000)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-7002",
       "labels": [
@@ -60653,7 +60653,7 @@
     {
       "id": 7009,
       "title": "[DeepSeek] failing_obligation (auto.rs ~344, SW-7005): also skip an obligation when any of its context types (ob.types) still has an unknown, not just the goal; and reword the doc comment at auto.rs:311-318 to 'would, with the context as it is, fail the same way' (SW-7005 review)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-7009",
       "labels": [
@@ -60671,7 +60671,7 @@
     {
       "id": 7010,
       "title": "[Sonnet] SW-7006 loads std/Fail/Fail.sw on demand when a test is rechecked as testOutcome; the module's recorded needs don't include it, so a cached passing test through that path may replay without the file loaded. Check with a project check run twice (cache on) on an {Abort} test, and record the read if it's missing (SW-7006 report)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-7010",
       "labels": [
