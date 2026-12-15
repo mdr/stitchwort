@@ -60857,7 +60857,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Overmind's correction: unchecked guesses — what was mutated, that the original is in the soundness corpus, the test filter, and MUTANTS not mattering. Verified only: panic text, attempt 540, the printed program, standalone check doesn't panic.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
