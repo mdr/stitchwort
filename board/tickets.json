@@ -61069,10 +61069,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 11:07, DeepSeek, est. 20 min.\n\n15 Dec 11:52: DeepSeek done (worked, ~25 min, est. 20). pretty def_display prints X.%elim as (eliminator of X), like (result of Parse); new reject example; partial-handled-rfl soundness snapshot changed to the new wording only. Reviewed; waits for the running verifier.",
+      "body": "Started 15 Dec 11:07, DeepSeek, est. 20 min.\n\n15 Dec 11:52: DeepSeek done (worked, ~25 min, est. 20). pretty def_display prints X.%elim as (eliminator of X), like (result of Parse); new reject example; partial-handled-rfl soundness snapshot changed to the new wording only. Reviewed; waits for the running verifier.\n\nMerged 15 Dec 12:03. Model result: DeepSeek, worked, ~25 min (est. 20).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "401315c09"
+      ]
     },
     {
       "id": 7033,
