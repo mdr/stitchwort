@@ -1,5 +1,5 @@
 {
-  "next": 7024,
+  "next": 7025,
   "tickets": [
     {
       "id": 47,
@@ -60893,6 +60893,22 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7024,
+      "title": "[DeepSeek] rewrite (SW-7018 review): gate the two new decision-carrying attempts (WhereOther / Everywhere with Some(false)) on has_decision as the earlier passes are, saving two full searches on most E-REWRITE-MOTIVE failures; results unchanged",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
