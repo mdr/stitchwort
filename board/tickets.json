@@ -59996,9 +59996,9 @@
     {
       "id": 6972,
       "title": "[Sonnet] docs/proposals/match-refinement.md §7: the moved reject examples are listed by old names; give their new examples/accept names (SW-6970 friction)",
-      "status": "backlog",
-      "agent": "Sonnet",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6979",
       "labels": [
         "kind:docs",
         "impact:low"
@@ -60006,7 +60006,7 @@
       "epic": "docs-tutorials",
       "body": "",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
@@ -60116,17 +60116,17 @@
     {
       "id": 6979,
       "title": "[DeepSeek] examples/goals let-spec-fact-goal's header comment says goals don't list the fact; since SW-6973 they do (as _: P). Update the comment (SW-6973 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
-      "where": "",
+      "where": ".claude/worktrees/scratch-sw-6979",
       "labels": [
         "kind:docs",
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Started 15 Dec 01:29, DeepSeek, with SW-6972 and SW-6990, est. 25 min.",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
@@ -60304,9 +60304,9 @@
     {
       "id": 6990,
       "title": "[DeepSeek] Soundness fuzzer (mutated_theorems_have_no_counterexample) prints no progress, so a run cut by a time cap can't say how many mutants it checked: print a progress line every N mutants and a final count (Overmind, 15 Dec)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
-      "where": "",
+      "where": ".claude/worktrees/scratch-sw-6979",
       "labels": [
         "kind:test",
         "impact:low"
