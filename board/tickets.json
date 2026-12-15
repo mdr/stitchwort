@@ -60741,7 +60741,7 @@
     {
       "id": 7014,
       "title": "[Sonnet] Elaborator fuzzer: the shared library cache grows across cases (783 MB at case 1015, 1.4 GB at 6875/9331, seed 0x26121602 on Overmind); find what it accumulates and bound it (SW-7007 left it, different cause)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-7014",
       "labels": [
@@ -60749,7 +60749,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Started 15 Dec 10:35, Sonnet, est. 40 min.",
+      "body": "Started 15 Dec 10:35, Sonnet, est. 40 min.\n\n15 Dec 10:52: no leak (Sonnet, 16 min, est. 40). Each fuzz case is a fresh Session on its own thread; the shared library cache is on disk. 100-900 cases: live heap flat at 153-190 MB, RSS 520-590 MB; Overmind's climb is mimalloc keeping heavy-case peaks across parallel workers (mi_collect per case didn't lower the peak). Lever if needed: MEM_CAP or worker count. Closed, no code change.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
