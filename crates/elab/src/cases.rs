@@ -3127,27 +3127,40 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
     }
     let goal_term = cx.quote_folded(goal)?;
     let goal_free = crate::matching::free_levels(&goal_term, n);
-    let first = candidates.iter().map(|c| c.1).min().unwrap_or(n);
-    let mut types: Vec<Option<Vec<usize>>> = vec![None; n];
-    for (l, free) in types.iter_mut().enumerate().skip(first + 1) {
-        *free = Some(crate::matching::free_levels(
+    // Every type is read, not only those after the earliest `x`: a split
+    // can refine a hypothesis's type to mention a variable bound after it.
+    let mut types: Vec<Vec<usize>> = Vec::with_capacity(n);
+    for l in 0..n {
+        types.push(crate::matching::free_levels(
             &cx.quote_folded(&cx.types[l])?,
             n,
         ));
     }
-    let free_of = |l: usize| types[l].as_deref().unwrap_or(&[]);
+    let free_of = |l: usize| types[l].as_slice();
     let mut found = None;
     for (fact, x, var_on_right, a, other) in candidates {
-        // The hypotheses `x` reaches: those after it (but the fact) whose
-        // type mentions it, or one reached already. One bound before `x`
-        // whose type a split refined to mention it isn't looked at, nor one
-        // that mentions a later one reached: it stays as it is (SW-6995).
+        // The hypotheses `x` reaches (but the fact): those whose type
+        // mentions it, or one reached already, wherever they are bound,
+        // since a split may have refined an earlier hypothesis's type to
+        // mention `x` or a later one reached (SW-6997). Repeated until
+        // nothing more is reached; kept in level order.
         let mut reached: Vec<usize> = Vec::new();
-        for l in x + 1..n {
-            if l != fact && free_of(l).iter().any(|&f| f == x || reached.contains(&f)) {
-                reached.push(l);
+        loop {
+            let before = reached.len();
+            for l in 0..n {
+                if l != fact
+                    && l != x
+                    && !reached.contains(&l)
+                    && free_of(l).iter().any(|&f| f == x || reached.contains(&f))
+                {
+                    reached.push(l);
+                }
+            }
+            if reached.len() == before {
+                break;
             }
         }
+        reached.sort_unstable();
         let other_free = crate::matching::free_levels(&cx.quote_folded(&other)?, n);
         let a_free = crate::matching::free_levels(&cx.quote_folded(&a)?, n);
         if other_free
