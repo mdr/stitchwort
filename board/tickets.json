@@ -60855,7 +60855,7 @@
     {
       "id": 7021,
       "title": "[Sonnet] Soundness fuzzer (Overmind, seed 0x26121701, void attempt 540): panic 'internal error: expected a Nat, got Tag(0)' in the fuzzer's checking path on a mutated soundness example that declares its own 'type Nat = | Choose' with ChooseOp unknown; plain stitchwort check gives E-UNKNOWN-NAME, no panic. Find the path (fuzzer's in-process check, a cached std Nat vs the user's Nat?), fix, add a test. Repro: task fuzz:soundness SEED=0x26121701 MUTANTS=1500 VOID=500 -- void_attempts_are_rejected (162 s); text at scratchpad/fuzzfind/sound-540.sw",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60863,10 +60863,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Overmind's correction: unchecked guesses — what was mutated, that the original is in the soundness corpus, the test filter, and MUTANTS not mattering. Verified only: panic text, attempt 540, the printed program, standalone check doesn't panic.",
+      "body": "Overmind's correction: unchecked guesses — what was mutated, that the original is in the soundness corpus, the test filter, and MUTANTS not mattering. Verified only: panic text, attempt 540, the printed program, standalone check doesn't panic.\n\nCause: Inputs::plan (crates/elab/src/counterexample/inputs.rs) keyed plans by the type's printed form; a program's own 'type Nat' prints like Std.Nat, so the derived afterMod lemma's Std.Nat argument got the user's enum plan and Choose reached native Nat code. Fix: key by (DataId, printed form). Test: tools audit::a_type_named_nat_audits_without_a_panic (audit of the 2-line program panicked on main's binary). Fuzzer: SOUND_VOID_ONLY=n reruns one void attempt. Commit c90ca864d.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "c90ca864d"
+      ]
     },
     {
       "id": 7022,
