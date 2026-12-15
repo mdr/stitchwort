@@ -201,9 +201,10 @@ fn nat_of(term: &Term) -> Option<&BigUint> {
 pub struct Inputs<'g> {
     g: &'g Ev<'g>,
     plans: Vec<Plan>,
-    /// By the type's data and its printed form: the printed form alone
-    /// shortens names, so `Std.Nat` and a program's own `Nat` print alike.
-    keys: HashMap<(DataId, String), usize>,
+    /// By the type's identity ([`Inputs::identity`]): the printed form
+    /// shortens names, so `Std.Nat` and a program's own `Nat` print alike,
+    /// in `List Nat` too.
+    keys: HashMap<String, usize>,
     tiers: RefCell<HashMap<(usize, usize), Tier>>,
     /// The most values of one type and size enumerated.
     tier_cap: usize,
@@ -227,10 +228,7 @@ impl<'g> Inputs<'g> {
         let Value::Data(d, args) = &ty else {
             return None;
         };
-        let key = (
-            *d,
-            stitchwort_core::pretty::term(g, &[], &quote_internal(g, 0, &ty).ok()?),
-        );
+        let key = self.identity(&ty)?;
         if let Some(&plan) = self.keys.get(&key) {
             return match self.plans[plan] {
                 Plan::Failed => None,
@@ -274,6 +272,21 @@ impl<'g> Inputs<'g> {
                 None
             }
         }
+    }
+
+    /// A key that tells two types apart exactly: data types by their ids, all
+    /// the way down their arguments, and any other argument (a number, an
+    /// instance) by its term.
+    fn identity(&self, v: &Value) -> Option<String> {
+        let g = self.g;
+        Some(match force(g, v.clone()).ok()? {
+            Value::Data(d, args) => {
+                let args: Option<Vec<String>> = args.iter().map(|a| self.identity(a)).collect();
+                format!("D{}({})", d.0, args?.join(","))
+            }
+            Value::Nat(n) => format!("N{n}"),
+            other => format!("{:?}", quote_internal(g, 0, &other).ok()?),
+        })
     }
 
     /// `Fin n`, `n` a number.

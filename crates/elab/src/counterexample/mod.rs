@@ -426,7 +426,22 @@ impl Elaborator {
         // The time limit counts from here, not from before the build, which
         // has its own step limit; untimed searches have none.
         let timed = clock::now().filter(|_| !self.options.untimed_counterexamples);
-        let note = self.run_search(&checker, budget, timed, &mut log);
+        // A panic in the runtime says nothing of what it was searching.
+        let searched = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.run_search(&checker, budget, timed, &mut log)
+        }));
+        let note = match searched {
+            Ok(note) => note,
+            Err(payload) => {
+                let why = (payload.downcast_ref::<String>().map(String::as_str))
+                    .or_else(|| payload.downcast_ref::<&str>().copied())
+                    .unwrap_or("<non-string panic>");
+                panic!(
+                    "the counterexample search of theorem `{}` panicked: {why}",
+                    log.theorem
+                )
+            }
+        };
         log.micros = clock::elapsed_micros(started);
         (log, note)
     }
