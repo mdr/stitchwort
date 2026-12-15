@@ -60799,10 +60799,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 15 Dec 09:48, Sonnet, est. 40 min.\n\n15 Dec 10:09: lane done (Sonnet, worked, 18 min, est. 40). Pre-scan: a namespace whose tests mention Abort/orAbort needs testOutcome's file up front; misses stay uncached as before. Waits for the running verifier.",
+      "body": "Started 15 Dec 09:48, Sonnet, est. 40 min.\n\n15 Dec 10:09: lane done (Sonnet, worked, 18 min, est. 40). Pre-scan: a namespace whose tests mention Abort/orAbort needs testOutcome's file up front; misses stay uncached as before. Waits for the running verifier.\n\nMerged 15 Dec 10:11. Model result: Sonnet, worked, 18 min (est. 40).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "e6147e6ac"
+      ]
     },
     {
       "id": 7018,
@@ -60906,10 +60908,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 09:50, Sonnet, est. 30 min.\n\n15 Dec 10:05: lane done (Sonnet, worked, ~15 min work + load wait, est. 30). Waits for the running verifier before merging.",
+      "body": "Started 15 Dec 09:50, Sonnet, est. 30 min.\n\n15 Dec 10:05: lane done (Sonnet, worked, ~15 min work + load wait, est. 30). Waits for the running verifier before merging.\n\nMerged 15 Dec 10:11. Model result: Sonnet, worked, ~15 min + load wait (est. 30).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "0812a346c"
+      ]
     },
     {
       "id": 7024,
