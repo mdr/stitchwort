@@ -5122,6 +5122,13 @@ impl<'t> Parser<'t> {
         if self.peek() == Some(&Tok::KwCases) && self.peek_at(1) == Some(&Tok::KwThen) {
             return Err(self.cases_then_argument().into());
         }
+        if let Some(word) = self
+            .peek()
+            .filter(|t| is_proof_word(t))
+            .and_then(Tok::keyword)
+        {
+            return Err(self.proof_word_argument(word).into());
+        }
         Ok(())
     }
 
@@ -5211,6 +5218,21 @@ impl<'t> Parser<'t> {
             "the body of `cases then` runs to the end of the expression, so as an argument \
              it's written `(cases then t)`",
         )
+    }
+
+    /// `f byFacts 1`: a proof word where an argument was expected. Its body
+    /// would take the rest of the expression, so as an argument it needs
+    /// brackets.
+    #[inline(never)]
+    fn proof_word_argument(&self, word: &str) -> Diagnostic {
+        error(
+            self.tokens[self.pos].span,
+            format!("`{word} …` as an argument needs brackets"),
+        )
+        .with_note(format!(
+            "`{word}` takes the rest of the expression as its body, so as an argument it's \
+             written in brackets: `f ({word} …) x`"
+        ))
     }
 
     /// Whether the next tokens are `()` written right after the name or field
@@ -6100,6 +6122,16 @@ fn old_in(at: Span, construct: &str) -> Diagnostic {
         "the proof that follows a `{construct}` comes after `then`: `{construct} … then t`; \
          `in` is only a membership test"
     ))
+}
+
+/// The keywords that start a proof term running to the end of the expression
+/// (`byFacts`, `byWalking`, `rewrite`, `calc`), which can't be a bare
+/// argument. `cases` and the closed ones (`arithmetic`, `algebra`) can.
+fn is_proof_word(tok: &Tok) -> bool {
+    matches!(
+        tok,
+        Tok::KwByFacts | Tok::KwByWalking | Tok::KwRewrite | Tok::KwCalc
+    )
 }
 
 /// An `E-PARSE` error at `span`, labelled `here`: the message already says

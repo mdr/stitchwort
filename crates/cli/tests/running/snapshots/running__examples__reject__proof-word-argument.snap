@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: `byFacts …` as an argument needs brackets
+   ╭─[ reject/proof-word-argument.sw:9:25 ]
+   │
+ 9 │ def probe: Nat := first byFacts 1
+   │                         ───┬───  
+   │                            ╰───── here
+   │ 
+   │ Note: `byFacts` takes the rest of the expression as its body, so as an argument it's written in brackets: `f (byFacts …) x`
+───╯

@@ -516,7 +516,7 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let first = match first {
         Err(e) if split_or.get() && !crate::undo::fatal(&e) => {
             out_of_cases.set(false);
-            attempt(
+            let without = attempt(
                 cx,
                 targets,
                 body,
@@ -526,7 +526,13 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
                 false,
                 &out_of_cases,
                 &split_or,
-            )
+            );
+            // Both failed: the `∨` split's error says which side was left
+            // open; the retry's can only say it found nothing to split.
+            match without {
+                Err(_) if e.code == "E-CASES" => Err(e),
+                without => without,
+            }
         }
         first => first,
     };
@@ -1993,7 +1999,27 @@ fn open_case(
         };
         return e.with_note(note);
     }
-    let mut d = if case.is_empty() {
+    // A case of a split `∨` hypothesis has no equation on its path: say
+    // which hypothesis was split and which side this case holds.
+    let split_or = run.split_ors.borrow().last().cloned();
+    let mut d = if let (true, Some(hypothesis)) = (case.is_empty(), split_or) {
+        let side = (0..cx.level())
+            .rev()
+            .find(|&l| cx.names[l].starts_with(FACT))
+            .map(|l| format!("`{}`", cx.show(&cx.types[l])));
+        let in_case = match side {
+            Some(side) => format!("the case where {side} holds"),
+            None => "one of its cases".to_string(),
+        };
+        Diagnostic::error(
+            "E-CASES",
+            format!(
+                "`cases` split the `∨` hypothesis `{hypothesis}`, and found nothing more to \
+                 split on and nothing that closes the goal in {in_case}"
+            ),
+        )
+        .with_label(run.span, "this `cases`")
+    } else if case.is_empty() {
         Diagnostic::error(
             "E-CASES",
             "`cases` found nothing to split on, and nothing closes the goal",
