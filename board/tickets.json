@@ -60571,10 +60571,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "15 Dec 03:37: lane done (Sonnet, worked, 40 min, est. 35). Root cause: cases then t accepted t at the root with its [auto] obligation queued, so the case never split; fix pre-proves t's obligations in a restored snapshot (auto.rs failing_obligation). Opus review before merge (changes which proof is kept).\n\n15 Dec 03:41: Opus review: merge (docs/reviews/SW-7005-review.md).",
+      "body": "15 Dec 03:37: lane done (Sonnet, worked, 40 min, est. 35). Root cause: cases then t accepted t at the root with its [auto] obligation queued, so the case never split; fix pre-proves t's obligations in a restored snapshot (auto.rs failing_obligation). Opus review before merge (changes which proof is kept).\n\n15 Dec 03:41: Opus review: merge (docs/reviews/SW-7005-review.md).\n\nMerged 15 Dec 03:56 (f83fc9bf9; auto.rs conflict with SW-6988 resolved by keeping unprovable_since, failing_obligation wraps it). Model result: Sonnet, worked, 40 min (est. 35).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "86e1c843d"
+      ]
     },
     {
       "id": 7005,
@@ -60587,10 +60589,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 03:18, Sonnet, with SW-7004, est. 35 min.\n\n15 Dec 03:37: lane done (Sonnet, worked, 40 min, est. 35). Root cause: cases then t accepted t at the root with its [auto] obligation queued, so the case never split; fix pre-proves t's obligations in a restored snapshot (auto.rs failing_obligation). Opus review before merge (changes which proof is kept).\n\n15 Dec 03:41: Opus review: merge (docs/reviews/SW-7005-review.md).",
+      "body": "Started 15 Dec 03:18, Sonnet, with SW-7004, est. 35 min.\n\n15 Dec 03:37: lane done (Sonnet, worked, 40 min, est. 35). Root cause: cases then t accepted t at the root with its [auto] obligation queued, so the case never split; fix pre-proves t's obligations in a restored snapshot (auto.rs failing_obligation). Opus review before merge (changes which proof is kept).\n\n15 Dec 03:41: Opus review: merge (docs/reviews/SW-7005-review.md).\n\nMerged 15 Dec 03:56 (f83fc9bf9; auto.rs conflict with SW-6988 resolved by keeping unprovable_since, failing_obligation wraps it). Model result: Sonnet, worked, 40 min (est. 35).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "86e1c843d"
+      ]
     },
     {
       "id": 7006,
@@ -60603,10 +60607,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "15 Dec 03:27: reproduces on head ce976a6c6. File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-1374.sw = accept/io.sw with (u => echo 2) → (u > echo 2) and Pair → MkPair in numbered's type. Next free slot.\n\nStarted 15 Dec 03:29, Sonnet, est. 30 min.\n\n15 Dec 03:48: lane done (Sonnet, worked, ~35 min, est. 30). Cause: a test that performs an ability is rechecked as Std.Fail.testOutcome (lib.rs:336) but Fail.sw isn't loaded unless named; even a valid {Abort} test hit E-INTERNAL. Fix: load on demand. Merge after the SW-6988 verifier.",
+      "body": "15 Dec 03:27: reproduces on head ce976a6c6. File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-1374.sw = accept/io.sw with (u => echo 2) → (u > echo 2) and Pair → MkPair in numbered's type. Next free slot.\n\nStarted 15 Dec 03:29, Sonnet, est. 30 min.\n\n15 Dec 03:48: lane done (Sonnet, worked, ~35 min, est. 30). Cause: a test that performs an ability is rechecked as Std.Fail.testOutcome (lib.rs:336) but Fail.sw isn't loaded unless named; even a valid {Abort} test hit E-INTERNAL. Fix: load on demand. Merge after the SW-6988 verifier.\n\nMerged 15 Dec 03:56. Model result: Sonnet, worked, ~35 min (est. 30).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "776cd2f36"
+      ]
     },
     {
       "id": 7007,
