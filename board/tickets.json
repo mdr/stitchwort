@@ -1,5 +1,5 @@
 {
-  "next": 6990,
+  "next": 6991,
   "tickets": [
     {
       "id": 47,
@@ -60287,6 +60287,22 @@
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-14",
+      "commits": []
+    },
+    {
+      "id": 6990,
+      "title": "[DeepSeek] Soundness fuzzer (mutated_theorems_have_no_counterexample) prints no progress, so a run cut by a time cap can't say how many mutants it checked: print a progress line every N mutants and a final count (Overmind, 15 Dec)",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
       "commits": []
     }
   ]
