@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.refinedCopy f1b9ccb14f904b531ea09f22794bdf8e96bab226ca3550e182a4c74a707961ad
+Main.refinedCopy.%match1 57a7ec37ab664874671c600f5edee966628de2aa26ab242bfe37545c2473352f
