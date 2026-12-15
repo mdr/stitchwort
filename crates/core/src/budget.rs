@@ -1686,6 +1686,31 @@ mod tests {
         assert!(b.step().is_err());
     }
 
+    /// SW-6999: what a computation run aside takes, or runs out of, leaves
+    /// the operation with all the steps it had (a hint trial must never
+    /// make a declaration run out under `lint` when `check` passes it).
+    #[test]
+    fn work_run_aside_is_not_charged_to_the_operation() {
+        let b = Budget::default();
+        let _op = b.operation(Limits {
+            work: 100,
+            ..Limits::default()
+        });
+        assert_eq!(steps(&b, 60), Ok(()));
+        let inside = b.aside(
+            Limits {
+                work: 50,
+                ..Limits::default()
+            },
+            || steps(&b, 80),
+        );
+        assert_eq!(inside, Err(ResourceError::Work));
+        assert_eq!(b.exhausted(), None);
+        // Exactly the 40 steps left before the aside are still there.
+        assert_eq!(steps(&b, 40), Ok(()));
+        assert_eq!(steps(&b, 1), Err(ResourceError::Work));
+    }
+
     /// SW-4896: running out of frames leaves the operation running, and
     /// the steps taken count as the operation's either way; running out of
     /// steps ends the operation.

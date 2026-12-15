@@ -54,7 +54,8 @@ theorem DecEq.eqComm ∀ [auto eq: DecEq a] (x y: a): (x == y) = (y == x) :=
 --| the statement is false (`E-AUTO-FALSE`), when a variable blocks the checker
 --| (`E-AUTO-STUCK`: split the variable with `cases`, or check every value with
 --| [`Finite.check`]), or when the checking would take too long. To use a fact
---| already in scope or a short step from the facts, write [`auto`] instead:
+--| already in scope or a short step from it (a side of a `∧`, `d ≠ 0` from
+--| `0 < d`), write [`auto`] instead:
 --| it is the same definition, named for that job.
 --|
 --| Details: a closed decidable statement, proved by deciding it. `auto` finds
@@ -67,7 +68,10 @@ def byDecision [p: Prop] [auto h: p]: p := h
 
 --| Gives whatever an `[auto]` parameter would be given, where a proof is
 --| written out: a fact in scope, a check that can be run, or a short step from
---| the facts. Use it where a lemma's premise is an explicit parameter,
+--| the facts: a side of a `∧` fact, `d ≠ 0` from `0 < d`, `1 ≤ d`, `2 ≤ d`, …,
+--| a self-contradicting context, and, in a module that uses `arithmetic`, what
+--| `arithmetic` proves from the facts. Without `arithmetic` it does no other
+--| arithmetic: `0 < n` from `2 ≤ n` is `E-AUTO-STUCK`. Use it where a lemma's premise is an explicit parameter,
 --| `Set.sizePopMin candidates candidate others auto`, or a record's proof
 --| field, `{ first, isHead = auto }`, and write `(auto: xs.head = Some first)`
 --| to say which fact is meant. When nothing is found, the error is the `[auto]`
