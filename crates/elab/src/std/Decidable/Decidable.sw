@@ -68,7 +68,9 @@ def byDecision [p: Prop] [auto h: p]: p := h
 
 --| Gives whatever an `[auto]` parameter would be given, where a proof is
 --| written out: a fact in scope, a check that can be run, or a short step from
---| the facts: a side of a `∧` fact, `d ≠ 0` from `0 < d`, `1 ≤ d`, `2 ≤ d`, …,
+--| the facts: a side of a `∧` fact, a goal `P ∧ Q` from `P` and `Q`, an
+--| equation of pairs or records from their parts' equations, `d ≠ 0` from
+--| `0 < d`, `1 ≤ d`, `2 ≤ d`, …,
 --| a self-contradicting context, and, in a module that uses `arithmetic`, what
 --| `arithmetic` proves from the facts. Without `arithmetic` it does no other
 --| arithmetic: `0 < n` from `2 ≤ n` is `E-AUTO-STUCK`. Use it where a lemma's premise is an explicit parameter,

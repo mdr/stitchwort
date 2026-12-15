@@ -41,6 +41,9 @@
 //! True` as `b ≠ 0 ∧ c ≠ 0`), taken apart in turn. Failing that, a context
 //! that contradicts itself proves anything: `e = True` beside `e = False`, or
 //! an equation of different constructors (`cases`' closer, `by_contradiction`).
+//! Last of all, a goal with parts is proved from them, each by this same
+//! search one level deeper (`by_parts`): `p ∧ q` from `p` and `q`, and an
+//! equation of one constructor's applications from its fields' equations.
 //!
 //! An obligation whose type is an interface applied to a type is an instance
 //! to find instead (`interfaces.rs`, docs/proposals/interfaces.md §5.5).
@@ -429,6 +432,13 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             if false_as_written {
                 return Err(false_goal(cx, &goal, &written)?);
             }
+            match by_parts(cx, &goal, depth)? {
+                Parts::Proved(proof) => return Ok(proof),
+                Parts::OneStuck(error) => {
+                    return Err(error.with_note(format!("it is part of `{shown}`")));
+                }
+                Parts::NotTried => {}
+            }
             let for_field = match &cx.auto_call {
                 Some(Wanted::Field(field)) => Some(field.clone()),
                 _ => None,
@@ -468,6 +478,213 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             Err(cx.with_opaque_notes(error, &[&goal]))
         }
     }
+}
+
+/// What [`by_parts`] found.
+enum Parts {
+    /// A proof from the parts.
+    Proved(Term),
+    /// The goal has parts and only some were proved: the first failure, which
+    /// names the part that wasn't.
+    OneStuck(Diagnostic),
+    /// The goal has no parts, or none of them was proved: the goal's own
+    /// failure stands.
+    NotTried,
+}
+
+/// A proof of a goal the rest of the search is stuck on, from its parts,
+/// each proved by [`prove`] one level deeper: `p ∧ q` from `p` and `q`,
+/// and an equation of two applications of one constructor, `(x1, x2) =
+/// (y1, y2)`, from `x1 = y1` and `x2 = y2` by congruence (a field whose
+/// sides unify needs no proof). Every part costs `LEVEL`, as a
+/// decision's dependence does, so nesting stops at `MAX_DEPTH`; and each
+/// part is smaller than the goal. Tried last, so no goal proved another way
+/// changes its proof.
+fn by_parts(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Parts> {
+    if depth + LEVEL > MAX_DEPTH {
+        return Ok(Parts::NotTried);
+    }
+    let and = builtin_data(cx, Builtin::And)?;
+    let mut proved = 0;
+    let mut first_failure = None;
+    // In one transaction with the parts' proofs: matching the fields may
+    // solve unknowns, which a failure must undo.
+    let found = attempt(cx, |cx| {
+        let shape = match goal {
+            Value::Data(d, args) if *d == and && args.len() == 2 => {
+                Some(Shape::Conjunction(*d, args.to_vec()))
+            }
+            Value::Eq(ty, a, b) => congruence_shape(cx, &ty.clone(), &a.clone(), &b.clone())?,
+            _ => None,
+        };
+        let Some(shape) = shape else {
+            return Ok(None);
+        };
+        let parts: Vec<Value> = match &shape {
+            Shape::Conjunction(_, sides) => sides.clone(),
+            Shape::Congruence { pending, .. } => pending.iter().map(|(_, eq)| eq.clone()).collect(),
+        };
+        let mut proofs = Vec::new();
+        for part in &parts {
+            match prove(cx, part, depth + LEVEL) {
+                Ok(proof) => {
+                    proved += 1;
+                    proofs.push(proof);
+                }
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(e) => {
+                    first_failure.get_or_insert(e);
+                }
+            }
+        }
+        if proofs.len() < parts.len() {
+            return Ok(None);
+        }
+        Ok(Some(match &shape {
+            Shape::Conjunction(and, _) => Term::ctor(*and, 0, proofs),
+            Shape::Congruence {
+                ty,
+                data,
+                ctor,
+                left,
+                right,
+                pending,
+            } => congruence(cx, ty, *data, *ctor, left, right, pending, proofs)?,
+        }))
+    })?;
+    Ok(match (found, first_failure) {
+        (Some(proof), _) => Parts::Proved(proof),
+        (None, Some(error)) if proved > 0 => Parts::OneStuck(error),
+        _ => Parts::NotTried,
+    })
+}
+
+/// A goal [`by_parts`] can take apart.
+enum Shape {
+    /// `p ∧ q`, with `And`'s id.
+    Conjunction(DataId, Vec<Value>),
+    /// `C x1 … xn = C y1 … yn` at type `ty`, `C` constructor `ctor` of
+    /// `data`, the fields quoted; `pending` has, for each field whose sides
+    /// don't unify, its index and the equation `xi = yi` to prove.
+    Congruence {
+        ty: Term,
+        data: DataId,
+        ctor: usize,
+        left: Vec<Term>,
+        right: Vec<Term>,
+        pending: Vec<(usize, Value)>,
+    },
+}
+
+/// The [`Shape::Congruence`] of `a = b` at `ty`: both sides applications of
+/// the same constructor of a type without indices whose fields' types don't
+/// mention earlier fields (so each field can be replaced on its own), and
+/// with some field to prove.
+fn congruence_shape(cx: &mut Ctx, ty: &Value, a: &Value, b: &Value) -> Result<Option<Shape>> {
+    let g = cx.g();
+    let (Value::Ctor(d, c, xs), Value::Ctor(d2, c2, ys)) =
+        (force(&g, a.clone())?, force(&g, b.clone())?)
+    else {
+        return Ok(None);
+    };
+    let Value::Data(td, params) = force(&g, ty.clone())? else {
+        return Ok(None);
+    };
+    if d != d2 || c != c2 || td != d || xs.len() != ys.len() {
+        return Ok(None);
+    }
+    let data = g.data(d);
+    let fields = &data.ctors()[c].fields;
+    if fields.len() != xs.len()
+        || !data.ctors()[c].result.is_empty()
+        || (0..fields.len()).any(|i| stitchwort_core::check::later_types_mention(fields, i))
+    {
+        return Ok(None);
+    }
+    let field_types: Vec<Term> = fields.iter().map(|(_, t)| t.clone()).collect();
+    let mut pending = Vec::new();
+    for (i, (x, y)) in xs.iter().zip(ys.iter()).enumerate() {
+        let (x, y) = (x.clone(), y.clone());
+        if attempt(cx, |cx| Ok(cx.unify(&x, &y)?.then_some(())))?.is_some() {
+            continue;
+        }
+        // No field's type mentions another, so the parameters are its
+        // whole context; the earlier fields' places are filled with `x`s.
+        let mut env: Vec<Value> = params.to_vec();
+        env.extend(xs.iter().take(i).cloned());
+        let field_ty = stitchwort_core::value::eval(&cx.g(), &env, &field_types[i])?;
+        pending.push((
+            i,
+            Value::Eq(
+                Rc::new(field_ty).into(),
+                Rc::new(x).into(),
+                Rc::new(y).into(),
+            ),
+        ));
+    }
+    if pending.is_empty() {
+        return Ok(None);
+    }
+    let quote = |cx: &Ctx, vs: &[Value]| -> Result<Vec<Term>> {
+        vs.iter().map(|v| cx.quote_or_written(v)).collect()
+    };
+    Ok(Some(Shape::Congruence {
+        ty: cx.quote_folded(ty)?,
+        data: d,
+        ctor: c,
+        left: quote(cx, &xs)?,
+        right: quote(cx, &ys)?,
+        pending,
+    }))
+}
+
+/// `C x1 … xn = C y1 … yn` from `proofs` of the `pending` fields'
+/// equations: from `rfl`, each proof transports the right side's field
+/// from `xi` to `yi` in turn (`J (y' p' => C x… = C y1 … y' x…) before pi`).
+#[allow(clippy::too_many_arguments)]
+fn congruence(
+    cx: &Ctx,
+    ty: &Term,
+    data: DataId,
+    ctor: usize,
+    left: &[Term],
+    right: &[Term],
+    pending: &[(usize, Value)],
+    proofs: Vec<Term>,
+) -> Result<Term> {
+    let g = cx.g();
+    let under = |t: &Term| -> Result<Term> { Ok(t.shift(&g, 2, 0)?) };
+    let left_ctor = Term::ctor(data, ctor, left.to_vec());
+    let mut done: Vec<Term> = left.to_vec();
+    let mut proof = Term::Refl;
+    for ((i, _), pi) in pending.iter().zip(proofs) {
+        let mut fields: Vec<Term> = done.iter().map(&under).collect::<Result<_>>()?;
+        fields[*i] = Term::Var(1);
+        let body = Term::Eq(
+            Some(Rc::new(under(ty)?)),
+            Rc::new(under(&left_ctor)?),
+            Rc::new(Term::ctor(data, ctor, fields)),
+        );
+        let motive = Term::Lam(
+            "y".into(),
+            Icit::Explicit,
+            Rc::new(Term::Lam(
+                "p".into(),
+                Icit::Explicit,
+                Rc::new(body),
+                stitchwort_core::ProofMark::Unknown,
+            )),
+            stitchwort_core::ProofMark::Unknown,
+        );
+        proof = Term::J(
+            Rc::new(motive),
+            Rc::new(proof),
+            Rc::new(pi),
+            stitchwort_core::ProofMark::Unknown,
+        );
+        done[*i] = right[*i].clone();
+    }
+    Ok(proof)
 }
 
 /// `E-AUTO-FALSE` for `goal`, decided false; `written` is the goal before it
