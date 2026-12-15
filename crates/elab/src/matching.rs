@@ -825,6 +825,7 @@ fn lifted(
             span: s.expr.span(),
             alias,
             on_path: true,
+            hidden_equation: false,
         });
     }
     cx.statement_arms = statement_arms;
@@ -882,6 +883,13 @@ struct Scrut {
     /// whose arms' goals then show the handlers' insides rather than
     /// computing to what the statement says (`examples/goals/reify-return.sw`).
     on_path: bool,
+    /// Whether it is named [`TESTED`] by [`with_hidden_equation`]'s retry,
+    /// the only one whose equation the arms may rewrite an uncomputed
+    /// scrutinee along (`Ctx::unread_scrutinees`). The decision-transport
+    /// retry after `E-MATCH-MOTIVE` names it [`TESTED`] too, but its arms
+    /// checked without that rewrite before it existed, and must check to
+    /// the same terms.
+    hidden_equation: bool,
 }
 
 /// A `match` on one expression the compiler has elaborated itself (`term`,
@@ -1147,6 +1155,7 @@ fn one_scrutinee(
         span,
         alias: None,
         on_path,
+        hidden_equation: false,
     }])
 }
 
@@ -1252,6 +1261,7 @@ fn guard_bound(
             span,
             alias: None,
             on_path: true,
+            hidden_equation: false,
         }];
         let mut read = Read::default();
         if blocker(cx, &exprs, goal, base, None, &mut read)?.is_some() || read.too_large.is_some() {
@@ -3213,15 +3223,19 @@ fn wanted_context(cx: &Ctx, base: usize, goal: &Term) -> Option<WantedContext> {
     Some(WantedContext { written, terms })
 }
 
-/// `exprs`, each unnamed one named [`TESTED`].
+/// `exprs`, each unnamed one named [`TESTED`] for [`with_hidden_equation`]'s
+/// retry ([`Scrut::hidden_equation`]).
 fn named_scrutinees(exprs: &[Scrut]) -> Vec<Scrut> {
     (exprs.iter())
         .map(|s| {
             let mut s = s.clone();
-            s.name.get_or_insert_with(|| ast::Name {
-                text: TESTED.into(),
-                span: s.span,
-            });
+            if s.name.is_none() {
+                s.name = Some(ast::Name {
+                    text: TESTED.into(),
+                    span: s.span,
+                });
+                s.hidden_equation = true;
+            }
             s
         })
         .collect()
@@ -3682,7 +3696,9 @@ fn enter_arms<'a>(
     // Those left uncomputed, as elaborated: read back only if an arm fails
     // (`Ctx::note_equation_wanted`, `Ctx::refined_again`). Not one the
     // source names: rewriting along its equation would change what such a
-    // `match` checks to on its first check, so only a retry's are kept.
+    // `match` checks to on its first check, so only the hidden-equation
+    // retry's are kept ([`Scrut::hidden_equation`]), not the
+    // decision-transport retry's, for the same reason.
     let unread = cx.unread_scrutinees.len();
     cx.unread_scrutinees.extend(
         exprs
@@ -3692,7 +3708,7 @@ fn enter_arms<'a>(
             .filter(|((_, s), normal)| {
                 normal.is_none()
                     && !matches!(s.term.strip_loc(), Term::Var(_))
-                    && s.name.as_ref().is_none_or(|n| n.text == TESTED)
+                    && (s.name.is_none() || s.hidden_equation)
             })
             .map(|((i, s), _)| {
                 let equation = equations.iter().find(|&&(j, _)| j == i).map(|&(_, l)| l);
