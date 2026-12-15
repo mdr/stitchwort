@@ -60260,17 +60260,17 @@
     {
       "id": 6988,
       "title": "[Sonnet] auto reads a Bool test's fact through DecEq soundness: after if a == b (fact (a == b) = True), an [auto] argument / omitted proof field / auto term for a = b is found, as .read does; likewise != → ≠ in the else branch. Repro (AoC 2026 day 6): type Square = { side: Nat, odd: side % 2 = 1 }; if side % 2 == 1 then { side } gives E-RECORD-FIELD; with = it works. Day 6 currently writes = to get round it (AoC finding 14 Dec)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6988",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 15 Dec 00:18, Sonnet, est. 30 min.",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
