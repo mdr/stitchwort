@@ -60833,10 +60833,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 09:38, Sonnet, est. 30 min: trace only; the beta-redex part changes terms, so it stays for later (orchestrator's call).",
+      "body": "Started 15 Dec 09:38, Sonnet, est. 30 min: trace only; the beta-redex part changes terms, so it stays for later (orchestrator's call).\n\nMerged 15 Dec 09:49. Model result: Sonnet, worked, 10 min (est. 30). Beta-redex part split to SW-7027.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "f95274f27"
+      ]
     },
     {
       "id": 7020,
