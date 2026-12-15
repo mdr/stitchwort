@@ -1070,6 +1070,27 @@ struct Job {
     mutations: Vec<Mutation>,
 }
 
+/// Progress across the parallel mutant checks.
+struct Progress {
+    done: Mutex<usize>,
+    total: usize,
+    started: Instant,
+}
+
+impl Progress {
+    fn step(&self) {
+        let mut done = self.done.lock().unwrap();
+        *done += 1;
+        if (*done).is_multiple_of(500) {
+            eprintln!(
+                "soundness_fuzz mutants: {done}/{} checked, {:.1}s",
+                self.total,
+                self.started.elapsed().as_secs_f64()
+            );
+        }
+    }
+}
+
 struct JobResult {
     /// The unmutated theorem checked, so its mutants count.
     calibrated: bool,
@@ -1177,8 +1198,14 @@ fn mutated_theorems_have_no_counterexample() {
     }
 
     let corpus = Arc::new(corpus);
+    let progress = Progress {
+        done: Mutex::new(0),
+        total: jobs.iter().map(|job| job.mutations.len()).sum(),
+        started,
+    };
     let results: Vec<JobResult> = run_parallel(&jobs, |job, cache| {
         let corpus = &corpus;
+        let progress = &progress;
         let site = &corpus.sites[job.site];
         let mut out = JobResult {
             calibrated: false,
@@ -1242,6 +1269,7 @@ fn mutated_theorems_have_no_counterexample() {
         }
         let mut refuted = 0;
         for (index, m) in job.mutations.iter().enumerate() {
+            progress.step();
             let decl = render(site, m);
             if same_after_formatting(&decl, &original) {
                 out.no_ops += 1;
@@ -1316,6 +1344,13 @@ fn mutated_theorems_have_no_counterexample() {
         out.refuted = refuted;
         out
     });
+
+    let checked = *progress.done.lock().unwrap();
+    eprintln!(
+        "soundness_fuzz mutants: {checked}/{} checked, {:.1}s",
+        progress.total,
+        started.elapsed().as_secs_f64()
+    );
 
     // The tally.
     let mut by_kind: BTreeMap<&str, [usize; 4]> = BTreeMap::new();

@@ -620,8 +620,8 @@ Built on Opus in about 35 minutes of agent time. **[measured]** unless marked.
   (`examples/reject/match-refine-rounds.sw`: 20 nested copies); its
   3-round twin checks.
 - **Five reject examples now check**, all of them cases the rule says
-  should: `match-lemma-unnamed-equation`, `match-written-argument-not-refined`
-  (S1), `match-equation-not-rfl`, `match-refines-goal-once`,
+  should: `match-lemma-hidden-equation`, `match-written-argument-transported`
+  (S1), `match-equation-refl-premise`, `match-refines-goal-again`,
   `match-scrutinee-from-lemma-under-lambda` (S2). They were moved to
   `examples/accept/` under new names. Reject examples whose names don't
   contain `match` weren't run; the verifier's examples run covers them.
