@@ -61138,7 +61138,7 @@
     {
       "id": 7036,
       "title": "[Sonnet] Kernel timing guard for SW-7027's 'stuck' operands: a test (example or CLI, with a time budget) where an equality operand mentions a variable but isn't blocked on it — (List.replicate 1000000 x).length == n, a call doing closed work before using its argument — so a later change that makes the kernel force such operands is caught (SW-7027 review F3)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
