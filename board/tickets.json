@@ -60855,15 +60855,15 @@
     {
       "id": 7021,
       "title": "[Sonnet] Soundness fuzzer (Overmind, seed 0x26121701, void attempt 540): panic 'internal error: expected a Nat, got Tag(0)' in the fuzzer's checking path on a mutated soundness example that declares its own 'type Nat = | Choose' with ChooseOp unknown; plain stitchwort check gives E-UNKNOWN-NAME, no panic. Find the path (fuzzer's in-process check, a cached std Nat vs the user's Nat?), fix, add a test. Repro: task fuzz:soundness SEED=0x26121701 MUTANTS=1500 VOID=500 -- void_attempts_are_rejected (162 s); text at scratchpad/fuzzfind/sound-540.sw",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-7021",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Overmind's correction: unchecked guesses — what was mutated, that the original is in the soundness corpus, the test filter, and MUTANTS not mattering. Verified only: panic text, attempt 540, the printed program, standalone check doesn't panic.",
+      "body": "Overmind's correction: unchecked guesses — what was mutated, that the original is in the soundness corpus, the test filter, and MUTANTS not mattering. Verified only: panic text, attempt 540, the printed program, standalone check doesn't panic.\n\nStarted 15 Dec 08:57, Sonnet, est. 35 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60871,15 +60871,15 @@
     {
       "id": 7022,
       "title": "[Opus] rewrite: a motive with a genuinely unsolved meta still goes unchecked to the kernel (check_motive's 'checked whole later' is false on this route): check the J once its metas are solved, so users get E-REWRITE-MOTIVE not a kernel refusal; and simplify the attempt chain so one attempt carries both decision proofs and goal proofs (SW-7018 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-7022",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 08:57, Opus, est. 40 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
