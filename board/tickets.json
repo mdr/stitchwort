@@ -59943,7 +59943,7 @@
     {
       "id": 6969,
       "title": "[Sonnet] A shared predicate for 'a match the user wrote' (name contains .%match but not carry::elim_helper, the if's helper) used at the ~8 contains(\".%match\") sites (check.rs incl. let_value_heads_match ~12236, opaque.rs, equation_notes.rs …); test a let whose value is an if (SW-6967 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6969",
       "labels": [
@@ -59998,7 +59998,7 @@
     {
       "id": 6972,
       "title": "[Sonnet] docs/proposals/match-refinement.md §7: the moved reject examples are listed by old names; give their new examples/accept names (SW-6970 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6979",
       "labels": [
@@ -60070,7 +60070,7 @@
     {
       "id": 6976,
       "title": "[Sonnet] E-AUTO-STUCK inside an unnamed match whose equation doesn't help still suggests 'match h: … with', which wouldn't help either; reword (SW-6971 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6969",
       "labels": [
@@ -60088,7 +60088,7 @@
     {
       "id": 6977,
       "title": "[Sonnet] with_hidden_equation's older error-retry path doesn't clear this match's equation_wanted entries after its second and third checks (SW-6971 cleared them on the new path only); tidy (SW-6971 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6969",
       "labels": [
@@ -60124,7 +60124,7 @@
     {
       "id": 6979,
       "title": "[DeepSeek] examples/goals let-spec-fact-goal's header comment says goals don't list the fact; since SW-6973 they do (as _: P). Update the comment (SW-6973 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6979",
       "labels": [
@@ -60314,7 +60314,7 @@
     {
       "id": 6990,
       "title": "[DeepSeek] Soundness fuzzer (mutated_theorems_have_no_counterexample) prints no progress, so a run cut by a time cap can't say how many mutants it checked: print a progress line every N mutants and a final count (Overmind, 15 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6979",
       "labels": [
