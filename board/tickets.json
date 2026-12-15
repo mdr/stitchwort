@@ -1,5 +1,5 @@
 {
-  "next": 6993,
+  "next": 6994,
   "tickets": [
     {
       "id": 47,
@@ -60106,9 +60106,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Started 14 Dec 23:49, Sonnet, est. 35 min.",
+      "body": "Started 14 Dec 23:49, Sonnet, est. 35 min.\n\n15 Dec 00:20: lane done (Sonnet, worked, 30 min, est. 35); if and guard facts print as written; let spec facts unchanged (print fine today); goal_index checks restored. Merge after the SW-6928 verifier.",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
@@ -60332,6 +60332,22 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 6993,
+      "title": "[Sonnet] task test:one rebuilds the whole workspace's test targets (~4-6 min) even right after a release build; three lanes on 14-15 Dec lost time to it (SW-6928, SW-6978, SW-6983). Make test:one build only the binary that holds the named test, or document in docs/testing.md and the lane brief template which tasks share a build",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
