@@ -60359,15 +60359,15 @@
     {
       "id": 6992,
       "title": "[Opus] After E-MATCH-MOTIVE the decision-transport retry names scrutinees %tested, which still go into unread_scrutinees (matching.rs:3489): a byComputing in a recovered attempt can then succeed with a different term for a program that checks today; restrict to source-unnamed retries' own equations (SW-6983 re-review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6992",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 11:45, Opus, est. 40 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
