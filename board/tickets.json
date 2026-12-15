@@ -55606,16 +55606,16 @@
     {
       "id": 6719,
       "title": "[Sonnet] E-CASES prints Std.Nat.equal 0 (Dir.%tag shape.ends.one) = False in the split path for a derived ==; print it as written (SW-6711 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 16 Dec 23:57, Sonnet, est. 20 min.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
