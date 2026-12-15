@@ -60376,10 +60376,12 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Started 15 Dec 02:49, Sonnet, est. 25 min.",
+      "body": "Started 15 Dec 02:49, Sonnet, est. 25 min.\n\nMerged 15 Dec 02:54. Model result: Sonnet, worked, 25 min (est. 25). CLAUDE.md Test budget line changed to the narrow form (orchestrator's call, wording only).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "e92adcc8f"
+      ]
     },
     {
       "id": 6994,
