@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-REFL] Error: `byComputing` can't prove this
-    ╭─[ reject/match-not-found-eta-lambda.sw:13:12 ]
+    ╭─[ reject/match-not-found-eta-lambda.sw:11:106 ]
     │
- 13 │     | g => byComputing
-    │            ─────┬─────  
-    │                 ╰─────── `xs.map (n => combine n 3)` and `xs` aren't equal
+ 11 │ theorem viaLambda ∀ (xs: List Nat): xs.map (n => combine n 3) = xs := match found: combine 3 with | g => byComputing
+    │                                                                                                          ─────┬─────  
+    │                                                                                                               ╰─────── `xs.map (n => combine n 3)` and `xs` aren't equal
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           xs = [0]
@@ -26,11 +26,11 @@ expression: output
     │ Note 5: add `unfolding combine` after this declaration's signature, or rewrite with `combine.unfold`
 ────╯
 [W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
-    ╭─[ reject/match-not-found-eta-lambda.sw:12:16 ]
+    ╭─[ reject/match-not-found-eta-lambda.sw:11:84 ]
     │
- 12 │   match found: combine 3 with
-    │                ────┬────  
-    │                    ╰────── looked for `combine 3`
+ 11 │ theorem viaLambda ∀ (xs: List Nat): xs.map (n => combine n 3) = xs := match found: combine 3 with | g => byComputing
+    │                                                                                    ────┬────  
+    │                                                                                        ╰────── looked for `combine 3`
     │ 
     │ Note 1: in the goal `xs.map (n => combine n 3) = xs`
     │ 
