@@ -201,7 +201,9 @@ fn nat_of(term: &Term) -> Option<&BigUint> {
 pub struct Inputs<'g> {
     g: &'g Ev<'g>,
     plans: Vec<Plan>,
-    keys: HashMap<String, usize>,
+    /// By the type's data and its printed form: the printed form alone
+    /// shortens names, so `Std.Nat` and a program's own `Nat` print alike.
+    keys: HashMap<(DataId, String), usize>,
     tiers: RefCell<HashMap<(usize, usize), Tier>>,
     /// The most values of one type and size enumerated.
     tier_cap: usize,
@@ -225,7 +227,10 @@ impl<'g> Inputs<'g> {
         let Value::Data(d, args) = &ty else {
             return None;
         };
-        let key = stitchwort_core::pretty::term(g, &[], &quote_internal(g, 0, &ty).ok()?);
+        let key = (
+            *d,
+            stitchwort_core::pretty::term(g, &[], &quote_internal(g, 0, &ty).ok()?),
+        );
         if let Some(&plan) = self.keys.get(&key) {
             return match self.plans[plan] {
                 Plan::Failed => None,
