@@ -2062,6 +2062,17 @@ fn replace_occurrences_carrying(
             waiting_head(cx, &lhs_term)?.unwrap_or_else(|| unknown_head(cx, rule, place, equation))
         );
     };
+    let tracing = crate::trace::rewrite_on();
+    if tracing {
+        trace_attempt(
+            cx,
+            place,
+            equation,
+            &lhs_term,
+            (reading, compare, carrying, calls, proofs),
+            by_instances,
+        );
+    }
     let open = equation.open(&lhs_term);
     let level = cx.level();
     let carried = match carrying {
@@ -2099,12 +2110,27 @@ fn replace_occurrences_carrying(
     *remaining = search.remaining.get();
     let found = search.stats.take();
     if let Some(e) = search.error.take() {
+        if tracing {
+            crate::trace::rewrite_line(&format!("  search failed: {}: {}", e.code, e.message));
+        }
         return Err(e);
     }
     let first = search.first.take();
     let search_carried = search.carried.get();
     drop(search);
     let searched = searched?;
+    if tracing {
+        crate::trace::rewrite_line(&format!(
+            "  found {} occurrence(s), {} by conversion{}",
+            found.matched,
+            found.conversions,
+            if by_instances {
+                " (searching by instances: solves the rule's unknowns only)"
+            } else {
+                ""
+            }
+        ));
+    }
     // Searching by instances only solves the rule's unknowns: the equation
     // is then computed again and searched for as usual.
     if found.matched == 0 || by_instances {
@@ -2141,6 +2167,9 @@ fn replace_occurrences_carrying(
         Place::Target(_) | Place::Inside => (&equation.lhs, Value::Refl),
     };
     let lhs = &equation.lhs;
+    if tracing {
+        crate::trace::rewrite_line(&format!("  motive: {}", written(cx, &motive)));
+    }
     let checked = check_motive(
         cx,
         rule.span,
@@ -2150,9 +2179,24 @@ fn replace_occurrences_carrying(
         &equation.carrier,
         from,
         lhs,
-    )?;
+    );
+    if tracing {
+        trace_checked("  check_motive", &checked);
+    }
+    let checked = checked?;
     let any_carried = search_carried;
-    match round_trip(cx, &motive, lhs, &proof_value, goal, any_carried, remaining)? {
+    let trip = round_trip(cx, &motive, lhs, &proof_value, goal, any_carried, remaining)?;
+    if tracing {
+        crate::trace::rewrite_line(&format!(
+            "  round trip: {}",
+            match trip {
+                Some(true) => "the motive gives the goal back",
+                Some(false) => "the motive doesn't give the goal back (retried if helpers wait)",
+                None => "out of budget",
+            }
+        ));
+    }
+    match trip {
         Some(true) => {}
         Some(false) if round_trip_awaiting_helpers(cx, &motive, lhs, &proof_value, goal)? => {}
         Some(false) => {
@@ -2197,6 +2241,11 @@ fn replace_occurrences_carrying(
             .then(|| shown_after(cx, goal, equation, &next))
             .flatten();
     if let Motive::Unsolved = checked {
+        if tracing {
+            crate::trace::rewrite_line(
+                "  motive kept for later (checked once its unknowns are solved)",
+            );
+        }
         cx.e.attempt.kept_motives.borrow_mut().push(KeptMotive {
             saved: cx.save(),
             rule_span: rule.span,
@@ -3437,6 +3486,66 @@ fn check_motive(
     }
 }
 
+/// `STITCHWORT_TRACE_REWRITE`: a search's header, with the rule's two
+/// sides, how the goal and left side are read, and what is carried.
+#[cold]
+fn trace_attempt(
+    cx: &Ctx,
+    place: Place,
+    equation: &Equation,
+    lhs_term: &Term,
+    (reading, compare, carrying, calls, proofs): (Reading, Compare, Carrying, bool, Option<bool>),
+    by_instances: bool,
+) {
+    let reading = match reading {
+        Reading::Unfolded => "unfolded",
+        Reading::Folded => "folded",
+        Reading::AsWritten => "as written",
+    };
+    let compare = match compare {
+        Compare::Converting => "converting",
+        Compare::Bounded => "bounded",
+    };
+    let carrying = match carrying {
+        Carrying::No => "no decision proofs carried",
+        Carrying::WhereOther => "decision proofs carried where other",
+        Carrying::Everywhere => "decision proofs carried everywhere",
+    };
+    let calls = if calls { ", accessor calls met" } else { "" };
+    let proofs = match proofs {
+        None => String::new(),
+        Some(bound) => format!(", goal's proofs carried (bound: {bound})"),
+    };
+    let instances = if by_instances { ", by instances" } else { "" };
+    crate::trace::rewrite_line(&format!(
+        "attempt ({reading}, {compare}; {carrying}{calls}{proofs}{instances}) in {}",
+        place.the()
+    ));
+    crate::trace::rewrite_line(&format!(
+        "  rule: {} = {}",
+        written(cx, lhs_term),
+        shown(cx, &equation.rhs)
+    ));
+}
+
+/// `STITCHWORT_TRACE_REWRITE`: what [`check_motive`] said.
+#[cold]
+fn trace_checked(what: &str, checked: &Result<Motive>) {
+    let text = match checked {
+        Ok(Motive::Checked) => "checked, well-formed".to_string(),
+        Ok(Motive::Unsolved) => "skipped: the motive holds an unsolved unknown".to_string(),
+        Err(e) if e.code == "E-REWRITE-MOTIVE" => format!(
+            "ill-formed: {}",
+            e.notes
+                .iter()
+                .find_map(|n| n.strip_prefix("the checker says: "))
+                .unwrap_or(&e.message)
+        ),
+        Err(e) => format!("error {}: {}", e.code, e.message),
+    };
+    crate::trace::rewrite_line(&format!("{what}: {text}"));
+}
+
 /// What [`check_motive`] could say of a motive it didn't refuse.
 enum Motive {
     Checked,
@@ -3527,6 +3636,9 @@ impl crate::Elaborator {
                 ),
                 _ => Ok(Motive::Unsolved),
             };
+            if crate::trace::rewrite_on() {
+                trace_checked("[deferred] check_kept_motives", &checked);
+            }
             match checked {
                 Ok(Motive::Checked) => k.checked.set(true),
                 Err(d) if d.code == "E-REWRITE-MOTIVE" => return Err(d),

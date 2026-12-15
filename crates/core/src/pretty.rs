@@ -203,6 +203,21 @@ pub fn term_calls(g: &Ev, names: &[Name], term: &Term) -> String {
     })
 }
 
+/// [`term_calls`] without the `if` sugar either, and with case-tree arms:
+/// every call as a call with all its arguments, so that a decided `if`
+/// shows its helper with the test and proof it is passed. For
+/// `STITCHWORT_DUMP_KERNEL_RAW`.
+pub fn term_raw(g: &Ev, names: &[Name], term: &Term) -> String {
+    with_operation(g, || {
+        let mut names = names.to_vec();
+        let printer = Printer::new(g, None);
+        printer.calls.set(true);
+        printer.no_if.set(true);
+        printer.show_cases.set(true);
+        printer.print(&mut names, term, Prec::Arrow)
+    })
+}
+
 /// Prints `term` with ASCII operators (`&&`, `!=`, `->`), for text inside
 /// exported JavaScript, where the reader writes `!=` and not `≠` (D1223).
 pub fn term_ascii(g: &Ev, names: &[Name], term: &Term) -> String {
@@ -1001,6 +1016,10 @@ struct Printer<'g> {
     ascii: Cell<bool>,
     /// Write calls as calls: no dot calls, no `++` for the appends.
     calls: Cell<bool>,
+    /// Leave out the `if` sugar too, so that a decided `if` shows as the
+    /// helper call it is, with its test and proof arguments
+    /// ([`term_raw`]).
+    no_if: Cell<bool>,
     /// Write a decided equation as the `a == b` that elaborates to it
     /// ([`Printer::decided_equation`]): in a goal, which is pasted back.
     equations: Cell<bool>,
@@ -1044,6 +1063,7 @@ impl<'g> Printer<'g> {
             show_hidden: Cell::new(false),
             ascii: Cell::new(false),
             calls: Cell::new(false),
+            no_if: Cell::new(false),
             equations: Cell::new(false),
             omit_ctor_implicit: Cell::new(false),
             unfold_not: Cell::new(false),
@@ -2186,7 +2206,8 @@ impl<'g> Printer<'g> {
             return Some(self.applied(names, format!("({composite})"), rest.iter().copied()));
         }
         // `if c then a else b`.
-        if self.g.env.registry().is_def(Builtin::IfThenElse, *id)
+        if !self.no_if.get()
+            && self.g.env.registry().is_def(Builtin::IfThenElse, *id)
             && let [cond, then, otherwise] = args
             && let Some(then) = self.unused_branch(names, then)
             && let Some(otherwise) = self.unused_branch(names, otherwise)
@@ -3844,6 +3865,9 @@ impl<'g> Printer<'g> {
     /// the call of its helper it computes to (`Decidable.elim.%match1 p r d
     /// (h => a) (h => b) t e`), whose test the decision `d` holds.
     fn decided_if(&self, names: &mut Vec<Name>, term: &Term, id: DefId) -> Option<(String, Prec)> {
+        if self.no_if.get() {
+            return None;
+        }
         let reg = self.g.env.registry();
         let elim = reg.def(Builtin::ElimDec)?;
         let (_, args) = full_spine(term);

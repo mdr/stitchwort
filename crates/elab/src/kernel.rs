@@ -143,16 +143,27 @@ fn dump_full_wanted() -> bool {
     *WANTED.get_or_init(|| stitchwort_core::env_flag::env_flag("STITCHWORT_DUMP_KERNEL_FULL"))
 }
 
+/// Whether `STITCHWORT_DUMP_KERNEL_RAW` is on: terms print without sugar
+/// ([`pretty::term_raw`]). Read once.
+fn dump_raw_wanted() -> bool {
+    static WANTED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *WANTED.get_or_init(|| stitchwort_core::env_flag::env_flag("STITCHWORT_DUMP_KERNEL_RAW"))
+}
+
 /// With `STITCHWORT_DUMP_KERNEL` set to a declaration's full name, prints
 /// the type and value the kernel is given for it, after zonking and
 /// saturation: exactly the terms it checks. With
 /// `STITCHWORT_DUMP_KERNEL_FULL=1` too, case trees print with their arms
-/// (`case x of { … }`) rather than elided as `case x of …`.
+/// (`case x of { … }`) rather than elided as `case x of …`. With
+/// `STITCHWORT_DUMP_KERNEL_RAW=1`, every call prints as a call with all its
+/// arguments and no `if` sugar: a decided `if` shows its helper with the
+/// test and the proof (SW-7023).
 fn dump_kernel_declaration(g: &Kernel, members: &[(DefId, Term)]) {
     let Some(wanted) = dump_wanted() else {
         return;
     };
     let full = dump_full_wanted();
+    let raw = dump_raw_wanted();
     for (id, body) in members {
         let def = g.def(*id);
         let name = def.path().to_string();
@@ -165,7 +176,9 @@ fn dump_kernel_declaration(g: &Kernel, members: &[(DefId, Term)]) {
         }
         let ev = g.ev();
         let show = |term: &Term| {
-            if full {
+            if raw {
+                pretty::term_raw(&ev, &[], term)
+            } else if full {
                 pretty::term_with_cases(&ev, &[], term)
             } else {
                 pretty::term(&ev, &[], term)
