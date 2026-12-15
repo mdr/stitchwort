@@ -60449,7 +60449,7 @@
     {
       "id": 6997,
       "title": "[Opus] cases' substitution scan (cases.rs ~3131) misses hypotheses bound before x whose type a split refined to mention x: they aren't copied, so cases can't use them after substituting. Widening it changed onEdge's hash in cases-goal-sides; completeness, not soundness (SW-6995 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -60457,7 +60457,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 15 Dec): repro examples/accept/cases-substitute-refined-earlier.sw (E-CASES before, checks after). substitute() now reads every hypothesis's type and scans all levels to a fixpoint; copies still in dependency order. Hash change: cases-goal-sides onEdge + %match4-7 (the record split's equation s = {row, column}, bound before the fields, is now copied). Commit 54a38f8ad.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
