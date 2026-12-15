@@ -404,6 +404,16 @@ fn calc_steps_go_one_a_line() {
 }
 
 #[test]
+fn a_trailing_comment_before_a_calc_keeps_the_steps_past_calc() {
+    // SW-3778: the comment ends the statement line, and `:=` and `calc`
+    // start the next, so the steps stay indented past the line `calc` is on.
+    check(
+        "theorem bad (n: Nat) (m: Nat): n + m = m + n-- c\n :=\n  calc n + m\n    _ = m + n\n",
+        "theorem bad ∀ (n m: Nat): n + m = m + n -- c\n  := calc n + m\n    _ = m + n\n",
+    );
+}
+
+#[test]
 fn text_blocks_and_interpolations_stay_as_written() {
     // S32, S33.
     let text = "test \"grid\" := parsed \"\"\"\n  12\n  34\n  \"\"\" == Ok \"${a}\"\n";
