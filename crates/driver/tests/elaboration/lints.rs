@@ -635,6 +635,24 @@ fn fold_fires_on_folds_and_nowhere_else() {
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }
 
+/// A program's own `List` is not the library's, even as a synonym for it: a
+/// fold over it mustn't suggest `List.sumBy`, which would name the program's
+/// own namespace (SW-7029).
+#[test]
+fn fold_stays_quiet_on_a_program_own_list() {
+    let text = "\
+import Std (Nat)
+
+type List (a: Type) = Std.List a
+
+def total: List Nat → Nat
+  | [] => 0
+  | [x, ..rest] => x + total rest
+";
+    let session = checked("lint-fold-own-list.sw", text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
+
 /// `range` stays quiet on `List.rangeFrom count start`: the range
 /// `start ..< start + count` is the same term only for literal numbers, so no
 /// fix could write it (SW-6833).

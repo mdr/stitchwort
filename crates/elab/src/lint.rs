@@ -4082,6 +4082,25 @@ impl Elaborator {
         )
     }
 
+    /// Whether the written type `ty` is the library's `List T`, resolved to
+    /// the library's data type and not a program's own type or synonym named
+    /// `List`.
+    pub(crate) fn is_std_list_type(&self, ty: &Expr) -> bool {
+        let (head, args) = call_parts(strip_brackets(ty));
+        if args.len() != 1 {
+            return false;
+        }
+        let Some(name) = written_name(head) else {
+            return false;
+        };
+        matches!(
+            self.resolve(&name),
+            Resolved::Found { global: Global::Data(d), rest, .. }
+                if rest.is_empty()
+                    && self.kernel.env.registry().is_data(Builtin::List, d)
+        )
+    }
+
     fn insert_new(&self, expr: &Expr, set_params: &[String]) -> Option<Diagnostic> {
         insert_new_shape(expr, &|n| self.is_std_def(n), &|n| {
             set_params.iter().any(|p| p == n)
@@ -4722,8 +4741,11 @@ fn written_name(expr: &Expr) -> Option<String> {
 pub(crate) fn fold_lints(
     signature: &stitchwort_syntax::ast::Decl,
     equations: &[stitchwort_syntax::ast::Decl],
+    is_list_type: &dyn Fn(&Expr) -> bool,
 ) -> Vec<Diagnostic> {
-    fold_diagnostic(signature, equations).into_iter().collect()
+    fold_diagnostic(signature, equations, is_list_type)
+        .into_iter()
+        .collect()
 }
 
 /// One of the two arms of a definition a fold might be: the name each
@@ -4737,6 +4759,7 @@ struct FoldArm<'a> {
 fn fold_diagnostic(
     signature: &stitchwort_syntax::ast::Decl,
     equations: &[stitchwort_syntax::ast::Decl],
+    is_list_type: &dyn Fn(&Expr) -> bool,
 ) -> Option<Diagnostic> {
     use stitchwort_syntax::ast::Decl;
     let Decl::Signature {
@@ -5118,12 +5141,6 @@ fn strict_self_call<'a>(body: &'a Expr, names_self: &dyn Fn(&Expr) -> bool) -> O
         }
     }
     None
-}
-
-/// Whether the written type `ty` is `List T`.
-fn is_list_type(ty: &Expr) -> bool {
-    let (head, args) = call_parts(strip_brackets(ty));
-    args.len() == 1 && written_name(head).is_some_and(|n| n == "List" || n == "Std.List")
 }
 
 type FoldArms<'a> = (
