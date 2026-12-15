@@ -18515,7 +18515,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [DeepSeek] fmt: a calc whose only step has no ':= proof' (the E-CALC-STEP reject shape), with a trailing comment glued onto the statement line, formats so the step can't be re-read ('expected a step _ = e on the next line, indented past calc'); formatter refuses. Minimal 4 lines: 'theorem bad (n: Nat) (m: Nat): n + m = m + n-- c' / ' :=' / '  calc n + m' / '    _ = m + n'. Fuzz seed 0x1024 plain case 4466; SW-3571 family\n\nTriage (D3799, 2026-11-29): Formatter makes unparsable output for this reject shape. Size S. Evidence: probe: `stitchwort fmt -` on the 4-line input gives 'formatter bug … the output doesn't parse: expected a step' (run)\n\nStarted 15 Dec 23:43, DeepSeek, est. 20 min.",
+      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [DeepSeek] fmt: a calc whose only step has no ':= proof' (the E-CALC-STEP reject shape), with a trailing comment glued onto the statement line, formats so the step can't be re-read ('expected a step _ = e on the next line, indented past calc'); formatter refuses. Minimal 4 lines: 'theorem bad (n: Nat) (m: Nat): n + m = m + n-- c' / ' :=' / '  calc n + m' / '    _ = m + n'. Fuzz seed 0x1024 plain case 4466; SW-3571 family\n\nTriage (D3799, 2026-11-29): Formatter makes unparsable output for this reject shape. Size S. Evidence: probe: `stitchwort fmt -` on the 4-line input gives 'formatter bug … the output doesn't parse: expected a step' (run)\n\nStarted 15 Dec 23:43, DeepSeek, est. 20 min.\n\n15 Dec 23:49: DeepSeek done (~15 min, est. 20): already fixed by SW-5334/SW-5368; regression test a_trailing_comment_before_a_calc_keeps_the_steps_past_calc. Model result: DeepSeek, worked.",
       "created": "2026-11-17",
       "updated": "2026-12-15",
       "commits": []
@@ -59056,7 +59056,7 @@
     {
       "id": 6917,
       "title": "[DeepSeek] task load:wait: wait until the 5-minute load (sysctl vm.loadavg, 3rd field since the output starts with '{') is under 15; lanes hand-roll this and misread the field (SW-6912 friction)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -59064,9 +59064,9 @@
         "impact:user"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Closed 15 Dec 23:50: task load:wait exists and is documented (docs/workflow.md, SW-7034).",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
@@ -59758,7 +59758,7 @@
     {
       "id": 6957,
       "title": "[Sonnet] Elaborator unifier (unify.rs) lambda-eta arm applies a glued call without computing it first, so a call whose unfolding isn't a function could panic, as core did before SW-6936; force it first, as core now does (SW-6936 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -59766,9 +59766,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Fable (SW-6936 review): not reachable at the lambda arm, since forced_rules (unify.rs:2421) forces both sides first; the push_eta call at unify.rs:2968 wasn't traced. Low priority.",
+      "body": "Fable (SW-6936 review): not reachable at the lambda arm, since forced_rules (unify.rs:2421) forces both sides first; the push_eta call at unify.rs:2968 wasn't traced. Low priority.\n\nStarted 15 Dec 23:50, Sonnet, est. 20 min.",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
