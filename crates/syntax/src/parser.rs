@@ -2542,12 +2542,22 @@ impl<'t> Parser<'t> {
     /// Whether the next token can't start a line of a block, but ends it, and
     /// the blocks around it, for an enclosing construct: a `|` (the next arm
     /// of a definition), `where`, `:=`, `decreasing` or `unfolding` (after a
-    /// type that's a block).
+    /// type that's a block), or a `,` or closing bracket (the bracket's: a
+    /// block that is an item of `[` written on the next line ends at a `]`
+    /// lined up with it).
     fn ends_blocks(&self) -> bool {
         self.tokens.get(self.pos).is_some_and(|t| {
             matches!(
                 t.tok,
-                Tok::Pipe | Tok::KwWhere | Tok::ColonEq | Tok::KwDecreasing | Tok::KwUnfolding
+                Tok::Pipe
+                    | Tok::KwWhere
+                    | Tok::ColonEq
+                    | Tok::KwDecreasing
+                    | Tok::KwUnfolding
+                    | Tok::Comma
+                    | Tok::RParen
+                    | Tok::RBracket
+                    | Tok::RBrace
             )
         })
     }
