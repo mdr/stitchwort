@@ -4279,6 +4279,9 @@ fn nothing_found(
             });
         }
     }
+    if let Some(note) = crate::matching::unsplit_match_note(&goal_text) {
+        error = error.with_note(note);
+    }
     // The pattern may be inside the body of an opaque definition in the goal.
     if !cx.e.only_tested()
         && let (Some(pattern), Ok(goal_term)) = (folded(cx, lhs), cx.quote_unfolded(goal))
