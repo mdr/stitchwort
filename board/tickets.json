@@ -1,5 +1,5 @@
 {
-  "next": 7028,
+  "next": 7029,
   "tickets": [
     {
       "id": 47,
@@ -60885,10 +60885,13 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 08:57, Opus, est. 40 min.\n\n15 Dec 09:36: lane done (Opus, 38 min, est. 40); SW-7024 done in it. Opus review before merge (deferred check must not narrow).",
+      "body": "Started 15 Dec 08:57, Opus, est. 40 min.\n\n15 Dec 09:36: lane done (Opus, 38 min, est. 40); SW-7024 done in it. Opus review before merge (deferred check must not narrow).\n\nMerged 15 Dec 09:47. Opus review: merge with one fix (gate on holds_decision, not has_decision), done in 466f30c25; docs/reviews/SW-7022-review.md. Model result: Opus, worked, 44 min (est. 40).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "06098b994",
+        "466f30c25"
+      ]
     },
     {
       "id": 7023,
@@ -60917,10 +60920,13 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Merged 15 Dec 09:48. Opus review: merge with one fix (gate on holds_decision, not has_decision), done in 466f30c25; docs/reviews/SW-7022-review.md. Model result: Opus, worked, 44 min (est. 40).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "06098b994",
+        "466f30c25"
+      ]
     },
     {
       "id": 7025,
@@ -60957,6 +60963,22 @@
     {
       "id": 7027,
       "title": "[Opus] n % 2 == 1 elaborates as a beta-redex (x => (x.decEq 1).holds) (n % 2) rather than (n % 2).equal 1; reduce it at elaboration (changes terms and hashes; split from SW-7019)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7028,
+      "title": "[Opus] rewrite kept motives (SW-7022 review): finish runs at the end of each declaration part (parameter types too), dropping motives whose unknowns are solved later, which then reach the kernel's bare message; and when the deferred check refuses a motive, the later rewrite attempts aren't retried (would only accept more)",
       "status": "backlog",
       "agent": "Opus",
       "where": "",
