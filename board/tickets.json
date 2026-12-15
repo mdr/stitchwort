@@ -2138,11 +2138,13 @@
         "sev:minor"
       ],
       "epic": "effects-native",
-      "body": "From the SW-1325 Opus review; the same programs without effects check. Pass the slot type to every argument run first; needs a hash run.\n\nAudit note (22 Nov): Audit 22 Nov: partly covered. Option/List/Cons/Vec cases are accepted by examples/accept/list-spread-effect-polymorphic.sw:43-46 and a NonEmptyList by non-empty-list-brackets.sw:47 (SW-1325, a3e7f8116, 341b2fcf5). Not covered: nested lists ([[len() < 3]]) and tuples.\n\nTriage (D3799, 2026-11-29): Reproduced on the current build: a performing comparison inside a nested list or a tuple is not decided into Bool. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1332.sw: [[len () < 3]] gives E-TYPE-MISMATCH (List Prop), (len () < 3, len () < 4) at (Bool, Bool) gives E-AUTO-NONE\n\nStarted 15 Dec 21:38, Sonnet, est. 30 min.\n\n15 Dec 21:59: lane done (Sonnet, worked, 20 min, est. 30). run_argument checks performing lists/tuples against list/pair slots; Tuple branch passes component types. Only its own hash moved. Waits for the running verifier.\n\nMerged 15 Dec 22:41.\n\nModel result: Sonnet, worked, 20 min (est. 30).\n\n15 Dec 23:13: merge reverted (65b73c9a1): accept/abilities-edge.sw:72 'List.length [loud 3]' fails E-TYPE-MISMATCH 'expected x, has Nat' — run_argument checks a performing list against the parameter's type with its type variable uninstantiated. The lane's subset of examples missed it. Model result: Sonnet, needed fixes (regression in a polymorphic slot). Relaunching from lane/SW-1332's commits.\n\n15 Dec 23:29: regression fixed (1814092ed): run_argument's list/pair path skips slot types that mention slot variables (mentions_slot_variables quotes 256 levels deeper; could reuse derive_induct::mentions_level later). accepted_examples_check passes. Waits for the verifier.",
+      "body": "From the SW-1325 Opus review; the same programs without effects check. Pass the slot type to every argument run first; needs a hash run.\n\nAudit note (22 Nov): Audit 22 Nov: partly covered. Option/List/Cons/Vec cases are accepted by examples/accept/list-spread-effect-polymorphic.sw:43-46 and a NonEmptyList by non-empty-list-brackets.sw:47 (SW-1325, a3e7f8116, 341b2fcf5). Not covered: nested lists ([[len() < 3]]) and tuples.\n\nTriage (D3799, 2026-11-29): Reproduced on the current build: a performing comparison inside a nested list or a tuple is not decided into Bool. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1332.sw: [[len () < 3]] gives E-TYPE-MISMATCH (List Prop), (len () < 3, len () < 4) at (Bool, Bool) gives E-AUTO-NONE\n\nStarted 15 Dec 21:38, Sonnet, est. 30 min.\n\n15 Dec 21:59: lane done (Sonnet, worked, 20 min, est. 30). run_argument checks performing lists/tuples against list/pair slots; Tuple branch passes component types. Only its own hash moved. Waits for the running verifier.\n\nMerged 15 Dec 22:41.\n\nModel result: Sonnet, worked, 20 min (est. 30).\n\n15 Dec 23:13: merge reverted (65b73c9a1): accept/abilities-edge.sw:72 'List.length [loud 3]' fails E-TYPE-MISMATCH 'expected x, has Nat' — run_argument checks a performing list against the parameter's type with its type variable uninstantiated. The lane's subset of examples missed it. Model result: Sonnet, needed fixes (regression in a polymorphic slot). Relaunching from lane/SW-1332's commits.\n\n15 Dec 23:29: regression fixed (1814092ed): run_argument's list/pair path skips slot types that mention slot variables (mentions_slot_variables quotes 256 levels deeper; could reuse derive_induct::mentions_level later). accepted_examples_check passes. Waits for the verifier.\n\nMerged 15 Dec 23:39.",
       "created": "2026-11-05",
       "updated": "2026-12-15",
       "commits": [
-        "b9f10564d"
+        "b9f10564d",
+        "01f99b63a",
+        "1814092ed"
       ]
     },
     {
@@ -12341,10 +12343,12 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Unsolved implicits (?3, ?4) printed in an as-written mismatch. Size S. Evidence: body empty; not re-run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw check t2773.sw` Saw: implicits print as _x/_y with 'not worked out' notes; W-MATCH-NOT-FOUND note 'the goal has a function written as a lambda' still appears Expected: no ?3/?4 and no irrelevant lambda note Note: Overmind, at 10e6df74a. ?n half fixed; irrelevant-note half still there\n\nStarted 15 Dec 23:27, Sonnet, est. 20 min.\n\n15 Dec 23:35: lane done (Sonnet, 12 min, est. 20). Note now only when a goal lambda calls the searched call's head (matching.rs lambda_applies_head); new reject example where it's relevant. Model result: Sonnet, worked.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Unsolved implicits (?3, ?4) printed in an as-written mismatch. Size S. Evidence: body empty; not re-run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw check t2773.sw` Saw: implicits print as _x/_y with 'not worked out' notes; W-MATCH-NOT-FOUND note 'the goal has a function written as a lambda' still appears Expected: no ?3/?4 and no irrelevant lambda note Note: Overmind, at 10e6df74a. ?n half fixed; irrelevant-note half still there\n\nStarted 15 Dec 23:27, Sonnet, est. 20 min.\n\n15 Dec 23:35: lane done (Sonnet, 12 min, est. 20). Note now only when a goal lambda calls the searched call's head (matching.rs lambda_applies_head); new reject example where it's relevant. Model result: Sonnet, worked.\n\nMerged 15 Dec 23:39.",
       "created": "2026-11-11",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "efa001fdd"
+      ]
     },
     {
       "id": 2774,
@@ -22310,10 +22314,12 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Prop-valued definition refinement Size M. Evidence: Inline def bothOk on ticket; works with Bool version\n\nStarted 15 Dec 23:16, Sonnet, est. 25 min.\n\n15 Dec 23:27: lane done (Sonnet, 10 min, est. 25). Not reproduced on main (likely fixed by SW-4629); guard example accept/prop-def-match-on-proof.sw. Model result: Sonnet, worked.",
+      "body": "Triage (D3799, 2026-11-29): Prop-valued definition refinement Size M. Evidence: Inline def bothOk on ticket; works with Bool version\n\nStarted 15 Dec 23:16, Sonnet, est. 25 min.\n\n15 Dec 23:27: lane done (Sonnet, 10 min, est. 25). Not reproduced on main (likely fixed by SW-4629); guard example accept/prop-def-match-on-proof.sw. Model result: Sonnet, worked.\n\nMerged 15 Dec 23:39.",
       "created": "2026-11-22",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "c77c02383"
+      ]
     },
     {
       "id": 4639,
