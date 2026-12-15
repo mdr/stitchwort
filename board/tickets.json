@@ -2127,8 +2127,8 @@
     {
       "id": 1332,
       "title": "Effectful code: decide a performing comparison into Bool inside nested lists ([[len() < 3]]) and tuples ((len() < 3, len() < 4) at (Bool, Bool)); the Option, List and Cons cases already work",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "elab",
@@ -2138,9 +2138,9 @@
         "sev:minor"
       ],
       "epic": "effects-native",
-      "body": "From the SW-1325 Opus review; the same programs without effects check. Pass the slot type to every argument run first; needs a hash run.\n\nAudit note (22 Nov): Audit 22 Nov: partly covered. Option/List/Cons/Vec cases are accepted by examples/accept/list-spread-effect-polymorphic.sw:43-46 and a NonEmptyList by non-empty-list-brackets.sw:47 (SW-1325, a3e7f8116, 341b2fcf5). Not covered: nested lists ([[len() < 3]]) and tuples.\n\nTriage (D3799, 2026-11-29): Reproduced on the current build: a performing comparison inside a nested list or a tuple is not decided into Bool. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1332.sw: [[len () < 3]] gives E-TYPE-MISMATCH (List Prop), (len () < 3, len () < 4) at (Bool, Bool) gives E-AUTO-NONE",
+      "body": "From the SW-1325 Opus review; the same programs without effects check. Pass the slot type to every argument run first; needs a hash run.\n\nAudit note (22 Nov): Audit 22 Nov: partly covered. Option/List/Cons/Vec cases are accepted by examples/accept/list-spread-effect-polymorphic.sw:43-46 and a NonEmptyList by non-empty-list-brackets.sw:47 (SW-1325, a3e7f8116, 341b2fcf5). Not covered: nested lists ([[len() < 3]]) and tuples.\n\nTriage (D3799, 2026-11-29): Reproduced on the current build: a performing comparison inside a nested list or a tuple is not decided into Bool. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1332.sw: [[len () < 3]] gives E-TYPE-MISMATCH (List Prop), (len () < 3, len () < 4) at (Bool, Bool) gives E-AUTO-NONE\n\nStarted 15 Dec 21:38, Sonnet, est. 30 min.",
       "created": "2026-11-05",
-      "updated": "2026-11-29",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
@@ -4197,7 +4197,7 @@
     {
       "id": 1704,
       "title": "Generated function equations leave an applied lambda unreduced: (x => (x.decEq 0).toBool) cell.column = True; beta-reduce before stating (older than SW-1674; SW-1700)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-1704",
       "labels": [
@@ -4208,7 +4208,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "From SW-1700, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1704; generated equations went through large changes (SW-4344, 4261) so re-run the repro (x => (x.decEq 0).toBool) cell.column = True before work.\n\nTriage (D3799, 2026-11-29): Generated equation leaves an applied lambda unreduced; re-run the repro Size S. Evidence: SW-4344/4261 reworked generated equations; repro not re-run\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw doc f t1704c.sw` Saw: generated equations read f { row = row, column = 0 } …; no unreduced lambda Expected: beta-reduced Note: Overmind, at 10e6df74a. SW-1700's own functions not identified. Aside: g.induct 'not generated' for a number-in-record list pattern\n\nStarted 15 Dec 21:38, Sonnet, est. 20 min; first check whether SW-7027 fixed it.",
+      "body": "From SW-1700, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1704; generated equations went through large changes (SW-4344, 4261) so re-run the repro (x => (x.decEq 0).toBool) cell.column = True before work.\n\nTriage (D3799, 2026-11-29): Generated equation leaves an applied lambda unreduced; re-run the repro Size S. Evidence: SW-4344/4261 reworked generated equations; repro not re-run\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw doc f t1704c.sw` Saw: generated equations read f { row = row, column = 0 } …; no unreduced lambda Expected: beta-reduced Note: Overmind, at 10e6df74a. SW-1700's own functions not identified. Aside: g.induct 'not generated' for a number-in-record list pattern\n\nStarted 15 Dec 21:38, Sonnet, est. 20 min; first check whether SW-7027 fixed it.\n\nClosed 15 Dec 21:38 without a change (orchestrator's call): not reproduced on 29 Nov (SW-5099), and SW-7027 (today) now puts stuck operands in place instead of an applied lambda.",
       "created": "2026-11-06",
       "updated": "2026-12-15",
       "commits": []
