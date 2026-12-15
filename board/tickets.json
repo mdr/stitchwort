@@ -60839,15 +60839,15 @@
     {
       "id": 7020,
       "title": "[Sonnet] SW-7011 review fixes (docs/reviews/SW-7011-review.md): F1 two byComputing arguments of one call (matching.rs ~5226 zip without length check; at_place replaces only one per call) → E-MATCH-MOTIVE; F2 try by-place proofs after the scrutinee and transport hooks (~5509); F3 pass fatal errors from at_place; F4 doc 'at the same position'; F5 check the head before building the arg vector. Add the two tests the review names",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-7020",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 09:10, Sonnet, est. 35 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
