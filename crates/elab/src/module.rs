@@ -2307,6 +2307,16 @@ impl Elaborator {
                     }
                     continue;
                 }
+                if matches!(r, Ref::Name(n) if std::ptr::eq(n, &*AND_SIDES_MARKER)) {
+                    if let Some(index) = &library
+                        && own.is_none()
+                    {
+                        for name in crate::auto::AND_SIDES_LEMMAS.iter() {
+                            self.note_library_use(index, &Ref::Name(name), &mut needs);
+                        }
+                    }
+                    continue;
+                }
                 if matches!(r, Ref::Name(n) if std::ptr::eq(n, &*REWRITE_MARKER)) {
                     if let Some(index) = &library
                         && own.is_none()
@@ -4828,6 +4838,18 @@ pub(crate) static REWRITE_MARKER: std::sync::LazyLock<ast::Name> =
         span: Span::NOWHERE,
     });
 
+/// A reference no declaration can have: an `auto` parameter is here, which
+/// fills it from the sides of a `&&` hypothesis by `Bool.andLeft` and
+/// `andRight` ([`crate::auto::AndSides`]) whether or not the source names
+/// them. A program's module loads them for it ([`Elaborator::dependencies`]);
+/// a library file doesn't, since the files they are built on have `auto`
+/// parameters of their own.
+pub(crate) static AND_SIDES_MARKER: std::sync::LazyLock<ast::Name> =
+    std::sync::LazyLock::new(|| ast::Name {
+        text: "%and-sides".to_string(),
+        span: Span::NOWHERE,
+    });
+
 /// A reference no declaration can have: `algebra` is here. A program's
 /// module loads the library for `algebra` at any commutative ring
 /// (`ring::GENERIC_NAMES`); a library file's edge to it is made by the
@@ -5420,7 +5442,10 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 steps.extend(unbind);
                 then(&mut stack, steps);
             }
-            Expr::TypedLam(name, _, ty, body, _) => {
+            Expr::TypedLam(name, mode, ty, body, _) => {
+                if *mode == ast::Mode::Auto {
+                    out.push(Ref::Name(&AND_SIDES_MARKER));
+                }
                 let (bind, unbind) = typed_binds(std::slice::from_ref(name), ty);
                 let mut steps = vec![Work::Expr(ty)];
                 steps.extend(bind);
@@ -5428,7 +5453,16 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 steps.extend(unbind);
                 then(&mut stack, steps);
             }
-            Expr::Pi { name, dom, cod, .. } => {
+            Expr::Pi {
+                name,
+                dom,
+                cod,
+                auto,
+                ..
+            } => {
+                if *auto {
+                    out.push(Ref::Name(&AND_SIDES_MARKER));
+                }
                 let (bind, unbind) = typed_binds(std::slice::from_ref(name), dom);
                 let mut steps = vec![Work::Expr(dom)];
                 steps.extend(bind);

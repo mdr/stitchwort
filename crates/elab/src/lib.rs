@@ -1473,6 +1473,7 @@ impl Elaborator {
         std::sync::LazyLock::force(&ring::LIBRARY_NAMES);
         std::sync::LazyLock::force(&module::REWRITE_MARKER);
         std::sync::LazyLock::force(&module::RING_MARKER);
+        std::sync::LazyLock::force(&module::AND_SIDES_MARKER);
         std::sync::LazyLock::force(&ring::GENERIC_NAMES);
         std::sync::LazyLock::force(&module::MEMBERSHIP);
         std::sync::LazyLock::force(&module::RANGE);
