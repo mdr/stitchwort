@@ -280,7 +280,7 @@ text-pattern-catch-all goal 2: no lemma
 text-pattern-catch-all goal 3: no lemma
 text-patterns-prefix goal 1: no lemma
 text-patterns-prefix goal 2: no lemma
-text-patterns-prefix goal 3: def sizeGoal1 (letters: Text) (h: 1 < Text.length letters): Nat := ?
+text-patterns-prefix goal 3: def sizeGoal1 (letters: Text) (h: 1 < letters.length): Nat := ?
 text-patterns-prefix goal 4: def lookaheadGoal1 (rest: List Char): Nat := ?
 two-holes goal 1: def pairGoal1 (n: Nat): Nat := ?
 two-holes goal 2: def pairGoal2 (n: Nat): Text := ?
