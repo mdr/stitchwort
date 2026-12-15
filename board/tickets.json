@@ -1,5 +1,5 @@
 {
-  "next": 7011,
+  "next": 7013,
   "tickets": [
     {
       "id": 47,
@@ -60673,6 +60673,38 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7011,
+      "title": "[Opus] SW-6988 follow-up (AoC day 6 can't unwind): after an outer 'if k != 0', an inner 'if n % 2 == 1 then { side = n }' fills the omitted odd field from the decision ((n % 2).decEq 1) rather than the if's equation, so a proof's 'match odd: n % 2 == 1' gets E-MATCH-MOTIVE ('generalising this match's scrutinee makes its type ill-formed'); outer 'k == 0' or no outer if works. Also rewrite can't reach a term inside an auto-filled record proof field (day 6 Part1.sw:47). Repro: scratchpad/aoc-repro/Repro3.sw (AoC session, 15 Dec)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7012,
+      "title": "[Sonnet] --full-goals doesn't expand the … in E-REFL messages (only the goal display); E-REWRITE-NOTHING notes elide if … then … else if … and cost the AoC session time; expand both under --full-goals (AoC session, 15 Dec)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
