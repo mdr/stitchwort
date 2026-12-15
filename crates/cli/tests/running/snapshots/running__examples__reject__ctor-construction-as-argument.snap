@@ -18,5 +18,5 @@ expression: output
     │                                        ─────────┬─────────  
     │                                                 ╰─────────── braces after `Dot` as an argument need brackets
     │ 
-    │ Note: `Dot` is declared with its fields in braces, so braces after it name its fields: write `(Dot { … })` to build a `Dot` by its fields, or `Dot ({ … })` to pass a record
+    │ Note: `Dot` is declared with its fields in braces, so braces after it name its fields and can't update a value: to pass the updated value, write `({ s | … })`, without `Dot`
 ────╯

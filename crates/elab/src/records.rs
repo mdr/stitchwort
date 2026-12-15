@@ -633,10 +633,28 @@ fn braces_record(
 /// The error for braces after constructor `written`, declared with its
 /// fields in braces, where they can't name its fields: as an argument
 /// (`f C { … }`), or at the head of an application with more arguments
-/// (`C { … } x`).
-fn braced_ctor_error(written: &ast::Name, span: Span, argument: bool) -> Diagnostic {
+/// (`C { … } x`). An update argument `f C { r | … }` gets its own note:
+/// braces after `C` never update, and `({ r | … })` without `C` does.
+fn braced_ctor_error(
+    written: &ast::Name,
+    base: Option<&Expr>,
+    span: Span,
+    argument: bool,
+) -> Diagnostic {
     let name = &written.text;
-    if argument {
+    if let Some(base) = base {
+        error(
+            "E-PARSE",
+            span,
+            format!("braces after `{name}` as an argument need brackets"),
+        )
+        .with_note(format!(
+            "`{name}` is declared with its fields in braces, so braces after it name its \
+             fields and can't update a value: to pass the updated value, write `({{ {} | … }})`, \
+             without `{name}`",
+            crate::queue::syntax(base)
+        ))
+    } else if argument {
         error(
             "E-PARSE",
             span,
@@ -697,7 +715,9 @@ pub(crate) fn brace_arguments(cx: &Ctx, expr: &Expr) -> Result<Option<Expr>> {
             span,
             argument: true,
         } => Some(match braces(cx, ctor, base.as_deref(), fields, *span)? {
-            Braces::Fields(..) => return Err(braced_ctor_error(ctor, *span, true)),
+            Braces::Fields(..) => {
+                return Err(braced_ctor_error(ctor, base.as_deref(), *span, true));
+            }
             Braces::Argument(record) => (Expr::Var(ctor.clone()), record),
         }),
         _ => None,
@@ -713,7 +733,9 @@ pub(crate) fn brace_arguments(cx: &Ctx, expr: &Expr) -> Result<Option<Expr>> {
             },
             None,
         ) => Some(match braces(cx, ctor, base.as_deref(), fields, *span)? {
-            Braces::Fields(..) => return Err(braced_ctor_error(ctor, *span, false)),
+            Braces::Fields(..) => {
+                return Err(braced_ctor_error(ctor, base.as_deref(), *span, false));
+            }
             Braces::Argument(record) => {
                 Expr::App(Box::new(Expr::Var(ctor.clone())), Box::new(record))
             }

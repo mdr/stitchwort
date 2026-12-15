@@ -18,5 +18,5 @@ expression: output
     │                                    ──────────────┬─────────────  
     │                                                  ╰─────────────── braces after `Meeting` as an argument need brackets
     │ 
-    │ Note: `Meeting` is declared with its fields in braces, so braces after it name its fields: write `(Meeting { … })` to build a `Meeting` by its fields, or `Meeting ({ … })` to pass a record
+    │ Note: `Meeting` is declared with its fields in braces, so braces after it name its fields and can't update a value: to pass the updated value, write `({ e | … })`, without `Meeting`
 ────╯
