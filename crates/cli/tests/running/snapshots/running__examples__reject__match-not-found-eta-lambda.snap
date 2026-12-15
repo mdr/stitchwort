@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/match-not-found-eta-lambda.sw:13:12 ]
+    │
+ 13 │     | g => byComputing
+    │            ─────┬─────  
+    │                 ╰─────── `xs.map (n => combine n 3)` and `xs` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           xs = [0]
+    │         `xs.map (n => combine n 3) = xs` is false:
+    │           left:  [3]
+    │           right: [0]
+    │           first difference at [0]: 3 vs 0
+    │         the search ran the real code, but `combine` is opaque, so a proof can't use its body unless the theorem says `unfolding combine`
+    │ 
+    │ Note 2: the `match` on `combine 3` replaces it only where the goal shows it, as written or computed, not inside a call that is stuck: a record pattern that destructures the value, or a helper lemma taking the matched part as a variable, reaches the inner `match`
+    │ 
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+    │ 
+    │ Note 4: `combine` is opaque, so its body isn't used here
+    │ 
+    │ Note 5: add `unfolding combine` after this declaration's signature, or rewrite with `combine.unfold`
+────╯
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+    ╭─[ reject/match-not-found-eta-lambda.sw:12:16 ]
+    │
+ 12 │   match found: combine 3 with
+    │                ────┬────  
+    │                    ╰────── looked for `combine 3`
+    │ 
+    │ Note 1: in the goal `xs.map (n => combine n 3) = xs`
+    │ 
+    │ Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+    │ 
+    │ Note 3: the goal has a function written as a lambda: a function given without its argument (`f x`) is not the same term as `y => f x y`, so write the lambda
+────╯

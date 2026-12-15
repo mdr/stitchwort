@@ -4485,7 +4485,7 @@ fn not_found(
         let goal_shown = pretty::term_for_message_in(&g, cx.e, &names, goal_shown_term);
         // `f x` and `y => f x y` are different terms to the search. Said
         // only of a lambda the goal shows.
-        let eta = has_lambda(goal_shown_term)
+        let eta = lambda_applies_head(goal_shown_term, &s.term)
             && has_lambda(goal_normal)
             && !normal.as_ref().is_some_and(has_lambda);
         let mut warning = Diagnostic::warning(
@@ -4525,6 +4525,24 @@ fn not_found(
         out.push((i, warning));
     }
     Ok(Some(out))
+}
+
+/// Whether `goal` has a lambda whose body applies the head function of the
+/// searched `expr`: the only place an eta-expanded form of the expression
+/// (`y => f x y` for `f x`) could be hiding. A lambda that never mentions
+/// that function (the predicate of an `∃`, say) can't be why the search
+/// failed.
+fn lambda_applies_head(goal: &Term, expr: &Term) -> bool {
+    let Term::Def(id) = expr.spine().0 else {
+        return false;
+    };
+    goal.subterms().any(|(t, _)| {
+        matches!(t.strip_loc(), Term::Lam(..))
+            && t.subterms().any(|(u, _)| {
+                matches!(u.strip_loc(), Term::App(..))
+                    && matches!(u.spine().0, Term::Def(other) if other == id)
+            })
+    })
 }
 
 /// For a search that found nothing in `goal_shown`, a printed goal: when it
