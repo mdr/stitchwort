@@ -60847,10 +60847,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 09:10, Sonnet, est. 35 min.",
+      "body": "Started 15 Dec 09:10, Sonnet, est. 35 min.\n\nMerged 15 Dec 09:21. Model result: Sonnet, worked, 12 min (est. 35). F2 reordering kept without a failing case (only on the retry pass). transported/decided_if still drop fatal errors with .ok() (left).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "964386fc6"
+      ]
     },
     {
       "id": 7021,
