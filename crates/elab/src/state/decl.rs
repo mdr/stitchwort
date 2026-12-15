@@ -396,8 +396,11 @@ pub(crate) struct Decl {
     /// The spans of the `[auto]` calls that still wanted an unnamed
     /// `match`'s equation after it was bound: the equation was tried and
     /// didn't help, so naming the `match` wouldn't either (E-AUTO-STUCK
-    /// leaves that suggestion out).
-    pub(crate) auto_equation_failed: RefCell<stitchwort_core::collections::HashSet<Span>>,
+    /// leaves that suggestion out), each with the error the proof ended in
+    /// with the equation bound, once it has (E-AUTO-STUCK reports it when
+    /// it is more specific than the first way's).
+    pub(crate) auto_equation_failed:
+        RefCell<stitchwort_core::collections::HashMap<Span, Option<stitchwort_syntax::Diagnostic>>>,
     /// For each unnamed generalised `match` (by its span and its first
     /// unnamed scrutinee's) whose arms failed and wanted its equation
     /// (match-refinement.md R2), and for each goal and hypotheses it met

@@ -455,7 +455,11 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             };
             // Inside an unnamed `match` whose equation was bound and still
             // didn't prove it, naming the `match` wouldn't either.
-            let named_match_tried = cx.e.decl.auto_equation_failed.borrow().contains(&cx.span);
+            let named_match_tried =
+                cx.e.decl
+                    .auto_equation_failed
+                    .borrow()
+                    .contains_key(&cx.span);
             let mut error = cx
                 .error(
                     "E-AUTO-STUCK",
@@ -485,7 +489,21 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 error = error.with_note(note);
             }
             let error = crate::if_line::note_below_step(cx, cx.span, error);
-            Err(cx.with_opaque_notes(error, &[&goal]))
+            let error = cx.with_opaque_notes(error, &[&goal]);
+            // The `[auto]` call's unnamed `match` was retried with its
+            // equation and the proof failed there too. The retry has the
+            // equation's facts, so where it ended in an error saying
+            // something else at the same place, it got further than this
+            // way did, as when it names the one side of a conjunction that
+            // is still unproved (SW-7015); it is reported instead.
+            if depth == 0
+                && let Some(Some(retry)) = cx.e.decl.auto_equation_failed.borrow().get(&cx.span)
+                && retry.code == error.code
+                && retry.message != error.message
+            {
+                return Err(retry.clone());
+            }
+            Err(error)
         }
     }
 }
