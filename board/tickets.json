@@ -60510,7 +60510,7 @@
     {
       "id": 7001,
       "title": "[Opus] Possible unchecked obligation: an [auto] argument that can't be proved (f False xs = Some a, false) inside a match scrutinee whose outer match has only a _ arm raised no error (cases then (match (match xs.head with … | Some a => withHead b xs a) with | _ => arithmetic)). Find whether the obligation is dropped or erased, whether any unproved term can reach a definition or the kernel, and fix so it's always reported. Probes in SW-6987's report (p5.sw, p7.sw) (SW-6987 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -60518,7 +60518,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Diagnosis (Opus lane, 15 Dec): not an [auto] or discarded-scrutinee issue. `cases then t` tries `t` as one closer per case (crates/elab/src/cases.rs, node_closers -> by_body ~line 978); a failing `t` is undone whole with undo::Snapshot::restore (pending [auto] obligations included) and the case is closed by another step. Only a case nothing closes reports `t`'s error (open_error). Minimal: `theorem u7 ∀ (b: Bool) (n: Nat): pick b ≤ 1 + n := cases then withFalse n` (withFalse needs a = a + 1) checks clean. Kernel dump of the SW-6987 shape (STITCHWORT_DUMP_KERNEL) has no trace of `t`: helper is `case s of { False => byComputing | True => byComputing }`. Sound: nothing unproved reaches the kernel. Not made an error: that would refuse correct proofs where `t` fails before a split and closes after (examples/accept/cases-match-auto-hidden-equation-at-leaf.sw). Documented in docs/syntax.md; follow-up proposed: a lint for a `cases then t` whose `t` closed no case (like L-REWRITE-UNUSED).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
