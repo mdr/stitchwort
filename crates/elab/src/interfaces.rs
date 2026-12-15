@@ -2357,7 +2357,7 @@ pub(crate) fn scanned(cx: &Ctx, v: &Value) -> Result<Term> {
         crate::check::within_read_steps(&g, || quote_at_most(&g, cx.level(), v, SCAN_LIMIT))?;
     match read.flatten() {
         Some(term) => Ok(term),
-        None => Ok(crate::check::quote_folded_for_scan(&g, cx.level(), v)?),
+        None => cx.quote_folded(v),
     }
 }
 

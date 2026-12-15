@@ -12261,7 +12261,7 @@ fn compare_as_is(
 /// key kk` in full).
 fn applies_to_own_scope(cx: &Ctx, ty: &Value) -> Result<bool> {
     let g = cx.g();
-    let term = quote_folded_for_scan(&g, cx.level(), ty)?;
+    let term = quote_folded(&g, cx.level(), ty)?;
     Ok(term.subterms().any(|(t, _)| {
         let (Term::Meta(m), args) = t.spine() else {
             return false;
@@ -15032,24 +15032,6 @@ pub(crate) fn within_read_steps<T, E>(
     Ok(read)
 }
 
-/// [`quote_folded`] for a scan that only looks for parts of a kind (an
-/// unknown, a stuck projection), which every convertible form shows: the
-/// folded read-back within [`READ_STEPS`] steps, else calls as written.
-/// Steps bound the memory too: what a folded read-back forces stays kept
-/// in the value's calls (`(count 2^128).length` unfolded `Succ` by `Succ`
-/// to the size limit kept about 2 GB, SW-7007), and a failed comparison
-/// scans each side more than once.
-pub(crate) fn quote_folded_for_scan(
-    g: &Ev,
-    level: usize,
-    value: &Value,
-) -> std::result::Result<Term, ResourceError> {
-    match within_read_steps(g, || quote_folded(g, level, value))? {
-        Some(term) => Ok(term),
-        None => stitchwort_core::value::quote_as_written(g, level, value),
-    }
-}
-
 /// `value` read back unfolded, or as written if that is too large or takes
 /// more than [`READ_STEPS`] steps to compute (then with `true`): a
 /// convertible term, since a call as written computes to the same value.
@@ -15111,12 +15093,15 @@ const FOLDED_NODES: u64 = 2_000_000;
 
 /// `value::quote_folded`, or, where a call that steps at once computes a
 /// value too large to write out (`grow 30 (Leaf x)` in a hypothesis that
-/// is only along for the ride), every call written as the call
-/// (`value::quote_as_written`): a convertible term, so a `rewrite`, a
-/// `match` or an open goal that merely carries such a hypothesis doesn't
-/// run out, or fill the memory (SW-4091). Only a value too large that way
-/// too is an error, the first one. The elaborator's only: the kernel reads
-/// back as it always has.
+/// is only along for the ride) or takes more than [`READ_STEPS`] steps to,
+/// every call written as the call (`value::quote_as_written`): a
+/// convertible term, so a `rewrite`, a `match` or an open goal that merely
+/// carries such a hypothesis doesn't run out, or fill the memory (SW-4091).
+/// The node cap alone doesn't bound the memory: what the read forces stays
+/// kept in the value's calls, about 1 KB per node of `(count 2^128).length`
+/// unfolded `Succ` by `Succ` (2.3 GB for one `rewrite`, SW-7013). Only a
+/// value too large that way too is an error, the first one. The
+/// elaborator's only: the kernel reads back as it always has.
 pub(crate) fn quote_folded(
     g: &Ev,
     level: usize,
@@ -15128,7 +15113,8 @@ pub(crate) fn quote_folded(
     // fallback succeeds.
     let ran_out_in = budget.take_ran_out_in();
     budget.set_ran_out_in(ran_out_in);
-    let error = match quote_folded_at_most(g, level, value, FOLDED_NODES) {
+    let read = within_read_steps(g, || quote_folded_at_most(g, level, value, FOLDED_NODES));
+    let error = match read.map(Option::flatten) {
         Ok(Some(term)) => return Ok(term),
         Ok(None) => None,
         Err(e @ ResourceError::Size(_)) if budget.exhausted().is_none() => Some(e),
