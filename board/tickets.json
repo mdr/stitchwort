@@ -61007,10 +61007,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 12:39, Opus, est. 35 min.\n\n15 Dec 12:54: lane done (Opus, worked, 15 min, est. 35). Real gap was inside finish (zonk's fallback solutions after the check), not between parts (each part starts with clear_metas). Second check after the zonk. Item 2 (retry after deferred refusal) not done: would need re-elaborating the part. Waits for the running verifier.",
+      "body": "Started 15 Dec 12:39, Opus, est. 35 min.\n\n15 Dec 12:54: lane done (Opus, worked, 15 min, est. 35). Real gap was inside finish (zonk's fallback solutions after the check), not between parts (each part starts with clear_metas). Second check after the zonk. Item 2 (retry after deferred refusal) not done: would need re-elaborating the part. Waits for the running verifier.\n\nMerged 15 Dec 12:59. Model result: Opus, worked, 15 min (est. 35).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "1da01ce2c"
+      ]
     },
     {
       "id": 7029,
