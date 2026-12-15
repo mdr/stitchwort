@@ -1,5 +1,5 @@
 {
-  "next": 7000,
+  "next": 7001,
   "tickets": [
     {
       "id": 47,
@@ -60224,7 +60224,7 @@
         "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "15 Dec 02:48: docs list auto's exact steps. Finding: auto tries arithmetic only when the module reaches arithmetic's library (omega_for_auto), so 0 < n from 2 ≤ n works or not depending on unrelated code; filed as a follow-up and a morning D question.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
@@ -60478,7 +60478,23 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 02:39, Sonnet, with SW-6984, est. 30 min.",
+      "body": "Started 15 Dec 02:39, Sonnet, with SW-6984, est. 30 min.\n\n15 Dec 02:48: premise didn't hold: Budget::aside already restores the outer count (budget.rs:806); test added guarding it; LSP panic message names the declaration. Merge after the SW-6998 verifier.",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7000,
+      "title": "[Opus] auto tries arithmetic only when the module reaches arithmetic's library (omega_for_auto), so a goal like 0 < n from 2 ≤ n passes or is E-AUTO-STUCK depending on an unrelated arithmetic use elsewhere in the module. Options: load omega on demand when auto reaches that step (measure load cost), or at least an E-AUTO-STUCK note saying arithmetic wasn't loaded. Also records.rs:1601 still says 'a short step from the facts' (SW-6984 finding; D question in the morning)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
