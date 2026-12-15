@@ -60140,7 +60140,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 00:31, Sonnet, with SW-6981 (note only) and SW-6982, est. 40 min.",
+      "body": "Started 15 Dec 00:31, Sonnet, with SW-6981 (note only) and SW-6982, est. 40 min.\n\n15 Dec 00:51: lane done (Sonnet, worked, 20 min, est. 40). SW-6982 scope: only all-named calls look for proof fields (orchestrator's call: mixed calls hand positional args to the proof field first). Merge after the SW-6983 verifier.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
@@ -60156,7 +60156,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "15 Dec 00:51: lane done (Sonnet, worked, 20 min, est. 40). SW-6982 scope: only all-named calls look for proof fields (orchestrator's call: mixed calls hand positional args to the proof field first). Merge after the SW-6983 verifier.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
@@ -60172,7 +60172,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "15 Dec 00:51: lane done (Sonnet, worked, 20 min, est. 40). SW-6982 scope: only all-named calls look for proof fields (orchestrator's call: mixed calls hand positional args to the proof field first). Merge after the SW-6983 verifier.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
