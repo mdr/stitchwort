@@ -1,5 +1,5 @@
 {
-  "next": 7017,
+  "next": 7018,
   "tickets": [
     {
       "id": 47,
@@ -60675,7 +60675,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 04:27, Sonnet, est. 30 min.",
+      "body": "Started 15 Dec 04:27, Sonnet, est. 30 min.\n\n15 Dec 04:33: not a bug: a unit that loads a library file part way through is never cached (def_record.rs:445 etc.); guard test added. Model result: Sonnet, worked, ~6 min (est. 30).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60771,6 +60771,22 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7017,
+      "title": "[Sonnet] A namespace with any {Abort} test (or a test performing an ability) is never cached: SW-7006 loads std/Fail part way through, and the recorders refuse such units, so it is elaborated every run and the shadow check disagrees. Make testOutcome's file a need ahead of elaboration (e.g. a cheap pre-scan for tests whose body performs an ability), measure (SW-7010 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
