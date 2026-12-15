@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `(a - b) + b = a`
+   ╭─[ reject/omega-nat-subtraction-add-back.sw:6:46 ]
+   │
+ 6 │ theorem addBack (a b: Nat): a - b + b = a := arithmetic
+   │                                              ─────┬────  
+   │                                                   ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           a = 0
+   │           b = 1
+   │         `a - b + b = a` is false:
+   │           left:  1
+   │           right: 0
+   │ 
+   │ Note 2: facts: none in scope
+   │ 
+   │ Note 3: atoms: `a - b`, `a`, `b`
+   │ 
+   │ Note 4: `Nat` subtraction stops at 0: `a - b` is only `a` minus `b` when `b ≤ a`, and no fact says so
+   │ 
+   │ Note 5: an integer model of the arithmetic abstraction (it may not be a real counterexample): a - b = 0, a = 0, b = 1
+───╯

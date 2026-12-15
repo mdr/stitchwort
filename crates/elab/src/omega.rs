@@ -3372,10 +3372,67 @@ fn equation_between(cx: &Ctx, x: &Term, y: &Term) -> Option<String> {
     None
 }
 
+/// The subtraction atoms `x - y` (not remainders) that are not themselves
+/// the operand of another subtraction, with the index of each atom.
+fn plain_subtractions<'q>(cx: &Ctx, quoter: &'q Quoter) -> Vec<&'q Op> {
+    quoter
+        .ops
+        .iter()
+        .filter(|op| op.kind == OpKind::Sub && remainder(cx, quoter, op).is_none())
+        .collect()
+}
+
+/// A note for the first `x - y` atom with no fact ordering `x` and `y`:
+/// `Nat` subtraction truncates at 0, so `x - y` means `x` minus `y` only
+/// given `y ≤ x`, and that is the fact the proof is likely missing. Returns
+/// the note and the indices of the subtraction atoms it covers.
+fn truncated_subtraction_note(
+    cx: &Ctx,
+    quoter: &Quoter,
+    quoted: &[Quoted],
+) -> Option<(String, Vec<usize>)> {
+    let subtractions = plain_subtractions(cx, quoter);
+    let is_op_atom = |t: &NTerm| matches!(t, NTerm::V(i) if subtractions.iter().any(|o| o.t == *i));
+    let ordered = |op: &Op| {
+        let (a, b) = (render(cx, quoter, &op.a), render(cx, quoter, &op.b));
+        quoted.iter().any(|q| {
+            let Sides::Nat(l, r) = &q.sides else {
+                return false;
+            };
+            if !matches!(q.fact.kind, Kind::Le | Kind::NotLe | Kind::Eq) {
+                return false;
+            }
+            let (l, r) = (render(cx, quoter, l), render(cx, quoter, r));
+            (l == a && r == b) || (l == b && r == a)
+        })
+    };
+    // The innermost subtraction is the one whose bound is missing: the
+    // outer one is bounded by its own operand.
+    let missing = subtractions
+        .iter()
+        .find(|op| !is_op_atom(&op.a) && !is_op_atom(&op.b) && !ordered(op))?;
+    let arg = |t: &NTerm| {
+        let s = render(cx, quoter, t);
+        if s.contains(' ') { format!("({s})") } else { s }
+    };
+    let (x, y) = (arg(&missing.a), arg(&missing.b));
+    let covered = subtractions.iter().map(|o| o.t).collect();
+    Some((
+        format!(
+            "`Nat` subtraction stops at 0: `{x} - {y}` is only `{x}` minus `{y}` when `{y} ≤ {x}`, and no fact says so"
+        ),
+        covered,
+    ))
+}
+
 /// A note naming two listed atoms that apply the same function to the same
 /// arguments but one, so no fact can connect them without saying what the
 /// differing arguments are.
-fn atoms_differing_in_one_argument(cx: &Ctx, quoter: &Quoter) -> Option<String> {
+fn atoms_differing_in_one_argument(
+    cx: &Ctx,
+    quoter: &Quoter,
+    subtractions: &[usize],
+) -> Option<String> {
     let shown = |t: &Term| {
         stitchwort_core::pretty::term_for_message_in(&cx.g(), cx.e, &cx.shown_names(false), t)
     };
@@ -3386,7 +3443,9 @@ fn atoms_differing_in_one_argument(cx: &Ctx, quoter: &Quoter) -> Option<String> 
     };
     for (i, a) in quoter.atoms.iter().enumerate() {
         for (j, b) in quoter.atoms.iter().enumerate().skip(i + 1) {
-            if a.int != b.int || (size(&a.value) && size(&b.value)) {
+            // Two subtractions are told apart by the truncation note instead.
+            let both_subtractions = subtractions.contains(&i) && subtractions.contains(&j);
+            if a.int != b.int || (size(&a.value) && size(&b.value)) || both_subtractions {
                 continue;
             }
             let Some((x, y)) = one_argument_apart(&a.term, &b.term) else {
@@ -4711,7 +4770,12 @@ fn failed(
             .collect();
         d = d.with_note(format!("atoms: {}", atoms.join(", ")));
     }
-    if let Some(note) = atoms_differing_in_one_argument(cx, quoter) {
+    let truncated = truncated_subtraction_note(cx, quoter, quoted);
+    let covered = truncated.as_ref().map_or(&[][..], |(_, c)| c.as_slice());
+    if let Some((note, _)) = &truncated {
+        d = d.with_note(note.clone());
+    }
+    if let Some(note) = atoms_differing_in_one_argument(cx, quoter, covered) {
         d = d.with_note(note);
     }
     for note in waiting {
