@@ -30,7 +30,7 @@
 //! and `VOIDS` mutated soundness examples (about 20 s); the all tier four
 //! times as many, from every corpus, and every attempt. `SOUND_MUTANTS`,
 //! `SOUND_VOID` (counts; `SOUND_VOID` also means every generated attempt),
-//! `SOUND_SEED` (decimal or `0x…`) and `SOUND_CORPUS` (`examples`, `std`,
+//! `SOUND_SEED` (decimal or `0x…`), `SOUND_VOID_ONLY=n` (rerun void attempt `n` alone) and `SOUND_CORPUS` (`examples`, `std`,
 //! `aoc`, `rogue`, a comma-separated list, or `all`) set a longer or
 //! different run (`task fuzz:soundness`). `SOUND_VERBOSE=1` prints every
 //! case (`2`: with each mutant's text). `SOUND_ONLY=text` checks only the
@@ -2309,6 +2309,21 @@ fn void_attempts_are_rejected() {
             edits,
         });
     }
+    // Reruns one attempt (the index a report printed) alone; it is then
+    // attempt 0 in the report.
+    let generated = match env_number("SOUND_VOID_ONLY") {
+        Some(n) => {
+            let n = n as usize;
+            assert!(
+                n < attempts.len(),
+                "SOUND_VOID_ONLY={n}: only {} attempts",
+                attempts.len()
+            );
+            attempts = vec![attempts.swap_remove(n)];
+            0
+        }
+        None => generated,
+    };
     let reports: Vec<Result<VoidReport, String>> = run_parallel(&attempts, |a, cache| {
         on_thread(|| check_attempt(&a.text, cache))
     });

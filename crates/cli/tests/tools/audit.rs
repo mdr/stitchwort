@@ -771,3 +771,13 @@ fn coverage_json_has_the_counts_and_each_definition() {
          \"version\":1}\n"
     );
 }
+
+/// A program's own `Nat` prints like `Std.Nat`, so the search's plans for
+/// the two must not be shared: the derived enumeration lemmas take a
+/// `Std.Nat` besides the program's `Nat` (SW-7021; the fuzzer's void attempt
+/// 540 panicked in the runtime).
+#[test]
+fn a_type_named_nat_audits_without_a_panic() {
+    let (code, out) = audit_file("own-nat", "type Nat: Type =\n  | Choose\n", &[]);
+    assert_eq!(code, 0, "{out}");
+}
