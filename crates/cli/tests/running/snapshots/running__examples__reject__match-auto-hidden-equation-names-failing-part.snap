@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `first = first + 1` here
+    ╭─[ reject/match-auto-hidden-equation-names-failing-part.sw:13:21 ]
+    │
+ 13 │     | Some first => after xs first
+    │                     ───────┬──────  
+    │                            ╰──────── it involves values that aren't known here, and computing it doesn't settle it
+    │ 
+    │ Note 1: establish it first, with `if h: … then … else …`
+    │ 
+    │ Note 2: it is part of `xs.head = Some first ∧ first = first + 1`
+────╯

@@ -2905,7 +2905,7 @@ fn with_hidden_equation(
     let auto_wanted = match (&first, key) {
         (Ok(_), Some(_)) if retry_auto => {
             let at = (base, normals, &obligations_before);
-            auto_wants_equation(cx, exprs, &unnamed, at)?.is_some()
+            auto_wants_equation(cx, exprs, &unnamed, at, false)?.is_some()
         }
         _ => false,
     };
@@ -2926,12 +2926,9 @@ fn with_hidden_equation(
         let kept = match arms(cx, &named, None, not_found.clone()) {
             Ok(term) => {
                 let at = (base, normals, &obligations_before);
-                match auto_wants_equation(cx, &named, &spans, at)? {
+                match auto_wants_equation(cx, &named, &spans, at, true)? {
                     None => Some(term),
-                    Some(call) => {
-                        cx.e.decl.auto_equation_failed.borrow_mut().insert(call);
-                        None
-                    }
+                    Some(_) => None,
                 }
             }
             Err(again) if crate::undo::fatal(&again) => return Err(again),
@@ -3192,11 +3189,18 @@ fn obligation_metas(cx: &Ctx) -> HashSet<usize> {
 /// within [`crate::check::READ_STEPS`] and only for a scrutinee whose normal
 /// form the `match` has. Each proof is tried and undone, so nothing here
 /// shows in the terms, and an error here only means the test didn't fire.
+///
+/// With `named` (the arms were checked with every scrutinee named), a call
+/// that still can't be proved is recorded in
+/// [`crate::state::Decl::auto_equation_failed`] with the error the proof
+/// ended in, which [`crate::auto::prove`] may report in place of the first
+/// way's.
 fn auto_wants_equation(
     cx: &mut Ctx,
     exprs: &[Scrut],
     spans: &[stitchwort_syntax::Span],
     (base, normals, before): (usize, &[Option<Term>], &HashSet<usize>),
+    named: bool,
 ) -> Result<Option<stitchwort_syntax::Span>> {
     let made: Vec<crate::auto::Obligation> = (cx.e.attempt.obligations.borrow().iter())
         .filter(|ob| matches!(ob.meta.spine().0, Term::Meta(m) if !before.contains(m)))
@@ -3272,13 +3276,28 @@ fn auto_wants_equation(
             continue;
         }
         let tried = crate::undo::Snapshot::take(&ocx);
+        // Marked first, so that an error the proof ends in doesn't suggest
+        // naming the `match`.
+        if named {
+            (cx.e.decl.auto_equation_failed.borrow_mut()).insert(call_span, None);
+        }
         let proved = crate::auto::prove(&mut ocx, &ob.goal, 0);
         tried.restore(&mut ocx);
         match proved {
-            Ok(_) => {}
+            Ok(_) => {
+                if named {
+                    cx.e.decl
+                        .auto_equation_failed
+                        .borrow_mut()
+                        .remove(&call_span);
+                }
+            }
             Err(e) if crate::undo::fatal(&e) => return Err(e),
-            Err(_) => {
+            Err(e) => {
                 crate::undo::recovered(&ocx);
+                if named {
+                    (cx.e.decl.auto_equation_failed.borrow_mut()).insert(call_span, Some(e));
+                }
                 return Ok(Some(call_span));
             }
         }
