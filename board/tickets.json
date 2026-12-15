@@ -60416,7 +60416,7 @@
     {
       "id": 6996,
       "title": "[Sonnet] A checker panic report (E-INTERNAL 'the checker panicked while checking namespace …') should name the declaration being checked, not just the namespace (SW-6994 friction)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
