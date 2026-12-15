@@ -5265,6 +5265,23 @@ fn run_argument(
         None => false,
     };
     if !decided {
+        // A list or tuple that performs, going to a place whose type is a
+        // list or pair, is checked against it, so that the comparisons in
+        // it are decided there too, at any depth.
+        if let Some(param) = param
+            && matches!(e, Expr::List(..) | Expr::Tuple(..))
+            && is_list_or_pair(cx, param)?
+            && !mentions_slot_variables(cx, param)?
+            && may_perform(cx, e)?
+        {
+            let c = comp_check(cx, e, row, param)?;
+            let name = format!("%{}", cx.level());
+            bound.push(hold(cx, row, &name, c, param.clone())?);
+            return Ok(Expr::Var(AstName {
+                text: name,
+                span: e.span(),
+            }));
+        }
         return run_first(cx, e, row, bound);
     }
     let bool_ty = Value::Data(data(cx, Builtin::Bool)?, Vec::new().into());
@@ -5275,6 +5292,33 @@ fn run_argument(
         text: name,
         span: e.span(),
     }))
+}
+
+/// Whether `ty`, a parameter's type from [`pi_slots`] or [`ctor_slots`],
+/// mentions the variables standing for the parameters (the data type's, or
+/// an earlier one's): it is then not a type to check a value against.
+fn mentions_slot_variables(cx: &Ctx, ty: &Value) -> Result<bool> {
+    // Slot variables sit at levels from `cx.level()` up, which quote as the
+    // innermost indices when quoting this much deeper.
+    const DEPTH: usize = 256;
+    let term = stitchwort_core::value::quote(&cx.g(), cx.level() + DEPTH, ty)?;
+    Ok(term.subterms().any(|(t, binders)| match t {
+        Term::Var(i) => *i >= binders && *i - binders < DEPTH,
+        _ => false,
+    }))
+}
+
+/// Whether `ty` is a list, non-empty list, vector or pair type.
+fn is_list_or_pair(cx: &Ctx, ty: &Value) -> Result<bool> {
+    Ok(match force(&cx.g(), ty.clone())? {
+        Value::Data(d, _) => {
+            Ok(d) == data(cx, Builtin::List)
+                || Ok(d) == data(cx, Builtin::Pair)
+                || crate::check::is_non_empty_list(cx, d)
+                || crate::check::is_vec(cx, d)
+        }
+        _ => false,
+    })
 }
 
 /// The error for a result type `ty` that mentions one of the innermost
@@ -5504,8 +5548,25 @@ fn comp_compound(
         }
         Expr::Binary(..) | Expr::Neg(..) => leaves(cx, expr, &mut bound)?,
         Expr::Tuple(a, b, span) => {
-            let a = part(cx, 0, a, &mut bound)?;
-            let b = part(cx, 1, b, &mut bound)?;
+            // The components' types, when the expected type is a pair, so
+            // that `(len () < 3, len () < 4)` at `(Bool, Bool)` decides both.
+            let (ta, tb) = match expected {
+                Some(t) => match force(&cx.g(), t.clone())? {
+                    Value::Data(d, args) if Ok(d) == data(cx, Builtin::Pair) && args.len() == 2 => {
+                        (Some(args[0].clone()), Some(args[1].clone()))
+                    }
+                    _ => (None, None),
+                },
+                None => (None, None),
+            };
+            let mut component = |cx: &mut Ctx, i: usize, e: &Expr, ty: Option<&Value>| {
+                if passed.get(i).copied().unwrap_or(false) {
+                    return Ok(e.clone());
+                }
+                run_argument(cx, e, ty, row, &mut bound)
+            };
+            let a = component(cx, 0, a, ta.as_ref())?;
+            let b = component(cx, 1, b, tb.as_ref())?;
             Expr::Tuple(Box::new(a), Box::new(b), *span)
         }
         Expr::List(items, span) => {
