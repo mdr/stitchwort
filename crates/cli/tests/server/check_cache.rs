@@ -1454,6 +1454,60 @@ fn an_entry_is_a_miss_when_a_library_file_loaded_beside_it_changed() {
     let _ = std::fs::remove_dir_all(&cache);
 }
 
+/// A test that may give up is checked through `Std.Fail.testOutcome`, whose
+/// file loads part way through its namespace, though no source names it
+/// (SW-7006). Such a namespace can't be recorded, so it is elaborated on
+/// every run: a warm run never replays it without that file, and an edit to
+/// `testOutcome` reaches it (SW-7010).
+#[test]
+fn a_test_checked_through_test_outcome_is_checked_again_when_it_changes() {
+    let (project, std_dir, cache) = std_edit_fixture(
+        "test-outcome",
+        &[
+            (
+                "src/A.sw",
+                "namespace A\nimport Std (Abort)\n\n\
+                 def mayStop (n: Nat): {Abort} Bool := n == 1\n\n\
+                 test \"may give up, doesn't\" := mayStop 1\n",
+            ),
+            ("src/B.sw", "namespace B\n\ndef three: Nat := 3\n"),
+        ],
+    );
+    let run = |what: &str| {
+        let (fresh, ..) = check_with_std(&project, &std_dir, None);
+        let (cached, _, elaborated) = check_with_std(&project, &std_dir, Some(&cache));
+        assert!(
+            cached == fresh,
+            "{what}: the cache changed what `check` prints: {}",
+            first_difference(&fresh, &cached)
+        );
+        (fresh, elaborated)
+    };
+    let (cold, _) = run("cold");
+    assert!(cold.starts_with("status Some(0)"), "{cold}");
+    let (warm, elaborated) = run("warm");
+    assert!(warm.starts_with("status Some(0)"), "{warm}");
+    assert!(
+        elaborated.iter().any(|ns| ns == "A"),
+        "A replayed without the file of `testOutcome` loaded: {elaborated:?}"
+    );
+    edit_std(
+        &std_dir,
+        "Fail/Fail.sw",
+        "def Fail.testOutcome (body: () → {Abort, Fail | e} a): {e} Result a Text := Fail.toResult (() =>",
+        "def Fail.testOutcome (body: () → {Abort, Fail | e} a): {e} Result a Text := Fail.toResult (() => Nat.zero +",
+    );
+    let (edited, elaborated) = run("testOutcome edited");
+    assert!(!edited.starts_with("status Some(0)"), "{edited}");
+    assert!(
+        elaborated.iter().any(|ns| ns == "A"),
+        "A not checked again after `testOutcome` changed: {elaborated:?}"
+    );
+    let _ = std::fs::remove_dir_all(&project);
+    let _ = std::fs::remove_dir_all(&std_dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
 /// An edit to the library's text reaches exactly the namespaces whose
 /// results it can change, and the cache never hides what a fresh check
 /// reports (the check cache's key holds no copy of the library's text; it
