@@ -2175,7 +2175,10 @@ impl Elaborator {
         // generated with the nested types that hold `D` (`derive_induct.rs`).
         let mut alls: Vec<(usize, usize, Span)> = Vec::new();
         let mut referenced: HashSet<String> = HashSet::default();
+        let mut has_test = false;
+        let mut mentions_abort = false;
         for (index, item) in items.iter().enumerate() {
+            has_test |= matches!(item.decl, Decl::Test { .. });
             self.unit.module.file = Some(self.unit.module.items[index].file);
             let mut deps = Vec::new();
             let names = &self.unit.module.names;
@@ -2267,6 +2270,10 @@ impl Elaborator {
                 }
             };
             for (r, in_header) in decl_refs(item.decl, item.equations) {
+                mentions_abort |= match &r {
+                    Ref::Name(n) => n.text.rsplit('.').next() == Some("Abort"),
+                    Ref::Dot(_, field, _) => field.starts_with("orAbort"),
+                };
                 if matches!(r, Ref::Name(n) if std::ptr::eq(n, &*WALK_MARKER)) {
                     continue;
                 }
@@ -2316,6 +2323,25 @@ impl Elaborator {
                 add(r, in_header);
             }
             self.unit.module.items[index].deps = deps;
+        }
+        // A test that performs `Abort` is checked through
+        // `Std.Fail.testOutcome` (`load_test_outcome`), whose file no source
+        // names and which would load part way through the namespace, so
+        // that the check cache couldn't record it (the recorders refuse a
+        // unit whose library files changed while it ran). It is known only
+        // by elaborating a test whether it performs abilities, so load the
+        // file up front where the namespace has a test and mentions
+        // `Abort`. A guess that misses (the ability comes in through a call
+        // that names nothing, `xs.head.orAbort`) only leaves the namespace
+        // uncached, as it was. A library file's own tests don't: its file
+        // is one the library's others are built on, and this could cycle.
+        if own.is_none()
+            && has_test
+            && mentions_abort
+            && let Some(index) = &library
+            && let Some(f) = index.owner(crate::TEST_OUTCOME)
+        {
+            needs.files.insert(f);
         }
         for (index, d, span) in alls {
             if self.unit.module.items[d].kind != Kind::Data {

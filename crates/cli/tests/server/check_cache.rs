@@ -1455,12 +1455,13 @@ fn an_entry_is_a_miss_when_a_library_file_loaded_beside_it_changed() {
 }
 
 /// A test that may give up is checked through `Std.Fail.testOutcome`, whose
-/// file loads part way through its namespace, though no source names it
-/// (SW-7006). Such a namespace can't be recorded, so it is elaborated on
-/// every run: a warm run never replays it without that file, and an edit to
-/// `testOutcome` reaches it (SW-7010).
+/// file no source names (SW-7006). A warm run never replays the namespace
+/// without that file loaded, and an edit to
+/// `testOutcome` reaches it (SW-7010). Every program test needs that file
+/// before its namespace is elaborated, so the namespace is recorded, and a
+/// warm run replays it (SW-7017).
 #[test]
-fn a_test_checked_through_test_outcome_is_checked_again_when_it_changes() {
+fn a_test_checked_through_test_outcome_is_replayed_until_it_changes() {
     let (project, std_dir, cache) = std_edit_fixture(
         "test-outcome",
         &[
@@ -1488,8 +1489,8 @@ fn a_test_checked_through_test_outcome_is_checked_again_when_it_changes() {
     let (warm, elaborated) = run("warm");
     assert!(warm.starts_with("status Some(0)"), "{warm}");
     assert!(
-        elaborated.iter().any(|ns| ns == "A"),
-        "A replayed without the file of `testOutcome` loaded: {elaborated:?}"
+        !elaborated.iter().any(|ns| ns == "A"),
+        "A is elaborated again though nothing changed: {elaborated:?}"
     );
     edit_std(
         &std_dir,
