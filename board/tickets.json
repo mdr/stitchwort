@@ -60871,7 +60871,7 @@
     {
       "id": 7022,
       "title": "[Opus] rewrite: a motive with a genuinely unsolved meta still goes unchecked to the kernel (check_motive's 'checked whole later' is false on this route): check the J once its metas are solved, so users get E-REWRITE-MOTIVE not a kernel refusal; and simplify the attempt chain so one attempt carries both decision proofs and goal proofs (SW-7018 findings)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -60879,7 +60879,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 15 Dec): reproducer examples/reject/rewrite-motive-solved-later.sw (an implicit in the rewrite's goal fixed by the next line; was a kernel E-TYPE-MISMATCH in the J, now E-REWRITE-MOTIVE). check_motive keeps a motive with an unsolved unknown (rewrite::KeptMotive, in the attempt so undo drops it, pushed only for a returned step); Elaborator::check_kept_motives checks the settled ones before helpers are admitted (lift.rs) and at finish, leaving any it can't read to the kernel. Comments corrected (rewrite.rs, as_written.rs). SW-7024's gate done in the same lane.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60911,7 +60911,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Done in SW-7022's lane (Opus, 15 Dec): the two decision-carrying proof attempts run only when has_decision(.., false) holds.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
