@@ -60983,7 +60983,7 @@
     {
       "id": 7027,
       "title": "[Opus] n % 2 == 1 elaborates as a beta-redex (x => (x.decEq 1).holds) (n % 2) rather than (n % 2).equal 1; reduce it at elaboration (changes terms and hashes; split from SW-7019)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-7027",
       "labels": [
@@ -61138,7 +61138,7 @@
     {
       "id": 7036,
       "title": "[Sonnet] Kernel timing guard for SW-7027's 'stuck' operands: a test (example or CLI, with a time budget) where an equality operand mentions a variable but isn't blocked on it — (List.replicate 1000000 x).length == n, a call doing closed work before using its argument — so a later change that makes the kernel force such operands is caught (SW-7027 review F3)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-7036",
       "labels": [
@@ -61156,7 +61156,7 @@
     {
       "id": 7037,
       "title": "[Opus] SW-7027 follow-up: two message regressions the verifier caught. (1) goal display in goal_examples (a gentle example): goal now shows 'b <= 3 + a' with a 'computes to' line instead of the written 'b <= a + 3'; (2) a tail-call rejection now says 'its result is passed to Nat.decEq' (internal) instead of 'used by the expression around it'. Restore the as-written forms; keep SW-7027's term change",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-7037",
       "labels": [
