@@ -12331,7 +12331,7 @@
     {
       "id": 2773,
       "title": "E-TYPE-MISMATCH prints unsolved implicit arguments (?3, ?4 of Option.someInjective) in as-written-unconfirmed-other-rounds without explicit arguments; and the W-MATCH-NOT-FOUND note about lambdas in the goal is irrelevant there (SW-2730)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -12341,7 +12341,7 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Unsolved implicits (?3, ?4) printed in an as-written mismatch. Size S. Evidence: body empty; not re-run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw check t2773.sw` Saw: implicits print as _x/_y with 'not worked out' notes; W-MATCH-NOT-FOUND note 'the goal has a function written as a lambda' still appears Expected: no ?3/?4 and no irrelevant lambda note Note: Overmind, at 10e6df74a. ?n half fixed; irrelevant-note half still there\n\nStarted 15 Dec 23:27, Sonnet, est. 20 min.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Unsolved implicits (?3, ?4) printed in an as-written mismatch. Size S. Evidence: body empty; not re-run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw check t2773.sw` Saw: implicits print as _x/_y with 'not worked out' notes; W-MATCH-NOT-FOUND note 'the goal has a function written as a lambda' still appears Expected: no ?3/?4 and no irrelevant lambda note Note: Overmind, at 10e6df74a. ?n half fixed; irrelevant-note half still there\n\nStarted 15 Dec 23:27, Sonnet, est. 20 min.\n\nLane: half 1 confirmed fixed (no ?N in snapshot). Half 2: note now needs a goal lambda that calls the searched function (matching.rs lambda_applies_head); new example match-not-found-eta-lambda keeps it.",
       "created": "2026-11-11",
       "updated": "2026-12-15",
       "commits": []
