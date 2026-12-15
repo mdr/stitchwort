@@ -159,6 +159,28 @@ fn app(f: Expr, arg: &Expr) -> Expr {
     Expr::App(Box::new(f), Box::new(arg.clone()))
 }
 
+/// What a trial of the rewritten form may take.
+const TRIAL: stitchwort_core::budget::Limits = stitchwort_core::budget::Limits {
+    work: 1_000_000,
+    stack: 0,
+    size: 1_000_000,
+    frames: 100_000,
+    native_frames: 100_000,
+};
+
+/// [`TRIAL`], or in a test build with `STITCHWORT_TEST_TRIAL_WORK` set, with
+/// that many steps: a trial that runs out is otherwise hard to build.
+fn trial_limits() -> stitchwort_core::budget::Limits {
+    #[cfg(feature = "test-bypass")]
+    if let Some(work) = std::env::var("STITCHWORT_TEST_TRIAL_WORK")
+        .ok()
+        .and_then(|w| w.parse().ok())
+    {
+        return stitchwort_core::budget::Limits { work, ..TRIAL };
+    }
+    TRIAL
+}
+
 /// Notes the hints `expr` earns, if it has one of the two shapes and the
 /// rewritten form checks against the same goal too. Leaves the checker's state
 /// as it found it.
@@ -167,7 +189,9 @@ pub(crate) fn note_fact_hints(
     expr: &Expr,
     check: impl FnOnce(&mut Ctx, &Expr) -> Result<Term>,
 ) -> Result<()> {
-    if !cx.e.records_lint_facts() {
+    // A trial inside a trial would double the work at each level of nesting;
+    // the outer trial already checks the inner shapes as written.
+    if !cx.e.records_lint_facts() || cx.e.decl.in_hint_trial.get() {
         return Ok(());
     }
     let (rewritten, hint) = if let Some(m) = cx.e.or_fail_shape(expr) {
@@ -204,9 +228,17 @@ pub(crate) fn note_fact_hints(
         return Ok(());
     };
     let snapshot = crate::undo::Snapshot::take(cx);
-    let fits = crate::undo::attempt(cx, |cx| check(cx, &rewritten));
+    cx.e.decl.in_hint_trial.set(true);
+    // As an attempt with its own counters: running out inside it leaves the
+    // declaration's own budget as it was.
+    let fits = cx.g().machine.budget.aside(trial_limits(), || {
+        crate::undo::attempt(cx, |cx| check(cx, &rewritten))
+    });
+    cx.e.decl.in_hint_trial.set(false);
     snapshot.restore(cx);
-    if fits?.is_some() {
+    // Any error, resource errors included, means no hint: the declaration
+    // checked without the trial, so it must not fail because of it.
+    if matches!(fits, Ok(Some(_))) {
         match hint {
             FactHint::MatchOrFail => cx.e.note_lint_match_or_fail(expr.span()),
             FactHint::RequireEnsure => cx.e.note_lint_require_ensure(expr.span()),

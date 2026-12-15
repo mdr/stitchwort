@@ -1,0 +1,37 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MATCH-OR-FAIL] Hint: write `let x := o.orFail msg`: the `match` only names an equation the lines below find
+    ╭─[ accept/lint-match-or-fail-nested.sw:12:45 ]
+    │
+ 12 │ ╭─▶ def nested (xs ys: List Nat): {Fail} Nat := match h: xs.head with
+    ┆ ┆   
+ 20 │ ├─▶           | Some c => (headed xs a).first + b + c
+    │ │                                                       
+    │ ╰─────────────────────────────────────────────────────── this `match` is `let x := o.orFail msg`
+    │     
+    │     Note: `let x := o.orFail msg` gives the lines below it the fact `o = Some x` unnamed, as the named `match` does, and `auto` finds it in an `[auto]` argument. The program here doesn't write the equation's name where it would be needed, and the rewritten form checks. There is no quick fix: the term changes
+────╯
+[L-MATCH-OR-FAIL] Hint: write `let x := o.orFail msg`: the `match` only names an equation the lines below find
+    ╭─[ accept/lint-match-or-fail-nested.sw:15:5 ]
+    │
+ 15 │ ╭─▶     match g: ys.head with
+    ┆ ┆   
+ 20 │ ├─▶           | Some c => (headed xs a).first + b + c
+    │ │                                                       
+    │ ╰─────────────────────────────────────────────────────── this `match` is `let x := o.orFail msg`
+    │     
+    │     Note: `let x := o.orFail msg` gives the lines below it the fact `o = Some x` unnamed, as the named `match` does, and `auto` finds it in an `[auto]` argument. The program here doesn't write the equation's name where it would be needed, and the rewritten form checks. There is no quick fix: the term changes
+────╯
+[L-MATCH-OR-FAIL] Hint: write `let x := o.orFail msg`: the `match` only names an equation the lines below find
+    ╭─[ accept/lint-match-or-fail-nested.sw:18:9 ]
+    │
+ 18 │ ╭─▶         match k: (xs ++ ys).head with
+    ┆ ┆   
+ 20 │ ├─▶           | Some c => (headed xs a).first + b + c
+    │ │                                                       
+    │ ╰─────────────────────────────────────────────────────── this `match` is `let x := o.orFail msg`
+    │     
+    │     Note: `let x := o.orFail msg` gives the lines below it the fact `o = Some x` unnamed, as the named `match` does, and `auto` finds it in an `[auto]` argument. The program here doesn't write the equation's name where it would be needed, and the rewritten form checks. There is no quick fix: the term changes
+────╯
