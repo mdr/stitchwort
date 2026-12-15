@@ -781,3 +781,21 @@ fn a_type_named_nat_audits_without_a_panic() {
     let (code, out) = audit_file("own-nat", "type Nat: Type =\n  | Choose\n", &[]);
     assert_eq!(code, 0, "{out}");
 }
+
+/// `List Nat` of the program's own `Nat` and `List Std.Nat` print alike, so
+/// the search's input plans, keyed by the printed type, shared one and gave
+/// `ys` the program's constructors (SW-7026).
+#[test]
+fn a_list_of_a_type_named_nat_is_not_a_list_of_std_nat() {
+    let source = "type Nat: Type =\n  | Choose\n\n\
+                  def total (xs: Std.List Nat) (ys: Std.List Std.Nat): Std.Nat := Std.List.length ys\n\n\
+                  theorem v (xs: Std.List Nat) (ys: Std.List Std.Nat) (h: Std.List.length ys = 7): \
+                  total xs ys = 8 := arithmetic\n";
+    let dir = folder("own-nat-list");
+    std::fs::write(dir.join("a.sw"), source).unwrap();
+    let output = stitchwort(&dir, &["audit", "a.sw"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    // The counterexample is in the diagnostic, on stderr.
+    let out = String::from_utf8(output.stderr).unwrap();
+    assert!(out.contains("ys = [0, 0, 0, 0, 0, 0, 0]"), "{out}");
+}

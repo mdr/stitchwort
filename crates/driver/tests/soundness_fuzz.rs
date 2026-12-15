@@ -2331,15 +2331,19 @@ fn void_attempts_are_rejected() {
     let mut failures = Vec::new();
     let mut tally: BTreeMap<&str, [usize; 2]> = BTreeMap::new();
     let mut codes: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut panicked = 0usize;
     let verbose = env_text("SOUND_VERBOSE").is_some();
     for (i, (a, r)) in attempts.iter().zip(&reports).enumerate() {
         let row = tally.entry(a.family).or_default();
         row[0] += 1;
         match r {
-            Err(panic) => failures.push(format!(
-                "{} attempt {i} panicked: {panic}\n{}",
-                a.family, a.text
-            )),
+            Err(panic) => {
+                panicked += 1;
+                failures.push(format!(
+                    "{} attempt {i} panicked: {panic}\n{}",
+                    a.family, a.text
+                ));
+            }
             Ok(r) => {
                 if !r.accepted {
                     row[1] += 1;
@@ -2376,10 +2380,11 @@ fn void_attempts_are_rejected() {
     let rejected: usize = tally.values().map(|r| r[1]).sum();
     println!(
         "soundness_fuzz void: seed {seed:#x}, {:.1}s, {total} attempts ({generated} generated, \
-         {} mutated soundness examples): {rejected} rejected, {} accepted, {} findings",
+         {} mutated soundness examples): {rejected} rejected, {} accepted, {panicked} panicked, \
+         {} findings",
         started.elapsed().as_secs_f64(),
         total - generated,
-        total - rejected,
+        total - rejected - panicked,
         failures.len()
     );
     for (family, r) in &tally {
