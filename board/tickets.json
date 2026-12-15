@@ -5562,9 +5562,9 @@
     {
       "id": 1895,
       "title": "[Sonnet] Depth guard for code.rs's compiler and the validator",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-1895",
       "labels": [
         "rt",
         "kind:bug",
@@ -5573,9 +5573,9 @@
         "sev:major"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-rt.md (F5). 45 min.\n\nFrom docs/proposals/deep-input.md: see SW-1967.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/rt/src/code.rs has no depth guard in fill/builds/expr (only comments mention depth); SW-3190 covered other walks (JS output, hoisting, lemma search), not these.\n\nTriage (D3799, 2026-11-29): code.rs's compiler has no depth guard; no deep-input case on the ticket. Size M. Evidence: crates/rt/src/code.rs: only a comment mentions depth\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Needs purpose-built deep input for a stack/depth guard.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw run (also --profile)` Saw: 10000-term sum runs; 20000: E-RESOURCE 'nested too deeply for the runtime lowering pass'; 30000: for the type checker; no crash Expected: no stack overflow Note: Overmind, at f120a5369. Lowering's guard trips first",
+      "body": "From docs/reviews/code-review-rt.md (F5). 45 min.\n\nFrom docs/proposals/deep-input.md: see SW-1967.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/rt/src/code.rs has no depth guard in fill/builds/expr (only comments mention depth); SW-3190 covered other walks (JS output, hoisting, lemma search), not these.\n\nTriage (D3799, 2026-11-29): code.rs's compiler has no depth guard; no deep-input case on the ticket. Size M. Evidence: crates/rt/src/code.rs: only a comment mentions depth\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Needs purpose-built deep input for a stack/depth guard.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw run (also --profile)` Saw: 10000-term sum runs; 20000: E-RESOURCE 'nested too deeply for the runtime lowering pass'; 30000: for the type checker; no crash Expected: no stack overflow Note: Overmind, at f120a5369. Lowering's guard trips first\n\nStarted 15 Dec 21:34, Sonnet, est. 25 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
