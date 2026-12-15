@@ -362,6 +362,14 @@ impl Elaborator {
         }
         Ok(None)
     }
+
+    /// [`Elaborator::unprovable_since`], as `cases then t` asks it of `t`:
+    /// a `t` whose `[auto]` arguments fail in the context it was tried in,
+    /// such as one tried before the split that settles them, mustn't close
+    /// the case (SW-7005).
+    pub(crate) fn failing_obligation(&self, from: usize) -> Result<Option<Diagnostic>> {
+        self.unprovable_since(from)
+    }
 }
 
 /// A proof of `goal`. (For an instance, an obligation to find it, solved
