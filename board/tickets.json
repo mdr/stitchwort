@@ -60725,7 +60725,7 @@
     {
       "id": 7013,
       "title": "[Opus] rewrite_once's quote_folded reads a goal to FOLDED_NODES (2M nodes), but unfolded calls stay cached at ~2 KB per level, so a node cap allows ~N KB of memory: the SW-7007 reproducer still peaks 2.3 GB. Measure bounding it by READ_STEPS or a lower FOLDED_NODES/SHOWN_NODES against hashes (examples, prelude, aoc) before deciding; has_unsolved (interfaces.rs) also still uses the 2M-node read (SW-7007 findings)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -60733,7 +60733,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "15 Dec 11:22: lane done (Opus). quote_folded (check.rs) now reads within READ_STEPS too, then calls as written; quote_folded_for_scan removed as redundant; has_unsolved bounded through it. Repro 26121602-3508: 2.30 GB -> 0.70-0.85 GB. Options measured: steps 2M 0.70 GB, steps 200k 0.41 GB, nodes 200k 0.55 GB, nodes 20k 0.38 GB; chose READ_STEPS (same limit as SW-7007/quote_or_written). hash_stability examples+prelude unchanged; aoc hashes left to the verifier. New example reject/rewrite-deep-folded-goal (2.26 -> 0.61 GB).\n",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
