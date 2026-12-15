@@ -1,5 +1,5 @@
 {
-  "next": 7035,
+  "next": 7036,
   "tickets": [
     {
       "id": 47,
@@ -61007,7 +61007,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 12:39, Opus, est. 35 min.",
+      "body": "Started 15 Dec 12:39, Opus, est. 35 min.\n\n15 Dec 12:54: lane done (Opus, worked, 15 min, est. 35). Real gap was inside finish (zonk's fallback solutions after the check), not between parts (each part starts with clear_metas). Second check after the zonk. Item 2 (retry after deferred refusal) not done: would need re-elaborating the part. Waits for the running verifier.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -61110,6 +61110,22 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Started 15 Dec 12:04, DeepSeek, est. 15 min.\n\n15 Dec 12:04: task load:wait already existed (Taskfile, 'task load:wait -- N [CAP]'); lanes didn't know. Added a paragraph to docs/workflow.md 'Lane count and load'; briefs will name it. DeepSeek run not needed (orchestrator's call).",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7035,
+      "title": "[Opus] Kept rewrite motives still unchecked in two rare cases (SW-7028): an unknown that is an operator dictionary replaced by specialise_operators stays unknown in the store; and the REPL's term-then-type finish (lib.rs ~2115) misses unknowns only the type's zonk solves",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
