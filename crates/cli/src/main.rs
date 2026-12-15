@@ -82,7 +82,8 @@ struct Cli {
     /// Show each goal in full. Without it, a line of a goal (a hypothesis,
     /// or the target) longer than 400 characters is cut in the middle,
     /// saying how much is left out; `check --index` always has the whole
-    /// goal
+    /// goal. Also shows the terms in error messages' labels and notes in
+    /// full (as `STITCHWORT_FULL_TERMS=1` does), not cut with `…`
     #[arg(long, global = true)]
     full_goals: bool,
     /// When to colour error messages: `auto` (the default) colours them
@@ -1771,6 +1772,9 @@ fn start(json_asked: bool) -> ExitCode {
         Err(e) => e.exit(),
     };
     FULL_GOALS.store(cli.full_goals, std::sync::atomic::Ordering::Relaxed);
+    if cli.full_goals {
+        stitchwort_core::pretty::set_full_terms(true);
+    }
     COLOR.store(cli.color as u8, std::sync::atomic::Ordering::Relaxed);
     stitchwort_cli::theme::THEME_FLAG.store(cli.theme as u8, std::sync::atomic::Ordering::Relaxed);
     if let Some(dir) = &cli.std_dir

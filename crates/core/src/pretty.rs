@@ -222,9 +222,11 @@ pub fn term_not_unfolded(g: &Ev, names: &[Name], term: &Term) -> String {
         let mut names = names.to_vec();
         let printer = Printer::new(g, None);
         printer.unfold_not.set(true);
-        printer.max_depth.set(Some(MESSAGE_LIMIT));
+        if !full_terms() {
+            printer.max_depth.set(Some(MESSAGE_LIMIT));
+        }
         let text = printer.print(&mut names, term, Prec::Arrow);
-        if text.chars().count() <= MESSAGE_LIMIT {
+        if full_terms() || text.chars().count() <= MESSAGE_LIMIT {
             return text;
         }
         let mut text: String = text.chars().take(MESSAGE_LIMIT).collect();
@@ -319,6 +321,20 @@ fn def_display(name: &str, owner_of: &dyn Fn(&str) -> String) -> String {
 /// shown as `…`.
 const MESSAGE_LIMIT: usize = 240;
 
+static FULL_TERMS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Makes every term in a message print in full, as `STITCHWORT_FULL_TERMS=1`
+/// does (the command line's `--full-goals`).
+pub fn set_full_terms(on: bool) {
+    FULL_TERMS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether messages show terms in full rather than cutting them with `…`.
+pub fn full_terms() -> bool {
+    FULL_TERMS.load(std::sync::atomic::Ordering::Relaxed)
+        || crate::env_flag::env_flag("STITCHWORT_FULL_TERMS")
+}
+
 /// The most nodes a value printed for a message or a goal is read back
 /// with ([`shown`]): the read-back size limit's default.
 const SHOWN_NODES: u64 = 2_000_000;
@@ -405,11 +421,11 @@ fn value_hidden(g: &Ev, scope: Option<&dyn NameScope>, names: &[Name], value: &V
     printer.show_hidden.set(true);
     // As in `term_within`: a huge term is printed only to a depth, not in
     // full and then cut.
-    if t.subterms().nth(FULL_PRINT_NODES).is_some() {
+    if !full_terms() && t.subterms().nth(FULL_PRINT_NODES).is_some() {
         printer.max_depth.set(Some(10));
     }
     let text = printer.print(&mut ns, &t, Prec::Arrow);
-    if text.chars().count() <= MESSAGE_LIMIT * 2 {
+    if full_terms() || text.chars().count() <= MESSAGE_LIMIT * 2 {
         return text;
     }
     let mut text: String = text.chars().take(MESSAGE_LIMIT * 2).collect();
@@ -825,7 +841,7 @@ fn term_within_as(
         *printer.predicates.borrow_mut() = goal.unwrap_or_default().to_vec();
         printer
     };
-    let full_terms = crate::env_flag::env_flag("STITCHWORT_FULL_TERMS");
+    let full_terms = full_terms();
     // Printing a term builds its text from the inside out, so a huge one
     // (a closed list of 130,000 sequences, AoC 2024 day 22) takes minutes
     // and gigabytes; one this big is longer than `limit` anyway.

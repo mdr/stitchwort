@@ -45,7 +45,7 @@ pub fn cut(text: &str) -> String {
 
 /// [`cut`] at `limit` characters.
 pub fn cut_to(text: &str, limit: usize) -> String {
-    if text.chars().count() <= limit {
+    if text.chars().count() <= limit || stitchwort_core::pretty::full_terms() {
         return text.to_string();
     }
     let mut cut: String = text.chars().take(limit).collect();
