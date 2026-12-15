@@ -1,5 +1,5 @@
 {
-  "next": 7016,
+  "next": 7017,
   "tickets": [
     {
       "id": 47,
@@ -60539,7 +60539,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 03:49, Opus, est. 40 min.\n\n15 Dec 04:15: lane done (Opus, worked, 19 min, est. 40). auto proves P ∧ Q and constructor equations by parts, only after every other step fails. Independent Opus review before merge.",
+      "body": "Started 15 Dec 03:49, Opus, est. 40 min.\n\n15 Dec 04:15: lane done (Opus, worked, 19 min, est. 40). auto proves P ∧ Q and constructor equations by parts, only after every other step fails. Independent Opus review before merge.\n\n15 Dec 04:19: Opus review: merge (docs/reviews/SW-7002-review.md). Verifier runs all hash_stability (F1). Merge after the SW-7007 verifier.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60755,6 +60755,22 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7016,
+      "title": "[DeepSeek] auto by_parts (SW-7002 review F4/F5/F3): stop trying parts once one is proved and another failed (auto.rs ~536); turn a non-fatal congruence_shape/congruence error into 'not tried' inside the attempt; use data.indices.is_empty() at ~599; doc comment at ~500: parts come after unfolding, so not strictly smaller (worst case ~2^8 part searches)",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
