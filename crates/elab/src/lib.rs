@@ -24,6 +24,7 @@ mod build;
 mod builtin_docs;
 pub use arrow_forall::keep_written_arrows;
 pub use builtin_docs::is_builtin;
+pub use module::declaration_being_checked;
 pub mod cache;
 mod calc;
 mod carry;

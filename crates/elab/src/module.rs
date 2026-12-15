@@ -56,6 +56,37 @@ use crate::construct_needs::{self, Construct};
 use crate::project::SourceUnit;
 use crate::{BrokenTest, Elaborator, Global, error, goals, interfaces};
 
+thread_local! {
+    /// The declaration (or the names of a mutually recursive group) this
+    /// thread is checking: still set when a panic unwinds out of it.
+    static CHECKING_DECL: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The declaration this thread was checking when it last panicked (or is
+/// checking now), for reporting the panic; `None` if its last check ended
+/// normally. The name is as written in its namespace, not qualified.
+pub fn declaration_being_checked() -> Option<String> {
+    CHECKING_DECL.with(|c| c.borrow().clone())
+}
+
+/// Marks a component as being checked until it ends normally.
+struct CheckingDecl;
+
+impl CheckingDecl {
+    fn enter(name: String) -> CheckingDecl {
+        CHECKING_DECL.with(|c| *c.borrow_mut() = Some(name));
+        CheckingDecl
+    }
+}
+
+impl Drop for CheckingDecl {
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            CHECKING_DECL.with(|c| *c.borrow_mut() = None);
+        }
+    }
+}
+
 /// What a declaration of the module is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Kind {
@@ -3287,6 +3318,21 @@ impl Elaborator {
         component: &[usize],
         diagnostics: &mut Vec<(usize, Diagnostic)>,
     ) {
+        let _checking = CheckingDecl::enter(
+            component
+                .iter()
+                .map(|i| self.unit.module.items[*i].name.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
+        );
+        #[cfg(feature = "test-bypass")]
+        if std::env::var("STITCHWORT_TEST_PANIC_IN_DECL").is_ok_and(|n| {
+            component
+                .iter()
+                .any(|i| self.unit.module.items[*i].name == n)
+        }) {
+            panic!("test panic while checking a declaration");
+        }
         // What was noted for lints while checking another component (one
         // that failed, or a declaration that isn't linted) is not about this
         // one.

@@ -212,6 +212,9 @@ pub(crate) struct Decl {
     /// and its rest's, so an error found later in the rest (`E-DECREASING`)
     /// can say that the line gave it no fact.
     pub(crate) step_lines: RefCell<Vec<(Span, Span)>>,
+    /// Whether a lint hint's trial of a rewritten form is running
+    /// (`lint_fact_hints`): a shape inside it isn't tried again.
+    pub(crate) in_hint_trial: Cell<bool>,
     /// While `logic::condition` tries the `Bool` reading of a condition `a
     /// && b`: the address of `a`, and the conjunction that reading decides
     /// with its decision, once `logic::as_bool` has found them. A guard.
@@ -554,6 +557,7 @@ impl Decl {
             not_coerced,
             type_names,
             step_lines,
+            in_hint_trial,
             conjunction,
             app_expected,
             written_expected,
@@ -637,6 +641,7 @@ impl Decl {
             ("not_coerced", not_coerced.borrow().is_empty()),
             ("type_names", type_names.borrow().is_empty()),
             ("step_lines", step_lines.borrow().is_empty()),
+            ("in_hint_trial", !in_hint_trial.get()),
             ("conjunction", conjunction.borrow().is_none()),
             ("app_expected", app_expected.borrow().is_none()),
             ("written_expected", written_expected.borrow().is_none()),

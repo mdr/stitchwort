@@ -1654,9 +1654,14 @@ fn internal_error_on_panic(run: impl FnOnce() -> ExitCode) -> ExitCode {
         return ExitCode::FAILURE;
     }
     let message = match stitchwort_driver::project::namespace_being_checked() {
-        Some(namespace) => {
-            format!("the checker panicked while checking namespace `{namespace}`: {message}")
-        }
+        Some(namespace) => match stitchwort_elab::declaration_being_checked() {
+            Some(decl) => format!(
+                "the checker panicked while checking `{decl}` in namespace `{namespace}`: {message}"
+            ),
+            None => {
+                format!("the checker panicked while checking namespace `{namespace}`: {message}")
+            }
+        },
         None => format!("Stitchwort panicked (a bug in Stitchwort): {message}"),
     };
     report(

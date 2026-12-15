@@ -1695,6 +1695,97 @@ fn a_panic_while_checking_is_reported_as_an_internal_error_naming_the_namespace(
     let _ = std::fs::remove_dir_all(&project);
 }
 
+/// A trial of a hint's rewritten form that runs out of steps means no hint,
+/// and doesn't fail a declaration that checks (SW-6989). The step limit of
+/// the trial is cut to 1 in test builds.
+#[test]
+fn a_hint_trial_that_runs_out_gives_no_hint_and_no_error() {
+    let dir = temp_dir("hint-trial");
+    let file = dir.join("trial.sw");
+    std::fs::write(
+        &file,
+        "import Std (Fail, List, Option)\n\
+         \n\
+         type Headed = { items: List Nat, first: Nat, isHead: items.head = Some first }\n\
+         \n\
+         def headed (xs: List Nat) (first: Nat) [auto isHead: xs.head = Some first]: Headed :=\n  \
+           { items = xs, first = first, isHead = isHead }\n\
+         \n\
+         def viaNone (xs: List Nat): {Fail} Headed := match h: xs.head with\n  \
+           | None => Fail.fail \"empty\"\n  \
+           | Some first => headed xs first\n",
+    )
+    .unwrap();
+    let path = file.to_str().unwrap();
+    let hinted = stitchwort(&["lint", path], &[]);
+    assert!(
+        String::from_utf8_lossy(&hinted.stdout).contains("L-MATCH-OR-FAIL")
+            || String::from_utf8_lossy(&hinted.stderr).contains("L-MATCH-OR-FAIL"),
+        "{}",
+        shown(&hinted)
+    );
+    let cut = stitchwort(&["lint", path], &[("STITCHWORT_TEST_TRIAL_WORK", "1")]);
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&cut.stdout),
+        String::from_utf8_lossy(&cut.stderr)
+    );
+    assert!(
+        cut.status.success() && !text.contains("L-MATCH-OR-FAIL") && !text.contains("Error"),
+        "{}",
+        shown(&cut)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A panic while checking a declaration names it as well as its namespace
+/// (SW-6996).
+#[test]
+fn a_panic_while_checking_a_declaration_names_the_declaration() {
+    let project = temp_dir("panic-internal-decl");
+    for (path, text) in [
+        ("stitchwort.yaml", "sources: [src]\n"),
+        (
+            "src/B.sw",
+            "namespace B\n\ndef one: Nat := 1\n\ndef two: Nat := 2\n",
+        ),
+    ] {
+        let full = project.join(path);
+        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+        std::fs::write(full, text).unwrap();
+    }
+    for jobs in ["1", "2"] {
+        let cache = temp_dir("panic-internal-decl-cache");
+        let output = stitchwort(
+            &[
+                "check",
+                "--project",
+                project.to_str().unwrap(),
+                "--cache-dir",
+                cache.to_str().unwrap(),
+            ],
+            &[
+                ("STITCHWORT_JOBS", jobs),
+                ("STITCHWORT_TEST_PANIC_IN_DECL", "two"),
+            ],
+        );
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "jobs {jobs}: {}",
+            shown(&output)
+        );
+        assert!(
+            stderr.contains("while checking `two` in namespace `B`"),
+            "jobs {jobs}: {}",
+            shown(&output)
+        );
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+    let _ = std::fs::remove_dir_all(&project);
+}
+
 /// `test`, `run` and `build` check the project too, and a panic in that
 /// check ends them as `check`'s does (SW-4979): an `E-INTERNAL` error
 /// naming the namespace, and exit status 1, not an uncaught panic's 101.
