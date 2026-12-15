@@ -5523,7 +5523,7 @@
     {
       "id": 1892,
       "title": "[Sonnet] Nested arrays freed by a work list, not recursion (an Array Rose chain overflows the stack on drop)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -5536,7 +5536,7 @@
       "epic": "effects-native",
       "body": "From docs/reviews/code-review-rt.md (F2). 45 min.\n\nFrom docs/proposals/deep-input.md (stage 5): possibly fold in SW-1898's chain drop.\n\nAudit note (22 Nov): crates/rt/src/value.rs has Drop work lists for Fields, Fun and Delay only; no Array drop. Audit 22 Nov: still true: Value::Array is Rc<Vec<Value>> (crates/rt/src/value.rs:57) and only Fields, Fun and Delay have work-list Drops (value.rs:400-440).\n\nTriage (D3799, 2026-11-29): Value::Array has no work-list drop, so a deep Array Rose chain would overflow the stack; my probe built a 3M chain without a crash (value unused, may have been optimised away), so no reproduction yet. Size M. Evidence: crates/rt/src/value.rs:57,400-440 (Drop only for Fields, Fun, Delay); probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1892.sw ran fine\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw run t1892.sw (3M-deep Array chain built and dropped twice; also --profile)` Saw: prints 1, 2; no stack overflow Expected: no overflow Note: Overmind, at 10e6df74a. This shape may not drop recursively; by code reading there's still no Array drop work list",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
