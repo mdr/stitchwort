@@ -1736,6 +1736,33 @@ impl Elaborator {
                             rest: rest.iter().map(|s| s.to_string()).collect(),
                         }
                     }
+                    // The same, for a constructor of a type of this module that
+                    // isn't checked yet: the dependencies are found before
+                    // anything is, so `Red.back` has to link the use to
+                    // `Color.back`, or the use may be checked first.
+                    Resolved::Found {
+                        global: global @ Global::Unchecked(item),
+                        span,
+                        key,
+                        level,
+                        ..
+                    } if let Some(owner) = parent(key)
+                        && self.unit.module.items[item].kind == crate::module::Kind::Data
+                        && matches!(self.scope.entry(owner), Some((_, Global::Unchecked(o), _)) if o == item)
+                        && {
+                            let member = Self::member_key(owner, rest[0]);
+                            self.scope.entry(&member).is_some()
+                                || matches!(self.visible_extension(&member), Extension::Found(_))
+                        } =>
+                    {
+                        Resolved::Found {
+                            global,
+                            span,
+                            key,
+                            level,
+                            rest: rest.iter().map(|s| s.to_string()).collect(),
+                        }
+                    }
                     _ => Resolved::Missing,
                 };
             }
