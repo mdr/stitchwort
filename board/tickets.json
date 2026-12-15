@@ -60505,7 +60505,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "15 Dec: D4097 on the decisions page (rec: try arithmetic everywhere, loaded on demand).",
+      "body": "15 Dec: D4097 on the decisions page (rec: try arithmetic everywhere, loaded on demand).\n\n15 Dec: SW-7017 found loading std/Fail.sw alone changed three auto-* example hashes (auto-builds-conjunction, auto-conjunction, auto-term): auto's results depend on which library files are loaded, the same issue as here.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60799,7 +60799,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 15 Dec 09:48, Sonnet, est. 40 min.",
+      "body": "Started 15 Dec 09:48, Sonnet, est. 40 min.\n\n15 Dec 10:09: lane done (Sonnet, worked, 18 min, est. 40). Pre-scan: a namespace whose tests mention Abort/orAbort needs testOutcome's file up front; misses stay uncached as before. Waits for the running verifier.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
