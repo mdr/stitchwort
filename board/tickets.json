@@ -1,5 +1,5 @@
 {
-  "next": 7018,
+  "next": 7020,
   "tickets": [
     {
       "id": 47,
@@ -60697,7 +60697,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 04:11, Opus, est. 45 min.",
+      "body": "Started 15 Dec 04:11, Opus, est. 45 min.\n\n15 Dec 04:50: lane done (Opus, worked, 34 min, est. 45). Symptom 1 fixed: a proof match now takes each byComputing out by its place when taking them out by term fails (an older match gap; SW-6988 made it easier to hit). Opus review before merge. Symptom 2 split out.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60793,6 +60793,38 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7018,
+      "title": "[Opus] rewrite under a decided != if builds a term the kernel refuses (E-TYPE-MISMATCH 'expected m.equal 1, but this has type x'.equal 1' in Main.mkOk.%match1), though rewrite's own motive check accepted it; blocks AoC day 6 going back to ==. Repro scratchpad/aoc-repro/E5.sw (needs SW-7011), day 6 shapes D6q.sw, D6m.sw (SW-7011 finding)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7019,
+      "title": "[Sonnet] STITCHWORT_TRACE_MATCH: print a proof match's taken-out proofs, the motive and why it is ill-formed, like STITCHWORT_TRACE_UNIFY (SW-7011 friction: three debug rebuilds); also n % 2 == 1 elaborates as a beta-redex (x => (x.decEq 1).holds) (n % 2), not (n % 2).equal 1 (SW-7011 findings)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
