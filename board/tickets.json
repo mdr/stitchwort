@@ -60939,7 +60939,7 @@
     {
       "id": 7025,
       "title": "[Opus] rewrite can't reach a test inside a lifted inner if: in AoC day 6 getSquareOk, 'rewrite count, Nat.sqrtMul side, DecEq.falseOfNe … then' leaves the inner side == 1 unfolded ((Nat.partitionPoint … - 1).equal 1) → E-REWRITE-NOTHING, forcing match-first proofs (proofs don't reshape programs). Shape: examples/accept/rewrite-under-decided-ne-if.sw with wiring.vertices.size for side * side plus count: wiring.vertices.size = side * side. Also W-MATCH-NOT-FOUND after a rewrite should say the goal still has the unrewritten term (AoC session, 15 Dec)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -60947,7 +60947,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 15 Dec): cause found, main fix not done (needs a design). Bag.get's 'if side % 2 == 1' needs its test's equation (for Sq.odd), so it is lifted as a %match helper; the inner 'side == 1' is in that helper's True arm (a case-tree body, with 'let count := bag.items.size; let side := count.sqrt' re-bound from 'bag' inside), not in the goal. A goal can't hold a case, so no rewrite rule can reach the arm until the outer test is split. Fixing it means either compiling such ifs with arms as lambdas (as a Prop-decided if is: hash change for every such definition) or a rewrite step that turns a stuck helper call into a lambda-armed split via a generic Bool lemma (new mechanism). Done here: a note on E-REWRITE-NOTHING and W-MATCH-NOT-FOUND when the goal holds a stuck (match t with …), saying arms are out of reach and to match first; reject example rewrite-into-lifted-inner-if. Commit aac7e8cb2.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
