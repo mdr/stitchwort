@@ -2483,7 +2483,10 @@ impl Elaborator {
         }
         let ordinary_used = (0..n).any(|i| !is_callback(i) && leaf.mentions(&args[i].0));
         if ordinary_used && (f == p.elim || f == p.if_then_else) {
-            return Err(unsupported(span, "a recursive call in an `if`'s condition"));
+            return Err(unsupported(
+                span,
+                "a recursive call in the condition of an `if` whose branches call it too",
+            ));
         }
         if (0..n).any(|i| desc.dependent[i] && leaf.mentions(&args[i].0)) {
             return Err(unsupported_shape(
