@@ -60791,7 +60791,7 @@
     {
       "id": 7017,
       "title": "[Sonnet] A namespace with any {Abort} test (or a test performing an ability) is never cached: SW-7006 loads std/Fail part way through, and the recorders refuse such units, so it is elaborated every run and the shadow check disagrees. Make testOutcome's file a need ahead of elaboration (e.g. a cheap pre-scan for tests whose body performs an ability), measure (SW-7010 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60799,7 +60799,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "15 Dec 10:20: fix: module.rs 'dependencies' adds Std.Fail.testOutcome's file to the unit's needs when it has a test and mentions Abort (a name ending Abort, or .orAbort*); a miss only leaves the unit uncached as before. Unconditional preload for every test namespace changed three auto-* hashes, so narrowed. Guard test check_cache::a_test_checked_through_test_outcome_is_replayed_until_it_changes now asserts a warm hit. Model result: Sonnet, worked, ~30 min (est. 40).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
