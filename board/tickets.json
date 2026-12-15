@@ -60531,15 +60531,15 @@
     {
       "id": 7002,
       "title": "[Opus] auto can't combine hypotheses: with both matches named, [auto h: xs.head = Some a ∧ ys.head = Some b], a pair equality, or sumHeads xs ys = Some (a + b) is E-AUTO-STUCK; only arithmetic-shaped goals combine facts. Consider ∧-introduction from facts (and pairs) within the bound (SW-6987 finding; ties to SW-7000)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-7002",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 03:49, Opus, est. 40 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
