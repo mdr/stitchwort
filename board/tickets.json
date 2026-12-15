@@ -60558,7 +60558,7 @@
     {
       "id": 7004,
       "title": "[Sonnet] cases then t: a W-MATCH-NOT-FOUND from a rolled-back t attempt is still shown while t's real error isn't; drop the rolled-back attempt's W-MATCH-NOT-FOUND as local_retries does (SW-7001 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
