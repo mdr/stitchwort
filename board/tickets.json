@@ -60505,7 +60505,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "15 Dec: D4097 on the decisions page (rec: try arithmetic everywhere, loaded on demand).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60521,7 +60521,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 03:13, Opus, est. 40 min.\n\n15 Dec 03:17: not a bug: cases then t rolls back a failing t (obligations included) when another step closes the case; kernel term has no trace (STITCHWORT_DUMP_KERNEL). Docs paragraph added. Model result: Opus, worked, ~5 min (est. 40). D4096 (lint L-CASES-THEN-UNUSED) for Matt in the morning.\n\nMerged 15 Dec 03:32.",
+      "body": "Started 15 Dec 03:13, Opus, est. 40 min.\n\n15 Dec 03:17: not a bug: cases then t rolls back a failing t (obligations included) when another step closes the case; kernel term has no trace (STITCHWORT_DUMP_KERNEL). Docs paragraph added. Model result: Opus, worked, ~5 min (est. 40). D4096 (lint L-CASES-THEN-UNUSED) for Matt in the morning.\n\nMerged 15 Dec 03:32.\n\n15 Dec: D4096 on the decisions page (rec: yes, L-CASES-THEN-UNUSED).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": [
