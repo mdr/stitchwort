@@ -61189,7 +61189,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 21:59, Sonnet, est. 20 min.",
+      "body": "Started 15 Dec 21:59, Sonnet, est. 20 min.\n\nLane: Operation::drop already passed a deadline on, because deadline_passed (budget.rs:~1168) sets out_of_stack together with the Deadline error; so the new test passes before the change too. Done as a refactor: one helper restore_passing_on shared by drop and restore_attempt. snap:hashes: no hash moved.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
