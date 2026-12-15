@@ -60707,15 +60707,15 @@
     {
       "id": 7012,
       "title": "[Sonnet] --full-goals doesn't expand the … in E-REFL messages (only the goal display); E-REWRITE-NOTHING notes elide if … then … else if … and cost the AoC session time; expand both under --full-goals (AoC session, 15 Dec)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-7012",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 15 Dec 09:38, Sonnet, est. 30 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60823,15 +60823,15 @@
     {
       "id": 7019,
       "title": "[Sonnet] STITCHWORT_TRACE_MATCH: print a proof match's taken-out proofs, the motive and why it is ill-formed, like STITCHWORT_TRACE_UNIFY (SW-7011 friction: three debug rebuilds); also n % 2 == 1 elaborates as a beta-redex (x => (x.decEq 1).holds) (n % 2), not (n % 2).equal 1 (SW-7011 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-7019",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 15 Dec 09:38, Sonnet, est. 30 min: trace only; the beta-redex part changes terms, so it stays for later (orchestrator's call).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
