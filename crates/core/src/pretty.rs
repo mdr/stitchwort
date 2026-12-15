@@ -304,10 +304,11 @@ pub fn value(g: &Ev, names: &[Name], value: &Value) -> String {
 /// user may have an `f.step` of their own; an ability operation's
 /// `%op` is `Ability.op` (SW-4437). A derived instance `T.%instOrd` is
 /// "(Ord instance of T)", an ability's generated result declaration
-/// `Parse.%res` is "(result of Parse)", and the helper `T.%m1%size` made
-/// for a nested type's container is "(helper 1 of T.size)"; all in
-/// parentheses, like the body, so they read as one name in a call. None of
-/// these can be written in source.
+/// `Parse.%res` is "(result of Parse)", its eliminator `Fail.%elim` is
+/// "(eliminator of Fail)", and the helper `T.%m1%size` made for a nested
+/// type's container is "(helper 1 of T.size)"; all in parentheses, like the
+/// body, so they read as one name in a call. None of these can be written in
+/// source.
 fn def_display(name: &str, owner_of: &dyn Fn(&str) -> String) -> String {
     if let Some(owner) = name.strip_suffix(".%body") {
         return format!("(body of {})", owner_of(owner));
@@ -317,6 +318,9 @@ fn def_display(name: &str, owner_of: &dyn Fn(&str) -> String) -> String {
     }
     if let Some(owner) = name.strip_suffix(".%res") {
         return format!("(result of {})", owner_of(owner));
+    }
+    if let Some(owner) = name.strip_suffix(".%elim") {
+        return format!("(eliminator of {})", owner_of(owner));
     }
     if let Some((owner, class)) = name.rsplit_once(".%inst") {
         return format!("({class} instance of {})", owner_of(owner));
