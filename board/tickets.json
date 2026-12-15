@@ -1,5 +1,5 @@
 {
-  "next": 7021,
+  "next": 7022,
   "tickets": [
     {
       "id": 47,
@@ -60839,6 +60839,22 @@
       "labels": [
         "kind:bug",
         "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7021,
+      "title": "[Sonnet] Soundness fuzzer (Overmind, seed 0x26121701, void attempt 540): panic 'internal error: expected a Nat, got Tag(0)' in the fuzzer's checking path on a mutated soundness example that declares its own 'type Nat = | Choose' with ChooseOp unknown; plain stitchwort check gives E-UNKNOWN-NAME, no panic. Find the path (fuzzer's in-process check, a cached std Nat vs the user's Nat?), fix, add a test. Repro: task fuzz:soundness SEED=0x26121701 MUTANTS=1500 VOID=500 -- void_attempts_are_rejected (162 s); text at scratchpad/fuzzfind/sound-540.sw",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
       ],
       "epic": "elaborator-kernel",
       "body": "",
