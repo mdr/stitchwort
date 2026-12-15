@@ -59766,7 +59766,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Fable (SW-6936 review): not reachable at the lambda arm, since forced_rules (unify.rs:2421) forces both sides first; the push_eta call at unify.rs:2968 wasn't traced. Low priority.\n\nStarted 15 Dec 23:50, Sonnet, est. 20 min.",
+      "body": "Fable (SW-6936 review): not reachable at the lambda arm, since forced_rules (unify.rs:2421) forces both sides first; the push_eta call at unify.rs:2968 wasn't traced. Low priority.\n\nStarted 15 Dec 23:50, Sonnet, est. 20 min.\n\nTraced: unify_shapes gets forced values (forced_rules, unify.rs:~2421; force strips Call), same_heads (called at ~2774 from the same forced shapes) likewise, so push_eta (2810, 2968) and the lambda arm never saw an unforced Call: unreachable, no reproducer. Replaced can_apply by applicable(), which forces first and returns the value to apply; used at the lambda arm, push_eta and the by-last-arguments check. unify::tests (48) and snap:hashes (21) pass, no hash moved. No new test: unreachable.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
