@@ -311,6 +311,49 @@ fn column_zero_closers_close_their_bracket() {
 }
 
 #[test]
+fn closers_lined_up_with_the_items_close_their_bracket() {
+    // An item on the line after its opening bracket is a block at the item's
+    // column; a closer or comma at that column ends it rather than being read
+    // as the block's next line (SW-4100). Comments and blank lines are
+    // trivia, so they mustn't change that.
+    let cases = [
+        (
+            "def x: Nat := List.length [\n  1 -- c\n  ]\n",
+            "def x: Nat := List.length [1]\n",
+        ),
+        (
+            "def x: Nat := List.length [\n  1\n  ]\n",
+            "def x: Nat := List.length [1]\n",
+        ),
+        (
+            "def x: Nat := List.length [\n  1, -- c\n  2 -- d\n\n  ]\n",
+            "def x: Nat := List.length [1, 2]\n",
+        ),
+        (
+            "def x: Nat := List.length [\n  1\n  , 2\n  ]\n",
+            "def x: Nat := List.length [1, 2]\n",
+        ),
+        ("def p: Nat := (\n  1 -- c\n  )\n", "def p: Nat := (1)\n"),
+        (
+            "def t: (Nat, Nat) := (\n  1,\n  2 -- c\n\n  )\n",
+            "def t: (Nat, Nat) := (1, 2)\n",
+        ),
+        (
+            "def r: Nat :=\n  let p := {\n    a = 1 -- c\n    }\n  p.a\n",
+            "def r: Nat :=\n  let p := { a = 1 }\n  p.a\n",
+        ),
+        (
+            "def n: List (List Nat) := [\n  [\n    1 -- c\n    ]\n  ]\n",
+            "def n: List (List Nat) := [[1]]\n",
+        ),
+    ];
+    for (text, flat) in cases {
+        let count = decl_count(flat).unwrap_or_else(|e| panic!("{flat}: {e}"));
+        assert_eq!(decl_count(text), Ok(count), "wrong declarations:\n{text}");
+    }
+}
+
+#[test]
 fn unclosed_brace_does_not_swallow_the_next_declaration() {
     let text = "type T = {\n  a: Nat,\n  b: Bool\n\ndef x: Nat := 1\n";
     let err = decl_count(text).expect_err("an unclosed `{` is an error");
