@@ -20387,7 +20387,7 @@
     {
       "id": 4100,
       "title": "[Sonnet] parser: def x: T := f [\\n\\n  a -- c\\n  ] fails with 'expected an expression, but found ]' while f\\n\\n  [a -- c\\n  ] parses (SW-4096); triage, add a failing test first",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -20397,7 +20397,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Triage (D3799, 2026-11-29): Trailing comment before closing bracket misparses. Size S. Evidence: probe: `def x3: Nat := List.length [\\n  1 -- c\\n  ]` is E-PARSE 'expected an expression, found ]' (run)\n\nStarted 15 Dec 22:31, Opus (parser, D2506), est. 20 min.",
+      "body": "Triage (D3799, 2026-11-29): Trailing comment before closing bracket misparses. Size S. Evidence: probe: `def x3: Nat := List.length [\\n  1 -- c\\n  ]` is E-PARSE 'expected an expression, found ]' (run)\n\nStarted 15 Dec 22:31, Opus (parser, D2506), est. 20 min.\n\nFixed 15 Dec (6b377665d): cause was not the comment: an item on the line after its `[`/`(`/`{` is a block at its column, and the block loop read a closer or comma at that column as its next line. ends_blocks (crates/syntax/src/parser.rs) now includes , ) ] }. Test layout::closers_lined_up_with_the_items_close_their_bracket (failed before, passes). snap:hashes 21/21 unchanged. tools/fmt's own Syntax parser (Parser.sw endsBlocks) still refuses these shapes; Grammar1 doc names that refusal; left as is (scope, D3687).",
       "created": "2026-11-18",
       "updated": "2026-12-15",
       "commits": []
