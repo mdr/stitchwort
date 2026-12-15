@@ -60359,7 +60359,7 @@
     {
       "id": 6992,
       "title": "[Opus] After E-MATCH-MOTIVE the decision-transport retry names scrutinees %tested, which still go into unread_scrutinees (matching.rs:3489): a byComputing in a recovered attempt can then succeed with a different term for a program that checks today; restrict to source-unnamed retries' own equations (SW-6983 re-review)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -60367,7 +60367,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Progress (lane, Opus): fixed on lane/SW-6992 (bec509882): Scrut::hidden_equation set only by named_scrutinees; enter_arms keeps an uncomputed scrutinee in unread_scrutinees only if unnamed or named by the hidden-equation retry. No repro: an uncomputed scrutinee is a lone one that cannot_occur in goal/hypotheses, so the first binding abstracts nothing and can't hit E-MATCH-MOTIVE; the transport retry never reached it. Defensive guard; no hash moved (hash_stability examples+prelude), match-/bool-if/cases-match- examples pass.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
