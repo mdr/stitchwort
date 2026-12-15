@@ -1,5 +1,5 @@
 {
-  "next": 7001,
+  "next": 7004,
   "tickets": [
     {
       "id": 47,
@@ -60276,10 +60276,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Also: SW-6983's rework found the [auto] memo (span-keyed) has the cases re-check problem too (cases by_body re-checks against new goals); key it by goal as wanted_context does.\n\nStarted 15 Dec 02:55, Opus, est. 40 min.",
+      "body": "Also: SW-6983's rework found the [auto] memo (span-keyed) has the cases re-check problem too (cases by_body re-checks against new goals); key it by goal as wanted_context does.\n\nStarted 15 Dec 02:55, Opus, est. 40 min.\n\nMerged 15 Dec 03:12. Model result: Opus, worked, ~15 min (est. 40). Both memo bugs reproduced (cases leaf replay; nested needBoth) and fixed; examples rejected on main, accepted now.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "c6c0e58b7"
+      ]
     },
     {
       "id": 6988,
@@ -60498,6 +60500,54 @@
       "labels": [
         "kind:bug",
         "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7001,
+      "title": "[Opus] Possible unchecked obligation: an [auto] argument that can't be proved (f False xs = Some a, false) inside a match scrutinee whose outer match has only a _ arm raised no error (cases then (match (match xs.head with … | Some a => withHead b xs a) with | _ => arithmetic)). Find whether the obligation is dropped or erased, whether any unproved term can reach a definition or the kernel, and fix so it's always reported. Probes in SW-6987's report (p5.sw, p7.sw) (SW-6987 finding)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7002,
+      "title": "[Opus] auto can't combine hypotheses: with both matches named, [auto h: xs.head = Some a ∧ ys.head = Some b], a pair equality, or sumHeads xs ys = Some (a + b) is E-AUTO-STUCK; only arithmetic-shaped goals combine facts. Consider ∧-introduction from facts (and pairs) within the bound (SW-6987 finding; ties to SW-7000)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7003,
+      "title": "[Sonnet] 'both n (match …) arithmetic' against a known goal gives 'arithmetic needs to know the goal': the implicit k isn't solved from the expected type before arguments are checked. Investigate solving from the expected type first (SW-6987 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "elaborator-kernel",
       "body": "",
