@@ -61146,7 +61146,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 15 Dec 13:35, Sonnet, est. 25 min (after SW-7027 merge).",
+      "body": "Started 15 Dec 13:35, Sonnet, est. 25 min (after SW-7027 merge).\n\n15 Dec 13:39: lane done (Sonnet, worked, ~10 min, est. 25). Step-count guard (Budget::clock) on slow n == m and slow (n % 2) == m: 395/529 work vs 200k bar; forced control 82M. (List.replicate N x).length == n is bound, not substituted. Waits for the running verifier.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
