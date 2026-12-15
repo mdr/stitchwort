@@ -1242,6 +1242,17 @@ fn take_apart(
     Ok(())
 }
 
+/// The library lemmas [`AndSides`] proves sides with, as names. A module
+/// with an `auto` parameter loads their file whether or not it names them
+/// (`module::AND_SIDES_MARKER`).
+pub(crate) static AND_SIDES_LEMMAS: std::sync::LazyLock<[stitchwort_syntax::ast::Name; 2]> =
+    std::sync::LazyLock::new(|| {
+        ["Std.Bool.andLeft", "Std.Bool.andRight"].map(|text| stitchwort_syntax::ast::Name {
+            text: text.to_string(),
+            span: stitchwort_syntax::Span::NOWHERE,
+        })
+    });
+
 /// The most `&&`s [`AndSides::collect`] takes apart, over all the
 /// hypotheses. Once they are spent it stops looking and keeps the sides
 /// found so far, so a side past them is not found.
