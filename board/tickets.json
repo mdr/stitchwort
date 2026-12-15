@@ -61206,7 +61206,7 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 22:08, Sonnet, est. 20 min.",
+      "body": "Started 15 Dec 22:08, Sonnet, est. 20 min.\n\nCause: dependencies are found while a type's constructors are still Unchecked, and scope.rs resolve_any only read 'Ctor.method' for a checked constructor, so 'A.f' linked to no method and the use could be checked before it. Fixed in scope.rs; test examples/reject/constructor-dot-call-bad-signature.sw.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
