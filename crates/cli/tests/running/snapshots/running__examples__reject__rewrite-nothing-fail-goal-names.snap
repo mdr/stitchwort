@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REWRITE-NOTHING] Error: `rewrite` found no `side == 1` in the goal
+    ╭─[ reject/rewrite-nothing-fail-goal-names.sw:24:36 ]
+    │
+ 16 │ ╭─▶   else if side % 2 == 1 then if side == 1 then Fail.fail "one" else { side }
+ 17 │ ├─▶   else Fail.fail "even"
+    │ │                             
+    │ ╰───────────────────────────── this `match`
+    │ 
+ 24 │       rewrite count, Nat.sqrtMul side, DecEq.falseOfNe (arithmetic: side ≠ 1) then
+    │                                        ───────────────────┬──────────────────  
+    │                                                           ╰──────────────────── looking for `side == 1`
+    │     
+    │     Note 1: goal after the 2 rules before this one: `∃ (sq: Sq) => Std.Effect.foldComp (x => Ok x) (Std.Effect.handlePlus ((eliminator of Fail) (msg k => …)) (o k => k …)) (if side * side ≠ side * side then Call (L …) (y => …) else (match Nat.equal … 1 with …)) = Ok sq ∧ sq.side = side`
+    │     
+    │     Note 2: the search compares what terms compute to: it looked for `side.equal 1`, what `side == 1` computes to, in what the goal computes to
+    │     
+    │     Note 3: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+    │     
+    │     Note 4: to replace the right side by the left, write `rewrite <- …`
+    │     
+    │     Note 5: some had the right outer function but use a variable bound inside the goal, and didn't match there: inside a function argument the rule is elaborated again, once for each function, so write `_` for its arguments that use the function's variable (`rewrite Nat.mulSucc k _`)
+    │     
+    │     Note 6: the goal holds a `(match … with …)` whose test isn't known, so it hasn't computed to one arm: the search looks at its test and the values it is passed, never inside its arms, and an earlier `rewrite` doesn't change the arms either; `match` on its test first, and look for the term in the arm
+    │     
+    │     Note 7: `(match …)` is a `match` written inside `Bag.get`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again can be that function, but only if it is alike in every arm and captures the same variables (a `let` or parameter in scope before the copy that the original didn't see makes it another), and the original is in a definition this declaration names; otherwise it is another such function, equal to it only if neither calls the definition it's written in. To state a lemma about it, make it a local `def` in its arm and refer to it as `owner.name`, where `owner` is the definition it is written in (docs/syntax.md, "Proving things about a definition with an inner `match`")
+────╯
