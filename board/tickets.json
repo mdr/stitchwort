@@ -60341,7 +60341,7 @@
     {
       "id": 6991,
       "title": "[Opus] Hidden-equation memo key (SW-6983 wanted_context) prints goal and hypotheses without hidden implicits: two contexts differing only there share an entry and can turn an acceptance into a rejection; print with implicits or key on a hash of the folded terms (SW-6983 re-review)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6991",
       "labels": [
@@ -60349,7 +60349,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 11:24, Opus, est. 40 min.\n\nMerged 15 Dec 11:44. Model result: Opus, worked, 20 min (est. 40). No repro found (Bool cases keep contexts apart); key made exact anyway (text AND same_term on goal and hypotheses); can only miss more. Watch: unknowns now in the key by number, so fresh unknowns miss every time (time only).",
+      "body": "Started 15 Dec 11:24, Opus, est. 40 min.\n\nMerged 15 Dec 11:44. Model result: Opus, worked, 20 min (est. 40). No repro found (Bool cases keep contexts apart); key made exact anyway (text AND same_term on goal and hypotheses); can only miss more. Watch: unknowns now in the key by number, so fresh unknowns miss every time (time only).\n\nVerified: whole AoC --no-cache 170 s at 2 jobs, nice 19.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": [
