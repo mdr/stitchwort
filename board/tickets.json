@@ -11326,7 +11326,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; not re-tested today.\n\nBacklog grooming 27 Nov 2026: `omega` → `arithmetic`. Still reproduces: `theorem u (a b c: Nat): a - (a - c) = c := arithmetic` says \"Note 3: `a - (a - c)` and `a - c` differ only in `a - c` and `c`, and no fact connects them\" (misleading: the missing fact is `c ≤ a`). The tutorial repro is in docs/tutorial/02-specs.sw (priceMatch).\n\nTriage (D3799, 2026-11-29): Misleading note; missing fact is c ≤ a. Tutorial repro on ticket. Size S. Evidence: one-liner reproduced 27 Nov: theorem u (a b c: Nat): a - (a - c) = c := arithmetic gives a misleading Note\n\nStarted 15 Dec 23:35, Sonnet, est. 25 min.",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; not re-tested today.\n\nBacklog grooming 27 Nov 2026: `omega` → `arithmetic`. Still reproduces: `theorem u (a b c: Nat): a - (a - c) = c := arithmetic` says \"Note 3: `a - (a - c)` and `a - c` differ only in `a - c` and `c`, and no fact connects them\" (misleading: the missing fact is `c ≤ a`). The tutorial repro is in docs/tutorial/02-specs.sw (priceMatch).\n\nTriage (D3799, 2026-11-29): Misleading note; missing fact is c ≤ a. Tutorial repro on ticket. Size S. Evidence: one-liner reproduced 27 Nov: theorem u (a b c: Nat): a - (a - c) = c := arithmetic gives a misleading Note\n\nStarted 15 Dec 23:35, Sonnet, est. 25 min.\n\n15 Dec 23:42: lane done (Sonnet, 7 min, est. 25). omega.rs truncated_subtraction_note; 'differ only in' skipped for two subtractions; two new reject examples; no existing snapshot moved. Model result: Sonnet, worked.",
       "created": "2026-11-10",
       "updated": "2026-12-15",
       "commits": []
@@ -18505,9 +18505,9 @@
     {
       "id": 3778,
       "title": "[DeepSeek] fmt: a calc whose only step has no ':= proof', with a trailing comment on the statement line, formats so the step can't be re-read; the formatter refuses",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-3778",
       "labels": [
         "kind:bug",
         "state:confirmed",
@@ -18515,9 +18515,9 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [DeepSeek] fmt: a calc whose only step has no ':= proof' (the E-CALC-STEP reject shape), with a trailing comment glued onto the statement line, formats so the step can't be re-read ('expected a step _ = e on the next line, indented past calc'); formatter refuses. Minimal 4 lines: 'theorem bad (n: Nat) (m: Nat): n + m = m + n-- c' / ' :=' / '  calc n + m' / '    _ = m + n'. Fuzz seed 0x1024 plain case 4466; SW-3571 family\n\nTriage (D3799, 2026-11-29): Formatter makes unparsable output for this reject shape. Size S. Evidence: probe: `stitchwort fmt -` on the 4-line input gives 'formatter bug … the output doesn't parse: expected a step' (run)",
+      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [DeepSeek] fmt: a calc whose only step has no ':= proof' (the E-CALC-STEP reject shape), with a trailing comment glued onto the statement line, formats so the step can't be re-read ('expected a step _ = e on the next line, indented past calc'); formatter refuses. Minimal 4 lines: 'theorem bad (n: Nat) (m: Nat): n + m = m + n-- c' / ' :=' / '  calc n + m' / '    _ = m + n'. Fuzz seed 0x1024 plain case 4466; SW-3571 family\n\nTriage (D3799, 2026-11-29): Formatter makes unparsable output for this reject shape. Size S. Evidence: probe: `stitchwort fmt -` on the 4-line input gives 'formatter bug … the output doesn't parse: expected a step' (run)\n\nStarted 15 Dec 23:43, DeepSeek, est. 20 min.",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
