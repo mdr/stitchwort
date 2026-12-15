@@ -428,6 +428,9 @@ fn stuck(cx: &Ctx, operand: &Term) -> bool {
     }
     /// `in_call`: `term` is inside a call that has an argument on an open
     /// variable, so a definition here is only computed once that call is.
+    ///
+    /// Depth: one frame for each level of `term`, which has at most
+    /// [`SMALL`] nodes (checked before the walk).
     fn walk(term: &Term, in_call: bool, open_var: &dyn Fn(usize) -> bool) -> bool {
         match term.strip_loc() {
             Term::Var(i) => open_var(*i),
