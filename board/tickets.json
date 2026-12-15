@@ -60733,10 +60733,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 15 Dec 11:00, Opus, est. 45 min: measure first, change only if no hash moves.",
+      "body": "Started 15 Dec 11:00, Opus, est. 45 min: measure first, change only if no hash moves.\n\nMerged 15 Dec 11:23. Model result: Opus, worked, 23 min (est. 45). quote_folded now within READ_STEPS (2M); repro 2.30 → 0.70 GB, 6.0 → 3.4 s; quote_folded_for_scan removed; has_unsolved bounded too. Verifier runs hash_stability incl. projects + whole AoC.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "68984cd72"
+      ]
     },
     {
       "id": 7014,
