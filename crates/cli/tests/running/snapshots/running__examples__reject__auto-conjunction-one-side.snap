@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `ys.head = Some b` here
+    ╭─[ reject/auto-conjunction-one-side.sw:11:15 ]
+    │
+ 11 │   | Some a => both xs ys a b
+    │               ───────┬──────  
+    │                      ╰──────── it involves values that aren't known here, and computing it doesn't settle it
+    │ 
+    │ Note 1: establish it first, with `if h: … then … else …` or `match h: … with`
+    │ 
+    │ Note 2: it is part of `xs.head = Some a ∧ ys.head = Some b`
+────╯
