@@ -60510,15 +60510,15 @@
     {
       "id": 7001,
       "title": "[Opus] Possible unchecked obligation: an [auto] argument that can't be proved (f False xs = Some a, false) inside a match scrutinee whose outer match has only a _ arm raised no error (cases then (match (match xs.head with … | Some a => withHead b xs a) with | _ => arithmetic)). Find whether the obligation is dropped or erased, whether any unproved term can reach a definition or the kernel, and fix so it's always reported. Probes in SW-6987's report (p5.sw, p7.sw) (SW-6987 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-7001",
       "labels": [
         "kind:bug",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 03:13, Opus, est. 40 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
