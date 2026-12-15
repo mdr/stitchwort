@@ -353,6 +353,13 @@ pub(crate) fn elim_helper(g: &Ev) -> Option<stitchwort_core::DefId> {
     }
 }
 
+/// Whether `id` is the helper of a `match` the user wrote (`owner.%matchN`),
+/// not the one an `if` computes to ([`elim_helper`]), which has the same kind
+/// of name.
+pub(crate) fn is_user_match_helper(g: &Ev, id: stitchwort_core::DefId) -> bool {
+    g.def(id).name().contains(".%match") && Some(id) != elim_helper(g)
+}
+
 /// `value` as an `if`, if it is a decision's `if` computed to
 /// [`elim_helper`]'s call: the test, and each branch given a proof its
 /// body doesn't look at.

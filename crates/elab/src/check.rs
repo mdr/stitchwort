@@ -12396,7 +12396,7 @@ fn let_value_heads_match(cx: &Ctx, value: &Term) -> bool {
     }
     let (head, _) = term.spine();
     match head.strip_loc() {
-        Term::Def(id) => cx.g().def(*id).name().contains(".%match"),
+        Term::Def(id) => crate::carry::is_user_match_helper(&cx.g(), *id),
         Term::Meta(m) => {
             cx.e.attempt
                 .drafts

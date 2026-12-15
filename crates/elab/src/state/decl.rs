@@ -388,6 +388,11 @@ pub(crate) struct Decl {
     /// (`matching::with_hidden_equation`), so nested retries cost a check
     /// per level, not one per combination.
     pub(crate) auto_equation: RefCell<stitchwort_core::collections::HashMap<Span, bool>>,
+    /// The spans of the `[auto]` calls that still wanted an unnamed
+    /// `match`'s equation after it was bound: the equation was tried and
+    /// didn't help, so naming the `match` wouldn't either (E-AUTO-STUCK
+    /// leaves that suggestion out).
+    pub(crate) auto_equation_failed: RefCell<stitchwort_core::collections::HashSet<Span>>,
     /// For each unnamed generalised `match` (by its span and its first
     /// unnamed scrutinee's) whose arms failed and wanted its equation
     /// (match-refinement.md R2), and for each goal and hypotheses it met
@@ -586,6 +591,7 @@ impl Decl {
             only_tested,
             equation_wanted,
             auto_equation,
+            auto_equation_failed,
             wanted_equation,
             guard_refined,
             unrefined_guards,
@@ -668,6 +674,10 @@ impl Decl {
             ("only_tested", only_tested.get() == 0),
             ("equation_wanted", equation_wanted.borrow().is_empty()),
             ("auto_equation", auto_equation.borrow().is_empty()),
+            (
+                "auto_equation_failed",
+                auto_equation_failed.borrow().is_empty(),
+            ),
             ("wanted_equation", wanted_equation.borrow().is_empty()),
             ("guard_refined", guard_refined.borrow().is_empty()),
             ("unrefined_guards", unrefined_guards.get() == 0),
