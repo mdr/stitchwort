@@ -38,6 +38,7 @@ mod stack_overflow;
 mod statement_style;
 mod std_dir;
 mod step_counts;
+mod stuck_operand_cost;
 mod sweep;
 mod test_failures;
 mod test_json;
