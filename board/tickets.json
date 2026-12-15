@@ -60341,15 +60341,15 @@
     {
       "id": 6991,
       "title": "[Opus] Hidden-equation memo key (SW-6983 wanted_context) prints goal and hypotheses without hidden implicits: two contexts differing only there share an entry and can turn an acceptance into a rejection; print with implicits or key on a hash of the folded terms (SW-6983 re-review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6991",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 11:24, Opus, est. 40 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
