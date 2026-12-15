@@ -60132,7 +60132,7 @@
     {
       "id": 6980,
       "title": "[Sonnet] Omitted proof field whose goal holds an unknown becomes an [auto] obligation that doesn't name the field; E-AUTO-FALSE there loses ', so `field` can't be filled' (records.rs:1544; set auto_call or a note) (SW-6927 review)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60142,7 +60142,7 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
