@@ -1,5 +1,5 @@
 {
-  "next": 7037,
+  "next": 7038,
   "tickets": [
     {
       "id": 47,
@@ -61147,6 +61147,22 @@
       ],
       "epic": "performance",
       "body": "Started 15 Dec 13:35, Sonnet, est. 25 min (after SW-7027 merge).\n\n15 Dec 13:39: lane done (Sonnet, worked, ~10 min, est. 25). Step-count guard (Budget::clock) on slow n == m and slow (n % 2) == m: 395/529 work vs 200k bar; forced control 82M. (List.replicate N x).length == n is bound, not substituted. Waits for the running verifier.",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7037,
+      "title": "[Opus] SW-7027 follow-up: two message regressions the verifier caught. (1) goal display in goal_examples (a gentle example): goal now shows 'b <= 3 + a' with a 'computes to' line instead of the written 'b <= a + 3'; (2) a tail-call rejection now says 'its result is passed to Nat.decEq' (internal) instead of 'used by the expression around it'. Restore the as-written forms; keep SW-7027's term change",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
