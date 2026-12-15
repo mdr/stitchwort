@@ -60096,7 +60096,7 @@
     {
       "id": 6978,
       "title": "[Sonnet] Hidden facts (unnamed if, let spec facts, guard facts) get a written term like hypotheses, so goals print `letters.length` not `Text.length letters`; then restore goal_index lemmas_check_as_the_same_goal's full fact-type and self-lemma checks that SW-6973 loosened",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60104,9 +60104,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Done on lane/SW-6978: guard facts record their written proposition (Ctx::guard_written); goals print _: 1 < letters.length; lemmas_check_as_the_same_goal full checks restored; passing.",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
