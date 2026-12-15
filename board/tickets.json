@@ -60298,7 +60298,7 @@
     {
       "id": 6989,
       "title": "[Sonnet] L-MATCH-OR-FAIL / L-REQUIRE-ENSURE trials (lint_fact_hints.rs note_fact_hints): a resource error in the trial propagates (fits?) and fails a linted declaration that checks; nested matching shapes trial at every level (2^d under lint). Map all trial errors to 'no hint', and skip trials inside a trial; add quick fixes from the built trial form (SW-6928 findings)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60308,7 +60308,7 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
