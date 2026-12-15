@@ -76,6 +76,16 @@ const LEVEL: usize = 256;
 /// thousand steps long and the search is still bounded.
 const MAX_DEPTH: usize = 8 * LEVEL;
 
+/// What an automatic argument is for, named when its proof fails.
+#[derive(Clone, Debug)]
+pub enum Wanted {
+    /// An argument of this call: "so `f` can't be called".
+    Call(String),
+    /// A proof field left out of a record literal: "so `field` can't be
+    /// filled".
+    Field(String),
+}
+
 /// An auto argument still to be proved: the metavariable standing for it, its
 /// type, and the context it was created in.
 #[derive(Clone)]
@@ -97,8 +107,8 @@ pub struct Obligation {
     /// prerequisites finding its instance created), whose step budget it
     /// spends: the first one's metavariable.
     pub tree: usize,
-    /// The call the argument is for, named in a message if the proof fails.
-    pub call: Option<String>,
+    /// What the argument is for, named in a message if the proof fails.
+    pub call: Option<Wanted>,
     /// A note for the message if no instance is found: where the goal came
     /// from, when that isn't the code at `span` itself (an interface's
     /// `auto` parameter, `data_auto.rs`).
@@ -355,6 +365,10 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             if false_as_written {
                 return Err(false_goal(cx, &goal, &written)?);
             }
+            let for_field = match &cx.auto_call {
+                Some(Wanted::Field(field)) => Some(field.clone()),
+                _ => None,
+            };
             let mut error = cx
                 .error(
                     "E-AUTO-STUCK",
@@ -367,6 +381,11 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 .with_generic_note(
                     "establish it first, with `if h: … then … else …` or `match h: … with`",
                 );
+            if let Some(field) = for_field {
+                error = error.with_note(format!(
+                    "it is for the proof field `{field}`, which was left out"
+                ));
+            }
             // What the goal computes to, where that isn't how it is shown
             // (`E-REFL`'s "computing gives" note).
             let computed = cx.show_unfolded(&goal);
@@ -390,7 +409,8 @@ fn false_goal(cx: &mut Ctx, goal: &Value, written: &Value) -> Result<Diagnostic>
         None => format!("`{}` is false", cx.show_as_written(written)),
     };
     let message = match &cx.auto_call {
-        Some(call) => format!("{message}, so `{call}` can't be called"),
+        Some(Wanted::Call(call)) => format!("{message}, so `{call}` can't be called"),
+        Some(Wanted::Field(field)) => format!("{message}, so `{field}` can't be filled"),
         None => message,
     };
     Ok(cx.error(

@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-FALSE] Error: `0 ≠ 0` is false, so `positive` can't be filled
+   ╭─[ reject/ctor-named-call-proof-field-false.sw:7:20 ]
+   │
+ 7 │ def flat: Shape := Square (side := 0)
+   │                    ─────────┬────────  
+   │                             ╰────────── this needs a proof that can't exist
+───╯
