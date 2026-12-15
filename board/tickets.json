@@ -60757,15 +60757,15 @@
     {
       "id": 7015,
       "title": "[Sonnet] Unnamed match hidden-equation retry: when the retry with the equation also fails, matching.rs (~2880-2920) reports the first try's error even when the retry got further (e.g. naming the failing side of a conjunction); report the retry's error when it's more specific (SW-7002 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-7015",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 15 Dec 10:09, Sonnet, est. 30 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60949,15 +60949,15 @@
     {
       "id": 7026,
       "title": "[Sonnet] Audit the code for other caches or lookups keyed by a type's printed name (as SW-7021's Inputs::plan was), which collide for a user type named like a std one; fix any to key by identity. Also: the soundness fuzzer counts a panicking audit as 'accepted' in its summary, and the counterexample search's panic should name the theorem and its inputs (SW-7021 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-7026",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 10:09, Sonnet, est. 35 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
