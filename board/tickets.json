@@ -60366,7 +60366,7 @@
     {
       "id": 6993,
       "title": "[Sonnet] task test:one rebuilds the whole workspace's test targets (~4-6 min) even right after a release build; three lanes on 14-15 Dec lost time to it (SW-6928, SW-6978, SW-6983). Make test:one build only the binary that holds the named test, or document in docs/testing.md and the lane brief template which tasks share a build",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
