@@ -1,5 +1,5 @@
 {
-  "next": 7008,
+  "next": 7009,
   "tickets": [
     {
       "id": 47,
@@ -60294,7 +60294,7 @@
         "impact:high"
       ],
       "epic": "proof-automation",
-      "body": "Started 15 Dec 00:18, Sonnet, est. 30 min.\n\n15 Dec 03:13: lane stopped at ~2.5 h (est. 30 min) without a report; its one commit 3e67d83b3 (if-test re-checked as match _: test with when auto finds nothing) goes to an Opus review + finish in the same worktree. Model result: Sonnet, needed fixes (no report, overran).",
+      "body": "Started 15 Dec 00:18, Sonnet, est. 30 min.\n\n15 Dec 03:13: lane stopped at ~2.5 h (est. 30 min) without a report; its one commit 3e67d83b3 (if-test re-checked as match _: test with when auto finds nothing) goes to an Opus review + finish in the same worktree. Model result: Sonnet, needed fixes (no report, overran).\n\n15 Dec 03:29: Opus review+finish done (merge with fixes, applied: exponential else-if chain bounded, retry failure reports today's error); review docs/reviews/SW-6988-review.md. Merge after the SW-6987 verifier.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
@@ -60590,15 +60590,15 @@
     {
       "id": 7006,
       "title": "[Sonnet] Elaborator fuzzer (Overmind, seed 0x26121602, case 1374, from accept/io.sw): E-INTERNAL 'Std.Fail.testOutcome is in the library file std/Fail/Fail.sw, which isn't loaded' on a standalone check. Find which reference reaches testOutcome without loading its file, fix, add the reproducer as a reject/accept example. Repro: STITCHWORT_JOBS=2 task fuzz:elab SEED=0x26121602 CASES=12000 ONLY=1374 (or the file text from Overmind, in the ticket notes)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-7006",
       "labels": [
         "kind:bug",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "15 Dec 03:27: reproduces on head ce976a6c6. File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-1374.sw = accept/io.sw with (u => echo 2) → (u > echo 2) and Pair → MkPair in numbered's type. Next free slot.",
+      "body": "15 Dec 03:27: reproduces on head ce976a6c6. File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-1374.sw = accept/io.sw with (u => echo 2) → (u > echo 2) and Pair → MkPair in numbered's type. Next free slot.\n\nStarted 15 Dec 03:29, Sonnet, est. 30 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60615,6 +60615,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "15 Dec 03:27: Overmind: the file alone peaks 3.8 GB RSS in 23 s, no cache (inGoal: (count 2^128).length goal; ends E-TYPE-MISMATCH). File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-3508.sw. Cache growth across cases may be separate.",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7008,
+      "title": "[Sonnet] Bool if retry (SW-6988): the early auto check (unprovable_since) drops the proofs it finds, so obligations in a plain Bool if are searched twice; keep them and measure. Also auto_equation_failed keeps spans from undone attempts (SW-6988 review findings)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
