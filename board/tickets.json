@@ -60082,7 +60082,7 @@
     {
       "id": 6977,
       "title": "[Sonnet] with_hidden_equation's older error-retry path doesn't clear this match's equation_wanted entries after its second and third checks (SW-6971 cleared them on the new path only); tidy (SW-6971 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60092,7 +60092,7 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
