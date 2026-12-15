@@ -60681,7 +60681,7 @@
     {
       "id": 7011,
       "title": "[Opus] SW-6988 follow-up (AoC day 6 can't unwind): after an outer 'if k != 0', an inner 'if n % 2 == 1 then { side = n }' fills the omitted odd field from the decision ((n % 2).decEq 1) rather than the if's equation, so a proof's 'match odd: n % 2 == 1' gets E-MATCH-MOTIVE ('generalising this match's scrutinee makes its type ill-formed'); outer 'k == 0' or no outer if works. Also rewrite can't reach a term inside an auto-filled record proof field (day 6 Part1.sw:47). Repro: scratchpad/aoc-repro/Repro3.sw (AoC session, 15 Dec)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -60689,7 +60689,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 15 Dec): cause of symptom 1 found and fixed in d0d70ab31. The program term is not at fault: the retry's helper call (mk.%match1 n test byComputing) is identical (same hash) in the failing and working variants. The proof's 'match odd: n % 2 == 1' reaches it only after an outer decided 'if k != 0' unfolds (with an outer 'k == 0' the call stays folded inside the outer helper). Its 'byComputing' proves 'test = test', which generalising makes 'test = s'; matching.rs proofs_to_take found the outer if's byComputing first and deduplicated by term, so the helper's was never taken out. Fix: with_proofs_taken retries with each byComputing known by its place (call + earlier arguments). Tried after the old way; no existing hash changed. Example: examples/accept/match-generalise-named-match-equation.sw (also a user-written 'match h:' version, which failed the same way before SW-6988). Symptom 2 (day 6's rewrite) NOT fixed: once the match works, a rewrite in the arm under an outer decided '!=' if builds a term the kernel refuses (E-TYPE-MISMATCH 'expected m.equal 1, has x'.equal 1'); minimal repro in the lane report. Separate bug in rewrite, filed as a finding.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
