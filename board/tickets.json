@@ -60883,7 +60883,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 08:57, Opus, est. 40 min.",
+      "body": "Started 15 Dec 08:57, Opus, est. 40 min.\n\n15 Dec 09:36: lane done (Opus, 38 min, est. 40); SW-7024 done in it. Opus review before merge (deferred check must not narrow).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
