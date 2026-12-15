@@ -60955,7 +60955,7 @@
     {
       "id": 7026,
       "title": "[Sonnet] Audit the code for other caches or lookups keyed by a type's printed name (as SW-7021's Inputs::plan was), which collide for a user type named like a std one; fix any to key by identity. Also: the soundness fuzzer counts a panicking audit as 'accepted' in its summary, and the counterexample search's panic should name the theorem and its inputs (SW-7021 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-7026",
       "labels": [
