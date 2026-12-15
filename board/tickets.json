@@ -60997,7 +60997,7 @@
     {
       "id": 7028,
       "title": "[Opus] rewrite kept motives (SW-7022 review): finish runs at the end of each declaration part (parameter types too), dropping motives whose unknowns are solved later, which then reach the kernel's bare message; and when the deferred check refuses a motive, the later rewrite attempts aren't retried (would only accept more)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -61005,7 +61005,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 15 Dec): item 1 — the real gap was inside finish: the zonk can solve an unknown with its fallback (zonk_reporting) after check_kept_motives ran, so the motive was dropped unchecked. finish now checks again after the zonk (1da01ce2c); repro examples/reject/rewrite-motive-solved-by-fallback.sw (bare E-TYPE-MISMATCH before, E-REWRITE-MOTIVE after). Parameter-type parts are separated by clear_metas or have their unknowns zonked at their own finish, so keeping motives past finish gains nothing. Item 2 (retry after a deferred refusal) not done: the refusal comes at finish/lift, long after the rewrite returned; retrying means re-elaborating the declaration part.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
