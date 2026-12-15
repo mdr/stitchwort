@@ -61081,7 +61081,7 @@
     {
       "id": 7033,
       "title": "[Sonnet] STITCHWORT_TRACE_MATCH: also print the hidden-equation memo key and hit/miss (SW-6991 friction); and AutoMemo stores every unreadable context under one None entry (rare: read past READ_STEPS) — key those apart or don't memo them",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
