@@ -59758,7 +59758,7 @@
     {
       "id": 6957,
       "title": "[Sonnet] Elaborator unifier (unify.rs) lambda-eta arm applies a glued call without computing it first, so a call whose unfolding isn't a function could panic, as core did before SW-6936; force it first, as core now does (SW-6936 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
