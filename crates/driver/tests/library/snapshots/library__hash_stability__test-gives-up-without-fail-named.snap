@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.mayStop 859ecf17266ff026b6fb268de0fd1e57d4af519efb15944b1604b8ecce9ccb21
+Main.test "may give up, doesn't" 0f240c851db9f9a132ee9b5e77d628c38e3ab8979248f3c3be5de14d570ff24d

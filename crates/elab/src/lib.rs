@@ -2526,7 +2526,10 @@ impl Elaborator {
             });
             match result {
                 Err(d) if !partial && d.code == "E-PARTIAL" => partial = true,
-                Err(d) if !fallible && d.code == "E-ABILITY" => fallible = true,
+                Err(d) if !fallible && d.code == "E-ABILITY" => {
+                    self.load_test_outcome()?;
+                    fallible = true;
+                }
                 Err(d) if fallible && d.code == "E-ABILITY" => {
                     return Err(effects::not_allowed_in_test(d));
                 }

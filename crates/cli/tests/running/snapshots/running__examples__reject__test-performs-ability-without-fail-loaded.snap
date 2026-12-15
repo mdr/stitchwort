@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `IO`, which a test can't
+   ╭─[ reject/test-performs-ability-without-fail-loaded.sw:6:18 ]
+   │
+ 6 │ test "prints" := IO.print "x"
+   │                  ──────┬─────  
+   │                        ╰─────── a test may perform only `Fail` and `Abort`, which fail it
+   │ 
+   │ Note: handle `IO` in the test, with one of its handlers, and compare what that gives, as in `State.eval 0 (() => count xs) == 3`
+───╯
