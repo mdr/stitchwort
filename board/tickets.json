@@ -60268,15 +60268,15 @@
     {
       "id": 6987,
       "title": "[Opus] Hidden-equation memos (SW-6971 Decl::auto_equation span-keyed, SW-6983 wanted_equation): check the [auto] memo for the nested two-equation weakness (needBoth), bound note_equation_wanted's quote_unfolded with recovered, and whether a match re-checked per cases branch may share a memo answer (SW-6983 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6987",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Also: SW-6983's rework found the [auto] memo (span-keyed) has the cases re-check problem too (cases by_body re-checks against new goals); key it by goal as wanted_context does.",
+      "body": "Also: SW-6983's rework found the [auto] memo (span-keyed) has the cases re-check problem too (cases by_body re-checks against new goals); key it by goal as wanted_context does.\n\nStarted 15 Dec 02:55, Opus, est. 40 min.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
