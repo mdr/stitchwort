@@ -930,7 +930,7 @@ pub fn array_copy_note(
     Some(note)
 }
 
-fn array_of(op: PrimOp, v: &Value) -> &Rc<Vec<Value>> {
+fn array_of(op: PrimOp, v: &Value) -> &Rc<crate::value::ArrayItems> {
     match v {
         Value::Array(items) => items,
         other => bad(op, other),
@@ -948,7 +948,7 @@ fn index_of(op: PrimOp, v: &Value) -> Option<usize> {
 
 /// The buffer to change: the array's own if this is its only reference,
 /// otherwise a counted copy, charged to `site`.
-fn unshared(items: &mut Rc<Vec<Value>>, site: u32) -> &mut Vec<Value> {
+fn unshared(items: &mut Rc<crate::value::ArrayItems>, site: u32) -> &mut Vec<Value> {
     if Rc::get_mut(items).is_none() {
         let len = items.len() as u64;
         crate::value_census::array(items.len());
@@ -1057,7 +1057,7 @@ pub fn replicate_cost(count: &Value) -> u64 {
 fn array(s: &Shapes, op: PrimOp, a: ArrayNative, args: &[&Value]) -> Value {
     match a {
         ArrayNative::FromList => Value::array(items(s, args[0]).cloned().collect()),
-        ArrayNative::ToList => list(s, (**array_of(op, args[0])).clone()),
+        ArrayNative::ToList => list(s, array_of(op, args[0]).0.clone()),
         ArrayNative::Size => Value::Nat(array_of(op, args[0]).len() as u64),
         ArrayNative::Get => {
             match index_of(op, args[1]).and_then(|i| array_of(op, args[0]).get(i)) {

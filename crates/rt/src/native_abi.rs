@@ -266,7 +266,7 @@ fn probe() -> Result<(), String> {
             ))),
             TAG_DELAY,
         ),
-        (Value::Array(Rc::new(vec![Value::Nat(1)])), TAG_ARRAY),
+        (Value::array(vec![Value::Nat(1)]), TAG_ARRAY),
     ];
     for (v, tag) in &tags {
         check(words(v)[0] as u8 == *tag, &format!("{v:?}'s tag"))?;
@@ -315,7 +315,7 @@ fn probe() -> Result<(), String> {
     // A spare capacity, so the capacity word can't be mistaken for the length.
     let mut items = Vec::with_capacity(7);
     items.extend([Value::Nat(1), Value::Nat(2), Value::Nat(3)]);
-    let items = Rc::new(items);
+    let items = Rc::new(crate::value::ArrayItems(items));
     let array = Value::Array(items.clone());
     let at = allocation(&array);
     let (buffer, len) = array_words_at(at);
