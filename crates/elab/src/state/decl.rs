@@ -212,6 +212,9 @@ pub(crate) struct Decl {
     /// and its rest's, so an error found later in the rest (`E-DECREASING`)
     /// can say that the line gave it no fact.
     pub(crate) step_lines: RefCell<Vec<(Span, Span)>>,
+    /// Whether a lint hint's trial of a rewritten form is running
+    /// (`lint_fact_hints`): a shape inside it isn't tried again.
+    pub(crate) in_hint_trial: Cell<bool>,
     /// While `logic::condition` tries the `Bool` reading of a condition `a
     /// && b`: the address of `a`, and the conjunction that reading decides
     /// with its decision, once `logic::as_bool` has found them. A guard.
@@ -380,14 +383,21 @@ pub(crate) struct Decl {
     /// purpose: the attempt that wanted the equation is undone before the
     /// `match` reads it.
     pub(crate) equation_wanted: RefCell<Vec<Span>>,
-    /// For each unnamed generalised `match` (by its first unnamed
-    /// scrutinee's span) whose arms made an `[auto]` argument that wanted
-    /// its equation (effectful-let-facts.md (c3)): whether checking them
-    /// with the equation bound was kept. A `match` checked again in the
-    /// same declaration goes straight to that way
+    /// For each unnamed generalised `match` (by its span and its first
+    /// unnamed scrutinee's) whose arms made an `[auto]` argument that
+    /// wanted its equation (effectful-let-facts.md (c3)), and for each goal
+    /// and hypotheses it met (`matching::wanted_context`): whether checking
+    /// them with the equation bound was kept, or which enclosing equations
+    /// were missing when it wasn't. A `match` checked again in the same
+    /// declaration against the same goal and hypotheses goes by it
     /// (`matching::with_hidden_equation`), so nested retries cost a check
     /// per level, not one per combination.
-    pub(crate) auto_equation: RefCell<stitchwort_core::collections::HashMap<Span, bool>>,
+    pub(crate) auto_equation: RefCell<crate::matching::AutoMemo>,
+    /// The spans of the `[auto]` calls that still wanted an unnamed
+    /// `match`'s equation after it was bound: the equation was tried and
+    /// didn't help, so naming the `match` wouldn't either (E-AUTO-STUCK
+    /// leaves that suggestion out).
+    pub(crate) auto_equation_failed: RefCell<stitchwort_core::collections::HashSet<Span>>,
     /// For each unnamed generalised `match` (by its span and its first
     /// unnamed scrutinee's) whose arms failed and wanted its equation
     /// (match-refinement.md R2), and for each goal and hypotheses it met
@@ -549,6 +559,7 @@ impl Decl {
             not_coerced,
             type_names,
             step_lines,
+            in_hint_trial,
             conjunction,
             app_expected,
             written_expected,
@@ -586,6 +597,7 @@ impl Decl {
             only_tested,
             equation_wanted,
             auto_equation,
+            auto_equation_failed,
             wanted_equation,
             guard_refined,
             unrefined_guards,
@@ -631,6 +643,7 @@ impl Decl {
             ("not_coerced", not_coerced.borrow().is_empty()),
             ("type_names", type_names.borrow().is_empty()),
             ("step_lines", step_lines.borrow().is_empty()),
+            ("in_hint_trial", !in_hint_trial.get()),
             ("conjunction", conjunction.borrow().is_none()),
             ("app_expected", app_expected.borrow().is_none()),
             ("written_expected", written_expected.borrow().is_none()),
@@ -668,6 +681,10 @@ impl Decl {
             ("only_tested", only_tested.get() == 0),
             ("equation_wanted", equation_wanted.borrow().is_empty()),
             ("auto_equation", auto_equation.borrow().is_empty()),
+            (
+                "auto_equation_failed",
+                auto_equation_failed.borrow().is_empty(),
+            ),
             ("wanted_equation", wanted_equation.borrow().is_empty()),
             ("guard_refined", guard_refined.borrow().is_empty()),
             ("unrefined_guards", unrefined_guards.get() == 0),

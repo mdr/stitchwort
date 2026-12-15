@@ -743,9 +743,15 @@ pub(crate) fn named_ctor_call(cx: &Ctx, expr: &Expr) -> Result<Option<NamedCall>
     let explicit: Vec<usize> = (0..ctor.fields.len())
         .filter(|&i| !ctor.implicit.get(i).copied().unwrap_or(false))
         .collect();
+    // A call whose arguments are all named may also leave out proof fields,
+    // found from the facts as `C { … }` finds them (SW-6982); positional
+    // arguments fill the fields in order, so one can't be left out between
+    // them.
+    let all_named = args.iter().all(|a| matches!(a, Arg::NamedExplicit(..)));
+    let proof_left_out = |i: usize| all_named && is_proof_field(&g, d, c, i);
     if explicit
         .iter()
-        .all(|&i| cx.e.field_default(d, c, i).is_none())
+        .all(|&i| cx.e.field_default(d, c, i).is_none() && !proof_left_out(i))
     {
         return Ok(None);
     }
@@ -788,7 +794,7 @@ pub(crate) fn named_ctor_call(cx: &Ctx, expr: &Expr) -> Result<Option<NamedCall>
     if explicit
         .iter()
         .filter(|i| left_out(i))
-        .any(|&i| cx.e.field_default(d, c, i).is_none())
+        .any(|&i| cx.e.field_default(d, c, i).is_none() && !proof_left_out(i))
         || !explicit.iter().any(left_out)
     {
         return Ok(None);
@@ -1074,6 +1080,18 @@ fn with_field_names_before(
     written: &std::collections::BTreeSet<&str>,
     below: usize,
 ) -> Vec<(DataId, String)> {
+    visible_records(e, written, below, false)
+}
+
+/// The record types visible by their short name whose fields are the
+/// `written` ones and, if `leaving_proofs`, also proof fields (which a
+/// typed literal may leave out) and nothing else.
+fn visible_records(
+    e: &crate::Elaborator,
+    written: &std::collections::BTreeSet<&str>,
+    below: usize,
+    leaving_proofs: bool,
+) -> Vec<(DataId, String)> {
     let g = &e.ev();
     (g.env.data_ids())
         .take(below)
@@ -1083,11 +1101,24 @@ fn with_field_names_before(
             let Some(ctor) = data.ctors().first() else {
                 return false;
             };
+            let fields_fit = if leaving_proofs {
+                ctor.fields.len() > written.len()
+                    && written
+                        .iter()
+                        .all(|w| ctor.fields.iter().any(|(f, _)| &**f == *w))
+                    && ctor
+                        .fields
+                        .iter()
+                        .enumerate()
+                        .all(|(i, (f, _))| written.contains(&**f) || is_proof_field(g, d, 0, i))
+            } else {
+                ctor.fields.len() == written.len()
+                    && ctor.fields.iter().all(|(f, _)| written.contains(&**f))
+            };
             data.record()
                 && data.indices().is_empty()
                 && !e.tables.interfaces.contains_key(&d)
-                && ctor.fields.len() == written.len()
-                && ctor.fields.iter().all(|(f, _)| written.contains(&**f))
+                && fields_fit
         })
         .filter_map(|d| {
             let key = e.data_key(d);
@@ -1099,6 +1130,23 @@ fn with_field_names_before(
             visible.then(|| (d, crate::scope::display(&key).to_string()))
         })
         .collect()
+}
+
+/// The record types a literal of these fields could be if it left out only
+/// proof fields, which a literal with a known type may do: for a note on
+/// the error at an untyped one. Not read through the recorder: it only
+/// words the error.
+fn with_field_names_and_proofs(cx: &Ctx, fields: &[(ast::Name, Expr)]) -> Vec<String> {
+    let written: std::collections::BTreeSet<&str> = fields.iter().map(|(n, _)| &*n.text).collect();
+    if written.len() != fields.len() {
+        return Vec::new();
+    }
+    crate::reads::unrecorded_unless(false, cx.g().env, || {
+        visible_records(cx.e, &written, cx.g().env.data_count(), true)
+    })
+    .into_iter()
+    .map(|(_, key)| key)
+    .collect()
 }
 
 /// A record literal with no type known: queued (K1, postponement.md §5.4)
@@ -1184,6 +1232,25 @@ fn queue_literal(cx: &mut Ctx, fields: &[(ast::Name, Expr)], expected: &Value) -
     }
     if candidates.is_empty() {
         error = error.with_note("no record type in scope has exactly these fields");
+        let leaving = with_field_names_and_proofs(cx, fields);
+        if let [name] = &leaving[..] {
+            let shape: Vec<String> = fields
+                .iter()
+                .map(|(n, _)| format!("{} = …", n.text))
+                .collect();
+            let shape = shape.join(", ");
+            error = error.with_note(format!(
+                "`{name}` has these fields and proof fields, which a literal of known type may \
+                 leave out; annotate the literal, as in `({{ {shape} }}: {name})`"
+            ));
+        } else if leaving.len() > 1 {
+            let names: Vec<String> = leaving.iter().map(|k| format!("`{k}`")).collect();
+            error = error.with_note(format!(
+                "these record types have these fields and proof fields, which a literal of \
+                 known type may leave out: {}; annotate the literal with one",
+                names.join(", ")
+            ));
+        }
     } else if candidates.len() > 1 {
         let names: Vec<String> = candidates.iter().map(|(_, k)| format!("`{k}`")).collect();
         error = error.with_note(format!(
@@ -1544,7 +1611,7 @@ pub(crate) fn find_left_out_proof(
     ty: &Value,
 ) -> Result<Term> {
     if crate::interfaces::has_unsolved(cx, ty)? {
-        return Ok(crate::check::implicit_arg(cx, Icit::Auto, ty));
+        return Ok(crate::check::proof_field_arg(cx, field, ty));
     }
     let call = cx.auto_call.take();
     let mut failure = None;

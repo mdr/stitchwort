@@ -110,8 +110,9 @@ tier).
   `extract` tests that run `node test.mjs` (all but
   `generated_code_is_stable`): one node took 2.1 GB. Include them only for
   changes to `crates/js` or `extract.rs`, and then with little else.
-- **Filters.** `task test:one -- NAME` matches test names only. For a whole
-  test binary use a filterset, `task test:one -- -E 'binary(library) & test(/^hash_stability::/)'`
+- **Filters.** `task test:one` needs a filterset naming a package (a bare name
+  is refused unless `WORKSPACE=1`). For a whole test binary,
+  `task test:one -- -E 'package(stitchwort-driver) & binary(library) & test(/^hash_stability::/)'`
   (with `EXAMPLES=` for particular examples).
 
 ## Output

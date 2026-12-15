@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-FALSE] Error: `0 < 0` is false, so `above` can't be filled
+   ╭─[ reject/record-proof-field-obligation-false.sw:9:14 ]
+   │
+ 9 │   let tag := Tag {}
+   │              ───┬──  
+   │                 ╰──── this needs a proof that can't exist
+───╯

@@ -1565,6 +1565,16 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
         .unwrap_or_else(|| "unknown panic".to_string())
 }
 
+/// [`panic_message`] for a panic while checking: with the declaration the
+/// thread was checking, as the command line's report names it (SW-6996).
+fn checking_panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+    let message = panic_message(payload);
+    match stitchwort_elab::declaration_being_checked() {
+        Some(decl) => format!("while checking `{decl}`: {message}"),
+        None => message,
+    }
+}
+
 /// Runs one queued search and answers its request: with null if the search
 /// panicked, when it returns false and the caller must drop everything the
 /// thread owned.
@@ -4540,7 +4550,7 @@ impl Checker {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self))).map_err(|payload| {
             Panic {
                 workspace: path.map(|p| self.workspace_of(p)),
-                message: panic_message(&*payload),
+                message: checking_panic_message(&*payload),
             }
         })
     }
@@ -4555,7 +4565,7 @@ impl Checker {
         }))
         .map_err(|payload| Panic {
             workspace: Some(key.to_path_buf()),
-            message: panic_message(&*payload),
+            message: checking_panic_message(&*payload),
         })
     }
 

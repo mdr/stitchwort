@@ -562,9 +562,9 @@ Tests run in tiers with time budgets ([testing.md](testing.md#tiers)), so
 that most of the time the tests being run are fast ones:
 
 - **lane**, under 10 s: a lane runs `task test:lane AREA=…` for the area it
-  changed, and `task test:one -- NAME` for the tests it touched (a bare name
-  matches test names only; `-E 'binary(name)'` selects a whole test binary),
-  while it works. `test:one` builds every test binary of the packages the
+  changed, and `task test:one -- -E 'package(..) & binary(..) & test(..)'` for the
+  tests it touched (a filter naming no `package(...)`, such as a bare name,
+  is refused unless `WORKSPACE=1`, SW-6993), while it works. `test:one` builds every test binary of the packages the
   filter names (the driver's eight, about 50 s after a library edit), but
   when the filter names one package and one plain binary it builds only that
   binary, as if `BIN=projects` were given (about 30 s for the same edit,
@@ -779,7 +779,7 @@ added after a lane missed it and a batch failed:
   instead" (D3608). The orchestrator checks it in review.
 - **May add examples:** "new examples get a hash snapshot: `nix develop -c
   task snap:hashes NAME=<the example's file stem>` (comma-separated for
-  several), and run `task test:one -- -E 'binary(library) & test(/hash_stability/)'`". `NAME`
+  several), and run `task test:one -- -E 'package(stitchwort-driver) & binary(library) & test(/hash_stability/)'`". `NAME`
   filters example file names, so it's the stem, not `examples` or `prelude`
   (5 Nov 2026: SW-1359, SW-1379, SW-1420; a name matching nothing now fails,
   SW-1440). Run `stitchwort fmt` on a new example before recording its
@@ -787,7 +787,11 @@ added after a lane missed it and a batch failed:
   without updating, run `task test:hashes NAME=<the same stem>`. For a std
   change, "commit the regenerated prelude snapshot (additions only)"
   (SW-1494): `nix develop -c task snap:hashes PRELUDE=1` records it and
-  shows the snapshot's diff.
+  shows the snapshot's diff. Record only the new hash snapshots
+  (`INSTA_UPDATE=always` with `task test:one`, narrowed to the new examples),
+  then check `git status --short -- '*.snap'` that no existing `.snap`
+  changed. Hints come from `stitchwort lint`, not `check` (SW-6993, from
+  `docs/agent-feedback/2026-12.md`).
 - **Changes a message or note:** "run `task test:examples:mentioning --
   '<old text>'` and re-record what changes (`UPDATE=1` for the same task
   writes them); it finds the examples whose snapshots quote the old text

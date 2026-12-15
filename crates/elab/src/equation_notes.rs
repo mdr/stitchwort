@@ -167,7 +167,7 @@ pub(crate) fn branch_note(e: &crate::Elaborator, terms: &[&Term]) -> Option<Stri
     for t in terms {
         for (s, _) in t.subterms() {
             if let Term::Def(id) = s
-                && g.def(*id).name().contains(".%match")
+                && crate::carry::is_user_match_helper(g, *id)
                 && !helpers.contains(id)
             {
                 helpers.push(*id);
