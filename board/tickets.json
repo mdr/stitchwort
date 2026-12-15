@@ -1,5 +1,5 @@
 {
-  "next": 7041,
+  "next": 7042,
   "tickets": [
     {
       "id": 47,
@@ -61233,6 +61233,22 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7041,
+      "title": "[Fable] tools/fmt: mirror SW-4100 in the self-hosted parser (Syntax/Parser.sw endsBlocks also ends on , ) ] }) and fix Grammar1.sw:41's comment that the language refuses a closer or comma at an item's column. Puts these layouts inside slice 1's grammar and reaches FollowsFormsBlocks.sw / ParseCarriesLadder.sw: scope (D3688/D3687), needs Matt's D question on a decisions day; lane rec: yes, as its own proof lane",
+      "status": "backlog",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "state:needs-decision"
+      ],
+      "epic": "parser-proofs",
       "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
