@@ -60132,25 +60132,25 @@
     {
       "id": 6980,
       "title": "[Sonnet] Omitted proof field whose goal holds an unknown becomes an [auto] obligation that doesn't name the field; E-AUTO-FALSE there loses ', so `field` can't be filled' (records.rs:1544; set auto_call or a note) (SW-6927 review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6980",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 15 Dec 00:31, Sonnet, with SW-6981 (note only) and SW-6982, est. 40 min.",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
       "id": 6981,
       "title": "[Sonnet] Untyped record literal leaving out a proof field ({ letters = … }) gives E-CANNOT-INFER 'no record type in scope has exactly these fields' (with_field_names, records.rs:1089): let the exact-fields rule allow omitted proof fields, or add a note (SW-6927 review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6980",
       "labels": [
         "kind:improvement",
         "impact:low"
@@ -60158,15 +60158,15 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
       "id": 6982,
       "title": "[Sonnet] Named-argument constructor calls (Square (side := 1)) don't find an omitted proof field though Square { side = 1 } does; make the forms agree (SW-6927 review; D4091 scope)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6980",
       "labels": [
         "kind:improvement",
         "impact:low"
@@ -60174,7 +60174,7 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
