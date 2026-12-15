@@ -5271,6 +5271,7 @@ fn run_argument(
         if let Some(param) = param
             && matches!(e, Expr::List(..) | Expr::Tuple(..))
             && is_list_or_pair(cx, param)?
+            && !mentions_slot_variables(cx, param)?
             && may_perform(cx, e)?
         {
             let c = comp_check(cx, e, row, param)?;
@@ -5290,6 +5291,20 @@ fn run_argument(
     Ok(Expr::Var(AstName {
         text: name,
         span: e.span(),
+    }))
+}
+
+/// Whether `ty`, a parameter's type from [`pi_slots`] or [`ctor_slots`],
+/// mentions the variables standing for the parameters (the data type's, or
+/// an earlier one's): it is then not a type to check a value against.
+fn mentions_slot_variables(cx: &Ctx, ty: &Value) -> Result<bool> {
+    // Slot variables sit at levels from `cx.level()` up, which quote as the
+    // innermost indices when quoting this much deeper.
+    const DEPTH: usize = 256;
+    let term = stitchwort_core::value::quote(&cx.g(), cx.level() + DEPTH, ty)?;
+    Ok(term.subterms().any(|(t, binders)| match t {
+        Term::Var(i) => *i >= binders && *i - binders < DEPTH,
+        _ => false,
     }))
 }
 
