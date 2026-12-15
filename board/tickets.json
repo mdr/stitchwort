@@ -1,5 +1,5 @@
 {
-  "next": 7009,
+  "next": 7010,
   "tickets": [
     {
       "id": 47,
@@ -60571,7 +60571,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "15 Dec 03:37: lane done (Sonnet, worked, 40 min, est. 35). Root cause: cases then t accepted t at the root with its [auto] obligation queued, so the case never split; fix pre-proves t's obligations in a restored snapshot (auto.rs failing_obligation). Opus review before merge (changes which proof is kept).",
+      "body": "15 Dec 03:37: lane done (Sonnet, worked, 40 min, est. 35). Root cause: cases then t accepted t at the root with its [auto] obligation queued, so the case never split; fix pre-proves t's obligations in a restored snapshot (auto.rs failing_obligation). Opus review before merge (changes which proof is kept).\n\n15 Dec 03:41: Opus review: merge (docs/reviews/SW-7005-review.md).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60587,7 +60587,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 03:18, Sonnet, with SW-7004, est. 35 min.\n\n15 Dec 03:37: lane done (Sonnet, worked, 40 min, est. 35). Root cause: cases then t accepted t at the root with its [auto] obligation queued, so the case never split; fix pre-proves t's obligations in a restored snapshot (auto.rs failing_obligation). Opus review before merge (changes which proof is kept).",
+      "body": "Started 15 Dec 03:18, Sonnet, with SW-7004, est. 35 min.\n\n15 Dec 03:37: lane done (Sonnet, worked, 40 min, est. 35). Root cause: cases then t accepted t at the root with its [auto] obligation queued, so the case never split; fix pre-proves t's obligations in a restored snapshot (auto.rs failing_obligation). Opus review before merge (changes which proof is kept).\n\n15 Dec 03:41: Opus review: merge (docs/reviews/SW-7005-review.md).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60632,6 +60632,22 @@
       "where": "",
       "labels": [
         "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7009,
+      "title": "[DeepSeek] failing_obligation (auto.rs ~344, SW-7005): also skip an obligation when any of its context types (ob.types) still has an unknown, not just the goal; and reword the doc comment at auto.rs:311-318 to 'would, with the context as it is, fail the same way' (SW-7005 review)",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:bug",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
