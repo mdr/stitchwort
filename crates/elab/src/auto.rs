@@ -319,11 +319,12 @@ impl Elaborator {
     }
 
     /// The first error of searching now, as the queue will later, for an
-    /// obligation queued since `since` whose goal is settled (no unknown in
-    /// it) and not an interface's. Nothing is kept: the proofs found are
-    /// dropped, so the queue still proves them as it would have. `None`
-    /// where each can be proved, or may yet be (a goal with an unknown, or
-    /// an error that isn't the search's).
+    /// obligation queued since `since` whose goal and context are settled
+    /// (no unknown in them) and not an interface's. Nothing is kept: the
+    /// proofs found are dropped, so the queue still proves them as it would
+    /// have. `None` where each can be proved, or may yet be (a goal or
+    /// context with an unknown, or an error that isn't the search's): a
+    /// later step may fill a hypothesis in and make the goal provable.
     pub(crate) fn unprovable_since(&self, since: usize) -> Result<Option<Diagnostic>> {
         let new: Vec<Obligation> = self
             .attempt
@@ -340,7 +341,16 @@ impl Elaborator {
             let mut cx = Ctx::from_parts(self, ob.env, ob.types, ob.names, ob.span);
             cx.set_written_scope(ob.written, ob.scope);
             cx.auto_call = ob.call.clone();
-            if interfaces::has_unsolved(&cx, &ob.goal)? {
+            let mut unsolved = interfaces::has_unsolved(&cx, &ob.goal)?;
+            if !unsolved {
+                for ty in cx.types.iter() {
+                    if interfaces::has_unsolved(&cx, ty)? {
+                        unsolved = true;
+                        break;
+                    }
+                }
+            }
+            if unsolved {
                 continue;
             }
             let placeholder = cx.eval(&ob.meta)?;
@@ -367,9 +377,9 @@ impl Elaborator {
     }
 
     /// [`Elaborator::unprovable_since`], as `cases then t` asks it of `t`:
-    /// a `t` whose `[auto]` arguments fail in the context it was tried in,
-    /// such as one tried before the split that settles them, mustn't close
-    /// the case (SW-7005).
+    /// a `t` whose `[auto]` arguments fail in the context as it is, such as
+    /// one tried before the split that settles them, mustn't close the case
+    /// (SW-7005). A goal or context with an unknown is skipped.
     pub(crate) fn failing_obligation(&self, from: usize) -> Result<Option<Diagnostic>> {
         self.unprovable_since(from)
     }
