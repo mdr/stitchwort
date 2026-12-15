@@ -161,7 +161,7 @@ impl Bound {
     /// place of the binders, so goals and messages show `(n % 2).decEq 1`,
     /// not an applied lambda (SW-7027). The search still saw the variables.
     fn apply(self, cx: &Ctx, body: Term, ty: Term) -> Result<Term> {
-        if self.substitutable && !matches_binder(&body, self.operands.len()) {
+        if self.substitutable && !keeps_binders(&body, self.operands.len()) {
             let g = cx.g();
             let mut body = body;
             // Innermost binder first; operand `i` is outside binders `i..`.
@@ -451,11 +451,15 @@ fn stuck(cx: &Ctx, operand: &Term) -> bool {
         && walk(operand, false, &open_var)
 }
 
-/// Whether `body`, under `n` binders, matches on one of them: a `match`'s
-/// scrutinee must stay a variable, so such a body keeps its binders.
-fn matches_binder(body: &Term, n: usize) -> bool {
+/// Whether `body`, under `n` binders, must keep them: it matches on one
+/// (a `match`'s scrutinee must stay a variable), or it has an unknown,
+/// which is applied to the binders. Put in place, an operand would be an
+/// unknown's argument, which solving it computes and reads back: the
+/// written `b <= a + 3` would come out as `b <= 3 + a` (SW-7037).
+fn keeps_binders(body: &Term, n: usize) -> bool {
     body.subterms().any(|(t, under)| match t {
         Term::Case(i, ..) | Term::NumCase(i, ..) => (under..under + n).contains(i),
+        Term::Meta(_) => true,
         _ => false,
     })
 }

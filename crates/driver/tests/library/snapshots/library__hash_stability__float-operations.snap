@@ -31,7 +31,7 @@ Main.test "toInt of a fraction" e5fd55305a5031c674ebcffccf25f65654b8db2f98c411c9
 Main.test "toInt of infinity" 961afa81ed0de74962e887c2dd7a11ead2c522153cac316934c1cf193a122916
 Main.test "toInt of 1e100, which isn't 10^100" 0e3ccca4e4013cc3a06b641d697aa8e9e4fea0cc5940ee330b01f5d6673bba1e
 Main.test "toInt of the largest" b30b4318fbc1a8c64d96a8c0ce75cf1b2c0508713aed425c9dd32a4a9349663d
-Main.test "toSafeInt" 10cca744554da4aecd61ab27c6d34be7c85afc9cb96a850836af2dbfd2272b32
+Main.test "toSafeInt" 85a7084254931593250fbd4746c0b10e44f7a1386ad5428ebc67c9ff5fc462df
 Main.test "toSafeNat of a negative" 891706cd01c059ebf4eb713806dad633b7435ea05af2406b3f061f8acd9e572d
 Main.test "SafeNat.toFloat" 300b2f66cc752f7c3dc8c983f0b73f546c00bca122c6e8803b4b494450974630
 Main.test "isFinite" 895b71056c14fbd4b28ee960faf37205aa6f2a43d1acff163f0f8c07556956e4

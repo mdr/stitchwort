@@ -21,10 +21,10 @@ Main.test "minus three quarters" d20e49a9c433053674e0e296ad0b96caa3ac8a6ab94c9b3
 Main.test "an exponent" 74420449f3236c3af326093d9cd75f21423cfd00804ca31633c02cddad1ce74a
 Main.test "trailing zeros" 637ca448084e29ca7998ef56eacd9299b3a6e5c9529519f0fcd59ff9152e4a63
 Main.test "forty digits survive" 803b69500159aa283727f0b7d4e2c73386d7503d44f0d25732bb81f0f223306e
-Main.test "a sum shows as a decimal" 8af550946935b4c6edc22ccf14a67d4c0b77f6cfa915146df7dbab01f05e8bf5
-Main.test "decimals show in full" 1613747786fdf175d762937098508298c90e19d9a5046b1526b6134e8fa7938b
-Main.test "a quotient shows as a decimal or a fraction" 59195b76fad92d13b8d7c4ea2bb5df782e5150d0321b7d7ed4fb81a8bc5873dc
-Main.test "what shows as a decimal reads back as the same Rat" 38a517f2b548c0d732366f23a52ced3d0b14311a4df63708f72f2ffd5b09c7bd
+Main.test "a sum shows as a decimal" e8e44761eb83d5021c9b61128f80cf29337c0c0a0258caf66b2f407c0a33a280
+Main.test "decimals show in full" dce46977c13723bec5bc82c04605587e97b5c863c47a0955a3abbbd244683924
+Main.test "a quotient shows as a decimal or a fraction" 6771a7f2f522c4dffa21dcb2f009e06fe0d4861a11efaa4ef81ee906bc2ce26d
+Main.test "what shows as a decimal reads back as the same Rat" 55502bfa1319739e04d5e9db35c94c34b9c8b14b7d6e9f36306e0f07eefb8dab
 Main.plusHalf 3d0429a571d7cc7e3473a972e9f3cd74673eca657ca9114a0406b6b872e3f3c4
 Main.test "r + 0.5" 4c1e7b39faff616b212a52e1212825c18ef6f3ef49a3e62abadd9b2b06029fea
 Main.belowAQuarter e4bf303a18936545fc2025bf451250fd03be48d4237d1ae686d3edf2a7fe9f1b
@@ -52,7 +52,7 @@ Main.test "round of a decimal, a half going up" e8b1804cecf11f212b7e25c7c8c3ab97
 Main.test "round agrees with Float.round on the same numbers" 7e9cf8bb223f95e597b2d8658d711bee0c4a55ae2ae8911e4d0fbefbdc0a20c1
 Main.test "abs and sign of a decimal" f0c3d2308f1fe1f9f60710e0f7605494c53f44b0727dba0accdc22adbdd685e9
 Main.test "ofText" 65e403da289b007bbf2158edef5c1402d3ecb8790ad24109d9e204a16b4a4b1d
-Main.test "ofText reads back toText" 0ae9e7f314ea72d14adedc6ae48a52fb51b9076284b68b24bfa47376d6730f3e
+Main.test "ofText reads back toText" aa34c172da328bfb735340b7f4319574881ecc08d71c7bc85cdbbb04f51ae052
 Main.test "toDecimalText" 5c0757addd59c64f6da978197ec881593f1a66106a23f7322f042a9f1740ed9b
 Main.test "Float.toRat 0.1 is not 1/10" 12d1b7252b4475a0e722342c0b2762e69a74b31aa892b3679d5e1b02f06e4fd5
 Main.test "Float.toRat has no value for the NaN or an infinity" be15a2628381bf35a2a194be86149e8d70b520fb780dddc7a866b5dbf3671f21
