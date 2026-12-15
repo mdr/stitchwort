@@ -3019,11 +3019,17 @@ fn equations_in_scope(cx: &Ctx) -> Vec<stitchwort_syntax::Span> {
 /// name the rest doesn't move with it. `None` if a type can't be read
 /// within [`crate::check::READ_STEPS`], or the read fails: then nothing is
 /// learnt or looked up.
+///
+/// Each hypothesis's type is read back in the whole context, not at its
+/// own level: a split substitutes a later variable's value into earlier
+/// types (as [`crate::arm_display`] does), so a type may mention variables
+/// bound after it.
 fn wanted_context(cx: &Ctx, base: usize, goal: &Term) -> Option<String> {
     let g = cx.g();
     let names = &cx.names[..base.min(cx.names.len())];
     let mut written = pretty::term(&g, names, goal);
-    for (level, (name, ty)) in names.iter().zip(cx.types.iter()).enumerate() {
+    let level = cx.level();
+    for (name, ty) in names.iter().zip(cx.types.iter()) {
         if &**name == TESTED {
             continue;
         }
@@ -3036,7 +3042,7 @@ fn wanted_context(cx: &Ctx, base: usize, goal: &Term) -> Option<String> {
                 return None;
             }
         };
-        let ty = pretty::term(&g, &names[..level], &ty);
+        let ty = pretty::term(&g, &cx.names, &ty);
         written.push_str(&format!("\n{name}: {ty}"));
     }
     Some(written)
