@@ -60449,15 +60449,15 @@
     {
       "id": 6997,
       "title": "[Opus] cases' substitution scan (cases.rs ~3131) misses hypotheses bound before x whose type a split refined to mention x: they aren't copied, so cases can't use them after substituting. Widening it changed onEdge's hash in cases-goal-sides; completeness, not soundness (SW-6995 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6997",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 12:25, Opus, est. 40 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -61081,15 +61081,15 @@
     {
       "id": 7033,
       "title": "[Sonnet] STITCHWORT_TRACE_MATCH: also print the hidden-equation memo key and hit/miss (SW-6991 friction); and AutoMemo stores every unreadable context under one None entry (rare: read past READ_STEPS) — key those apart or don't memo them",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-7033",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 15 Dec 12:25, Sonnet, est. 25 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
