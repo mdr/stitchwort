@@ -60286,7 +60286,7 @@
     {
       "id": 6988,
       "title": "[Sonnet] auto reads a Bool test's fact through DecEq soundness: after if a == b (fact (a == b) = True), an [auto] argument / omitted proof field / auto term for a = b is found, as .read does; likewise != → ≠ in the else branch. Repro (AoC 2026 day 6): type Square = { side: Nat, odd: side % 2 = 1 }; if side % 2 == 1 then { side } gives E-RECORD-FIELD; with = it works. Day 6 currently writes = to get round it (AoC finding 14 Dec)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6988",
       "labels": [
@@ -60294,7 +60294,7 @@
         "impact:high"
       ],
       "epic": "proof-automation",
-      "body": "Started 15 Dec 00:18, Sonnet, est. 30 min.\n\n15 Dec 03:13: lane stopped at ~2.5 h (est. 30 min) without a report; its one commit 3e67d83b3 (if-test re-checked as match _: test with when auto finds nothing) goes to an Opus review + finish in the same worktree. Model result: Sonnet, needed fixes (no report, overran).",
+      "body": "Started 15 Dec 00:18, Sonnet, est. 30 min.\n\n15 Dec 03:13: lane stopped at ~2.5 h (est. 30 min) without a report; its one commit 3e67d83b3 (if-test re-checked as match _: test with when auto finds nothing) goes to an Opus review + finish in the same worktree. Model result: Sonnet, needed fixes (no report, overran).\n\n15 Dec 03:14-03:30, Opus review and finish (the Sonnet lane overran without a report): merged main; verdict merge with fixes, docs/reviews/SW-6988-review.md. Fixed: nested Bool ifs retried inside their parent's plain attempt, 2^depth on a failing else-if chain (18 deep 24.8 s -> 0.54 s), now Decl::plain_bool_ifs leaves the retry to the outermost; a failed match retry now falls back to the plain if (today's term and error) and the match is kept only if every auto in it is then found. New examples/reject/bool-if-chain-bounded.sw; accept example extended (nested ifs, hidden equation inside an if). Tests: test:example bool-if,record-proof-field,auto-term,hidden-equation,if- 7/7 passed; hash_stability examples+prelude 3/3 passed, only this lane's new snapshot changed.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
