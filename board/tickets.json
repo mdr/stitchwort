@@ -61197,7 +61197,7 @@
     {
       "id": 7039,
       "title": "[Sonnet] E-INTERNAL 'Key.valid is used before it's checked' when a method's result type names a constructor, not a type: in examples/accept/constructor-dot-call.sw change 'def Key.valid (key: Key) (text: Text): Bool := match key with' to ': Green := …' (Green a Color constructor); the test using BirthYear.valid then hits E-INTERNAL instead of an ordinary error. Overmind elaborator fuzz, seed 0x26121802 case 7541, at c31c93f87",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
