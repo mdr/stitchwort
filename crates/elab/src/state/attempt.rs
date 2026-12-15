@@ -16,7 +16,7 @@ use stitchwort_syntax::{Diagnostic, Span};
 
 use super::metas::{MetaStore, MetasMark};
 use crate::unify::{RowConstraint, Waiting};
-use crate::{auto, defaults, lift, numbers, queue, rows};
+use crate::{auto, defaults, lift, numbers, queue, rewrite, rows};
 
 #[derive(Default)]
 pub(crate) struct Attempt {
@@ -38,6 +38,9 @@ pub(crate) struct Attempt {
     /// Comparisons that met a helper not lifted yet, compared again once it
     /// is (`lift::await_helpers`).
     pub(crate) awaiting_helpers: RefCell<Vec<lift::AwaitingHelpers>>,
+    /// `rewrite` motives that held an unknown when they were made, checked
+    /// once it is solved (`rewrite::KeptMotive`).
+    pub(crate) kept_motives: RefCell<Vec<rewrite::KeptMotive>>,
     /// Metavariables that literals made `Nat` in the current declaration.
     pub(crate) defaulted: RefCell<Vec<numbers::Defaulted>>,
     /// Record literals in the current declaration whose type the
@@ -217,6 +220,7 @@ pub(crate) struct Mark {
     row_constraints: usize,
     queue: queue::Mark,
     awaiting_helpers: usize,
+    kept_motives: usize,
     defaulted: usize,
     defaulted_records: usize,
     drafts: usize,
@@ -264,6 +268,7 @@ impl Attempt {
             row_constraints,
             queue,
             awaiting_helpers,
+            kept_motives,
             defaulted,
             defaulted_records,
             drafts,
@@ -307,6 +312,7 @@ impl Attempt {
             row_constraints: row_constraints.borrow().len(),
             queue: queue.mark(),
             awaiting_helpers: awaiting_helpers.borrow().len(),
+            kept_motives: kept_motives.borrow().len(),
             defaulted: defaulted.borrow().len(),
             defaulted_records: defaulted_records.borrow().len(),
             drafts: drafts.borrow().len(),
@@ -328,6 +334,7 @@ impl Attempt {
             row_constraints,
             queue,
             awaiting_helpers,
+            kept_motives,
             defaulted,
             defaulted_records,
             drafts,
@@ -375,6 +382,7 @@ impl Attempt {
         awaiting_helpers
             .borrow_mut()
             .truncate(mark.awaiting_helpers);
+        kept_motives.borrow_mut().truncate(mark.kept_motives);
         defaulted.borrow_mut().truncate(mark.defaulted);
         defaulted_records
             .borrow_mut()
@@ -401,6 +409,7 @@ impl Attempt {
             row_constraints,
             queue,
             awaiting_helpers,
+            kept_motives,
             defaulted,
             defaulted_records,
             drafts,
@@ -449,6 +458,7 @@ impl Attempt {
         row_constraints.borrow_mut().clear();
         queue.clear();
         awaiting_helpers.borrow_mut().clear();
+        kept_motives.borrow_mut().clear();
         defaulted.borrow_mut().clear();
         defaulted_records.borrow_mut().clear();
         lossy.borrow_mut().clear();
@@ -466,6 +476,7 @@ impl Attempt {
             row_constraints,
             queue,
             awaiting_helpers,
+            kept_motives,
             defaulted,
             defaulted_records,
             drafts,
@@ -506,6 +517,7 @@ impl Attempt {
         row_constraints.get_mut().clear();
         queue.clear();
         awaiting_helpers.get_mut().clear();
+        kept_motives.get_mut().clear();
         defaulted.get_mut().clear();
         defaulted_records.get_mut().clear();
         drafts.get_mut().clear();

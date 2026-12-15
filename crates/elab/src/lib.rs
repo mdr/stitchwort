@@ -2162,6 +2162,8 @@ impl Elaborator {
         self.flush_navigation();
         self.forget_globals_since(mark);
         self.attempt.store.clear_metas();
+        // Their unknowns are gone, and the numbers will be reused.
+        self.attempt.kept_motives.borrow_mut().clear();
         let ids = self.ids();
         self.session.owners.truncate(ids);
         self.session.paths.get_mut().truncate(ids);
@@ -2184,12 +2186,16 @@ impl Elaborator {
     /// Proves outstanding auto arguments, then substitutes metavariable
     /// solutions into `term`, failing if any are unsolved. The end of a
     /// declaration part for the queued checks too: they are resumed with
-    /// the obligations, defaulted, or reported stuck (`queue.rs`, W4).
+    /// the obligations, defaulted, or reported stuck (`queue.rs`, W4); and
+    /// for the `rewrite` motives that held unknowns, now checked
+    /// (`rewrite::KeptMotive`).
     pub(crate) fn finish(&self, term: &Term, level: usize) -> Result<Term> {
         self.compare_awaiting_helpers()?;
         let stuck = self.settle_queue()?;
         self.settle_rows(stuck)?;
         self.specialise_fills()?;
+        self.check_kept_motives()?;
+        self.attempt.kept_motives.borrow_mut().clear();
         let zonked = match self.specialise_operators(term, level)? {
             Some(term) => self.zonk(&term, level)?,
             None => self.zonk(term, level)?,

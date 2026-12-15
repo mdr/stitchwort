@@ -671,11 +671,11 @@ fn search_with(
     let Some(step) = &replaced.step else {
         return Ok(Some((Outcome::Nothing, None)));
     };
-    // `check_motive` cannot check a motive with an unknown in it (the `J` is
-    // checked whole once it is solved, after this choice is made), and a
-    // folded motive can be ill-typed where the unfolded one is not: the
-    // hidden proof of a division is `d ≠ 0`, not `x' ≠ 0`. Unless it checks
-    // whatever the unknowns are.
+    // `check_motive` cannot check a motive with an unknown in it (it is
+    // checked at the end of the declaration part, `KeptMotive`, after this
+    // choice is made), and a folded motive can be ill-typed where the
+    // unfolded one is not: the hidden proof of a division is `d ≠ 0`, not
+    // `x' ≠ 0`. Unless it checks whatever the unknowns are.
     if step
         .motive
         .subterms()

@@ -1838,9 +1838,11 @@ fn replace_occurrences_as(
     // decision's proofs with it (`crate::carry`): only when the usual motive
     // fails, so nothing that checks the usual way changes, and first only
     // where the decision is known to need it, then everywhere. A motive that
-    // holds unknowns is checked only once they are solved ([`check_motive`]),
-    // so the usual one can't fail here: carrying where needed comes first.
-    let projections: &[Carrying] = if !has_decision(cx, equation, shape, false)? {
+    // holds unknowns is checked only at the end of the declaration part,
+    // once they are solved ([`KeptMotive`]), so the usual one can't fail
+    // here: carrying where needed comes first.
+    let decided = has_decision(cx, equation, shape, false)?;
+    let projections: &[Carrying] = if !decided {
         &[Carrying::No]
     } else if has_unknowns(shape) {
         &[Carrying::WhereOther, Carrying::Everywhere]
@@ -1887,12 +1889,17 @@ fn replace_occurrences_as(
     // test (`DecEq.trueOfNe h`) changes both the decision and the proof
     // its helper is passed (`d.holds = t`); these leave the proofs that
     // mention the goal's own binders as they are ([`Search::proofs_carried`]).
+    // With no decision to carry, those would repeat the search before them.
     let proofs: &[(Carrying, bool, Option<bool>)] = match reading {
-        Reading::Unfolded => &[
+        Reading::Unfolded if decided => &[
             (Carrying::No, false, Some(true)),
             (Carrying::No, false, Some(false)),
             (Carrying::WhereOther, false, Some(false)),
             (Carrying::Everywhere, false, Some(false)),
+        ],
+        Reading::Unfolded => &[
+            (Carrying::No, false, Some(true)),
+            (Carrying::No, false, Some(false)),
         ],
         Reading::Folded | Reading::AsWritten => &[],
     };
@@ -2120,7 +2127,16 @@ fn replace_occurrences_carrying(
         Place::Target(_) | Place::Inside => (&equation.lhs, Value::Refl),
     };
     let lhs = &equation.lhs;
-    check_motive(cx, rule, place, goal, &motive, &equation.carrier, from, lhs)?;
+    let checked = check_motive(
+        cx,
+        rule.span,
+        place,
+        goal,
+        &motive,
+        &equation.carrier,
+        from,
+        lhs,
+    )?;
     let any_carried = search_carried;
     match round_trip(cx, &motive, lhs, &proof_value, goal, any_carried, remaining)? {
         Some(true) => {}
@@ -2166,6 +2182,18 @@ fn replace_occurrences_carrying(
         cx.e.records_steps(rule.span)
             .then(|| shown_after(cx, goal, equation, &next))
             .flatten();
+    if let Motive::Unsolved = checked {
+        cx.e.attempt.kept_motives.borrow_mut().push(KeptMotive {
+            saved: cx.save(),
+            rule_span: rule.span,
+            place: KeptPlace::of(place),
+            goal: goal.clone(),
+            motive: motive.clone(),
+            carrier: equation.carrier.clone(),
+            from: from.clone(),
+            lhs: lhs.clone(),
+        });
+    }
     Ok(Replaced {
         step: Some(Step {
             motive,
@@ -3288,29 +3316,30 @@ fn mentions_recent(term: &Term, under: usize, recent: usize) -> bool {
 /// Checks that `x _ => body` is a motive: the body is a type with `x` of
 /// the equation's type and `_ : rhs = x` in scope (`rhs` is the side `J`
 /// starts from). The kernel would reject a `J` whose motive isn't, but here
-/// the message can say why.
+/// the message can say why. [`Motive::Unsolved`] if the body holds an
+/// unknown not solved yet, which the kernel can't check: the caller keeps
+/// the motive for [`Elaborator::check_kept_motives`].
 #[allow(clippy::too_many_arguments)]
 fn check_motive(
     cx: &Ctx,
-    rule: &RewriteRule,
+    rule_span: Span,
     place: Place,
     goal: &Value,
     motive: &Term,
     carrier: &Value,
     rhs: &Value,
     lhs: &Value,
-) -> Result<()> {
+) -> Result<Motive> {
     let Term::Lam(_, _, inner, _) = motive else {
         unreachable!("a motive is a function");
     };
     let Term::Lam(_, _, body, _) = &**inner else {
         unreachable!("a motive takes two arguments");
     };
-    // Unsolved metavariables can't be kernel-checked; the `J` is checked
-    // whole once they are solved. Solved ones are put in first: a proof
-    // carried along the rule holds the rule's proof, whose implicit
-    // arguments (`Eq.flipped`'s) are solved by now, and left as unknowns
-    // they would let an ill-formed motive through to the kernel (SW-7018).
+    // Solved unknowns are put in first: a proof carried along the rule
+    // holds the rule's proof, whose implicit arguments (`Eq.flipped`'s) are
+    // solved by now, and left as unknowns they would let an ill-formed
+    // motive through to the kernel (SW-7018).
     let has_meta = |t: &Term| t.subterms().any(|(t, _)| matches!(t, Term::Meta(_)));
     let solved;
     let body = match has_meta(body) {
@@ -3320,7 +3349,7 @@ fn check_motive(
                 solved = zonked;
                 &solved
             }
-            _ => return Ok(()),
+            _ => return Ok(Motive::Unsolved),
         },
     };
     let zonked = |v: &Value| cx.eval(&cx.quote_folded(v)?);
@@ -3341,7 +3370,7 @@ fn check_motive(
     // variable the body uses (`w: Wrap (slow x)`) is evaluated with its
     // calls computed.
     match kernel::check_type(&mut kcx, body) {
-        Ok(_) => Ok(()),
+        Ok(_) => Ok(Motive::Checked),
         Err(e) if fatal(&e) => Err(e),
         Err(e) => Err(Diagnostic::error(
             "E-REWRITE-MOTIVE",
@@ -3352,7 +3381,7 @@ fn check_motive(
             ),
         )
         .with_label(
-            rule.span,
+            rule_span,
             format!(
                 "{} with this replaced by a variable doesn't type-check",
                 place.the()
@@ -3391,6 +3420,127 @@ fn check_motive(
             },
         ),
     }
+}
+
+/// What [`check_motive`] could say of a motive it didn't refuse.
+enum Motive {
+    Checked,
+    /// Its body holds an unknown not solved yet.
+    Unsolved,
+}
+
+/// A motive [`check_motive`] couldn't check when its `rewrite` was
+/// elaborated, as its body held an unknown solved only later (an implicit
+/// argument that a later line fixes). Nothing else looks at it before the
+/// kernel, which would refuse an ill-formed one with a bare type mismatch
+/// inside the `J`, so it is checked once the declaration part is settled
+/// ([`Elaborator::check_kept_motives`]). Kept in the attempt
+/// (`Attempt::kept_motives`) only for a step the rewrite returns, so that
+/// an attempt undone takes it back with the step.
+pub(crate) struct KeptMotive {
+    saved: crate::check::Saved,
+    rule_span: Span,
+    place: KeptPlace,
+    goal: Value,
+    motive: Term,
+    carrier: Value,
+    from: Value,
+    lhs: Value,
+}
+
+/// A [`Place`] that owns its target's name.
+enum KeptPlace {
+    Goal,
+    Target(Option<String>),
+    Inside,
+}
+
+impl KeptPlace {
+    fn of(place: Place) -> Self {
+        match place {
+            Place::Goal => KeptPlace::Goal,
+            Place::Target(name) => KeptPlace::Target(name.map(str::to_string)),
+            Place::Inside => KeptPlace::Inside,
+        }
+    }
+
+    fn place(&self) -> Place<'_> {
+        match self {
+            KeptPlace::Goal => Place::Goal,
+            KeptPlace::Target(name) => Place::Target(name.as_deref()),
+            KeptPlace::Inside => Place::Inside,
+        }
+    }
+}
+
+impl crate::Elaborator {
+    /// Checks the motives kept by [`check_motive`] ([`KeptMotive`]) whose
+    /// unknowns are solved now, before a term goes to the kernel: a group
+    /// of helpers about to be admitted (`lift.rs`), and the end of a
+    /// declaration part ([`crate::Elaborator::finish`]). An ill-formed one
+    /// is `E-REWRITE-MOTIVE`, as it would have been with the unknowns
+    /// solved when it was made. Only a check, the same one [`check_motive`]
+    /// makes of a motive with no unknowns: it solves nothing, and refuses
+    /// only a motive the kernel would refuse in the `J`. A motive whose
+    /// body, sides or context still hold an unknown, or that mentions a
+    /// definition not defined yet (a helper admitted with its owner), stays
+    /// kept: [`crate::Elaborator::finish`] drops what is left, for the
+    /// kernel to check as before.
+    ///
+    /// Any other error on the way (a resource limit reading a type back,
+    /// say) leaves the motive to the kernel too, rather than refusing a
+    /// program the kernel might accept.
+    pub(crate) fn check_kept_motives(&self) -> Result<()> {
+        let kept = std::mem::take(&mut *self.attempt.kept_motives.borrow_mut());
+        let mut unsettled = Vec::new();
+        for k in kept {
+            let cx = k.saved.ctx(self);
+            let checked = match settled_motive(&cx, &k) {
+                Some(true) => check_motive(
+                    &cx,
+                    k.rule_span,
+                    k.place.place(),
+                    &k.goal,
+                    &k.motive,
+                    &k.carrier,
+                    &k.from,
+                    &k.lhs,
+                ),
+                _ => Ok(Motive::Unsolved),
+            };
+            match checked {
+                Ok(Motive::Checked) => {}
+                Err(d) if d.code == "E-REWRITE-MOTIVE" => return Err(d),
+                Ok(Motive::Unsolved) | Err(_) => unsettled.push(k),
+            }
+        }
+        self.attempt.kept_motives.borrow_mut().extend(unsettled);
+        Ok(())
+    }
+}
+
+/// Whether the kept motive `k`, its sides and the types of its context
+/// (`cx`, restored from it) hold no unknown left unsolved and mention no
+/// definition not defined yet; `None` if that can't be read.
+fn settled_motive(cx: &Ctx, k: &KeptMotive) -> Option<bool> {
+    let e = cx.e;
+    let settled = |term: &Term, level: usize| {
+        let zonked = e.zonk_keeping(term, level, &|_| true).ok()?;
+        Some(!zonked.subterms().any(|(t, _)| match t {
+            Term::Meta(_) => true,
+            Term::Def(d) => e.kernel.def(*d).state() == stitchwort_core::globals::State::Pending,
+            _ => false,
+        }))
+    };
+    // The context's types are read back in the whole context, as
+    // `kernel_context` reads them: after a case split, a variable's type
+    // can mention the pattern's variables, bound after it.
+    let level = cx.level();
+    let mut all = settled(&k.motive, level)?;
+    for side in [&k.carrier, &k.from].into_iter().chain(cx.types.iter()) {
+        all &= settled(&cx.quote_folded(side).ok()?, level)?;
+    }
+    Some(all)
 }
 
 /// Whether `x _ => body`, which holds unknowns, is a motive whatever they
