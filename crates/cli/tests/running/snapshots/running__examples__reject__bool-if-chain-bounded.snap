@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-RECORD-FIELD] Error: this `Third` is missing `third`
+    ╭─[ reject/bool-if-chain-bounded.sw:29:32 ]
+    │
+ 29 │   else if n % 2 == 1 then Some { n }
+    │                                ──┬──  
+    │                                  ╰──── a proof field left out is looked for among the facts here, and `n % 3 = 1` isn't one of them
+    │ 
+    │ Note: give it (`third = …`), or establish it above this line
+────╯

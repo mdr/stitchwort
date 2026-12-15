@@ -419,6 +419,14 @@ pub(crate) struct Decl {
     /// Above 0 while a refined split is checked again for its errors, after
     /// the unrefined one failed too: the guards inside don't retry.
     pub(crate) guard_no_retry: Cell<usize>,
+    /// Above 0 while the branches of a plain `if` on a `Bool` are checked
+    /// without the test's fact (`check::check_if_in`): the `if`s inside
+    /// are checked plainly and not asked about their `auto`s, since the
+    /// outer one asks about every `auto` made inside it and, if one finds
+    /// nothing, checks them again with its fact. So a failing chain of
+    /// `else if`s costs a few checks per level, not two to the power of
+    /// its depth.
+    pub(crate) plain_bool_ifs: Cell<usize>,
     /// The clauses of a `match reify` being checked. Each one is required
     /// whatever its case, so `W-UNREACHABLE` doesn't offer to delete them
     /// (`reify.rs`, `families.rs`).
@@ -602,6 +610,7 @@ impl Decl {
             guard_refined,
             unrefined_guards,
             guard_no_retry,
+            plain_bool_ifs,
             keep_arms,
             kept_by_a_check,
             builds,
@@ -689,6 +698,7 @@ impl Decl {
             ("guard_refined", guard_refined.borrow().is_empty()),
             ("unrefined_guards", unrefined_guards.get() == 0),
             ("guard_no_retry", guard_no_retry.get() == 0),
+            ("plain_bool_ifs", plain_bool_ifs.get() == 0),
             ("keep_arms", keep_arms.borrow().is_empty()),
             ("kept_by_a_check", kept_by_a_check.borrow().is_empty()),
             ("builds", builds.borrow().is_empty()),

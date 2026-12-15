@@ -11111,37 +11111,54 @@ fn check_if_in(
                 crate::logic::Condition::Bool(cond) => {
                     cx.e.note_lint_bool_condition(condition_span);
                     let unit = Value::Data(unit_data, Vec::new().into());
-                    let queued = cx.e.obligations_queued();
-                    let plain = crate::undo::transaction(cx, |cx| {
+                    let plain = |cx: &mut Ctx,
+                                 then: &mut dyn IfBranch,
+                                 otherwise: &mut dyn IfBranch|
+                     -> Result<Term> {
                         let then = branch(cx, "_", unit.clone(), None, then)?;
                         let otherwise = branch(cx, "_", unit.clone(), None, otherwise)?;
                         let ite = builtin_def(cx, Builtin::IfThenElse)?;
                         let head =
                             Term::app_icit(Term::Def(ite), result_ty.clone(), Icit::Implicit);
-                        // An `auto` in a branch is searched for later, once
-                        // the declaration is elaborated: asked now whether
-                        // it would find nothing.
-                        if let Some(e) = cx.e.unprovable_since(queued)? {
-                            return Err(e);
-                        }
-                        Ok(Some(Term::app(
+                        Ok(Term::app(
                             Term::app(Term::app(head, cond.clone()), then),
                             otherwise,
-                        )))
-                    });
-                    // The branches have no fact of the test. Where they
-                    // wanted one (an `auto` that found nothing), they are
-                    // checked again as `match _: test with`, which has it;
-                    // so no `if` that checks without it changes.
-                    return match plain {
-                        Err(e) if wants_test_fact(&e) => {
-                            match bool_if_as_match(cx, cond_expr, then, otherwise, named)? {
-                                Some(term) => Ok(term),
-                                None => Err(e),
-                            }
-                        }
-                        other => other.map(|term| term.expect("transaction gave a term")),
+                        ))
                     };
+                    // The branches have no fact of the test. Where they
+                    // want one (an `auto` that finds nothing), the `if` is
+                    // checked again as `match %if: test with`, whose
+                    // branches have it, and that is kept only if every
+                    // `auto` made in it is then found. Otherwise the plain
+                    // `if` is checked again, so its term and error are
+                    // today's. Inside an `if` being checked plainly, this
+                    // is left to the outer one (`Decl::plain_bool_ifs`).
+                    let retry = then.as_expr().is_some()
+                        && otherwise.as_expr().is_some()
+                        && cx.e.decl.plain_bool_ifs.get() == 0;
+                    if !retry {
+                        return plain(cx, then, otherwise);
+                    }
+                    let queued = cx.e.obligations_queued();
+                    let before = crate::undo::Snapshot::take(cx);
+                    let first = counted(cx, |d| &d.plain_bool_ifs, |cx| plain(cx, then, otherwise));
+                    let wanted = match &first {
+                        // An `auto` in a branch is searched for once the
+                        // declaration is elaborated: asked now whether it
+                        // would find nothing.
+                        Ok(_) => cx.e.unprovable_since(queued)?.is_some(),
+                        Err(e) => !crate::undo::fatal(e) && wants_test_fact(e),
+                    };
+                    if !wanted {
+                        return first;
+                    }
+                    before.restore(cx);
+                    if let Some(term) =
+                        bool_if_as_match(cx, cond_expr, then, otherwise, named, queued)?
+                    {
+                        return Ok(term);
+                    }
+                    return counted(cx, |d| &d.plain_bool_ifs, |cx| plain(cx, then, otherwise));
                 }
                 crate::logic::Condition::Waiting { .. } => {
                     unreachable!("decided_now decides a waiting condition")
@@ -11175,13 +11192,15 @@ fn wants_test_fact(e: &Diagnostic) -> bool {
 /// => a | False => b`, whose branches have `cond = True` and `cond = False`
 /// (which `auto` reads as the test's proposition, `a == b` as `a = b`,
 /// `a != b` as `a ≠ b`). `None` where a branch isn't an expression, or this
-/// doesn't check either; what it did is then undone.
+/// doesn't check, or an `auto` made in it since the `queued`th still finds
+/// nothing; what it did is then undone.
 fn bool_if_as_match(
     cx: &mut Ctx,
     cond: &Expr,
     then: &mut dyn IfBranch,
     otherwise: &mut dyn IfBranch,
     named: &Value,
+    queued: usize,
 ) -> Result<Option<Term>> {
     let (Some(then), Some(otherwise)) = (then.as_expr(), otherwise.as_expr()) else {
         return Ok(None);
@@ -11212,7 +11231,14 @@ fn bool_if_as_match(
         span: then.span().to(otherwise.span()),
         kind: MatchKind::Match,
     };
-    crate::undo::attempt(cx, |cx| check(cx, &expr, named))
+    crate::undo::transaction(cx, |cx| {
+        let term = match check(cx, &expr, named) {
+            Ok(term) => term,
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            Err(_) => return Ok(None),
+        };
+        Ok(cx.e.unprovable_since(queued)?.is_none().then_some(term))
+    })
 }
 
 /// Whether `cond` is `… = True`, an `if h:` guard written as a `Bool` test.

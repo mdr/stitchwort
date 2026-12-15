@@ -1,4 +1,4 @@
-import Std (auto)
+import Std (auto, Fail, List, Option)
 
 -- A plain `if` on a `Bool` test gives its branches the fact the test makes,
 -- as far as `auto` can use it: `a == b` is `a = b` in the `then` branch and
@@ -37,6 +37,20 @@ theorem isBigReads ∀ (n: Nat): isBig n ↔ 100 < n := { forward = h => h, back
 type Big = { n: Nat, big: 100 < n }
 
 def big (n: Nat): Option Big := if isBig n then Some { n } else None
+
+-- The fact of an outer `if` reaches an inner one's branch.
+def nested (n m: Nat): Option Square := if n % 2 == 1 then (if m == 3 then Some { side = n } else None) else None
+
+-- An `[auto]` argument inside a `Bool` `if` that wants an enclosing
+-- unnamed `match`'s hidden equation, not the test's, still finds it.
+type Headed = { items: List Nat, first: Nat, isHead: items.head = Some first }
+
+def headed (xs: List Nat) (first: Nat) [auto isHead: xs.head = Some first]: Headed :=
+  { items = xs, first = first, isHead = isHead }
+
+def headedIf (xs: List Nat): {Fail} Nat :=
+  let Some first := xs.head else Fail.fail "empty"
+  if first == 3 then (headed xs first).first else 0
 
 test "make" := (make 3).isSome && !(make 4).isSome
 
