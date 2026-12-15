@@ -60625,10 +60625,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "15 Dec 03:27: Overmind: the file alone peaks 3.8 GB RSS in 23 s, no cache (inGoal: (count 2^128).length goal; ends E-TYPE-MISMATCH). File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-3508.sw. Cache growth across cases may be separate.\n\nStarted 15 Dec 03:38, Opus (unbounded memory in the elaborator), est. 40 min.\n\n15 Dec 04:10: lane done (Opus, worked, 30 min, est. 40). Mismatch path bounded: example 2.38 GB → 0.53 GB; fuzzer repro 4.07 → 2.33 GB (rest is rewrite's own folded read-back, by design). Orchestrator's call: accept the scan change (folded read within 2M steps, else as written) in stuck_on_found/applies_to_own_scope; no example or hash changed. Merge after the SW-7005 verifier.",
+      "body": "15 Dec 03:27: Overmind: the file alone peaks 3.8 GB RSS in 23 s, no cache (inGoal: (count 2^128).length goal; ends E-TYPE-MISMATCH). File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-3508.sw. Cache growth across cases may be separate.\n\nStarted 15 Dec 03:38, Opus (unbounded memory in the elaborator), est. 40 min.\n\n15 Dec 04:10: lane done (Opus, worked, 30 min, est. 40). Mismatch path bounded: example 2.38 GB → 0.53 GB; fuzzer repro 4.07 → 2.33 GB (rest is rewrite's own folded read-back, by design). Orchestrator's call: accept the scan change (folded read within 2M steps, else as written) in stuck_on_found/applies_to_own_scope; no example or hash changed. Merge after the SW-7005 verifier.\n\nMerged 15 Dec 04:16. Model result: Opus, worked, 30 min (est. 40).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "f348b6e40"
+      ]
     },
     {
       "id": 7008,
