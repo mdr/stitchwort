@@ -60906,7 +60906,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 09:50, Sonnet, est. 30 min.",
+      "body": "Started 15 Dec 09:50, Sonnet, est. 30 min.\n\n15 Dec 10:05: lane done (Sonnet, worked, ~15 min work + load wait, est. 30). Waits for the running verifier before merging.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
