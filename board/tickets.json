@@ -60004,7 +60004,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "15 Dec 01:43: DeepSeek done (worked, ~25 min, est. 25); reviewed; cherry-pick after the batch verifier.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
@@ -60124,7 +60124,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "Started 15 Dec 01:29, DeepSeek, with SW-6972 and SW-6990, est. 25 min.",
+      "body": "Started 15 Dec 01:29, DeepSeek, with SW-6972 and SW-6990, est. 25 min.\n\n15 Dec 01:43: DeepSeek done (worked, ~25 min, est. 25); reviewed; cherry-pick after the batch verifier.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
@@ -60312,7 +60312,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "15 Dec 01:43: DeepSeek done (worked, ~25 min, est. 25); reviewed; cherry-pick after the batch verifier.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
