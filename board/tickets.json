@@ -1,5 +1,5 @@
 {
-  "next": 7010,
+  "next": 7011,
   "tickets": [
     {
       "id": 47,
@@ -60603,7 +60603,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "15 Dec 03:27: reproduces on head ce976a6c6. File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-1374.sw = accept/io.sw with (u => echo 2) → (u > echo 2) and Pair → MkPair in numbered's type. Next free slot.\n\nStarted 15 Dec 03:29, Sonnet, est. 30 min.",
+      "body": "15 Dec 03:27: reproduces on head ce976a6c6. File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-1374.sw = accept/io.sw with (u => echo 2) → (u > echo 2) and Pair → MkPair in numbered's type. Next free slot.\n\nStarted 15 Dec 03:29, Sonnet, est. 30 min.\n\n15 Dec 03:48: lane done (Sonnet, worked, ~35 min, est. 30). Cause: a test that performs an ability is rechecked as Std.Fail.testOutcome (lib.rs:336) but Fail.sw isn't loaded unless named; even a valid {Abort} test hit E-INTERNAL. Fix: load on demand. Merge after the SW-6988 verifier.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60649,6 +60649,22 @@
       "labels": [
         "kind:bug",
         "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7010,
+      "title": "[Sonnet] SW-7006 loads std/Fail/Fail.sw on demand when a test is rechecked as testOutcome; the module's recorded needs don't include it, so a cached passing test through that path may replay without the file loaded. Check with a project check run twice (cache on) on an {Abort} test, and record the read if it's missing (SW-7006 report)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
       ],
       "epic": "elaborator-kernel",
       "body": "",
