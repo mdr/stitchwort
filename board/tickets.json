@@ -1,5 +1,5 @@
 {
-  "next": 7015,
+  "next": 7016,
   "tickets": [
     {
       "id": 47,
@@ -60539,7 +60539,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 03:49, Opus, est. 40 min.",
+      "body": "Started 15 Dec 03:49, Opus, est. 40 min.\n\n15 Dec 04:15: lane done (Opus, worked, 19 min, est. 40). auto proves P ∧ Q and constructor equations by parts, only after every other step fails. Independent Opus review before merge.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60737,6 +60737,22 @@
         "impact:low"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7015,
+      "title": "[Sonnet] Unnamed match hidden-equation retry: when the retry with the equation also fails, matching.rs (~2880-2920) reports the first try's error even when the retry got further (e.g. naming the failing side of a conjunction); report the retry's error when it's more specific (SW-7002 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
