@@ -60825,7 +60825,7 @@
     {
       "id": 7019,
       "title": "[Sonnet] STITCHWORT_TRACE_MATCH: print a proof match's taken-out proofs, the motive and why it is ill-formed, like STITCHWORT_TRACE_UNIFY (SW-7011 friction: three debug rebuilds); also n % 2 == 1 elaborates as a beta-redex (x => (x.decEq 1).holds) (n % 2), not (n % 2).equal 1 (SW-7011 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-7019",
       "labels": [
@@ -60879,7 +60879,7 @@
     {
       "id": 7022,
       "title": "[Opus] rewrite: a motive with a genuinely unsolved meta still goes unchecked to the kernel (check_motive's 'checked whole later' is false on this route): check the J once its metas are solved, so users get E-REWRITE-MOTIVE not a kernel refusal; and simplify the attempt chain so one attempt carries both decision proofs and goal proofs (SW-7018 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-7022",
       "labels": [
@@ -60914,7 +60914,7 @@
     {
       "id": 7024,
       "title": "[DeepSeek] rewrite (SW-7018 review): gate the two new decision-carrying attempts (WhereOther / Everywhere with Some(false)) on has_decision as the earlier passes are, saving two full searches on most E-REWRITE-MOTIVE failures; results unchanged",
-      "status": "backlog",
+      "status": "done",
       "agent": "DeepSeek",
       "where": "",
       "labels": [
