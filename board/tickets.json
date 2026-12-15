@@ -60725,15 +60725,15 @@
     {
       "id": 7013,
       "title": "[Opus] rewrite_once's quote_folded reads a goal to FOLDED_NODES (2M nodes), but unfolded calls stay cached at ~2 KB per level, so a node cap allows ~N KB of memory: the SW-7007 reproducer still peaks 2.3 GB. Measure bounding it by READ_STEPS or a lower FOLDED_NODES/SHOWN_NODES against hashes (examples, prelude, aoc) before deciding; has_unsolved (interfaces.rs) also still uses the 2M-node read (SW-7007 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-7013",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 15 Dec 11:00, Opus, est. 45 min: measure first, change only if no hash moves.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
