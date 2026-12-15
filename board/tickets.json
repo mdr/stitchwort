@@ -60611,15 +60611,15 @@
     {
       "id": 7007,
       "title": "[Sonnet] Elaborator fuzzer (Overmind, seed 0x26121602, case 3508, from accept/rewrite-deep-folded-goal.sw): a check on the shared library cache went over 2048 MB heap and was cancelled; the shared cache also grew 783 MB → 1.4 GB across cases. Find whether the input alone blows up (an unbounded rewrite/fold) or the shared cache leaks across cases; fix whichever. Repro: STITCHWORT_JOBS=2 task fuzz:elab SEED=0x26121602 CASES=12000 ONLY=3508",
-      "status": "backlog",
-      "agent": "Sonnet",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-7007",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "15 Dec 03:27: Overmind: the file alone peaks 3.8 GB RSS in 23 s, no cache (inGoal: (count 2^128).length goal; ends E-TYPE-MISMATCH). File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-3508.sw. Cache growth across cases may be separate.",
+      "body": "15 Dec 03:27: Overmind: the file alone peaks 3.8 GB RSS in 23 s, no cache (inGoal: (count 2^128).length goal; ends E-TYPE-MISMATCH). File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-3508.sw. Cache growth across cases may be separate.\n\nStarted 15 Dec 03:38, Opus (unbounded memory in the elaborator), est. 40 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
