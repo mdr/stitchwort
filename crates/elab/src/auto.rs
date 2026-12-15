@@ -507,8 +507,10 @@ enum Parts {
 /// and an equation of two applications of one constructor, `(x1, x2) =
 /// (y1, y2)`, from `x1 = y1` and `x2 = y2` by congruence (a field whose
 /// sides unify needs no proof). Every part costs `LEVEL`, as a
-/// decision's dependence does, so nesting stops at `MAX_DEPTH`; and each
-/// part is smaller than the goal. Tried last, so no goal proved another way
+/// decision's dependence does, so nesting stops at `MAX_DEPTH`. The parts
+/// come from the goal after its definitions unfold, so they aren't strictly
+/// smaller: the depth bound is what bounds the search, about 2^8 part
+/// searches in the worst case. Tried last, so no goal proved another way
 /// changes its proof.
 fn by_parts(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Parts> {
     if depth + LEVEL > MAX_DEPTH {
@@ -524,7 +526,13 @@ fn by_parts(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Parts> {
             Value::Data(d, args) if *d == and && args.len() == 2 => {
                 Some(Shape::Conjunction(*d, args.to_vec()))
             }
-            Value::Eq(ty, a, b) => congruence_shape(cx, &ty.clone(), &a.clone(), &b.clone())?,
+            Value::Eq(ty, a, b) => {
+                match congruence_shape(cx, &ty.clone(), &a.clone(), &b.clone()) {
+                    Ok(shape) => shape,
+                    Err(e) if crate::undo::fatal(&e) => return Err(e),
+                    Err(_) => return Ok(None),
+                }
+            }
             _ => None,
         };
         let Some(shape) = shape else {
@@ -546,6 +554,9 @@ fn by_parts(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Parts> {
                     first_failure.get_or_insert(e);
                 }
             }
+            if proved > 0 && first_failure.is_some() {
+                break;
+            }
         }
         if proofs.len() < parts.len() {
             return Ok(None);
@@ -559,7 +570,11 @@ fn by_parts(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Parts> {
                 left,
                 right,
                 pending,
-            } => congruence(cx, ty, *data, *ctor, left, right, pending, proofs)?,
+            } => match congruence(cx, ty, *data, *ctor, left, right, pending, proofs) {
+                Ok(term) => term,
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(_) => return Ok(None),
+            },
         }))
     })?;
     Ok(match (found, first_failure) {
@@ -606,7 +621,7 @@ fn congruence_shape(cx: &mut Ctx, ty: &Value, a: &Value, b: &Value) -> Result<Op
     let data = g.data(d);
     let fields = &data.ctors()[c].fields;
     if fields.len() != xs.len()
-        || !data.ctors()[c].result.is_empty()
+        || !data.indices().is_empty()
         || (0..fields.len()).any(|i| stitchwort_core::check::later_types_mention(fields, i))
     {
         return Ok(None);
