@@ -1,5 +1,5 @@
 {
-  "next": 6999,
+  "next": 7000,
   "tickets": [
     {
       "id": 47,
@@ -60306,7 +60306,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 02:19, Sonnet, with SW-6996, est. 30 min.",
+      "body": "Started 15 Dec 02:19, Sonnet, with SW-6996, est. 30 min.\n\n15 Dec 02:28: lane done (Sonnet, worked, 30 min, est. 30); merge after the SW-6995 verifier. Quick fixes from the trial form left on SW-6989.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
@@ -60424,7 +60424,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "15 Dec 02:28: lane done (Sonnet, worked, 30 min, est. 30); merge after the SW-6995 verifier. Quick fixes from the trial form left on SW-6989.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60450,6 +60450,22 @@
       "title": "[DeepSeek] The 'number patterns only test values' note (crates/elab/src/lib.rs ~9055) looks only at hypotheses after the split variable; an earlier refined hypothesis mentioning it is missed. Scan all levels; add a reject example (SW-6995 finding)",
       "status": "backlog",
       "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 6999,
+      "title": "[Sonnet] Hint trials (SW-6989): steps a trial uses under budget.aside still count against the declaration's total, so under lint a declaration near its step limit could still fail; make the trial's work not count (or refund it), and give the LSP panic message the declaration name too (SW-6989 report)",
+      "status": "backlog",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
