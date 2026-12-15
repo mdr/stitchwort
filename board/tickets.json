@@ -59223,7 +59223,7 @@
     {
       "id": 6928,
       "title": "[Sonnet] Effectful let facts stage 5: hints (§6.5) and sweep; then AoC 2026 day 10 can restore Matt's let robots … |> .orFail line (AoC session)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6928",
       "labels": [
@@ -60098,7 +60098,7 @@
     {
       "id": 6978,
       "title": "[Sonnet] Hidden facts (unnamed if, let spec facts, guard facts) get a written term like hypotheses, so goals print `letters.length` not `Text.length letters`; then restore goal_index lemmas_check_as_the_same_goal's full fact-type and self-lemma checks that SW-6973 loosened",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6978",
       "labels": [
@@ -60132,7 +60132,7 @@
     {
       "id": 6980,
       "title": "[Sonnet] Omitted proof field whose goal holds an unknown becomes an [auto] obligation that doesn't name the field; E-AUTO-FALSE there loses ', so `field` can't be filled' (records.rs:1544; set auto_call or a note) (SW-6927 review)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6980",
       "labels": [
@@ -60150,7 +60150,7 @@
     {
       "id": 6981,
       "title": "[Sonnet] Untyped record literal leaving out a proof field ({ letters = … }) gives E-CANNOT-INFER 'no record type in scope has exactly these fields' (with_field_names, records.rs:1089): let the exact-fields rule allow omitted proof fields, or add a note (SW-6927 review)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6980",
       "labels": [
@@ -60168,7 +60168,7 @@
     {
       "id": 6982,
       "title": "[Sonnet] Named-argument constructor calls (Square (side := 1)) don't find an omitted proof field though Square { side = 1 } does; make the forms agree (SW-6927 review; D4091 scope)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6980",
       "labels": [
@@ -60186,7 +60186,7 @@
     {
       "id": 6983,
       "title": "[Opus] note_equation_wanted and Ctx::scrutinees cover scrutinees with no normal form, compared as written, so arithmetic, byComputing and an omitted record proof field (find_left_out_proof) below let Some x := e else … get the equation; memo the older error-path retry as SW-6971 did the [auto] path (SW-6971 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6983",
       "labels": [
@@ -60368,7 +60368,7 @@
     {
       "id": 6994,
       "title": "[Opus] tools/fmt check --no-cache panics on main (local, unpushed): E-INTERNAL in Syntax.SettleProofs 'variable at level 5 read back with 3 in scope: the caller is quoting outside the context the value was made in'. Green before the SW-6983 + SW-6978 merges (SW-6928 verifier checked fmt). Find which, fix",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6994",
       "labels": [
