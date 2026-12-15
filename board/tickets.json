@@ -60963,10 +60963,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 10:09, Sonnet, est. 35 min.\n\n15 Dec 10:29: lane done (Sonnet, worked, 19 min, est. 35). One collision fixed (List Nat vs List Std.Nat shared a plan: wrong-typed counterexample); 21 std short names probed clean. Waits for the running verifier.",
+      "body": "Started 15 Dec 10:09, Sonnet, est. 35 min.\n\n15 Dec 10:29: lane done (Sonnet, worked, 19 min, est. 35). One collision fixed (List Nat vs List Std.Nat shared a plan: wrong-typed counterexample); 21 std short names probed clean. Waits for the running verifier.\n\nMerged 15 Dec 10:34. Model result: Sonnet, worked, 19 min (est. 35).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "387b11007"
+      ]
     },
     {
       "id": 7027,
