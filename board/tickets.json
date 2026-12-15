@@ -1,5 +1,5 @@
 {
-  "next": 7027,
+  "next": 7028,
   "tickets": [
     {
       "id": 47,
@@ -60839,7 +60839,7 @@
     {
       "id": 7020,
       "title": "[Sonnet] SW-7011 review fixes (docs/reviews/SW-7011-review.md): F1 two byComputing arguments of one call (matching.rs ~5226 zip without length check; at_place replaces only one per call) → E-MATCH-MOTIVE; F2 try by-place proofs after the scrutinee and transport hooks (~5509); F3 pass fatal errors from at_place; F4 doc 'at the same position'; F5 check the head before building the arg vector. Add the two tests the review names",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-7020",
       "labels": [
@@ -60944,6 +60944,22 @@
       "where": "",
       "labels": [
         "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7027,
+      "title": "[Opus] n % 2 == 1 elaborates as a beta-redex (x => (x.decEq 1).holds) (n % 2) rather than (n % 2).equal 1; reduce it at elaboration (changes terms and hashes; split from SW-7019)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:improvement",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
