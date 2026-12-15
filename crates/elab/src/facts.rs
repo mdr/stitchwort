@@ -1545,10 +1545,12 @@ impl Search<'_> {
                 // copy. A fact does not: one in the list is moved, and one
                 // that isn't (moved already, or hidden) stays as it is, unless
                 // the goal or a fact that is moved mentions it, as a
-                // dependent proof (`pr m p`).
+                // dependent proof (`pr m p`). One bound before `x` counts
+                // too: a split puts its fields into the types of variables
+                // bound before them (SW-6995).
                 let mut dependents = Vec::new();
                 let mut blocked = false;
-                for l in x + 1..n {
+                for l in (0..n).filter(|&l| l != x) {
                     if cx.lets[l].is_some() {
                         continue;
                     }

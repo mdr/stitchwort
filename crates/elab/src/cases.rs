@@ -3124,7 +3124,9 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
     let mut found = None;
     for (fact, x, var_on_right, a, other) in candidates {
         // The hypotheses `x` reaches: those after it (but the fact) whose
-        // type mentions it, or one reached already.
+        // type mentions it, or one reached already. One bound before `x`
+        // whose type a split refined to mention it isn't looked at, nor one
+        // that mentions a later one reached: it stays as it is (SW-6995).
         let mut reached: Vec<usize> = Vec::new();
         for l in x + 1..n {
             if l != fact && free_of(l).iter().any(|&f| f == x || reached.contains(&f)) {
@@ -3158,7 +3160,23 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
             }
             i += 1;
         }
+        // Copied in an order where each copy's type mentions only copies
+        // bound before it: the lowest level that is ready each time, which
+        // is context order unless a split put a later variable into an
+        // earlier type (SW-6995).
         needed.sort_unstable();
+        let mut ordered: Vec<usize> = Vec::with_capacity(needed.len());
+        while !needed.is_empty() {
+            let ready = needed
+                .iter()
+                .position(|&l| free_of(l).iter().all(|f| *f == l || !needed.contains(f)));
+            let Some(at) = ready else { break };
+            ordered.push(needed.remove(at));
+        }
+        if !needed.is_empty() {
+            continue;
+        }
+        let needed = ordered;
         if needed.is_empty() && !goal_free.contains(&x) {
             continue;
         }
