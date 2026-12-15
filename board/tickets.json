@@ -61181,7 +61181,7 @@
     {
       "id": 7038,
       "title": "[Sonnet] Operation::drop (crates/core/src/budget.rs:~683) passes on out-of-stack but not a passed deadline, so attempts in core (conversion 'no's, aside) can turn a passed deadline into a 'no' for up to POLL steps; pass the deadline on too, sharing one helper with Budget::restore_attempt (SW-1886 review F5)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
