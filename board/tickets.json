@@ -1,5 +1,5 @@
 {
-  "next": 7022,
+  "next": 7024,
   "tickets": [
     {
       "id": 47,
@@ -60813,7 +60813,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 04:51, Opus, est. 45 min, on top of lane/SW-7011.",
+      "body": "Started 15 Dec 04:51, Opus, est. 45 min, on top of lane/SW-7011.\n\n15 Dec 05:51: lane done (Opus, worked, 60 min, est. 45). Cause: check_motive skipped motives with solved-but-unsubstituted metas, so the kept J went unchecked to the kernel; proofs_carried wrapped a lambda-bound h; the _ binder wasn't read as from = y. Fixed in rewrite.rs; E5/D6q/D6m check. Opus review before merge.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60862,6 +60862,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Overmind's correction: unchecked guesses — what was mutated, that the original is in the soundness corpus, the test filter, and MUTANTS not mattering. Verified only: panic text, attempt 540, the printed program, standalone check doesn't panic.",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7022,
+      "title": "[Opus] rewrite: a motive with a genuinely unsolved meta still goes unchecked to the kernel (check_motive's 'checked whole later' is false on this route): check the J once its metas are solved, so users get E-REWRITE-MOTIVE not a kernel refusal; and simplify the attempt chain so one attempt carries both decision proofs and goal proofs (SW-7018 findings)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7023,
+      "title": "[Sonnet] Debug aids: STITCHWORT_TRACE_REWRITE (each attempt, its motive, checked or skipped and why) and a raw mode for STITCHWORT_DUMP_KERNEL that shows a decided if's helper with its test and proof arguments (SW-7018 friction: ~16 min of debug rebuilds)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
