@@ -60689,7 +60689,7 @@
     {
       "id": 7011,
       "title": "[Opus] SW-6988 follow-up (AoC day 6 can't unwind): after an outer 'if k != 0', an inner 'if n % 2 == 1 then { side = n }' fills the omitted odd field from the decision ((n % 2).decEq 1) rather than the if's equation, so a proof's 'match odd: n % 2 == 1' gets E-MATCH-MOTIVE ('generalising this match's scrutinee makes its type ill-formed'); outer 'k == 0' or no outer if works. Also rewrite can't reach a term inside an auto-filled record proof field (day 6 Part1.sw:47). Repro: scratchpad/aoc-repro/Repro3.sw (AoC session, 15 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-7011",
       "labels": [
