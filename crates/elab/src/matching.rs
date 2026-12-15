@@ -2820,13 +2820,17 @@ fn with_hidden_equation(
     // hypotheses: a `cases` checks its body again at each split, and other
     // retries check a `match` again against other goals, where it may go
     // another way. The context is read only for a `match` that learnt
-    // something, or is about to.
+    // something, or is about to, and always as it is here, before the
+    // arms run: what they solve would make the key one no later look-up
+    // finds. Where it is first wanted after the arms, the state here is put
+    // back for the read (`here`).
     let memo_key = key.map(|k| (span, k));
     let mut context: Option<Option<String>> = None;
     let seen = memo_key.is_some_and(|k| cx.e.decl.wanted_equation.borrow().contains_key(&k));
     if seen {
         context = Some(wanted_context(cx, base, goal));
     }
+    let here = (memo_key.is_some() && !seen).then(|| crate::undo::Snapshot::take(cx));
     let learnt = match (&memo_key, &context) {
         (Some(k), Some(Some(c))) => (cx.e.decl.wanted_equation.borrow().get(k))
             .and_then(|all| all.iter().find(|(at, _)| at == c).map(|(_, l)| l.clone())),
@@ -2887,7 +2891,14 @@ fn with_hidden_equation(
                     .flatten();
                 return Err(with_wanted_note(note, e));
             }
-            let context = context.unwrap_or_else(|| wanted_context(cx, base, goal));
+            let context = match (context, here) {
+                (Some(context), _) => context,
+                (None, Some(here)) => {
+                    here.restore(cx);
+                    wanted_context(cx, base, goal)
+                }
+                (None, None) => None,
+            };
             before.restore(cx);
             let named = named_scrutinees(exprs);
             let retry = crate::undo::Snapshot::take(cx);
