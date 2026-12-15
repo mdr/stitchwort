@@ -2138,10 +2138,12 @@
         "sev:minor"
       ],
       "epic": "effects-native",
-      "body": "From the SW-1325 Opus review; the same programs without effects check. Pass the slot type to every argument run first; needs a hash run.\n\nAudit note (22 Nov): Audit 22 Nov: partly covered. Option/List/Cons/Vec cases are accepted by examples/accept/list-spread-effect-polymorphic.sw:43-46 and a NonEmptyList by non-empty-list-brackets.sw:47 (SW-1325, a3e7f8116, 341b2fcf5). Not covered: nested lists ([[len() < 3]]) and tuples.\n\nTriage (D3799, 2026-11-29): Reproduced on the current build: a performing comparison inside a nested list or a tuple is not decided into Bool. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1332.sw: [[len () < 3]] gives E-TYPE-MISMATCH (List Prop), (len () < 3, len () < 4) at (Bool, Bool) gives E-AUTO-NONE\n\nStarted 15 Dec 21:38, Sonnet, est. 30 min.\n\n15 Dec 21:59: lane done (Sonnet, worked, 20 min, est. 30). run_argument checks performing lists/tuples against list/pair slots; Tuple branch passes component types. Only its own hash moved. Waits for the running verifier.",
+      "body": "From the SW-1325 Opus review; the same programs without effects check. Pass the slot type to every argument run first; needs a hash run.\n\nAudit note (22 Nov): Audit 22 Nov: partly covered. Option/List/Cons/Vec cases are accepted by examples/accept/list-spread-effect-polymorphic.sw:43-46 and a NonEmptyList by non-empty-list-brackets.sw:47 (SW-1325, a3e7f8116, 341b2fcf5). Not covered: nested lists ([[len() < 3]]) and tuples.\n\nTriage (D3799, 2026-11-29): Reproduced on the current build: a performing comparison inside a nested list or a tuple is not decided into Bool. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1332.sw: [[len () < 3]] gives E-TYPE-MISMATCH (List Prop), (len () < 3, len () < 4) at (Bool, Bool) gives E-AUTO-NONE\n\nStarted 15 Dec 21:38, Sonnet, est. 30 min.\n\n15 Dec 21:59: lane done (Sonnet, worked, 20 min, est. 30). run_argument checks performing lists/tuples against list/pair slots; Tuple branch passes component types. Only its own hash moved. Waits for the running verifier.\n\nMerged 15 Dec 22:41.\n\nModel result: Sonnet, worked, 20 min (est. 30).",
       "created": "2026-11-05",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "b9f10564d"
+      ]
     },
     {
       "id": 1342,
@@ -3833,10 +3835,13 @@
         "state:confirmed"
       ],
       "epic": "syntax-language",
-      "body": "From SW-1632, 6 Nov 2026. Opus (D2506).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-1632 brace syntax merged; the ticket's case (f Meeting { e | … } not refused) not re-run.\n\nTriage (D3799, 2026-11-29): Repro on the ticket not yet run. Size S. Evidence: probe was inconclusive (E-AMBIGUOUS on the type/constructor name); not run as titled\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-1661.sw` Saw: [E-PARSE] braces after `Meeting` as an argument need brackets (both `keep Meeting { … }` and `\"x\" |> keep Meeting { … }`) Expected: per ticket: not refused; parser makes it a bracketed argument first Note: Both forms are now refused, so the gap is not visible in this shape.\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check probes/SW-1661.sw` Saw: g: f Meeting { e | start = 1 } -> [E-CANNOT-INFER] Meeting is missing 2 argument(s) (no brace-style E-PARSE note); h/k/k2 (f e Meeting { start = 1 }, 3 |> keep Meeting {..}) -> E-PARSE braces need brackets Expected: the update form refused like the literal form, with the 'write (Meeting {...})' note Note: Half fixed: literal-left pipe (k2) is now refused; the { e | ... } update after a brace-declared ctor still falls to a generic E-CANNOT-INFER. Cosmetic.\n\nProbe (SW-1661.sw):\n\n```\nnamespace Probe\n\ntype Slot = | Meeting { start: Nat, len: Nat := 1 } | Free\n\ndef f (a: Slot) (b: Slot): Nat := match a with\n  | Meeting { start, .. } => start\n  | Free => 0\n\ndef g (e: Slot): Nat := f Meeting { e | start = 1 }\n\ndef h (e: Slot): Nat := f e Meeting { start = 1 }\n\ndef keep (m: Slot) (n: Nat): Nat := n\n\ndef k (e: Slot): Nat := 3 |> keep Meeting { start = 1 }\n\ndef k2: Nat := 3 |> keep Meeting { start = 1 }\n```\n\nStarted 15 Dec 21:46, Opus (syntax, D2506), est. 20 min.\n\n15 Dec 22:01: lane done (Opus, 13 min, est. 20). Fix spans lowering (CtorFields gains a base in argument position) + records.rs refusal. Refuses one previously accepted shape, two Tag { i | price = 4 } (brace-declared Tag as an argument followed by an update): orchestrator's call, covered by the rule that a brace-declared constructor's braces are an error as an argument (D2483, as for the literal form); bracketed form still works. Sent back to make the update note's suggestion one that checks.\n\n15 Dec 22:08: update note fixed (b5e7b2337): suggests ({ e | … }) without the constructor; shown checking. Waits for the verifier.",
+      "body": "From SW-1632, 6 Nov 2026. Opus (D2506).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-1632 brace syntax merged; the ticket's case (f Meeting { e | … } not refused) not re-run.\n\nTriage (D3799, 2026-11-29): Repro on the ticket not yet run. Size S. Evidence: probe was inconclusive (E-AMBIGUOUS on the type/constructor name); not run as titled\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-1661.sw` Saw: [E-PARSE] braces after `Meeting` as an argument need brackets (both `keep Meeting { … }` and `\"x\" |> keep Meeting { … }`) Expected: per ticket: not refused; parser makes it a bracketed argument first Note: Both forms are now refused, so the gap is not visible in this shape.\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check probes/SW-1661.sw` Saw: g: f Meeting { e | start = 1 } -> [E-CANNOT-INFER] Meeting is missing 2 argument(s) (no brace-style E-PARSE note); h/k/k2 (f e Meeting { start = 1 }, 3 |> keep Meeting {..}) -> E-PARSE braces need brackets Expected: the update form refused like the literal form, with the 'write (Meeting {...})' note Note: Half fixed: literal-left pipe (k2) is now refused; the { e | ... } update after a brace-declared ctor still falls to a generic E-CANNOT-INFER. Cosmetic.\n\nProbe (SW-1661.sw):\n\n```\nnamespace Probe\n\ntype Slot = | Meeting { start: Nat, len: Nat := 1 } | Free\n\ndef f (a: Slot) (b: Slot): Nat := match a with\n  | Meeting { start, .. } => start\n  | Free => 0\n\ndef g (e: Slot): Nat := f Meeting { e | start = 1 }\n\ndef h (e: Slot): Nat := f e Meeting { start = 1 }\n\ndef keep (m: Slot) (n: Nat): Nat := n\n\ndef k (e: Slot): Nat := 3 |> keep Meeting { start = 1 }\n\ndef k2: Nat := 3 |> keep Meeting { start = 1 }\n```\n\nStarted 15 Dec 21:46, Opus (syntax, D2506), est. 20 min.\n\n15 Dec 22:01: lane done (Opus, 13 min, est. 20). Fix spans lowering (CtorFields gains a base in argument position) + records.rs refusal. Refuses one previously accepted shape, two Tag { i | price = 4 } (brace-declared Tag as an argument followed by an update): orchestrator's call, covered by the rule that a brace-declared constructor's braces are an error as an argument (D2483, as for the literal form); bracketed form still works. Sent back to make the update note's suggestion one that checks.\n\n15 Dec 22:08: update note fixed (b5e7b2337): suggests ({ e | … }) without the constructor; shown checking. Waits for the verifier.\n\nMerged 15 Dec 22:41.\n\nModel result: Opus, needed fixes (update note suggested a form that didn't check), 34 min (est. 20).",
       "created": "2026-11-06",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "72444f668",
+        "b5e7b2337"
+      ]
     },
     {
       "id": 1662,
@@ -21900,10 +21905,12 @@
         "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): AndSides fallback silent in module not naming Std Size S. Evidence: crates/elab/src/auto.rs:727,748 Std.Bool.andLeft loaded only if named\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache (auto-long-conjunction.sw minus import)` Saw: with no Std.* lemma named in code: E-AUTO-STUCK on g.fine; with a theorem naming Std.byDecision kept, usesIt checks Expected: fallback works whatever the module names Note: Overmind, at 10e6df74a. import Std (Nat) alone doesn't fix it\n\nStarted 15 Dec 22:23, Sonnet, est. 20 min.",
+      "body": "Triage (D3799, 2026-11-29): AndSides fallback silent in module not naming Std Size S. Evidence: crates/elab/src/auto.rs:727,748 Std.Bool.andLeft loaded only if named\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache (auto-long-conjunction.sw minus import)` Saw: with no Std.* lemma named in code: E-AUTO-STUCK on g.fine; with a theorem naming Std.byDecision kept, usesIt checks Expected: fallback works whatever the module names Note: Overmind, at 10e6df74a. import Std (Nat) alone doesn't fix it\n\nStarted 15 Dec 22:23, Sonnet, est. 20 min.\n\nMerged 15 Dec 22:41.\n\nModel result: Sonnet, worked, 17 min (est. 20). Repro needs a module with no type declaration.",
       "created": "2026-11-21",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "75604b346"
+      ]
     },
     {
       "id": 4524,
@@ -61189,10 +61196,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 21:59, Sonnet, est. 20 min.\n\n15 Dec 22:10: lane done (Sonnet, 11 min, est. 20). Not a bug: deadline_passed sets out_of_stack with the Deadline error, so the drop already passed it on (SW-1886 review F5 premise wrong). Shared helper restore_passing_on + guard test; no behaviour or hash change.",
+      "body": "Started 15 Dec 21:59, Sonnet, est. 20 min.\n\n15 Dec 22:10: lane done (Sonnet, 11 min, est. 20). Not a bug: deadline_passed sets out_of_stack with the Deadline error, so the drop already passed it on (SW-1886 review F5 premise wrong). Shared helper restore_passing_on + guard test; no behaviour or hash change.\n\nMerged 15 Dec 22:41.\n\nModel result: Sonnet, worked (premise wrong; refactor + guard), 11 min (est. 20).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "cd7014b29"
+      ]
     },
     {
       "id": 7039,
@@ -61206,10 +61215,12 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 22:08, Sonnet, est. 20 min.\n\n15 Dec 22:23: lane done (Sonnet, 12 min, est. 20). Cause: scope.rs resolve_any returned Missing for a constructor of an unchecked type, so A.f had no dependency on Key.f; now linked like other dot calls. Needs the type declared after the use to reproduce. New reject example.",
+      "body": "Started 15 Dec 22:08, Sonnet, est. 20 min.\n\n15 Dec 22:23: lane done (Sonnet, 12 min, est. 20). Cause: scope.rs resolve_any returned Missing for a constructor of an unchecked type, so A.f had no dependency on Key.f; now linked like other dot calls. Needs the type declared after the use to reproduce. New reject example.\n\nMerged 15 Dec 22:41.\n\nModel result: Sonnet, worked, 12 min (est. 20).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "3dee61e9a"
+      ]
     },
     {
       "id": 7040,
