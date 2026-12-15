@@ -59951,10 +59951,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 01:43, Sonnet, with SW-6976 and SW-6977, est. 35 min.\n\n15 Dec 01:54: lane done (Sonnet, worked, ~10 min, est. 35); merge after the batch verifier.",
+      "body": "Started 15 Dec 01:43, Sonnet, with SW-6976 and SW-6977, est. 35 min.\n\n15 Dec 01:54: lane done (Sonnet, worked, ~10 min, est. 35); merge after the batch verifier.\n\nMerged 15 Dec 02:01. Model result: Sonnet, worked, ~10 min (est. 35).",
       "created": "2026-12-14",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "983530011"
+      ]
     },
     {
       "id": 6970,
@@ -60004,10 +60006,12 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "15 Dec 01:43: DeepSeek done (worked, ~25 min, est. 25); reviewed; cherry-pick after the batch verifier.",
+      "body": "15 Dec 01:43: DeepSeek done (worked, ~25 min, est. 25); reviewed; cherry-pick after the batch verifier.\n\nMerged 15 Dec 02:01. Model result: DeepSeek, worked, ~25 min (est. 25).",
       "created": "2026-12-14",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "74ed23fde"
+      ]
     },
     {
       "id": 6973,
@@ -60074,10 +60078,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "15 Dec 01:54: lane done (Sonnet, worked, ~10 min, est. 35); merge after the batch verifier.",
+      "body": "15 Dec 01:54: lane done (Sonnet, worked, ~10 min, est. 35); merge after the batch verifier.\n\nMerged 15 Dec 02:01. Model result: Sonnet, worked, ~10 min (est. 35).",
       "created": "2026-12-14",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "983530011"
+      ]
     },
     {
       "id": 6977,
@@ -60090,10 +60096,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "15 Dec 01:54: lane done (Sonnet, worked, ~10 min, est. 35); merge after the batch verifier.",
+      "body": "15 Dec 01:54: lane done (Sonnet, worked, ~10 min, est. 35); merge after the batch verifier.\n\nMerged 15 Dec 02:01. Model result: Sonnet, worked, ~10 min (est. 35).",
       "created": "2026-12-14",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "983530011"
+      ]
     },
     {
       "id": 6978,
@@ -60124,10 +60132,12 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "Started 15 Dec 01:29, DeepSeek, with SW-6972 and SW-6990, est. 25 min.\n\n15 Dec 01:43: DeepSeek done (worked, ~25 min, est. 25); reviewed; cherry-pick after the batch verifier.",
+      "body": "Started 15 Dec 01:29, DeepSeek, with SW-6972 and SW-6990, est. 25 min.\n\n15 Dec 01:43: DeepSeek done (worked, ~25 min, est. 25); reviewed; cherry-pick after the batch verifier.\n\nMerged 15 Dec 02:01. Model result: DeepSeek, worked, ~25 min (est. 25).",
       "created": "2026-12-14",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "74ed23fde"
+      ]
     },
     {
       "id": 6980,
@@ -60312,10 +60322,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "15 Dec 01:43: DeepSeek done (worked, ~25 min, est. 25); reviewed; cherry-pick after the batch verifier.",
+      "body": "15 Dec 01:43: DeepSeek done (worked, ~25 min, est. 25); reviewed; cherry-pick after the batch verifier.\n\nMerged 15 Dec 02:01. Model result: DeepSeek, worked, ~25 min (est. 25).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "74ed23fde"
+      ]
     },
     {
       "id": 6991,
