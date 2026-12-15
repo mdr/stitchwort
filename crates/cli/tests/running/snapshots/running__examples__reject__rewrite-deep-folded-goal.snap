@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/rewrite-deep-folded-goal.sw:18:18 ]
+    │
+ 18 │   rewrite e then h
+    │                  ┬  
+    │                  ╰── expected `(count 340282366920938463463374607431768211456).length = 0`, but this has type `5 = 0`
+    │ 
+    │ Note: `(count 5).length = 0` as written
+────╯
