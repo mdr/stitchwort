@@ -60216,7 +60216,7 @@
     {
       "id": 6984,
       "title": "[Sonnet] Docs for [auto] and std auto say 'a short step from the facts', but auto doesn't do arithmetic steps (0 < n from 2 ≤ n is E-AUTO-STUCK): say exactly what a short step is (conjunction unpacking, …), or decide whether auto should try arithmetic (SW-6974 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6999",
       "labels": [
@@ -60472,7 +60472,7 @@
     {
       "id": 6999,
       "title": "[Sonnet] Hint trials (SW-6989): steps a trial uses under budget.aside still count against the declaration's total, so under lint a declaration near its step limit could still fail; make the trial's work not count (or refund it), and give the LSP panic message the declaration name too (SW-6989 report)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6999",
       "labels": [
