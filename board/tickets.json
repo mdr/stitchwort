@@ -60715,10 +60715,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 09:38, Sonnet, est. 30 min.",
+      "body": "Started 15 Dec 09:38, Sonnet, est. 30 min.\n\nMerged 15 Dec 09:47. Model result: Sonnet, worked, 8 min (est. 30). --full-goals now sets pretty's full_terms (same switch as STITCHWORT_FULL_TERMS). Probe: single-file check, cut/full/cut as flags change. Unchecked: project cache with diagnostics stored cut.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "129393587"
+      ]
     },
     {
       "id": 7013,
