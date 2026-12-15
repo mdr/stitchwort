@@ -61119,15 +61119,15 @@
     {
       "id": 7035,
       "title": "[Opus] Kept rewrite motives still unchecked in two rare cases (SW-7028): an unknown that is an operator dictionary replaced by specialise_operators stays unknown in the store; and the REPL's term-then-type finish (lib.rs ~2115) misses unknowns only the type's zonk solves",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-7035",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 13:00, Opus, est. 30 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
