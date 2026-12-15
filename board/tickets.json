@@ -1,5 +1,5 @@
 {
-  "next": 7036,
+  "next": 7037,
   "tickets": [
     {
       "id": 47,
@@ -61128,6 +61128,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Started 15 Dec 13:00, Opus, est. 30 min.\n\n15 Dec 13:02: Opus, 15 min (est. 30). Both cases unreachable, no code change: specialise_operators only replaces a dictionary already solved (projected evaluates it); the REPL's term finish zonks every unknown a kept motive needs before the type's. Lift.rs:1896 order vs unrefine_before believed fine, unconfirmed. Closed.",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7036,
+      "title": "[Sonnet] Kernel timing guard for SW-7027's 'stuck' operands: a test (example or CLI, with a time budget) where an equality operand mentions a variable but isn't blocked on it — (List.replicate 1000000 x).length == n, a call doing closed work before using its argument — so a later change that makes the kernel force such operands is caught (SW-7027 review F3)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
