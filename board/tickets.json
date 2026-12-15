@@ -60216,7 +60216,7 @@
     {
       "id": 6984,
       "title": "[Sonnet] Docs for [auto] and std auto say 'a short step from the facts', but auto doesn't do arithmetic steps (0 < n from 2 ≤ n is E-AUTO-STUCK): say exactly what a short step is (conjunction unpacking, …), or decide whether auto should try arithmetic (SW-6974 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6999",
       "labels": [
