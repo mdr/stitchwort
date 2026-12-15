@@ -60216,9 +60216,9 @@
     {
       "id": 6984,
       "title": "[Sonnet] Docs for [auto] and std auto say 'a short step from the facts', but auto doesn't do arithmetic steps (0 < n from 2 ≤ n is E-AUTO-STUCK): say exactly what a short step is (conjunction unpacking, …), or decide whether auto should try arithmetic (SW-6974 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6999",
       "labels": [
         "kind:docs",
         "impact:medium"
@@ -60226,7 +60226,7 @@
       "epic": "docs-tutorials",
       "body": "",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
@@ -60460,7 +60460,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 02:28, DeepSeek, est. 20 min.",
+      "body": "Started 15 Dec 02:28, DeepSeek, est. 20 min.\n\n15 Dec 02:39: DeepSeek done (worked, ~12 min, est. 20), example shown failing without the fix; reviewed; cherry-pick after the SW-6989 verifier.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60468,15 +60468,15 @@
     {
       "id": 6999,
       "title": "[Sonnet] Hint trials (SW-6989): steps a trial uses under budget.aside still count against the declaration's total, so under lint a declaration near its step limit could still fail; make the trial's work not count (or refund it), and give the LSP panic message the declaration name too (SW-6989 report)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-6999",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 15 Dec 02:39, Sonnet, with SW-6984, est. 30 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
