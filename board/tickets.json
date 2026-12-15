@@ -60791,7 +60791,7 @@
     {
       "id": 7017,
       "title": "[Sonnet] A namespace with any {Abort} test (or a test performing an ability) is never cached: SW-7006 loads std/Fail part way through, and the recorders refuse such units, so it is elaborated every run and the shadow check disagrees. Make testOutcome's file a need ahead of elaboration (e.g. a cheap pre-scan for tests whose body performs an ability), measure (SW-7010 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-7017",
       "labels": [
@@ -60900,7 +60900,7 @@
     {
       "id": 7023,
       "title": "[Sonnet] Debug aids: STITCHWORT_TRACE_REWRITE (each attempt, its motive, checked or skipped and why) and a raw mode for STITCHWORT_DUMP_KERNEL that shows a decided if's helper with its test and proof arguments (SW-7018 friction: ~16 min of debug rebuilds)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-7023",
       "labels": [
