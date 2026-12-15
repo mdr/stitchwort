@@ -30,11 +30,6 @@ def viaRecord (xs: List Nat): {Fail} Headed :=
   let Some first := xs.head else Fail.fail "empty"
   { items = xs, first }
 
--- Named, `byComputing` has the equation too.
-def viaComputingNamed (xs: List Nat): {Fail} Headed := match h: xs.head with
-  | Some first => { items = xs, first = first, isHead = byComputing }
-  | _ => Fail.fail "empty"
-
 -- A chain of `let … else` lines whose last line wants every equation: each
 -- line is checked again with its equation once in each context, not three
 -- times per combination of lines.

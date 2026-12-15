@@ -2726,13 +2726,13 @@ impl<'e> Ctx<'e> {
             if equation.is_some() || self.e.decl.equation_wanted.borrow().contains(span) {
                 continue;
             }
-            let value = (|| -> Result<Value> { self.eval(&term.shift(&g, level - base, 0)?) })();
-            let Some(needle) = (match value {
-                Ok(value) => read(&value),
-                Err(_) => {
-                    crate::undo::recovered(self);
-                    None
-                }
+            let needle = within_read_steps(&g, || -> Result<Term> {
+                let value = self.eval(&term.shift(&g, level - base, 0)?)?;
+                Ok(quote_folded(&g, level, &value)?)
+            });
+            let Some(needle) = needle.unwrap_or_else(|_| {
+                crate::undo::recovered(self);
+                None
             }) else {
                 continue;
             };
@@ -2747,15 +2747,20 @@ impl<'e> Ctx<'e> {
     /// The normal form, here, of a scrutinee of [`Ctx::unread_scrutinees`]
     /// (`term`, elaborated at level `base`), as [`crate::matching`]'s
     /// occurrence test would have computed it, within [`READ_STEPS`].
-    /// `None` if it takes more, or fails.
+    /// `None` if it takes more, or fails, or if it isn't stuck (a literal or
+    /// a constructor's value): rewriting every copy of that in the goal
+    /// could reach into a type, as an index, and make the motive ill-typed.
     fn unread_normal(&self, base: usize, term: &Term) -> Option<Term> {
         let g = self.g();
         let level = self.level();
-        let read = (|| -> Result<Option<Term>> {
-            let value = self.eval(&term.shift(&g, level - base, 0)?)?;
-            Ok(within_read_steps(&g, || quote_unfolded(&g, level, &value))?)
-        })();
-        read.unwrap_or_else(|_| {
+        let read = within_read_steps(&g, || -> Result<Option<Term>> {
+            let value = force(&g, self.eval(&term.shift(&g, level - base, 0)?)?)?;
+            if !matches!(value, Value::Neutral(..)) {
+                return Ok(None);
+            }
+            Ok(Some(quote_unfolded(&g, level, &value)?))
+        });
+        read.map(Option::flatten).unwrap_or_else(|_| {
             crate::undo::recovered(self);
             None
         })

@@ -388,14 +388,15 @@ pub(crate) struct Decl {
     /// (`matching::with_hidden_equation`), so nested retries cost a check
     /// per level, not one per combination.
     pub(crate) auto_equation: RefCell<stitchwort_core::collections::HashMap<Span, bool>>,
-    /// For each unnamed generalised `match` (by its first unnamed
-    /// scrutinee's span) whose arms failed and wanted its equation
-    /// (match-refinement.md R2): how checking them again with the equation
-    /// bound went, and in which contexts. A `match` checked again in the
-    /// same declaration goes by it (`matching::with_hidden_equation`), so a
-    /// chain of them isn't checked three times per level.
-    pub(crate) wanted_equation:
-        RefCell<stitchwort_core::collections::HashMap<Span, crate::matching::WantedEquation>>,
+    /// For each unnamed generalised `match` (by its span and its first
+    /// unnamed scrutinee's) whose arms failed and wanted its equation
+    /// (match-refinement.md R2), and for each goal and hypotheses it met
+    /// (`matching::wanted_context`): how checking them again with the
+    /// equation bound went, and in which contexts of enclosing equations.
+    /// A `match` checked again in the same declaration against the same
+    /// goal and hypotheses goes by it (`matching::with_hidden_equation`),
+    /// so a chain of them isn't checked three times per level.
+    pub(crate) wanted_equation: RefCell<crate::matching::WantedMemo>,
     /// The conditions (by span) of the guards whose refined arms are being
     /// checked (`matching::refined_guard`): a `rewrite` in them that finds
     /// nothing because the refinement already replaced the condition is a

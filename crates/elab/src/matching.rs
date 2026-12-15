@@ -2165,7 +2165,7 @@ fn generalised_usual(
     let term = with_hidden_equation(
         cx,
         &p.exprs,
-        (base, &p.targets.normals),
+        (base, &p.targets.normals, span, &p.targets.goal_term),
         before_bind,
         not_found,
         |cx, exprs, first, not_found| {
@@ -2795,7 +2795,7 @@ fn warn_unconfirmed(cx: &mut Ctx, at: stitchwort_syntax::Span) {
 fn with_hidden_equation(
     cx: &mut Ctx,
     exprs: &[Scrut],
-    (base, normals): (usize, &[Option<Term>]),
+    (base, normals, span, goal): (usize, &[Option<Term>], stitchwort_syntax::Span, &Term),
     before: crate::undo::Snapshot,
     not_found: Vec<(usize, Diagnostic)>,
     arms: impl Fn(&mut Ctx, &[Scrut], Option<(Bound, bool)>, Vec<(usize, Diagnostic)>) -> Result<Term>,
@@ -2816,9 +2816,23 @@ fn with_hidden_equation(
     let key = unnamed.first().copied();
     let remembered = key.and_then(|k| cx.e.decl.auto_equation.borrow().get(&k).copied());
     let scope = equations_in_scope(cx);
-    let learnt = key
-        .and_then(|k| cx.e.decl.wanted_equation.borrow().get(&k).cloned())
-        .unwrap_or_default();
+    // What this `match` learnt checked before against the same goal and
+    // hypotheses: a `cases` checks its body again at each split, and other
+    // retries check a `match` again against other goals, where it may go
+    // another way. The context is read only for a `match` that learnt
+    // something, or is about to.
+    let memo_key = key.map(|k| (span, k));
+    let mut context: Option<Option<String>> = None;
+    let seen = memo_key.is_some_and(|k| cx.e.decl.wanted_equation.borrow().contains_key(&k));
+    if seen {
+        context = Some(wanted_context(cx, base, goal));
+    }
+    let learnt = match (&memo_key, &context) {
+        (Some(k), Some(Some(c))) => (cx.e.decl.wanted_equation.borrow().get(k))
+            .and_then(|all| all.iter().find(|(at, _)| at == c).map(|(_, l)| l.clone())),
+        _ => None,
+    }
+    .unwrap_or_default();
     if remembered == Some(true) || learnt.named.contains(&scope) {
         before.restore(cx);
         let term = arms(cx, &named_scrutinees(exprs), None, not_found);
@@ -2873,6 +2887,7 @@ fn with_hidden_equation(
                     .flatten();
                 return Err(with_wanted_note(note, e));
             }
+            let context = context.unwrap_or_else(|| wanted_context(cx, base, goal));
             before.restore(cx);
             let named = named_scrutinees(exprs);
             let retry = crate::undo::Snapshot::take(cx);
@@ -2890,9 +2905,17 @@ fn with_hidden_equation(
                 }
                 wants
             };
+            // Nothing is learnt where the context couldn't be read.
             let learn = |cx: &Ctx, learnt: WantedEquation| {
-                let memo = &cx.e.decl.wanted_equation;
-                memo.borrow_mut().extend(key.map(|k| (k, learnt)));
+                let (Some(k), Some(at)) = (memo_key, &context) else {
+                    return;
+                };
+                let mut memo = cx.e.decl.wanted_equation.borrow_mut();
+                let all = memo.entry(k).or_default();
+                match all.iter_mut().find(|(seen, _)| seen == at) {
+                    Some((_, old)) => *old = learnt,
+                    None => all.push((at.clone(), learnt)),
+                }
             };
             let again = match outcome {
                 Ok(term) => {
@@ -2939,6 +2962,13 @@ fn with_wanted_note(note: Option<String>, e: Diagnostic) -> Diagnostic {
     }
 }
 
+/// [`crate::state::Decl::wanted_equation`]: by a `match`'s span and its
+/// first unnamed scrutinee's, for each context ([`wanted_context`]) it met.
+pub(crate) type WantedMemo = stitchwort_core::collections::HashMap<
+    (stitchwort_syntax::Span, stitchwort_syntax::Span),
+    Vec<(String, WantedEquation)>,
+>;
+
 /// What [`with_hidden_equation`] learnt, in a declaration, about a `match`
 /// whose arms failed wanting its equation, and were checked again with it.
 /// The contexts below are the spans of the enclosing scrutinees with an
@@ -2968,6 +2998,37 @@ fn equations_in_scope(cx: &Ctx) -> Vec<stitchwort_syntax::Span> {
         .filter(|s| s.4.is_some())
         .map(|s| s.2)
         .collect()
+}
+
+/// The goal and the hypotheses a `match` is checked against (`goal`, read
+/// back at level `base`, where its scrutinees are bound), written out by
+/// name: [`crate::state::Decl::wanted_equation`]'s key within a `match`.
+/// An enclosing `match`'s hidden equation is left out, since
+/// [`equations_in_scope`] tells those contexts apart, and being written by
+/// name the rest doesn't move with it. `None` if a type can't be read
+/// within [`crate::check::READ_STEPS`], or the read fails: then nothing is
+/// learnt or looked up.
+fn wanted_context(cx: &Ctx, base: usize, goal: &Term) -> Option<String> {
+    let g = cx.g();
+    let names = &cx.names[..base.min(cx.names.len())];
+    let mut written = pretty::term(&g, names, goal);
+    for (level, (name, ty)) in names.iter().zip(cx.types.iter()).enumerate() {
+        if &**name == TESTED {
+            continue;
+        }
+        let read =
+            crate::check::within_read_steps(&g, || crate::check::quote_folded(&g, level, ty));
+        let ty = match read {
+            Ok(read) => read?,
+            Err(_) => {
+                crate::undo::recovered(cx);
+                return None;
+            }
+        };
+        let ty = pretty::term(&g, &names[..level], &ty);
+        written.push_str(&format!("\n{name}: {ty}"));
+    }
+    Some(written)
 }
 
 /// `exprs`, each unnamed one named [`TESTED`].
@@ -3413,7 +3474,9 @@ fn enter_arms<'a>(
             }),
     );
     // Those left uncomputed, as elaborated: read back only if an arm fails
-    // (`Ctx::note_equation_wanted`, `Ctx::refined_again`).
+    // (`Ctx::note_equation_wanted`, `Ctx::refined_again`). Not one the
+    // source names: rewriting along its equation would change what such a
+    // `match` checks to on its first check, so only a retry's are kept.
     let unread = cx.unread_scrutinees.len();
     cx.unread_scrutinees.extend(
         exprs
@@ -3421,7 +3484,9 @@ fn enter_arms<'a>(
             .enumerate()
             .zip(normals)
             .filter(|((_, s), normal)| {
-                normal.is_none() && !matches!(s.term.strip_loc(), Term::Var(_))
+                normal.is_none()
+                    && !matches!(s.term.strip_loc(), Term::Var(_))
+                    && s.name.as_ref().is_none_or(|n| n.text == TESTED)
             })
             .map(|((i, s), _)| {
                 let equation = equations.iter().find(|&&(j, _)| j == i).map(|&(_, l)| l);

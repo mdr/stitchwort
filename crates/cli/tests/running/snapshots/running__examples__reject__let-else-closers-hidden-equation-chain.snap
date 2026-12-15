@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `4 ≤ ws.length + xs.length + ys.length`
+    ╭─[ reject/let-else-closers-hidden-equation-chain.sw:14:22 ]
+    │
+ 14 │   needsFour ws xs ys arithmetic
+    │                      ─────┬────  
+    │                           ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: none in scope
+    │ 
+    │ Note 2: atoms: `ws.length`, `xs.length`, `ys.length`
+    │ 
+    │ Note 3: `ws.length` and `xs.length` differ only in `ws` and `xs`, and no fact connects them
+    │ 
+    │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): ws.length = 0, xs.length = 0, ys.length = 0
+────╯
