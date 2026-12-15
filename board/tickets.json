@@ -60983,7 +60983,7 @@
     {
       "id": 7027,
       "title": "[Opus] n % 2 == 1 elaborates as a beta-redex (x => (x.decEq 1).holds) (n % 2) rather than (n % 2).equal 1; reduce it at elaboration (changes terms and hashes; split from SW-7019)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -60991,7 +60991,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "15 Dec 13:19: lane done (Opus). Cause: bind.rs's bound decision (SW-412) built (x => holds (x.decEq 1)) (n % 2) on purpose so the kernel doesn't compute costly operands. Now an operand stuck on a variable (every call in it has an argument mentioning a non-costly-let variable) is substituted; closed operands and costly lets stay bound. 220 of 1230 hash snapshots re-recorded. AoC 2026 Day06/Day09, 2024 Day11, 2021 Day06, 2025 Day08 check.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
