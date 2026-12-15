@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Layout.padding b5121eb6f67d23f56820b1583b8fb00b4a07e16a5e12a21a4283d20c66dfb174
 Layout.padding.width%default e2b8506e76d6ae5d0e81e7740a890fa83e8bbf59ef42423be82ca6102a049586

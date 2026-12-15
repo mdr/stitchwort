@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.distinctNil 063fea010a81687517290fe5044cf55726eafd58188fa2991d28d94a1192576d
 Main.unitDirect 232e131489271c1263f65f83d762dd9670252dbb9991d8f55c731f2350346a92

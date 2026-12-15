@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Turns.Move 044778ea807fafbc9716f18bfc0e273fdf3502db6805e12b4d9470ca32457a58
 Turns.Move.%tag 975fce6d2e89214db062370bf6ed4cdbf1d8d4cbd76f6ed3b8906e7f2f483652

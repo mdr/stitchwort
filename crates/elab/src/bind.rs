@@ -25,11 +25,13 @@ use stitchwort_core::{Icit, Name, Term, Value};
 
 use crate::check::{Ctx, Result, builtin_data, builtin_def};
 
+/// The most nodes a term may have for [`cheap`] or [`stuck`] to accept it.
+const SMALL: usize = 64;
+
 /// Whether computing `term` costs nothing worth avoiding: it's small and
 /// built from variables, literals and constructors only (a text literal,
 /// `Some 3`). Binding those would only make the program longer.
 pub(crate) fn cheap(term: &Term) -> bool {
-    const SMALL: usize = 64;
     let mut nodes = term.subterms();
     nodes.by_ref().take(SMALL).all(|(t, _)| {
         matches!(
@@ -148,11 +150,26 @@ pub(crate) struct Bound {
     /// The proposition, with the operands replaced by the binders.
     prop: Term,
     decision: Term,
+    /// Whether every operand is [`stuck`], so the kernel computing it costs
+    /// nothing worth binding it to avoid.
+    substitutable: bool,
 }
 
 impl Bound {
-    /// `(x… => body) operands…`, where `body : ty` inside the binders.
-    fn apply(self, body: Term, ty: Term) -> Term {
+    /// `(x… => body) operands…`, where `body : ty` inside the binders; or,
+    /// when the operands are [`stuck`], `body` with the operands put in
+    /// place of the binders, so goals and messages show `(n % 2).decEq 1`,
+    /// not an applied lambda (SW-7027). The search still saw the variables.
+    fn apply(self, cx: &Ctx, body: Term, ty: Term) -> Result<Term> {
+        if self.substitutable && !matches_binder(&body, self.operands.len()) {
+            let g = cx.g();
+            let mut body = body;
+            // Innermost binder first; operand `i` is outside binders `i..`.
+            for (i, operand) in self.operands.iter().enumerate().rev() {
+                body = body.instantiate(&g, &operand.shift(&g, i, 0)?)?;
+            }
+            return Ok(body);
+        }
         let (lam, pi) = self
             .binders
             .iter()
@@ -169,15 +186,17 @@ impl Bound {
                     ),
                 )
             });
-        self.operands
+        Ok(self
+            .operands
             .into_iter()
-            .fold(Term::Ann(Rc::new(lam), Rc::new(pi)), Term::app)
+            .fold(Term::Ann(Rc::new(lam), Rc::new(pi)), Term::app))
     }
 }
 
 impl Decision {
     /// A term of type `Decidable prop`, in the outer scope:
-    /// `(x… => d) operands…`.
+    /// `(x… => d) operands…`, or `d` with the operands in place
+    /// ([`Bound::apply`]).
     pub(crate) fn term(self, cx: &Ctx) -> Result<Term> {
         match self {
             Decision::Plain(d) => Ok(d),
@@ -185,7 +204,7 @@ impl Decision {
                 let decidable = builtin_data(cx, Builtin::Decidable)?;
                 let ty = Term::data(decidable, vec![b.prop.clone()]);
                 let d = b.decision.clone();
-                Ok(b.apply(d, ty))
+                b.apply(cx, d, ty)
             }
         }
     }
@@ -193,7 +212,8 @@ impl Decision {
     /// `Decidable.holds {prop} d`, in the outer scope. With the operands
     /// bound, the whole of it goes under the binders,
     /// `(x… => holds {prop'} d) operands…`, so that its type, `Bool`,
-    /// doesn't mention them and the kernel doesn't compute them either.
+    /// doesn't mention them and the kernel doesn't compute them either;
+    /// unless they're [`stuck`], when they're put in place.
     pub(crate) fn into_bool(self, cx: &Ctx, prop: Term) -> Result<Term> {
         let to_bool = Term::Def(builtin_def(cx, Builtin::Holds)?);
         let bool_ty = Term::data(builtin_data(cx, Builtin::Bool)?, Vec::new());
@@ -211,7 +231,7 @@ impl Decision {
             Decision::Plain(d) => of(prop, d),
             Decision::Bound(b) => {
                 let body = of(b.prop.clone(), b.decision.clone());
-                b.apply(body, bool_ty)
+                b.apply(cx, body, bool_ty)?
             }
         })
     }
@@ -377,12 +397,67 @@ fn bound_decision(cx: &mut Ctx, prop: &Term) -> Result<Option<Bound>> {
         Err(_) => return Ok(None),
     };
     cx.reset(mark);
+    let substitutable = operands.iter().all(|o| stuck(cx, o));
     Ok(Some(Bound {
         binders,
         operands,
         prop,
         decision,
+        substitutable,
     }))
+}
+
+/// Whether `operand` (in the current scope) is stuck on a variable: the
+/// kernel evaluating it stops where it meets an open variable, one bound
+/// by a parameter or pattern, not a `let` (the kernel computes a `let`'s
+/// value). It must mention an open variable, have at most [`SMALL`] nodes,
+/// and be built from open variables, literals, constructors and types, and
+/// calls headed by a definition or variable with an argument that mentions
+/// an open variable (`n % 2`, `Some (xs.length + 1)`). A definition alone is
+/// allowed only inside such a call: a constant on its own (`part1`, `Some
+/// part1`) is computed by the kernel, so it stays bound, as does a closed
+/// call (`solve input`) (SW-412).
+fn stuck(cx: &Ctx, operand: &Term) -> bool {
+    let outer = cx.env.len();
+    let open_var = |ix: usize| ix < outer && !matches!(cx.lets.get(outer - 1 - ix), Some(Some(_)));
+    fn on_var(term: &Term, open_var: &dyn Fn(usize) -> bool) -> bool {
+        term.subterms().any(|(t, under)| match t {
+            Term::Var(i) => *i >= under && open_var(*i - under),
+            _ => false,
+        })
+    }
+    /// `in_call`: `term` is inside a call that has an argument on an open
+    /// variable, so a definition here is only computed once that call is.
+    fn walk(term: &Term, in_call: bool, open_var: &dyn Fn(usize) -> bool) -> bool {
+        match term.strip_loc() {
+            Term::Var(i) => open_var(*i),
+            Term::Def(_) => in_call,
+            Term::Nat(_) | Term::Chars(_) | Term::Sort(_) | Term::Refl => true,
+            Term::Ctor(_, _, args) | Term::Data(_, args) => {
+                args.iter().all(|a| walk(a, in_call, open_var))
+            }
+            app @ Term::App(..) => {
+                let (head, args) = app.spine();
+                matches!(head.strip_loc(), Term::Def(_) | Term::Var(_))
+                    && args.iter().any(|a| on_var(a, open_var))
+                    && walk(head, true, open_var)
+                    && args.iter().all(|a| walk(a, true, open_var))
+            }
+            _ => false,
+        }
+    }
+    operand.subterms().take(SMALL + 1).count() <= SMALL
+        && on_var(operand, &open_var)
+        && walk(operand, false, &open_var)
+}
+
+/// Whether `body`, under `n` binders, matches on one of them: a `match`'s
+/// scrutinee must stay a variable, so such a body keeps its binders.
+fn matches_binder(body: &Term, n: usize) -> bool {
+    body.subterms().any(|(t, under)| match t {
+        Term::Case(i, ..) | Term::NumCase(i, ..) => (under..under + n).contains(i),
+        _ => false,
+    })
 }
 
 /// `prop`'s [`Shape`], binding each operand found (in `cx`, and in

@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data N.Aoc 0cb3914dcf55c5e0583d92e8b57d770cfd764ceb22ac17e1cbfef2687bbbe231
 N.Aoc.%same 40975d0a31091ca7f503e7a2505c4ed17d34646ed7a273d5d9a63c96389059a3
