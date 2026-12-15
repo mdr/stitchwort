@@ -60367,7 +60367,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 11:45, Opus, est. 40 min.",
+      "body": "Started 15 Dec 11:45, Opus, est. 40 min.\n\n15 Dec 12:04: lane done (Opus, worked, 18 min, est. 40). No repro: the transport retry can't start for a lone can't-occur scrutinee, so %tested never reached unread_scrutinees; now a Scrut.hidden_equation flag guards it. No hash moved. Waits for the running verifier.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -61095,7 +61095,7 @@
     {
       "id": 7034,
       "title": "[DeepSeek] task load:wait: exit once the 5-minute load average is under a threshold (default 15), for lanes before building; parse sysctl -n vm.loadavg numerically (its output starts with '{', so the 5-minute figure is field 3). Lanes wrote their own loops and got it wrong twice (SW-7013, SW-6991). Mention it in docs/workflow.md 'Lane count and load'",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-7034",
       "labels": [
@@ -61103,7 +61103,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 15 Dec 12:04, DeepSeek, est. 15 min.",
+      "body": "Started 15 Dec 12:04, DeepSeek, est. 15 min.\n\n15 Dec 12:04: task load:wait already existed (Taskfile, 'task load:wait -- N [CAP]'); lanes didn't know. Added a paragraph to docs/workflow.md 'Lane count and load'; briefs will name it. DeepSeek run not needed (orchestrator's call).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []

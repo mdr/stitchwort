@@ -918,6 +918,12 @@ jobs each, from `.claude/worktrees/.cargo/config.toml` (D3554, Matt, 13 Nov
 2026: "2x the number of cores feels like we are maybe over
 parallelizing"). Moved here from `CLAUDE.md` by D3740.
 
+`task load` prints the 5-minute load and whether a lane may start; `task
+load:wait -- 15` waits until it is below 15 (default cap 10 minutes).
+Lanes use it before their first build rather than writing their own
+loop: `sysctl -n vm.loadavg` starts with `{`, and two hand-written loops
+read the wrong field (SW-7034).
+
 ### Reporting to Matt
 
 **Proposals.** For a proposal or D question, three short labelled parts:
