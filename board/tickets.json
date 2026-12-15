@@ -1,5 +1,5 @@
 {
-  "next": 7029,
+  "next": 7030,
   "tickets": [
     {
       "id": 47,
@@ -60963,7 +60963,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 10:09, Sonnet, est. 35 min.",
+      "body": "Started 15 Dec 10:09, Sonnet, est. 35 min.\n\n15 Dec 10:29: lane done (Sonnet, worked, 19 min, est. 35). One collision fixed (List Nat vs List Std.Nat shared a plan: wrong-typed counterexample); 21 std short names probed clean. Waits for the running verifier.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60995,6 +60995,22 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7029,
+      "title": "[DeepSeek] lint.rs is_list_type tests the written name List / Std.List; a user type List might draw a wrong fold hint (unconfirmed, SW-7026 audit): reproduce, and if real, test the data's identity",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
