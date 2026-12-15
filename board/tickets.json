@@ -60386,15 +60386,15 @@
     {
       "id": 6995,
       "title": "[Opus] Audit for code that quotes cx.types[l] at level l (or otherwise assumes a hypothesis's type only mentions earlier variables): splits rewrite earlier hypothesis types in place (arm_display.rs), so the context isn't a strict telescope; SW-6994's panic came from one such site in matching.rs (SW-6994 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6995",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 01:54, Opus, est. 40 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
