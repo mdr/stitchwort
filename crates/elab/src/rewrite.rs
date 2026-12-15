@@ -1872,7 +1872,7 @@ fn replace_occurrences_as(
         by_instances,
         reading,
         compare,
-        (first.0, first.1, false),
+        (first.0, first.1, None),
         remaining,
     ) {
         Err(e) if e.code == "E-REWRITE-MOTIVE" => e,
@@ -1882,12 +1882,21 @@ fn replace_occurrences_as(
     // changes carried along the rule (docs/proposals/match-generalise-proofs.md
     // §7, [`Search::proofs_carried`]). Only in the usual search, over the
     // goal unfolded: a motive the search as written finds ill-formed falls
-    // back to it today (`as_written`), and that must not change.
-    let proofs: &[(Carrying, bool, bool)] = match reading {
-        Reading::Unfolded => &[(Carrying::No, false, true)],
+    // back to it today (`as_written`), and that must not change. Then with
+    // decisions' proofs carried too: a rule that rewrites a decided `if`'s
+    // test (`DecEq.trueOfNe h`) changes both the decision and the proof
+    // its helper is passed (`d.holds = t`); these leave the proofs that
+    // mention the goal's own binders as they are ([`Search::proofs_carried`]).
+    let proofs: &[(Carrying, bool, Option<bool>)] = match reading {
+        Reading::Unfolded => &[
+            (Carrying::No, false, Some(true)),
+            (Carrying::No, false, Some(false)),
+            (Carrying::WhereOther, false, Some(false)),
+            (Carrying::Everywhere, false, Some(false)),
+        ],
         Reading::Folded | Reading::AsWritten => &[],
     };
-    for carrying in (rest.iter().map(|&(c, calls)| (c, calls, false))).chain(proofs.iter().copied())
+    for carrying in (rest.iter().map(|&(c, calls)| (c, calls, None))).chain(proofs.iter().copied())
     {
         let mut again = before;
         match replace_occurrences_carrying(
@@ -2022,7 +2031,7 @@ fn replace_occurrences_carrying(
     by_instances: bool,
     reading: Reading,
     compare: Compare,
-    (carrying, calls, proofs): (Carrying, bool, bool),
+    (carrying, calls, proofs): (Carrying, bool, Option<bool>),
     remaining: &mut u64,
 ) -> Result<Replaced> {
     let g = cx.g();
@@ -2039,8 +2048,8 @@ fn replace_occurrences_carrying(
         _ => Some(carried_equation(cx, place, equation, &lhs_term, calls)?),
     };
     let proofs = match proofs {
-        true => Some(proofs_equation(cx, place, equation, &lhs_term)?),
-        false => None,
+        Some(bound) => Some((proofs_equation(cx, place, equation, &lhs_term)?, bound)),
+        None => None,
     };
     let mut search = Search::new(
         cx,
@@ -2056,7 +2065,7 @@ fn replace_occurrences_carrying(
         *remaining,
     )?;
     search.carry = carried.map(|(carry, equation)| (carry, level, equation, carrying));
-    search.proofs = proofs.map(|equation| (level, equation));
+    search.proofs = proofs.map(|(equation, bound)| (level, equation, bound));
     // The goal with the occurrences replaced by `x`, under `x _ =>`.
     let moved = |l| Ok(Term::Var(level + 2 - 1 - l));
     let searched_term = match shape {
@@ -2256,9 +2265,10 @@ struct Search<'a, 'e> {
     carry: Option<(crate::carry::Carry, usize, Term, Carrying)>,
     /// Set only for the last attempt, to carry the proofs written in the
     /// goal whose places the rewrite changes along the motive's equation
-    /// ([`Search::proofs_carried`]): the goal's level, and the equation
-    /// `lhs = x'` in the motive's context.
-    proofs: Option<(usize, Term)>,
+    /// ([`Search::proofs_carried`]): the goal's level, the
+    /// [`ProofsEquation`], and whether a proof that mentions the goal's own
+    /// binders is carried too.
+    proofs: Option<(usize, ProofsEquation, bool)>,
     /// Whether a decision's proofs, or a proof written in the goal, were
     /// carried along.
     carried: Cell<bool>,
@@ -2373,25 +2383,56 @@ fn carried_equation(
     Ok((carry, equation))
 }
 
+/// The equations [`Search::proofs_carried`] carries proofs along. Each is a
+/// term under two binders beyond the goal's context.
+struct ProofsEquation {
+    /// `lhs = x'`, in the motive `x' _ => …`.
+    to_x: Term,
+    /// What the motive's `_` (`from = x'`, where `J` starts) becomes in a
+    /// `J` motive `y q => …` (`q: lhs = y`) that a carried proof's type is
+    /// written in, with `x'` read as `y`: `from = y`. A proof carried inside
+    /// an earlier argument holds `_` in its equation, so its type there
+    /// would still say `x'` where the rest of that type says `y`, and the
+    /// kernel would refuse the `J` (SW-7018).
+    from_to_y: Term,
+}
+
 /// [`carried_equation`] for proofs written in the goal, whose equation is
-/// between terms of the rule's own type: `lhs = x'` in the motive `x' q =>
-/// …`.
-fn proofs_equation(cx: &Ctx, place: Place, equation: &Equation, lhs: &Term) -> Result<Term> {
+/// between terms of the rule's own type: see [`ProofsEquation`].
+fn proofs_equation(
+    cx: &Ctx,
+    place: Place,
+    equation: &Equation,
+    lhs: &Term,
+) -> Result<ProofsEquation> {
     let q = Term::Var(0);
     Ok(match place {
-        Place::Target(_) | Place::Inside => q,
+        Place::Target(_) | Place::Inside => ProofsEquation {
+            to_x: q.clone(),
+            from_to_y: q,
+        },
         Place::Goal => {
             let g = cx.g();
             let ty = cx.quote_unfolded(&equation.carrier)?;
             let rhs = cx.quote_unfolded(&equation.rhs)?;
             let to_rhs = crate::carry::sym_of(&g, &ty, &rhs, equation.to_lhs.clone())?;
-            crate::carry::then_of(
-                &g,
-                &ty.shift(&g, 2, 0)?,
-                &lhs.shift(&g, 2, 0)?,
-                to_rhs.shift(&g, 2, 0)?,
-                q,
-            )?
+            let ty = ty.shift(&g, 2, 0)?;
+            ProofsEquation {
+                to_x: crate::carry::then_of(
+                    &g,
+                    &ty,
+                    &lhs.shift(&g, 2, 0)?,
+                    to_rhs.shift(&g, 2, 0)?,
+                    q.clone(),
+                )?,
+                from_to_y: crate::carry::then_of(
+                    &g,
+                    &ty,
+                    &rhs.shift(&g, 2, 0)?,
+                    equation.to_lhs.shift(&g, 2, 0)?,
+                    q,
+                )?,
+            }
         }
     })
 }
@@ -2507,10 +2548,15 @@ impl Search<'_, '_> {
     /// are those stage 1's `match` takes proofs out of
     /// ([`crate::matching::proof_parameter`]); a proof under the goal's
     /// binders is carried where it is, so it needs no closing over them.
-    /// Only in the last attempt (`proofs` set), and `None` for anything
-    /// else, whose parts the search then visits as usual.
+    /// After the first attempt, one that mentions those binders is left as
+    /// it is, as there it can be wrong to carry: a lambda's variable
+    /// has no type of its own, so it takes its type from the goal as
+    /// rewritten (the `h` of a decision's `sound = h => …` is about `x'`
+    /// already), and carrying it would ask it to be about the left side
+    /// (SW-7018). Only in the last attempts (`proofs` set), and `None` for
+    /// anything else, whose parts the search then visits as usual.
     fn proofs_carried(&self, t: &Term, under: usize) -> Option<Term> {
-        let (level, c) = self.proofs.as_ref()?;
+        let (level, equations, bound) = self.proofs.as_ref()?;
         if !matches!(t.strip_loc(), Term::App(..)) {
             return None;
         }
@@ -2532,12 +2578,15 @@ impl Search<'_, '_> {
             // The rebuilt call's context: the goal's, `x'`, `_`, and the
             // binders `t` is under. A `J` motive's body adds `y` and `q`.
             let depth = level + 2 + under;
+            let from_to_y = equations.from_to_y.shift(&g, 2 + under, 2)?;
             let in_motive = |a: &Term| {
-                crate::lift::replace(&g, a, depth, &|l| {
-                    Ok(Term::Var(if l == level { 1 } else { depth + 1 - l }))
+                crate::lift::replace(&g, a, depth, &|l| match l {
+                    _ if l == level => Ok(Term::Var(1)),
+                    _ if l == level + 1 => Ok(from_to_y.clone()),
+                    _ => Ok(Term::Var(depth + 1 - l)),
                 })
             };
-            let c = c.shift(&g, under, 0)?;
+            let c = equations.to_x.shift(&g, under, 0)?;
             let mut call = head.clone();
             // The head's type with the arguments so far, as the motive's
             // body would see them: `None` past its function types.
@@ -2549,7 +2598,11 @@ impl Search<'_, '_> {
                     _ => None,
                 };
                 let (rebuilt, seen) = match &parts {
-                    Some((dom, _)) if changed && crate::matching::proof_parameter(def, k) => {
+                    Some((dom, _))
+                        if changed
+                            && crate::matching::proof_parameter(def, k)
+                            && (*bound || !mentions_bound(a, under)) =>
+                    {
                         let motive = crate::carry::motive((**dom).clone());
                         let p = a.shift(&g, 2, under)?;
                         let carried = Term::J(
@@ -3254,10 +3307,22 @@ fn check_motive(
         unreachable!("a motive takes two arguments");
     };
     // Unsolved metavariables can't be kernel-checked; the `J` is checked
-    // whole once they are solved.
-    if body.subterms().any(|(t, _)| matches!(t, Term::Meta(_))) {
-        return Ok(());
-    }
+    // whole once they are solved. Solved ones are put in first: a proof
+    // carried along the rule holds the rule's proof, whose implicit
+    // arguments (`Eq.flipped`'s) are solved by now, and left as unknowns
+    // they would let an ill-formed motive through to the kernel (SW-7018).
+    let has_meta = |t: &Term| t.subterms().any(|(t, _)| matches!(t, Term::Meta(_)));
+    let solved;
+    let body = match has_meta(body) {
+        false => &**body,
+        true => match cx.e.zonk_keeping(body, cx.level() + 2, &|_| true) {
+            Ok(zonked) if !has_meta(&zonked) => {
+                solved = zonked;
+                &solved
+            }
+            _ => return Ok(()),
+        },
+    };
     let zonked = |v: &Value| cx.eval(&cx.quote_folded(v)?);
     let (carrier, rhs) = (zonked(carrier)?, zonked(rhs)?);
     let mut kcx = kernel_context(cx)?;
