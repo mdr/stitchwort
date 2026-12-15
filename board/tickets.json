@@ -60558,9 +60558,9 @@
     {
       "id": 7004,
       "title": "[Sonnet] cases then t: a W-MATCH-NOT-FOUND from a rolled-back t attempt is still shown while t's real error isn't; drop the rolled-back attempt's W-MATCH-NOT-FOUND as local_retries does (SW-7001 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-7005",
       "labels": [
         "kind:bug",
         "impact:low"
@@ -60574,15 +60574,15 @@
     {
       "id": 7005,
       "title": "[Sonnet] Under an unnamed cases then t, t's [auto] arguments don't see the case's own equation (%caseN: on = True): whenOn on with [auto] on = True is E-AUTO-STUCK in the True case, while 'cases on then …' works (SW-7001 finding; probes m3/ex.sw)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-7005",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 03:18, Sonnet, with SW-7004, est. 35 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
