@@ -1881,7 +1881,7 @@ impl Elaborator {
         let Some(lib) = &self.session.library else {
             return Ok(());
         };
-        let Some(f) = lib.index.owner("Std.Fail.testOutcome") else {
+        let Some(f) = lib.index.owner(crate::TEST_OUTCOME) else {
             return Ok(());
         };
         self.load_libraries(&BTreeSet::from([f]))

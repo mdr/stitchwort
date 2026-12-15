@@ -326,6 +326,9 @@ pub struct TestDecl {
     pub hidden_imports: Vec<String>,
 }
 
+/// The library function a test that may fail or give up is checked through.
+pub(crate) const TEST_OUTCOME: &str = "Std.Fail.testOutcome";
+
 /// `body` as a test that may fail or give up is checked, and as a failure's
 /// explanation computes a side of its comparison (`probe.rs`):
 /// `Std.Fail.testOutcome ((%test => body) : () -> {Std.Abort, Std.Fail} T)`,
@@ -364,7 +367,7 @@ pub(crate) fn test_outcome_call(body: &Expr, partial: bool, result: Option<Expr>
         span,
     );
     Expr::App(
-        Box::new(var("Std.Fail.testOutcome")),
+        Box::new(var(TEST_OUTCOME)),
         Box::new(Expr::Ann(Box::new(thunk), Box::new(ty), span)),
     )
 }
