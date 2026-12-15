@@ -11313,7 +11313,7 @@
     {
       "id": 2651,
       "title": "omega on Nat subtraction with a missing hypothesis gives a misleading note ('total - (total - target) and total - target differ only in ... no fact connects them'); repro: drop (cheaper: target ≤ total) from priceMatch in docs/tutorial/02-specs.sw (SW-2649)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -11324,7 +11324,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; not re-tested today.\n\nBacklog grooming 27 Nov 2026: `omega` → `arithmetic`. Still reproduces: `theorem u (a b c: Nat): a - (a - c) = c := arithmetic` says \"Note 3: `a - (a - c)` and `a - c` differ only in `a - c` and `c`, and no fact connects them\" (misleading: the missing fact is `c ≤ a`). The tutorial repro is in docs/tutorial/02-specs.sw (priceMatch).\n\nTriage (D3799, 2026-11-29): Misleading note; missing fact is c ≤ a. Tutorial repro on ticket. Size S. Evidence: one-liner reproduced 27 Nov: theorem u (a b c: Nat): a - (a - c) = c := arithmetic gives a misleading Note\n\nStarted 15 Dec 23:35, Sonnet, est. 25 min.",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; not re-tested today.\n\nBacklog grooming 27 Nov 2026: `omega` → `arithmetic`. Still reproduces: `theorem u (a b c: Nat): a - (a - c) = c := arithmetic` says \"Note 3: `a - (a - c)` and `a - c` differ only in `a - c` and `c`, and no fact connects them\" (misleading: the missing fact is `c ≤ a`). The tutorial repro is in docs/tutorial/02-specs.sw (priceMatch).\n\nTriage (D3799, 2026-11-29): Misleading note; missing fact is c ≤ a. Tutorial repro on ticket. Size S. Evidence: one-liner reproduced 27 Nov: theorem u (a b c: Nat): a - (a - c) = c := arithmetic gives a misleading Note\n\nStarted 15 Dec 23:35, Sonnet, est. 25 min.\n\nLane: truncated_subtraction_note in crates/elab/src/omega.rs; 2 new reject examples; no existing snapshot changed. Commit 8891cf5cc.",
       "created": "2026-11-10",
       "updated": "2026-12-15",
       "commits": []
