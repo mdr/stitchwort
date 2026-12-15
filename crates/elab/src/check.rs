@@ -202,6 +202,10 @@ pub struct Ctx<'e> {
     /// arm), bound as `_`: the goal lists them under the context
     /// (display only).
     pub(crate) guard_facts: Vec<usize>,
+    /// For some of [`Ctx::guard_facts`], the fact's type as written (a term
+    /// in the context before its level), which the goal prints as it does a
+    /// hypothesis's.
+    pub(crate) guard_written: Vec<(usize, Rc<Term>)>,
     /// While a guard that refines a proof's goal checks its two arms
     /// (`matching::refined_guard`): each variable it copied, with its copy's
     /// level. The arms were compiled against the originals, and are moved
@@ -371,6 +375,7 @@ impl Saved {
             auto_call: None,
             parts_as_written: false,
             guard_facts: Vec::new(),
+            guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
             statement: None,
@@ -608,6 +613,7 @@ impl<'e> Ctx<'e> {
             auto_call: None,
             parts_as_written: false,
             guard_facts: Vec::new(),
+            guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
             statement: None,
@@ -653,6 +659,7 @@ impl<'e> Ctx<'e> {
             auto_call: None,
             parts_as_written: false,
             guard_facts: Vec::new(),
+            guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
             statement: None,
@@ -747,6 +754,7 @@ impl<'e> Ctx<'e> {
         self.kinds.0.truncate(mark.level);
         self.lets.0.truncate(mark.level);
         self.guard_facts.retain(|&l| l < mark.level);
+        self.guard_written.retain(|(l, _)| *l < mark.level);
         self.scope.0.truncate(mark.scope);
         self.locals.truncate(mark.locals);
         self.identity = if self.epoch == mark.epoch {
@@ -10700,15 +10708,15 @@ pub(crate) fn check_guard_if(
             let name = if body.hides_proof() { "_" } else { name };
             let g = cx.g();
             let eq = Term::Var(cx.level() - 1 - equation);
-            let (fact, ty) = match &tested {
-                Some(_) => (eq, cx.types[equation].clone()),
+            let (fact, ty, written) = match &tested {
+                Some(_) => (eq, cx.types[equation].clone(), None),
                 None => {
                     let shift = |t: &Term| t.shift(&g, cx.level() - base, 0);
                     let (prop, decision) = (shift(&prop)?, shift(&decision)?);
                     let prop_value = cx.eval(&prop)?;
                     if holds {
                         let sound = Term::Proj(decidable, 1, Rc::new(decision));
-                        (Term::app(sound, eq), prop_value)
+                        (Term::app(sound, eq), prop_value, Some(prop))
                     } else {
                         let not = builtin_def(cx, Builtin::Not)?;
                         let not_prop = stitchwort_core::value::apply(
@@ -10716,8 +10724,13 @@ pub(crate) fn check_guard_if(
                             cx.eval(&Term::Def(not))?,
                             prop_value,
                         )?;
+                        let written = Term::app(Term::Def(not), prop.clone());
                         let refuted = Term::app_icit(Term::Def(refute), prop, Icit::Implicit);
-                        (Term::app(Term::app(refuted, decision), eq), not_prop)
+                        (
+                            Term::app(Term::app(refuted, decision), eq),
+                            not_prop,
+                            Some(written),
+                        )
                     }
                 }
             };
@@ -10730,6 +10743,9 @@ pub(crate) fn check_guard_if(
                     if d == e && i == j && xs.is_empty() && ys.is_empty()));
             if name == "_" && !trivial {
                 cx.guard_facts.push(cx.level());
+                if let Some(written) = written {
+                    cx.guard_written.push((cx.level(), Rc::new(written)));
+                }
             }
             cx.bind(name, ty);
             let result = body.check(cx, goal);
@@ -10909,11 +10925,14 @@ fn counted<T>(
 /// Binds an `if` branch's assumption. Unnamed, it is still a fact `auto`
 /// reads, so goals list it as `_: P` ([`Ctx::guard_facts`]); a `Unit` (a
 /// `Bool` condition's branch) is no fact.
-fn bind_branch_fact(cx: &mut Ctx, name: &str, ty: Value) -> Result<()> {
+fn bind_branch_fact(cx: &mut Ctx, name: &str, ty: Value, written: Option<Term>) -> Result<()> {
     if name == "_" {
         let unit = builtin_data(cx, Builtin::Unit)?;
         if !matches!(&ty, Value::Data(d, _) if *d == unit) {
             cx.guard_facts.push(cx.level());
+            if let Some(written) = written {
+                cx.guard_written.push((cx.level(), Rc::new(written)));
+            }
         }
     }
     cx.bind(name, ty);
@@ -10938,21 +10957,23 @@ fn proof_if(
     let not = builtin_def(cx, Builtin::Not)?;
     let not_prop =
         stitchwort_core::value::apply(&cx.g(), cx.eval(&Term::Def(not))?, prop_value.clone())?;
-    let branch = |cx: &mut Ctx, ty: Value, body: &mut dyn IfBranch| -> Result<Term> {
-        let name = if body.hides_proof() { "_" } else { name };
-        let mark = cx.mark();
-        bind_branch_fact(cx, name, ty)?;
-        let result = body.check(cx, named);
-        cx.reset(mark);
-        Ok(Term::Lam(
-            name.into(),
-            Icit::Explicit,
-            Rc::new(result?),
-            ProofMark::Unknown,
-        ))
-    };
-    let then = branch(cx, prop_value, then)?;
-    let otherwise = branch(cx, not_prop, otherwise)?;
+    let branch =
+        |cx: &mut Ctx, ty: Value, written: Term, body: &mut dyn IfBranch| -> Result<Term> {
+            let name = if body.hides_proof() { "_" } else { name };
+            let mark = cx.mark();
+            bind_branch_fact(cx, name, ty, Some(written))?;
+            let result = body.check(cx, named);
+            cx.reset(mark);
+            Ok(Term::Lam(
+                name.into(),
+                Icit::Explicit,
+                Rc::new(result?),
+                ProofMark::Unknown,
+            ))
+        };
+    let written_not = Term::app(Term::Def(not), prop.clone());
+    let then = branch(cx, prop_value, prop.clone(), then)?;
+    let otherwise = branch(cx, not_prop, written_not, otherwise)?;
     let elim = builtin_def(cx, Builtin::ElimDecProof)?;
     let head = Term::app_icit(
         Term::app_icit(Term::Def(elim), prop, Icit::Implicit),
@@ -11019,10 +11040,15 @@ fn check_if_in(
     named: &Value,
 ) -> Result<Term> {
     let result_ty = cx.quote_folded(expected)?;
-    let branch = |cx: &mut Ctx, name: &str, ty: Value, body: &mut dyn IfBranch| -> Result<Term> {
+    let branch = |cx: &mut Ctx,
+                  name: &str,
+                  ty: Value,
+                  written: Option<Term>,
+                  body: &mut dyn IfBranch|
+     -> Result<Term> {
         let name = if body.hides_proof() { "_" } else { name };
         let mark = cx.mark();
-        bind_branch_fact(cx, name, ty)?;
+        bind_branch_fact(cx, name, ty, written)?;
         let result = body.check(cx, named);
         cx.reset(mark);
         Ok(Term::Lam(
@@ -11054,8 +11080,8 @@ fn check_if_in(
                 crate::logic::Condition::Bool(cond) => {
                     cx.e.note_lint_bool_condition(condition_span);
                     let unit = Value::Data(unit_data, Vec::new().into());
-                    let then = branch(cx, "_", unit.clone(), then)?;
-                    let otherwise = branch(cx, "_", unit, otherwise)?;
+                    let then = branch(cx, "_", unit.clone(), None, then)?;
+                    let otherwise = branch(cx, "_", unit, None, otherwise)?;
                     let ite = builtin_def(cx, Builtin::IfThenElse)?;
                     let head = Term::app_icit(Term::Def(ite), result_ty, Icit::Implicit);
                     return Ok(Term::app(Term::app(Term::app(head, cond), then), otherwise));
@@ -11097,7 +11123,7 @@ fn decided_if(
     prop: Term,
     decision: Term,
     result_ty: Term,
-    branch: &dyn Fn(&mut Ctx, &str, Value, &mut dyn IfBranch) -> Result<Term>,
+    branch: &dyn Fn(&mut Ctx, &str, Value, Option<Term>, &mut dyn IfBranch) -> Result<Term>,
     then: &mut dyn IfBranch,
     otherwise: &mut dyn IfBranch,
 ) -> Result<Term> {
@@ -11108,8 +11134,9 @@ fn decided_if(
     let not = builtin_def(cx, Builtin::Not)?;
     let not_prop =
         stitchwort_core::value::apply(&cx.g(), cx.eval(&Term::Def(not))?, prop_value.clone())?;
-    let then = branch(cx, name, prop_value, then)?;
-    let otherwise = branch(cx, name, not_prop, otherwise)?;
+    let written_not = Term::app(Term::Def(not), prop.clone());
+    let then = branch(cx, name, prop_value, Some(prop.clone()), then)?;
+    let otherwise = branch(cx, name, not_prop, Some(written_not), otherwise)?;
     let elim = builtin_def(cx, Builtin::ElimDec)?;
     let head = Term::app_icit(
         Term::app_icit(Term::Def(elim), prop, Icit::Implicit),

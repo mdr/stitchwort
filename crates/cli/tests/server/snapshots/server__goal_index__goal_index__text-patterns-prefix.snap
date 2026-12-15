@@ -122,7 +122,7 @@ expression: json
     "fixes": [],
     "goal": {
       "facts": [
-        "_: 1 < Text.length letters"
+        "_: 1 < letters.length"
       ],
       "hypotheses": [
         {
@@ -130,13 +130,13 @@ expression: json
           "type": "Text"
         }
       ],
-      "lemma": "def sizeGoal1 (letters: Text) (h: 1 < Text.length letters): Nat := ?",
+      "lemma": "def sizeGoal1 (letters: Text) (h: 1 < letters.length): Nat := ?",
       "target": "Nat"
     },
     "labels": [
       {
         "file": 0,
-        "message": "letters: Text\n_: 1 < Text.length letters\n⊢ Nat",
+        "message": "letters: Text\n_: 1 < letters.length\n⊢ Nat",
         "range": [
           15,
           44,

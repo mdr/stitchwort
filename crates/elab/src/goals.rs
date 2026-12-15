@@ -90,6 +90,8 @@ pub(crate) struct Pending {
     /// The levels of the unnamed guards' facts in scope, listed under the
     /// context with the arm's facts ([`Ctx::guard_facts`]).
     guard_facts: Vec<usize>,
+    /// The written types of some of those facts ([`Ctx::guard_written`]).
+    guard_written: Vec<(usize, Rc<Term>)>,
     /// How many variables are in scope at the hole.
     pub(crate) level: usize,
     /// The variables the hole's metavariable is applied to, in that order:
@@ -901,6 +903,7 @@ fn hole_of(cx: &Ctx, expected: &Value, named: Option<Value>, error: bool) -> Ter
         owner_def,
         owner_args,
         guard_facts: cx.guard_facts.clone(),
+        guard_written: cx.guard_written.clone(),
         level: cx.level(),
         applied,
         alternative,
@@ -2158,7 +2161,20 @@ impl Elaborator {
             .hidden
             .iter()
             .filter(|(l, _)| p.guard_facts.contains(l))
-            .map(|(_, ty)| show(ty))
+            .map(|(l, ty)| {
+                // As written where the fact was bound, as a hypothesis's
+                // type is, so that `_: P` and the lemma's `(h: P)` read alike.
+                match p.guard_written.iter().find(|(w, _)| w == l) {
+                    Some((_, term)) if *l <= p.names.len() => pretty::term_for_goal_in(
+                        g,
+                        &scope,
+                        &p.names[..*l],
+                        &predicates[..(*l).min(predicates.len())],
+                        &taken_term(taken, g, term),
+                    ),
+                    _ => show(ty),
+                }
+            })
             .collect();
         // Unnamed, so listed as `_: P`; the lemma below takes the bare types.
         let listed_guards: Vec<String> = guards.iter().map(|g| format!("_: {g}")).collect();
