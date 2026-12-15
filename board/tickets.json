@@ -4197,9 +4197,9 @@
     {
       "id": 1704,
       "title": "Generated function equations leave an applied lambda unreduced: (x => (x.decEq 0).toBool) cell.column = True; beta-reduce before stating (older than SW-1674; SW-1700)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-1704",
       "labels": [
         "elab",
         "kind:bug",
@@ -4208,9 +4208,9 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "From SW-1700, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1704; generated equations went through large changes (SW-4344, 4261) so re-run the repro (x => (x.decEq 0).toBool) cell.column = True before work.\n\nTriage (D3799, 2026-11-29): Generated equation leaves an applied lambda unreduced; re-run the repro Size S. Evidence: SW-4344/4261 reworked generated equations; repro not re-run\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw doc f t1704c.sw` Saw: generated equations read f { row = row, column = 0 } …; no unreduced lambda Expected: beta-reduced Note: Overmind, at 10e6df74a. SW-1700's own functions not identified. Aside: g.induct 'not generated' for a number-in-record list pattern",
+      "body": "From SW-1700, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1704; generated equations went through large changes (SW-4344, 4261) so re-run the repro (x => (x.decEq 0).toBool) cell.column = True before work.\n\nTriage (D3799, 2026-11-29): Generated equation leaves an applied lambda unreduced; re-run the repro Size S. Evidence: SW-4344/4261 reworked generated equations; repro not re-run\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw doc f t1704c.sw` Saw: generated equations read f { row = row, column = 0 } …; no unreduced lambda Expected: beta-reduced Note: Overmind, at 10e6df74a. SW-1700's own functions not identified. Aside: g.induct 'not generated' for a number-in-record list pattern\n\nStarted 15 Dec 21:38, Sonnet, est. 20 min; first check whether SW-7027 fixed it.",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
@@ -5445,7 +5445,7 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-core.md (F3, F4, F13). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/core/src/inert.rs:272 group_marks and check.rs:3399 proof_params still exist as described; restore/attempt are in budget.rs:595/737.\n\nTriage (D3799, 2026-11-29): Limits that choose violate D2543; needs a case where it changes an answer Size M. Evidence: inert.rs:272 group_marks and check.rs:3399 proof_params still install empty marks on limit\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. code-reading finding; no input that changes an answer\n\nStarted 15 Dec 21:26, Sonnet, est. 25 min (fixes day backlog).",
+      "body": "From docs/reviews/code-review-core.md (F3, F4, F13). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/core/src/inert.rs:272 group_marks and check.rs:3399 proof_params still exist as described; restore/attempt are in budget.rs:595/737.\n\nTriage (D3799, 2026-11-29): Limits that choose violate D2543; needs a case where it changes an answer Size M. Evidence: inert.rs:272 group_marks and check.rs:3399 proof_params still install empty marks on limit\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. code-reading finding; no input that changes an answer\n\nStarted 15 Dec 21:26, Sonnet, est. 25 min (fixes day backlog).\n\n15 Dec 21:37: lane done (Sonnet, worked, 11 min, est. 30). group_marks gone; proof_params now fails on budget; equations attempt passes on stack/deadline via Budget::restore_attempt. Hashes unchanged. Opus review (kernel admission) before merge.",
       "created": "2026-11-07",
       "updated": "2026-12-15",
       "commits": []
