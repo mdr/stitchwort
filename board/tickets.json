@@ -60949,7 +60949,7 @@
     {
       "id": 7026,
       "title": "[Sonnet] Audit the code for other caches or lookups keyed by a type's printed name (as SW-7021's Inputs::plan was), which collide for a user type named like a std one; fix any to key by identity. Also: the soundness fuzzer counts a panicking audit as 'accepted' in its summary, and the counterexample search's panic should name the theorem and its inputs (SW-7021 findings)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60957,7 +60957,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Done 15 Dec 10:29, Sonnet. Fixed: Inputs::plan keyed by data id plus printed type, so List Nat (own Nat) and List Std.Nat shared a plan (counterexample gave a Std.Nat list the program's constructors); key now recurses by data id. Panic in the search re-raised naming the theorem; void fuzzer counts a panic as panicked. Probed 21 std short names as user types through check/audit/test/run: no other collision. Test: a_list_of_a_type_named_nat_is_not_a_list_of_std_nat.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
