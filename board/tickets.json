@@ -61005,7 +61005,7 @@
     {
       "id": 7029,
       "title": "[DeepSeek] lint.rs is_list_type tests the written name List / Std.List; a user type List might draw a wrong fold hint (unconfirmed, SW-7026 audit): reproduce, and if real, test the data's identity",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-7029",
       "labels": [
