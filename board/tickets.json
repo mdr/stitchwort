@@ -60364,13 +60364,13 @@
       "title": "[Opus] tools/fmt check --no-cache panics on main (local, unpushed): E-INTERNAL in Syntax.SettleProofs 'variable at level 5 read back with 3 in scope: the caller is quoting outside the context the value was made in'. Green before the SW-6983 + SW-6978 merges (SW-6928 verifier checked fmt). Find which, fix",
       "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-6994",
       "labels": [
         "kind:bug",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 01:05, Opus, est. 30 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
