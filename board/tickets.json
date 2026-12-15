@@ -60983,15 +60983,15 @@
     {
       "id": 7027,
       "title": "[Opus] n % 2 == 1 elaborates as a beta-redex (x => (x.decEq 1).holds) (n % 2) rather than (n % 2).equal 1; reduce it at elaboration (changes terms and hashes; split from SW-7019)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-7027",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 13:03, Opus, est. 40 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
