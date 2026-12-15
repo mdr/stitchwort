@@ -326,6 +326,14 @@ pub const ERASED: u32 = 0;
 pub const DONE_K: u32 = 1;
 
 /// Compiles every body of `program`.
+///
+/// Recursion over a body (`fill`, `builds`, `Compiler::expr`) has no guard of
+/// its own. Depth: its input is bounded earlier. Lowered code stops at
+/// lowering's stack limit, and a level of lowering's recursion takes about
+/// 2.4 KiB of stack against about 700 bytes for this one (release build,
+/// a chain of `let`s), so a body lowering accepts fits; decoded code is at
+/// most [`crate::codec`]'s depth limit. `Program::validate` is lighter still
+/// (a 400,000-deep body fits a 256 MiB stack).
 pub fn compile(program: &Program) -> Image {
     #[cfg(feature = "apply-sites")]
     crate::apply_sites::CLASSES.with(|c| *c.borrow_mut() = crate::apply_sites::classify(program));
