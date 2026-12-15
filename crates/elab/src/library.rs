@@ -1873,6 +1873,21 @@ impl Elaborator {
         self.load_needs(&needs).map_err(|mut ds| ds.swap_remove(0))
     }
 
+    /// Loads the file of `Std.Fail.testOutcome`, which a test that performs
+    /// abilities is checked through (`test_outcome_call`). No source
+    /// reference names it, and which tests need it is known only once
+    /// checking one as a plain `Bool` has failed, so it loads then.
+    pub(crate) fn load_test_outcome(&mut self) -> Result<(), Diagnostic> {
+        let Some(lib) = &self.session.library else {
+            return Ok(());
+        };
+        let Some(f) = lib.index.owner("Std.Fail.testOutcome") else {
+            return Ok(());
+        };
+        self.load_libraries(&BTreeSet::from([f]))
+            .map_err(|mut ds| ds.swap_remove(0))
+    }
+
     /// Checks one library file, as the prelude is checked, in the middle of
     /// whatever else is being elaborated.
     fn load_library_file(&mut self, f: usize) -> Result<(), Vec<Diagnostic>> {
