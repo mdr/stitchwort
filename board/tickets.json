@@ -60286,7 +60286,7 @@
     {
       "id": 6988,
       "title": "[Sonnet] auto reads a Bool test's fact through DecEq soundness: after if a == b (fact (a == b) = True), an [auto] argument / omitted proof field / auto term for a = b is found, as .read does; likewise != → ≠ in the else branch. Repro (AoC 2026 day 6): type Square = { side: Nat, odd: side % 2 = 1 }; if side % 2 == 1 then { side } gives E-RECORD-FIELD; with = it works. Day 6 currently writes = to get round it (AoC finding 14 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6988",
       "labels": [
@@ -60513,7 +60513,7 @@
     {
       "id": 7001,
       "title": "[Opus] Possible unchecked obligation: an [auto] argument that can't be proved (f False xs = Some a, false) inside a match scrutinee whose outer match has only a _ arm raised no error (cases then (match (match xs.head with … | Some a => withHead b xs a) with | _ => arithmetic)). Find whether the obligation is dropped or erased, whether any unproved term can reach a definition or the kernel, and fix so it's always reported. Probes in SW-6987's report (p5.sw, p7.sw) (SW-6987 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-7001",
       "labels": [
