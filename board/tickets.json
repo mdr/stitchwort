@@ -60148,7 +60148,7 @@
     {
       "id": 6981,
       "title": "[Sonnet] Untyped record literal leaving out a proof field ({ letters = … }) gives E-CANNOT-INFER 'no record type in scope has exactly these fields' (with_field_names, records.rs:1089): let the exact-fields rule allow omitted proof fields, or add a note (SW-6927 review)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60158,7 +60158,7 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
