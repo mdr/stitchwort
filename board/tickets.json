@@ -60398,7 +60398,7 @@
     {
       "id": 6995,
       "title": "[Opus] Audit for code that quotes cx.types[l] at level l (or otherwise assumes a hypothesis's type only mentions earlier variables): splits rewrite earlier hypothesis types in place (arm_display.rs), so the context isn't a strict telescope; SW-6994's panic came from one such site in matching.rs (SW-6994 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6995",
       "labels": [
