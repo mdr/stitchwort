@@ -317,6 +317,55 @@ fn traces_unification_and_rows_only_when_asked() {
     assert!(!run("STITCHWORT_TRACE_ROWS", None).contains("[rows]"));
 }
 
+/// `STITCHWORT_TRACE_MATCH` prints a proof `match`'s attempts (their
+/// scrutinees, the proofs taken out, the motive and whether it is
+/// well-formed), only while a declaration matching the filter is checked
+/// (SW-7019).
+#[test]
+fn traces_a_proof_match_only_when_asked() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-trace-match-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let path = dir.join("trace.sw");
+    std::fs::write(
+        &path,
+        "import Std (Eq, Fail, Nat, Result)\n\n\
+         type Sq = { side: Nat, odd: side % 2 = 1 }\n\n\
+         def mk (n k: Nat): {Fail} Sq :=\n\
+         \x20 if k != 0 then Fail.fail \"no\"\n\
+         \x20 else if n % 2 == 1 then { side = n }\n\
+         \x20 else Fail.fail \"even\"\n\n\
+         theorem mkSound ∀ (n k: Nat) (sq: Sq) (ok: Fail.toResult (() => mk n k) = Ok sq): \
+         sq.side % 2 = 1 :=\n\
+         \x20 match z: k != 0 with\n\
+         \x20   | False =>\n\
+         \x20     match odd: n % 2 == 1 with\n\
+         \x20       | True => rewrite (Eq.cong Sq.side (Result.okInjective ok)).flipped then odd.read\n",
+    )
+    .expect("write source");
+    let run = |value: Option<&str>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+        command.args(["check", "--no-cache"]).arg(&path);
+        if let Some(value) = value {
+            command.env("STITCHWORT_TRACE_MATCH", value);
+        }
+        let out = command.output().expect("run stitchwort");
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(out.status.success(), "check failed:\n{stderr}");
+        stderr
+    };
+
+    let on = run(Some("mkSound"));
+    assert!(on.contains("[match] attempt (first)"), "{on}");
+    assert!(on.contains("motive: "), "{on}");
+    assert!(on.contains("takes out proof"), "no proof taken out:\n{on}");
+    assert!(on.contains("known by its place"), "{on}");
+    assert!(on.contains("motive accepted"), "{on}");
+
+    assert!(!run(Some("NoSuchDeclaration")).contains("[match]"));
+    assert!(!run(None).contains("[match]"));
+    assert!(!run(Some("0")).contains("[match]"));
+}
+
 /// `STITCHWORT_TRACE_UNIFY` must not read a recorded type back outside the
 /// context it was recorded in: that panicked on a dependent result type with
 /// an effect row (SW-5814).

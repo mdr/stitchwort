@@ -1,6 +1,8 @@
-//! `STITCHWORT_TRACE_UNIFY` and `STITCHWORT_TRACE_ROWS`: a stderr trace of
-//! what the unifier compares and what the effect rows decide, for finding
-//! out why an inference went the way it did (docs/testing.md, "Debugging
+//! `STITCHWORT_TRACE_UNIFY`, `STITCHWORT_TRACE_ROWS` and
+//! `STITCHWORT_TRACE_MATCH`: a stderr trace of what the unifier compares,
+//! what the effect rows decide and what a proof `match` generalises (the
+//! scrutinees, the proofs taken out, the motive and whether it is
+//! well-formed), for finding out why an inference went the way it did (docs/testing.md, "Debugging
 //! inference").
 //!
 //! Each variable is `1` (or any other flag value) to trace every
@@ -67,10 +69,73 @@ fn rows_switch() -> &'static Switch {
     ROWS.get_or_init(|| Switch::read("STITCHWORT_TRACE_ROWS"))
 }
 
-/// Whether either trace is on for some declaration: the elaborator then
+static MATCH: OnceLock<Switch> = OnceLock::new();
+
+fn match_switch() -> &'static Switch {
+    MATCH.get_or_init(|| Switch::read("STITCHWORT_TRACE_MATCH"))
+}
+
+/// Whether any trace is on for some declaration: the elaborator then
 /// keeps the name of the declaration it is checking, for the filters.
 pub fn wanted() -> bool {
-    unify_switch().on || rows_switch().on
+    unify_switch().on || rows_switch().on || match_switch().on
+}
+
+/// Whether the proof `match` trace is on, for the declaration being
+/// checked.
+#[inline]
+pub(crate) fn match_on() -> bool {
+    let s = match_switch();
+    s.on && s.active()
+}
+
+thread_local! {
+    /// Which attempt at binding a `match`'s scrutinees is running, for the
+    /// header the next [`match_attempt`] prints.
+    static PASS: Cell<&'static str> = const { Cell::new("") };
+}
+
+/// Names the attempt about to bind a `match`'s scrutinees (`first`, `hidden
+/// equation`, `proofs taken by place`, …). A store, so it is set without
+/// checking the switch.
+#[inline]
+pub(crate) fn match_pass(pass: &'static str) {
+    PASS.with(|p| p.set(pass));
+}
+
+/// `names` (the variables in scope, outermost first) followed by `under`,
+/// the binders a term sits below, for printing it.
+fn scope(names: &[Name], under: &[Name]) -> Vec<Name> {
+    names.iter().chain(under).cloned().collect()
+}
+
+/// `term`, in the context `names` plus `under`.
+pub(crate) fn match_term(
+    g: &Ev,
+    names: &[Name],
+    under: &[Name],
+    term: &stitchwort_core::Term,
+) -> String {
+    pretty::term(g, &scope(names, under), term)
+}
+
+/// `value`, in the context `names`, as the unifier's trace shows values.
+pub(crate) fn match_value(g: &Ev, names: &[Name], value: &Value) -> String {
+    if outside(names.len(), value) {
+        return "…".into();
+    }
+    pretty::value(g, names, value)
+}
+
+/// A line of the proof `match` trace. Indented under its attempt's header.
+pub(crate) fn match_line(text: &str) {
+    eprintln!("[match]   {text}");
+}
+
+/// The header of an attempt: which pass it is, and what it matches on.
+pub(crate) fn match_attempt(scrutinees: &[String]) {
+    let pass = PASS.with(Cell::get);
+    eprintln!("[match] attempt ({pass}) on {}", scrutinees.join(", "));
 }
 
 /// Whether the unifier's trace is on for some declaration: nested

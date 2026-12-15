@@ -1641,6 +1641,9 @@ fn waiting(
     m: usize,
 ) -> Result<Term> {
     crate::queue::note_match_waited(cx.e);
+    if crate::trace::match_on() {
+        eprintln!("[match] waits: what it matches on isn't known, blocked on ?{m}");
+    }
     let error = motive_error(
         span,
         "this `match` can't be generalised: what it matches on isn't known",
@@ -2146,6 +2149,7 @@ fn generalised_usual(
         let today = p.targets.today(&occurrences, &needs_goal);
         let w = p.written.as_ref().filter(|_| as_written);
         let before = crate::undo::Snapshot::take(cx);
+        crate::trace::match_pass("hidden equation");
         let usual = (|| -> Result<(Bound, bool)> {
             let bound = bind_generalised(cx, exprs, &today, w, base, None)?;
             let later = w.is_none() && check_motive(cx, base, &bound, span)?;
@@ -2583,6 +2587,7 @@ fn bind_usual(
     };
     let retry = crate::undo::Snapshot::take(cx);
     let split = crate::undo::Snapshot::take(cx);
+    crate::trace::match_pass("first");
     let first = usual(cx, exprs, None);
     // `cases`' motive is otherwise left to the kernel; checked here,
     // so that a split that would need the proofs carried has them.
@@ -2593,6 +2598,7 @@ fn bind_usual(
         {
             split.restore(cx);
             let again = crate::undo::Snapshot::take(cx);
+            crate::trace::match_pass("cases split, decision's proofs carried");
             let carried = match usual(cx, exprs, Some(Transport::new(cx)?)) {
                 Ok(found) => {
                     let checks =
@@ -2616,8 +2622,14 @@ fn bind_usual(
             };
             match found {
                 Some(found) => Ok((found, false)),
-                None if carried => usual(cx, exprs, Some(Transport::new(cx)?)),
-                None => usual(cx, exprs, None),
+                None if carried => {
+                    crate::trace::match_pass("cases split, decision's proofs carried (again)");
+                    usual(cx, exprs, Some(Transport::new(cx)?))
+                }
+                None => {
+                    crate::trace::match_pass("cases split, as first");
+                    usual(cx, exprs, None)
+                }
             }
         }
         other => other,
@@ -2640,6 +2652,7 @@ fn bind_usual(
                 })
                 .collect();
             let calls = crate::undo::Snapshot::take(cx);
+            crate::trace::match_pass("scrutinees named, decision's proofs carried");
             let found = match usual(cx, &named, Some(Transport::new(cx)?)) {
                 Err(again) if crate::undo::fatal(&again) => return Err(again),
                 // Then with `d.sound a` met as a call of the accessor
@@ -2649,6 +2662,9 @@ fn bind_usual(
                 // break where their proposition mentions the test.
                 Err(_) => {
                     calls.restore(cx);
+                    crate::trace::match_pass(
+                        "scrutinees named, decision's proofs and calls carried",
+                    );
                     usual(cx, &named, Some(Transport::with_calls(cx)?))
                 }
                 found => found,
@@ -2664,7 +2680,12 @@ fn bind_usual(
                     match with_proofs_taken(cx, exprs, today, base, span)? {
                         Some(found) => Ok((found, false)),
                         None => match ill_typed_place(cx, today, base)? {
-                            Some(note) => Err(e.with_note(note)),
+                            Some(note) => {
+                                if crate::trace::match_on() {
+                                    crate::trace::match_line(&format!("blocked: {note}"));
+                                }
+                                Err(e.with_note(note))
+                            }
                             None => Err(e),
                         },
                     }
@@ -2706,6 +2727,10 @@ fn with_proofs_taken(
             return Ok(None);
         }
         let before = crate::undo::Snapshot::take(cx);
+        crate::trace::match_pass(match by_place {
+            false => "proofs taken out, by term",
+            true => "proofs taken out, by place",
+        });
         let bound = crate::undo::attempt(cx, |cx| {
             let bound = bind_generalised_with(cx, exprs, today, None, base, None, &taken)?;
             let checks = motive_checks_now(cx, base, &bound.extra, &bound.motive, span)?;
@@ -2735,6 +2760,7 @@ fn bind_as_written(
     base: usize,
     span: stitchwort_syntax::Span,
 ) -> Result<Option<Bound>> {
+    crate::trace::match_pass("as written");
     let bound = crate::undo::attempt(cx, |cx| {
         let bound = bind_generalised(cx, exprs, today, Some(w), base, None)?;
         let checks = motive_checks_now(cx, base, &bound.extra, &bound.motive, span)?;
@@ -3774,6 +3800,83 @@ struct Bound {
     taken: Vec<TakenProof>,
 }
 
+/// The names of the first `n` variables in scope, for `STITCHWORT_TRACE_MATCH`
+/// (a variable the context doesn't name is `x<level>`).
+fn trace_names(cx: &Ctx, n: usize) -> Vec<Name> {
+    (0..n)
+        .map(|i| {
+            cx.names
+                .get(i)
+                .cloned()
+                .unwrap_or_else(|| format!("x{i}").into())
+        })
+        .collect()
+}
+
+/// `STITCHWORT_TRACE_MATCH`: an attempt's header, with its scrutinees.
+#[cold]
+fn trace_attempt(cx: &Ctx, exprs: &[Scrut], base: usize) {
+    let g = cx.g();
+    let names = trace_names(cx, base);
+    let shown: Vec<String> = (exprs.iter())
+        .map(|s| {
+            let term = crate::trace::match_term(&g, &names, &[], &s.term);
+            match &s.name {
+                Some(h) => format!("{term} (as {})", h.text),
+                None => term,
+            }
+        })
+        .collect();
+    crate::trace::match_attempt(&shown);
+}
+
+/// `STITCHWORT_TRACE_MATCH`: a proof taken out of the goal, how it is
+/// known, where it stands, and the type its variable gets (`expected`, in
+/// the variables bound so far).
+#[cold]
+fn trace_taken(cx: &Ctx, p: &Taken, expected: &Term, base: usize) {
+    let g = cx.g();
+    let names = trace_names(cx, base);
+    let under: Vec<Name> = p.binders.iter().map(|(x, ..)| x.clone()).collect();
+    let how = match p.by_place {
+        Some(f) => match g.env.get_def(f) {
+            Some(def) => format!("by its place, in a call of `{}`", def.name()),
+            None => "by its place".to_string(),
+        },
+        None => "by its term".to_string(),
+    };
+    let closed = match under.is_empty() {
+        true => String::new(),
+        false => format!(", closed over {} binder(s)", under.len()),
+    };
+    crate::trace::match_line(&format!(
+        "takes out proof {} (argument {}, known {how}{closed}): variable of type {}",
+        crate::trace::match_term(&g, &names, &under, &p.at),
+        p.before.len() + 1,
+        crate::trace::match_term(&g, &trace_names(cx, cx.level()), &[], expected),
+    ));
+}
+
+/// `STITCHWORT_TRACE_MATCH`: a term the generalisation replaced as a
+/// decision's proofs carried along (`kind`: `transported` or `decided
+/// if`).
+#[cold]
+fn trace_carried(
+    g: &Ev,
+    kind: &str,
+    (base, depth): (usize, usize),
+    under: usize,
+    t: &Term,
+    to: &Term,
+) {
+    let names = |n: usize| -> Vec<Name> { (0..n).map(|i| format!("x{i}").into()).collect() };
+    crate::trace::match_line(&format!(
+        "{kind}: {} => {}",
+        crate::trace::match_term(g, &names(base + under), &[], t),
+        crate::trace::match_term(g, &names(depth + under), &[], to),
+    ));
+}
+
 /// Binds the scrutinees' variables, then the copies, then the equations,
 /// and makes the motive: from `written` if given (`as_written`), else by
 /// the usual occurrence test (`today`).
@@ -3803,6 +3906,10 @@ fn bind_generalised_with(
 ) -> Result<Bound> {
     let g = cx.g();
     let e = exprs.len();
+    let tracing = crate::trace::match_on();
+    if tracing {
+        trace_attempt(cx, exprs, base);
+    }
     let mut extra = Vec::new();
     for s in exprs {
         cx.bind_hidden(scrutinee_name(s), s.ty.clone());
@@ -3884,6 +3991,9 @@ fn bind_generalised_with(
                     proofs: &proofs,
                 };
                 let ty = taken[j].expected(&g, &generalise)?;
+                if tracing {
+                    trace_taken(cx, &taken[j], &ty, base);
+                }
                 let value = cx.eval(&ty)?;
                 cx.bind_hidden(TAKEN.into(), value);
                 proofs.push((&taken[j], depth));
@@ -3935,6 +4045,13 @@ fn bind_generalised_with(
         .apply(&g, today.goal_term)?,
     };
     let motive = cx.eval(&goal_term)?;
+    if tracing {
+        let names = trace_names(cx, depth);
+        crate::trace::match_line(&format!(
+            "motive: {}",
+            crate::trace::match_value(&g, &names, &motive)
+        ));
+    }
     let as_given = written.is_none() && today.goal_folded.is_some();
     let mut copies: Vec<(usize, usize)> = copies.into_iter().collect();
     copies.sort_unstable();
@@ -4454,7 +4571,13 @@ fn check_motive(
     match cx.e.lifted_type(&draft) {
         Ok(ty) => motive_holds(cx.e, &ty, span).map(|()| false),
         Err(d) if crate::undo::fatal(&d) => Err(d),
-        Err(_) => {
+        Err(d) => {
+            if crate::trace::match_on() {
+                crate::trace::match_line(&format!(
+                    "motive can't be built yet, checked when lifted: {}",
+                    d.message
+                ));
+            }
             debug_assert!(
                 unknown_left_for_lifting(cx, &draft)?,
                 "a generalised `match` met an unknown it should have waited for (D2090)"
@@ -4515,7 +4638,12 @@ fn motive_checks_now(
     let ty = match cx.e.lifted_type(&draft) {
         Ok(ty) => ty,
         Err(d) if crate::undo::fatal(&d) => return Err(d),
-        Err(_) => return Ok(false),
+        Err(d) => {
+            if crate::trace::match_on() {
+                crate::trace::match_line(&format!("motive can't be built: {}", d.message));
+            }
+            return Ok(false);
+        }
     };
     match motive_holds(cx.e, &ty, span) {
         Ok(()) => Ok(true),
@@ -4658,9 +4786,23 @@ fn motive_holds(e: &crate::Elaborator, ty: &Term, span: stitchwort_syntax::Span)
     let g = &e.ev();
     let mut kcx = kernel::Ctx::new(g, span);
     match kernel::check_type(&mut kcx, ty) {
-        Ok(_) => Ok(()),
+        Ok(_) => {
+            if crate::trace::match_on() {
+                crate::trace::match_line("motive accepted: the helper's type is well-formed");
+            }
+            Ok(())
+        }
         Err(d) if crate::undo::fatal(&d) => Err(d),
         Err(d) => {
+            if crate::trace::match_on() {
+                crate::trace::match_line(&format!(
+                    "motive ill-formed: {}{}",
+                    d.message,
+                    d.labels
+                        .first()
+                        .map_or(String::new(), |l| format!(" ({})", l.message))
+                ));
+            }
             let error = motive_error(
                 span,
                 "generalising this `match`'s scrutinee makes its type ill-formed",
@@ -5528,10 +5670,24 @@ impl Generalise<'_> {
                 }
             }
             if let Some(found) = self.transported(g, t, under) {
-                return found.ok();
+                let found = found.ok();
+                if let Some(to) = &found
+                    && crate::trace::match_on()
+                {
+                    let at = (self.base, self.depth);
+                    trace_carried(g, "transported", at, under, t, to);
+                }
+                return found;
             }
             if let Some(found) = self.decided_if(g, t, under) {
-                return found.ok();
+                let found = found.ok();
+                if let Some(to) = &found
+                    && crate::trace::match_on()
+                {
+                    let at = (self.base, self.depth);
+                    trace_carried(g, "decided if", at, under, t, to);
+                }
+                return found;
             }
             let scrutinee = self.exprs.iter().enumerate().find_map(|(i, e)| {
                 e.is_some_and(|e| same_shifted(e, t, under, 0))
