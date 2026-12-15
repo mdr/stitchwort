@@ -60903,7 +60903,7 @@
     {
       "id": 7024,
       "title": "[DeepSeek] rewrite (SW-7018 review): gate the two new decision-carrying attempts (WhereOther / Everywhere with Some(false)) on has_decision as the earlier passes are, saving two full searches on most E-REWRITE-MOTIVE failures; results unchanged",
-      "status": "backlog",
+      "status": "review",
       "agent": "DeepSeek",
       "where": "",
       "labels": [
