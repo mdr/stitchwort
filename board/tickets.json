@@ -60939,15 +60939,15 @@
     {
       "id": 7025,
       "title": "[Opus] rewrite can't reach a test inside a lifted inner if: in AoC day 6 getSquareOk, 'rewrite count, Nat.sqrtMul side, DecEq.falseOfNe … then' leaves the inner side == 1 unfolded ((Nat.partitionPoint … - 1).equal 1) → E-REWRITE-NOTHING, forcing match-first proofs (proofs don't reshape programs). Shape: examples/accept/rewrite-under-decided-ne-if.sw with wiring.vertices.size for side * side plus count: wiring.vertices.size = side * side. Also W-MATCH-NOT-FOUND after a rewrite should say the goal still has the unrewritten term (AoC session, 15 Dec)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
-      "where": "",
+      "where": ".claude/worktrees/SW-7025",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 15 Dec 10:51, Opus, est. 45 min.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
