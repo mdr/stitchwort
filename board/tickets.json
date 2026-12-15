@@ -59943,7 +59943,7 @@
     {
       "id": 6969,
       "title": "[Sonnet] A shared predicate for 'a match the user wrote' (name contains .%match but not carry::elim_helper, the if's helper) used at the ~8 contains(\".%match\") sites (check.rs incl. let_value_heads_match ~12236, opaque.rs, equation_notes.rs …); test a let whose value is an if (SW-6967 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -59953,7 +59953,7 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "commits": []
     },
     {
