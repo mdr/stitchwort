@@ -60611,7 +60611,7 @@
     {
       "id": 7007,
       "title": "[Sonnet] Elaborator fuzzer (Overmind, seed 0x26121602, case 3508, from accept/rewrite-deep-folded-goal.sw): a check on the shared library cache went over 2048 MB heap and was cancelled; the shared cache also grew 783 MB → 1.4 GB across cases. Find whether the input alone blows up (an unbounded rewrite/fold) or the shared cache leaks across cases; fix whichever. Repro: STITCHWORT_JOBS=2 task fuzz:elab SEED=0x26121602 CASES=12000 ONLY=3508",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60619,7 +60619,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "15 Dec 03:27: Overmind: the file alone peaks 3.8 GB RSS in 23 s, no cache (inGoal: (count 2^128).length goal; ends E-TYPE-MISMATCH). File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-3508.sw. Cache growth across cases may be separate.",
+      "body": "15 Dec 03:27: Overmind: the file alone peaks 3.8 GB RSS in 23 s, no cache (inGoal: (count 2^128).length goal; ends E-TYPE-MISMATCH). File: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzzfind/26121602-3508.sw. Cache growth across cases may be separate.\n\n15 Dec 04:10: Lane (Opus): the input alone blows up; no cache involved. A failed comparison's scans (stuck_on_found via interfaces::scanned's fallback, applies_to_own_scope) and the message's pretty::shown each read the goal back folded to the 2M-node size limit; `(count 2^128).length` unfolds Succ by Succ (1M levels), and every forced unfolding stays kept in the goal's calls, ~2 KB a level, unseen by the node cap. Fix f348b6e40: scans read folded within READ_STEPS then as written (check::quote_folded_for_scan); shown within 2M steps (SHOWN_STEPS). New reject example mismatch-deep-folded-goal: 2.0 s / 0.53 GB (was 5.5 s / 2.4 GB), same message. Fuzz reproducer (with rewrite): 6.0 s / 2.3 GB (was 9.9 s / 4.1 GB); the rest is rewrite's own FOLDED_NODES read-back, by design. No hash changed. Shared-cache growth not looked at.\n",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
