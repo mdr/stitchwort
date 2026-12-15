@@ -55,7 +55,7 @@ pub enum Value {
     /// A partial computation, which only the runner looks inside.
     Delay(Rc<Delay>),
     /// An `Array`: its elements, in order.
-    Array(Rc<Vec<Value>>),
+    Array(Rc<ArrayItems>),
 }
 
 /// A constructor's runtime fields.
@@ -187,7 +187,7 @@ impl Value {
     /// An array of these elements.
     pub fn array(items: Vec<Value>) -> Value {
         crate::value_census::array(items.len());
-        Value::Array(Rc::new(items))
+        Value::Array(Rc::new(ArrayItems(items)))
     }
 
     /// The constructor's tag, for a constructor.
@@ -526,6 +526,41 @@ impl Drop for Fields {
     }
 }
 
+/// An array's elements. A type of its own so that dropping the last
+/// reference to an array frees nested values with a work list, as `Fields`
+/// does, instead of recursing once per level of nesting (SW-1892).
+///
+/// `repr(transparent)`: native code reads the buffer address and length at
+/// the `Vec`'s place in the allocation.
+#[derive(Debug, Clone, Default)]
+#[repr(transparent)]
+pub struct ArrayItems(pub Vec<Value>);
+
+impl std::ops::Deref for ArrayItems {
+    type Target = Vec<Value>;
+    fn deref(&self) -> &Vec<Value> {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for ArrayItems {
+    fn deref_mut(&mut self) -> &mut Vec<Value> {
+        &mut self.0
+    }
+}
+
+impl Drop for ArrayItems {
+    fn drop(&mut self) {
+        if let Deep::One(at) = deep_fields(&self.0) {
+            free_chain(std::mem::take(&mut self.0[at]));
+        } else {
+            let mut pending = Vec::new();
+            take_from(&mut self.0, &mut pending);
+            free(pending);
+        }
+    }
+}
+
 thread_local! {
     static JUMP_K: Rc<Fun> = crate::value_census::new_fun(Fun::JumpK);
 }
@@ -672,5 +707,16 @@ mod tests {
             }));
         }
         drop(f);
+    }
+
+    /// SW-1892: an array nested in an array, dropped directly, not through
+    /// a cell or closure that would free it with a work list.
+    #[test]
+    fn a_deep_array_chain_is_freed_without_recursing() {
+        let mut chain = Value::array(vec![]);
+        for _ in 0..1_000_000u64 {
+            chain = Value::array(vec![Value::Nat(0), chain]);
+        }
+        drop(chain);
     }
 }
