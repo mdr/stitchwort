@@ -60590,7 +60590,7 @@
     {
       "id": 7006,
       "title": "[Sonnet] Elaborator fuzzer (Overmind, seed 0x26121602, case 1374, from accept/io.sw): E-INTERNAL 'Std.Fail.testOutcome is in the library file std/Fail/Fail.sw, which isn't loaded' on a standalone check. Find which reference reaches testOutcome without loading its file, fix, add the reproducer as a reject/accept example. Repro: STITCHWORT_JOBS=2 task fuzz:elab SEED=0x26121602 CASES=12000 ONLY=1374 (or the file text from Overmind, in the ticket notes)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-7006",
       "labels": [
