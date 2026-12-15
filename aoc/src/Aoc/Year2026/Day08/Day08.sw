@@ -22,8 +22,8 @@ def Parameters.parse (input: Text): {Fail} Parameters :=
     (seed, start, Parse.nat()))
   Fail.ensure (start >= 1) "the password starts at letter 1 or later"
   let letters := seed.toList
-  if long: 2 ≤ letters.length then { seed = { letters, long }, first = start - 1, length }
-  else Fail.fail "the seed needs at least two letters"
+  Fail.ensure (2 ≤ letters.length) "the seed needs at least two letters"
+  { seed = { letters }, first = start - 1, length }
 
 def partsBefore (offset: Nat): Nat := Nat.triangleRoot offset
 

@@ -137,7 +137,7 @@ def raggedRegion: Region := {
     raggedRobots
     (robot => raggedRobots.any (other => other != robot && other ∈ (raggedTiles.graph (.isOpen)).reachable [robot]))
     (_ => byComputing)
-    byComputing
+    [found := byComputing]
 }
 
 test "part 2, a robot moves onto a tile past the first row's width, as the spec allows" :=

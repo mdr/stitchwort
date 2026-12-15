@@ -30,14 +30,14 @@ def parseRegions (input: Text): {Fail} NonEmptyList Region :=
     def reachesAnother (robot: Position): Bool :=
       let reached := graph.reachable [robot]
       robots.any (other => other != robot && other ∈ reached)
-    match found: robots.find reachesAnother with
+    match robots.find reachesAnother with
       | Some robot => Fail.fail "the robot at ${robot} can reach another robot"
       | None => {
         tiles,
         robots,
         onRobotTiles = robotsOnRobotTiles tiles robots,
         ownTiles = robotsOwnTiles tiles robots,
-        apart = robotsApart graph robots reachesAnother (_ => byComputing) found
+        apart = robotsApart graph robots reachesAnother (_ => byComputing)
       }
   input.splitOn "\n\n" |> .map parseRegion
 
@@ -94,7 +94,7 @@ def solvePart2 (regions: NonEmptyList Region): {Fail} Nat :=
 theorem robotsApart ∀ (graph: Graph Position) (robots: RobotPositions) (reachesAnother: Position → Bool)
     (means: ∀ (robot: Position) => reachesAnother robot
       = robots.any (other => other != robot && other ∈ graph.reachable [robot]))
-    (found: robots.find reachesAnother = None):
+    [auto found: robots.find reachesAnother = None]:
     ∀ (robot other ∈ robots) => robot ≠ other → ¬graph.Reachable [robot] other :=
   robot atRobot other atOther different reaches =>
     let reached := graph.reachable [robot]
