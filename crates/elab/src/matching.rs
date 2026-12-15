@@ -3805,6 +3805,15 @@ fn enter_arms<'a>(
     }))
 }
 
+/// Whether the bodies of `alts` write `name` as a name. It reads their
+/// debug form, which only a failing named `match` pays for; a binder of the
+/// same name counts too, which only keeps a warning back.
+fn arms_mention(alts: &[Alt], name: &str) -> bool {
+    let needle = format!("text: {name:?},");
+    alts.iter()
+        .any(|alt| format!("{:?}", alt.body).contains(&needle))
+}
+
 /// [`in_arms`] after the alternatives: the context put back, the warnings
 /// for scrutinees not found, and the `match`'s term.
 #[inline(never)]
@@ -3814,6 +3823,7 @@ fn leave_arms(cx: &mut Ctx, arms: Box<Arms>, body: Result<Term>) -> Result<Term>
             Header {
                 columns,
                 exprs,
+                alts,
                 span,
                 kind,
                 base,
@@ -3863,6 +3873,15 @@ fn leave_arms(cx: &mut Ctx, arms: Box<Arms>, body: Result<Term>) -> Result<Term>
                     j == i && used.as_ref().is_none_or(|used| !used.contains(&level))
                 })
             };
+            // Failing arms that write the equation's name can't be checked
+            // for using it, and the failure is then about what they do
+            // with it, not about the `match` (SW-1614).
+            let unused = unused
+                && !(body.is_err()
+                    && exprs[i]
+                        .name
+                        .as_ref()
+                        .is_some_and(|n| arms_mention(alts, &n.text)));
             let span = warning.labels.first().map(|l| l.span);
             let warned = (warnings.iter())
                 .any(|w| w.code == warning.code && w.labels.first().map(|l| l.span) == span);

@@ -46,14 +46,3 @@ expression: output
     │ 
     │ Note 2: (see the note above: "a `match` in a…")
 ────╯
-[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
-    ╭─[ reject/match-chooses-unknown-goal-let.sw:28:12 ]
-    │
- 28 │   match f: boxes.find (.holds x) with
-    │            ──────────┬─────────  
-    │                      ╰─────────── looked for `boxes.find (x1 => x1.holds x)`
-    │ 
-    │ Note 1: in the goal `∃ (box ∈ boxes) => box.holds x`
-    │ 
-    │ Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
-────╯
