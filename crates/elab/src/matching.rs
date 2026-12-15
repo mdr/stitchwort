@@ -2698,21 +2698,29 @@ fn with_proofs_taken(
     base: usize,
     span: stitchwort_syntax::Span,
 ) -> Result<Option<Bound>> {
-    let taken = proofs_to_take(&cx.g(), today, base)?;
-    if taken.is_empty() {
-        return Ok(None);
-    }
-    let before = crate::undo::Snapshot::take(cx);
-    let bound = crate::undo::attempt(cx, |cx| {
-        let bound = bind_generalised_with(cx, exprs, today, None, base, None, &taken)?;
-        let checks = motive_checks_now(cx, base, &bound.extra, &bound.motive, span)?;
-        Ok(checks.then_some(bound))
-    })?
-    .flatten();
-    if bound.is_none() {
+    // Each `byComputing` known by its term first, as before SW-7011, so
+    // that what checked that way keeps its helper; then by its place.
+    for by_place in [false, true] {
+        let taken = proofs_to_take(&cx.g(), today, base, by_place)?;
+        if taken.is_empty() {
+            return Ok(None);
+        }
+        let before = crate::undo::Snapshot::take(cx);
+        let bound = crate::undo::attempt(cx, |cx| {
+            let bound = bind_generalised_with(cx, exprs, today, None, base, None, &taken)?;
+            let checks = motive_checks_now(cx, base, &bound.extra, &bound.motive, span)?;
+            Ok(checks.then_some(bound))
+        })?
+        .flatten();
+        if bound.is_some() {
+            return Ok(bound);
+        }
         before.restore(cx);
+        if !taken.iter().any(|p| matches!(p.at.strip_loc(), Term::Refl)) {
+            break;
+        }
     }
-    Ok(bound)
+    Ok(None)
 }
 
 /// [`generalised_now`]'s binding as written, `w`, if its motive checks now;
@@ -4982,11 +4990,45 @@ struct Taken {
     head_ty: Term,
     /// The arguments before it, in the same context as `at`.
     before: Vec<Term>,
+    /// The definition it is an argument of, when the proof is known by its
+    /// place there rather than by its term: a `byComputing` (`Refl`) says
+    /// nothing of what it proves, so two of them are the same proof only at
+    /// the same place (the same call, with the same arguments before it).
+    /// A named `match`'s helper is passed one for its equation, `test =
+    /// test`, which generalising `test` makes `test = s`, while a `byComputing`
+    /// elsewhere in the goal proves something else (SW-7011).
+    by_place: Option<stitchwort_core::DefId>,
 }
 
 impl Taken {
     fn under(&self) -> usize {
         self.binders.len()
+    }
+
+    /// The arguments of `t` (under `under` binders of a term in the
+    /// `match`'s context), if it is a call at this proof's place: of its
+    /// definition, with its arguments before it and the proof itself there.
+    /// Only for a proof known by its place.
+    fn place_in<'t>(
+        &self,
+        t: &'t Term,
+        under: usize,
+    ) -> Option<Vec<(&'t Term, stitchwort_core::Icit)>> {
+        let head = self.by_place?;
+        if !matches!(t.strip_loc(), Term::App(..)) {
+            return None;
+        }
+        let (f, args) = spine(t);
+        let k = self.before.len();
+        let at = |mine: &Term, theirs: &Term| match self.under() {
+            0 => same_shifted(mine, theirs, under, 0),
+            n => n == under && same(mine, theirs),
+        };
+        let here = matches!(f, Term::Def(d) if *d == head)
+            && args.len() > k
+            && at(&self.at, args[k].0)
+            && (self.before.iter().zip(&args)).all(|(mine, (theirs, _))| at(mine, theirs));
+        here.then_some(args)
     }
 
     /// What the helper is passed for it: the proof closed over its binders,
@@ -5044,7 +5086,10 @@ impl Taken {
     /// context, mentions this proof (one closed over no binders).
     fn in_term(&self, t: &Term, under: usize) -> bool {
         self.binders.is_empty()
-            && (t.subterms()).any(|(s, inner)| same_shifted(&self.at, s, under + inner, 0))
+            && (t.subterms()).any(|(s, inner)| match self.by_place {
+                Some(_) => self.place_in(s, under + inner).is_some(),
+                None => same_shifted(&self.at, s, under + inner, 0),
+            })
     }
 }
 
@@ -5113,7 +5158,16 @@ fn each_under_binders<'t>(
 /// change too. One that, with the arguments before it, mentions a variable
 /// the goal binds is closed over the binders it is under, if they are all
 /// `∀`s, and left alone otherwise (it can't be bound outside them).
-fn proofs_to_take(g: &Ev, today: &as_written::Today, base: usize) -> Result<Vec<Taken>> {
+///
+/// With `by_place`, a `byComputing` is known by its place
+/// ([`Taken::by_place`]); without, by its term, so that every
+/// `byComputing` stands for the first one taken.
+fn proofs_to_take(
+    g: &Ev,
+    today: &as_written::Today,
+    base: usize,
+    by_place: bool,
+) -> Result<Vec<Taken>> {
     let copied = today.copied;
     let mut found: Vec<Taken> = Vec::new();
     let goal = today.goal_folded.is_none().then_some(today.goal_term);
@@ -5156,21 +5210,38 @@ fn proofs_to_take(g: &Ev, today: &as_written::Today, base: usize) -> Result<Vec<
                     }) || free_levels(a, base + n).iter().any(|l| copied.contains(l))
                         || found.iter().any(|p| p.in_term(a, n))
                 };
-                let seen = found.iter().any(|p| {
-                    (p.under() == n && same(&p.at, &proof))
-                        || (n == 0 && p.under() == 0 && occurs(&proof, &p.at))
-                });
-                if seen || !args.iter().any(changes) {
+                if !args.iter().any(changes) {
                     continue;
                 }
-                found.push(Taken {
+                let by_place = (by_place && matches!(proof.strip_loc(), Term::Refl)).then_some(*f);
+                let taken = Taken {
                     at: proof,
                     binders: (closed.into_iter())
                         .map(|(x, i, d)| (x.clone(), i, d.clone()))
                         .collect(),
                     head_ty: def.ty().clone(),
                     before: args,
+                    by_place,
+                };
+                let seen = found.iter().any(|p| match by_place {
+                    Some(_) => {
+                        (p.by_place == by_place
+                            && p.under() == n
+                            && same(&p.at, &taken.at)
+                            && (p.before.iter().zip(&taken.before)).all(|(a, b)| same(a, b)))
+                            || (n == 0
+                                && p.under() == 0
+                                && p.by_place.is_none()
+                                && taken.in_term(&p.at, 0))
+                    }
+                    None => {
+                        (p.under() == n && same(&p.at, &taken.at))
+                            || (n == 0 && p.under() == 0 && occurs(&taken.at, &p.at))
+                    }
                 });
+                if !seen {
+                    found.push(taken);
+                }
             }
             Ok(())
         })?;
@@ -5436,6 +5507,12 @@ impl Generalise<'_> {
         let hook = |t: &Term, under: usize| {
             // Outermost first: a proof taken out takes what it holds with it.
             for (p, l) in self.proofs {
+                if p.by_place.is_some() {
+                    match p.place_in(t, under) {
+                        Some(args) => return self.at_place(g, p, *l, t, &args, under).ok(),
+                        None => continue,
+                    }
+                }
                 let at = match p.under() {
                     0 => same_shifted(&p.at, t, under, 0),
                     n => n == under && same(&p.at, t),
@@ -5461,6 +5538,31 @@ impl Generalise<'_> {
     fn var(&self, l: usize) -> Result<Term> {
         let new = self.copies.get(&l).copied().unwrap_or(l);
         Ok(Term::Var(self.depth - 1 - new))
+    }
+
+    /// `t`, a call at the place of `p` (a proof known by its place, whose
+    /// variable is at level `l`) with arguments `args`, generalised: the
+    /// proof's variable in its place, the other arguments generalised.
+    fn at_place(
+        &self,
+        g: &Ev,
+        p: &Taken,
+        l: usize,
+        t: &Term,
+        args: &[(&Term, stitchwort_core::Icit)],
+        under: usize,
+    ) -> Result<Term> {
+        let (head, _) = spine(t);
+        let k = p.before.len();
+        let mut out = head.clone();
+        for (j, (a, icit)) in args.iter().enumerate() {
+            let a = match j == k {
+                true => p.used(self.depth + under - 1 - l),
+                false => self.apply_under(g, a, under)?,
+            };
+            out = Term::App(Rc::new(out), Rc::new(a), *icit);
+        }
+        Ok(out)
     }
 
     /// An `if` on a decision that is a scrutinee, computed to the helper
