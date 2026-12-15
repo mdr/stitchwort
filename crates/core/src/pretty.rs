@@ -323,13 +323,24 @@ const MESSAGE_LIMIT: usize = 240;
 /// with ([`shown`]): the read-back size limit's default.
 const SHOWN_NODES: u64 = 2_000_000;
 
+/// The most evaluation steps [`shown`] may take to compute what it prints.
+/// The node cap alone left 2 million nodes of `(count 2^128).length`,
+/// unfolded `Succ` by `Succ`, kept in the value's calls: 440 MB for one
+/// type mismatch's message, which prints 240 characters of it (SW-7007).
+const SHOWN_STEPS: u64 = 2_000_000;
+
 /// `value` read back for printing, calls shown as written
 /// ([`crate::value::quote_shown`]), or, if a call that steps at once computes a value
-/// larger than [`SHOWN_NODES`] (`grow 30 (Leaf x)` in a hypothesis), every
-/// call as written ([`quote_as_written_shown`]): printing a goal never
-/// writes out a huge value (SW-4091; it once took 24 GB on one hypothesis).
+/// larger than [`SHOWN_NODES`] (`grow 30 (Leaf x)` in a hypothesis) or
+/// takes more than [`SHOWN_STEPS`] steps to, every call as written
+/// ([`quote_as_written_shown`]): printing a goal never writes out a huge
+/// value (SW-4091; it once took 24 GB on one hypothesis).
 fn shown(g: &Ev, level: usize, value: &Value) -> Result<Term> {
-    match quote_shown_at_most(g, level, value, SHOWN_NODES)? {
+    let mut steps = SHOWN_STEPS;
+    let read = (g.machine.budget).limited(&mut steps, || {
+        quote_shown_at_most(g, level, value, SHOWN_NODES)
+    })?;
+    match read.flatten() {
         Some(t) => Ok(t),
         None => quote_as_written_shown(g, level, value),
     }
