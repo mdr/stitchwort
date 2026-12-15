@@ -59951,7 +59951,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 15 Dec 01:43, Sonnet, with SW-6976 and SW-6977, est. 35 min.",
+      "body": "Started 15 Dec 01:43, Sonnet, with SW-6976 and SW-6977, est. 35 min.\n\n15 Dec 01:54: lane done (Sonnet, worked, ~10 min, est. 35); merge after the batch verifier.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
@@ -60074,7 +60074,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "15 Dec 01:54: lane done (Sonnet, worked, ~10 min, est. 35); merge after the batch verifier.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
@@ -60090,7 +60090,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "15 Dec 01:54: lane done (Sonnet, worked, ~10 min, est. 35); merge after the batch verifier.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
