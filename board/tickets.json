@@ -20402,7 +20402,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Triage (D3799, 2026-11-29): Trailing comment before closing bracket misparses. Size S. Evidence: probe: `def x3: Nat := List.length [\\n  1 -- c\\n  ]` is E-PARSE 'expected an expression, found ]' (run)\n\nStarted 15 Dec 22:31, Opus (parser, D2506), est. 20 min.",
+      "body": "Triage (D3799, 2026-11-29): Trailing comment before closing bracket misparses. Size S. Evidence: probe: `def x3: Nat := List.length [\\n  1 -- c\\n  ]` is E-PARSE 'expected an expression, found ]' (run)\n\nStarted 15 Dec 22:31, Opus (parser, D2506), est. 20 min.\n\n15 Dec 22:44: lane done (Opus, 12 min, est. 20). Cause: block() ended only on ends_blocks(), which lacked , ) ] }; any closer or comma lined up with a bracket's items failed (the comment was incidental). Rust fmt prints them; tools/fmt still refuses (outside slice 1). No hash moved. Waits for the verifier.",
       "created": "2026-11-18",
       "updated": "2026-12-15",
       "commits": []
