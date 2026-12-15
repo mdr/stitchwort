@@ -2866,7 +2866,7 @@ fn with_hidden_equation(
     // finds. Where it is first wanted after the arms, the state here is put
     // back for the read (`here`).
     let memo_key = key.map(|k| (span, k));
-    let mut context: Option<Option<String>> = None;
+    let mut context: Option<Option<WantedContext>> = None;
     let seen = memo_key.is_some_and(|k| {
         cx.e.decl.wanted_equation.borrow().contains_key(&k)
             || cx.e.decl.auto_equation.borrow().contains_key(&k)
@@ -3057,7 +3057,7 @@ fn with_wanted_note(note: Option<String>, e: Diagnostic) -> Diagnostic {
 /// first unnamed scrutinee's, for each context ([`wanted_context`]) it met.
 pub(crate) type WantedMemo = stitchwort_core::collections::HashMap<
     (stitchwort_syntax::Span, stitchwort_syntax::Span),
-    Vec<(String, WantedEquation)>,
+    Vec<(WantedContext, WantedEquation)>,
 >;
 
 /// [`crate::state::Decl::auto_equation`]: by a `match`'s span and its first
@@ -3065,7 +3065,7 @@ pub(crate) type WantedMemo = stitchwort_core::collections::HashMap<
 /// it couldn't be read) it met.
 pub(crate) type AutoMemo = stitchwort_core::collections::HashMap<
     (stitchwort_syntax::Span, stitchwort_syntax::Span),
-    Vec<(Option<String>, AutoEquation)>,
+    Vec<(Option<WantedContext>, AutoEquation)>,
 >;
 
 /// How checking a `match`'s arms with its equation bound went, for an
@@ -3116,12 +3116,42 @@ fn equations_in_scope(cx: &Ctx) -> Vec<stitchwort_syntax::Span> {
         .collect()
 }
 
+/// The goal and the hypotheses a `match` is checked against, as
+/// [`wanted_context`] reads them: the memos' key within a `match`.
+///
+/// Two contexts are the same only if they are written alike and their
+/// terms are alike ([`stitchwort_core::value::same_term`]): the text alone
+/// leaves out hidden arguments and which of two like-named types or
+/// variables is meant, so contexts differing only there shared an entry,
+/// and one's answer could reject the other (SW-6991). The text stays in
+/// the key for the names a term leaves out (the hypotheses', and binders'
+/// that a later `intro` may take), so the key is never coarser than the
+/// text alone was.
+#[derive(Clone)]
+pub(crate) struct WantedContext {
+    written: String,
+    /// The goal, then each hypothesis's type, with the enclosing hidden
+    /// equations that they don't mention taken out of their contexts.
+    terms: Vec<Term>,
+}
+
+impl PartialEq for WantedContext {
+    fn eq(&self, other: &Self) -> bool {
+        self.written == other.written
+            && self.terms.len() == other.terms.len()
+            && (self.terms.iter().zip(&other.terms))
+                .all(|(a, b)| stitchwort_core::value::same_term(a, b))
+    }
+}
+
 /// The goal and the hypotheses a `match` is checked against (`goal`, read
 /// back at level `base`, where its scrutinees are bound), written out by
-/// name: [`crate::state::Decl::wanted_equation`]'s key within a `match`.
+/// name and kept as terms ([`WantedContext`]):
+/// [`crate::state::Decl::wanted_equation`]'s key within a `match`.
 /// An enclosing `match`'s hidden equation is left out, since
-/// [`equations_in_scope`] tells those contexts apart, and being written by
-/// name the rest doesn't move with it. `None` if a type can't be read
+/// [`equations_in_scope`] tells those contexts apart: it isn't written,
+/// and it is dropped from each term's context unless the term mentions it,
+/// so the rest doesn't move with it. `None` if a type can't be read
 /// within [`crate::check::READ_STEPS`], or the read fails: then nothing is
 /// learnt or looked up.
 ///
@@ -3129,11 +3159,35 @@ fn equations_in_scope(cx: &Ctx) -> Vec<stitchwort_syntax::Span> {
 /// own level: a split substitutes a later variable's value into earlier
 /// types (as [`crate::arm_display`] does), so a type may mention variables
 /// bound after it.
-fn wanted_context(cx: &Ctx, base: usize, goal: &Term) -> Option<String> {
+fn wanted_context(cx: &Ctx, base: usize, goal: &Term) -> Option<WantedContext> {
     let g = cx.g();
     let names = &cx.names[..base.min(cx.names.len())];
-    let mut written = pretty::term(&g, names, goal);
     let level = cx.level();
+    let tested: Vec<usize> = (cx.names.iter().enumerate())
+        .filter(|(_, n)| &***n == TESTED)
+        .map(|(l, _)| l)
+        .collect();
+    // `term`, in a context of `size`, without the hidden equations it
+    // doesn't mention: outermost first, each removal leaving the variables
+    // bound after it where they were.
+    let without_tested = |term: Term, size: usize| -> stitchwort_core::budget::Result<Term> {
+        let mut term = term;
+        for &l in tested.iter().filter(|&&l| l < size) {
+            if let Some(dropped) = term.drop_vars(&g, size - 1 - l, 1)? {
+                term = dropped;
+            }
+        }
+        Ok(term)
+    };
+    let mut written = pretty::term(&g, names, goal);
+    let mut terms = Vec::with_capacity(names.len() + 1);
+    match without_tested(goal.clone(), names.len()) {
+        Ok(goal) => terms.push(goal),
+        Err(_) => {
+            crate::undo::recovered(cx);
+            return None;
+        }
+    }
     for (name, ty) in names.iter().zip(cx.types.iter()) {
         if &**name == TESTED {
             continue;
@@ -3147,10 +3201,16 @@ fn wanted_context(cx: &Ctx, base: usize, goal: &Term) -> Option<String> {
                 return None;
             }
         };
-        let ty = pretty::term(&g, &cx.names, &ty);
-        written.push_str(&format!("\n{name}: {ty}"));
+        written.push_str(&format!("\n{name}: {}", pretty::term(&g, &cx.names, &ty)));
+        match without_tested(ty, level) {
+            Ok(ty) => terms.push(ty),
+            Err(_) => {
+                crate::undo::recovered(cx);
+                return None;
+            }
+        }
     }
-    Some(written)
+    Some(WantedContext { written, terms })
 }
 
 /// `exprs`, each unnamed one named [`TESTED`].
