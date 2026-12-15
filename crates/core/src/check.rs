@@ -4007,7 +4007,7 @@ pub fn declare_indexed_data_group(
             .zip(member_indices)
             .map(|(member, indices)| DataDecl { indices, ..member })
             .collect();
-        Ok(push_data_group(g, checked, sort, members))
+        push_data_group(g, checked, sort, members)
     })
 }
 
@@ -4019,9 +4019,9 @@ fn push_data_group(
     checked: Vec<(Name, Term)>,
     sort: Sort,
     members: Vec<DataDecl>,
-) -> Vec<DataId> {
+) -> Result<Vec<DataId>> {
     // Both callers refuse an empty group first.
-    let proof_params = proof_params(&g.ev(), &checked, members[0].span);
+    let proof_params = proof_params(&g.ev(), &checked, members[0].span)?;
     let (defs_before, datas_before) = (g.env.def_count(), g.env.data_count());
     let group: Rc<[DataId]> = (0..members.len())
         .map(|i| DataId(datas_before + i))
@@ -4056,25 +4056,23 @@ fn push_data_group(
             read: Default::default(),
         });
     }
-    group.to_vec()
+    Ok(group.to_vec())
 }
 
 /// Which of a data group's checked parameters are proofs (their types are
-/// propositions): none if that can't be worked out within the budget.
-fn proof_params(g: &Ev, params: &[(Name, Term)], span: Span) -> Rc<[bool]> {
+/// propositions). Running out of budget while working it out is an error:
+/// guessing "none" would make the group's proof parameters differ with the
+/// limit.
+fn proof_params(g: &Ev, params: &[(Name, Term)], span: Span) -> Result<Rc<[bool]>> {
     let mut cx = Ctx::new(g, span);
     let mut out = Vec::with_capacity(params.len());
     for (x, ty) in params {
-        let Ok(value) = cx.eval(ty) else {
-            return Rc::from([]);
-        };
-        let Ok(sort) = sort_of(&mut cx, &value) else {
-            return Rc::from([]);
-        };
+        let value = cx.eval(ty)?;
+        let sort = sort_of(&mut cx, &value)?;
         out.push(sort == Sort::Prop);
         cx.bind(x.clone(), value, ProofMark::of_sort(sort));
     }
-    out.into()
+    Ok(out.into())
 }
 
 pub struct CtorDecl {
@@ -4653,7 +4651,7 @@ pub fn admit_trusted_data_decls(
                 ));
             }
         }
-        Ok(push_data_group(g, params, sort, members))
+        push_data_group(g, params, sort, members)
     })
 }
 

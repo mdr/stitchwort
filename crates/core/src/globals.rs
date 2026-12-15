@@ -567,7 +567,8 @@ pub struct Data {
     /// comparison skips it (docs/proposals/proof-irrelevance.md §7.1): a
     /// parameter `p: Prop` is a proposition, not a proof, and isn't marked.
     /// Indices are never marked. Computed from the checked parameters when
-    /// the group is declared, on both paths; empty if that ran out of budget.
+    /// the group is declared, on both paths (declaring fails if that runs out of
+    /// budget).
     /// Not hashed: a function of what is.
     pub(crate) proof_params: Rc<[bool]>,
     /// Whether the elaborator marked it as having no eta
