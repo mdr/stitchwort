@@ -3805,13 +3805,10 @@ fn enter_arms<'a>(
     }))
 }
 
-/// Whether the bodies of `alts` write `name` as a name. It reads their
-/// debug form, which only a failing named `match` pays for; a binder of the
-/// same name counts too, which only keeps a warning back.
+/// Whether the bodies of `alts` write the variable `name` (or a field of it).
 fn arms_mention(alts: &[Alt], name: &str) -> bool {
-    let needle = format!("text: {name:?},");
-    alts.iter()
-        .any(|alt| format!("{:?}", alt.body).contains(&needle))
+    (alts.iter().filter_map(|alt| alt.body.as_ref()))
+        .any(|body| crate::lint::mentions_variable(body, name))
 }
 
 /// [`in_arms`] after the alternatives: the context put back, the warnings
