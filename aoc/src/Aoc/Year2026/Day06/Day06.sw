@@ -57,7 +57,7 @@ def Wiring.getSquare (wiring: Wiring): {Fail} Square :=
   let count := wiring.vertices.size
   let side := count.sqrt
   if side * side != count then Fail.fail "${count} lights don't make a square"
-  else if side % 2 = 1 then if side == 1 then Fail.fail "there is only one light" else { side }
+  else if side % 2 == 1 then if side == 1 then Fail.fail "there is only one light" else { side }
   else Fail.fail "a square of side ${side} has no middle light"
 
 type Row (side: Nat) = Vec LightId side

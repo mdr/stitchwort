@@ -44,11 +44,15 @@ theorem getSquareOk ∀ (wiring: Wiring) (side: Nat)
     (odd: side % 2 = 1)
     (wide: 3 ≤ side):
     ∃ (square: Square) => Fail.toResult (() => wiring.getSquare) = Ok square ∧ square.side = side :=
-  rewrite count, Nat.sqrtMul side, DecEq.falseOfNe (arithmetic: side ≠ 1) then
-    match (side % 2).decEq 1 with
-      | { holds = True, sound = _, complete = _ } =>
-        rewrite DecEq.neSelf (side * side) then Witness _ (Both byComputing byComputing)
-      | { holds = False, sound = _, complete = missed } => Void.impossible (Bool.falseNotTrue (missed odd))
+  let rooted: wiring.vertices.size.sqrt = side := rewrite count then Nat.sqrtMul side
+  match isOdd: wiring.vertices.size.sqrt % 2 == 1 with
+    | True =>
+      match one: wiring.vertices.size.sqrt == 1 with
+        | True =>
+          let isOne: wiring.vertices.size.sqrt = 1 := one.read
+          Void.impossible ((arithmetic: side ≠ 1) (rewrite rooted at isOne then isOne))
+        | False => rewrite rooted, count, DecEq.neSelf (side * side) then Witness _ (Both byComputing byComputing)
+    | False => Void.impossible (DecEq.soundFalse _ _ (rewrite rooted at isOdd then isOdd) odd)
 
 --| The light a grid of the arrangement's rows has at a row and column.
 theorem gridGet ∀ (light: Position → LightId) (side: Nat)
