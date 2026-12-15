@@ -60771,7 +60771,7 @@
     {
       "id": 7016,
       "title": "[DeepSeek] auto by_parts (SW-7002 review F4/F5/F3): stop trying parts once one is proved and another failed (auto.rs ~536); turn a non-fatal congruence_shape/congruence error into 'not tried' inside the attempt; use data.indices.is_empty() at ~599; doc comment at ~500: parts come after unfolding, so not strictly smaller (worst case ~2^8 part searches)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-7016",
       "labels": [
