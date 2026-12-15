@@ -2792,7 +2792,9 @@ impl Elaborator {
         };
         let saved = self.kernel.machine.budget.start_attempt(limits);
         let result = f(self);
-        self.kernel.machine.budget.restore(saved);
+        // Out of stack or time in the attempt is the whole operation's:
+        // skipping would depend on the build or the clock.
+        self.kernel.machine.budget.restore_attempt(saved);
         match result {
             Err(Stop::Error(e))
                 if crate::undo::fatal(&e) && self.kernel.machine.budget.exhausted().is_none() =>

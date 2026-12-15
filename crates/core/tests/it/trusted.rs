@@ -342,3 +342,55 @@ fn recomputing_field_sorts_refuses_a_wrong_recorded_sort() {
     assert!(admit(false).is_ok());
     assert_eq!(admit(true), Err("E-MALFORMED"));
 }
+
+/// SW-1886: working out which parameters are proofs runs out of steps: the
+/// admission fails, rather than recording that none is a proof.
+#[test]
+fn running_out_of_steps_on_proof_params_fails_the_admission() {
+    let mut p = Prelude::new();
+    let decl = || DataDecl {
+        name: "Box".into(),
+        path: "Box".into(),
+        span: span(),
+        record: false,
+        indices: vec![],
+    };
+    let params = vec![(
+        "h".into(),
+        eq(Some(p.nat_ty()), p.plus(p.num(30), p.num(30)), p.num(60)),
+    )];
+    let ids = {
+        let _operation = p.g.machine.budget.start(Limits::default());
+        check::admit_trusted_data_decls(&mut p.g, params.clone(), Sort::Type(0), vec![decl()])
+    };
+    assert_eq!(p.g.data(ids.unwrap()[0]).proof_params(), [true]);
+    let tiny = Limits {
+        work: 1,
+        ..Limits::default()
+    };
+    let saved = p.g.machine.budget.start(tiny);
+    let r = check::admit_trusted_data_decls(&mut p.g, params, Sort::Type(0), vec![decl()]);
+    p.g.machine.budget.restore(saved);
+    assert_eq!(code(r), "E-RESOURCE");
+}
+
+/// SW-1886: an attempt that ran out of time is the operation's too, however
+/// the caller ends it.
+#[test]
+fn restore_attempt_passes_a_deadline_on() {
+    let b = stitchwort_core::budget::Budget::default();
+    b.set_deadline(Some(std::time::Instant::now()));
+    let _op = b.operation(Limits::default());
+    let saved = b.start_attempt(Limits::default());
+    for _ in 0..100_000 {
+        if b.exhausted().is_some() {
+            break;
+        }
+        let _ = b.step();
+    }
+    assert!(b.restore_attempt(saved));
+    assert_eq!(
+        b.exhausted(),
+        Some(stitchwort_core::budget::ResourceError::Deadline)
+    );
+}

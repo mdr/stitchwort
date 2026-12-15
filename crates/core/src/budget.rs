@@ -918,6 +918,28 @@ impl Budget {
         saved
     }
 
+    /// Ends an attempt started by [`Budget::start_attempt`], as dropping an
+    /// [`Budget::attempt`] does: if the attempt ran out of stack, or the
+    /// deadline passed in it, the operation it is part of has run out too,
+    /// with that error, so a caller that takes the attempt's failure as "no"
+    /// doesn't give a different answer by build or clock. Returns whether it
+    /// did.
+    pub fn restore_attempt(&self, saved: Saved) -> bool {
+        let error = self.exhausted.get();
+        let out_of_stack = self.out_of_stack.get();
+        let passes_on = out_of_stack || error == Some(ResourceError::Deadline);
+        self.restore(saved);
+        let Some(error) = error.filter(|_| passes_on) else {
+            return false;
+        };
+        self.out_of_stack.set(out_of_stack);
+        if self.exhausted.get().is_none() {
+            self.exhausted.set(Some(error));
+        }
+        self.arm();
+        true
+    }
+
     /// Like [`Budget::operation`], for callers that can't hold a borrow of
     /// the budget: the operation ends with [`Budget::restore`].
     pub fn start(&self, limits: Limits) -> Saved {
