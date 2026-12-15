@@ -685,17 +685,10 @@ impl Drop for Operation<'_> {
         let Some(saved) = self.previous.take() else {
             return;
         };
-        let out_of_stack = self.attempt && self.budget.out_of_stack.get();
-        let error = self.budget.exhausted.get();
-        self.budget.restore(saved);
-        if out_of_stack && let Some(error) = error {
-            // The operation this attempt is part of is out of stack too: it
-            // has no answer, rather than the one the attempt's "no" gives.
-            self.budget.out_of_stack.set(true);
-            if self.budget.exhausted.get().is_none() {
-                self.budget.exhausted.set(Some(error));
-            }
-            self.budget.arm();
+        if self.attempt {
+            self.budget.restore_passing_on(saved);
+        } else {
+            self.budget.restore(saved);
         }
     }
 }
@@ -927,6 +920,14 @@ impl Budget {
     /// an error on; running out of steps, size or frames is the attempt's
     /// own and isn't.
     pub fn restore_attempt(&self, saved: Saved) -> bool {
+        self.restore_passing_on(saved)
+    }
+
+    /// [`Budget::restore`] for an attempt: what the attempt ran out of that
+    /// is the enclosing operation's too (stack, a deadline) is set on it,
+    /// never clearing what it already had, and its first error is kept.
+    /// Returns whether anything was passed on.
+    fn restore_passing_on(&self, saved: Saved) -> bool {
         let error = self.exhausted.get();
         let out_of_stack = self.out_of_stack.get();
         let passes_on = out_of_stack || error == Some(ResourceError::Deadline);

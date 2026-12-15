@@ -398,6 +398,29 @@ fn restore_attempt_passes_a_deadline_on() {
     );
 }
 
+/// SW-7038: a dropped attempt passes a passed deadline on too, so a caller
+/// that takes the attempt's failure as "no" can't turn the deadline into one.
+#[test]
+fn dropped_attempt_passes_a_deadline_on() {
+    let b = stitchwort_core::budget::Budget::default();
+    b.set_deadline(Some(std::time::Instant::now()));
+    let _op = b.operation(Limits::default());
+    {
+        let _attempt = b.attempt(Limits::default());
+        for _ in 0..100_000 {
+            if b.exhausted().is_some() {
+                break;
+            }
+            let _ = b.step();
+        }
+        assert!(b.exhausted().is_some());
+    }
+    assert_eq!(
+        b.exhausted(),
+        Some(stitchwort_core::budget::ResourceError::Deadline)
+    );
+}
+
 /// SW-1886: an attempt that runs out of steps is the attempt's "no", not
 /// the operation's: nothing is passed on.
 #[test]
