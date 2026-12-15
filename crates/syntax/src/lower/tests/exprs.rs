@@ -131,6 +131,19 @@ fn braces_after_a_constructor_expression_are_left_to_the_elaborator() {
     };
     assert!(matches!(&**head, Expr::Var(n) if n.text == "Some"));
     assert!(matches!(&**arg, Expr::Record { base: Some(_), .. }));
+    // As an argument it is kept with its base, for a brace-declared
+    // constructor to be refused there as the literal is.
+    let Expr::App(_, arg) = &rhs("def f : L := g Some { r | a = 1 }\n") else {
+        panic!("expected an application");
+    };
+    assert!(matches!(
+        &**arg,
+        Expr::CtorFields {
+            base: Some(_),
+            argument: true,
+            ..
+        }
+    ));
 }
 
 /// `?` is a goal: an atom, so an argument too, and never a hole.

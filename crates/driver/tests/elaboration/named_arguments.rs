@@ -327,7 +327,10 @@ impl Walk {
                 }
                 fields.iter().for_each(|(_, e)| self.expr(e));
             }
-            Expr::CtorFields { fields, .. } => fields.iter().for_each(|(_, e)| self.expr(e)),
+            Expr::CtorFields { base, fields, .. } => {
+                base.iter().for_each(|b| self.expr(b));
+                fields.iter().for_each(|(_, e)| self.expr(e));
+            }
             // Anything else is left as written.
             _ => {}
         }

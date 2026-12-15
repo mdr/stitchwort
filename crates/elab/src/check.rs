@@ -3827,8 +3827,13 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
             ..
         } => records::infer_update(cx, base, fields),
         Expr::CtorFields {
-            ctor, fields, span, ..
+            ctor,
+            base: None,
+            fields,
+            span,
+            ..
         } => infer_ctor_fields(cx, ctor, fields, *span),
+        Expr::CtorFields { .. } => infer_inner(cx, &records::ctor_update(expr)),
         Expr::Field(e, field, id) => crate::dot::infer_call(cx, e, field, id, &[]),
         Expr::List(items, _) => infer_list(cx, expr, items),
     }
@@ -9225,10 +9230,15 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
         }
         (
             Expr::CtorFields {
-                ctor, fields, span, ..
+                ctor,
+                base: None,
+                fields,
+                span,
+                ..
             },
             _,
         ) => ctor_fields_against(cx, ctor, fields, *span, &expected),
+        (Expr::CtorFields { .. }, _) => check_inner(cx, &records::ctor_update(expr), &expected),
         // A quotient form, with the expected type to find its implicit
         // arguments from.
         (Expr::Var(_) | Expr::App(..), _) if crate::quot::applied(cx, expr).is_some() => {

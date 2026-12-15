@@ -597,24 +597,31 @@ enum Braces {
 fn braces(
     cx: &Ctx,
     written: &ast::Name,
+    base: Option<&Expr>,
     fields: &[(ast::Name, Expr)],
     span: Span,
 ) -> Result<Braces> {
     match cx.e.ctor_named(&written.text, written.span) {
         Ok((d, c)) if cx.g().data(d).ctors()[c].braced => Ok(Braces::Fields(d, c)),
-        Ok(_) => Ok(Braces::Argument(braces_record(written, fields, span))),
+        Ok(_) => Ok(Braces::Argument(braces_record(written, base, fields, span))),
         Err(e) if e.code == "E-NOT-A-CONSTRUCTOR" => {
             not_a_ctor(cx, written, e)?;
-            Ok(Braces::Argument(braces_record(written, fields, span)))
+            Ok(Braces::Argument(braces_record(written, base, fields, span)))
         }
         Err(e) => Err(e),
     }
 }
 
-/// The braces written after `written` as a record literal.
-fn braces_record(written: &ast::Name, fields: &[(ast::Name, Expr)], span: Span) -> Expr {
+/// The braces written after `written` as a record literal, or an update of
+/// `base`.
+fn braces_record(
+    written: &ast::Name,
+    base: Option<&Expr>,
+    fields: &[(ast::Name, Expr)],
+    span: Span,
+) -> Expr {
     Expr::Record {
-        base: None,
+        base: base.map(|b| Box::new(b.clone())),
         fields: fields.to_vec(),
         span: Span {
             start: written.span.end + 1,
@@ -653,11 +660,30 @@ fn braced_ctor_error(written: &ast::Name, span: Span, argument: bool) -> Diagnos
     }
 }
 
+/// An update argument `C { r | … }` read on its own, outside the
+/// application [`brace_arguments`] spells it out in: as it reads anywhere
+/// but an argument, `C` applied to the updated record.
+pub(crate) fn ctor_update(expr: &Expr) -> Expr {
+    let Expr::CtorFields {
+        ctor,
+        base,
+        fields,
+        span,
+        ..
+    } = expr
+    else {
+        unreachable!("only a `C {{ … }}` is an update after a constructor")
+    };
+    let record = braces_record(ctor, base.as_deref(), fields, *span);
+    Expr::App(Box::new(Expr::Var(ctor.clone())), Box::new(record))
+}
+
 /// The application `expr` with each `C { … }` in it that is a record
 /// argument spelt out, as `C ({ … })` is: at its head, `C { … } x`, or as an
-/// argument, `f C { … }` (where `f` takes `C`, then the record). `None` if
-/// there is none. A `C` declared with its fields in braces is refused
-/// there (docs/proposals/brace-syntax-review.md §5, D2483).
+/// argument, `f C { … }` or `f C { r | … }` (where `f` takes `C`, then the
+/// record). `None` if there is none. A `C` declared with its fields in
+/// braces is refused there, as a literal or an update
+/// (docs/proposals/brace-syntax-review.md §5, D2483).
 pub(crate) fn brace_arguments(cx: &Ctx, expr: &Expr) -> Result<Option<Expr>> {
     let Expr::App(f, a) = expr else {
         return Ok(None);
@@ -666,10 +692,11 @@ pub(crate) fn brace_arguments(cx: &Ctx, expr: &Expr) -> Result<Option<Expr>> {
     let arg = match &**a {
         Expr::CtorFields {
             ctor,
+            base,
             fields,
             span,
             argument: true,
-        } => Some(match braces(cx, ctor, fields, *span)? {
+        } => Some(match braces(cx, ctor, base.as_deref(), fields, *span)? {
             Braces::Fields(..) => return Err(braced_ctor_error(ctor, *span, true)),
             Braces::Argument(record) => (Expr::Var(ctor.clone()), record),
         }),
@@ -679,12 +706,13 @@ pub(crate) fn brace_arguments(cx: &Ctx, expr: &Expr) -> Result<Option<Expr>> {
         (
             Expr::CtorFields {
                 ctor,
+                base,
                 fields,
                 span,
                 argument: false,
             },
             None,
-        ) => Some(match braces(cx, ctor, fields, *span)? {
+        ) => Some(match braces(cx, ctor, base.as_deref(), fields, *span)? {
             Braces::Fields(..) => return Err(braced_ctor_error(ctor, *span, false)),
             Braces::Argument(record) => {
                 Expr::App(Box::new(Expr::Var(ctor.clone())), Box::new(record))
@@ -819,7 +847,7 @@ pub(crate) fn ctor_fields(
     span: Span,
     expected: Option<&Value>,
 ) -> Result<Construction> {
-    let (d, c) = match braces(cx, written, fields, span)? {
+    let (d, c) = match braces(cx, written, None, fields, span)? {
         Braces::Fields(d, c) => (d, c),
         Braces::Argument(record) => {
             let hint = argument_hint(cx, written, fields, &record, span);

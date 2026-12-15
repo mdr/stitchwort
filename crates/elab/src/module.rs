@@ -5508,11 +5508,16 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 steps.extend(fields.iter().map(|(_, e)| Work::Expr(e)));
                 then(&mut stack, steps);
             }
-            Expr::CtorFields { ctor, fields, .. } => {
+            Expr::CtorFields {
+                ctor, base, fields, ..
+            } => {
                 stack.push(Work::Name(ctor));
                 then(
                     &mut stack,
-                    fields.iter().map(|(_, e)| Work::Expr(e)).collect(),
+                    base.iter()
+                        .map(|b| Work::Expr(b))
+                        .chain(fields.iter().map(|(_, e)| Work::Expr(e)))
+                        .collect(),
                 );
             }
             Expr::Field(e, field, _) if ast::generator_method(&field.text).is_some() => {

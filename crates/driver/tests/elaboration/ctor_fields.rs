@@ -160,6 +160,11 @@ fn named_construction_is_refused_like_a_record_literal() {
             "E-PARSE",
             "as an argument need brackets",
         ),
+        (
+            "def c (d: Shape): Option Shape := Some Dot { d | ref = 2 }\n",
+            "E-PARSE",
+            "as an argument need brackets",
+        ),
     ];
     for (text, code, message) in cases {
         let found = errors(text);

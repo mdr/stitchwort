@@ -639,8 +639,17 @@ pub(crate) fn syntax(expr: &Expr) -> String {
             ..
         } => format!("{{ {} | {}", syntax(base), &fields(fs)[2..]),
         Expr::CtorFields {
-            ctor, fields: fs, ..
+            ctor,
+            base: None,
+            fields: fs,
+            ..
         } => format!("{} {}", ctor.text, fields(fs)),
+        Expr::CtorFields {
+            ctor,
+            base: Some(base),
+            fields: fs,
+            ..
+        } => format!("{} {{ {} | {}", ctor.text, syntax(base), &fields(fs)[2..]),
         _ => "…".into(),
     }
 }

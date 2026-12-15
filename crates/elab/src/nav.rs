@@ -2584,11 +2584,16 @@ impl Walk<'_> {
                     steps.extend(fields.iter().map(|(_, e)| Work::Expr(e)));
                     then(&mut stack, steps);
                 }
-                Expr::CtorFields { ctor, fields, .. } => {
+                Expr::CtorFields {
+                    ctor, base, fields, ..
+                } => {
                     stack.push(Work::Use(ctor));
                     then(
                         &mut stack,
-                        fields.iter().map(|(_, e)| Work::Expr(e)).collect(),
+                        base.iter()
+                            .map(|b| Work::Expr(b))
+                            .chain(fields.iter().map(|(_, e)| Work::Expr(e)))
+                            .collect(),
                     );
                 }
                 Expr::Field(e, _, _) => stack.push(Work::Expr(e)),

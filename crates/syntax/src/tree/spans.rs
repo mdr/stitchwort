@@ -516,10 +516,17 @@ impl<'a> Walk<'a> {
                 }
             }
             Expr::CtorFields {
-                ctor, fields, span, ..
+                ctor,
+                base,
+                fields,
+                span,
+                ..
             } => {
                 self.tagged(what, *span, why);
                 self.name("CtorFields constructor", ctor);
+                if let Some(base) = base {
+                    self.expr(base);
+                }
                 for (name, value) in fields {
                     self.name("CtorFields field", name);
                     self.expr(value);
