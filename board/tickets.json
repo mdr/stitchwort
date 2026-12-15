@@ -60574,7 +60574,7 @@
     {
       "id": 7005,
       "title": "[Sonnet] Under an unnamed cases then t, t's [auto] arguments don't see the case's own equation (%caseN: on = True): whenOn on with [auto] on = True is E-AUTO-STUCK in the True case, while 'cases on then …' works (SW-7001 finding; probes m3/ex.sw)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
