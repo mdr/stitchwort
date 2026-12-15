@@ -1,5 +1,5 @@
 {
-  "next": 7030,
+  "next": 7033,
   "tickets": [
     {
       "id": 47,
@@ -60939,7 +60939,7 @@
     {
       "id": 7025,
       "title": "[Opus] rewrite can't reach a test inside a lifted inner if: in AoC day 6 getSquareOk, 'rewrite count, Nat.sqrtMul side, DecEq.falseOfNe … then' leaves the inner side == 1 unfolded ((Nat.partitionPoint … - 1).equal 1) → E-REWRITE-NOTHING, forcing match-first proofs (proofs don't reshape programs). Shape: examples/accept/rewrite-under-decided-ne-if.sw with wiring.vertices.size for side * side plus count: wiring.vertices.size = side * side. Also W-MATCH-NOT-FOUND after a rewrite should say the goal still has the unrewritten term (AoC session, 15 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-7025",
       "labels": [
@@ -60947,10 +60947,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 10:51, Opus, est. 45 min.",
+      "body": "Started 15 Dec 10:51, Opus, est. 45 min.\n\n15 Dec 11:05: Opus, 14 min (est. 45). Cause: if side % 2 == 1 needs its equation, so it's lifted to a helper whose case-tree arm holds the inner if; Case is only at a definition's top in the kernel, so no rewrite motive can reach inside an undecided arm. Merged a diagnostic note (match first). The natural proof needs a design change: filed as a proposal ticket; no D question today (Matt: fixes only).",
       "created": "2026-12-15",
       "updated": "2026-12-15",
-      "commits": []
+      "commits": [
+        "aac7e8cb2"
+      ]
     },
     {
       "id": 7026,
@@ -61019,6 +61021,54 @@
       "commits": [
         "53c9d7401"
       ]
+    },
+    {
+      "id": 7030,
+      "title": "[Opus] Proposal: let rewrite reach inside a lifted Bool if's arms (SW-7025, AoC day 6). Option A: compile a Bool if whose arms need the equation with arms as lambdas, as a Prop-decided if already is (cleanest; moves hashes). Option B: a rewrite step splitting a stuck helper call by a generic std lemma (moves terms of rewrites that succeed today). Write docs/proposals/ note, then a D question for Matt. Lane leaned A. Not before Matt has bandwidth for decisions.",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7031,
+      "title": "[Sonnet] Lifted %match helpers take a let-bound variable (e.g. side) as a parameter, then rebind it from the captured value and never use the parameter: an unused argument, and arms depend on the source instead of the let (SW-7025 finding; matters for the lifted-if proposal)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7032,
+      "title": "[DeepSeek] E-REWRITE-NOTHING notes print the compiler-made name Fail.%elim when the goal holds a {Fail} computation (assert_no_compiler_names rejects it; day 6's error had it): show it as the source form (SW-7025 finding)",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
     }
   ]
 }
