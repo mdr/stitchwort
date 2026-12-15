@@ -383,14 +383,16 @@ pub(crate) struct Decl {
     /// purpose: the attempt that wanted the equation is undone before the
     /// `match` reads it.
     pub(crate) equation_wanted: RefCell<Vec<Span>>,
-    /// For each unnamed generalised `match` (by its first unnamed
-    /// scrutinee's span) whose arms made an `[auto]` argument that wanted
-    /// its equation (effectful-let-facts.md (c3)): whether checking them
-    /// with the equation bound was kept. A `match` checked again in the
-    /// same declaration goes straight to that way
+    /// For each unnamed generalised `match` (by its span and its first
+    /// unnamed scrutinee's) whose arms made an `[auto]` argument that
+    /// wanted its equation (effectful-let-facts.md (c3)), and for each goal
+    /// and hypotheses it met (`matching::wanted_context`): whether checking
+    /// them with the equation bound was kept, or which enclosing equations
+    /// were missing when it wasn't. A `match` checked again in the same
+    /// declaration against the same goal and hypotheses goes by it
     /// (`matching::with_hidden_equation`), so nested retries cost a check
     /// per level, not one per combination.
-    pub(crate) auto_equation: RefCell<stitchwort_core::collections::HashMap<Span, bool>>,
+    pub(crate) auto_equation: RefCell<crate::matching::AutoMemo>,
     /// The spans of the `[auto]` calls that still wanted an unnamed
     /// `match`'s equation after it was bound: the equation was tried and
     /// didn't help, so naming the `match` wouldn't either (E-AUTO-STUCK

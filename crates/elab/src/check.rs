@@ -2691,9 +2691,15 @@ impl<'e> Ctx<'e> {
         }
         let g = self.g();
         let level = self.level();
-        let quoted: Vec<Term> = sides
-            .iter()
-            .filter_map(|side| quote_unfolded(&g, level, side).ok())
+        // Within READ_STEPS each: a side too large or too slow to compute
+        // only isn't searched.
+        let quoted: Vec<Term> = (sides.iter())
+            .filter_map(|side| {
+                within_read_steps(&g, || quote_unfolded(&g, level, side)).unwrap_or_else(|_| {
+                    crate::undo::recovered(self);
+                    None
+                })
+            })
             .collect();
         let mut wanted = self.e.decl.equation_wanted.borrow_mut();
         for (base, needle, span, _, equation) in &self.scrutinees {
