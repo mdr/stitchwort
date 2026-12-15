@@ -2127,7 +2127,7 @@
     {
       "id": 1332,
       "title": "Effectful code: decide a performing comparison into Bool inside nested lists ([[len() < 3]]) and tuples ((len() < 3, len() < 4) at (Bool, Bool)); the Option, List and Cons cases already work",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -3520,7 +3520,7 @@
         "sev:cosmetic"
       ],
       "epic": "diagnostics",
-      "body": "From SW-1485, 6 Nov 2026. Seen in examples match-equation-not-rfl, match-refl-false-premise.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; W-MATCH-NOT-FOUND is in the diagnostics done list for unnamed failing matches (SW-1721), this is the named-match case.\n\nTriage (D3799, 2026-11-29): Spurious W-MATCH-NOT-FOUND for a match used only for its equation; the examples are the repro. Size S. Evidence: seen in examples match-equation-not-rfl and match-refl-false-premise; SW-1721 covered only unnamed failing matches\n\nStarted 15 Dec 23:40, Sonnet, est. 20 min.",
+      "body": "From SW-1485, 6 Nov 2026. Seen in examples match-equation-not-rfl, match-refl-false-premise.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; W-MATCH-NOT-FOUND is in the diagnostics done list for unnamed failing matches (SW-1721), this is the named-match case.\n\nTriage (D3799, 2026-11-29): Spurious W-MATCH-NOT-FOUND for a match used only for its equation; the examples are the repro. Size S. Evidence: seen in examples match-equation-not-rfl and match-refl-false-premise; SW-1721 covered only unnamed failing matches\n\nStarted 15 Dec 23:40, Sonnet, est. 20 min.\n\n15 Dec 23:52: review fix done (d71283bad): arms_mention uses lint::mentions_variable. Ready. Model result: Sonnet, needed fixes (Debug-string name search).",
       "created": "2026-11-06",
       "updated": "2026-12-15",
       "commits": []
@@ -12333,7 +12333,7 @@
     {
       "id": 2773,
       "title": "E-TYPE-MISMATCH prints unsolved implicit arguments (?3, ?4 of Option.someInjective) in as-written-unconfirmed-other-rounds without explicit arguments; and the W-MATCH-NOT-FOUND note about lambdas in the goal is irrelevant there (SW-2730)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -22304,7 +22304,7 @@
     {
       "id": 4636,
       "title": "[Sonnet] A match on a proof h: P ∧ Q in a Prop-valued definition (def bothOk (h) : Prop := match h with | Both _ _ => 0 = 0) then byComputing against bothOk h fails after a match on h, on main too; the Bool version works: find whether refining a goal into a Prop-valued definition is missing (SW-4629 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
