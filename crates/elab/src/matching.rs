@@ -2885,17 +2885,22 @@ fn with_hidden_equation(
         context = Some(wanted_context(cx, base, goal));
     }
     let here = (memo_key.is_some() && !seen).then(|| crate::undo::Snapshot::take(cx));
-    let learnt = match (&memo_key, &context) {
+    let learnt_hit = match (&memo_key, &context) {
         (Some(k), Some(Some(c))) => (cx.e.decl.wanted_equation.borrow().get(k))
             .and_then(|all| all.iter().find(|(at, _)| at == c).map(|(_, l)| l.clone())),
         _ => None,
-    }
-    .unwrap_or_default();
+    };
+    // An unreadable context is never in the memo: it is stored under no
+    // key, and a look-up with none misses.
     let remembered = match (&memo_key, &context) {
-        (Some(k), Some(c)) => (cx.e.decl.auto_equation.borrow().get(k))
+        (Some(k), Some(Some(c))) => (cx.e.decl.auto_equation.borrow().get(k))
             .and_then(|all| all.iter().find(|(at, _)| at == c).map(|(_, l)| l.clone())),
         _ => None,
     };
+    if crate::trace::match_on() && memo_key.is_some() {
+        trace_memo_lookup(&context, learnt_hit.as_ref(), remembered.as_ref());
+    }
+    let learnt = learnt_hit.unwrap_or_default();
     if matches!(remembered, Some(AutoEquation::Kept)) || learnt.named.contains(&scope) {
         before.restore(cx);
         let term = arms(cx, &named_scrutinees(exprs), None, not_found);
@@ -2948,7 +2953,7 @@ fn with_hidden_equation(
             Some(_) => AutoEquation::Kept,
             None => AutoEquation::Failed(missing.clone()),
         };
-        if let Some(k) = memo_key {
+        if let (Some(k), Some(context)) = (memo_key, context) {
             let mut memo = cx.e.decl.auto_equation.borrow_mut();
             let all = memo.entry(k).or_default();
             match all.iter_mut().find(|(seen, _)| *seen == context) {
@@ -3075,8 +3080,50 @@ pub(crate) type WantedMemo = stitchwort_core::collections::HashMap<
 /// it couldn't be read) it met.
 pub(crate) type AutoMemo = stitchwort_core::collections::HashMap<
     (stitchwort_syntax::Span, stitchwort_syntax::Span),
-    Vec<(Option<WantedContext>, AutoEquation)>,
+    Vec<(WantedContext, AutoEquation)>,
 >;
+
+/// `STITCHWORT_TRACE_MATCH`: the key and the outcome of [`with_hidden_equation`]'s
+/// two memo look-ups (`context` is `None` where the memos weren't asked).
+fn trace_memo_lookup(
+    context: &Option<Option<WantedContext>>,
+    wanted: Option<&WantedEquation>,
+    auto: Option<&AutoEquation>,
+) {
+    let key = match context {
+        None => {
+            crate::trace::match_line("memo: not looked up (this `match` is new here)");
+            return;
+        }
+        Some(None) => {
+            crate::trace::match_line("memo: context unreadable, never stored or looked up: miss");
+            return;
+        }
+        Some(Some(c)) => c.written.replace('\n', "; "),
+    };
+    let wanted = match wanted {
+        None => "miss".to_string(),
+        Some(w) => format!(
+            "hit (named in {} contexts, {})",
+            w.named.len(),
+            match &w.failed {
+                None => "no failed retry".to_string(),
+                Some((elsewhere, wants)) => format!(
+                    "retry failed, elsewhere={elsewhere}, wants {} equations",
+                    wants.len()
+                ),
+            }
+        ),
+    };
+    let auto = match auto {
+        None => "miss".to_string(),
+        Some(AutoEquation::Kept) => "hit (kept)".to_string(),
+        Some(AutoEquation::Failed(w)) => format!("hit (failed, wants {} equations)", w.len()),
+    };
+    crate::trace::match_line(&format!("memo key: {key}"));
+    crate::trace::match_line(&format!("  WantedMemo: {wanted}"));
+    crate::trace::match_line(&format!("  AutoMemo: {auto}"));
+}
 
 /// How checking a `match`'s arms with its equation bound went, for an
 /// `[auto]` argument made in them that wanted it ([`with_hidden_equation`]).
