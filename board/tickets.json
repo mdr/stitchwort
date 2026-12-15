@@ -1,5 +1,5 @@
 {
-  "next": 7020,
+  "next": 7021,
   "tickets": [
     {
       "id": 47,
@@ -60697,7 +60697,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 04:11, Opus, est. 45 min.\n\n15 Dec 04:50: lane done (Opus, worked, 34 min, est. 45). Symptom 1 fixed: a proof match now takes each byComputing out by its place when taking them out by term fails (an older match gap; SW-6988 made it easier to hit). Opus review before merge. Symptom 2 split out.",
+      "body": "Started 15 Dec 04:11, Opus, est. 45 min.\n\n15 Dec 04:50: lane done (Opus, worked, 34 min, est. 45). Symptom 1 fixed: a proof match now takes each byComputing out by its place when taking them out by term fails (an older match gap; SW-6988 made it easier to hit). Opus review before merge. Symptom 2 split out.\n\n15 Dec 04:53: Opus review: merge with small fixes (docs/reviews/SW-7011-review.md); sound; F1-F5 filed as a follow-up. Merge after the SW-7002 verifier.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
@@ -60825,6 +60825,22 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-15",
+      "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7020,
+      "title": "[Sonnet] SW-7011 review fixes (docs/reviews/SW-7011-review.md): F1 two byComputing arguments of one call (matching.rs ~5226 zip without length check; at_place replaces only one per call) → E-MATCH-MOTIVE; F2 try by-place proofs after the scrutinee and transport hooks (~5509); F3 pass fatal errors from at_place; F4 doc 'at the same position'; F5 check the head before building the arg vector. Add the two tests the review names",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
