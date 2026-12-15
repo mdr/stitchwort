@@ -60659,7 +60659,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 15 Dec 04:20, DeepSeek, est. 20 min.",
+      "body": "Started 15 Dec 04:20, DeepSeek, est. 20 min.\n\n15 Dec 04:27: DeepSeek done (worked, ~10 min, est. 20); reviewed: also skips when a context type has an unknown. Risk noted: could make SW-6988's Bool-if retry fire less in contexts with unknown types; bool-if examples pass. Cherry-pick after the SW-7007 verifier.",
       "created": "2026-12-15",
       "updated": "2026-12-15",
       "commits": []
