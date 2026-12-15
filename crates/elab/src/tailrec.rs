@@ -615,6 +615,24 @@ impl Walk<'_> {
             self.walk(b, pos, depth + 1);
             return;
         }
+        // `a == b` is `holds (T.decEq a b)`: the decision is the elaborator's,
+        // not a call the reader wrote, so its operands are used by the
+        // expression around them, as `==`'s are.
+        if registry.def(Builtin::Holds) == Some(d) {
+            for arg in explicit {
+                match spine(peel(arg)) {
+                    (decide @ Term::Def(_), operands)
+                        if !operands.is_empty() && !self.is_target(decide, depth) =>
+                    {
+                        for (operand, _) in operands {
+                            self.walk(operand, &Pos::Not(Why::Used), depth);
+                        }
+                    }
+                    _ => self.walk(arg, &Pos::Not(Why::Used), depth),
+                }
+            }
+            return;
+        }
         // A block of effects: the computation, then the rest.
         if matches!(
             path.as_str(),
