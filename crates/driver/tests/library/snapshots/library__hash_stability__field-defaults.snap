@@ -180,7 +180,7 @@ Main.idOf 27b812e7836c409d83a030ff2c55a984efaebfc09baa7bca5b64d4d0e1cb6b70
 Main.test "named construction" b3ff70ee3f1443bb6ac899c272a031e7acd0eb742160af961293cb113aa12561
 Main.test "positional construction can give every field" f096c76626393f247d485ec577f0ffeb3e872531adc7377e36edd6662b31071e
 Main.test "positional construction fills trailing defaults" 78b230fc0881318ed9d167b46a49394529a6b8c965a78ee55d39b15eb0ed985f
-Main.test "a positional call that leaves a default out" 54c7270e792b71e9191bcdace181356d69a8d80d0f636b65a395aa6324b77a5e
+Main.test "a positional call that leaves a default out" 6c5b8df7578d201920711ccf42673c618545929f9cea39f8c12ca5e6e7db3152
 Main.test "named arguments fill them too" 78b230fc0881318ed9d167b46a49394529a6b8c965a78ee55d39b15eb0ed985f
 Main.test "a named argument can give one" ef4d7a33a437ba751efa3339daccfb1e4efb862c3c9b437a831f8078c2940402
 Main.test "a positional argument is the field without a default" 3d27d6612f987b9cc94eed4b710e9247d68ae2a2acdde61eed88ed1eb6ce4731

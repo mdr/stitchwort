@@ -25,11 +25,13 @@ use stitchwort_core::{Icit, Name, Term, Value};
 
 use crate::check::{Ctx, Result, builtin_data, builtin_def};
 
+/// The most nodes a term may have for [`cheap`] or [`stuck`] to accept it.
+const SMALL: usize = 64;
+
 /// Whether computing `term` costs nothing worth avoiding: it's small and
 /// built from variables, literals and constructors only (a text literal,
 /// `Some 3`). Binding those would only make the program longer.
 pub(crate) fn cheap(term: &Term) -> bool {
-    const SMALL: usize = 64;
     let mut nodes = term.subterms();
     nodes.by_ref().take(SMALL).all(|(t, _)| {
         matches!(
@@ -405,39 +407,48 @@ fn bound_decision(cx: &mut Ctx, prop: &Term) -> Result<Option<Bound>> {
     }))
 }
 
-/// Whether `operand` (in the current scope) is an application that is
-/// stuck on a variable, all the way down: each call in it has an argument
-/// that mentions a variable that isn't a costly `let` ([`costly_let`]), and
-/// its other parts are [`cheap`], definitions, or such calls (`n % 2`,
-/// `xs.length + 1`). Evaluating one stops where it meets the variable, so
-/// the kernel computes nothing worth binding it to avoid; a closed call
-/// (`solve input`) or one on a costly `let` stays bound.
+/// Whether `operand` (in the current scope) is stuck on a variable: the
+/// kernel evaluating it stops where it meets an open variable, one bound
+/// by a parameter or pattern, not a `let` (the kernel computes a `let`'s
+/// value). It must mention an open variable, have at most [`SMALL`] nodes,
+/// and be built from open variables, literals, constructors and types, and
+/// calls headed by a definition or variable with an argument that mentions
+/// an open variable (`n % 2`, `Some (xs.length + 1)`). A definition alone is
+/// allowed only inside such a call: a constant on its own (`part1`, `Some
+/// part1`) is computed by the kernel, so it stays bound, as does a closed
+/// call (`solve input`) (SW-412).
 fn stuck(cx: &Ctx, operand: &Term) -> bool {
-    const SMALL: usize = 64;
     let outer = cx.env.len();
-    let open_var = |ix: usize| ix < outer && !costly_let(cx, outer, &Term::Var(ix));
+    let open_var = |ix: usize| ix < outer && !matches!(cx.lets.get(outer - 1 - ix), Some(Some(_)));
     fn on_var(term: &Term, open_var: &dyn Fn(usize) -> bool) -> bool {
         term.subterms().any(|(t, under)| match t {
             Term::Var(i) => *i >= under && open_var(*i - under),
             _ => false,
         })
     }
-    fn walk(term: &Term, open_var: &dyn Fn(usize) -> bool) -> bool {
+    /// `in_call`: `term` is inside a call that has an argument on an open
+    /// variable, so a definition here is only computed once that call is.
+    fn walk(term: &Term, in_call: bool, open_var: &dyn Fn(usize) -> bool) -> bool {
         match term.strip_loc() {
             Term::Var(i) => open_var(*i),
-            Term::Def(_) | Term::Nat(_) | Term::Chars(_) | Term::Sort(_) | Term::Refl => true,
-            Term::Ctor(_, _, args) | Term::Data(_, args) => args.iter().all(|a| walk(a, open_var)),
+            Term::Def(_) => in_call,
+            Term::Nat(_) | Term::Chars(_) | Term::Sort(_) | Term::Refl => true,
+            Term::Ctor(_, _, args) | Term::Data(_, args) => {
+                args.iter().all(|a| walk(a, in_call, open_var))
+            }
             app @ Term::App(..) => {
                 let (head, args) = app.spine();
                 matches!(head.strip_loc(), Term::Def(_) | Term::Var(_))
-                    && walk(head, open_var)
                     && args.iter().any(|a| on_var(a, open_var))
-                    && args.iter().all(|a| walk(a, open_var))
+                    && walk(head, true, open_var)
+                    && args.iter().all(|a| walk(a, true, open_var))
             }
             _ => false,
         }
     }
-    operand.subterms().take(SMALL + 1).count() <= SMALL && walk(operand, &open_var)
+    operand.subterms().take(SMALL + 1).count() <= SMALL
+        && on_var(operand, &open_var)
+        && walk(operand, false, &open_var)
 }
 
 /// Whether `body`, under `n` binders, matches on one of them: a `match`'s

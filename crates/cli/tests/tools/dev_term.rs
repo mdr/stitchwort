@@ -93,8 +93,8 @@ fn prints_a_declaration_from_a_file_with_no_project() {
 }
 
 /// `==` on an operand stuck on a variable puts the operand in place
-/// (SW-7027); a closed one, or a `let` of one, stays bound, so the kernel
-/// doesn't compute it (SW-412).
+/// (SW-7027); a closed one, a constant, or one on a `let`'s variable stays
+/// bound, so the kernel doesn't compute it (SW-412).
 #[test]
 fn an_open_equality_operand_is_put_in_place() {
     let dir = std::env::temp_dir().join(format!("stitchwort-dev-term-eq-{}", std::process::id()));
@@ -105,12 +105,24 @@ fn an_open_equality_operand_is_put_in_place() {
          def isOdd (n: Nat): Bool := n % 2 == 1\n\n\
          def total (xs: List Nat): Nat := xs.sum\n\n\
          def closed: Bool := total [1, 2, 3, 4] == 10\n\n\
-         def viaLet: Bool :=\n  let x := total [1, 2, 3, 4]\n  x == 10\n",
+         def viaLet: Bool :=\n  let x := total [1, 2, 3, 4]\n  x == 10\n\n\
+         def part1: Nat := total [1, 2, 3, 4]\n\n\
+         def constant: Bool := part1 == 10\n\n\
+         def wrapped: Bool := Some part1 == Some 10\n\n\
+         def cheapLet (n: Nat): Bool :=\n  let xs := [n, 2]\n  xs.length == 2\n",
     )
     .expect("write source");
     let out = run(
         &dir,
-        &["probe.sw", "Probe.isOdd", "Probe.closed", "Probe.viaLet"],
+        &[
+            "probe.sw",
+            "Probe.isOdd",
+            "Probe.closed",
+            "Probe.viaLet",
+            "Probe.constant",
+            "Probe.wrapped",
+            "Probe.cheapLet",
+        ],
     );
     let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
     assert!(out.status.success(), "{stderr}");
@@ -123,6 +135,17 @@ fn an_open_equality_operand_is_put_in_place() {
         "{stdout}"
     );
     assert!(stdout.contains("(x1 => (x1.decEq 10).holds) x"), "{stdout}");
+    // A constant, alone or under a constructor, is computed by the kernel;
+    // so is a `let`'s value, however cheap.
+    assert!(
+        stdout.contains("value: (x => (x.decEq 10).holds) Probe.part1\n"),
+        "{stdout}"
+    );
+    assert!(stdout.contains(".holds) (Some Probe.part1)\n"), "{stdout}");
+    assert!(
+        stdout.contains("(x => (x.decEq 2).holds) xs.length\n"),
+        "{stdout}"
+    );
 }
 
 /// A `let` of a call with a spec is sequenced with `bindAlways`, handing the

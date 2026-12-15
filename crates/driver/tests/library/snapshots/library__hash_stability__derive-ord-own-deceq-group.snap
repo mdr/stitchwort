@@ -79,8 +79,8 @@ Main.Frame.instDecEq e2169480e302280e8b3d9eb9bb94fb156ddf19fb24f7c5176c83fa1ce0d
 Main.Frame.%instOrd 97f28b20c3ac8152f73d6d20e9b91127a9cd5cd68cc75c7803510808e6f562b6
 Main.shallow f52e3055c16df2d3aae5a9c6cbca67a0fae52e899f490b5abec711b5e4fd4330
 Main.deep 46b9d3254aa7b1f2c83b6c91db1b7c85cbf525cbb472f6227fabc727681bd8d1
-Main.test "the group's other type has its derived ==" 9eb1b7d864444bdd5f954ff5e8585ad70510c4e7691080c93e17ff94998a87d5
-Main.test "the own DecEq is used" ec2a7c7270d8040fee39cef74f3f3189969132a069d822c06c44cceebf97b271
-Main.test "shape order" 6390fab69212996562a615eaf8994af309321ed249ce91d0ac00830d063a1f38
-Main.test "frame order" 6526134afbe7f15a4b601f8fcf3fb059af9a38f18d7f1099502096125a2eddca
+Main.test "the group's other type has its derived ==" 45361cec21356462aa6f7ba084eb11393a8a42fff8691eaafff8f0c356d25ae0
+Main.test "the own DecEq is used" dc6c223fdf7a8cb084240258a4f54b725639f91ac27cbf66275884eb2a51c221
+Main.test "shape order" a306f23476ee17bf8bc9d5b5dc19c3afc6ee65dc7aa69bdec238322c60017507
+Main.test "frame order" 5bbbc1c31bb1eff332f06f0de1d1232c8fbf8117f10b8440db5656f61f061be1
 Main.test "frame compare" 4ff4dd422fd0175f8992a76ed0546fae4d3f6f23e25e7d616dd8ef253d5911dc
