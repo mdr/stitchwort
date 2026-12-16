@@ -62909,7 +62909,7 @@
     {
       "id": 7131,
       "title": "[Sonnet] W-ARRAY-COPY false positive (from SW-7120's lifted-match reporting): aoc/src/Aoc/Common/Solver.sw Store.step (~250) warns at 260:5 and 267:23, but the machine makes no copies (SW-7130: Day09 Bench.part1, 639,942 calls). Shape: let same := { numbering, cells, ... } built before a branch; the other branch does cells.set. The machine builds same only on paths that return it (or the optimiser sinks it). Make the analysis agree (verdict, f.time, charge_copies), never undercharging; cost_audit pair + machine case from a small probe; then the two warnings vanish. After SW-7124 lands (same file)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62917,7 +62917,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Started 16 Dec 20:39, Sonnet, est. 40 min; Opus review after if it lowers a charge.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
