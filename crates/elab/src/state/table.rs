@@ -427,11 +427,15 @@ fn encode_rows<I: Id, V: Codec>(
     // Only the unit that made a declaration writes its row, and a
     // unit's entry is written against a mark taken once the library
     // files it needs have loaded: no row below the cut is the unit's.
-    // (Still refused in a build without debug assertions.)
-    debug_assert_eq!(
+    // A proof record's mark is after its statements, so a row its
+    // proofs write for one is below the cut; that refusal is by design
+    // (`Encoding::marked_after_statements`). (Still refused in a build
+    // without assertions.)
+    invariant!(
+        old.len() == m.rows || e.marked_after_statements(),
+        "a row for an older declaration was added: {} rows below the cut, {} marked",
         old.len(),
         m.rows,
-        "a row for an older declaration was added"
     );
     if old.len() != m.rows {
         return Err("a row for an older declaration changed".to_string());

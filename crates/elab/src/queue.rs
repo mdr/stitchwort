@@ -389,7 +389,7 @@ impl Queue {
                 self.sync_item(g, i);
             }
         }
-        debug_assert!(
+        invariant!(
             self.items.borrow().iter().all(|item| item.meta < metas),
             "an item outlived its placeholder (invariant 1)"
         );
@@ -505,7 +505,7 @@ fn queue_item(
     ty: Value,
     error: Option<Box<Diagnostic>>,
 ) -> Result<Term> {
-    debug_assert!(!ready(&cx.g(), &needs)?, "an item waits on an unknown head");
+    invariant!(!ready(&cx.g(), &needs)?, "an item waits on an unknown head");
     // A number literal's value mentions no variable, so where its type
     // mentions none either, neither does its placeholder (D2126): applied to
     // the variables, after a substitution (a `match`, a β-step) it would
@@ -731,7 +731,7 @@ fn enter_frame(cx: &Ctx) -> (u64, usize) {
 #[inline(never)]
 fn leave_frame(cx: &Ctx, id: u64) {
     let mut active = cx.e.attempt.queue.frames.active.borrow_mut();
-    debug_assert_eq!(active.last(), Some(&id), "frames nest");
+    invariant_eq!(active.last(), Some(&id), "frames nest");
     active.pop();
 }
 
@@ -1647,7 +1647,7 @@ impl Elaborator {
     /// queued. Resumes those queued since that can be, and only those
     /// (invariant 3).
     pub(crate) fn resume_application(&self, from: usize) -> Result<()> {
-        debug_assert!(
+        invariant!(
             from <= self.attempt.queue.len(),
             "an application's checks outlived it (invariant 3)"
         );
@@ -1673,7 +1673,7 @@ impl Elaborator {
         if self.attempt.queue.len() <= from {
             return Ok(false);
         }
-        debug_assert!(
+        invariant!(
             (from..self.attempt.queue.len())
                 .all(|i| !matches!(self.attempt.queue.state(i), State::Running)),
             "a resume point reached a running item (invariant 4, T3)"
@@ -1716,7 +1716,7 @@ impl Elaborator {
         let outer = (self.attempt.queue.frames.resuming).replace(item.all_frames());
         let mut cx = item.saved.ctx(self);
         let waits = |needs: &Value| {
-            debug_assert!(
+            invariant!(
                 !ready(&self.ev(), needs).unwrap_or(false),
                 "an item waits again only on an unknown head"
             );
@@ -1765,11 +1765,11 @@ impl Elaborator {
     /// write out what its calls unfold to (§5.10).
     fn fill(&self, cx: &mut Ctx, i: usize, item: &Item, term: &Term) -> Result<()> {
         let g = &self.unifier();
-        debug_assert!(
+        invariant!(
             matches!(self.attempt.queue.state(i), State::Running),
             "only its own running item fills a placeholder (invariant 2)"
         );
-        debug_assert!(
+        invariant!(
             !g.store.lifted_calls.borrow().contains_key(&item.meta),
             "a placeholder is filled once (invariant 1)"
         );
@@ -1871,11 +1871,13 @@ impl Elaborator {
     /// elaboration of its own: it is elaborated with no expected type, so
     /// what its checks wait on was made inside it and nothing outside it
     /// mentions that before the search reads it (asserted for each default,
-    /// below the `metas` it began with). Items queued before the rule are
-    /// not touched (invariant 3). Whether anything was resumed or
-    /// defaulted.
-    pub(crate) fn settle_rule(cx: &Ctx, from: usize, metas: usize) -> Result<bool> {
-        Self::settle_closed(cx, from, Some(metas))
+    /// below the `metas` it began with). `level` is how many variables were
+    /// in scope when it began: those are outside it, and any it bound
+    /// itself (a goal's hypotheses, read back with their statement,
+    /// `goals.rs`) are its own. Items queued before the rule are not touched
+    /// (invariant 3). Whether anything was resumed or defaulted.
+    pub(crate) fn settle_rule(cx: &Ctx, from: usize, metas: usize, level: usize) -> Result<bool> {
+        Self::settle_closed(cx, from, Some((metas, level)))
     }
 
     /// A fact given to `arithmetic` or `algebra` (`arithmetic [h]`, `algebra [2 * h]`),
@@ -1890,7 +1892,7 @@ impl Elaborator {
         let queued = cx.e.attempt.queue.len();
         let (term, ty) = crate::check::infer(cx, fact)?;
         let (term, ty) = crate::check::insert(cx, term, ty)?;
-        if Self::settle_rule(cx, queued, metas)? {
+        if Self::settle_rule(cx, queued, metas, cx.level())? {
             return Ok((term, cx.eval(&cx.quote_folded(&ty)?)?));
         }
         Ok((term, ty))
@@ -1951,8 +1953,8 @@ impl Elaborator {
     }
 
     /// [`Elaborator::settle_rule`], with invariant 7's closed check for a
-    /// rule that began at unknown `metas`.
-    fn settle_closed(cx: &Ctx, from: usize, metas: Option<usize>) -> Result<bool> {
+    /// rule that began at unknown `metas` with `level` variables in scope.
+    fn settle_closed(cx: &Ctx, from: usize, start: Option<(usize, usize)>) -> Result<bool> {
         let e = cx.e;
         if e.attempt.queue.len() <= from {
             return Ok(false);
@@ -1961,11 +1963,11 @@ impl Elaborator {
         if (from..e.attempt.queue.len()).any(|i| e.attempt.queue.waiting(i).is_some()) {
             count(&e.session.stats.rule_settled);
         }
-        #[cfg(debug_assertions)]
-        if let Some(metas) = metas {
-            e.assert_rule_closed(cx, from, metas)?;
+        #[cfg(any(debug_assertions, feature = "invariants"))]
+        if let Some((metas, level)) = start {
+            e.assert_rule_closed(cx, from, metas, level)?;
         }
-        let metas = metas.unwrap_or(0);
+        let metas = start.map_or(0, |(metas, _)| metas);
         e.defaults_from(from, |e| {
             any = true;
             count(&e.session.stats.rule_defaulted);
@@ -1995,10 +1997,13 @@ impl Elaborator {
 
     /// Invariant 7's closed pattern, for [`Elaborator::settle_rule`]: each
     /// rule check that waits, waits on an unknown made inside the rule (at
-    /// or after `metas`) that no variable's type in scope mentions and no
-    /// check queued before the rule waits on.
-    #[cfg(debug_assertions)]
-    fn assert_rule_closed(&self, cx: &Ctx, from: usize, metas: usize) -> Result<()> {
+    /// or after `metas`) that no check queued before the rule waits on and
+    /// no type of a variable in scope before it (below `level`) mentions.
+    /// A variable the rule bound itself is its own, as is an unknown in its
+    /// type: a goal's hypothesis `h: 0 < 1`, elaborated with the statement
+    /// it is read back with, has a literal waiting on such an unknown.
+    #[cfg(any(debug_assertions, feature = "invariants"))]
+    fn assert_rule_closed(&self, cx: &Ctx, from: usize, metas: usize, level: usize) -> Result<()> {
         let g = &self.ev();
         let blocker = |i: usize| -> Result<Option<usize>> {
             match self.attempt.queue.waiting(i) {
@@ -2010,7 +2015,7 @@ impl Elaborator {
         for i in 0..from {
             outside.extend(blocker(i)?);
         }
-        for ty in &cx.types {
+        for ty in cx.types.iter().take(level) {
             let term = crate::interfaces::scanned(cx, ty)?;
             let term = self.zonk_keeping(&term, cx.level(), &|_| true)?;
             for (t, _) in term.subterms() {
@@ -2024,7 +2029,7 @@ impl Elaborator {
                 continue;
             }
             if let Some(m) = blocker(i)? {
-                debug_assert!(
+                invariant!(
                     m >= metas && !outside.contains(&m),
                     "a rewrite rule's default would settle an unknown from outside it (invariant 7)"
                 );
@@ -2037,7 +2042,7 @@ impl Elaborator {
     /// creation order, among the waiting items from `from` on: whether one
     /// did.
     fn apply_default(&self, from: usize) -> Result<bool> {
-        debug_assert!(
+        invariant!(
             self.attempt.queue.settling(),
             "a default outside invariant 7's points"
         );
@@ -2051,7 +2056,7 @@ impl Elaborator {
             let mut cx = item.saved.ctx(self);
             let snapshot = crate::undo::Snapshot::take(&cx);
             if self.attempt.queue.check(i).apply_default(&mut cx)? {
-                debug_assert!(
+                invariant!(
                     (self.attempt.queue.waiting(i))
                         .is_none_or(|needs| ready(&self.ev(), &needs).unwrap_or(true)),
                     "a default solves what its item waits on"
@@ -2197,7 +2202,7 @@ pub(crate) fn kept_receiver(cx: &Ctx, before: &crate::undo::Snapshot) {
     if defaulted {
         count(&cx.e.session.stats.kept_chose);
     }
-    debug_assert!(
+    invariant!(
         !defaulted,
         "a receiver kept as a term chose from an unknown (invariant 6)"
     );
@@ -2467,7 +2472,10 @@ mod tests {
     /// none may (T3). A debug build's assertion says so; in a release build
     /// the item still isn't selected again.
     #[test]
-    #[cfg_attr(debug_assertions, should_panic(expected = "running item"))]
+    #[cfg_attr(
+        any(debug_assertions, feature = "invariants"),
+        should_panic(expected = "running item")
+    )]
     fn a_running_item_is_never_selected_again() {
         let e = crate::Elaborator::test_elaborator();
         let cx = Ctx::new(&e, span());
@@ -2587,7 +2595,7 @@ mod tests {
         let mut rule = probe("rule", &log, anything());
         rule.default = Some((Priority::FieldNames, r));
         push(&cx, rule, needs);
-        assert!(Elaborator::settle_rule(&cx, from, metas).unwrap());
+        assert!(Elaborator::settle_rule(&cx, from, metas, 0).unwrap());
         assert_eq!(
             *log.borrow(),
             ["resumed ready", "default rule", "resumed rule"]
@@ -2595,7 +2603,7 @@ mod tests {
         assert!(waiting(&e, 0) && done(&e, 1) && done(&e, 2));
         assert!(!e.attempt.queue.settling());
         // Nothing of the rule's left: settling again does nothing.
-        assert!(!Elaborator::settle_rule(&cx, from, metas).unwrap());
+        assert!(!Elaborator::settle_rule(&cx, from, metas, 0).unwrap());
         assert!(e.settle_queue().unwrap().is_none());
         assert_eq!(log.borrow()[3..], ["default outer", "resumed outer"]);
     }
@@ -2603,7 +2611,7 @@ mod tests {
     /// The closed pattern's assertion: a rule whose own item waits on an
     /// unknown made before the rule would settle something outside it.
     #[test]
-    #[cfg(debug_assertions)]
+    #[cfg(any(debug_assertions, feature = "invariants"))]
     #[should_panic(expected = "from outside it (invariant 7)")]
     fn a_rules_default_on_an_outside_unknown_is_caught() {
         let e = crate::Elaborator::test_elaborator();
@@ -2615,7 +2623,7 @@ mod tests {
         let mut rule = probe("rule", &log, anything());
         rule.default = Some((Priority::FieldNames, outside));
         push(&cx, rule, needs);
-        let _ = Elaborator::settle_rule(&cx, from, metas);
+        let _ = Elaborator::settle_rule(&cx, from, metas, 0);
     }
 
     /// §5.9: what still waits at the end is reported once per independent
@@ -3135,7 +3143,10 @@ mod tests {
     /// `Nat` at once. Made by hand here: a debug build's assertion says so;
     /// a release build counts it.
     #[test]
-    #[cfg_attr(debug_assertions, should_panic(expected = "invariant 6"))]
+    #[cfg_attr(
+        any(debug_assertions, feature = "invariants"),
+        should_panic(expected = "invariant 6")
+    )]
     fn a_kept_receiver_that_chose_from_an_unknown_is_caught() {
         let e = crate::Elaborator::test_elaborator();
         let cx = Ctx::new(&e, span());

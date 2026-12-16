@@ -2499,6 +2499,7 @@ impl Elaborator {
             crate::undo::transaction(cx, |cx| {
                 let metas = cx.metas().metas.borrow().len();
                 let queued = cx.e.attempt.queue.len();
+                let level = cx.level();
                 for (h, e) in hypotheses.iter().zip(&p.context) {
                     let Some(expr) = parsed(&h.ty) else {
                         return Ok(None);
@@ -2525,8 +2526,10 @@ impl Elaborator {
                     return Ok(None);
                 };
                 let (term, _) = crate::check::check_type(cx, &expr)?;
-                // A literal nothing types is `Nat` by the end of a declaration.
-                Elaborator::settle_rule(cx, queued, metas)?;
+                // A literal nothing types is `Nat` by the end of a
+                // declaration. The hypotheses are bound here, so their
+                // literals are settled with the statement's.
+                Elaborator::settle_rule(cx, queued, metas, level)?;
                 let term = cx.e.zonk(&term, cx.level())?;
                 if term.subterms().any(|(t, _)| matches!(t, Term::Meta(_))) {
                     return Ok(None);

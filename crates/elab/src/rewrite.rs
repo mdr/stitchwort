@@ -976,7 +976,7 @@ fn elaborate_rule(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equa
     // the rule: the search can't wait for its own pattern (invariant 7,
     // D2087; `queue.rs`). Computed again if anything was: what was stuck on
     // the rule's checks computes now.
-    if crate::Elaborator::settle_rule(cx, queued, rule_metas)? {
+    if crate::Elaborator::settle_rule(cx, queued, rule_metas, cx.level())? {
         ty = cx.eval(&cx.quote_folded(&ty)?)?;
     }
     let level = cx.level();

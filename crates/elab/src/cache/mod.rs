@@ -2372,6 +2372,13 @@ struct Out<'g> {
     /// file it holds a position in (`foreign`), and a proof record, which
     /// keeps the same table, so a change to one is a miss.
     foreign_spans: bool,
+    /// For a proof record: its tables were marked after its statements
+    /// (`proof_record_start`), so a row its proofs write for a statement
+    /// (a `@[reading]` theorem's, filed once proved) is below the mark's
+    /// cut. The record can't hold it and is refused, the proofs checked
+    /// again next time. A unit's entry is marked before any declaration of
+    /// its own, so it never has such a row.
+    marked_after_statements: bool,
 }
 
 /// How [`Out::span`] and [`Out::span_after`] write a position: from the
@@ -2934,6 +2941,12 @@ impl Encoding<'_> {
         !(self.out.stage.as_ref())
             .and_then(|s| s.plan.as_ref())
             .is_some_and(|p| p.private.contains(&owner))
+    }
+
+    /// Whether this is a proof record's, whose tables were marked after its
+    /// statements ([`Out::marked_after_statements`]).
+    pub(crate) fn marked_after_statements(&self) -> bool {
+        self.out.marked_after_statements
     }
 
     /// Whether the name or helper key `key` is written: not in the digest,
@@ -3819,6 +3832,7 @@ impl Elaborator {
                 }),
                 origin: unit.record.as_ref().map(|r| r.origin),
                 foreign_spans: unit.record.is_some(),
+                marked_after_statements: false,
             },
             // By content: the digest mustn't depend on which terms happen
             // to share memory.
