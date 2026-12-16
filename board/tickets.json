@@ -1,5 +1,5 @@
 {
-  "next": 7087,
+  "next": 7089,
   "tickets": [
     {
       "id": 47,
@@ -61891,7 +61891,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 10:13, Opus, est. 40 min.",
+      "body": "Started 16 Dec 10:13, Opus, est. 40 min.\n\n16 Dec 10:32: lane done (Opus, 17 min, est. 40). Source::Part carries its path; a caller judges the argument's part at that path. Repro growAndCount/growAndKeep: E-NO-TIME before, 8 and 110 after; machine agrees; no existing claim or verdict changed (29 examples compared). Nested parts (o.bag changed at .items) still refused. Reviewed. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62069,7 +62069,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Also (SW-7073): a new example with expected warnings needs its message snapshot first: task test:example NAME=… with snapshot update (say the exact form).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62101,6 +62101,38 @@
         "impact:medium"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7087,
+      "title": "[Opus] Consume analysis: record where in a result each source sits. Today Source::Param treats a record result as the argument itself (wrap a = {items = a, ..}; (wrap a).items.push 1 in a caller that keeps a: keep.time is E-NO-TIME and the warning calls the array 'a field of a record'), a let bound to a record literal does the same, and a nested Source::Part (bagOf o returns o.bag, caller pushes .items) is still charged whole. Repros in SW-7073's report (SW-7073 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7088,
+      "title": "[Sonnet] byComputing failure on a ∀ statement prints left: as a constant (7) where the time is a function of the bound variable (count + 7); show the instance it tried, or the expression with the variable (SW-7073 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
