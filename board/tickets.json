@@ -1,5 +1,5 @@
 {
-  "next": 7044,
+  "next": 7045,
   "tickets": [
     {
       "id": 47,
@@ -51317,7 +51317,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 00:51, Opus, est. 30 min.",
+      "body": "Started 16 Dec 00:51, Opus, est. 30 min.\n\n16 Dec 01:18: lane done (Opus, 27 min, est. 30). Attempt::set_aside + resume_setting_aside; former_note reads it. SW-6466's copy was already gone with its revert (64de3dade); confirmed with SW-6466's unifier patch applied in scratch that the notes survive. No current example reaches the path. A redo of SW-6466 should use set_aside, not Comparison::former.",
       "created": "2026-12-10",
       "updated": "2026-12-16",
       "commits": []
@@ -61319,6 +61319,22 @@
       ],
       "epic": "diagnostics",
       "body": "Started 16 Dec 01:08, Sonnet, est. 30 min; branch from main after SW-6949 merges.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7044,
+      "title": "[Opus] search_pending may miss obligations held in Attempt::set_aside while the queue resumes (SW-6470), so a resumed proof search could treat such an obligation's unknown as settled; investigate with a repro or rule it out (SW-6470 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
