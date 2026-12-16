@@ -61859,7 +61859,7 @@
     {
       "id": 7072,
       "title": "[Opus] Counter and f.time disagree on an if over a Prop comparison: def ifGreater (a: Array Nat): Nat := if a.size > 1000 then 0 else 1 counts 4 (Array.size twice + Nat.leq) where its time function claims 3. Found by SW-7071's cost audit. Find which side is wrong (reference.rs counter vs time.rs reading of Decidable.elim, which SW-7069 just taught the copy analysis) and fix; add the case to cost_audit (SW-7071 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -61867,7 +61867,7 @@
         "impact:high"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 08:37, Opus, est. 30 min.",
+      "body": "Started 16 Dec 08:37, Opus, est. 30 min.\n\n16 Dec 08:48: counter was wrong (reference.rs erased_argument computed type arguments, so Decidable.elim's [p: Prop] proposition re-ran a.size); since SW-5580, not SW-7069. Fixed generally; time functions' claims unchanged. Orchestrator's S3 question: machine lowers the Prop if to a branch (no arm closures, STITCHWORT_DUMP_IR), 0 copies for fresh pushes incl. match Some a => Some (if ...): SW-7069's verdict is sound. Audit cases added. Commit 07d638a4d.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
