@@ -61620,7 +61620,7 @@
     {
       "id": 7059,
       "title": "[Opus] W-ARRAY-COPY: find where the consume analysis loses pushPop's accumulator (examples/extract/arrays.sw): with None => (array, total) no warning, with None => (Array.empty, total) (or Array.replicate (count := 0) 0) it warns UnknownCallback though the run makes no copies. Trace which arm of judge fails for the %match helper's result (returns_unshared, helper summaries, Own::Field on Some (rest, x)) and fix soundly (SW-7055 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -61628,7 +61628,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Started 16 Dec 04:45, Opus, est. 40 min. Branch from main + lane/SW-7055 + lane/SW-7060 (both touch the same analysis).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -61644,7 +61644,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 04:34, Sonnet, est. 20 min.",
+      "body": "Started 16 Dec 04:34, Sonnet, est. 20 min.\n\n16 Dec 04:45: lane done (Sonnet, 10 min, est. 20). judge(): an UnknownCallback owner still checks last_use first, so a later use reports UsedLater. Example array-copy-used-later-callback. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
