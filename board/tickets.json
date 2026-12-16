@@ -1,5 +1,5 @@
 {
-  "next": 7126,
+  "next": 7128,
   "tickets": [
     {
       "id": 47,
@@ -7102,7 +7102,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From docs/proposals/long-chains.md (stages 4-8). D2840, D2842. After SW-2018.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; waits for SW-2018.\n\nTriage (D3799, 2026-11-29): quadratic in long blocks; waits for SW-2018's stress measurements Size M. Evidence: crates/core/src/check.rs:467,699 body.mentions(0) at each let still present; SW-2018 still in backlog\n\n16 Dec: kernel part (mentions(0) at every let) done by SW-7113. Elaborator part remains: 1,000 lets ~1.0 s, 2,000 ~4.3 s to elaborate (SW-7113 measurement).\n\n16 Dec: SW-7113 review measured the elaborator part: 2,000 nested lets ~4.5 s, 3,000 ~17 s to elaborate (worse than quadratic); kernel 17 ms.\n\nStarted 16 Dec 16:16 (elaborator part only), Opus, est. 50 min; profile first.",
+      "body": "From docs/proposals/long-chains.md (stages 4-8). D2840, D2842. After SW-2018.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; waits for SW-2018.\n\nTriage (D3799, 2026-11-29): quadratic in long blocks; waits for SW-2018's stress measurements Size M. Evidence: crates/core/src/check.rs:467,699 body.mentions(0) at each let still present; SW-2018 still in backlog\n\n16 Dec: kernel part (mentions(0) at every let) done by SW-7113. Elaborator part remains: 1,000 lets ~1.0 s, 2,000 ~4.3 s to elaborate (SW-7113 measurement).\n\n16 Dec: SW-7113 review measured the elaborator part: 2,000 nested lets ~4.5 s, 3,000 ~17 s to elaborate (worse than quadratic); kernel 17 ms.\n\nStarted 16 Dec 16:16 (elaborator part only), Opus, est. 50 min; profile first.\n\n16 Dec 16:46: lane done (Opus, ~30 min, est. 50). Ctx name index (64+ names, by identity+len, hash then name check, scan on collision) and effects memo records nothing past a let. l3000 17.9 → 2.3 s, l2000 4.3 → 1.0 s, peak memory 1,016 → 202 MB; steps/hashes same. Reviewed by orchestrator: sound. Remaining stages 4-8 (last-child loops, spans) not needed by measurement unless playground stage 1 shows stack exhaustion. Model result: Opus, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
@@ -62707,7 +62707,7 @@
     {
       "id": 7120,
       "title": "[Sonnet] W-ARRAY-COPY: let o := MkTwo l r; match o with | MkTwo x _ => (x.push 1).size + twoSize o copies on the machine and f.time charges it, but no warning is given (the record form gives LiveRecord). Find why the constructor-match path doesn't report the verdict; probe in SW-7107 scratch",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62715,7 +62715,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "16 Dec: SW-7107 review found the same with an indexed type (probe vecR in scratchpad/r7107/): matched, array field pushed, source used later: machine copies, .time 158, no warning. Fix both together.",
+      "body": "16 Dec: SW-7107 review found the same with an indexed type (probe vecR in scratchpad/r7107/): matched, array field pushed, source used later: machine copies, .time 158, no warning. Fix both together.\n\nStarted 16 Dec 16:46, Sonnet, est. 35 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62796,6 +62796,38 @@
       ],
       "epic": "test-infra",
       "body": "Started 16 Dec 16:40, Sonnet, est. 40 min.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7126,
+      "title": "[Opus] Effects pre-pass still walks the rest of a let block at every let (quadratic; ~84% of l3000 after SW-2021): let the performs memo reuse an answer across a let whose name the expression doesn't mention; short design note in the ticket first (what the memo may assume)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7127,
+      "title": "[Sonnet] resolve_short_in on a miss formats strings and checks several levels per name: most of the remaining per-node cost of long let blocks (SW-2021); cache misses per declaration. Also check LocalDefs in the effects walk for the same memo square SW-2021 fixed for Let",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
