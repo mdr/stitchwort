@@ -6170,7 +6170,7 @@
     {
       "id": 1942,
       "title": "[Sonnet] Check omega/ring output the way the kernel does; split omega.rs",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -6179,9 +6179,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F9, F17). Smaller. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1942; omega.rs is now 4,328 lines, so the split is still due.\n\nTriage (D3799, 2026-11-29): Split omega.rs and check its output like the kernel Size L. Evidence: omega.rs is now 4,328 lines",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F9, F17). Smaller. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1942; omega.rs is now 4,328 lines, so the split is still due.\n\nTriage (D3799, 2026-11-29): Split omega.rs and check its output like the kernel Size L. Evidence: omega.rs is now 4,328 lines\n\nStarted 16 Dec 08:21, Sonnet, est. 45 min: F17 split (pure move commit) then F9 kernel check (own commit).",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
