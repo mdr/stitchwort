@@ -62498,7 +62498,7 @@
     {
       "id": 7108,
       "title": "[Sonnet] SW-7095 review follow-ups: S1 let a := o.left and let { left = a, .. } := o lose Own::Split (owned's Own::Proj ~consume.rs:2475 and Own::Field ~2489 require every part: filter by the step as judge does); S2 module doc at consume.rs:27 on let ownership; nits: one 'all parts' fold, split_result doc, Glue::Let and lets in lambdas, let p := o. Probes: SW-7095 review scratch r7095/",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62506,7 +62506,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 14:36, Sonnet, est. 30 min; base has SW-7095.",
+      "body": "Started 16 Dec 14:36, Sonnet, est. 30 min; base has SW-7095.\n\n14:55 S1, S2, nits done; cost_audit cases added (verdicts, machine, time growth); no examples check output changed (67 files), hashes unchanged. Not done: Glue::Let, lets in lambdas, let p := o (left as they are).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
