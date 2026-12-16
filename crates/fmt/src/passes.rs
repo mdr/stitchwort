@@ -203,11 +203,11 @@ pub fn theorem_forall(tree: &SyntaxFile, _text: &str) -> Vec<Edit> {
 /// the deletion rule N reads the text again and places it by the tokens
 /// that remain (SW-3840).
 ///
-/// Without its comma an item can end its line before a closer that
-/// starts the next line at the item's column, which the parser reads as a
-/// new line of the item's block and rejects (SW-3839, `g ([⏎    1,⏎    ]⏎
-/// )`). The closer then moves in two columns, so the text still parses; the
-/// printer sets the closer's column again.
+/// If deleting the comma would leave text that doesn't parse, the closer
+/// moves in two columns so it still does; the printer sets the closer's
+/// column again. Since SW-4100 a closer at the items' column ends their
+/// block, so the case this was for (SW-3839, `g ([⏎    1,⏎    ]⏎ )`)
+/// parses without the move.
 pub fn trailing_comma(tree: &SyntaxFile, text: &str) -> Vec<Edit> {
     use NodeKind::*;
     let tokens = tree.tokens();
@@ -335,11 +335,11 @@ mod tests {
 
     #[test]
     fn a_trailing_comma_before_a_closer_at_the_items_column_leaves_a_parsing_text() {
-        // SW-3839: without the comma the `]` would read as a new line of
-        // the item's block.
+        // SW-3839, SW-4100: a closer at the items' column ends their block,
+        // so deleting the comma leaves the `]` where it is.
         assert_eq!(
             tidied("def f: List Nat :=\n  g ([\n    1,\n    ]\n  )\n", &PASSES),
-            "def f: List Nat :=\n  g ([\n    1\n      ]\n  )\n"
+            "def f: List Nat :=\n  g ([\n    1\n    ]\n  )\n"
         );
     }
 
