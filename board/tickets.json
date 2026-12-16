@@ -62685,7 +62685,7 @@
     {
       "id": 7119,
       "title": "[DeepSeek] env_metrics prints its total of values copied; cheaper-values.md §2.4 points to persistent-environment.md; Control::Tree (value.rs ~2625) and enter_run copy the whole environment with to_vec (note on the stage tickets)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62693,7 +62693,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 16 Dec 16:11, DeepSeek, est. 15 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62717,7 +62717,7 @@
     {
       "id": 7121,
       "title": "[Sonnet] Elaborator branch_run (equations.rs ~4199, ~4235) asks mentions(0) of every if branch along each equation's path, each branch holding the rest of the chain: ~8% of a depth-400 if-chain's samples. Keep answers per shared branch body (by address with a Weak, as value.rs free_variables does) or compute once per chain; results identical",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62725,7 +62725,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 16 Dec 16:11, Sonnet, est. 35 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
