@@ -94,7 +94,7 @@ function show(t) {
     `created: ${t.created}   updated: ${t.updated}`,
     `commits: ${t.commits.join(', ') || '-'}`,
     '',
-    t.body,
+    t.body || '',
   ];
   return lines.join('\n');
 }
@@ -135,7 +135,7 @@ function main(argv) {
       const live = lib.load().tickets.find((x) => x.id === id);
       const t = live || lib.findArchived(id);
       if (!t) throw new lib.BoardError(`no ticket SW-${id}`);
-      if (opt['body-only']) process.stdout.write(t.body);
+      if (opt['body-only']) process.stdout.write(t.body || '');
       else console.log(opt.json ? JSON.stringify(t, null, 2) : show(t) + (live ? '' : '\n\n(archived, read-only)'));
       return 0;
     }
