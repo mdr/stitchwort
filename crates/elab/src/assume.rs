@@ -562,6 +562,9 @@ impl Elaborator {
         for &(id, _) in &relying_defs {
             if !self.tables.is_unfinished(HashKey::Def(id)) {
                 self.tables.unfinished_defs.insert(owners, id, ());
+                // Not blocked: a row left by a rewound declaration that
+                // had this id would otherwise be read as its.
+                self.session.blocked.borrow_mut().remove(&id);
             }
         }
         for &d in &relying_datas {
