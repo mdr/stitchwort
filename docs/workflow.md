@@ -500,7 +500,9 @@ times. A clean rebuild with `RUSTC_WRAPPER=` empty is the test of one run.
   needs. Run each side two or three times, one run at a time, since timings
   move by 10 to 30% between runs on a loaded machine; a cached namespace
   isn't timed, hence `--no-cache` (or a fresh copy of the project), or
-  `--no-project-cache` to keep the library cached (SW-4533).
+  `--no-project-cache` to keep the library cached (SW-4533). A definition's
+  generated equations have their own row, `NS.f (equations)`, not counted in
+  `NS.f`'s (SW-7099); rule them out before profiling the kernel.
 - **Where the time goes inside a check:** on macOS, `sample <pid> 10 -file
   out.txt` while the check runs. To give it a run long enough to sample,
   check many copies of the slow theorem (renamed `t1`, `t2`, …) in one
