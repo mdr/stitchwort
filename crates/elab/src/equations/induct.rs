@@ -934,20 +934,9 @@ impl Elaborator {
             Err(Stop::Error(e)) if crate::undo::fatal(&e) => return Err(e),
             Err(Stop::Error(e)) => {
                 self.rewind_globals(&mark);
-                self.tables.equation_skips.push((
-                    d.f,
-                    suffix,
-                    match e.labels.first() {
-                        Some(l) if !l.message.is_empty() => format!(
-                            "the kernel refused the generated proof ({}: {}: {})",
-                            e.code, e.message, l.message
-                        ),
-                        _ => format!(
-                            "the kernel refused the generated proof ({}: {})",
-                            e.code, e.message
-                        ),
-                    },
-                ));
+                self.tables
+                    .equation_skips
+                    .push((d.f, suffix, super::kernel_refusal(&e)));
             }
         }
         Ok(())

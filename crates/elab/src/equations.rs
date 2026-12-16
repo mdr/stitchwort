@@ -1105,10 +1105,11 @@ enum Step {
         yes: bool,
         uniq: Option<Uniq>,
         normal: Option<(Term, bool)>,
-        /// The later steps read the hypothesis (the `normal` one, converted
-        /// to the refutation). The shared `let` ([`BranchLib::chosen`])
-        /// binds the branch's own variable where they read it, so it
-        /// points them at the statement's hypothesis instead.
+        /// The branch reads the hypothesis (the `normal` one, converted
+        /// to the refutation), anywhere in it, its result included. The
+        /// shared `let` ([`BranchLib::chosen`]) binds the branch's own
+        /// variable where the later steps read it, so it points them at
+        /// the statement's hypothesis instead.
         reads_hyp: bool,
     },
     /// A lifted `match`'s helper `head` applied to `args`, one
@@ -2306,6 +2307,21 @@ fn skip<T>(why: impl Into<String>) -> R<T> {
     Err(Stop::Skip(why.into()))
 }
 
+/// Why a kernel error on a generated proof skips it: its code and message,
+/// with its first label's message when that isn't empty.
+pub(crate) fn kernel_refusal(e: &Diagnostic) -> String {
+    match e.labels.first() {
+        Some(l) if !l.message.is_empty() => format!(
+            "the kernel refused the generated proof ({}: {}: {})",
+            e.code, e.message, l.message
+        ),
+        _ => format!(
+            "the kernel refused the generated proof ({}: {})",
+            e.code, e.message
+        ),
+    }
+}
+
 /// What kind of definition the equations are for.
 #[derive(Clone, Copy)]
 pub(crate) enum Kind {
@@ -2980,19 +2996,9 @@ impl Elaborator {
             Err(Stop::Error(e)) if crate::undo::fatal(&e) => return Err(e),
             Err(Stop::Error(e)) => {
                 self.rewind_globals(&mark);
-                self.tables.equation_skips.push((
-                    name.0,
-                    name.1,
-                    format!(
-                        "the kernel refused the generated proof ({}: {}{})",
-                        e.code,
-                        e.message,
-                        e.labels
-                            .first()
-                            .map(|l| format!("; {}", l.message))
-                            .unwrap_or_default(),
-                    ),
-                ));
+                self.tables
+                    .equation_skips
+                    .push((name.0, name.1, kernel_refusal(&e)));
             }
         }
         Ok(())
@@ -4130,12 +4136,13 @@ impl Elaborator {
     /// `marked` (for `f.induct`, `induct.rs`), the statement was made with
     /// recursive calls marked ([`Def::mark_rec`]): whether a branch uses its
     /// binder is decided without the marks (the decrease proofs they keep
-    /// don't count), an `else` normalised by D2186 whose decrease proofs use
-    /// the refutation gets it from the other `Bool` equation, and the
-    /// helpers' proofs aren't made. A row with no one right side (SW-1071)
-    /// and a branch that refines a variable bound further up (SW-1069) are
-    /// skipped here: their equations are stated from each leaf, or with a
-    /// refined left side, which a case of `f.induct` doesn't follow.
+    /// don't count), and the helpers' proofs aren't made. An `else`
+    /// normalised by D2186 that mentions its hypothesis gets it from the
+    /// other `Bool` equation, on either path. A row with no one right side
+    /// (SW-1071) and a branch that refines a variable bound further up
+    /// (SW-1069) are skipped here: their equations are stated from each
+    /// leaf, or with a refined left side, which a case of `f.induct`
+    /// doesn't follow.
     fn branch_steps(
         &mut self,
         d: &Def,
