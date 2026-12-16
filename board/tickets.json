@@ -62241,7 +62241,7 @@
     {
       "id": 7093,
       "title": "[Opus] W-ARRAY-COPY undercharge through callbacks (SW-7087 review F1, on main): a higher-order function handing its callback Some a or { items = a } lets the callback's path run into the array itself; with Some, f.time and the counter charge 0 while the machine copies; with a record, f.time refuses but the change is judged in place. Confirm with the review's probe (docs/reviews/SW-7087-result-places.md), then guard: copy_tree refuses a path into an Array or a constructor the type lacks; record checks every path against the parameter's type",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
