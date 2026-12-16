@@ -61364,7 +61364,7 @@
     {
       "id": 7046,
       "title": "[Sonnet] Lexer: a \"\"\" text that fails to lex and has a column-0 line inside it splits there: the line is taken as the next declaration and the unlexed declaration overlaps a token (minimal: three column-0 lines 'x := \"\"\"', '${', '\"\"\"'; ~0.6% of fuzz cases, counted under FUZZ_KNOWN_BUGS). Fix so the tree reads back, with a test (SW-1875 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -61372,7 +61372,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 16 Dec 01:38, Sonnet, est. 30 min; worktree has lane/SW-7045 (with SW-1875) merged in.",
+      "body": "Started 16 Dec 01:38, Sonnet, est. 30 min; worktree has lane/SW-7045 (with SW-1875) merged in.\n\nFixed in lex_recovering (crates/syntax/src/lexer.rs): a retry token reaching into a failed range merges with it. FUZZ_KNOWN_BUGS removed. Fuzz 20k and 150k pass.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
