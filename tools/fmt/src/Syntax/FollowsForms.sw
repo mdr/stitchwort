@@ -77,7 +77,7 @@
 --| `textSame`, `gluedSame`, `lineStartSame`, `columnSame`.
 
 namespace Syntax.FollowsForms
-import Std (Bool, Eq, List, Nat, Option, Parse, Result, Text, Unit, Void)
+import Std (Bool, Eq, List, Nat, Option, Parse, Text, Unit, Void)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Walk (..)

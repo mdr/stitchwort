@@ -1,5 +1,5 @@
 namespace Syntax.FollowsDeclHeaders
-import Std (Bool, Eq, List, Option, Parse, Result, Text, Unit)
+import Std (Bool, Eq, List, Option, Parse, Text, Unit)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Walk (..)

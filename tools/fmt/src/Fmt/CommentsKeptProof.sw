@@ -7,7 +7,7 @@
 --| the two `CommentsKept` leaves out (D3695).
 
 namespace Fmt.CommentsKeptProof
-import Std (Bool, Eq, List, Nat, Option, Result, Text)
+import Std (Bool, Eq, List, Option, Result, Text)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Driver1 (..)

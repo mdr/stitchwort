@@ -5,7 +5,7 @@
 --| the statement-level facts they need.
 
 namespace Syntax.FollowsFormsPatterns
-import Std (Bool, Eq, List, Nat, Option, Parse, Result, Unit)
+import Std (Bool, Eq, List, Nat, Option, Parse, Unit)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Walk (..)
