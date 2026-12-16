@@ -5812,7 +5812,7 @@
     {
       "id": 1911,
       "title": "[Sonnet] elab small fixes: go-to-definition links kept from an undone attempt (F14), F17, F18's comments",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -5821,7 +5821,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 11). 30 min. F17 after SW-1902.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Small elab fixes Size S. Evidence: No commit names it\n\nStarted 16 Dec 04:47, Sonnet, est. 30 min.",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 11). 30 min. F17 after SW-1902.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Small elab fixes Size S. Evidence: No commit names it\n\nStarted 16 Dec 04:47, Sonnet, est. 30 min.\n\nLane: F14 (ref log in Snapshot, unit test fails without the fix), F17 (assert at namespace start; at each component start metas are legitimately non-empty), F18 done; elab 243 pass, navigation 23 pass, accepted_examples_check pass.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
