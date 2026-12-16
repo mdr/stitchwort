@@ -62350,7 +62350,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 16 Dec 12:56, Sonnet, est. 35 min.",
+      "body": "Started 16 Dec 12:56, Sonnet, est. 35 min.\n\nEquations get a 'NS.f (equations)' declaration row (nested frame, taken out of f's row; omitted when none generated); STITCHWORT_NO_EQUATIONS=1 skips generation. Timings tests pass (5).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
