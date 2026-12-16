@@ -1252,3 +1252,90 @@ fn an_importer_is_checked_against_a_broken_declarations_stand_in() {
         let _ = std::fs::remove_dir_all(&cache);
     });
 }
+
+// ---- the logs of failed declarations and broken tests (SW-4627) --------------
+
+const LOG_A_BROKEN: &str = "namespace Log.A\n\ndef k: Nat := 1\n\ndef bad: Nat := True\n\n\
+    test \"own\" := k == True\n\ntest \"uses bad\" := bad == 1\n";
+const LOG_A_FIXED: &str = "namespace Log.A\n\ndef k: Nat := 1\n\ndef bad: Nat := 2\n\n\
+    test \"own\" := k == 1\n\ntest \"uses bad\" := bad == 2\n";
+const LOG_B: &str = "namespace Log.B\n\nimport Log.A (k, bad)\n\n\
+    def useBad: Nat := bad\n\ntest \"b\" := useBad == 1\n";
+
+fn log_files(a: &str) -> BTreeMap<String, String> {
+    BTreeMap::from([
+        ("src/a.sw".to_string(), a.to_string()),
+        ("src/b.sw".to_string(), LOG_B.to_string()),
+    ])
+}
+
+fn log_project(a: &str) -> LiveProject {
+    let mut session = Session::navigable_for_stack(STACK);
+    session.use_test_std_cache();
+    LiveProject::new(
+        session,
+        "log",
+        Some("sources: [src]\n".to_string()),
+        log_files(a),
+    )
+}
+
+/// What the session's logs of failed declarations and broken tests say:
+/// each one's namespace and name, in order.
+fn logs(live: &LiveProject) -> (Vec<String>, Vec<String>) {
+    let elab = &live.session.elab;
+    (
+        elab.failed_decls().iter().map(|f| f.full_name()).collect(),
+        (elab.broken_tests().iter())
+            .map(|t| format!("{}.{}", t.namespace, t.name))
+            .collect(),
+    )
+}
+
+/// An edit that fixes a namespace's errors leaves nothing of them in the
+/// logs the later checks read (`failed_signature_notes`, the tests a host
+/// runs), and an edit that breaks it again logs them once.
+#[test]
+fn an_edit_that_fixes_a_namespace_empties_its_failed_logs() {
+    with_stack(STACK, || {
+        let mut live = log_project(LOG_A_BROKEN);
+        finish(&mut live);
+        let broken = logs(&live);
+        assert!(!broken.0.is_empty() && !broken.1.is_empty(), "{broken:?}");
+        for text in [LOG_A_FIXED, LOG_A_BROKEN, LOG_A_FIXED, LOG_A_BROKEN] {
+            live.set_text("src/a.sw", Some(text.to_string()));
+            finish(&mut live);
+            let expected = if text == LOG_A_FIXED {
+                (Vec::new(), Vec::new())
+            } else {
+                broken.clone()
+            };
+            assert_eq!(logs(&live), expected);
+        }
+    });
+}
+
+/// A check cancelled part way, wherever it is, leaves nothing in the logs:
+/// once checked again they are a fresh check's, not that with the
+/// cancelled attempt's entries too.
+#[test]
+fn a_cancelled_check_leaves_the_failed_logs_a_fresh_checks() {
+    let fresh = with_stack(STACK, || {
+        let mut live = log_project(LOG_A_BROKEN);
+        finish(&mut live);
+        logs(&live)
+    });
+    let points: Vec<usize> = (1..=8).collect();
+    par_map(STACK, &points, |&at| {
+        let mut live = log_project(LOG_A_BROKEN);
+        let store = CancellingStore::at_lookup(live.session.cancel_flag(), at);
+        live.session.elab.set_check_cache(store.clone());
+        loop {
+            match live.step() {
+                Ok(Progress::Done | Progress::Waiting) => break,
+                Ok(Progress::Checked { .. }) | Err(_) => {}
+            }
+        }
+        assert_eq!(logs(&live), fresh, "cancelled at lookup {at}");
+    });
+}
