@@ -3452,8 +3452,8 @@
     {
       "id": 1605,
       "title": "Unannotated thunk let passed to an effectful parameter is rejected: let k := () => 5; twice k with twice (f: () → {Abort} Nat) gives 'expected {Abort} Nat, has Nat' on the 5; annotating k: () → Nat passes. Predates the overnight run (same with the 01:28 binary)",
-      "status": "backlog",
-      "agent": "Sonnet",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "elab",
@@ -3463,9 +3463,9 @@
         "sev:minor"
       ],
       "epic": "effects-native",
-      "body": "From SW-1599's review, 6 Nov 2026; repros dev/repros/sw-1599/row4.sw, row5.sw, row7.sw. Checked by the orchestrator: identical errors from target/debug (built 01:28, before SW-1564) and target/release, so not SW-1564.\n\nAudit note (22 Nov): Audit 22 Nov: repros still at dev/repros/sw-1599/row4.sw, row5.sw, row7.sw; no accept or reject example covers it and no commit mentions SW-1605. Not rerun (read-only audit).\n\nTriage (D3799, 2026-11-29): Reproduced: an unannotated thunk let passed to an effectful parameter is rejected. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1605.sw (copy of dev/repros/sw-1599/row4.sw): E-TYPE-MISMATCH on the 5 in d1, E-ABILITY in d3\n\nReproduced 7 Dec (bug batch 1): the 5 is a waiting numeral; twice k sets its type to {Abort} Nat and check_literal_with fails. Options A settle numerals at a let of a lambda, B resume a numeral at a computation type as returned. D3998.",
+      "body": "From SW-1599's review, 6 Nov 2026; repros dev/repros/sw-1599/row4.sw, row5.sw, row7.sw. Checked by the orchestrator: identical errors from target/debug (built 01:28, before SW-1564) and target/release, so not SW-1564.\n\nAudit note (22 Nov): Audit 22 Nov: repros still at dev/repros/sw-1599/row4.sw, row5.sw, row7.sw; no accept or reject example covers it and no commit mentions SW-1605. Not rerun (read-only audit).\n\nTriage (D3799, 2026-11-29): Reproduced: an unannotated thunk let passed to an effectful parameter is rejected. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1605.sw (copy of dev/repros/sw-1599/row4.sw): E-TYPE-MISMATCH on the 5 in d1, E-ABILITY in d3\n\nReproduced 7 Dec (bug batch 1): the 5 is a waiting numeral; twice k sets its type to {Abort} Nat and check_literal_with fails. Options A settle numerals at a let of a lambda, B resume a numeral at a computation type as returned. D3998.\n\nStarted 16 Dec 04:31, Opus (effect-row inference is core language), est. 40 min. Still reproduces: row4 (E-TYPE-MISMATCH d1, E-ABILITY d3), row5 (e2); row7 checks.",
       "created": "2026-11-06",
-      "updated": "2026-12-07",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
