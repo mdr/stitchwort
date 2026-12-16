@@ -62412,7 +62412,7 @@
     {
       "id": 7103,
       "title": "[Sonnet] Branch equations after if h: refuse when the else branch uses its refutation h as a proof: in if h: b = True then … else if n == needsNot b h 1 then …, all three else equations fail E-TYPE-MISMATCH (binder b = False, later condition needs ¬(b = True)); functional induction converts it (refutation_of_other), the equation path doesn't. Same on main. Repro c2 in SW-7098 review scratch r7098/c.sw",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62420,7 +62420,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 13:48, Sonnet, est. 35 min; base has SW-7098.",
+      "body": "Started 16 Dec 13:48, Sonnet, est. 35 min; base has SW-7098.\n\nFixed: conversion now runs for any use of the else refutation (was decrease proofs only), plus Step::Dec.reads_hyp stops the shared %tail let from capturing the hypothesis. Example equation-else-refutation-used; hashes of 4 neighbours unchanged.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
