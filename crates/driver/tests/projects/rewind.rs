@@ -26,6 +26,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use stitchwort_core::hash::{data_hash, def_hash};
 use stitchwort_core::{DataId, DefId};
 use stitchwort_driver::audit;
+use stitchwort_driver::check_cache::{BundleRecorder, BundleStore, LibraryBundle};
 use stitchwort_driver::driver::{Session, all_tier, par_map, tier_sample_by, with_stack};
 use stitchwort_driver::live::{LiveProject, Place, Progress};
 use stitchwort_driver::nav::index_json;
@@ -1337,5 +1338,86 @@ fn a_cancelled_check_leaves_the_failed_logs_a_fresh_checks() {
             }
         }
         assert_eq!(logs(&live), fresh, "cancelled at lookup {at}");
+    });
+}
+
+/// A partial-library session whose check logs a failure and then needs a
+/// library file it doesn't have yet waits, rewound: the logs are as if the
+/// attempt never ran, and once the rest of the library arrives they are a
+/// fresh check's.
+#[test]
+fn a_check_that_waits_for_the_library_leaves_the_failed_logs_a_fresh_checks() {
+    // The failures are logged before the test that needs the file.
+    const NEEDS: &str = "namespace Log.A\n\ndef k: Nat := 1\n\ndef bad: Nat := True\n\n\
+        test \"own\" := k == True\n\ntest \"needs\" := (Std.Bag.empty: Std.Bag Nat).entries.length == 0\n";
+    with_stack(STACK, || {
+        let whole = {
+            let mut session = Session::navigable_for_stack(STACK);
+            let recorder = Rc::new(BundleRecorder::default());
+            session.elab.set_check_cache(recorder.clone());
+            let mut live = LiveProject::new(
+                session,
+                "log",
+                Some("sources: [src]\n".to_string()),
+                log_files(NEEDS),
+            );
+            finish(&mut live);
+            Arc::new(recorder.finish(Default::default()))
+        };
+        let fresh = {
+            let mut session = Session::navigable_for_stack(STACK);
+            session
+                .elab
+                .set_check_cache(Rc::new(BundleStore(whole.clone())));
+            let mut live = LiveProject::new(
+                session,
+                "log",
+                Some("sources: [src]\n".to_string()),
+                log_files(NEEDS),
+            );
+            finish(&mut live);
+            logs(&live)
+        };
+        assert!(!fresh.0.is_empty() && !fresh.1.is_empty(), "{fresh:?}");
+
+        // The library's entries are listed but none has arrived.
+        let parts = Arc::new(LibraryBundle::from_index(&whole.index()).expect("an index"));
+        let mut session = Session::navigable_for_stack(STACK);
+        session
+            .elab
+            .set_check_cache(Rc::new(BundleStore(parts.clone())));
+        let mut live = LiveProject::new_partial(
+            session,
+            "log",
+            Some("sources: [src]\n".to_string()),
+            log_files(NEEDS),
+            &Default::default(),
+            &[],
+        );
+        let mut waited = false;
+        loop {
+            match live.step().expect("not cancelled") {
+                Progress::Checked { .. } => {}
+                Progress::Waiting => {
+                    waited = true;
+                    break;
+                }
+                Progress::Done => break,
+            }
+        }
+        assert!(waited, "nothing waited for the library");
+        assert_eq!(
+            logs(&live),
+            (vec![], vec![]),
+            "the waiting attempt's logs were kept"
+        );
+
+        let records = (whole.records().into_iter())
+            .flat_map(|(_, _, record)| record)
+            .collect::<Vec<u8>>();
+        assert!(parts.add_records(&records).is_some());
+        live.complete_library();
+        finish(&mut live);
+        assert_eq!(logs(&live), fresh);
     });
 }
