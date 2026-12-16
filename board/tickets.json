@@ -1,5 +1,5 @@
 {
-  "next": 7111,
+  "next": 7112,
   "tickets": [
     {
       "id": 47,
@@ -62458,7 +62458,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 14:16, Sonnet, est. 30 min; base has SW-7086.",
+      "body": "Started 16 Dec 14:16, Sonnet, est. 30 min; base has SW-7086.\n\n16 Dec 14:36: lane done (Sonnet, ~40 min, est. 30). debug_assert in refine_in that kept values substitute unchanged (shared walk not done: different shapes); reach invariant doc; facts_changed and kernel.rs docs; nesting ceiling 12 → 8 M (release only); decide_match/families not a direct swap, left. Debug runs of the elaboration tests: assertion never fires. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62498,7 +62498,7 @@
     {
       "id": 7108,
       "title": "[Sonnet] SW-7095 review follow-ups: S1 let a := o.left and let { left = a, .. } := o lose Own::Split (owned's Own::Proj ~consume.rs:2475 and Own::Field ~2489 require every part: filter by the step as judge does); S2 module doc at consume.rs:27 on let ownership; nits: one 'all parts' fold, split_result doc, Glue::Let and lets in lambdas, let p := o. Probes: SW-7095 review scratch r7095/",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62506,7 +62506,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Started 16 Dec 14:36, Sonnet, est. 30 min; base has SW-7095.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62536,6 +62536,22 @@
       "labels": [
         "kind:improvement",
         "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7111,
+      "title": "[Sonnet] Debug builds fail two elaboration tests on main: number_patterns::every_number_case_in_the_examples_has_an_expansion_that_checks hits matching.rs:4755 debug_assert 'a generalised match met an unknown it should have waited for (D2090)' (find which example and whether release silently does the wrong thing); nesting::nested_applications_stack_per_level overflows the debug thread stack (give the test a bigger stack in debug or skip it there). Found by SW-7105",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
       ],
       "epic": "elaborator-kernel",
       "body": "",
