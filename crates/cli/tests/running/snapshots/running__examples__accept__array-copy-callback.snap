@@ -9,7 +9,9 @@ expression: warnings
     │                                                            ────┬────  
     │                                                                ╰────── copies the whole array, O(size)
     │ 
-    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+    │ Note 1: the check can't always see that the function calling the callback hands the array over: `stitchwort run --machine --profile` reports the copies a run really makes
+    │ 
+    │ Note 2: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
 ────╯
 [L-METHOD-SECTION] Hint: write this lambda as a method section: `.set …`
     ╭─[ accept/array-copy-callback.sw:11:55 ]
