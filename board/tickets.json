@@ -1,5 +1,5 @@
 {
-  "next": 7098,
+  "next": 7099,
   "tickets": [
     {
       "id": 47,
@@ -62305,7 +62305,7 @@
     {
       "id": 7097,
       "title": "[Sonnet] Printer: if/then/else printing calls Term::mentions at each nesting level (unused_branch, decided_if), quadratic on a deep if chain; one use pass per chain. Measure on an unglued std print first (SW-7090 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62313,7 +62313,23 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 12:28, Sonnet, est. 35 min; measure first.",
+      "body": "Started 16 Dec 12:28, Sonnet, est. 35 min; measure first.\n\n16 Dec 12:35: measured, no change (Sonnet, ~25 min, est. 35): printing is ~17 ms of a 12 s depth-100 run; unused_branch/decided_if absent from the profile. Elaboration is the cost → SW-7098. Model result: Sonnet, worked.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7098,
+      "title": "[Sonnet] Checking a definition with a long if … else if … chain is worse than quadratic: depth 50 → 2.0 s, 100 → 13.6 s, 200 → over 120 s (check alone, user CPU; probe in SW-7097's scratch, d50/d100/d200.sw). Profile shows value::eval, free_variables and Term::subterms. Profile first, find the repeated walk, fix only a measured elaborator hotspot (stop and report if it's in the kernel), perf log entry",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Started 16 Dec 12:35, Sonnet, est. 45 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
