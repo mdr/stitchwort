@@ -62615,7 +62615,7 @@
     {
       "id": 7114,
       "title": "[DeepSeek] dev tool: collapse a macOS sample file into top functions by self time with their top callers (task perf:sample-top -- FILE); docs/testing.md: --timings goes to stderr; link the tool from 'Measuring a probe'",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62623,7 +62623,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 16 Dec 16:56, DeepSeek, est. 20 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
