@@ -46,6 +46,39 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 16 Dec 2026
 
+### SW-7098: branch equations of an `if … else if …` chain share its tail; depth 100 from 13.2 s to 1.5 s CPU, depth 200 from over 120 s to 6.8 s
+
+A definition that is one chain of `if n == 1 then 1 else if n == 2 then 2
+else … 0` was cubic to check (release `check --no-cache`, user CPU,
+`STITCHWORT_JOBS=2`, measured): depth 50 1.82 s, 14.0M steps; depth 100
+13.2 s, 105M steps; depth 200 over 120 s. Profiled, it looked like the
+kernel's conversion, but with equation generation switched off (a temporary
+hack) the definition itself took 26K steps at depth 50 and 89K at 100: 99.8%
+was its D+1 branch equations (`f.eq.ifFalse….ifTrue`), which `--timings`
+books under the definition. Equation k is proved by k nested `J` steps
+(`ite_step`), and each step's motive wrote the rest of the chain out twice,
+so equation k was about k·D nodes and the set D³ (14.5M nodes at depth 100);
+the kernel only reads it, linearly.
+
+Now `BranchLib::steps_proof` binds each taken branch along a run of two or
+more `if`/`if h:` steps once, as a `let` (`%tail := _ => next call`, the next
+call's own branch the next `let`'s variable), and each step's call names its
+branch by the variable. A `let` is transparent, so each step proves the same
+statement, and the branches the two sides of a comparison share are one value.
+Statements are unchanged; proofs of equations with a single `if` step are
+unchanged (no `let`). After, same measure: depth 50 0.66 s, 2.1M steps; 100
+1.51 s, 8.2M; 200 6.75 s, 32.8M; 400 41.8 s, 131M. An `if h: n = i` chain
+(`Decidable.elim`, shared the same way) at depth 100: 12.0 s and 37.0M
+steps to 1.70 s and 6.1M. Steps are now quadratic
+(the statements' hypotheses alone are D²/2). Time per step still grows with
+the depth (0.076 µs at 50, 0.27 µs at 400): uncharged kernel work that grows
+with the context, as the environment is copied into each closure made (`Env`
+from the checker's `Vec`) and free-variable walks in `identical`'s closure
+comparison; left as a finding. Tried and dropped: finding a closure pair's
+free variables only once its bodies matched (`Same::Envs`): no change in
+kernel time, 8M more steps at depth 200 (the record of pairs seen starts at
+another point), so reverted.
+
 ### SW-7082: nested Text matches rank their scope in one pass; depth 200 from 8.6 s to 4.7 s CPU, the rest is the kernel's case refinement
 
 Deeply nested matches on a text (`match t with | "a0" => (match t with | "a1"

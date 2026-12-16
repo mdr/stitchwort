@@ -753,6 +753,32 @@ fn a_product_stuck_on_its_left_does_not_compute_its_right() {
     assert!(work < 1_000_000, "{work} steps");
 }
 
+/// A definition that is a chain of 200 `if … else if …` has a branch
+/// equation for each of its 201 branches, each going down the chain to its
+/// branch. Each `if` of the chain shares the rest as one `let` in the
+/// equation's proof, so a proof is about as large as the chain, and the
+/// equations together quadratic in it: about 33M steps. Written out at
+/// every `if`, the rest made the proofs cubic, over 800M steps (SW-7098).
+#[test]
+fn a_long_if_chain_has_equations_quadratic_in_it() {
+    let mut session = Session::new();
+    let before = session.elab.kernel.machine.budget.total_work();
+    let chain: String = (1..=200)
+        .map(|i| format!("if n == {i} then {i} else "))
+        .collect();
+    // An equation of the chain is used, so its statement is the one stated.
+    let seventh = format!("f.eq{}.ifTrue", ".ifFalse".repeat(6));
+    let facts = vec!["byComputing"; 7].join(" ");
+    let source = format!(
+        "def f (n: Nat): Nat :=\n  {chain}0\n\n\
+         theorem g: f 7 = 7 := {seventh} 7 {facts}\n"
+    );
+    let result = codes(session.load("chain.sw", &source));
+    assert!(result.is_empty(), "{result:?}");
+    let work = session.elab.kernel.machine.budget.total_work() - before;
+    assert!(work < 100_000_000, "{work} steps");
+}
+
 /// Two different calls whose unfoldings are the same huge computation,
 /// `f x` against `g x`, unify without running it: `byComputing`'s unglued
 /// comparison, which would, is only for sides with no variable in them,

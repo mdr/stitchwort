@@ -830,10 +830,16 @@ fn unmark_step(g: &Ev, d: &Def, step: Step) -> R<Step> {
             .collect()
     };
     Ok(match step {
-        Step::Ite { depth, head, args } => Step::Ite {
+        Step::Ite {
+            depth,
+            head,
+            args,
+            yes,
+        } => Step::Ite {
             depth,
             head,
             args: all(args)?,
+            yes,
         },
         Step::Dec {
             depth,
