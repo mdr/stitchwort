@@ -61467,7 +61467,7 @@
     {
       "id": 7051,
       "title": "[Opus] Four elaborator invariants fire once SW-1903's invariants feature makes them real asserts: table.rs:431 (a row for an older declaration was added: examples readings-across-namespaces, hash_stability::projects), queue.rs:2027 (invariant 7, a rewrite rule's default would settle an unknown from outside it: goals/closed-comparison-as-written, proof-tuple-unnamed-fields), queue.rs:508 (an item waits on an unknown head: accept/effectful-method-in-larger-lambda-body), journal.rs:482. For each: a real bug (fix it) or an invariant that's wrong as stated (correct the statement and say why), then re-land SW-1903 on top (branch lane/SW-1903) (SW-1903 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -61475,7 +61475,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 02:53, Opus, est. 60 min; worktree from lane/SW-1903.\n\nWaiting for a build slot (two in use).\n\nStarted 16 Dec 02:56 (slot free).",
+      "body": "Started 16 Dec 02:53, Opus, est. 60 min; worktree from lane/SW-1903.\n\nWaiting for a build slot (two in use).\n\nStarted 16 Dec 02:56 (slot free).\n\n16 Dec 03:20: done in 6d8092e87. queue.rs:508 a real breach (WaitingRest queued after its rest solved the blocker; now checked at once, effects.rs). Invariant 7 stated too broadly (goals.rs binds its hypotheses inside the closed elaboration; only variables before the rule's level count as outside). table.rs:431 stated too broadly (proof records are marked after statements; a @[reading] theorem's row is refused by design; assertion now for unit entries only). journal.rs:482 a follow-on of the table panic caught by the driver. Tests: all examples:: kinds 16/16, hash_stability:: 21/21 (no hash moved), stitchwort-elab 241/241, all with invariants on.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
