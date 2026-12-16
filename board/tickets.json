@@ -1,5 +1,5 @@
 {
-  "next": 7123,
+  "next": 7125,
   "tickets": [
     {
       "id": 47,
@@ -62498,7 +62498,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 15:40, Sonnet, est. 35 min; base has SW-7108.\n\n16 Dec 16:10: lane done (Sonnet, ~30 min, est. 35). split_ctor: let-bound record literals and constructor applications split by field after the whole judgement fails; Array's own ctor excluded. 67 examples byte-identical; audit fails before. Opus review before merge.",
+      "body": "Started 16 Dec 15:40, Sonnet, est. 35 min; base has SW-7108.\n\n16 Dec 16:10: lane done (Sonnet, ~30 min, est. 35). split_ctor: let-bound record literals and constructor applications split by field after the whole judgement fails; Array's own ctor excluded. 67 examples byte-identical; audit fails before. Opus review before merge.\n\n16 Dec 16:18: Opus review docs/reviews/SW-7107-ctor-split.md: no undercharge in 51 probes; merge. S1 docs, S2 audit pairs (dual*, tup*), nits → follow-up. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62709,7 +62709,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "16 Dec: SW-7107 review found the same with an indexed type (probe vecR in scratchpad/r7107/): matched, array field pushed, source used later: machine copies, .time 158, no warning. Fix both together.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62741,6 +62741,38 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7123,
+      "title": "[Sonnet] SW-7107 review follow-ups: Own::Split (consume.rs ~917) and split_result (~2425) docs cover let-bound literals and constructors; audit pairs for a multi-constructor type and a tuple (review probes dual, dualB, dualPass, dualPassL, tupF, tupS in scratchpad/r7107/); one shared helper for record-vs-constructor step (judge ~2269 and split_ctor); drop the unreachable Array exclusion (~2484); module doc line length",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7124,
+      "title": "[Sonnet] W-ARRAY-COPY overcharge: probe walk2 (SW-7107 review, scratchpad/r7107/) is charged three copies (.time 271) the machine never makes; find which judgement fails and whether it's a precision gap or a bug",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
