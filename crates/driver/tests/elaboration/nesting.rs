@@ -349,7 +349,17 @@ fn a_rewrite_under_an_unknown_witness_keeps_the_rest_folded_under_webkits_guard(
 /// together with the browser figures remeasured (SW-4849).
 #[test]
 fn nested_applications_stack_per_level() {
+    // The search below tries guards up to 1 MiB (6 MiB in debug builds,
+    // see `guard`), more than a test thread's 2 MiB: on a thread that has
+    // the room, a level that needs more than the guard stops with
+    // E-RESOURCE instead of overflowing the thread.
     isolated("nested_applications_stack_per_level", || {
+        with_stack(16 * 1024 * 1024, nested_applications_stack_per_level_body);
+    });
+}
+
+fn nested_applications_stack_per_level_body() {
+    {
         // Smallest guard in KiB under which `n` levels check.
         let smallest = |n: usize| {
             let (mut lo, mut hi) = (0, guard(1024) / 1024);
@@ -375,7 +385,7 @@ fn nested_applications_stack_per_level() {
              levels. Find which change made the elaborator's frames bigger (`task stack:peak`), \
              or, if wanted, raise this limit and remeasure the browsers (SW-4849)"
         );
-    });
+    }
 }
 
 /// Two calls of one opaque definition, each 88 levels deep, compared under
