@@ -1105,6 +1105,11 @@ enum Step {
         yes: bool,
         uniq: Option<Uniq>,
         normal: Option<(Term, bool)>,
+        /// The later steps read the hypothesis (the `normal` one, converted
+        /// to the refutation), so the branch's own variable, which the
+        /// shared `let` ([`BranchLib::chosen`]) would put in its place,
+        /// is not the hypothesis.
+        reads_hyp: bool,
     },
     /// A lifted `match`'s helper `head` applied to `args`, one
     /// alternative: matching argument `cols` (with its equation argument
@@ -1892,6 +1897,7 @@ impl BranchLib {
                 yes,
                 uniq,
                 normal,
+                ..
             } => {
                 let hyp = Term::Var(top - 1 - depth);
                 let uniq = match uniq {
@@ -2024,7 +2030,10 @@ impl BranchLib {
         match step {
             Step::Ite { yes, .. } => Some(if *yes { 2 } else { 3 }),
             Step::Dec {
-                yes, uniq: None, ..
+                yes,
+                uniq: None,
+                reads_hyp: false,
+                ..
             } => Some(if *yes { 3 } else { 4 }),
             _ => None,
         }
@@ -4263,11 +4272,12 @@ impl Elaborator {
                             ),
                             (None, false) => Term::app(Term::Def(lib.not), p.clone()),
                         };
-                        // A decrease proof that uses the refutation `Not (b =
-                        // X)` gets it from the hypothesis `b = notX`.
-                        if marked
-                            && let Some((_, x)) = &normal
-                            && branch.mentions(0)
+                        // A use of the refutation `Not (b = X)`, in a decrease
+                        // proof or a later condition, gets it from the
+                        // hypothesis `b = notX`.
+                        let reads_hyp = normal.is_some() && branch.mentions(0);
+                        if let Some((_, x)) = &normal
+                            && reads_hyp
                         {
                             let conv = lib.refutation_of_other(*x);
                             let at = depth + 1;
@@ -4291,6 +4301,7 @@ impl Elaborator {
                             yes,
                             uniq,
                             normal,
+                            reads_hyp,
                         });
                         cur = branch;
                     } else if line {
