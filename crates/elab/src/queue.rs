@@ -358,7 +358,6 @@ impl Queue {
     /// term out of the placeholder table (`MetaStore::lifted_calls`). `metas`
     /// is the length the metavariables are restored to.
     pub(crate) fn restore(&self, mark: Mark, g: &crate::state::MetaStore, metas: usize) {
-        let changed = self.len() > mark.items || self.log.borrow().len() > mark.log;
         let mut resumed = Vec::new();
         {
             let items = self.items.borrow();
@@ -393,7 +392,6 @@ impl Queue {
             self.items.borrow().iter().all(|item| item.meta < metas),
             "an item outlived its placeholder (invariant 1)"
         );
-        let _ = changed;
     }
 
     /// Empties the queue; `MetaStore::clear_metas` empties the placeholders

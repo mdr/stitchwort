@@ -254,9 +254,7 @@ pub(crate) struct Decl {
     /// Run bodies for lifted helpers that take a `let`'s value from their
     /// caller, set once the helper is final (`lift.rs`). A helper is final
     /// when its owner is, in the same declaration; one whose owner failed
-    /// never is, and its entry is dropped with the declaration. (Before
-    /// SW-1149 such entries stayed for the session, put back at each
-    /// `set_run_bodies`, and did nothing.)
+    /// never is, and its entry is dropped with the declaration.
     pub(crate) pending_run_bodies: Vec<(DefId, Term)>,
     /// The run twins of this declaration's local definitions
     /// (`run_lets.rs`), for its final pass to route calls through.
@@ -283,7 +281,7 @@ pub(crate) struct Decl {
     /// attempt at the body that's undone or tried again numbers the same.
     /// A declaration's type and body are elaborated in the same
     /// declaration, and the row is written before it is read, so nothing
-    /// later reads it: it isn't a table (SW-1149).
+    /// later reads it: it isn't a table.
     pub(crate) signature_matches: HashMap<String, HashMap<String, usize>>,
     /// While the body of a declaration with an `unfolding` clause is
     /// elaborated: that clause, which each helper lifted from the body (a
@@ -324,8 +322,6 @@ pub(crate) struct Decl {
     /// so a termination error inside it can say why (SW-941, SW-4803,
     /// `lift.rs`). A termination error's labels are at calls in the group
     /// being admitted, so only this declaration's matches can explain it.
-    /// (Before SW-1149 it was a log that only grew, emptied only by a
-    /// rewind.)
     pub(crate) computed_matches: RefCell<Vec<ComputedMatch>>,
     /// The arms with a name written twice in their patterns, for a
     /// termination error in one to say that the body's name is the first
@@ -339,8 +335,7 @@ pub(crate) struct Decl {
     pub(crate) matches_shown: RefCell<Vec<(String, DefId)>>,
     /// The characters whose patterns became number patterns (by span), so
     /// a missing case can be reported as characters. Cleared with the rest of
-    /// the declaration's state ([`Decl::reset`]). (Before SW-1149 it grew over the
-    /// session, emptied only by a rewind.)
+    /// the declaration's state ([`Decl::reset`]).
     pub(crate) char_patterns: RefCell<HashMap<Span, char>>,
     /// The spans of the patterns a text pattern was expanded to (its list
     /// cells and each of its characters), each to the text pattern's own

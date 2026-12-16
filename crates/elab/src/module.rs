@@ -592,6 +592,13 @@ impl Elaborator {
         let order = self.components();
 
         let skipped_theorems = namespace.and_then(|ns| self.options.skip_theorems.get(ns).cloned());
+        // A namespace starts with none, as `Elaborator::mark` asserts. Not
+        // each component after it: some start with the previous one's
+        // metavariables still held.
+        invariant!(
+            self.attempt.store.metas.borrow().is_empty(),
+            "a namespace starts with no metavariables"
+        );
         for component in order {
             // A theorem nothing being checked needs (`check --only`).
             if let Some(skip) = &skipped_theorems

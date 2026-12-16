@@ -33,6 +33,11 @@ use crate::{Elaborator, Global};
 pub(crate) struct Recorder {
     /// A name resolved to a declaration, by the span of the name.
     pub(crate) refs: Logged<Span, Noted>,
+    /// Each change to `refs` since the last flush, with the row it replaced
+    /// (`None`: there was none), so an undone attempt takes back the
+    /// references it noted. Separate from `refs`' own log, which only
+    /// serves the session's checkpoints and doesn't log while none is open.
+    pub(crate) ref_log: Vec<(Span, Option<Noted>)>,
     /// The types of local variables where they're used, not yet printed
     /// (the metavariables in them are solved by the end of the
     /// declaration): the span, the type, and the names of the context.
@@ -269,6 +274,7 @@ impl Recorder {
             texts,
             // Lists, cut back by `rewind`, or put back from the mark.
             pending: _,
+            ref_log: _,
             locals: _,
             binders: _,
             outline: _,
@@ -614,7 +620,41 @@ impl Elaborator {
                 _ => false,
             };
             if nav.generated == 0 && !nav.refs.get(&at).is_some_and(names_set) {
+                let old = nav.refs.get(&at).cloned();
+                nav.ref_log.push((at, old));
                 nav.refs.insert(at, noted);
+            }
+        }
+    }
+
+    /// How many reference changes have been noted since the last flush:
+    /// a [`crate::undo::Snapshot`] keeps it, to take back the ones an
+    /// undone attempt noted.
+    pub(crate) fn pending_refs(&self) -> usize {
+        self.present
+            .nav
+            .as_ref()
+            .map_or(0, |nav| nav.borrow().ref_log.len())
+    }
+
+    /// Takes back the references noted after the first `len` changes: their
+    /// attempt was undone, so the editor shouldn't jump to a declaration
+    /// the program doesn't use there. A flush since (which empties the log)
+    /// leaves what it dropped in place.
+    pub(crate) fn drop_refs_since(&self, len: usize) {
+        // Not borrowable while the index prints types, as for
+        // [`Self::drop_local_types_since`].
+        if let Some(nav) = &self.present.nav
+            && let Ok(mut nav) = nav.try_borrow_mut()
+        {
+            while nav.ref_log.len() > len {
+                let (at, old) = nav.ref_log.pop().expect("longer than len");
+                match old {
+                    Some(old) => nav.refs.insert(at, old),
+                    None => {
+                        nav.refs.remove(&at);
+                    }
+                }
             }
         }
     }
@@ -967,7 +1007,11 @@ impl Elaborator {
         };
         // Not borrowed while printing: writing names as the scope does
         // looks them up, which reads the navigation's state.
-        let pending = std::mem::take(&mut nav.borrow_mut().pending);
+        let pending = {
+            let mut nav = nav.borrow_mut();
+            nav.ref_log.clear();
+            std::mem::take(&mut nav.pending)
+        };
         for (span, ty, names, expr) in pending {
             // Also called between a declaration's operations, where nothing
             // would limit the printer's evaluation or its depth (SW-1430):
