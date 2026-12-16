@@ -6170,7 +6170,7 @@
     {
       "id": 1942,
       "title": "[Sonnet] Check omega/ring output the way the kernel does; split omega.rs",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6182,7 +6182,9 @@
       "body": "From docs/reviews/code-review-elab-tactics.md (F9, F17). Smaller. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1942; omega.rs is now 4,328 lines, so the split is still due.\n\nTriage (D3799, 2026-11-29): Split omega.rs and check its output like the kernel Size L. Evidence: omega.rs is now 4,328 lines\n\nStarted 16 Dec 08:21, Sonnet, est. 45 min: F17 split (pure move commit) then F9 kernel check (own commit).\n\n16 Dec 08:43: lane done (Sonnet, ~40 min, est. 45). F17 split committed (9 modules, token-multiset pure; recursion allowlist, test-affected.toml, docs paths updated). F9 not committed: prototype made arithmetic-large-fact-atom hang (3.5 s → >120 s); filed SW-7074, patch on branch keep/SW-1942-f9. Reviewed. Model result: Sonnet, worked (stopped F9 on cost as briefed).",
       "created": "2026-11-07",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "f33b065c8"
+      ]
     },
     {
       "id": 1944,
