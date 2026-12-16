@@ -287,6 +287,50 @@ test "depth" := Packet.depth (Packets [Number 1, Packets [Number 2, Packets [Num
 
 The same holds for `Option` and pairs, and for containers you declare yourself. The compiler also generates an induction principle, `Packet.induct`, for proofs ([chapter 10](10-proofs.md)). [syntax.md](../syntax.md#declaration-order) has the rules and their limits.
 
+## Asking for a loop: `@[tailrec]`
+
+A call is a **tail call** when its result is the function's result, with nothing left to do once it returns. A function whose recursive calls are all tail calls can run as a loop, with no frame kept per call, so it works through a list of any length. `@[tailrec]` on the line before a `def` (also an `export def` or a local `def`) asks the compiler to check that, and to guarantee the loop: `stitchwort run` and `--native` already reuse the frame for every tail call, and a marked definition becomes a `for (;;)` loop in JavaScript. It changes no term, so no hash changes and proofs are unaffected.
+
+<!-- snippet: recursion.sw#tailrec -->
+```stitchwort
+@[tailrec]
+def sumFrom (total: Nat): List Nat → Nat
+  | [] => total
+  | [x, ..rest] => sumFrom (total + x) rest
+
+test "a loop" := sumFrom 0 [1, 2, 3] == 6
+```
+
+The running total is carried down in an argument, as in `reverseOnto` above. A call counts as a tail call through the arms of a `match`, both branches of an `if`, the right side of `∧` and `∨`, and the body of a `let`. If a call is anywhere else, the attribute is an error that says where:
+
+<!-- snippet: errors/tailrec.sw -->
+```stitchwort
+import Std (List, Nat)
+
+@[tailrec]
+def total: List Nat → Nat
+  | [] => 0
+  | [x, ..xs] => x + total xs
+```
+
+<!-- output: check errors/tailrec.sw -->
+```text
+[E-TAILREC] Error: `total` is marked @[tailrec], but a recursive call isn't in tail position
+   ╭─[ errors/tailrec.sw:6:22 ]
+   │
+ 6 │   | [x, ..xs] => x + total xs
+   │                      ────┬───
+   │                          ╰───── its result is an operand of `+`, which runs after it returns
+   │
+   │ Note 1: a call is in tail position when its result is the function's result, with nothing left to do after it returns; then each call is a turn of a loop, not a new frame
+   │
+   │ Note 2: to use the result, carry it along in an extra parameter (an accumulator) that the call updates
+───╯
+1 error: in `total`
+```
+
+The same is said of a call that is an argument (`Nat.max x (biggest xs)`), a `let`'s value used afterwards, a constructor's field, a condition, a scrutinee, or the inside of a lambda. A `@[tailrec]` on a function that never calls itself is an error too, which catches a mark left behind when the recursion moved into a helper. The attribute is for `def`s only; on a theorem, an instance or a test it is `E-ATTRIBUTE`. A call to another function of a mutually recursive group that calls this one back is refused as well, for now. [syntax.md](../syntax.md#attributes) has the full list of what counts.
+
 ## Infinite streams
 
 A `Stream a` is an infinite sequence of values, with no end to recurse towards. Streams belong in this chapter because reading one is recursion with no part to shrink to: you read the `head`, recurse on the `tail`, and count down a number you carry, so the function finishes.

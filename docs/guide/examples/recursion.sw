@@ -21,6 +21,15 @@ def reverseOnto (done: List a): List a → List a
 test "an accumulator" := reverseOnto [] [1, 2, 3] == [3, 2, 1]
 -- end accumulator
 
+-- begin tailrec
+@[tailrec]
+def sumFrom (total: Nat): List Nat → Nat
+  | [] => total
+  | [x, ..rest] => sumFrom (total + x) rest
+
+test "a loop" := sumFrom 0 [1, 2, 3] == 6
+-- end tailrec
+
 -- begin text-rest
 def leadingDashes: Text → Nat
   | "-" ++ rest => 1 + leadingDashes rest
