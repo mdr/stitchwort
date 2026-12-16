@@ -1,5 +1,5 @@
 {
-  "next": 7043,
+  "next": 7044,
   "tickets": [
     {
       "id": 47,
@@ -59650,7 +59650,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 00:40, Sonnet, est. 25 min.",
+      "body": "Started 16 Dec 00:40, Sonnet, est. 25 min.\n\n16 Dec 01:08: lane done (Sonnet, 27 min, est. 25). Site was dot.rs dot_found (receiver call implicits had no origin), not unify.rs. traverse note now names List.traverse's f. Side effect: section-minus-is-negation gains two 'not worked out' notes before the useful one; follow-up filed. Model result: Sonnet, worked.",
       "created": "2026-12-14",
       "updated": "2026-12-16",
       "commits": []
@@ -61306,6 +61306,22 @@
       "commits": [
         "93df58732"
       ]
+    },
+    {
+      "id": 7043,
+      "title": "[Sonnet] 'X is f's implicit x, not worked out' notes fire on mismatches the unknown didn't cause: xs.map (- 1) (section-minus-is-negation) now leads with two notes about List.map's e and b before the useful numeral note. Leave the not-worked-out note out when the clash is at a concrete head (Int vs a function type) or the unknown sits where the types already disagree, generally (SW-6949 finding)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "Started 16 Dec 01:08, Sonnet, est. 30 min; branch from main after SW-6949 merges.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
     }
   ]
 }
