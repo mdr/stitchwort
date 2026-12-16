@@ -2,7 +2,9 @@
 # Top functions by self samples in a macOS `sample` report file, with their
 # biggest callers. Reads only the Call graph: section; a frame's name is the
 # text after its sample count up to " (in ". Self samples are its count
-# minus its children's counts. Usage: awk -f dev/sample-top.awk REPORT.
+# minus its children's counts. Inclusive totals and caller edges count each
+# sample once per function or edge even when a recursive frame repeats on the
+# path. Usage: awk -f dev/sample-top.awk REPORT.
 
 function trim(s) {
     sub(/^[ \t]+/, "", s)
@@ -16,21 +18,47 @@ function better(a, b) {
     return a < b
 }
 
-function finalize(i, parent, selfn, pname, key) {
+function finalize(i, parent, selfn, pname, key, j, dup, acaller) {
     if (!is_fn[i]) return
     selfn = count[i] - childsum[i]
     if (selfn < 0) selfn = 0
     self[name[i]] += selfn
-    total[name[i]] += count[i]
+
+    # Count the frame's inclusive samples only at the outermost occurrence of
+    # its function on this path.
+    dup = 0
+    for (j = 1; j < i; j++)
+        if (is_fn[j] && name[j] == name[i]) {
+            dup = 1
+            break
+        }
+    if (!dup) total[name[i]] += count[i]
+
     if (parent > 0 && is_fn[parent])
         pname = name[parent]
     else
         pname = "(thread)"
-    key = name[i] SUBSEP pname
-    callers[key] += count[i]
-    if (!(key in seen_caller)) {
-        seen_caller[key] = 1
-        caller_keys[++ncaller_keys] = key
+
+    # Likewise count a caller->callee edge only at its outermost occurrence.
+    dup = 0
+    for (j = 1; j < i; j++) {
+        if (!is_fn[j]) continue
+        if (j > 1 && is_fn[j - 1])
+            acaller = name[j - 1]
+        else
+            acaller = "(thread)"
+        if (acaller == pname && name[j] == name[i]) {
+            dup = 1
+            break
+        }
+    }
+    if (!dup) {
+        key = name[i] SUBSEP pname
+        callers[key] += count[i]
+        if (!(key in seen_caller)) {
+            seen_caller[key] = 1
+            caller_keys[++ncaller_keys] = key
+        }
     }
 }
 
@@ -50,6 +78,7 @@ BEGIN {
     base = -1
     sp = 0
     ncaller_keys = 0
+    total_samples = 0
 }
 
 /^Call graph:[ \t]*$/ {
@@ -81,6 +110,8 @@ in_graph {
 
     pop_until(d)
 
+    if (d == 0) total_samples += cnt
+
     # A child at the next level contributes its count to the frame above it.
     if (sp > 0) childsum[sp] += cnt
 
@@ -99,6 +130,7 @@ END {
     for (f in self)
         if (self[f] > 0) keys[++nfunc] = f
 
+    printf "total samples: %d\n", total_samples
     printf "%8s %8s  %s\n", "self", "total", "function"
     limit = nfunc < 25 ? nfunc : 25
     for (rank = 1; rank <= limit; rank++) {
