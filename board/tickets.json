@@ -61833,7 +61833,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 08:07, Sonnet, est. 30 min.",
+      "body": "Started 16 Dec 08:07, Sonnet, est. 30 min.\n\n16 Dec 08:21: lane done (Sonnet, 13 min, est. 30). Walk keeps binder types (match fields from the scrutinee's constructor, let annotations); onSome.time 107 = copy 101 + 6, matches the run's one 100-element copy. Example time-array-copy-matched. Reviewed; merges after SW-7069's verifier. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
