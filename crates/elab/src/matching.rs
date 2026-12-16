@@ -1415,19 +1415,10 @@ fn guard_arms(
         let mut failed = Vec::new();
         for holds in [true, false] {
             let value = Value::Ctor(bool_data, usize::from(holds), Vec::new().into());
-            let mut env = kernel::substitute_folded(&g, &cx.env, x, &value, &cx.env)?;
-            env[x] = value.clone();
-            let refined = kernel::substitute_folded(&g, &cx.env, x, &value, &cx.types)?;
-            let case_goal = kernel::substitute_folded(
-                &g,
-                &cx.env,
-                x,
-                &value,
-                &[stitchwort_core::value::eval(&g, &cx.env, &goal_term)?],
-            )?
-            .pop()
-            .expect("one value in, one out");
-            let saved_values = cx.narrow(env, refined);
+            let goal = stitchwort_core::value::eval(&g, &cx.env, &goal_term)?;
+            let refined = cx.refined(x, &value, &goal)?;
+            let case_goal = refined.goal.clone();
+            let saved_values = cx.narrow_refined(refined);
             let saved_copies = std::mem::replace(&mut cx.guard_copies, copies.clone());
             let case_mark = cx.mark();
             let result = arm(cx, holds, &case_goal, equation);
@@ -1526,19 +1517,10 @@ fn refined_in_place(
         for holds in [true, false] {
             let ctor = usize::from(holds);
             let value = Value::Ctor(bool_data, ctor, Vec::new().into());
-            let mut env = kernel::substitute_folded(&g, &cx.env, level, &value, &cx.env)?;
-            env[level] = value.clone();
-            let refined = kernel::substitute_folded(&g, &cx.env, level, &value, &cx.types)?;
-            let case_goal = kernel::substitute_folded(
-                &g,
-                &cx.env,
-                level,
-                &value,
-                &[stitchwort_core::value::eval(&g, &cx.env, &goal_term)?],
-            )?
-            .pop()
-            .expect("one value in, one out");
-            let saved_values = cx.narrow(env, refined);
+            let goal = stitchwort_core::value::eval(&g, &cx.env, &goal_term)?;
+            let refined = cx.refined(level, &value, &goal)?;
+            let case_goal = refined.goal.clone();
+            let saved_values = cx.narrow_refined(refined);
             let case_mark = cx.mark();
             let result = (|| -> Result<Term> {
                 let equation = Term::Eq(

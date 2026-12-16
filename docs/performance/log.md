@@ -78,6 +78,47 @@ comparison; left as a finding. Tried and dropped: finding a closure pair's
 free variables only once its bodies matched (`Same::Envs`): no change in
 kernel time, 8M more steps at depth 200 (the record of pairs seen starts at
 another point), so reverted.
+### SW-7086: a case split skips the variables that can't mention the one split; nested Text matches at depth 200 from 47.5 M to 4.4 M steps
+
+After SW-7082, text matches nested 200 deep still took 4.7 s CPU. Not the
+kernel and not the branch equations: release `check --no-cache
+--timings=all`, `STITCHWORT_JOBS=2`, the definition's row (elaboration ms,
+kernel ms, steps), with `STITCHWORT_NO_EQUATIONS=1` the same within noise:
+
+| depth | before | after |
+|---|---|---|
+| 50 | 185 ms, 7 ms, 2.2 M | 89 ms, 7 ms, 0.40 M |
+| 100 | 768 ms, 16 ms, 8.9 M | 331 ms, 15 ms, 1.14 M |
+| 150 | 2177 ms, 30 ms, 24.4 M | 910 ms, 30 ms, 2.58 M |
+| 200 | 4331 ms, 43 ms, 47.5 M | 1792 ms, 43 ms, 4.40 M |
+
+(The equations' row: 0.7/1.4/3.1/4.1 M steps, 0.06 to 0.4 s, unchanged.
+Times under load 13 to 26, so read the steps.) `sample` of depth 200: the
+elaborator's case-tree checking (`enter_branch`, `check_num_case_tree`)
+calling `kernel::substitute_folded` (`check::substitute_in`'s `Rebuild`) on
+the whole context, three times a split (values, types, goal). Counters: about
+25 splits a level, each level binding about 12 variables, so a split at depth
+200 refines some 2,400; 22.5 M values visited in all, two visits each; the
+reread values (closures and the like) were only 8,469. The kernel's own case
+refinement is cheap, since each `match` is lifted into a helper with a small
+context.
+
+Now the elaborator's context keeps, per variable, its *reach*
+(`check::substitution_reach`): the level from which `substitute_in` gives its
+value and type back as they are (every variable in them below it, with the
+context's facts, and nothing `Unchanged` turns down; a glued call only while
+gluing). A split of `x` (`Ctx::refined`, `check::refine_in`) copies the
+variables whose reach is at most `x` without looking at them; the result is
+the same value for value, since those are exactly the values `Rebuild` would
+have returned as they were. Reach is worked out once per context and carried
+into the branch for every variable that came back as it was. `Rebuild` also
+reuses its work list between values. A first attempt, one `Rebuild` for
+values, types and goal together, saved nothing measurable.
+
+Left: the split still copies the context's vectors (quadratic, but a copy per
+variable), and the rest of depth 300's 5 s is spread over other per-leaf work
+in the elaborator: `quote_folded` (16%), `note_written_arm` and its
+`different_ctors` (10%), `refined` (7%).
 
 ### SW-7082: nested Text matches rank their scope in one pass; depth 200 from 8.6 s to 4.7 s CPU, the rest is the kernel's case refinement
 

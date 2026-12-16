@@ -227,6 +227,46 @@ fn arithmetic_on_a_long_stuck_sum_is_not_quadratic() {
     });
 }
 
+/// `match`es on a text nested `depth` deep, each in the first arm of the
+/// one around it.
+fn nested_text_matches(depth: usize) -> String {
+    let mut e = "7".to_string();
+    for i in 0..depth {
+        e = format!("(match t with | \"a{i}\" => {e} | \"b{i}\" => {i} | _ => 0)");
+    }
+    format!("def run (n: Nat): Nat :=\n  let t := \"a${{n}}\"\n  {e}\n")
+}
+
+/// Every case split refines the whole context, and each level of nested
+/// text `match`es binds about a dozen variables and splits about 25
+/// times, so refining every variable at every split took steps in the
+/// square of the depth: 24.4 million for depth 150's definition, 47.5
+/// million for depth 200's (SW-7086, with 3 to 4 million more for the
+/// branch equations). A split now skips the variables that can't mention
+/// the one split (`Ctx::refined`), most of them: 2.6 million at depth
+/// 150, 4.4 million at 200. The ceiling, on the whole check, is well
+/// under the quadratic count.
+#[test]
+fn nested_text_matches_refine_only_what_can_change() {
+    isolated("nested_text_matches_refine_only_what_can_change", || {
+        const ROOMY: usize = 256 * 1024 * 1024;
+        with_stack(ROOMY, || {
+            let mut session = Session::for_stack(ROOMY);
+            let before = session.elab.kernel.machine.budget.total_work();
+            assert_eq!(
+                first_error(&mut session, "x.sw", &nested_text_matches(150)),
+                None
+            );
+            let steps = session.elab.kernel.machine.budget.total_work() - before;
+            println!("depth 150: {steps} steps");
+            assert!(
+                steps < 12_000_000,
+                "{steps} steps for text matches nested 150 deep"
+            );
+        });
+    });
+}
+
 /// A `rewrite` whose left side shows only once calls are unfolded, past an
 /// argument (`build x`) whose own unfolding has many calls of the
 /// variable but never the left side's head. The step that unfolds only
