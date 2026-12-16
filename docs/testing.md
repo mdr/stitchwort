@@ -567,6 +567,8 @@ For a small program in a scratch file (the crib is at the top of [syntax.md](syn
 - **`stitchwort dev term FILE Probe.bump --full --helpers`** prints the definition's term (`value: a i => a.set i 1`), and with `--helpers` the helper definitions it generated (none for this one). The name is the namespaced one: `bump` alone is "there's no declaration `bump`".
 - **One probe per file when checking for a warning.** Identical helper bodies can hide a warning (reported by lanes on 15 Dec 2026), so a second probe with the same shape may not show one the first does.
 
+For forcing `E-RESOURCE` from the command line, `STITCHWORT_WORK_LIMIT=1000000 stitchwort check FILE` replaces the per-declaration evaluation-step limit (default 10,000,000,000 steps; any positive integer, read once, invalid or unset leaves the default), so an out-of-steps case reproduces in seconds. The sibling runtime limit `STITCHWORT_NATIVE_FRAMES=<n>` lowers, never raises, the native frame ceiling (default 16,000,000 frames).
+
 For a Rust test, a generated deep input (a chain of thousands of terms) needs `with_stack` (`crates/driver/src/driver.rs`) around both generating and checking it, as `long_chain_notes` in `crates/driver/tests/elaboration/nesting.rs` does, with a session from `Session::for_stack` (see "Stack"). A crate's own unit tests are in no `binary(it)`: select them with `kind(lib)`, as in `-E 'package(stitchwort-driver) & kind(lib) & test(NAME)'`.
 
 ## Where the time went
