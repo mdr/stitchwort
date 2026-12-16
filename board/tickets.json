@@ -61823,7 +61823,7 @@
     {
       "id": 7070,
       "title": "[Sonnet] f.time gives E-NO-TIME ('can't name its type') when a copy is charged on a pattern variable: match o | Some a => bump a + a.size; type_value in time.rs only knows parameters' types. Repro dev/repros/sw-7062/p4.sw (SW-7062 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -61831,7 +61831,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 08:07, Sonnet, est. 30 min.",
+      "body": "Started 16 Dec 08:07, Sonnet, est. 30 min.\n\nLane: Walk keeps the types of match-field and let binders (time.rs under/field_types); type_value reads them. New accept example time-array-copy-matched; no other snapshot changed.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
