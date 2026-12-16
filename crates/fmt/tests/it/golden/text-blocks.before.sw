@@ -34,3 +34,9 @@ def elseLet: Nat := if a then 1 else
   """
   a
   """
+
+-- A text block with a hole, its lines left of its opening.
+def holeBlock: Nat :=
+  """
+ a${x}
+"""

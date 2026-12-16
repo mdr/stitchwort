@@ -357,10 +357,73 @@ impl<'a> Rules<'a> {
             Doc::TextBlock {
                 text: text.to_string(),
                 src_indent: self.line_indent_at(range.start),
+                least: self.text_block_least(i),
             }
         } else {
             Doc::text(text)
         }
+    }
+
+    /// The least indentation of a non-blank line after the first, over
+    /// every piece of the string literal token `i` is part of: a literal
+    /// with `${…}` holes is split into `StrStart`, `StrMid` and `StrEnd`
+    /// tokens, and its pieces must all be bounded alike.
+    fn text_block_least(&self, i: usize) -> usize {
+        if !matches!(
+            self.tokens[i].tok,
+            Tok::StrStart(_) | Tok::StrMid(_) | Tok::StrEnd(_)
+        ) {
+            let least = self.piece_least(i);
+            return if least == usize::MAX { 0 } else { least };
+        }
+        // Each open literal on the stack holds the least indentation of its
+        // pieces so far; a literal nested in a hole opens above it.
+        let mut open: Vec<usize> = Vec::new();
+        for (j, token) in self.tokens.iter().enumerate().take(i + 1) {
+            let piece = matches!(
+                token.tok,
+                Tok::StrStart(_) | Tok::StrMid(_) | Tok::StrEnd(_)
+            );
+            if matches!(token.tok, Tok::StrStart(_)) {
+                open.push(usize::MAX);
+            }
+            if piece && let Some(least) = open.last_mut() {
+                *least = (*least).min(self.piece_least(j));
+            }
+            if matches!(token.tok, Tok::StrEnd(_)) && j < i {
+                open.pop();
+            }
+        }
+        let mut least = open.pop().unwrap_or(usize::MAX);
+        // The rest of the literal after token `i`.
+        let mut depth = 0;
+        if !matches!(self.tokens[i].tok, Tok::StrEnd(_)) {
+            for (j, token) in self.tokens.iter().enumerate().skip(i + 1) {
+                match token.tok {
+                    Tok::StrStart(_) => depth += 1,
+                    Tok::StrMid(_) if depth == 0 => least = least.min(self.piece_least(j)),
+                    Tok::StrEnd(_) if depth == 0 => {
+                        least = least.min(self.piece_least(j));
+                        break;
+                    }
+                    Tok::StrEnd(_) => depth -= 1,
+                    _ => {}
+                }
+            }
+        }
+        if least == usize::MAX { 0 } else { least }
+    }
+
+    /// The least indentation of a non-blank line after the first in token
+    /// `j`'s text, or `usize::MAX` if it has none.
+    fn piece_least(&self, j: usize) -> usize {
+        self.src[token_text_range(&self.tokens[j])]
+            .split('\n')
+            .skip(1)
+            .filter(|line| !line.trim_matches([' ', '\r']).is_empty())
+            .map(|line| line.len() - line.trim_start_matches(' ').len())
+            .min()
+            .unwrap_or(usize::MAX)
     }
 
     /// Whether the code before token `i`, closers aside, ends its line with
