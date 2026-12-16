@@ -5958,7 +5958,7 @@
     {
       "id": 1929,
       "title": "[Sonnet] Derive budgets: a budget per deriver (today the data type's own; some grow with constructors squared), measured on a 100-constructor type",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -5967,9 +5967,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-rest.md (ticket 5). F5, F24. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; derive.rs has no per-deriver budget (grep).\n\nTriage (D3799, 2026-11-29): Budget per deriver measured on 100-constructor type Size M. Evidence: derive.rs has no per-deriver budget",
+      "body": "From docs/reviews/code-review-elab-rest.md (ticket 5). F5, F24. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; derive.rs has no per-deriver budget (grep).\n\nTriage (D3799, 2026-11-29): Budget per deriver measured on 100-constructor type Size M. Evidence: derive.rs has no per-deriver budget\n\nStarted 16 Dec 09:22, Sonnet, est. 40 min (F5 budget per deriver, F24 one helper).",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
