@@ -131,6 +131,20 @@ impl CodeCache {
         if !self.added {
             return Ok(());
         }
+        if let Some(dir) = self.path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        // Held from the read to the rename, so two runs saving at once
+        // merge in turn instead of each replacing the other's entries. A
+        // file system without locks falls back to the unlocked race, which
+        // only costs a later compile.
+        let _lock = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(self.path.with_extension("lock"))
+            .and_then(|file| file.lock().map(|()| file))
+            .ok();
         // What another run wrote since this one read the file stays,
         // unless it's this run's own.
         let mut entries = std::fs::read(&self.path)
@@ -157,9 +171,6 @@ impl CodeCache {
             keys.push(key);
         }
         let bytes = encode(&self.build, keys.iter().map(|k| (*k, entries[*k])));
-        if let Some(dir) = self.path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
         let temporary = self.path.with_extension(format!(
             "{}-{}.tmp",
             std::process::id(),
@@ -447,5 +458,39 @@ mod tests {
             decode(&bytes[..bytes.len() - 1], "build-a").is_none(),
             "cut short"
         );
+    }
+
+    #[test]
+    fn concurrent_saves_to_one_file_keep_every_entry() {
+        let dir = std::env::temp_dir().join(format!("sw-code-cache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("cache.bin");
+        let threads = 8u8;
+        let rounds = 20u8;
+        for round in 0..rounds {
+            let _ = std::fs::remove_dir_all(&dir);
+            // Every run opens the (absent) file first, as concurrent
+            // processes starting together would, then all save.
+            let caches: Vec<CodeCache> = (0..threads)
+                .map(|t| {
+                    let mut cache = CodeCache::open(path.clone(), "build-a");
+                    cache.insert([t; 32], entry());
+                    cache
+                })
+                .collect();
+            let barrier = std::sync::Barrier::new(usize::from(threads));
+            std::thread::scope(|scope| {
+                for cache in &caches {
+                    let barrier = &barrier;
+                    scope.spawn(move || {
+                        barrier.wait();
+                        cache.save().expect("saves");
+                    });
+                }
+            });
+            let read = CodeCache::open(path.clone(), "build-a");
+            assert_eq!(read.entries.len(), usize::from(threads), "round {round}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
