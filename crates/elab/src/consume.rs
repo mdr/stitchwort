@@ -52,8 +52,9 @@
 //! place; a `case` inside a leaf; a change of a field of a value of an
 //! indexed type, or of part of a value reached through a callee's result
 //! (owned, so a result holding it is unshared, but no path names it to
-//! charge a caller the copy); a function that isn't a parameter or known
-//! callee. A recursive group whose summaries don't settle in a few rounds
+//! charge a caller the copy); a part of an argument placed more than
+//! three steps deep in a result; a function that isn't a parameter
+//! or known callee. A recursive group whose summaries don't settle in a few rounds
 //! is analysed as owning nothing.
 //!
 //! **What a verdict does.** Verdicts only drive the time charges and
@@ -212,7 +213,10 @@ enum Res {
 /// A [`Root`] and where in the value judged it sits: the value at `at` is
 /// the root. A part placed deeper than [`MAX_PLACE`] steps sits somewhere
 /// at or below `at`, its root a [`Root::Part`], so that a recursive group
-/// building a recursive type (`[a, ..build rest]`) still settles.
+/// building a recursive type (`[a, ..build rest]`) still settles. A
+/// callback's result ([`Root::Result`]) cut off there stays one: a value
+/// holding it inside fresh constructors is unshared when it is, and
+/// [`follow`] refuses any path past `at` into it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Placed {
     at: Vec<Step>,
@@ -667,6 +671,11 @@ impl Elaborator {
         // tail of `[a, ..rest]`) gives its head a path one step longer each
         // round, which never settles; without constructor paths the head
         // is a [`Root::Part`] and the rest of the group still settles.
+        // Placements in results ([`Placed`]) are kept in the retry: they
+        // grow by a step a round only up to [`MAX_PLACE`], so they take a
+        // few of the rounds (`[a, ..build rest]` settles in about five),
+        // and a group they alone kept from settling would be opaque, a
+        // loss of precision only.
         let mut settled = false;
         let mut ctors = true;
         loop {

@@ -1225,7 +1225,7 @@ fn array_operations_cost_their_natives_times() {
 /// function passed to one that keeps the array.
 const LAST_USE_SOURCE: &str = "namespace CostAuditLastUse
 
-import Std (Array, List, Nat, Option)
+import Std (Array, Bool, List, Nat, Option)
 
 def bumpAt (array: Array Nat) (i: Nat): Array Nat := array.set i (array.getOr i 0 + 1)
 
@@ -1436,6 +1436,85 @@ def growSome (array: Array Nat): Nat := match someOf array with
 def keepSome (array: Array Nat): Nat := growSome array + array.size
 
 def someFresh (count: Nat): Nat := growSome (Array.replicate count 0)
+
+type Duo = { left: Array Nat, right: Array Nat }
+
+def duo (l: Array Nat) (r: Array Nat): Duo := { left = l, right = r }
+
+def growLeft (l: Array Nat) (r: Array Nat): Nat := ((duo l r).left.push 1).size + r.size
+
+def leftFresh (count: Nat): Nat := growLeft (Array.replicate count 0) (Array.replicate count 0)
+
+def leftShared (array: Array Nat): Nat := growLeft array (Array.replicate 3 0) + array.size
+
+def leftSame (array: Array Nat): Nat := growLeft array array
+
+type Two = | MkTwo (l: Array Nat) (r: Array Nat)
+
+def two (l: Array Nat) (r: Array Nat): Two := MkTwo l r
+
+def growTwo (l: Array Nat) (r: Array Nat): Nat := match two l r with
+  | MkTwo x _ => (x.push 1).size + r.size
+
+def twoFresh (count: Nat): Nat := growTwo (Array.replicate count 0) (Array.replicate count 0)
+
+def twoShared (array: Array Nat): Nat := growTwo array (Array.replicate 3 0) + array.size
+
+def twoSame (array: Array Nat): Nat := growTwo array array
+
+type Holder = { slot: Option (Array Nat), n: Nat }
+
+def slotOf (holder: Holder): Option (Array Nat) := holder.slot
+
+def growSlotOf (holder: Holder): Nat := match slotOf holder with
+  | Some b => (b.push 1).size
+  | None => 0
+
+def countSlotOf (holder: Holder): Nat := growSlotOf holder + holder.n
+
+def slotOfShared (array: Array Nat): Nat := growSlotOf { slot = Some array, n = 0 } + array.size
+
+def slotOfFresh (count: Nat): Nat := growSlotOf { slot = Some (Array.replicate count 0), n = 0 }
+
+def growSomeLet (array: Array Nat): Nat :=
+  let o := someOf array
+  match o with
+    | Some b => (b.push 1).size
+    | None => 0
+
+def keepSomeLet (array: Array Nat): Nat := growSomeLet array + array.size
+
+def someLetFresh (count: Nat): Nat := growSomeLet (Array.replicate count 0)
+
+type R1 = { items: Array Nat, n: Nat }
+
+type R2 = { r1: R1, n: Nat }
+
+type R3 = { r2: R2, n: Nat }
+
+type R4 = { r3: R3, n: Nat }
+
+def wrap3 (array: Array Nat): R3 := { r2 = { r1 = { items = array, n = 0 }, n = 0 }, n = 0 }
+
+def wrap4 (array: Array Nat): R4 := { r3 = wrap3 array, n = 0 }
+
+def grow3 (array: Array Nat): Nat := ((wrap3 array).r2.r1.items.push 1).size
+
+def keep3 (array: Array Nat): Nat := grow3 array + array.size
+
+def grow3Fresh (count: Nat): Nat := grow3 (Array.replicate count 0)
+
+def grow4 (array: Array Nat): Nat := ((wrap4 array).r3.r2.r1.items.push 1).size
+
+def grow4Fresh (count: Nat): Nat := grow4 (Array.replicate count 0)
+
+def either (c: Bool) (a: Array Nat) (e: Array Nat): Duo := if c then { left = a, right = e } else { left = e, right = a }
+
+def growEither (c: Bool) (a: Array Nat) (e: Array Nat): Nat := ((either c a e).left.push 1).size
+
+def keepEither (c: Bool) (array: Array Nat): Nat := growEither c array (Array.replicate 3 0) + array.size
+
+def eitherFresh (c: Bool) (count: Nat): Nat := growEither c (Array.replicate count 0) (Array.replicate count 0)
 ";
 
 const LAST_USE: &[Pair] = &[
@@ -1684,6 +1763,114 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec![n.to_string()],
         audited: true,
     },
+    Pair {
+        f: "CostAuditLastUse.growLeft",
+        time: "CostAuditLastUse.growLeft.time",
+        args: |n| vec![array(n), array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftFresh",
+        time: "CostAuditLastUse.leftFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftShared",
+        time: "CostAuditLastUse.leftShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftSame",
+        time: "CostAuditLastUse.leftSame.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.twoFresh",
+        time: "CostAuditLastUse.twoFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.twoShared",
+        time: "CostAuditLastUse.twoShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.twoSame",
+        time: "CostAuditLastUse.twoSame.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.countSlotOf",
+        time: "CostAuditLastUse.countSlotOf.time",
+        args: |n| vec![format!("{{ slot = Some {}, n = 0 }}", array(n))],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.slotOfShared",
+        time: "CostAuditLastUse.slotOfShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.slotOfFresh",
+        time: "CostAuditLastUse.slotOfFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepSomeLet",
+        time: "CostAuditLastUse.keepSomeLet.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.someLetFresh",
+        time: "CostAuditLastUse.someLetFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keep3",
+        time: "CostAuditLastUse.keep3.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.grow3Fresh",
+        time: "CostAuditLastUse.grow3Fresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.grow4Fresh",
+        time: "CostAuditLastUse.grow4Fresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepEither",
+        time: "CostAuditLastUse.keepEither.time",
+        args: |n| vec!["True".into(), array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepEither",
+        time: "CostAuditLastUse.keepEither.time",
+        args: |n| vec!["False".into(), array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.eitherFresh",
+        time: "CostAuditLastUse.eitherFresh.time",
+        args: |n| vec!["True".into(), n.to_string()],
+        audited: true,
+    },
 ];
 
 /// The definition named `name`.
@@ -1758,6 +1945,27 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         assert_eq!(reasons("keepCrate"), [Reason::LiveRecord]);
         assert_eq!(reasons("growSome"), [Reason::Fresh]);
         assert_eq!(reasons("keepSome"), [Reason::UsedLater]);
+        // Another field of the result is skipped (`r` used again doesn't
+        // matter), but one array passed for both parameters is shared
+        // (SW-7087 review, S1).
+        assert_eq!(reasons("growLeft"), [Reason::Fresh]);
+        assert_eq!(reasons("leftSame"), [Reason::UsedLater]);
+        assert_eq!(reasons("leftShared"), [Reason::UsedLater]);
+        assert_eq!(reasons("twoSame"), [Reason::UsedLater]);
+        assert_eq!(reasons("twoShared"), [Reason::UsedLater]);
+        // A record field then a constructor's, and a `let`-bound `Some`
+        // (S2).
+        assert_eq!(reasons("countSlotOf"), [Reason::LastUse]);
+        assert_eq!(reasons("slotOfShared"), [Reason::UsedLater]);
+        assert_eq!(reasons("keepSomeLet"), [Reason::UsedLater]);
+        // The cap: three steps deep in a result is exact, four a part,
+        // a copy wherever it comes from (`MAX_PLACE`).
+        assert_eq!(reasons("grow3"), [Reason::Fresh]);
+        assert_eq!(reasons("keep3"), [Reason::UsedLater]);
+        assert_eq!(reasons("grow4"), [Reason::NotOwned]);
+        // An argument at either field by the arm: both are relied on,
+        // whichever arm runs, so the shared one is charged.
+        assert_eq!(reasons("keepEither"), [Reason::UsedLater, Reason::Fresh]);
         // Each array the shapes change is in place in the callee.
         for name in ["pushSlot", "pushState", "pushTwin", "pushPoly", "pushSide"] {
             let got = reasons(name);
@@ -1846,14 +2054,45 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("crateShared (Array.replicate 50 0)", true),
         ("someFresh 50", false),
         ("keepSome (Array.replicate 50 0)", true),
+        // A path to another field of a call's result skips what sits
+        // there: `r` used again leaves `.left` in place, but the same
+        // array passed for both is shared (SW-7087 review, S1).
+        ("leftFresh 50", false),
+        (
+            "growLeft (Array.replicate 50 0) (Array.replicate 50 0)",
+            false,
+        ),
+        ("leftShared (Array.replicate 50 0)", true),
+        ("leftSame (Array.replicate 50 0)", true),
+        ("twoFresh 50", false),
+        ("twoShared (Array.replicate 50 0)", true),
+        ("twoSame (Array.replicate 50 0)", true),
+        // A record field, then a constructor's (S2).
+        ("slotOfFresh 50", false),
+        (
+            "countSlotOf { slot = Some (Array.replicate 50 0), n = 0 }",
+            false,
+        ),
+        ("slotOfShared (Array.replicate 50 0)", true),
+        ("someLetFresh 50", false),
+        ("keepSomeLet (Array.replicate 50 0)", true),
+        // Three steps deep is placed exactly; four is past the cap, so
+        // `grow4` charges a copy the machine doesn't make (an overcharge).
+        ("grow3Fresh 50", false),
+        ("keep3 (Array.replicate 50 0)", true),
+        ("grow4Fresh 50", false),
+        // An argument at either field, by the arm taken.
+        ("eitherFresh True 50", false),
+        ("keepEither True (Array.replicate 50 0)", true),
+        ("keepEither False (Array.replicate 50 0)", false),
     ];
     let mut made_all = Vec::new();
     for (call, copies) in cases {
         let source = format!(
             "{}\ndef main (): {{IO}} () := IO.print (Show.toText ({call}))\n",
             LAST_USE_SOURCE.replace(
-                "import Std (Array, List, Nat, Option)",
-                "import Std (Array, List, Nat, Option, Show)"
+                "import Std (Array, Bool, List, Nat, Option)",
+                "import Std (Array, Bool, List, Nat, Option, Show)"
             )
         );
         let made = stitchwort_driver::driver::with_stack(STACK, move || {
