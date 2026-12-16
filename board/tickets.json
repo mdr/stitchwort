@@ -62787,7 +62787,7 @@
     {
       "id": 7125,
       "title": "[Sonnet] Fix main's CLI suite after 16 Dec merges: (1) re-record snapshots reordered by SW-7106 (source-order diagnostics): ~21 example snapshots (list in scratchpad/sw7106-names.txt), 6 goals/ examples, goal_index::goal_examples_in_the_index, docs/guide 04-functions.md:333 quoted lint output; check each is reorder-only; (2) test_json::a_decreasing_definition_whose_generated_lemmas_are_refused_fails_its_tests: weird2's lemmas are no longer refused (since SW-7103?); find another definition whose generated lemmas the kernel refuses, or restate the test; (3) codes::every_code_is_listed: E-TEST in source but not in docs/codes/codes.txt (SW-1911); (4) codes::entry_examples_check: L-OR-FAIL's broken example no longer lints",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
