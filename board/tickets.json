@@ -61549,7 +61549,9 @@
       "body": "Started 16 Dec 03:46, Sonnet, est. 25 min. Unpushed main merges: SW-7050, SW-1910, SW-4632 since f90306ce4.\n\n16 Dec 04:15: lane done (Sonnet, 28 min, est. 25). Not SW-7050: reproduces with SW-7050 reverted when main's persistent test cache (target/tmp/lsp/aoc/.stitchwort/cache) is copied in; passes with a fresh cache. Pin test hover_on_a_library_statement_applies_the_decision added. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "d8a1dad02"
+      ]
     },
     {
       "id": 7055,
