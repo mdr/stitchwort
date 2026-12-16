@@ -62097,7 +62097,7 @@
     {
       "id": 7085,
       "title": "[Sonnet] stitchwort build --timings: print time per phase (parse, check, lower, codegen per backend, link), so a backend can be measured without subtracting a separate check run (SW-1945 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62108,7 +62108,9 @@
       "body": "Started 16 Dec 11:22, Sonnet, est. 35 min.\n\n16 Dec 11:40: lane done (Sonnet, ~35 min incl. 10 min load wait, est. 35). build --timings: phase table (wall, CPU via getrusage) on stderr for native/JS/machine builds; outputs byte-identical (test). Docs: testing.md, guide 01. Reviewed. Model result: Sonnet, worked (one sed against the rules).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "16b3cb7e8"
+      ]
     },
     {
       "id": 7086,
