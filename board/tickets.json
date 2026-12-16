@@ -61448,7 +61448,7 @@
     {
       "id": 7050,
       "title": "[Sonnet] Guard the whole printer against counting import uses: SW-5857 and SW-6834 were the same bug (a lookup made while printing a hover or message marks an import used, hiding L-UNUSED-IMPORT under lint --fix / the editor). Make use_import count nothing while printing (a flag set in flush_navigation and message rendering) or check other printing paths that call resolve/resolve_any directly (shortest_written); test: lint and lint --fix agree on unused imports for a fixture with hovers and errors (SW-6834 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -61456,7 +61456,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 02:44, Sonnet, est. 30 min; on lane/SW-6834.",
+      "body": "Started 16 Dec 02:44, Sonnet, est. 30 min; on lane/SW-6834.\n\nLane: guard moved into the printer (NameScope::begin_printing/end_printing called by Printer::new/Drop; Scope.printing depth makes use_import a no-op; written/shortest_written/ctor_written/ctor_qualified wrap themselves). SW-6834 wrappers removed. lints:: 79 pass; lint_fix import tests and lint-unused-import examples pass. Messages: L-UNUSED-IMPORT is skipped in any namespace with errors (module.rs), so an error message could not have hidden it.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
