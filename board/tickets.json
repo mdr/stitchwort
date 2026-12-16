@@ -61356,7 +61356,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 16 Dec 01:35, Sonnet, est. 25 min; branch from main + lane/SW-1875 merged in (needs its fuzz test).",
+      "body": "Started 16 Dec 01:35, Sonnet, est. 25 min; branch from main + lane/SW-1875 merged in (needs its fuzz test).\n\n16 Dec 01:38: lane done (Sonnet, 4 min, est. 25). scan_block's label ended at i+1; now len_utf8. Fuzz checks char boundaries by default. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -61364,7 +61364,7 @@
     {
       "id": 7046,
       "title": "[Sonnet] Lexer: a \"\"\" text that fails to lex and has a column-0 line inside it splits there: the line is taken as the next declaration and the unlexed declaration overlaps a token (minimal: three column-0 lines 'x := \"\"\"', '${', '\"\"\"'; ~0.6% of fuzz cases, counted under FUZZ_KNOWN_BUGS). Fix so the tree reads back, with a test (SW-1875 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -61372,7 +61372,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Started 16 Dec 01:38, Sonnet, est. 30 min; worktree has lane/SW-7045 (with SW-1875) merged in.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
