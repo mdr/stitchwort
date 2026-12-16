@@ -62556,7 +62556,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 14:43, Sonnet, est. 40 min.",
+      "body": "Started 16 Dec 14:43, Sonnet, est. 40 min.\n\n16 Dec 15:00: lane done (Sonnet, ~30 min, est. 40). Trigger: std's Map.insertNewEq in any eager (whole-std) debug session: the goal holds a not-yet-lifted inner match (a frozen unknown); the assertion counted only non-frozen ones. Assertion was wrong, release always took the right path (defer, check when lifted). unknown_left_for_lifting (only called in the debug_assert) counts frozen unknowns in goal and lets; nesting test on a 16 MiB stack. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
