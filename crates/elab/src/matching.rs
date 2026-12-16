@@ -3488,9 +3488,6 @@ fn equation_wanted_note(
 /// only which hypotheses are refined: a copy of the scrutinee hidden inside
 /// a call stays unrefined, so an arm that needed it fails with its own
 /// error. Nothing false can be accepted.
-///
-/// Also the fallback when the usual generalisation of record scrutinees has
-/// an ill-formed motive ([`generalised_now`]), without the warning.
 #[allow(clippy::too_many_arguments)]
 #[inline(never)]
 fn unconfirmed_now(
@@ -3505,8 +3502,7 @@ fn unconfirmed_now(
     base: usize,
     skip: Option<Skip>,
     cause: Diagnostic,
-    // Whether to say so (`W-MATCH-UNCONFIRMED`): not when the usual
-    // generalisation ran and its motive was ill-formed.
+    // Whether to say so (`W-MATCH-UNCONFIRMED`); both callers pass true.
     warn: bool,
 ) -> Result<Term> {
     // What `cause` noted as too large, and the definition it was unfolding,

@@ -1,6 +1,5 @@
 ---
 source: crates/cli/tests/running/examples.rs
-assertion_line: 1042
 expression: output
 ---
 [E-REFL] Error: `byComputing` can't prove this
@@ -10,7 +9,7 @@ expression: output
     │                                 ─────┬─────  
     │                                      ╰─────── `weight (f n)` and `5` aren't equal
     │ 
-    │ Note 1: the left side is stuck on `f`: it can't compute further until `f` is known; a `match` on `f` (or `cases f`) splits it
+    │ Note 1: the left side is stuck on `f`: it can't compute further until `f` is known; the enclosing `match` already split `f n`, not `f`
     │ 
     │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
     │ 

@@ -14721,15 +14721,21 @@ fn stuck_side_note(cx: &Ctx, a: &Value, b: &Value) -> Option<String> {
     // What a side waits for, and whether that is a field read: for a type
     // with eta, a `match` on the variable changes nothing, as the call waits
     // for the field.
-    let waits_on = |side: &Value, level: Option<usize>| -> Option<(String, bool)> {
+    let waits_on = |side: &Value, level: Option<usize>| -> Option<(String, bool, Option<usize>)> {
         if let Some(field) = stitchwort_core::value::stuck_on_field(&g, side) {
             let term = cx.quote_for_note(&field)?;
-            return Some((pretty::term_for_message_in(&g, cx.e, &names, &term), true));
+            return Some((
+                pretty::term_for_message_in(&g, cx.e, &names, &term),
+                true,
+                None,
+            ));
         }
-        Some((names.get(level?)?.to_string(), false))
+        Some((names.get(level?)?.to_string(), false, level))
     };
-    let hint = |(v, field): &(String, bool)| {
-        if *field {
+    let hint = |(v, field, level): &(String, bool, Option<usize>)| {
+        if let Some(note) = level.and_then(|l| already_split_note(cx, l, v)) {
+            format!("it can't compute further until `{v}` is known; {note}")
+        } else if *field {
             format!(
                 "it can't compute further until the field `{v}` is known; its type has eta, so \
                  a `match` on the value it is read from changes nothing"
@@ -14741,7 +14747,7 @@ fn stuck_side_note(cx: &Ctx, a: &Value, b: &Value) -> Option<String> {
         }
     };
     match (waits_on(a, sa), waits_on(b, sb)) {
-        (Some((x, false)), Some((y, false))) => Some(format!(
+        (Some((x, false, _)), Some((y, false, _))) => Some(format!(
             "the left side is stuck on `{x}` and the right side on `{y}`: neither can compute \
              further until its variable is known; a `match` (or `cases`) on one splits it"
         )),
@@ -14760,6 +14766,39 @@ fn stuck_side_note(cx: &Ctx, a: &Value, b: &Value) -> Option<String> {
         )),
         _ => None,
     }
+}
+
+/// What to say instead of "a `match` on `v` splits it" when an enclosing
+/// `match` has already split a call on the variable `v` (at `var_level`):
+/// splitting `v` again isn't what unsticks the side. Its equation, if
+/// the `match` is named, is what to use.
+fn already_split_note(cx: &Ctx, var_level: usize, v: &str) -> Option<String> {
+    let g = cx.g();
+    let level = cx.level();
+    cx.scrutinees
+        .iter()
+        .rev()
+        .find_map(|(base, needle, _, _, equation)| {
+            let needle = needle.shift(&g, level - base, 0).ok()?;
+            let (head, args) = needle.strip_loc().spine();
+            let Term::Var(i) = head.strip_loc() else {
+                return None;
+            };
+            if args.is_empty() || level.checked_sub(1 + i) != Some(var_level) {
+                return None;
+            }
+            let shown = pretty::term_for_message_in(&g, cx.e, &cx.shown_names(false), &needle);
+            Some(match equation {
+                Some(eq) => {
+                    let name = &cx.names[*eq];
+                    format!(
+                        "the enclosing `match` split `{shown}`, not `{v}`; its equation `{name}` \
+                     says what `{shown}` is in this arm, and `rewrite {name}` uses it"
+                    )
+                }
+                None => format!("the enclosing `match` already split `{shown}`, not `{v}`"),
+            })
+        })
 }
 
 /// SW-3678: a side is stuck on a variable inside a generalised `match` on an
