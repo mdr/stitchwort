@@ -1,5 +1,5 @@
 {
-  "next": 7074,
+  "next": 7075,
   "tickets": [
     {
       "id": 47,
@@ -6179,7 +6179,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F9, F17). Smaller. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1942; omega.rs is now 4,328 lines, so the split is still due.\n\nTriage (D3799, 2026-11-29): Split omega.rs and check its output like the kernel Size L. Evidence: omega.rs is now 4,328 lines\n\nStarted 16 Dec 08:21, Sonnet, est. 45 min: F17 split (pure move commit) then F9 kernel check (own commit).",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F9, F17). Smaller. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1942; omega.rs is now 4,328 lines, so the split is still due.\n\nTriage (D3799, 2026-11-29): Split omega.rs and check its output like the kernel Size L. Evidence: omega.rs is now 4,328 lines\n\nStarted 16 Dec 08:21, Sonnet, est. 45 min: F17 split (pure move commit) then F9 kernel check (own commit).\n\n16 Dec 08:43: lane done (Sonnet, ~40 min, est. 45). F17 split committed (9 modules, token-multiset pure; recursion allowlist, test-affected.toml, docs paths updated). F9 not committed: prototype made arithmetic-large-fact-atom hang (3.5 s → >120 s); filed SW-7074, patch on branch keep/SW-1942-f9. Reviewed. Model result: Sonnet, worked (stopped F9 on cost as briefed).",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
@@ -61883,6 +61883,22 @@
         "impact:low"
       ],
       "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7074,
+      "title": "[Opus] Check omega's and ring's emitted proof the way the kernel will (review F9, docs/reviews/code-review-elab-tactics.md) without the cost: SW-1942's prototype (kernel::check under without_glue at the end of emit) made examples/accept/arithmetic-large-fact-atom.sw hang (a hypothesis grow 30 (Leaf x), 2^30 nodes; accepted examples 3.5 s → >120 s). Options: check against a context of only the facts the certificate uses, or skip when the context holds large values. Prototype patch on branch keep/SW-1942-f9 (SW-1942 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
