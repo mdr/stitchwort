@@ -161,6 +161,50 @@ fn check_of_a_library_file_path_uses_std() {
     let _ = std::fs::remove_dir_all(&symlink_scratch);
 }
 
+/// `range`'s hint on a library file suggests `a ..< b` only where the file
+/// already loads `Int/Range.sw`: a file that doesn't would make every program
+/// importing it load that file, or sit below it (SW-6934, after the sweep
+/// that rewrote `List/Toolkit.sw`'s `List.range` lemmas).
+#[test]
+fn the_range_hint_stays_quiet_in_a_library_file_that_does_not_load_ranges() {
+    let scratch = scratch_dir("range-hint");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    std::fs::create_dir_all(std.join("Probe")).unwrap();
+    std::fs::write(
+        std.join("Probe/Quiet.sw"),
+        "def quiet (n: Nat): List Nat := List.range 0 n\n",
+    )
+    .unwrap();
+    // The same call beside a written range: the file loads `Int/Range.sw`.
+    std::fs::write(
+        std.join("Probe/Loud.sw"),
+        "def loud (n: Nat): List Nat := List.range 0 n\n\ndef other (n: Nat): List Nat := 1 ..< n\n",
+    )
+    .unwrap();
+    let lint = |target: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .arg("--std-dir")
+            .arg(&std)
+            .args(["lint", "--std", target, "--no-cache"])
+            .env("STITCHWORT_JOBS", "2")
+            .current_dir(&scratch)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        String::from_utf8_lossy(&output.stdout).to_string()
+            + &String::from_utf8_lossy(&output.stderr)
+    };
+    let quiet = lint("Probe/Quiet.sw");
+    assert!(!quiet.contains("L-RANGE"), "{quiet}");
+    let loud = lint("Probe/Loud.sw");
+    assert!(loud.contains("L-RANGE"), "{loud}");
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
 /// Copies the directory `from` to `to`, recursively.
 fn copy_tree(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
