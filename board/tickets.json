@@ -61285,7 +61285,7 @@
     {
       "id": 7042,
       "title": "[Sonnet] L-MATCH-SOME (and probably L-MATCH-LAMBDA) still fire on a definition's whole body written as a lambda (def f: T → Option U := x => match x with … | _ => None); the fix restates the definition's equation as SW-6810/SW-6813 avoided for whole-body matches: skip them on a whole-body lambda too (SW-6813 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
