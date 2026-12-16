@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this `push` copies its array: it is used again afterwards
+   ╭─[ accept/array-copy-used-later-callback.sw:9:4 ]
+   │
+ 9 │   (a.push 1).size + a.size
+   │    ────┬───         ┬  
+   │        ╰─────────────── copies the whole array, O(size)
+   │                     │  
+   │                     ╰── used again here
+   │ 
+   │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+───╯

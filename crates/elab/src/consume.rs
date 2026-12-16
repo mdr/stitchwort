@@ -43,8 +43,10 @@
 //!
 //! **Where it stops** (each a copy, never an undercharge): a call whose
 //! position has no source span (generated code); a lambda applied in
-//! place; a `case` inside a leaf; a field of a value that isn't a record;
-//! a function that isn't a parameter or known callee. A recursive group
+//! place; a `case` inside a leaf; a change of a field of a value that isn't
+//! a record (`x` in `Some x`: owned, so a result holding it is unshared,
+//! but no record path can charge a caller the copy); a function that isn't
+//! a parameter or known callee. A recursive group
 //! whose summaries don't settle in a few rounds is analysed as owning
 //! nothing.
 //!
@@ -127,6 +129,11 @@ pub struct Verdict {
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum Root {
     Param(usize, Vec<usize>),
+    /// Part of parameter `i` reached through a constructor that isn't a
+    /// record's (`rest` in `case s of Some (rest, x)`): unshared when the
+    /// whole argument is, at its last use. No record path names it, so it
+    /// may be returned ([`Source::Part`]) but a change of it is a copy.
+    Part(usize),
     Result(usize),
 }
 
@@ -142,6 +149,14 @@ enum Source {
     /// use. `W.put`, which rebuilds its record with the old `n`, returns
     /// this, and a fold threading a `W` through it is in place (SW-6011).
     Part(usize),
+    /// Only in a result: it holds part of parameter `i` reached through a
+    /// constructor that isn't a record's ([`Root::Part`]): `List.headOr`'s
+    /// element, or `rest` in `Some (rest, x)`. Unshared when the whole
+    /// argument is, at its last use; in the caller it is a [`Root::Part`]
+    /// of whatever the argument relies on, so no change of it is charged
+    /// to a caller (the copy the runtime makes is of the part, not of the
+    /// argument).
+    Within(usize),
 }
 
 /// What a definition's result may share.
@@ -190,6 +205,12 @@ impl Summary {
             result: Res::Unknown,
             hands: Vec::new(),
         }
+    }
+
+    /// How many arguments function parameter `k` takes: every one has an
+    /// entry in `hands`, from the optimistic start on.
+    fn callback_arity(&self, k: usize) -> usize {
+        self.hands.iter().filter(|((f, _), _)| *f == k).count()
     }
 
     fn hands(&self, k: usize, j: usize) -> Option<&Vec<Source>> {
@@ -409,6 +430,22 @@ impl Elaborator {
         ]
         .iter()
         .any(|b| r.is_def(*b, id))
+    }
+
+    /// Whether a saturated call of the native `id` returns something
+    /// unshared: a change's or builder's new array, or any native's result,
+    /// which holds nothing of its arguments.
+    fn native_returns_fresh(&self, id: DefId) -> bool {
+        self.fresh_native(id) || self.kernel.env.builtins().has_native(id)
+    }
+
+    /// Whether the definition `id`, passed as a callback, returns something
+    /// unshared each time it is called: a native as in
+    /// [`Self::native_returns_fresh`] (`foldLeft Array.empty Array.push`, the
+    /// same as the lambda `a x => a.push x`), or one whose summary's result
+    /// is fresh.
+    fn returns_fresh(&self, id: DefId) -> bool {
+        self.native_returns_fresh(id) || self.consume_summary(id).result == Res::Fresh
     }
 
     pub(crate) fn array_param(&self, id: DefId) -> Option<usize> {
@@ -1285,6 +1322,7 @@ impl An<'_> {
                         match root {
                             Root::Param(i, path) if path.is_empty() => from.push(Source::Param(i)),
                             Root::Param(i, _) => from.push(Source::Part(i)),
+                            Root::Part(i) => from.push(Source::Within(i)),
                             Root::Result(k) => from.push(Source::Result(k)),
                         }
                     }
@@ -1493,6 +1531,10 @@ impl An<'_> {
             Ok(roots) if roots.iter().any(|r| matches!(r, Root::Result(_))) => {
                 (Reason::UnknownCallback, None)
             }
+            // A caller couldn't be charged the copy by a record path.
+            Ok(roots) if roots.iter().any(|r| matches!(r, Root::Part(_))) => {
+                (Reason::NotOwned, None)
+            }
             Ok(roots) => {
                 for root in roots {
                     if let Root::Param(i, p) = root {
@@ -1565,6 +1607,8 @@ impl An<'_> {
                     let mut out = Some(Vec::new());
                     for source in sources {
                         let more = match source {
+                            // Never in a hands list (`sources_of`).
+                            Source::Within(_) => None,
                             Source::Param(i) | Source::Part(i) => match args.get(*i) {
                                 Some((a, _)) => sources_of(self.judge(a, &[], cut, env, lf)),
                                 None => None,
@@ -1614,6 +1658,7 @@ impl An<'_> {
         let mut roots = Vec::new();
         for source in sources {
             match source {
+                Source::Within(_) => return Own::No(Reason::UnknownCallback),
                 Source::Param(i) | Source::Part(i) => {
                     let Some((a, _)) = args.get(*i) else {
                         return Own::No(Reason::UnknownCallback);
@@ -1637,7 +1682,7 @@ impl An<'_> {
                             Some(Own::Function(q)) => roots.push(Root::Result(*q)),
                             _ => return Own::No(Reason::UnknownCallback),
                         },
-                        Term::Def(g) if self.e.consume_summary(*g).result == Res::Fresh => {}
+                        _ if self.fresh_callback(a, s.callback_arity(*k2)) => {}
                         _ => return Own::No(Reason::UnknownCallback),
                     }
                 }
@@ -1668,6 +1713,7 @@ impl An<'_> {
         let mut roots = Vec::new();
         for source in sources {
             let judged = match *source {
+                Source::Within(_) => return Err((Reason::UnknownCallback, None)),
                 Source::Param(i) => {
                     let (a, _) = args.get(i).ok_or((Reason::UnknownCallback, None))?;
                     self.judge(a, path, cut, env, lf)
@@ -1678,7 +1724,7 @@ impl An<'_> {
                 }
                 Source::Result(k2) => {
                     let (a, _) = args.get(k2).ok_or((Reason::UnknownCallback, None))?;
-                    self.callback_result(a, path, env, lf)
+                    self.callback_result(a, s.callback_arity(k2), path, env, lf)
                 }
             };
             roots.extend(judged.map_err(|_| (Reason::UnknownCallback, None))?);
@@ -1686,11 +1732,18 @@ impl An<'_> {
         Ok(roots)
     }
 
-    /// What the callback `arg` returns relies on to be unshared: nothing
-    /// for a lambda that returns something unshared when its parameters
-    /// are, or a named definition whose result is fresh; what a function
-    /// parameter returns.
-    fn callback_result(&self, arg: &Term, path: &[usize], env: &[Slot], lf: &Leaf) -> Judged {
+    /// What the callback `arg`, called with `arity` arguments, returns
+    /// relies on to be unshared: nothing for a lambda that returns something
+    /// unshared when its parameters are, or a named definition whose result
+    /// is fresh; what a function parameter returns.
+    fn callback_result(
+        &self,
+        arg: &Term,
+        arity: usize,
+        path: &[usize],
+        env: &[Slot],
+        lf: &Leaf,
+    ) -> Judged {
         match peel(arg) {
             Term::Lam(..) if self.returns_unshared(arg, env, lf) => Ok(Vec::new()),
             Term::Var(ix) if path.is_empty() => {
@@ -1699,9 +1752,24 @@ impl An<'_> {
                     _ => Err((Reason::UnknownCallback, None)),
                 }
             }
-            Term::Def(g) if self.e.consume_summary(*g).result == Res::Fresh => Ok(Vec::new()),
+            _ if self.fresh_callback(arg, arity) => Ok(Vec::new()),
             _ => Err((Reason::UnknownCallback, None)),
         }
+    }
+
+    /// Whether `arg` is a named definition, given only its type and proof
+    /// arguments (`Array.push @Nat`), that each call with `arity` more
+    /// arguments saturates and that returns something fresh: a native
+    /// (`Elaborator::native_returns_fresh`) or one whose summary says so.
+    /// One left partly applied would return a closure, which may hold what
+    /// it was given.
+    fn fresh_callback(&self, arg: &Term, arity: usize) -> bool {
+        let (head, given) = crate::time::spine(arg);
+        let Term::Def(g) = head else { return false };
+        let erased = self.e.erased_params(*g, given.len());
+        erased.iter().all(|e| *e)
+            && self.kernel().def(*g).arity() == given.len() + arity
+            && self.e.returns_fresh(*g)
     }
 
     /// Whether the lambda `t` returns something unshared when its
@@ -1769,7 +1837,15 @@ impl An<'_> {
                     .len()
                     .checked_sub(ix + 1)
                     .ok_or((Reason::NotOwned, None))?;
-                let roots = self.owned(level, cut, env, lf)?;
+                let roots = match self.owned(level, cut, env, lf) {
+                    // A later use is the more direct reason: even a callback
+                    // that never keeps the array would copy here.
+                    Err((Reason::UnknownCallback, None)) => {
+                        self.last_use(env[level].key, env[level].lam, ptr(t), path, cut, lf)?;
+                        return Err((Reason::UnknownCallback, None));
+                    }
+                    roots => roots?,
+                };
                 self.last_use(env[level].key, env[level].lam, ptr(t), path, cut, lf)?;
                 let mut out = Vec::new();
                 for root in roots {
@@ -1879,13 +1955,14 @@ impl An<'_> {
                             p.extend_from_slice(path);
                             return self.judge(args[def.arity() - 1].0, &p, cut, env, lf);
                         }
-                        if self.e.fresh_native(*id) || g.env.builtins().has_native(*id) {
+                        if self.e.native_returns_fresh(*id) {
                             return Ok(Vec::new());
                         }
                         if !self.e.analysable(*id) {
                             return Err((Reason::NotOwned, None));
                         }
-                        match &self.e.consume_summary(*id).result {
+                        let summary = self.e.consume_summary(*id);
+                        match &summary.result {
                             Res::Fresh => Ok(Vec::new()),
                             Res::From(from) => {
                                 let mut out = Vec::new();
@@ -1900,9 +1977,25 @@ impl An<'_> {
                                             let a = args.get(i).ok_or((Reason::NotOwned, None))?;
                                             out.extend(self.judge(a.0, &[], cut, env, lf)?);
                                         }
+                                        Source::Within(i) => {
+                                            let a = args.get(i).ok_or((Reason::NotOwned, None))?;
+                                            for root in self.judge(a.0, &[], cut, env, lf)? {
+                                                out.push(match root {
+                                                    Root::Param(i, _) | Root::Part(i) => {
+                                                        Root::Part(i)
+                                                    }
+                                                    Root::Result(_) => {
+                                                        return Err((Reason::NotOwned, None));
+                                                    }
+                                                });
+                                            }
+                                        }
                                         Source::Result(k) => {
                                             let a = args.get(k).ok_or((Reason::NotOwned, None))?;
-                                            out.extend(self.callback_result(a.0, path, env, lf)?);
+                                            let arity = summary.callback_arity(k);
+                                            out.extend(
+                                                self.callback_result(a.0, arity, path, env, lf)?,
+                                            );
                                         }
                                     }
                                 }
@@ -1958,14 +2051,13 @@ impl An<'_> {
                             p.push(*j);
                             Ok(Root::Param(i, p))
                         }
+                        Root::Part(i) => Ok(Root::Part(i)),
                         Root::Result(_) => Err((Reason::NotOwned, None)),
                     })
                     .collect()
             }
             Own::Field(scrutinee, j, d) => {
-                if !record(&self.e.kernel, *d) {
-                    return Err((Reason::NotOwned, None));
-                }
+                let is_record = record(&self.e.kernel, *d);
                 let at = env
                     .iter()
                     .position(|s| s.key == *scrutinee)
@@ -1973,11 +2065,13 @@ impl An<'_> {
                 // Another field read from the record, in the same closure,
                 // holds nothing of this one (as in `last_use`: the runtime
                 // takes each field out of an unshared record on its own);
-                // the same field, the whole record, or a capture still
-                // holds it.
+                // the same field, the whole value, or a capture still holds
+                // it. A value that isn't a record has no fields read apart.
                 if let Some(o) = lf.occs.iter().find(|o| {
                     o.key == *scrutinee
-                        && !(matches!(o.kind, Kind::Field(k) if k != *j) && o.lam <= env[at].lam)
+                        && !(is_record
+                            && matches!(o.kind, Kind::Field(k) if k != *j)
+                            && o.lam <= env[at].lam)
                 }) {
                     return Err((Reason::LiveRecord, o.span));
                 }
@@ -1985,10 +2079,16 @@ impl An<'_> {
                 roots
                     .into_iter()
                     .map(|r| match r {
-                        Root::Param(i, mut p) => {
+                        // The runtime takes apart a scrutinee nothing uses
+                        // again, of any data type (`Instr::Unpack`), so a
+                        // field of an unshared one is unshared too. A record
+                        // path can't name a field of a constructor that isn't
+                        // a record's: it is a [`Root::Part`].
+                        Root::Param(i, mut p) if is_record => {
                             p.push(*j);
                             Ok(Root::Param(i, p))
                         }
+                        Root::Param(i, _) | Root::Part(i) => Ok(Root::Part(i)),
                         Root::Result(_) => Err((Reason::NotOwned, None)),
                     })
                     .collect()
@@ -2104,7 +2204,7 @@ fn sources_of(judged: Judged) -> Option<Vec<Source>> {
         .map(|r| match r {
             Root::Param(i, p) if p.is_empty() => Some(Source::Param(i)),
             Root::Result(k) => Some(Source::Result(k)),
-            Root::Param(..) => None,
+            Root::Param(..) | Root::Part(_) => None,
         })
         .collect()
 }
