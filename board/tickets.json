@@ -1,5 +1,5 @@
 {
-  "next": 7065,
+  "next": 7066,
   "tickets": [
     {
       "id": 47,
@@ -61724,6 +61724,22 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7065,
+      "title": "[Sonnet] Split docs/worklog/2026-12-12.md by date: rows for 13-16 Dec were appended to the 12 Dec file (find each row's day from its commit time with git log -L or the board), into 2026-12-13.md .. 2026-12-16.md (merge with the 16 Dec file's rows)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "board-grooming",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
