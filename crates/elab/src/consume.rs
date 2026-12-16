@@ -808,22 +808,25 @@ impl An<'_> {
         &self.e.kernel
     }
 
-    /// `t` as an `if`, `Bool.ifThenElse cond (_ => then) (_ => otherwise)`.
-    /// Exactly one arm runs, once, in place, so the analysis reads it as a
-    /// `case` rather than as a call with callbacks (whose lambdas would
-    /// capture the variables the arms use).
+    /// `t` as an `if`: `Bool.ifThenElse cond (_ => then) (_ => otherwise)`
+    /// for a Bool test, or `Decidable.elim decision (h => then) (r => otherwise)`
+    /// for a Prop test (`a.size > 1000`). Exactly one arm runs, once, in
+    /// place (`Decidable.elim` matches on the decision and applies
+    /// `ifYes` in one branch and `ifNo` in the other, each once), so the
+    /// analysis reads it as a `case` rather than as a call with callbacks
+    /// (whose lambdas would capture the variables the arms use). The proof
+    /// an arm is applied to is erased.
     fn if_parts<'t>(&self, t: &'t Term) -> Option<IfParts<'t>> {
         let (head, args) = crate::time::spine(t);
         let Term::Def(id) = head else { return None };
-        if !self
-            .kernel()
-            .env
-            .registry()
-            .is_def(Builtin::IfThenElse, *id)
-            || args.len() != 4
-        {
+        let reg = self.kernel().env.registry();
+        let (cond, arms) = if reg.is_def(Builtin::IfThenElse, *id) && args.len() == 4 {
+            (args[1].0, [args[2].0, args[3].0])
+        } else if reg.is_def(Builtin::ElimDec, *id) && args.len() == 5 {
+            (args[2].0, [args[3].0, args[4].0])
+        } else {
             return None;
-        }
+        };
         // The body keeps its location: a call in an arm is keyed by the
         // span around it, as the time function keys it.
         let arm = |a: &'t Rc<Term>| match (lambdas(a), peel_to_lam(a)) {
@@ -831,8 +834,8 @@ impl An<'_> {
             _ => None,
         };
         Some(IfParts {
-            cond: args[1].0,
-            arms: [arm(args[2].0)?, arm(args[3].0)?],
+            cond,
+            arms: [arm(arms[0])?, arm(arms[1])?],
         })
     }
 
