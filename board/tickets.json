@@ -1,5 +1,5 @@
 {
-  "next": 7101,
+  "next": 7103,
   "tickets": [
     {
       "id": 47,
@@ -62334,7 +62334,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 12:35, Sonnet, est. 45 min.\n\n16 Dec 12:39: Sonnet stopped as briefed (kernel). check --timings: kernel 10.8 of 12.5 s at depth 100; steps 14 M (50) → 105 M (100), ~cubic; samples under define_group → install_group → check_form → check_app → conv_with (same_spines, eval, identical_within; free_variables/subterms from closure comparison and hashing). Continuing on Opus (kernel speed only; acceptance unchanged; Fable review before merge). Model result: Sonnet, worked (stopped at kernel).\n\n16 Dec 12:54: Opus found the cost in the generated branch equations (ite_step's J motives copy the rest of the chain: ~D³ nodes; 99.8% of kernel steps). Orchestrator's call: shared tails in equations.rs (no cap: that's scope). Timings attribution → SW-7099. Opus review after.",
+      "body": "Started 16 Dec 12:35, Sonnet, est. 45 min.\n\n16 Dec 12:39: Sonnet stopped as briefed (kernel). check --timings: kernel 10.8 of 12.5 s at depth 100; steps 14 M (50) → 105 M (100), ~cubic; samples under define_group → install_group → check_form → check_app → conv_with (same_spines, eval, identical_within; free_variables/subterms from closure comparison and hashing). Continuing on Opus (kernel speed only; acceptance unchanged; Fable review before merge). Model result: Sonnet, worked (stopped at kernel).\n\n16 Dec 12:54: Opus found the cost in the generated branch equations (ite_step's J motives copy the rest of the chain: ~D³ nodes; 99.8% of kernel steps). Orchestrator's call: shared tails in equations.rs (no cap: that's scope). Timings attribution → SW-7099. Opus review after.\n\n16 Dec 13:22: lane done (Opus, ~45 min after hand-off). steps_proof binds each branch once with let (if and if h:); depth 100 13.2 → 1.51 s (105M → 8.2M steps), 200 >120 → 6.75 s, 400 41.8 s. 20 equation-hash snapshots re-recorded (.eq.if* only); prelude unchanged. Opus review before merge.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62366,6 +62366,38 @@
         "impact:low"
       ],
       "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7101,
+      "title": "[Opus] Kernel time per step grows with context depth: the checker's environment is a Vec copied into every closure, and identical's closure comparison walks the whole body for free variables (SW-7098 depth 400: 0.27 µs/step vs 0.076 at 50). Profile, then share the environment (persistent list / Rc chunks) or cache free-variable sets; acceptance unchanged; Fable review",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7102,
+      "title": "[DeepSeek] value.rs same_closure_layer comment says environment pairs are looked at only if everything else matches, but the LIFO work list compares them before the bodies: fix the comment; snap:hashes help: NAME= takes example file names (float-times), not snapshot names (extract-float-times)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
