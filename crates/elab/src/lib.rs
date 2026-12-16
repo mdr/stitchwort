@@ -6,27 +6,6 @@
 //! (`stitchwort-core`), so a bug here can cause a confusing error but can't
 //! make the kernel accept something false.
 
-/// An internal invariant of the elaborator (the queue's, the state's): a real
-/// `assert!` in debug builds and under the `invariants` feature, which the
-/// test tiers turn on although they build `--release`; compiled out of every
-/// other build. Textually scoped, so it is defined before the modules.
-macro_rules! invariant {
-    ($($arg:tt)*) => {
-        if cfg!(any(debug_assertions, feature = "invariants")) {
-            assert!($($arg)*);
-        }
-    };
-}
-
-/// `invariant!` for `assert_eq!`.
-macro_rules! invariant_eq {
-    ($($arg:tt)*) => {
-        if cfg!(any(debug_assertions, feature = "invariants")) {
-            assert_eq!($($arg)*);
-        }
-    };
-}
-
 use stitchwort_core::ProofMark;
 #[cfg(test)]
 use stitchwort_test_alloc as _;

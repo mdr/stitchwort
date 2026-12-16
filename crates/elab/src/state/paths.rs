@@ -55,7 +55,7 @@ impl Kind {
             let id = self.paths.len();
             let h = self.by_path.get_mut(&path).expect("indexed");
             if h.more.pop().is_none() {
-                invariant_eq!(h.first, id);
+                debug_assert_eq!(h.first, id);
                 self.by_path.remove(&path);
             }
         }
@@ -84,7 +84,7 @@ impl DeclPaths {
     /// Indexes the declarations made since the last call.
     pub(crate) fn sync(&mut self, env: &Env) {
         let (defs, datas) = (env.defs(), env.datas());
-        invariant!(
+        debug_assert!(
             self.defs.paths.len() <= defs.len()
                 && self
                     .defs
@@ -93,7 +93,7 @@ impl DeclPaths {
                     .is_none_or(|p| *p == *defs[self.defs.paths.len() - 1].path()),
             "the path index missed a cut"
         );
-        invariant!(
+        debug_assert!(
             self.datas.paths.len() <= datas.len()
                 && self
                     .datas

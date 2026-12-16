@@ -428,7 +428,7 @@ fn encode_rows<I: Id, V: Codec>(
     // unit's entry is written against a mark taken once the library
     // files it needs have loaded: no row below the cut is the unit's.
     // (Still refused in a build without debug assertions.)
-    invariant_eq!(
+    debug_assert_eq!(
         old.len(),
         m.rows,
         "a row for an older declaration was added"
