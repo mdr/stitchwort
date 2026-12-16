@@ -3,8 +3,8 @@
 -- function calling it handed it: `apply array (x => x)` is `array`, so
 -- changing it copies when the caller reads `array` again, and its time
 -- charges the copy: the push costs `size + 1`, not 1. A lambda returning
--- a new array returns
--- something fresh, changed in place (docs/codes/W-ARRAY-COPY.md).
+-- a new array returns something fresh, changed in place
+-- (docs/codes/W-ARRAY-COPY.md).
 import Std (Array, Nat)
 
 def hundred: Array Nat := Array.replicate (count := 100) 0

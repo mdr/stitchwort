@@ -886,6 +886,15 @@ enum Own {
 /// these don't.
 type Key = (usize, usize);
 
+/// A callback whose result [`An::lambda_result`] is working out: callback
+/// `k` of the callee, what its whole result is assumed to rely on this
+/// round, and whether anything handed back to it used that.
+struct Busy {
+    k: usize,
+    result: Vec<Placed>,
+    used: std::cell::Cell<bool>,
+}
+
 #[derive(Clone, Debug)]
 struct Slot {
     own: Own,
@@ -1857,8 +1866,10 @@ impl An<'_> {
         env: &[Slot],
         lf: &Leaf,
     ) -> Own {
+        if !self.owning {
+            return Own::No(Reason::NotOwned);
+        }
         match self.passed_to(s, k, j, args, cut, env, lf, &[]) {
-            _ if !self.owning => Own::No(Reason::NotOwned),
             Ok(roots) => Own::Roots(roots),
             Err(_) => Own::No(Reason::UnknownCallback),
         }
@@ -1867,9 +1878,9 @@ impl An<'_> {
     /// What parameter `j` of the lambda passed as the callee's function
     /// parameter `k` relies on to be unshared, or why it isn't. `busy`
     /// lists the callbacks whose results are being worked out further out
-    /// ([`Self::lambda_result`]): what one of them hands back relies on
-    /// nothing beyond what its result is already found to rely on there,
-    /// so it adds nothing here.
+    /// ([`Self::lambda_result`]), each with what its whole result is
+    /// assumed to rely on in the current round of that fixed point: what
+    /// one of them hands back relies on that.
     #[allow(clippy::too_many_arguments)]
     fn passed_to(
         &self,
@@ -1880,7 +1891,7 @@ impl An<'_> {
         cut: usize,
         env: &[Slot],
         lf: &Leaf,
-        busy: &[usize],
+        busy: &[&Busy],
     ) -> Judged {
         let unknown = (Reason::UnknownCallback, None);
         let sources = s.hands(k, j).ok_or(unknown)?;
@@ -1893,7 +1904,11 @@ impl An<'_> {
                     let (a, _) = args.get(*i).ok_or(unknown)?;
                     roots.extend(self.judge(a, &[], cut, env, lf)?);
                 }
-                Source::Result(k2) if busy.contains(k2) => {}
+                Source::Result(k2) if busy.iter().any(|b| b.k == *k2) => {
+                    let b = busy.iter().find(|b| b.k == *k2).expect("checked");
+                    b.used.set(true);
+                    roots.extend(b.result.iter().cloned());
+                }
                 Source::Result(k2) => {
                     let (a, _) = args.get(*k2).ok_or(unknown)?;
                     match peel(a) {
@@ -2009,10 +2024,19 @@ impl An<'_> {
     /// function parameter `k` of the callee (summary `s`, arguments `args`,
     /// called at `cut`), relies on to be unshared: its body's result, its
     /// `let`s followed, with each parameter relying on what the callee
-    /// hands it ([`Self::callback_param`]). A lambda returning its own
+    /// hands it ([`Self::passed_to`]). A lambda returning its own
     /// parameter (`x => x`) returns what the callee handed it, which may be
     /// the caller's shared argument (SW-7094). `busy` is as for
-    /// `callback_param`, which this adds `k` to.
+    /// `passed_to`.
+    ///
+    /// Where the callee hands the lambda's own result back to it (a fold's
+    /// accumulator), the result is a fixed point: each round assumes the
+    /// whole result relies on what the last round found, until a round
+    /// finds nothing new. It has to be the whole result, not the field
+    /// `path`: a body moving fields round (`{ a = t.b, b = t.c, c = t.a }`)
+    /// brings to `.a`, after a few calls, what started in `.c`. Roots are
+    /// finitely many (placements stop at [`MAX_PLACE`]), so it settles;
+    /// past 8 rounds the answer is `UnknownCallback`, a copy.
     #[allow(clippy::too_many_arguments)]
     fn lambda_result(
         &self,
@@ -2024,8 +2048,55 @@ impl An<'_> {
         path: &[Step],
         env: &[Slot],
         lf: &Leaf,
-        busy: &[usize],
+        busy: &[&Busy],
     ) -> Judged {
+        let mut result: Vec<Placed> = Vec::new();
+        for _ in 0..8 {
+            let me = Busy {
+                k,
+                result: result.clone(),
+                used: std::cell::Cell::new(false),
+            };
+            let mut chain = busy.to_vec();
+            chain.push(&me);
+            let at_path = self.lambda_round(t, s, k, args, cut, path, env, lf, &chain);
+            if !me.used.get() {
+                return at_path;
+            }
+            let whole = self
+                .lambda_round(t, s, k, args, cut, &[], env, lf, &chain)
+                .map_err(|_| (Reason::UnknownCallback, None))?;
+            let before = result.len();
+            for p in whole {
+                if !result.contains(&p) {
+                    result.push(p);
+                }
+            }
+            if result.len() == before {
+                return at_path;
+            }
+        }
+        Err((Reason::UnknownCallback, None))
+    }
+
+    /// One round of [`Self::lambda_result`]: the lambda's result at `path`,
+    /// with what `busy` assumes.
+    #[allow(clippy::too_many_arguments)]
+    fn lambda_round(
+        &self,
+        t: &Term,
+        s: &Summary,
+        k: usize,
+        args: &[(&Rc<Term>, stitchwort_core::Icit)],
+        cut: usize,
+        path: &[Step],
+        env: &[Slot],
+        lf: &Leaf,
+        busy: &[&Busy],
+    ) -> Judged {
+        // `n` counts nested lambdas too (`x => y => …`), past the
+        // callback's arity: the callee hands those nothing (`hands` has no
+        // entry), so they fail, and a result relying on one is a copy.
         let Some((n, body)) = lambdas(t) else {
             return Err((Reason::UnknownCallback, None));
         };
@@ -2033,13 +2104,11 @@ impl An<'_> {
         let Some(&lam) = lf.lams.get(&node) else {
             return Err((Reason::UnknownCallback, None));
         };
-        let mut busy = busy.to_vec();
-        busy.push(k);
         let mut inner: Vec<Slot> = env.to_vec();
         for j in 0..n {
             // Why a parameter isn't unshared (the caller's argument used
             // later, say) is why the result isn't, if it returns it.
-            let own = match self.passed_to(s, k, j, args, cut, env, lf, &busy) {
+            let own = match self.passed_to(s, k, j, args, cut, env, lf, busy) {
                 Ok(roots) => Own::Roots(roots),
                 Err((reason, at)) => Own::Fails(reason, at),
             };
