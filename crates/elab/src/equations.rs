@@ -1106,9 +1106,9 @@ enum Step {
         uniq: Option<Uniq>,
         normal: Option<(Term, bool)>,
         /// The later steps read the hypothesis (the `normal` one, converted
-        /// to the refutation), so the branch's own variable, which the
-        /// shared `let` ([`BranchLib::chosen`]) would put in its place,
-        /// is not the hypothesis.
+        /// to the refutation). The shared `let` ([`BranchLib::chosen`])
+        /// binds the branch's own variable where they read it, so it
+        /// points them at the statement's hypothesis instead.
         reads_hyp: bool,
     },
     /// A lifted `match`'s helper `head` applied to `args`, one
@@ -2030,10 +2030,7 @@ impl BranchLib {
         match step {
             Step::Ite { yes, .. } => Some(if *yes { 2 } else { 3 }),
             Step::Dec {
-                yes,
-                uniq: None,
-                reads_hyp: false,
-                ..
+                yes, uniq: None, ..
             } => Some(if *yes { 3 } else { 4 }),
             _ => None,
         }
@@ -2121,6 +2118,13 @@ impl BranchLib {
         // From `depth + 1` (the branch's own variable innermost, at level
         // `depth`) to `to + 1`.
         let by = to - depth;
+        let reads_hyp = matches!(
+            &steps[i],
+            Step::Dec {
+                reads_hyp: true,
+                ..
+            }
+        );
         let body = match &steps.get(i + 1) {
             Some(Step::Ite {
                 depth: next,
@@ -2128,12 +2132,12 @@ impl BranchLib {
                 args,
                 ..
             }) if linked && *next == depth + 1 => {
-                self.call_with_tail(g, head.clone(), args, &steps[i + 1], by)?
+                self.call_with_tail(g, head.clone(), args, &steps[i + 1], by, reads_hyp)?
             }
             Some(Step::Dec {
                 depth: next, args, ..
             }) if linked && *next == depth + 1 => {
-                self.call_with_tail(g, Term::Def(self.elim), args, &steps[i + 1], by)?
+                self.call_with_tail(g, Term::Def(self.elim), args, &steps[i + 1], by, reads_hyp)?
             }
             _ => body.shift(g, by, 1)?,
         };
@@ -2143,7 +2147,9 @@ impl BranchLib {
     /// `head` applied to `args` (at the depth of the branch holding them),
     /// each shifted by `by` above its innermost variable, but `step`'s taken
     /// branch, which is `Var(1)`: the variable of the `let` just outside
-    /// the branch's.
+    /// the branch's. `reads_hyp`: the branch's own variable, innermost in
+    /// `args`, stands for the statement's hypothesis, which the `let`'s
+    /// variable must not capture: it is shifted too.
     fn call_with_tail(
         &self,
         g: &Ev,
@@ -2151,14 +2157,16 @@ impl BranchLib {
         args: &[(Term, Icit)],
         step: &Step,
         by: usize,
+        reads_hyp: bool,
     ) -> R<Term> {
+        let above = usize::from(!reads_hyp);
         let chosen = self.chosen(step);
         let mut out = head;
         for (k, (a, icit)) in args.iter().enumerate() {
             let a = if Some(k) == chosen {
                 Term::Var(1)
             } else {
-                a.shift(g, by, 1)?
+                a.shift(g, by, above)?
             };
             out = Term::app_icit(out, a, *icit);
         }
@@ -2976,8 +2984,13 @@ impl Elaborator {
                     name.0,
                     name.1,
                     format!(
-                        "the kernel refused the generated proof ({}: {})",
-                        e.code, e.message
+                        "the kernel refused the generated proof ({}: {}{})",
+                        e.code,
+                        e.message,
+                        e.labels
+                            .first()
+                            .map(|l| format!("; {}", l.message))
+                            .unwrap_or_default(),
                     ),
                 ));
             }
