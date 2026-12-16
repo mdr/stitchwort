@@ -101,6 +101,19 @@ impl Elaborator {
         false
     }
 
+    /// The short name of the first `set`, `push` or `pop` in the body of the
+    /// helper `id`, if it has one.
+    fn changes_in(&self, id: DefId) -> Option<String> {
+        let body = self.kernel.def(id).computing_body()?;
+        body.subterms().find_map(|(t, _)| match t {
+            Term::Def(d) if self.consuming_native(*d).is_some() => {
+                let name = self.kernel.def(*d).name();
+                Some(name.rsplit('.').next().unwrap_or(name).to_string())
+            }
+            _ => None,
+        })
+    }
+
     fn array_copy_warning(&self, v: &Verdict) -> Diagnostic {
         let change = match self.consuming_native(v.callee) {
             Some(_) => {
@@ -108,10 +121,21 @@ impl Elaborator {
                 let short = name.rsplit('.').next().unwrap_or(name).to_string();
                 format!("this `{short}` copies its array")
             }
-            None => format!(
-                "this call of `{}` copies the array it changes",
-                self.kernel.def(v.callee).name()
-            ),
+            None => {
+                let name = self.kernel.def(v.callee).name();
+                if name.contains(".%match") {
+                    // A lifted `match`: say which array operation inside it
+                    // needs the array unshared.
+                    match self.changes_in(v.callee) {
+                        Some(op) => {
+                            format!("this `match` copies its array, which its `{op}` changes")
+                        }
+                        None => "this `match` copies the array it changes".to_string(),
+                    }
+                } else {
+                    format!("this call of `{name}` copies the array it changes")
+                }
+            }
         };
         let (why, label) = match v.reason {
             Reason::UsedLater => ("it is used again afterwards", "used again here"),
@@ -149,6 +173,13 @@ impl Elaborator {
                 label
             };
             d = d.with_label(at, label);
+        }
+        if v.reason == Reason::UnknownCallback {
+            d = d.with_note(
+                "the check can't always see that the function calling the callback hands the \
+                 array over: `stitchwort run \
+                 --machine --profile` reports the copies a run really makes",
+            );
         }
         d.with_note(
             "make this the array's last use (read what you need first, and pass the new \
