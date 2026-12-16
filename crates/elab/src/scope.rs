@@ -183,6 +183,10 @@ pub struct Scope {
     /// (a definition or a proof) started, so that a cache record holds
     /// the component's own complete set, whatever an earlier one marked.
     component_uses: std::cell::RefCell<HashSet<Span>>,
+    /// How many printers (or name-writing helpers) are running: a lookup
+    /// made while text is produced is no use of an import
+    /// ([`Self::while_printing`]).
+    printing: std::cell::Cell<usize>,
     /// What `Std` declares at its root, and its aliases: short name to key.
     std_root: Logged<String, String>,
     /// The members of a type's, ability's or interface's own declaration:
@@ -921,6 +925,9 @@ impl Scope {
     /// Notes that a name lookup reached the import item whose name in its
     /// file is at `item`.
     fn use_import(&self, item: Span) {
+        if self.printing.get() > 0 {
+            return;
+        }
         self.used_imports.borrow_mut().insert(item);
         self.component_uses.borrow_mut().insert(item);
     }
@@ -1020,10 +1027,29 @@ impl Scope {
         *self.used_imports.get_mut() = used;
     }
 
-    /// Runs `f`, forgetting the lookups it notes, for lookups that are no use
-    /// of an import: one made only to decide how to print a name (a hover's
-    /// type, a message; the editor prints far more than `check` does), or of
-    /// a name that a library declaration writes, not the file being checked.
+    /// Starts a printing region: until [`Self::end_printing`], lookups note
+    /// no use of an import. Called by every printer that has a scope
+    /// (`NameScope::begin_printing`), so text produced for a hover, a
+    /// message or a suggestion never hides an unused import
+    /// (`L-UNUSED-IMPORT`), whatever helper it asks.
+    pub(crate) fn begin_printing(&self) {
+        self.printing.set(self.printing.get() + 1);
+    }
+
+    pub(crate) fn end_printing(&self) {
+        self.printing.set(self.printing.get() - 1);
+    }
+
+    /// Runs `f` as a printing region ([`Self::begin_printing`]).
+    pub(crate) fn while_printing<R>(&self, f: impl FnOnce() -> R) -> R {
+        self.begin_printing();
+        let result = f();
+        self.end_printing();
+        result
+    }
+
+    /// Runs `f`, forgetting the lookups it notes, for lookups of a name that
+    /// a library declaration writes, not the file being checked.
     pub(crate) fn without_noting<R>(&self, f: impl FnOnce() -> R) -> R {
         let used = std::mem::take(&mut *self.used_imports.borrow_mut());
         let component = std::mem::take(&mut *self.component_uses.borrow_mut());
@@ -1225,6 +1251,7 @@ impl Scope {
             import_failed,
             used_imports,
             component_uses: _,
+            printing: _,
             loading,
             core_only,
             log,
@@ -1289,6 +1316,7 @@ impl Scope {
             import_failed: _,
             used_imports: _,
             component_uses: _,
+            printing: _,
             loading: _,
             core_only: _,
             log: _,
@@ -2819,6 +2847,10 @@ impl Elaborator {
     /// if it has one (`import M (x as y)`); else without `Std.` unless that
     /// would mean something else.
     pub(crate) fn written(&self, key: &str) -> String {
+        self.scope.while_printing(|| self.written_lookup(key))
+    }
+
+    fn written_lookup(&self, key: &str) -> String {
         for alias in self.aliases(key) {
             if matches!(
                 self.resolve_any(&alias),
@@ -2833,6 +2865,11 @@ impl Elaborator {
     /// How `key` is written here, shortest first: its last name, or more of
     /// its path, as long as that means `key` here; else [`Self::written`].
     pub(crate) fn shortest_written(&self, key: &str) -> String {
+        self.scope
+            .while_printing(|| self.shortest_written_lookup(key))
+    }
+
+    fn shortest_written_lookup(&self, key: &str) -> String {
         let parts: Vec<&str> = display(key).split('.').collect();
         for k in (0..parts.len()).rev() {
             let short = parts[k..].join(".");
@@ -2849,6 +2886,11 @@ impl Elaborator {
     /// [`Self::written`], ignoring the names this file gives imports: for
     /// saying where a declaration is.
     fn written_in_full(&self, key: &str) -> String {
+        self.scope
+            .while_printing(|| self.written_in_full_lookup(key))
+    }
+
+    fn written_in_full_lookup(&self, key: &str) -> String {
         let short = display(key);
         match self.resolve_any(short) {
             Resolved::Found { key: k, rest, .. } if k == key && rest.is_empty() => {
@@ -4250,12 +4292,16 @@ impl Elaborator {
 /// may never have named (see the last arm of [`NameScope::names`]).
 ///
 /// Every lookup made here is made only to print, so none is noted as a use
-/// of an import ([`Scope::without_noting`]): an import that only a hover's
-/// or a message's type names, a constructor in it included, is still
-/// unused, and `lint --fix` (navigation on) finds what `lint` does.
+/// of an import: the printer says so (`begin_printing`) for as long as it
+/// runs, so an import that only a hover's or a message's type names, a
+/// constructor in it included, is still unused, and `lint --fix`
+/// (navigation on) finds what `lint` does. The name-writing helpers
+/// ([`Elaborator::written`], [`Elaborator::shortest_written`],
+/// [`Elaborator::ctor_written`]) that other code calls without a printer
+/// do the same themselves.
 impl NameScope for Elaborator {
     fn names(&self, written: &str, declaration: Declaration) -> bool {
-        let (global, key, rest) = match self.scope.without_noting(|| self.resolve_any(written)) {
+        let (global, key, rest) = match self.resolve_any(written) {
             Resolved::Found {
                 global, key, rest, ..
             } => (global, key, rest),
@@ -4303,24 +4349,29 @@ impl NameScope for Elaborator {
     }
 
     fn method(&self, projection: DefId) -> Option<(DefId, String)> {
-        self.scope
-            .without_noting(|| Elaborator::method_of(self, projection))
+        Elaborator::method_of(self, projection)
     }
 
     fn ctor_name(&self, d: stitchwort_core::DataId, c: usize) -> Option<String> {
-        self.scope.without_noting(|| self.ctor_qualified(d, c))
+        self.ctor_qualified(d, c)
+    }
+
+    fn begin_printing(&self) {
+        self.scope.begin_printing();
+    }
+
+    fn end_printing(&self) {
+        self.scope.end_printing();
     }
 
     /// As in a goal ([`crate::goals::GoalScope`]), so that a message writes
     /// `c == 'a'` where a goal does.
     fn eq_decision(&self, ty: &stitchwort_core::Term) -> Option<stitchwort_core::Term> {
-        self.scope.without_noting(|| {
-            crate::goals::GoalScope {
-                e: self,
-                span: Span::NOWHERE,
-            }
-            .eq_decision(ty)
-        })
+        crate::goals::GoalScope {
+            e: self,
+            span: Span::NOWHERE,
+        }
+        .eq_decision(ty)
     }
 
     fn is_default_dictionary(
@@ -4330,13 +4381,11 @@ impl NameScope for Elaborator {
         earlier: &[&stitchwort_core::Term],
         arg: &stitchwort_core::Term,
     ) -> bool {
-        self.scope.without_noting(|| {
-            crate::goals::GoalScope {
-                e: self,
-                span: Span::NOWHERE,
-            }
-            .is_default_dictionary(data, param, earlier, arg)
-        })
+        crate::goals::GoalScope {
+            e: self,
+            span: Span::NOWHERE,
+        }
+        .is_default_dictionary(data, param, earlier, arg)
     }
 }
 

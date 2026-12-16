@@ -577,6 +577,14 @@ impl NameScope for EqDecider<'_> {
         self.0.full_name(declaration)
     }
 
+    fn begin_printing(&self) {
+        self.0.begin_printing();
+    }
+
+    fn end_printing(&self) {
+        self.0.end_printing();
+    }
+
     fn eq_decision(&self, ty: &Term) -> Option<Term> {
         GoalScope {
             e: self.0,
@@ -637,6 +645,14 @@ impl NameScope for GoalScope<'_> {
 
     fn ctor_name(&self, d: stitchwort_core::DataId, c: usize) -> Option<String> {
         self.e.ctor_qualified(d, c)
+    }
+
+    fn begin_printing(&self) {
+        self.e.begin_printing();
+    }
+
+    fn end_printing(&self) {
+        self.e.end_printing();
     }
 
     /// Whether `arg` is what instance search finds for `data`'s `auto`

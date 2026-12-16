@@ -415,6 +415,11 @@ impl Elaborator {
     /// `None` where the short name means it, or means nothing yet (a type
     /// not in scope is printed as before).
     pub(crate) fn ctor_qualified(&self, d: DataId, c: usize) -> Option<String> {
+        self.scope
+            .while_printing(|| self.ctor_qualified_lookup(d, c))
+    }
+
+    fn ctor_qualified_lookup(&self, d: DataId, c: usize) -> Option<String> {
         let short = self.ev().data(d).ctors()[c].name.to_string();
         match self.resolve_any(&short) {
             crate::scope::Resolved::Missing => None,
@@ -435,6 +440,10 @@ impl Elaborator {
     /// full key), so that a program's own type that shares a name with
     /// another one is not confused with it.
     pub(crate) fn ctor_written(&self, d: DataId, c: usize) -> String {
+        self.scope.while_printing(|| self.ctor_written_lookup(d, c))
+    }
+
+    fn ctor_written_lookup(&self, d: DataId, c: usize) -> String {
         let g = &self.ev();
         let short = g.data(d).ctors()[c].name.to_string();
         let data_short = g.data(d).name().to_string();
