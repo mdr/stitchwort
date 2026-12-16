@@ -1,5 +1,5 @@
 {
-  "next": 7059,
+  "next": 7061,
   "tickets": [
     {
       "id": 47,
@@ -61564,7 +61564,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 04:00, Sonnet, est. 30 min. Also: wording 'this call of this match copies the array it changes' on pushPop (SW-1815).",
+      "body": "Started 16 Dec 04:00, Sonnet, est. 30 min. Also: wording 'this call of this match copies the array it changes' on pushPop (SW-1815).\n\n16 Dec 04:34: lane done (Sonnet, 33 min, est. 30). Part 1 done: 'this match copies its array, which its pop changes'. Part 2 not: the check still can't see foldLeft hands over its accumulator when the None arm returns a fresh array; UnknownCallback warning gains a note pointing at run --machine --profile. Reviewed. Model result: Sonnet, needed fixes (part 2 unresolved, filed), 33 min (est. 30).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -61613,6 +61613,38 @@
       ],
       "epic": "parser-proofs",
       "body": "Started 16 Dec 04:26, Sonnet, est. 15 min.\n\n16 Dec 04:31: lane done (Sonnet, 5 min, est. 15). 18 imports removed in 16 files via lint --fix; check 0, lint 0 hints, fmt clean. Waits for the running verifier. Model result: Sonnet, worked.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7059,
+      "title": "[Opus] W-ARRAY-COPY: find where the consume analysis loses pushPop's accumulator (examples/extract/arrays.sw): with None => (array, total) no warning, with None => (Array.empty, total) (or Array.replicate (count := 0) 0) it warns UnknownCallback though the run makes no copies. Trace which arm of judge fails for the %match helper's result (returns_unshared, helper summaries, Own::Field on Some (rest, x)) and fix soundly (SW-7055 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7060,
+      "title": "[Sonnet] W-ARRAY-COPY gives the wrong reason for a fold's result used again: let a := foldLeft …; (a.push 1).size + a.size reports UnknownCallback ('a callback's parameter') where it means UsedLater; record() in consume.rs reports UnknownCallback whenever any root is a Root::Result (SW-7055 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
