@@ -1530,7 +1530,73 @@ def growLeftPatUsesL (l: Array Nat) (r: Array Nat): Nat :=
 
 def leftPatUsesL (count: Nat): Nat := growLeftPatUsesL (Array.replicate count 0) (Array.replicate count 0)
 
+def growLeftRec (l: Array Nat) (r: Array Nat): Nat :=
+  let o := { left = l, right = r }
+  (o.left.push 1).size + r.size
+
+def leftRecFresh (count: Nat): Nat := growLeftRec (Array.replicate count 0) (Array.replicate count 0)
+
+def leftRecShared (array: Array Nat): Nat := growLeftRec array (Array.replicate 3 0) + array.size
+
+def leftRecSame (array: Array Nat): Nat := growLeftRec array array
+
+def leftRecLast (array: Array Nat): Nat := growLeftRec array (Array.replicate 3 0)
+
+def growLeftRecUsesL (l: Array Nat) (r: Array Nat): Nat :=
+  let o := { left = l, right = r }
+  (o.left.push 1).size + l.size
+
+def leftRecUsesL (count: Nat): Nat := growLeftRecUsesL (Array.replicate count 0) (Array.replicate count 0)
+
+def growLeftRecAgain (l: Array Nat) (r: Array Nat): Nat :=
+  let o := { left = l, right = r }
+  (o.left.push 1).size + o.left.size
+
+def leftRecAgain (count: Nat): Nat := growLeftRecAgain (Array.replicate count 0) (Array.replicate count 0)
+
+def growLeftRecWhole (l: Array Nat) (r: Array Nat): Nat :=
+  let o := { left = l, right = r }
+  (o.left.push 1).size + duoSize o
+
+def leftRecWhole (count: Nat): Nat := growLeftRecWhole (Array.replicate count 0) (Array.replicate count 0)
+
+def growLeftRecBefore (l: Array Nat) (r: Array Nat): Nat :=
+  let o := { left = l, right = r }
+  duoSize o + (o.left.push 1).size + r.size
+
+def leftRecBefore (count: Nat): Nat := growLeftRecBefore (Array.replicate count 0) (Array.replicate count 0)
+
 type Two = | MkTwo (l: Array Nat) (r: Array Nat)
+
+def twoSize (t: Two): Nat := match t with
+  | MkTwo a b => a.size + b.size
+
+def growTwoLet (l: Array Nat) (r: Array Nat): Nat :=
+  let o := MkTwo l r
+  match o with
+    | MkTwo x _ => (x.push 1).size + r.size
+
+def twoLetFresh (count: Nat): Nat := growTwoLet (Array.replicate count 0) (Array.replicate count 0)
+
+def twoLetShared (array: Array Nat): Nat := growTwoLet array (Array.replicate 3 0) + array.size
+
+def twoLetSame (array: Array Nat): Nat := growTwoLet array array
+
+def twoLetLast (array: Array Nat): Nat := growTwoLet array (Array.replicate 3 0)
+
+def growTwoLetUsesL (l: Array Nat) (r: Array Nat): Nat :=
+  let o := MkTwo l r
+  match o with
+    | MkTwo x _ => (x.push 1).size + l.size
+
+def twoLetUsesL (count: Nat): Nat := growTwoLetUsesL (Array.replicate count 0) (Array.replicate count 0)
+
+def growTwoLetWhole (l: Array Nat) (r: Array Nat): Nat :=
+  let o := MkTwo l r
+  match o with
+    | MkTwo x _ => (x.push 1).size + twoSize o
+
+def twoLetWhole (count: Nat): Nat := growTwoLetWhole (Array.replicate count 0) (Array.replicate count 0)
 
 def two (l: Array Nat) (r: Array Nat): Two := MkTwo l r
 
@@ -2167,6 +2233,104 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec![n.to_string()],
         audited: true,
     },
+    // A `let` bound to a record literal or a constructor application
+    // keeps per-field precision too (SW-7107).
+    Pair {
+        f: "CostAuditLastUse.growLeftRec",
+        time: "CostAuditLastUse.growLeftRec.time",
+        args: |n| vec![array(n), array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftRecFresh",
+        time: "CostAuditLastUse.leftRecFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftRecShared",
+        time: "CostAuditLastUse.leftRecShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftRecSame",
+        time: "CostAuditLastUse.leftRecSame.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftRecLast",
+        time: "CostAuditLastUse.leftRecLast.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftRecUsesL",
+        time: "CostAuditLastUse.leftRecUsesL.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftRecAgain",
+        time: "CostAuditLastUse.leftRecAgain.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftRecWhole",
+        time: "CostAuditLastUse.leftRecWhole.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftRecBefore",
+        time: "CostAuditLastUse.leftRecBefore.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.growTwoLet",
+        time: "CostAuditLastUse.growTwoLet.time",
+        args: |n| vec![array(n), array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.twoLetFresh",
+        time: "CostAuditLastUse.twoLetFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.twoLetShared",
+        time: "CostAuditLastUse.twoLetShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.twoLetSame",
+        time: "CostAuditLastUse.twoLetSame.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.twoLetLast",
+        time: "CostAuditLastUse.twoLetLast.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.twoLetUsesL",
+        time: "CostAuditLastUse.twoLetUsesL.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.twoLetWhole",
+        time: "CostAuditLastUse.twoLetWhole.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
     Pair {
         f: "CostAuditLastUse.twoFresh",
         time: "CostAuditLastUse.twoFresh.time",
@@ -2551,6 +2715,19 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         check("growLeftPat", &[Reason::LastUse]);
         check("leftPatShared", &[Reason::UsedLater]);
         check("growLeftPatUsesL", &[Reason::UsedLater]);
+        // A `let` bound to a record literal or a constructor application:
+        // the same per-field precision (SW-7107).
+        check("growLeftRec", &[Reason::Fresh]);
+        check("leftRecShared", &[Reason::UsedLater]);
+        check("leftRecSame", &[Reason::UsedLater]);
+        check("growLeftRecUsesL", &[Reason::UsedLater]);
+        check("growLeftRecAgain", &[Reason::LiveRecord]);
+        check("growLeftRecWhole", &[Reason::LiveRecord]);
+        check("growLeftRecBefore", &[Reason::Fresh]);
+        check("growTwoLet", &[Reason::LastUse]);
+        check("twoLetShared", &[Reason::UsedLater]);
+        check("twoLetSame", &[Reason::UsedLater]);
+        check("growTwoLetUsesL", &[Reason::UsedLater]);
         check("twoSame", &[Reason::UsedLater]);
         check("twoShared", &[Reason::UsedLater]);
         // A record field then a constructor's, and a `let`-bound `Some`
@@ -2689,6 +2866,12 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
             ("leftProjShared", 20),
             ("leftPatLast", 0),
             ("leftPatShared", 20),
+            ("leftRecLast", 0),
+            ("leftRecShared", 20),
+            ("leftRecSame", 20),
+            ("twoLetLast", 0),
+            ("twoLetShared", 20),
+            ("twoLetSame", 20),
         ] {
             let time_at = |session: &mut Session, n| {
                 let call = format!("CostAuditLastUse.{name}.time {}", array(n));
@@ -2796,6 +2979,22 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("leftPatLast (Array.replicate 50 0)", false),
         ("leftPatShared (Array.replicate 50 0)", true),
         ("leftPatUsesL 50", true),
+        // A `let` bound to a record literal or a constructor application
+        // (SW-7107).
+        ("leftRecFresh 50", false),
+        ("leftRecLast (Array.replicate 50 0)", false),
+        ("leftRecShared (Array.replicate 50 0)", true),
+        ("leftRecSame (Array.replicate 50 0)", true),
+        ("leftRecUsesL 50", true),
+        ("leftRecAgain 50", true),
+        ("leftRecWhole 50", true),
+        ("leftRecBefore 50", false),
+        ("twoLetFresh 50", false),
+        ("twoLetLast (Array.replicate 50 0)", false),
+        ("twoLetShared (Array.replicate 50 0)", true),
+        ("twoLetSame (Array.replicate 50 0)", true),
+        ("twoLetUsesL 50", true),
+        ("twoLetWhole 50", true),
         ("twoFresh 50", false),
         ("twoShared (Array.replicate 50 0)", true),
         ("twoSame (Array.replicate 50 0)", true),

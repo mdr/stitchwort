@@ -26,8 +26,9 @@
 //! a`). A field matched out of an owned value (a record, or any data type
 //! without indices) that the leaf doesn't use again is owned too; a `let`
 //! is owned when its value is a last use or fresh, or, for a direct call
-//! whose result places its sources at fields (`let o := duo l r`), part
-//! by part ([`Own::Split`]): a use of `o.left` (or of a field matched out
+//! whose result places its sources at fields (`let o := duo l r`) or a
+//! record literal or constructor application (`let o := { left = l, right
+//! = r }`), part by part ([`Own::Split`]): a use of `o.left` (or of a field matched out
 //! of `o`) relies only on the sources placed there. `let p := o` and a
 //! `let` inside a lambda stay whole-value or unowned.
 //!
@@ -2429,6 +2430,9 @@ impl An<'_> {
     /// the judgement of the whole value failed: when it holds, the let is
     /// [`Own::Roots`].
     fn split_result(&self, v: &Term, env: &[Slot], lf: &Leaf) -> Option<Vec<(Step, Judged)>> {
+        if let Term::Ctor(d, c, args) = peel(v) {
+            return self.split_ctor(v, *d, *c, args.len(), env, lf);
+        }
         let (head, args) = crate::time::spine(v.strip_loc());
         let Term::Def(id) = head else { return None };
         if self.glue(v.strip_loc()).is_some()
@@ -2454,6 +2458,43 @@ impl An<'_> {
             steps
                 .into_iter()
                 .map(|step| {
+                    let judged = self
+                        .judge(v, &[step], cut, env, lf)
+                        .map(|placed| place(&[step], placed));
+                    (step, judged)
+                })
+                .collect(),
+        )
+    }
+
+    /// A `let`'s value `v`, a record literal or constructor application of
+    /// `data`'s constructor `c` with `n` fields, judged once for each field
+    /// that isn't erased ([`Own::Split`]); the same cases as
+    /// [`Self::split_result`], for a value built in place.
+    fn split_ctor(
+        &self,
+        v: &Term,
+        data: DataId,
+        c: usize,
+        n: usize,
+        env: &[Slot],
+        lf: &Leaf,
+    ) -> Option<Vec<(Step, Judged)>> {
+        let g = &self.e.kernel;
+        if g.env.registry().is_data(Builtin::Array, data) {
+            return None;
+        }
+        let erased = &g.env.data(data).ctors()[c].field_erased;
+        let cut = self.end(v, lf);
+        Some(
+            (0..n)
+                .filter(|k| !erased.get(*k).copied().unwrap_or(false))
+                .map(|k| {
+                    let step = if record(g, data) {
+                        Step::Field(k)
+                    } else {
+                        Step::Ctor(c, k)
+                    };
                     let judged = self
                         .judge(v, &[step], cut, env, lf)
                         .map(|placed| place(&[step], placed));
