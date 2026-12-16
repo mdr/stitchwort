@@ -1,5 +1,5 @@
 {
-  "next": 7093,
+  "next": 7095,
   "tickets": [
     {
       "id": 47,
@@ -62133,7 +62133,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 10:48, Opus, est. 50 min.\n\n16 Dec 11:21: lane done (Opus, 33 min, est. 50). Result sources record their position in the result; record/ctor literals place arguments at fields; callers map paths through; positions >3 steps fall back to Root::Part (B1 holds). Fixed (a)(b)(c) E-NO-TIME and (d) an undercharge on main (someOf a matched: claimed 7, machine copies). 53 examples identical. Opus review before merge (generated time terms).",
+      "body": "Started 16 Dec 10:48, Opus, est. 50 min.\n\n16 Dec 11:21: lane done (Opus, 33 min, est. 50). Result sources record their position in the result; record/ctor literals place arguments at fields; callers map paths through; positions >3 steps fall back to Root::Part (B1 holds). Fixed (a)(b)(c) E-NO-TIME and (d) an undercharge on main (someOf a matched: claimed 7, machine copies). 53 examples identical. Opus review before merge (generated time terms).\n\n16 Dec 11:31: Opus review (docs/reviews/SW-7087-result-places.md): merge; S1/S2 audit cases + nits sent back to the lane. F1 → SW-7093, F2 → SW-7094 (both on main).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62218,6 +62218,38 @@
         "impact:low"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7093,
+      "title": "[Opus] W-ARRAY-COPY undercharge through callbacks (SW-7087 review F1, on main): a higher-order function handing its callback Some a or { items = a } lets the callback's path run into the array itself; with Some, f.time and the counter charge 0 while the machine copies; with a record, f.time refuses but the change is judged in place. Confirm with the review's probe (docs/reviews/SW-7087-result-places.md), then guard: copy_tree refuses a path into an Array or a constructor the type lacks; record checks every path against the parameter's type",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7094,
+      "title": "[Opus] W-ARRAY-COPY: a lambda returning its own parameter is treated as returning something fresh (SW-7087 review F2, on main): (apply a (fun x => x)).push 1 is judged in place with a shared, the machine copies, nothing refuses; same for foldLeft with a lambda returning the element. Confirm with the review's probe, then make returns_unshared report what the lambda's parameters rely on instead of a bool",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
