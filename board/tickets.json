@@ -62241,7 +62241,7 @@
     {
       "id": 7093,
       "title": "[Opus] W-ARRAY-COPY undercharge through callbacks (SW-7087 review F1, on main): a higher-order function handing its callback Some a or { items = a } lets the callback's path run into the array itself; with Some, f.time and the counter charge 0 while the machine copies; with a record, f.time refuses but the change is judged in place. Confirm with the review's probe (docs/reviews/SW-7087-result-places.md), then guard: copy_tree refuses a path into an Array or a constructor the type lacks; record checks every path against the parameter's type",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62249,7 +62249,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "16 Dec 12:10: widen to SW-7094 review S1 (docs/reviews/SW-7094-lambda-results.md): a hands list (sources_of) forgets where in the handed value the argument sits: callee calls f { inner = p, tag = 0 }, lambda b => b.inner.y, shared array in y: time 13, no warning, machine copies (also on main). The planned copy_tree guard doesn't close it: keep the position in the hands list. Do after SW-7094 merges (same file).",
+      "body": "16 Dec 12:10: widen to SW-7094 review S1 (docs/reviews/SW-7094-lambda-results.md): a hands list (sources_of) forgets where in the handed value the argument sits: callee calls f { inner = p, tag = 0 }, lambda b => b.inner.y, shared array in y: time 13, no warning, machine copies (also on main). The planned copy_tree guard doesn't close it: keep the position in the hands list. Do after SW-7094 merges (same file).\n\nStarted 16 Dec 12:28, Opus, est. 50 min; base has SW-7094.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62305,7 +62305,7 @@
     {
       "id": 7097,
       "title": "[Sonnet] Printer: if/then/else printing calls Term::mentions at each nesting level (unused_branch, decided_if), quadratic on a deep if chain; one use pass per chain. Measure on an unglued std print first (SW-7090 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62313,7 +62313,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 16 Dec 12:28, Sonnet, est. 35 min; measure first.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
