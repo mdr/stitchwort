@@ -1,5 +1,5 @@
 {
-  "next": 7103,
+  "next": 7104,
   "tickets": [
     {
       "id": 47,
@@ -62209,7 +62209,7 @@
     {
       "id": 7091,
       "title": "[Sonnet] W-ARRAY-COPY: a lifted match helper doesn't own its scrutinee, so match build 3 a Array.empty with | [b, ..rest] => b.push 1 copies ('doesn't own it') though the scrutinee is a fresh call result; let the helper own a fresh scrutinee (SW-7087 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62217,7 +62217,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 13:25, Sonnet, est. 35 min; base has SW-7093; Opus review after.",
+      "body": "Started 16 Dec 13:25, Sonnet, est. 35 min; base has SW-7093; Opus review after.\n\n16 Dec 13:39: not reproduced (Sonnet, ~25 min): ~30 shapes of a fresh scrutinee into a lifted match judge in place, machine agrees; the original build from SW-7087 wasn't recorded. Only overcharges found: a scrutinee built by List.map with a callback (cut position → Res::Unknown, deliberately refused since SW-7093 B1) and l.reverse of a parameter (Source::Within). Closed; the map case is the price of refusing inexact positions, not worth relaxing. Model result: Sonnet, worked (not reproduced).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62241,7 +62241,7 @@
     {
       "id": 7093,
       "title": "[Opus] W-ARRAY-COPY undercharge through callbacks (SW-7087 review F1, on main): a higher-order function handing its callback Some a or { items = a } lets the callback's path run into the array itself; with Some, f.time and the counter charge 0 while the machine copies; with a record, f.time refuses but the change is judged in place. Confirm with the review's probe (docs/reviews/SW-7087-result-places.md), then guard: copy_tree refuses a path into an Array or a constructor the type lacks; record checks every path against the parameter's type",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62252,7 +62252,9 @@
       "body": "16 Dec 12:10: widen to SW-7094 review S1 (docs/reviews/SW-7094-lambda-results.md): a hands list (sources_of) forgets where in the handed value the argument sits: callee calls f { inner = p, tag = 0 }, lambda b => b.inner.y, shared array in y: time 13, no warning, machine copies (also on main). The planned copy_tree guard doesn't close it: keep the position in the hands list. Do after SW-7094 merges (same file).\n\nStarted 16 Dec 12:28, Opus, est. 50 min; base has SW-7094.\n\n16 Dec 12:56: lane done (Opus, 27 min, est. 50). Hands list keeps positions (as SW-7087's result places); copy_tree refuses paths past an array or through a missing constructor. F1: 8/7/E-NO-TIME → 109/108/110; S1: 13 silent → 114 warns; machine 1 copy each; 48 examples identical. Opus review before merge.\n\n16 Dec 13:01: Opus review docs/reviews/SW-7093-hands-positions.md: blocking. B1 (new) a cut position taken as exact after Holds → undercharge (17 vs 118; machine copies); B2 same cause on main via returned x.a (16). Sent back with S1, S2, nits.\n\n16 Dec 13:16: review fixes done (047005dae, 15 min): Placed.exact; cut callback results refused (B1 17 → 118, B2 16 → 116; machine 1 copy); S1 shapes in audit (fail before on exactly B1/B2); S2 copy_path_fits in record; nits. 48 examples identical. Merging on tests (fix is the review's own). Model result: Opus, needed fixes (review B1).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "047005dae 1cb1691f4"
+      ]
     },
     {
       "id": 7094,
@@ -62392,7 +62394,7 @@
     {
       "id": 7102,
       "title": "[DeepSeek] value.rs same_closure_layer comment says environment pairs are looked at only if everything else matches, but the LIFO work list compares them before the bodies: fix the comment; snap:hashes help: NAME= takes example file names (float-times), not snapshot names (extract-float-times)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62401,6 +62403,24 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Started 16 Dec 13:22, DeepSeek, est. 10 min.\n\n16 Dec 13:24: DeepSeek done (~5 min, est. 10): comment in value.rs same_closure_layer; snap:hashes desc/summary and testing.md note. Reviewed. Model result: DeepSeek, worked.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": [
+        "67600ed65"
+      ]
+    },
+    {
+      "id": 7103,
+      "title": "[Sonnet] Branch equations after if h: refuse when the else branch uses its refutation h as a proof: in if h: b = True then … else if n == needsNot b h 1 then …, all three else equations fail E-TYPE-MISMATCH (binder b = False, later condition needs ¬(b = True)); functional induction converts it (refutation_of_other), the equation path doesn't. Same on main. Repro c2 in SW-7098 review scratch r7098/c.sw",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
