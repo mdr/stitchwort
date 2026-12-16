@@ -62329,7 +62329,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 12:35, Sonnet, est. 45 min.",
+      "body": "Started 16 Dec 12:35, Sonnet, est. 45 min.\n\n12:5x Sonnet: reproduced (release, JOBS=2): d50 1.85s user, 14.0M steps; d100 12.8s user, 105M steps (7.5x steps for 2x depth, so about cubic). check --timings d100: elab 1.6s, kernel 10.8s (87%). sample: 1785 of 2238 main-thread samples under kernel::define_group > core::check::check_form (recursing once per if level) > check_app > conv_with > same_spines/recurse > value::eval, Term::map_vars_with, identical_within > free_variables/subterms (closure comparison, same_closure_layer). So the repeated walk is the kernel's conversion at each nested application, inside crates/core; stopping per brief, no change made.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
