@@ -5149,7 +5149,7 @@
     {
       "id": 1855,
       "title": "[Sonnet] Requote chapter 11's profile: rerun 2020 day 11 (about 5 s on arrays now; Grid.lookup no longer Map.Tree.get)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -5158,7 +5158,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 2). Needs one profiled run of 5-20 s (D2636). 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; chapter 11 not re-read today.\n\nTriage (D3799, 2026-11-29): Requote chapter 11's profile after one profiled day-11 run. Size S. Evidence: audit 22 Nov: chapter 11 not re-read\n\nStarted 16 Dec 01:29, Sonnet, est. 15 min.",
+      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 2). Needs one profiled run of 5-20 s (D2636). 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; chapter 11 not re-read today.\n\nTriage (D3799, 2026-11-29): Requote chapter 11's profile after one profiled day-11 run. Size S. Evidence: audit 22 Nov: chapter 11 not re-read\n\nStarted 16 Dec 01:29, Sonnet, est. 15 min.\n\nRequoted both chapter 11 profiles (primes 1.60 s; day 11 machine 2.73 s, was 4.5 s) and the prose; guide test passes.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
