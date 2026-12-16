@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           a = 4
-   │         `(a <= 3 || 4 < a) = True` is false:
+   │         `(a <= 3 || 4 < a) = True` is false at those values:
    │           left:  False
    │           right: True
    │ 

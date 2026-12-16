@@ -13,7 +13,7 @@ expression: output
    │           a = True
    │           b = False
    │         `(a && b) = False` holds
-   │         `a = False` is false:
+   │         `a = False` is false at those values:
    │           left:  True
    │           right: False
    │ 

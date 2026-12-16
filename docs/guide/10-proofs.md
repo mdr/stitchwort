@@ -342,7 +342,7 @@ theorem squareOfSum ∀ (a b: Int): (a + b) * (a + b) = a * a + b * b := algebra
    │ Note 1: this statement is false; a counterexample:
    │           a = 1
    │           b = 1
-   │         `(a + b) * (a + b) = a * a + b * b` is false:
+   │         `(a + b) * (a + b) = a * a + b * b` is false at those values:
    │           left:  4
    │           right: 2
    │

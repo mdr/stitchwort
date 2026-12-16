@@ -1048,7 +1048,14 @@ impl Elaborator {
             };
             let (left, left_term) = side(left);
             let (right, right_term) = side(right);
-            text.push_str(&format!(":\n  left:  {left}\n  right: {right}"));
+            // With bindings, the sides are values at that instance, not
+            // expressions in the bound variables.
+            let at = if bindings.is_empty() {
+                ""
+            } else {
+                " at those values"
+            };
+            text.push_str(&format!("{at}:\n  left:  {left}\n  right: {right}"));
             if let (Some(l), Some(r)) = (&left_term, &right_term)
                 && let Some(difference) = shown::first_difference_in(g, Some(self), l, r)
             {

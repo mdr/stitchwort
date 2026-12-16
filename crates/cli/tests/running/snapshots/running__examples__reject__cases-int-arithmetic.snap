@@ -12,7 +12,7 @@ expression: output
     │ Note 1: this statement is false; a counterexample:
     │           depth = 0
     │           command = Up 1
-    │         `depth + command.down = depth - (match command with …)` is false:
+    │         `depth + command.down = depth - (match command with …)` is false at those values:
     │           left:  1
     │           right: -1
     │ 

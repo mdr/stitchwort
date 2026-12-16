@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note: this statement is false; a counterexample:
    │         n = 0
-   │       `n + 1 = n` is false:
+   │       `n + 1 = n` is false at those values:
    │         left:  1
    │         right: 0
 ───╯

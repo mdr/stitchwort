@@ -11,7 +11,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           m = Rock
-    │         `beats m m` is false:
+    │         `beats m m` is false at those values:
     │           left:  False
     │           right: True
     │ 

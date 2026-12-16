@@ -2812,7 +2812,7 @@ theorem subAdd ∀ (a: Nat) (b: Nat): (a - b) + b = a := byComputing
    │ Note 2: this statement is false; a counterexample:
    │           a = 0
    │           b = 1
-   │         `a - b + b = a` is false:
+   │         `a - b + b = a` is false at those values:
    │           left:  1
    │           right: 0
 ```
