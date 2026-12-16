@@ -51868,10 +51868,12 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 00:46, Sonnet, est. 25 min.\n\n16 Dec 00:51: lane done (Sonnet, 5 min, est. 25). std File::lock on <cache>.lock around read-merge-rename; unlocked fallback if locking fails. Concurrency test fails without the lock (1 of 8 kept). Model result: Sonnet, worked.",
+      "body": "Started 16 Dec 00:46, Sonnet, est. 25 min.\n\n16 Dec 00:51: lane done (Sonnet, 5 min, est. 25). std File::lock on <cache>.lock around read-merge-rename; unlocked fallback if locking fails. Concurrency test fails without the lock (1 of 8 kept). Model result: Sonnet, worked.\n\nMerged 16 Dec 01:04.",
       "created": "2026-12-11",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "4e6098533"
+      ]
     },
     {
       "id": 6501,
@@ -59063,10 +59065,13 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 16 Dec 00:29, Sonnet, est. 20 min.\n\n16 Dec 00:46: named branch tested (dffe2de0a): new reject example match-named-equation-stuck-note; wording fixed (h only covers f n). Ready. Model result: Sonnet, needed fixes (untested branch, wrong rewrite suggestion), 40 min (est. 20).",
+      "body": "Started 16 Dec 00:29, Sonnet, est. 20 min.\n\n16 Dec 00:46: named branch tested (dffe2de0a): new reject example match-named-equation-stuck-note; wording fixed (h only covers f n). Ready. Model result: Sonnet, needed fixes (untested branch, wrong rewrite suggestion), 40 min (est. 20).\n\nMerged 16 Dec 01:04.",
       "created": "2026-12-14",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "b816dac6b",
+        "dffe2de0a"
+      ]
     },
     {
       "id": 6917,
