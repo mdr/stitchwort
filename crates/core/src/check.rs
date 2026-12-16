@@ -12,6 +12,7 @@ use std::rc::Rc;
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::budget;
+use crate::collections::HashSet;
 use crate::globals::{
     Ctor, Data, Def, FieldValidator, Kernel, NotNestable, ParamUse, State, Validator,
 };
@@ -107,6 +108,16 @@ pub struct Ctx<'g> {
     /// needs no look at its term first.
     unforced: usize,
     span: Span,
+    /// A run of directly nested `let`s, whose `skip`s are decided bottom-up
+    /// ([`let_term`]). Set just before checking a `let` body that is itself
+    /// a `let` (under any `Loc`s), when the outer one will want the inner
+    /// one's free variables; that inner `let` takes it on entry.
+    let_link: bool,
+    /// The free variables, by level, of the last `let` that was asked for
+    /// them ([`Ctx::let_link`]), with a weak reference to that `let`'s body,
+    /// which says which `let` they are for: a weak reference keeps the
+    /// allocation, so no other term can be put at that address meanwhile.
+    let_free: Option<(std::rc::Weak<Term>, HashSet<usize>)>,
 }
 
 impl<'g> Ctx<'g> {
@@ -119,6 +130,8 @@ impl<'g> Ctx<'g> {
             pending: Vec::new(),
             unforced: 0,
             span,
+            let_link: false,
+            let_free: None,
         }
     }
 
@@ -140,6 +153,8 @@ impl<'g> Ctx<'g> {
             pending: vec![None; env.len()],
             unforced: 0,
             span,
+            let_link: false,
+            let_free: None,
         }
     }
 
@@ -581,12 +596,84 @@ fn infer_let(
     body: &Term,
     given: ProofMark,
 ) -> Result<(Term, Value)> {
-    let (x, ty, value, erased, mark) = check_let_value(cx, x, ty, value, given)?;
+    let asked = std::mem::take(&mut cx.let_link);
+    let head = check_let_value(cx, x, ty, value, given)?;
+    cx.let_link = link_body(&head, asked, body);
     let result = infer(cx, body);
+    cx.let_link = false;
     cx.unbind(1);
     let (body, body_ty) = result?;
-    let skip = erased || !body.mentions(0);
-    Ok((Term::Let(x, ty, value, Rc::new(body), skip, mark), body_ty))
+    Ok((let_term(cx, head, body, asked), body_ty))
+}
+
+/// Whether a `let` (`head`) should ask the `let` that is its `body` for
+/// that one's free variables ([`Ctx::let_link`]): when the body is one, and
+/// this `let` will need them, for its own `skip` (an erased `let` is
+/// skipped whatever its body) or because the `let` around it asked.
+fn link_body(head: &LetHead, asked: bool, body: &Term) -> bool {
+    (asked || !head.3) && matches!(body.strip_loc(), Term::Let(..))
+}
+
+/// The checked `let` of `head` and its checked `body`, with its `skip`:
+/// erased, or a body that doesn't mention its variable.
+///
+/// Asked whether its body mentions the variable one at a time, a run of `n`
+/// directly nested `let`s walked the rest of the run for each, `n²/2`
+/// walks' worth (a block of `let`s, a chain of branch equations' shared
+/// tails; SW-7113). So along a run each `let` the one around it asked
+/// ([`link_body`]) leaves its free variables, by level, in
+/// [`Ctx::let_free`], built from the inner one's: the run's last body and
+/// each `let`'s type and value are walked once. The answer is the one
+/// [`Term::mentions`] gives, so `skip` is the same either way.
+fn let_term(cx: &mut Ctx, head: LetHead, body: Term, asked: bool) -> Term {
+    let (x, ty, value, erased, mark) = head;
+    let level = cx.level();
+    let inner = cx
+        .let_free
+        .take()
+        .and_then(|(weak, free)| match body.strip_loc() {
+            Term::Let(_, _, _, b, _, _) if std::ptr::eq(weak.as_ptr(), Rc::as_ptr(b)) => Some(free),
+            _ => None,
+        });
+    if !asked {
+        let skip = erased
+            || match inner {
+                Some(free) => !free.contains(&level),
+                None => {
+                    #[cfg(test)]
+                    tests::walked(body.subterms().count());
+                    !body.mentions(0)
+                }
+            };
+        return Term::Let(x, ty, value, Rc::new(body), skip, mark);
+    }
+    let mut free = inner.unwrap_or_else(|| {
+        let mut free = HashSet::default();
+        free_levels(&body, level + 1, &mut free);
+        free
+    });
+    let used = free.remove(&level);
+    free_levels(&ty, level, &mut free);
+    free_levels(&value, level, &mut free);
+    let body = Rc::new(body);
+    cx.let_free = Some((Rc::downgrade(&body), free));
+    Term::Let(x, ty, value, body, erased || !used, mark)
+}
+
+/// Adds to `free` the levels of the variables `term` mentions in a context
+/// of `depth` slots: what [`Term::mentions`] looks for, a variable, case
+/// or number case on a variable bound outside `term`.
+fn free_levels(term: &Term, depth: usize, free: &mut HashSet<usize>) {
+    for (t, binders) in term.subterms() {
+        #[cfg(test)]
+        tests::walked(1);
+        if let Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) = t
+            && let Some(ix) = i.checked_sub(binders)
+            && let Some(level) = depth.checked_sub(ix + 1)
+        {
+            free.insert(level);
+        }
+    }
 }
 
 #[inline(never)]
@@ -818,12 +905,14 @@ fn check_form(cx: &mut Ctx, term: &Term, expected: &Value) -> Result<Term> {
         }
         (Term::Ctor(d, c, args), _) => check_ctor(cx, *d, *c, args, expected),
         (Term::Let(x, ty, value, body, _, given), _) => {
-            let (x, ty, value, erased, mark) = check_let_value(cx, x, ty, value, *given)?;
+            let asked = std::mem::take(&mut cx.let_link);
+            let head = check_let_value(cx, x, ty, value, *given)?;
+            cx.let_link = link_body(&head, asked, body);
             let result = check(cx, body, expected);
+            cx.let_link = false;
             cx.unbind(1);
             let body = result?;
-            let skip = erased || !body.mentions(0);
-            Ok(Term::Let(x, ty, value, Rc::new(body), skip, mark))
+            Ok(let_term(cx, head, body, asked))
         }
         (Term::Lam(..) | Term::Refl | Term::Case(..) | Term::NumCase(..), _) => {
             check_other(cx, term, expected)
@@ -6041,4 +6130,117 @@ pub fn proof_telescope(g: &Ev, ty: &Value, span: Span) -> budget::Result<(Vec<bo
 
 fn is_erased(cx: &mut Ctx, ty: &Value) -> Result<bool> {
     Ok(is_type_former(&cx.g, cx.level(), ty)? || sort_of(cx, ty)? == Sort::Prop)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    thread_local! {
+        /// Nodes walked to decide `let`s' `skip`s ([`let_term`]).
+        static WALKED: Cell<usize> = const { Cell::new(0) };
+    }
+
+    pub(super) fn walked(n: usize) {
+        WALKED.with(|w| w.set(w.get() + n));
+    }
+
+    fn rc(t: Term) -> Rc<Term> {
+        Rc::new(t)
+    }
+
+    /// `(A : Type) -> A -> A`, data: a `let` of it isn't erased.
+    fn id_ty() -> Term {
+        let pi =
+            |x: &str, a, b| Term::Pi(x.into(), Icit::Explicit, rc(a), rc(b), ProofMark::Unknown);
+        pi(
+            "A",
+            Term::Sort(Sort::Type(0)),
+            pi("a", Term::Var(0), Term::Var(1)),
+        )
+    }
+
+    fn id() -> Term {
+        let lam = |x: &str, b| Term::Lam(x.into(), Icit::Explicit, rc(b), ProofMark::Unknown);
+        lam("A", lam("a", Term::Var(0)))
+    }
+
+    /// `n` directly nested `let`s, some erased (a type), some whose value
+    /// is the `let` before, some under a `Loc`, ending in `last`.
+    fn chain(n: usize, last: Term) -> Term {
+        let mut body = last;
+        for k in (0..n).rev() {
+            let (ty, value) = if k % 7 == 3 {
+                (Term::Sort(Sort::Type(1)), Term::Sort(Sort::Type(0)))
+            } else if k % 3 == 0 && k > 0 && (k - 1) % 7 != 3 {
+                (id_ty(), Term::Var(0))
+            } else {
+                (id_ty(), id())
+            };
+            body = Term::Let(
+                format!("x{k}").into(),
+                rc(ty),
+                rc(value),
+                rc(body),
+                false,
+                ProofMark::Unknown,
+            );
+            if k % 5 == 0 {
+                body = Term::Loc(Span::NOWHERE, rc(body));
+            }
+        }
+        body
+    }
+
+    fn checked(term: &Term) -> Term {
+        let g = Kernel::default();
+        let _operation = g.machine.budget.start(budget::Limits::default());
+        infer_closed(&g.ev(), term, Span::NOWHERE)
+            .expect("checks")
+            .0
+    }
+
+    /// Each `let`'s `skip` is what its body says: erased, or a body that
+    /// doesn't mention its variable.
+    #[test]
+    fn let_chain_skips_are_the_bodies_mentions() {
+        // The last body mentions the fourth `let` from the end.
+        let term = checked(&chain(60, Term::Var(3)));
+        let mut at = &term;
+        let (mut lets, mut skipped) = (0, 0);
+        loop {
+            match at {
+                Term::Loc(_, inner) => at = inner,
+                Term::Let(_, ty, _, body, skip, _) => {
+                    let erased = matches!(**ty, Term::Sort(_));
+                    assert_eq!(*skip, erased || !body.mentions(0), "let {lets}");
+                    lets += 1;
+                    skipped += usize::from(*skip);
+                    at = body;
+                }
+                _ => break,
+            }
+        }
+        assert_eq!(lets, 60);
+        assert!(
+            0 < skipped && skipped < 60,
+            "some skipped, some not: {skipped}"
+        );
+    }
+
+    /// A run of `n` nested `let`s, none of whose variables the rest of the
+    /// run mentions, is decided in walks linear in `n`: asking each body
+    /// whether it mentions its variable walked the rest of the run each
+    /// time, about `n²/2` lets' worth (SW-7113).
+    #[test]
+    fn let_chain_skips_walk_linearly() {
+        let n = 400;
+        let term = chain(n, Term::Ann(rc(id()), rc(id_ty())));
+        WALKED.with(|w| w.set(0));
+        checked(&term);
+        let walked = WALKED.with(Cell::get);
+        // Each `let` is about 10 nodes; quadratic would be about 800,000.
+        assert!(walked < 20 * n, "walked {walked} nodes for {n} lets");
+    }
 }

@@ -46,6 +46,41 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 16 Dec 2026
 
+### SW-7113: the kernel decides a run of nested `let`s' `skip`s bottom-up; a 2,000-`let` block's kernel time from 136-153 ms to 17-21 ms, steps unchanged; the `if`-chain cost is elsewhere
+
+The kernel marks each checked `let` `skip` when it is erased or its body
+doesn't mention its variable, and asked `body.mentions(0)` at every `let`:
+on `n` directly nested `let`s, each walk covered the rest of the run, so
+about `n²/2` lets' worth. Now each `let` of a run (directly nested, through
+`Loc`s) that the `let` around it asks leaves its free variables, by level,
+in the checker's context, built from the inner one's; a weak reference to
+its body says which `let` they belong to. The run's last body and each
+`let`'s type and value are walked once. Same answers as `mentions`, so the
+same terms, hashes and steps. A `let` not in a run, or the outermost one,
+asks `mentions` as before (it stops at the first use).
+
+Release `check --no-cache --timings=all`, `STITCHWORT_JOBS=2`, the
+`Probe.f` row's kernel ms, measured under load (5-min load 15-30); "before
+" is two runs of the base binary:
+
+| probe | before kernel ms | after kernel ms | steps |
+|---|---|---|---|
+| 500 `let`s, each read only by the last line (`let xk := n + k`, result `x1`) | 9.0, 9.2 | 1.6 | 18,999 |
+| 1,000 such | 41.1, 35.2 | 4.9 | 37,499 |
+| 2,000 such | 153.4, 135.5 | 16.8, 21.3 | 74,499 |
+| 2,000 `let`s each reading the one before | 17.7, 16.6 | 17.0 | 73,359 |
+| `if` chain depth 400, `(equations)` | 23,859, 24,787 | 24,565 | 129,419,266 |
+
+The block whose `let`s each read the one before was never quadratic in the
+kernel (`mentions` finds the use in the next `let`'s value). These blocks
+cost seconds in the elaborator (2,000 `let`s: 2.6-4.5 s elaboration), which
+this doesn't touch (SW-2021's elaborator part). The depth-400 `if` chain
+doesn't move: `sample` of the base binary (about 9,300 main-thread samples)
+puts 6 in `mentions` under `infer_let`; the ~5% that SW-7101 saw is the
+elaborator's `branch_run` in `equations.rs` (789 samples, ~8%), which asks
+`mentions(0)` of each `if` branch along each branch equation's path, each
+branch holding the rest of the chain. Left as a finding.
+
 ### SW-7101: the kernel keeps large bodies' free variables and shares the checker's environment; depth-400 `if` chain from 44.9 s to 29.7 s CPU, same steps
 
 After SW-7098 a long `if … else if …` chain's check was quadratic in kernel
