@@ -2569,14 +2569,14 @@ fn unify_shapes(
             true
         }
         (Value::Lam(_, i, b, mark), other) | (other, Value::Lam(_, i, b, mark)) => {
-            if !can_apply(other) {
+            let Some(other) = applicable(&g.ev, other)? else {
                 return Ok(false);
-            }
+            };
             let fresh = Value::var_marked(level, *mark);
             work.push(Task::Values(
                 level + 1,
                 b.apply(g, fresh.clone())?,
-                apply_icit(g, other.clone(), fresh, *i)?,
+                apply_icit(g, other, fresh, *i)?,
             ));
             true
         }
@@ -3353,11 +3353,15 @@ fn proof_position(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> Result
     Ok(true)
 }
 
-/// Whether `v` can be applied to an argument. A comparison of values of
-/// different types (the last arguments [`first_order`] pairs up, say) can
-/// put a function against a constructor, which is simply unequal.
-fn can_apply(v: &Value) -> bool {
-    matches!(v, Value::Lam(..) | Value::Neutral(..) | Value::Call(..))
+/// `v` as it can be applied to an argument, or `None` if it can't. A
+/// comparison of values of different types (the last arguments
+/// [`first_order`] pairs up, say) can put a function against a constructor,
+/// which is simply unequal. A glued call is applied as its unfolding, so
+/// that is computed first (as in the kernel's eta): its callers have forced
+/// both sides, but nothing here depends on that.
+fn applicable(g: &Ev, v: &Value) -> Result<Option<Value>> {
+    let v = force(g, v.clone())?;
+    Ok(matches!(v, Value::Lam(..) | Value::Neutral(..)).then_some(v))
 }
 
 /// Eta for definitions: pushes both sides applied to a fresh variable, or
@@ -3367,14 +3371,14 @@ fn push_eta(g: &Ev, level: usize, a: &Value, b: &Value, work: &mut Vec<Task>) ->
     let Some((icit, mark)) = next(a).or_else(|| next(b)) else {
         return Ok(false);
     };
-    if !can_apply(a) || !can_apply(b) {
+    let (Some(a), Some(b)) = (applicable(g, a)?, applicable(g, b)?) else {
         return Ok(false);
-    }
+    };
     let fresh = Value::var_marked(level, mark);
     work.push(Task::Values(
         level + 1,
-        apply_icit(g, a.clone(), fresh.clone(), icit)?,
-        apply_icit(g, b.clone(), fresh, icit)?,
+        apply_icit(g, a, fresh.clone(), icit)?,
+        apply_icit(g, b, fresh, icit)?,
     ));
     Ok(true)
 }
@@ -3539,7 +3543,7 @@ fn first_order(
     // on that (SW-924, found by search).
     if !rest1.is_empty()
         && let Some(solved) = g.meta_solution(m)
-        && !can_apply(&force(g, solved)?)
+        && applicable(&g.ev, &solved)?.is_none()
     {
         undo_since(g, mark);
         return Ok(false);
