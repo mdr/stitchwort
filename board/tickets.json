@@ -62225,7 +62225,7 @@
     {
       "id": 7092,
       "title": "[DeepSeek] Test and docs helpers for consume-analysis lanes: (1) cost_audit's verdict check prints every definition's reasons on failure; (2) docs/testing.md: how to build a 'before' binary without stash or checkout (git archive main into scratch, build with Taskfile's KACHE_CONFIG_SETUP env), and that main's target/release binary may be stale (SW-7087 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62233,7 +62233,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Also (SW-7090): docs/testing.md: LSP session test timings are dominated by the cold std cache fill (tests/it/common/mod.rs cached_memory, keyed by build fingerprint); delete target/test-std-cache/*/lsp* to measure cold. And an env-gated timing for nav/goal flushing in crate::timings would let a lane measure without a rebuild.\n\nAlso (SW-7081): STITCHWORT_CACHE_DEBUG=1 lists each refused cache record (dr./pr.) with why; docs/syntax.md crib: a minimal project file (stitchwort.yaml needs sources:; without it check prints nothing).",
+      "body": "Also (SW-7090): docs/testing.md: LSP session test timings are dominated by the cold std cache fill (tests/it/common/mod.rs cached_memory, keyed by build fingerprint); delete target/test-std-cache/*/lsp* to measure cold. And an env-gated timing for nav/goal flushing in crate::timings would let a lane measure without a rebuild.\n\nAlso (SW-7081): STITCHWORT_CACHE_DEBUG=1 lists each refused cache record (dr./pr.) with why; docs/syntax.md crib: a minimal project file (stitchwort.yaml needs sources:; without it check prints nothing).\n\nStarted 16 Dec 13:40, DeepSeek, est. 20 min; plus today's friction notes (machine test vs analysis, grep 'array copies', doc --theorems 1, probe errors).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
