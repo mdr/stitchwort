@@ -61883,7 +61883,7 @@
     {
       "id": 7073,
       "title": "[Opus] Source::Part drops the path: when a callee's result holds a record field of a parameter, the caller's judgement relies on the whole argument, so a caller of the caller can be charged a 'copy' of a record and copy_cost refuses it ('a copy charged for something that isn't an array'); more reachable since SW-7071's constructor paths. Build a repro first (SW-7071 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -61891,7 +61891,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Started 16 Dec 10:13, Opus, est. 40 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
