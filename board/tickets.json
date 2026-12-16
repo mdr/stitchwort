@@ -1,5 +1,5 @@
 {
-  "next": 7057,
+  "next": 7058,
   "tickets": [
     {
       "id": 47,
@@ -61546,7 +61546,7 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 03:46, Sonnet, est. 25 min. Unpushed main merges: SW-7050, SW-1910, SW-4632 since f90306ce4.",
+      "body": "Started 16 Dec 03:46, Sonnet, est. 25 min. Unpushed main merges: SW-7050, SW-1910, SW-4632 since f90306ce4.\n\n16 Dec 04:15: lane done (Sonnet, 28 min, est. 25). Not SW-7050: reproduces with SW-7050 reverted when main's persistent test cache (target/tmp/lsp/aoc/.stitchwort/cache) is copied in; passes with a fresh cache. Pin test hover_on_a_library_statement_applies_the_decision added. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -61570,7 +61570,7 @@
     {
       "id": 7056,
       "title": "[Opus] L-UNUSED-IMPORT false positive (Overmind, 19 hints after SW-6834): a qualified name through an imported type's namespace (Result.okInjective with import Std (Result), tools/fmt Fmt/CommentsKeptProof.sw:575) resolves without counting the import as used; until SW-6834 a printing lookup marked it used by accident. Removing the import breaks the check (E-UNKNOWN-NAME), so lint --fix=unused-import would delete needed imports. Make every resolution through an import's namespace note the use, generally; test: lint and check agree after applying the fix on a fixture with Type.lemma uses; then rerun lint over tools/fmt and aoc (counts should return to 0 unless genuinely unused) (Overmind finding, 16 Dec)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -61578,7 +61578,23 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Repro: scratch copy of tools/fmt, Result removed from CommentsKeptProof's import → E-UNKNOWN-NAME Result.okInjective (main binary with SW-6834+SW-7050). Next free slot, ahead of everything.",
+      "body": "Repro: scratch copy of tools/fmt, Result removed from CommentsKeptProof's import → E-UNKNOWN-NAME Result.okInjective (main binary with SW-6834+SW-7050). Next free slot, ahead of everything.\n\nStarted 16 Dec 04:15, Opus, est. 40 min.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7057,
+      "title": "[Opus] A carried-over check-cache entry makes the editor's hover show a statement read differently from a fresh elaboration: Nat.divSuccStep's hover printed ((x => (x.decEq 0).holds) …).toNat from the stale cache in target/tmp/lsp/aoc (lsp::aoc_navigation_matches_check_index), while check --index and a fresh cache give the reduced form. Find what the entry's key misses (a std change to how == reads?) and fix the key or the carry; save a copy of a stale cache to reproduce before it's gone: none kept, so start by building one at f90306ce4^ and checking at HEAD (SW-7054 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
