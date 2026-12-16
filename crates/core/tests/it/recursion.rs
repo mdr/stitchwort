@@ -30,7 +30,6 @@ const GUARDS: &[&str] = &["nesting(", "deeper()", "exceeded()", "stack_exhausted
 /// This list only shrinks: remove an entry when its function gains a guard or a `// Depth:` reason.
 const ALLOWED: &[&str] = &[
     "crates/core/src/check.rs:conv",
-    "crates/core/src/check.rs:eval",
     "crates/core/src/check.rs:prop_mark",
     "crates/core/src/check.rs:quote",
     "crates/core/src/check.rs:stored_only",

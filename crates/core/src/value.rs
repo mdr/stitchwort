@@ -1242,6 +1242,11 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
     run(g, Control::Eval(Rc::new(term.clone()), env.into()))
 }
 
+/// [`eval`] in an environment already shared, which it doesn't copy.
+pub fn eval_shared(g: &Ev, env: Values, term: &Term) -> Result<Value> {
+    run(g, Control::Eval(Rc::new(term.clone()), env))
+}
+
 pub fn apply(g: &Ev, f: Value, arg: Value) -> Result<Value> {
     apply_icit(g, f, arg, Icit::Explicit)
 }
@@ -8757,7 +8762,7 @@ fn shape_hash(g: &Ev, cache: &mut ShapeCache, value: &Value) -> Result<u64> {
                     }
                     Part::Closure(c) => {
                         parts.push(Part::Term(&c.body));
-                        for ix in free_variables(&c.body) {
+                        for &ix in free_variables(&c.body).iter() {
                             if ix == 0 {
                                 continue;
                             }
@@ -9088,7 +9093,7 @@ fn same_closure_layer<'v>(a: &'v Closure, b: &'v Closure, work: &mut Vec<Same<'v
     // value pairs are compared before the bodies: if the bodies differ, the
     // values were compared needlessly (never the other way round).
     let (x, y) = (&a.env, &b.env);
-    for ix in free_variables(&a.body) {
+    for &ix in free_variables(&a.body).iter() {
         if ix == 0 {
             continue;
         }
@@ -9100,9 +9105,72 @@ fn same_closure_layer<'v>(a: &'v Closure, b: &'v Closure, work: &mut Vec<Same<'v
     true
 }
 
-/// The free variables of `term` (de Bruijn indices), each once.
-fn free_variables(term: &Term) -> Vec<usize> {
-    let mut free: Vec<usize> = term
+/// The free variables of a closure's body (de Bruijn indices), each once,
+/// in increasing order.
+///
+/// A body over [`FREE_VARIABLES_WALKED`] nodes is walked once and its set
+/// kept ([`FREE_VARIABLES`]): the same body is compared and hashed again
+/// and again (one under each binder of a long context), and each walk is
+/// as long as the body, so without the record a comparison's cost grew with
+/// the size of the bodies it met rather than with the pairs it compared
+/// (SW-7101).
+fn free_variables(body: &Rc<Term>) -> FreeVariables {
+    let mut free = Vec::new();
+    for (walked, (t, binders)) in body.subterms().enumerate() {
+        if walked == FREE_VARIABLES_WALKED {
+            return FreeVariables::Kept(kept_free_variables(body));
+        }
+        if let Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) = t
+            && *i >= binders
+        {
+            free.push(*i - binders);
+        }
+    }
+    free.sort_unstable();
+    free.dedup();
+    FreeVariables::Walked(free)
+}
+
+/// Whether `closure`'s body uses its parameter: `closure.body.mentions(0)`,
+/// from the record [`free_variables`] keeps for a large body.
+pub(crate) fn uses_parameter(closure: &Closure) -> bool {
+    free_variables(&closure.body).first() == Some(&0)
+}
+
+/// How many nodes of a body [`free_variables`] walks before it looks for
+/// the body in [`FREE_VARIABLES`]: most bodies are smaller, and walking
+/// them is cheaper than the lookup.
+const FREE_VARIABLES_WALKED: usize = 64;
+
+/// [`FREE_VARIABLES`]' record: a body's address, a weak reference to the
+/// body, and its free variables.
+type KeptFreeVariables = HashMap<usize, (std::rc::Weak<Term>, Rc<[usize]>)>;
+
+/// How many bodies [`FREE_VARIABLES`] keeps before it starts again.
+const FREE_VARIABLES_KEPT: usize = 1 << 14;
+
+thread_local! {
+    /// The free variables of the large bodies [`free_variables`] has met,
+    /// by the body's address. Each entry holds a weak reference to its
+    /// body: an `Rc`'s allocation isn't freed while one exists, so no other
+    /// term can be put at that address while the entry is kept, and a body
+    /// found there alive is the one the set was walked from (a term behind
+    /// an `Rc` is never changed). Weak, so the record keeps no term's
+    /// contents alive. Only a speed-up: the same set is found by walking.
+    static FREE_VARIABLES: std::cell::RefCell<KeptFreeVariables> =
+        std::cell::RefCell::new(HashMap::default());
+}
+
+/// [`free_variables`] of a large body, from [`FREE_VARIABLES`] or walked
+/// and kept there.
+#[cold]
+#[inline(never)]
+fn kept_free_variables(body: &Rc<Term>) -> Rc<[usize]> {
+    let key = Rc::as_ptr(body) as usize;
+    if let Some(free) = FREE_VARIABLES.with_borrow(|kept| kept.get(&key).map(|(_, f)| f.clone())) {
+        return free;
+    }
+    let mut free: Vec<usize> = body
         .subterms()
         .filter_map(|(t, binders)| match t {
             Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) if *i >= binders => {
@@ -9113,7 +9181,30 @@ fn free_variables(term: &Term) -> Vec<usize> {
         .collect();
     free.sort_unstable();
     free.dedup();
+    let free: Rc<[usize]> = free.into();
+    FREE_VARIABLES.with_borrow_mut(|kept| {
+        if kept.len() >= FREE_VARIABLES_KEPT {
+            kept.clear();
+        }
+        kept.insert(key, (Rc::downgrade(body), free.clone()));
+    });
     free
+}
+
+/// What [`free_variables`] found.
+enum FreeVariables {
+    Walked(Vec<usize>),
+    Kept(Rc<[usize]>),
+}
+
+impl std::ops::Deref for FreeVariables {
+    type Target = [usize];
+    fn deref(&self) -> &[usize] {
+        match self {
+            FreeVariables::Walked(free) => free,
+            FreeVariables::Kept(free) => free,
+        }
+    }
 }
 
 /// Whether two proof marks can belong to one binder: equal, or one not
@@ -10137,5 +10228,36 @@ mod tests {
         assert!(equal);
         assert!(with < without);
         assert!(!conv_both(&g.ev(), &pi(vec![Value::var(2)]), &pi(vec![Value::var(5)])).0);
+    }
+
+    #[test]
+    fn a_large_bodys_kept_free_variables_are_its_own() {
+        // `f 1 (f 3 (f 1 … (f 3 5)))`, over FREE_VARIABLES_WALKED nodes, so
+        // its set is kept: found by the walk the first time and from the
+        // record the second, the same as `mentions` finds.
+        let app = |f: Term, x: Term| Term::App(Rc::new(f), Rc::new(x), Icit::Explicit);
+        let mut large = Term::Var(5);
+        for i in 0..FREE_VARIABLES_WALKED {
+            let arg = Term::Var(if i % 2 == 0 { 1 } else { 3 });
+            large = app(app(Term::Def(DefId(0)), arg), large);
+        }
+        let large = Rc::new(large);
+        let mentioned: Vec<usize> = (0..8).filter(|&i| large.mentions(i)).collect();
+        assert_eq!(mentioned, [1, 3, 5]);
+        for _ in 0..2 {
+            let free = free_variables(&large);
+            assert!(matches!(free, FreeVariables::Kept(_)));
+            assert_eq!(*free, mentioned[..]);
+        }
+        let small = Rc::new(app(Term::Var(4), Term::Var(0)));
+        let free = free_variables(&small);
+        assert!(matches!(free, FreeVariables::Walked(_)));
+        assert_eq!(*free, [0, 4]);
+        let with_body = |body: &Rc<Term>| Closure {
+            env: Values::from([]),
+            body: body.clone(),
+        };
+        assert!(!uses_parameter(&with_body(&large)));
+        assert!(uses_parameter(&with_body(&small)));
     }
 }
