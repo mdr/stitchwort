@@ -62249,7 +62249,7 @@
     {
       "id": 7094,
       "title": "[Opus] W-ARRAY-COPY: a lambda returning its own parameter is treated as returning something fresh (SW-7087 review F2, on main): (apply a (fun x => x)).push 1 is judged in place with a shared, the machine copies, nothing refuses; same for foldLeft with a lambda returning the element. Confirm with the review's probe, then make returns_unshared report what the lambda's parameters rely on instead of a bool",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62257,7 +62257,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 11:40, Opus, est. 45 min.",
+      "body": "Started 16 Dec 11:40, Opus, est. 45 min.\n\nRepro confirmed (HEAD binary): keepApplied.time hundred = 6 (no copy), no W-ARRAY-COPY, machine copies 100 elements; foldLeft (_ x => x) the same (time 8, machine copies). Fix: lambda_result replaces returns_unshared; a lambda's parameters rely on what the callee hands them (passed_to), so the result relies on the caller's argument. After: time 106, W-ARRAY-COPY 'used again afterwards', machine 1 copy. 47 Array/.time/W-ARRAY-COPY examples' check output unchanged.\n\nDone 12:03: commit ef059e582. Tests: cost_audit (15 passed), test:example array-copy,time-array (7 passed), snap:hashes no existing hash changed, elab consume|state::tables (3 passed). Moved to review.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
