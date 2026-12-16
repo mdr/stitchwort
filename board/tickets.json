@@ -62123,7 +62123,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 10:48, Opus, est. 50 min.\n\n16 Dec 11:22: lane done (Opus, ~33 min, est. 50). Res::From and judged roots carry a position (a path into the value); callers follow a path into a callee's result onto the argument's part, or skip it when it leads elsewhere; positions past 3 steps become Root::Part so recursive groups settle. Repros (wrap/record literal, let, nested o.bag, and Some a, which undercharged: 7 vs 108) E-NO-TIME / wrong on main HEAD, right after; cost_audit counter=time, machine copies agree. 53 array/time examples' output unchanged; hashes unchanged. Commit 4840f3ea9.",
+      "body": "Started 16 Dec 10:48, Opus, est. 50 min.\n\n16 Dec 11:22: lane done (Opus, ~33 min, est. 50). Res::From and judged roots carry a position (a path into the value); callers follow a path into a callee's result onto the argument's part, or skip it when it leads elsewhere; positions past 3 steps become Root::Part so recursive groups settle. Repros (wrap/record literal, let, nested o.bag, and Some a, which undercharged: 7 vs 108) E-NO-TIME / wrong on main HEAD, right after; cost_audit counter=time, machine copies agree. 53 array/time examples' output unchanged; hashes unchanged. Commit 4840f3ea9.\n\n16 Dec 11:37: review S1/S2 cases added (705b5ffad): 21 machine calls and 18 counter=time pairs, all agree; no in-place verdict the machine copies. Two designed overcharges: grow4 (past the 3-step cap) and keepEither False. N2/N4/N5 docs; N4 by comment (placements kept in the retry); N1 not pinned (no reachable shape found); N3, F1, F2 left for tickets.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
