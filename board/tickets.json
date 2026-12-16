@@ -61398,7 +61398,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 16 Dec 02:00, Sonnet, est. 30 min; on lane/SW-7046.",
+      "body": "Started 16 Dec 02:00, Sonnet, est. 30 min; on lane/SW-7046.\n\nDone 16 Dec: generators moved to crates/syntax/tests/support/fuzz_gen.rs (included by #[path], as repo_files.rs is), used by both fuzz tests. Formatter fuzz now finds 2 failures in the default 50k (cases 9734, 14158; left out via KNOWN_FINDINGS, minimal inputs in the test) plus one at seed 0x7047 in 150k. ℕ is intended: names are ASCII, so it is a lex error (hint 'write Nat'); soup swaps it for x in the 3 in 4 clean cases. Model result: Sonnet, worked, ~60 min (est. 30).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
