@@ -61733,7 +61733,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 08:43, Opus, est. 35 min.",
+      "body": "Started 16 Dec 08:43, Opus, est. 35 min.\n\n16 Dec 09:22: lane done (Opus, ~38 min, est. 35). Held metas were the component's own leftovers (up to 314/component in std, 90 in AoC 2020 day 7), already zonked out; clear_metas after each component, invariant at component start; output identical, time unchanged within noise. F17 review text corrected. Reviewed. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
