@@ -62125,7 +62125,7 @@
     {
       "id": 7088,
       "title": "[Sonnet] byComputing failure on a ∀ statement prints left: as a constant (7) where the time is a function of the bound variable (count + 7); show the instance it tried, or the expression with the variable (SW-7073 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62133,7 +62133,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 16 Dec 10:33, Sonnet, est. 25 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
