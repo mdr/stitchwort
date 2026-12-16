@@ -61382,10 +61382,12 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 16 Dec 01:38, Sonnet, est. 30 min; worktree has lane/SW-7045 (with SW-1875) merged in.\n\n16 Dec 01:50: lane done (Sonnet, 11 min, est. 30). lex_recovering merges a failed range that a retried token reaches into; FUZZ_KNOWN_BUGS removed. Model result: Sonnet, worked.",
+      "body": "Started 16 Dec 01:38, Sonnet, est. 30 min; worktree has lane/SW-7045 (with SW-1875) merged in.\n\n16 Dec 01:50: lane done (Sonnet, 11 min, est. 30). lex_recovering merges a failed range that a retried token reaches into; FUZZ_KNOWN_BUGS removed. Model result: Sonnet, worked.\n\nMerged 16 Dec 02:01.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "6220d2246"
+      ]
     },
     {
       "id": 7047,
