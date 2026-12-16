@@ -5401,7 +5401,7 @@
     {
       "id": 1878,
       "title": "[Sonnet] Split parser.rs (5,259 lines now, after SW-3316's T3 split of entry points and failed-name scanning): cursor/layout, expression, pattern and block modules; schedule alone",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -5410,9 +5410,9 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 6; F11). 90 min. Also the 1 Nov review's open item.\n\nThe Opus review: DeepSeek can do steps 1-2 (tests, patterns) mechanically, after the recursion and quadratic lanes.\n\nAudit note (22 Nov): Audit 22 Nov: SW-3316 T3 (commit f5f328c97) moved entry points and failed-name scanning out (crates/syntax/src/parser/entry.rs, failed_names.rs) and the tests to parser/tests.rs; parser.rs is 5,259 lines. Remaining: cursor/layout, expression, pattern, block modules. Earlier title, kept for its detail: [Sonnet] Split parser.rs (8,876 lines, 3,620 tests): cursor/layout, expression, pattern, block modules; tests to crates/syntax/tests/; schedule alone\n\nBacklog grooming 27 Nov 2026: parser.rs is 5,259 lines (unchanged); fine. Leave. (listed only so nobody counts it stale)\n\nTriage (D3799, 2026-11-29): Kept live; a schedule-alone split. Size L. Evidence: parser.rs still 5,259 lines; groomed 27 Nov: leave",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 6; F11). 90 min. Also the 1 Nov review's open item.\n\nThe Opus review: DeepSeek can do steps 1-2 (tests, patterns) mechanically, after the recursion and quadratic lanes.\n\nAudit note (22 Nov): Audit 22 Nov: SW-3316 T3 (commit f5f328c97) moved entry points and failed-name scanning out (crates/syntax/src/parser/entry.rs, failed_names.rs) and the tests to parser/tests.rs; parser.rs is 5,259 lines. Remaining: cursor/layout, expression, pattern, block modules. Earlier title, kept for its detail: [Sonnet] Split parser.rs (8,876 lines, 3,620 tests): cursor/layout, expression, pattern, block modules; tests to crates/syntax/tests/; schedule alone\n\nBacklog grooming 27 Nov 2026: parser.rs is 5,259 lines (unchanged); fine. Leave. (listed only so nobody counts it stale)\n\nTriage (D3799, 2026-11-29): Kept live; a schedule-alone split. Size L. Evidence: parser.rs still 5,259 lines; groomed 27 Nov: leave\n\nStarted 16 Dec 03:39, Sonnet, est. 40 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
