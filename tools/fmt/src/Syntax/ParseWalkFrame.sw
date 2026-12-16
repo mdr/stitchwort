@@ -2,7 +2,7 @@
 --| parts after it).
 
 namespace Syntax.ParseWalkFrame
-import Std (Bool, DecEq, List, Nat, Option, Parse, Result, Text)
+import Std (Bool, DecEq, List, Nat, Option, Parse, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)

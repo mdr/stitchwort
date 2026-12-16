@@ -2,7 +2,7 @@
 --| read as parsers outside slice 1.
 
 namespace Syntax.ParseWalkBinders
-import Std (Bool, List, Option, Parse, Result, Text)
+import Std (Bool, List, Option, Parse, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)

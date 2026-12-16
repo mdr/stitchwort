@@ -4,7 +4,7 @@
 --| parsers outside slice 1 are lifted from `ParseWalk`'s `Out` facts (`readsOut`).
 
 namespace Syntax.ParseCarriesLadder
-import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Result, Text, Void)
+import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Text, Void)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)

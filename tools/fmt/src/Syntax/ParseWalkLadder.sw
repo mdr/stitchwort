@@ -3,7 +3,7 @@
 --| the recursion that ties the levels together (`givesExpressionRule`).
 
 namespace Syntax.ParseWalkLadder
-import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Result, Text)
+import Std (Bool, DecEq, Eq, List, Nat, Option, Parse, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)

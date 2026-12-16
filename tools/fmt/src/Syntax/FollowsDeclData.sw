@@ -1,5 +1,5 @@
 namespace Syntax.FollowsDeclData
-import Std (Bool, Eq, List, Nat, Option, Parse, Result, Text, Unit)
+import Std (Bool, Eq, List, Nat, Option, Parse, Text, Unit)
 import Syntax (..)
 import Fmt (..)
 import Fmt.Walk (..)

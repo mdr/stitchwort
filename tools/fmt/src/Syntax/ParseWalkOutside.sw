@@ -4,7 +4,7 @@
 --| qualified-name and attribute parsers, `NameOk`, `BodyOk`), which the later files all read.
 
 namespace Syntax.ParseWalkOutside
-import Std (Bool, DecEq, List, Nat, Option, Parse, Result, Text)
+import Std (Bool, DecEq, List, Nat, Option, Parse, Text)
 import Syntax (..)
 import Fmt (..)
 import Syntax.LexProofs (..)
