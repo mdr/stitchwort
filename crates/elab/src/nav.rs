@@ -627,6 +627,12 @@ impl Elaborator {
         }
     }
 
+    /// The reference noted at `at`, if any.
+    pub(crate) fn noted_at(&self, at: Span) -> Option<Noted> {
+        let nav = self.present.nav.as_ref()?;
+        nav.borrow().refs.get(&at).cloned()
+    }
+
     /// How many reference changes have been noted since the last flush:
     /// a [`crate::undo::Snapshot`] keeps it, to take back the ones an
     /// undone attempt noted.
