@@ -25,7 +25,11 @@
 //! through a constructor the argument wasn't made with (`None` for `Some
 //! a`). A field matched out of an owned value (a record, or any data type
 //! without indices) that the leaf doesn't use again is owned too; a `let`
-//! is owned when its value is a last use or fresh.
+//! is owned when its value is a last use or fresh, or, for a direct call
+//! whose result places its sources at fields (`let o := duo l r`), part
+//! by part ([`Own::Split`]): a use of `o.left` (or of a field matched out
+//! of `o`) relies only on the sources placed there. `let p := o` and a
+//! `let` inside a lambda stay whole-value or unowned.
 //!
 //! **Callbacks.** A lambda's parameter is owned when the function it is
 //! passed to hands that argument over at its last use, every time it calls
@@ -229,6 +233,18 @@ struct Placed {
 
 /// The deepest position a part of a result is placed at exactly.
 const MAX_PLACE: usize = 3;
+
+/// What a [`Own::Split`]'s parts rely on to be unshared, all of them, or
+/// only those at `step`: the first that fails fails the whole.
+fn split_roots(parts: &[(Step, Judged)], step: Option<&Step>) -> Judged {
+    parts
+        .iter()
+        .filter(|(s, _)| step.is_none_or(|step| s == step))
+        .try_fold(Vec::new(), |mut all, (_, judged)| {
+            all.extend(judged.clone()?);
+            Ok(all)
+        })
+}
 
 /// `placed`, sitting in a larger value at `prefix`: placed `prefix` deeper.
 fn place(prefix: &[Step], placed: Vec<Placed>) -> Vec<Placed> {
@@ -2212,17 +2228,7 @@ impl An<'_> {
                     .len()
                     .checked_sub(ix + 1)
                     .ok_or((Reason::NotOwned, None))?;
-                let owned = match (&env[level].own, path.first()) {
-                    // Only the part the path reaches must be unshared.
-                    (Own::Split(parts), Some(step)) => parts
-                        .iter()
-                        .filter(|(s, _)| s == step)
-                        .try_fold(Vec::new(), |mut all, (_, judged)| {
-                            all.extend(judged.clone()?);
-                            Ok(all)
-                        }),
-                    _ => self.owned(level, cut, env, lf),
-                };
+                let owned = self.owned_at(level, path.first(), cut, env, lf);
                 let roots = match owned {
                     // A later use is the more direct reason: even a callback
                     // that never keeps the array would copy here.
@@ -2419,7 +2425,9 @@ impl An<'_> {
     /// A `let`'s value `v`, a direct call whose result places every source
     /// at a field or constructor ([`Res::From`], no source being the whole
     /// result), judged once for each first step of those positions
-    /// ([`Own::Split`]). `None` for any other value.
+    /// ([`Own::Split`]). `None` for any other value. Called only after
+    /// the judgement of the whole value failed: when it holds, the let is
+    /// [`Own::Roots`].
     fn split_result(&self, v: &Term, env: &[Slot], lf: &Leaf) -> Option<Vec<(Step, Judged)>> {
         let (head, args) = crate::time::spine(v.strip_loc());
         let Term::Def(id) = head else { return None };
@@ -2455,6 +2463,24 @@ impl An<'_> {
         )
     }
 
+    /// What the part of the variable at `level` that starts with `step`
+    /// relies on to be unshared: for a [`Own::Split`], only the entries
+    /// at that step (the whole value with `None`); otherwise as
+    /// [`Self::owned`].
+    fn owned_at(
+        &self,
+        level: usize,
+        step: Option<&Step>,
+        cut: usize,
+        env: &[Slot],
+        lf: &Leaf,
+    ) -> Judged {
+        match (&env[level].own, step) {
+            (Own::Split(parts), Some(step)) if !self.nesting() => split_roots(parts, Some(step)),
+            _ => self.owned(level, cut, env, lf),
+        }
+    }
+
     /// What the variable at `level` relies on to be unshared, in this leaf.
     fn owned(&self, level: usize, cut: usize, env: &[Slot], lf: &Leaf) -> Judged {
         if self.nesting() {
@@ -2465,13 +2491,7 @@ impl An<'_> {
             Own::No(reason) => Err((*reason, None)),
             Own::Fails(reason, at) => Err((*reason, *at)),
             Own::Function(_) => Err((Reason::NotOwned, None)),
-            Own::Split(parts) => {
-                let mut out = Vec::new();
-                for (_, judged) in parts {
-                    out.extend(judged.clone()?);
-                }
-                Ok(out)
-            }
+            Own::Split(parts) => split_roots(parts, None),
             Own::Proj {
                 src,
                 src_lam,
@@ -2482,9 +2502,10 @@ impl An<'_> {
                     .iter()
                     .position(|s| s.key == *src)
                     .ok_or((Reason::NotOwned, None))?;
-                let roots = self.owned(at_level, cut, env, lf)?;
-                self.last_use(*src, *src_lam, *at, &[Step::Field(*j)], cut, lf)?;
-                follow(roots, &[Step::Field(*j)], true)
+                let step = Step::Field(*j);
+                let roots = self.owned_at(at_level, Some(&step), cut, env, lf)?;
+                self.last_use(*src, *src_lam, *at, &[step], cut, lf)?;
+                follow(roots, &[step], true)
             }
             Own::Field(scrutinee, c, j, d) => {
                 let is_record = record(&self.e.kernel, *d);
@@ -2505,7 +2526,12 @@ impl An<'_> {
                 }) {
                     return Err((Reason::LiveRecord, o.span));
                 }
-                let roots = self.owned(at, cut, env, lf)?;
+                let step = if is_record {
+                    Step::Field(*j)
+                } else {
+                    Step::Ctor(*c, *j)
+                };
+                let roots = self.owned_at(at, Some(&step), cut, env, lf)?;
                 // A path names a field of a constructor that isn't a
                 // record's through a type the time function can split on
                 // (`Walk::copy_cost`): one without indices, so no
@@ -2515,11 +2541,6 @@ impl An<'_> {
                     || self.ctors
                         && data.indices().is_empty()
                         && !self.e.kernel.env.registry().is_data(Builtin::Array, *d);
-                let step = if is_record {
-                    Step::Field(*j)
-                } else {
-                    Step::Ctor(*c, *j)
-                };
                 // The runtime takes apart a scrutinee nothing uses again, of
                 // any data type (`Instr::Unpack`), so a field of an unshared
                 // one is unshared too, and a caller sharing it pays the copy
