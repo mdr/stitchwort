@@ -62115,7 +62115,7 @@
     {
       "id": 7087,
       "title": "[Opus] Consume analysis: record where in a result each source sits. Today Source::Param treats a record result as the argument itself (wrap a = {items = a, ..}; (wrap a).items.push 1 in a caller that keeps a: keep.time is E-NO-TIME and the warning calls the array 'a field of a record'), a let bound to a record literal does the same, and a nested Source::Part (bagOf o returns o.bag, caller pushes .items) is still charged whole. Repros in SW-7073's report (SW-7073 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
