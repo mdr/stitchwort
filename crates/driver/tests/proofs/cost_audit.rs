@@ -1560,6 +1560,59 @@ def growRotatedB (array: Array Nat): Nat :=
 def keepRotatedB (array: Array Nat): Nat := growRotatedB array + array.size
 
 def rotatedFresh (count: Nat): Nat := growRotated (Array.replicate count 0)
+
+def handSome (a: Array Nat) (f: Option (Array Nat) → Nat): Nat := f (Some a)
+
+def pushOpt (o: Option (Array Nat)): Nat := match o with
+  | Some b => (b.push 1).size
+  | None => 0
+
+def growHandedSome (array: Array Nat): Nat := handSome array pushOpt
+
+def keepHandedSome (array: Array Nat): Nat := growHandedSome array + array.size
+
+def handedSomeFresh (count: Nat): Nat := growHandedSome (Array.replicate count 0)
+
+def growHandedSomeLam (array: Array Nat): Nat := handSome array (match
+  | Some b => (b.push 1).size
+  | None => 0)
+
+def keepHandedSomeLam (array: Array Nat): Nat := growHandedSomeLam array + array.size
+
+def handSack (a: Array Nat) (f: Sack → Nat): Nat := f { items = a, count = 0 }
+
+def pushSackItems (sack: Sack): Nat := (sack.items.push 1).size
+
+def growHandedSack (array: Array Nat): Nat := handSack array pushSackItems
+
+def keepHandedSack (array: Array Nat): Nat := growHandedSack array + array.size
+
+def handedSackFresh (count: Nat): Nat := growHandedSack (Array.replicate count 0)
+
+type Boxed = { inner: Duo, tag: Nat }
+
+def boxed (duo: Duo) (f: Boxed → Array Nat): Array Nat := f { inner = duo, tag = 0 }
+
+def growBoxed (array: Array Nat): Nat :=
+  ((boxed { left = Array.replicate 3 0, right = array } (b => b.inner.right)).push 1).size
+
+def keepBoxed (array: Array Nat): Nat := growBoxed array + array.size
+
+def boxedFresh (count: Nat): Nat := growBoxed (Array.replicate count 0)
+
+def growBoxedLeft (array: Array Nat): Nat :=
+  ((boxed { left = Array.replicate 3 0, right = array } (b => b.inner.left)).push 1).size
+
+def keepBoxedLeft (array: Array Nat): Nat := growBoxedLeft array + array.size
+
+def boxedCount (duo: Duo) (f: Boxed → Nat): Nat := f { inner = duo, tag = 0 }
+
+def growInLambda (array: Array Nat): Nat :=
+  boxedCount { left = Array.replicate 3 0, right = array } (b => (b.inner.right.push 1).size)
+
+def keepInLambda (array: Array Nat): Nat := growInLambda array + array.size
+
+def inLambdaFresh (count: Nat): Nat := growInLambda (Array.replicate count 0)
 ";
 
 const LAST_USE: &[Pair] = &[
@@ -1982,6 +2035,66 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec![n.to_string()],
         audited: true,
     },
+    Pair {
+        f: "CostAuditLastUse.keepHandedSome",
+        time: "CostAuditLastUse.keepHandedSome.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.handedSomeFresh",
+        time: "CostAuditLastUse.handedSomeFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepHandedSomeLam",
+        time: "CostAuditLastUse.keepHandedSomeLam.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepHandedSack",
+        time: "CostAuditLastUse.keepHandedSack.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.handedSackFresh",
+        time: "CostAuditLastUse.handedSackFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepBoxed",
+        time: "CostAuditLastUse.keepBoxed.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.boxedFresh",
+        time: "CostAuditLastUse.boxedFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepBoxedLeft",
+        time: "CostAuditLastUse.keepBoxedLeft.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepInLambda",
+        time: "CostAuditLastUse.keepInLambda.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.inLambdaFresh",
+        time: "CostAuditLastUse.inLambdaFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
 ];
 
 /// The definition named `name`.
@@ -2095,6 +2208,28 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         assert_eq!(reasons("growRotated"), [Reason::Fresh]);
         assert_eq!(reasons("keepRotated"), [Reason::UsedLater]);
         assert_eq!(reasons("keepRotatedB"), [Reason::UsedLater]);
+        // A callback's parameter holding the caller's argument at a
+        // position (`f (Some a)`, `f { inner = duo, .. }`): the callback's
+        // path into its parameter goes on into the argument past that
+        // position, not from its top (SW-7093). Checked all at once below,
+        // with their times.
+        let mut positioned: Vec<String> = Vec::new();
+        for (name, want) in [
+            ("growHandedSome", &[Reason::Fresh][..]),
+            ("keepHandedSome", &[Reason::UsedLater]),
+            ("keepHandedSomeLam", &[Reason::UsedLater]),
+            ("growHandedSack", &[Reason::Fresh]),
+            ("keepHandedSack", &[Reason::UsedLater]),
+            ("keepBoxed", &[Reason::UsedLater]),
+            ("keepInLambda", &[Reason::UsedLater]),
+            ("growBoxedLeft", &[Reason::Fresh]),
+            ("keepBoxedLeft", &[]),
+        ] {
+            let got = reasons(name);
+            if got != want {
+                positioned.push(format!("{name}: {got:?}, not {want:?}"));
+            }
+        }
         // Each array the shapes change is in place in the callee.
         for name in ["pushSlot", "pushState", "pushTwin", "pushPoly", "pushSide"] {
             let got = reasons(name);
@@ -2124,6 +2259,27 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
             &format!("CostAuditLastUse.scan.time {}", numbers(40)),
         );
         assert!(forty < 2 * twenty + 10, "scan: {twenty} then {forty}");
+        // The positioned callbacks' times charge the copy the machine makes
+        // (20 elements), and none for the part the callee built (the
+        // machine cases in the next test).
+        for (name, copied) in [
+            ("keepHandedSome", 20),
+            ("keepHandedSomeLam", 20),
+            ("keepHandedSack", 20),
+            ("keepBoxed", 20),
+            ("keepInLambda", 20),
+            ("keepBoxedLeft", 0),
+        ] {
+            let time_at = |session: &mut Session, n| {
+                let call = format!("CostAuditLastUse.{name}.time {}", array(n));
+                time(session, &call)
+            };
+            let grown = time_at(session, 20) - time_at(session, 0);
+            if grown != copied {
+                positioned.push(format!("{name}.time grows by {grown}, not {copied}"));
+            }
+        }
+        assert!(positioned.is_empty(), "{positioned:#?}");
     });
 }
 
@@ -2227,6 +2383,17 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("keepRotated (Array.replicate 50 0)", true),
         ("keepRotatedB (Array.replicate 50 0)", true),
         ("rotatedFresh 50", false),
+        // A callback handed the caller's argument at a position (SW-7093).
+        ("keepHandedSome (Array.replicate 50 0)", true),
+        ("handedSomeFresh 50", false),
+        ("keepHandedSomeLam (Array.replicate 50 0)", true),
+        ("keepHandedSack (Array.replicate 50 0)", true),
+        ("handedSackFresh 50", false),
+        ("keepBoxed (Array.replicate 50 0)", true),
+        ("boxedFresh 50", false),
+        ("keepBoxedLeft (Array.replicate 50 0)", false),
+        ("keepInLambda (Array.replicate 50 0)", true),
+        ("inLambdaFresh 50", false),
     ];
     let mut made_all = Vec::new();
     for (call, copies) in cases {

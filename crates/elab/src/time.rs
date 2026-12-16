@@ -690,6 +690,11 @@ impl Elaborator {
                 Icit::Explicit,
             ));
         };
+        // A path the consume analysis followed wrongly would otherwise cost
+        // nothing here while the machine copies (SW-7093).
+        if registry.is_data(Builtin::Array, data) {
+            return Err("a copy's path goes on past an array".into());
+        }
         let decl = self.kernel.env.data(data);
         if !decl.indices().is_empty() {
             return Err("a copy's path goes through a type with indices".into());
@@ -698,6 +703,9 @@ impl Elaborator {
             .get(..decl.params().len())
             .ok_or("a type missing parameters")?;
         let (c, j) = step.ctor_field();
+        if c >= decl.ctors().len() {
+            return Err("a copy's path names a constructor its type doesn't have".into());
+        }
         let mut branches = Vec::new();
         for (b, ctor) in decl.ctors().iter().enumerate() {
             let names: Vec<Name> = ctor.fields.iter().map(|(x, _)| x.clone()).collect();
