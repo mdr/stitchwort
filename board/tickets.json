@@ -1,5 +1,5 @@
 {
-  "next": 7132,
+  "next": 7135,
   "tickets": [
     {
       "id": 47,
@@ -62835,7 +62835,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Design note started 16 Dec 17:05, Opus paper lane, est. 25 min.\n\n16 Dec 17:12: design note docs/proposals/effects-memo-across-lets.md (Opus paper, ~6 min): reuse across inert lets (name only ever read as a missing call head; rigid non-function, non-computation type), spine entries per let, base-identity chain; shadow memo covers it. Est. 3,000 lets 2.3 → ~0.4 s. Implementation choice, no D. Next: Opus implementation lane, ~60 min, after SW-7127 lands (both touch effects.rs).\n\nImplementation started 16 Dec 17:54, Opus, est. 60 min.",
+      "body": "Design note started 16 Dec 17:05, Opus paper lane, est. 25 min.\n\n16 Dec 17:12: design note docs/proposals/effects-memo-across-lets.md (Opus paper, ~6 min): reuse across inert lets (name only ever read as a missing call head; rigid non-function, non-computation type), spine entries per let, base-identity chain; shadow memo covers it. Est. 3,000 lets 2.3 → ~0.4 s. Implementation choice, no D. Next: Opus implementation lane, ~60 min, after SW-7127 lands (both touch effects.rs).\n\nImplementation started 16 Dec 17:54, Opus, est. 60 min.\n\n16 Dec 20:31: stopped at 1.5x (2.5 h; ~1.5 h build starved at load 39). Works: l3000 pre-pass 2,087 → 196 ms, u3000 3,548 → 309; steps same; shadow memo clean. Last edit untested; resumed to finish checks only. Opus review after.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62917,6 +62917,54 @@
         "impact:medium"
       ],
       "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7132,
+      "title": "[Sonnet] Effects pre-pass judges a block value pure when its effect comes through a let-bound function: in a {Fail} fn, let total := (let step := next; let start := m + 1; step start) is rejected E-ABILITY (before and after SW-7126). Same root as SW-2021's shadowing note; fix and add the program as a reject→accept example",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7133,
+      "title": "[Sonnet] Long let blocks after SW-7126: still quadratic in check::whole_test (171/400 samples at l8000) and Ctx::scope_position's name index rebuilt at every new identity (79); profile l8000 with task perf:sample-top and fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7134,
+      "title": "[Sonnet] let n := 3 (literal with a metavariable type until defaulted) stops SW-7126's effects-memo reuse for the rest of a block; decide inertness after defaulting or treat numeric-literal metas as inert data, keeping answers identical (shadow memo)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
