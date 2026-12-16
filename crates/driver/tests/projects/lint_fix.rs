@@ -1763,6 +1763,42 @@ def total (n: Nat): Nat :=
     })
 }
 
+/// The same for a constructor in a printed type: `t`'s `Tagged Low` looks
+/// `Low` up through `import A (Level)`, which brings it, but that is no use
+/// of `Level` (SW-6834: `lint` found two unused imports in
+/// `Fmt.ElementsItems` that `lint --fix` didn't).
+#[test]
+fn an_import_only_a_printed_constructor_names_is_still_unused() {
+    run(|| {
+        let levels = "\
+namespace A
+import Std (Nat)
+
+type Level = | Low | High
+
+def Tagged (level: Level): Type := Nat
+
+def lowTag: Tagged Low := 0
+";
+        let source = "\
+namespace B
+import Std (Nat)
+import A (Level, lowTag)
+
+def tag: Nat :=
+  let t := lowTag
+  t
+";
+        let mut live = project(&[("src/A.sw", levels), ("src/B.sw", source)], CONFIG);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("unused-import"), &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert_eq!(applied(&report), [("unused-import", None)], "{report:?}");
+        let text = &report.after["src/B.sw"];
+        assert!(text.contains("import A (lowTag)\n"), "{text}");
+    })
+}
+
 const UNUSED_ARMS: &str = "\
 namespace Arms
 

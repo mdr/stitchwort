@@ -259,6 +259,22 @@ pub(super) fn fix(args: &Args) -> ExitCode {
         .paths()
         .filter_map(|p| Some((p.to_string(), live.namespace_of(p)?.to_string())))
         .collect();
+    // A namespace that names nothing (nor a parent of anything) would make
+    // the run find nothing to fix and say so as if all were well.
+    let known: BTreeSet<String> = of.values().cloned().collect();
+    for name in &namespaces {
+        let names_something = known
+            .iter()
+            .any(|ns| ns == name || ns.strip_prefix(name).is_some_and(|r| r.starts_with('.')));
+        if !names_something {
+            let d = stitchwort_driver::project::unknown_namespace(&project.name, name, &known, &of);
+            let mut message = d.message.clone();
+            for note in &d.notes {
+                message.push_str(&format!(" ({note})"));
+            }
+            return refused(args.json, message);
+        }
+    }
     let in_namespaces = |path: &str| {
         of.get(path).is_some_and(|ns| {
             namespaces

@@ -4248,6 +4248,11 @@ impl Elaborator {
 /// them, from its namespace and the current file's imports. The one that
 /// breaks the rule is the type a decimal literal defaults to, which a file
 /// may never have named (see the last arm of [`NameScope::names`]).
+///
+/// Every lookup made here is made only to print, so none is noted as a use
+/// of an import ([`Scope::without_noting`]): an import that only a hover's
+/// or a message's type names, a constructor in it included, is still
+/// unused, and `lint --fix` (navigation on) finds what `lint` does.
 impl NameScope for Elaborator {
     fn names(&self, written: &str, declaration: Declaration) -> bool {
         let (global, key, rest) = match self.scope.without_noting(|| self.resolve_any(written)) {
@@ -4298,21 +4303,24 @@ impl NameScope for Elaborator {
     }
 
     fn method(&self, projection: DefId) -> Option<(DefId, String)> {
-        Elaborator::method_of(self, projection)
+        self.scope
+            .without_noting(|| Elaborator::method_of(self, projection))
     }
 
     fn ctor_name(&self, d: stitchwort_core::DataId, c: usize) -> Option<String> {
-        self.ctor_qualified(d, c)
+        self.scope.without_noting(|| self.ctor_qualified(d, c))
     }
 
     /// As in a goal ([`crate::goals::GoalScope`]), so that a message writes
     /// `c == 'a'` where a goal does.
     fn eq_decision(&self, ty: &stitchwort_core::Term) -> Option<stitchwort_core::Term> {
-        crate::goals::GoalScope {
-            e: self,
-            span: Span::NOWHERE,
-        }
-        .eq_decision(ty)
+        self.scope.without_noting(|| {
+            crate::goals::GoalScope {
+                e: self,
+                span: Span::NOWHERE,
+            }
+            .eq_decision(ty)
+        })
     }
 
     fn is_default_dictionary(
@@ -4322,11 +4330,13 @@ impl NameScope for Elaborator {
         earlier: &[&stitchwort_core::Term],
         arg: &stitchwort_core::Term,
     ) -> bool {
-        crate::goals::GoalScope {
-            e: self,
-            span: Span::NOWHERE,
-        }
-        .is_default_dictionary(data, param, earlier, arg)
+        self.scope.without_noting(|| {
+            crate::goals::GoalScope {
+                e: self,
+                span: Span::NOWHERE,
+            }
+            .is_default_dictionary(data, param, earlier, arg)
+        })
     }
 }
 
