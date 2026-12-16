@@ -126,7 +126,7 @@ pub(crate) struct Attempt {
     /// 7), by its first metavariable. Not restored when an attempt is
     /// undone: steps spent aren't refunded. Emptied with the metavariables
     /// ([`Attempt::reset`]), whose numbers it is keyed by: so it lasts as
-    /// long as they do, which is less than a declaration (SW-1149).
+    /// long as they do, which is less than a declaration.
     pub(crate) instance_steps: RefCell<HashMap<usize, usize>>,
 
     // The unifier's own state (`unify.rs`, through `unify::Unifier`).
@@ -191,8 +191,7 @@ pub(crate) struct Attempt {
     /// that isn't injective such a solution is one of several. Only counted
     /// (`unify::solved_lossily`, for `queue.rs`), never acted on. Cut at the
     /// trail's length when solutions are taken back; not emptied by a
-    /// rewind (as when it was a thread-local: the next declaration's
-    /// [`Attempt::reset`] empties it).
+    /// rewind (the next declaration's [`Attempt::reset`] empties it).
     pub(crate) lossy: RefCell<Vec<(usize, usize)>>,
     /// While `unify::unify_waiting` runs: the unknowns the queue still has
     /// to settle (`queue::pending`), on which a pair may wait. Set by a
@@ -501,8 +500,7 @@ impl Attempt {
             parameter_metas,
             bounded_binders,
             instance_steps,
-            // Left as they are, as when they were thread-locals: see the
-            // fields.
+            // Left as they are: see the fields.
             lossy: _,
             rigid_divergence: _,
             // Set only inside a call, by a guard.

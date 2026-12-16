@@ -6,10 +6,9 @@
 //! component exhaustively: a new field doesn't compile until it says what
 //! each mechanism does with it.
 //!
-//! The components planned (§4.1), of which [`Options`], [`Session`],
-//! [`Unit`], [`Decl`], [`Attempt`], [`Caches`], [`Tables`] and [`Presentation`] exist so far (§7
-//! steps 1 to 5 and 7); the rest of the state is still fields of the
-//! `Elaborator`:
+//! The components (§4.1) are [`Options`], [`Session`], [`Unit`], [`Decl`],
+//! [`Attempt`], [`Caches`], [`Tables`] and [`Presentation`], with the
+//! kernel, the scope and the open goals held by the `Elaborator` itself:
 //!
 //! - [`Options`]: settings and test switches, and the cache key;
 //! - `Kernel` (core's): the declarations, the machine and the derived

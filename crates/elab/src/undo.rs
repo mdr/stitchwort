@@ -18,7 +18,8 @@
 //!   (`queue.rs`): an attempt undone takes back both the checks it queued
 //!   and the resumptions it made, with the terms they filled in;
 //! - with code navigation on, the local variables' types noted for printing
-//!   (`nav.rs`), which may mention the metavariables dropped;
+//!   (`nav.rs`), which may mention the metavariables dropped, and the
+//!   references noted;
 //! - the open goals noted (`goals.rs`), the `_`s noted as proofs, and a
 //!   probe's steps and pending context, for the same reason;
 //! - the facts noted for lints (`lint::LintFacts`), which are about the
@@ -63,6 +64,7 @@ pub(crate) struct Snapshot {
     span: Span,
     attempt: AttemptMark,
     local_types: usize,
+    refs: usize,
     goals: usize,
     steps: usize,
     lint_facts: usize,
@@ -78,6 +80,7 @@ impl Snapshot {
             span: cx.span,
             attempt: cx.e.attempt.mark(),
             local_types: cx.e.pending_local_types(),
+            refs: cx.e.pending_refs(),
             goals: cx.e.pending_goals(),
             steps: cx.e.pending_steps(),
             lint_facts: cx.e.pending_lint_facts(),
@@ -117,6 +120,7 @@ impl Snapshot {
     pub(crate) fn restore(self, cx: &mut Ctx) {
         cx.e.attempt.restore(self.attempt);
         cx.e.drop_local_types_since(self.local_types);
+        cx.e.drop_refs_since(self.refs);
         cx.e.drop_goals_since(self.goals);
         cx.e.drop_steps_since(self.steps);
         cx.e.drop_lint_facts_since(self.lint_facts);
@@ -301,20 +305,69 @@ mod tests {
     /// added here multiplies its cost across the whole recursion: an
     /// unboxed `Option<ProbePending>` once raised a benchmark's peak heap
     /// from 1.9 MB to 2.6 MB. A new field must be boxed, or this bound
-    /// raised with a reason. (The size is for a 64-bit target.) 240: the
+    /// raised with a reason. (The size is for a 64-bit target.) 248: the
     /// context's `Mark` carries its identity and epoch (SW-4891), 16 bytes
     /// that don't scale with anything, and the lint facts' log length (SW-5806),
     /// 8 bytes, the `if` lines' count (SW-6686), 8 bytes, and the kept
-    /// rewrite motives' count (SW-7022), 8 bytes: boxes wouldn't make these
+    /// rewrite motives' count (SW-7022), 8 bytes, and the navigation
+    /// references' log length (SW-1911), 8 bytes: boxes wouldn't make these
     /// smaller.
     #[cfg(target_pointer_width = "64")]
     #[test]
     fn snapshot_size_is_bounded() {
         let size = std::mem::size_of::<Snapshot>();
         assert!(
-            size <= 240,
-            "Snapshot grew to {size} bytes, over the 240-byte bound: box the new field, or raise the bound with a reason"
+            size <= 248,
+            "Snapshot grew to {size} bytes, over the 248-byte bound: box the new field, or raise the bound with a reason"
         );
+    }
+
+    /// A reference noted in an attempt that is undone is taken back, and
+    /// one it replaced is put back; those noted before the attempt, or in
+    /// one that is kept, stay (SW-1911).
+    #[test]
+    fn references_noted_in_an_undone_attempt_are_taken_back() {
+        let mut e = crate::Elaborator::test_elaborator();
+        e.enable_navigation();
+        let note = |e: &crate::Elaborator, start: u32, key: &str| {
+            let at = Span {
+                start,
+                end: start + 1,
+                ..span()
+            };
+            let noted = crate::nav::Noted {
+                key: key.to_string(),
+                target: at,
+                global: crate::Global::Ability(0),
+                dot: None,
+            };
+            e.note(at, noted);
+            at
+        };
+        let key_at = |e: &crate::Elaborator, at: Span| {
+            let nav = e.present.nav.as_ref().expect("navigation is on");
+            let nav = nav.borrow();
+            nav.refs.get(&at).map(|n| n.key.clone())
+        };
+        let before = note(&e, 0, "before");
+        let mut cx = Ctx::new(&e, span());
+        let kept = attempt(&mut cx, |cx| Ok(note(cx.e, 1, "kept"))).unwrap();
+        let kept = kept.expect("an attempt that works is kept");
+        let undone = attempt(&mut cx, |cx| {
+            note(cx.e, 2, "undone");
+            note(cx.e, 0, "replaces `before`");
+            Err::<(), _>(Diagnostic::error("E-TEST", "this way doesn't work"))
+        })
+        .unwrap();
+        assert!(undone.is_none());
+        let gone = Span {
+            start: 2,
+            end: 3,
+            ..span()
+        };
+        assert_eq!(key_at(&e, gone), None);
+        assert_eq!(key_at(&e, before).as_deref(), Some("before"));
+        assert_eq!(key_at(&e, kept).as_deref(), Some("kept"));
     }
 
     #[test]
