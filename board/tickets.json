@@ -61767,7 +61767,7 @@
     {
       "id": 7067,
       "title": "[Sonnet] Hover on a rule set named in repeatedly [appends] shows its first member's theorem since SW-1911 (undone attempts take back their go-to-definition refs): stitchwort-lsp features::hover_on_a_set_named_in_a_call_shows_its_members fails (Overmind red, cycle c95d77f5c). The set's ref is likely noted in an attempt that's undone, and note() then lets a member's ref in",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -61775,7 +61775,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Started 16 Dec 07:18, Sonnet, est. 20 min; revert SW-1911's F14 if no clean fix by 40 min.",
+      "body": "Started 16 Dec 07:18, Sonnet, est. 20 min; revert SW-1911's F14 if no clean fix by 40 min.\n\nCause: set_named probes the set's name with infer, then restores the snapshot, which (SW-1911) takes back the probe's ref; members' refs then win at the same span. Fix: re-note the set's ref after the restore. Tests pass.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
