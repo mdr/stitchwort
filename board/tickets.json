@@ -6220,7 +6220,7 @@
     {
       "id": 1946,
       "title": "[Sonnet] Two small native fixes (see the review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -6229,9 +6229,9 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-js-native.md. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: the ticket doesn't name the two fixes; review code-review-js-native.md N8 (MAP_JIT write permission per provider, crates/native/src/map_jit.rs:231, unchanged) and N9/N10 are the small native ones. Ask the orchestrator to name them before scheduling.\n\nTriage (D3799, 2026-11-29): The ticket doesn't name the two fixes (likely N8 MAP_JIT write permission, N9/N10 of code-review-js-native.md); name them before scheduling. Size S. Evidence: docs/reviews/code-review-js-native.md N8-N10",
+      "body": "From docs/reviews/code-review-js-native.md. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: the ticket doesn't name the two fixes; review code-review-js-native.md N8 (MAP_JIT write permission per provider, crates/native/src/map_jit.rs:231, unchanged) and N9/N10 are the small native ones. Ask the orchestrator to name them before scheduling.\n\nTriage (D3799, 2026-11-29): The ticket doesn't name the two fixes (likely N8 MAP_JIT write permission, N9/N10 of code-review-js-native.md); name them before scheduling. Size S. Evidence: docs/reviews/code-review-js-native.md N8-N10\n\nNamed by the orchestrator 16 Dec: N8 (MAP_JIT write permission tracked per provider, map_jit.rs) and N9 (Text.fold's inc_f inline under trace_refcounts, n1.rs), plus N10 (a native test touching arrays) from docs/reviews/code-review-js-native.md. N4 (.toList on Array in JS) is already gone. Started 07:30, Sonnet, est. 35 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
