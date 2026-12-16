@@ -15,7 +15,7 @@ expression: output
    │ Note: this statement is false; a counterexample:
    │         chain = []
    │         highest = 0
-   │       `[0, ..chain, highest + 3] = chain` is false:
+   │       `[0, ..chain, highest + 3] = chain` is false at those values:
    │         left:  [0, 3]
    │         right: []
    │         first difference at [0]: right ends, left has 0 (left has 2 elements, right has 0 elements)
@@ -32,7 +32,7 @@ expression: output
    │ Note: this statement is false; a counterexample:
    │         chain = []
    │         highest = 0
-   │       `chain ++ [highest + 3] = chain` is false:
+   │       `chain ++ [highest + 3] = chain` is false at those values:
    │         left:  [3]
    │         right: []
    │         first difference at [0]: right ends, left has 3 (left has 1 element, right has 0 elements)

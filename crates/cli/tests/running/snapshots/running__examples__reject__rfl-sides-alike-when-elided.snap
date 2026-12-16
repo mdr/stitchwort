@@ -12,7 +12,7 @@ expression: output
     │ Note 1: this statement is false; a counterexample:
     │           n = 1
     │           c = 0
-    │         `… + … + List.foldLeft … 0 … + (0 ..< n).foldLeft 0 (acc x => …) = … + … + List.foldLeft … 0 … + (0 ..< n).foldLeft 0 (acc x => …)` is false:
+    │         `… + … + List.foldLeft … 0 … + (0 ..< n).foldLeft 0 (acc x => …) = … + … + List.foldLeft … 0 … + (0 ..< n).foldLeft 0 (acc x => …)` is false at those values:
     │           left:  13
     │           right: 14
     │ 

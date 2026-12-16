@@ -13,7 +13,7 @@ expression: output
    │           a = Seconds 2
    │           b = Seconds 3
    │         `a.value * b.value = 6` holds
-   │         `a = b` is false:
+   │         `a = b` is false at those values:
    │           left:  Seconds 2
    │           right: Seconds 3
    │           first difference at .value: 2 vs 3

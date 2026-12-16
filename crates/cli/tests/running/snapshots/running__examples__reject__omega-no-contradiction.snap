@@ -13,7 +13,7 @@ expression: output
    │           xs = [0]
    │           n = 0
    │         `n < 5` holds
-   │         `xs = []` is false:
+   │         `xs = []` is false at those values:
    │           left:  [0]
    │           right: []
    │           first difference at [0]: right ends, left has 0 (left has 1 element, right has 0 elements)

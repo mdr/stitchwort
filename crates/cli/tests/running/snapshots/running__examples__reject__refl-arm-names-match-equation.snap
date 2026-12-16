@@ -11,7 +11,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           n = 0
-    │         `kept (drop n) = False` is false:
+    │         `kept (drop n) = False` is false at those values:
     │           left:  True
     │           right: False
     │ 

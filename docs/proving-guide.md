@@ -1318,7 +1318,7 @@ Each was run on the example named; the output is quoted, shortened.
   (`examples/reject/plus-comm-by-rfl.sw`.)
 - **`E-CASES`**: a case nothing closed. The notes give that case's
   hypotheses, its goal, and often a counterexample, which usually means the
-  statement is false:
+  statement is false at those values:
 
   ```
   [E-CASES] Error: `cases` couldn't close the case it reached by the splits a = True, (n <= 2) = False

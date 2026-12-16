@@ -170,7 +170,7 @@ left out) gives [run]:
             out = False
             side = True
             sideOut = True
-          `Bool.toNat (…) = Bool.toNat (convex plot out side)` is false:
+          `Bool.toNat (…) = Bool.toNat (convex plot out side)` is false at those values:
             left:  1
             right: 0
 ```

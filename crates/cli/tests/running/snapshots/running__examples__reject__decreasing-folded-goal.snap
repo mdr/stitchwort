@@ -11,7 +11,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           n = 2
-    │         `evens n = []` is false:
+    │         `evens n = []` is false at those values:
     │           left:  [0]
     │           right: []
     │           first difference at [0]: right ends, left has 0 (left has 1 element, right has 0 elements)

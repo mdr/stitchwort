@@ -23,7 +23,7 @@ try: write a range
     │           r = { lo = 0, hi = 1 }
     │           k = 1
     │           n = 1
-    │         `r.repeated k n = 0` is false:
+    │         `r.repeated k n = 0` is false at those values:
     │           left:  1
     │           right: 0
     │ 

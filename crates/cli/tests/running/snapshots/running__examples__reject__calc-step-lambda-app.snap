@@ -12,7 +12,7 @@ expression: output
     │ Note 1: this statement is false; a counterexample:
     │           xs = []
     │           y = 0
-    │         `xs.all (r => r.corner.y <= y) = False` is false:
+    │         `xs.all (r => r.corner.y <= y) = False` is false at those values:
     │           left:  True
     │           right: False
     │ 

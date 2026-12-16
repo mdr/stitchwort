@@ -11,7 +11,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           shape = Square 1
-    │         `area shape = 3 * size shape * size shape` is false:
+    │         `area shape = 3 * size shape * size shape` is false at those values:
     │           left:  1
     │           right: 3
     │ 

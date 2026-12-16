@@ -32,7 +32,7 @@ try: write ∀ instead of ->
    │ Note 1: this statement is false; a counterexample:
    │           a = True
    │           b = False
-   │         `(a && b) = a` is false:
+   │         `(a && b) = a` is false at those values:
    │           left:  False
    │           right: True
    │ 
@@ -64,7 +64,7 @@ try: write ∀ instead of ->
     │ Note 1: this statement is false; a counterexample:
     │           n = 3
     │         `n = 3` holds
-    │         `n = 4` is false:
+    │         `n = 4` is false at those values:
     │           left:  3
     │           right: 4
     │ 

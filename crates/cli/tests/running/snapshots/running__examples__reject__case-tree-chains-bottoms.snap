@@ -11,7 +11,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           x = False
-    │         `a16 x = c16 x` is false:
+    │         `a16 x = c16 x` is false at those values:
     │           left:  0
     │           right: 2
     │ 

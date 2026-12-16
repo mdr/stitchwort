@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           n = 1
-   │         `2 * n = n` is false:
+   │         `2 * n = n` is false at those values:
    │           left:  2
    │           right: 1
    │ 

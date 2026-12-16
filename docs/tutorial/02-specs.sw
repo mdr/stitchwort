@@ -114,7 +114,7 @@ def Basket.shouldCharge (basket: Basket) (coupon: Coupon): Nat := totalOf basket
 --
 --     this statement is false; a counterexample:
 --       items = [{ name = "", pence = 1, count = 0 }]
---     `scan 0 items = totalOf items` is false:
+--     `scan 0 items = totalOf items` is false at those values:
 --       left:  1
 --       right: 0
 --

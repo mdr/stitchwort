@@ -20,7 +20,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           k = 0
-    │         `drop k 1 = 0` is false:
+    │         `drop k 1 = 0` is false at those values:
     │           left:  1
     │           right: 0
     │ 
