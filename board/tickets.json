@@ -62645,7 +62645,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 15:22, Sonnet, est. 45 min; base has SW-7115.\n\n16 Dec 15:40: lane done (Sonnet, ~40 min, est. 45). pub struct Env(Values), no Deref; ptr_eq/address for identity; Value 56 / Env 16 asserted. Steps identical on d100, d200, Fmt.Blank; CPU within noise. Core 590, soundness, prelude hash, resources pass. Fable review before merge. Model result: Sonnet, worked.",
+      "body": "Started 16 Dec 15:22, Sonnet, est. 45 min; base has SW-7115.\n\n16 Dec 15:40: lane done (Sonnet, ~40 min, est. 45). pub struct Env(Values), no Deref; ptr_eq/address for identity; Value 56 / Env 16 asserted. Steps identical on d100, d200, Fmt.Blank; CPU within noise. Core 590, soundness, prelude hash, resources pass. Fable review before merge. Model result: Sonnet, worked.\n\n16 Dec 15:43: Fable review docs/reviews/SW-7116-env-newtype.md: sound, behaviour-preserving; B1 blocking: size asserts break wasm32 (Env is 8 bytes there): orchestrator fixup adds cfg(target_pointer_width = \"64\"), plus S1 (elab check.rs uses ptr_eq) and S2 (address doc). S3 (eval_ends' as_slice) and N1-N3 → stage 2's brief.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62661,7 +62661,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "From SW-7116's review: stage 2 must decide eval_ends (value.rs ~2448: as_slice, copies the env three times per J; eval_shared would share and could change step counts: say which); Env::iter should return impl DoubleEndedIterator + ExactSizeIterator; level/prefix/is_empty untested until now; comment at value.rs ~9192 says env[len - ix].",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
