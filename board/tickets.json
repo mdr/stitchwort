@@ -62125,7 +62125,7 @@
     {
       "id": 7088,
       "title": "[Sonnet] byComputing failure on a ∀ statement prints left: as a constant (7) where the time is a function of the bound variable (count + 7); show the instance it tried, or the expression with the variable (SW-7073 friction)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
