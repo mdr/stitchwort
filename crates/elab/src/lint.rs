@@ -18,7 +18,7 @@
 use stitchwort_core::Value;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::force;
-use stitchwort_syntax::ast::{BinOp, Expr, MatchKind, Mode, Pattern};
+use stitchwort_syntax::ast::{BinOp, Expr, MatchKind, Mode, Name, Pattern};
 use stitchwort_syntax::{Diagnostic, Severity, Span};
 
 use num_bigint::BigUint;
@@ -2750,21 +2750,19 @@ impl Elaborator {
                 binder: Some(h),
                 then,
                 otherwise,
-                span,
                 ..
-            } => Some((h, then, otherwise, span)),
+            } => Some((h, then, otherwise)),
             // As on the nested form, whichever its reading: below a step
             // the name isn't in scope, so it's unused there too.
             Expr::IfLine {
                 binder: Some(h),
                 then,
                 rest,
-                span,
                 ..
-            } => Some((h, then, rest, span)),
+            } => Some((h, then, rest)),
             _ => None,
         };
-        if let Some((h, then, otherwise, span)) = named_if
+        if let Some((h, then, otherwise)) = named_if
             && self
                 .goals
                 .borrow()
@@ -2773,7 +2771,7 @@ impl Elaborator {
                 .contains(&h.span)
             && let Some(lists) = crate::lint_if_name::if_name_uses(h, then, otherwise)
         {
-            found.push(if_name_unused_diagnostic(&h.text, !lists.is_empty(), *span));
+            found.push(if_name_unused_diagnostic(h, &lists));
             // That lint's fix drops `h` from these lists itself, so the
             // `arithmetic` lint leaves the items alone.
             let mut facts = self.goals.borrow_mut();
@@ -4341,6 +4339,32 @@ fn usable_name(name: &str) -> bool {
 /// diagnostic's labels hold it, since the cache keeps labels and not
 /// details.
 pub fn fix_data(d: &Diagnostic) -> Option<String> {
+    if d.code == IF_NAME_UNUSED {
+        // `start end 0,2;…`: each `arithmetic [...]` listing the name, by its
+        // byte range, then the positions (from 0) of the items that are the
+        // name, from the labels after the first ("items 1,3").
+        let lists: Vec<String> = d
+            .labels
+            .iter()
+            .skip(1)
+            .filter_map(|l| {
+                let (_, items) = l.message.rsplit_once(" (item")?;
+                let items = items.strip_prefix('s').unwrap_or(items).strip_prefix(' ')?;
+                let items = items.strip_suffix(')')?;
+                let positions: Vec<String> = items
+                    .split(',')
+                    .map(|n| Some((n.parse::<usize>().ok()? - 1).to_string()))
+                    .collect::<Option<_>>()?;
+                Some(format!(
+                    "{} {} {}",
+                    l.span.start,
+                    l.span.end,
+                    positions.join(",")
+                ))
+            })
+            .collect();
+        return Some(lists.join(";"));
+    }
     fix_data_of(d.code, d.labels.iter().map(|l| l.message.as_str()))
 }
 
@@ -6176,7 +6200,29 @@ fn require_ensure_diagnostic(span: Span) -> Diagnostic {
     )
 }
 
-fn if_name_unused_diagnostic(name: &str, arithmetic: bool, span: Span) -> Diagnostic {
+/// The hint for the name `h` of an `if h: cond`, underlining `h:`. A label on
+/// each `arithmetic [...]` of the branches that lists `h` says which items
+/// are `h` ("item 2", "items 1,3", counting from 1), which [`fix_data`] turns into the
+/// fix's data: the fix cannot find those lists from the name alone.
+fn if_name_unused_diagnostic(h: &Name, lists: &[crate::lint_if_name::ArithmeticUse]) -> Diagnostic {
+    // The colon is written right after the name in every formatted source.
+    let span = Span {
+        end: h.span.end + 1,
+        ..h.span
+    };
+    let mut d = if_name_unused_text(&h.text, !lists.is_empty(), span);
+    for l in lists {
+        let items: Vec<String> = l.names.iter().map(|i| (i + 1).to_string()).collect();
+        let which = if items.len() == 1 { "item" } else { "items" };
+        d = d.with_label(
+            l.omega,
+            format!("`{}` is listed here ({which} {})", h.text, items.join(",")),
+        );
+    }
+    d
+}
+
+fn if_name_unused_text(name: &str, arithmetic: bool, span: Span) -> Diagnostic {
     if arithmetic {
         Diagnostic::hint(
             IF_NAME_UNUSED,

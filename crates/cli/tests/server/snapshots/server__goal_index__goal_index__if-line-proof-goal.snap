@@ -6,16 +6,32 @@ expression: json
   {
     "code": "L-IF-NAME-UNUSED",
     "file": 0,
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "check",
+        "edits": [
+          {
+            "range": [
+              6,
+              5,
+              6,
+              8
+            ],
+            "replacement": ""
+          }
+        ],
+        "title": "Drop the name"
+      }
+    ],
     "labels": [
       {
         "file": 0,
         "message": "`h` isn't mentioned in either branch",
         "range": [
           6,
-          2,
-          7,
-          16
+          5,
+          6,
+          7
         ]
       }
     ],
@@ -25,9 +41,9 @@ expression: json
     ],
     "range": [
       6,
-      2,
-      7,
-      16
+      5,
+      6,
+      7
     ],
     "severity": "hint"
   },

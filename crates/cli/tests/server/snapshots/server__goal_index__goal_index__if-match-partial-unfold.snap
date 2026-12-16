@@ -115,9 +115,9 @@ expression: json
         "message": "`h` isn't mentioned in either branch",
         "range": [
           25,
-          2,
-          29,
-          18
+          5,
+          25,
+          7
         ]
       }
     ],
@@ -127,9 +127,9 @@ expression: json
     ],
     "range": [
       25,
-      2,
-      29,
-      18
+      5,
+      25,
+      7
     ],
     "severity": "hint"
   },

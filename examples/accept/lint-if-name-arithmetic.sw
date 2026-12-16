@@ -30,3 +30,7 @@ theorem orderTotal ∀ (a b: Nat): a < b ∨ ¬(a < b) := if h: a < b then Inl a
 
 theorem rangeKept ∀ (a b c: Nat) (ordered: a ≤ b): a < c ∨ c ≤ b :=
   if h: a < c then Inl arithmetic [h, Nat.zeroLe a] else Inr arithmetic [Nat.zeroLe a, h]
+
+theorem lineTotal ∀ (n: Nat): n = 0 ∨ n > 0 :=
+  if h: n = 0 then Inl arithmetic [h]
+  Inr arithmetic

@@ -457,7 +457,7 @@ fn lint_edits(
         stitchwort_elab::lint::SUBSET => subset_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::UNUSED_ABILITY => unused_ability(text, from, to),
         stitchwort_elab::lint::UNUSED_IMPORT => unused_import(text, from, to),
-        stitchwort_elab::lint::IF_NAME_UNUSED => if_name_unused(text, from, to),
+        stitchwort_elab::lint::IF_NAME_UNUSED => if_name_unused(text, from, to, data?),
         stitchwort_elab::lint::BOOL_FALSE_PROP => bool_false_prop(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::ARITHMETIC_REDUNDANT => arithmetic_redundant(text, from, to, data?),
         _ => clause_lambda(text, code, from, to),
@@ -564,70 +564,29 @@ fn arithmetic_redundant(text: &str, from: usize, to: usize, data: &str) -> Optio
     }])
 }
 
-/// The edits for `L-IF-NAME-UNUSED` on the `if h: cond then … else …` at
-/// `from..to`: `h: ` goes, and so does each `h` listed in an `arithmetic
-/// [...]` of the branches (a list left empty goes with its brackets, leaving
-/// `arithmetic`). None if the text there isn't such an `if`, or `h` is used
-/// some other way (it has changed since).
-fn if_name_unused(text: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
-    use stitchwort_syntax::ast::Expr;
-    // The text keeps the column it is written at, which its continuation
-    // lines' layout is read against.
-    let line_start = text.get(..from)?.rfind('\n').map_or(0, |i| i + 1);
-    let column = text.get(line_start..from)?.chars().count();
-    // The label of an `if` that ends a bracket's contents may include the
-    // closing bracket, which the expression alone doesn't parse with.
-    let mut end = to;
-    let (written, expr) = loop {
-        let written = format!("{}{}", " ".repeat(column), text.get(from..end)?);
-        let mut sources = SourceMap::new();
-        let file = sources.add("fix", written.clone());
-        match stitchwort_syntax::parse_expression(file, &written) {
-            Ok(expr) => break (written, expr),
-            Err(_) if text.get(from..end)?.ends_with(')') => end -= 1,
-            Err(_) => return None,
-        }
-    };
-    let Expr::If {
-        binder: Some(h),
-        cond,
-        then,
-        otherwise,
-        ..
-    } = &expr
-    else {
-        return None;
-    };
-    let lists = stitchwort_elab::lint_if_name::if_name_uses(h, then, otherwise)?;
-    let at = |offset: u32| from + offset as usize - column;
+/// The edits for `L-IF-NAME-UNUSED` on the `h:` at `from..to` of an `if h:
+/// cond …` (nested or a line of a block): `h: ` goes, and so does each `h`
+/// listed in an `arithmetic [...]` of the branches, which `data` locates (see
+/// `if_name_unused_diagnostic`); a list left empty goes with its brackets,
+/// leaving `arithmetic`. None if the text there isn't a name and a colon, or
+/// a list no longer reads as `data` says (it has changed since).
+fn if_name_unused(text: &str, from: usize, to: usize, data: &str) -> Option<Vec<Edit>> {
+    let written = text.get(from..to)?;
+    let name = written.trim_end_matches(':').trim_end();
+    let after = text.get(from + name.len()..)?;
+    let colon = after.trim_start().strip_prefix(':')?;
+    let end = text.len() - colon.len();
+    let spaces = colon.len() - colon.trim_start_matches([' ', '\t']).len();
     let mut edits = vec![Edit {
-        range: span(text, at(h.span.start), at(cond.span().start)),
+        range: span(text, from, end + spaces),
         new_text: String::new(),
     }];
-    for list in lists {
-        let first = list.facts.first()?;
-        let last = list.facts.last()?;
-        let kept: Vec<&str> = (list.facts.iter().enumerate())
-            .filter(|(i, _)| !list.names.contains(i))
-            .map(|(_, f)| written.get(f.start as usize..f.end as usize))
-            .collect::<Option<_>>()?;
-        let (start, end, new_text) = if kept.is_empty() {
-            // `arithmetic [h]` is `arithmetic`: the list's brackets go too.
-            let keyword = list.omega.start as usize + "arithmetic".len();
-            if !written
-                .get(list.omega.start as usize..)?
-                .starts_with("arithmetic")
-            {
-                return None;
-            }
-            (keyword, list.omega.end as usize, String::new())
-        } else {
-            (first.start as usize, last.end as usize, kept.join(", "))
-        };
-        edits.push(Edit {
-            range: span(text, from + start - column, from + end - column),
-            new_text,
-        });
+    for list in data.split(';').filter(|l| !l.is_empty()) {
+        let mut parts = list.split(' ');
+        let start: usize = parts.next()?.parse().ok()?;
+        let stop: usize = parts.next()?.parse().ok()?;
+        let positions = parts.next()?.replace(',', " ");
+        edits.extend(arithmetic_redundant(text, start, stop, &positions)?);
     }
     Some(edits)
 }

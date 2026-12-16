@@ -7,3 +7,9 @@ import Std (Nat)
 def larger (a b: Nat): Nat := if h: a < b then b else a
 
 def clamp (n limit: Nat): Nat := if over: limit < n then limit else n
+
+-- An `if` line of a block is flagged the same way: `h:` is underlined, not
+-- the lines below it.
+theorem zeroOrPositive ∀ (n: Nat): n = 0 ∨ n > 0 :=
+  if h: n = 0 then Inl arithmetic
+  Inr arithmetic

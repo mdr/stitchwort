@@ -764,17 +764,19 @@ fn if_name_unused_fixes_drop_the_name_and_the_listed_uses_and_check_again() {
     for (name, count, written) in [
         (
             "lint-if-name-unused.sw",
-            2,
+            3,
             [
                 "Nat := if a < b then b else a\n",
                 "Nat := if limit < n then limit else n\n",
+                "  if n = 0 then Inl arithmetic\n  Inr arithmetic\n",
             ]
             .as_slice(),
         ),
         (
             "lint-if-name-arithmetic.sw",
-            5,
+            6,
             [
+                "  if n = 0 then Inl arithmetic\n  Inr arithmetic\n",
                 "  if a < b then\n    let ordered: a ≤ b := arithmetic\n",
                 "  if x < a then\n    let ordered: x ≤ a := arithmetic\n",
                 "  if a ≤ b ∧ b < 100 then\n    let small: a < 100 := arithmetic\n",
@@ -789,6 +791,15 @@ fn if_name_unused_fixes_drop_the_name_and_the_listed_uses_and_check_again() {
         let found = lints(&before);
         assert_eq!(found.len(), count, "{name}: {found:#?}");
         assert!(found.iter().all(|d| d.code == "L-IF-NAME-UNUSED"));
+        // The hint underlines the name and its colon, not what follows it.
+        for d in &found {
+            let at = d.primary_span().expect("a label");
+            let marked = &text[at.start as usize..at.end as usize];
+            assert!(
+                marked.ends_with(':') && !marked.contains(' '),
+                "{name}: {marked:?}"
+            );
+        }
         let fixed = with_fixes(name, &text, &before);
         for written in written {
             assert!(fixed.contains(written), "{name}: {written}\n{fixed}");
