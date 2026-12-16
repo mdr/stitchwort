@@ -1895,8 +1895,25 @@ impl Elaborator {
         let Expr::Var(n) = &**head else {
             return None;
         };
-        (n.text.ends_with("range") && self.names_library_def(&n.text, "List.range"))
-            .then_some((&**start, &**end))
+        (n.text.ends_with("range")
+            && self.names_library_def(&n.text, "List.range")
+            && self.range_syntax_loadable())
+        .then_some((&**start, &**end))
+    }
+
+    /// Whether the file being checked may write `a ..< b`. A program may. A
+    /// library file may only where it already loads `Int/Range.sw` (its
+    /// index entry's edges, which a file writing a range gets): one that
+    /// doesn't either sits below that file (a cycle) or writes
+    /// `List.range` so that every program importing it doesn't pay for the
+    /// range's file (`List/Toolkit.sw`'s `…CongRange` lemmas, SW-6934).
+    fn range_syntax_loadable(&self) -> bool {
+        let (Some(file), Some(index)) = (self.scope.loading, self.library_index()) else {
+            return true;
+        };
+        index
+            .owner(&crate::module::RANGE[1].text)
+            .is_some_and(|range| index.files[file].edges.contains(&range))
     }
 
     /// The arguments of `List.rangeFrom count start`, if `expr` is a call of
