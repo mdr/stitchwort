@@ -232,6 +232,10 @@ pub(crate) struct Goals {
     /// use in the body has its type there too, so hover shows each
     /// alternative's own ([`Elaborator::note_local`]).
     pub(crate) alternative_binders: Vec<(String, stitchwort_syntax::Span)>,
+    /// How many names were in scope once the arm's pattern variables were:
+    /// a name in scope at or after this is the body's own (a `let`), not an
+    /// alternative's binder, whatever it is called.
+    pub(crate) alternative_scope_end: usize,
     /// The expressions the `match`es being checked match on
     /// ([`crate::arm_display::note_scrutinees`]).
     pub(crate) scrutinees: Vec<crate::arm_display::Scrutinee>,

@@ -7404,7 +7404,7 @@ struct OpenLeaf {
     shown_arm: (Option<Rc<arm_display::Split>>, Option<Rc<arm_display::Arm>>),
     shown_alternative: Option<Rc<str>>,
     saved_alternative: Option<Rc<str>>,
-    saved_binders: Vec<(String, Span)>,
+    saved_binders: (Vec<(String, Span)>, usize),
     saved_statement: Option<Rc<check::Statement>>,
     statement_arms: bool,
 }
@@ -7490,13 +7490,22 @@ fn enter_leaf(
         &mut cx.e.goals.borrow_mut().alternative,
         shown_alternative.clone(),
     );
-    let saved_binders = std::mem::replace(&mut cx.e.goals.borrow_mut().alternative_binders, {
+    let binders: Vec<(String, Span)> = {
         let mut names = Vec::new();
         alternatives
             .iter()
             .for_each(|p| nav::pattern_binder_spans(p, &mut names));
         names.into_iter().map(|(n, s)| (n.to_string(), s)).collect()
-    });
+    };
+    let binders_end = cx.names_len();
+    let saved_binders = {
+        let mut goals = cx.e.goals.borrow_mut();
+        let end = std::mem::replace(&mut goals.alternative_scope_end, binders_end);
+        (
+            std::mem::replace(&mut goals.alternative_binders, binders),
+            end,
+        )
+    };
     // An arm of the statement's tree is checked against the statement, with
     // the arm's patterns put in (`Ctx::statement`).
     let saved_statement = cx.statement.clone();
@@ -7569,7 +7578,10 @@ fn leave_leaf(
         e
     });
     cx.e.goals.borrow_mut().alternative = saved_alternative;
-    cx.e.goals.borrow_mut().alternative_binders = saved_binders;
+    {
+        let mut goals = cx.e.goals.borrow_mut();
+        (goals.alternative_binders, goals.alternative_scope_end) = saved_binders;
+    }
     arm_display::leave_arm(cx, shown_arm);
     cx.reset(mark);
     cx.set_shown_names(saved_names);
