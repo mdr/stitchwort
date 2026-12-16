@@ -1,5 +1,5 @@
 {
-  "next": 7056,
+  "next": 7057,
   "tickets": [
     {
       "id": 47,
@@ -61563,6 +61563,22 @@
       ],
       "epic": "effects-native",
       "body": "Started 16 Dec 04:00, Sonnet, est. 30 min. Also: wording 'this call of this match copies the array it changes' on pushPop (SW-1815).",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7056,
+      "title": "[Opus] L-UNUSED-IMPORT false positive (Overmind, 19 hints after SW-6834): a qualified name through an imported type's namespace (Result.okInjective with import Std (Result), tools/fmt Fmt/CommentsKeptProof.sw:575) resolves without counting the import as used; until SW-6834 a printing lookup marked it used by accident. Removing the import breaks the check (E-UNKNOWN-NAME), so lint --fix=unused-import would delete needed imports. Make every resolution through an import's namespace note the use, generally; test: lint and check agree after applying the fix on a fixture with Type.lemma uses; then rerun lint over tools/fmt and aoc (counts should return to 0 unless genuinely unused) (Overmind finding, 16 Dec)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "Repro: scratch copy of tools/fmt, Result removed from CommentsKeptProof's import → E-UNKNOWN-NAME Result.okInjective (main binary with SW-6834+SW-7050). Next free slot, ahead of everything.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
