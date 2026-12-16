@@ -5766,11 +5766,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 6; F6). D2652. Not beside bounded readback 4a/4c. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/elab/src/unify.rs is 6,209 lines, still a single file.\n\nTriage (D3799, 2026-11-29): Pure move split Size M. Evidence: unify.rs 6.2k lines single file\n\nStarted 16 Dec 05:28, Sonnet, est. 25 min (pure move; D2652: no other lane touches unify.rs).\n\n16 Dec 05:36: lane done (Sonnet, 7 min, est. 25). unify/ with 8 theme modules + tests + proof_fixture; token-multiset check: pure apart from fmt rewraps. Reviewed. Model result: Sonnet, worked.\n\nMerged 16 Dec 05:43.",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 6; F6). D2652. Not beside bounded readback 4a/4c. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/elab/src/unify.rs is 6,209 lines, still a single file.\n\nTriage (D3799, 2026-11-29): Pure move split Size M. Evidence: unify.rs 6.2k lines single file\n\nStarted 16 Dec 05:28, Sonnet, est. 25 min (pure move; D2652: no other lane touches unify.rs).\n\n16 Dec 05:36: lane done (Sonnet, 7 min, est. 25). unify/ with 8 theme modules + tests + proof_fixture; token-multiset check: pure apart from fmt rewraps. Reviewed. Model result: Sonnet, worked.\n\nMerged 16 Dec 05:43.\n\n16 Dec 07:14: follow-up 1c8b99eac: recursion allowlist renamed to the new module paths (Overmind red, cycle c95d77f5c). The lane's brief didn't name this test; pure-move briefs should.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": [
-        "9364476dd"
+        "9364476dd",
+        "1c8b99eac"
       ]
     },
     {
