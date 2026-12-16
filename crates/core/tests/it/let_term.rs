@@ -329,22 +329,106 @@ fn rejects_a_claim_about_the_value_that_is_false() {
     assert_eq!(infer_code(&p.g, &term), "E-REFL");
 }
 
-/// A `let` is a leaf: no case tree under it (docs/proposals/let.md §A.5).
+/// A `case` or number case on variable `ix`, each a `Nat -> Nat` match that
+/// is well typed wherever `ix` is a `Nat`.
+fn matches_on(p: &Prelude, ix: usize) -> [Term; 2] {
+    [
+        case(ix, p.nat, vec![(vec![], p.num(0)), (vec!["k"], v(0))]),
+        Term::NumCase(
+            ix,
+            Rc::new([stitchwort_core::term::NumArm {
+                value: Rc::new(num_bigint::BigUint::from(1u32)),
+                body: rc(p.num(1)),
+            }]),
+            rc(p.num(0)),
+        ),
+    ]
+}
+
+/// The refusal of a `case` outside a definition's case tree, whose text
+/// must contain `reason`.
+#[track_caller]
+fn refused_as_misplaced<T: std::fmt::Debug>(
+    result: Result<T, stitchwort_syntax::Diagnostic>,
+    reason: &str,
+) {
+    let d = result.expect_err("accepted a `case` under a `let`");
+    let text = format!("{d:?}");
+    assert_eq!(d.code, "E-MALFORMED", "{text}");
+    assert!(text.contains(reason), "not refused for {reason:?}: {text}");
+}
+
+const MISPLACED: &str = "`case` may only appear at the top of a definition";
+
+/// A `let` is a leaf: a definition has no case tree under one
+/// (docs/proposals/let.md §A.5), whether the match is on a parameter or on
+/// the `let`'s own variable, at the top of the body or in a branch. Every
+/// body here is well scoped and well typed, so the refusal is for the
+/// position alone (SW-7128): the same matches with no `let` above them are
+/// accepted, as is a `let` at a leaf.
 #[test]
 fn rejects_a_case_under_a_let() {
     let mut p = Prelude::new();
+    stitchwort_core::native::register_nat(&mut p.g, p.nat).expect("Nat");
     let nat = p.nat;
-    let ty = arrow(p.nat_ty(), p.nat_ty());
+    let mut defined = 0;
+    let mut try_define = |p: &mut Prelude, body: Term| {
+        defined += 1;
+        let ty = arrow(p.nat_ty(), p.nat_ty());
+        let f = declare(&mut p.g, &format!("f{defined}"), ty);
+        check::define_def(&mut p.g, f, &body)
+    };
+    // `\n. let m := n; <match>`, on `n` (index 1) and on `m` (index 0).
+    for ix in [1, 0] {
+        for last in matches_on(&p, ix) {
+            let body = lam("n", let_("m", p.nat_ty(), v(0), last));
+            refused_as_misplaced(try_define(&mut p, body), MISPLACED);
+        }
+    }
+    // In a branch: `\n. case n | Zero => 0 | Succ k => let m := k; <match on m>`.
+    for last in matches_on(&p, 0) {
+        let under = let_("m", p.nat_ty(), v(0), last);
+        let body = lam(
+            "n",
+            case(0, nat, vec![(vec![], p.num(0)), (vec!["k"], under)]),
+        );
+        refused_as_misplaced(try_define(&mut p, body), MISPLACED);
+    }
+    // The same matches with no `let` above them.
+    for last in matches_on(&p, 0) {
+        try_define(&mut p, lam("n", last)).expect("a case tree");
+    }
+    // A `let` at a leaf of the tree.
+    let leaf = let_("m", p.nat_ty(), v(0), v(0));
     let body = lam(
         "n",
-        let_(
-            "m",
-            p.nat_ty(),
-            v(0),
-            case(1, nat, vec![(vec![], p.num(0)), (vec!["k"], p.num(1))]),
-        ),
+        case(0, nat, vec![(vec![], p.num(0)), (vec!["k"], leaf)]),
     );
-    assert_eq!(code(define(&mut p.g, "f", ty, body)), "E-MALFORMED");
+    try_define(&mut p, body).expect("a let at a leaf");
+}
+
+/// The two other ways a body reaches the kernel refuse a `case` under a
+/// `let` as well: a run body, and a body admitted from the check cache
+/// without being checked.
+#[test]
+fn rejects_a_case_under_a_let_in_a_run_body_and_a_trusted_body() {
+    let mut p = Prelude::new();
+    stitchwort_core::native::register_nat(&mut p.g, p.nat).expect("Nat");
+    let ty = arrow(p.nat_ty(), p.nat_ty());
+    for (i, last) in matches_on(&p, 0).into_iter().enumerate() {
+        let body = lam("n", let_("m", p.nat_ty(), v(0), last));
+        let f = define(&mut p.g, &format!("f{i}"), ty.clone(), lam("n", v(0))).expect("defined");
+        refused_as_misplaced(
+            check::set_run_body(&mut p.g, f, &body),
+            "a run body with a `case` outside its case tree",
+        );
+        let name = format!("g{i}");
+        let g = declare(&mut p.g, &name, ty.clone());
+        refused_as_misplaced(
+            check::admit_trusted_group(&mut p.g, &[(g, body)]),
+            MISPLACED,
+        );
+    }
 }
 
 /// A definition the kernel accepted and hashed, with its `let`'s value then
@@ -686,6 +770,12 @@ fn a_pending_let_computes_the_ones_its_value_mentions() {
 /// `let`s between: `\n. let a := 3; let b := 4; <match>`, where the match is
 /// on `a` (`Case`/`NumCase` index 1) or on `b` (index 0), and the other
 /// `let` is unmentioned and skipped.
+///
+/// A bare term, since no definition can hold one: admission refuses a
+/// `case` under a `let` (`rejects_a_case_under_a_let`), but the term rules
+/// don't ask where a `case` is, and the `skip` they record must be right
+/// for whatever they accept. A skipped `let` that a match scrutinises would
+/// run the match on the placeholder.
 #[test]
 fn a_match_on_a_let_variable_keeps_that_let() {
     let mut p = Prelude::new();
