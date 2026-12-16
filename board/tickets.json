@@ -55653,7 +55653,7 @@
     {
       "id": 6722,
       "title": "[Sonnet] board show exits 1 after the header on a ticket with an empty body (SW-6695) (SW-6711 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6722",
       "labels": [
@@ -55663,7 +55663,9 @@
       "body": "Started 16 Dec 00:08, DeepSeek, est. 15 min.\n\n16 Dec 00:14: DeepSeek done (~12 min, est. 15): not reproduced (show exits 0 on empty bodies today); made empty-body handling explicit (t.body || '') and added a node test. Model result: DeepSeek, worked.",
       "created": "2026-12-12",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "2ea8718b4"
+      ]
     },
     {
       "id": 6723,
