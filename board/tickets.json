@@ -1,5 +1,5 @@
 {
-  "next": 7110,
+  "next": 7111,
   "tickets": [
     {
       "id": 47,
@@ -62426,7 +62426,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 13:48, Sonnet, est. 35 min; base has SW-7098.\n\n16 Dec 14:15: lane done (Sonnet, ~45 min incl. a fix round, est. 35). refutation_of_other applied whenever the else branch reads h (not only marked); call_with_tail shifts with cutoff 0 when reads_hyp so the shared tail keeps sharing; skip message shows the kernel's first label. Reading chains quadratic (depth 100: 40.7 M steps; decreasing 50.5 M). No existing hash changed. Opus review before merge.",
+      "body": "Started 16 Dec 13:48, Sonnet, est. 35 min; base has SW-7098.\n\n16 Dec 14:15: lane done (Sonnet, ~45 min incl. a fix round, est. 35). refutation_of_other applied whenever the else branch reads h (not only marked); call_with_tail shifts with cutoff 0 when reads_hyp so the shared tail keeps sharing; skip message shows the kernel's first label. Reading chains quadratic (depth 100: 40.7 M steps; decreasing 50.5 M). No existing hash changed. Opus review before merge.\n\n16 Dec 14:35: Opus review docs/reviews/SW-7103-else-refutation.md: merge; 37 definitions, all main's equations identical (induct too); 40 previously refused now generated; cutoff-0 shift right in every case. Should-fix (message format) → follow-up. Model result: Sonnet, needed fixes (kept tail sharing).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62522,6 +62522,22 @@
         "impact:low"
       ],
       "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7110,
+      "title": "[DeepSeek] Equation-skip messages: equations.rs ~2987 formats (CODE: message; label) and adds '; ' with an empty label; induct.rs ~940-948 uses (CODE: message: label) and skips empty labels: one shared helper, induct's format. Also docs: branch_steps doc (equations.rs ~4130) says only f.induct converts the refutation (both do now); reads_hyp doc: set by any mention of h in the branch (SW-7103 review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
