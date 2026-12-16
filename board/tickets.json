@@ -55366,7 +55366,7 @@
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 00:08, Sonnet, est. 20 min.",
+      "body": "Started 16 Dec 00:08, Sonnet, est. 20 min.\n\n16 Dec 00:29: lane done (Sonnet, 20 min, est. 20). Label is h: only; fix data carried via fix_data (survives the cache); fixer no longer re-parses the if, so if lines get the fix. 8 snapshots narrowed. Waits for SW-6813's verifier. Model result: Sonnet, worked.",
       "created": "2026-12-12",
       "updated": "2026-12-16",
       "commits": []
@@ -59053,7 +59053,7 @@
     {
       "id": 6916,
       "title": "[Sonnet] E-REFL's note 'stuck on f … a match on f (or cases f) splits it' is misleading inside an arm that already matched on f n; see examples/reject/match-equation-wanted-note.sw. Also unconfirmed_now's doc mentions a record-scrutinee fallback caller that no longer exists (SW-6912 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -59061,9 +59061,9 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 16 Dec 00:29, Sonnet, est. 20 min.",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
