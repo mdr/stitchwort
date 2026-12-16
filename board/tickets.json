@@ -61787,7 +61787,7 @@
     {
       "id": 7068,
       "title": "[Sonnet] arithmetic [] on a 30,000-term stuck sum (0 + h a + … = h a + …, h free) runs over a minute with no limit cutting it off; earlier notes saw E-RESOURCE at 30,000 (a different shape?). Profile it first, then a step budget or the fix the profile points to (SW-1936 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -61795,7 +61795,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 16 Dec 07:44, Sonnet, est. 30 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
