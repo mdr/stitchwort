@@ -260,6 +260,10 @@ pub(crate) struct ModuleState {
     /// Data types (by item) whose `Ord` is derived once their module's own
     /// `DecEq` instance is checked.
     pub ord_after_dec_eq: HashMap<usize, DataId>,
+    /// Derivations dropped for running out of resources, to be reported
+    /// once the declaration that made them has its status
+    /// ([`Elaborator::derived`]).
+    pub derive_resource: Vec<Diagnostic>,
     /// For navigation: the names written in the library's tests, which
     /// aren't elaborated (they run under the library test target), with
     /// their files; noted as references once the module is checked.
@@ -3355,6 +3359,14 @@ impl Elaborator {
             }
             self.kernel.machine.budget.restore(saved);
             self.clear_metas();
+        }
+        // Derivations of this component's types that ran out of resources:
+        // reported here, after the status is set, so the type stays checked.
+        for d in self.take_derive_resource_errors() {
+            diagnostics.push((
+                position,
+                d.with_label(decl_spans[position], "while checking this"),
+            ));
         }
     }
 

@@ -135,6 +135,41 @@ fn too_much_work_has_no_result() {
     );
 }
 
+/// What a derived `==` costs grows with the square of the constructor
+/// count, so a type with many constructors, on its own budget with its
+/// derivations, ran out on its `type` line for code its author never wrote
+/// (SW-1929). Each derivation has a budget of its own now: the type checks,
+/// and the one that ran out is reported where it was derived.
+#[test]
+fn a_derivation_that_runs_out_does_not_fail_its_type() {
+    let mut source = String::from("type Big =\n");
+    for i in 1..=50 {
+        source.push_str(&format!("  | C{i} (a: Nat) (b: Text)\n"));
+    }
+    source.push_str("\ndef first : Big := C1 1 \"x\"\n");
+    let mut session = Session::new();
+    session.elab.options.limits = Limits {
+        work: 1_000_000,
+        ..Limits::default()
+    };
+    let diagnostics = session.load("big.sw", &source).unwrap_err();
+    let errors = diagnostics::errors(&diagnostics);
+    // Only the derivation is reported: `Big` and `first` check.
+    assert_eq!(errors.len(), 1, "{diagnostics:?}");
+    assert_eq!(errors[0].code, "E-RESOURCE");
+    assert!(
+        errors[0]
+            .notes
+            .iter()
+            .any(|n| n.contains("while deriving `==`")),
+        "{errors:?}"
+    );
+    assert_eq!(errors[0].labels.len(), 1, "{errors:?}");
+    // With the default limits nothing runs out.
+    let mut session = Session::new();
+    session.load("big.sw", &source).expect("checks");
+}
+
 #[test]
 fn printing_too_large_a_value_is_an_error() {
     let mut session = Session::new();

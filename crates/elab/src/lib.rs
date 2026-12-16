@@ -192,6 +192,7 @@ mod unify;
 mod unify_conv_tests;
 mod update_lemmas;
 
+use crate::derive::Derivation;
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -3750,18 +3751,22 @@ impl Elaborator {
                 if is_abstract {
                     e.no_derived_instances(d);
                 } else {
-                    e.derive_data_eq(d)?;
-                    e.derive_data_show(d)?;
-                    e.derive_data_ord(d)?;
-                    e.derive_data_finite(d)?;
-                    e.derive_data_index(d)?;
+                    e.derived(d, "`==`", Some(Derivation::Eq), |e| e.derive_data_eq(d))?;
+                    e.derived(d, "`${…}`", Some(Derivation::Show), |e| {
+                        e.derive_data_show(d)
+                    })?;
+                    e.derived(d, "`<`", Some(Derivation::Ord), |e| e.derive_data_ord(d))?;
+                    e.derived(d, "its finiteness", None, |e| e.derive_data_finite(d))?;
+                    e.derived(d, "its index", None, |e| e.derive_data_index(d))?;
                     if !operations {
-                        e.derive_iso(d)?;
+                        e.derived(d, "its isomorphism", None, |e| e.derive_iso(d))?;
                     }
                 }
-                e.derive_nested(d)?;
+                e.derived(d, "its nested helpers", None, |e| e.derive_nested(d))?;
                 if !operations {
-                    e.derive_update_lemmas(d, decl)?;
+                    e.derived(d, "its update lemmas", None, |e| {
+                        e.derive_update_lemmas(d, decl)
+                    })?;
                 }
                 Ok::<(), Diagnostic>(())
             })?;
