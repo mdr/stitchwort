@@ -62730,7 +62730,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "16 Dec: SW-7107 review found the same with an indexed type (probe vecR in scratchpad/r7107/): matched, array field pushed, source used later: machine copies, .time 158, no warning. Fix both together.\n\nStarted 16 Dec 16:46, Sonnet, est. 35 min.",
+      "body": "16 Dec: SW-7107 review found the same with an indexed type (probe vecR in scratchpad/r7107/): matched, array field pushed, source used later: machine copies, .time 158, no warning. Fix both together.\n\nStarted 16 Dec 16:46, Sonnet, est. 35 min.\n\n16 Dec 17:20: lane done (Sonnet, ~75 min, est. 35; slow builds under load). Cause: lifted %match helpers' verdicts were never reported (array_copy_warnings ran on the owner only). Fix: with_lifted_matches. Reviewed by orchestrator: correct; watch new firings across std/aoc/rogue and per-def walk cost (walk now precedes the mentions_arrays early-out). Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
