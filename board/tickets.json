@@ -62756,7 +62756,7 @@
     {
       "id": 7122,
       "title": "[Sonnet] SW-7113 review follow-ups: unit test for check_form's Let arm (check.rs ~907) chain, or one helper shared with infer_let; test chain with a let whose type mentions an earlier let and a last body that is a Case/NumCase on one; let_free doc states the invariant; debug_assert that a let which linked its body got a set back; test counter counts nodes walked",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62764,7 +62764,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 16 Dec 17:21, Sonnet, est. 30 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
