@@ -51860,7 +51860,7 @@
     {
       "id": 6500,
       "title": "Native code cache save is a lost update: crates/native/src/code_cache.rs save re-reads, merges, writes a temp file and renames, with no lock, so concurrent runs sharing a cache dir drop each other's entries (seen as SW-6499's flake). Only costs later compile time (a hit always replays equal code). Fix: a lock file around read-merge-rename, or per-entry files; test with two concurrent runs",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -59057,7 +59057,7 @@
     {
       "id": 6916,
       "title": "[Sonnet] E-REFL's note 'stuck on f … a match on f (or cases f) splits it' is misleading inside an arm that already matched on f n; see examples/reject/match-equation-wanted-note.sw. Also unconfirmed_now's doc mentions a record-scrutinee fallback caller that no longer exists (SW-6912 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -59642,7 +59642,7 @@
     {
       "id": 6949,
       "title": "[Sonnet] The retried mismatch in unify_guessing_instance makes a fresh unknown without param/origin, so notes can't name the callee (e.g. traverse); carry the origin over (SW-6937 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -59653,7 +59653,9 @@
       "body": "Started 16 Dec 00:40, Sonnet, est. 25 min.\n\n16 Dec 01:08: lane done (Sonnet, 27 min, est. 25). Site was dot.rs dot_found (receiver call implicits had no origin), not unify.rs. traverse note now names List.traverse's f. Side effect: section-minus-is-negation gains two 'not worked out' notes before the useful one; follow-up filed. Model result: Sonnet, worked.",
       "created": "2026-12-14",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "1b63dd2f6"
+      ]
     },
     {
       "id": 6950,
