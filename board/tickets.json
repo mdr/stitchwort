@@ -55366,10 +55366,12 @@
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 00:08, Sonnet, est. 20 min.\n\n16 Dec 00:29: lane done (Sonnet, 20 min, est. 20). Label is h: only; fix data carried via fix_data (survives the cache); fixer no longer re-parses the if, so if lines get the fix. 8 snapshots narrowed. Waits for SW-6813's verifier. Model result: Sonnet, worked.",
+      "body": "Started 16 Dec 00:08, Sonnet, est. 20 min.\n\n16 Dec 00:29: lane done (Sonnet, 20 min, est. 20). Label is h: only; fix data carried via fix_data (survives the cache); fixer no longer re-parses the if, so if lines get the fix. 8 snapshots narrowed. Waits for SW-6813's verifier. Model result: Sonnet, worked.\n\nMerged 16 Dec 00:45.",
       "created": "2026-12-12",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "b8e999eff"
+      ]
     },
     {
       "id": 6705,
@@ -61293,10 +61295,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 00:28, Sonnet, est. 20 min.\n\n16 Dec 00:37: lane done (Sonnet, 8 min, est. 20). Both fired before; clause-lambda codes skip whole bodies. Model result: Sonnet, worked.",
+      "body": "Started 16 Dec 00:28, Sonnet, est. 20 min.\n\n16 Dec 00:37: lane done (Sonnet, 8 min, est. 20). Both fired before; clause-lambda codes skip whole bodies. Model result: Sonnet, worked.\n\nMerged 16 Dec 00:45.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "93df58732"
+      ]
     }
   ]
 }
