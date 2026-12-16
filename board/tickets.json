@@ -62474,7 +62474,7 @@
     {
       "id": 7106,
       "title": "[Sonnet] Errors from one theorem print out of source order: six E-UNKNOWN-NAME errors print at lines 26, 29, 35, 34, 32, 30 (SW-7086 review probe scratchpad/f7086/p/b.sw); same on main. Sort a declaration's diagnostics by position, or find why they're emitted out of order",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62482,7 +62482,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 16 Dec 15:08, Sonnet, est. 30 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62546,7 +62546,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 15:00, DeepSeek, est. 15 min; base has SW-7103.",
+      "body": "Started 16 Dec 15:00, DeepSeek, est. 15 min; base has SW-7103.\n\n16 Dec 15:08: DeepSeek done (~10 min, est. 15): kernel_refusal helper in induct's format, used by both paths; branch_steps and reads_hyp docs. Examples 7/7. Reviewed. Model result: DeepSeek, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62570,14 +62570,14 @@
     {
       "id": 7112,
       "title": "[Opus] Design note: a persistent evaluator environment (shared append-only buffer or linked chunks) so extend doesn't copy a closure's environment: 37% of samples at depth 400 after SW-7101 (O(k²) copying through k binders); touches Values (also constructor fields) and ~75 closure builders. docs/proposals/ note with the profile, options and measured estimate; no code",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 16 Dec 15:08, Opus paper lane, est. 35 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
