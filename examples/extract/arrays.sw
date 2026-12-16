@@ -27,9 +27,11 @@ export def sharedSum (n: Nat): Nat :=
 export def pushPop (n: Nat): Nat :=
   let pushed := (List.range 0 n).foldLeft (Array.empty: Array Nat) Array.push
   let drain := (List.range 0 n).foldLeft (pushed, 0) (state i =>
-    match state.fst.pop with
-      | Some (rest, x) => (rest, state.snd + x)
-      | None => state)
+    match state with
+      | (array, total) =>
+        match array.pop with
+          | Some (rest, x) => (rest, total + x)
+          | None => (Array.empty, total))
   drain.snd
 
 --| `get` and `getOr` in and out of range.
