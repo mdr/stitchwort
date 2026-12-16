@@ -1,0 +1,44 @@
+//! Counts of the elaborator's work that grows with a block's length, for
+//! tests that a long block isn't quadratic or worse (SW-2021): unlike time,
+//! they are the same on every run. Per thread, as a session elaborates on
+//! the thread that loads it.
+
+use std::cell::Cell;
+
+thread_local! {
+    static SCANNED: Cell<usize> = const { Cell::new(0) };
+    static MEMO_PEAK: Cell<usize> = const { Cell::new(0) };
+}
+
+/// What was counted since the last [`reset`].
+#[derive(Clone, Copy, Debug)]
+pub struct Counts {
+    /// The names compared in scans of a context's names for one
+    /// (`Ctx::scope_position`).
+    pub scanned: usize,
+    /// The most answers the effects pre-pass's memo held at once
+    /// (`performs_memo`).
+    pub memo_peak: usize,
+}
+
+/// Starts counting from zero.
+pub fn reset() {
+    SCANNED.set(0);
+    MEMO_PEAK.set(0);
+}
+
+/// The counts since the last [`reset`].
+pub fn counts() -> Counts {
+    Counts {
+        scanned: SCANNED.get(),
+        memo_peak: MEMO_PEAK.get(),
+    }
+}
+
+pub(crate) fn scanned(names: usize) {
+    SCANNED.set(SCANNED.get().saturating_add(names));
+}
+
+pub(crate) fn memo_entries(entries: usize) {
+    MEMO_PEAK.set(MEMO_PEAK.get().max(entries));
+}

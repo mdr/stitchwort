@@ -598,6 +598,35 @@ fn long_blocks() {
     });
 }
 
+/// A block of 2,000 `let`s, each reading the one before, without work
+/// cubic or quadratic in its length in two places (SW-2021). The effects
+/// pre-pass walks the rest of the block at each `let`, looking up every
+/// name in it: each lookup scanned all the names in scope (2,000 lines
+/// took 4.3 s, 3,000 took 18 s), and the pre-pass's memo kept the later
+/// `let`s' values at every level, though none is asked about again in
+/// that context (1 GB for 2,000 lines). The bounds are generous: before,
+/// the scans compared billions of names and the memo held millions of
+/// answers.
+#[test]
+fn a_long_block_does_no_scans_of_its_names() {
+    isolated("a_long_block_does_no_scans_of_its_names", || {
+        const ROOMY: usize = 256 * 1024 * 1024;
+        with_stack(ROOMY, || {
+            let mut session = Session::for_stack(ROOMY);
+            let lines: String = (1..=2_000)
+                .map(|i| format!("  let x{i} := x{} + 1\n", i - 1))
+                .collect();
+            let program = format!("def f (n: Nat): Nat :=\n  let x0 := n\n{lines}  x2000\n");
+            stitchwort_elab::work_counts::reset();
+            assert_eq!(first_error(&mut session, "x.sw", &program), None);
+            let counts = stitchwort_elab::work_counts::counts();
+            println!("{counts:?}");
+            assert!(counts.scanned < 100_000_000, "{counts:?}");
+            assert!(counts.memo_peak < 50_000, "{counts:?}");
+        });
+    });
+}
+
 /// A pattern `let` is a `match` whose alternative holds the rest of the
 /// block (docs/proposals/syntax-conveniences.md §5.5), so those nest too.
 #[test]

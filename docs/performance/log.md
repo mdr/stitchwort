@@ -101,6 +101,55 @@ its binder, by the body's address; the path's questions read that (a body
 rebuilt along the way, by the `else` rewrite, asks directly). `f.induct`'s
 unmarked questions still ask directly. Equations, proofs and hashes
 unchanged.
+### SW-2021: a long block's names are looked up without scanning the context; 3,000 `let`s from 17.9 s to 2.3 s to elaborate, 2,000 from 1.0 GB to 0.2 GB
+
+One definition whose body is a block of `let`s took time worse than
+quadratic in the block's length to elaborate. Probes: N `let`s each reading
+the one before (`l`), or N `let`s read only by the last line (`u`); release
+`check --no-cache --timings=all`, `STITCHWORT_JOBS=2`, `Probe.f`'s elab ms
+(measured; user CPU for the whole run in brackets):
+
+| probe | before | after |
+|---|---|---|
+| l500 | 153 ms (0.66 s) | 61 ms (0.58 s) |
+| l1000 | 1,072 ms (1.53 s) | 268 ms (0.77 s) |
+| l2000 | 4,316 ms (4.61 s) | 1,016 ms (1.50 s) |
+| l3000 | 17,858 ms (15.5 s) | 2,262 ms (2.75 s) |
+| u1000 | 533 ms (1.02 s) | 174 ms (0.68 s) |
+| u2000 | 2,701 ms (3.17 s) | 527 ms (1.15 s) |
+| u3000 | 8,635 ms (8.50 s) | 1,298 ms (1.97 s) |
+
+Steps, nodes and kernel time are unchanged (l2000: 73,359 steps, 14,008
+nodes). Peak memory for l2000 fell from 1,016 MB to 202 MB.
+
+`sample` of l3000 (4,394 samples on the elaborating thread): 4,123 under
+`check_special` → `performing_special` → `effects::walk`, the effects
+pre-pass. At each `let` it walks the rest of the block (asked again a `let`
+later in a context with one more name, so the memo can't answer), and for
+every name in it `head_type` and `defaults::of_name` called `Ctx::lookup`,
+which scanned the whole context's names (662 samples in `of_name`, 607 in
+`head_type`, 527 in `memcmp`): a linear scan inside a quadratic walk. The
+memo also recorded the values of every later `let` in each walk, though
+none is asked about again in that context: a square of entries (436
+samples inserting and rehashing; the 1 GB).
+
+Two changes, no change to any answer: (1) a context with 64 or more names
+indexes them by hash once per identity (`Ctx::scope_position`; equal
+identities mean equal scopes, and the index also checks the length), so a
+lookup is constant time; a hash collision falls back to the scan, and debug
+builds compare every indexed answer with the scan. (2) Past a `let`, the
+pre-pass's walk records nothing for the later parts either (it already
+didn't for the later `let`s themselves). Measured separately, (2) alone
+took l3000 from 17.9 s to 11.7 s.
+
+What's left is quadratic: the pre-pass still walks the rest of the block at
+every `let` (l3000 after: 1,717 of 2,047 samples in `effects::walk`, mostly
+global name resolution of the later `let`s' names, which aren't in scope
+yet). Making that linear needs the memo to reuse an answer across a `let`
+that binds a name the expression doesn't mention: a change to what the memo
+may assume, left for a ticket. `nesting::a_long_block_does_no_scans_of_its_names`
+(driver, `elaboration`) pins both changes with deterministic counts
+(`stitchwort_elab::work_counts`, test builds only).
 
 ### SW-7101: the kernel keeps large bodies' free variables and shares the checker's environment; depth-400 `if` chain from 44.9 s to 29.7 s CPU, same steps
 

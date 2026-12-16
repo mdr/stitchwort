@@ -101,6 +101,25 @@ impl<'a, T> IntoIterator for &'a Frozen<T> {
     }
 }
 
+/// For a context whose `scope` is long: the last position of each name's
+/// hash in it, built for the context with `identity` (equal identities
+/// mean equal scopes) and `len` names. Without it, the effects pre-pass
+/// scanned the whole scope for every name in the rest of a block, at every
+/// `let` of the block: cubic in a block's length (SW-2021).
+struct ScopeIndex {
+    identity: u64,
+    len: usize,
+    last: stitchwort_core::collections::HashMap<u64, usize>,
+}
+
+/// How long a scope has to be for [`Ctx::scope_position`] to index it.
+const INDEXED_SCOPE: usize = 64;
+
+fn name_hash(name: &str) -> u64 {
+    use std::hash::BuildHasher;
+    stitchwort_core::collections::Fixed::default().hash_one(name)
+}
+
 /// The next identity [`Ctx::identity`] hands out. One counter for all
 /// contexts, so identities from different contexts (a saved one resumed
 /// later) never collide.
@@ -151,6 +170,8 @@ pub struct Ctx<'e> {
     pub written: Frozen<Option<crate::dot::Written>>,
     /// Names that can be referred to, and the level each refers to.
     pub(crate) scope: Frozen<(String, usize)>,
+    /// Where each name is last in a long `scope`, for [`Ctx::scope_position`].
+    scope_index: std::cell::RefCell<Option<ScopeIndex>>,
     /// How each variable was bound: an implicit or `auto` parameter keeps
     /// its kind when a local definition captures it
     /// (docs/proposals/syntax-conveniences.md §2.1).
@@ -379,6 +400,7 @@ impl Saved {
             names: Frozen(c.names.clone()),
             written: Frozen(c.written.clone()),
             scope: Frozen(c.scope.clone()),
+            scope_index: std::cell::RefCell::new(None),
             kinds: Frozen(c.kinds.clone()),
             locals: c.locals.clone(),
             lets: Frozen(c.lets.clone()),
@@ -658,6 +680,7 @@ impl<'e> Ctx<'e> {
             names: Frozen(Vec::new()),
             written: Frozen(Vec::new()),
             scope: Frozen(Vec::new()),
+            scope_index: std::cell::RefCell::new(None),
             kinds: Frozen(Vec::new()),
             locals: Vec::new(),
             lets: Frozen(Vec::new()),
@@ -705,6 +728,7 @@ impl<'e> Ctx<'e> {
             names: Frozen(names),
             written: Frozen(written),
             scope: Frozen(Vec::new()),
+            scope_index: std::cell::RefCell::new(None),
             kinds: Frozen(kinds),
             locals: Vec::new(),
             lets: Frozen(lets),
@@ -1357,7 +1381,7 @@ impl<'e> Ctx<'e> {
     /// Whether `name` now means a variable named before the first `end`
     /// names, not a later one (a `let`'s) or a local definition.
     pub(crate) fn is_bound_before(&self, name: &str, end: usize) -> bool {
-        let Some(position) = self.scope.iter().rposition(|(n, _)| n == name) else {
+        let Some(position) = self.scope_position(name) else {
             return false;
         };
         position < end
@@ -1367,16 +1391,54 @@ impl<'e> Ctx<'e> {
                 .any(|l| l.name == name && l.scope > position)
     }
 
+    /// The last position of `name` in `scope`. A long scope is indexed once
+    /// per identity ([`ScopeIndex`]), so a name is found in constant time
+    /// however many `let`s came before it.
+    fn scope_position(&self, name: &str) -> Option<usize> {
+        let scan = || {
+            let found = self.scope.iter().rposition(|(n, _)| n == name);
+            #[cfg(feature = "test-bypass")]
+            crate::work_counts::scanned(self.scope.len() - found.unwrap_or(0));
+            found
+        };
+        if self.scope.len() < INDEXED_SCOPE {
+            return scan();
+        }
+        let mut index = self.scope_index.borrow_mut();
+        let index = match &mut *index {
+            Some(i) if i.identity == self.identity && i.len == self.scope.len() => i,
+            stale => {
+                let mut last = stitchwort_core::collections::HashMap::default();
+                last.reserve(self.scope.len());
+                for (position, (n, _)) in self.scope.iter().enumerate() {
+                    last.insert(name_hash(n), position);
+                }
+                stale.insert(ScopeIndex {
+                    identity: self.identity,
+                    len: self.scope.len(),
+                    last,
+                })
+            }
+        };
+        let found = match index.last.get(&name_hash(name)) {
+            None => None,
+            Some(&position) if self.scope[position].0 == name => Some(position),
+            // Another name with the same hash is later: scanned.
+            Some(_) => scan(),
+        };
+        debug_assert_eq!(
+            found,
+            self.scope.iter().rposition(|(n, _)| n == name),
+            "a stale scope index for {name}"
+        );
+        found
+    }
+
     /// The variable `name` refers to, unless it's a local definition bound
     /// after it ([`Ctx::local`]).
     pub(crate) fn lookup(&self, name: &str) -> Option<usize> {
-        let (position, level) = self
-            .scope
-            .iter()
-            .enumerate()
-            .rev()
-            .find(|(_, (n, _))| n == name)
-            .map(|(i, (_, level))| (i, *level))?;
+        let position = self.scope_position(name)?;
+        let level = self.scope[position].1;
         let shadowed = self
             .locals
             .iter()

@@ -2653,8 +2653,10 @@ fn walk_from(
     memo: &mut crate::performs_memo::Walk,
 ) -> Result<bool> {
     let (mut expr, mut expected) = (expr, expected);
-    let live = memo.live;
-    let may_perform = |cx: &Ctx, expr: &Expr| walk(cx, expr, None, live);
+    // `memo.live`, for the parts: past a `let`, the rest of the block is in
+    // a context that won't ask about them again.
+    let live = std::cell::Cell::new(memo.live);
+    let may_perform = |cx: &Ctx, expr: &Expr| walk(cx, expr, None, live.get());
     loop {
         cx.g().machine.budget.nesting(crate::check::PASS)?;
         let literal = performs_by_expected(expr);
@@ -2676,8 +2678,10 @@ fn walk_from(
                 expr = text;
                 continue;
             }
-            Expr::Var(_) | Expr::App(..) => return call_performs(cx, expr, 0, live),
-            Expr::Binary(BinOp::Eq, ..) => return compound_performs(cx, expr, expected, live),
+            Expr::Var(_) | Expr::App(..) => return call_performs(cx, expr, 0, live.get()),
+            Expr::Binary(BinOp::Eq, ..) => {
+                return compound_performs(cx, expr, expected, live.get());
+            }
             Expr::Binary(_, a, b, _) => {
                 // The operators down the left, then the operand at the
                 // bottom and the right operands from the bottom up.
@@ -2715,8 +2719,11 @@ fn walk_from(
                 // in a context with one more name: a different key. So
                 // recording the whole chain at each level would keep a
                 // square of entries (1 GB for 2,000 lines) and never be
-                // looked up, and only this `let` is recorded.
+                // looked up, and only this `let` is recorded, with its
+                // value: the values of the later `let`s are asked about
+                // again in their own contexts too.
                 memo.live = false;
+                live.set(false);
                 body
             }
             Expr::Seq(..) | Expr::Handle { .. } => return Ok(true),
@@ -2745,7 +2752,7 @@ fn walk_from(
                 }
                 rest
             }
-            _ => return compound_performs(cx, expr, expected, live),
+            _ => return compound_performs(cx, expr, expected, live.get()),
         };
         expected = None;
     }
