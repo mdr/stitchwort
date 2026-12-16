@@ -59037,7 +59037,7 @@
     {
       "id": 6915,
       "title": "[Sonnet] Under a guard (| n if p n =>), byComputing carries the goal through the guard's equation when the definition uses 'if b' but not when it uses 'match b with'; same goal and guard (SW-6912 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -59045,7 +59045,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 16 Dec 00:37, Sonnet, est. 30 min.",
+      "body": "Started 16 Dec 00:37, Sonnet, est. 30 min.\n\nClosed 16 Dec 00:40 (orchestrator's call): not reproduced on main (c7358bacc, includes SW-6912). ~40 guarded if/match pairs (catch-all, named match, two scrutinees, nested, Nat/Char/record/List guards, hypothesis p, proof argument) all check in both forms; unguarded control fails as expected. SW-6912 kept no repro file. Reopen with a failing file if seen again. Model result: Sonnet, worked (not reproduced), 10 min (est. 30).",
       "created": "2026-12-14",
       "updated": "2026-12-16",
       "commits": []
