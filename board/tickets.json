@@ -62164,7 +62164,7 @@
     {
       "id": 7090,
       "title": "[Opus] Regression from SW-7064 (each component empties the metavariable store): Overmind cycle 1821bee9d timed out 6 stitchwort-lsp session tests at 300 s (features::signature_help_*, semantic_tokens_*, the_outline_asked_as_the_file_opens_is_not_empty, completion_offers_locals_*, tests::the_editor_carries_over_an_earlier_builds_entries); last green 1082871a9. Reproduce, find why clearing metas per component hangs the LSP, fix or revert",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62172,7 +62172,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "16 Dec 11:12: reproduced in worktree: features::the_outline_asked_as_the_file_opens_is_not_empty takes 292 s with c37ea4cec, 70 s with it reverted (release test build, load ~15). A 4x slowdown, not a hang. Revert of SW-7064 on main once the batch verifier ends; lane (Opus, est. 40 min) finds the cause and re-lands.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
