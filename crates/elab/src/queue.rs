@@ -389,7 +389,7 @@ impl Queue {
                 self.sync_item(g, i);
             }
         }
-        debug_assert!(
+        invariant!(
             self.items.borrow().iter().all(|item| item.meta < metas),
             "an item outlived its placeholder (invariant 1)"
         );
@@ -505,7 +505,7 @@ fn queue_item(
     ty: Value,
     error: Option<Box<Diagnostic>>,
 ) -> Result<Term> {
-    debug_assert!(!ready(&cx.g(), &needs)?, "an item waits on an unknown head");
+    invariant!(!ready(&cx.g(), &needs)?, "an item waits on an unknown head");
     // A number literal's value mentions no variable, so where its type
     // mentions none either, neither does its placeholder (D2126): applied to
     // the variables, after a substitution (a `match`, a β-step) it would
@@ -731,7 +731,7 @@ fn enter_frame(cx: &Ctx) -> (u64, usize) {
 #[inline(never)]
 fn leave_frame(cx: &Ctx, id: u64) {
     let mut active = cx.e.attempt.queue.frames.active.borrow_mut();
-    debug_assert_eq!(active.last(), Some(&id), "frames nest");
+    invariant_eq!(active.last(), Some(&id), "frames nest");
     active.pop();
 }
 
@@ -1647,7 +1647,7 @@ impl Elaborator {
     /// queued. Resumes those queued since that can be, and only those
     /// (invariant 3).
     pub(crate) fn resume_application(&self, from: usize) -> Result<()> {
-        debug_assert!(
+        invariant!(
             from <= self.attempt.queue.len(),
             "an application's checks outlived it (invariant 3)"
         );
@@ -1673,7 +1673,7 @@ impl Elaborator {
         if self.attempt.queue.len() <= from {
             return Ok(false);
         }
-        debug_assert!(
+        invariant!(
             (from..self.attempt.queue.len())
                 .all(|i| !matches!(self.attempt.queue.state(i), State::Running)),
             "a resume point reached a running item (invariant 4, T3)"
@@ -1716,7 +1716,7 @@ impl Elaborator {
         let outer = (self.attempt.queue.frames.resuming).replace(item.all_frames());
         let mut cx = item.saved.ctx(self);
         let waits = |needs: &Value| {
-            debug_assert!(
+            invariant!(
                 !ready(&self.ev(), needs).unwrap_or(false),
                 "an item waits again only on an unknown head"
             );
@@ -1765,11 +1765,11 @@ impl Elaborator {
     /// write out what its calls unfold to (§5.10).
     fn fill(&self, cx: &mut Ctx, i: usize, item: &Item, term: &Term) -> Result<()> {
         let g = &self.unifier();
-        debug_assert!(
+        invariant!(
             matches!(self.attempt.queue.state(i), State::Running),
             "only its own running item fills a placeholder (invariant 2)"
         );
-        debug_assert!(
+        invariant!(
             !g.store.lifted_calls.borrow().contains_key(&item.meta),
             "a placeholder is filled once (invariant 1)"
         );
@@ -1961,7 +1961,7 @@ impl Elaborator {
         if (from..e.attempt.queue.len()).any(|i| e.attempt.queue.waiting(i).is_some()) {
             count(&e.session.stats.rule_settled);
         }
-        #[cfg(debug_assertions)]
+        #[cfg(any(debug_assertions, feature = "invariants"))]
         if let Some(metas) = metas {
             e.assert_rule_closed(cx, from, metas)?;
         }
@@ -1997,7 +1997,7 @@ impl Elaborator {
     /// rule check that waits, waits on an unknown made inside the rule (at
     /// or after `metas`) that no variable's type in scope mentions and no
     /// check queued before the rule waits on.
-    #[cfg(debug_assertions)]
+    #[cfg(any(debug_assertions, feature = "invariants"))]
     fn assert_rule_closed(&self, cx: &Ctx, from: usize, metas: usize) -> Result<()> {
         let g = &self.ev();
         let blocker = |i: usize| -> Result<Option<usize>> {
@@ -2024,7 +2024,7 @@ impl Elaborator {
                 continue;
             }
             if let Some(m) = blocker(i)? {
-                debug_assert!(
+                invariant!(
                     m >= metas && !outside.contains(&m),
                     "a rewrite rule's default would settle an unknown from outside it (invariant 7)"
                 );
@@ -2037,7 +2037,7 @@ impl Elaborator {
     /// creation order, among the waiting items from `from` on: whether one
     /// did.
     fn apply_default(&self, from: usize) -> Result<bool> {
-        debug_assert!(
+        invariant!(
             self.attempt.queue.settling(),
             "a default outside invariant 7's points"
         );
@@ -2051,7 +2051,7 @@ impl Elaborator {
             let mut cx = item.saved.ctx(self);
             let snapshot = crate::undo::Snapshot::take(&cx);
             if self.attempt.queue.check(i).apply_default(&mut cx)? {
-                debug_assert!(
+                invariant!(
                     (self.attempt.queue.waiting(i))
                         .is_none_or(|needs| ready(&self.ev(), &needs).unwrap_or(true)),
                     "a default solves what its item waits on"
@@ -2197,7 +2197,7 @@ pub(crate) fn kept_receiver(cx: &Ctx, before: &crate::undo::Snapshot) {
     if defaulted {
         count(&cx.e.session.stats.kept_chose);
     }
-    debug_assert!(
+    invariant!(
         !defaulted,
         "a receiver kept as a term chose from an unknown (invariant 6)"
     );
@@ -2467,7 +2467,10 @@ mod tests {
     /// none may (T3). A debug build's assertion says so; in a release build
     /// the item still isn't selected again.
     #[test]
-    #[cfg_attr(debug_assertions, should_panic(expected = "running item"))]
+    #[cfg_attr(
+        any(debug_assertions, feature = "invariants"),
+        should_panic(expected = "running item")
+    )]
     fn a_running_item_is_never_selected_again() {
         let e = crate::Elaborator::test_elaborator();
         let cx = Ctx::new(&e, span());
@@ -2603,7 +2606,7 @@ mod tests {
     /// The closed pattern's assertion: a rule whose own item waits on an
     /// unknown made before the rule would settle something outside it.
     #[test]
-    #[cfg(debug_assertions)]
+    #[cfg(any(debug_assertions, feature = "invariants"))]
     #[should_panic(expected = "from outside it (invariant 7)")]
     fn a_rules_default_on_an_outside_unknown_is_caught() {
         let e = crate::Elaborator::test_elaborator();
@@ -3135,7 +3138,10 @@ mod tests {
     /// `Nat` at once. Made by hand here: a debug build's assertion says so;
     /// a release build counts it.
     #[test]
-    #[cfg_attr(debug_assertions, should_panic(expected = "invariant 6"))]
+    #[cfg_attr(
+        any(debug_assertions, feature = "invariants"),
+        should_panic(expected = "invariant 6")
+    )]
     fn a_kept_receiver_that_chose_from_an_unknown_is_caught() {
         let e = crate::Elaborator::test_elaborator();
         let cx = Ctx::new(&e, span());
