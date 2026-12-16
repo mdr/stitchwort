@@ -14793,7 +14793,8 @@ fn already_split_note(cx: &Ctx, var_level: usize, v: &str) -> Option<String> {
                     let name = &cx.names[*eq];
                     format!(
                         "the enclosing `match` split `{shown}`, not `{v}`; its equation `{name}` \
-                     says what `{shown}` is in this arm, and `rewrite {name}` uses it"
+                     says what `{shown}` is in this arm, and only that: use it where `{shown}` \
+                     appears"
                     )
                 }
                 None => format!("the enclosing `match` already split `{shown}`, not `{v}`"),
