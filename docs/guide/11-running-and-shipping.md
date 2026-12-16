@@ -41,15 +41,13 @@ def main(): {IO} () :=
 ```
 $ stitchwort run --profile --profile-top 6 primes.sw
 1438 primes, sum 8034435
-profile: 1.617 s in the program, 1,617 samples every 1 ms (native code, sampled by samply)
+profile: 1.602 s in the program, 1,602 samples every 1 ms (native code, sampled by samply)
   self %    self s   total %   total s  definition
-   53.2%     0.861     56.5%     0.913  Std.List.all
-   43.2%     0.699     43.2%     0.699  Std.List.rangeFrom
-    3.2%     0.052      3.2%     0.052  Main.isPrime.λ
+   50.9%     0.816     50.9%     0.816  Std.List.all
+   48.9%     0.783     48.9%     0.783  Std.List.rangeFrom
     0.2%     0.003      0.2%     0.003  (runtime)
-    0.1%     0.001     99.8%     1.613  Std.List.filter
-    0.1%     0.001      0.1%     0.001  Std.List.lengthOnto
-  (1 more; --profile-top 0 shows them all)
+    0.0%     0.000     99.8%     1.599  (entry)
+    0.0%     0.000     99.8%     1.599  Std.List.filter
 ```
 
 Read it from the top: the run is nearly all `List.all` and `List.rangeFrom`, which `isPrime` calls: it builds the whole list `2, 3, …, n - 1` for every number it tests, though `all` stops at the first divisor, and on a prime it never stops early. A version that tries divisors only up to the square root, without a list, does far less work.
@@ -59,36 +57,36 @@ Read it from the top: the run is nearly all `List.all` and `List.rangeFrom`, whi
 
 Where native code can't run the program (a build without native code, or a program that doesn't compile to it), or samply isn't on the `PATH`, `--profile` profiles the program on the machine instead, with a one-line warning saying why (`--verbose` says more). `--native --profile` makes that an error instead.
 
-`stitchwort run --machine --profile` profiles the run on the machine, the bytecode runtime, which also counts each definition's calls exactly; the machine is slower than native code, but its `calls` column says how many times each definition ran. Here is 2020 day 11 of the AoC solutions (`aoc/`), a seating simulation that takes about 4.5 s on the machine:
+`stitchwort run --machine --profile` profiles the run on the machine, the bytecode runtime, which also counts each definition's calls exactly; the machine is slower than native code, but its `calls` column says how many times each definition ran. Here is 2020 day 11 of the AoC solutions (`aoc/`), a seating simulation that takes about 2.7 s on the machine:
 
 ```
 $ stitchwort run --machine --profile --profile-top 8 Aoc.Year2020.Day11.main < inputs/2020/day11.txt
 Part 1: 2354
 Part 2: 2072
-profile: 4.543 s in the program, 3,100 samples every 1 ms
+profile: 2.732 s in the program, 1,807 samples every 1 ms
   self %    self s   total %   total s          calls  definition
-   42.8%     1.944     66.0%     2.998      9,789,020  Std.List.foldLeft
-                                                         called from: Aoc.Year2020.Day11.Layout.round.λ 100%, Aoc.Year2020.Day11.Layout.settledOccupied <1%
-   11.0%     0.502     23.2%     1.054      8,347,578  Std.List.count.λ
-                                                         called from: Std.List.foldLeft 100%
-    8.9%     0.403     91.6%     4.162      1,664,501  Std.List.map
-                                                         called from: Aoc.Common.mapCells.λ 40%, Std.List.map.λ <1%, Std.Parse.pick.λ <1%, others 60%
-    7.9%     0.361     69.2%     3.146      9,771,000  Aoc.Year2020.Day11.Layout.round.λ
-                                                         called from: Std.List.count.λ 85%, Aoc.Common.mapCells.λ 15%
-    6.5%     0.295      6.5%     0.295      8,515,402  Aoc.Common.Grid.lookup.λ
-                                                         called from: Aoc.Year2020.Day11.Layout.round.λ 98%, Aoc.Year2020.Day11.Rule.planFor.λ 1%, Aoc.Year2020.Day11.Layout.sightRule.λ <1%, others <1%
-    5.8%     0.264      5.8%     0.264      1,522,762  Std.List.withIndexFrom
-    3.5%     0.157      7.2%     0.329      1,470,720  Std.List.decEq
-    2.3%     0.106      3.8%     0.172      1,456,000  Std.List.instDecEq.λ
-  (65 more; --profile-top 0 shows them all)
+   59.0%     1.613     59.0%     1.613      9,789,020  Std.List.foldLeft
+                                                         called from: Std.List.map 100%, Aoc.Year2020.Day11.main.λ <1%
+   10.3%     0.282     90.2%     2.465      1,556,215  Std.List.map
+                                                         called from: Aoc.Year2020.Day11.Layout.round 46%, Std.List.flatMap 26%, Std.List.map.λ 13%, others 15%
+    9.2%     0.252      9.2%     0.252      1,522,762  Std.List.withIndexFrom
+                                                         called from: Std.List.map 98%, Aoc.Year2020.Day11.Layout.round 1%, Aoc.Year2020.Day11.Rule.planFor <1%, others 1%
+    8.0%     0.217      8.0%     0.217      1,470,720  Std.List.decEq
+                                                         called from: Aoc.Year2020.Day11.Layout.settle 100%
+    6.0%     0.163      8.7%     0.237      1,450,449  Aoc.Year2020.Day11.Rule.planFor.λ
+                                                         called from: Std.List.map 100%
+    1.4%     0.039      1.5%     0.040        143,644  Std.List.filter
+    1.0%     0.027      2.4%     0.065        180,926  Std.List.filterMap
+    1.0%     0.026     92.7%     2.534            160  Aoc.Year2020.Day11.Layout.settle
+  (50 more; --profile-top 0 shows them all)
 array copies: none
 ```
 
 - **calls** is exact: how many times the definition was entered, each step of a loop included. **self** and **total** are as above.
-- Under each of the first five rows a line says **who called it**: `called from: Aoc.Common.mapCells.λ 40%, Std.List.map.λ <1%, Std.Parse.pick.λ <1%, others 60%`, the three callers that entered it most, as shares of its calls (`others` is the rest; a loop's own steps are nobody's call). `Std.List.count.λ` shows `called from: Std.List.foldLeft 100%`, and `Layout.round.λ` shows `called from: Std.List.count.λ 85%, Aoc.Common.mapCells.λ 15%`: a hot function's callers are right under it, the definitions to change. The counts are exact and cost little (measured: under a few percent of the run).
+- Under each of the first five rows a line says **who called it**: `called from: Aoc.Year2020.Day11.Layout.round 46%, Std.List.flatMap 26%, Std.List.map.λ 13%, others 15%`, the three callers that entered it most, as shares of its calls (`others` is the rest; a loop's own steps are nobody's call). `Std.List.foldLeft` shows `called from: Std.List.map 100%`, and `Rule.planFor.λ` shows `called from: Std.List.map 100%`: a hot function's callers are right under it, the definitions to change. The counts are exact and cost little (measured: under a few percent of the run).
 - After the table the machine's profile says how many arrays the run copied, because something else still held the array a `set`, `push` or `pop` changed, and the three definitions that copied the most elements: `array copies: 40 (20,000 elements in all, the largest 500)`, then a line each, `` `Copying.sharing`: 40 copies, 20,000 elements ``. `array copies: none` says every change was in place. A copy is as slow as the array is long, so a definition named here that you thought was O(1) per step is the one to look at (`W-ARRAY-COPY` points at the same line when it can see it). Native profiles don't count copies.
 
-Read it from the top: two thirds of the run is `List.foldLeft`, nearly all of it entered from `Layout.round`'s lambda, and a quarter is `List.count`'s lambda inside it, which tests each seat in view for occupation. `List.map` is on the stack for almost all of the run (92% in total), though only 9% is its own work, and its callers say most of that comes from `mapCells`: every round rebuilds the whole grid. `Grid.lookup`'s lambda is 6.5%, since a round reads only the seats planned once for each position. Dividing a total by its calls gives the cost of one call: 3.0 s over 9.8 million entries of `foldLeft` is 306 ns.
+Read it from the top: about three fifths of the run is `List.foldLeft`'s own work, all of it entered from `List.map`, and `List.map` is on the stack for nearly all of the run (90% in total) though only 10% is its own work: the callers say its calls come from `Layout.round` and from `flatMap`, so every round rebuilds the whole grid as a list of lists. `List.decEq` is 8%, all from `Layout.settle` comparing a round's grid with the last to see whether it has settled. Dividing a total by its calls gives the cost of one call: 1.6 s over 9.8 million entries of `foldLeft` is 165 ns.
 
 A run that's too slow to wait for can be stopped: Ctrl-C, or `timeout 30 stitchwort run --profile …`, prints the profile so far. `--profile-top N` shows N rows (25 by default; 0 for all). Profiling the machine slows a run by a few percent; samply adds a second or two after a native run to save its profile. `--js` and `--reference` don't take `--profile`. For more than the table, `samply record` on an executable from `stitchwort build` opens the whole profile in a browser, and the repository's `task profile:native` adds callers, runtime call counts and a split by bytecode instruction.
 
