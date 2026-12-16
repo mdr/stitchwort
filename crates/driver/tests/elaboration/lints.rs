@@ -372,10 +372,10 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
         (
             "lint-or-fail.sw",
             [
-                "xs |> .find (n => n > 9) |> .orFail \"no big number\"",
-                "Nat := o.orFail \"missing ${name}\"",
-                "Nat := xs.head.orFail (\"empty \" ++ \"list\")",
-                "Nat := r.orFail\n",
+                "xs |> .find (n => n > limit) |> .orFail \"no big number\"",
+                "o.orFail label",
+                "xs.head.orFail what",
+                "rr.orFail\n",
             ]
             .as_slice(),
         ),
@@ -1772,14 +1772,19 @@ def bumpIf (flag: Bool) (o: Option Nat): Option Nat :=
     assert_eq!(lint_codes("option-map.sw", text), vec!["L-OPTION-MAP"]);
 }
 
-/// `matches` leaves a definition whose whole body is a match alone, like
-/// `match-some`; a lambda that only matches still fires (SW-6839, T6).
+/// `matches` leaves a definition whose whole body is a match, or a lambda
+/// that only matches, alone, like `match-some`; a lambda passed on still
+/// fires (SW-6839, T6; SW-6813).
 #[test]
 fn matches_stays_quiet_on_a_definitions_whole_body() {
     let text = r#"import Std (List, Nat, Bool)
 
 def isZero (n: Nat): Bool := match n with
   | 0 => True
+  | _ => False
+
+def isOne: Nat → Bool := n => match n with
+  | 1 => True
   | _ => False
 
 def zeros (xs: List Nat): List Nat := xs.filter (n =>

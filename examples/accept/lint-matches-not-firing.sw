@@ -18,3 +18,10 @@ type Record = { time: Nat, event: Event }
 def Record.asleep (record: Record): Bool := match record.event with
   | FallsAsleep => True
   | _ => False
+
+-- The same for a definition whose whole body is a lambda that only matches:
+-- `matches |` would restate its equations.
+def Record.sleeps: Record → Bool := record =>
+  match record.event with
+    | FallsAsleep => True
+    | _ => False

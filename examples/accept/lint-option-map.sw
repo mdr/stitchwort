@@ -17,3 +17,9 @@ def half (found: Option Nat) (limit: Nat): Option Nat :=
   match found with
     | Some n => if n % 2 == 0 && n < top then Some (n / 2) else None
     | None => None
+
+-- A definition whose whole body is the `match` is left alone: `.map` would
+-- drop the definition's equations, which proofs rewrite with.
+def bumpWhole (found: Option Nat): Option Nat := match found with
+  | None => None
+  | Some n => Some (n + 1)
