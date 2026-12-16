@@ -1467,3 +1467,21 @@ fn a_namespace_below_an_own_namespace_is_named_as_what_hides_the_library_one() {
         "{notes}"
     );
 }
+
+/// SW-4632: a host that loads several files into one session sees only the
+/// latest load's broken tests: a file whose test doesn't parse, then a clean
+/// file, doesn't report the first file's test again.
+#[test]
+fn loading_a_file_forgets_the_broken_tests_of_an_earlier_one() {
+    let mut session = Session::new();
+    let first = "namespace One\n\ndef k: Nat := 1\n\ntest \"bad test\" := k == (1\n";
+    assert!(session.load("one.sw", first).is_err());
+    assert_eq!(session.elab.broken_tests().len(), 1);
+    session
+        .load("two.sw", "namespace Two\n\ntest \"fine\" := 1 == 1\n")
+        .expect("the clean file checks");
+    let results = session.with_broken_tests(session.run_tests(&Cache::disabled()), |_| true);
+    let names: Vec<&str> = results.iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(names, ["fine"]);
+    assert!(session.elab.failed_decls().is_empty());
+}
