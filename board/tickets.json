@@ -57590,7 +57590,7 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 01:37, Sonnet, est. 25 min.",
+      "body": "Started 16 Dec 01:37, Sonnet, est. 25 min.\n\n16 Dec 02:16, Sonnet: wrong namespace now refused by lint --fix (test lint_fix_an_unknown_namespace_is_refused). lint FILE in a project already errors E-FILE-MODE on main (by design; no change). Missing hints for --fix=unused-import on Fmt.ElementsItems reproduced (tools/fmt copy with Option and Tok re-added): the live project's step for the namespace has 0 diagnostics even with --no-cache and STITCHWORT_JOBS=1 (so not fill-ahead); mini multi-file projects work. Cause not found; stopped at 40 min.",
       "created": "2026-12-13",
       "updated": "2026-12-16",
       "commits": []
