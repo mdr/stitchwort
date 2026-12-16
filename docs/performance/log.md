@@ -46,6 +46,28 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 16 Dec 2026
 
+### SW-7121: a branch path's `if` branches ask one walk, not one each; depth-400 `if` chain from 33.2 s to 26.8 s CPU, same equations
+
+`Elaborator::branch_run` asked `mentions(0)` of every `if` branch along an
+equation's path (and `unmark` first, for `f.induct`), each branch holding the
+rest of the chain: cubic in the depth over all equations. `sample` of depth
+400 (20 s window, main thread, 10,047 samples; the first 8 s showed only 1.7%,
+the equations phase comes later): 1,083 (10.8%) in `Term::mentions` called
+from `branch_run`. Release `check --no-cache --timings=all`,
+`STITCHWORT_JOBS=2`, same 129.4M steps and 401 equations before and after:
+depth 200 user 5.93 s to 4.86 s (equations elab 1,020 ms to 446 ms), depth
+400 33.19 s to 26.83 s (elab 6,391 ms to 1,909 ms; measured).
+
+First try, rejected: a memo of the answers by branch body's address (with a
+`Weak`, as `free_variables` keeps its record). All 20,300 lookups at depth
+200 missed: each equation's right side is rebuilt, so no body is shared
+between equations. Kept: for a path of 8 or more splits, one walk of the
+right side (`lambda_uses`) records, for every `λ`, whether its body mentions
+its binder, by the body's address; the path's questions read that (a body
+rebuilt along the way, by the `else` rewrite, asks directly). `f.induct`'s
+unmarked questions still ask directly. Equations, proofs and hashes
+unchanged.
+
 ### SW-7101: the kernel keeps large bodies' free variables and shares the checker's environment; depth-400 `if` chain from 44.9 s to 29.7 s CPU, same steps
 
 After SW-7098 a long `if … else if …` chain's check was quadratic in kernel
