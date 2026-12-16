@@ -62116,7 +62116,7 @@
     {
       "id": 7086,
       "title": "[Opus] Kernel: checking deeply nested Text matches is superlinear in Rebuild::substitute/visit via substitute_in (crates/core/check.rs, around the case-refinement call sites): after SW-7082's elaborator fix, depth 150/200 take 2.4/4.7 s CPU, the profile dominated by these. Confirm the mechanism (each refinement substituting the scrutinee through the whole context and types?), then propose or make a change that keeps what the kernel accepts identical (docs/core.md; kernel review by Fable before merge). Also: 100 text arms after 100/400/800 lets takes 0.9/7.6/28 s (separate; may be SW-2021)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
