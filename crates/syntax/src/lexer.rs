@@ -406,21 +406,44 @@ pub fn lex_recovering(file: FileId, text: &str) -> Recovered {
     let mut current = text.to_string();
     let mut failures: Vec<LexFailure> = Vec::new();
     loop {
-        let error = match lex_keeping(file, &current, false) {
+        // Where the next declaration to fail is: the lexical error's span, or
+        // a token of a retry that reaches into an earlier failure. That is a
+        // `"""` text opened above a failed `${` hole and closed below it:
+        // blanking the hole's lines (which start in column 0, so look like
+        // declarations) made the text lex. The text and the failure are one
+        // declaration, so it is blanked whole.
+        let (error, start, end) = match lex_keeping(file, &current, false) {
             Ok(lexed) => {
-                failures.sort_by_key(|failure| failure.range.start);
-                return Recovered {
-                    tokens: lexed.tokens,
-                    bars: lexed.bars,
-                    failures,
+                let reaching = lexed.tokens.iter().find_map(|token| {
+                    let (start, end) = (token.span.start as usize, token.span.end as usize);
+                    failures
+                        .iter()
+                        .position(|f| start < f.range.end && f.range.start < end)
+                        .map(|at| (at, start, end))
+                });
+                let Some((at, start, end)) = reaching else {
+                    failures.sort_by_key(|failure| failure.range.start);
+                    return Recovered {
+                        tokens: lexed.tokens,
+                        bars: lexed.bars,
+                        failures,
+                    };
                 };
+                // The text's last byte, as the line to continue after.
+                (
+                    failures[at].error.clone(),
+                    start,
+                    end.saturating_sub(1).max(start),
+                )
             }
-            Err(error) => error,
+            Err(error) => {
+                let (start, end) = error.primary_span().map_or((0, 0), |span| {
+                    let start = (span.start as usize).min(text.len());
+                    (start, (span.end as usize).clamp(start, text.len()))
+                });
+                (error, start, end)
+            }
         };
-        let (start, end) = error.primary_span().map_or((0, 0), |span| {
-            let start = (span.start as usize).min(text.len());
-            (start, (span.end as usize).clamp(start, text.len()))
-        });
         // Back to the declaration's first line, and over the attributes above it.
         let mut from = line_of(start);
         while from > 0 && !starts_declaration(&bytes[from..]) {
@@ -466,6 +489,23 @@ pub fn lex_recovering(file: FileId, text: &str) -> Recovered {
                 }],
             };
         }
+        // Earlier failures that this range reaches into are part of it, and
+        // the first of them gives the error.
+        let (mut from, mut to, mut error) = (from, to, error);
+        let mut first = usize::MAX;
+        failures.retain(|f| {
+            if f.range.start < to && from < f.range.end {
+                if f.range.start < first {
+                    first = f.range.start;
+                    error = f.error.clone();
+                }
+                from = from.min(f.range.start);
+                to = to.max(f.range.end);
+                false
+            } else {
+                true
+            }
+        });
         failures.push(LexFailure {
             error,
             range: from..to,
@@ -2393,6 +2433,40 @@ mod tests {
             }
             assert_eq!(diagnostic.labels[0].span.end as usize, text.len());
         }
+    }
+
+    // SW-7046: the lines of a `"""` text that doesn't lex, in column 0, were
+    // taken for declarations; blanking the `${` line made the text lex, and
+    // its token overlapped the failed declaration.
+    #[test]
+    fn a_text_block_that_fails_to_lex_is_one_failed_declaration() {
+        let ranges = |text: &str| {
+            let mut sources = SourceMap::new();
+            let file = sources.add("test.sw", text);
+            let recovered = lex_recovering(file, text);
+            for token in &recovered.tokens {
+                for f in &recovered.failures {
+                    assert!(
+                        token.span.end as usize <= f.range.start
+                            || f.range.end <= token.span.start as usize,
+                        "{text:?}: a token inside a failed declaration"
+                    );
+                }
+            }
+            let ranges: Vec<_> = recovered.failures.iter().map(|f| f.range.clone()).collect();
+            (ranges, recovered.tokens.len())
+        };
+        assert_eq!(ranges("x := \"\"\"\n${\n\"\"\"\n"), ([0..16].to_vec(), 0));
+        // A good declaration after it still lexes.
+        assert_eq!(
+            ranges("x := \"\"\"\n${\n\"\"\"\ny := 1\n"),
+            ([0..16].to_vec(), 3)
+        );
+        // Two failed texts in a row stay two declarations.
+        assert_eq!(
+            ranges("x := \"\"\"\n${\n\"\"\"\ny := \"\"\"\n${\n\"\"\"\n"),
+            (vec![0..16, 16..32], 0)
+        );
     }
 
     fn failure(text: &str) -> Diagnostic {
