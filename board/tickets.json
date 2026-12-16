@@ -62246,7 +62246,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "16 Dec 12:10: widen to SW-7094 review S1 (docs/reviews/SW-7094-lambda-results.md): a hands list (sources_of) forgets where in the handed value the argument sits: callee calls f { inner = p, tag = 0 }, lambda b => b.inner.y, shared array in y: time 13, no warning, machine copies (also on main). The planned copy_tree guard doesn't close it: keep the position in the hands list. Do after SW-7094 merges (same file).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62262,7 +62262,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 11:40, Opus, est. 45 min.\n\n16 Dec 12:04: lane done (Opus, 23 min, est. 45). lambda_result reports what a lambda's result relies on (its parameters → what the callee hands them); busy list breaks foldLeft's accumulator cycle; Own::Fails keeps the real reason. keepApplied 6 → 106, lastOf 8 → 108, machine copies 1 each. 47 examples identical. Opus review of the cycle guard before merge.",
+      "body": "Started 16 Dec 11:40, Opus, est. 45 min.\n\n16 Dec 12:04: lane done (Opus, 23 min, est. 45). lambda_result reports what a lambda's result relies on (its parameters → what the callee hands them); busy list breaks foldLeft's accumulator cycle; Own::Fails keeps the real reason. keepApplied 6 → 106, lastOf 8 → 108, machine copies 1 each. 47 examples identical. Opus review of the cycle guard before merge.\n\n16 Dec 12:10: Opus review docs/reviews/SW-7094-lambda-results.md: merge after fixes; B1 (cycle guard drops a need when paths rotate; fixed point), S2, nits sent back. S1 → SW-7093.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
