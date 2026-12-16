@@ -1,0 +1,675 @@
+//! Comparing two calls of one definition: the memo of pairs found different,
+//! staleness and blocking of values, and the "alike" tests that let a
+//! comparison skip unfolding.
+
+use super::*;
+
+/// The pairs of calls of one definition found different during one
+/// outermost comparison, filed by [`CallKey`] and found again by their
+/// shapes (`ShapeMemo`); see the note above. Also the stuck sums found to
+/// have nothing for rule E to read ([`reread_sum`]).
+#[derive(Default)]
+pub(crate) struct CallMemo {
+    calls: ShapeMemo<CallKey>,
+    sums: (Effects, nat_add::Unread),
+}
+
+/// What a pair of calls in a [`CallMemo`] is filed under besides its
+/// shapes: level, the definition called, and what had been solved and put
+/// aside when it was compared ([`Effects`]).
+pub(super) type CallKey = (usize, DefId, Effects);
+
+/// What a comparison has done so far, as far as a later one can tell: the
+/// `meta_epoch`, the length of the trail, and how many row constraints
+/// [`unify_postponing`] has put aside.
+pub(super) type Effects = (u64, usize, usize);
+
+pub(super) fn effects(g: &Unifier<'_>) -> Effects {
+    (
+        g.store.meta_epoch.get(),
+        g.store.meta_trail.borrow().len(),
+        g.attempt.postponed.borrow().as_ref().map_or(0, Vec::len),
+    )
+}
+
+/// `value` read by rule E (`nat_add::reread`), the sums found to have
+/// nothing to read kept in the outermost comparison's [`CallMemo`] while
+/// nothing is solved, taken back or put aside: a solution can give such a
+/// sum's bottom something to unfold.
+pub(super) fn reread_sum(g: &Unifier<'_>, value: &Value) -> Result<Option<Value>> {
+    let now = effects(g);
+    // Taken out of the memo while the walk evaluates, and put back after.
+    let mut unread = match g.attempt.call_memo.borrow_mut().as_mut() {
+        Some(memo) if memo.sums.0 == now => std::mem::take(&mut memo.sums.1),
+        _ => nat_add::Unread::default(),
+    };
+    let read = nat_add::reread(g, value, force, |x| unfold_folded(g, x), &mut unread)?;
+    if let Some(memo) = g.attempt.call_memo.borrow_mut().as_mut()
+        && effects(g) == now
+    {
+        memo.sums = (now, unread);
+    }
+    Ok(read)
+}
+
+/// Where `a` against `b` is filed in the [`CallMemo`] now, if they are
+/// calls of one definition and the record applies: while solving from
+/// arguments, and no pair may wait.
+pub(super) fn call_key(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+) -> Result<Option<ShapeKey<CallKey>>> {
+    let (Value::Call(i1, _, _), Value::Call(i2, _, _)) = (a, b) else {
+        return Ok(None);
+    };
+    if i1 != i2 || !g.attempt.solving_arguments.get() || g.attempt.waiting.borrow().is_some() {
+        return Ok(None);
+    }
+    let mut memo = g.attempt.call_memo.borrow_mut();
+    let Some(memo) = memo.as_mut() else {
+        return Ok(None);
+    };
+    memo.calls
+        .file(&g.ev, (level, *i1, effects(g)), a, b)
+        .map(Some)
+}
+
+/// Whether `a` against `b`, filed at `at`, was found different
+/// ([`CallMemo`]).
+pub(super) fn known_different(
+    g: &Unifier<'_>,
+    at: &ShapeKey<CallKey>,
+    a: &Value,
+    b: &Value,
+) -> Result<bool> {
+    match g.attempt.call_memo.borrow().as_ref() {
+        Some(memo) => memo.calls.contains(&g.ev, at, a, b),
+        None => Ok(false),
+    }
+}
+
+/// Records as different the pairs whose comparison was open when the
+/// comparison `work` is the rest of failed, those that solved nothing.
+pub(super) fn record_different(g: &Unifier<'_>, work: &[Task]) {
+    let now = effects(g);
+    let mut memo = g.attempt.call_memo.borrow_mut();
+    let Some(memo) = memo.as_mut() else {
+        return;
+    };
+    for task in work {
+        if let Task::Open(at, a, b) = task
+            && at.0.2 == now
+        {
+            memo.calls.insert(*at, a, b);
+        }
+    }
+}
+
+/// Whether `v` may be a definition stuck on an unknown, as far as can be
+/// told cheaply: a call of one with an argument that is an unknown not
+/// solved yet (or `k + ` one), or such a call itself, [`BLOCKED_DEPTH`]
+/// calls deep at most; or a field of an unknown not solved yet, `?r.f`,
+/// which is what such a call of an accessor is under record eta.
+pub(super) fn blocked(g: &Unifier<'_>, v: &Value) -> Result<bool> {
+    blocked_within(g, v, BLOCKED_DEPTH)
+}
+
+/// How deep [`blocked`] looks.
+pub(super) const BLOCKED_DEPTH: usize = 3;
+
+/// `v` read back and evaluated again, with every solution so far put in:
+/// a computation stuck on an unknown solved since takes its steps.
+pub(super) fn afresh(g: &Unifier<'_>, level: usize, v: &Value) -> Result<Value> {
+    let env: Vec<Value> = (0..level).map(Value::var).collect();
+    eval(g, &env, &crate::check::quote_folded(g, level, v)?)
+}
+
+/// Whether `v` may be a definition stuck on an unknown that has been solved
+/// since: a call of one with an argument that is a solved unknown (or `k +`
+/// one), or such a call itself, [`BLOCKED_DEPTH`] calls deep at most.
+/// [`force`] replaces a solved unknown only at the head, so such a call
+/// stays stuck, though it reads back with the solution in: `pick ?b 5`,
+/// with `?b` solved with `True` after `pick ?b` was applied to `5` (or `x
+/// + y` through an `Add` dictionary solved late), prints as what it should
+/// compute to, yet doesn't unify with it. [`afresh`] lets it compute.
+pub(super) fn stale(g: &Unifier<'_>, v: &Value) -> Result<bool> {
+    stale_within(g, v, BLOCKED_DEPTH)
+}
+
+pub(super) fn stale_within(g: &Unifier<'_>, v: &Value, depth: usize) -> Result<bool> {
+    let Value::Neutral(Head::Def(_), spine) = force(g, v.clone())? else {
+        return Ok(false);
+    };
+    for elim in spine.iter() {
+        let Elim::App(arg, _) = elim else {
+            continue;
+        };
+        let arg = match arg {
+            Value::NatAdd(_, base) => &**base,
+            other => other,
+        };
+        match arg {
+            Value::Neutral(Head::Meta(m), _) if g.meta_solution(*m).is_some() => return Ok(true),
+            Value::Neutral(Head::Def(_), _) | Value::Call(..)
+                if depth > 1 && stale_within(g, arg, depth - 1)? =>
+            {
+                return Ok(true);
+            }
+            _ => {}
+        }
+    }
+    Ok(false)
+}
+
+/// Whether a spine may mention an unknown, solved or not, frozen or not:
+/// `false` only if a look at no more than [`MENTION_LOOK`] parts finds
+/// none. Closures, glued calls and the like aren't looked into, so they
+/// count as mentioning one.
+pub(super) fn may_mention_meta(spine: &[Elim]) -> bool {
+    let mut look = MENTION_LOOK;
+    let mut todo: Vec<&Value> = Vec::new();
+    for elim in spine {
+        match elim {
+            Elim::App(x, _) => todo.push(x),
+            _ => return true,
+        }
+    }
+    while let Some(v) = todo.pop() {
+        if look == 0 {
+            return true;
+        }
+        look -= 1;
+        match v {
+            Value::Sort(_) | Value::Nat(_) | Value::Chars(_) | Value::Refl => {}
+            Value::NatAdd(_, base) => todo.push(base),
+            Value::Data(_, args) => todo.extend(args.iter()),
+            Value::Ctor(_, _, fields) => todo.extend(fields.iter()),
+            Value::Eq(t, x, y) => todo.extend([&**t, &**x, &**y]),
+            Value::Neutral(Head::Var(..) | Head::Def(_), spine) => {
+                for elim in spine.iter() {
+                    match elim {
+                        Elim::App(x, _) => todo.push(x),
+                        _ => return true,
+                    }
+                }
+            }
+            _ => return true,
+        }
+    }
+    false
+}
+
+/// How many parts [`may_mention_meta`] looks at.
+pub(super) const MENTION_LOOK: usize = 64;
+
+pub(super) fn blocked_within(g: &Unifier<'_>, v: &Value, depth: usize) -> Result<bool> {
+    let spine = match force(g, v.clone())? {
+        Value::Neutral(Head::Def(_), spine) => spine,
+        // A field of an unknown, `?r.f` (or `?r.f x`, `(?m x).f`): rule 2
+        // opens an accessor on an unknown record to this, where without eta
+        // it stopped at the call `R.f ?r`, a definition stuck on `?r`. So it
+        // counts as that call did, and no further: an unknown applied to
+        // arguments only, `?m x`, is solved, not waited for. `force` has put
+        // in a solved head, so `m` is unsolved.
+        Value::Neutral(Head::Meta(m), spine)
+            if spine.iter().any(|e| matches!(e, Elim::Proj(..))) =>
+        {
+            return Ok(!frozen(g, m));
+        }
+        _ => return Ok(false),
+    };
+    for elim in spine.iter() {
+        let Elim::App(arg, _) = elim else {
+            continue;
+        };
+        let arg = match force(g, arg.clone())? {
+            Value::NatAdd(_, base) => force(g, (*base).clone())?,
+            other => other,
+        };
+        match &arg {
+            Value::Neutral(Head::Meta(m), _) if !frozen(g, *m) => return Ok(true),
+            Value::Neutral(Head::Def(_), _) if depth > 1 && blocked_within(g, &arg, depth - 1)? => {
+                return Ok(true);
+            }
+            _ => {}
+        }
+    }
+    Ok(false)
+}
+
+/// Unifies the outermost layer of `a` and `b`: `false` if they can't be made
+/// equal there; otherwise pushes the pairs of parts still to unify.
+///
+/// The rules for two calls of one definition, which compare their arguments
+/// (a recursion as deep as calls are nested in arguments), and the rest are
+/// functions of their own, so that this frame, under every level of that
+/// recursion, is small.
+pub(super) fn unify_step(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+    work: &mut Vec<Task>,
+) -> Result<bool> {
+    if let Some(answer) = by_rule_i(g, level, a, b)? {
+        return Ok(answer);
+    }
+    if let Some(answer) = calls_step(g, level, a, b, work)? {
+        return Ok(answer);
+    }
+    unify_step_rest(g, level, a, b, work)
+}
+
+/// [`unify_step`]'s rules for calls: two calls of one definition, as they
+/// are or once a solved unknown at a head is replaced by its solution
+/// ([`same_calls`]); otherwise, a fallback for unknowns in arguments that
+/// comparing the unfoldings won't solve ([`fill_after_meeting`]). The
+/// answer, or `None` to go on to the other rules.
+#[inline(never)]
+pub(super) fn calls_step(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+    work: &mut Vec<Task>,
+) -> Result<Option<bool>> {
+    if let (Value::Call(i1, _, _), Value::Call(i2, _, _)) = (a, b)
+        && i1 == i2
+        && let Some(answer) = same_calls(g, level, a, b, work)?
+    {
+        return Ok(Some(answer));
+    }
+    if let Some((a, b)) = solved_calls(g, a, b)?
+        && let Some(answer) = same_calls(g, level, &a, &b, work)?
+    {
+        return Ok(Some(answer));
+    }
+    if solved_same_call(g, level, a, b)? {
+        return Ok(Some(true));
+    }
+    fill_after_meeting(g, level, a, b, work)?;
+    Ok(None)
+}
+
+// Filling arguments the unfoldings leave unknown (SW-5454).
+//
+// An unknown argument that a call's unfolding never reads is solved by
+// nothing in the unfolding: `listItemsEnd ?self inner open pair` against
+// `listItemsEnd self inner open pair`, where the body takes `pair` apart and
+// never uses `self`. While a `match` on an unknown pair stayed stuck, the
+// two stuck calls were compared by their arguments ([`same_heads`]), and
+// that solved `?self`. Record eta by shape (rule 2, SW-1851) opens the
+// `match` on any pair, so the calls compute, `?self` is gone from both
+// sides, and only a written implicit got it through.
+//
+// So when two calls are compared by their unfoldings although their
+// arguments would unify by solving unknowns, a [`Task::Fill`] goes under
+// the unfoldings' tasks. Once they have all succeeded, each of those
+// unknowns (not a proof) still unsolved gets the arguments' solution as
+// its fallback ([`fill_arguments`]), which it takes only if it is still
+// unsolved when its term is finished (`Elaborator::zonk_reporting`),
+// instead of being reported as "can't work out". The fallback is sound
+// for this comparison: the unfoldings met with the unknown unsolved, so
+// they meet whatever it is, and the arguments' solution is the one
+// written. It is only a fallback because the unfolding may still read the
+// unknown in part, and a later comparison fix it otherwise:
+// `Expr.framed e ?a doc` against `Expr.framed e { a | hoisted = True }
+// doc`, where `framed` sets `hoisted` itself, is met by both `a` and the
+// argument, and the goal says `a`. So nothing that elaborated before
+// changes. A proof is left to `auto` (`Nat.div m d ?ok`, whose unfolding
+// never reads `?ok`). Inside the try of the arguments, two calls of one
+// definition keep what their own arguments solve
+// ([`same_arguments_solving_nothing`]), so an unknown deep in an argument
+// is found too. Two calls of one definition are found where [`same_calls`]
+// tries their arguments; a call of another definition that unfolds a step
+// at a time to a call of the first, as in [`meeting`], and a solved
+// unknown whose solution is a call, in [`fill_after_meeting`].
+
+/// The unknowns solved in the solution trail since it was `trail` long.
+pub(super) fn solved_since(g: &Unifier<'_>, trail: usize) -> Rc<[usize]> {
+    g.store.meta_trail.borrow()[trail..]
+        .iter()
+        .map(|(m, _)| *m)
+        .collect()
+}
+
+/// A [`Task::Fill`] for `a` against `b` (see "Filling arguments" above),
+/// before they're compared by their unfoldings, where they aren't two
+/// calls of one definition that [`same_calls`] has seen: a call against a
+/// solved unknown whose solution is a call (`?j pair`, with `?j` solved as
+/// `x => listItemsEnd self inner open x`), or calls of two definitions, one
+/// with an unknown argument, where the other unfolds a step at a time to a
+/// call of the first.
+#[inline(never)]
+pub(super) fn fill_after_meeting(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+    work: &mut Vec<Task>,
+) -> Result<()> {
+    if !g.machine.glue.get() {
+        return Ok(());
+    }
+    let solved =
+        |v: &Value| matches!(v, Value::Neutral(Head::Meta(m), _) if g.meta_solution(*m).is_some());
+    let (a, b) = match (a, b) {
+        (Value::Call(i1, _, _), Value::Call(i2, _, _)) if i1 != i2 => (a.clone(), b.clone()),
+        (Value::Call(..), other) if solved(other) => (a.clone(), force_solved(g, other.clone())?),
+        (other, Value::Call(..)) if solved(other) => (force_solved(g, other.clone())?, b.clone()),
+        _ => return Ok(()),
+    };
+    let (Value::Call(i1, s1, _), Value::Call(i2, s2, _)) = (&a, &b) else {
+        return Ok(());
+    };
+    if is_call_field(s1) || is_call_field(s2) {
+        return Ok(());
+    }
+    let (u1, u2) = (unknown_argument(g, s1)?, unknown_argument(g, s2)?);
+    let (spine, args) = match (u1, u2) {
+        _ if i1 == i2 && (u1 || u2) => (s1.clone(), s2.clone()),
+        (true, false) => match unfold_to(g, *i1, b.clone(), UNFOLD_STEPS)? {
+            Some(args) => (s1.clone(), args),
+            None => return Ok(()),
+        },
+        (false, true) => match unfold_to(g, *i2, a.clone(), UNFOLD_STEPS)? {
+            Some(args) => (args, s2.clone()),
+            None => return Ok(()),
+        },
+        _ => return Ok(()),
+    };
+    let trail = g.store.meta_trail.borrow().len();
+    let same = {
+        let _open = ScopedCell::set(
+            &g.attempt.argument_checks,
+            g.attempt.argument_checks.get() + 1,
+        );
+        same_arguments(g, level, &spine, &args)?
+    };
+    let watched = solved_since(g, trail);
+    undo_since(g, trail);
+    if same && !watched.is_empty() {
+        work.push(Task::Fill(level, spine, args, watched));
+    }
+    Ok(())
+}
+
+/// [`Task::Fill`]: two calls' arguments, `s1` and `s2`, whose unfoldings
+/// unified (every task above this one succeeded), and the unknowns that
+/// unifying the arguments solved when it was tried. If some of those, not
+/// proofs, are still unsolved, the arguments are unified again and what
+/// that solves them with (if it mentions no unknown) is kept as their
+/// fallbacks, the solutions taken back. The calls are equal either way,
+/// since their unfoldings are. See "Filling arguments" above.
+#[inline(never)]
+pub(super) fn fill_arguments(
+    g: &Unifier<'_>,
+    level: usize,
+    (s1, s2): (&Spine, &Spine),
+    watched: &[usize],
+) -> Result<bool> {
+    let mut open = Vec::new();
+    for &m in watched {
+        if g.meta_solution(m).is_none() && !frozen(g, m) && !meta_mark(g, m)?.is_proof() {
+            open.push(m);
+        }
+    }
+    if open.is_empty() {
+        return Ok(true);
+    }
+    // As when it was tried, so that calls of one definition inside keep
+    // what their arguments solve.
+    let trail = g.store.meta_trail.borrow().len();
+    let same = {
+        let _open = ScopedCell::set(
+            &g.attempt.argument_checks,
+            g.attempt.argument_checks.get() + 1,
+        );
+        same_arguments(g, level, s1, s2)?
+    };
+    let mut found = Vec::new();
+    if same {
+        for &m in &open {
+            if let Some(solution) = g.meta_solution(m)
+                && !mentions_unknown(g, 0, &solution)?
+            {
+                found.push((m, solution));
+            }
+        }
+    }
+    undo_since(g, trail);
+    let mut metas = g.store.metas.borrow_mut();
+    for (m, solution) in found {
+        metas[m].fallback = Some(solution);
+    }
+    Ok(true)
+}
+
+/// `a` and `b` with a solved unknown at either head replaced by its
+/// solution, if that makes them two calls of the same definition: `?j x`,
+/// solved as `bind (nat ()) k`, against `bind (?p ()) k'`. Compared as
+/// calls, by [`same_calls`], as two calls written out are; otherwise
+/// [`force`] would unfold both, and an unknown among the arguments (`?p`)
+/// would meet what the other call's argument computes to inside the
+/// unfolding, not the argument itself. Only while solving from arguments
+/// ([`unify_solving_arguments`]): elsewhere [`same_calls`] keeps only a
+/// match that solves nothing, so the look costs steps and rarely helps.
+pub(super) fn solved_calls(
+    g: &Unifier<'_>,
+    a: &Value,
+    b: &Value,
+) -> Result<Option<(Value, Value)>> {
+    let solved =
+        |v: &Value| matches!(v, Value::Neutral(Head::Meta(m), _) if g.meta_solution(*m).is_some());
+    if !g.attempt.solving_arguments.get()
+        || !(solved(a) || solved(b))
+        || !matches!(a, Value::Call(..) | Value::Neutral(Head::Meta(_), _))
+        || !matches!(b, Value::Call(..) | Value::Neutral(Head::Meta(_), _))
+    {
+        return Ok(None);
+    }
+    let (a, b) = (force_solved(g, a.clone())?, force_solved(g, b.clone())?);
+    Ok(match (&a, &b) {
+        (Value::Call(i1, _, _), Value::Call(i2, _, _)) if i1 == i2 => Some((a, b)),
+        _ => None,
+    })
+}
+
+/// Whether `a` and `b`, one a solved unknown whose solution is a call, are
+/// calls of one definition whose arguments unify solving nothing: then they
+/// are equal. Outside solving from arguments, where [`solved_calls`] doesn't
+/// look. The rules after it would force both sides, and forcing a call
+/// computes what it is about: `?y`, solved as `List.sumBy reached.toList
+/// f`, against that call made again, where `reached` is a search over a
+/// closed graph, ran the search once a side (over 600 M steps, SW-6198).
+/// At the top level of a comparison only an answer that solves nothing is
+/// taken, so what elaborates is the same. Inside an outer comparison of
+/// arguments (`argument_checks > 0`), what the arguments solve is left in
+/// place for that comparison to collect and take back, as for
+/// [`same_calls`]' first rule there.
+pub(super) fn solved_same_call(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+) -> Result<bool> {
+    let solved =
+        |v: &Value| matches!(v, Value::Neutral(Head::Meta(m), _) if g.meta_solution(*m).is_some());
+    if g.attempt.solving_arguments.get()
+        || !(solved(a) || solved(b))
+        || !matches!(a, Value::Call(..) | Value::Neutral(Head::Meta(_), _))
+        || !matches!(b, Value::Call(..) | Value::Neutral(Head::Meta(_), _))
+    {
+        return Ok(false);
+    }
+    let (a, b) = (force_solved(g, a.clone())?, force_solved(g, b.clone())?);
+    let (Value::Call(i1, s1, _), Value::Call(i2, s2, _)) = (&a, &b) else {
+        return Ok(false);
+    };
+    Ok(i1 == i2
+        && matches!(
+            same_arguments_solving_nothing(g, level, s1, s2)?,
+            Arguments::Same
+        ))
+}
+
+/// [`unify_step`]'s rules for two calls `a` and `b` of the same definition:
+/// the answer, or `None` to go on to the other rules.
+#[inline(never)]
+pub(super) fn same_calls(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+    work: &mut Vec<Task>,
+) -> Result<Option<bool>> {
+    let (Value::Call(_, s1, _), Value::Call(_, s2, _)) = (a, b) else {
+        unreachable!("two calls of one definition");
+    };
+    if alike_calls(g, a, b) {
+        return Ok(Some(true));
+    }
+    // Two calls of the same definition (`Value::Call`): their arguments
+    // first, as for dictionaries below; otherwise their unfoldings, and if
+    // the arguments would unify by solving unknowns, a `Task::Fill` under
+    // those ("Filling arguments" above).
+    let watched = match same_arguments_solving_nothing(g, level, s1, s2)? {
+        Arguments::Same => return Ok(Some(true)),
+        Arguments::Solving(watched) => Some(watched),
+        Arguments::Different => None,
+    };
+    // Calls of one definition, one written with an unknown for each
+    // argument (`f _ _`) and its unfolding stuck on them: the most general
+    // instance is the other's arguments. `List.range ?a ?b` unfolds to
+    // `List.rangeFrom (?b - ?a) ?a`, which against `List.rangeFrom (n - 1) 2`
+    // would read `?b - ?a` against `n - 1` before `?a` is known, and
+    // guess `?b := n`; the arguments `2` and `n + 1` say what was written
+    // (SW-1379). What they solve is noted as lossy, like any solution made
+    // from arguments.
+    if (all_unknown_arguments(g, s1)? || all_unknown_arguments(g, s2)?)
+        && (blocked(g, a)? || blocked(g, b)?)
+    {
+        let trail = g.store.meta_trail.borrow().len();
+        if same_arguments(g, level, s1, s2)? {
+            note_lossy(g, trail);
+            return Ok(Some(true));
+        }
+    }
+    // Inside the first rule's comparison of arguments, two calls of one
+    // definition whose arguments differ are answered "different" without
+    // unfolding them (SW-1506). That comparison is only a shortcut: when it
+    // says "different", the calls around it are unfolded and compared,
+    // and these two with them where they matter, so nothing is lost but the
+    // shortcut. Without this, each level of such calls is compared twice
+    // over, once by the arguments of the level around it and once in its
+    // unfolding, so `Parse.exactly 35 p` against `Parse.exactly 36 p` takes
+    // about 2³⁵ comparisons. Not while solving from arguments
+    // (`unify_solving_arguments`): there the comparison of arguments can
+    // solve an unknown the unfolding is stuck on, so it is more than a
+    // shortcut, and `pick ?b (two 3)` against `pick True (two 4)` needs
+    // `two 3` and `two 4` unfolded inside it
+    // (examples/accept/unknown-solved-from-call-arguments.sw); there the
+    // record of pairs found different ([`CallMemo`]) keeps it linear.
+    if g.attempt.argument_checks.get() > 0 && !g.attempt.solving_arguments.get() {
+        return Ok(Some(false));
+    }
+    if let Some(watched) = watched {
+        // Arguments that unify only by solving unknowns, each an `auto`
+        // argument still to be found (a dictionary or a proof), where either
+        // call takes more than `READ_STEPS` steps to unfold to a head: the
+        // arguments' solution is committed, as the rule for calls of unknown
+        // arguments above commits its, and counted as lossy; it is not the
+        // `Task::Fill` fallback below, which only applies if nothing else
+        // solves the unknown. Calls of one definition with unifying
+        // arguments are equal, and the unfoldings would compute what the
+        // calls are about (`Set.sumBy (chain.reachable [0]) f` with the
+        // set's order dictionary still to find, against the same at `Nat`,
+        // where `chain` is a closed graph: 435 M steps, SW-6198). Only such
+        // unknowns, because nothing computes with a proof, and a dictionary
+        // has one instance to find; any other unknown, which a later
+        // comparison may still solve otherwise (`f ?x big` against `f 5
+        // big` where `f` ignores `?x`, then `?x = 7`), keeps the unfoldings
+        // and the fallback. An unfolding that comes within the cap is kept
+        // with its call, so the comparison below doesn't compute it again.
+        if only_auto_arguments(g, &watched)?
+            && !(unfolds_within_read_steps(g, a)? && unfolds_within_read_steps(g, b)?)
+        {
+            let trail = g.store.meta_trail.borrow().len();
+            if same_arguments(g, level, s1, s2)? {
+                note_lossy(g, trail);
+                return Ok(Some(true));
+            }
+        }
+        work.push(Task::Fill(level, s1.clone(), s2.clone(), watched));
+    }
+    Ok(None)
+}
+
+/// How many levels of nested comparisons ([`alike_depth`]) [`alike_calls`]
+/// and [`alike_stuck`] let go by between their walks.
+pub(super) const ALIKE_EVERY: usize = 32;
+
+/// How deep the comparisons [`alike_calls`] and [`alike_stuck`] are asked
+/// in are nested: the open [`nested`] runs, which every way a comparison
+/// recurses on the Rust stack goes through once a level (comparing two
+/// calls' arguments, through [`unify_in`], as well as hidden and stuck
+/// calls' spines), so the count moves by one a level and meets every
+/// multiple of [`ALIKE_EVERY`] on the way down.
+pub(super) fn alike_depth(g: &Unifier<'_>) -> usize {
+    g.attempt.nested_runs.get()
+}
+
+/// Whether two calls of one definition are exactly alike
+/// ([`stitchwort_core::value::same_value`]): then they unify solving
+/// nothing, which is what comparing their arguments would find
+/// ([`Arguments::Same`]). The walk keeps its own work list, so two alike
+/// chains of calls (`next (next (… x))`, 2,000 deep in 2024 day 22's
+/// `part1Correct`, SW-6785) are compared without the recursion of
+/// comparing arguments, which takes about 1 KiB of stack a level. Anything
+/// not alike goes on to the arguments as before.
+///
+/// A walk that fails stops at the first difference, but one at every level
+/// of a long chain that differs only at the bottom would be quadratic, so
+/// it runs only every [`ALIKE_EVERY`] levels of nested comparisons
+/// ([`alike_depth`]): alike calls are found at most that many levels down.
+#[inline(never)]
+pub(super) fn alike_calls(g: &Unifier<'_>, a: &Value, b: &Value) -> bool {
+    alike_depth(g).is_multiple_of(ALIKE_EVERY) && stitchwort_core::value::same_value(a, b)
+}
+
+/// [`alike_calls`] for two neutral values with one head, which every call
+/// site passes as two calls of one definition (`Head::Def`): sealed (a
+/// proof, a hidden opaque definition, a member of the group being checked),
+/// stuck on a `case` or an unknown, or applied to fewer arguments than the
+/// definition takes. [`same_heads`] compares any of those by recursing, and
+/// alike values unify solving nothing, whichever way their spines would be
+/// compared (a call is alike only to a call of the same definition with
+/// alike arguments), so the answer is the same, found without a Rust frame a
+/// level (SW-6788, SW-6794). Asked only where `same_heads` recurses: where
+/// it pushes the spines onto the work list instead, a walk at each of its
+/// steps would be quadratic.
+#[inline(never)]
+pub(super) fn alike_stuck(g: &Unifier<'_>, a: &Value, b: &Value) -> bool {
+    alike_calls(g, a, b)
+}
+
+/// Whether every unknown in `solved` is an `auto` argument still to be
+/// found (an obligation's unknown) or a proof.
+pub(super) fn only_auto_arguments(g: &Unifier<'_>, solved: &[usize]) -> Result<bool> {
+    for &m in solved {
+        let obligation = (g.attempt.obligations.borrow().iter())
+            .any(|ob| matches!(ob.meta.spine().0, Term::Meta(o) if *o == m));
+        if !obligation && !matches!(meta_mark(g, m)?, ProofMark::Proof) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Whether `call` unfolds to a head within [`crate::check::READ_STEPS`]
+/// steps.
+pub(super) fn unfolds_within_read_steps(g: &Unifier<'_>, call: &Value) -> Result<bool> {
+    Ok(crate::check::within_read_steps(g, || force(g, call.clone()))?.is_some())
+}

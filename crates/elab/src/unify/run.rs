@@ -1,0 +1,391 @@
+//! The comparison loop: the [`Task`] list a unification works through, its
+//! trace, and the driver that runs it.
+
+use super::*;
+
+/// [`unify`] for every pair on the work list.
+///
+/// A pair that fails while one side is a definition stuck on an unknown is
+/// put aside and compared again after the rest, evaluated afresh, if the
+/// rest solved anything: the unknown may be solved by then and the
+/// definition compute. So `List.rangeFrom (Succ ?hi - ?lo) ?lo` against
+/// `List.rangeFrom (n - 1) 2` solves `?lo` from the second arguments, and
+/// then `?hi - 1` against `n - 1` solves `?hi` (SW-896). A pair put aside
+/// fails for good if nothing was solved since. What a failed comparison
+/// solved is kept, as it is when unification fails (callers that try again
+/// build on it).
+///
+/// `mode` is where the comparison starts; a [`Task::Mode`] switches it for
+/// the pairs above it on the list ([`push_in_shortcut`]).
+pub(super) fn run(g: &Unifier<'_>, work: Vec<Task>) -> Result<bool> {
+    let _phase = g.machine.budget.phase(Phase::Unify);
+    if g.attempt.call_memo.borrow().is_none() {
+        return run_outermost(g, work);
+    }
+    run_tasks(g, work)
+}
+
+/// [`run`] for the outermost comparison, which keeps the record of calls
+/// compared ([`CallMemo`]) while it runs. Out of line, so that the frame
+/// nested comparisons stand on doesn't hold the record's guard.
+#[inline(never)]
+pub(super) fn run_outermost(g: &Unifier<'_>, work: Vec<Task>) -> Result<bool> {
+    let _memo = Scoped::set(&g.attempt.call_memo, Some(CallMemo::default()));
+    run_tasks(g, work)
+}
+
+/// [`run`]'s work list, taken to the end or to the first pair that differs.
+///
+/// Every level of a nested comparison stands on this frame (calls compared
+/// by their arguments), so what only the trace needs is boxed in
+/// [`RunTrace`] and its work is out of line.
+#[inline]
+pub(super) fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
+    // Only with the proof counters on: pairs of proofs whose tasks aren't
+    // done (`close_proof_pairs`).
+    let mut proof_pairs: Vec<(usize, usize)> = Vec::new();
+    let mut traced = if crate::trace::unify_on() {
+        Some(RunTrace::start())
+    } else {
+        None
+    };
+    loop {
+        if !proof_pairs.is_empty() {
+            close_proof_pairs(g, &mut proof_pairs, work.len());
+        }
+        let Some(task) = work.pop() else { break };
+        if let Some(t) = &mut traced {
+            t.popped(work.len());
+        }
+        // A pair of calls compared to the end without failing.
+        if let Task::Open(..) = task {
+            continue;
+        }
+        g.machine.budget.step()?;
+        if let Some(t) = &traced {
+            t.compare(g, &task);
+        }
+        // The pairs of values are the common task, and the one through
+        // which a comparison recurses (calls compared by their arguments):
+        // the rest are out of line, so that this frame stays small.
+        let same = match task {
+            Task::Values(level, a, b) => {
+                if !open_calls(g, level, (&a, &b), &mut work)? {
+                    if let Some(t) = &traced {
+                        t.known_different();
+                    }
+                    record_different(g, &work);
+                    return Ok(false);
+                }
+                let proofs = proof_counts::on() && both_proofs(g, &a, &b)?;
+                if proofs && !flexible_head(g, &a) && !flexible_head(g, &b) {
+                    proof_pairs.push((work.len(), g.store.meta_trail.borrow().len()));
+                }
+                if let Some(t) = &mut traced {
+                    t.comparing(&a, &b, work.len());
+                }
+                let stepped = unify_step(g, level, &a, &b, &mut work)?;
+                let same = stepped || values_differ(g, level, a, b, &mut work)?;
+                if let Some(t) = &mut traced {
+                    t.compared(g, level, stepped, same, work.len());
+                }
+                if proofs && !same {
+                    proof_counts::record(g, proof_counts::Kind::UnifyDifferentProofs, 1);
+                }
+                same
+            }
+            task => other_task(g, task, &mut work)?,
+        };
+        if let Some(t) = &mut traced {
+            t.pushed(work.len());
+        }
+        if !same {
+            record_different(g, &work);
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// What [`run_tasks`] keeps for `STITCHWORT_TRACE_UNIFY`, made only when
+/// the trace is on.
+pub(super) struct RunTrace {
+    /// The depth of the run's first pair.
+    base: usize,
+    /// How deep each task on the list is, so the trace reads as the tree
+    /// of comparisons.
+    depths: Vec<usize>,
+    /// The depth of the task being done.
+    depth: usize,
+    /// The pair of values being compared, and how long the work list was
+    /// before its comparison added to it.
+    shown: Option<(Value, Value, usize)>,
+}
+
+impl RunTrace {
+    #[cold]
+    #[inline(never)]
+    fn start() -> Box<RunTrace> {
+        Box::new(RunTrace {
+            base: crate::trace::base_depth(),
+            depths: Vec::new(),
+            depth: 0,
+            shown: None,
+        })
+    }
+
+    /// A task taken off a list now `left` long.
+    #[cold]
+    #[inline(never)]
+    fn popped(&mut self, left: usize) {
+        self.depths.resize(left + 1, self.base);
+        self.depth = self.depths.pop().unwrap_or(self.base);
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn compare(&self, g: &Unifier<'_>, task: &Task) {
+        crate::trace::set_here(self.depth);
+        if let Task::Values(level, a, b) = task {
+            crate::trace::compare(g, self.depth, *level, a, b);
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn known_different(&self) {
+        crate::trace::resolved(self.depth, "different (known from an earlier comparison)");
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn comparing(&mut self, a: &Value, b: &Value, before: usize) {
+        self.shown = Some((a.clone(), b.clone(), before));
+    }
+
+    /// The pair [`RunTrace::comparing`] kept, compared: equal by a rule
+    /// (`stepped`) or not, and `same` in the end, with the work list now
+    /// `after` long.
+    #[cold]
+    #[inline(never)]
+    fn compared(&mut self, g: &Unifier<'_>, level: usize, stepped: bool, same: bool, after: usize) {
+        let Some((a, b, before)) = self.shown.take() else {
+            return;
+        };
+        let how = if !same {
+            "different"
+        } else if stepped && after > before {
+            "equal if their parts are"
+        } else if stepped {
+            "equal"
+        } else if after > before {
+            "stuck: compared again or put aside"
+        } else {
+            "equal (set aside)"
+        };
+        crate::trace::resolved(self.depth, how);
+        if !stepped && same && after > before {
+            crate::trace::put_aside(g, self.depth, level, &a, &b);
+        }
+    }
+
+    /// The tasks the one done added, on a list now `len` long, are a level
+    /// below it.
+    #[cold]
+    #[inline(never)]
+    fn pushed(&mut self, len: usize) {
+        self.depths.resize(len, self.depth + 1);
+    }
+}
+
+/// [`run`] before comparing `a` and `b`, if they're calls whose comparison
+/// is remembered: `false` if they're known to differ; otherwise the pair is
+/// noted as open, below the tasks it adds.
+#[inline(never)]
+pub(super) fn open_calls(
+    g: &Unifier<'_>,
+    level: usize,
+    (a, b): (&Value, &Value),
+    work: &mut Vec<Task>,
+) -> Result<bool> {
+    if let Some(at) = call_key(g, level, a, b)? {
+        if known_different(g, &at, a, b)? {
+            return Ok(false);
+        }
+        work.push(Task::Open(at, a.clone(), b.clone()));
+    }
+    Ok(true)
+}
+
+/// [`run`] after the outermost layers of `a` and `b` didn't unify: they're
+/// compared again afresh, put aside, or differ.
+#[inline(never)]
+pub(super) fn values_differ(
+    g: &Unifier<'_>,
+    level: usize,
+    a: Value,
+    b: Value,
+    work: &mut Vec<Task>,
+) -> Result<bool> {
+    Ok(if stale(g, &a)? || stale(g, &b)? {
+        work.push(Task::Values(
+            level,
+            afresh(g, level, &a)?,
+            afresh(g, level, &b)?,
+        ));
+        true
+    } else if blocked(g, &a)? || blocked(g, &b)? {
+        let trail = g.store.meta_trail.borrow().len();
+        work.insert(0, Task::Later(level, a, b, trail));
+        true
+    } else {
+        note_unfilled(g, &a, &b)?;
+        sets_aside(g, level, &a, &b)?
+    })
+}
+
+/// [`run`]'s tasks other than a pair of values.
+#[inline(never)]
+pub(super) fn other_task(g: &Unifier<'_>, task: Task, work: &mut Vec<Task>) -> Result<bool> {
+    Ok(match task {
+        Task::Open(..) | Task::Values(..) => unreachable!("taken by `run`"),
+        Task::Proof(level, a, b) => proof_position(g, level, &a, &b)?,
+        Task::Fill(level, s1, s2, watched) => fill_arguments(g, level, (&s1, &s2), &watched)?,
+        // Put aside, and nothing solved since: they differ, unless the
+        // comparison may wait on them.
+        Task::Later(level, a, b, trail) if g.store.meta_trail.borrow().len() <= trail => {
+            note_unfilled(g, &a, &b)?;
+            sets_aside(g, level, &a, &b)?
+        }
+        Task::Later(level, a, b, _) => {
+            work.push(Task::Values(
+                level,
+                afresh(g, level, &a)?,
+                afresh(g, level, &b)?,
+            ));
+            true
+        }
+        // Identical functions unify without solving anything
+        // (`same_closure_solved`: a solved unknown is its solution).
+        Task::Codomains(_, b1, b2, _) if same_closure_solved(g, &b1, &b2)? => true,
+        Task::Codomains(level, b1, b2, mark) => {
+            let fresh = Value::var_marked(level, mark);
+            work.push(Task::Values(
+                level + 1,
+                b1.apply(g, fresh.clone())?,
+                b2.apply(g, fresh)?,
+            ));
+            true
+        }
+    })
+}
+
+/// Counts a failing pair, `a` against `b`, if one side's head is an unfilled
+/// placeholder, or a definition stuck on one.
+pub(super) fn note_unfilled(g: &Unifier<'_>, a: &Value, b: &Value) -> Result<()> {
+    if !g.store.mirrors.any_unfilled() {
+        return Ok(());
+    }
+    let is_unfilled = |m: usize| g.store.mirrors.is_unfilled(m);
+    let unfilled = |v: &Value| -> Result<bool> {
+        Ok(match force(g, v.clone())? {
+            Value::Neutral(Head::Meta(m), _) => is_unfilled(m),
+            Value::Neutral(Head::Def(_), spine) => {
+                let mut stuck = false;
+                for elim in spine.iter() {
+                    if let Elim::App(arg, _) = elim
+                        && let Value::Neutral(Head::Meta(m), _) = force(g, arg.clone())?
+                    {
+                        stuck |= is_unfilled(m);
+                    }
+                }
+                stuck
+            }
+            _ => false,
+        })
+    };
+    if unfilled(a)? || unfilled(b)? {
+        Stats::bump(&g.stats.met_unfilled);
+    }
+    Ok(())
+}
+
+/// Notes the solutions made since the trail was `trail` long as made by
+/// comparing two calls' arguments (`Attempt::lossy`).
+pub(super) fn note_lossy(g: &Unifier<'_>, trail: usize) {
+    let made = g.store.meta_trail.borrow();
+    if made.len() > trail {
+        g.attempt.lossy.borrow_mut().extend(
+            made[trail..]
+                .iter()
+                .enumerate()
+                .map(|(i, (m, _))| (*m, trail + i)),
+        );
+    }
+}
+
+/// Whether metavariable `m`'s solution, as it now is, was made by comparing
+/// two calls of a definition by their arguments (`Attempt::lossy`).
+pub(crate) fn solved_lossily(g: &Unifier<'_>, m: usize) -> bool {
+    let trail = g.store.meta_trail.borrow();
+    let Some(at) = trail.iter().rposition(|(solved, _)| *solved == m) else {
+        return false;
+    };
+    g.attempt.lossy.borrow().contains(&(m, at))
+}
+
+/// Unification still to do.
+pub(super) enum Task {
+    Values(usize, Value, Value),
+    /// Two values at a proof position, which the kernel skips
+    /// ([`proof_position`]).
+    Proof(usize, Value, Value),
+    /// With the binder's proof mark, for the fresh variable.
+    Codomains(usize, Closure, Closure, ProofMark),
+    /// A pair put aside ([`run`]), with the length of the trail then.
+    Later(usize, Value, Value, usize),
+    /// Below the parts of a pair of calls of one definition still being
+    /// compared: if the comparison fails while this is on the list, so did
+    /// that pair ([`CallMemo`]).
+    Open(ShapeKey<CallKey>, Value, Value),
+    /// Below the parts of two calls compared by their unfoldings: their
+    /// arguments, and the unknowns that unifying those solved when it was
+    /// tried, to give fallbacks ([`fill_arguments`]; "Filling arguments"
+    /// below).
+    Fill(usize, Spine, Spine, Rc<[usize]>),
+}
+
+// Two calls of one definition are compared by their arguments first, then
+// by their unfoldings, and the unfoldings usually contain the arguments
+// again: `Parse.exactly 35 p` against `Parse.exactly 36 p` compares the
+// calls of the next level down once in the arguments and once more in the
+// unfoldings, and so on down, about 2³⁵ comparisons in all. Outside solving
+// from arguments, `unify_step` answers "different" for such a nested pair
+// at once, inside a comparison of arguments (SW-1506), which is only a
+// shortcut there. While solving from arguments it is more than that, so
+// there the outermost comparison keeps a record of the pairs of calls found
+// different in it instead, and a pair met again is answered at once: each
+// pair is compared once, and the chain takes a step per level (SW-1521).
+// The pairs are found again by their shapes (as `same_stuck_trees` finds
+// pairs found equal), not their addresses: a call in a closure's body is
+// built anew each time the closure is applied.
+//
+// Why it can't change an answer: a comparison is a function of the pair,
+// the level, the mode, what has been solved and put aside, and the context
+// the outermost comparison set up (`Attempt::pending`, `solving_arguments`,
+// `awaited_helpers`; each entry point that sets them starts a record of its
+// own). What has been solved is told by the `meta_epoch` and the length of
+// the trail: within an epoch solutions are only added, and taking one back
+// starts a new epoch. A pair is recorded only if it failed with nothing
+// solved or put aside since its comparison started and nothing taken back,
+// so comparing it again from there would fail the same way and leave
+// nothing behind, which is what answering at once does. Only while no pair
+// may wait (`Attempt::waiting` empty, as everywhere but the outermost
+// comparison of `unify_waiting`): there a failing part can be set aside.
+// A pair is recorded when the comparison it is part of fails: the work list
+// is depth first, so the pairs whose `Task::Open` is still on it are those
+// the failing part belongs to, and each on its own would have taken the
+// same steps to the same failure. So a pair met again fails the whole
+// comparison at once, as that failure did, rather than answering `false`
+// for the pair alone (which [`run`] could still put aside as blocked). The
+// record ends with the outermost comparison.
