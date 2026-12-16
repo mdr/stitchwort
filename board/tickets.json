@@ -5149,7 +5149,7 @@
     {
       "id": 1855,
       "title": "[Sonnet] Requote chapter 11's profile: rerun 2020 day 11 (about 5 s on arrays now; Grid.lookup no longer Map.Tree.get)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -5183,7 +5183,7 @@
     {
       "id": 1858,
       "title": "[Sonnet] @[tailrec] in the guide, with a checked snippet and a tour page",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -5343,7 +5343,7 @@
     {
       "id": 1875,
       "title": "[Sonnet] Widen the parser fuzz test: seed from env, \"\"\"/${}/BOM/Unicode/deep/long generators, per-case time limit, lex_with_trivia, docs, formatter idempotence and shape",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5362,7 +5362,7 @@
     {
       "id": 1876,
       "title": "[Sonnet] Parser quadratic scans: continues_bracket/bracket_depth rescan the declaration; equivalence::shape grows quadratically on long chains; timing test on a 20,000-line comma-first list",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61356,7 +61356,7 @@
     {
       "id": 7045,
       "title": "[Sonnet] Lexer/parser: an E-PARSE label span ends inside a multibyte character: '\"\" \"\"\"ℕ' gives a label ending one byte into ℕ (~1 in 1,000 fuzz cases; FUZZ_KNOWN_BUGS=1 in crates/syntax/tests/it/fuzz.rs). Snap span ends to char boundaries at the source, generally, with a test (SW-1875 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
