@@ -847,11 +847,13 @@ fn unmark_step(g: &Ev, d: &Def, step: Step) -> R<Step> {
             yes,
             uniq,
             normal,
+            reads_hyp,
         } => Step::Dec {
             depth,
             args: all(args)?,
             yes,
             uniq,
+            reads_hyp,
             normal: match normal {
                 Some((t, x)) => Some((unmark(g, d, &t)?, x)),
                 None => None,
