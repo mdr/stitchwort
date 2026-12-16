@@ -62554,7 +62554,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 14:43, Sonnet, est. 40 min.",
+      "body": "Started 16 Dec 14:43, Sonnet, est. 40 min.\n\nDebug assertion in check_motive: Map.insertNewEq (std/Map/Map.sw) has an inner match in its goal (frozen unknown, no definition to lift into yet); the motive is checked when lifted, so the state is legitimate and the assertion was too narrow (counted only non-frozen unknowns). Relaxed for goal and lets. nesting test now runs on a 16 MiB thread. Both pass in debug.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
