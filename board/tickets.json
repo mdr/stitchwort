@@ -51309,7 +51309,7 @@
     {
       "id": 6470,
       "title": "Notes that read the attempt's obligations go missing when the error comes from a resumed queued comparison (solve_obligations_until_stuck takes them out while resuming); SW-6466 copied former_note at queue time as a patch; make the set-aside obligations visible while resuming, then drop the copy (SW-6466 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -61314,7 +61314,7 @@
     {
       "id": 7043,
       "title": "[Sonnet] 'X is f's implicit x, not worked out' notes fire on mismatches the unknown didn't cause: xs.map (- 1) (section-minus-is-negation) now leads with two notes about List.map's e and b before the useful numeral note. Leave the not-worked-out note out when the clash is at a concrete head (Int vs a function type) or the unknown sits where the types already disagree, generally (SW-6949 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
