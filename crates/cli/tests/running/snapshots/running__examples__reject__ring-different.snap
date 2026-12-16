@@ -13,7 +13,7 @@ expression: output
    │           b = 1
    │           m = 0
    │           p = 0
-   │         `b * m * p + b = b * m * p + 2 * b` is false:
+   │         `b * m * p + b = b * m * p + 2 * b` is false at those values:
    │           left:  1
    │           right: 2
    │ 

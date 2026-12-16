@@ -15,7 +15,7 @@ expression: output
    │           y = 0
    │           ys = []
    │         `[x, ..xs] = [y, ..ys]` holds
-   │         `xs.length = 5` is false:
+   │         `xs.length = 5` is false at those values:
    │           left:  0
    │           right: 5
    │ 

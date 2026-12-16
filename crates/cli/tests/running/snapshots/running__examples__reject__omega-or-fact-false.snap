@@ -14,7 +14,7 @@ expression: output
     │           right = 0
     │           probe = { x = -1, dx = 1 }
     │         `past left right probe` holds
-    │         `past left right (step probe)` is false:
+    │         `past left right (step probe)` is false at those values:
     │           left:  False
     │           right: True
     │ 

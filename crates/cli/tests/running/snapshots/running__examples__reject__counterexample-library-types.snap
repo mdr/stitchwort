@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           x = Float.nan
-   │         `x.ieeeEq x` is false:
+   │         `x.ieeeEq x` is false at those values:
    │           left:  False
    │           right: True
    │ 
@@ -45,7 +45,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           v = Vec.fromList [1, 0, 0]
-    │         `v.head = 0` is false:
+    │         `v.head = 0` is false at those values:
     │           left:  1
     │           right: 0
     │ 
@@ -60,7 +60,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           m = Map.fromList [(0, 0)]
-    │         `m.size = 0` is false:
+    │         `m.size = 0` is false at those values:
     │           left:  1
     │           right: 0
     │ 
@@ -75,7 +75,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           s = { items = Map.fromList [(0, ())] }
-    │         `s.size = 0` is false:
+    │         `s.size = 0` is false at those values:
     │           left:  1
     │           right: 0
     │ 

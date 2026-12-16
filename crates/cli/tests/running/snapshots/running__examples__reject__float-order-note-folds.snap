@@ -1,6 +1,5 @@
 ---
 source: crates/cli/tests/running/examples.rs
-assertion_line: 980
 expression: output
 ---
 [E-REFL] Error: `byComputing` can't prove this
@@ -12,7 +11,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           x = 1.0
-   │         `x ≤ 0.0` is false:
+   │         `x ≤ 0.0` is false at those values:
    │           left:  False
    │           right: True
    │ 
@@ -29,7 +28,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           x = 0.0
-   │         `x < 0.0` is false:
+   │         `x < 0.0` is false at those values:
    │           left:  False
    │           right: True
    │ 

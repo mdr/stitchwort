@@ -12,7 +12,7 @@ expression: output
     │ Note 1: this statement is false; a counterexample:
     │           c = Dot 0 0
     │           x = 1
-    │         `setRef c x = setId c x` is false:
+    │         `setRef c x = setId c x` is false at those values:
     │           left:  Dot 1 0
     │           right: Dot 0 1
     │           first difference at .Dot.ref: 1 vs 0

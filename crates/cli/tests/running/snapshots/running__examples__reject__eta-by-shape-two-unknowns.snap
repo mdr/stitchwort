@@ -12,7 +12,7 @@ expression: output
    │ Note 1: this statement is false; a counterexample:
    │           p = (0, False)
    │           q = (0, True)
-   │         `p = q` is false:
+   │         `p = q` is false at those values:
    │           left:  (0, False)
    │           right: (0, True)
    │           first difference at .1: False vs True (different constructors: False and True)

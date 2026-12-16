@@ -11,7 +11,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           shape = { ends = { one = X, two = X } }
-    │         `pick X shape = 3` is false:
+    │         `pick X shape = 3` is false at those values:
     │           left:  1
     │           right: 3
     │ 
