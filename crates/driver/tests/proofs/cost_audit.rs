@@ -416,6 +416,8 @@ def viaMatch (n: Nat): Nat := match n with
 
 def viaIf (n: Nat): Nat := if n == 0 then 1 else 2
 
+def ifCalls (n: Nat): Nat := if double n < 3 then 1 else 2
+
 def bump (n: Nat): Nat := n + 1
 
 def mapBump (xs: List Nat): List Nat := xs.map (x => x + 1)
@@ -1037,6 +1039,10 @@ fn constants_proofs_and_if_cost_what_the_runtime_does() {
             ("isZero 0", 2),
             ("viaMatch 0", 1),
             ("viaIf 0", 2),
+            // The proposition `double n < 3` is the `if`'s type argument:
+            // only the test computes `double n`.
+            ("ifCalls 1", 4),
+            ("ifCalls 7", 4),
         ];
         for (call, n) in expected {
             let call = format!("CostAuditShapes.{call}");
@@ -1079,6 +1085,10 @@ def mapped (xs: List Nat): Array Nat := xs.toArray.map (x => x + 1)
 def doubles (n: Nat): Array Nat := Array.tabulate n (i => i * 2)
 
 def lookups (xs: List Nat): Nat := (xs.toArray.get 0).getOr 0 + xs.toArray.getOr 1 0
+
+def ifGreater (a: Array Nat): Nat := if a.size > 1000 then 0 else 1
+
+def ifGreaterBool (a: Array Nat): Nat := if Nat.leq a.size 1000 then 1 else 0
 ";
 
 /// `n` numbers in an array.
@@ -1139,6 +1149,18 @@ const ARRAYS: &[Pair] = &[
         f: "CostAuditArrays.lookups",
         time: "CostAuditArrays.lookups.time",
         args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditArrays.ifGreater",
+        time: "CostAuditArrays.ifGreater.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditArrays.ifGreaterBool",
+        time: "CostAuditArrays.ifGreaterBool.time",
+        args: |n| vec![array(n)],
         audited: true,
     },
 ];
@@ -1231,6 +1253,21 @@ def pushTwo (count: Nat): Nat :=
 def example: Array Nat := Array.replicate 3 0
 
 def setConstant (i: Nat): Nat := (example.set i 1).size
+
+def pushUnlessBig (array: Array Nat) (i: Nat): Array Nat :=
+  if array.size > 1000 then array else array.push i
+
+def pushUnlessBigFresh (count: Nat): Nat := (pushUnlessBig (Array.replicate count 0) 1).size
+
+def pushUnlessBigShared (array: Array Nat): Nat := (pushUnlessBig array 1).size + array.size
+
+def stepSome (state: Option (Array Nat)) (i: Nat): Option (Array Nat) := match state with
+  | Some a => Some (if a.size > 1000 then a else a.push i)
+  | None => None
+
+def stepSomeFresh (count: Nat): Nat := match stepSome (Some (Array.replicate count 0)) 1 with
+  | Some a => a.size
+  | None => 0
 ";
 
 const LAST_USE: &[Pair] = &[
@@ -1304,6 +1341,24 @@ const LAST_USE: &[Pair] = &[
         f: "CostAuditLastUse.setConstant",
         time: "CostAuditLastUse.setConstant.time",
         args: |_| vec!["0".into()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.pushUnlessBig",
+        time: "CostAuditLastUse.pushUnlessBig.time",
+        args: |n| vec![array(n), "0".into()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.pushUnlessBigShared",
+        time: "CostAuditLastUse.pushUnlessBigShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.stepSome",
+        time: "CostAuditLastUse.stepSome.time",
+        args: |n| vec![format!("(Some {})", array(n)), "0".into()],
         audited: true,
     },
 ];
@@ -1393,6 +1448,12 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("pushTwo 50", true),
         ("setConstant 1", true),
         ("bumpKept (Array.replicate 50 0)", true),
+        // A Prop `if` (`Decidable.elim` with lambda arms) is lowered to a
+        // branch on its test, building no closures for the arms, so its
+        // arm changes the array in place, as a Bool `if`'s does.
+        ("pushUnlessBigFresh 50", false),
+        ("pushUnlessBigShared (Array.replicate 50 0)", true),
+        ("stepSomeFresh 50", false),
     ];
     let mut made_all = Vec::new();
     for (call, copies) in cases {
