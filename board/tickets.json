@@ -61636,7 +61636,7 @@
     {
       "id": 7060,
       "title": "[Sonnet] W-ARRAY-COPY gives the wrong reason for a fold's result used again: let a := foldLeft …; (a.push 1).size + a.size reports UnknownCallback ('a callback's parameter') where it means UsedLater; record() in consume.rs reports UnknownCallback whenever any root is a Root::Result (SW-7055 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -61644,7 +61644,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 04:34, Sonnet, est. 20 min.",
+      "body": "Started 16 Dec 04:34, Sonnet, est. 20 min.\n\nLane: judge() checks last_use before reporting UnknownCallback for a variable; new example array-copy-used-later-callback; no existing snapshots changed.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
