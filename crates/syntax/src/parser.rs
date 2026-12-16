@@ -357,6 +357,12 @@ struct Parser<'t> {
     /// Built once per declaration, so that skipping a bracketed group is one
     /// lookup (the lambda scan and `is_pi_binder`).
     matching: Vec<u32>,
+    /// For each token index `i` up to the token count, the brackets opened
+    /// and not closed by the tokens before `i` (openers minus closers, so it
+    /// can go negative, and counts unmatched brackets too). Built once per
+    /// declaration: the layout checks run on every peek of a line start, so
+    /// counting from the declaration's start each time was quadratic.
+    depth_before: Vec<i32>,
     /// How deep the recursion may go.
     stack: StackLimit,
     /// Set by recovery before a top-level `def` or `theorem`, which takes
@@ -470,6 +476,23 @@ fn match_brackets(tokens: &[Token]) -> Vec<u32> {
     matching
 }
 
+/// `depth_before` for `tokens`: entry `i` is the bracket depth just before
+/// token `i`, and the last entry the depth after all of them.
+fn depths_before(tokens: &[Token]) -> Vec<i32> {
+    let mut depths = Vec::with_capacity(tokens.len() + 1);
+    let mut depth = 0i32;
+    for token in tokens {
+        depths.push(depth);
+        match token.tok {
+            Tok::LBracket | Tok::LParen | Tok::LBrace => depth += 1,
+            Tok::RBracket | Tok::RParen | Tok::RBrace => depth -= 1,
+            _ => {}
+        }
+    }
+    depths.push(depth);
+    depths
+}
+
 impl<'t> Parser<'t> {
     fn new(tokens: &'t [Token], source: &'t str, file: FileId, stack: StackLimit) -> Self {
         let eof = tokens.last().map_or(source.len() as u32, |t| t.span.end);
@@ -482,6 +505,7 @@ impl<'t> Parser<'t> {
             modes: Modes::default(),
             expression: false,
             matching: match_brackets(tokens),
+            depth_before: depths_before(tokens),
             stack,
             keep_header: false,
             header_kept: false,
@@ -786,11 +810,8 @@ impl<'t> Parser<'t> {
 
     /// How many brackets opened in the tokens `start..i` are still open.
     fn bracket_depth(&self, start: usize, i: usize) -> i64 {
-        self.tokens[start..i].iter().fold(0i64, |d, t| match t.tok {
-            Tok::LBracket | Tok::LParen | Tok::LBrace => d + 1,
-            Tok::RBracket | Tok::RParen | Tok::RBrace => d - 1,
-            _ => d,
-        })
+        assert!(start <= i, "bracket_depth over a reversed range");
+        i64::from(self.depth_before[i] - self.depth_before[start])
     }
 
     /// `if c` or `if h: P` after an arm's patterns, if there is one
@@ -842,12 +863,7 @@ impl<'t> Parser<'t> {
         ) {
             return false;
         }
-        let depth = self.tokens[..i].iter().fold(0i64, |d, t| match t.tok {
-            Tok::LBracket | Tok::LParen | Tok::LBrace => d + 1,
-            Tok::RBracket | Tok::RParen | Tok::RBrace => d - 1,
-            _ => d,
-        });
-        depth > 0
+        self.depth_before[i] > 0
     }
 
     fn peek(&self) -> Option<&'t Tok> {

@@ -362,3 +362,24 @@ fn unclosed_brace_does_not_swallow_the_next_declaration() {
     assert!(err.contains("expected"), "{err}");
     assert!(!err.contains("def x"), "{err}");
 }
+
+/// A 20,000-line comma-first list in a block parses in linear time
+/// (SW-1876): each `,` at the block's column once cost a rescan of the
+/// declaration from its start. The bound is generous (the parse takes a few
+/// tens of milliseconds); the quadratic scan took tens of seconds.
+#[test]
+fn a_long_comma_first_list_in_a_block_parses_in_linear_time() {
+    let mut text = String::from("def xs : List Nat :=\n    let ys := [\n        0\n");
+    for n in 1..20_000 {
+        text.push_str(&format!("  , {n}\n"));
+    }
+    text.push_str("    ]\n    ys\n");
+    let start = std::time::Instant::now();
+    // The signature and the equation.
+    assert_eq!(decl_count(&text), Ok(2));
+    let took = start.elapsed();
+    assert!(
+        took < std::time::Duration::from_secs(5),
+        "parsing 20,000 comma-first lines took {took:?}"
+    );
+}
