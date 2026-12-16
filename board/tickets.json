@@ -1,5 +1,5 @@
 {
-  "next": 7042,
+  "next": 7043,
   "tickets": [
     {
       "id": 47,
@@ -57209,10 +57209,12 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 00:14, Sonnet, est. 30 min.",
+      "body": "Started 16 Dec 00:14, Sonnet, est. 30 min.\n\nMerged 16 Dec 00:28. Model result: Sonnet, worked, 13 min (est. 30). L-OPTION-MAP was already quiet on whole bodies.",
       "created": "2026-12-13",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "8f2afe86a"
+      ]
     },
     {
       "id": 6814,
@@ -61278,6 +61280,22 @@
       "body": "",
       "created": "2026-12-15",
       "updated": "2026-12-15",
+      "commits": []
+    },
+    {
+      "id": 7042,
+      "title": "[Sonnet] L-MATCH-SOME (and probably L-MATCH-LAMBDA) still fire on a definition's whole body written as a lambda (def f: T → Option U := x => match x with … | _ => None); the fix restates the definition's equation as SW-6810/SW-6813 avoided for whole-body matches: skip them on a whole-body lambda too (SW-6813 finding)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Started 16 Dec 00:28, Sonnet, est. 20 min.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
       "commits": []
     }
   ]
