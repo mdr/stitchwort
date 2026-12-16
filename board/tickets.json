@@ -5706,10 +5706,12 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 3; F3). D2651 [rec: yes]. 30-45 min.\n\nFrom docs/reviews/code-review-tests.md (T13): correction: the daily tier runs builtins:: in the debug profile, so queue.rs's checks run once a day, but only on std. Fix still worth doing.\n\nAudit note (22 Nov): Audit 22 Nov: still open: no invariants feature in crates/elab/Cargo.toml.\n\nTriage (D3799, 2026-11-29): queue.rs debug_asserts never run in release tiers. Size M. Evidence: no invariants feature in crates/elab/Cargo.toml\n\nStarted 16 Dec 02:24, Sonnet, est. 30 min.\n\nD2651 (invariants feature) taken as the orchestrator's call: test-only, reversible implementation detail; no answer found on record.",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 3; F3). D2651 [rec: yes]. 30-45 min.\n\nFrom docs/reviews/code-review-tests.md (T13): correction: the daily tier runs builtins:: in the debug profile, so queue.rs's checks run once a day, but only on std. Fix still worth doing.\n\nAudit note (22 Nov): Audit 22 Nov: still open: no invariants feature in crates/elab/Cargo.toml.\n\nTriage (D3799, 2026-11-29): queue.rs debug_asserts never run in release tiers. Size M. Evidence: no invariants feature in crates/elab/Cargo.toml\n\nStarted 16 Dec 02:24, Sonnet, est. 30 min.\n\nD2651 (invariants feature) taken as the orchestrator's call: test-only, reversible implementation detail; no answer found on record.\n\nMerged 16 Dec 02:36. Model result: Sonnet, worked, 12 min (est. 30). Bench also builds with invariants (cost measured ~0).",
       "created": "2026-11-07",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "5de94e9ae"
+      ]
     },
     {
       "id": 1904,
@@ -5784,7 +5786,7 @@
     {
       "id": 1910,
       "title": "[Sonnet] Property test: with no unknowns, unify(a, b) agrees with conv(a, b) over the fuzz corpus's closed values",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -5793,9 +5795,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 10). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no unify-vs-conv property test exists in crates (grep).\n\nTriage (D3799, 2026-11-29): Property test Size S. Evidence: No unify-vs-conv property test in crates",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 10). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no unify-vs-conv property test exists in crates (grep).\n\nTriage (D3799, 2026-11-29): Property test Size S. Evidence: No unify-vs-conv property test in crates\n\nStarted 16 Dec 02:36, Sonnet, est. 40 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
