@@ -61957,7 +61957,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "Started 16 Dec 10:01, DeepSeek, est. 10 min.",
+      "body": "Started 16 Dec 10:01, DeepSeek, est. 10 min.\n\n16 Dec 10:05: DeepSeek done (~5 min, est. 10). One paragraph in testing.md: STITCHWORT_WORK_LIMIT and STITCHWORT_NATIVE_FRAMES, defaults checked against budget.rs and rt/shared.rs. Reviewed. Model result: DeepSeek, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
