@@ -61995,7 +61995,7 @@
     {
       "id": 7080,
       "title": "[Opus] check_cache::a_replayed_container_keeps_its_generated_all panics on main: invariant 'a row for an older declaration was added' (crates/elab/src/state/table.rs:434) fires when a container's generated all is replayed from the cache. The invariant became a real assertion in test builds on 16 Dec (SW-1903, SW-7051 6d8092e87); fails on trees with and without SW-7064. Decide: a real bug in replay (a row written below the cut) or a case the design allows (say so in the invariant like marked_after_statements)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62003,7 +62003,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 09:50, Opus, est. 30 min.",
+      "body": "Started 16 Dec 09:50, Opus, est. 30 min.\n\nDone 10:13: case (b), by design. The row is generated_alls[A.Box], written while A's Tree component derives its induction (all_of: owner = container, same namespace). The def record for Tree's component is marked at the component's start, after Box's, so the row is below the cut; encode_rows refuses the record (the component is rechecked next time), so the cache result can't differ from a fresh run. Invariant narrowed to allow only generated_alls in a component record; message now names the table. Finding: such components never get a definition record (lost reuse, not wrong results).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
