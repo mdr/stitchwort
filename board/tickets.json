@@ -5697,7 +5697,7 @@
     {
       "id": 1903,
       "title": "[Sonnet] Run queue.rs's 17 invariant debug_asserts in the test tiers via an invariants feature (every tier builds --release, so they never run)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
