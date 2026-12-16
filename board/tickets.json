@@ -55359,17 +55359,19 @@
     {
       "id": 6704,
       "title": "[Sonnet] L-IF-NAME-UNUSED on an if line underlines the whole rest of the block and offers no quick fix (SW-6686 review L6)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 00:08, Sonnet, est. 20 min.",
+      "body": "Started 16 Dec 00:08, Sonnet, est. 20 min.\n\nDone 16 Dec: hint underlines h:, fix works on if lines (data from labels). Tests: driver elaboration if_name_unused (2) pass; 8 snapshots updated.",
       "created": "2026-12-12",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "b8e999eff"
+      ]
     },
     {
       "id": 6705,
