@@ -62717,7 +62717,7 @@
     {
       "id": 7121,
       "title": "[Sonnet] Elaborator branch_run (equations.rs ~4199, ~4235) asks mentions(0) of every if branch along each equation's path, each branch holding the rest of the chain: ~8% of a depth-400 if-chain's samples. Keep answers per shared branch body (by address with a Weak, as value.rs free_variables does) or compute once per chain; results identical",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62725,10 +62725,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 16:11, Sonnet, est. 35 min.",
+      "body": "Started 16 Dec 16:11, Sonnet, est. 35 min.\n\nLane done 16 Dec 16:39: branch_run's mentions(0) was 10.8% of d400 samples; one walk (lambda_uses) per path of 8+ splits replaces them; an address memo was tried first and missed every lookup (rhs rebuilt per equation). d400 user 33.2 s to 26.8 s, equations elab 6391 to 1909 ms; tests and hashes unchanged. Not done: f.induct (marked) route still asks directly. Model result: Sonnet, worked, 28 min (est. 35).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "d6d933d60"
+      ]
     }
   ]
 }
