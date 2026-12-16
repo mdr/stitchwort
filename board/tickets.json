@@ -61310,7 +61310,7 @@
     {
       "id": 7043,
       "title": "[Sonnet] 'X is f's implicit x, not worked out' notes fire on mismatches the unknown didn't cause: xs.map (- 1) (section-minus-is-negation) now leads with two notes about List.map's e and b before the useful numeral note. Leave the not-worked-out note out when the clash is at a concrete head (Int vs a function type) or the unknown sits where the types already disagree, generally (SW-6949 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -61318,7 +61318,7 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 01:08, Sonnet, est. 30 min; branch from main after SW-6949 merges.",
+      "body": "Started 16 Dec 01:08, Sonnet, est. 30 min; branch from main after SW-6949 merges.\n\nDone: unknown_notes skips origin notes when heads_clash (different type formers: Data/Pi/Sort/Eq); section-minus snapshot back to numeral note; whole reject check passes.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
