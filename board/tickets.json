@@ -1,5 +1,5 @@
 {
-  "next": 7107,
+  "next": 7108,
   "tickets": [
     {
       "id": 47,
@@ -62288,7 +62288,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 14:01, Sonnet, est. 35 min; Opus review after.",
+      "body": "Started 16 Dec 14:01, Sonnet, est. 35 min; Opus review after.\n\n16 Dec 14:16: lane done (Sonnet, ~45 min, est. 35). Own::Split: a let-bound call result that fails whole is judged per first step of its result places; let form now in place (machine none), controls copy. 49 examples identical. Opus review before merge.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62448,7 +62448,7 @@
     {
       "id": 7105,
       "title": "[Sonnet] SW-7086 review follow-ups: substitution_reach (core check.rs ~2253) is a hand copy of Unchanged::look (~2910): share the walk or debug_assert in refine_in that each kept value comes back unchanged; note the reach-cache invariant on Ctx's env field; facts_changed comment (elab check.rs ~932) says why it can't happen; kernel.rs ~531 doc mentions calls; tighten nesting test ceiling 12 M → ~4 M; decide_match.rs ~206 and families.rs ~956 use Ctx::refined",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62456,7 +62456,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 16 Dec 14:16, Sonnet, est. 30 min; base has SW-7086.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62472,6 +62472,22 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7107,
+      "title": "[Sonnet] W-ARRAY-COPY precision: a let-bound constructor ({left = l, right = r}) loses per-field precision as a let-bound call did before SW-7095; extend Own::Split to constructor and record literals",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "effects-native",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
