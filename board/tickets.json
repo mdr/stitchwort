@@ -62129,7 +62129,7 @@
     {
       "id": 7087,
       "title": "[Opus] Consume analysis: record where in a result each source sits. Today Source::Param treats a record result as the argument itself (wrap a = {items = a, ..}; (wrap a).items.push 1 in a caller that keeps a: keep.time is E-NO-TIME and the warning calls the array 'a field of a record'), a let bound to a record literal does the same, and a nested Source::Part (bagOf o returns o.bag, caller pushes .items) is still charged whole. Repros in SW-7073's report (SW-7073 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62140,7 +62140,10 @@
       "body": "Started 16 Dec 10:48, Opus, est. 50 min.\n\n16 Dec 11:21: lane done (Opus, 33 min, est. 50). Result sources record their position in the result; record/ctor literals place arguments at fields; callers map paths through; positions >3 steps fall back to Root::Part (B1 holds). Fixed (a)(b)(c) E-NO-TIME and (d) an undercharge on main (someOf a matched: claimed 7, machine copies). 53 examples identical. Opus review before merge (generated time terms).\n\n16 Dec 11:31: Opus review (docs/reviews/SW-7087-result-places.md): merge; S1/S2 audit cases + nits sent back to the lane. F1 → SW-7093, F2 → SW-7094 (both on main).\n\n16 Dec 11:37: review cases added (705b5ffad): S1/S2 all agree (counter = time, machine copies only where charged; grow4/keepEither False overcharge by design). N2/N4/N5 doc lines; N3 → SW-7095. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "4840f3ea9",
+        "705b5ffad"
+      ]
     },
     {
       "id": 7088,
