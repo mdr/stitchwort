@@ -59053,7 +59053,7 @@
     {
       "id": 6916,
       "title": "[Sonnet] E-REFL's note 'stuck on f … a match on f (or cases f) splits it' is misleading inside an arm that already matched on f n; see examples/reject/match-equation-wanted-note.sw. Also unconfirmed_now's doc mentions a record-scrutinee fallback caller that no longer exists (SW-6912 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -59061,7 +59061,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 16 Dec 00:29, Sonnet, est. 20 min.",
+      "body": "Started 16 Dec 00:29, Sonnet, est. 20 min.\n\nDone on lane/SW-6916: already_split_note in check.rs replaces the 'a match on f splits it' hint when an enclosing match scrutinee is a call headed by f (names the equation + rewrite if the match is named); unconfirmed_now docs fixed. One snapshot changed (match-equation-wanted-note); reject check passes.",
       "created": "2026-12-14",
       "updated": "2026-12-16",
       "commits": []
