@@ -62546,7 +62546,7 @@
     {
       "id": 7111,
       "title": "[Sonnet] Debug builds fail two elaboration tests on main: number_patterns::every_number_case_in_the_examples_has_an_expansion_that_checks hits matching.rs:4755 debug_assert 'a generalised match met an unknown it should have waited for (D2090)' (find which example and whether release silently does the wrong thing); nesting::nested_applications_stack_per_level overflows the debug thread stack (give the test a bigger stack in debug or skip it there). Found by SW-7105",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
