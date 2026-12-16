@@ -62075,7 +62075,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "Also (SW-7073): a new example with expected warnings needs its message snapshot first: task test:example NAME=… with snapshot update (say the exact form).\n\nStarted 16 Dec 10:48, DeepSeek, est. 10 min.",
+      "body": "Also (SW-7073): a new example with expected warnings needs its message snapshot first: task test:example NAME=… with snapshot update (say the exact form).\n\nStarted 16 Dec 10:48, DeepSeek, est. 10 min.\n\n16 Dec 10:51: DeepSeek done (~6 min, est. 10). Four bullets in testing.md 'Measuring a probe' (export def for JS, backend timing, recording a new example's snapshot, NAME= is the example name), each checked against code/Taskfile. Reviewed. Model result: DeepSeek, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
