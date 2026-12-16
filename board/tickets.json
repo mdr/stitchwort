@@ -62320,7 +62320,7 @@
     },
     {
       "id": 7098,
-      "title": "[Sonnet] Checking a definition with a long if … else if … chain is worse than quadratic: depth 50 → 2.0 s, 100 → 13.6 s, 200 → over 120 s (check alone, user CPU; probe in SW-7097's scratch, d50/d100/d200.sw). Profile shows value::eval, free_variables and Term::subterms. Profile first, find the repeated walk, fix only a measured elaborator hotspot (stop and report if it's in the kernel), perf log entry",
+      "title": "[Opus] Kernel: checking a long if … else if … chain is ~cubic in conversion at each nested application (depth 100: 105 M steps, 10.8 s in the kernel)",
       "status": "doing",
       "agent": "",
       "where": "",
@@ -62329,7 +62329,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 12:35, Sonnet, est. 45 min.",
+      "body": "Started 16 Dec 12:35, Sonnet, est. 45 min.\n\n16 Dec 12:39: Sonnet stopped as briefed (kernel). check --timings: kernel 10.8 of 12.5 s at depth 100; steps 14 M (50) → 105 M (100), ~cubic; samples under define_group → install_group → check_form → check_app → conv_with (same_spines, eval, identical_within; free_variables/subterms from closure comparison and hashing). Continuing on Opus (kernel speed only; acceptance unchanged; Fable review before merge). Model result: Sonnet, worked (stopped at kernel).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
