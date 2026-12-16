@@ -61570,7 +61570,7 @@
     {
       "id": 7056,
       "title": "[Opus] L-UNUSED-IMPORT false positive (Overmind, 19 hints after SW-6834): a qualified name through an imported type's namespace (Result.okInjective with import Std (Result), tools/fmt Fmt/CommentsKeptProof.sw:575) resolves without counting the import as used; until SW-6834 a printing lookup marked it used by accident. Removing the import breaks the check (E-UNKNOWN-NAME), so lint --fix=unused-import would delete needed imports. Make every resolution through an import's namespace note the use, generally; test: lint and check agree after applying the fix on a fixture with Type.lemma uses; then rerun lint over tools/fmt and aoc (counts should return to 0 unless genuinely unused) (Overmind finding, 16 Dec)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -61578,7 +61578,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Repro: scratch copy of tools/fmt, Result removed from CommentsKeptProof's import → E-UNKNOWN-NAME Result.okInjective (main binary with SW-6834+SW-7050). Next free slot, ahead of everything.\n\nStarted 16 Dec 04:15, Opus, est. 40 min.",
+      "body": "Repro: scratch copy of tools/fmt, Result removed from CommentsKeptProof's import → E-UNKNOWN-NAME Result.okInjective (main binary with SW-6834+SW-7050). Next free slot, ahead of everything.\n\nStarted 16 Dec 04:15, Opus, est. 40 min.\n\n16 Dec 04:30, lane: not a bug. All 19 hints are true: removing all 18 in a scratch tools/fmt (Bool+Result in Fmt.TraverseFail, Nat in Fmt.CommentsKeptProof (10:29 is Nat, not Result), Result/Text in 14 Syntax.* namespaces) checks clean (check of the 16 namespaces, exit 0), and removing Option from Aoc.Year2020.Day04.Proofs (Rules.sw:7) lints 0 hints. Removing Result from CommentsKeptProof does give E-UNKNOWN-NAME Result.okInjective, but lint never flagged Result there. No resolution path misses use_import as far as probed (Type.lemma, Option.Some, pattern Ordering.Less, r.map). Added a guard test lint_fix::an_import_reached_only_through_its_namespace_is_used (passes). Follow-up: remove the 19 imports in tools/fmt and aoc (lint --fix=unused-import).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
