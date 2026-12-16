@@ -61348,7 +61348,7 @@
     {
       "id": 7045,
       "title": "[Sonnet] Lexer/parser: an E-PARSE label span ends inside a multibyte character: '\"\" \"\"\"ℕ' gives a label ending one byte into ℕ (~1 in 1,000 fuzz cases; FUZZ_KNOWN_BUGS=1 in crates/syntax/tests/it/fuzz.rs). Snap span ends to char boundaries at the source, generally, with a test (SW-1875 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -61356,7 +61356,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 16 Dec 01:35, Sonnet, est. 25 min; branch from main + lane/SW-1875 merged in (needs its fuzz test).",
+      "body": "Started 16 Dec 01:35, Sonnet, est. 25 min; branch from main + lane/SW-1875 merged in (needs its fuzz test).\n\nCause: lexer.rs scan_block's 'nothing may follow the opening \"\"\"' label ended at i + 1 (one byte), inside a multibyte char. Fixed to the char's length; fuzz span bug no longer counted, so checked by default. Fuzz 20k and 150k pass.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
