@@ -62148,7 +62148,7 @@
     {
       "id": 7089,
       "title": "[Sonnet] derive_data_eq's derivation_bug path refuses a mutual group without going through Elaborator::derived's resource branch, so instances declared before it may stay (SW-7078 made only the resource path all-or-nothing). Check whether it can leave a member with == and the group refused; if so, share the rollback",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62156,7 +62156,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 10:51, Sonnet, est. 25 min; branched from main with SW-7078 merged into the worktree.",
+      "body": "Started 16 Dec 10:51, Sonnet, est. 25 min; branched from main with SW-7078 merged into the worktree.\n\nEq/Show/Ord derivation_bug paths can leave earlier members' instances (declared member by member); now share SW-7078's rollback via instances_before/forget_new_instances. Not reproduced: needs a debug hook (derivation_bug is unreachable). Tests: resources derivation, example deriv pass.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
