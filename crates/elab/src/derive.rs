@@ -302,7 +302,50 @@ pub(crate) enum Derivation {
     Show,
 }
 
+/// Which of a group's types had an instance of one interface at some
+/// moment, so a derivation that fails later can remove the instances it
+/// added after it (see [`Elaborator::forget_new_instances`]).
+pub(crate) struct InstancesBefore {
+    interface: Option<DataId>,
+    group: Vec<DataId>,
+    had: Vec<bool>,
+}
+
 impl Elaborator {
+    /// The group's instances of `interface` that exist now.
+    pub(crate) fn instances_before(
+        &self,
+        interface: Option<DataId>,
+        group: &[DataId],
+    ) -> InstancesBefore {
+        let had = group
+            .iter()
+            .map(|&r| interface.is_some_and(|i| self.tables.instances.rows().contains_key(&(i, r))))
+            .collect();
+        InstancesBefore {
+            interface,
+            group: group.to_vec(),
+            had,
+        }
+    }
+
+    /// Removes the group's instances declared since `before`. A group is
+    /// derived all or nothing: a derivation that fails part way may have
+    /// declared some members' instances already, which would leave `==` on
+    /// one type of the group and not another.
+    pub(crate) fn forget_new_instances(&mut self, before: &InstancesBefore) {
+        let Some(interface) = before.interface else {
+            return;
+        };
+        for (&r, had) in before.group.iter().zip(&before.had) {
+            if !had {
+                self.tables
+                    .instances
+                    .remove(&self.session.owners, &(interface, r));
+            }
+        }
+    }
+
     /// The types of `d`'s group, and for each whether its module declares
     /// its own instance of `interface`, which the group's derivation leaves
     /// alone.
@@ -366,10 +409,7 @@ impl Elaborator {
             Derivation::Show => interfaces::show(self),
         });
         let group = self.kernel.data(d).group().to_vec();
-        let had: Vec<bool> = group
-            .iter()
-            .map(|&r| interface.is_some_and(|i| self.tables.instances.rows().contains_key(&(i, r))))
-            .collect();
+        let before = self.instances_before(interface, &group);
         let saved = self
             .kernel
             .machine
@@ -387,18 +427,7 @@ impl Elaborator {
         kernel::abandon_pending(&mut self.kernel);
         let name = self.kernel.data(d).name().to_string();
         if let Some(which) = which {
-            // All or nothing: a group's derivation that ran out part way
-            // may have declared some members' instances already, which
-            // would leave `==` on one type of the group and not another.
-            if let Some(interface) = interface {
-                for (&r, had) in group.iter().zip(&had) {
-                    if !had {
-                        self.tables
-                            .instances
-                            .remove(&self.session.owners, &(interface, r));
-                    }
-                }
-            }
+            self.forget_new_instances(&before);
             let own = vec![false; group.len()];
             let why = format!("deriving {what} for `{name}` ran out of resources");
             self.refuse_group(which, &group, &own, &why);
@@ -437,6 +466,9 @@ impl Elaborator {
             return Ok(());
         }
         let refuse = |e: &mut Self, why: String| e.refuse_group(Derivation::Eq, &group, &own, &why);
+        // Refusing `why` from `field_plan` happens before any instance is
+        // declared; the instances below are declared member by member.
+        let before = self.instances_before(Some(dec_eq), &group);
         let plan = match self.field_plan(d, dec_eq, "`==`")? {
             Ok(plan) => plan,
             Err(why) => {
@@ -493,6 +525,7 @@ impl Elaborator {
             Err(e) => {
                 self.trace_derive_failure("`==`", d, &"(source not kept)", &e);
                 let why = self.derivation_bug("DecEq", d, &e);
+                self.forget_new_instances(&before);
                 refuse(self, why)
             }
         }

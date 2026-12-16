@@ -110,6 +110,7 @@ impl Elaborator {
                 return Ok(());
             }
         };
+        let before = self.instances_before(Some(show), &group);
         self.clear_metas();
         for member in &plan.members[plan.roots..] {
             self.derive_member_helpers(member, false)?;
@@ -128,6 +129,7 @@ impl Elaborator {
             Err(e) => {
                 self.trace_derive_failure("`Show`", d, &"(source not kept)", &e);
                 let why = self.derivation_bug("Show", d, &e);
+                self.forget_new_instances(&before);
                 refuse(self, why)
             }
         }
