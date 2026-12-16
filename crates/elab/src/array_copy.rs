@@ -17,23 +17,49 @@ use crate::consume::{Reason, Verdict};
 pub(crate) const CODE: &str = "W-ARRAY-COPY";
 
 impl Elaborator {
-    /// The copy warnings of `id`'s body, one per change that copies.
+    /// The copy warnings of `id`'s body, one per change that copies, and
+    /// of the `match`es lifted out of it: a change inside one is charged
+    /// by `id`'s time function as much as one written in `id`.
     pub(crate) fn array_copy_warnings(&self, id: DefId) -> Vec<Diagnostic> {
-        if !self.mentions_arrays(id) {
-            return Vec::new();
-        }
         let mut seen = HashSet::default();
         let mut out = Vec::new();
-        for v in self.consume_verdicts_of(id) {
-            // A record's function field: unknowable here, and a warning at it
-            // would be the same whether its callers share or not.
-            let unknowable = v.reason == Reason::FieldFunction;
-            if v.reason.in_place() || unknowable || !seen.insert((v.site, v.callee)) {
+        for owner in self.with_lifted_matches(id) {
+            if !self.mentions_arrays(owner) {
                 continue;
             }
-            out.push(self.array_copy_warning(&v));
+            for v in self.consume_verdicts_of(owner) {
+                // A record's function field: unknowable here, and a warning at it
+                // would be the same whether its callers share or not.
+                let unknowable = v.reason == Reason::FieldFunction;
+                if v.reason.in_place() || unknowable || !seen.insert((v.site, v.callee)) {
+                    continue;
+                }
+                out.push(self.array_copy_warning(&v));
+            }
         }
         out
+    }
+
+    /// `id`, then the lifted `match` helpers (`id.%match1`) its body calls,
+    /// and theirs.
+    fn with_lifted_matches(&self, id: DefId) -> Vec<DefId> {
+        let prefix = format!("{}.%match", self.kernel.def(id).name());
+        let mut all = vec![id];
+        let mut at = 0;
+        while at < all.len() {
+            if let Some(body) = self.kernel.def(all[at]).computing_body() {
+                for (t, _) in body.subterms() {
+                    if let Term::Def(d) = t
+                        && !all.contains(d)
+                        && self.kernel.def(*d).name().starts_with(&prefix)
+                    {
+                        all.push(*d);
+                    }
+                }
+            }
+            at += 1;
+        }
+        all
     }
 
     /// Whether `id`'s body names a definition taking an array, or a value

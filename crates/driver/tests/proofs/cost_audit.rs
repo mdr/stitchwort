@@ -1598,6 +1598,19 @@ def growTwoLetWhole (l: Array Nat) (r: Array Nat): Nat :=
 
 def twoLetWhole (count: Nat): Nat := growTwoLetWhole (Array.replicate count 0) (Array.replicate count 0)
 
+type VecTwo: Nat -> Type =
+  | VecNil: VecTwo 0
+  | VecCons (arr: Array Nat) (rest: VecTwo n): VecTwo (Succ n)
+
+def growVecLet (l: Array Nat) (r: Array Nat): Nat :=
+  let o := VecCons l (VecCons r VecNil)
+  match o with
+    | VecCons _ rest =>
+      match rest with
+        | VecCons y _ => (y.push 1).size + r.size
+
+def vecLet (count: Nat): Nat := growVecLet (Array.replicate count 0) (Array.replicate count 0)
+
 def two (l: Array Nat) (r: Array Nat): Two := MkTwo l r
 
 def growTwo (l: Array Nat) (r: Array Nat): Nat := match two l r with
@@ -2331,6 +2344,13 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec![n.to_string()],
         audited: true,
     },
+    // The same through an indexed type, matched twice (SW-7120).
+    Pair {
+        f: "CostAuditLastUse.vecLet",
+        time: "CostAuditLastUse.vecLet.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
     Pair {
         f: "CostAuditLastUse.twoFresh",
         time: "CostAuditLastUse.twoFresh.time",
@@ -2640,6 +2660,19 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         // Each verdict, with its reason.
         use stitchwort_elab::consume::Reason;
         let reasons = |name: &str| -> Vec<Reason> {
+            // `NAME (lifted)`: the verdicts in the `match`es lifted out of
+            // `NAME`, which the copy warning reports too (SW-7120).
+            if let Some(base) = name.strip_suffix(" (lifted)") {
+                let prefix = format!("CostAuditLastUse.{base}.%match");
+                return (session.elab.kernel.env.def_ids())
+                    .filter(|d| {
+                        let name = session.elab.kernel.def(*d).name();
+                        name.starts_with(&prefix) && !name.ends_with(".time")
+                    })
+                    .flat_map(|d| session.elab.consume_verdicts_of(d))
+                    .map(|v| v.reason)
+                    .collect();
+            }
             let id = def_named(session, &format!("CostAuditLastUse.{name}"));
             (session.elab.consume_verdicts_of(id).into_iter())
                 .map(|v| v.reason)
@@ -2728,6 +2761,8 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         check("twoLetShared", &[Reason::UsedLater]);
         check("twoLetSame", &[Reason::UsedLater]);
         check("growTwoLetUsesL", &[Reason::UsedLater]);
+        check("growTwoLetWhole (lifted)", &[Reason::LiveRecord]);
+        check("growVecLet (lifted)", &[Reason::NotOwned]);
         check("twoSame", &[Reason::UsedLater]);
         check("twoShared", &[Reason::UsedLater]);
         // A record field then a constructor's, and a `let`-bound `Some`
@@ -2995,6 +3030,7 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("twoLetSame (Array.replicate 50 0)", true),
         ("twoLetUsesL 50", true),
         ("twoLetWhole 50", true),
+        ("vecLet 50", true),
         ("twoFresh 50", false),
         ("twoShared (Array.replicate 50 0)", true),
         ("twoSame (Array.replicate 50 0)", true),
