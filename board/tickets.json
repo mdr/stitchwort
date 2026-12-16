@@ -62123,7 +62123,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 10:48, Opus, est. 50 min.",
+      "body": "Started 16 Dec 10:48, Opus, est. 50 min.\n\n16 Dec 11:22: lane done (Opus, ~33 min, est. 50). Res::From and judged roots carry a position (a path into the value); callers follow a path into a callee's result onto the argument's part, or skip it when it leads elsewhere; positions past 3 steps become Root::Part so recursive groups settle. Repros (wrap/record literal, let, nested o.bag, and Some a, which undercharged: 7 vs 108) E-NO-TIME / wrong on main HEAD, right after; cost_audit counter=time, machine copies agree. 53 array/time examples' output unchanged; hashes unchanged. Commit 4840f3ea9.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
