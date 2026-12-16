@@ -1,5 +1,5 @@
 {
-  "next": 7068,
+  "next": 7069,
   "tickets": [
     {
       "id": 47,
@@ -6091,7 +6091,7 @@
         "sev:major"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F1, F2, F16). 45 min.\n\nFrom docs/proposals/deep-input.md (stage 4): after SW-1886.\n\nAudit note (22 Nov): Audit 22 Nov: still true: ring.rs and omega.rs have only a fixed depth cap (omega.rs:1549 depth > 16; ring.rs:953 stack: 128 * 1024) and omega's internal() is still turned into a failure (omega.rs:822); SW-1941/1942 are the same review's siblings.\n\nBacklog grooming 27 Nov 2026: Two halves. (a) The \"internal error becomes not proved\" part is still true (omega.rs ~822). (b) The stack-overflow part is probably addressed by SW-4856 and SW-4878 (deep-input work, per git log) and by the per-attempt `Limits{stack}` budget. A 30,000-term left-nested sum with `arithmetic []` gives a clean `E-RESOURCE: the program is nested too deeply for the type checker`, with no crash. I did not test the language server or ring. Re-test the deep-sum repro, then trim the card to part (a).\n\nTriage (D3799, 2026-11-29): Deep stuck sum can overflow the stack and kill the language server; needs a deep-input probe Size M. Evidence: omega.rs:822 internal() turned into failure; ring.rs:953 fixed stack cap\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Deep stuck sum / stack overflow half; deep-input heavy.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check (arithmetic [], algebra [], arithmetic [h])` Saw: to 10000 checks; 30000 E-RESOURCE (type checker); 100000 at parse; no crash Expected: no stack overflow Note: Overmind, at f120a5369. CLI only; LSP half and internal-error half not probed\n\nStarted 16 Dec 07:23, Sonnet, est. 35 min: (a) omega's internal error surfaced, not 'not proved'; (b) reproduce the deep sum through ring and the language server, fix if it crashes.",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F1, F2, F16). 45 min.\n\nFrom docs/proposals/deep-input.md (stage 4): after SW-1886.\n\nAudit note (22 Nov): Audit 22 Nov: still true: ring.rs and omega.rs have only a fixed depth cap (omega.rs:1549 depth > 16; ring.rs:953 stack: 128 * 1024) and omega's internal() is still turned into a failure (omega.rs:822); SW-1941/1942 are the same review's siblings.\n\nBacklog grooming 27 Nov 2026: Two halves. (a) The \"internal error becomes not proved\" part is still true (omega.rs ~822). (b) The stack-overflow part is probably addressed by SW-4856 and SW-4878 (deep-input work, per git log) and by the per-attempt `Limits{stack}` budget. A 30,000-term left-nested sum with `arithmetic []` gives a clean `E-RESOURCE: the program is nested too deeply for the type checker`, with no crash. I did not test the language server or ring. Re-test the deep-sum repro, then trim the card to part (a).\n\nTriage (D3799, 2026-11-29): Deep stuck sum can overflow the stack and kill the language server; needs a deep-input probe Size M. Evidence: omega.rs:822 internal() turned into failure; ring.rs:953 fixed stack cap\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Deep stuck sum / stack overflow half; deep-input heavy.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check (arithmetic [], algebra [], arithmetic [h])` Saw: to 10000 checks; 30000 E-RESOURCE (type checker); 100000 at parse; no crash Expected: no stack overflow Note: Overmind, at f120a5369. CLI only; LSP half and internal-error half not probed\n\nStarted 16 Dec 07:23, Sonnet, est. 35 min: (a) omega's internal error surfaced, not 'not proved'; (b) reproduce the deep sum through ring and the language server, fix if it crashes.\n\n16 Dec 07:43: lane done (Sonnet, 20 min, est. 35). (a) fatal() now includes E-ARITHMETIC-INTERNAL / E-ALGEBRA-INTERNAL, so auto/cases/rewrite report them; unit test. (b) not reproduced (algebra 30,000 terms clean; arithmetic 30,000 > 60 s, no crash); LSP test pins it (86 s). Reviewed. Model result: Sonnet, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
@@ -61783,6 +61783,22 @@
       "commits": [
         "36bc8c1a3"
       ]
+    },
+    {
+      "id": 7068,
+      "title": "[Sonnet] arithmetic [] on a 30,000-term stuck sum (0 + h a + … = h a + …, h free) runs over a minute with no limit cutting it off; earlier notes saw E-RESOURCE at 30,000 (a different shape?). Profile it first, then a step budget or the fix the profile points to (SW-1936 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
     }
   ]
 }
