@@ -61976,7 +61976,7 @@
     {
       "id": 7078,
       "title": "[Sonnet] A mutual group whose derived == runs out of budget part way (SW-1929's Elaborator::derived) may keep some members' instances while no_eq is set for the group: find out with a generated mutual pair at a low STITCHWORT_WORK_LIMIT, and roll back the partial instances if so (SW-1929 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61987,7 +61987,9 @@
       "body": "Started 16 Dec 10:32, Sonnet, est. 30 min.\n\n16 Dec 10:49: lane done (Sonnet, 15 min, est. 30). Partial confirmed: at work limit 1122000 A had == and B didn't; 1123000-1.3M both kept instances while reported run out. Elaborator::derived records the group's existing instances and removes those added when the derivation runs out (Logged::remove, journaled). Test sweeps the band; failed before. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "735157b7c"
+      ]
     },
     {
       "id": 7079,
@@ -62077,7 +62079,7 @@
     {
       "id": 7084,
       "title": "[DeepSeek] docs/testing.md 'Measuring a probe': a JS probe needs export def (build --js extracts only exports), and timing a backend means subtracting check's CPU (build on a file doesn't reuse the check cache); prefer user CPU over wall time under load (SW-1945 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62088,7 +62090,9 @@
       "body": "Also (SW-7073): a new example with expected warnings needs its message snapshot first: task test:example NAME=… with snapshot update (say the exact form).\n\nStarted 16 Dec 10:48, DeepSeek, est. 10 min.\n\n16 Dec 10:51: DeepSeek done (~6 min, est. 10). Four bullets in testing.md 'Measuring a probe' (export def for JS, backend timing, recording a new example's snapshot, NAME= is the example name), each checked against code/Taskfile. Reviewed. Model result: DeepSeek, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "ad0b3f5dd"
+      ]
     },
     {
       "id": 7085,
@@ -62162,7 +62166,7 @@
     {
       "id": 7089,
       "title": "[Sonnet] derive_data_eq's derivation_bug path refuses a mutual group without going through Elaborator::derived's resource branch, so instances declared before it may stay (SW-7078 made only the resource path all-or-nothing). Check whether it can leave a member with == and the group refused; if so, share the rollback",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62173,7 +62177,10 @@
       "body": "Started 16 Dec 10:51, Sonnet, est. 25 min; branched from main with SW-7078 merged into the worktree.\n\n16 Dec 11:09: lane done (Sonnet, ~17 min, est. 25). derivation_bug paths in ==, Show and Ord could leave members' instances while refusing the group; now share SW-7078's rollback (instances_before / forget_new_instances). Unreachable from source, so no forcing test; resources tests cover the helper. derive_ord_instance's per-member Ord is mixed by design (waiting member), commented. Branch contains SW-7078. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "50304d0cc",
+        "4c1bd43a4"
+      ]
     },
     {
       "id": 7090,
