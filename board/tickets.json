@@ -61580,7 +61580,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Repro: scratch copy of tools/fmt, Result removed from CommentsKeptProof's import → E-UNKNOWN-NAME Result.okInjective (main binary with SW-6834+SW-7050). Next free slot, ahead of everything.\n\nStarted 16 Dec 04:15, Opus, est. 40 min.",
+      "body": "Repro: scratch copy of tools/fmt, Result removed from CommentsKeptProof's import → E-UNKNOWN-NAME Result.okInjective (main binary with SW-6834+SW-7050). Next free slot, ahead of everything.\n\nStarted 16 Dec 04:15, Opus, est. 40 min.\n\n16 Dec 04:25: lane done (Opus, 10 min, est. 40). Not a bug: all 19 hints are real (each import removed, namespace still checks); my repro removed Result where the hint named Nat. Guard test an_import_reached_only_through_its_namespace_is_used added. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
