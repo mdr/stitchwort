@@ -7092,7 +7092,7 @@
     {
       "id": 2021,
       "title": "[Opus] Long blocks: kernel calls body.mentions(0) at every let (core check.rs:356, :535) and the elaborator recomputes a block's span per level: quadratic; then last-child loops (elaborator, kernel, term utilities, rt, JS) if stage 1 shows the playground can't do a 300-line block",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -7105,7 +7105,9 @@
       "body": "From docs/proposals/long-chains.md (stages 4-8). D2840, D2842. After SW-2018.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; waits for SW-2018.\n\nTriage (D3799, 2026-11-29): quadratic in long blocks; waits for SW-2018's stress measurements Size M. Evidence: crates/core/src/check.rs:467,699 body.mentions(0) at each let still present; SW-2018 still in backlog\n\n16 Dec: kernel part (mentions(0) at every let) done by SW-7113. Elaborator part remains: 1,000 lets ~1.0 s, 2,000 ~4.3 s to elaborate (SW-7113 measurement).\n\n16 Dec: SW-7113 review measured the elaborator part: 2,000 nested lets ~4.5 s, 3,000 ~17 s to elaborate (worse than quadratic); kernel 17 ms.\n\nStarted 16 Dec 16:16 (elaborator part only), Opus, est. 50 min; profile first.\n\n16 Dec 16:46: lane done (Opus, ~30 min, est. 50). Ctx name index (64+ names, by identity+len, hash then name check, scan on collision) and effects memo records nothing past a let. l3000 17.9 → 2.3 s, l2000 4.3 → 1.0 s, peak memory 1,016 → 202 MB; steps/hashes same. Reviewed by orchestrator: sound. Remaining stages 4-8 (last-child loops, spans) not needed by measurement unless playground stage 1 shows stack exhaustion. Model result: Opus, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "7cfa34893"
+      ]
     },
     {
       "id": 2022,
@@ -62615,7 +62617,7 @@
     {
       "id": 7114,
       "title": "[DeepSeek] dev tool: collapse a macOS sample file into top functions by self time with their top callers (task perf:sample-top -- FILE); docs/testing.md: --timings goes to stderr; link the tool from 'Measuring a probe'",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62626,7 +62628,9 @@
       "body": "Started 16 Dec 16:56, DeepSeek, est. 20 min.\n\n16 Dec 17:04: DeepSeek done (~20 min with one review round, est. 20): dev/sample-top.awk + task perf:sample-top; testing.md paragraph. Review: recursive totals overcounted → fixed (once per path). Model result: DeepSeek, needed fixes (recursion in totals).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "4f6deea9e 108ac9c51"
+      ]
     },
     {
       "id": 7115,
@@ -62799,7 +62803,7 @@
     {
       "id": 7125,
       "title": "[Sonnet] Fix main's CLI suite after 16 Dec merges: (1) re-record snapshots reordered by SW-7106 (source-order diagnostics): ~21 example snapshots (list in scratchpad/sw7106-names.txt), 6 goals/ examples, goal_index::goal_examples_in_the_index, docs/guide 04-functions.md:333 quoted lint output; check each is reorder-only; (2) test_json::a_decreasing_definition_whose_generated_lemmas_are_refused_fails_its_tests: weird2's lemmas are no longer refused (since SW-7103?); find another definition whose generated lemmas the kernel refuses, or restate the test; (3) codes::every_code_is_listed: E-TEST in source but not in docs/codes/codes.txt (SW-1911); (4) codes::entry_examples_check: L-OR-FAIL's broken example no longer lints",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62807,10 +62811,12 @@
         "impact:high"
       ],
       "epic": "test-infra",
-      "body": "Started 16 Dec 16:40, Sonnet, est. 40 min.",
+      "body": "Started 16 Dec 16:40, Sonnet, est. 40 min.\n\nModel result: Sonnet, worked, ~30 min (est. 40).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "b5a587a86"
+      ]
     },
     {
       "id": 7126,
