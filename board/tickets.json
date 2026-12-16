@@ -1,5 +1,5 @@
 {
-  "next": 7115,
+  "next": 7116,
   "tickets": [
     {
       "id": 47,
@@ -62392,7 +62392,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 14:15, Opus, est. 50 min; Fable review after.\n\n16 Dec 14:43: lane done (Opus, ~45 min, est. 50). Kept free-variable sets for bodies > 64 nodes (thread-local, keyed by address with Weak, cleared at 16K); checker Slots share one Rc copy between binds; result_type uses kept set. Depth 400: 44.9 → 29.7 s, 0.347 → 0.229 µs/step, steps identical. Prelude hash unchanged; soundness, core pass. Fable review before merge.",
+      "body": "Started 16 Dec 14:15, Opus, est. 50 min; Fable review after.\n\n16 Dec 14:43: lane done (Opus, ~45 min, est. 50). Kept free-variable sets for bodies > 64 nodes (thread-local, keyed by address with Weak, cleared at 16K); checker Slots share one Rc copy between binds; result_type uses kept set. Depth 400: 44.9 → 29.7 s, 0.347 → 0.229 µs/step, steps identical. Prelude hash unchanged; soundness, core pass. Fable review before merge.\n\n16 Dec 14:48: Fable review docs/reviews/SW-7101-kept-free-vars.md: merge; no stale hit possible (Weak holds the allocation), Slots consistent, uses_parameter = mentions(0); depth-100 identical steps. Should-fix test → follow-up. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62566,8 +62566,7 @@
       "agent": "",
       "where": "",
       "labels": [
-        "kind:design",
-        "impact:medium"
+        "kind:docs"
       ],
       "epic": "performance",
       "body": "",
@@ -62602,6 +62601,22 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7115,
+      "title": "[Sonnet] SW-7101 review follow-ups: a test that a dropped large body's kept free-variable entry is never hit by a later body at the same address (loop: build, free_variables, drop, build same-size body with other variables, assert), plus debug_assert on a hit that the Weak upgrades to the body (value.rs ~9170); nits: uses_parameter on small bodies back to early-exit mentions(0); cap the record by total set length, not entry count; FREE_VARIABLES try_with during teardown",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
