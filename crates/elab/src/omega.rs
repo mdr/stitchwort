@@ -2971,13 +2971,39 @@ impl Quoter {
         // (`atom`'s conversion check). Unfolded read-back is only for a
         // part too large to read back folded.
         let level = cx.level();
-        let t_folded = crate::check::quote_folded(&g, level, &t).ok();
+        // `t` read back folded, once a part reads back as a term it could
+        // equal. `t` is the first operand of the whole sum, so in a
+        // left-nested sum it is the rest of the sum, and reading it back for
+        // each of the sum's levels is quadratic (SW-7068). A term equals
+        // another only at the same size, so `t` is read back to the size of
+        // the part it is compared with, and a larger `t` is not the same.
+        let t_folded: std::cell::OnceCell<Option<Term>> = std::cell::OnceCell::new();
         let t_unfolded = std::cell::OnceCell::new();
         let same_as_t = |x: &Value| -> Result<bool> {
-            if let Some(t_folded) = &t_folded
-                && let Ok(x_folded) = crate::check::quote_folded(&g, level, x)
-            {
-                return Ok(crate::matching::same(&x_folded, t_folded));
+            if let Ok(x_folded) = crate::check::quote_folded(&g, level, x) {
+                let size = x_folded.subterms().count() as u64;
+                // The cap is generous: it only has to be one an equal term
+                // is under, whatever a node counts as in the read-back.
+                let cap = size.saturating_mul(4).saturating_add(64);
+                if let Some(t_folded) = t_folded.get() {
+                    if let Some(t_folded) = t_folded {
+                        return Ok(crate::matching::same(&x_folded, t_folded));
+                    }
+                } else {
+                    match stitchwort_core::value::quote_folded_at_most(&g, level, &t, cap) {
+                        Ok(Some(read)) => {
+                            let same = crate::matching::same(&x_folded, &read);
+                            let _ = t_folded.set(Some(read));
+                            return Ok(same);
+                        }
+                        // Larger than a part that size, so not the same.
+                        Ok(None) => return Ok(false),
+                        // Too large to read back folded: compare unfolded.
+                        Err(_) => {
+                            let _ = t_folded.set(None);
+                        }
+                    }
+                }
             }
             if t_unfolded.get().is_none() {
                 let _ = t_unfolded.set(cx.quote_or_written(&t)?);
@@ -2991,7 +3017,8 @@ impl Quoter {
             let current_forced = force(&g, current)?;
             match call_args(&current_forced, lib.add).as_deref() {
                 Some([x, rest]) => {
-                    if same_as_t(x)? {
+                    // The first part is `t` itself.
+                    if count == 0 || same_as_t(x)? {
                         count = count.saturating_add(1);
                         current = rest.clone();
                         continue;
