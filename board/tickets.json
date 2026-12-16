@@ -61620,7 +61620,7 @@
     {
       "id": 7059,
       "title": "[Opus] W-ARRAY-COPY: find where the consume analysis loses pushPop's accumulator (examples/extract/arrays.sw): with None => (array, total) no warning, with None => (Array.empty, total) (or Array.replicate (count := 0) 0) it warns UnknownCallback though the run makes no copies. Trace which arm of judge fails for the %match helper's result (returns_unshared, helper summaries, Own::Field on Some (rest, x)) and fix soundly (SW-7055 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -61628,7 +61628,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 04:45, Opus, est. 40 min. Branch from main + lane/SW-7055 + lane/SW-7060 (both touch the same analysis).",
+      "body": "Started 16 Dec 04:45, Opus, est. 40 min. Branch from main + lane/SW-7055 + lane/SW-7060 (both touch the same analysis).\n\n16 Dec 05:23: lane done (Opus, ~40 min, est. 40). Two links failed, not one: (1) consume.rs owned(), Own::Field arm refused non-record scrutinees, so pushPop.%match2's 'Some (rest, x)' arm owned nothing and its result was Unknown (returns_unshared false); (2) the fold's start (pushed, 0): pushed = foldLeft Array.empty Array.push was judged UnknownCallback, since callback_result only took a bare Def with a Fresh summary and Array.push @Nat is neither. SW-7055's Own::Field change alone couldn't help because of (2). Fix: non-record fields are owned as Root::Part (results only, via Source::Within; a change of one stays a NotOwned copy, never a caller charge); a named callback with only erased args, saturated by the callback's arity, is fresh if native or Fresh-summary. New examples array-copy-fold-pop (no warning) and array-copy-fold-pop-shared (warns; profile: 1 copy). Finding: pushPopKeep shape (None => (array, total)) copies 300x at run time but nothing warns, since verdicts owned by lifted %match helpers are never reported.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
