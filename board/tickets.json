@@ -5812,7 +5812,7 @@
     {
       "id": 1911,
       "title": "[Sonnet] elab small fixes: go-to-definition links kept from an undone attempt (F14), F17, F18's comments",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -5821,9 +5821,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 11). 30 min. F17 after SW-1902.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Small elab fixes Size S. Evidence: No commit names it",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 11). 30 min. F17 after SW-1902.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Small elab fixes Size S. Evidence: No commit names it\n\nStarted 16 Dec 04:47, Sonnet, est. 30 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
