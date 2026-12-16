@@ -59635,7 +59635,7 @@
     {
       "id": 6949,
       "title": "[Sonnet] The retried mismatch in unify_guessing_instance makes a fresh unknown without param/origin, so notes can't name the callee (e.g. traverse); carry the origin over (SW-6937 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -59643,9 +59643,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 16 Dec 00:40, Sonnet, est. 25 min.",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
