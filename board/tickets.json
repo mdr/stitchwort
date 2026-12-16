@@ -62280,7 +62280,7 @@
     {
       "id": 7095,
       "title": "[Sonnet] W-ARRAY-COPY precision: binding a built value with let loses the 'skip another field' precision SW-7087 gives a direct call (let o = duo l r; o.left.push 1 stays a copy where (duo l r).left.push 1 is in place); carry result places through a let (SW-7087 review N3)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62288,7 +62288,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 14:01, Sonnet, est. 35 min; Opus review after.",
+      "body": "Started 16 Dec 14:01, Sonnet, est. 35 min; Opus review after.\n\nFix: Own::Split in consume.rs judges a let-bound direct call's result per first step, so o.left.push in place when r used later; machine copies none (before: warned, no machine copy). cost_audit cases added (leftLet*), fail without the fix; 49 example checks identical before/after.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
