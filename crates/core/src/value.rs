@@ -1477,6 +1477,7 @@ fn enter_run<'a>(
     args: impl Iterator<Item = &'a Value>,
 ) -> (Rc<Term>, Env, usize) {
     let mut args = args.peekable();
+    // O(environment length) per call; see docs/proposals/persistent-environment.md.
     let mut env: Vec<Value> = closure.env.to_vec();
     env.extend(args.next().cloned());
     let mut body = &closure.body;
@@ -2734,6 +2735,7 @@ fn eval_step(g: &Ev, term: Rc<Term>, env: Env, stack: &mut Stack) -> Result<Cont
             }
         },
         Term::Loc(_, t) => Control::Eval(t.clone(), env),
+        // O(environment length) per call; see docs/proposals/persistent-environment.md.
         Term::Case(..) | Term::NumCase(..) => Control::Tree(term.clone(), env.to_vec(), None),
         Term::Eq(ty, _, _) => {
             let ty = ty
