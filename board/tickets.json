@@ -62857,7 +62857,7 @@
     {
       "id": 7128,
       "title": "[Sonnet] crates/core/tests/it/let_term.rs:333 rejects_a_case_under_a_let: its comment ('A let is a leaf: no case tree under it') is wrong: a Case under a let is accepted; the test fails with E-MALFORMED only because index 1 is out of scope (a let takes a slot but no variable level). Restate the test and fix matching comments in check_case/check_num_case; also Prelude::new() binds Nat without register_nat, so NumCase tests need a helper line in tests' common",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62865,7 +62865,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 16 Dec 17:40, DeepSeek, est. 20 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
