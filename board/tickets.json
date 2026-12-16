@@ -55613,10 +55613,12 @@
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 23:57, Sonnet, est. 20 min.\n\n(Correction: started 15 Dec 23:57, not 16 Dec.)\n\n16 Dec 00:08: lane done (Sonnet, 15 min, est. 25). core pretty.rs derived_tag_test prints Nat.equal k (T.%tag e) as C == e (fieldless constructors) wherever goals print ==. No existing snapshot moved; new reject example. Model result: Sonnet, worked.",
+      "body": "Started 16 Dec 23:57, Sonnet, est. 20 min.\n\n(Correction: started 15 Dec 23:57, not 16 Dec.)\n\n16 Dec 00:08: lane done (Sonnet, 15 min, est. 25). core pretty.rs derived_tag_test prints Nat.equal k (T.%tag e) as C == e (fieldless constructors) wherever goals print ==. No existing snapshot moved; new reject example. Model result: Sonnet, worked.\n\nMerged 16 Dec 00:10.",
       "created": "2026-12-12",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "dbb5669c2"
+      ]
     },
     {
       "id": 6720,
@@ -59773,10 +59775,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Fable (SW-6936 review): not reachable at the lambda arm, since forced_rules (unify.rs:2421) forces both sides first; the push_eta call at unify.rs:2968 wasn't traced. Low priority.\n\nStarted 15 Dec 23:50, Sonnet, est. 20 min.\n\n15 Dec 23:59: lane done (Sonnet, 25 min, est. 20). Unreachable today (force never returns Call; all three eta sites see forced values); can_apply -> applicable() forces itself. No hash moved. Model result: Sonnet, worked.",
+      "body": "Fable (SW-6936 review): not reachable at the lambda arm, since forced_rules (unify.rs:2421) forces both sides first; the push_eta call at unify.rs:2968 wasn't traced. Low priority.\n\nStarted 15 Dec 23:50, Sonnet, est. 20 min.\n\n15 Dec 23:59: lane done (Sonnet, 25 min, est. 20). Unreachable today (force never returns Call; all three eta sites see forced values); can_apply -> applicable() forces itself. No hash moved. Model result: Sonnet, worked.\n\nMerged 16 Dec 00:10.",
       "created": "2026-12-14",
-      "updated": "2026-12-15",
-      "commits": []
+      "updated": "2026-12-16",
+      "commits": [
+        "9e6636ee5"
+      ]
     },
     {
       "id": 6958,
