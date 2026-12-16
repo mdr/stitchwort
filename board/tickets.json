@@ -61554,7 +61554,7 @@
     {
       "id": 7055,
       "title": "[Sonnet] W-ARRAY-COPY warns on a destructured state pair inside a foldLeft callback ('the match's array is a callback parameter') though the run makes no copies (run --machine --profile: array copies none): see the 'take the pair apart first' form in docs/guide/06-namespaces-and-library.md. Make the check see through a match on the callback's own parameter, or say why not (SW-1854 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -61562,7 +61562,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 04:00, Sonnet, est. 30 min. Also: wording 'this call of this match copies the array it changes' on pushPop (SW-1815).",
+      "body": "Started 16 Dec 04:00, Sonnet, est. 30 min. Also: wording 'this call of this match copies the array it changes' on pushPop (SW-1815).\n\nLane: wording fixed (this `match` copies its array, which its `pop` changes); callback note added. Ownership through match on Option + Array.empty tried (two attempts, still warned): not shipped, see report.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
