@@ -4614,7 +4614,9 @@
       "body": "From SW-1163's review (docs/reviews/SW-1163-in-place-reuse-fresh-eyes.md §5, T7). Expected: 30 min. Ready now.\n\nD2273-D2277, D2590-D2592: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still true: pushPop (examples/extract/arrays.sw:27-33) keeps state.fst.\n\nBacklog grooming 27 Nov 2026: SW-1678 closed as a duplicate of this card: Its own body says \"Closes with SW-1809 and SW-1815\"; it is a tracking card for those two. Keep 1815 (the fix) and 1809.\n\nTriage (D3799, 2026-11-29): the example and the guide still do not show take-the-pair-apart-first; SW-1678 was closed into this Size S. Evidence: examples/extract/arrays.sw:27-33 pushPop still keeps state.fst\n\nStarted 16 Dec 03:54, Sonnet, est. 15 min (guide half done by SW-1854).\n\n16 Dec 04:00: lane done (Sonnet, 8 min, est. 15). pushPop takes the pair apart, None => (Array.empty, total); copies 20,000 → none at n=20,000 (measured). Snapshots: extract arrays.js, hash extract-arrays. W-ARRAY-COPY wording 'this call of this match copies' noted on SW-7055. Model result: Sonnet, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "01fa88b23"
+      ]
     },
     {
       "id": 1816,
@@ -61552,7 +61554,7 @@
     {
       "id": 7055,
       "title": "[Sonnet] W-ARRAY-COPY warns on a destructured state pair inside a foldLeft callback ('the match's array is a callback parameter') though the run makes no copies (run --machine --profile: array copies none): see the 'take the pair apart first' form in docs/guide/06-namespaces-and-library.md. Make the check see through a match on the callback's own parameter, or say why not (SW-1854 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -61560,7 +61562,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Started 16 Dec 04:00, Sonnet, est. 30 min. Also: wording 'this call of this match copies the array it changes' on pushPop (SW-1815).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
