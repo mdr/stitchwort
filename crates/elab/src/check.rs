@@ -1993,9 +1993,9 @@ impl<'e> Ctx<'e> {
 
     /// The note for a value of the plain type `type_name` where a `Monad`'s
     /// applied type `f b` is wanted, as when a callback to `traverse` or
-    /// `flatMap` returns no container. It can't name the callee: the unknown
-    /// `f` here is the one a retry made, without the origin the first
-    /// attempt recorded.
+    /// `flatMap` returns no container. It leaves the callee to the notes on
+    /// the unknown `f` (its origin), which not every call records, so it is
+    /// worded for either.
     fn monad_callback_note(&self, type_name: &str) -> String {
         format!(
             "this has to be a value inside a monad (such as `Option {type_name}`), but it is a \
@@ -7413,7 +7413,7 @@ fn is_interface_type(cx: &Ctx, ty: &Value) -> bool {
 /// (a call, or a name applied to arguments so far), for messages that
 /// print it as `?N` ([`stitchwort_core::globals::Meta::origin`]). The first
 /// recorded origin stays.
-fn note_origin(
+pub(crate) fn note_origin(
     cx: &Ctx,
     meta: &Term,
     param: &Name,

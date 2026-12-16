@@ -22,7 +22,7 @@ use stitchwort_syntax::ast::{
 };
 use stitchwort_syntax::{Diagnostic, Span};
 
-use crate::check::{Arg, Ctx, Result, apply_args, implicit_arg, infer, insert};
+use crate::check::{Arg, Ctx, Result, apply_args, implicit_arg, infer, insert, note_origin};
 use crate::named::Slot;
 use crate::reads::Ask;
 use crate::{Global, scope};
@@ -2838,11 +2838,13 @@ fn call(
     let mut term = Term::Def(f);
     let mut ty = crate::kernel::def_ty(&g, f)?;
     loop {
-        let Value::Pi(_, icit, dom, cod, _) = force(&g, ty.clone())? else {
+        let Value::Pi(x, icit, dom, cod, _) = force(&g, ty.clone())? else {
             unreachable!("the receiver's parameter is in the signature");
         };
         if icit.is_implicit() {
             let meta = implicit_arg(cx, icit, &dom);
+            // So a mismatch that names this unknown can say whose it is.
+            note_origin(cx, &meta, &x, &term, Some((icit, &dom)));
             let value = cx.eval(&meta)?;
             term = Term::app_icit(term, meta, icit);
             ty = cod.apply(&g, value)?;
