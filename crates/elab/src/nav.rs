@@ -1018,6 +1018,11 @@ impl Elaborator {
             nav.ref_log.clear();
             std::mem::take(&mut nav.pending)
         };
+        // With gluing, as while checking, also where called outside a
+        // check (after each component, `elaborate_namespace`): unglued,
+        // calls unfold, and a type can print as a definition's whole body.
+        let g = &self.ev();
+        let was = g.machine.glue.replace(self.gluing());
         for (span, ty, names, expr) in pending {
             // Also called between a declaration's operations, where nothing
             // would limit the printer's evaluation or its depth (SW-1430):
@@ -1027,8 +1032,8 @@ impl Elaborator {
             // check doesn't depend on whether navigation is on.
             let budget = &self.kernel.machine.budget;
             let saved = budget.start_attempt(self.options.limits);
-            let text = pretty::value_for_message_in(&self.ev(), self, &names, &ty);
-            let unfolded = value_not_unfolded(&self.ev(), &names, &ty);
+            let text = pretty::value_for_message_in(g, self, &names, &ty);
+            let unfolded = value_not_unfolded(g, &names, &ty);
             budget.restore(saved);
             let mut nav = nav.borrow_mut();
             if expr {
@@ -1045,6 +1050,7 @@ impl Elaborator {
                 }
             }
         }
+        g.machine.glue.set(was);
     }
 
     /// An import's item `item`, resolved to `key`.
