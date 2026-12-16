@@ -44,6 +44,21 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 16 Dec 2026
+
+### SW-1876: the parser's bracket depth is a per-declaration table; a 20,000-line comma-first list parses in 28 ms, not 7.9 s
+
+`continues_bracket` and `bracket_depth` (`crates/syntax/src/parser.rs`) counted
+brackets from the declaration's start on every call, and a line starting with
+`,` or a closer at the block's column calls them on each peek. Profile (macOS
+`sample`, `stitchwort check` of a generated 20,000-line comma-first list in a
+`let` block, main's release binary): all 2018 main-thread samples in
+`continues_bracket`; `check` took 8.04 s. Now `depth_before[i]` is built once
+beside `matching`, and both are a subtraction. Timing test
+`layout::a_long_comma_first_list_in_a_block_parses_in_linear_time` (nextest,
+parse only): 7.93 s before, 0.028 s after. Trees and errors unchanged (the
+parser unit tests and layout tests pass). One more `Vec<i32>` per declaration.
+
 ## 13 Dec 2026
 
 ### SW-6854: four `Text` helpers back to hand recursion; folds and maps cost 2 to 3 times in the checker's evaluator (accepted, explained, general fix proposed)
