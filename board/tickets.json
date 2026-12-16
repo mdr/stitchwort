@@ -61604,7 +61604,7 @@
     {
       "id": 7058,
       "title": "[Sonnet] Remove the 18 unused imports in tools/fmt that L-UNUSED-IMPORT reports since SW-6834 (Result x14, Text x2, Bool, Nat: Fmt.CommentsKeptProof, Fmt.TraverseFail, 14 Syntax.Follows*/ParseWalk* namespaces) with lint --fix=unused-import; check those namespaces (SW-7056 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
