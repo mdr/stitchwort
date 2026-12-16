@@ -62209,7 +62209,7 @@
     {
       "id": 7091,
       "title": "[Sonnet] W-ARRAY-COPY: a lifted match helper doesn't own its scrutinee, so match build 3 a Array.empty with | [b, ..rest] => b.push 1 copies ('doesn't own it') though the scrutinee is a fresh call result; let the helper own a fresh scrutinee (SW-7087 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62217,7 +62217,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Started 16 Dec 13:25, Sonnet, est. 35 min; base has SW-7093; Opus review after.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
