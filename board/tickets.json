@@ -62386,7 +62386,7 @@
     {
       "id": 7101,
       "title": "[Opus] Kernel time per step grows with context depth: the checker's environment is a Vec copied into every closure, and identical's closure comparison walks the whole body for free variables (SW-7098 depth 400: 0.27 µs/step vs 0.076 at 50). Profile, then share the environment (persistent list / Rc chunks) or cache free-variable sets; acceptance unchanged; Fable review",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62397,7 +62397,9 @@
       "body": "Started 16 Dec 14:15, Opus, est. 50 min; Fable review after.\n\n16 Dec 14:43: lane done (Opus, ~45 min, est. 50). Kept free-variable sets for bodies > 64 nodes (thread-local, keyed by address with Weak, cleared at 16K); checker Slots share one Rc copy between binds; result_type uses kept set. Depth 400: 44.9 → 29.7 s, 0.347 → 0.229 µs/step, steps identical. Prelude hash unchanged; soundness, core pass. Fable review before merge.\n\n16 Dec 14:48: Fable review docs/reviews/SW-7101-kept-free-vars.md: merge; no stale hit possible (Weak holds the allocation), Slots consistent, uses_parameter = mentions(0); depth-100 identical steps. Should-fix test → follow-up. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "7ec305e6b"
+      ]
     },
     {
       "id": 7102,
@@ -62420,7 +62422,7 @@
     {
       "id": 7103,
       "title": "[Sonnet] Branch equations after if h: refuse when the else branch uses its refutation h as a proof: in if h: b = True then … else if n == needsNot b h 1 then …, all three else equations fail E-TYPE-MISMATCH (binder b = False, later condition needs ¬(b = True)); functional induction converts it (refutation_of_other), the equation path doesn't. Same on main. Repro c2 in SW-7098 review scratch r7098/c.sw",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62431,7 +62433,9 @@
       "body": "Started 16 Dec 13:48, Sonnet, est. 35 min; base has SW-7098.\n\n16 Dec 14:15: lane done (Sonnet, ~45 min incl. a fix round, est. 35). refutation_of_other applied whenever the else branch reads h (not only marked); call_with_tail shifts with cutoff 0 when reads_hyp so the shared tail keeps sharing; skip message shows the kernel's first label. Reading chains quadratic (depth 100: 40.7 M steps; decreasing 50.5 M). No existing hash changed. Opus review before merge.\n\n16 Dec 14:35: Opus review docs/reviews/SW-7103-else-refutation.md: merge; 37 definitions, all main's equations identical (induct too); 40 previously refused now generated; cutoff-0 shift right in every case. Should-fix (message format) → follow-up. Model result: Sonnet, needed fixes (kept tail sharing).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "d02a8a719 8e89f9eeb"
+      ]
     },
     {
       "id": 7104,
@@ -62452,7 +62456,7 @@
     {
       "id": 7105,
       "title": "[Sonnet] SW-7086 review follow-ups: substitution_reach (core check.rs ~2253) is a hand copy of Unchanged::look (~2910): share the walk or debug_assert in refine_in that each kept value comes back unchanged; note the reach-cache invariant on Ctx's env field; facts_changed comment (elab check.rs ~932) says why it can't happen; kernel.rs ~531 doc mentions calls; tighten nesting test ceiling 12 M → ~4 M; decide_match.rs ~206 and families.rs ~956 use Ctx::refined",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62463,7 +62467,9 @@
       "body": "Started 16 Dec 14:16, Sonnet, est. 30 min; base has SW-7086.\n\n16 Dec 14:36: lane done (Sonnet, ~40 min, est. 30). debug_assert in refine_in that kept values substitute unchanged (shared walk not done: different shapes); reach invariant doc; facts_changed and kernel.rs docs; nesting ceiling 12 → 8 M (release only); decide_match/families not a direct swap, left. Debug runs of the elaboration tests: assertion never fires. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "4e1f84016"
+      ]
     },
     {
       "id": 7106,
