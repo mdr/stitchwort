@@ -1148,6 +1148,8 @@ impl An<'_> {
     /// [`Self::run_unread`], with `assumed` the parameters being decided up
     /// the call chain, taken as unread. Occurrences it can't place count as
     /// reads, so a doubt is a use of the argument and the copy is charged.
+    /// Past eight levels of hand-overs it answers "read", so a longer
+    /// chain than the runtime's greatest fixpoint is charged the copy.
     fn unread_param(&self, id: DefId, k: usize, assumed: &mut Vec<(DefId, usize)>) -> bool {
         const DEPTH: usize = 8;
         if assumed.contains(&(id, k)) {
@@ -1155,6 +1157,13 @@ impl An<'_> {
         }
         let def = self.kernel().def(id);
         let n = def.arity();
+        // The runtime never drops a native's argument.
+        if self.e.consuming_native(id).is_some()
+            || self.e.reading_native(id).is_some()
+            || self.kernel().env.registry().is_runtime_native(id)
+        {
+            return false;
+        }
         let Some(run) = def.own_run_body().or_else(|| def.computing_body()) else {
             return false;
         };
@@ -1166,6 +1175,10 @@ impl An<'_> {
         let mut mentions = 0;
         let mut dead = 0;
         let mut handed = Vec::new();
+        // The nodes that are a call's function part: only the whole call
+        // is looked at, since the runtime drops an argument of a call with
+        // all its arguments only.
+        let mut inner = std::collections::HashSet::new();
         for (t, binders) in body.subterms() {
             match t {
                 Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..)
@@ -1173,11 +1186,24 @@ impl An<'_> {
                 {
                     mentions += 1;
                 }
-                Term::App(f, a, _) if matches!(a.strip_loc(), Term::Var(i) if *i == param + binders) =>
-                {
-                    let (head, args) = crate::time::spine(f);
-                    if let Term::Def(g) = head {
-                        handed.push((*g, args.len()));
+                Term::App(f, _, _) if !inner.contains(&(t as *const Term)) => {
+                    let mut cur = &**f;
+                    loop {
+                        inner.insert(cur as *const Term);
+                        match cur {
+                            Term::Loc(_, x) | Term::Ann(x, _) => cur = x,
+                            _ => break,
+                        }
+                    }
+                    let (head, args) = crate::time::spine(t);
+                    if let Term::Def(g) = head
+                        && args.len() == self.kernel().def(*g).arity()
+                    {
+                        for (at, (a, _)) in args.iter().enumerate() {
+                            if matches!(a.strip_loc(), Term::Var(i) if *i == param + binders) {
+                                handed.push((*g, at));
+                            }
+                        }
                     }
                 }
                 Term::Let(_, _, v, b, _, _) => {
@@ -1220,6 +1246,13 @@ impl An<'_> {
         // `x` is index 0 in `body`.
         let (mut uses, mut projected) = (0, 0);
         for (t, binders) in body.subterms() {
+            // A lambda holding `x` captures the whole record, fields and
+            // all, so the optimiser keeps every field.
+            if let Term::Lam(_, _, b, _) = t
+                && b.mentions(binders + 1)
+            {
+                return 0;
+            }
             match t {
                 Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) if *i == binders => {
                     uses += 1;
@@ -1385,7 +1418,9 @@ impl An<'_> {
                                 // reads a field and the whole again, so
                                 // the field is a variable by then).
                                 if erased[k]
-                                    || (self.is_variable_or_field(a) && self.run_unread(*id, k))
+                                    || (args.len() == def.arity()
+                                        && self.is_variable_or_field(a)
+                                        && self.run_unread(*id, k))
                                 {
                                     continue;
                                 }

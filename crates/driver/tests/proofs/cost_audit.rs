@@ -1888,6 +1888,20 @@ def sizeOfDuo (o: Duo) (x: Nat): Nat := o.left.size
 def growDuoCase (o: Duo): Nat := (o.left.push 1).size + sizeOfDuo o 0
 
 def duoCaseFresh (count: Nat): Nat := growDuoCase { left = Array.replicate count 0, right = Array.replicate count 0 }
+
+def keepsLeft (l: Array Nat) (r: Array Nat): Nat :=
+  let o: Duo := { left = l, right = r }
+  ([1, 2, 3].map (u => o.left.size + u)).sum
+
+def pushKeepsLeft (a: Array Nat): Nat := keepsLeft (a.push 1) a
+
+def keepsLeftFresh (count: Nat): Nat := pushKeepsLeft (Array.replicate count 0)
+
+def ignoresNat (a: Array Nat) (b: Nat): Nat := b
+
+def pushPartial (l: Array Nat): Nat := (l.push 1).size + ([1, 2].map (ignoresNat l)).sum
+
+def partialFresh (count: Nat): Nat := pushPartial (Array.replicate count 0)
 ";
 
 const LAST_USE: &[Pair] = &[
@@ -2699,6 +2713,18 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec![n.to_string()],
         audited: true,
     },
+    Pair {
+        f: "CostAuditLastUse.keepsLeftFresh",
+        time: "CostAuditLastUse.keepsLeftFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.partialFresh",
+        time: "CostAuditLastUse.partialFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
 ];
 
 /// The definition named `name`.
@@ -2828,6 +2854,8 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         check("walkDead", &[Reason::Fresh, Reason::Fresh]);
         check("pushIgnoring", &[Reason::LastUse]);
         check("growDuoCase", &[Reason::LiveRecord]);
+        check("pushKeepsLeft", &[Reason::UsedLater]);
+        check("pushPartial", &[Reason::UsedLater]);
         check("growTwoLet", &[Reason::LastUse]);
         check("twoLetShared", &[Reason::UsedLater]);
         check("twoLetSame", &[Reason::UsedLater]);
@@ -3171,6 +3199,13 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("walkDeadFresh 50", false),
         ("ignoringFresh 50", false),
         ("duoCaseFresh 50", true),
+        // A lambda capturing the record keeps its other field, which holds
+        // the array (SW-7124 review, B1).
+        ("keepsLeftFresh 50", true),
+        // Only a call with all its arguments drops one; the optimiser
+        // removes this partial application, so the charge is an
+        // overcharge (S1).
+        ("partialFresh 50", false),
     ];
     let mut made_all = Vec::new();
     for (call, copies) in cases {
