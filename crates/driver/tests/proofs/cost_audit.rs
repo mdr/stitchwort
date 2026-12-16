@@ -1515,6 +1515,51 @@ def growEither (c: Bool) (a: Array Nat) (e: Array Nat): Nat := ((either c a e).l
 def keepEither (c: Bool) (array: Array Nat): Nat := growEither c array (Array.replicate 3 0) + array.size
 
 def eitherFresh (c: Bool) (count: Nat): Nat := growEither c (Array.replicate count 0) (Array.replicate count 0)
+
+def apply (a: Array Nat) (f: Array Nat → Array Nat): Array Nat := f a
+
+def keepApplied (array: Array Nat): Nat := ((apply array (x => x)).push 1).size + array.size
+
+def appliedFresh (count: Nat): Nat := ((apply (Array.replicate count 0) (x => x)).push 1).size
+
+def keepApplyNew (array: Array Nat): Nat := ((apply array (_ => Array.replicate 3 0)).push 1).size + array.size
+
+def keepLastOf (arrays: List (Array Nat)) (empty: Array Nat): Nat :=
+  ((arrays.foldLeft empty (_ x => x)).push 1).size + arrays.length
+
+def lastOfShared (array: Array Nat): Nat := keepLastOf [array] (Array.replicate 3 0)
+
+def keepFirstOf (arrays: List (Array Nat)) (start: Array Nat): Nat :=
+  ((arrays.foldLeft start (acc _ => acc)).push 1).size + start.size
+
+def firstOfFresh (count: Nat): Nat :=
+  (([Array.replicate 3 0].foldLeft (Array.replicate count 0) (acc _ => acc)).push 1).size
+
+def keepNested (array: Array Nat): Nat := ((apply array (x => apply x (y => y))).push 1).size + array.size
+
+def twice (a: Array Nat) (f: Array Nat → Array Nat): Array Nat := f (f a)
+
+def keepTwice (array: Array Nat): Nat := ((twice array (x => x)).push 1).size + array.size
+
+def twiceFresh (count: Nat): Nat := ((twice (Array.replicate count 0) (x => x)).push 1).size
+
+type Trio = { a: Array Nat, b: Array Nat, c: Array Nat }
+
+def foldTrio (xs: List Nat) (acc: Trio) (f: Trio → Nat → Trio): Trio := match xs with
+  | [] => acc
+  | [x, ..rest] => foldTrio rest (f acc x) f
+
+def growRotated (array: Array Nat): Nat :=
+  ((foldTrio [1, 2] { a = Array.replicate 3 0, b = Array.replicate 3 0, c = array } (t _ => { a = t.b, b = t.c, c = t.a })).a.push 1).size
+
+def keepRotated (array: Array Nat): Nat := growRotated array + array.size
+
+def growRotatedB (array: Array Nat): Nat :=
+  ((foldTrio [1] { a = Array.replicate 3 0, b = array, c = Array.replicate 3 0 } (t _ => { a = t.b, b = t.c, c = t.a })).a.push 1).size
+
+def keepRotatedB (array: Array Nat): Nat := growRotatedB array + array.size
+
+def rotatedFresh (count: Nat): Nat := growRotated (Array.replicate count 0)
 ";
 
 const LAST_USE: &[Pair] = &[
@@ -1871,6 +1916,72 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec!["True".into(), n.to_string()],
         audited: true,
     },
+    Pair {
+        f: "CostAuditLastUse.keepApplied",
+        time: "CostAuditLastUse.keepApplied.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.appliedFresh",
+        time: "CostAuditLastUse.appliedFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepApplyNew",
+        time: "CostAuditLastUse.keepApplyNew.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.lastOfShared",
+        time: "CostAuditLastUse.lastOfShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.firstOfFresh",
+        time: "CostAuditLastUse.firstOfFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepNested",
+        time: "CostAuditLastUse.keepNested.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepTwice",
+        time: "CostAuditLastUse.keepTwice.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.twiceFresh",
+        time: "CostAuditLastUse.twiceFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepRotated",
+        time: "CostAuditLastUse.keepRotated.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepRotatedB",
+        time: "CostAuditLastUse.keepRotatedB.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.rotatedFresh",
+        time: "CostAuditLastUse.rotatedFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
 ];
 
 /// The definition named `name`.
@@ -1966,6 +2077,24 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         // An argument at either field by the arm: both are relied on,
         // whichever arm runs, so the shared one is charged.
         assert_eq!(reasons("keepEither"), [Reason::UsedLater, Reason::Fresh]);
+        // A lambda returning its own parameter returns what the callee
+        // handed it, here the caller's argument; one returning a new array
+        // returns something fresh (SW-7094).
+        assert_eq!(reasons("keepApplied"), [Reason::UsedLater]);
+        assert_eq!(reasons("appliedFresh"), [Reason::Fresh]);
+        assert_eq!(reasons("keepApplyNew"), [Reason::Fresh]);
+        assert_eq!(reasons("keepLastOf"), [Reason::UnknownCallback]);
+        assert_eq!(reasons("keepFirstOf"), [Reason::UsedLater]);
+        assert_eq!(reasons("firstOfFresh"), [Reason::Fresh]);
+        assert_eq!(reasons("keepNested"), [Reason::UsedLater]);
+        assert_eq!(reasons("keepTwice"), [Reason::UsedLater]);
+        assert_eq!(reasons("twiceFresh"), [Reason::Fresh]);
+        // A fold moving fields round: after two calls `.a` holds what
+        // started in `.c`, so the result's fixed point is over all of it,
+        // not just `.a` (SW-7094 review, B1); one call is the control.
+        assert_eq!(reasons("growRotated"), [Reason::Fresh]);
+        assert_eq!(reasons("keepRotated"), [Reason::UsedLater]);
+        assert_eq!(reasons("keepRotatedB"), [Reason::UsedLater]);
         // Each array the shapes change is in place in the callee.
         for name in ["pushSlot", "pushState", "pushTwin", "pushPoly", "pushSide"] {
             let got = reasons(name);
@@ -2085,6 +2214,19 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("eitherFresh True 50", false),
         ("keepEither True (Array.replicate 50 0)", true),
         ("keepEither False (Array.replicate 50 0)", false),
+        // A lambda returning its own parameter (SW-7094).
+        ("keepApplied (Array.replicate 50 0)", true),
+        ("appliedFresh 50", false),
+        ("keepApplyNew (Array.replicate 50 0)", false),
+        ("lastOfShared (Array.replicate 50 0)", true),
+        ("keepFirstOf [] (Array.replicate 50 0)", true),
+        ("firstOfFresh 50", false),
+        ("keepNested (Array.replicate 50 0)", true),
+        ("keepTwice (Array.replicate 50 0)", true),
+        ("twiceFresh 50", false),
+        ("keepRotated (Array.replicate 50 0)", true),
+        ("keepRotatedB (Array.replicate 50 0)", true),
+        ("rotatedFresh 50", false),
     ];
     let mut made_all = Vec::new();
     for (call, copies) in cases {

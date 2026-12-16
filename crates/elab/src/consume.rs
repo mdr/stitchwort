@@ -877,12 +877,23 @@ enum Own {
     /// Function parameter `k` of the definition.
     Function(usize),
     No(Reason),
+    /// Not unshared, for the reason and at the use a judgement gave.
+    Fails(Reason, Option<Span>),
 }
 
 /// A binder's identity: the node that binds it and its position there
 /// (`(0, k)` for parameter `k`). Levels repeat across sibling scopes;
 /// these don't.
 type Key = (usize, usize);
+
+/// A callback whose result [`An::lambda_result`] is working out: callback
+/// `k` of the callee, what its whole result is assumed to rely on this
+/// round, and whether anything handed back to it used that.
+struct Busy {
+    k: usize,
+    result: Vec<Placed>,
+    used: std::cell::Cell<bool>,
+}
 
 #[derive(Clone, Debug)]
 struct Slot {
@@ -1842,7 +1853,8 @@ impl An<'_> {
     }
 
     /// The ownership of parameter `j` of the lambda passed as the callee's
-    /// function parameter `k`.
+    /// function parameter `k`, for changes made in the lambda: a callback's
+    /// parameter whatever went wrong ([`Self::passed_to`]).
     #[allow(clippy::too_many_arguments)]
     fn callback_param(
         &self,
@@ -1854,47 +1866,74 @@ impl An<'_> {
         env: &[Slot],
         lf: &Leaf,
     ) -> Own {
-        let Some(sources) = s.hands(k, j) else {
-            return Own::No(Reason::UnknownCallback);
-        };
+        if !self.owning {
+            return Own::No(Reason::NotOwned);
+        }
+        match self.passed_to(s, k, j, args, cut, env, lf, &[]) {
+            Ok(roots) => Own::Roots(roots),
+            Err(_) => Own::No(Reason::UnknownCallback),
+        }
+    }
+
+    /// What parameter `j` of the lambda passed as the callee's function
+    /// parameter `k` relies on to be unshared, or why it isn't. `busy`
+    /// lists the callbacks whose results are being worked out further out
+    /// ([`Self::lambda_result`]), each with what its whole result is
+    /// assumed to rely on in the current round of that fixed point: what
+    /// one of them hands back relies on that.
+    #[allow(clippy::too_many_arguments)]
+    fn passed_to(
+        &self,
+        s: &Summary,
+        k: usize,
+        j: usize,
+        args: &[(&Rc<Term>, stitchwort_core::Icit)],
+        cut: usize,
+        env: &[Slot],
+        lf: &Leaf,
+        busy: &[&Busy],
+    ) -> Judged {
+        let unknown = (Reason::UnknownCallback, None);
+        let sources = s.hands(k, j).ok_or(unknown)?;
         let mut roots = Vec::new();
         for source in sources {
             match source {
                 // Never in a hands list (`sources_of`).
-                Source::Within(_) | Source::Part(..) => return Own::No(Reason::UnknownCallback),
+                Source::Within(_) | Source::Part(..) => return Err(unknown),
                 Source::Param(i) => {
-                    let Some((a, _)) = args.get(*i) else {
-                        return Own::No(Reason::UnknownCallback);
-                    };
-                    match self.judge(a, &[], cut, env, lf) {
-                        Ok(r) => roots.extend(r),
-                        Err(_) => return Own::No(Reason::UnknownCallback),
-                    }
+                    let (a, _) = args.get(*i).ok_or(unknown)?;
+                    roots.extend(self.judge(a, &[], cut, env, lf)?);
+                }
+                Source::Result(k2) if busy.iter().any(|b| b.k == *k2) => {
+                    let b = busy.iter().find(|b| b.k == *k2).expect("checked");
+                    b.used.set(true);
+                    roots.extend(b.result.iter().cloned());
                 }
                 Source::Result(k2) => {
-                    let Some((a, _)) = args.get(*k2) else {
-                        return Own::No(Reason::UnknownCallback);
-                    };
+                    let (a, _) = args.get(*k2).ok_or(unknown)?;
                     match peel(a) {
-                        Term::Lam(..) => {
-                            if !self.returns_unshared(a, env, lf) {
-                                return Own::No(Reason::UnknownCallback);
-                            }
-                        }
+                        Term::Lam(..) => roots.extend(self.lambda_result(
+                            a,
+                            s,
+                            *k2,
+                            args,
+                            cut,
+                            &[],
+                            env,
+                            lf,
+                            busy,
+                        )?),
                         Term::Var(ix) => match env.len().checked_sub(ix + 1).map(|l| &env[l].own) {
                             Some(Own::Function(q)) => roots.push(whole(Root::Result(*q))),
-                            _ => return Own::No(Reason::UnknownCallback),
+                            _ => return Err(unknown),
                         },
                         _ if self.fresh_callback(a, s.callback_arity(*k2)) => {}
-                        _ => return Own::No(Reason::UnknownCallback),
+                        _ => return Err(unknown),
                     }
                 }
             }
         }
-        if !self.owning {
-            return Own::No(Reason::NotOwned);
-        }
-        Own::Roots(roots)
+        Ok(roots)
     }
 
     /// Whether the callee (summary `s`) hands argument `j` of its function
@@ -1926,7 +1965,7 @@ impl An<'_> {
                 }
                 Source::Result(k2) => {
                     let (a, _) = args.get(k2).ok_or((Reason::UnknownCallback, None))?;
-                    self.callback_result(a, s.callback_arity(k2), path, env, lf)
+                    self.callback_result(a, s, k2, args, cut, path, env, lf)
                 }
             };
             roots.extend(judged.map_err(|_| (Reason::UnknownCallback, None))?);
@@ -1934,20 +1973,27 @@ impl An<'_> {
         Ok(roots)
     }
 
-    /// What the callback `arg`, called with `arity` arguments, returns
-    /// relies on to be unshared: nothing for a lambda that returns something
-    /// unshared when its parameters are, or a named definition whose result
-    /// is fresh; what a function parameter returns.
+    /// What the callback `arg`, passed as function parameter `k` of the
+    /// callee (summary `s`, arguments `args`), returns (its field `path`)
+    /// relies on to be unshared: for a lambda, what its result relies on,
+    /// its parameters relying on what the callee hands them; nothing for a
+    /// named definition whose result is fresh; what a function parameter
+    /// returns.
+    #[allow(clippy::too_many_arguments)]
     fn callback_result(
         &self,
         arg: &Term,
-        arity: usize,
+        s: &Summary,
+        k: usize,
+        args: &[(&Rc<Term>, stitchwort_core::Icit)],
+        cut: usize,
         path: &[Step],
         env: &[Slot],
         lf: &Leaf,
     ) -> Judged {
+        let arity = s.callback_arity(k);
         match peel(arg) {
-            Term::Lam(..) if self.returns_unshared(arg, env, lf) => Ok(Vec::new()),
+            Term::Lam(..) => self.lambda_result(arg, s, k, args, cut, path, env, lf, &[]),
             Term::Var(ix) if path.is_empty() => {
                 match env.len().checked_sub(ix + 1).map(|l| &env[l].own) {
                     Some(Own::Function(q)) => Ok(vec![whole(Root::Result(*q))]),
@@ -1974,24 +2020,105 @@ impl An<'_> {
             && self.e.returns_fresh(*g)
     }
 
-    /// Whether the lambda `t` returns something unshared when its
-    /// parameters are: its body's result, its `let`s followed.
-    fn returns_unshared(&self, t: &Term, env: &[Slot], lf: &Leaf) -> bool {
+    /// What the result (its field `path`) of the lambda `t`, passed as
+    /// function parameter `k` of the callee (summary `s`, arguments `args`,
+    /// called at `cut`), relies on to be unshared: its body's result, its
+    /// `let`s followed, with each parameter relying on what the callee
+    /// hands it ([`Self::passed_to`]). A lambda returning its own
+    /// parameter (`x => x`) returns what the callee handed it, which may be
+    /// the caller's shared argument (SW-7094). `busy` is as for
+    /// `passed_to`.
+    ///
+    /// Where the callee hands the lambda's own result back to it (a fold's
+    /// accumulator), the result is a fixed point: each round assumes the
+    /// whole result relies on what the last round found, until a round
+    /// finds nothing new. It has to be the whole result, not the field
+    /// `path`: a body moving fields round (`{ a = t.b, b = t.c, c = t.a }`)
+    /// brings to `.a`, after a few calls, what started in `.c`. Roots are
+    /// finitely many (placements stop at [`MAX_PLACE`]), so it settles;
+    /// past 8 rounds the answer is `UnknownCallback`, a copy.
+    #[allow(clippy::too_many_arguments)]
+    fn lambda_result(
+        &self,
+        t: &Term,
+        s: &Summary,
+        k: usize,
+        args: &[(&Rc<Term>, stitchwort_core::Icit)],
+        cut: usize,
+        path: &[Step],
+        env: &[Slot],
+        lf: &Leaf,
+        busy: &[&Busy],
+    ) -> Judged {
+        let mut result: Vec<Placed> = Vec::new();
+        for _ in 0..8 {
+            let me = Busy {
+                k,
+                result: result.clone(),
+                used: std::cell::Cell::new(false),
+            };
+            let mut chain = busy.to_vec();
+            chain.push(&me);
+            let at_path = self.lambda_round(t, s, k, args, cut, path, env, lf, &chain);
+            if !me.used.get() {
+                return at_path;
+            }
+            let whole = self
+                .lambda_round(t, s, k, args, cut, &[], env, lf, &chain)
+                .map_err(|_| (Reason::UnknownCallback, None))?;
+            let before = result.len();
+            for p in whole {
+                if !result.contains(&p) {
+                    result.push(p);
+                }
+            }
+            if result.len() == before {
+                return at_path;
+            }
+        }
+        Err((Reason::UnknownCallback, None))
+    }
+
+    /// One round of [`Self::lambda_result`]: the lambda's result at `path`,
+    /// with what `busy` assumes.
+    #[allow(clippy::too_many_arguments)]
+    fn lambda_round(
+        &self,
+        t: &Term,
+        s: &Summary,
+        k: usize,
+        args: &[(&Rc<Term>, stitchwort_core::Icit)],
+        cut: usize,
+        path: &[Step],
+        env: &[Slot],
+        lf: &Leaf,
+        busy: &[&Busy],
+    ) -> Judged {
+        // `n` counts nested lambdas too (`x => y => …`), past the
+        // callback's arity: the callee hands those nothing (`hands` has no
+        // entry), so they fail, and a result relying on one is a copy.
         let Some((n, body)) = lambdas(t) else {
-            return false;
+            return Err((Reason::UnknownCallback, None));
         };
         let node = ptr(lambda_node(t));
         let Some(&lam) = lf.lams.get(&node) else {
-            return false;
+            return Err((Reason::UnknownCallback, None));
         };
-        let mut env: Vec<Slot> = env.to_vec();
+        let mut inner: Vec<Slot> = env.to_vec();
         for j in 0..n {
-            env.push(Slot {
-                own: Own::Roots(Vec::new()),
+            // Why a parameter isn't unshared (the caller's argument used
+            // later, say) is why the result isn't, if it returns it.
+            let own = match self.passed_to(s, k, j, args, cut, env, lf, busy) {
+                Ok(roots) => Own::Roots(roots),
+                Err((reason, at)) => Own::Fails(reason, at),
+            };
+            inner.push(Slot {
+                own,
                 lam,
                 key: (node, j),
             });
         }
+        let mut env = inner;
         let mut body = body;
         loop {
             match body {
@@ -2016,7 +2143,7 @@ impl An<'_> {
             }
         }
         let end = self.end(body, lf);
-        matches!(self.judge(body, &[], end, &env, lf), Ok(r) if r.is_empty())
+        self.judge(body, path, end, &env, lf)
     }
 
     /// Whether `t` (its field `path`) is unshared where the value is taken
@@ -2207,8 +2334,9 @@ impl An<'_> {
                                         }
                                         Source::Result(k) => {
                                             let a = args.get(k).ok_or((Reason::NotOwned, None))?;
-                                            let arity = summary.callback_arity(k);
-                                            self.callback_result(a.0, arity, rest, env, lf)?
+                                            self.callback_result(
+                                                a.0, &summary, k, &args, cut, rest, env, lf,
+                                            )?
                                         }
                                     };
                                     out.extend(place(below, judged));
@@ -2239,6 +2367,7 @@ impl An<'_> {
         match &env[level].own {
             Own::Roots(r) => Ok(r.clone()),
             Own::No(reason) => Err((*reason, None)),
+            Own::Fails(reason, at) => Err((*reason, *at)),
             Own::Function(_) => Err((Reason::NotOwned, None)),
             Own::Proj {
                 src,

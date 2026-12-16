@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this `push` copies its array: it is used again afterwards
+    ╭─[ accept/array-copy-lambda-returns-param.sw:14:46 ]
+    │
+ 14 │ def keepApplied (array: Array Nat): Nat := ((apply array (x => x)).push 1).size + array.size
+    │                                              ──────────────┬─────────────         ──┬──  
+    │                                                            ╰───────────────────────────── copies the whole array, O(size)
+    │                                                                                     │    
+    │                                                                                     ╰──── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
