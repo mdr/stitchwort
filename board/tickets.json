@@ -5158,7 +5158,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 2). Needs one profiled run of 5-20 s (D2636). 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; chapter 11 not re-read today.\n\nTriage (D3799, 2026-11-29): Requote chapter 11's profile after one profiled day-11 run. Size S. Evidence: audit 22 Nov: chapter 11 not re-read\n\nStarted 16 Dec 01:29, Sonnet, est. 15 min.",
+      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 2). Needs one profiled run of 5-20 s (D2636). 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; chapter 11 not re-read today.\n\nTriage (D3799, 2026-11-29): Requote chapter 11's profile after one profiled day-11 run. Size S. Evidence: audit 22 Nov: chapter 11 not re-read\n\nStarted 16 Dec 01:29, Sonnet, est. 15 min.\n\n16 Dec 01:33: lane done (Sonnet, 4 min, est. 15). primes 1.617→1.602 s; day 11 machine 4.543→2.732 s (load ~27, may be inflated); prose requoted. Model result: Sonnet, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
@@ -21745,7 +21745,7 @@
     {
       "id": 4501,
       "title": "[Sonnet] task test:example NAME=a,b,c fails every test in 0.02 s with no reason when one listed name matches no example file: name the unmatched entry and stop with a clear message (SW-4496)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -21755,9 +21755,9 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): test:example unmatched name fails silently. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: The task runner is out of bounds under the task's no-task rule.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `read crates/cli/tests/running/examples.rs (no run)` Saw: code: common::filter_error names 'part that matches no example: `examples`' (unit test a_filter_part_that_matches_nothing_is_an_error) Expected: unmatched entry named, clear stop Note: Fixed by 3ca41cf65 'Fail EXAMPLES filters whose parts match nothing'; verified by reading code and its test, not by running the task (task runner / nextest not allowed)",
+      "body": "Triage (D3799, 2026-11-29): test:example unmatched name fails silently. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: The task runner is out of bounds under the task's no-task rule.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `read crates/cli/tests/running/examples.rs (no run)` Saw: code: common::filter_error names 'part that matches no example: `examples`' (unit test a_filter_part_that_matches_nothing_is_an_error) Expected: unmatched entry named, clear stop Note: Fixed by 3ca41cf65 'Fail EXAMPLES filters whose parts match nothing'; verified by reading code and its test, not by running the task (task runner / nextest not allowed)\n\nStarted 16 Dec 01:33, Sonnet, est. 15 min.",
       "created": "2026-11-21",
-      "updated": "2026-11-29",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
