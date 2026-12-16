@@ -62619,7 +62619,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 15:00, Sonnet, est. 30 min; base has SW-7101.",
+      "body": "Started 16 Dec 15:00, Sonnet, est. 30 min; base has SW-7101.\n\nDone: stale-address test (fails at round 119 with Weak::new(), passes with Weak), debug_assert on hit, uses_parameter small-body mentions(0), total-length cap 4M, try_with. core 590 pass, snap prelude unchanged, if_chain pass.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
