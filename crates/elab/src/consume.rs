@@ -160,7 +160,9 @@ enum Root {
     /// at the path, if the argument's constructors match it (SW-7071).
     Param(usize, Vec<Step>),
     /// Part of parameter `i` at a position no path names: reached through
-    /// a callee's result ([`Source::Within`]), `List.headOr`'s element.
+    /// a callee's result ([`Source::Within`]), `List.headOr`'s element, a
+    /// field of a type with indices, or any constructor's field in a group
+    /// that settles only without constructor paths.
     /// Unshared when the whole argument is, at its last use, so it may be
     /// returned, but a change of it is a copy.
     Part(usize),
@@ -545,29 +547,43 @@ impl Elaborator {
                 .collect(),
             None => vec![id],
         };
-        {
-            let mut table = self.caches.consume.borrow_mut();
-            for &m in &ids {
-                table.busy.insert(m);
-                let start = Rc::new(self.optimistic(m));
-                table.summaries.insert(m, start);
-            }
-        }
+        self.caches
+            .consume
+            .borrow_mut()
+            .busy
+            .extend(ids.iter().copied());
+        // A recursive walk down a recursive type (`pushEach rest` on the
+        // tail of `[a, ..rest]`) gives its head a path one step longer each
+        // round, which never settles; without constructor paths the head
+        // is a [`Root::Part`] and the rest of the group still settles.
         let mut settled = false;
-        for _ in 0..8 {
-            let mut changed = false;
-            for &m in &ids {
-                let (s, _) = self.analyse(m, true);
+        let mut ctors = true;
+        loop {
+            {
                 let mut table = self.caches.consume.borrow_mut();
-                if **table.summaries.get(&m).unwrap() != s {
-                    changed = true;
-                    table.summaries.insert(m, Rc::new(s));
+                for &m in &ids {
+                    table.summaries.insert(m, Rc::new(self.optimistic(m)));
                 }
             }
-            if !changed {
-                settled = true;
+            for _ in 0..8 {
+                let mut changed = false;
+                for &m in &ids {
+                    let (s, _) = self.analyse(m, true, ctors);
+                    let mut table = self.caches.consume.borrow_mut();
+                    if **table.summaries.get(&m).unwrap() != s {
+                        changed = true;
+                        table.summaries.insert(m, Rc::new(s));
+                    }
+                }
+                if !changed {
+                    settled = true;
+                    break;
+                }
+            }
+            if settled || !ctors {
                 break;
             }
+            ctors = false;
         }
         let mut verdicts = Vec::new();
         for &m in &ids {
@@ -580,7 +596,7 @@ impl Elaborator {
             }
         }
         for &m in &ids {
-            let (_, v) = self.analyse(m, settled);
+            let (_, v) = self.analyse(m, settled, ctors);
             verdicts.extend(v);
         }
         let mut table = self.caches.consume.borrow_mut();
@@ -653,7 +669,7 @@ impl Elaborator {
 
     /// One pass over `id`'s body with the summaries as they stand: its
     /// summary, and its verdicts. With `owning` false nothing is owned.
-    fn analyse(&self, id: DefId, owning: bool) -> (Summary, Vec<Verdict>) {
+    fn analyse(&self, id: DefId, owning: bool, ctors: bool) -> (Summary, Vec<Verdict>) {
         let def = self.kernel.def(id);
         let n = def.arity();
         let body = match def.own_run_body() {
@@ -685,6 +701,7 @@ impl Elaborator {
             e: self,
             id,
             owning,
+            ctors,
             consumes: Vec::new(),
             result: Res::Fresh,
             hands: self.optimistic(id).hands,
@@ -801,6 +818,9 @@ struct An<'a> {
     e: &'a Elaborator,
     id: DefId,
     owning: bool,
+    /// Whether a field of a constructor that isn't a record's gets a
+    /// path ([`Step::Ctor`]), or is a [`Root::Part`].
+    ctors: bool,
     consumes: Vec<(usize, Vec<Step>)>,
     result: Res,
     hands: Hands,
@@ -1577,6 +1597,16 @@ impl An<'_> {
             Ok(roots) if roots.iter().any(|r| matches!(r, Root::Part(_))) => {
                 (Reason::NotOwned, None)
             }
+            // Nor by a path through a constructor that the time function
+            // can't split on its way (a record with indices).
+            Ok(roots)
+                if roots.iter().any(|r| {
+                    matches!(r, Root::Param(i, p)
+                        if through_ctor(p) && !self.e.copy_path_splits(self.id, *i, p))
+                }) =>
+            {
+                (Reason::NotOwned, None)
+            }
             Ok(roots) => {
                 for root in roots {
                     if let Root::Param(i, p) = root {
@@ -2132,7 +2162,8 @@ impl An<'_> {
                 let data = self.e.kernel.env.data(*d);
                 let step = if is_record {
                     Some(Step::Field(*j))
-                } else if data.indices().is_empty()
+                } else if self.ctors
+                    && data.indices().is_empty()
                     && !self.e.kernel.env.registry().is_data(Builtin::Array, *d)
                 {
                     Some(Step::Ctor(*c, *j))

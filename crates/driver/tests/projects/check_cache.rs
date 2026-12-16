@@ -798,6 +798,86 @@ fn what_a_program_declares_does_not_depend_on_the_cache() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `Bee.pushInto` changes the array inside its `Option` parameter, so a
+/// caller passing a shared one is charged the copy through
+/// `Bee.pushInto.%copy0_1c0`, made with `Bee.pushInto.time` by whichever
+/// namespace first needs it (SW-7071).
+const COPY_BEE: &str = "namespace Bee\nimport Std (Array, Nat, Option)\n\n\
+def pushInto (state: Option (Array Nat)) (i: Nat): Option (Array Nat) := match state with\n  \
+| Some a => Some (a.push i)\n  | None => None\n\n\
+def sizeOf (state: Option (Array Nat)): Nat := match state with\n  | Some a => a.size\n  | None => 0\n";
+
+/// A namespace whose time theorem charges `Bee.pushInto`'s copy.
+fn copy_caller(namespace: &str) -> String {
+    format!(
+        "namespace {namespace}\nimport Bee (pushInto, sizeOf)\nimport Std (Array, Nat, Option)\n\n\
+def keep (state: Option (Array Nat)): Nat := sizeOf (pushInto state 0) + sizeOf state\n\n\
+theorem keepCopies: keep.time (Some (Array.replicate 3 0)) = 12 := byComputing\n"
+    )
+}
+
+/// A project of `Bee` and the callers `names`.
+fn copy_project(names: &[&str]) -> (Source, PathBuf) {
+    let dir = temp_dir("copy-helper-project");
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "# Copy helpers\n").unwrap();
+    std::fs::write(dir.join("src/bee.sw"), COPY_BEE).unwrap();
+    for name in names {
+        std::fs::write(
+            dir.join(format!("src/{}.sw", name.to_lowercase())),
+            copy_caller(name),
+        )
+        .unwrap();
+    }
+    (Source::Project("copy-helpers".into(), dir.clone()), dir)
+}
+
+/// A copy helper is made on demand with its definition's time function,
+/// by whichever namespace needs it first, so an entry may hold it. Checked
+/// in every order through one cache (`Aye` alone, `Cee` alone, then both),
+/// the project means what it means fresh, and once rewritten replays with
+/// no miss (SW-7071 review, B2). The first run with both elaborates `Cee`
+/// again: its entry holds `Bee`'s time functions, which `Aye`'s made
+/// already, as for any time function (SW-5727).
+#[test]
+fn a_copy_helper_made_by_another_namespace_replays() {
+    let cache = temp_dir("copy-helper-cache");
+    let (both, both_dir) = copy_project(&["Aye", "Cee"]);
+    let fresh = run(&both, false, None);
+    assert!(fresh.dump.contains("\naccepted true\n"), "{}", fresh.dump);
+    let mut dirs = vec![both_dir];
+    for names in [&["Aye"][..], &["Cee"][..]] {
+        let (source, dir) = copy_project(names);
+        let one = run(&source, false, Some(&cache));
+        assert!(
+            one.dump.contains("\naccepted true\n"),
+            "{names:?}: {}",
+            one.dump
+        );
+        dirs.push(dir);
+    }
+    let first = run(&both, false, Some(&cache));
+    let warm = run(&both, false, Some(&cache));
+    for dir in dirs {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    let _ = std::fs::remove_dir_all(&cache);
+    for (what, r) in [("first", &first), ("warm", &warm)] {
+        assert!(
+            r.dump == fresh.dump,
+            "{what}: {}",
+            first_difference(&fresh.dump, &r.dump)
+        );
+        assert_eq!(r.stats.refused, 0, "{what}");
+    }
+    assert_eq!(
+        (warm.stats.namespace_misses, warm.stats.misses),
+        (0, 0),
+        "{:?}",
+        warm.stats
+    );
+}
+
 /// A bundle of the library files `source` loads, as the build would make
 /// it for the whole library.
 fn bundle_of(source: &Source) -> std::sync::Arc<LibraryBundle> {

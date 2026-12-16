@@ -279,7 +279,12 @@ enum Callee {
 
 /// The path of the definition that `path` would be the time function of,
 /// and whether as its `failTime`: `Std.List.map` for `Std.List.map.time`.
+/// A copy helper (`f.%copy0_1c0`, [`Elaborator::copy_helpers`]) is made with
+/// `f.time`, so it is that time function's product too: `f`, not failing.
 pub(crate) fn owner_path(path: &str) -> Option<(&str, bool)> {
+    if let Some((owner, _)) = path.rsplit_once(".%copy") {
+        return Some((owner, false));
+    }
     match path.strip_suffix(FAIL_SUFFIX) {
         Some(owner) => Some((owner.strip_suffix('.')?, true)),
         None => Some((path.strip_suffix(SUFFIX)?.strip_suffix('.')?, false)),
@@ -512,7 +517,8 @@ impl Elaborator {
     }
 
     /// The key `f`'s copy helper for its parameter `k` and `path` is in
-    /// scope under ([`Self::copy_helpers`]).
+    /// scope under ([`Self::copy_helpers`]). `k` counts implicit parameters
+    /// too, so adding one renames the helpers after it.
     fn copy_key(&self, f: DefId, k: usize, path: &[Step]) -> String {
         let steps: String = (path.iter())
             .map(|s| match s {
@@ -557,7 +563,17 @@ impl Elaborator {
         Ok(())
     }
 
-    /// [`Self::copy_helpers`] for one parameter and path.
+    /// Whether `f`'s copy helper for parameter `k` and `path` can be made:
+    /// every type on the path is data without indices, and it ends at an
+    /// array. A change relying on a path that can't is a copy in `f`
+    /// (`crate::consume`), so no caller's time function is refused for it.
+    pub(crate) fn copy_path_splits(&self, f: DefId, k: usize, path: &[Step]) -> bool {
+        self.copy_helper_parts(f, k, path).is_ok()
+    }
+
+    /// [`Self::copy_helpers`] for one parameter and path, checked by the
+    /// kernel before it is in scope. Its parts are made before anything is
+    /// declared, so a path that can't be split declares nothing.
     fn make_copy_helper(
         &mut self,
         f: DefId,
@@ -565,6 +581,38 @@ impl Elaborator {
         path: &[Step],
         key: &str,
     ) -> std::result::Result<(), Why> {
+        let (helper_ty, body) = self.copy_helper_parts(f, k, path)?;
+        let def = self.kernel.def(f);
+        let suffix = key.rsplit_once(".%copy").map_or("", |(_, s)| s);
+        let name: Name = format!("{}.%copy{suffix}", def.name()).into();
+        let full: Name = format!("{}.%copy{suffix}", def.path()).into();
+        let span = def.span();
+        let id = kernel::declare_def_at(
+            &mut self.kernel,
+            &self.tables,
+            &name,
+            &full,
+            &helper_ty,
+            span,
+        )
+        .map_err(|d| format!("its copy's type was refused: {}", d.message))?;
+        kernel::define_group(&mut self.kernel, &self.tables, &[(id, body)])
+            .map_err(|d| format!("the kernel refused its copy's cost: {}", d.message))?;
+        if let Some(item) = self.unit.module.item {
+            self.unit.module.note_def(id, item);
+        }
+        self.scope.insert(key, Global::Def(id), span, false);
+        self.tables.helper_keys.add(key.to_string());
+        Ok(())
+    }
+
+    /// A copy helper's type and body ([`Self::copy_helpers`]).
+    fn copy_helper_parts(
+        &self,
+        f: DefId,
+        k: usize,
+        path: &[Step],
+    ) -> std::result::Result<(Term, Term), Why> {
         use stitchwort_core::value::{Value, eval};
         let def = self.kernel.def(f);
         let arity = def.arity();
@@ -589,27 +637,7 @@ impl Elaborator {
         let body = (binders.iter().rev()).fold(tree, |b, (x, i, _, mark)| {
             Term::Lam(x.clone(), *i, Rc::new(b), *mark)
         });
-        let suffix = key.rsplit_once(".%copy").map_or("", |(_, s)| s);
-        let name: Name = format!("{}.%copy{suffix}", def.name()).into();
-        let full: Name = format!("{}.%copy{suffix}", def.path()).into();
-        let span = def.span();
-        let id = kernel::declare_def_at(
-            &mut self.kernel,
-            &self.tables,
-            &name,
-            &full,
-            &helper_ty,
-            span,
-        )
-        .map_err(|d| format!("its copy's type was refused: {}", d.message))?;
-        kernel::define_group(&mut self.kernel, &self.tables, &[(id, body)])
-            .map_err(|d| format!("the kernel refused its copy's cost: {}", d.message))?;
-        if let Some(item) = self.unit.module.item {
-            self.unit.module.note_def(id, item);
-        }
-        self.scope.insert(key, Global::Def(id), span, false);
-        self.tables.helper_keys.add(key.to_string());
-        Ok(())
+        Ok((helper_ty, body))
     }
 
     /// The case tree of a copy helper below `level` binders: the cost of
@@ -703,6 +731,7 @@ impl Elaborator {
             let span = self.kernel.def(owner).span();
             self.scope.insert(&key, Global::Def(t), span, false);
             self.tables.helper_keys.add(key);
+            self.copy_helpers(owner)?;
             return Ok(t);
         }
         // A library definition's time function is the library's, whichever
@@ -832,17 +861,18 @@ impl Elaborator {
                 collect_leaf_heads(self, &tree, &mut callees)?;
             }
         }
-        // What a caller pays to copy an array a callee changes, where a
-        // `case` finds it. One that can't be made is refused where it is
-        // charged (`Walk::copy_cost`).
-        let mut copied: Vec<DefId> = (ids.iter().copied())
-            .chain(callees.iter().map(|(c, _)| *c))
-            .chain(bare.iter().copied())
-            .collect();
-        copied.sort_by_key(|id| id.0);
-        copied.dedup();
-        for id in copied {
-            let _ = self.copy_helpers(id);
+        // What a caller pays to copy an array a member changes, where a
+        // `case` finds it: made with the members' time functions, so a
+        // caller's callees have theirs once their time functions are made
+        // below, and the check cache treats them as those time functions'
+        // products (`owner_path`).
+        for &id in &ids {
+            self.copy_helpers(id).map_err(|why| {
+                format!(
+                    "what copying an array `{}` changes costs can't be made: {why}",
+                    self.kernel.def(id).name()
+                )
+            })?;
         }
         // A definition named without arguments is charged only if it is
         // passed as a function, so one whose time can't be made is refused
@@ -2871,9 +2901,13 @@ impl Walk<'_> {
     ) -> std::result::Result<Term, Why> {
         let key = self.e.copy_key(callee, k, path);
         let Some((Global::Def(helper), _)) = self.e.scope.get(&key) else {
+            let why = match self.e.copy_helper_parts(callee, k, path) {
+                Err(why) => why,
+                Ok(_) => "it is made with that definition's time function, which isn't".into(),
+            };
             return Err(format!(
                 "it passes an array that is used again to `{}`, which changes it inside a \
-                 constructor, and what the copy costs couldn't be made",
+                 constructor, and what the copy costs couldn't be made: {why}",
                 self.e.kernel.def(callee).name()
             ));
         };
@@ -3609,4 +3643,29 @@ fn no_time_error(e: &Elaborator, owner: DefId, failing: bool, span: Span, why: &
          fail (up to its first failure), with a cost argument for each function it takes \
          (docs/syntax.md, \"Time functions\"); write a time function by hand for this one",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::owner_path;
+
+    /// A copy helper is its definition's time function's product, so the
+    /// check cache makes it, and treats an entry holding it, as it does
+    /// `f.time` (SW-7071 review, B2).
+    #[test]
+    fn a_copy_helpers_owner_is_its_definition() {
+        assert_eq!(
+            owner_path("Bee.pushInto.%copy0_1c0"),
+            Some(("Bee.pushInto", false))
+        );
+        assert_eq!(
+            owner_path("Bee.pushInto.time"),
+            Some(("Bee.pushInto", false))
+        );
+        assert_eq!(
+            owner_path("Bee.pushInto.failTime"),
+            Some(("Bee.pushInto", true))
+        );
+        assert_eq!(owner_path("Bee.pushInto"), None);
+    }
 }

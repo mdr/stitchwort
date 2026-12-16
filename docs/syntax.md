@@ -1990,14 +1990,16 @@ the runtimes charge (D3873):
   `array.set i (array.getOr i 0 + 1)` is a last use. Uses in proofs and
   types don't count, and a field matched out
   of a record, or of a constructor (`a` in `Some a`), that the rest of
-  the definition doesn't use counts as the value's. A definition owns its
-  parameters, so a caller that passes an array it uses again to a
-  parameter the callee changes is charged the copy there, `size + 1`; for
-  an array inside a constructor, the copy of that array when the value
-  passed was made with that constructor, and nothing otherwise (a `None`
-  for `Some a`), as the runtime copies
+  the definition doesn't use counts as the value's (not in a recursive
+  walk down a list or tree, where an element changed is a copy). A
+  definition owns its parameters, so a caller that passes an array it
+  uses again to a parameter the callee changes is charged the copy
+  there, `size + 1`; for an array inside a constructor, the copy of that
+  array when the value passed was made with that constructor, and
+  nothing otherwise (a `None` for `Some a`), as the runtime copies
   (`examples/accept/time-array-copy-in-option.sw`). A lambda's parameter
-  is owned when the function calling it hands that argument over at its last use, as `foldLeft` does
+  is owned when the function calling it hands that argument over at its
+  last use, as `foldLeft` does
   its accumulator, so `xs.foldLeft counts (acc x => acc.set x 1)` costs 1
   per element. Each change's verdict and its reason (fresh, last use, used
   later, captured, a field of a record still in use, a constant, an
