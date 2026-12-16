@@ -115,7 +115,7 @@ struct ScopeIndex {
 /// How long a scope has to be for [`Ctx::scope_position`] to index it.
 const INDEXED_SCOPE: usize = 64;
 
-fn name_hash(name: &str) -> u64 {
+pub(crate) fn name_hash(name: &str) -> u64 {
     use std::hash::BuildHasher;
     stitchwort_core::collections::Fixed::default().hash_one(name)
 }
@@ -273,6 +273,11 @@ pub struct Ctx<'e> {
     /// `→`, as the statement writes them, by the variable's level and in
     /// the context of the variables before it. Display only.
     pub(crate) statement_params: Vec<(usize, Rc<Term>)>,
+    /// The identity the last named binding ([`Ctx::bind`], a named
+    /// [`Ctx::define`]) gave, and the one before it: while the first is
+    /// still `identity`, the context is the earlier one with that binding
+    /// (the last of `scope` and `types`) added ([`Ctx::extends`]).
+    last_bind: Option<(u64, u64)>,
     pub span: Span,
 }
 
@@ -422,6 +427,7 @@ impl Saved {
             statement_arms: false,
             kept_matches: false,
             statement_params: Vec::new(),
+            last_bind: None,
             span: self.span,
         }
     }
@@ -702,6 +708,7 @@ impl<'e> Ctx<'e> {
             statement_arms: false,
             kept_matches: false,
             statement_params: Vec::new(),
+            last_bind: None,
             span,
         }
     }
@@ -750,6 +757,7 @@ impl<'e> Ctx<'e> {
             statement_arms: false,
             kept_matches: false,
             statement_params: Vec::new(),
+            last_bind: None,
             span,
         }
     }
@@ -1063,11 +1071,21 @@ impl<'e> Ctx<'e> {
 
     /// Binds a variable that can be referred to by `name`.
     pub fn bind(&mut self, name: &str, ty: Value) {
+        let before = self.identity;
         self.scope.0.push((name.to_string(), self.level()));
         self.bind_hidden(
             repeat_base(name).map_or_else(|| name.into(), Name::from),
             ty,
         );
+        self.last_bind = Some((self.identity, before));
+    }
+
+    /// The identity of the context this one extends by a single named
+    /// binding, the last of `scope` and `types`, if it does: what the
+    /// effects memo reuses answers across (`performs_memo`).
+    pub(crate) fn extends(&self) -> Option<u64> {
+        self.last_bind
+            .and_then(|(now, before)| (now == self.identity).then_some(before))
     }
 
     /// Binds a variable that can't be referred to by name.
@@ -1116,6 +1134,7 @@ impl<'e> Ctx<'e> {
         ty_term: Term,
         value: Term,
     ) -> Result<()> {
+        let before = self.identity;
         let g = self.g();
         let v = match crate::unify::cheaply(&g, || eval(&g, &self.env, &value)) {
             Some(v) => v,
@@ -1139,6 +1158,9 @@ impl<'e> Ctx<'e> {
             owned: crate::queue::Owned::default(),
         })));
         self.identity = fresh_identity();
+        if name.is_some() {
+            self.last_bind = Some((self.identity, before));
+        }
         Ok(())
     }
 
@@ -1244,7 +1266,11 @@ impl<'e> Ctx<'e> {
     /// any variable of that name. Its term (in the current context) and type.
     pub(crate) fn local(&self, name: &str) -> Result<Option<(Term, Value)>> {
         let Some(local) = self.local_entry(name) else {
-            return Ok(self.decreasing_call(name));
+            let call = self.decreasing_call(name);
+            if call.is_some() {
+                crate::performs_memo::read(self, name, true);
+            }
+            return Ok(call);
         };
         let term = local.term.shift(&self.g(), self.level() - local.base, 0)?;
         Ok(Some((term, local.ty.clone())))
@@ -1316,13 +1342,22 @@ impl<'e> Ctx<'e> {
     }
 
     fn local_entry(&self, name: &str) -> Option<&LocalName> {
-        let local = self.locals.iter().rev().find(|l| l.name == name)?;
-        let shadowed = self.scope[local.scope..].iter().any(|(n, _)| n == name);
-        (!shadowed).then_some(local)
+        let found = self
+            .locals
+            .iter()
+            .rev()
+            .find(|l| l.name == name)
+            .and_then(|local| {
+                let shadowed = self.scope[local.scope..].iter().any(|(n, _)| n == name);
+                (!shadowed).then_some(local)
+            });
+        crate::performs_memo::read(self, name, found.is_some());
+        found
     }
 
     /// Every name a variable or local definition in scope can be referred to by.
     pub(crate) fn scope_names(&self) -> Vec<String> {
+        crate::performs_memo::read_all(self);
         self.scope
             .iter()
             .map(|(n, _)| n.clone())
@@ -1335,7 +1370,16 @@ impl<'e> Ctx<'e> {
     pub(crate) fn set_written(&mut self, ty: crate::dot::Written) {
         if let Some(last) = self.written.0.last_mut() {
             *last = Some(ty);
+            let was = self.identity;
             self.identity = fresh_identity();
+            // Still one binding added, with its written type: only a read
+            // of its name can see that, and the memo treats any such read
+            // as one that may matter.
+            if let Some((now, before)) = self.last_bind
+                && now == was
+            {
+                self.last_bind = Some((self.identity, before));
+            }
         }
     }
 
@@ -1395,6 +1439,12 @@ impl<'e> Ctx<'e> {
     /// per identity ([`ScopeIndex`]), so a name is found in constant time
     /// however many `let`s came before it.
     fn scope_position(&self, name: &str) -> Option<usize> {
+        let found = self.scope_position_unnoted(name);
+        crate::performs_memo::read(self, name, found.is_some());
+        found
+    }
+
+    fn scope_position_unnoted(&self, name: &str) -> Option<usize> {
         let scan = || {
             let found = self.scope.iter().rposition(|(n, _)| n == name);
             #[cfg(feature = "test-bypass")]

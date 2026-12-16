@@ -627,6 +627,51 @@ fn a_long_block_does_no_scans_of_its_names() {
     });
 }
 
+/// The effects pre-pass, asked about the rest of a block at each `let`,
+/// reuses what it found for the rest a binding earlier, so its work is
+/// linear in the block's length (SW-7126): blocks of `let`s each reading
+/// the one before, and of `let`s read only by the last line. Before, it
+/// walked the whole rest again at every `let`: 2,000 lines took about four
+/// times the steps of 1,000.
+#[test]
+fn a_long_block_walks_its_lines_once() {
+    isolated("a_long_block_walks_its_lines_once", || {
+        const ROOMY: usize = 256 * 1024 * 1024;
+        with_stack(ROOMY, || {
+            let chained = |n: usize| {
+                let lines: String = (1..=n)
+                    .map(|i| format!("  let x{i} := x{} ++ \"a\"\n", i - 1))
+                    .collect();
+                format!("def f (a: Text): Text :=\n  let x0 := a\n{lines}  x{n}\n")
+            };
+            let read_last = |n: usize| {
+                let lines: String = (1..=n)
+                    .map(|i| format!("  let x{i} := a ++ \"a\"\n"))
+                    .collect();
+                let last: Vec<String> = (1..=n).map(|i| format!("x{i}")).collect();
+                format!("def f (a: Text): Text :=\n{lines}  {}\n", last.join(" ++ "))
+            };
+            let walked = |program: String| {
+                let mut session = Session::for_stack(ROOMY);
+                stitchwort_elab::work_counts::reset();
+                assert_eq!(first_error(&mut session, "x.sw", &program), None);
+                stitchwort_elab::work_counts::counts().walked
+            };
+            for (shape, block) in [
+                ("chained", &chained as &dyn Fn(usize) -> String),
+                ("read last", &read_last),
+            ] {
+                let (small, large) = (walked(block(1_000)), walked(block(2_000)));
+                println!("{shape}: {small} steps for 1,000 lines, {large} for 2,000");
+                assert!(large * 2 < small * 5, "{shape}: {small} then {large}");
+                // About 11 a line: each line's value is asked about in a
+                // few places.
+                assert!(large < 20 * 2_000, "{shape}: {large}");
+            }
+        });
+    });
+}
+
 /// A pattern `let` is a `match` whose alternative holds the rest of the
 /// block (docs/proposals/syntax-conveniences.md §5.5), so those nest too.
 #[test]

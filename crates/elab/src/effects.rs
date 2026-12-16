@@ -2640,9 +2640,7 @@ pub fn may_perform_at(cx: &Ctx, expr: &Expr, expected: Option<&Value>) -> Result
 fn walk(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool) -> Result<bool> {
     let mut memo = crate::performs_memo::Walk::start(cx, expr, live);
     let performs = walk_from(cx, expr, expected, &mut memo);
-    if let Ok(performs) = performs {
-        memo.record(cx, performs);
-    }
+    memo.finish(cx, performs.as_ref().ok().copied());
     performs
 }
 
@@ -2659,6 +2657,8 @@ fn walk_from(
     let may_perform = |cx: &Ctx, expr: &Expr| walk(cx, expr, None, live.get());
     loop {
         cx.g().machine.budget.nesting(crate::check::PASS)?;
+        #[cfg(feature = "test-bypass")]
+        crate::work_counts::walked();
         let literal = performs_by_expected(expr);
         if let Some(known) = memo.known(cx, expr, expected.is_some(), literal) {
             if crate::performs_memo::shadow() {
@@ -2716,13 +2716,13 @@ fn walk_from(
                     return Ok(true);
                 }
                 // The rest of a block is asked about again, a `let` later,
-                // in a context with one more name: a different key. So
-                // recording the whole chain at each level would keep a
-                // square of entries (1 GB for 2,000 lines) and never be
-                // looked up, and only this `let` is recorded, with its
-                // value: the values of the later `let`s are asked about
-                // again in their own contexts too.
-                memo.live = false;
+                // in a context with one more name: a different key, which
+                // finds this walk's answer for it only across inert
+                // bindings (`performs_memo`). The values of the later
+                // `let`s are asked about again in their own contexts, so
+                // nothing reached from them is recorded: only the rest of
+                // the block, one entry a `let`.
+                memo.past_let = true;
                 live.set(false);
                 body
             }
@@ -3100,18 +3100,47 @@ fn takes_function(cx: &Ctx, ty: &Value) -> bool {
 }
 
 fn head_type(cx: &Ctx, name: &AstName) -> HeadType {
-    if let Ok(Some((_, ty))) = cx.local(&name.text) {
+    let (local, level) =
+        crate::performs_memo::head(cx, || (cx.local(&name.text), cx.lookup(&name.text)));
+    if let Ok(Some((_, ty))) = local {
         return HeadType::Typed(ty);
     }
-    if let Some(level) = cx.lookup(&name.text) {
+    if let Some(level) = level {
         return HeadType::Typed(cx.types[level].clone());
     }
-    match cx.e.named(&name.text) {
+    let global = cx.e.named(&name.text);
+    if global.is_some() {
+        crate::performs_memo::global(cx, &name.text);
+    }
+    match global {
         Some((Global::Op(..), _)) => HeadType::Op,
         Some((Global::Def(id), _)) => HeadType::Def(*id),
         Some((Global::Ctor(d, c), _)) => HeadType::Ctor(*d, *c),
         _ => HeadType::Other,
     }
+}
+
+/// Whether a binding of type `ty`, the last in `cx`, is one the effects
+/// memo can reuse answers across (`performs_memo`'s module doc): as a call's
+/// head it decides nothing differently from a name that finds nothing,
+/// and no solution of a metavariable can change that. [`performs_after`]
+/// gives `false` for it whatever the arguments, since `ty` is neither a
+/// computation type at `cx`'s level (what its first step asks) nor a
+/// function; so [`pi_slots`] gives no parameters, and no argument goes to
+/// a computation type. A data type, a sort, an equality or a type stuck on
+/// a rigid variable keeps its head whatever is solved later; anything else
+/// (a function type, an unsolved metavariable, a definition stuck on one)
+/// doesn't count.
+pub(crate) fn inert_binding_type(cx: &Ctx, ty: &Value) -> bool {
+    if !matches!(comp_parts_at(cx, cx.level(), ty), Ok(None))
+        || !matches!(is_comp_type(cx, ty), Ok(false))
+    {
+        return false;
+    }
+    matches!(
+        force(&cx.g(), ty.clone()),
+        Ok(Value::Data(..) | Value::Sort(_) | Value::Eq(..) | Value::Neutral(Head::Var(..), _))
+    )
 }
 
 /// What [`def_performs_after`]'s answer is remembered by: the definition, the
