@@ -66,6 +66,7 @@ status line now says the wrong thing; the details are in
 | [stuck-field-calls.md](stuck-field-calls.md) | Stuck field calls `(f x).i` remember their call | proposed: D3020, D3021 | SW-1914 |
 | [term-sharing.md](term-sharing.md) | Big terms: sharing, limits, and where memory runs away | proposed: three questions in §7 | SW-2660 |
 | [persistent-environment.md](persistent-environment.md) | A shared, chunked closure environment so extending one stops copying the whole context (kernel time per step on deep terms) | proposed: stage 2's unsafe node needs Matt | SW-7112, SW-7116, SW-7117, SW-7118 |
+| [effects-memo-across-lets.md](effects-memo-across-lets.md) | The effects pre-pass reuses answers across `let`s whose names it only saw as missing, so long blocks check in linear time | proposed: implementation choice, no decision needed | SW-7126 |
 
 ## Elaborator
 
