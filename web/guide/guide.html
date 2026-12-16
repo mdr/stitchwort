@@ -266,6 +266,11 @@
   <pre data-src="30-decreasing.sw"></pre>
 </section>
 
+<section data-slug="tailrec" data-title="Recursion that is a loop">
+  <p><code>@[tailrec]</code> before a <code>def</code> promises that every recursive call is a tail call: its result is the function's result, with nothing left to do after it returns. The compiler checks the promise, and a call that isn't (<code>x + sumFrom rest</code>, say) is an error that points at it and says what runs afterwards. A checked definition runs as a loop with no frame per call, in JavaScript too, so it handles a list of any length. The attribute changes no term, so proofs about the function are unaffected.</p>
+  <pre data-src="55-tailrec.sw"></pre>
+</section>
+
 <section data-slug="mutual" data-title="Any order, and mutual recursion">
   <p>Declarations can come in any order, so <code>main</code> can come first and its helpers below. Definitions may call each other, and types may refer to each other; the compiler checks them together and still requires every cycle of calls to get smaller.</p>
   <pre data-src="31-mutual.sw"></pre>
