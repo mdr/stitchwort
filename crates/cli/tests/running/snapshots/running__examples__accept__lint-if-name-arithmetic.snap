@@ -3,53 +3,75 @@ source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
 [L-IF-NAME-UNUSED] Hint: drop the name `h`: `arithmetic` reads the condition
-    ╭─[ accept/lint-if-name-arithmetic.sw:12:3 ]
+    ╭─[ accept/lint-if-name-arithmetic.sw:12:6 ]
     │
- 12 │ ╭─▶   if h: a < b then
-    ┆ ┆   
- 15 │ ├─▶   else 0
-    │ │              
-    │ ╰────────────── `h` is only listed in `arithmetic [...]`
-    │     
-    │     Note: the branches have the condition in scope without a name, and `arithmetic` reads every fact in scope, so listing it adds nothing. The quick fix drops `h:` and the listed `h`; it changes the proof terms, so `stitchwort lint --fix=if-name-unused` applies it, and only where the check afterwards is clean
-────╯
-[L-IF-NAME-UNUSED] Hint: drop the name `h`: `arithmetic` reads the condition
-    ╭─[ accept/lint-if-name-arithmetic.sw:18:3 ]
-    │
- 18 │ ╭─▶   if h: x < a then
-    ┆ ┆   
- 21 │ ├─▶   else 0)
-    │ │               
-    │ ╰─────────────── `h` is only listed in `arithmetic [...]`
-    │     
-    │     Note: the branches have the condition in scope without a name, and `arithmetic` reads every fact in scope, so listing it adds nothing. The quick fix drops `h:` and the listed `h`; it changes the proof terms, so `stitchwort lint --fix=if-name-unused` applies it, and only where the check afterwards is clean
-────╯
-[L-IF-NAME-UNUSED] Hint: drop the name `h`: `arithmetic` reads the condition
-    ╭─[ accept/lint-if-name-arithmetic.sw:24:3 ]
-    │
- 24 │ ╭─▶   if h: a ≤ b ∧ b < 100 then
-    ┆ ┆   
- 27 │ ├─▶   else a
-    │ │              
-    │ ╰────────────── `h` is only listed in `arithmetic [...]`
-    │     
-    │     Note: the branches have the condition in scope without a name, and `arithmetic` reads every fact in scope, so listing it adds nothing. The quick fix drops `h:` and the listed `h`; it changes the proof terms, so `stitchwort lint --fix=if-name-unused` applies it, and only where the check afterwards is clean
-────╯
-[L-IF-NAME-UNUSED] Hint: drop the name `h`: `arithmetic` reads the condition
-    ╭─[ accept/lint-if-name-arithmetic.sw:29:54 ]
-    │
- 29 │ theorem orderTotal ∀ (a b: Nat): a < b ∨ ¬(a < b) := if h: a < b then Inl arithmetic [h] else Inr arithmetic [h]
-    │                                                      ─────────────────────────────┬─────────────────────────────  
-    │                                                                                   ╰─────────────────────────────── `h` is only listed in `arithmetic [...]`
+ 12 │   if h: a < b then
+    │      ─┬  
+    │       ╰── `h` is only listed in `arithmetic [...]`
+ 13 │     let ordered: a ≤ b := arithmetic [h]
+    │                           ───────┬──────  
+    │                                  ╰──────── `h` is listed here (item 1)
     │ 
     │ Note: the branches have the condition in scope without a name, and `arithmetic` reads every fact in scope, so listing it adds nothing. The quick fix drops `h:` and the listed `h`; it changes the proof terms, so `stitchwort lint --fix=if-name-unused` applies it, and only where the check afterwards is clean
 ────╯
 [L-IF-NAME-UNUSED] Hint: drop the name `h`: `arithmetic` reads the condition
-    ╭─[ accept/lint-if-name-arithmetic.sw:32:3 ]
+    ╭─[ accept/lint-if-name-arithmetic.sw:18:6 ]
+    │
+ 18 │   if h: x < a then
+    │      ─┬  
+    │       ╰── `h` is only listed in `arithmetic [...]`
+ 19 │     let ordered: x ≤ a := arithmetic [h]
+    │                           ───────┬──────  
+    │                                  ╰──────── `h` is listed here (item 1)
+    │ 
+    │ Note: the branches have the condition in scope without a name, and `arithmetic` reads every fact in scope, so listing it adds nothing. The quick fix drops `h:` and the listed `h`; it changes the proof terms, so `stitchwort lint --fix=if-name-unused` applies it, and only where the check afterwards is clean
+────╯
+[L-IF-NAME-UNUSED] Hint: drop the name `h`: `arithmetic` reads the condition
+    ╭─[ accept/lint-if-name-arithmetic.sw:24:6 ]
+    │
+ 24 │   if h: a ≤ b ∧ b < 100 then
+    │      ─┬  
+    │       ╰── `h` is only listed in `arithmetic [...]`
+ 25 │     let small: a < 100 := arithmetic [h]
+    │                           ───────┬──────  
+    │                                  ╰──────── `h` is listed here (item 1)
+    │ 
+    │ Note: the branches have the condition in scope without a name, and `arithmetic` reads every fact in scope, so listing it adds nothing. The quick fix drops `h:` and the listed `h`; it changes the proof terms, so `stitchwort lint --fix=if-name-unused` applies it, and only where the check afterwards is clean
+────╯
+[L-IF-NAME-UNUSED] Hint: drop the name `h`: `arithmetic` reads the condition
+    ╭─[ accept/lint-if-name-arithmetic.sw:29:57 ]
+    │
+ 29 │ theorem orderTotal ∀ (a b: Nat): a < b ∨ ¬(a < b) := if h: a < b then Inl arithmetic [h] else Inr arithmetic [h]
+    │                                                         ─┬                ───────┬──────          ───────┬──────  
+    │                                                          ╰──────────────────────────────────────────────────────── `h` is only listed in `arithmetic [...]`
+    │                                                                                  │                       │        
+    │                                                                                  ╰──────────────────────────────── `h` is listed here (item 1)
+    │                                                                                                          │        
+    │                                                                                                          ╰──────── `h` is listed here (item 1)
+    │ 
+    │ Note: the branches have the condition in scope without a name, and `arithmetic` reads every fact in scope, so listing it adds nothing. The quick fix drops `h:` and the listed `h`; it changes the proof terms, so `stitchwort lint --fix=if-name-unused` applies it, and only where the check afterwards is clean
+────╯
+[L-IF-NAME-UNUSED] Hint: drop the name `h`: `arithmetic` reads the condition
+    ╭─[ accept/lint-if-name-arithmetic.sw:32:6 ]
     │
  32 │   if h: a < c then Inl arithmetic [h, Nat.zeroLe a] else Inr arithmetic [Nat.zeroLe a, h]
-    │   ───────────────────────────────────────────┬───────────────────────────────────────────  
-    │                                              ╰───────────────────────────────────────────── `h` is only listed in `arithmetic [...]`
+    │      ─┬                ──────────────┬─────────────          ──────────────┬─────────────  
+    │       ╰──────────────────────────────────────────────────────────────────────────────────── `h` is only listed in `arithmetic [...]`
+    │                                      │                                     │               
+    │                                      ╰───────────────────────────────────────────────────── `h` is listed here (item 1)
+    │                                                                            │               
+    │                                                                            ╰─────────────── `h` is listed here (item 2)
+    │ 
+    │ Note: the branches have the condition in scope without a name, and `arithmetic` reads every fact in scope, so listing it adds nothing. The quick fix drops `h:` and the listed `h`; it changes the proof terms, so `stitchwort lint --fix=if-name-unused` applies it, and only where the check afterwards is clean
+────╯
+[L-IF-NAME-UNUSED] Hint: drop the name `h`: `arithmetic` reads the condition
+    ╭─[ accept/lint-if-name-arithmetic.sw:35:6 ]
+    │
+ 35 │   if h: n = 0 then Inl arithmetic [h]
+    │      ─┬                ───────┬──────  
+    │       ╰──────────────────────────────── `h` is only listed in `arithmetic [...]`
+    │                               │        
+    │                               ╰──────── `h` is listed here (item 1)
     │ 
     │ Note: the branches have the condition in scope without a name, and `arithmetic` reads every fact in scope, so listing it adds nothing. The quick fix drops `h:` and the listed `h`; it changes the proof terms, so `stitchwort lint --fix=if-name-unused` applies it, and only where the check afterwards is clean
 ────╯

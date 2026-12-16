@@ -3,14 +3,13 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [L-IF-NAME-UNUSED] Hint: drop the name `h`: nothing uses it
-   ╭─[ goals/if-line-proof-goal.sw:7:3 ]
+   ╭─[ goals/if-line-proof-goal.sw:7:6 ]
    │
- 7 │ ╭─▶   if h: n = 0 then ?
- 8 │ ├─▶   Inr arithmetic
-   │ │                      
-   │ ╰────────────────────── `h` isn't mentioned in either branch
-   │     
-   │     Note: `if cond then … else …` puts the same condition in scope for `arithmetic` and `auto` unnamed; the quick fix drops `h:`
+ 7 │   if h: n = 0 then ?
+   │      ─┬  
+   │       ╰── `h` isn't mentioned in either branch
+   │ 
+   │ Note: `if cond then … else …` puts the same condition in scope for `arithmetic` and `auto` unnamed; the quick fix drops `h:`
 ───╯
 [GOAL] Goal: in `zeroOrPositive`
    ╭─[ goals/if-line-proof-goal.sw:7:20 ]
