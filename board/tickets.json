@@ -61839,7 +61839,7 @@
     {
       "id": 7071,
       "title": "[Sonnet] W-ARRAY-COPY: match state with | Some a => … a.push i on a parameter state: Option (Array _) used once warns 'this definition doesn't own it: it may be shared elsewhere' (Bool and Prop if alike); since SW-7059 a field of an owned non-record value is owned, so find why the parameter itself isn't treated as handed over by its callers here and fix soundly, or say why not. Repro dev/repros/sw-7062/p7.sw stepOne (SW-7069 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -61847,7 +61847,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 08:09, Sonnet, est. 30 min, on lane/SW-7069.",
+      "body": "Started 16 Dec 08:09, Sonnet, est. 30 min, on lane/SW-7069.\n\n16 Dec 08:11: stopped, no code change (Sonnet, ~15 min). Cause: consume.rs record() (~l.1538) turns a change of Root::Part into NotOwned. A caller can't be soundly charged by recording 'consumes parameter i as a whole': the copy the runtime makes when the Option is shared is of the array inside Some (size+1 of that array, 0 on None). time.rs copy_cost / reference.rs charge_copies only follow record paths (Ctor index 0, field j) to an Array, so with path [] they would be handed an Option and charge nothing or error (undercharge). Sound fix needs ctor-aware consume paths (ctor, field steps) through Summary.consumes, Verdict.path, SiteCharge, charge_copies, and a case term in the time function summing the array copy per arm (needs field types of a non-record ctor). Design-sized: Opus, or a proposal note first.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
