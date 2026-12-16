@@ -188,6 +188,7 @@ use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Term};
 use stitchwort_syntax::ast::{self, Decl};
 use stitchwort_syntax::{Diagnostic, Span};
 
+use crate::consume::Step;
 use crate::{Elaborator, Global, kernel};
 
 /// The suffix of a derived time function's name.
@@ -278,7 +279,12 @@ enum Callee {
 
 /// The path of the definition that `path` would be the time function of,
 /// and whether as its `failTime`: `Std.List.map` for `Std.List.map.time`.
+/// A copy helper (`f.%copy0_1c0`, [`Elaborator::copy_helpers`]) is made with
+/// `f.time`, so it is that time function's product too: `f`, not failing.
 pub(crate) fn owner_path(path: &str) -> Option<(&str, bool)> {
+    if let Some((owner, _)) = path.rsplit_once(".%copy") {
+        return Some((owner, false));
+    }
     match path.strip_suffix(FAIL_SUFFIX) {
         Some(owner) => Some((owner.strip_suffix('.')?, true)),
         None => Some((path.strip_suffix(SUFFIX)?.strip_suffix('.')?, false)),
@@ -511,6 +517,207 @@ impl Elaborator {
         format!("{}.{suffix}", self.def_key(id))
     }
 
+    /// The key `f`'s copy helper for its parameter `k` and `path` is in
+    /// scope under ([`Self::copy_helpers`]). `k` counts implicit parameters
+    /// too, so adding one renames the helpers after it.
+    fn copy_key(&self, f: DefId, k: usize, path: &[Step]) -> String {
+        let steps: String = (path.iter())
+            .map(|s| match s {
+                Step::Field(j) => format!("_{j}"),
+                Step::Ctor(c, j) => format!("_{c}c{j}"),
+            })
+            .collect();
+        format!("{}.%copy{k}{steps}", self.def_key(f))
+    }
+
+    /// Makes `f`'s copy helpers, for the paths through a constructor that
+    /// isn't a record's in its consume summary (`crate::consume`): for
+    /// parameter `k` and `path`, `f.%copyK…` takes `f`'s parameters and
+    /// returns what copying the array at `path` in parameter `k` costs,
+    /// its size plus 1, or 0 when a constructor on the way isn't the
+    /// path's (a `None` passed for `Some a`). A caller passing a shared
+    /// argument is charged it ([`Walk::copy_cost`]); a `case` can't appear
+    /// in a time function's leaf, so the split is a definition of its own.
+    fn copy_helpers(&mut self, f: DefId) -> std::result::Result<(), Why> {
+        if !self.analysable(f) {
+            return Ok(());
+        }
+        let summary = self.consume_summary(f);
+        for (k, path) in summary.consumes() {
+            let key = self.copy_key(f, *k, path);
+            if !crate::consume::through_ctor(path) || self.scope.get(&key).is_some() {
+                continue;
+            }
+            if self.library_product(&key).is_some() {
+                let paused = self.kernel.env.pause_reads();
+                let saved = crate::reads::take();
+                let made = self.make_copy_helper(f, *k, path, &key);
+                if let Some(saved) = saved {
+                    crate::reads::resume(saved);
+                }
+                self.kernel.env.resume_reads(paused);
+                made?;
+            } else {
+                self.make_copy_helper(f, *k, path, &key)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether `f`'s copy helper for parameter `k` and `path` can be made:
+    /// every type on the path is data without indices, and it ends at an
+    /// array. A change relying on a path that can't is a copy in `f`
+    /// (`crate::consume`), so no caller's time function is refused for it.
+    pub(crate) fn copy_path_splits(&self, f: DefId, k: usize, path: &[Step]) -> bool {
+        self.copy_helper_parts(f, k, path).is_ok()
+    }
+
+    /// [`Self::copy_helpers`] for one parameter and path, checked by the
+    /// kernel before it is in scope. Its parts are made before anything is
+    /// declared, so a path that can't be split declares nothing.
+    fn make_copy_helper(
+        &mut self,
+        f: DefId,
+        k: usize,
+        path: &[Step],
+        key: &str,
+    ) -> std::result::Result<(), Why> {
+        let (helper_ty, body) = self.copy_helper_parts(f, k, path)?;
+        let def = self.kernel.def(f);
+        let suffix = key.rsplit_once(".%copy").map_or("", |(_, s)| s);
+        let name: Name = format!("{}.%copy{suffix}", def.name()).into();
+        let full: Name = format!("{}.%copy{suffix}", def.path()).into();
+        let span = def.span();
+        let id = kernel::declare_def_at(
+            &mut self.kernel,
+            &self.tables,
+            &name,
+            &full,
+            &helper_ty,
+            span,
+        )
+        .map_err(|d| format!("its copy's type was refused: {}", d.message))?;
+        kernel::define_group(&mut self.kernel, &self.tables, &[(id, body)])
+            .map_err(|d| format!("the kernel refused its copy's cost: {}", d.message))?;
+        if let Some(item) = self.unit.module.item {
+            self.unit.module.note_def(id, item);
+        }
+        self.scope.insert(key, Global::Def(id), span, false);
+        self.tables.helper_keys.add(key.to_string());
+        Ok(())
+    }
+
+    /// A copy helper's type and body ([`Self::copy_helpers`]).
+    fn copy_helper_parts(
+        &self,
+        f: DefId,
+        k: usize,
+        path: &[Step],
+    ) -> std::result::Result<(Term, Term), Why> {
+        use stitchwort_core::value::{Value, eval};
+        let def = self.kernel.def(f);
+        let arity = def.arity();
+        let mut binders = Vec::new();
+        let mut ty = def.ty().clone();
+        for _ in 0..arity {
+            let Term::Pi(x, i, dom, cod, mark) = ty.strip_loc() else {
+                return Err("its type has fewer parameters than its body".into());
+            };
+            binders.push((x.clone(), *i, dom.clone(), *mark));
+            let next = (**cod).clone();
+            ty = next;
+        }
+        let nat = self.nat()?;
+        let helper_ty = (binders.iter().rev()).fold(nat, |cod, (x, i, dom, mark)| {
+            Term::Pi(x.clone(), *i, dom.clone(), Rc::new(cod), *mark)
+        });
+        let dom = &binders.get(k).ok_or("no such parameter")?.2;
+        let env: Vec<Value> = (0..k).map(Value::var).collect();
+        let param_ty = eval(&self.ev(), &env, dom).map_err(|e| e.to_string())?;
+        let tree = self.copy_tree(k, param_ty, path, arity)?;
+        let body = (binders.iter().rev()).fold(tree, |b, (x, i, _, mark)| {
+            Term::Lam(x.clone(), *i, Rc::new(b), *mark)
+        });
+        Ok((helper_ty, body))
+    }
+
+    /// The case tree of a copy helper below `level` binders: the cost of
+    /// copying the array at `path` in the variable at level `var`, of type
+    /// `ty`.
+    ///
+    /// Depth: one frame for each step of `path`, which is as long as the
+    /// nesting of patterns the consume analysis followed in one definition.
+    fn copy_tree(
+        &self,
+        var: usize,
+        ty: stitchwort_core::value::Value,
+        path: &[Step],
+        level: usize,
+    ) -> std::result::Result<Term, Why> {
+        use stitchwort_core::value::{Value, eval, force};
+        let g = &self.ev();
+        let registry = self.kernel.env.registry();
+        let Value::Data(data, args) = force(g, ty).map_err(|e| e.to_string())? else {
+            return Err("a copy's path goes through something that isn't data".into());
+        };
+        let Some((step, rest)) = path.split_first() else {
+            if !registry.is_data(Builtin::Array, data) {
+                return Err("a copy charged for something that isn't an array".into());
+            }
+            let elem = args.first().ok_or("an array without its element type")?;
+            let elem = crate::check::quote_internal(g, level, elem).map_err(|e| e.to_string())?;
+            let length = registry
+                .def(Builtin::ListLength)
+                .ok_or("no `List.length`")?;
+            let add = registry.def(Builtin::Add).ok_or("no `+`")?;
+            let list = Term::Proj(data, 0, Rc::new(Term::Var(level - 1 - var)));
+            let call = Term::App(
+                Rc::new(Term::App(
+                    Rc::new(Term::Def(length)),
+                    Rc::new(elem),
+                    Icit::Implicit,
+                )),
+                Rc::new(list),
+                Icit::Explicit,
+            );
+            return Ok(Term::App(
+                Rc::new(Term::App(
+                    Rc::new(Term::Def(add)),
+                    Rc::new(call),
+                    Icit::Explicit,
+                )),
+                Rc::new(number(1)),
+                Icit::Explicit,
+            ));
+        };
+        let decl = self.kernel.env.data(data);
+        if !decl.indices().is_empty() {
+            return Err("a copy's path goes through a type with indices".into());
+        }
+        let params = args
+            .get(..decl.params().len())
+            .ok_or("a type missing parameters")?;
+        let (c, j) = step.ctor_field();
+        let mut branches = Vec::new();
+        for (b, ctor) in decl.ctors().iter().enumerate() {
+            let names: Vec<Name> = ctor.fields.iter().map(|(x, _)| x.clone()).collect();
+            let body = if b != c {
+                number(0)
+            } else {
+                let (_, field) = ctor.fields.get(j).ok_or("no such field")?;
+                let mut env = params.to_vec();
+                env.extend((0..j).map(|i| Value::var(level + i)));
+                let field_ty = eval(g, &env, field).map_err(|e| e.to_string())?;
+                self.copy_tree(level + j, field_ty, rest, level + names.len())?
+            };
+            branches.push(Branch {
+                names,
+                body: Some(Rc::new(body)),
+            });
+        }
+        Ok(Term::Case(level - 1 - var, data, branches.into()))
+    }
+
     fn time_of(
         &mut self,
         owner: DefId,
@@ -528,6 +735,7 @@ impl Elaborator {
             let span = self.kernel.def(owner).span();
             self.scope.insert(&key, Global::Def(t), span, false);
             self.tables.helper_keys.add(key);
+            self.copy_helpers(owner)?;
             return Ok(t);
         }
         // A library definition's time function is the library's, whichever
@@ -656,6 +864,19 @@ impl Elaborator {
             if !m.eta.is_empty() {
                 collect_leaf_heads(self, &tree, &mut callees)?;
             }
+        }
+        // What a caller pays to copy an array a member changes, where a
+        // `case` finds it: made with the members' time functions, so a
+        // caller's callees have theirs once their time functions are made
+        // below, and the check cache treats them as those time functions'
+        // products (`owner_path`).
+        for &id in &ids {
+            self.copy_helpers(id).map_err(|why| {
+                format!(
+                    "what copying an array `{}` changes costs can't be made: {why}",
+                    self.kernel.def(id).name()
+                )
+            })?;
         }
         // A definition named without arguments is charged only if it is
         // passed as a function, so one whose time can't be made is refused
@@ -2742,13 +2963,47 @@ impl Walk<'_> {
         verdicts
     }
 
+    /// What copying the array at `path` in the argument `callee`'s call
+    /// passes for parameter `k` costs, where the path goes through a
+    /// constructor that isn't a record's: its copy helper on the call's
+    /// arguments ([`Elaborator::copy_helpers`]), its size plus 1 or 0, as
+    /// the counter charges it.
+    fn copy_helper_cost(
+        &self,
+        callee: DefId,
+        args: &[(&Rc<Term>, Icit)],
+        k: usize,
+        path: &[Step],
+    ) -> std::result::Result<Term, Why> {
+        let key = self.e.copy_key(callee, k, path);
+        let Some((Global::Def(helper), _)) = self.e.scope.get(&key) else {
+            let why = match self.e.copy_helper_parts(callee, k, path) {
+                Err(why) => why,
+                Ok(_) => "it is made with that definition's time function, which isn't".into(),
+            };
+            return Err(format!(
+                "it passes an array that is used again to `{}`, which changes it inside a \
+                 constructor, and what the copy costs couldn't be made: {why}",
+                self.e.kernel.def(callee).name()
+            ));
+        };
+        let arity = self.e.kernel.def(callee).arity();
+        let args = args.get(..arity).ok_or("a call with too few arguments")?;
+        Ok(args.iter().fold(Term::Def(helper), |f, (a, icit)| {
+            Term::App(Rc::new(f), (*a).clone(), *icit)
+        }))
+    }
+
     /// What copying the array `arg` passes (its field `path`, for a
     /// record) costs: its size plus 1, as the counter charges it.
-    fn copy_cost(&self, arg: &Term, path: &[usize], d: usize) -> std::result::Result<Term, Why> {
+    fn copy_cost(&self, arg: &Term, path: &[Step], d: usize) -> std::result::Result<Term, Why> {
         use stitchwort_core::value::Value;
         let registry = self.e.kernel.env.registry();
         let mut target = arg.clone();
-        for &j in path {
+        for &step in path {
+            let Step::Field(j) = step else {
+                return Err("a record path through another constructor".into());
+            };
             // A record built at the call: its field is the argument there,
             // which has a type of its own (the record's type isn't named).
             if let Term::Ctor(_, _, fields) = target.strip_loc()
@@ -2941,7 +3196,11 @@ impl Walk<'_> {
                                 let Some((arg, _)) = args.get(v.param) else {
                                     continue;
                                 };
-                                let copy = self.copy_cost(arg, &v.path, d)?;
+                                let copy = if crate::consume::through_ctor(&v.path) {
+                                    self.copy_helper_cost(*id, &args, v.param, &v.path)?
+                                } else {
+                                    self.copy_cost(arg, &v.path, d)?
+                                };
                                 args_cost = self.plus(args_cost, Some(copy));
                             }
                         }
@@ -3460,4 +3719,29 @@ fn no_time_error(e: &Elaborator, owner: DefId, failing: bool, span: Span, why: &
          fail (up to its first failure), with a cost argument for each function it takes \
          (docs/syntax.md, \"Time functions\"); write a time function by hand for this one",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::owner_path;
+
+    /// A copy helper is its definition's time function's product, so the
+    /// check cache makes it, and treats an entry holding it, as it does
+    /// `f.time` (SW-7071 review, B2).
+    #[test]
+    fn a_copy_helpers_owner_is_its_definition() {
+        assert_eq!(
+            owner_path("Bee.pushInto.%copy0_1c0"),
+            Some(("Bee.pushInto", false))
+        );
+        assert_eq!(
+            owner_path("Bee.pushInto.time"),
+            Some(("Bee.pushInto", false))
+        );
+        assert_eq!(
+            owner_path("Bee.pushInto.failTime"),
+            Some(("Bee.pushInto", true))
+        );
+        assert_eq!(owner_path("Bee.pushInto"), None);
+    }
 }

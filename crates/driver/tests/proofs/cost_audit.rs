@@ -244,7 +244,11 @@ fn count(session: &mut Session, call: &str) -> (u64, String) {
         .map(|(key, charge)| {
             let charge = match charge {
                 stitchwort_elab::consume::SiteCharge::InPlace => reference::SiteCharge::InPlace,
-                stitchwort_elab::consume::SiteCharge::Copies(c) => reference::SiteCharge::Copies(c),
+                stitchwort_elab::consume::SiteCharge::Copies(c) => reference::SiteCharge::Copies(
+                    (c.into_iter())
+                        .map(|(k, path)| (k, path.iter().map(|s| s.ctor_field()).collect()))
+                        .collect(),
+                ),
             };
             (key, charge)
         })
@@ -1202,7 +1206,7 @@ fn array_operations_cost_their_natives_times() {
 /// function passed to one that keeps the array.
 const LAST_USE_SOURCE: &str = "namespace CostAuditLastUse
 
-import Std (Array, List, Nat)
+import Std (Array, List, Nat, Option)
 
 def bumpAt (array: Array Nat) (i: Nat): Array Nat := array.set i (array.getOr i 0 + 1)
 
@@ -1254,6 +1258,97 @@ def example: Array Nat := Array.replicate 3 0
 
 def setConstant (i: Nat): Nat := (example.set i 1).size
 
+def pushInto (state: Option (Array Nat)) (i: Nat): Option (Array Nat) := match state with
+  | Some a => Some (a.push i)
+  | None => None
+
+def sizeOf (state: Option (Array Nat)): Nat := match state with
+  | Some a => a.size
+  | None => 0
+
+def keepAndPush (state: Option (Array Nat)): Nat := sizeOf (pushInto state 0) + sizeOf state
+
+def pushSomeShared (array: Array Nat): Nat := keepAndPush (Some array)
+
+def pushNoneShared (count: Nat): Nat := count + keepAndPush None
+
+def pushSomeFresh (count: Nat): Nat := sizeOf (pushInto (Some (Array.replicate count 0)) 0)
+
+def pushEach (xs: List (Array Nat)) (acc: Array Nat): List (Array Nat) := match xs with
+  | [] => []
+  | [a, ..rest] => [a.push 0, ..pushEach rest (acc.push 1)]
+
+type Slot = { slot: Option (Array Nat), n: Nat }
+
+def pushSlot (s: Slot): Nat := match s with
+  | { slot, n } => match slot with
+    | Some a => (a.push n).size
+    | None => n
+
+def slotKept (s: Slot): Nat := pushSlot s + sizeOf s.slot
+
+def slotShared (array: Array Nat): Nat := slotKept { slot = Some array, n = 1 }
+
+def slotFresh (count: Nat): Nat := pushSlot { slot = Some (Array.replicate count 0), n = 1 }
+
+type State = { cells: Array Nat, turn: Nat }
+
+def pushState (o: Option State): Nat := match o with
+  | Some st => (st.cells.push st.turn).size
+  | None => 0
+
+def stateSize (o: Option State): Nat := match o with
+  | Some st => st.cells.size
+  | None => 0
+
+def stateShared (array: Array Nat): Nat :=
+  let o := Some { cells = array, turn = 0 }
+  pushState o + stateSize o
+
+def stateFresh (count: Nat): Nat := pushState (Some { cells = Array.replicate count 0, turn = 0 })
+
+type Twin = | Both (x: Array Nat) (y: Array Nat) | Neither
+
+def pushTwin (t: Twin): Nat := match t with
+  | Both x y => (x.push 1).size + (y.push 2).size
+  | Neither => 0
+
+def twinSize (t: Twin): Nat := match t with
+  | Both x y => x.size + y.size
+  | Neither => 0
+
+def twinShared (array: Array Nat): Nat :=
+  let t := Both array (Array.replicate 2 0)
+  pushTwin t + twinSize t
+
+def twinFresh (count: Nat): Nat := pushTwin (Both (Array.replicate count 0) (Array.replicate 2 0))
+
+def pushPoly (s: Option (Array e)) (x: e): Option (Array e) := match s with
+  | Some a => Some (a.push x)
+  | None => None
+
+def polyShared (array: Array Nat): Nat :=
+  let s := Some array
+  sizeOf (pushPoly s 7) + sizeOf s
+
+def polyFresh (count: Nat): Nat := sizeOf (pushPoly (Some (Array.replicate count 0)) 7)
+
+type Side = | Lefty (a: Array Nat) | Righty (b: Array Nat) (k: Nat)
+
+def pushSide (s: Side): Nat := match s with
+  | Lefty a => (a.push 1).size
+  | Righty b k => (b.push k).size
+
+def sideSize (s: Side): Nat := match s with
+  | Lefty a => a.size
+  | Righty b _ => b.size
+
+def sideShared (array: Array Nat) (count: Nat): Nat :=
+  let left := Lefty array
+  let right := Righty (Array.replicate count 0) 3
+  pushSide left + sideSize left + pushSide right + sideSize right
+
+def sideFresh (count: Nat): Nat := pushSide (Righty (Array.replicate count 0) 3)
 def pushUnlessBig (array: Array Nat) (i: Nat): Array Nat :=
   if array.size > 1000 then array else array.push i
 
@@ -1344,6 +1439,84 @@ const LAST_USE: &[Pair] = &[
         audited: true,
     },
     Pair {
+        f: "CostAuditLastUse.pushSomeShared",
+        time: "CostAuditLastUse.pushSomeShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.pushNoneShared",
+        time: "CostAuditLastUse.pushNoneShared.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.pushSomeFresh",
+        time: "CostAuditLastUse.pushSomeFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.slotShared",
+        time: "CostAuditLastUse.slotShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.slotFresh",
+        time: "CostAuditLastUse.slotFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.stateShared",
+        time: "CostAuditLastUse.stateShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.stateFresh",
+        time: "CostAuditLastUse.stateFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.twinShared",
+        time: "CostAuditLastUse.twinShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.twinFresh",
+        time: "CostAuditLastUse.twinFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.polyShared",
+        time: "CostAuditLastUse.polyShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.polyFresh",
+        time: "CostAuditLastUse.polyFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.sideShared",
+        time: "CostAuditLastUse.sideShared.time",
+        args: |n| vec![array(n), n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.sideFresh",
+        time: "CostAuditLastUse.sideFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
         f: "CostAuditLastUse.pushUnlessBig",
         time: "CostAuditLastUse.pushUnlessBig.time",
         args: |n| vec![array(n), "0".into()],
@@ -1402,6 +1575,23 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         assert_eq!(reasons("pushTwo"), [Reason::UsedLater, Reason::LastUse]);
         assert_eq!(reasons("captured"), [Reason::Captured]);
         assert_eq!(reasons("setConstant"), [Reason::Constant]);
+        // The array inside a parameter's `Some`, used once: in place, and
+        // a caller using the `Option` again pays the copy (SW-7071).
+        assert_eq!(reasons("pushInto"), [Reason::LastUse]);
+        assert_eq!(reasons("keepAndPush"), [Reason::UsedLater]);
+        // A walk down a list: its head is reached through a field of a
+        // recursive constructor, whose path would grow each round, so the
+        // group settles without constructor paths and `acc` stays in place
+        // (SW-7071 review, B1).
+        assert_eq!(
+            reasons("pushEach"),
+            [Reason::NotOwned, Reason::Fresh, Reason::LastUse]
+        );
+        // Each array the shapes change is in place in the callee.
+        for name in ["pushSlot", "pushState", "pushTwin", "pushPoly", "pushSide"] {
+            let got = reasons(name);
+            assert!(got.iter().all(|r| r.in_place()), "{name}: {got:?}");
+        }
         // A named function passed to one that keeps the array: read as
         // `x => bumpFirst x`, each call charged the copy.
         assert_eq!(reasons("bumpKept"), [Reason::UnknownCallback]);
@@ -1448,6 +1638,19 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("pushTwo 50", true),
         ("setConstant 1", true),
         ("bumpKept (Array.replicate 50 0)", true),
+        ("pushSomeFresh 50", false),
+        ("pushSomeShared (Array.replicate 50 0)", true),
+        ("pushNoneShared 50", false),
+        ("slotFresh 50", false),
+        ("slotShared (Array.replicate 50 0)", true),
+        ("stateFresh 50", false),
+        ("stateShared (Array.replicate 50 0)", true),
+        ("twinFresh 50", false),
+        ("twinShared (Array.replicate 50 0)", true),
+        ("polyFresh 50", false),
+        ("polyShared (Array.replicate 50 0)", true),
+        ("sideFresh 50", false),
+        ("sideShared (Array.replicate 50 0) 50", true),
         // A Prop `if` (`Decidable.elim` with lambda arms) is lowered to a
         // branch on its test, building no closures for the arms, so its
         // arm changes the array in place, as a Bool `if`'s does.
@@ -1460,8 +1663,8 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         let source = format!(
             "{}\ndef main (): {{IO}} () := IO.print (Show.toText ({call}))\n",
             LAST_USE_SOURCE.replace(
-                "import Std (Array, List, Nat)",
-                "import Std (Array, List, Nat, Show)"
+                "import Std (Array, List, Nat, Option)",
+                "import Std (Array, List, Nat, Option, Show)"
             )
         );
         let made = stitchwort_driver::driver::with_stack(STACK, move || {

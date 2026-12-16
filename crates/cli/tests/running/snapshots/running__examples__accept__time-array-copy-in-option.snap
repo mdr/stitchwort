@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this call of `pushInto` copies the array it changes: it is used again afterwards
+    ╭─[ accept/time-array-copy-in-option.sw:20:61 ]
+    │
+ 20 │ def keepAndPush (state: Option (Array Nat)): Nat := sizeOf (pushInto state 0) + sizeOf state
+    │                                                             ────────┬───────           ──┬──  
+    │                                                                     ╰───────────────────────── copies the whole array, O(size)
+    │                                                                                          │    
+    │                                                                                          ╰──── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯

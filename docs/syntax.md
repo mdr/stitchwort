@@ -480,7 +480,7 @@ Examples: `examples/accept/local-defs.sw`, `examples/accept/local-defs-effects.s
 
 Names are grouped into namespaces (docs/proposals/namespaces.md). The library is `Std`. A program sees its **prelude** without asking (docs/proposals/prelude-slim.md §3): the types built-in syntax needs, `Nat`, `Int`, `Bool`, `Char`, `Text`, `List`, `Pair`, `Unit`, `Void`, `Not`, `And`, `Or`, `Exists`, `Decidable`, plus `Option`, `Result` and `Ordering`; the interfaces `DecEq`, `Ord`, `Add`, `Sub`, `Neg`, `Mul` and `Show`; the ability `IO`; and `not`. A prelude type comes with its own declaration: its constructors (`Cons`, `List.Cons`), its record fields, an ability's operations (`IO.print`, `IO.readLine`, `IO.readAll`) and an interface's methods (`Ord.compare`). **The rest of its namespace needs an import**: `List.map`, `Nat.addComm` and `IO.readAllLines` need `import Std (List, Nat, IO)`, and without it the error says so ("`List.map` needs `import Std (List)`"). `Std.List.map`, written in full, always works. **Dot notation and pipes need no import**: in `xs.map f` and `xs |> .map f` the value's type picks the namespace. Other library types (`Map`, `Set`, `Bag`, `Vec`, `Array`, `Fin`, `Stream`) aren't in the prelude: even the type's name needs `import Std (Map)`. `auto` and instance search see the whole library, whatever is imported.
 
-**`Array a`** (`import Std (Array)`, D2508; docs/proposals/arrays.md) is a sequence with constant-time `get`, `getOr`, `getLt` (with an `auto` proof that the index is in range), `set`, `push` and `size` when run, for indexed state updated in a loop; to proofs it is its list, `toList`. `xs.toArray` needs no import (dot notation). `set`, `push` and `pop` work in place when nothing else holds the array and copy otherwise; a run that makes many large copies says so at its end. `check` warns at a change that will copy (`W-ARRAY-COPY`, SW-5908, D3950): its array is used again afterwards, a lambda captured it, it is a field of a record still in use, a top-level constant, a parameter of a callback whose caller may keep it, or not the definition's own (a call of the program's own function that changes a parameter, or an array field of a record parameter, warns at the call that passes a shared array or record). A function stored in a record (a record of functions, such as `Graph.Costs`) gets no warning when it changes its parameter: whether that copies depends on how the record is used, which the check can't see. Uses in proofs don't count. Nothing is refused. `array.copy` (to proofs `array.copy = array`, `Array.copyEq`; O(n) when run) is a copy made on purpose: a change of its result is in place and gives no warning (`examples/accept/array-copy-*.sw`; docs/proposals/consume-once.md §4 B). See the guide, chapter 6, "Array".
+**`Array a`** (`import Std (Array)`, D2508; docs/proposals/arrays.md) is a sequence with constant-time `get`, `getOr`, `getLt` (with an `auto` proof that the index is in range), `set`, `push` and `size` when run, for indexed state updated in a loop; to proofs it is its list, `toList`. `xs.toArray` needs no import (dot notation). `set`, `push` and `pop` work in place when nothing else holds the array and copy otherwise; a run that makes many large copies says so at its end. `check` warns at a change that will copy (`W-ARRAY-COPY`, SW-5908, D3950): its array is used again afterwards, a lambda captured it, it is a field of a record still in use, a top-level constant, a parameter of a callback whose caller may keep it, or not the definition's own (a call of the program's own function that changes a parameter, an array field of a record parameter, or the array inside a parameter's constructor (`Some a`), warns at the call that passes a shared array, record or value). A function stored in a record (a record of functions, such as `Graph.Costs`) gets no warning when it changes its parameter: whether that copies depends on how the record is used, which the check can't see. Uses in proofs don't count. Nothing is refused. `array.copy` (to proofs `array.copy = array`, `Array.copyEq`; O(n) when run) is a copy made on purpose: a change of its result is in place and gives no warning (`examples/accept/array-copy-*.sw`; docs/proposals/consume-once.md §4 B). See the guide, chapter 6, "Array".
 
 ```
 import Std (List)
@@ -2006,11 +2006,17 @@ the runtimes charge (D3873):
   since the runtime reads it before handing the array over, so
   `array.set i (array.getOr i 0 + 1)` is a last use. Uses in proofs and
   types don't count, and a field matched out
-  of a record the rest of the definition doesn't use counts as the
-  record's. A definition owns its parameters, so a caller that passes an
-  array it uses again to a parameter the callee changes is charged the
-  copy there, `size + 1`. A lambda's parameter is owned when the function
-  calling it hands that argument over at its last use, as `foldLeft` does
+  of a record, or of a constructor (`a` in `Some a`), that the rest of
+  the definition doesn't use counts as the value's (not in a recursive
+  walk down a list or tree, where an element changed is a copy). A
+  definition owns its parameters, so a caller that passes an array it
+  uses again to a parameter the callee changes is charged the copy
+  there, `size + 1`; for an array inside a constructor, the copy of that
+  array when the value passed was made with that constructor, and
+  nothing otherwise (a `None` for `Some a`), as the runtime copies
+  (`examples/accept/time-array-copy-in-option.sw`). A lambda's parameter
+  is owned when the function calling it hands that argument over at its
+  last use, as `foldLeft` does
   its accumulator, so `xs.foldLeft counts (acc x => acc.set x 1)` costs 1
   per element. Each change's verdict and its reason (fresh, last use, used
   later, captured, a field of a record still in use, a constant, an

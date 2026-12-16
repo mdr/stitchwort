@@ -161,12 +161,14 @@ thread_local! {
 /// analysis (`stitchwort_elab::consume`, D3949): an array change (`set`,
 /// `push`, `pop`) made in place costs 1 instead of its trusted time, and a
 /// call passing a shared array to a parameter its callee changes pays a
-/// copy of it, its size plus 1, for each listed parameter (and record
-/// field path).
+/// copy of it, its size plus 1, for each listed parameter and path to the
+/// array in it: (constructor, field) steps, 0 for a record's. A value made
+/// with another constructor than a step's holds no array there, and pays
+/// nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SiteCharge {
     InPlace,
-    Copies(Vec<(usize, Vec<usize>)>),
+    Copies(Vec<(usize, Vec<(usize, usize)>)>),
 }
 
 /// The site key for a call of `id` made now, and what it is charged.
@@ -190,15 +192,17 @@ fn in_body<T>(span: Option<Span>, f: impl FnOnce() -> T) -> T {
 }
 
 /// Charges the copies a call of `id` on `spine` pays.
-fn charge_copies(g: &Ev, copies: &[(usize, Vec<usize>)], spine: &[Elim]) -> Result<()> {
+fn charge_copies(g: &Ev, copies: &[(usize, Vec<(usize, usize)>)], spine: &[Elim]) -> Result<()> {
     for (k, path) in copies {
         let Some(Elim::App(arg, _)) = spine.get(*k) else {
             continue;
         };
         let mut value = Some(force(g, arg.clone())?);
-        for &j in path {
+        for &(c, j) in path {
             value = match unfold_folded(g, value.take().expect("a value"))? {
-                Value::Ctor(_, 0, fields) if j < fields.len() => Some(force(g, fields[j].clone())?),
+                Value::Ctor(_, c2, fields) if c2 == c && j < fields.len() => {
+                    Some(force(g, fields[j].clone())?)
+                }
                 _ => None,
             };
             if value.is_none() {

@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.stepOne 0162e30c0c3966aa0d738d8607eab6e17280cc9da16ba6e949e469d17994bfd9
+Main.stepOne.eq1 eb8fc9bf987c13e5ffdb14b0e2b00954a9aff8799329fee519982f107b342bde
+Main.stepOne.eq2 2656b3fcacde6e434537cd54660a4f7083dbf99f2ebef462daa28a4755eff25f
