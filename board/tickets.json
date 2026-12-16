@@ -4602,7 +4602,7 @@
     {
       "id": 1815,
       "title": "[Sonnet] pushPop (examples/extract/arrays.sw) destructures its state first (0 copies), and the guide's arrays section says 'take the pair apart first' beside the copy note; with SW-1809 closes SW-1678",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -4611,9 +4611,9 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From SW-1163's review (docs/reviews/SW-1163-in-place-reuse-fresh-eyes.md §5, T7). Expected: 30 min. Ready now.\n\nD2273-D2277, D2590-D2592: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still true: pushPop (examples/extract/arrays.sw:27-33) keeps state.fst.\n\nBacklog grooming 27 Nov 2026: SW-1678 closed as a duplicate of this card: Its own body says \"Closes with SW-1809 and SW-1815\"; it is a tracking card for those two. Keep 1815 (the fix) and 1809.\n\nTriage (D3799, 2026-11-29): the example and the guide still do not show take-the-pair-apart-first; SW-1678 was closed into this Size S. Evidence: examples/extract/arrays.sw:27-33 pushPop still keeps state.fst",
+      "body": "From SW-1163's review (docs/reviews/SW-1163-in-place-reuse-fresh-eyes.md §5, T7). Expected: 30 min. Ready now.\n\nD2273-D2277, D2590-D2592: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still true: pushPop (examples/extract/arrays.sw:27-33) keeps state.fst.\n\nBacklog grooming 27 Nov 2026: SW-1678 closed as a duplicate of this card: Its own body says \"Closes with SW-1809 and SW-1815\"; it is a tracking card for those two. Keep 1815 (the fix) and 1809.\n\nTriage (D3799, 2026-11-29): the example and the guide still do not show take-the-pair-apart-first; SW-1678 was closed into this Size S. Evidence: examples/extract/arrays.sw:27-33 pushPop still keeps state.fst\n\nStarted 16 Dec 03:54, Sonnet, est. 15 min (guide half done by SW-1854).",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
@@ -5144,7 +5144,9 @@
       "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 1). Absorbs SW-1817 and the guide half of SW-1815. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/guide/06-namespaces-and-library.md:316 still says \"Under --js every operation runs as written, on the list\".\n\nTriage (D3799, 2026-11-29): Guide, std Array doc and tour page claims about arrays under --js; native is now the default. Size S. Evidence: docs/guide/06-namespaces-and-library.md:329 still says 'Under --js every operation runs as written, on the list'\n\nStarted 16 Dec 03:43, Sonnet, est. 25 min.\n\n16 Dec 03:54: lane done (Sonnet, 14 min, est. 25). Guide ch. 6: --js version arrays; take the pair apart first (needs None => (Array.empty, total)); tour: arrays hold any values, JS boundary note. Std Array doc already right. Model result: Sonnet, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "4713400b3"
+      ]
     },
     {
       "id": 1855,
