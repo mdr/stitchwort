@@ -7102,7 +7102,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From docs/proposals/long-chains.md (stages 4-8). D2840, D2842. After SW-2018.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; waits for SW-2018.\n\nTriage (D3799, 2026-11-29): quadratic in long blocks; waits for SW-2018's stress measurements Size M. Evidence: crates/core/src/check.rs:467,699 body.mentions(0) at each let still present; SW-2018 still in backlog\n\n16 Dec: kernel part (mentions(0) at every let) done by SW-7113. Elaborator part remains: 1,000 lets ~1.0 s, 2,000 ~4.3 s to elaborate (SW-7113 measurement).\n\n16 Dec: SW-7113 review measured the elaborator part: 2,000 nested lets ~4.5 s, 3,000 ~17 s to elaborate (worse than quadratic); kernel 17 ms.\n\nStarted 16 Dec 16:16 (elaborator part only), Opus, est. 50 min; profile first.\n\n16 Dec 16:46: lane done (Opus, ~30 min, est. 50). Ctx name index (64+ names, by identity+len, hash then name check, scan on collision) and effects memo records nothing past a let. l3000 17.9 → 2.3 s, l2000 4.3 → 1.0 s, peak memory 1,016 → 202 MB; steps/hashes same. Reviewed by orchestrator: sound. Remaining stages 4-8 (last-child loops, spans) not needed by measurement unless playground stage 1 shows stack exhaustion. Model result: Opus, worked.",
+      "body": "From docs/proposals/long-chains.md (stages 4-8). D2840, D2842. After SW-2018.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; waits for SW-2018.\n\nTriage (D3799, 2026-11-29): quadratic in long blocks; waits for SW-2018's stress measurements Size M. Evidence: crates/core/src/check.rs:467,699 body.mentions(0) at each let still present; SW-2018 still in backlog\n\n16 Dec: kernel part (mentions(0) at every let) done by SW-7113. Elaborator part remains: 1,000 lets ~1.0 s, 2,000 ~4.3 s to elaborate (SW-7113 measurement).\n\n16 Dec: SW-7113 review measured the elaborator part: 2,000 nested lets ~4.5 s, 3,000 ~17 s to elaborate (worse than quadratic); kernel 17 ms.\n\nStarted 16 Dec 16:16 (elaborator part only), Opus, est. 50 min; profile first.\n\n16 Dec 16:46: lane done (Opus, ~30 min, est. 50). Ctx name index (64+ names, by identity+len, hash then name check, scan on collision) and effects memo records nothing past a let. l3000 17.9 → 2.3 s, l2000 4.3 → 1.0 s, peak memory 1,016 → 202 MB; steps/hashes same. Reviewed by orchestrator: sound. Remaining stages 4-8 (last-child loops, spans) not needed by measurement unless playground stage 1 shows stack exhaustion. Model result: Opus, worked.\n\n16 Dec: a later let shadowing a global is judged by the global at earlier lets in the effects walk (harmless today); worth a line in docs/proposals/let.md (SW-7126 note).",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": [
@@ -62823,7 +62823,7 @@
     {
       "id": 7126,
       "title": "[Opus] Effects pre-pass still walks the rest of a let block at every let (quadratic; ~84% of l3000 after SW-2021): let the performs memo reuse an answer across a let whose name the expression doesn't mention; short design note in the ticket first (what the memo may assume)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -62831,7 +62831,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Design note started 16 Dec 17:05, Opus paper lane, est. 25 min.",
+      "body": "Design note started 16 Dec 17:05, Opus paper lane, est. 25 min.\n\n16 Dec 17:12: design note docs/proposals/effects-memo-across-lets.md (Opus paper, ~6 min): reuse across inert lets (name only ever read as a missing call head; rigid non-function, non-computation type), spine entries per let, base-identity chain; shadow memo covers it. Est. 3,000 lets 2.3 → ~0.4 s. Implementation choice, no D. Next: Opus implementation lane, ~60 min, after SW-7127 lands (both touch effects.rs).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
