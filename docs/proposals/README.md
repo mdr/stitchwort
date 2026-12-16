@@ -65,6 +65,7 @@ status line now says the wrong thing; the details are in
 | [recursion-through-map.md](recursion-through-map.md) | Recursion through `map`, and on a text's rest | in progress: rule 3 built (SW-3376, D3612); rules 1-2 parked (D3611) | SW-3359, SW-3365 |
 | [stuck-field-calls.md](stuck-field-calls.md) | Stuck field calls `(f x).i` remember their call | proposed: D3020, D3021 | SW-1914 |
 | [term-sharing.md](term-sharing.md) | Big terms: sharing, limits, and where memory runs away | proposed: three questions in §7 | SW-2660 |
+| [persistent-environment.md](persistent-environment.md) | A shared, chunked closure environment so extending one stops copying the whole context (kernel time per step on deep terms) | proposed: stage 2's unsafe node needs Matt | SW-7112, SW-7116, SW-7117, SW-7118 |
 
 ## Elaborator
 

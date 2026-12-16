@@ -1,5 +1,5 @@
 {
-  "next": 7116,
+  "next": 7120,
   "tickets": [
     {
       "id": 47,
@@ -62570,14 +62570,14 @@
     {
       "id": 7112,
       "title": "[Opus] Design note: a persistent evaluator environment (shared append-only buffer or linked chunks) so extend doesn't copy a closure's environment: 37% of samples at depth 400 after SW-7101 (O(k²) copying through k binders); touches Values (also constructor fields) and ~75 closure builders. docs/proposals/ note with the profile, options and measured estimate; no code",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 15:08, Opus paper lane, est. 35 min.",
+      "body": "Started 16 Dec 15:08, Opus paper lane, est. 35 min.\n\n16 Dec 15:16: note written (Opus, ~7 min of 35): docs/proposals/persistent-environment.md. Recommends env split + chunked sequence; stages SW-7116 (orchestrator's call, queued), SW-7117 (unsafe in trusted evaluator: needs Matt), SW-7118; small findings SW-7119. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62626,6 +62626,70 @@
       ],
       "epic": "performance",
       "body": "Started 16 Dec 15:00, Sonnet, est. 30 min; base has SW-7101.\n\n16 Dec 15:14: lane done (Sonnet, ~20 min, est. 30). Stale-address test (20,000 rounds; fails at round 119 with the Weak removed); debug_assert ptr_eq on hit; uses_parameter early-exit for small bodies; length cap 4M; try_with. Core 590/590. Reviewed. Model result: Sonnet, worked.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7116,
+      "title": "[Sonnet] Persistent environment stage 1 (docs/proposals/persistent-environment.md): an Env newtype over today's flat closure environment, separate from constructor fields; every builder and reader through its small API; compile-time check that Value stays 56 bytes. Identical results: step counts per declaration on SW-7097 d100/d200/d400 and one tools/fmt namespace, hashes unchanged, soundness set, reference differential and deep-freeing tests",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7117,
+      "title": "[Opus] Persistent environment stage 2: chunked representation (32-value shared blocks + tail) behind Env; Fable review. NEEDS MATT before starting: the recommended node uses ~20 lines of unsafe code in the trusted evaluator (16-byte fat pointer to keep Value at 56 bytes); a safe fallback costs two allocations per extension. Trust is Matt's call; raise when he has time for decisions. Est. depth 400 29.7 → ~19 s (estimated)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7118,
+      "title": "[Sonnet] Persistent environment stage 3: the checker's Slots on Env (after stage 2), so binds stop rebuilding a shared copy",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7119,
+      "title": "[DeepSeek] env_metrics prints its total of values copied; cheaper-values.md §2.4 points to persistent-environment.md; Control::Tree (value.rs ~2625) and enter_run copy the whole environment with to_vec (note on the stage tickets)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
