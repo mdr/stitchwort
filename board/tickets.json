@@ -2138,7 +2138,7 @@
         "sev:minor"
       ],
       "epic": "effects-native",
-      "body": "From the SW-1325 Opus review; the same programs without effects check. Pass the slot type to every argument run first; needs a hash run.\n\nAudit note (22 Nov): Audit 22 Nov: partly covered. Option/List/Cons/Vec cases are accepted by examples/accept/list-spread-effect-polymorphic.sw:43-46 and a NonEmptyList by non-empty-list-brackets.sw:47 (SW-1325, a3e7f8116, 341b2fcf5). Not covered: nested lists ([[len() < 3]]) and tuples.\n\nTriage (D3799, 2026-11-29): Reproduced on the current build: a performing comparison inside a nested list or a tuple is not decided into Bool. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1332.sw: [[len () < 3]] gives E-TYPE-MISMATCH (List Prop), (len () < 3, len () < 4) at (Bool, Bool) gives E-AUTO-NONE\n\nStarted 15 Dec 21:38, Sonnet, est. 30 min.\n\n15 Dec 21:59: lane done (Sonnet, worked, 20 min, est. 30). run_argument checks performing lists/tuples against list/pair slots; Tuple branch passes component types. Only its own hash moved. Waits for the running verifier.\n\nMerged 15 Dec 22:41.\n\nModel result: Sonnet, worked, 20 min (est. 30).\n\n15 Dec 23:13: merge reverted (65b73c9a1): accept/abilities-edge.sw:72 'List.length [loud 3]' fails E-TYPE-MISMATCH 'expected x, has Nat' — run_argument checks a performing list against the parameter's type with its type variable uninstantiated. The lane's subset of examples missed it. Model result: Sonnet, needed fixes (regression in a polymorphic slot). Relaunching from lane/SW-1332's commits.\n\n15 Dec 23:29: regression fixed (1814092ed): run_argument's list/pair path skips slot types that mention slot variables (mentions_slot_variables quotes 256 levels deeper; could reuse derive_induct::mentions_level later). accepted_examples_check passes. Waits for the verifier.\n\nMerged 15 Dec 23:39.",
+      "body": "From the SW-1325 Opus review; the same programs without effects check. Pass the slot type to every argument run first; needs a hash run.\n\nAudit note (22 Nov): Audit 22 Nov: partly covered. Option/List/Cons/Vec cases are accepted by examples/accept/list-spread-effect-polymorphic.sw:43-46 and a NonEmptyList by non-empty-list-brackets.sw:47 (SW-1325, a3e7f8116, 341b2fcf5). Not covered: nested lists ([[len() < 3]]) and tuples.\n\nTriage (D3799, 2026-11-29): Reproduced on the current build: a performing comparison inside a nested list or a tuple is not decided into Bool. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1332.sw: [[len () < 3]] gives E-TYPE-MISMATCH (List Prop), (len () < 3, len () < 4) at (Bool, Bool) gives E-AUTO-NONE\n\nStarted 15 Dec 21:38, Sonnet, est. 30 min.\n\n15 Dec 21:59: lane done (Sonnet, worked, 20 min, est. 30). run_argument checks performing lists/tuples against list/pair slots; Tuple branch passes component types. Only its own hash moved. Waits for the running verifier.\n\nMerged 15 Dec 22:41.\n\nModel result: Sonnet, worked, 20 min (est. 30).\n\n15 Dec 23:13: merge reverted (65b73c9a1): accept/abilities-edge.sw:72 'List.length [loud 3]' fails E-TYPE-MISMATCH 'expected x, has Nat' — run_argument checks a performing list against the parameter's type with its type variable uninstantiated. The lane's subset of examples missed it. Model result: Sonnet, needed fixes (regression in a polymorphic slot). Relaunching from lane/SW-1332's commits.\n\n15 Dec 23:29: regression fixed (1814092ed): run_argument's list/pair path skips slot types that mention slot variables (mentions_slot_variables quotes 256 levels deeper; could reuse derive_induct::mentions_level later). accepted_examples_check passes. Waits for the verifier.\n\nMerged 15 Dec 23:39.\n\n15 Dec 23:59: follow-up: mentions_slot_variables uses disallowed core quote (clippy); switch to check::quote_internal (orchestrator fixup after the running verifier).",
       "created": "2026-11-05",
       "updated": "2026-12-15",
       "commits": [
@@ -55359,16 +55359,16 @@
     {
       "id": 6704,
       "title": "[Sonnet] L-IF-NAME-UNUSED on an if line underlines the whole rest of the block and offers no quick fix (SW-6686 review L6)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 16 Dec 00:08, Sonnet, est. 20 min.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
@@ -55613,9 +55613,9 @@
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 23:57, Sonnet, est. 20 min.\n\n(Correction: started 15 Dec 23:57, not 16 Dec.)",
+      "body": "Started 16 Dec 23:57, Sonnet, est. 20 min.\n\n(Correction: started 15 Dec 23:57, not 16 Dec.)\n\n16 Dec 00:08: lane done (Sonnet, 15 min, est. 25). core pretty.rs derived_tag_test prints Nat.equal k (T.%tag e) as C == e (fieldless constructors) wherever goals print ==. No existing snapshot moved; new reject example. Model result: Sonnet, worked.",
       "created": "2026-12-12",
-      "updated": "2026-12-15",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
@@ -55651,16 +55651,16 @@
     {
       "id": 6722,
       "title": "[Sonnet] board show exits 1 after the header on a ticket with an empty body (SW-6695) (SW-6711 friction)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6722",
       "labels": [
         "kind:bug"
       ],
       "epic": "board-grooming",
-      "body": "",
+      "body": "Started 16 Dec 00:08, DeepSeek, est. 15 min.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
@@ -59773,7 +59773,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Fable (SW-6936 review): not reachable at the lambda arm, since forced_rules (unify.rs:2421) forces both sides first; the push_eta call at unify.rs:2968 wasn't traced. Low priority.\n\nStarted 15 Dec 23:50, Sonnet, est. 20 min.",
+      "body": "Fable (SW-6936 review): not reachable at the lambda arm, since forced_rules (unify.rs:2421) forces both sides first; the push_eta call at unify.rs:2968 wasn't traced. Low priority.\n\nStarted 15 Dec 23:50, Sonnet, est. 20 min.\n\n15 Dec 23:59: lane done (Sonnet, 25 min, est. 20). Unreachable today (force never returns Call; all three eta sites see forced values); can_apply -> applicable() forces itself. No hash moved. Model result: Sonnet, worked.",
       "created": "2026-12-14",
       "updated": "2026-12-15",
       "commits": []
