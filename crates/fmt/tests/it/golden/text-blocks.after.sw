@@ -25,3 +25,12 @@ x
 test "closed after the text" := """
   a
   b""" == "a\nb" -- trailing comment
+
+-- A let in an else branch whose body is a text block.
+def elseLet: Nat :=
+  if a then 1
+  else
+    let m := 1
+    """
+    a
+    """

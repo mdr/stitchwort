@@ -1161,6 +1161,9 @@ impl<'a> Rules<'a> {
                 }
                 _ => None,
             };
+            // An `if` holding a text block never hugs: when its clauses
+            // break (a block branch), `else` would start a line at the
+            // declaration's own column, a new declaration to the parser.
             let opens = match_hug.is_none()
                 && matches!(
                     Self::kind(el),
@@ -1173,7 +1176,7 @@ impl<'a> Rules<'a> {
                             | NodeKind::Tuple
                     )
                 )
-                || self.holds_text_block(el);
+                || (self.holds_text_block(el) && Self::kind(el) != Some(NodeKind::If));
             // D3571: a record, list, tuple or hugging call goes below when
             // it fits on one line there; it hugs only when it can't.
             let hugs_after = matches!(
