@@ -135,9 +135,13 @@ impl Snapshot {
 /// Whether `e` means elaboration must stop, rather than that this way
 /// didn't work. Core's ill-typed error is one: it says nothing about the
 /// way tried, so taking it as "no" could pick another way on a false
-/// premise.
+/// premise. So is a bug in `arithmetic` or `algebra` (their `*-INTERNAL`
+/// codes): `auto`, `cases` and `rewrite` must report it, not take it as "not
+/// proved" and hide it from users and the elaboration fuzzer (SW-1936).
 pub(crate) fn fatal(e: &Diagnostic) -> bool {
-    e.is_resource() || e.is_ill_typed()
+    e.is_resource()
+        || e.is_ill_typed()
+        || matches!(e.code, "E-ARITHMETIC-INTERNAL" | "E-ALGEBRA-INTERNAL")
 }
 
 /// Whether `e` is running out of resources in a way the declaration can go
@@ -280,6 +284,20 @@ mod tests {
         reworded.detail_mut().ill_typed = true;
         assert!(fatal(&reworded));
         assert!(!fatal(&Diagnostic::error("E-INTERNAL", d.message.clone())));
+    }
+
+    /// A bug in `arithmetic` or `algebra` is not "this way didn't work": `auto`,
+    /// `cases` and `rewrite` must not take it as "not proved" and go on
+    /// (SW-1936).
+    #[test]
+    fn an_internal_error_of_arithmetic_or_algebra_is_fatal() {
+        for code in ["E-ARITHMETIC-INTERNAL", "E-ALGEBRA-INTERNAL"] {
+            assert!(fatal(&Diagnostic::error(
+                code,
+                "made a proof that doesn't check"
+            )));
+        }
+        assert!(!fatal(&Diagnostic::error("E-ARITHMETIC", "can't prove it")));
     }
 
     /// `a = b`: a value with two parts, unified left to right.

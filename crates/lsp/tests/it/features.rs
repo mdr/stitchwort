@@ -888,6 +888,28 @@ fn hover_at_despite_errors(s: &mut Session, text: &str, needle: &str) -> Value {
     )
 }
 
+/// A long left-nested sum of stuck terms under `algebra` (SW-1936) gives the
+/// server its diagnostics and a hover instead of overflowing its stack. The
+/// source is generated here; the CLI check of the same file is clean too.
+#[test]
+fn a_deep_stuck_sum_under_algebra_neither_crashes_nor_stops_the_server() {
+    big_stack(|| {
+        let sum = vec!["h a"; 30_000].join(" + ");
+        let text = format!(
+            "namespace Demo\n\ntheorem t ∀ (h: Nat -> Nat) (a: Nat): 0 + {sum} = {sum} := algebra []\n"
+        );
+        let mut s = Session::open(&text);
+        let errors: Vec<&Value> = s
+            .diagnostics
+            .iter()
+            .filter(|d| d["severity"] == 1 && d["code"] != "E-RESOURCE")
+            .collect();
+        assert!(errors.is_empty(), "{errors:?}");
+        let found = hover_at_despite_errors(&mut s, &text, "theorem t");
+        assert!(found.is_object() || found.is_null(), "{found}");
+    });
+}
+
 /// A syntax error's label is the bare `here` (SW-1877): the editor shows the
 /// message alone, not the message and a line saying `here`.
 #[test]
