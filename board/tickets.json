@@ -1,5 +1,5 @@
 {
-  "next": 7058,
+  "next": 7059,
   "tickets": [
     {
       "id": 47,
@@ -61597,6 +61597,22 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Stale cache saved at /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/SW-7057-stale-cache/cache (from main's target/tmp/lsp/aoc, 16 Dec 04:16).",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7058,
+      "title": "[Sonnet] Remove the 18 unused imports in tools/fmt that L-UNUSED-IMPORT reports since SW-6834 (Result x14, Text x2, Bool, Nat: Fmt.CommentsKeptProof, Fmt.TraverseFail, 14 Syntax.Follows*/ParseWalk* namespaces) with lint --fix=unused-import; check those namespaces (SW-7056 finding)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:chore",
+        "impact:low"
+      ],
+      "epic": "parser-proofs",
+      "body": "Started 16 Dec 04:26, Sonnet, est. 15 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
