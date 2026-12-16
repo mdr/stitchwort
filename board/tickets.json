@@ -62124,7 +62124,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 13:16, Opus, est. 45 min: rule out generated equations first (SW-7098 lesson; SW-7099's timings row and STITCHWORT_NO_EQUATIONS).",
+      "body": "Started 16 Dec 13:16, Opus, est. 45 min: rule out generated equations first (SW-7098 lesson; SW-7099's timings row and STITCHWORT_NO_EQUATIONS).\n\n16 Dec 14:05: lane done (Opus, ~48 min, est. 45). Cost was neither the kernel (43 ms at depth 200) nor the equations (unchanged, 0.4 s): the elaborator's case-tree splits refined the whole context (~12 vars/level, ~25 splits/level) via check::substitute_in. Now Ctx caches each variable's substitution reach and Ctx::refined/check::refine_in skip those below the split variable (same values). Depth 200 definition 47.5 M -> 4.4 M steps (4.3 s -> 1.8 s elab under load); test nesting::nested_text_matches_refine_only_what_can_change (depth 150, 27.5 M before, 5.2 M after, ceiling 12 M). Prelude hashes unchanged; soundness set, core package pass. Core gained refine_in/substitution_reach (elaborator-only callers) and Rebuild reuses its work list: kernel acceptance unchanged; Fable review per brief. Left: quote_folded and note_written_arm per leaf (perf log).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
