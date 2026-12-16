@@ -61925,7 +61925,7 @@
     {
       "id": 7076,
       "title": "[Sonnet] Docs for probing costs: docs/syntax.md's crib gets a ready main that prints a Nat (string interpolation \"${n}\"; def main(): {IO} () := …), and docs/testing.md a short 'measuring a probe' section: run --machine --profile (array copies; it doesn't count inlined natives), STITCHWORT_DUMP_IR=<defs> with run --machine, dev term FILE Ns.name --full --helpers (needs a namespace line), with_stack for generated deep inputs, kind(lib) for a crate's unit tests. Six lanes on 16 Dec lost 2-10 min each to these (agent feedback)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
