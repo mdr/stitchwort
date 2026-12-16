@@ -62286,7 +62286,7 @@
     {
       "id": 7096,
       "title": "[Sonnet] One helper for 'print as while checking': flush_goals, flush_probe, flush_navigation and the closing.rs/search.rs sites each set the machine's glue themselves before printing; SW-7064 hit a missed one (LSP 4x slower, SW-7090). Add a single helper and use it at every site",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62294,7 +62294,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 12:11, Sonnet, est. 30 min; worktree has SW-7090 merged.",
+      "body": "Started 16 Dec 12:11, Sonnet, est. 30 min; worktree has SW-7090 merged.\n\nAdded Elaborator::printing_as_checked (lib.rs); used in flush_goals, flush_probe (goals.rs), flush_navigation (nav.rs). Elab 245, navigation 23, example goal/probe tests, 14 LSP hover tests pass.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
