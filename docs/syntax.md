@@ -7,6 +7,23 @@
 For a lane writing a small fixture or probe project (every line below was checked in a two-namespace project):
 
 - **Project:** a folder with `stitchwort.yaml` (`sources: [src]`) and `src/Probe/Types.sw`, `src/Probe/Main.sw`. Each file starts `namespace Probe.Types` (without it: `E-NO-NAMESPACE`); `namespace` comes first and the `import` lines follow it (an import above it is `E-NAMESPACE-NOT-FIRST`). From the folder: `/path/to/target/release/stitchwort check Probe.Types Probe.Main`, and `stitchwort test Probe.Main`. A namespace can't be called `Main` (`E-NAMESPACE-RESERVED`); use e.g. `Probe` or `Demo`.
+- **A program that prints:** save as `a.sw` and run `stitchwort run a.sw` (a file with a `namespace` line and a `main` needs no project). Every line below was run:
+
+  ```
+  namespace Probe
+
+  import Std (Array)
+
+  def main(): {IO} () :=
+    let n := 3 + 4
+    let xs := [1, 2, 3]
+    let arr := Array.replicate 5 0
+    IO.print "n = ${n}"
+    IO.print "xs = ${xs}"
+    IO.print "arr = ${arr.toList}"
+  ```
+
+  It prints `n = 7`, `xs = [1, 2, 3]` and `arr = [0, 0, 0, 0, 0]`. `"${e}"` interpolates any value with a `Show` instance (a `Nat`, a list); an `Array` needs `.toList` to print, as here. `Array.replicate n x` is an array of `n` copies of `x` and needs `import Std (Array)` (`E-UNKNOWN-NAME` without it); `a.set i x` and `a.get i` work on it. For measuring such a probe, see [testing.md](testing.md), "Measuring a probe".
 - **Imports:** `import Std (Show)` before `Show.fromText`; a std lemma needs its type's import even where the type name resolves without one (`Nat.mulOne` needs `import Std (Nat)`); `import Probe.Types (Q2, MkQ2, two)` across files; `IO.print "hi"` in full (or `import Std.IO (print)`).
 - **Declarations:** `test "name" := e`; `def main(): {IO} () := IO.print "hi"`; a type is `type Q2 = | MkQ2 (n: Nat) | MkQ3` or `type Pt = { x: Nat, y: Nat }`; an instance is `instance Pt.instShow: Show Pt := Show.fromText (p => "(${p.x}, ${p.y})")`.
 - **Implicits:** `def head [a: Type] (xs: List a) (d: a): a := match xs with`, then `| [x, ..rest] => x` and `| [] => d`.
