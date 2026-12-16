@@ -62037,7 +62037,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 10:15, Sonnet, est. 45 min.",
+      "body": "Started 16 Dec 10:15, Sonnet, est. 45 min.\n\n16 Dec 10:33: lane done (Sonnet, ~30 min incl. review fixes, est. 45). written_order ranks levels from one pass over cx.order (was a linear search per level); text matches depth 200: 8.6 → 4.7 s CPU, 150: 3.9 → 2.4 s. Review: flaky wall-clock test removed; past-scope level keeps the old search. Order identical (checked: rank over 0..start only). Remaining kernel hotspot → SW-7086. Model result: Sonnet, needed fixes (flaky test, a behaviour change in an optimisation; used python for an edit).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
