@@ -61390,7 +61390,7 @@
     {
       "id": 7047,
       "title": "[Sonnet] crates/fmt/tests/it/fuzz.rs keeps its own copy of the syntax fuzz generators, so SW-1875's new generators (\"\"\", ${}, Unicode, long lines) don't reach the formatter's idempotence fuzz: share the generators (a test-support module) or refresh the copy; test-only, fine under D3677 (SW-1875 finding). Also: soup reports 'unexpected character ℕ' though ℕ is in the IDENTS list; check whether intended",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
