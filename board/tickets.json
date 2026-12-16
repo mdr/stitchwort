@@ -62233,7 +62233,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Also (SW-7090): docs/testing.md: LSP session test timings are dominated by the cold std cache fill (tests/it/common/mod.rs cached_memory, keyed by build fingerprint); delete target/test-std-cache/*/lsp* to measure cold. And an env-gated timing for nav/goal flushing in crate::timings would let a lane measure without a rebuild.\n\nAlso (SW-7081): STITCHWORT_CACHE_DEBUG=1 lists each refused cache record (dr./pr.) with why; docs/syntax.md crib: a minimal project file (stitchwort.yaml needs sources:; without it check prints nothing).\n\nStarted 16 Dec 13:40, DeepSeek, est. 20 min; plus today's friction notes (machine test vs analysis, grep 'array copies', doc --theorems 1, probe errors).",
+      "body": "Also (SW-7090): docs/testing.md: LSP session test timings are dominated by the cold std cache fill (tests/it/common/mod.rs cached_memory, keyed by build fingerprint); delete target/test-std-cache/*/lsp* to measure cold. And an env-gated timing for nav/goal flushing in crate::timings would let a lane measure without a rebuild.\n\nAlso (SW-7081): STITCHWORT_CACHE_DEBUG=1 lists each refused cache record (dr./pr.) with why; docs/syntax.md crib: a minimal project file (stitchwort.yaml needs sources:; without it check prints nothing).\n\nStarted 16 Dec 13:40, DeepSeek, est. 20 min; plus today's friction notes (machine test vs analysis, grep 'array copies', doc --theorems 1, probe errors).\n\n16 Dec 13:47: DeepSeek done (~10 min, est. 20): cost_audit verdict check reports all mismatches and every definition at once; machine-test comment; testing.md notes (before binary via git archive + kache config, stale main binary, grep 'array copies', doc --theorems 1, errors before warnings). cost_audit 15/15. Reviewed. Model result: DeepSeek, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62412,7 +62412,7 @@
     {
       "id": 7103,
       "title": "[Sonnet] Branch equations after if h: refuse when the else branch uses its refutation h as a proof: in if h: b = True then … else if n == needsNot b h 1 then …, all three else equations fail E-TYPE-MISMATCH (binder b = False, later condition needs ¬(b = True)); functional induction converts it (refutation_of_other), the equation path doesn't. Same on main. Repro c2 in SW-7098 review scratch r7098/c.sw",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62420,7 +62420,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 16 Dec 13:48, Sonnet, est. 35 min; base has SW-7098.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
