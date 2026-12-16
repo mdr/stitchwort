@@ -70,6 +70,7 @@ Greeted 2 people
 | `stitchwort repl [FILE]` | An interactive session. |
 | `stitchwort build FILE` | Builds a standalone executable that runs the file's `main` ([chapter 11](11-running-and-shipping.md)). |
 | `stitchwort build --js FILE -o DIR` | Writes an ES module and its TypeScript declarations for the file's `export`s. |
+| `stitchwort build --timings FILE` | Builds as usual, then prints on standard error the time each phase took (loading and checking, lowering, code generation, linking or writing). Works with `--js` too. |
 | `stitchwort lsp` | The language server, for editors. |
 
 `stitchwort version` prints the version line, then `std: <path> (<how>)`, the directory the standard library was read from and how the lookup found it (`--std-dir`, `STITCHWORT_STD_DIR`, `installed` or `checkout`), and `std fingerprint: <hex>`, a BLAKE3 hash of its `.sw` files, so two binaries can be compared without guessing which copy each reads. `--json` prints the same as one JSON object. The `--version` flag still prints just the version line.

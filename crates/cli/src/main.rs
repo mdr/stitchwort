@@ -60,6 +60,7 @@ mod lint_cmd;
 mod lint_std;
 mod oracle_cmd;
 mod oracle_sites;
+mod phases;
 mod profile_native;
 mod rename_cmd;
 mod sweep_cmd;
@@ -1467,6 +1468,11 @@ enum Command {
         /// The code is the same as without it
         #[arg(long, requires = "native")]
         pc_map: bool,
+        /// After the build, print on standard error the time each phase
+        /// took (loading and checking, lowering, code generation,
+        /// linking or writing), wall and CPU. Changes nothing else
+        #[arg(long)]
+        timings: bool,
         /// The project folder, if not the folder you're in or the nearest
         /// one above it
         #[arg(long)]
@@ -2517,6 +2523,7 @@ fn run(mut cli: Cli) -> ExitCode {
             js: true,
             out,
             source_map,
+            timings,
             project,
             cache,
             ..
@@ -2526,6 +2533,7 @@ fn run(mut cli: Cli) -> ExitCode {
             source_map,
             project.as_deref(),
             &cache,
+            phases::Phases::new(timings),
         ),
         Command::Build {
             target,
@@ -2537,6 +2545,7 @@ fn run(mut cli: Cli) -> ExitCode {
             verbose,
             count_bodies,
             pc_map,
+            timings,
             project,
             cache,
             ..
@@ -2556,6 +2565,7 @@ fn run(mut cli: Cli) -> ExitCode {
                 pc_map,
             },
             &cache,
+            phases::Phases::new(timings),
         ),
         Command::Dev(DevCommand::Tree {
             paths,
@@ -7963,9 +7973,10 @@ fn build(
     source_map: bool,
     project: Option<&Path>,
     cache: &CacheArgs,
+    mut phases: phases::Phases,
 ) -> ExitCode {
     if !is_file_target(target) {
-        return build_namespace(target, out, source_map, project, cache);
+        return build_namespace(target, out, source_map, project, cache, phases);
     }
     let path = Path::new(target);
     let mut session = new_session(false);
@@ -7974,10 +7985,13 @@ fn build(
     if !load_file_into(&mut session, path, Some("built"), &mut reported) {
         return ExitCode::FAILURE;
     }
+    phases.mark("load and check");
     if refuse_goals(&reported) {
         return ExitCode::FAILURE;
     }
-    let output = match session.extract() {
+    let extracted = session.extract();
+    phases.mark("JS generation");
+    let output = match extracted {
         Ok(output) => output,
         Err(diagnostic) => {
             report(&session.sources, &[diagnostic]);
@@ -7991,7 +8005,9 @@ fn build(
         sources: &session.sources,
         project: None,
     });
-    write_output(out, &stem, output, map)
+    let code = write_output(out, &stem, output, map);
+    phases.mark("write");
+    code
 }
 
 /// `dev js-tailrec`: [`Session::audit_tailrec`] on the whole library.
@@ -8025,6 +8041,7 @@ fn build_namespace(
     source_map: bool,
     project: Option<&Path>,
     cache: &CacheArgs,
+    mut phases: phases::Phases,
 ) -> ExitCode {
     let Some(project) = locate_project(project, "build", "build --js hello.sw") else {
         return ExitCode::FAILURE;
@@ -8040,16 +8057,21 @@ fn build_namespace(
     ) {
         return ExitCode::FAILURE;
     }
+    phases.mark("load and check");
     if refuse_goals(&reported) {
         return ExitCode::FAILURE;
     }
-    match session.extract_namespace(namespace) {
+    let extracted = session.extract_namespace(namespace);
+    phases.mark("JS generation");
+    match extracted {
         Ok(output) => {
             let map = source_map.then_some(MapSources {
                 sources: &session.sources,
                 project: Some((&project.name, &project.dir)),
             });
-            write_output(out, namespace, output, map)
+            let code = write_output(out, namespace, output, map);
+            phases.mark("write");
+            code
         }
         Err(diagnostic) => {
             report(&session.sources, &[diagnostic]);
