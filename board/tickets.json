@@ -1,5 +1,5 @@
 {
-  "next": 7089,
+  "next": 7090,
   "tickets": [
     {
       "id": 47,
@@ -61979,7 +61979,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 10:32, Sonnet, est. 30 min.",
+      "body": "Started 16 Dec 10:32, Sonnet, est. 30 min.\n\n16 Dec 10:49: lane done (Sonnet, 15 min, est. 30). Partial confirmed: at work limit 1122000 A had == and B didn't; 1123000-1.3M both kept instances while reported run out. Elaborator::derived records the group's existing instances and removes those added when the derivation runs out (Logged::remove, journaled). Test sweeps the band; failed before. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62140,6 +62140,22 @@
       ],
       "epic": "diagnostics",
       "body": "Started 16 Dec 10:33, Sonnet, est. 25 min.\n\n16 Dec 10:45: lane done (Sonnet, ~55 min incl. redo, est. 25). left:/right: are the sides at the counterexample (the general form was already note 2); line now 'is false at those values:' when there are bindings. First pass sed-edited 90 files incl. lines without bindings; redone from real output (83 snapshots), quotes by hand. Reviewed. Model result: Sonnet, needed fixes (sed over-replaced snapshots and docs).",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7089,
+      "title": "[Sonnet] derive_data_eq's derivation_bug path refuses a mutual group without going through Elaborator::derived's resource branch, so instances declared before it may stay (SW-7078 made only the resource path all-or-nothing). Check whether it can leave a member with == and the group refused; if so, share the rollback",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
