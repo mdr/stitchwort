@@ -1,5 +1,5 @@
 {
-  "next": 7081,
+  "next": 7082,
   "tickets": [
     {
       "id": 47,
@@ -62005,7 +62005,23 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 09:50, Opus, est. 30 min.",
+      "body": "Started 16 Dec 09:50, Opus, est. 30 min.\n\n16 Dec 10:13: lane done (Opus, ~25 min, est. 30). Case (b), by design: generated_alls keys Box.All by the container (so other namespaces reuse it); a nesting type's component record is marked after Box, so the row is below the cut; release refuses that record (encode_rows Err) and the component is rechecked; no wrong result. Invariant allows exactly by_container && component record; message names the table. Reviewed. Model result: Opus, worked.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7081,
+      "title": "[Opus] Check cache: a component whose type nests a container declared earlier in the same namespace never gets a definition record (its generated Container.All row is keyed by the container, below the component's cut; SW-7080), so it is rechecked on every run. Measure how many AoC/std components this hits, then let a component record hold container-keyed generated rows, or key the row by the generated definition",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
