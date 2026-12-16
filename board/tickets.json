@@ -1,5 +1,5 @@
 {
-  "next": 7066,
+  "next": 7067,
   "tickets": [
     {
       "id": 47,
@@ -61741,6 +61741,22 @@
       ],
       "epic": "board-grooming",
       "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7066,
+      "title": "[Sonnet] Remove the six dead @[allow \"range\"] on List.range congruence lemmas in std List/Toolkit.sw (~1536-1571): since SW-6934 the range hint doesn't fire there, so L-ALLOW-UNUSED reports them (Overmind lint rise, cycle b53d3bf32)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Started 16 Dec 06:32, Sonnet, est. 10 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
