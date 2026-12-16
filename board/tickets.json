@@ -61965,7 +61965,7 @@
     {
       "id": 7078,
       "title": "[Sonnet] A mutual group whose derived == runs out of budget part way (SW-1929's Elaborator::derived) may keep some members' instances while no_eq is set for the group: find out with a generated mutual pair at a low STITCHWORT_WORK_LIMIT, and roll back the partial instances if so (SW-1929 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -61973,7 +61973,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 16 Dec 10:32, Sonnet, est. 30 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
