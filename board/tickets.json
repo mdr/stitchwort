@@ -5132,7 +5132,7 @@
     {
       "id": 1854,
       "title": "[Sonnet] Guide arrays under --js (version arrays since SW-1638, not 'on the list'), the std Array doc too, the tour's 'arrays are for numbers', and the 'take the pair apart first' idiom",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -5141,7 +5141,7 @@
         "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 1). Absorbs SW-1817 and the guide half of SW-1815. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/guide/06-namespaces-and-library.md:316 still says \"Under --js every operation runs as written, on the list\".\n\nTriage (D3799, 2026-11-29): Guide, std Array doc and tour page claims about arrays under --js; native is now the default. Size S. Evidence: docs/guide/06-namespaces-and-library.md:329 still says 'Under --js every operation runs as written, on the list'\n\nStarted 16 Dec 03:43, Sonnet, est. 25 min.",
+      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 1). Absorbs SW-1817 and the guide half of SW-1815. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/guide/06-namespaces-and-library.md:316 still says \"Under --js every operation runs as written, on the list\".\n\nTriage (D3799, 2026-11-29): Guide, std Array doc and tour page claims about arrays under --js; native is now the default. Size S. Evidence: docs/guide/06-namespaces-and-library.md:329 still says 'Under --js every operation runs as written, on the list'\n\nStarted 16 Dec 03:43, Sonnet, est. 25 min.\n\nLane: ch.6 --js sentence replaced (version arrays), pair idiom added with verified profile (state.fst.pop: 20,000 copies; destructured: none), tour text no longer says numbers only, tour JS boundary notes arrays. Std Array doc and 35-arrays.sw were already fixed (SW-2390). pushPop in examples/extract/arrays.sw still keeps state.fst (not changed: extract snapshots). Guide quoting test and warning_pins::web_guide pass.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
