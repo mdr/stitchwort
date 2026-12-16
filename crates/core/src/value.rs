@@ -9134,7 +9134,11 @@ fn free_variables(body: &Rc<Term>) -> FreeVariables {
 /// Whether `closure`'s body uses its parameter: `closure.body.mentions(0)`,
 /// from the record [`free_variables`] keeps for a large body.
 pub(crate) fn uses_parameter(closure: &Closure) -> bool {
-    free_variables(&closure.body).first() == Some(&0)
+    let body = &closure.body;
+    if body.subterms().nth(FREE_VARIABLES_WALKED).is_none() {
+        return body.mentions(0);
+    }
+    free_variables(body).first() == Some(&0)
 }
 
 /// How many nodes of a body [`free_variables`] walks before it looks for
@@ -9144,10 +9148,19 @@ const FREE_VARIABLES_WALKED: usize = 64;
 
 /// [`FREE_VARIABLES`]' record: a body's address, a weak reference to the
 /// body, and its free variables.
-type KeptFreeVariables = HashMap<usize, (std::rc::Weak<Term>, Rc<[usize]>)>;
+#[derive(Default)]
+struct KeptFreeVariables {
+    entries: HashMap<usize, (std::rc::Weak<Term>, Rc<[usize]>)>,
+    /// The sum of the kept sets' lengths.
+    total: usize,
+}
 
 /// How many bodies [`FREE_VARIABLES`] keeps before it starts again.
 const FREE_VARIABLES_KEPT: usize = 1 << 14;
+
+/// How many variables in all (the sum of the sets' lengths) [`FREE_VARIABLES`]
+/// keeps before it starts again: a few huge sets can't fill memory.
+const FREE_VARIABLES_KEPT_LEN: usize = 1 << 22;
 
 thread_local! {
     /// The free variables of the large bodies [`free_variables`] has met,
@@ -9158,7 +9171,7 @@ thread_local! {
     /// an `Rc` is never changed). Weak, so the record keeps no term's
     /// contents alive. Only a speed-up: the same set is found by walking.
     static FREE_VARIABLES: std::cell::RefCell<KeptFreeVariables> =
-        std::cell::RefCell::new(HashMap::default());
+        std::cell::RefCell::new(KeptFreeVariables::default());
 }
 
 /// [`free_variables`] of a large body, from [`FREE_VARIABLES`] or walked
@@ -9167,7 +9180,21 @@ thread_local! {
 #[inline(never)]
 fn kept_free_variables(body: &Rc<Term>) -> Rc<[usize]> {
     let key = Rc::as_ptr(body) as usize;
-    if let Some(free) = FREE_VARIABLES.with_borrow(|kept| kept.get(&key).map(|(_, f)| f.clone())) {
+    // `try_with`: during thread-local teardown the record is gone, and the
+    // set is then just walked.
+    let hit = FREE_VARIABLES
+        .try_with(|kept| {
+            kept.borrow().entries.get(&key).map(|(weak, f)| {
+                debug_assert!(
+                    weak.upgrade().is_some_and(|alive| Rc::ptr_eq(&alive, body)),
+                    "a kept free-variable set's body is not the body at its address"
+                );
+                f.clone()
+            })
+        })
+        .ok()
+        .flatten();
+    if let Some(free) = hit {
         return free;
     }
     let mut free: Vec<usize> = body
@@ -9182,11 +9209,17 @@ fn kept_free_variables(body: &Rc<Term>) -> Rc<[usize]> {
     free.sort_unstable();
     free.dedup();
     let free: Rc<[usize]> = free.into();
-    FREE_VARIABLES.with_borrow_mut(|kept| {
-        if kept.len() >= FREE_VARIABLES_KEPT {
-            kept.clear();
+    let _ = FREE_VARIABLES.try_with(|kept| {
+        let mut kept = kept.borrow_mut();
+        if kept.entries.len() >= FREE_VARIABLES_KEPT
+            || kept.total + free.len() > FREE_VARIABLES_KEPT_LEN
+        {
+            kept.entries.clear();
+            kept.total = 0;
         }
-        kept.insert(key, (Rc::downgrade(body), free.clone()));
+        kept.total += free.len();
+        kept.entries
+            .insert(key, (Rc::downgrade(body), free.clone()));
     });
     free
 }
@@ -10259,5 +10292,29 @@ mod tests {
         };
         assert!(!uses_parameter(&with_body(&large)));
         assert!(uses_parameter(&with_body(&small)));
+    }
+
+    #[test]
+    fn a_dropped_bodys_kept_free_variables_are_not_found_for_a_new_body() {
+        // The record is keyed by the body's address, and `identical` trusts
+        // the set it returns: a set kept for a dropped body must never be
+        // found for a different body the allocator puts at the same address.
+        // Same-sized bodies mentioning different variables, one after
+        // another, make the allocator reuse addresses; each entry's weak
+        // reference keeps its allocation, so none can be reused.
+        let app = |f: Term, x: Term| Term::App(Rc::new(f), Rc::new(x), Icit::Explicit);
+        let body = |var: usize| {
+            let mut large = Term::Var(var);
+            for _ in 0..FREE_VARIABLES_WALKED {
+                large = app(app(Term::Def(DefId(0)), Term::Var(var + 1)), large);
+            }
+            Rc::new(large)
+        };
+        for round in 0..20_000 {
+            let var = round % 50;
+            let large = body(var);
+            assert_eq!(*free_variables(&large), [var, var + 1], "round {round}");
+            drop(large);
+        }
     }
 }
