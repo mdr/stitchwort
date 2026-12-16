@@ -61529,7 +61529,7 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 03:46, Sonnet, est. 25 min. Unpushed main merges: SW-7050, SW-1910, SW-4632 since f90306ce4.",
+      "body": "Started 16 Dec 03:46, Sonnet, est. 25 min. Unpushed main merges: SW-7050, SW-1910, SW-4632 since f90306ce4.\n\nNot SW-7050: reverting its four files still fails lsp::aoc_navigation_matches_check_index with main's persistent target/tmp/lsp/aoc/.stitchwort/cache copied in; a fresh/own cache passes at HEAD (70 s). Cause is stale carried-over entries (docs/core.md carried-over hits) in that cache. Fix for main: rm -rf target/tmp/lsp/aoc/.stitchwort/cache.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
