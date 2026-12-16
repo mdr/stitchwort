@@ -371,6 +371,67 @@ fn the_executable_is_named_after_its_file_and_signed() {
     }
 }
 
+/// `--timings` prints a line per phase on standard error and changes
+/// nothing else: the executable and the JavaScript are byte for byte what
+/// the build without it writes.
+#[test]
+fn timings_list_the_phases_and_change_nothing_else() {
+    if !have_cc() {
+        return;
+    }
+    let dir = work_dir("timings");
+    std::fs::write(dir.join("echo.sw"), ECHO).expect("write the source");
+    std::fs::write(
+        dir.join("api.sw"),
+        "import Std (Nat)\n\nexport def double(n: Nat): Nat := n + n\n",
+    )
+    .expect("write the source");
+    let built = |args: &[&str]| {
+        let mut all = vec!["build"];
+        all.extend_from_slice(args);
+        all.extend_from_slice(&["--cache-dir", CACHE]);
+        let output = stitchwort(&dir, &all, b"");
+        assert!(output.status.success(), "{}", text(&output.stderr));
+        text(&output.stderr)
+    };
+
+    // The same name in two folders: the executable embeds its own name.
+    for folder in ["plain", "timed"] {
+        std::fs::create_dir_all(dir.join(folder)).expect("folder");
+    }
+    built(&["echo.sw", "-o", "plain/echo"]);
+    let stderr = built(&["echo.sw", "-o", "timed/echo", "--timings"]);
+    for phase in ["load and check", "lowering", "native code", "link", "total"] {
+        assert!(
+            stderr.lines().any(|l| l.trim_start().starts_with(phase)),
+            "no `{phase}` line in:\n{stderr}"
+        );
+    }
+    assert!(stderr.contains("build timings:"), "{stderr}");
+    assert_eq!(
+        std::fs::read(dir.join("plain/echo")).expect("plain build"),
+        std::fs::read(dir.join("timed/echo")).expect("timed build"),
+        "--timings changed the executable"
+    );
+
+    let quiet = built(&["--js", "api.sw", "-o", "plain-js"]);
+    assert!(!quiet.contains("timings"), "{quiet}");
+    let stderr = built(&["--js", "api.sw", "-o", "timed-js", "--timings"]);
+    for phase in ["load and check", "JS generation", "write", "total"] {
+        assert!(
+            stderr.lines().any(|l| l.trim_start().starts_with(phase)),
+            "no `{phase}` line in:\n{stderr}"
+        );
+    }
+    for file in ["api.js", "api.d.ts"] {
+        assert_eq!(
+            std::fs::read(dir.join("plain-js").join(file)).expect("plain build"),
+            std::fs::read(dir.join("timed-js").join(file)).expect("timed build"),
+            "--timings changed {file}"
+        );
+    }
+}
+
 /// On macOS, the executable `exe` links only libraries under `/usr/lib` and
 /// `/System`, never ones from the Nix store.
 fn assert_system_libraries_only(exe: &Path) {

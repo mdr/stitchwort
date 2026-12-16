@@ -116,6 +116,7 @@ pub fn build_executable(
     native: NativeMode,
     profiling: Profiling,
     cache: &CacheArgs,
+    mut phases: super::phases::Phases,
 ) -> ExitCode {
     #[cfg(not(feature = "native"))]
     if matches!(native, NativeMode::Required { .. }) {
@@ -157,13 +158,16 @@ pub fn build_executable(
         Ok(loaded) => loaded,
         Err(code) => return code,
     };
+    phases.mark("load and check");
     if refuse_open_goals(goals) {
         return ExitCode::FAILURE;
     }
     if let Some(line) = session.running_with_goals(&main) {
         eprintln!("warning: {line}");
     }
-    let program = match session.lower_fast(&main) {
+    let lowered = session.lower_fast(&main);
+    phases.mark("lowering");
+    let program = match lowered {
         Ok(program) => program,
         Err(e) => {
             report(&session.sources, &[e.diagnostic(&main)]);
@@ -188,8 +192,12 @@ pub fn build_executable(
                 profiling,
                 native_cache.as_deref(),
             ) {
-                Ok(object) => object,
+                Ok(object) => {
+                    phases.mark("native code");
+                    object
+                }
                 Err(why) => {
+                    phases.mark("native code");
                     report_refusal(&why);
                     return ExitCode::FAILURE;
                 }
@@ -203,20 +211,32 @@ pub fn build_executable(
                 profiling,
                 native_cache.as_deref(),
             ) {
-                Ok(object) => object,
+                Ok(object) => {
+                    phases.mark("native code");
+                    object
+                }
                 Err(why) => {
+                    phases.mark("native code (refused)");
                     super::warn_machine_fallback(
                         "building the machine's executable, not native code",
                         &why,
                         verbose,
                     );
-                    machine()
+                    let object = machine();
+                    phases.mark("machine encoding");
+                    object
                 }
             }
         }
-        NativeMode::No => machine(),
+        NativeMode::No => {
+            let object = machine();
+            phases.mark("machine encoding");
+            object
+        }
     };
-    if let Err(message) = link(&object, &out) {
+    let linked = link(&object, &out);
+    phases.mark("link");
+    if let Err(message) = linked {
         eprint!("{message}");
         return ExitCode::FAILURE;
     }
