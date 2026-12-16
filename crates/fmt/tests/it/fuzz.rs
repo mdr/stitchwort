@@ -391,16 +391,11 @@ fn comments_go_mid_line_but_not_before_an_infix_operator() {
 
 /// Cases of the default run (the default seed, no `FUZZ_COMMENTS`, no
 /// `FUZZ_ONLY`) that the formatter fails on, left out of it until the
-/// formatter is fixed (SW-7047, found by the shared `"""` and `${}`
-/// generators; the formatter itself is frozen, D3677). They stay reachable:
-/// `FUZZ_CASE=n` runs one, and `FUZZ_KEEP_GOING=1` lists them with every other
-/// failure. Their minimal inputs, each an internal error of `stitchwort fmt`:
-/// - 14158 (and seed 0x7047's case 33924): a `"""` text with a `${…}` hole
-///   whose declaration is laid out differently, so the text moves to another
-///   line. `def f: Nat :=\n  """\n a${x}\n"""\n` shifts the text's lines by a
-///   column (the token check reports it); the same text without a hole is
-///   left alone.
-const KNOWN_FINDINGS: &[u64] = &[14158];
+/// formatter is fixed. Empty now: SW-7047's one finding (14158, a `"""` text
+/// with a `${…}` hole shifted by a column) was fixed in SW-7049. They stay
+/// reachable: `FUZZ_CASE=n` runs one, and `FUZZ_KEEP_GOING=1` lists them with
+/// every other failure.
+const KNOWN_FINDINGS: &[u64] = &[];
 
 /// Formats `text` and the output again: `Ok(None)` if both are the same,
 /// `Ok(Some(_))` if the formatter refused it, and `Err` with what went wrong

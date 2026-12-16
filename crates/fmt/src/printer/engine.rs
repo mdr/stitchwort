@@ -98,10 +98,14 @@ pub enum Doc {
     /// first move right or left by as much as the line it starts on has
     /// moved (`src_indent` is the indentation of the source line it starts
     /// on). It doesn't break the groups around it: what follows its closing
-    /// `"""` stays on that line.
+    /// `"""` stays on that line. `least` is the least indentation of any
+    /// non-blank line after the first, over the whole literal (one with
+    /// `${…}` holes is several tokens, each its own `TextBlock`): no piece
+    /// moves left past it, so the pieces all move together.
     TextBlock {
         text: String,
         src_indent: usize,
+        least: usize,
     },
     /// Starts a new line here unless at the start of one: before an own-line
     /// comment. A line started this way is a comment break (S40), and the
@@ -340,7 +344,9 @@ fn dump_into(doc: &Doc, out: &mut String, shared: &mut BTreeMap<*const Doc, usiz
         Doc::OneLineBelow(inner) => one(out, shared, "OneLineBelow", inner),
         Doc::LineSuffix(text) => out.push_str(&format!("LineSuffix {}\n", dump_escape(text))),
         Doc::BreakParent => out.push_str("BreakParent\n"),
-        Doc::TextBlock { text, src_indent } => {
+        Doc::TextBlock {
+            text, src_indent, ..
+        } => {
             out.push_str(&format!("TextBlock {src_indent} {}\n", dump_escape(text)));
         }
         Doc::LineStart => out.push_str("LineStart\n"),
@@ -638,7 +644,11 @@ impl Printer {
                     stack.push(Cmd::Doc(indent, mode, chosen));
                 }
                 Doc::LineSuffix(comment) => self.suffixes.push(comment.clone()),
-                Doc::TextBlock { text, src_indent } => self.verbatim(text, *src_indent, indent),
+                Doc::TextBlock {
+                    text,
+                    src_indent,
+                    least,
+                } => self.verbatim(text, *src_indent, *least, indent),
             }
         }
     }
@@ -742,13 +752,13 @@ impl Printer {
         }
     }
 
-    fn verbatim(&mut self, text: &str, src_indent: usize, indent: usize) {
+    fn verbatim(&mut self, text: &str, src_indent: usize, least: usize, indent: usize) {
         if text.is_empty() || !self.before_code(text, indent) {
             return;
         }
         self.comment_floor = None;
         self.pay_indent();
-        let shifted = shift_lines(text, self.line_indent as i64 - src_indent as i64);
+        let shifted = shift_lines(text, self.line_indent as i64 - src_indent as i64, least);
         self.out.push_str(&shifted);
         match shifted.rfind('\n') {
             Some(k) => {
@@ -968,21 +978,13 @@ fn fits_flat(doc: &Doc, indent: usize, left: isize, at: &Measure<'_>) -> bool {
 }
 
 /// `text` with every line after the first moved right by `shift` columns
-/// (left if negative), as far as the least indented allows. Lines of only
-/// spaces stay as they are.
-pub(crate) fn shift_lines(text: &str, shift: i64) -> String {
+/// (left if negative), as far as `least`, the least indentation of a
+/// non-blank line, allows. Lines of only spaces stay as they are.
+pub(crate) fn shift_lines(text: &str, shift: i64, least: usize) -> String {
     if shift == 0 || !text.contains('\n') {
         return text.to_string();
     }
     let blank = |line: &str| line.trim_matches([' ', '\r']).is_empty();
-    let lead = |line: &str| line.len() - line.trim_start_matches(' ').len();
-    let least = text
-        .split('\n')
-        .skip(1)
-        .filter(|line| !blank(line))
-        .map(lead)
-        .min()
-        .unwrap_or(0);
     let shift = shift.max(-(least as i64));
     let mut out = String::with_capacity(text.len());
     for (k, line) in text.split('\n').enumerate() {
@@ -1106,6 +1108,7 @@ mod tests {
                 Doc::TextBlock {
                     text: "b\n    c".into(),
                     src_indent: 2,
+                    least: 4,
                 },
             ]),
         );
