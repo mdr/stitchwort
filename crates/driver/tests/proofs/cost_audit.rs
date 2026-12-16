@@ -1487,6 +1487,49 @@ def growLeftLetBefore (l: Array Nat) (r: Array Nat): Nat :=
 
 def leftLetBefore (count: Nat): Nat := growLeftLetBefore (Array.replicate count 0) (Array.replicate count 0)
 
+def growLeftProj (l: Array Nat) (r: Array Nat): Nat :=
+  let o := duo l r
+  let a := o.left
+  (a.push 1).size + r.size
+
+def leftProjFresh (count: Nat): Nat := growLeftProj (Array.replicate count 0) (Array.replicate count 0)
+
+def leftProjShared (array: Array Nat): Nat := growLeftProj array (Array.replicate 3 0) + array.size
+
+def leftProjLast (array: Array Nat): Nat := growLeftProj array (Array.replicate 3 0)
+
+def growLeftProjUsesL (l: Array Nat) (r: Array Nat): Nat :=
+  let o := duo l r
+  let a := o.left
+  (a.push 1).size + l.size
+
+def leftProjUsesL (count: Nat): Nat := growLeftProjUsesL (Array.replicate count 0) (Array.replicate count 0)
+
+def growLeftProjAgain (l: Array Nat) (r: Array Nat): Nat :=
+  let o := duo l r
+  let a := o.left
+  (a.push 1).size + o.left.size
+
+def leftProjAgain (count: Nat): Nat := growLeftProjAgain (Array.replicate count 0) (Array.replicate count 0)
+
+def growLeftPat (l: Array Nat) (r: Array Nat): Nat :=
+  let o := duo l r
+  let { left = a, right = b } := o
+  (a.push 1).size + r.size
+
+def leftPatFresh (count: Nat): Nat := growLeftPat (Array.replicate count 0) (Array.replicate count 0)
+
+def leftPatShared (array: Array Nat): Nat := growLeftPat array (Array.replicate 3 0) + array.size
+
+def leftPatLast (array: Array Nat): Nat := growLeftPat array (Array.replicate 3 0)
+
+def growLeftPatUsesL (l: Array Nat) (r: Array Nat): Nat :=
+  let o := duo l r
+  let { left = a, right = b } := o
+  (a.push 1).size + r.size + l.size
+
+def leftPatUsesL (count: Nat): Nat := growLeftPatUsesL (Array.replicate count 0) (Array.replicate count 0)
+
 type Two = | MkTwo (l: Array Nat) (r: Array Nat)
 
 def two (l: Array Nat) (r: Array Nat): Two := MkTwo l r
@@ -2057,6 +2100,73 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec![n.to_string()],
         audited: true,
     },
+    // A field read or matched out of the `let` variable (SW-7108).
+    Pair {
+        f: "CostAuditLastUse.growLeftProj",
+        time: "CostAuditLastUse.growLeftProj.time",
+        args: |n| vec![array(n), array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftProjFresh",
+        time: "CostAuditLastUse.leftProjFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftProjShared",
+        time: "CostAuditLastUse.leftProjShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftProjLast",
+        time: "CostAuditLastUse.leftProjLast.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftProjUsesL",
+        time: "CostAuditLastUse.leftProjUsesL.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftProjAgain",
+        time: "CostAuditLastUse.leftProjAgain.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.growLeftPat",
+        time: "CostAuditLastUse.growLeftPat.time",
+        args: |n| vec![array(n), array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftPatFresh",
+        time: "CostAuditLastUse.leftPatFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftPatShared",
+        time: "CostAuditLastUse.leftPatShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftPatLast",
+        time: "CostAuditLastUse.leftPatLast.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftPatUsesL",
+        time: "CostAuditLastUse.leftPatUsesL.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
     Pair {
         f: "CostAuditLastUse.twoFresh",
         time: "CostAuditLastUse.twoFresh.time",
@@ -2432,6 +2542,15 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         check("growLeftLetAgain", &[Reason::LiveRecord]);
         check("growLeftLetWhole", &[Reason::LiveRecord]);
         check("growLeftLetBefore", &[Reason::Fresh]);
+        // A field read from the variable, or matched out of it, relies
+        // only on the sources placed there (SW-7108).
+        check("growLeftProj", &[Reason::LastUse]);
+        check("leftProjShared", &[Reason::UsedLater]);
+        check("growLeftProjUsesL", &[Reason::UsedLater]);
+        check("growLeftProjAgain", &[Reason::LiveRecord]);
+        check("growLeftPat", &[Reason::LastUse]);
+        check("leftPatShared", &[Reason::UsedLater]);
+        check("growLeftPatUsesL", &[Reason::UsedLater]);
         check("twoSame", &[Reason::UsedLater]);
         check("twoShared", &[Reason::UsedLater]);
         // A record field then a constructor's, and a `let`-bound `Some`
@@ -2566,6 +2685,10 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
             ("leftLetLast", 0),
             ("leftLetShared", 20),
             ("leftLetSame", 20),
+            ("leftProjLast", 0),
+            ("leftProjShared", 20),
+            ("leftPatLast", 0),
+            ("leftPatShared", 20),
         ] {
             let time_at = |session: &mut Session, n| {
                 let call = format!("CostAuditLastUse.{name}.time {}", array(n));
@@ -2662,6 +2785,17 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("leftLetAgain 50", true),
         ("leftLetWhole 50", true),
         ("leftLetBefore 50", false),
+        // A field read from the `let` variable, or matched out of it
+        // (SW-7108).
+        ("leftProjFresh 50", false),
+        ("leftProjLast (Array.replicate 50 0)", false),
+        ("leftProjShared (Array.replicate 50 0)", true),
+        ("leftProjUsesL 50", true),
+        ("leftProjAgain 50", true),
+        ("leftPatFresh 50", false),
+        ("leftPatLast (Array.replicate 50 0)", false),
+        ("leftPatShared (Array.replicate 50 0)", true),
+        ("leftPatUsesL 50", true),
         ("twoFresh 50", false),
         ("twoShared (Array.replicate 50 0)", true),
         ("twoSame (Array.replicate 50 0)", true),
