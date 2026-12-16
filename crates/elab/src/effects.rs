@@ -5301,7 +5301,7 @@ fn mentions_slot_variables(cx: &Ctx, ty: &Value) -> Result<bool> {
     // Slot variables sit at levels from `cx.level()` up, which quote as the
     // innermost indices when quoting this much deeper.
     const DEPTH: usize = 256;
-    let term = stitchwort_core::value::quote(&cx.g(), cx.level() + DEPTH, ty)?;
+    let term = crate::check::quote_internal(&cx.g(), cx.level() + DEPTH, ty)?;
     Ok(term.subterms().any(|(t, binders)| match t {
         Term::Var(i) => *i >= binders && *i - binders < DEPTH,
         _ => false,
