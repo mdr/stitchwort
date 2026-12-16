@@ -62067,7 +62067,7 @@
     {
       "id": 7084,
       "title": "[DeepSeek] docs/testing.md 'Measuring a probe': a JS probe needs export def (build --js extracts only exports), and timing a backend means subtracting check's CPU (build on a file doesn't reuse the check cache); prefer user CPU over wall time under load (SW-1945 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62075,7 +62075,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "Also (SW-7073): a new example with expected warnings needs its message snapshot first: task test:example NAME=… with snapshot update (say the exact form).",
+      "body": "Also (SW-7073): a new example with expected warnings needs its message snapshot first: task test:example NAME=… with snapshot update (say the exact form).\n\nStarted 16 Dec 10:48, DeepSeek, est. 10 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62115,7 +62115,7 @@
     {
       "id": 7087,
       "title": "[Opus] Consume analysis: record where in a result each source sits. Today Source::Param treats a record result as the argument itself (wrap a = {items = a, ..}; (wrap a).items.push 1 in a caller that keeps a: keep.time is E-NO-TIME and the warning calls the array 'a field of a record'), a let bound to a record literal does the same, and a nested Source::Part (bagOf o returns o.bag, caller pushes .items) is still charged whole. Repros in SW-7073's report (SW-7073 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62123,7 +62123,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Started 16 Dec 10:48, Opus, est. 50 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
