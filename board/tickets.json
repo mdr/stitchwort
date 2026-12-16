@@ -61687,7 +61687,7 @@
     {
       "id": 7062,
       "title": "[Opus] consume.rs: two top-level cases on the same variable in one branch would both own their fields (Root::Part), a possible f.time undercharge and missed warning (never a wrong result); find whether the elaborator produces this, and if so make the second case see the first's use (SW-7059 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61698,7 +61698,9 @@
       "body": "Started 16 Dec 07:42, Opus, est. 30 min.\n\n16 Dec 07:57: lane done (Opus, 14 min, est. 30). Can't arise: a case tree splits each variable once on a path; later matches are lifted and passed the constructor, so aliasing shows as a reuse in the caller. Pin example array-copy-match-twice + comment. Reviewed. Repros kept in dev/repros/sw-7062. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "f0d2376b1"
+      ]
     },
     {
       "id": 7063,
