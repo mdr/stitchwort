@@ -136,7 +136,7 @@ select = [
 [[rule]]
 id = "elab-omega"
 rank = 1
-paths = ["crates/elab/src/omega*.rs"]
+paths = ["crates/elab/src/omega*.rs", "crates/elab/src/omega/**"]
 examples = ["omega", "auto-omega"]
 why = "the omega procedure"
 select = [

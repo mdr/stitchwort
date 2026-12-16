@@ -1,0 +1,442 @@
+//! `arithmetic` (docs/syntax.md, "arithmetic"; docs/proposals/omega.md, milestone 1b):
+//! a proof of a linear arithmetic goal about `Nat`s and `Int`s from the facts
+//! in scope.
+//!
+//! ```text
+//! omega              -- every arithmetic fact in scope
+//! omega [e1, e2]     -- and these, by term
+//! ```
+//!
+//! The proof is an application of a theorem from `Std.Omega`:
+//!
+//! ```text
+//! Std.Omega.prove (MkEnv [atoms] []) [facts] goal cert rfl (Both p1 (… Trivial))
+//! Std.Omega.proveEq env facts a b cert1 cert2 rfl rfl proofs      -- for `a = b`
+//! Std.Omega.proveIntEq env facts a b cert1 cert2 rfl rfl proofs   -- on `Int`
+//! ```
+//!
+//! where the facts and the goal are syntax trees over numbered atoms, the
+//! certificate says how to combine them into something false (found by
+//! `omega_search.rs`, untrusted), `byComputing` is the kernel running
+//! `Std.Omega.check` on them, and each `p` is a hypothesis or a bridge lemma
+//! applied to one. Nothing here is trusted: a mistake is a type error.
+//!
+//! **Reading** (§6.4, §6.5). A proposition is read after computing it, the
+//! way the checker sees it: `a <= b` is `Nat.leq a b = True`. A fact is one
+//! of `a <= b` (which `a < b` computes to, as `Succ a <= b`), `a = b` on
+//! `Nat`, or `Not (a <= b)`; other forms reach these through proved bridge
+//! lemmas, applied in the emitted term: `Nat.leq a b = False`
+//! (`Nat.leqFalse`), `(p && q) = True` (`Bool.andLeft`/`andRight`),
+//! `Decidable.holds d = True`/`False`, which is how `a <= b` inside `&&`
+//! comes out (`d.sound` and `Decidable.refute`), and `And p q`
+//! (`And.left`/`right`), and likewise `||` and `not` (`Bool.orFalseLeft`,
+//! `Bool.notTrue`, ...). Each is read again until it's arithmetic.
+//!
+//! `Ord`'s `<=` and `<` at the `Nat` and `Int` instances are read as that
+//! instance's relation (`Nat.LessEq`), which the kernel converts to
+//! `Nat.leq a b = True`; the proof is used unchanged. A fact given in
+//! `arithmetic [...]` that reads as nothing is named in the failure's notes.
+//!
+//! **Disjunctions** among the facts (`Or p q`, `(p || q) = True`,
+//! `(p && q) = False`) are split as Lean's `arithmetic` splits them: only when
+//! the goal doesn't follow without them, by proving it in each case with
+//! that case's side as a fact, joined by `Or.elim` or `Bool.orElim`, within
+//! [`search::Limits::splits`]. A disjunction one of whose sides contradicts
+//! the facts at once is taken first and costs no split (unit propagation,
+//! [`split_first`]); so does one whose left case closes without a further
+//! split, a step along a chain such as a membership in a literal list,
+//! `x = a ∨ (x = b ∨ (… ∨ Void))`, whose `Void` reads as the fact `0 = 1`.
+//! A disjunctive goal is proved by cases
+//! (`Bool.inspect`) on the `Bool` deciding one side.
+//!
+//! **Quoting** mirrors the computed value's shape, so the tree's meaning
+//! computes to exactly the source: a number is `NLit`, `k + x` (what `Succ`
+//! makes) is `NSucc` or `NAdd (NLit k)`, a stuck `a + b` is `NAdd`, `x * k`
+//! is `MulRight`, and `k * x` is `MulLeft k x`,
+//! left folded as the call when `x` is a variable (`native::folds_mul`) and
+//! otherwise computed to `x + (x + … + 0)`, whose copies are found by
+//! reading them back with calls folded, also when `x` is a sum, so `x` is
+//! quoted once. Past [`MUL_LEFT_LIMIT`] a computed `k * x` is the copies
+//! past the limit as sums around `MulLeft limit x`, and a folded one is
+//! refused. `a - b`, `Nat.max a b` and
+//! `Nat.min a b` (stage 2) are atoms with an operation fact saying what
+//! they are (`FSub`/`FMax`/`FMin`, proved by `byComputing` since the environment
+//! holds the atom's own term), whose rows always hold and whose two cases
+//! the certificate may split on (`Cases`); `Not (a = b)` facts have cases
+//! too (`FNe`). `x * y` and `y * x` are two atoms with the fact
+//! `Nat.mulComm x y` between them. `x / k` for a number `k > 0` (as
+//! `Nat.divFuel x x k`, which it computes to, or the `Nat.divStep b f x k`
+//! that takes a step to when `x` has a number added) is an atom `q` with the
+//! facts `q * k <= x` and `x < (q + 1) * k` (`Nat.divFuelLe`,
+//! `Nat.divFuelBound`, whose fuel `f + 1` is `x` or a number more,
+//! `Nat.leAddLeft`); `x % k` computes to `x - q * k`, a subtraction atom
+//! over it. `x / 0`, stuck as `Nat.divFuel f x 0` on the fuel `f`, is an
+//! atom with the fact that it is 0 (`Nat.divFuelZero f x`). A call folded by
+//! name (a `decreasing` definition's) is read as what it unfolds to when
+//! that is arithmetic of the kinds above, so `two 0` is `2`; a call that is
+//! stuck, unfolds to something else, or takes more than [`UNFOLD_WORK`]
+//! steps stays an atom as written.
+//!
+//! **`Int`** works the same way over `Int` syntax (`ITerm`), read as `Int`
+//! arithmetic computes: `a <= b` is `Int.leq a b = True`, `a < b` is
+//! `Int.less a b = True`, `x - y` is `x + Int.neg y`, `n.toInt` and a
+//! literal are `OfNat n` (whose inside is quoted as a `Nat` term, so a `Nat`
+//! atom there keeps its `0 <= x`), and `n.toInt - 1` is
+//! `Int.subNatNatFrom n 1 (1 - n)`, read as `Int.subNatNat n 1` whenever its
+//! last argument is what `1 - n` computes to (`(n + 1).toInt - 1` has
+//! `0 - n` there). `Int` atoms have no bound. `x / k` and
+//! `x % k` for a nonzero number `k` are atoms with the facts
+//! `k * (x / k) + x % k = x`, `0 <= x % k` and `x % k < |k|`
+//! (`Int.divAddMod`, `Int.modNonneg`, `Int.modLtAbs`). `Int.natAbs t` is a
+//! `Nat` atom; if the goal doesn't follow without more about it,
+//! [`linear_split`] tries again with the disjunction `Int.natAbsDichotomy t`
+//! among the facts, split as any other. A goal that
+//! isn't arithmetic is proved by refuting the facts (`Void.impossible`/`Void.absurd`). Anything else is an atom: two
+//! subterms are one atom if they're the same term, or if a bounded
+//! conversion check says so; an inconclusive check keeps them apart. A
+//! metavariable inside an atom is solved by unifying the atom with the first
+//! earlier one of the same head that it fits (the goal's are quoted first);
+//! if none fits, it stays part of the atom. One in the goal's arithmetic is
+//! an error. Atoms and the parts compared here are read back unfolded, or
+//! with calls as written where that is too large (`Ctx::quote_or_written`):
+//! every fact in scope is quoted, so a hypothesis the goal doesn't need,
+//! such as `depthAt k (grow 30 (Leaf x)) = b`, must not run out (SW-5986).
+//! A part read back as written is still the same term for the same value,
+//! and an atom so read is matched to another by conversion.
+//!
+//! **Emitting** (§6.8): every fact is a candidate, but only the facts and
+//! atoms the certificate uses are written, renumbered. Before returning, the
+//! term is checked here the way the kernel will (the checker computes to
+//! `True`, and each part's type matches), so a bug is reported as an
+//! internal error naming `arithmetic`.
+
+use std::collections::BTreeSet;
+use std::rc::Rc;
+use std::sync::LazyLock;
+use stitchwort_core::ProofMark;
+
+use num_bigint::BigUint;
+use stitchwort_core::registry::Builtin;
+use stitchwort_core::value::{Elim, Head, apply, conv, force, unfold_folded};
+use stitchwort_core::{DataId, DefId, Icit, Limits, Name, Term, Value};
+use stitchwort_syntax::ast::{self, Expr};
+use stitchwort_syntax::{Diagnostic, Span};
+
+use crate::Global;
+use crate::check::{Ctx, Result, builtin_ctor, builtin_data, builtin_def};
+use crate::omega_search::{self as search, Case, Cert, Failure, Problem, Rat, Row, Source, Step};
+use crate::term_util::apps;
+
+mod emit;
+mod explain;
+mod library;
+mod linear;
+mod prove;
+mod quote;
+mod read;
+mod split;
+
+use self::emit::*;
+use self::explain::*;
+use self::library::*;
+use self::linear::*;
+pub(crate) use self::prove::*;
+pub(crate) use self::quote::*;
+use self::read::*;
+use self::split::*;
+
+/// The largest `k` in `k * x` that is quoted as `MulLeft k x`: `k * x`
+/// unfolds `k` times whenever its type is compared, so a larger one is
+/// refused where it is folded, and otherwise read as the copies past the
+/// limit added to `MulLeft` of the limit, as many sums as the value has
+/// (docs/proposals/omega.md, "As built (milestone 1a)", costs).
+const MUL_LEFT_LIMIT: u32 = 1000;
+
+/// The library names the emitted proofs use: the pre-pass loads their files
+/// wherever `arithmetic` is written (`module.rs`, `free_names`).
+pub(crate) const LIBRARY: &[&str] = &[
+    "Std.Omega.prove",
+    "Std.Omega.proveEq",
+    "Std.Omega.proveIntEq",
+    "Std.Omega.check",
+    "Std.Nat.leqFalse",
+    "Std.Nat.leqFalseOfLess",
+    "Std.Bool.andLeft",
+    "Std.Bool.andRight",
+    "Std.Bool.andIntro",
+    "Std.Bool.falseOfNotTrue",
+    "Std.Bool.inspect",
+    "Std.Bool.orElim",
+    "Std.Bool.orLeft",
+    "Std.Bool.orRight",
+    "Std.Bool.orFalseLeft",
+    "Std.Bool.orFalseRight",
+    "Std.Bool.orFalseIntro",
+    "Std.Bool.andFalseElim",
+    "Std.Bool.andFalseLeft",
+    "Std.Bool.andFalseRight",
+    "Std.Bool.notTrue",
+    "Std.Bool.notFalse",
+    "Std.Bool.notOfFalse",
+    "Std.Bool.notOfTrue",
+    "Std.Or.elim",
+    "Std.Decidable.refute",
+    "Std.Decidable.toBoolOfNot",
+    "Std.Decidable.notNotOf",
+    "Std.Nat.max",
+    "Std.Nat.min",
+    "Std.Nat.mulComm",
+    "Std.Nat.divFuelLe",
+    "Std.Nat.divFuelBound",
+    "Std.Nat.divFuelZero",
+    "Std.Nat.leAddLeft",
+    "Std.Int.mulComm",
+    "Std.Int.divAddMod",
+    "Std.Int.modNonneg",
+    "Std.Int.modLtAbs",
+    "Std.Int.natAbsDichotomy",
+];
+
+pub(crate) static LIBRARY_NAMES: LazyLock<Vec<ast::Name>> = LazyLock::new(|| {
+    LIBRARY
+        .iter()
+        .map(|text| ast::Name {
+            text: (*text).to_string(),
+            span: Span::NOWHERE,
+        })
+        .collect()
+});
+
+/// `arithmetic` where nothing says what it should prove.
+pub(crate) fn no_goal(_cx: &Ctx, expr: &Expr) -> Diagnostic {
+    Diagnostic::error("E-ARITHMETIC", "`arithmetic` needs to know what it proves")
+        .with_label(expr.span(), "the expected type isn't known here")
+        .with_note("give it a type: `(arithmetic: a <= b)`")
+}
+
+/// `arithmetic` against the goal `expected`. Outside a split of a `cases`, one
+/// that fails while the goal holds an unknown the declaration will still
+/// settle waits for it, whole, and tries again, as `rewrite` and `cases`
+/// do (`queue::tactic_or_wait`; stage 7, rule 2, in
+/// docs/proposals/postponement.md). Inside a split it runs as before, as
+/// `cases` does there: the split goes on splitting where an alternative
+/// fails.
+pub(crate) fn check_omega(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    if cx.cases.is_some() {
+        return omega_goal(cx, expr, expected);
+    }
+    crate::queue::tactic_or_wait(cx, expr, expected, omega_goal)
+}
+
+/// A fact listed in `arithmetic [...]` as written, for the shapes that are short
+/// and common (names, numbers, applications, dots and operators); `None` for
+/// the rest, which a message names by position. The elaborator holds no
+/// source text, so this prints the syntax tree.
+pub(crate) fn written(expr: &Expr) -> Option<String> {
+    fn go(expr: &Expr, nested: bool) -> Option<String> {
+        let wrap = |text: String| if nested { format!("({text})") } else { text };
+        Some(match expr {
+            Expr::Var(name) => name.text.clone(),
+            Expr::Num(n, _) => n.to_string(),
+            Expr::Field(e, name, _) => format!("{}.{}", go(e, true)?, name.text),
+            Expr::App(f, x) => wrap(format!("{} {}", go(f, false)?, go(x, true)?)),
+            Expr::Bracketed(e, _) => format!("({})", go(e, false)?),
+            Expr::Binary(op, a, b, _) => {
+                wrap(format!("{} {} {}", go(a, true)?, op.symbol(), go(b, true)?))
+            }
+            _ => return None,
+        })
+    }
+    let text = go(expr, false)?;
+    (text.chars().count() <= 60).then_some(text)
+}
+
+/// [`check_omega`]'s `arithmetic` itself, counted where the goal holds an
+/// unknown the declaration will still settle (`queue::counted_search`).
+fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let Expr::Omega { facts, span } = expr else {
+        unreachable!("only called on `arithmetic`")
+    };
+    let mut extra = Vec::new();
+    for (i, fact) in facts.iter().enumerate() {
+        let (term, ty) = crate::Elaborator::settled_fact(cx, fact)?;
+        extra.push(Extra {
+            term,
+            ty,
+            name: format!("listed fact {}", i + 1),
+            written: written(fact),
+        });
+    }
+    let lib = Lib::new(cx, *span)?;
+    let proof = crate::queue::counted_search(cx, expected, crate::queue::Search::Omega, |cx| {
+        prove_goal(cx, &lib, expected, &extra, *span)
+    })
+    .inspect_err(|_| {
+        // The enclosing `match` may check this arm again with its equation.
+        cx.note_equation_wanted(&[expected]);
+    })?;
+    note_redundant_items(cx, &lib, facts, &extra, expected, *span)?;
+    Ok(proof)
+}
+
+/// The most items of one `arithmetic [...]` the lint tries dropping one at
+/// a time, once dropping all of the plain names together has failed.
+const REDUNDANT_ONE_BY_ONE: usize = 3;
+
+/// For `L-ARITHMETIC-REDUNDANT`: which plain names listed in `arithmetic
+/// [...]` (items that are a local in scope, so a hypothesis `arithmetic`
+/// reads anyway) the tactic proves the goal without. Dropping all of them
+/// together is tried first, and so costs one more search at most; only when
+/// that fails, and there are at most [`REDUNDANT_ONE_BY_ONE`] of them, is each
+/// dropped in turn, on top of the ones already dropped, so that the items
+/// found can all go together. Every retry is undone.
+fn note_redundant_items(
+    cx: &mut Ctx,
+    lib: &Lib,
+    facts: &[Expr],
+    extra: &[Extra],
+    expected: &Value,
+    span: Span,
+) -> Result<()> {
+    if !cx.e.records_lint_facts() {
+        return Ok(());
+    }
+    let names: Vec<usize> = facts
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| matches!(f, Expr::Var(n) if cx.lookup(&n.text).is_some()))
+        .map(|(i, _)| i)
+        .collect();
+    if names.is_empty() {
+        return Ok(());
+    }
+    let without = |cx: &mut Ctx, dropped: &[usize]| -> Result<bool> {
+        let kept: Vec<Extra> = extra
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !dropped.contains(i))
+            .map(|(_, e)| e.clone())
+            .collect();
+        let snapshot = crate::undo::Snapshot::take(cx);
+        let result = prove_goal(cx, lib, expected, &kept, span);
+        snapshot.restore(cx);
+        match result {
+            Ok(_) => Ok(true),
+            Err(e) if crate::undo::fatal(&e) => Err(e),
+            Err(_) => Ok(false),
+        }
+    };
+    let mut redundant: Vec<usize> = Vec::new();
+    if without(cx, &names)? {
+        redundant = names.clone();
+    } else if names.len() <= REDUNDANT_ONE_BY_ONE && names.len() > 1 {
+        for &i in &names {
+            let mut trial = redundant.clone();
+            trial.push(i);
+            if without(cx, &trial)? {
+                redundant = trial;
+            }
+        }
+    }
+    for &i in &names {
+        cx.e.note_lint_arithmetic_item(facts[i].span(), redundant.contains(&i));
+    }
+    Ok(())
+}
+
+/// `arithmetic` for a premise of a `rewrite` rule left unknown (`rewrite.rs`,
+/// `discharge`): a proof of `goal` from the facts in scope, if `goal` is
+/// arithmetic `arithmetic` reads directly (not any goal by contradiction), and
+/// `None` if it isn't, if `arithmetic` can't prove it, or if its library isn't
+/// loaded.
+pub(crate) fn prove_premise(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
+    prove_premise_within(cx, goal, span, search::LIMITS)
+}
+
+/// The search limits of `arithmetic` for an `auto` argument: smaller than those
+/// of `arithmetic` written out, since `auto` tries it on every goal it can't
+/// decide otherwise.
+const AUTO_LIMITS: search::Limits = search::Limits {
+    rows: 2_000,
+    depth: 2,
+    splits: 2,
+};
+
+/// `arithmetic` for an `auto` argument nothing else proves (`auto.rs`): as
+/// [`prove_premise`], within [`AUTO_LIMITS`].
+pub(crate) fn prove_for_auto(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
+    prove_premise_within(cx, goal, span, AUTO_LIMITS)
+}
+
+fn prove_premise_within(
+    cx: &mut Ctx,
+    goal: &Value,
+    span: Span,
+    limits: search::Limits,
+) -> Result<Option<Term>> {
+    // One that computes to `a = a`, such as `2 <= 2`.
+    if let Value::Eq(_, l, r) = force(&cx.g(), goal.clone())?
+        && conv(&cx.g(), cx.level(), &l, &r)?
+    {
+        return Ok(Some(Term::Refl));
+    }
+    let Ok(mut lib) = Lib::new(cx, span) else {
+        return Ok(None);
+    };
+    lib.limits = limits;
+    let arithmetic = match force(&cx.g(), goal.clone())? {
+        Value::Eq(ty, l, r) if is_data(cx, &ty, lib.bool)? => {
+            (is_ctor(cx, &r, lib.tru)? || is_ctor(cx, &r, lib.fls)?)
+                && bool_form(cx, &lib, &l)?.is_some()
+        }
+        Value::Eq(ty, _, _) => {
+            is_data(cx, &ty, lib.nat)?
+                || is_data(cx, &ty, lib.int)?
+                || new_type_base(cx, &lib, &ty)?.is_some()
+        }
+        Value::Data(d, params) => {
+            (d == lib.and && params.len() == 2)
+                || crate::decreasing::lex_parts_of(&cx.g(), d, params.len()).is_some()
+        }
+        other => {
+            negated(cx, &lib, &other)?.is_some()
+                || match &lib.ranges {
+                    Some(ranges) => ranges
+                        .parts(cx, &other)?
+                        .is_some_and(|(kind, _)| !matches!(kind, RangeKind::Step)),
+                    None => false,
+                }
+        }
+    };
+    if !arithmetic {
+        return Ok(None);
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    match prove_goal(cx, &lib, goal, &[], span) {
+        Ok(proof) => Ok(Some(proof)),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(_) => {
+            snapshot.restore(cx);
+            Ok(None)
+        }
+    }
+}
+
+/// `arithmetic` at a case `cases` can't split further (`cases.rs`): a proof of
+/// `goal` from the facts in scope, arithmetic or by refuting them, or `None`
+/// if `arithmetic` can't find one or its library isn't loaded. Nothing it tried is
+/// kept when it fails.
+pub(crate) fn prove_case(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
+    let Ok(lib) = Lib::new(cx, span) else {
+        return Ok(None);
+    };
+    let snapshot = crate::undo::Snapshot::take(cx);
+    match prove_goal(cx, &lib, goal, &[], span) {
+        Ok(proof) => Ok(Some(proof)),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(_) => {
+            snapshot.restore(cx);
+            Ok(None)
+        }
+    }
+}

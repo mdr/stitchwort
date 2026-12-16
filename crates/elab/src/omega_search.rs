@@ -201,7 +201,7 @@ pub(crate) struct Limits {
     /// How deep splits may nest.
     pub depth: usize,
     /// How many disjunctions among the facts `arithmetic` may split on
-    /// (`omega.rs`, `linear_split`), each split a search per case.
+    /// (`omega/split.rs`, `linear_split`), each split a search per case.
     pub splits: usize,
 }
 
