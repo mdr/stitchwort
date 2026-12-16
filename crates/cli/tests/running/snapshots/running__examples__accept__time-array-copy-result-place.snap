@@ -1,0 +1,48 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this call of `growWrapped` copies the array it changes: it is used again afterwards
+    ╭─[ accept/time-array-copy-result-place.sw:20:40 ]
+    │
+ 20 │ def keepWrapped (a: Array Nat): Nat := growWrapped a + a.size
+    │                                        ──────┬──────   ┬  
+    │                                              ╰──────────── copies the whole array, O(size)
+    │                                                        │  
+    │                                                        ╰── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this call of `growLet` copies the array it changes: it is used again afterwards
+    ╭─[ accept/time-array-copy-result-place.sw:28:36 ]
+    │
+ 28 │ def keepLet (a: Array Nat): Nat := growLet a + a.size
+    │                                    ────┬────   ┬  
+    │                                        ╰────────── copies the whole array, O(size)
+    │                                                │  
+    │                                                ╰── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this call of `growCrate` copies the array it changes: it is a field of a record that is used again afterwards
+    ╭─[ accept/time-array-copy-result-place.sw:43:38 ]
+    │
+ 43 │ def keepCrate (crate: Crate): Nat := growCrate crate + crate.bag.items.size
+    │                                      ───────┬───────   ──┬──  
+    │                                             ╰───────────────── copies the whole array, O(size)
+    │                                                          │    
+    │                                                          ╰──── the record is used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this call of `growSome` copies the array it changes: it is used again afterwards
+    ╭─[ accept/time-array-copy-result-place.sw:53:37 ]
+    │
+ 53 │ def keepSome (a: Array Nat): Nat := growSome a + a.size
+    │                                     ─────┬────   ┬  
+    │                                          ╰────────── copies the whole array, O(size)
+    │                                                  │  
+    │                                                  ╰── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯

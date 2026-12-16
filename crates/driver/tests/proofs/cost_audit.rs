@@ -1396,6 +1396,46 @@ def growAndKeep (sack: Sack): Nat := (growSack sack).size + sack.items.size
 def sackShared (array: Array Nat): Nat := growAndKeep { items = array, count = 0 }
 
 def sackFresh (count: Nat): Nat := (growSack { items = Array.replicate count 0, count = 0 }).size
+
+def wrapSack (array: Array Nat): Sack := { items = array, count = 0 }
+
+def growWrapped (array: Array Nat): Nat := ((wrapSack array).items.push 1).size
+
+def keepWrapped (array: Array Nat): Nat := growWrapped array + array.size
+
+def wrappedFresh (count: Nat): Nat := growWrapped (Array.replicate count 0)
+
+def growLet (array: Array Nat): Nat :=
+  let sack: Sack := { items = array, count = 0 }
+  (sack.items.push 1).size
+
+def keepLet (array: Array Nat): Nat := growLet array + array.size
+
+def letFresh (count: Nat): Nat := growLet (Array.replicate count 0)
+
+type Crate = { sack: Sack, tag: Nat }
+
+def sackOf (crate: Crate): Sack := crate.sack
+
+def growCrate (crate: Crate): Nat := ((sackOf crate).items.push 1).size
+
+def countCrate (crate: Crate): Nat := growCrate crate + crate.tag
+
+def keepCrate (crate: Crate): Nat := growCrate crate + crate.sack.items.size
+
+def crateShared (array: Array Nat): Nat := keepCrate { sack = { items = array, count = 0 }, tag = 0 }
+
+def crateFresh (count: Nat): Nat := growCrate { sack = { items = Array.replicate count 0, count = 0 }, tag = 0 }
+
+def someOf (array: Array Nat): Option (Array Nat) := Some array
+
+def growSome (array: Array Nat): Nat := match someOf array with
+  | Some b => (b.push 1).size
+  | None => 0
+
+def keepSome (array: Array Nat): Nat := growSome array + array.size
+
+def someFresh (count: Nat): Nat := growSome (Array.replicate count 0)
 ";
 
 const LAST_USE: &[Pair] = &[
@@ -1585,6 +1625,65 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec![n.to_string()],
         audited: true,
     },
+    Pair {
+        f: "CostAuditLastUse.keepWrapped",
+        time: "CostAuditLastUse.keepWrapped.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.wrappedFresh",
+        time: "CostAuditLastUse.wrappedFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepLet",
+        time: "CostAuditLastUse.keepLet.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.letFresh",
+        time: "CostAuditLastUse.letFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.countCrate",
+        time: "CostAuditLastUse.countCrate.time",
+        args: |n| {
+            vec![format!(
+                "{{ sack = {{ items = {}, count = 0 }}, tag = 0 }}",
+                array(n)
+            )]
+        },
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.crateShared",
+        time: "CostAuditLastUse.crateShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.crateFresh",
+        time: "CostAuditLastUse.crateFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepSome",
+        time: "CostAuditLastUse.keepSome.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.someFresh",
+        time: "CostAuditLastUse.someFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
 ];
 
 /// The definition named `name`.
@@ -1644,6 +1743,21 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         assert_eq!(reasons("growSack"), [Reason::Fresh]);
         assert_eq!(reasons("growAndCount"), [Reason::LastUse]);
         assert_eq!(reasons("growAndKeep"), [Reason::LiveRecord]);
+        // A result holding an argument somewhere inside it (a record
+        // literal, returned or bound by a `let`, a `Some`) or a part of one
+        // (`crate.sack`): a path into the result is followed to the
+        // argument's part it names, so the array itself, or the array at
+        // `.sack.items`, is what a caller is charged (SW-7087). In place
+        // either way, `Fresh` where what is passed isn't a variable.
+        assert_eq!(reasons("growWrapped"), [Reason::Fresh]);
+        assert_eq!(reasons("keepWrapped"), [Reason::UsedLater]);
+        assert_eq!(reasons("growLet"), [Reason::Fresh]);
+        assert_eq!(reasons("keepLet"), [Reason::UsedLater]);
+        assert_eq!(reasons("growCrate"), [Reason::Fresh]);
+        assert_eq!(reasons("countCrate"), [Reason::LastUse]);
+        assert_eq!(reasons("keepCrate"), [Reason::LiveRecord]);
+        assert_eq!(reasons("growSome"), [Reason::Fresh]);
+        assert_eq!(reasons("keepSome"), [Reason::UsedLater]);
         // Each array the shapes change is in place in the callee.
         for name in ["pushSlot", "pushState", "pushTwin", "pushPoly", "pushSide"] {
             let got = reasons(name);
@@ -1720,6 +1834,18 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
             false,
         ),
         ("sackShared (Array.replicate 50 0)", true),
+        ("wrappedFresh 50", false),
+        ("keepWrapped (Array.replicate 50 0)", true),
+        ("letFresh 50", false),
+        ("keepLet (Array.replicate 50 0)", true),
+        ("crateFresh 50", false),
+        (
+            "countCrate { sack = { items = Array.replicate 50 0, count = 0 }, tag = 0 }",
+            false,
+        ),
+        ("crateShared (Array.replicate 50 0)", true),
+        ("someFresh 50", false),
+        ("keepSome (Array.replicate 50 0)", true),
     ];
     let mut made_all = Vec::new();
     for (call, copies) in cases {
