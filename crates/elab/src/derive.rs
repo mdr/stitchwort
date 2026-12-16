@@ -358,6 +358,18 @@ impl Elaborator {
         which: Option<Derivation>,
         f: impl FnOnce(&mut Self) -> Result<()>,
     ) -> Result<()> {
+        // The group's instances of the interface `which` derives that exist
+        // before `f` runs, so a failure removes only the ones `f` added.
+        let interface = which.and_then(|w| match w {
+            Derivation::Eq => interfaces::dec_eq(self),
+            Derivation::Ord => interfaces::ord(self),
+            Derivation::Show => interfaces::show(self),
+        });
+        let group = self.kernel.data(d).group().to_vec();
+        let had: Vec<bool> = group
+            .iter()
+            .map(|&r| interface.is_some_and(|i| self.tables.instances.rows().contains_key(&(i, r))))
+            .collect();
         let saved = self
             .kernel
             .machine
@@ -375,7 +387,18 @@ impl Elaborator {
         kernel::abandon_pending(&mut self.kernel);
         let name = self.kernel.data(d).name().to_string();
         if let Some(which) = which {
-            let group = self.kernel.data(d).group().to_vec();
+            // All or nothing: a group's derivation that ran out part way
+            // may have declared some members' instances already, which
+            // would leave `==` on one type of the group and not another.
+            if let Some(interface) = interface {
+                for (&r, had) in group.iter().zip(&had) {
+                    if !had {
+                        self.tables
+                            .instances
+                            .remove(&self.session.owners, &(interface, r));
+                    }
+                }
+            }
             let own = vec![false; group.len()];
             let why = format!("deriving {what} for `{name}` ran out of resources");
             self.refuse_group(which, &group, &own, &why);
