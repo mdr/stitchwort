@@ -772,6 +772,29 @@ fn hover_shows_the_parameters_by_name() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Hover on a library theorem prints its statement as the check index does:
+/// the `==` inside `Bool.toNat` is the decision applied to its sides, not
+/// an unreduced lambda applied to them (SW-7054).
+#[test]
+fn hover_on_a_library_statement_applies_the_decision() {
+    let dir = temp_dir("statement");
+    let file = dir.join("statement.sw");
+    let text = "import Std (Nat, Bool)\n\ntheorem use (d a n: Nat) (h: a < d): Bool.toNat ((a + 1) % d == 0) + ((a + 1) % d + n) / d = (a + Succ n) / d :=\n  Nat.divSuccStep d a h n\n";
+    std::fs::write(&file, text).unwrap();
+    let uri = uri(&file);
+    let mut client = Client::start();
+    client.open(&uri, text);
+    assert_eq!(client.diagnostics(&uri, 1), Vec::<Value>::new());
+    let hover = client.at("textDocument/hover", &uri, 3, 6);
+    let shown = hover["contents"]["value"].as_str().unwrap();
+    assert!(
+        shown.contains("((a + 1) % d).decEq 0).holds.toNat"),
+        "{shown}"
+    );
+    client.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Hover on a definition with arms shows its generated equations: the count
 /// and the first few (function-equations §3.4); one without arms shows none.
 #[test]
