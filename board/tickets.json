@@ -5795,7 +5795,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 10). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no unify-vs-conv property test exists in crates (grep).\n\nTriage (D3799, 2026-11-29): Property test Size S. Evidence: No unify-vs-conv property test in crates\n\nStarted 16 Dec 02:36, Sonnet, est. 40 min.",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 10). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no unify-vs-conv property test exists in crates (grep).\n\nTriage (D3799, 2026-11-29): Property test Size S. Evidence: No unify-vs-conv property test in crates\n\nStarted 16 Dec 02:36, Sonnet, est. 40 min.\n\n16 Dec 03:00: lane done (Sonnet, 24 min, est. 40). Pool from the loaded core's definitions (refs, types, applications), 3 pair kinds; 0 disagreements at 20k (0.28 s) and 1M (3.1 s); fails with a planted unify bug. Model result: Sonnet, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
@@ -22269,7 +22269,7 @@
     {
       "id": 4632,
       "title": "[Sonnet] Session::load of a single file never clears broken_tests/failed_decls, so a host loading several files into one session sees stale broken tests in run_tests (the sweeps avoid it via rewind_fresh; the language server uses retain_broken_tests): clear or scope them per load, with a test (SW-4624 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -22279,9 +22279,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Needs a test Size S. Evidence: Session::load never clears broken_tests per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a Rust test of the Session API",
+      "body": "Triage (D3799, 2026-11-29): Needs a test Size S. Evidence: Session::load never clears broken_tests per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a Rust test of the Session API\n\nStarted 16 Dec 03:00, Sonnet, est. 20 min.",
       "created": "2026-11-22",
-      "updated": "2026-11-29",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
