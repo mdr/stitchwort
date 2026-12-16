@@ -61505,7 +61505,7 @@
     {
       "id": 7053,
       "title": "[Sonnet] SW-4627 follow-ups: a test for the waiting-for-library rewind path in LiveProject::step (partial-library session that logs a failure then waits); a test pinning that 'blocked' is written with tables.is_unfinished; check counterexample_memo's key covers everything the search reads; goal_snapshots cleared for kept namespaces loses search --at answers after an edit (decide if it matters) (SW-4627 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -61513,7 +61513,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 16 Dec 03:33, Sonnet, est. 30 min; on lane/SW-4627.",
+      "body": "Started 16 Dec 03:33, Sonnet, est. 30 min; on lane/SW-4627.\n\nLane: waiting-path test added (passes with and without SW-4627's line: a held attempt logs nothing, see report); mark_relying now removes a stale blocked row; counterexample_memo key adequate (type_hash covers deps and opaque bodies)",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
