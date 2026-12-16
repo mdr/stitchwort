@@ -1519,7 +1519,14 @@ pub(crate) fn emit(
         context.func.name = ir::UserFuncName::user(4, 0);
         {
             let mut b = FunctionBuilder::new(&mut context.func, &mut builder_context);
-            emit_text_fold(&mut b, &mut *module, &helpers, apply_any[&2], pointer);
+            emit_text_fold(
+                &mut b,
+                &mut *module,
+                &helpers,
+                apply_any[&2],
+                pointer,
+                options.trace_refcounts,
+            );
             b.seal_all_blocks();
             b.finalize(frontend_config);
         }
@@ -2449,7 +2456,9 @@ fn emit_text_fold(
     helpers: &Helpers,
     apply2: FuncId,
     pointer: ir::Type,
+    trace: bool,
 ) {
+    let inc = trace.then(|| module.declare_func_in_func(helpers.inc, b.func));
     let text_last = module.declare_func_in_func(helpers.text_last, b.func);
     let apply_cached = module.declare_func_in_func(helpers.apply_cached, b.func);
     let drop_words = module.declare_func_in_func(helpers.drop_words, b.func);
@@ -2519,6 +2528,11 @@ fn emit_text_fold(
     }
     // `f`'s copy for the call, which the callee owns.
     let inc_f = |b: &mut FunctionBuilder<'_>| {
+        if let Some(inc) = inc {
+            // Through the runtime, so the allocation trace sees the count.
+            b.ins().call(inc, f);
+            return;
+        }
         let strong = b.ins().load(types::I64, flags(), f[1], STRONG_AT);
         let strong = b.ins().iadd_imm_s(strong, 1);
         b.ins().store(flags(), strong, f[1], STRONG_AT);
