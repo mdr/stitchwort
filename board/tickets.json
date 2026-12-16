@@ -20730,7 +20730,7 @@
     {
       "id": 4207,
       "title": "[Sonnet] stitchwort uses --unused --dead reports some declarations one line off (allAppendLeft at 112, declared at 111; SW-4193): fix the span used for FILE:LINE, with a test",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -20740,9 +20740,9 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "Est. 15 min.\n\nBacklog grooming 27 Nov 2026 (unsure): Two probes (a doc-commented def and a `--|`-commented theorem, with `uses --unused --dead`) report the declaration's own line, not one off. The card's allAppendLeft case may need its original shape (multi-line header, attributes).\n\nTriage (D3799, 2026-11-29): --unused --dead line off by one. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `uses --unused --dead A.Things (in repro/probes/SW-4207)` Saw: A.Things.allAppendLeft  SW-4207/src/A/Things.sw:4 (def is on line 4) Expected: the declaration's own line, not one off Note: Multi-line header plus attribute still reports the declaration line.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `cd probes/SW-4207; stitchwort uses --unused --dead A.Things` Saw: doc comment, @[noReceiver] attribute, multi-line theorem header, keyword-on-own-line, CRLF variant: every line is the declaration's own line Expected: declaration's own line, not one off Note: Original was tools/fmt (deleted files, SW-4193 sweep) so shape unknown; close unless it recurs",
+      "body": "Est. 15 min.\n\nBacklog grooming 27 Nov 2026 (unsure): Two probes (a doc-commented def and a `--|`-commented theorem, with `uses --unused --dead`) report the declaration's own line, not one off. The card's allAppendLeft case may need its original shape (multi-line header, attributes).\n\nTriage (D3799, 2026-11-29): --unused --dead line off by one. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `uses --unused --dead A.Things (in repro/probes/SW-4207)` Saw: A.Things.allAppendLeft  SW-4207/src/A/Things.sw:4 (def is on line 4) Expected: the declaration's own line, not one off Note: Multi-line header plus attribute still reports the declaration line.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `cd probes/SW-4207; stitchwort uses --unused --dead A.Things` Saw: doc comment, @[noReceiver] attribute, multi-line theorem header, keyword-on-own-line, CRLF variant: every line is the declaration's own line Expected: declaration's own line, not one off Note: Original was tools/fmt (deleted files, SW-4193 sweep) so shape unknown; close unless it recurs\n\nStarted 16 Dec 01:50, Sonnet, est. 20 min.",
       "created": "2026-11-19",
-      "updated": "2026-11-29",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
@@ -61382,7 +61382,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 16 Dec 01:38, Sonnet, est. 30 min; worktree has lane/SW-7045 (with SW-1875) merged in.",
+      "body": "Started 16 Dec 01:38, Sonnet, est. 30 min; worktree has lane/SW-7045 (with SW-1875) merged in.\n\n16 Dec 01:50: lane done (Sonnet, 11 min, est. 30). lex_recovering merges a failed range that a retried token reaches into; FUZZ_KNOWN_BUGS removed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
