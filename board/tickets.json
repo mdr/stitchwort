@@ -1,5 +1,5 @@
 {
-  "next": 7112,
+  "next": 7115,
   "tickets": [
     {
       "id": 47,
@@ -62392,7 +62392,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 14:15, Opus, est. 50 min; Fable review after.",
+      "body": "Started 16 Dec 14:15, Opus, est. 50 min; Fable review after.\n\n16 Dec 14:43: lane done (Opus, ~45 min, est. 50). Kept free-variable sets for bodies > 64 nodes (thread-local, keyed by address with Weak, cleared at 16K); checker Slots share one Rc copy between binds; result_type uses kept set. Depth 400: 44.9 → 29.7 s, 0.347 → 0.229 µs/step, steps identical. Prelude hash unchanged; soundness, core pass. Fable review before merge.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62546,7 +62546,7 @@
     {
       "id": 7111,
       "title": "[Sonnet] Debug builds fail two elaboration tests on main: number_patterns::every_number_case_in_the_examples_has_an_expansion_that_checks hits matching.rs:4755 debug_assert 'a generalised match met an unknown it should have waited for (D2090)' (find which example and whether release silently does the wrong thing); nesting::nested_applications_stack_per_level overflows the debug thread stack (give the test a bigger stack in debug or skip it there). Found by SW-7105",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62554,6 +62554,54 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
+      "body": "Started 16 Dec 14:43, Sonnet, est. 40 min.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7112,
+      "title": "[Opus] Design note: a persistent evaluator environment (shared append-only buffer or linked chunks) so extend doesn't copy a closure's environment: 37% of samples at depth 400 after SW-7101 (O(k²) copying through k binders); touches Values (also constructor fields) and ~75 closure builders. docs/proposals/ note with the profile, options and measured estimate; no code",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7113,
+      "title": "[Opus] Kernel: Term::mentions on every checked let body (infer_let, check's Let arm) is quadratic on nested lets (~5% at depth 400 of SW-7098's proofs): skip when the let is erased (skip already decided), or a cached/bottom-up mentions; acceptance unchanged; Fable review. Overlaps SW-2021",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7114,
+      "title": "[DeepSeek] dev tool: collapse a macOS sample file into top functions by self time with their top callers (task perf:sample-top -- FILE); docs/testing.md: --timings goes to stderr; link the tool from 'Measuring a probe'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
