@@ -146,7 +146,7 @@ impl Elaborator {
             if obligations.is_empty() {
                 // Queued checks whose unknown is solved now (`queue.rs`,
                 // W3): they may make obligations.
-                if self.resume_from(0)? {
+                if self.resume_setting_aside(&mut waiting)? {
                     progress = true;
                     continue;
                 }
@@ -231,6 +231,25 @@ impl Elaborator {
 }
 
 impl Elaborator {
+    /// [`Elaborator::resume_from`] the start, with the obligations `waiting`
+    /// to be retried in [`Attempt::set_aside`](crate::state::Attempt) while
+    /// it runs, and back in `waiting` after, in order, failing or not.
+    fn resume_setting_aside(&self, waiting: &mut Vec<(Obligation, Diagnostic)>) -> Result<bool> {
+        let base = self.attempt.set_aside.borrow().len();
+        let mut whys = Vec::with_capacity(waiting.len());
+        {
+            let mut aside = self.attempt.set_aside.borrow_mut();
+            for (ob, why) in waiting.drain(..) {
+                aside.push(ob);
+                whys.push(why);
+            }
+        }
+        let resumed = self.resume_from(0);
+        let back = self.attempt.set_aside.borrow_mut().split_off(base);
+        waiting.extend(back.into_iter().zip(whys));
+        resumed
+    }
+
     /// Tries to prove the outstanding obligations whose metavariable is one
     /// of `wanted`, now rather than once the declaration is elaborated:
     /// `rewrite` needs to see the proof it would abstract over. One that

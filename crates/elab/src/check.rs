@@ -1944,9 +1944,18 @@ impl<'e> Ctx<'e> {
         if spine.is_empty() {
             return None;
         }
-        let asked =
+        // Those set aside too: a comparison resumed while the obligations
+        // are retried fails with them out of the list.
+        let mut asked =
             crate::interfaces::former_obligations(&g, &self.e.attempt.obligations.borrow(), m)
                 .ok()?;
+        for found in
+            crate::interfaces::former_obligations(&g, &self.e.attempt.set_aside.borrow(), m).ok()?
+        {
+            if !asked.contains(&found) {
+                asked.push(found);
+            }
+        }
         let instances = &self.e.tables.instances;
         let data = g.data(d);
         let type_name = data.name().rsplit('.').next().unwrap_or(data.name());
