@@ -2949,6 +2949,13 @@ impl Encoding<'_> {
         self.out.marked_after_statements
     }
 
+    /// Whether this is one component's record (a definition or proof
+    /// record), whose tables were marked at the component's start: after
+    /// the declarations of its namespace's earlier components.
+    pub(crate) fn is_component_record(&self) -> bool {
+        self.out.origin.is_some()
+    }
+
     /// Whether the name or helper key `key` is written: not in the digest,
     /// for one private to a proof ([`DigestPrep::private_keys`]).
     pub(crate) fn keeps_key(&self, key: &str) -> bool {

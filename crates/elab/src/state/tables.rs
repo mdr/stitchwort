@@ -664,7 +664,7 @@ impl Tables {
         no_finite.encode_since(&m.no_finite, e)?;
         no_decide.encode_since(&m.no_decide, e)?;
         abstract_homes.encode_since(&m.abstract_homes, e)?;
-        generated_alls.encode_since(&m.generated_alls, e)?;
+        generated_alls.encode_generated_since(&m.generated_alls, e)?;
         abilities.encode_since(&m.abilities, e)?;
         // A lifted helper's rows here are its own (`lifted`,
         // `match_columns`, `update_shown`): the interface digest leaves them

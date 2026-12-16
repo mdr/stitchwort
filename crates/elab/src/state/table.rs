@@ -359,7 +359,21 @@ impl<I: Id, V: Codec> OwnedBy<I, V> {
         m: &OwnedMark,
         e: &mut Encoding<'_>,
     ) -> Result<(), String> {
-        encode_rows(&self.rows, m, e, true)
+        encode_rows(&self.rows, m, e, true, false)
+    }
+
+    /// [`Table::encode_since`] for [`super::Tables::generated_alls`], whose
+    /// row is keyed by the container, not by the declaration being checked:
+    /// a nested type generates `Box.All` for a `Box` declared before it in
+    /// the same namespace, so in a component's record (marked at the
+    /// component's start) that row is below the cut. The record can't hold
+    /// it and is refused, the component checked again next time.
+    pub(crate) fn encode_generated_since(
+        &self,
+        m: &OwnedMark,
+        e: &mut Encoding<'_>,
+    ) -> Result<(), String> {
+        encode_rows(&self.rows, m, e, false, true)
     }
 }
 
@@ -376,7 +390,7 @@ impl<I: Id, V: Codec + Dump> Table for OwnedBy<I, V> {
     }
 
     fn encode_since(&self, m: &OwnedMark, e: &mut Encoding<'_>) -> Result<(), String> {
-        encode_rows(&self.rows, m, e, false)
+        encode_rows(&self.rows, m, e, false, false)
     }
 
     fn decode(b: &mut Body<'_>) -> Read<Vec<(I, V)>> {
@@ -414,12 +428,15 @@ fn sorted_rows<I: Id, V>(rows: &HashMap<I, V>) -> Vec<(&I, &V)> {
 /// The rows of the unit's own declarations, by id: a row keyed by a plain
 /// theorem never comes here in the interface digest, so id order is the
 /// digest's order (interface-digest-cache.md C.2 rule 4). With `owned`, a
-/// lifted helper's row is its own, left out with it.
+/// lifted helper's row is its own, left out with it. With `by_container`,
+/// a row is keyed by a container an earlier declaration may be
+/// ([`OwnedBy::encode_generated_since`]).
 fn encode_rows<I: Id, V: Codec>(
     rows: &HashMap<I, V>,
     m: &OwnedMark,
     e: &mut Encoding<'_>,
     owned: bool,
+    by_container: bool,
 ) -> Result<(), String> {
     let (old, new): (Vec<_>, Vec<_>) = sorted_rows(rows)
         .into_iter()
@@ -429,13 +446,18 @@ fn encode_rows<I: Id, V: Codec>(
     // files it needs have loaded: no row below the cut is the unit's.
     // A proof record's mark is after its statements, so a row its
     // proofs write for one is below the cut; that refusal is by design
-    // (`Encoding::marked_after_statements`). (Still refused in a build
-    // without assertions.)
+    // (`Encoding::marked_after_statements`). So is a generated `All` keyed
+    // by a container an earlier component of the namespace declared, in a
+    // component's record (`OwnedBy::encode_generated_since`). (Still
+    // refused in a build without assertions.)
     invariant!(
-        old.len() == m.rows || e.marked_after_statements(),
-        "a row for an older declaration was added: {} rows below the cut, {} marked",
+        old.len() == m.rows
+            || e.marked_after_statements()
+            || (by_container && e.is_component_record()),
+        "a row for an older declaration was added: {} rows below the cut, {} marked, in a table of {}",
         old.len(),
         m.rows,
+        std::any::type_name::<V>(),
     );
     if old.len() != m.rows {
         return Err("a row for an older declaration changed".to_string());
