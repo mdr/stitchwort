@@ -897,6 +897,12 @@ enum Own {
     },
     /// Function parameter `k` of the definition.
     Function(usize),
+    /// A `let` binding a direct call whose result holds sources at fixed
+    /// positions, judged apart by the first step of each: one that isn't
+    /// unshared (`r` used later in `let o := duo l r`) fails only the uses
+    /// that reach its field (`o.right`), not the others (`o.left`), as
+    /// the call written in place of the variable would (SW-7095).
+    Split(Vec<(Step, Judged)>),
     No(Reason),
     /// Not unshared, for the reason and at the use a judgement gave.
     Fails(Reason, Option<Span>),
@@ -1423,7 +1429,9 @@ impl An<'_> {
                         Some(own) => own,
                         None => match self.judge(v, &[], self.end(v, lf), env, lf) {
                             Ok(roots) => Own::Roots(roots),
-                            Err((reason, _)) => Own::No(reason),
+                            Err((reason, _)) => self
+                                .split_result(v, env, lf)
+                                .map_or(Own::No(reason), Own::Split),
                         },
                     }
                 };
@@ -2204,7 +2212,18 @@ impl An<'_> {
                     .len()
                     .checked_sub(ix + 1)
                     .ok_or((Reason::NotOwned, None))?;
-                let roots = match self.owned(level, cut, env, lf) {
+                let owned = match (&env[level].own, path.first()) {
+                    // Only the part the path reaches must be unshared.
+                    (Own::Split(parts), Some(step)) => parts
+                        .iter()
+                        .filter(|(s, _)| s == step)
+                        .try_fold(Vec::new(), |mut all, (_, judged)| {
+                            all.extend(judged.clone()?);
+                            Ok(all)
+                        }),
+                    _ => self.owned(level, cut, env, lf),
+                };
+                let roots = match owned {
                     // A later use is the more direct reason: even a callback
                     // that never keeps the array would copy here.
                     Err((Reason::UnknownCallback, None)) => {
@@ -2397,6 +2416,45 @@ impl An<'_> {
         }
     }
 
+    /// A `let`'s value `v`, a direct call whose result places every source
+    /// at a field or constructor ([`Res::From`], no source being the whole
+    /// result), judged once for each first step of those positions
+    /// ([`Own::Split`]). `None` for any other value.
+    fn split_result(&self, v: &Term, env: &[Slot], lf: &Leaf) -> Option<Vec<(Step, Judged)>> {
+        let (head, args) = crate::time::spine(v.strip_loc());
+        let Term::Def(id) = head else { return None };
+        if self.glue(v.strip_loc()).is_some()
+            || self.if_parts(v.strip_loc()).is_some()
+            || args.len() < self.e.kernel.def(*id).arity()
+            || !self.e.analysable(*id)
+        {
+            return None;
+        }
+        let summary = self.e.consume_summary(*id);
+        let Res::From(from) = &summary.result else {
+            return None;
+        };
+        let mut steps = Vec::new();
+        for (at, _) in from {
+            let step = *at.first()?;
+            if !steps.contains(&step) {
+                steps.push(step);
+            }
+        }
+        let cut = self.end(v, lf);
+        Some(
+            steps
+                .into_iter()
+                .map(|step| {
+                    let judged = self
+                        .judge(v, &[step], cut, env, lf)
+                        .map(|placed| place(&[step], placed));
+                    (step, judged)
+                })
+                .collect(),
+        )
+    }
+
     /// What the variable at `level` relies on to be unshared, in this leaf.
     fn owned(&self, level: usize, cut: usize, env: &[Slot], lf: &Leaf) -> Judged {
         if self.nesting() {
@@ -2407,6 +2465,13 @@ impl An<'_> {
             Own::No(reason) => Err((*reason, None)),
             Own::Fails(reason, at) => Err((*reason, *at)),
             Own::Function(_) => Err((Reason::NotOwned, None)),
+            Own::Split(parts) => {
+                let mut out = Vec::new();
+                for (_, judged) in parts {
+                    out.extend(judged.clone()?);
+                }
+                Ok(out)
+            }
             Own::Proj {
                 src,
                 src_lam,

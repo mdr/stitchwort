@@ -1449,6 +1449,44 @@ def leftShared (array: Array Nat): Nat := growLeft array (Array.replicate 3 0) +
 
 def leftSame (array: Array Nat): Nat := growLeft array array
 
+def growLeftLet (l: Array Nat) (r: Array Nat): Nat :=
+  let o := duo l r
+  (o.left.push 1).size + r.size
+
+def leftLetFresh (count: Nat): Nat := growLeftLet (Array.replicate count 0) (Array.replicate count 0)
+
+def leftLetShared (array: Array Nat): Nat := growLeftLet array (Array.replicate 3 0) + array.size
+
+def leftLetSame (array: Array Nat): Nat := growLeftLet array array
+
+def leftLetLast (array: Array Nat): Nat := growLeftLet array (Array.replicate 3 0)
+
+def growLeftLetUsesL (l: Array Nat) (r: Array Nat): Nat :=
+  let o := duo l r
+  (o.left.push 1).size + l.size
+
+def leftLetUsesL (count: Nat): Nat := growLeftLetUsesL (Array.replicate count 0) (Array.replicate count 0)
+
+def growLeftLetAgain (l: Array Nat) (r: Array Nat): Nat :=
+  let o := duo l r
+  (o.left.push 1).size + o.left.size
+
+def leftLetAgain (count: Nat): Nat := growLeftLetAgain (Array.replicate count 0) (Array.replicate count 0)
+
+def duoSize (d: Duo): Nat := d.left.size + d.right.size
+
+def growLeftLetWhole (l: Array Nat) (r: Array Nat): Nat :=
+  let o := duo l r
+  (o.left.push 1).size + duoSize o
+
+def leftLetWhole (count: Nat): Nat := growLeftLetWhole (Array.replicate count 0) (Array.replicate count 0)
+
+def growLeftLetBefore (l: Array Nat) (r: Array Nat): Nat :=
+  let o := duo l r
+  duoSize o + (o.left.push 1).size + r.size
+
+def leftLetBefore (count: Nat): Nat := growLeftLetBefore (Array.replicate count 0) (Array.replicate count 0)
+
 type Two = | MkTwo (l: Array Nat) (r: Array Nat)
 
 def two (l: Array Nat) (r: Array Nat): Two := MkTwo l r
@@ -1964,6 +2002,61 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec![array(n)],
         audited: true,
     },
+    // The same through a `let` (SW-7095).
+    Pair {
+        f: "CostAuditLastUse.growLeftLet",
+        time: "CostAuditLastUse.growLeftLet.time",
+        args: |n| vec![array(n), array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftLetFresh",
+        time: "CostAuditLastUse.leftLetFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftLetShared",
+        time: "CostAuditLastUse.leftLetShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftLetSame",
+        time: "CostAuditLastUse.leftLetSame.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftLetLast",
+        time: "CostAuditLastUse.leftLetLast.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftLetUsesL",
+        time: "CostAuditLastUse.leftLetUsesL.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftLetAgain",
+        time: "CostAuditLastUse.leftLetAgain.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftLetWhole",
+        time: "CostAuditLastUse.leftLetWhole.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.leftLetBefore",
+        time: "CostAuditLastUse.leftLetBefore.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
     Pair {
         f: "CostAuditLastUse.twoFresh",
         time: "CostAuditLastUse.twoFresh.time",
@@ -2330,6 +2423,15 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         check("growLeft", &[Reason::Fresh]);
         check("leftSame", &[Reason::UsedLater]);
         check("leftShared", &[Reason::UsedLater]);
+        // The same bound with a `let` first: the variable keeps the call's
+        // result places (SW-7095). The shared controls still copy.
+        check("growLeftLet", &[Reason::Fresh]);
+        check("leftLetShared", &[Reason::UsedLater]);
+        check("leftLetSame", &[Reason::UsedLater]);
+        check("growLeftLetUsesL", &[Reason::UsedLater]);
+        check("growLeftLetAgain", &[Reason::LiveRecord]);
+        check("growLeftLetWhole", &[Reason::LiveRecord]);
+        check("growLeftLetBefore", &[Reason::Fresh]);
         check("twoSame", &[Reason::UsedLater]);
         check("twoShared", &[Reason::UsedLater]);
         // A record field then a constructor's, and a `let`-bound `Some`
@@ -2459,6 +2561,11 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
             ("keepFold", 20),
             ("keepSwap", 20),
             ("keepCycle", 20),
+            // A call's result bound with a `let` keeps its places: the
+            // array's last use is in place, a later use copies (SW-7095).
+            ("leftLetLast", 0),
+            ("leftLetShared", 20),
+            ("leftLetSame", 20),
         ] {
             let time_at = |session: &mut Session, n| {
                 let call = format!("CostAuditLastUse.{name}.time {}", array(n));
@@ -2542,6 +2649,19 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ),
         ("leftShared (Array.replicate 50 0)", true),
         ("leftSame (Array.replicate 50 0)", true),
+        // The same through a `let` (SW-7095).
+        ("leftLetFresh 50", false),
+        (
+            "growLeftLet (Array.replicate 50 0) (Array.replicate 50 0)",
+            false,
+        ),
+        ("leftLetLast (Array.replicate 50 0)", false),
+        ("leftLetShared (Array.replicate 50 0)", true),
+        ("leftLetSame (Array.replicate 50 0)", true),
+        ("leftLetUsesL 50", true),
+        ("leftLetAgain 50", true),
+        ("leftLetWhole 50", true),
+        ("leftLetBefore 50", false),
         ("twoFresh 50", false),
         ("twoShared (Array.replicate 50 0)", true),
         ("twoSame (Array.replicate 50 0)", true),
