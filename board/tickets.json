@@ -61921,7 +61921,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 09:44, Sonnet, est. 20 min.",
+      "body": "Started 16 Dec 09:44, Sonnet, est. 20 min.\n\n16 Dec: probes (lambda applied to a type, let-bound lambda, annotated lambda) elaborate to Lam heads; the counter charged the type argument's calls where f.time does not (litTypeArg: counted 3, claimed 1). reference.rs type_argument erases them; cost_audit constants_proofs_and_if_cost case added.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
