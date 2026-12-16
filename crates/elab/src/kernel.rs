@@ -510,6 +510,34 @@ pub fn substitute_folded(
     k::substitute_in(g, env, x, value, values)
 }
 
+pub use k::Reach;
+
+/// A case split's refinement of a whole context, its values, their types
+/// and the goal, as [`substitute_folded`] does each, skipping the
+/// variables `kept` says it would give back as they are
+/// (`check::refine_in`).
+pub fn refine_in(
+    g: &Ev,
+    env: &[stitchwort_core::Value],
+    types: &[stitchwort_core::Value],
+    x: usize,
+    value: &stitchwort_core::Value,
+    goal: &stitchwort_core::Value,
+    kept: impl Fn(usize) -> bool,
+) -> stitchwort_core::budget::Result<k::Refined> {
+    k::refine_in(g, env, types, x, value, goal, kept)
+}
+
+/// The least level from which a case split's refinement in `env` gives
+/// `v` back as it is (`check::substitution_reach`).
+pub fn substitution_reach(
+    g: &Ev,
+    env: &[stitchwort_core::Value],
+    v: &stitchwort_core::Value,
+) -> Option<k::Reach> {
+    k::substitution_reach(g, env, v)
+}
+
 /// Each of `values`, with `level` variables in scope, with the solved
 /// metavariables in it replaced by their solutions (`check::reread`).
 pub fn reread(

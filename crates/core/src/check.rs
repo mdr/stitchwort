@@ -2132,6 +2132,16 @@ pub fn substitute_in(
     value: &Value,
     values: &[Value],
 ) -> budget::Result<Vec<Value>> {
+    let identity = identity_in(env, x, value);
+    let unchanged = Unchanged::new(g, x, known_in(env));
+    let mut rebuild = Rebuild::new(g, &identity, Readback::Folded, Some(unchanged));
+    values.iter().map(|v| rebuild.substitute(v)).collect()
+}
+
+/// The environment [`substitute_in`] evaluates in: `x` is `value`, and
+/// every other variable is itself, with the [`Apart`] facts `env` has for
+/// it.
+fn identity_in(env: &[Value], x: usize, value: &Value) -> Vec<Value> {
     let mut identity: Vec<Value> = env
         .iter()
         .enumerate()
@@ -2140,17 +2150,172 @@ pub fn substitute_in(
             _ => Value::var(l),
         })
         .collect();
-    // What `identity` gives back for each variable but `x`.
-    let known = |l: usize| match env.get(l)? {
+    identity[x] = value.clone();
+    identity
+}
+
+/// What [`identity_in`] gives back for each variable but `x`: its facts,
+/// or none for a variable whose slot holds a value.
+fn known_in(env: &[Value]) -> impl Fn(usize) -> Option<Apart> + '_ {
+    |l: usize| match env.get(l)? {
         Value::Neutral(Head::Var(at, known, _), spine) if *at == l && spine.is_empty() => {
             Some(*known)
         }
         _ => Some(Apart::NONE),
-    };
-    let unchanged = Unchanged::new(g, x, known);
-    identity[x] = value.clone();
+    }
+}
+
+/// A context as a case split refined it ([`refine_in`]).
+pub struct Refined {
+    pub env: Vec<Value>,
+    pub types: Vec<Value>,
+    pub goal: Value,
+    /// For each variable, whether its value and type came back as they
+    /// were (always, for one kept).
+    pub unchanged: Vec<bool>,
+}
+
+/// A case split's refinement of a whole context: [`substitute_in`] of
+/// `value` for `x` in `env`'s values, in `types` and in `goal`, with
+/// `x`'s own value then set to `value`. A variable `l` for which `kept(l)`
+/// holds has its value and type returned as they are without being looked
+/// at: the caller promises they're values [`substitute_in`] would give
+/// back as they are (as [`substitution_reach`] finds), so the result is
+/// the same, value for value.
+///
+/// That is what makes a deep match linear rather than quadratic: each
+/// level of a nested `match` binds a few more variables, and each split
+/// refines the whole context, so looking at every variable at every split
+/// cost the square of the depth (SW-7086). The variables bound before the
+/// split variable, which can't mention it, are most of them.
+pub fn refine_in(
+    g: &Ev,
+    env: &[Value],
+    types: &[Value],
+    x: usize,
+    value: &Value,
+    goal: &Value,
+    kept: impl Fn(usize) -> bool,
+) -> budget::Result<Refined> {
+    let identity = identity_in(env, x, value);
+    let unchanged = Unchanged::new(g, x, known_in(env));
     let mut rebuild = Rebuild::new(g, &identity, Readback::Folded, Some(unchanged));
-    values.iter().map(|v| rebuild.substitute(v)).collect()
+    // With erasure active, evaluation drops erased fields, so nothing
+    // comes back as it was.
+    let keeping = !g.machine.erasure.active();
+    let mut out = Refined {
+        env: Vec::with_capacity(env.len()),
+        types: Vec::with_capacity(types.len()),
+        goal: Value::Refl,
+        unchanged: Vec::with_capacity(env.len()),
+    };
+    for (l, (v, ty)) in env.iter().zip(types).enumerate() {
+        if keeping && l != x && kept(l) {
+            out.env.push(v.clone());
+            out.types.push(ty.clone());
+            out.unchanged.push(true);
+            continue;
+        }
+        let (v, v_same) = rebuild.substitute_same(v)?;
+        let (ty, ty_same) = rebuild.substitute_same(ty)?;
+        out.env.push(v);
+        out.types.push(ty);
+        out.unchanged.push(v_same && ty_same && l != x);
+    }
+    out.env[x] = value.clone();
+    out.goal = rebuild.substitute(goal)?;
+    Ok(out)
+}
+
+/// How far [`substitute_in`] gives a value back as it is
+/// ([`substitution_reach`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reach {
+    /// Substituting for any variable at this level or above gives the
+    /// value back as it is...
+    pub level: usize,
+    /// ... provided evaluation is gluing ([`Machine::glue`]), if the value
+    /// holds a glued call, which is evaluated again to the call only then.
+    ///
+    /// [`Machine::glue`]: crate::machine::Machine::glue
+    pub calls: bool,
+}
+
+/// How far [`substitute_in`] in a context whose environment is `env`
+/// gives `v` back as it is: for any variable `x ≥ r`, where `r` is the
+/// [`Reach`]'s level; `None` if there's no such `r` this can tell. That
+/// holds when every variable in `v` is below `r` with the facts `env` has
+/// for it, and every other node is one [`Unchanged`] accepts whatever `x`
+/// is (no closure, metavariable, definition or number sum, and a glued
+/// call only while gluing). It stays so while `env` keeps those
+/// variables' facts: substituting for a variable at `r` or above leaves
+/// them as they are.
+pub fn substitution_reach(g: &Ev, env: &[Value], v: &Value) -> Option<Reach> {
+    if g.machine.erasure.active() {
+        return None;
+    }
+    let known = known_in(env);
+    let nat = g.env.builtins().nat;
+    let mut seen: crate::collections::HashSet<*const ()> = Default::default();
+    let mut first = |ptr: *const (), len: usize| len > 0 && seen.insert(ptr);
+    let mut reach = Reach {
+        level: 0,
+        calls: false,
+    };
+    let mut todo: Vec<&Value> = vec![v];
+    fn push_spine<'a>(spine: &'a Spine, todo: &mut Vec<&'a Value>) {
+        for elim in spine.iter() {
+            match elim {
+                Elim::App(arg, _) => todo.push(arg),
+                Elim::J {
+                    motive, base, ends, ..
+                } => {
+                    todo.extend([&**motive, &**base]);
+                    if let Some(ends) = ends {
+                        todo.extend([&ends.ty, &ends.x, &ends.y]);
+                    }
+                }
+                Elim::Proj(..) => {}
+            }
+        }
+    }
+    while let Some(v) = todo.pop() {
+        match v {
+            Value::Sort(_) | Value::Nat(_) | Value::Chars(_) | Value::Refl => {}
+            Value::Data(_, args) => todo.extend(args.iter()),
+            // Evaluation makes these numbers, as [`Unchanged`] says.
+            Value::Ctor(d, c, fields)
+                if Some(*d) == nat
+                    && (*c == 0
+                        || matches!(fields.first(), Some(Value::Nat(_) | Value::NatAdd(..)))) =>
+            {
+                return None;
+            }
+            Value::Ctor(_, _, fields) => {
+                if first(fields.as_ptr().cast(), fields.len()) {
+                    todo.extend(fields.iter());
+                }
+            }
+            Value::Eq(ty, a, b) => todo.extend([&**ty, &**a, &**b]),
+            Value::Neutral(Head::Var(l, k, _), spine) => {
+                if known(*l) != Some(*k) {
+                    return None;
+                }
+                reach.level = reach.level.max(l + 1);
+                if first(spine.as_ptr().cast(), spine.len()) {
+                    push_spine(spine, &mut todo);
+                }
+            }
+            Value::Call(_, spine, _) => {
+                reach.calls = true;
+                if first(spine.as_ptr().cast(), spine.len()) {
+                    push_spine(spine, &mut todo);
+                }
+            }
+            _ => return None,
+        }
+    }
+    Some(reach)
 }
 
 /// Substitutes `value` for variable `x` in each of `values`, with `level`
@@ -2290,6 +2455,8 @@ pub(crate) struct Rebuild<'g, 'r, K> {
     /// The same for a variable's applications: their arguments rebuilt,
     /// by the address of the spine.
     spines: crate::collections::HashMap<*const (), Rebuilt<Spine>>,
+    /// [`Rebuild::start`]'s parts done, empty between values.
+    done: Vec<Rebuilt<Value>>,
 }
 
 impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
@@ -2306,6 +2473,7 @@ impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
             unchanged,
             fields: Default::default(),
             spines: Default::default(),
+            done: Vec::new(),
         }
     }
 
@@ -2317,8 +2485,17 @@ impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
     /// What substitution makes of `v`: `v` itself if [`Unchanged::check`]
     /// accepts it, else `eval(ρ, quote_folded(v))`.
     fn substitute(&mut self, v: &Value) -> budget::Result<Value> {
+        Ok(self.substitute_same(v)?.0)
+    }
+
+    /// [`Rebuild::substitute`], and whether it gave `v` back as it is.
+    fn substitute_same(&mut self, v: &Value) -> budget::Result<(Value, bool)> {
         let done = self.start(v)?;
-        Ok(if done.clean { v.clone() } else { done.new })
+        Ok(if done.clean {
+            (v.clone(), true)
+        } else {
+            (done.new, false)
+        })
     }
 
     /// `v` rebuilt. A work list, not recursion: a list of a million
@@ -2332,7 +2509,10 @@ impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
             return self.read_back(v);
         }
         let mut tasks = Vec::new();
-        let mut done: Vec<Rebuilt<Value>> = Vec::new();
+        // Kept between values, so a context's variables, each done at
+        // once, cost no allocation.
+        let mut done = std::mem::take(&mut self.done);
+        done.clear();
         // Most values in a context are variables, done at once.
         self.visit(v, &mut tasks, &mut done)?;
         while let Some(task) = tasks.pop() {
@@ -2348,7 +2528,9 @@ impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
                 }
             }
         }
-        Ok(done.pop().expect("one value"))
+        let out = done.pop().expect("one value");
+        self.done = done;
+        Ok(out)
     }
 
     /// Whether [`Unchanged`] accepts variable `l` with facts `known`.

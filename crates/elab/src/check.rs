@@ -126,6 +126,13 @@ pub struct Ctx<'e> {
     /// variable is the constructor value).
     pub env: Frozen<Value>,
     pub types: Frozen<Value>,
+    /// For each variable, from which level a case split's refinement gives
+    /// its value and type back as they are (`kernel::substitution_reach`),
+    /// so that a split of a variable at or above it skips it
+    /// ([`Ctx::refined`]). A cache: it holds only what's true of `env` and
+    /// `types` as they are, so every change to them changes it too, and a
+    /// length other than theirs means nothing is known.
+    reach: Vec<VarReach>,
     /// Display names, for error messages.
     pub names: Frozen<Name>,
     /// Each variable's type as written, where known: a term in the context
@@ -359,6 +366,7 @@ impl Saved {
             epoch: c.identity,
             env: Frozen(c.env.clone()),
             types: Frozen(c.types.clone()),
+            reach: Vec::new(),
             names: Frozen(c.names.clone()),
             written: Frozen(c.written.clone()),
             scope: Frozen(c.scope.clone()),
@@ -566,8 +574,49 @@ fn proofs_as_written_term(
 pub(crate) struct Values {
     env: Vec<Value>,
     types: Vec<Value>,
+    reach: Vec<VarReach>,
     identity: u64,
     epoch: u64,
+}
+
+/// A variable's entry in [`Ctx::reach`].
+#[derive(Clone, Copy)]
+enum VarReach {
+    /// Not worked out yet.
+    Unknown,
+    /// Every split refines it.
+    Never,
+    /// Its value's and type's reach, together.
+    From(kernel::Reach),
+}
+
+impl VarReach {
+    /// Whether a split of `x` gives the variable back as it is, evaluation
+    /// gluing if `gluing`.
+    fn skips(self, x: usize, gluing: bool) -> bool {
+        matches!(self, VarReach::From(r) if r.level <= x && (gluing || !r.calls))
+    }
+}
+
+/// A context as a case split refined it ([`Ctx::refined`]), to put in
+/// place with [`Ctx::narrow_refined`].
+pub(crate) struct Refinement {
+    env: Vec<Value>,
+    types: Vec<Value>,
+    reach: Vec<VarReach>,
+    /// The goal, refined.
+    pub(crate) goal: Value,
+}
+
+/// The [`Apart`](stitchwort_core::value::Apart) facts a slot holding `v`
+/// gives its variable `l`, if it's that variable.
+fn own_facts(l: usize, v: &Value) -> Option<stitchwort_core::value::Apart> {
+    match v {
+        Value::Neutral(Head::Var(at, known, _), spine) if *at == l && spine.is_empty() => {
+            Some(*known)
+        }
+        _ => None,
+    }
 }
 
 /// A message shows a few hundred characters, so a value that unfolds to
@@ -597,6 +646,7 @@ impl<'e> Ctx<'e> {
             epoch: identity,
             env: Frozen(Vec::new()),
             types: Frozen(Vec::new()),
+            reach: Vec::new(),
             names: Frozen(Vec::new()),
             written: Frozen(Vec::new()),
             scope: Frozen(Vec::new()),
@@ -643,6 +693,7 @@ impl<'e> Ctx<'e> {
             epoch: identity,
             env: Frozen(env),
             types: Frozen(types),
+            reach: Vec::new(),
             names: Frozen(names),
             written: Frozen(written),
             scope: Frozen(Vec::new()),
@@ -750,6 +801,7 @@ impl<'e> Ctx<'e> {
     pub fn reset(&mut self, mark: Mark) {
         self.env.0.truncate(mark.level);
         self.types.0.truncate(mark.level);
+        self.reach.truncate(mark.level);
         self.names.0.truncate(mark.level);
         self.written.0.truncate(mark.level);
         self.kinds.0.truncate(mark.level);
@@ -782,6 +834,7 @@ impl<'e> Ctx<'e> {
         Values {
             env: self.env.0.clone(),
             types: self.types.0.clone(),
+            reach: self.reach.clone(),
             identity: self.identity,
             epoch: self.epoch,
         }
@@ -792,6 +845,7 @@ impl<'e> Ctx<'e> {
     pub(crate) fn restore_values(&mut self, saved: Values) {
         self.env.0 = saved.env;
         self.types.0 = saved.types;
+        self.reach = saved.reach;
         self.identity = saved.identity;
         self.epoch = saved.epoch;
     }
@@ -801,14 +855,30 @@ impl<'e> Ctx<'e> {
     pub(crate) fn set_values(&mut self, env: Vec<Value>, types: Vec<Value>) {
         self.env.0 = env;
         self.types.0 = types;
+        self.reach.clear();
         self.change_wholesale();
     }
 
     /// [`Ctx::set_values`], returning what it replaced.
     pub(crate) fn narrow(&mut self, env: Vec<Value>, types: Vec<Value>) -> Values {
+        self.narrow_with_reach(env, types, Vec::new())
+    }
+
+    /// [`Ctx::narrow`] to a context [`Ctx::refined`] made.
+    pub(crate) fn narrow_refined(&mut self, refined: Refinement) -> Values {
+        self.narrow_with_reach(refined.env, refined.types, refined.reach)
+    }
+
+    fn narrow_with_reach(
+        &mut self,
+        env: Vec<Value>,
+        types: Vec<Value>,
+        reach: Vec<VarReach>,
+    ) -> Values {
         let saved = Values {
             env: std::mem::replace(&mut self.env.0, env),
             types: std::mem::replace(&mut self.types.0, types),
+            reach: std::mem::replace(&mut self.reach, reach),
             identity: self.identity,
             epoch: self.epoch,
         };
@@ -816,10 +886,82 @@ impl<'e> Ctx<'e> {
         saved
     }
 
+    /// A case split's refinement of the context: `value` for variable `x`
+    /// in the variables' values and types and in `goal`
+    /// (`kernel::refine_in`), skipping the variables [`Ctx::reach`] says
+    /// it would give back as they are. Each level of a nested `match`
+    /// binds a few more variables and splits several times, so refining
+    /// every variable at every split cost the square of the depth
+    /// (SW-7086); the variables bound before `x`, most of them, are
+    /// skipped once their reach is known.
+    pub(crate) fn refined(
+        &mut self,
+        x: usize,
+        value: &Value,
+        goal: &Value,
+    ) -> stitchwort_core::budget::Result<Refinement> {
+        let g = self.g();
+        let n = self.env.len();
+        if self.reach.len() != n {
+            self.reach = vec![VarReach::Unknown; n];
+        }
+        // Only a variable before `x` can be skipped (its own value
+        // mentions it otherwise), so only those are worked out, once for
+        // this context.
+        for l in 0..x.min(n) {
+            if let VarReach::Unknown = self.reach[l] {
+                let reach = |v: &Value| kernel::substitution_reach(&g, &self.env, v);
+                self.reach[l] = match (reach(&self.env[l]), reach(&self.types[l])) {
+                    (Some(a), Some(b)) => VarReach::From(kernel::Reach {
+                        level: a.level.max(b.level),
+                        calls: a.calls || b.calls,
+                    }),
+                    _ => VarReach::Never,
+                };
+            }
+        }
+        let gluing = g.machine.glue.get();
+        let reach = &self.reach;
+        let refined = kernel::refine_in(&g, &self.env, &self.types, x, value, goal, |l| {
+            reach[l].skips(x, gluing)
+        })?;
+        // What's known stays known of a variable that came back as it
+        // was, unless some other variable's facts changed, which the
+        // reach of one mentioning it took as they were. Only `x`'s do, in
+        // practice, and the variables mentioning `x` weren't skipped.
+        let facts_changed = (0..n).any(|m| {
+            m != x
+                && !refined.unchanged[m]
+                && own_facts(m, &self.env[m]) != own_facts(m, &refined.env[m])
+        });
+        let reach = if facts_changed {
+            vec![VarReach::Unknown; n]
+        } else {
+            (0..n)
+                .map(|l| {
+                    if refined.unchanged[l] {
+                        self.reach[l]
+                    } else {
+                        VarReach::Unknown
+                    }
+                })
+                .collect()
+        };
+        Ok(Refinement {
+            env: refined.env,
+            types: refined.types,
+            reach,
+            goal: refined.goal,
+        })
+    }
+
     /// The type of the variable at `level`, read again after metavariables
     /// were solved.
     pub(crate) fn set_type(&mut self, level: usize, ty: Value) {
         self.types.0[level] = ty;
+        if let Some(reach) = self.reach.get_mut(level) {
+            *reach = VarReach::Unknown;
+        }
         self.change_wholesale();
     }
 
@@ -896,6 +1038,9 @@ impl<'e> Ctx<'e> {
     pub fn bind_hidden(&mut self, name: Name, ty: Value) {
         self.forget_text_fixed_from(self.level());
         let mark = self.mark_of_type(&ty);
+        if self.reach.len() == self.env.len() {
+            self.reach.push(VarReach::Unknown);
+        }
         self.env.0.push(Value::var_marked(self.level(), mark));
         self.types.0.push(ty);
         self.names.0.push(name);
@@ -943,6 +1088,9 @@ impl<'e> Ctx<'e> {
         self.forget_text_fixed_from(self.level());
         if let Some(name) = name {
             self.scope.0.push((name.to_string(), self.level()));
+        }
+        if self.reach.len() == self.env.len() {
+            self.reach.push(VarReach::Unknown);
         }
         self.env.0.push(v);
         self.types.0.push(ty);

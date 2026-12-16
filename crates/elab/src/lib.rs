@@ -8921,13 +8921,10 @@ fn enter_branch<'e>(cx: &mut Ctx<'e>, start: BranchStart<'_, '_>) -> Result<Box<
         .map(|i| Value::var(base + i))
         .collect();
     let value = Value::Ctor(d, c, fields.clone().into());
-    let mut env = kernel::substitute_folded(&g, &cx.env, x, &value, &cx.env)?;
-    env[x] = value.clone();
-    let refined = kernel::substitute_folded(&g, &cx.env, x, &value, &cx.types)?;
-    let goal = kernel::substitute_folded(&g, &cx.env, x, &value, &[eval(&g, &cx.env, goal_term)?])?
-        .pop()
-        .expect("one value in, one out");
-    let saved_values = cx.narrow(env, refined);
+    let goal = eval(&g, &cx.env, goal_term)?;
+    let refined = cx.refined(x, &value, &goal)?;
+    let goal = refined.goal.clone();
+    let saved_values = cx.narrow_refined(refined);
     let mut field_env = params.to_vec();
     for ((_, field_ty), (name, field)) in ctor.fields.iter().zip(names.iter().zip(&fields)) {
         let ty = eval(&g, &field_env, field_ty)?;
@@ -9061,19 +9058,10 @@ fn check_num_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> 
                 // substituted into the goal and the whole context (as the
                 // kernel does).
                 let value = Value::Nat(Rc::new(key.clone()));
-                let mut env = kernel::substitute_folded(&g, &cx.env, *x, &value, &cx.env)?;
-                env[*x] = value.clone();
-                let refined = kernel::substitute_folded(&g, &cx.env, *x, &value, &cx.types)?;
-                let arm_goal = kernel::substitute_folded(
-                    &g,
-                    &cx.env,
-                    *x,
-                    &value,
-                    &[eval(&g, &cx.env, &goal_term)?],
-                )?
-                .pop()
-                .expect("one value in, one out");
-                let saved_values = cx.narrow(env, refined);
+                let goal = eval(&g, &cx.env, &goal_term)?;
+                let refined = cx.refined(*x, &value, &goal)?;
+                let arm_goal = refined.goal.clone();
+                let saved_values = cx.narrow_refined(refined);
                 cx.e.decl.leaf_log.borrow_mut().path.push(arm_index as u32);
                 let saved_split =
                     arm_display::enter_split(cx, &split_start, *x, &value, cx.level());
@@ -9116,19 +9104,10 @@ fn check_num_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> 
                         Head::Var(*x, Apart::new(&g, numbers.into()), ProofMark::Unknown),
                         Spine::new(),
                     );
-                    let mut env = kernel::substitute_folded(&g, &cx.env, *x, &value, &cx.env)?;
-                    env[*x] = value.clone();
-                    let refined = kernel::substitute_folded(&g, &cx.env, *x, &value, &cx.types)?;
-                    let default_goal = kernel::substitute_folded(
-                        &g,
-                        &cx.env,
-                        *x,
-                        &value,
-                        &[eval(&g, &cx.env, &goal_term)?],
-                    )?
-                    .pop()
-                    .expect("one value in, one out");
-                    let saved_values = cx.narrow(env, refined);
+                    let goal = eval(&g, &cx.env, &goal_term)?;
+                    let refined = cx.refined(*x, &value, &goal)?;
+                    let default_goal = refined.goal.clone();
+                    let saved_values = cx.narrow_refined(refined);
                     let saved_split =
                         arm_display::enter_split(cx, &split_start, *x, &value, cx.level());
                     let result = check_tree(cx, default, &default_goal);
