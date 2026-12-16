@@ -7273,11 +7273,16 @@ fn written_order(cx: &Ctx, aliases: &[(&str, usize)], written: &[&str]) -> Vec<u
     for name in written {
         if let Some(&(_, level)) = aliases.iter().rev().find(|(x, _)| x == name)
             && level >= start
-            && level < cx.level()
-            && !placed[level - start]
         {
-            placed[level - start] = true;
-            order.push(level);
+            // A level past the scope can't be marked in `placed`; it is
+            // kept once by a search, as before.
+            let seen = match placed.get_mut(level - start) {
+                Some(slot) => std::mem::replace(slot, true),
+                None => order.contains(&level),
+            };
+            if !seen {
+                order.push(level);
+            }
         }
     }
     for level in start..cx.level() {
