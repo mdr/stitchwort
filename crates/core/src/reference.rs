@@ -411,6 +411,8 @@ fn counting() -> bool {
 /// computes `a.size`, as `f.time` charges it.
 fn erased_argument(g: &Ev, f: &Value) -> bool {
     match f {
+        // A lambda carries no domain: a type argument is recognised by the
+        // argument itself ([`type_argument`], in `eval_app`).
         Value::Lam(_, _, _, mark) => mark.is_proof(),
         Value::Neutral(Head::Def(id), spine) => {
             let mut ty = g.def(*id).ty.strip_loc();
@@ -424,6 +426,22 @@ fn erased_argument(g: &Ev, f: &Value) -> bool {
                 if mark.is_proof() || dom.is_type_former_type())
         }
         _ => false,
+    }
+}
+
+/// Whether `term` is a type or a type former's application (`Vec (n + n)`,
+/// `a → b`, `Type`): passed to a literal lambda, which has no domain to
+/// say so, it is erased as a definition's type argument is
+/// ([`erased_argument`]), and `f.time` charges nothing for it.
+fn type_argument(g: &Ev, term: &Term) -> bool {
+    let mut head = term;
+    loop {
+        match head {
+            Term::App(f, _, _) | Term::Loc(_, f) | Term::Ann(f, _) => head = f,
+            Term::Def(id) => return g.def(*id).ty.is_type_former_type(),
+            Term::Sort(_) | Term::Pi(..) | Term::Data(..) => return true,
+            _ => return false,
+        }
     }
 }
 
@@ -598,7 +616,9 @@ fn eval_app(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
         unreachable!("an application")
     };
     let f = eval(g, env, f)?;
-    let a = if counting() && erased_argument(g, &f) {
+    let a = if counting()
+        && (erased_argument(g, &f) || matches!(f, Value::Lam(..)) && type_argument(g, a))
+    {
         in_type(|| eval(g, env, a))?
     } else {
         let value = eval(g, env, a)?;

@@ -422,6 +422,14 @@ def viaIf (n: Nat): Nat := if n == 0 then 1 else 2
 
 def ifCalls (n: Nat): Nat := if double n < 3 then 1 else 2
 
+def sortOf (n: Nat): Type := Nat
+
+def litTypeArg (n: Nat): Nat := ((a: Type) => (x: a) => x) (sortOf (double n)) n
+
+def letTypeArg (n: Nat): Nat :=
+  let id := (a: Type) => (x: a) => x
+  id (sortOf (double n)) n
+
 def bump (n: Nat): Nat := n + 1
 
 def mapBump (xs: List Nat): List Nat := xs.map (x => x + 1)
@@ -1053,6 +1061,17 @@ fn constants_proofs_and_if_cost_what_the_runtime_does() {
             let (counted, breakdown) = count(session, &call);
             assert_eq!(counted, n, "{call}: {breakdown}");
         }
+        // A type argument of a literal lambda is erased like a
+        // definition's, as `f.time` claims it: `sortOf (double n)` computes
+        // nothing. (`letTypeArg` has no time function: it calls a local
+        // function.)
+        for call in ["litTypeArg 1", "letTypeArg 1"] {
+            let call = format!("CostAuditShapes.{call}");
+            let (counted, breakdown) = count(session, &call);
+            assert_eq!(counted, 1, "{call}: {breakdown}");
+        }
+        ensure_time(session, "CostAuditShapes.litTypeArg.time");
+        assert_eq!(time(session, "CostAuditShapes.litTypeArg.time 1"), 1);
     });
 }
 
