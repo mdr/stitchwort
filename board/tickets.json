@@ -62390,7 +62390,7 @@
     {
       "id": 7102,
       "title": "[DeepSeek] value.rs same_closure_layer comment says environment pairs are looked at only if everything else matches, but the LIFO work list compares them before the bodies: fix the comment; snap:hashes help: NAME= takes example file names (float-times), not snapshot names (extract-float-times)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62398,7 +62398,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 16 Dec 13:22, DeepSeek, est. 10 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
