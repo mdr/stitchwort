@@ -1,5 +1,5 @@
 {
-  "next": 7129,
+  "next": 7130,
   "tickets": [
     {
       "id": 47,
@@ -62865,7 +62865,23 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 17:40, DeepSeek, est. 20 min.\n\n16 Dec 17:41: re-scoped from a test cleanup to a soundness question; Fable paper lane. SW-7122 merged locally but push held until this answers (its new test asserts the acceptance).",
+      "body": "Started 16 Dec 17:40, DeepSeek, est. 20 min.\n\n16 Dec 17:41: re-scoped from a test cleanup to a soundness question; Fable paper lane. SW-7122 merged locally but push held until this answers (its new test asserts the acceptance).\n\n16 Dec 17:53: Fable (~10 min): sound, on spec: case_only_in_tree refuses Case under Let at admission (admit_group, admit_trusted_group, set_run_body, declare sites); bare terms via infer_closed don't ask position (never enter the env). Tests widened, core.md states the rule. Review docs/reviews/SW-7128-case-under-let.md.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7129,
+      "title": "[Opus] Kernel hardening: infer_closed (bare check/eval/run terms) accepts a case anywhere; quoting one with an unknown scrutinee panics at value.rs ~4526 ('a case outside a definition's case tree got stuck'), reachable only via an elaborator bug. Refuse case in bare terms; move SW-7122's bare-term Case tests onto infer with a context; prove no elaborated expression relies on it (example suites in the verifier). See docs/reviews/SW-7128-case-under-let.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
