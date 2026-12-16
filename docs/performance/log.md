@@ -46,6 +46,48 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 16 Dec 2026
 
+### SW-7101: the kernel keeps large bodies' free variables and shares the checker's environment; depth-400 `if` chain from 44.9 s to 29.7 s CPU, same steps
+
+After SW-7098 a long `if … else if …` chain's check was quadratic in kernel
+steps, but time per step still grew with the depth. Release `check --no-cache
+--timings=all`, `STITCHWORT_JOBS=2`, user CPU over the whole run divided by
+`Probe.f (equations)` steps (measured): depth 100 1.54 s, 8.15M steps,
+0.189 µs/step; 200 6.64 s, 32.4M, 0.205; 400 44.9 s, 129.4M, 0.347.
+`sample` of depth 400 (busy samples on top of the stack, of about 6,800):
+1,674 in `Term::for_each_child` and 503 more collecting under
+`free_variables`, called from `identical_within`, `conv_step` and
+`conv_with` (closure comparison and `shape_hash` walk the whole body for its
+free variables, again for every pair); about 1,150 in the checker's `eval`
+copying its `Vec` environment into a fresh shared one (`eval` itself, `Value`
+clones and drops), mostly from `result_type`, `infer_eq_typed` and
+`infer_pi`; about 1,000 in the evaluator's `extend` copying a closure's
+environment to add its argument (`enter`, from `Closure::apply` in
+`body_type`, `result_type`, `codomains`, and `apply_step`); 168 in
+`Term::mentions` from `result_type`.
+
+Three changes, none to what the kernel accepts or to any term: (1)
+`free_variables` walks a body of up to 64 nodes as before; a larger one's set
+is kept in a thread-local record keyed by the body's address, holding a
+`Weak` to it so the address can't be reused while the entry lives (cleared
+at 16K entries). (2) The checker's context keeps its values in `Slots`, a
+`Vec` plus a shared copy made on the first evaluation after a change and
+dropped by every change (all changes go through its methods; no `DerefMut`),
+so evaluations between two binds share one copy. (3) `result_type` asks the
+kept set whether the codomain uses its argument instead of walking it with
+`mentions`. Steps are unchanged at every depth (the same comparisons run;
+only their cost moved).
+
+After, same measure: depth 100 1.30 s (0.160 µs/step), 200 5.06 s (0.156),
+400 29.65 s (0.229). Separately, after (1) alone: 400 37.5 s; after (1)+(2):
+200 5.27 s, 400 30.0 s. Not flat yet: at depth 400 the evaluator's `extend`
+(`Rc<[Value]>` built from the closure's environment plus one, with the
+clones and drops it brings) is now about 37% of the busy samples, and
+rebuilding the checker's shared copy after each bind about 6%. Both are the
+flat-array environment itself: walking a telescope of k binders copies
+O(k²) values. Left as a finding (a persistent environment is an evaluator
+redesign), as is `Term::mentions` on each checked `let` body (about 5%: the
+SW-7098 proofs nest a `let` per branch, and each walks its whole body).
+
 ### SW-7098: branch equations of an `if … else if …` chain share its tail; depth 100 from 13.2 s to 1.5 s CPU, depth 200 from over 120 s to 6.8 s
 
 A definition that is one chain of `if n == 1 then 1 else if n == 2 then 2

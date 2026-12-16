@@ -20,11 +20,73 @@ use crate::term::{Branch, DataId, DefId, Icit, MAX_LEVEL, Name, NumArm, QuotForm
 use crate::termination;
 use crate::unify_index::{Constraint, Outcome, Reason, Scope, unify};
 use crate::value::{
-    Apart, Closure, DataArgs, Elim, Head, Shared, Spine, Value, Values, apply, conv, eval, force,
-    force_ref, quot_value, quote, quote_as_written, quote_folded, unused,
+    Apart, Closure, DataArgs, Elim, Head, Shared, Spine, Value, Values, apply, conv, eval,
+    eval_shared, force, force_ref, quot_value, quote, quote_as_written, quote_folded, unused,
+    uses_parameter,
 };
 
 type Result<T> = std::result::Result<T, Diagnostic>;
+
+/// The values of a context's variables ([`Ctx`]), with a shared copy of
+/// them made when an evaluation first needs one and kept until they change.
+/// The evaluator's environments are shared sequences, so evaluating in a
+/// plain list copies it; a context is evaluated in many times between
+/// changes, and copying it each time made every evaluation cost as much as
+/// the context is long (SW-7101). Read through `Deref`; every change goes
+/// through a method here, which drops the copy.
+#[derive(Clone, Default)]
+struct Slots {
+    values: Vec<Value>,
+    shared: std::cell::OnceCell<Values>,
+}
+
+impl std::ops::Deref for Slots {
+    type Target = [Value];
+    fn deref(&self) -> &[Value] {
+        &self.values
+    }
+}
+
+impl From<Vec<Value>> for Slots {
+    fn from(values: Vec<Value>) -> Slots {
+        Slots {
+            values,
+            shared: std::cell::OnceCell::new(),
+        }
+    }
+}
+
+impl From<Slots> for Vec<Value> {
+    fn from(slots: Slots) -> Vec<Value> {
+        slots.values
+    }
+}
+
+impl Slots {
+    /// The values as a shared sequence.
+    fn shared(&self) -> Values {
+        self.shared
+            .get_or_init(|| Values::from(&self.values[..]))
+            .clone()
+    }
+
+    fn changed(&mut self) -> &mut Vec<Value> {
+        self.shared.take();
+        &mut self.values
+    }
+
+    fn push(&mut self, value: Value) {
+        self.changed().push(value);
+    }
+
+    fn truncate(&mut self, len: usize) {
+        self.changed().truncate(len);
+    }
+
+    fn set(&mut self, level: usize, value: Value) {
+        self.changed()[level] = value;
+    }
+}
 
 /// The typing context: a value and a type for each variable in scope.
 pub struct Ctx<'g> {
@@ -34,7 +96,7 @@ pub struct Ctx<'g> {
     /// For a `let` whose value hasn't been needed yet, its slot holds a
     /// placeholder (the slot's own variable) and `pending` holds the value
     /// term; see [`Ctx::define`].
-    env: Vec<Value>,
+    env: Slots,
     types: Vec<Value>,
     names: Vec<Name>,
     /// For each slot, the value term of a `let` not computed yet, in the
@@ -51,7 +113,7 @@ impl<'g> Ctx<'g> {
     pub fn new(g: &Ev<'g>, span: Span) -> Self {
         Ctx {
             g: *g,
-            env: Vec::new(),
+            env: Slots::default(),
             types: Vec::new(),
             names: Vec::new(),
             pending: Vec::new(),
@@ -72,7 +134,7 @@ impl<'g> Ctx<'g> {
     ) -> Self {
         Ctx {
             g: *g,
-            env: env.to_vec(),
+            env: env.to_vec().into(),
             types: types.to_vec(),
             names: names.to_vec(),
             pending: vec![None; env.len()],
@@ -131,7 +193,7 @@ impl<'g> Ctx<'g> {
     /// `let` it mentions whose value hasn't been needed yet.
     pub(crate) fn eval(&mut self, term: &Term) -> Result<Value> {
         self.force_mentioned(term, self.level())?;
-        Ok(eval(&self.g, &self.env, term)?)
+        Ok(eval_shared(&self.g, self.env.shared(), term)?)
     }
 
     /// Computes the pending `let`s that `term`, in the context of the first
@@ -166,7 +228,7 @@ impl<'g> Ctx<'g> {
         self.g.machine.budget.nesting(PASS)?;
         self.force_mentioned(&value, level)?;
         let computed = eval(&self.g, &self.env[..level], &value)?;
-        self.env[level] = computed;
+        self.env.set(level, computed);
         self.pending[level] = None;
         self.unforced -= 1;
         Ok(())
@@ -337,7 +399,7 @@ fn function_type(cx: &Ctx, ty: Value, icit: Icit) -> Result<(Shared, Closure)> {
 fn result_type(cx: &mut Ctx, cod: &Closure, a: &Term) -> Result<Value> {
     // As `Closure::apply_lazy`: `a` is computed only if the result type
     // depends on it.
-    let arg = if cod.body.mentions(0) {
+    let arg = if uses_parameter(cod) {
         cx.eval(a)?
     } else {
         unused()
@@ -1884,7 +1946,7 @@ fn enter_branch(
     args: &[Value],
     names: &[Name],
     goal_term: &Term,
-) -> Result<(Vec<Value>, Vec<Value>, Option<Value>)> {
+) -> Result<(Slots, Vec<Value>, Option<Value>)> {
     let base = cx.level();
     let saved_env = cx.env.clone();
     let saved_types = cx.types.clone();
@@ -1933,7 +1995,7 @@ fn refine_branch(
             .map(|r| eval(&g, &field_env, r))
             .collect::<budget::Result<Vec<Value>>>()?;
         let mut scope = Scope {
-            env: std::mem::take(&mut cx.env),
+            env: std::mem::take(&mut cx.env).into(),
             types: std::mem::take(&mut cx.types),
             extra: vec![goal],
             rigid: vec![x],
@@ -1946,7 +2008,7 @@ fn refine_branch(
             indices.to_vec(),
             result,
         );
-        cx.env = scope.env;
+        cx.env = scope.env.into();
         cx.types = scope.types;
         goal = scope.extra.pop().expect("the goal");
         match outcome? {
@@ -1970,7 +2032,7 @@ fn refine_branch(
     let goal = substitute_in(&g, &cx.env, x, &value, &[goal])?
         .pop()
         .expect("one value in, one out");
-    cx.env = env;
+    cx.env = env.into();
     cx.types = types;
     Ok(Some(goal))
 }
@@ -2085,7 +2147,7 @@ fn check_num_case(
         let refined_goal = substitute_in(&g, &cx.env, x, &value, &[goal])?
             .pop()
             .expect("one value in, one out");
-        let saved_env = std::mem::replace(&mut cx.env, env);
+        let saved_env = std::mem::replace(&mut cx.env, env.into());
         let saved_types = std::mem::replace(&mut cx.types, refined_types);
         let result = check(cx, body, &refined_goal);
         cx.env = saved_env;
