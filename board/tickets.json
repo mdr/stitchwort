@@ -1,5 +1,5 @@
 {
-  "next": 7100,
+  "next": 7101,
   "tickets": [
     {
       "id": 47,
@@ -62249,7 +62249,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "16 Dec 12:10: widen to SW-7094 review S1 (docs/reviews/SW-7094-lambda-results.md): a hands list (sources_of) forgets where in the handed value the argument sits: callee calls f { inner = p, tag = 0 }, lambda b => b.inner.y, shared array in y: time 13, no warning, machine copies (also on main). The planned copy_tree guard doesn't close it: keep the position in the hands list. Do after SW-7094 merges (same file).\n\nStarted 16 Dec 12:28, Opus, est. 50 min; base has SW-7094.",
+      "body": "16 Dec 12:10: widen to SW-7094 review S1 (docs/reviews/SW-7094-lambda-results.md): a hands list (sources_of) forgets where in the handed value the argument sits: callee calls f { inner = p, tag = 0 }, lambda b => b.inner.y, shared array in y: time 13, no warning, machine copies (also on main). The planned copy_tree guard doesn't close it: keep the position in the hands list. Do after SW-7094 merges (same file).\n\nStarted 16 Dec 12:28, Opus, est. 50 min; base has SW-7094.\n\n16 Dec 12:56: lane done (Opus, 27 min, est. 50). Hands list keeps positions (as SW-7087's result places); copy_tree refuses paths past an array or through a missing constructor. F1: 8/7/E-NO-TIME → 109/108/110; S1: 13 silent → 114 warns; machine 1 copy each; 48 examples identical. Opus review before merge.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62342,7 +62342,7 @@
     {
       "id": 7099,
       "title": "[Sonnet] check --timings books a definition's generated equations under the definition's own row, so a slow equation group looks like a slow definition (sent SW-7098's profile to the kernel). Give equations their own row (or column), and add STITCHWORT_NO_EQUATIONS-style switch for profiling if cheap; docs/performance note: rule generated equations out first",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62350,6 +62350,22 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
+      "body": "Started 16 Dec 12:56, Sonnet, est. 35 min.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7100,
+      "title": "[Sonnet] W-ARRAY-COPY overcharge: a lambda changing one field of a handed argument (b.inner.left) is charged a copy when the shared array sits in another field (.right): the handed argument is judged whole; judge each source only at the position the callback changes (SW-7093 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "effects-native",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
