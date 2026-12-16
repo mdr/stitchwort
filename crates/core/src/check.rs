@@ -20,7 +20,7 @@ use crate::term::{Branch, DataId, DefId, Icit, MAX_LEVEL, Name, NumArm, QuotForm
 use crate::termination;
 use crate::unify_index::{Constraint, Outcome, Reason, Scope, unify};
 use crate::value::{
-    Apart, Closure, DataArgs, Elim, Head, Shared, Spine, Value, Values, apply, conv, eval,
+    Apart, Closure, DataArgs, Elim, Env, Head, Shared, Spine, Value, Values, apply, conv, eval,
     eval_shared, force, force_ref, quot_value, quote, quote_as_written, quote_folded, unused,
     uses_parameter,
 };
@@ -37,7 +37,7 @@ type Result<T> = std::result::Result<T, Diagnostic>;
 #[derive(Clone, Default)]
 struct Slots {
     values: Vec<Value>,
-    shared: std::cell::OnceCell<Values>,
+    shared: std::cell::OnceCell<Env>,
 }
 
 impl std::ops::Deref for Slots {
@@ -64,9 +64,9 @@ impl From<Slots> for Vec<Value> {
 
 impl Slots {
     /// The values as a shared sequence.
-    fn shared(&self) -> Values {
+    fn shared(&self) -> Env {
         self.shared
-            .get_or_init(|| Values::from(&self.values[..]))
+            .get_or_init(|| Env::from(&self.values[..]))
             .clone()
     }
 

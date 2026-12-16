@@ -286,7 +286,7 @@ impl Scan {
         let free = self.bodies[&key].clone();
         free.into_iter()
             .all(|ix| match env.len().checked_sub(1 + ix) {
-                Some(at) => self.value(&env[at]),
+                Some(_) => self.value(env.var(ix)),
                 None => false,
             })
     }

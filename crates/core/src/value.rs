@@ -699,7 +699,7 @@ pub mod check_levels {
         let mut seen: HashSet<usize> = HashSet::default();
         let mut work = vec![x.clone(), y.clone()];
         let closure = |c: &Closure, work: &mut Vec<Value>, seen: &mut HashSet<usize>| {
-            if seen.insert(c.env.as_ptr() as usize) {
+            if seen.insert(c.env.address()) {
                 work.extend(c.env.iter().cloned());
             }
         };
@@ -864,7 +864,7 @@ impl<'s> IntoIterator for &'s Spine {
 pub struct Closure {
     /// Shared, not copied: values captured by nested closures would
     /// otherwise be copied again at every level.
-    pub env: Values,
+    pub env: Env,
     pub body: Rc<Term>,
 }
 
@@ -918,6 +918,128 @@ impl<const N: usize> From<[Value; N]> for Values {
         Values(Rc::new(values))
     }
 }
+
+/// A closure's environment: the values its body's variables stand for, the
+/// innermost last. Separate from [`Values`] (constructor fields, which are
+/// built once and read by position) so that the representation can change
+/// without touching the readers: everything reaches the values through the
+/// methods here, by de Bruijn index ([`Env::var`]) or by level
+/// ([`Env::level`]).
+#[derive(Clone, Debug)]
+pub struct Env(Values);
+
+impl Env {
+    /// No variables.
+    pub fn empty() -> Env {
+        Env(Values::from([]))
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The variable with de Bruijn index `ix` (0 is the innermost).
+    pub fn var(&self, ix: usize) -> &Value {
+        &self.0[self.0.len() - 1 - ix]
+    }
+
+    /// The variable bound at `level` (0 is the outermost).
+    pub fn level(&self, level: usize) -> &Value {
+        &self.0[level]
+    }
+
+    /// The first `level` variables, as an environment of their own.
+    pub fn prefix(&self, level: usize) -> Env {
+        Env(Values::from(&self.0[..level]))
+    }
+
+    /// The variables, outermost first.
+    pub fn iter(&self) -> std::slice::Iter<'_, Value> {
+        self.0.iter()
+    }
+
+    /// The variables, outermost first, as a slice, for code that works on
+    /// plain value slices.
+    pub fn as_slice(&self) -> &[Value] {
+        &self.0
+    }
+
+    pub fn to_vec(&self) -> Vec<Value> {
+        self.0.to_vec()
+    }
+
+    /// This environment with `value` added as the innermost variable, built
+    /// in one allocation; `self` is unchanged.
+    pub fn extend(&self, value: Value) -> Env {
+        Env(self
+            .0
+            .iter()
+            .cloned()
+            .chain(std::iter::once(value))
+            .collect())
+    }
+
+    /// Whether another environment (or closure) holds these same variables.
+    pub fn is_shared(&self) -> bool {
+        self.0.is_shared()
+    }
+
+    /// Whether both are the same allocation, so certainly equal.
+    pub fn ptr_eq(&self, other: &Env) -> bool {
+        Rc::ptr_eq(&(self.0).0, &(other.0).0)
+    }
+
+    /// An address identifying the allocation, for keying by identity: two
+    /// live environments with equal addresses are [`Env::ptr_eq`]. Valid only
+    /// while the caller keeps the environment alive (a freed allocation's
+    /// address can be reused); to compare two environments, use `ptr_eq`.
+    pub fn address(&self) -> usize {
+        Rc::as_ptr(&(self.0).0).cast::<Value>() as usize
+    }
+
+    /// Leaves `empty` in place of the values, for taking them apart
+    /// without recursing (see [`detach`]).
+    fn take_values(&mut self, empty: &Rc<[Value]>) -> Rc<[Value]> {
+        std::mem::replace(&mut (self.0).0, empty.clone())
+    }
+}
+
+impl From<Vec<Value>> for Env {
+    fn from(values: Vec<Value>) -> Env {
+        Env(values.into())
+    }
+}
+
+impl From<&[Value]> for Env {
+    fn from(values: &[Value]) -> Env {
+        Env(values.into())
+    }
+}
+
+impl<const N: usize> From<[Value; N]> for Env {
+    fn from(values: [Value; N]) -> Env {
+        Env(values.into())
+    }
+}
+
+impl FromIterator<Value> for Env {
+    fn from_iter<I: IntoIterator<Item = Value>>(values: I) -> Env {
+        Env(values.into_iter().collect())
+    }
+}
+
+/// A [`Value`] must stay at 56 bytes: a closure's environment (in `Pi` and
+/// `Lam`) is the one field whose size a change of representation could
+/// grow, and at 64 bytes every value in the machine costs more. (On 64-bit
+/// targets: the browser build's 4-byte pointers make both smaller.)
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(std::mem::size_of::<Value>() == 56);
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(std::mem::size_of::<Env>() == 16);
 
 thread_local! {
     /// What a taken-apart sequence is left holding, so taking it apart
@@ -1031,17 +1153,11 @@ fn detach(value: Value, empty: &Rc<[Value]>, pending: &mut Vec<Value>) {
             take_apart(std::mem::replace(&mut fields.0, empty.clone()), pending);
         }
         Value::Lam(_, _, mut closure, _) => {
-            take_apart(
-                std::mem::replace(&mut closure.env.0, empty.clone()),
-                pending,
-            );
+            take_apart(closure.env.take_values(empty), pending);
         }
         Value::Pi(_, _, dom, mut closure, _) => {
             unwrap(dom);
-            take_apart(
-                std::mem::replace(&mut closure.env.0, empty.clone()),
-                pending,
-            );
+            take_apart(closure.env.take_values(empty), pending);
         }
         Value::Data(_, args) => pending.extend(args),
         Value::NatAdd(_, base) => unwrap(base),
@@ -1243,7 +1359,7 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
 }
 
 /// [`eval`] in an environment already shared, which it doesn't copy.
-pub fn eval_shared(g: &Ev, env: Values, term: &Term) -> Result<Value> {
+pub fn eval_shared(g: &Ev, env: Env, term: &Term) -> Result<Value> {
     run(g, Control::Eval(Rc::new(term.clone()), env))
 }
 
@@ -1641,8 +1757,6 @@ fn describe(value: &Value) -> &'static str {
 // elaboration, or a call whose kept unfolding needs forcing again. Rule E's
 // reading of a `case`'s scrutinee forces and unfolds on this machine too
 // ([`reread_on`]).
-
-type Env = Values;
 
 /// The definition whose case tree is being walked, applied to its spine:
 /// what's left folded if the tree can't take a step (`None` for a case
@@ -2203,9 +2317,7 @@ fn extend(env: &Env, value: Value) -> Env {
     if crate::env_metrics::on() {
         crate::env_metrics::record(env.len(), !env.is_shared());
     }
-    // Built in place, in one allocation.
-    let env: Rc<[Value]> = env.iter().cloned().chain(std::iter::once(value)).collect();
-    Values(env)
+    env.extend(value)
 }
 
 fn run(g: &Ev, control: Control) -> Result<Value> {
@@ -2339,9 +2451,9 @@ fn eval_ends(g: &Ev, env: &Env, ty: &Term, x: &Term, y: &Term) -> Result<Ends> {
     let was = g.machine.glue.replace(true);
     let ends = (|| {
         Ok(Ends {
-            ty: eval(g, env, ty)?,
-            x: eval(g, env, x)?,
-            y: eval(g, env, y)?,
+            ty: eval(g, env.as_slice(), ty)?,
+            x: eval(g, env.as_slice(), x)?,
+            y: eval(g, env.as_slice(), y)?,
         })
     })();
     g.machine.glue.set(was);
@@ -2468,7 +2580,7 @@ fn note_deepest(g: &Ev, stack: &[Frame]) {
 /// common terms like `f x` need no frames.
 fn quick(g: &Ev, term: &Rc<Term>, env: &Env) -> Option<Value> {
     match &**term {
-        Term::Var(ix) => Some(env[env.len() - 1 - ix].clone()),
+        Term::Var(ix) => Some(env.var(*ix).clone()),
         Term::Nat(n) => Some(Value::Nat(n.clone())),
         Term::Chars(c) => Some(chars_value(g, c)),
         Term::Sort(s) => Some(Value::Sort(*s)),
@@ -2501,7 +2613,7 @@ fn quick(g: &Ev, term: &Rc<Term>, env: &Env) -> Option<Value> {
 /// The first step of evaluating `term`.
 fn eval_step(g: &Ev, term: Rc<Term>, env: Env, stack: &mut Stack) -> Result<Control> {
     Ok(match &*term {
-        Term::Var(ix) => Control::Return(env[env.len() - 1 - ix].clone()),
+        Term::Var(ix) => Control::Return(env.var(*ix).clone()),
         Term::Def(id) => {
             let def = g.def(*id);
             match body_seen(g, *id) {
@@ -2531,7 +2643,7 @@ fn eval_step(g: &Ev, term: Rc<Term>, env: Env, stack: &mut Stack) -> Result<Cont
                     Control::Return(Value::Call(*id, Spine::new(), Rc::default()))
                 }
                 Some(body) if def.arity == 0 && !folds(g, *id) => {
-                    Control::Eval(body.clone(), Values::from([]))
+                    Control::Eval(body.clone(), Env::empty())
                 }
                 _ => Control::Return(Value::Neutral(Head::Def(*id), Spine::new())),
             }
@@ -8642,10 +8754,7 @@ impl Part<'_> {
             Part::Fields(f) => Some((at(Rc::as_ptr(&f.0).cast()), 0)),
             Part::Spine(s) => s.0.as_ref().map(|e| (at(Rc::as_ptr(e).cast()), 0)),
             // A closure's hash depends on its body and its environment.
-            Part::Closure(c) => Some((
-                at(Rc::as_ptr(&c.env.0).cast()),
-                at(Rc::as_ptr(&c.body).cast()),
-            )),
+            Part::Closure(c) => Some((c.env.address(), at(Rc::as_ptr(&c.body).cast()))),
             Part::Term(t) => Some((at(Rc::as_ptr(t).cast()), 0)),
         }
     }
@@ -8768,7 +8877,7 @@ fn shape_hash(g: &Ev, cache: &mut ShapeCache, value: &Value) -> Result<u64> {
                             }
                             ix.hash(&mut h);
                             if ix <= c.env.len() {
-                                parts.push(Part::Value(&c.env[c.env.len() - ix]));
+                                parts.push(Part::Value(c.env.var(ix - 1)));
                             }
                         }
                     }
@@ -9081,7 +9190,7 @@ fn identical_within(first: Same, g: Option<&Ev>, charge: Option<&Ev>) -> Result<
 /// values of the variables the body uses.
 fn same_closure_layer<'v>(a: &'v Closure, b: &'v Closure, work: &mut Vec<Same<'v>>) -> bool {
     let same_body = Rc::ptr_eq(&a.body, &b.body);
-    if same_body && Rc::ptr_eq(&a.env.0, &b.env.0) {
+    if same_body && a.env.ptr_eq(&b.env) {
         return true;
     }
     if !same_body {
@@ -9100,7 +9209,7 @@ fn same_closure_layer<'v>(a: &'v Closure, b: &'v Closure, work: &mut Vec<Same<'v
         if ix > x.len() || ix > y.len() {
             return false;
         }
-        work.push(Same::Values(&x[x.len() - ix], &y[y.len() - ix]));
+        work.push(Same::Values(x.var(ix - 1), y.var(ix - 1)));
     }
     true
 }
@@ -9902,7 +10011,7 @@ mod tests {
     fn freeing_a_deep_function_domain_does_not_overflow_the_stack() {
         drops_on_a_small_stack(|| {
             let closure = || Closure {
-                env: Values::from([]),
+                env: Env::empty(),
                 body: Rc::new(Term::Sort(Sort::Type(0))),
             };
             let mut value = Value::Sort(Sort::Type(0));
@@ -9950,7 +10059,7 @@ mod tests {
                     Name::from("x"),
                     Icit::Explicit,
                     Closure {
-                        env: Values::from([value]),
+                        env: Env::from([value]),
                         body: Rc::new(Term::Sort(Sort::Type(0))),
                     },
                     ProofMark::Unknown,
@@ -10287,7 +10396,7 @@ mod tests {
         assert!(matches!(free, FreeVariables::Walked(_)));
         assert_eq!(*free, [0, 4]);
         let with_body = |body: &Rc<Term>| Closure {
-            env: Values::from([]),
+            env: Env::empty(),
             body: body.clone(),
         };
         assert!(!uses_parameter(&with_body(&large)));

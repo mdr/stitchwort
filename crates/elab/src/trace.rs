@@ -263,12 +263,12 @@ fn outside(level: usize, value: &Value) -> bool {
             Value::Sort(_) | Value::Nat(_) | Value::Chars(_) | Value::Refl => {}
             Value::Pi(_, _, dom, cod, _) => {
                 push_shared(dom, &mut work, &mut seen);
-                if seen.insert(cod.env.as_ptr() as usize) {
+                if seen.insert(cod.env.address()) {
                     work.extend(cod.env.iter().cloned());
                 }
             }
             Value::Lam(_, _, body, _) => {
-                if seen.insert(body.env.as_ptr() as usize) {
+                if seen.insert(body.env.address()) {
                     work.extend(body.env.iter().cloned());
                 }
             }
