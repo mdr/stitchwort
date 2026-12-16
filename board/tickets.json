@@ -1,5 +1,5 @@
 {
-  "next": 7131,
+  "next": 7132,
   "tickets": [
     {
       "id": 47,
@@ -62800,7 +62800,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 17:39, Sonnet, est. 40 min; Opus review after (lowers a charge).\n\n16 Dec 18:21: lane done (Sonnet, ~41 min, est. 40). Cause: walk2's third param unread; rt dead_params drops the argument; analysis only knew this for lifted matches. Fix: run_unread for all analysable fns, unread_fields for let literals. walk2.time 167 → 14. Opus review (undercharge risk: imitates optimiser by pattern).",
+      "body": "Started 16 Dec 17:39, Sonnet, est. 40 min; Opus review after (lowers a charge).\n\n16 Dec 18:21: lane done (Sonnet, ~41 min, est. 40). Cause: walk2's third param unread; rt dead_params drops the argument; analysis only knew this for lifted matches. Fix: run_unread for all analysable fns, unread_fields for let literals. walk2.time 167 → 14. Opus review (undercharge risk: imitates optimiser by pattern).\n\n16 Dec 20:30: Opus review docs/reviews/SW-7124-unread-params.md: B1 undercharge (record captured by a lambda: .time 76 → 26, machine copies 1); S1 full calls only; S2 natives read; sent back to the lane.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62893,7 +62893,7 @@
     {
       "id": 7130,
       "title": "[Sonnet] SW-7120 surfaced two W-ARRAY-COPY warnings in aoc/src/Aoc/Common/Solver.sw (260:5 a match copies its array which its set changes; 267:23 a set copies its array, used again afterwards). Confirm on the machine (run --machine --profile on a day that uses the solver, grep 'array copies') whether the copies happen and how often; if real, restructure so the array's last use is the change (or .copy if meant) and measure the day before/after; if the machine makes none, it's an analysis overcharge: file against consume.rs instead. aoc/ edit: coordinate with the AoC session's ownership (Aoc.Common is shared)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62901,7 +62901,23 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 18:21, Sonnet, est. 35 min.",
+      "body": "Started 16 Dec 18:21, Sonnet, est. 35 min.\n\n16 Dec 20:30: machine makes NO array copies in Store.step (Day09 part1, 639,942 calls, 'array copies: none'); the two warnings are analysis false positives. No source change. Model result: Sonnet, worked (diagnosis), ~2 h wall under load.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7131,
+      "title": "[Sonnet] W-ARRAY-COPY false positive (from SW-7120's lifted-match reporting): aoc/src/Aoc/Common/Solver.sw Store.step (~250) warns at 260:5 and 267:23, but the machine makes no copies (SW-7130: Day09 Bench.part1, 639,942 calls). Shape: let same := { numbering, cells, ... } built before a branch; the other branch does cells.set. The machine builds same only on paths that return it (or the optimiser sinks it). Make the analysis agree (verdict, f.time, charge_copies), never undercharging; cost_audit pair + machine case from a small probe; then the two warnings vanish. After SW-7124 lands (same file)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
