@@ -365,6 +365,20 @@ fn check_an_unknown_namespace() {
     assert!(message.contains("did you mean `Day`?"), "{message}");
 }
 
+/// `lint --fix` of a namespace the project doesn't have refuses, as `check`
+/// and `lint` do, rather than reporting "0 fixes" (SW-6834).
+#[test]
+fn lint_fix_an_unknown_namespace_is_refused() {
+    let output = stitchwort(
+        &standard("lint_fix_unknown"),
+        &["lint", "--fix", "--dry-run", "Dya"],
+    );
+    assert_eq!(output.status.code(), Some(2), "{}", err(&output));
+    let message = err(&output);
+    assert!(message.contains("there's no namespace `Dya`"), "{message}");
+    assert!(message.contains("did you mean `Day`?"), "{message}");
+}
+
 #[test]
 fn check_mixed_targets() {
     let output = stitchwort(&standard("check_mixed"), &["check", "Day", "src/lib.sw"]);
