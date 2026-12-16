@@ -9,9 +9,5 @@ expression: output
    │                                                   ─┬─  
    │                                                    ╰─── expected `Int → {_e} _b`, but this has type `Int`
    │ 
-   │ Note 1: `_e` is `List.map`'s implicit `e`, not worked out
-   │ 
-   │ Note 2: `_b` is `List.map`'s implicit `b`, not worked out
-   │ 
-   │ Note 3: a numeral is a number type's (`Nat`, `Int`, `Fin`, `Rat`, …) or a `CommutativeRing` type's
+   │ Note: a numeral is a number type's (`Nat`, `Int`, `Fin`, `Rat`, …) or a `CommutativeRing` type's
 ───╯
