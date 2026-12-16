@@ -2397,13 +2397,17 @@ fn ctor_equation(cx: &Ctx, level: usize) -> Result<Option<CtorEquation>> {
 /// `Succ`s apart is `arithmetic`'s work, not `take_apart`'s.
 fn ctor_equation_with(cx: &Ctx, level: usize, numbers: bool) -> Result<Option<CtorEquation>> {
     let g = cx.g();
-    let Value::Eq(ty, l, r) = force(&g, cx.types[level].clone())? else {
+    // Run for every variable in scope at every leaf, and most types aren't
+    // equations: borrow the type, and look at the right side only once the
+    // left one is a constructor.
+    let forced = stitchwort_core::value::force_ref(&g, &cx.types[level])?;
+    let Value::Eq(ty, l, r) = &*forced else {
         return Ok(None);
     };
-    let (Some((d, c1, f1)), Some((d2, c2, f2))) = (
-        ctor_side(&g, numbers, (*l).clone())?,
-        ctor_side(&g, numbers, (*r).clone())?,
-    ) else {
+    let Some((d, c1, f1)) = ctor_side(&g, numbers, l)? else {
+        return Ok(None);
+    };
+    let Some((d2, c2, f2)) = ctor_side(&g, numbers, r)? else {
         return Ok(None);
     };
     if d != d2 {
@@ -2411,7 +2415,7 @@ fn ctor_equation_with(cx: &Ctx, level: usize, numbers: bool) -> Result<Option<Ct
     }
     Ok(Some(CtorEquation {
         level,
-        ty: (*ty).clone(),
+        ty: (**ty).clone(),
         d,
         left: (c1, f1),
         right: (c2, f2),
@@ -2422,10 +2426,17 @@ fn ctor_equation_with(cx: &Ctx, level: usize, numbers: bool) -> Result<Option<Ct
 /// `v` computed to a constructor of a data type that isn't a proposition or
 /// an indexed family: its data type, constructor and fields. With `numbers`,
 /// a number counts as `Zero` or `Succ` of one.
-fn ctor_side(g: &Ev, numbers: bool, v: Value) -> Result<Option<(DataId, usize, Vec<Value>)>> {
-    let found = match force(g, v)? {
-        Value::Ctor(d, c, fields) => Some((d, c, fields.to_vec())),
-        v if numbers => match stitchwort_core::native::split_value(&v) {
+fn ctor_side(g: &Ev, numbers: bool, v: &Value) -> Result<Option<(DataId, usize, Vec<Value>)>> {
+    let forced = stitchwort_core::value::force_ref(g, v)?;
+    let found = match &*forced {
+        Value::Ctor(d, c, fields) => {
+            // The filter below, before the copy of the fields.
+            if g.data(*d).sort() == Sort::Prop || !g.data(*d).indices().is_empty() {
+                return Ok(None);
+            }
+            Some((*d, *c, fields.to_vec()))
+        }
+        v if numbers => match stitchwort_core::native::split_value(v) {
             Some((c, fields)) => g.env.builtins().nat.map(|nat| (nat, c, fields)),
             None => None,
         },
@@ -2472,10 +2483,9 @@ fn peel(
         if (0..field).any(|earlier| fields[field].1.mentions(earlier)) {
             continue;
         }
-        let (Some((d, c1, g1)), Some((d2, c2, g2))) = (
-            ctor_side(g, true, a.clone())?,
-            ctor_side(g, true, b.clone())?,
-        ) else {
+        let (Some((d, c1, g1)), Some((d2, c2, g2))) =
+            (ctor_side(g, true, a)?, ctor_side(g, true, b)?)
+        else {
             continue;
         };
         if d != d2 {
@@ -4896,10 +4906,7 @@ fn open_parts(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
             }
             Value::Eq(_, l, r) => {
                 let (l, r) = (force(&g, (*l).clone())?, force(&g, (*r).clone())?);
-                let clash = match (
-                    ctor_side(&g, true, l.clone())?,
-                    ctor_side(&g, true, r.clone())?,
-                ) {
+                let clash = match (ctor_side(&g, true, &l)?, ctor_side(&g, true, &r)?) {
                     (Some((d1, c1, _)), Some((d2, c2, _))) => d1 == d2 && c1 != c2,
                     _ => false,
                 };

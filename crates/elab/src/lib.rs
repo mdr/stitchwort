@@ -8107,11 +8107,12 @@ fn without_alternatives(pattern: &Pattern, deleted: &[Span]) -> Option<Pattern> 
 fn impossible_reason(cx: &mut Ctx, bound: &[usize]) -> Result<Option<String>> {
     let g = cx.g();
     for level in (0..cx.level()).filter(|level| !bound.contains(level)) {
-        let name = match &*cx.names[level] {
+        // Built only once a reason is found: this runs on every arm, for
+        // every variable in scope.
+        let name = |cx: &Ctx| match &*cx.names[level] {
             n if n == "_" || n.starts_with('%') || n.ends_with('✝') => "an argument".to_string(),
             n => format!("`{n}`"),
         };
-        let ty = cx.types[level].clone();
         // Shown only once a reason is found: this runs on every arm.
         let shown = |cx: &mut Ctx| cx.show(&cx.types[level].clone());
         if cases::equates_different_ctors(cx, level)? {
@@ -8121,23 +8122,30 @@ fn impossible_reason(cx: &mut Ctx, bound: &[usize]) -> Result<Option<String>> {
                 None => String::new(),
             };
             return Ok(Some(format!(
-                "here {name} is `{shown}`{computed}, which can't hold"
+                "here {} is `{shown}`{computed}, which can't hold",
+                name(cx)
             )));
         }
-        match force(&g, ty)? {
-            Value::Data(d, _) if g.data(d).ctors().is_empty() => {
+        let head = match &*stitchwort_core::value::force_ref(&g, &cx.types[level])? {
+            Value::Data(d, _) => Some(*d),
+            _ => None,
+        };
+        match head {
+            Some(d) if g.data(d).ctors().is_empty() => {
                 let shown = shown(cx);
                 return Ok(Some(format!(
-                    "here {name} is a `{shown}`, which has no values"
+                    "here {} is a `{shown}`, which has no values",
+                    name(cx)
                 )));
             }
-            Value::Data(d, _)
+            Some(d)
                 if !g.data(d).indices().is_empty()
                     && families::empty_case(cx, level, None)?.is_some() =>
             {
                 let shown = shown(cx);
                 return Ok(Some(format!(
-                    "here {name} is a `{shown}`, which has no constructor that fits"
+                    "here {} is a `{shown}`, which has no constructor that fits",
+                    name(cx)
                 )));
             }
             _ => {}
