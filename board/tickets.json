@@ -22237,7 +22237,7 @@
     {
       "id": 4627,
       "title": "[Sonnet] Audit the language server for per-program session state that survives a rewind (failed_decls, broken_tests, expansions, walks, facts, stats) reaching what a later check reports (SW-4623 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -22247,9 +22247,9 @@
         "sev:major"
       ],
       "epic": "editor-playground",
-      "body": "Triage (D3799, 2026-11-29): Suspected stale state across rewinds; severe if a result changes. Size M. Evidence: no body; audit of state surviving rewind\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Language-server session state across rewinds.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `python3 lsp2.py probes/SW-4627 probes/SW-4627.script.py (stdio LSP vs CLI check after each edit)` Saw: 7 edit steps (fix/break a def, edit above everything, fix a theorem, edit a test, restore): after the first lag, LSP diagnostic codes equal the CLI check's every time; the first 2 DIFFER lines are startup lag (8-10 s not enough on a cold std) Expected: later check shows no state from before the rewind Note: Differential over a small file only; a real audit of failed_decls/broken_tests/expansions/walks/facts/stats needs code reading or an in-process test; lsp2.py can be reused with more edits",
+      "body": "Triage (D3799, 2026-11-29): Suspected stale state across rewinds; severe if a result changes. Size M. Evidence: no body; audit of state surviving rewind\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Language-server session state across rewinds.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `python3 lsp2.py probes/SW-4627 probes/SW-4627.script.py (stdio LSP vs CLI check after each edit)` Saw: 7 edit steps (fix/break a def, edit above everything, fix a theorem, edit a test, restore): after the first lag, LSP diagnostic codes equal the CLI check's every time; the first 2 DIFFER lines are startup lag (8-10 s not enough on a cold std) Expected: later check shows no state from before the rewind Note: Differential over a small file only; a real audit of failed_decls/broken_tests/expansions/walks/facts/stats needs code reading or an in-process test; lsp2.py can be reused with more edits\n\nStarted 16 Dec 03:21, Sonnet, est. 30 min.",
       "created": "2026-11-22",
-      "updated": "2026-11-29",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
