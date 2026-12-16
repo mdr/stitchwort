@@ -62790,7 +62790,7 @@
     {
       "id": 7124,
       "title": "[Sonnet] W-ARRAY-COPY overcharge: probe walk2 (SW-7107 review, scratchpad/r7107/) is charged three copies (.time 271) the machine never makes; find which judgement fails and whether it's a precision gap or a bug",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62798,7 +62798,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Started 16 Dec 17:39, Sonnet, est. 40 min; Opus review after (lowers a charge).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62849,7 +62849,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 17:05, Sonnet, est. 35 min.",
+      "body": "Started 16 Dec 17:05, Sonnet, est. 35 min.\n\n16 Dec 17:39: lane done (Sonnet, ~30 min, est. 35): miss cache in Scope; l3000 2.93 → ~2.5 s CPU, --no-cache only. Opus review (soundness of invalidation + value on ordinary code) before deciding merge/drop.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
