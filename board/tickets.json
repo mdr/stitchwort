@@ -1,5 +1,5 @@
 {
-  "next": 7108,
+  "next": 7110,
   "tickets": [
     {
       "id": 47,
@@ -62288,7 +62288,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 14:01, Sonnet, est. 35 min; Opus review after.\n\n16 Dec 14:16: lane done (Sonnet, ~45 min, est. 35). Own::Split: a let-bound call result that fails whole is judged per first step of its result places; let form now in place (machine none), controls copy. 49 examples identical. Opus review before merge.",
+      "body": "Started 16 Dec 14:01, Sonnet, est. 35 min; Opus review after.\n\n16 Dec 14:16: lane done (Sonnet, ~45 min, est. 35). Own::Split: a let-bound call result that fails whole is judged per first step of its result places; let form now in place (machine none), controls copy. 49 examples identical. Opus review before merge.\n\n16 Dec 14:25: Opus review docs/reviews/SW-7095-let-split.md: merge; 35 probes, no undercharge; also frees lifted matches and whole-value calls (59 → 8, 61 → 10). S1/S2/nits → follow-up. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62480,6 +62480,38 @@
     {
       "id": 7107,
       "title": "[Sonnet] W-ARRAY-COPY precision: a let-bound constructor ({left = l, right = r}) loses per-field precision as a let-bound call did before SW-7095; extend Own::Split to constructor and record literals",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7108,
+      "title": "[Sonnet] SW-7095 review follow-ups: S1 let a := o.left and let { left = a, .. } := o lose Own::Split (owned's Own::Proj ~consume.rs:2475 and Own::Field ~2489 require every part: filter by the step as judge does); S2 module doc at consume.rs:27 on let ownership; nits: one 'all parts' fold, split_result doc, Glue::Let and lets in lambdas, let p := o. Probes: SW-7095 review scratch r7095/",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7109,
+      "title": "[Opus] W-ARRAY-COPY precision gaps (SW-7095 review): parts split by first step only (push at .left.left copies when .left.right is shared); a callback changing one field copies when any field of its argument is shared; a recursive build rebuilding from let o := build k l r is 'not owned' though the machine copies nothing. Probes in r7095/",
       "status": "backlog",
       "agent": "",
       "where": "",
