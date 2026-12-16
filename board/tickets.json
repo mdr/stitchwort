@@ -62116,7 +62116,7 @@
     {
       "id": 7086,
       "title": "[Opus] Kernel: checking deeply nested Text matches is superlinear in Rebuild::substitute/visit via substitute_in (crates/core/check.rs, around the case-refinement call sites): after SW-7082's elaborator fix, depth 150/200 take 2.4/4.7 s CPU, the profile dominated by these. Confirm the mechanism (each refinement substituting the scrutinee through the whole context and types?), then propose or make a change that keeps what the kernel accepts identical (docs/core.md; kernel review by Fable before merge). Also: 100 text arms after 100/400/800 lets takes 0.9/7.6/28 s (separate; may be SW-2021)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62127,7 +62127,9 @@
       "body": "Started 16 Dec 13:16, Opus, est. 45 min: rule out generated equations first (SW-7098 lesson; SW-7099's timings row and STITCHWORT_NO_EQUATIONS).\n\n16 Dec 14:01: lane done (Opus, ~43 min, est. 45). Cause: elaborator's context-wide refinement at each split (enter_branch, number arms, guard_arms, refined_in_place), not kernel checking or equations. New core check.rs substitution_reach + refine_in (no rule change); Ctx caches each variable's reach and skips unchanged ones. Depth 200: 47.5 M → 4.4 M steps (elab 4.3 → 1.8 s). Prelude hash unchanged; soundness set, core 588/588 pass. Fable review before merge.\n\n16 Dec 14:15: Fable review docs/reviews/SW-7086-refine-reach.md: merge; skips exactly what Unchanged returns as is; kernel paths unchanged; 108 examples + probes identical. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "fd0d97a71"
+      ]
     },
     {
       "id": 7087,
