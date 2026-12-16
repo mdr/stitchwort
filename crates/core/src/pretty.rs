@@ -2248,6 +2248,11 @@ impl<'g> Printer<'g> {
             let rhs = self.print(names, rhs, Prec::Add);
             return Some((format!("{lhs} {op} {rhs}"), Prec::Eq));
         }
+        if let Some((d, c, e)) = self.derived_tag_test(term) {
+            let ctor = self.ctor_text(d, c);
+            let e = self.print(names, e, Prec::Add);
+            return Some((format!("{ctor} == {e}"), Prec::Eq));
+        }
         if let Some(range) = self.range(names, *id, args) {
             return Some((range, Prec::Range));
         }
@@ -3277,6 +3282,53 @@ impl<'g> Printer<'g> {
         crate::value::conv(self.g, level, &written, &decision)
             .ok()?
             .then_some((op, &**a, &**b))
+    }
+
+    /// `Nat.equal k (T.%tag e)` with `k` the position of a constructor `C`
+    /// that has no fields, where `T.%tag` is the position function a derived
+    /// `==` is made from: what `C == e` computes to (`T.%same C e`). The
+    /// constructor's data type and number, and `e`. Only in a goal, as
+    /// [`Printer::decided_equation`].
+    fn derived_tag_test<'t>(&self, term: &'t Term) -> Option<(DataId, usize, &'t Term)> {
+        if !self.equations.get() || self.show_hidden.get() || self.scope.is_none() {
+            return None;
+        }
+        let (head, args) = explicit_spine(term);
+        let Term::Def(equal) = head else {
+            return None;
+        };
+        let [position, tagged] = args[..] else {
+            return None;
+        };
+        if !self.g.env.registry().is_def(Builtin::EqNat, *equal) {
+            return None;
+        }
+        let Term::Nat(c) = position.strip_loc() else {
+            return None;
+        };
+        let (head, args) = explicit_spine(tagged);
+        let (Term::Def(tag), [e]) = (head, &args[..]) else {
+            return None;
+        };
+        if !self.g.def(*tag).path.ends_with(".%tag") {
+            return None;
+        }
+        // The position function is `fun r => case r of C => position`, under
+        // the type's parameters.
+        let mut body = self.g.def(*tag).body.as_deref()?;
+        while let Term::Lam(_, _, inner, _) = body.strip_loc() {
+            body = inner;
+        }
+        let Term::Case(_, d, branches) = body.strip_loc() else {
+            return None;
+        };
+        let c = usize::try_from(&**c).ok()?;
+        let ctor = self.g.data(*d).ctors.get(c)?;
+        let positions_are_ctors = branches.iter().enumerate().all(|(i, branch)| {
+            matches!(branch.body.as_deref().map(Term::strip_loc),
+                Some(Term::Nat(n)) if usize::try_from(&**n) == Ok(i))
+        });
+        (ctor.fields.is_empty() && positions_are_ctors).then_some((*d, c, e))
     }
 
     /// The operator and operands of `a < b` or `a <= b` as propositions

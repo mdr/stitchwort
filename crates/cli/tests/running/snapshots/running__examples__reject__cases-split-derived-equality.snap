@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits (X == shape.ends.one) = False
+    ╭─[ reject/cases-split-derived-equality.sw:15:51 ]
+    │
+ 15 │ theorem pickX (shape: Shape): pick X shape = 3 := cases
+    │                                                   ──┬──  
+    │                                                     ╰──── this `cases`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           shape = { ends = { one = X, two = X } }
+    │         `pick X shape = 3` is false:
+    │           left:  1
+    │           right: 3
+    │ 
+    │ Note 2: goal: 2 = 3
+    │ 
+    │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+    │ 
+    │ Note 4: 1 other case couldn't be closed either
+────╯
