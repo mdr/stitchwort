@@ -61863,7 +61863,7 @@
     {
       "id": 7072,
       "title": "[Opus] Counter and f.time disagree on an if over a Prop comparison: def ifGreater (a: Array Nat): Nat := if a.size > 1000 then 0 else 1 counts 4 (Array.size twice + Nat.leq) where its time function claims 3. Found by SW-7071's cost audit. Find which side is wrong (reference.rs counter vs time.rs reading of Decidable.elim, which SW-7069 just taught the copy analysis) and fix; add the case to cost_audit (SW-7071 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -61874,7 +61874,9 @@
       "body": "Started 16 Dec 08:37, Opus, est. 30 min.\n\n16 Dec 08:49: lane done (Opus, 12 min, est. 30). Counter wrong (reference.rs erased_argument computed a Prop argument: 1000 < a.size ran Array.size twice) since SW-5580/5581 c22cb3ff0; now skips arguments whose parameter type is a sort or type former's type. No f.time claim changes. S3: machine IR of a Prop if is a plain branch, no closures; 0 copies over 500 pushes; SW-7069 sound (JS not checked). Reviewed. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "07d638a4d"
+      ]
     },
     {
       "id": 7073,
@@ -61927,7 +61929,7 @@
     {
       "id": 7076,
       "title": "[Sonnet] Docs for probing costs: docs/syntax.md's crib gets a ready main that prints a Nat (string interpolation \"${n}\"; def main(): {IO} () := …), and docs/testing.md a short 'measuring a probe' section: run --machine --profile (array copies; it doesn't count inlined natives), STITCHWORT_DUMP_IR=<defs> with run --machine, dev term FILE Ns.name --full --helpers (needs a namespace line), with_stack for generated deep inputs, kind(lib) for a crate's unit tests. Six lanes on 16 Dec lost 2-10 min each to these (agent feedback)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61938,7 +61940,9 @@
       "body": "Started 16 Dec 08:49, Sonnet, est. 20 min.\n\n16 Dec 08:51: lane done (Sonnet, ~1 min work, est. 20). syntax.md crib: a runnable main printing a Nat, list and array; testing.md 'Measuring a probe'. All commands run; two lane-reported claims worded as reported. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "7b6d73061"
+      ]
     }
   ]
 }
