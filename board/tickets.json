@@ -61684,7 +61684,7 @@
     {
       "id": 7063,
       "title": "[Sonnet] W-ARRAY-COPY: the bumped example in examples/extract/arrays.sw (a set inside List.map's callback) warns UnknownCallback: map doesn't hand its elements over; decide whether List.map's summary can say it hands each element to the callback at its last use, or document why not (SW-7059 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
