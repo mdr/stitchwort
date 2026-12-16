@@ -1212,10 +1212,11 @@ fn scan_block(file: FileId, text: &str, open: usize) -> Result<VecDeque<Piece>, 
         return Err(unclosed());
     }
     if bytes[i] != b'\n' {
+        let after = i + text[i..].chars().next().map_or(1, char::len_utf8);
         return Err(error(
             file,
             open,
-            i + 1,
+            after,
             "a `\"\"\"` text starts on the next line: nothing may follow the opening `\"\"\"` (use `\"…\"` for one line)",
         ));
     }
@@ -2373,6 +2374,24 @@ mod tests {
             "\"\"\"\n  \\q\n\"\"\"",
         ] {
             assert_eq!(tokens(bad), Err("E-PARSE"), "{bad:?}");
+        }
+    }
+
+    // SW-7045: the label of "nothing may follow the opening `"""`" took one
+    // byte of a multibyte character after it.
+    #[test]
+    fn text_block_error_after_the_opening_ends_on_a_character_boundary() {
+        for after in ["ℕ", "é", "😀", "x"] {
+            let text = format!("\"\" \"\"\"{after}");
+            let diagnostic = failure(&text);
+            for label in &diagnostic.labels {
+                assert!(
+                    text.is_char_boundary(label.span.end as usize),
+                    "{text:?}: label ends at {}",
+                    label.span.end
+                );
+            }
+            assert_eq!(diagnostic.labels[0].span.end as usize, text.len());
         }
     }
 
