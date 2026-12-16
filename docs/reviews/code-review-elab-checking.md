@@ -388,6 +388,21 @@ check: `glued` asserts `attempt.store.metas` is empty on entry, as `mark`
 does. Then the calls that only re-establish it can go, and the ones left are
 the deliberate restarts (F1's list). Sonnet, after F1.
 
+Correction (SW-1911, SW-7064): as written when reviewed, the premise was
+false per component. A component that checked left its last pass's
+metavariables in the store (up to 90 in `Aoc.Year2020.Day07`, up to 314 in
+the 3,711 components of the library files `Std.Bag` loads; about a quarter
+held none), and only the next component's first `clear_metas`, or the one
+at the namespace's end, emptied them. They were leftovers: the component's
+own (their spans are in its bodies), solved but for a few in 47 library
+theorems, and already zonked out of what it admitted, which holds no
+metavariables. Nothing later read them: checking with the store emptied
+after each component gave the same output and passed the examples. Since SW-7064 the
+component loop in `module.rs` empties it after `finish_component`, and
+asserts at each component's start that it is empty. `glued` itself still
+doesn't assert it: `finish_component` enters it for a waiting derived
+`Ord` (`derive_pending_ord`) with the component's metavariables still held.
+
 ### F18. Comments and dead code
 
 - `state/decl.rs:150`, `:155` and the `pending_run_bodies` doc say what the
