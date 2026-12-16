@@ -1,5 +1,5 @@
 {
-  "next": 7120,
+  "next": 7121,
   "tickets": [
     {
       "id": 47,
@@ -62498,7 +62498,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 15:40, Sonnet, est. 35 min; base has SW-7108.",
+      "body": "Started 16 Dec 15:40, Sonnet, est. 35 min; base has SW-7108.\n\n16 Dec 16:10: lane done (Sonnet, ~30 min, est. 35). split_ctor: let-bound record literals and constructor applications split by field after the whole judgement fails; Array's own ctor excluded. 67 examples byte-identical; audit fails before. Opus review before merge.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62693,6 +62693,22 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7120,
+      "title": "[Sonnet] W-ARRAY-COPY: let o := MkTwo l r; match o with | MkTwo x _ => (x.push 1).size + twoSize o copies on the machine and f.time charges it, but no warning is given (the record form gives LiveRecord). Find why the constructor-match path doesn't report the verdict; probe in SW-7107 scratch",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
