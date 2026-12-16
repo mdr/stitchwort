@@ -881,9 +881,18 @@ impl Elaborator {
                 // In an arm with or-pattern alternatives the body is checked
                 // once for each, and the type here is the last's: the
                 // alternative's own binder gets its type as well.
-                let binder = (self.goals.borrow().alternative_binders.iter().rev())
-                    .find(|(bound, _)| *bound == name.text)
-                    .map(|(_, at)| *at);
+                // Only where the name still means the pattern's variable:
+                // a `let` of the same name in the body is another one.
+                let goals = self.goals.borrow();
+                let binder = cx
+                    .is_bound_before(&name.text, goals.alternative_scope_end)
+                    .then(|| {
+                        (goals.alternative_binders.iter().rev())
+                            .find(|(bound, _)| *bound == name.text)
+                            .map(|(_, at)| *at)
+                    })
+                    .flatten();
+                drop(goals);
                 if let Some(at) = binder {
                     nav.pending.push((at, ty.clone(), cx.names.clone(), false));
                 }

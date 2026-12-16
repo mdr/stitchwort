@@ -495,23 +495,36 @@ fn alternatives_hover(file: &FileAnswers, r: &LiveRef, text: Option<&str>) -> Op
 }
 
 /// The alternative of an or-pattern a binder at `range` is in, as written:
-/// the line's text from the last `|` or `(` before the binder to its end
-/// (`Inl same`), if that is one line.
+/// the text from the last `|` or `(` before the binder to its end
+/// (`Inl same`), the lines of an alternative written over several joined
+/// into one. `None` when no such start is within a few lines.
 fn alternative_label(text: &str, range: Range) -> Option<String> {
-    let line = text.split('\n').nth(range[0] as usize)?;
+    /// How far back an alternative's start is looked for.
+    const LINES_BACK: usize = 8;
+    let end_line = range[2] as usize;
+    let lines: Vec<&str> = text.split('\n').take(end_line + 1).collect();
+    let last = lines.get(end_line)?;
     let mut utf16 = 0;
     let mut end = None;
-    for (at, c) in line.char_indices() {
+    for (at, c) in last.char_indices() {
         if utf16 == range[3] {
             end = Some(at);
             break;
         }
         utf16 += c.len_utf16() as u32;
     }
-    let end = end.or((utf16 == range[3]).then_some(line.len()))?;
-    let before = &line[..end];
+    let end = end.or((utf16 == range[3]).then_some(last.len()))?;
+    let first_line = end_line.saturating_sub(LINES_BACK);
+    let mut before = lines[first_line..end_line].join("\n");
+    if end_line > first_line {
+        before.push('\n');
+    }
+    before.push_str(&last[..end]);
     let start = before.rfind(['|', '(']).map_or(0, |i| i + 1);
-    let label = before[start..].trim();
+    let label = before[start..]
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
     (!label.is_empty()).then(|| format!("`{label}`"))
 }
 

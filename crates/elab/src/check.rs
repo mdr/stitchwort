@@ -1194,6 +1194,19 @@ impl<'e> Ctx<'e> {
         self.identity = fresh_identity();
     }
 
+    /// Whether `name` now means a variable named before the first `end`
+    /// names, not a later one (a `let`'s) or a local definition.
+    pub(crate) fn is_bound_before(&self, name: &str, end: usize) -> bool {
+        let Some(position) = self.scope.iter().rposition(|(n, _)| n == name) else {
+            return false;
+        };
+        position < end
+            && !self
+                .locals
+                .iter()
+                .any(|l| l.name == name && l.scope > position)
+    }
+
     /// The variable `name` refers to, unless it's a local definition bound
     /// after it ([`Ctx::local`]).
     pub(crate) fn lookup(&self, name: &str) -> Option<usize> {

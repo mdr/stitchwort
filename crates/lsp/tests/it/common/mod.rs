@@ -119,6 +119,31 @@ theorem andLevel ∀ (text: Text)
     | Inl same | Inr same => rewrite same
 ";
 
+/// An or-pattern name a `let` in the arm's body shadows (SW-4296).
+pub const OR_SHADOW: &str = "namespace Demo
+
+type Shape = | Circle (radius: Nat) | Square (side: Nat)
+
+def shadowed: Shape → Nat
+  | Circle size | Square size =>
+    let size := True
+    if size then 1 else 0
+";
+
+/// A proof whose alternatives are written over several lines (SW-4296).
+pub const OR_LINES: &str = "namespace Demo
+
+def level (text: Text): Nat := if text == \"&&\" || text == \"∧\" then 5 else 4
+
+theorem andLevel ∀ (text: Text)
+    (spelt: text = \"&&\" ∨ text = \"∧\")
+    : level text = 5 :=
+  match spelt with
+    | Inl
+        same | Inr
+        same => rewrite same
+";
+
 /// The position `delta` characters into the `nth` `needle` of `text`.
 pub fn position_in(text: &str, needle: &str, nth: usize, delta: usize) -> Value {
     let start = text.match_indices(needle).nth(nth).expect("in the text").0 + delta;

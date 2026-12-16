@@ -2776,6 +2776,56 @@ fn hover_on_an_or_pattern_name_shows_its_type_in_each_alternative() {
     });
 }
 
+fn hover_text(s: &mut Session, at: Value) -> String {
+    let found = s.request(
+        "textDocument/hover",
+        json!({"textDocument": {"uri": URI}, "position": at}),
+    );
+    found["contents"]["value"]
+        .as_str()
+        .unwrap_or("")
+        .to_string()
+}
+
+#[test]
+fn a_let_shadowing_an_or_pattern_name_leaves_the_binders_types_alone() {
+    big_stack(|| {
+        let mut s = Session::open(common::OR_SHADOW);
+        // Only the `L-SHADOW` hint, which says the `let` hides the name.
+        assert!(
+            s.diagnostics.iter().all(|d| d["code"] == "L-SHADOW"),
+            "{:?}",
+            s.diagnostics
+        );
+        // Each binder is a `Nat`; the `let`'s `size` is a `Bool`.
+        for binder in ["Circle size", "Square size"] {
+            let at = common::position_in(common::OR_SHADOW, binder, 0, binder.len() - 1);
+            let shown = hover_text(&mut s, at);
+            assert!(!shown.contains("Bool"), "{shown}");
+        }
+        let shown = hover_text(
+            &mut s,
+            common::position_in(common::OR_SHADOW, "if size", 0, 3),
+        );
+        assert!(shown.contains("Bool") && !shown.contains("Nat"), "{shown}");
+    });
+}
+
+#[test]
+fn hover_on_an_or_pattern_name_shows_alternatives_written_over_lines_as_text() {
+    big_stack(|| {
+        let mut s = Session::open(common::OR_LINES);
+        assert!(s.diagnostics.is_empty(), "{:?}", s.diagnostics);
+        let shown = hover_text(
+            &mut s,
+            common::position_in(common::OR_LINES, "rewrite same", 0, 8),
+        );
+        assert!(!shown.contains("alternative 1"), "{shown}");
+        assert!(shown.contains("in `Inl same`"), "{shown}");
+        assert!(shown.contains("in `Inr same`"), "{shown}");
+    });
+}
+
 #[test]
 fn go_to_definition_on_an_or_pattern_name_goes_to_its_first_binding_and_lists_all() {
     big_stack(|| {
