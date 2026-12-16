@@ -1,5 +1,5 @@
 {
-  "next": 7130,
+  "next": 7131,
   "tickets": [
     {
       "id": 47,
@@ -62730,7 +62730,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "16 Dec: SW-7107 review found the same with an indexed type (probe vecR in scratchpad/r7107/): matched, array field pushed, source used later: machine copies, .time 158, no warning. Fix both together.\n\nStarted 16 Dec 16:46, Sonnet, est. 35 min.\n\n16 Dec 17:20: lane done (Sonnet, ~75 min, est. 35; slow builds under load). Cause: lifted %match helpers' verdicts were never reported (array_copy_warnings ran on the owner only). Fix: with_lifted_matches. Reviewed by orchestrator: correct; watch new firings across std/aoc/rogue and per-def walk cost (walk now precedes the mentions_arrays early-out). Model result: Sonnet, worked.",
+      "body": "16 Dec: SW-7107 review found the same with an indexed type (probe vecR in scratchpad/r7107/): matched, array field pushed, source used later: machine copies, .time 158, no warning. Fix both together.\n\nStarted 16 Dec 16:46, Sonnet, est. 35 min.\n\n16 Dec 17:20: lane done (Sonnet, ~75 min, est. 35; slow builds under load). Cause: lifted %match helpers' verdicts were never reported (array_copy_warnings ran on the owner only). Fix: with_lifted_matches. Reviewed by orchestrator: correct; watch new firings across std/aoc/rogue and per-def walk cost (walk now precedes the mentions_arrays early-out). Model result: Sonnet, worked.\n\n16 Dec: Overmind count: aoc 0 → 2 warnings (Solver.sw:260, :267), rogue 0 → 0; aoc check 243 → 234 s, rogue 20 → 20 s: no cost. Follow-up SW-7130.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": [
@@ -62885,6 +62885,22 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7130,
+      "title": "[Sonnet] SW-7120 surfaced two W-ARRAY-COPY warnings in aoc/src/Aoc/Common/Solver.sw (260:5 a match copies its array which its set changes; 267:23 a set copies its array, used again afterwards). Confirm on the machine (run --machine --profile on a day that uses the solver, grep 'array copies') whether the copies happen and how often; if real, restructure so the array's last use is the change (or .copy if meant) and measure the day before/after; if the machine makes none, it's an analysis overcharge: file against consume.rs instead. aoc/ edit: coordinate with the AoC session's ownership (Aoc.Common is shared)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
