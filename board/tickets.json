@@ -62105,7 +62105,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 16 Dec 11:22, Sonnet, est. 35 min.",
+      "body": "Started 16 Dec 11:22, Sonnet, est. 35 min.\n\n16 Dec 11:40: lane done (Sonnet, ~35 min incl. 10 min load wait, est. 35). build --timings: phase table (wall, CPU via getrusage) on stderr for native/JS/machine builds; outputs byte-identical (test). Docs: testing.md, guide 01. Reviewed. Model result: Sonnet, worked (one sed against the rules).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62249,7 +62249,7 @@
     {
       "id": 7094,
       "title": "[Opus] W-ARRAY-COPY: a lambda returning its own parameter is treated as returning something fresh (SW-7087 review F2, on main): (apply a (fun x => x)).push 1 is judged in place with a shared, the machine copies, nothing refuses; same for foldLeft with a lambda returning the element. Confirm with the review's probe, then make returns_unshared report what the lambda's parameters rely on instead of a bool",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62257,7 +62257,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Started 16 Dec 11:40, Opus, est. 45 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
