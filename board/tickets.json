@@ -62790,7 +62790,7 @@
     {
       "id": 7124,
       "title": "[Sonnet] W-ARRAY-COPY overcharge: probe walk2 (SW-7107 review, scratchpad/r7107/) is charged three copies (.time 271) the machine never makes; find which judgement fails and whether it's a precision gap or a bug",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62798,7 +62798,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 17:39, Sonnet, est. 40 min; Opus review after (lowers a charge).",
+      "body": "Started 16 Dec 17:39, Sonnet, est. 40 min; Opus review after (lowers a charge).\n\n18:25: the machine avoids the copy because dead_params erases an argument for a parameter nothing reads (walk2 ignores its 3rd parameter) and the optimiser drops the unread record field; the analysis knew only lifted matches. Fixed in consume.rs run_unread (commit 481c5370e); cost_audit walkKeep/walkMove/walkDead/ignoring/duoCase; example array-copy-unread-param.\n",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
