@@ -117,6 +117,13 @@ pub struct Ctx<'g> {
     /// them ([`Ctx::let_link`]), with a weak reference to that `let`'s body,
     /// which says which `let` they are for: a weak reference keeps the
     /// allocation, so no other term can be put at that address meanwhile.
+    ///
+    /// Invariant: it is `Some` only between an asked `let` finishing
+    /// ([`let_term`]) and the `let` that asked it finishing right after, the
+    /// one whose body that `let` is, which takes it (`take`), so the set is
+    /// that `let`'s alone. The address check is a guard for the cases where
+    /// that doesn't hold (an error left it behind, or the body isn't the
+    /// `let` asked); then the taker falls back to [`Term::mentions`].
     let_free: Option<(std::rc::Weak<Term>, HashSet<usize>)>,
 }
 
@@ -598,7 +605,7 @@ fn infer_let(
 ) -> Result<(Term, Value)> {
     let asked = std::mem::take(&mut cx.let_link);
     let head = check_let_value(cx, x, ty, value, given)?;
-    cx.let_link = link_body(&head, asked, body);
+    cx.let_link = link_body(head.3, asked, body);
     let result = infer(cx, body);
     cx.let_link = false;
     cx.unbind(1);
@@ -610,8 +617,8 @@ fn infer_let(
 /// that one's free variables ([`Ctx::let_link`]): when the body is one, and
 /// this `let` will need them, for its own `skip` (an erased `let` is
 /// skipped whatever its body) or because the `let` around it asked.
-fn link_body(head: &LetHead, asked: bool, body: &Term) -> bool {
-    (asked || !head.3) && matches!(body.strip_loc(), Term::Let(..))
+fn link_body(erased: bool, asked: bool, body: &Term) -> bool {
+    (asked || !erased) && matches!(body.strip_loc(), Term::Let(..))
 }
 
 /// The checked `let` of `head` and its checked `body`, with its `skip`:
@@ -635,6 +642,12 @@ fn let_term(cx: &mut Ctx, head: LetHead, body: Term, asked: bool) -> Term {
             Term::Let(_, _, _, b, _, _) if std::ptr::eq(weak.as_ptr(), Rc::as_ptr(b)) => Some(free),
             _ => None,
         });
+    // A `let` that linked its body ([`link_body`]) gets the set back, or the
+    // run silently goes back to a walk per `let`.
+    debug_assert!(
+        inner.is_some() || !link_body(erased, asked, &body),
+        "a `let` that asked its body for its free variables got none"
+    );
     if !asked {
         let skip = erased
             || match inner {
@@ -907,7 +920,7 @@ fn check_form(cx: &mut Ctx, term: &Term, expected: &Value) -> Result<Term> {
         (Term::Let(x, ty, value, body, _, given), _) => {
             let asked = std::mem::take(&mut cx.let_link);
             let head = check_let_value(cx, x, ty, value, *given)?;
-            cx.let_link = link_body(&head, asked, body);
+            cx.let_link = link_body(head.3, asked, body);
             let result = check(cx, body, expected);
             cx.let_link = false;
             cx.unbind(1);
@@ -6138,7 +6151,9 @@ mod tests {
     use std::cell::Cell;
 
     thread_local! {
-        /// Nodes walked to decide `let`s' `skip`s ([`let_term`]).
+        /// Nodes walked to decide `let`s' `skip`s ([`let_term`]): for a
+        /// fallback to [`Term::mentions`], all the nodes it could walk (it
+        /// stops at the first mention, so this is an upper bound there).
         static WALKED: Cell<usize> = const { Cell::new(0) };
     }
 
@@ -6201,19 +6216,27 @@ mod tests {
             .0
     }
 
-    /// Each `let`'s `skip` is what its body says: erased, or a body that
-    /// doesn't mention its variable.
-    #[test]
-    fn let_chain_skips_are_the_bodies_mentions() {
-        // The last body mentions the fourth `let` from the end.
-        let term = checked(&chain(60, Term::Var(3)));
-        let mut at = &term;
+    /// `term` checked against `ty` (so through `check`'s `Let` arm, not
+    /// `infer`'s): the checked term under the annotation.
+    fn checked_against(term: Term, ty: Term) -> Term {
+        match &checked(&Term::Ann(rc(term), rc(ty))) {
+            Term::Ann(e, _) => (**e).clone(),
+            other => panic!("not an annotation: {other:?}"),
+        }
+    }
+
+    /// Asserts that each of the run of `let`s at the top of `term` has the
+    /// `skip` its body says (erased, or a body that doesn't mention its
+    /// variable), and returns how many there were and how many skipped.
+    fn assert_skips(term: &Term) -> (usize, usize) {
+        let mut at = term;
         let (mut lets, mut skipped) = (0, 0);
         loop {
             match at {
                 Term::Loc(_, inner) => at = inner,
                 Term::Let(_, ty, _, body, skip, _) => {
-                    let erased = matches!(**ty, Term::Sort(_));
+                    // A proposition is erased too.
+                    let erased = matches!(**ty, Term::Sort(_) | Term::Eq(..));
                     assert_eq!(*skip, erased || !body.mentions(0), "let {lets}");
                     lets += 1;
                     skipped += usize::from(*skip);
@@ -6222,11 +6245,79 @@ mod tests {
                 _ => break,
             }
         }
+        (lets, skipped)
+    }
+
+    /// Each `let`'s `skip` is what its body says: erased, or a body that
+    /// doesn't mention its variable.
+    #[test]
+    fn let_chain_skips_are_the_bodies_mentions() {
+        // The last body mentions the fourth `let` from the end.
+        let (lets, skipped) = assert_skips(&checked(&chain(60, Term::Var(3))));
         assert_eq!(lets, 60);
         assert!(
             0 < skipped && skipped < 60,
             "some skipped, some not: {skipped}"
         );
+    }
+
+    /// The same, for a run checked against a type (`check_form`'s `Let` arm).
+    #[test]
+    fn let_chain_skips_are_the_bodies_mentions_when_checked() {
+        // The fourth `let` from the end is `id`: its type is the expected one.
+        let (lets, skipped) = assert_skips(&checked_against(chain(60, Term::Var(3)), id_ty()));
+        assert_eq!(lets, 60);
+        assert!(
+            0 < skipped && skipped < 60,
+            "some skipped, some not: {skipped}"
+        );
+    }
+
+    /// A run ending in `let f := id; let h : f = f := refl; id`: `f` is
+    /// mentioned only by the type of the `let` after it, so its `skip` takes
+    /// the types' mentions into account, in both modes.
+    #[test]
+    fn let_chain_skips_count_mentions_in_types() {
+        let tail = |last: Term| {
+            let let_ = |x: &str, ty, value, body| {
+                Term::Let(
+                    x.into(),
+                    rc(ty),
+                    rc(value),
+                    rc(body),
+                    false,
+                    ProofMark::Unknown,
+                )
+            };
+            let same = Term::Eq(Some(rc(id_ty())), rc(Term::Var(0)), rc(Term::Var(0)));
+            let_("f", id_ty(), id(), let_("h", same, Term::Refl, last))
+        };
+        let last = || Term::Ann(rc(id()), rc(id_ty()));
+        let from = |term: Term, lets: usize| {
+            let mut at = &term;
+            let mut seen = 0;
+            loop {
+                match at {
+                    Term::Loc(_, inner) => at = inner,
+                    Term::Let(_, _, _, body, skip, _) => {
+                        if seen == lets {
+                            return *skip;
+                        }
+                        seen += 1;
+                        at = body;
+                    }
+                    other => panic!("not a let: {other:?}"),
+                }
+            }
+        };
+        for term in [
+            checked(&chain(10, tail(last()))),
+            checked_against(chain(10, tail(last())), id_ty()),
+        ] {
+            let (lets, _) = assert_skips(&term);
+            assert_eq!(lets, 12);
+            assert!(!from(term, 10), "`f` is mentioned by `h`'s type");
+        }
     }
 
     /// A run of `n` nested `let`s, none of whose variables the rest of the
@@ -6241,6 +6332,19 @@ mod tests {
         checked(&term);
         let walked = WALKED.with(Cell::get);
         // Each `let` is about 10 nodes; quadratic would be about 800,000.
+        assert!(walked < 20 * n, "walked {walked} nodes for {n} lets");
+    }
+
+    /// The same when the run is checked, where a `let` that fails to hand
+    /// its set to the one around it silently goes back to quadratic.
+    #[test]
+    fn let_chain_skips_walk_linearly_when_checked() {
+        let n = 400;
+        let ty = id_ty();
+        let term = chain(n, Term::Ann(rc(id()), rc(ty.clone())));
+        WALKED.with(|w| w.set(0));
+        checked_against(term, ty);
+        let walked = WALKED.with(Cell::get);
         assert!(walked < 20 * n, "walked {walked} nodes for {n} lets");
     }
 }

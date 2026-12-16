@@ -680,3 +680,62 @@ fn a_pending_let_computes_the_ones_its_value_mentions() {
     );
     assert_eq!(infer_code(&p.g, &term), "ok");
 }
+
+/// A `case` or number case on a `let`'s variable counts as a mention of it
+/// when the `let`'s `skip` is decided (SW-7113, SW-7122), also through the
+/// `let`s between: `\n. let a := 3; let b := 4; <match>`, where the match is
+/// on `a` (`Case`/`NumCase` index 1) or on `b` (index 0), and the other
+/// `let` is unmentioned and skipped.
+#[test]
+fn a_match_on_a_let_variable_keeps_that_let() {
+    let mut p = Prelude::new();
+    stitchwort_core::native::register_nat(&mut p.g, p.nat).expect("Nat");
+    let nat = p.nat;
+    let num_case = |ix: usize| {
+        Term::NumCase(
+            ix,
+            Rc::new([stitchwort_core::term::NumArm {
+                value: Rc::new(num_bigint::BigUint::from(1u32)),
+                body: rc(p.num(1)),
+            }]),
+            rc(p.num(0)),
+        )
+    };
+    let on = |ix: usize| case(ix, nat, vec![(vec![], p.num(0)), (vec!["k"], v(0))]);
+    // The match, and the `skip`s expected of `a` and `b` (in that order).
+    let matches = [
+        (on(1), (false, true)),
+        (on(0), (true, false)),
+        (num_case(1), (false, true)),
+        (num_case(0), (true, false)),
+    ];
+    for (last, expected) in matches {
+        let last_dbg = format!("{last:?}");
+        let term = ann(
+            lam(
+                "n",
+                let_(
+                    "a",
+                    p.nat_ty(),
+                    p.num(3),
+                    let_("b", p.nat_ty(), p.num(4), last),
+                ),
+            ),
+            arrow(p.nat_ty(), p.nat_ty()),
+        );
+        let (checked, _) = infer_closed(&p.g.ev(), &term, span()).expect("checks");
+        let Term::Ann(lam_term, _) = &checked else {
+            panic!("not an annotation: {checked:?}");
+        };
+        let Term::Lam(_, _, let_a, _) = &**lam_term else {
+            panic!("not a lambda: {lam_term:?}");
+        };
+        let Term::Let(_, _, _, let_b, skip_a, _) = &**let_a else {
+            panic!("not a let: {let_a:?}");
+        };
+        let Term::Let(_, _, _, _, skip_b, _) = &**let_b else {
+            panic!("not a let: {let_b:?}");
+        };
+        assert_eq!((*skip_a, *skip_b), expected, "{last_dbg}");
+    }
+}
