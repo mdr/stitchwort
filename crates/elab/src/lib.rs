@@ -121,6 +121,8 @@ mod no_effect;
 mod performs_memo;
 mod proof_chain;
 mod rewrite_then;
+#[cfg(feature = "test-bypass")]
+pub mod work_counts;
 pub use dot::DUMMY as COMPLETION_DUMMY;
 pub use nav::{NavIndex, NavRef, NavSymbol, NavTarget, ScopeName, std_source};
 mod cases;

@@ -240,6 +240,8 @@ impl Walk {
         for key in self.keys {
             memo.entries.insert(key, entry);
         }
+        #[cfg(feature = "test-bypass")]
+        crate::work_counts::memo_entries(memo.entries.len());
     }
 }
 
