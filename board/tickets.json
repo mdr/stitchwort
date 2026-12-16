@@ -61767,7 +61767,7 @@
     {
       "id": 7067,
       "title": "[Sonnet] Hover on a rule set named in repeatedly [appends] shows its first member's theorem since SW-1911 (undone attempts take back their go-to-definition refs): stitchwort-lsp features::hover_on_a_set_named_in_a_call_shows_its_members fails (Overmind red, cycle c95d77f5c). The set's ref is likely noted in an attempt that's undone, and note() then lets a member's ref in",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -61778,7 +61778,9 @@
       "body": "Started 16 Dec 07:18, Sonnet, est. 20 min; revert SW-1911's F14 if no clean fix by 40 min.\n\n16 Dec 07:30: lane done (Sonnet, 11 min, est. 20). set_named's probe noted the set's ref and its undo took it back; the set's ref is re-noted after the restore. features:: 89/89, undo:: 12/12, navigation:: 23/23. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "36bc8c1a3"
+      ]
     }
   ]
 }
