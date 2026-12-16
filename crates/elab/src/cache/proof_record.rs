@@ -734,6 +734,7 @@ impl Elaborator {
                 stage: None,
                 origin: Some(pending.origin),
                 foreign_spans: true,
+                marked_after_statements: true,
             },
             terms: TermWriter::default(),
             w: Writer::default(),

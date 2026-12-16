@@ -1871,11 +1871,13 @@ impl Elaborator {
     /// elaboration of its own: it is elaborated with no expected type, so
     /// what its checks wait on was made inside it and nothing outside it
     /// mentions that before the search reads it (asserted for each default,
-    /// below the `metas` it began with). Items queued before the rule are
-    /// not touched (invariant 3). Whether anything was resumed or
-    /// defaulted.
-    pub(crate) fn settle_rule(cx: &Ctx, from: usize, metas: usize) -> Result<bool> {
-        Self::settle_closed(cx, from, Some(metas))
+    /// below the `metas` it began with). `level` is how many variables were
+    /// in scope when it began: those are outside it, and any it bound
+    /// itself (a goal's hypotheses, read back with their statement,
+    /// `goals.rs`) are its own. Items queued before the rule are not touched
+    /// (invariant 3). Whether anything was resumed or defaulted.
+    pub(crate) fn settle_rule(cx: &Ctx, from: usize, metas: usize, level: usize) -> Result<bool> {
+        Self::settle_closed(cx, from, Some((metas, level)))
     }
 
     /// A fact given to `arithmetic` or `algebra` (`arithmetic [h]`, `algebra [2 * h]`),
@@ -1890,7 +1892,7 @@ impl Elaborator {
         let queued = cx.e.attempt.queue.len();
         let (term, ty) = crate::check::infer(cx, fact)?;
         let (term, ty) = crate::check::insert(cx, term, ty)?;
-        if Self::settle_rule(cx, queued, metas)? {
+        if Self::settle_rule(cx, queued, metas, cx.level())? {
             return Ok((term, cx.eval(&cx.quote_folded(&ty)?)?));
         }
         Ok((term, ty))
@@ -1951,8 +1953,8 @@ impl Elaborator {
     }
 
     /// [`Elaborator::settle_rule`], with invariant 7's closed check for a
-    /// rule that began at unknown `metas`.
-    fn settle_closed(cx: &Ctx, from: usize, metas: Option<usize>) -> Result<bool> {
+    /// rule that began at unknown `metas` with `level` variables in scope.
+    fn settle_closed(cx: &Ctx, from: usize, start: Option<(usize, usize)>) -> Result<bool> {
         let e = cx.e;
         if e.attempt.queue.len() <= from {
             return Ok(false);
@@ -1962,10 +1964,10 @@ impl Elaborator {
             count(&e.session.stats.rule_settled);
         }
         #[cfg(any(debug_assertions, feature = "invariants"))]
-        if let Some(metas) = metas {
-            e.assert_rule_closed(cx, from, metas)?;
+        if let Some((metas, level)) = start {
+            e.assert_rule_closed(cx, from, metas, level)?;
         }
-        let metas = metas.unwrap_or(0);
+        let metas = start.map_or(0, |(metas, _)| metas);
         e.defaults_from(from, |e| {
             any = true;
             count(&e.session.stats.rule_defaulted);
@@ -1995,10 +1997,13 @@ impl Elaborator {
 
     /// Invariant 7's closed pattern, for [`Elaborator::settle_rule`]: each
     /// rule check that waits, waits on an unknown made inside the rule (at
-    /// or after `metas`) that no variable's type in scope mentions and no
-    /// check queued before the rule waits on.
+    /// or after `metas`) that no check queued before the rule waits on and
+    /// no type of a variable in scope before it (below `level`) mentions.
+    /// A variable the rule bound itself is its own, as is an unknown in its
+    /// type: a goal's hypothesis `h: 0 < 1`, elaborated with the statement
+    /// it is read back with, has a literal waiting on such an unknown.
     #[cfg(any(debug_assertions, feature = "invariants"))]
-    fn assert_rule_closed(&self, cx: &Ctx, from: usize, metas: usize) -> Result<()> {
+    fn assert_rule_closed(&self, cx: &Ctx, from: usize, metas: usize, level: usize) -> Result<()> {
         let g = &self.ev();
         let blocker = |i: usize| -> Result<Option<usize>> {
             match self.attempt.queue.waiting(i) {
@@ -2010,7 +2015,7 @@ impl Elaborator {
         for i in 0..from {
             outside.extend(blocker(i)?);
         }
-        for ty in &cx.types {
+        for ty in cx.types.iter().take(level) {
             let term = crate::interfaces::scanned(cx, ty)?;
             let term = self.zonk_keeping(&term, cx.level(), &|_| true)?;
             for (t, _) in term.subterms() {
@@ -2590,7 +2595,7 @@ mod tests {
         let mut rule = probe("rule", &log, anything());
         rule.default = Some((Priority::FieldNames, r));
         push(&cx, rule, needs);
-        assert!(Elaborator::settle_rule(&cx, from, metas).unwrap());
+        assert!(Elaborator::settle_rule(&cx, from, metas, 0).unwrap());
         assert_eq!(
             *log.borrow(),
             ["resumed ready", "default rule", "resumed rule"]
@@ -2598,7 +2603,7 @@ mod tests {
         assert!(waiting(&e, 0) && done(&e, 1) && done(&e, 2));
         assert!(!e.attempt.queue.settling());
         // Nothing of the rule's left: settling again does nothing.
-        assert!(!Elaborator::settle_rule(&cx, from, metas).unwrap());
+        assert!(!Elaborator::settle_rule(&cx, from, metas, 0).unwrap());
         assert!(e.settle_queue().unwrap().is_none());
         assert_eq!(log.borrow()[3..], ["default outer", "resumed outer"]);
     }
@@ -2618,7 +2623,7 @@ mod tests {
         let mut rule = probe("rule", &log, anything());
         rule.default = Some((Priority::FieldNames, outside));
         push(&cx, rule, needs);
-        let _ = Elaborator::settle_rule(&cx, from, metas);
+        let _ = Elaborator::settle_rule(&cx, from, metas, 0);
     }
 
     /// §5.9: what still waits at the end is reported once per independent

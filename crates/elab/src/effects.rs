@@ -3694,7 +3694,21 @@ fn waiting_dot_inside(
         result,
         rest: rest?,
     };
-    let needs = Value::Neutral(Head::Meta(blocker), Default::default());
+    let mut needs = Value::Neutral(Head::Meta(blocker), Default::default());
+    // The rest may have said what the receiver is (`other region +
+    // region.cost`), solving the unknown the call waited on: an item waits
+    // only on an unknown, so the call is checked now, as the next resume
+    // point would, or waits on the next unknown along its receiver's view.
+    if cx.g().meta_solution(blocker).is_some() {
+        use crate::queue::{Check, Resumed};
+        match waiting.resume(cx)? {
+            Resumed::Done(term) => return Ok(Some(term)),
+            Resumed::Waiting(next) => needs = next,
+            Resumed::Holds | Resumed::WaitingAs(..) => {
+                unreachable!("a waiting computation has a term and keeps its check")
+            }
+        }
+    }
     let ty = comp_type(cx, row, t.clone())?;
     Ok(Some(crate::queue::queue(
         cx,
