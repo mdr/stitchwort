@@ -62164,7 +62164,7 @@
     {
       "id": 7090,
       "title": "[Opus] Regression from SW-7064 (each component empties the metavariable store): Overmind cycle 1821bee9d timed out 6 stitchwort-lsp session tests at 300 s (features::signature_help_*, semantic_tokens_*, the_outline_asked_as_the_file_opens_is_not_empty, completion_offers_locals_*, tests::the_editor_carries_over_an_earlier_builds_entries); last green 1082871a9. Reproduce, find why clearing metas per component hangs the LSP, fix or revert",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62172,7 +62172,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "11:35 cause found (lane, Opus): flush_navigation (called by clear_metas) prints the noted hover types with the machine's glue as the caller left it. The new per-component clear_metas in elaborate_namespace runs outside self.glued(..), so calls unfold and std's types print as whole definition bodies; before, a component's noted types were flushed by the next component's first clear_metas, inside glued. Instrumented cold run of the_outline_asked...: 206 s of 248 s in flush_navigation, ~940k entries. Fix under test: flush_navigation sets glue to self.gluing() while printing, as flush_goals does.\n\n12:05 fixed (587829efb): flush_navigation sets glue to self.gluing() while printing. Cold the_outline_asked...: 252 s with c37ea4cec, 65 s with the fix (control: same build with the glue line disabled, 260 s). Flush time 206 s -> 11 s for the same ~936k noted types. elab package 245/245 pass; cli running examples::accepted_examples_check pass. If main has reverted c37ea4cec, re-landing needs that revert reverted alongside this commit.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
