@@ -1,5 +1,5 @@
 {
-  "next": 7080,
+  "next": 7081,
   "tickets": [
     {
       "id": 47,
@@ -61988,6 +61988,22 @@
       ],
       "epic": "performance",
       "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7080,
+      "title": "[Opus] check_cache::a_replayed_container_keeps_its_generated_all panics on main: invariant 'a row for an older declaration was added' (crates/elab/src/state/table.rs:434) fires when a container's generated all is replayed from the cache. The invariant became a real assertion in test builds on 16 Dec (SW-1903, SW-7051 6d8092e87); fails on trees with and without SW-7064. Decide: a real bug in replay (a row written below the cut) or a case the design allows (say so in the invariant like marked_after_statements)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Started 16 Dec 09:50, Opus, est. 30 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
