@@ -55359,14 +55359,14 @@
     {
       "id": 6704,
       "title": "[Sonnet] L-IF-NAME-UNUSED on an if line underlines the whole rest of the block and offers no quick fix (SW-6686 review L6)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 00:08, Sonnet, est. 20 min.\n\n16 Dec 00:29: lane done (Sonnet, 20 min, est. 20). Label is h: only; fix data carried via fix_data (survives the cache); fixer no longer re-parses the if, so if lines get the fix. 8 snapshots narrowed. Waits for SW-6813's verifier. Model result: Sonnet, worked.\n\nMerged 16 Dec 00:45.",
+      "body": "Started 16 Dec 00:08, Sonnet, est. 20 min.\n\n16 Dec 00:29: lane done (Sonnet, 20 min, est. 20). Label is h: only; fix data carried via fix_data (survives the cache); fixer no longer re-parses the if, so if lines get the fix. 8 snapshots narrowed. Waits for SW-6813's verifier. Model result: Sonnet, worked.\n\nMerged 16 Dec 00:45.\n\nVerified 16 Dec 01:04; lane hadn't recorded hashes for its 2 new example theorems (additions only), recorded on main. Model result: Sonnet, needed fixes (hash snapshots), 20 min (est. 20).",
       "created": "2026-12-12",
       "updated": "2026-12-16",
       "commits": [
@@ -61287,7 +61287,7 @@
     {
       "id": 7042,
       "title": "[Sonnet] L-MATCH-SOME (and probably L-MATCH-LAMBDA) still fire on a definition's whole body written as a lambda (def f: T → Option U := x => match x with … | _ => None); the fix restates the definition's equation as SW-6810/SW-6813 avoided for whole-body matches: skip them on a whole-body lambda too (SW-6813 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
