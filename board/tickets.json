@@ -1,5 +1,5 @@
 {
-  "next": 7054,
+  "next": 7055,
   "tickets": [
     {
       "id": 47,
@@ -61514,6 +61514,22 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Started 16 Dec 03:33, Sonnet, est. 30 min; on lane/SW-4627.\n\n16 Dec 03:45: lane done (Sonnet, 12 min, est. 30). Waiting-path test added (a pin: passes with or without SW-4627's line, the held attempt logs nothing); mark_relying (assume.rs) now drops the stale blocked row (no test); counterexample_memo key sound; goal_snapshots: search --at on an unedited namespace's ? finds no goal until rechecked. Model result: Sonnet, worked.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7054,
+      "title": "[Sonnet] lsp::aoc_navigation_matches_check_index fails after the SW-7050/1910/4632 merges: hover on Nat.divSuccStep (aoc 2025 Day01 Proofs/Part2.sw:115:10) prints ((x => (x.decEq 0).holds) ((a + 1) % d)).toNat where the check index header has (((a + 1) % d).decEq 0).holds.toNat; find which merge (likely SW-7050's printer begin/end_printing) and fix (verifier finding)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "diagnostics",
+      "body": "Started 16 Dec 03:46, Sonnet, est. 25 min. Unpushed main merges: SW-7050, SW-1910, SW-4632 since f90306ce4.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
