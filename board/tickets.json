@@ -61293,7 +61293,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 00:28, Sonnet, est. 20 min.",
+      "body": "Started 16 Dec 00:28, Sonnet, est. 20 min.\n\nBoth L-MATCH-SOME and L-MATCH-LAMBDA fired on a whole-body lambda with main's binary; fixed in lint.rs (skip when whole_bodies contains the lambda), test + example + docs, commit 93df58732.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
