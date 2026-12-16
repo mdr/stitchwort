@@ -1,5 +1,5 @@
 {
-  "next": 7104,
+  "next": 7105,
   "tickets": [
     {
       "id": 47,
@@ -62124,7 +62124,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 13:16, Opus, est. 45 min: rule out generated equations first (SW-7098 lesson; SW-7099's timings row and STITCHWORT_NO_EQUATIONS).",
+      "body": "Started 16 Dec 13:16, Opus, est. 45 min: rule out generated equations first (SW-7098 lesson; SW-7099's timings row and STITCHWORT_NO_EQUATIONS).\n\n16 Dec 14:01: lane done (Opus, ~43 min, est. 45). Cause: elaborator's context-wide refinement at each split (enter_branch, number arms, guard_arms, refined_in_place), not kernel checking or equations. New core check.rs substitution_reach + refine_in (no rule change); Ctx caches each variable's reach and skips unchanged ones. Depth 200: 47.5 M → 4.4 M steps (elab 4.3 → 1.8 s). Prelude hash unchanged; soundness set, core 588/588 pass. Fable review before merge.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62280,7 +62280,7 @@
     {
       "id": 7095,
       "title": "[Sonnet] W-ARRAY-COPY precision: binding a built value with let loses the 'skip another field' precision SW-7087 gives a direct call (let o = duo l r; o.left.push 1 stays a copy where (duo l r).left.push 1 is in place); carry result places through a let (SW-7087 review N3)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62288,7 +62288,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Started 16 Dec 14:01, Sonnet, est. 35 min; Opus review after.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62425,6 +62425,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Started 16 Dec 13:48, Sonnet, est. 35 min; base has SW-7098.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7104,
+      "title": "[Sonnet] Deep nested matches, next per-leaf costs after SW-7086 (depth 300: 5 s, 9.3 M steps): quote_folded 16%, note_written_arm/different_ctors 10%, Ctx::refined copying the context vectors at each split 7%; decide_match.rs (~206) and arm_display replay still refine the whole context. Profile, fix measured hotspots only; perf log",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
