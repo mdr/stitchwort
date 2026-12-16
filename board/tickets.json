@@ -5339,7 +5339,7 @@
     {
       "id": 1875,
       "title": "[Sonnet] Widen the parser fuzz test: seed from env, \"\"\"/${}/BOM/Unicode/deep/long generators, per-case time limit, lex_with_trivia, docs, formatter idempotence and shape",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -5348,9 +5348,9 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 3; F3, F7). 60 min. Findings go to tickets.\n\nThe Opus review adds (F7): half the cases are token soup that almost always contains a tab, so never reach the parser; check span invariants; run each case on a thread; it should find SW-1916's panic before that lands.\n\nFrom docs/proposals/deep-input.md: the deep generators move to SW-1965.\n\nFrom SW-1916: the fuzz generator makes no \"\"\" texts, so it couldn't have found SW-1916's panic; add them.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches the parser fuzz test's generators; SW-3278 and SW-3285 (merged) fixed fuzz-found bugs without widening it as listed. Not re-run.\n\nTriage (D3799, 2026-11-29): Still open. Size M. Evidence: no commit widens the parser fuzz generators",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 3; F3, F7). 60 min. Findings go to tickets.\n\nThe Opus review adds (F7): half the cases are token soup that almost always contains a tab, so never reach the parser; check span invariants; run each case on a thread; it should find SW-1916's panic before that lands.\n\nFrom docs/proposals/deep-input.md: the deep generators move to SW-1965.\n\nFrom SW-1916: the fuzz generator makes no \"\"\" texts, so it couldn't have found SW-1916's panic; add them.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches the parser fuzz test's generators; SW-3278 and SW-3285 (merged) fixed fuzz-found bugs without widening it as listed. Not re-run.\n\nTriage (D3799, 2026-11-29): Still open. Size M. Evidence: no commit widens the parser fuzz generators\n\nStarted 16 Dec 01:25, Sonnet, est. 45 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
@@ -5365,7 +5365,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 4; F4, F5). 60 min.\n\nThe Opus review agrees (F9, F10): per-token depth table, push and reverse, own-span comparison.\n\nAudit note (22 Nov): Audit 22 Nov: still true: continues_bracket and bracket_depth are still in crates/syntax/src/parser.rs:639-709; equivalence::shape is still used by fmt (crates/fmt/src/same_program.rs:40), see 3225.\n\nTriage (D3799, 2026-11-29): Still true. Size M. Evidence: continues_bracket/bracket_depth still in crates/syntax/src/parser.rs; shape in fmt same_program.rs:40\n\nStarted 16 Dec 01:21, Sonnet, est. 40 min; parser scans only (equivalence::shape left, crates/fmt freeze D3677).",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 4; F4, F5). 60 min.\n\nThe Opus review agrees (F9, F10): per-token depth table, push and reverse, own-span comparison.\n\nAudit note (22 Nov): Audit 22 Nov: still true: continues_bracket and bracket_depth are still in crates/syntax/src/parser.rs:639-709; equivalence::shape is still used by fmt (crates/fmt/src/same_program.rs:40), see 3225.\n\nTriage (D3799, 2026-11-29): Still true. Size M. Evidence: continues_bracket/bracket_depth still in crates/syntax/src/parser.rs; shape in fmt same_program.rs:40\n\nStarted 16 Dec 01:21, Sonnet, est. 40 min; parser scans only (equivalence::shape left, crates/fmt freeze D3677).\n\n16 Dec 01:24: lane done (Sonnet, 25 min, est. 40). depth_before table per declaration; 20,000-line comma-first list parses 7.93 s → 0.028 s (measured, parse only). equivalence::shape (fmt, frozen D3677) and line_indent left. Model result: Sonnet, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
