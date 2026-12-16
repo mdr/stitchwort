@@ -57600,10 +57600,13 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 01:37, Sonnet, est. 25 min.\n\n16 Dec 02:15: Sonnet stopped at 40 min (est. 25): wrong namespace now refused (c391cf1ae, test); lint FILE is deliberate E-FILE-MODE (left); main case reproduced in a scratch copy of tools/fmt with Option/Tok re-added to ElementsItems.sw, live step holds 0 diagnostics though unused_imports ran; small projects don't reproduce. Escalated to Opus on the same branch (orchestrator's call). Model result: Sonnet, partial (cause not found), 40 min (est. 25).\n\n16 Dec 02:44: Opus lane done (28 min, est. 40). Cause: lint --fix checks with navigation on; flush_navigation prints hover types; NameScope::ctor_name → ctor_qualified → Scope::use_import marked imports used. Fix: every printing lookup in impl NameScope for Elaborator under without_noting. Reduced fixture lint_fix::an_import_only_a_printed_constructor_names_is_still_unused (fails before). Model result: Opus, worked, 28 min (est. 40).",
+      "body": "Started 16 Dec 01:37, Sonnet, est. 25 min.\n\n16 Dec 02:15: Sonnet stopped at 40 min (est. 25): wrong namespace now refused (c391cf1ae, test); lint FILE is deliberate E-FILE-MODE (left); main case reproduced in a scratch copy of tools/fmt with Option/Tok re-added to ElementsItems.sw, live step holds 0 diagnostics though unused_imports ran; small projects don't reproduce. Escalated to Opus on the same branch (orchestrator's call). Model result: Sonnet, partial (cause not found), 40 min (est. 25).\n\n16 Dec 02:44: Opus lane done (28 min, est. 40). Cause: lint --fix checks with navigation on; flush_navigation prints hover types; NameScope::ctor_name → ctor_qualified → Scope::use_import marked imports used. Fix: every printing lookup in impl NameScope for Elaborator under without_noting. Reduced fixture lint_fix::an_import_only_a_printed_constructor_names_is_still_unused (fails before). Model result: Opus, worked, 28 min (est. 40).\n\nMerged 16 Dec 02:54.",
       "created": "2026-12-13",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "c391cf1ae",
+        "a4d2de28b"
+      ]
     },
     {
       "id": 6835,
