@@ -46,6 +46,23 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 16 Dec 2026
 
+### SW-7082: nested Text matches rank their scope in one pass; depth 200 from 8.6 s to 4.7 s CPU, the rest is the kernel's case refinement
+
+Deeply nested matches on a text (`match t with | "a0" => (match t with | "a1"
+=> …`) were superlinear: release `check`, user CPU, `STITCHWORT_JOBS=2`,
+depth 50/100/200: 0.3/1.3/8.6 s (measured; array matches 0.09/0.24/0.91 s,
+Nat matches 0.03/0.06/0.15 s, so text is the outlier). `sample` of depth 200:
+998 of the busy samples on top of the stack in `stable::sort_by_key` called
+from `written_order` (crates/elab/src/lib.rs), which ranks the `start`
+variables in scope for each leaf with `lift::rank`, a linear `position`
+search per variable: quadratic per leaf, and `start` grows with the depth.
+Now one pass builds a level-to-place table and the sort reads it (same
+keys, so the same order; the duplicate check there is a table too). After:
+depth 50/100/200 0.75/0.92/4.7 s (depth 150: 4.0 s to 2.5 s). Not done: the
+next hotspot is `substitute_in`'s `Rebuild` in `crates/core/src/check.rs`
+(case refinement substitutes the scrutinee through the whole context at each
+refinement), a kernel change; the remaining superlinearity is its.
+
 ### SW-7068: `arithmetic` on a long left-nested stuck sum is linear; 12,000 terms over 60 s to 3.9 s, 30,000 over 60 s to an `E-RESOURCE` in 8.6 s
 
 `arithmetic []` on `0 + h a + h a + … = h a + h a + …` (`h` free) ran past a
