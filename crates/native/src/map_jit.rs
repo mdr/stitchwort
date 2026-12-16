@@ -19,11 +19,20 @@
 //! writable, and panics rather than write from another (SW-1124: it is
 //! `Send`, since `JITModule` needs that, but the permission isn't).
 
+use std::cell::Cell;
 use std::io;
 use std::thread::{self, ThreadId};
 
 use cranelift_jit::{BranchProtection, JITMemoryKind, JITMemoryProvider, SystemMemoryProvider};
 use cranelift_module::ModuleResult;
+
+thread_local! {
+    /// How many providers have made this thread's `MAP_JIT` memory writable.
+    /// The permission is the thread's, not a provider's: it goes back to
+    /// executable only when the last of them is finalized or dropped, or
+    /// one's `finalize` would fault another's next write.
+    static WRITERS: Cell<usize> = const { Cell::new(0) };
+}
 
 /// How much address space each `MAP_JIT` mapping reserves; a function bigger
 /// than this gets a mapping of its own size.
@@ -225,10 +234,23 @@ impl MapJitMemoryProvider {
             Some(_) if writing => {}
             None if !writing => {}
             _ => {
-                // SAFETY: only changes whether this thread may write (or
-                // execute) MAP_JIT memory; no compiled code runs on this
-                // thread while it's writable (the module's contract above).
-                unsafe { libc::pthread_jit_write_protect_np(if writing { 0 } else { 1 }) };
+                let writers = WRITERS.get();
+                if writing {
+                    if writers == 0 {
+                        // SAFETY: only changes whether this thread may write
+                        // MAP_JIT memory; no compiled code runs on this
+                        // thread while it's writable (the module's contract
+                        // above).
+                        unsafe { libc::pthread_jit_write_protect_np(0) };
+                    }
+                    WRITERS.set(writers + 1);
+                } else {
+                    WRITERS.set(writers - 1);
+                    if writers == 1 {
+                        // SAFETY: as above, making the memory executable.
+                        unsafe { libc::pthread_jit_write_protect_np(1) };
+                    }
+                }
                 self.writing = writing.then_some(here);
             }
         }
@@ -312,5 +334,32 @@ mod tests {
     #[test]
     fn an_unhardened_process_may_jit() {
         assert_eq!(jit_unavailable(), None);
+    }
+
+    /// The write permission is the thread's: finalizing one provider while
+    /// another still has code to write must leave it writable (SW-1946).
+    #[test]
+    #[allow(unsafe_code)]
+    fn interleaved_providers_on_one_thread_both_write() {
+        let mut a = MapJitMemoryProvider::new().expect("MAP_JIT memory");
+        let mut b = MapJitMemoryProvider::new().expect("MAP_JIT memory");
+        let in_a = a.allocate(16, 16, JITMemoryKind::Executable).expect("a");
+        let in_b = b.allocate(16, 16, JITMemoryKind::Executable).expect("b");
+        // SAFETY: both are live code allocations, writable on this thread.
+        unsafe { in_b.write(1) };
+        b.finalize(BranchProtection::None).expect("finalize b");
+        // `b`'s finalize leaves this thread writable for `a`.
+        // SAFETY: as above.
+        unsafe { in_a.write(2) };
+        a.finalize(BranchProtection::None).expect("finalize a");
+        // Both finalized: executable (and readable) again, nothing written.
+        // SAFETY: the mappings are readable.
+        assert_eq!(unsafe { (in_a.read(), in_b.read()) }, (2, 1));
+        // And writable again for the next compile.
+        let mut c = MapJitMemoryProvider::new().expect("MAP_JIT memory");
+        let in_c = c.allocate(16, 16, JITMemoryKind::Executable).expect("c");
+        // SAFETY: as above.
+        unsafe { in_c.write(3) };
+        c.finalize(BranchProtection::None).expect("finalize c");
     }
 }

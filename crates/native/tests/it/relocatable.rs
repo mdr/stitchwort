@@ -88,3 +88,30 @@ fn the_code_is_the_same_wherever_the_program_is() {
         }
     });
 }
+
+/// The compiled `Text.fold` takes a count of its function for each call.
+/// The allocation trace (`trace_refcounts`) only sees counts made by the
+/// runtime, so under it that count must be a call to `sw_inc`, as every
+/// other clone is (SW-1946, N9).
+#[test]
+fn traced_text_fold_counts_its_function_through_the_runtime() {
+    const FOLD: &str = r#"import Std (IO, Text)
+
+def main(): {IO} () :=
+  IO.print (Text.fold "abc" "" (c acc => acc ++ "x"))
+"#;
+    with_stack(STACK, || {
+        let (program, _) = lowered(FOLD);
+        let image = code::compile(&program);
+        let untraced = listed(&program, &image, false);
+        let traced = listed(&program, &image, true);
+        // The fold's own function (`u4:0`): each of its two call sites
+        // takes the count.
+        let calls = |text: &str| {
+            let fold = text.split("function u4:0").nth(1).expect("a Text.fold");
+            let fold = fold.split("function u").next().expect("its end");
+            fold.matches("call fn").count()
+        };
+        assert_eq!(calls(&traced), calls(&untraced) + 2, "{traced}");
+    });
+}
