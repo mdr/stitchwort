@@ -1,0 +1,53 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `u4`
+    ╭─[ reject/errors-in-source-order.sw:10:15 ]
+    │
+ 10 │     | 0, 0 => u4
+    │               ─┬  
+    │                ╰── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `u5`
+    ╭─[ reject/errors-in-source-order.sw:11:15 ]
+    │
+ 11 │     | 0, k => u5
+    │               ─┬  
+    │                ╰── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `u6`
+    ╭─[ reject/errors-in-source-order.sw:12:15 ]
+    │
+ 12 │     | j, 0 => u6
+    │               ─┬  
+    │                ╰── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `u7`
+    ╭─[ reject/errors-in-source-order.sw:13:15 ]
+    │
+ 13 │     | j, k => u7
+    │               ─┬  
+    │                ╰── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `u1`
+    ╭─[ reject/errors-in-source-order.sw:17:13 ]
+    │
+ 17 │     | [] => u1
+    │             ─┬  
+    │              ╰── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `u2`
+    ╭─[ reject/errors-in-source-order.sw:20:17 ]
+    │
+ 20 │         | [] => u2
+    │                 ─┬  
+    │                  ╰── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `u3`
+    ╭─[ reject/errors-in-source-order.sw:21:26 ]
+    │
+ 21 │         | [y, ..more] => u3
+    │                          ─┬  
+    │                           ╰── not in scope
+────╯

@@ -762,8 +762,18 @@ impl Elaborator {
         self.tables.tests.sort_since_by_key(first_test, |t| {
             (ranks.get(&t.span.file).copied().unwrap_or(0), t.span.start)
         });
-        // Reported in source order, whatever order things were checked in.
-        diagnostics.sort_by_key(|(position, _)| *position);
+        // Reported in source order, whatever order things were checked in:
+        // by declaration, and within one by where the first label points (a
+        // `match`'s arms are checked in the order of its decision tree, not
+        // the order they are written in). The sort is stable, so
+        // diagnostics at one place, or without a label, keep the order they
+        // were found in; the latter go last in their declaration.
+        diagnostics.sort_by_key(|(position, d)| {
+            let at = d.labels.first().map_or((usize::MAX, u32::MAX), |l| {
+                (l.span.file.index(), l.span.start)
+            });
+            (*position, at)
+        });
         let mut diagnostics: Vec<Diagnostic> = diagnostics.into_iter().map(|(_, d)| d).collect();
         // The names of an import that failed (and was reported) aren't
         // reported again where they're used.
