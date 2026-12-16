@@ -62856,7 +62856,7 @@
     },
     {
       "id": 7128,
-      "title": "[Sonnet] crates/core/tests/it/let_term.rs:333 rejects_a_case_under_a_let: its comment ('A let is a leaf: no case tree under it') is wrong: a Case under a let is accepted; the test fails with E-MALFORMED only because index 1 is out of scope (a let takes a slot but no variable level). Restate the test and fix matching comments in check_case/check_num_case; also Prelude::new() binds Nat without register_nat, so NumCase tests need a helper line in tests' common",
+      "title": "[Fable→?] Kernel accepts a Case under a Let, against core.md (Let is a leaf: no Case under it) and let.md §A.5 (Case on a let-bound variable forbidden): SW-7122's test a_match_on_a_let_variable_keeps_that_let (crates/core/tests/it/let_term.rs) builds one and it checks; rejects_a_case_under_a_let fails only by an out-of-scope index. Is this a soundness hole (evaluation, termination, conversion, the machine/JS assume no Case under Let)? Then fix: refuse, or change the spec",
       "status": "doing",
       "agent": "",
       "where": "",
@@ -62865,7 +62865,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 17:40, DeepSeek, est. 20 min.",
+      "body": "Started 16 Dec 17:40, DeepSeek, est. 20 min.\n\n16 Dec 17:41: re-scoped from a test cleanup to a soundness question; Fable paper lane. SW-7122 merged locally but push held until this answers (its new test asserts the acceptance).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
