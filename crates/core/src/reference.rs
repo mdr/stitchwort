@@ -401,7 +401,10 @@ fn counting() -> bool {
 
 /// Whether the argument `f` is applied to next is erased at run time, so a
 /// count charges nothing for computing it: a proof, as the parameter it is
-/// passed for says.
+/// passed for says, or a type (or type former), as a parameter whose type
+/// is a sort takes. `if a.size > 1000` passes `Decidable.elim` the
+/// proposition `1000 < a.size` as its `[p: Prop]`: only the decision
+/// computes `a.size`, as `f.time` charges it.
 fn erased_argument(g: &Ev, f: &Value) -> bool {
     match f {
         Value::Lam(_, _, _, mark) => mark.is_proof(),
@@ -413,7 +416,8 @@ fn erased_argument(g: &Ev, f: &Value) -> bool {
                     _ => return false,
                 }
             }
-            matches!(ty, Term::Pi(_, _, _, _, mark) if mark.is_proof())
+            matches!(ty, Term::Pi(_, _, dom, _, mark)
+                if mark.is_proof() || dom.is_type_former_type())
         }
         _ => false,
     }
