@@ -61691,7 +61691,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 07:42, Opus, est. 30 min.",
+      "body": "Started 16 Dec 07:42, Opus, est. 30 min.\n\n16 Dec 07:51: can't arise. Probed nested match on the same variable, guards, match (o, o), a record matched twice, a match returning both parts, two matches in a block, fold accumulators. No case tree ever matches one variable twice on a path: guards merge into the first split (b becomes a), and any second match is lifted to a %match helper whose scrutinee is the constructor the split put in its place (Some a, not o), so the alias is a second use of the field in the caller's leaf: UsedLater, a copy, warned (runtime: 1 copy, agrees). A change of a Root::Part is a copy anyway (record() charges NotOwned). Pinned by examples/accept/array-copy-match-twice.sw plus an invariant comment in owned(). Findings: decided if (on a Prop comparison) arms are lambdas, so a change there is Captured (warns, f.time 104, runtime 0 copies); f.time refuses a caller copy of a case-bound variable (type_value types parameters only); extra repros for SW-7061.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
