@@ -24,6 +24,12 @@ pub(crate) struct Attempt {
     pub(crate) store: MetaStore,
     /// Auto arguments still to be proved in the current declaration.
     pub(crate) obligations: RefCell<Vec<auto::Obligation>>,
+    /// While `Elaborator::solve_obligations_until_stuck` resumes the queue:
+    /// the obligations it has taken out of `obligations` to retry, so a
+    /// message made then (`Ctx::former_note`) still sees what they ask.
+    /// Only messages read it; a nested call adds its own after the outer
+    /// call's and takes them back before returning, so not marked.
+    pub(crate) set_aside: RefCell<Vec<auto::Obligation>>,
     /// Row unknowns made for row-polymorphic functions' implicit row
     /// parameters in the current declaration: defaulted to the empty row if
     /// nothing else decides them (docs/proposals/effect-polymorphism.md
@@ -303,6 +309,7 @@ impl Attempt {
             nested_runs: _,
             call_memo: _,
             pending: _,
+            set_aside: _,
             waiting: _,
         } = self;
         Mark {
@@ -364,6 +371,7 @@ impl Attempt {
             nested_runs: _,
             call_memo: _,
             pending: _,
+            set_aside: _,
             waiting: _,
         } = self;
         store.restore(mark.store);
@@ -441,6 +449,7 @@ impl Attempt {
             nested_runs: _,
             call_memo: _,
             pending: _,
+            set_aside: _,
             waiting: _,
         } = self;
         store.clear_metas();
@@ -508,6 +517,7 @@ impl Attempt {
             nested_runs: _,
             call_memo: _,
             pending: _,
+            set_aside: _,
             waiting: _,
         } = self;
         // Bumps the epoch, so no kept unfolding is trusted.
