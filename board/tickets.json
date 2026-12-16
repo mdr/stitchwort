@@ -6207,7 +6207,7 @@
     {
       "id": 1945,
       "title": "[Sonnet] Quadratic code generation: native error exits spill every live register per call; JS rescans the whole body per let and per text or array match; measure first",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -6216,9 +6216,9 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-js-native.md. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1945; review N5/N6 not re-measured; crates/native/src/n1.rs still has per-call error exits.\n\nTriage (D3799, 2026-11-29): Measure first; per-call error exits unchanged. Size M. Evidence: crates/native/src/n1.rs; no commit",
+      "body": "From docs/reviews/code-review-js-native.md. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1945; review N5/N6 not re-measured; crates/native/src/n1.rs still has per-call error exits.\n\nTriage (D3799, 2026-11-29): Measure first; per-call error exits unchanged. Size M. Evidence: crates/native/src/n1.rs; no commit\n\nStarted 16 Dec 10:01, Sonnet, est. 45 min: measure N5/N6 on generated inputs first; fix only what measures quadratic in practice.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
