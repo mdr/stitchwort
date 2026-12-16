@@ -46,6 +46,21 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 16 Dec 2026
 
+### SW-7068: `arithmetic` on a long left-nested stuck sum is linear; 12,000 terms over 60 s to 3.9 s, 30,000 over 60 s to an `E-RESOURCE` in 8.6 s
+
+`arithmetic []` on `0 + h a + h a + … = h a + h a + …` (`h` free) ran past a
+minute at 30,000 terms. Release `check` times before: 1,000 terms 2.9 s, 3,000
+6.8 s, 6,000 28 s, 12,000 over 60 s (stopped; evaluation steps reached 250
+million): quadratic. Profile (samply, 4,000 terms, `--no-cache`): 89% in
+`Quoter::mul_left`, 66% of it in `quote_folded` of its first operand `t`.
+In a left-nested sum `t` is the rest of the sum, and `mul_left` runs at each
+of the n levels and read `t` back whole each time. Now `t` is read back only
+as far as the part it is compared with (a larger term can't be equal), and
+the first part, which is `t` itself, isn't compared. After: 3,000 terms 2.5
+s, 6,000 1.4 s, 12,000 3.9 s, 30,000 8.6 s ending in the `E-RESOURCE` ("nested
+too deeply") that SW-1936 saw. Test
+`elaboration::nesting::arithmetic_on_a_long_stuck_sum_is_not_quadratic`.
+
 ### SW-1876: the parser's bracket depth is a per-declaration table; a 20,000-line comma-first list parses in 28 ms, not 7.9 s
 
 `continues_bracket` and `bracket_depth` (`crates/syntax/src/parser.rs`) counted

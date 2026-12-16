@@ -198,6 +198,35 @@ fn a_long_sum_in_arithmetic_checks_under_the_playground_guard() {
     );
 }
 
+/// `arithmetic` on a long left-nested sum of one stuck term takes time
+/// linear in its length (SW-7068). `mul_left` asks, at each level of
+/// `(((0 + h a) + h a) + …)`, whether the sum is copies of its first
+/// operand, which is the rest of the sum, and read that back whole each
+/// time: 6,000 terms took 28 s (3,000 took 7 s, 12,000 over a minute),
+/// and now take about a second. The bound is generous; the quadratic version
+/// is far past it.
+#[test]
+fn arithmetic_on_a_long_stuck_sum_is_not_quadratic() {
+    isolated("arithmetic_on_a_long_stuck_sum_is_not_quadratic", || {
+        // Room for the parser and the reading of a sum this deep.
+        const ROOMY: usize = 256 * 1024 * 1024;
+        with_stack(ROOMY, || {
+            let mut session = Session::for_stack(ROOMY);
+            let sum = vec!["h a"; 6_000].join(" + ");
+            let program = format!(
+                "theorem t ∀ (h: Nat -> Nat) (a: Nat): 0 + {sum} = {sum} := arithmetic []\n"
+            );
+            let start = std::time::Instant::now();
+            assert_eq!(first_error(&mut session, "x.sw", &program), None);
+            let took = start.elapsed();
+            assert!(
+                took.as_secs() < 10,
+                "arithmetic took {took:?} on a 6,000-term sum"
+            );
+        });
+    });
+}
+
 /// A `rewrite` whose left side shows only once calls are unfolded, past an
 /// argument (`build x`) whose own unfolding has many calls of the
 /// variable but never the left side's head. The step that unfolds only
