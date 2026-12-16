@@ -1,5 +1,5 @@
 {
-  "next": 7051,
+  "next": 7052,
   "tickets": [
     {
       "id": 47,
@@ -5697,7 +5697,7 @@
     {
       "id": 1903,
       "title": "[Sonnet] Run queue.rs's 17 invariant debug_asserts in the test tiers via an invariants feature (every tier builds --release, so they never run)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -5706,7 +5706,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 3; F3). D2651 [rec: yes]. 30-45 min.\n\nFrom docs/reviews/code-review-tests.md (T13): correction: the daily tier runs builtins:: in the debug profile, so queue.rs's checks run once a day, but only on std. Fix still worth doing.\n\nAudit note (22 Nov): Audit 22 Nov: still open: no invariants feature in crates/elab/Cargo.toml.\n\nTriage (D3799, 2026-11-29): queue.rs debug_asserts never run in release tiers. Size M. Evidence: no invariants feature in crates/elab/Cargo.toml\n\nStarted 16 Dec 02:24, Sonnet, est. 30 min.\n\nD2651 (invariants feature) taken as the orchestrator's call: test-only, reversible implementation detail; no answer found on record.\n\nMerged 16 Dec 02:36. Model result: Sonnet, worked, 12 min (est. 30). Bench also builds with invariants (cost measured ~0).",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 3; F3). D2651 [rec: yes]. 30-45 min.\n\nFrom docs/reviews/code-review-tests.md (T13): correction: the daily tier runs builtins:: in the debug profile, so queue.rs's checks run once a day, but only on std. Fix still worth doing.\n\nAudit note (22 Nov): Audit 22 Nov: still open: no invariants feature in crates/elab/Cargo.toml.\n\nTriage (D3799, 2026-11-29): queue.rs debug_asserts never run in release tiers. Size M. Evidence: no invariants feature in crates/elab/Cargo.toml\n\nStarted 16 Dec 02:24, Sonnet, est. 30 min.\n\nD2651 (invariants feature) taken as the orchestrator's call: test-only, reversible implementation detail; no answer found on record.\n\nMerged 16 Dec 02:36. Model result: Sonnet, worked, 12 min (est. 30). Bench also builds with invariants (cost measured ~0).\n\n16 Dec 02:53: verifier with invariants on: 4 invariants fire (examples, projects, hashes, std_library): table.rs:431 'a row for an older declaration was added' (readings-across-namespaces, hash projects), queue.rs:2027 invariant 7 'a rewrite rule's default would settle an unknown from outside it' (goals/closed-comparison-as-written, proof-tuple-unnamed-fields), queue.rs:508 'an item waits on an unknown head' (accept/effectful-method-in-larger-lambda-body and more), journal.rs:482. Merge reverted (2e2714499); branch lane/SW-1903 restored. Re-land after SW-7051. Lane ran only 3 examples. Model result: Sonnet, needed fixes (didn't run enough examples to find firings).",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": [
@@ -61457,6 +61457,22 @@
       ],
       "epic": "diagnostics",
       "body": "Started 16 Dec 02:44, Sonnet, est. 30 min; on lane/SW-6834.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7051,
+      "title": "[Opus] Four elaborator invariants fire once SW-1903's invariants feature makes them real asserts: table.rs:431 (a row for an older declaration was added: examples readings-across-namespaces, hash_stability::projects), queue.rs:2027 (invariant 7, a rewrite rule's default would settle an unknown from outside it: goals/closed-comparison-as-written, proof-tuple-unnamed-fields), queue.rs:508 (an item waits on an unknown head: accept/effectful-method-in-larger-lambda-body), journal.rs:482. For each: a real bug (fix it) or an invariant that's wrong as stated (correct the statement and say why), then re-land SW-1903 on top (branch lane/SW-1903) (SW-1903 finding)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Started 16 Dec 02:53, Opus, est. 60 min; worktree from lane/SW-1903.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
