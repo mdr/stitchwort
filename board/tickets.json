@@ -1,5 +1,5 @@
 {
-  "next": 7082,
+  "next": 7086,
   "tickets": [
     {
       "id": 47,
@@ -6207,7 +6207,7 @@
     {
       "id": 1945,
       "title": "[Sonnet] Quadratic code generation: native error exits spill every live register per call; JS rescans the whole body per let and per text or array match; measure first",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6216,7 +6216,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-js-native.md. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1945; review N5/N6 not re-measured; crates/native/src/n1.rs still has per-call error exits.\n\nTriage (D3799, 2026-11-29): Measure first; per-call error exits unchanged. Size M. Evidence: crates/native/src/n1.rs; no commit\n\nStarted 16 Dec 10:01, Sonnet, est. 45 min: measure N5/N6 on generated inputs first; fix only what measures quadratic in practice.",
+      "body": "From docs/reviews/code-review-js-native.md. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1945; review N5/N6 not re-measured; crates/native/src/n1.rs still has per-call error exits.\n\nTriage (D3799, 2026-11-29): Measure first; per-call error exits unchanged. Size M. Evidence: crates/native/src/n1.rs; no commit\n\nStarted 16 Dec 10:01, Sonnet, est. 45 min: measure N5/N6 on generated inputs first; fix only what measures quadratic in practice.\n\n16 Dec 10:14: measured, no change (Sonnet, ~13 min, est. 45). N5 native linear (~1.1 KB/call to 20k calls); N6 JS mentions not visible (output linear); JS let chain superlinear in inline_let/instantiate (SW-7083), but check costs ~3x more on the same input. Check superlinear on nested matches (SW-7082). Model result: Sonnet, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
@@ -62018,6 +62018,70 @@
       "where": "",
       "labels": [
         "kind:perf",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7082,
+      "title": "[Sonnet] Checking is superlinear on nested Text/Array matches: depth 10/50/100/200 takes 0.04/0.35/1.3/8.9 s CPU (roughly cubic from 100 to 200; SW-1945 measurements, generator in its report). Profile first (docs/testing.md), find the hotspot, fix only a measured one, log it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7083,
+      "title": "[Sonnet] JS backend: Gen::inline_let substitutes once per let (Term::instantiate), quadratic on long single-use let chains (backend CPU 0.76/1.79/4.5 s at 1k/2k/3k lets; SW-1945). Substitute a whole chain in one pass and replace single_use with one use-count pass per body; after SW-2021, since check is the larger cost today",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7084,
+      "title": "[DeepSeek] docs/testing.md 'Measuring a probe': a JS probe needs export def (build --js extracts only exports), and timing a backend means subtracting check's CPU (build on a file doesn't reuse the check cache); prefer user CPU over wall time under load (SW-1945 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7085,
+      "title": "[Sonnet] stitchwort build --timings: print time per phase (parse, check, lower, codegen per backend, link), so a backend can be measured without subtracting a separate check run (SW-1945 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
         "impact:low"
       ],
       "epic": "dev-loop-speed",
