@@ -55613,9 +55613,9 @@
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 23:57, Sonnet, est. 20 min.",
+      "body": "Started 16 Dec 23:57, Sonnet, est. 20 min.\n\nFix: pretty.rs derived_tag_test prints Nat.equal k (T.%tag e) as C == e (fieldless ctor); E-CASES split path and byComputing goals now as written. New example reject/cases-split-derived-equality. All 20 E-CASES snapshots unchanged. Est 20 min, actual ~15.",
       "created": "2026-12-12",
-      "updated": "2026-12-15",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
