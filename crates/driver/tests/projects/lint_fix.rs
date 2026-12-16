@@ -1799,6 +1799,30 @@ def tag: Nat :=
     })
 }
 
+/// A lemma reached through an imported type's namespace is a use of its
+/// import, which the printing guard above must not hide: without
+/// `import Std (Result)`, `Result.okInjective` in a proof's `let` (as in
+/// tools/fmt's `Fmt.CommentsKeptProof`) is an unknown name, so
+/// `lint --fix=unused-import` leaves it (SW-7056).
+#[test]
+fn an_import_reached_only_through_its_namespace_is_used() {
+    run(|| {
+        let source = "\
+namespace Used
+import Std (Nat, Result)
+
+theorem same ∀ (x y: Nat) (h: (Ok x: Result Nat Nat) = Ok y): x = y :=
+  let equal: x = y := Result.okInjective h
+  equal
+";
+        let mut live = project(&[("src/used.sw", source)], CONFIG);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("unused-import"), &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert_eq!(applied(&report), [], "{report:?}");
+    })
+}
+
 const UNUSED_ARMS: &str = "\
 namespace Arms
 
