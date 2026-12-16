@@ -62482,7 +62482,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 15:08, Sonnet, est. 30 min.\n\nCause: match arms are checked in decision-tree order and module.rs sorted diagnostics only by declaration. Now sorted within a declaration by first label (stable). Example reject/errors-in-source-order; six neighbouring reject snapshots unchanged.",
+      "body": "Started 16 Dec 15:08, Sonnet, est. 30 min.\n\nCause: match arms are checked in decision-tree order and module.rs sorted diagnostics only by declaration. Now sorted within a declaration by first label (stable). Example reject/errors-in-source-order; six neighbouring reject snapshots unchanged.\n\n16 Dec 15:21: lane done (Sonnet, ~30 min, est. 30). Match arms checked in decision-tree order; module.rs sorted only by declaration: now declaration, then first label's file and start (stable; unlabelled last). New reject example; 5 multi-error snapshots unchanged. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
