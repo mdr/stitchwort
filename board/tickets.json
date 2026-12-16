@@ -61799,7 +61799,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Started 16 Dec 07:44, Sonnet, est. 30 min.",
+      "body": "Started 16 Dec 07:44, Sonnet, est. 30 min.\n\n16 Dec 08:06: lane done (Sonnet, 22 min, est. 30). Profile: 89% in Quoter::mul_left re-reading the rest of a left-nested sum at every level (quadratic). Fix: t read back only to the compared part's size, and not for the first part. 6,000 terms 28 s → 1.4 s; 12,000 >60 s → 3.9 s; 30,000 → E-RESOURCE (stack) in 8.6 s. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
