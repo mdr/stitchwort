@@ -1,5 +1,5 @@
 {
-  "next": 7135,
+  "next": 7136,
   "tickets": [
     {
       "id": 47,
@@ -62800,7 +62800,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 17:39, Sonnet, est. 40 min; Opus review after (lowers a charge).\n\n16 Dec 18:21: lane done (Sonnet, ~41 min, est. 40). Cause: walk2's third param unread; rt dead_params drops the argument; analysis only knew this for lifted matches. Fix: run_unread for all analysable fns, unread_fields for let literals. walk2.time 167 → 14. Opus review (undercharge risk: imitates optimiser by pattern).\n\n16 Dec 20:30: Opus review docs/reviews/SW-7124-unread-params.md: B1 undercharge (record captured by a lambda: .time 76 → 26, machine copies 1); S1 full calls only; S2 natives read; sent back to the lane.",
+      "body": "Started 16 Dec 17:39, Sonnet, est. 40 min; Opus review after (lowers a charge).\n\n16 Dec 18:21: lane done (Sonnet, ~41 min, est. 40). Cause: walk2's third param unread; rt dead_params drops the argument; analysis only knew this for lifted matches. Fix: run_unread for all analysable fns, unread_fields for let literals. walk2.time 167 → 14. Opus review (undercharge risk: imitates optimiser by pattern).\n\n16 Dec 20:30: Opus review docs/reviews/SW-7124-unread-params.md: B1 undercharge (record captured by a lambda: .time 76 → 26, machine copies 1); S1 full calls only; S2 natives read; sent back to the lane.\n\n16 Dec 20:39: review fixes ae9f9970d: B1 lambda capture keeps the record; S1 full calls only; S2 natives read; S3 doc. keepsLeft 76 (machine copies), partial 67 (overcharge, safe). Model result: Sonnet, needed fixes (undercharge under lambda capture; partial applications), ~50 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62965,6 +62965,22 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7135,
+      "title": "[Opus] W-ARRAY-COPY unread-field/param analysis imitates the runtime optimiser by pattern (dead_params, dead-field removal; SW-7124): probe bodies past the optimiser's MAX_NESTING (1000) or FUEL (200) where it gives up but the analysis still judges a field dead (undercharge); better: have the elaborator take 'this field/param is dead' from the runtime's own rule (shared function) rather than a copy. See docs/reviews/SW-7124-unread-params.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
