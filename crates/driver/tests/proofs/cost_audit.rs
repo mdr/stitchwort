@@ -2278,87 +2278,91 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
                 .map(|v| v.reason)
                 .collect()
         };
-        assert_eq!(reasons("bumpAt"), [Reason::LastUse]);
-        assert_eq!(reasons("freshSet"), [Reason::Fresh]);
-        assert_eq!(reasons("tally"), [Reason::LastUse]);
-        assert_eq!(reasons("setThenRead"), [Reason::UsedLater]);
-        assert_eq!(reasons("bumpShared"), [Reason::UsedLater]);
+        let mut checked: Vec<(String, Vec<Reason>, Vec<Reason>)> = Vec::new();
+        let mut check = |name: &str, want: &[Reason]| {
+            checked.push((name.to_string(), reasons(name), want.to_vec()));
+        };
+        check("bumpAt", &[Reason::LastUse]);
+        check("freshSet", &[Reason::Fresh]);
+        check("tally", &[Reason::LastUse]);
+        check("setThenRead", &[Reason::UsedLater]);
+        check("bumpShared", &[Reason::UsedLater]);
         // The first push copies, the second is the last use and doesn't.
-        assert_eq!(reasons("pushTwo"), [Reason::UsedLater, Reason::LastUse]);
-        assert_eq!(reasons("captured"), [Reason::Captured]);
-        assert_eq!(reasons("setConstant"), [Reason::Constant]);
+        check("pushTwo", &[Reason::UsedLater, Reason::LastUse]);
+        check("captured", &[Reason::Captured]);
+        check("setConstant", &[Reason::Constant]);
         // The array inside a parameter's `Some`, used once: in place, and
         // a caller using the `Option` again pays the copy (SW-7071).
-        assert_eq!(reasons("pushInto"), [Reason::LastUse]);
-        assert_eq!(reasons("keepAndPush"), [Reason::UsedLater]);
+        check("pushInto", &[Reason::LastUse]);
+        check("keepAndPush", &[Reason::UsedLater]);
         // A walk down a list: its head is reached through a field of a
         // recursive constructor, whose path would grow each round, so the
         // group settles without constructor paths and `acc` stays in place
         // (SW-7071 review, B1).
-        assert_eq!(
-            reasons("pushEach"),
-            [Reason::NotOwned, Reason::Fresh, Reason::LastUse]
+        check(
+            "pushEach",
+            &[Reason::NotOwned, Reason::Fresh, Reason::LastUse],
         );
         // A call returning a record field of its argument relies on that
         // field, not on the whole record: another field read after it
         // copies nothing, the field itself read after it copies (SW-7073).
-        assert_eq!(reasons("growSack"), [Reason::Fresh]);
-        assert_eq!(reasons("growAndCount"), [Reason::LastUse]);
-        assert_eq!(reasons("growAndKeep"), [Reason::LiveRecord]);
+        check("growSack", &[Reason::Fresh]);
+        check("growAndCount", &[Reason::LastUse]);
+        check("growAndKeep", &[Reason::LiveRecord]);
         // A result holding an argument somewhere inside it (a record
         // literal, returned or bound by a `let`, a `Some`) or a part of one
         // (`crate.sack`): a path into the result is followed to the
         // argument's part it names, so the array itself, or the array at
         // `.sack.items`, is what a caller is charged (SW-7087). In place
         // either way, `Fresh` where what is passed isn't a variable.
-        assert_eq!(reasons("growWrapped"), [Reason::Fresh]);
-        assert_eq!(reasons("keepWrapped"), [Reason::UsedLater]);
-        assert_eq!(reasons("growLet"), [Reason::Fresh]);
-        assert_eq!(reasons("keepLet"), [Reason::UsedLater]);
-        assert_eq!(reasons("growCrate"), [Reason::Fresh]);
-        assert_eq!(reasons("countCrate"), [Reason::LastUse]);
-        assert_eq!(reasons("keepCrate"), [Reason::LiveRecord]);
-        assert_eq!(reasons("growSome"), [Reason::Fresh]);
-        assert_eq!(reasons("keepSome"), [Reason::UsedLater]);
+        check("growWrapped", &[Reason::Fresh]);
+        check("keepWrapped", &[Reason::UsedLater]);
+        check("growLet", &[Reason::Fresh]);
+        check("keepLet", &[Reason::UsedLater]);
+        check("growCrate", &[Reason::Fresh]);
+        check("countCrate", &[Reason::LastUse]);
+        check("keepCrate", &[Reason::LiveRecord]);
+        check("growSome", &[Reason::Fresh]);
+        check("keepSome", &[Reason::UsedLater]);
         // Another field of the result is skipped (`r` used again doesn't
         // matter), but one array passed for both parameters is shared
         // (SW-7087 review, S1).
-        assert_eq!(reasons("growLeft"), [Reason::Fresh]);
-        assert_eq!(reasons("leftSame"), [Reason::UsedLater]);
-        assert_eq!(reasons("leftShared"), [Reason::UsedLater]);
-        assert_eq!(reasons("twoSame"), [Reason::UsedLater]);
-        assert_eq!(reasons("twoShared"), [Reason::UsedLater]);
+        check("growLeft", &[Reason::Fresh]);
+        check("leftSame", &[Reason::UsedLater]);
+        check("leftShared", &[Reason::UsedLater]);
+        check("twoSame", &[Reason::UsedLater]);
+        check("twoShared", &[Reason::UsedLater]);
         // A record field then a constructor's, and a `let`-bound `Some`
         // (S2).
-        assert_eq!(reasons("countSlotOf"), [Reason::LastUse]);
-        assert_eq!(reasons("slotOfShared"), [Reason::UsedLater]);
-        assert_eq!(reasons("keepSomeLet"), [Reason::UsedLater]);
+        check("countSlotOf", &[Reason::LastUse]);
+        check("slotOfShared", &[Reason::UsedLater]);
+        check("keepSomeLet", &[Reason::UsedLater]);
         // The cap: three steps deep in a result is exact, four a part,
         // a copy wherever it comes from (`MAX_PLACE`).
-        assert_eq!(reasons("grow3"), [Reason::Fresh]);
-        assert_eq!(reasons("keep3"), [Reason::UsedLater]);
-        assert_eq!(reasons("grow4"), [Reason::NotOwned]);
+        check("grow3", &[Reason::Fresh]);
+        check("keep3", &[Reason::UsedLater]);
+        check("grow4", &[Reason::NotOwned]);
         // An argument at either field by the arm: both are relied on,
         // whichever arm runs, so the shared one is charged.
-        assert_eq!(reasons("keepEither"), [Reason::UsedLater, Reason::Fresh]);
+        check("keepEither", &[Reason::UsedLater, Reason::Fresh]);
         // A lambda returning its own parameter returns what the callee
         // handed it, here the caller's argument; one returning a new array
         // returns something fresh (SW-7094).
-        assert_eq!(reasons("keepApplied"), [Reason::UsedLater]);
-        assert_eq!(reasons("appliedFresh"), [Reason::Fresh]);
-        assert_eq!(reasons("keepApplyNew"), [Reason::Fresh]);
-        assert_eq!(reasons("keepLastOf"), [Reason::UnknownCallback]);
-        assert_eq!(reasons("keepFirstOf"), [Reason::UsedLater]);
-        assert_eq!(reasons("firstOfFresh"), [Reason::Fresh]);
-        assert_eq!(reasons("keepNested"), [Reason::UsedLater]);
-        assert_eq!(reasons("keepTwice"), [Reason::UsedLater]);
-        assert_eq!(reasons("twiceFresh"), [Reason::Fresh]);
+        check("keepApplied", &[Reason::UsedLater]);
+        check("appliedFresh", &[Reason::Fresh]);
+        check("keepApplyNew", &[Reason::Fresh]);
+        check("keepLastOf", &[Reason::UnknownCallback]);
+        check("keepFirstOf", &[Reason::UsedLater]);
+        check("firstOfFresh", &[Reason::Fresh]);
+        check("keepNested", &[Reason::UsedLater]);
+        check("keepTwice", &[Reason::UsedLater]);
+        check("twiceFresh", &[Reason::Fresh]);
         // A fold moving fields round: after two calls `.a` holds what
         // started in `.c`, so the result's fixed point is over all of it,
         // not just `.a` (SW-7094 review, B1); one call is the control.
-        assert_eq!(reasons("growRotated"), [Reason::Fresh]);
-        assert_eq!(reasons("keepRotated"), [Reason::UsedLater]);
-        assert_eq!(reasons("keepRotatedB"), [Reason::UsedLater]);
+        check("growRotated", &[Reason::Fresh]);
+        check("keepRotated", &[Reason::UsedLater]);
+        check("keepRotatedB", &[Reason::UsedLater]);
         // A callback's parameter holding the caller's argument at a
         // position (`f (Some a)`, `f { inner = duo, .. }`): the callback's
         // path into its parameter goes on into the argument past that
@@ -2376,19 +2380,40 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
             ("growBoxedLeft", &[Reason::Fresh]),
             ("keepBoxedLeft", &[]),
         ] {
-            let got = reasons(name);
-            if got != want {
-                positioned.push(format!("{name}: {got:?}, not {want:?}"));
-            }
+            check(name, want);
         }
         // Each array the shapes change is in place in the callee.
+        let mut not_in_place: Vec<String> = Vec::new();
         for name in ["pushSlot", "pushState", "pushTwin", "pushPoly", "pushSide"] {
             let got = reasons(name);
-            assert!(got.iter().all(|r| r.in_place()), "{name}: {got:?}");
+            if !got.iter().all(|r| r.in_place()) {
+                not_in_place.push(format!("{name}: {got:?}"));
+            }
         }
         // A named function passed to one that keeps the array: read as
         // `x => bumpFirst x`, each call charged the copy.
-        assert_eq!(reasons("bumpKept"), [Reason::UnknownCallback]);
+        check("bumpKept", &[Reason::UnknownCallback]);
+        // Show every checked definition's verdict and reason when any
+        // differs, so a lane sees all mismatches in one run.
+        let mut wrong: Vec<String> = Vec::new();
+        let mut report: Vec<String> = Vec::new();
+        for (name, got, want) in &checked {
+            let line = format!("{name}: {got:?} (want {want:?})");
+            if got != want {
+                wrong.push(line.clone());
+            }
+            report.push(line);
+        }
+        for line in &not_in_place {
+            wrong.push(format!("{line} (want all in place)"));
+            report.push(format!("{line} (want all in place)"));
+        }
+        assert!(
+            wrong.is_empty(),
+            "verdict mismatches:\n{}\nall checked:\n{}",
+            wrong.join("\n"),
+            report.join("\n")
+        );
         ensure_time(session, "CostAuditLastUse.bumpKept.time");
         let copied = time(
             session,
@@ -2452,6 +2477,9 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
 /// whose time charges no copy makes none on the machine, and one whose
 /// time charges a copy makes one. This is what ties a `set` charged 1 to
 /// what the runtime does.
+// Compares the machine with the expected answer listed beside each call,
+// not with the analysis, so a new case here can't fail before a fix; the
+// verdict and time-growth checks above are what show a fix.
 #[test]
 fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
     let cases = [
