@@ -188,6 +188,8 @@ mod time;
 mod type_arguments;
 mod undo;
 mod unify;
+#[cfg(test)]
+mod unify_conv_tests;
 mod update_lemmas;
 
 use std::borrow::Cow;
