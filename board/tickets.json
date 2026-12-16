@@ -57207,7 +57207,7 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 00:14, Sonnet, est. 30 min.",
+      "body": "Started 16 Dec 00:14, Sonnet, est. 30 min.\n\nDone on lane/SW-6813: whole_body flag into expression_lints (option-map, or-fail); L-MATCHES skips a whole-body lambda. Finding: L-MATCH-SOME still fires on a whole-body lambda (def f: T → Option U := x => match x …); the lint-fix trial comparing generated equations (SW-6810 b) not done.",
       "created": "2026-12-13",
       "updated": "2026-12-16",
       "commits": []
