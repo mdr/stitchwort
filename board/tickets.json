@@ -62490,7 +62490,7 @@
     {
       "id": 7107,
       "title": "[Sonnet] W-ARRAY-COPY precision: a let-bound constructor ({left = l, right = r}) loses per-field precision as a let-bound call did before SW-7095; extend Own::Split to constructor and record literals",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62498,7 +62498,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 15:40, Sonnet, est. 35 min; base has SW-7108.",
+      "body": "Started 16 Dec 15:40, Sonnet, est. 35 min; base has SW-7108.\n\n16 Dec: Own::Split now covers let-bound record literals and constructor applications (split_ctor in consume.rs); cost_audit cases added, failing before. Examples with Array/.time/W-ARRAY-COPY (67 files): check output identical before/after.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
