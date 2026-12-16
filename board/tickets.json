@@ -1,5 +1,5 @@
 {
-  "next": 7099,
+  "next": 7100,
   "tickets": [
     {
       "id": 47,
@@ -62325,7 +62325,7 @@
     },
     {
       "id": 7098,
-      "title": "[Opus] Kernel: checking a long if … else if … chain is ~cubic in conversion at each nested application (depth 100: 105 M steps, 10.8 s in the kernel)",
+      "title": "[Opus] Branch equations of a long if … else if … chain grow cubically (ite_step's motives copy the rest of the chain): share the tails",
       "status": "doing",
       "agent": "",
       "where": "",
@@ -62334,7 +62334,23 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 12:35, Sonnet, est. 45 min.\n\n16 Dec 12:39: Sonnet stopped as briefed (kernel). check --timings: kernel 10.8 of 12.5 s at depth 100; steps 14 M (50) → 105 M (100), ~cubic; samples under define_group → install_group → check_form → check_app → conv_with (same_spines, eval, identical_within; free_variables/subterms from closure comparison and hashing). Continuing on Opus (kernel speed only; acceptance unchanged; Fable review before merge). Model result: Sonnet, worked (stopped at kernel).",
+      "body": "Started 16 Dec 12:35, Sonnet, est. 45 min.\n\n16 Dec 12:39: Sonnet stopped as briefed (kernel). check --timings: kernel 10.8 of 12.5 s at depth 100; steps 14 M (50) → 105 M (100), ~cubic; samples under define_group → install_group → check_form → check_app → conv_with (same_spines, eval, identical_within; free_variables/subterms from closure comparison and hashing). Continuing on Opus (kernel speed only; acceptance unchanged; Fable review before merge). Model result: Sonnet, worked (stopped at kernel).\n\n16 Dec 12:54: Opus found the cost in the generated branch equations (ite_step's J motives copy the rest of the chain: ~D³ nodes; 99.8% of kernel steps). Orchestrator's call: shared tails in equations.rs (no cap: that's scope). Timings attribution → SW-7099. Opus review after.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7099,
+      "title": "[Sonnet] check --timings books a definition's generated equations under the definition's own row, so a slow equation group looks like a slow definition (sent SW-7098's profile to the kernel). Give equations their own row (or column), and add STITCHWORT_NO_EQUATIONS-style switch for profiling if cheap; docs/performance note: rule generated equations out first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
