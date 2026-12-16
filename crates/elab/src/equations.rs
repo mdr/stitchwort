@@ -2384,6 +2384,41 @@ impl Elaborator {
         kind: Kind,
         local_key: Option<&str>,
     ) -> Result<()> {
+        // `STITCHWORT_NO_EQUATIONS=1`: a profiling aid that changes results
+        // (anything using a branch equation or `f.induct` fails); with it,
+        // time `check --timings` shows against a definition is the
+        // definition's own. Use `--no-cache`: records would keep the missing
+        // equations.
+        if stitchwort_core::env_flag::env_flag("STITCHWORT_NO_EQUATIONS") {
+            return Ok(());
+        }
+        if !crate::timings::enabled() {
+            return self.generate_equations_inner(f, signature, equations, kind, local_key);
+        }
+        // Its own `--timings` row, split into elaboration and kernel time
+        // as for a declaration.
+        let frame = crate::timings::decl_begin(&self.ev());
+        let result = self.generate_equations_inner(f, signature, equations, kind, local_key);
+        if let Decl::Signature { name, .. } = signature {
+            let prefix = if self.unit.namespace_root.is_empty() {
+                format!("{}.", self.unit.module_path)
+            } else {
+                self.unit.namespace_root.clone()
+            };
+            let label = format!("{prefix}{} (equations)", name.text);
+            crate::timings::equations_end(frame, &self.ev(), label);
+        }
+        result
+    }
+
+    fn generate_equations_inner(
+        &mut self,
+        f: DefId,
+        signature: &Decl,
+        equations: &[Decl],
+        kind: Kind,
+        local_key: Option<&str>,
+    ) -> Result<()> {
         let Decl::Signature {
             name: def_name,
             theorem,

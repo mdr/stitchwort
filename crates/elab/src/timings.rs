@@ -28,6 +28,10 @@
 //! exclusive too: a library file that loads while a declaration is checked
 //! counts against the file.
 //!
+//! A definition's generated branch equations are a declaration row of
+//! their own, `NS.f (equations)`, and are not counted in `NS.f`'s row
+//! (`STITCHWORT_NO_EQUATIONS=1` skips them, for profiling).
+//!
 //! The timing code lives here, around the elaborator's calls into the
 //! kernel, not in the kernel. When the variable is unset, every hook is one
 //! read of a cached flag.
@@ -395,7 +399,18 @@ pub(crate) fn facts_attempts(attempts: usize) {
 
 /// Ends the innermost declaration and records its row. Called after its
 /// operation has ended, so that its steps are counted.
-pub(crate) fn decl_end(mut guard: DeclFrame, g: &Ev, label: String) {
+pub(crate) fn decl_end(guard: DeclFrame, g: &Ev, label: String) {
+    decl_end_in(guard, g, label, false);
+}
+
+/// Ends a definition's generated equations, a row of their own inside the
+/// definition's row (`Probe.f (equations)`): the definition's row loses
+/// their time, steps and nodes.
+pub(crate) fn equations_end(guard: DeclFrame, g: &Ev, label: String) {
+    decl_end_in(guard, g, label, true);
+}
+
+fn decl_end_in(mut guard: DeclFrame, g: &Ev, label: String, nested: bool) {
     guard.ended = true;
     let Some(frame) = DECLS.with(|d| d.borrow_mut().pop()) else {
         return;
@@ -403,13 +418,42 @@ pub(crate) fn decl_end(mut guard: DeclFrame, g: &Ev, label: String) {
     let total = frame.start.elapsed();
     let peaks = g.machine.budget.take_peaks();
     g.machine.budget.restore_peaks(frame.outer_peaks);
+    if nested && g.env.def_count() == frame.defs_before {
+        // Nothing generated (a theorem, a skipped definition): no row, and
+        // what time it took stays in the definition's.
+        DECLS.with(|d| {
+            if let Some(parent) = d.borrow_mut().last_mut() {
+                parent.kernel += frame.kernel;
+                parent.children += frame.children;
+                parent.child_nodes += frame.child_nodes;
+                parent.child_steps += frame.child_steps;
+            }
+        });
+        return;
+    }
     let (nodes, _) = made(g, &frame);
     let steps = g
         .machine
         .budget
         .total_work()
         .saturating_sub(frame.steps_before);
+    let steps_total = steps;
     let steps = steps.saturating_sub(frame.child_steps);
+    DECLS.with(|d| {
+        if nested && let Some(parent) = d.borrow_mut().last_mut() {
+            parent.children += total;
+            parent.child_nodes += nodes;
+            parent.child_steps += steps_total;
+            let now = g.machine.budget.phase_steps();
+            for (child, (now, before)) in parent
+                .child_phases
+                .iter_mut()
+                .zip(now.iter().zip(&frame.phases_before))
+            {
+                *child += now.saturating_sub(*before);
+            }
+        }
+    });
     let phases = step_phases().then(|| {
         let now = g.machine.budget.phase_steps();
         let mut phases: [u64; PHASES] = std::array::from_fn(|i| {

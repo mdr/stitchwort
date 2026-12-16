@@ -99,7 +99,12 @@ fn declarations_are_listed_slowest_first_with_full_names() {
     }
     assert!(all.iter().any(|r| r.name == "Std.List.length"));
     // This file's, by their full names; a mutually recursive pair is one row.
-    let rows: Vec<&Row> = all.iter().filter(|r| r.name.starts_with("Main.")).collect();
+    // The equations a definition made are rows of their own
+    // (`Main.small0 (equations)`), checked by their own test below.
+    let rows: Vec<&Row> = all
+        .iter()
+        .filter(|r| r.name.starts_with("Main.") && !r.name.ends_with("(equations)"))
+        .collect();
     let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
     assert_eq!(rows.len(), 28, "{names:?}");
     assert!(names.contains(&"Main.slow"), "{names:?}");
@@ -192,7 +197,7 @@ fn the_largest_read_back_and_deepest_frames_are_reported() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     let row = stderr
         .lines()
-        .rfind(|l| l.trim_start().starts_with("Main.t "))
+        .rfind(|l| l.trim_start().starts_with("Main.t ") && !l.contains("(equations)"))
         .unwrap_or_else(|| panic!("{stderr}"));
     assert_eq!(
         row.split_whitespace().collect::<Vec<_>>(),
@@ -317,4 +322,44 @@ fn check_timings_counts_components_elaborated_and_cached() {
         stderr.contains("components: 0 elaborated, 1 from the cache"),
         "{stderr}"
     );
+}
+
+/// A definition's generated equations are a declaration row of their own,
+/// `A.f (equations)`, so a slow equation group isn't read as a slow
+/// definition (SW-7099); `STITCHWORT_NO_EQUATIONS=1` leaves them out.
+#[test]
+fn check_timings_lists_equations_as_their_own_row() {
+    let base = std::env::temp_dir().join(format!("stitchwort-timings-eqs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let dir = base.join("proj");
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "").unwrap();
+    std::fs::write(
+        dir.join("src/a.sw"),
+        "namespace A\n\n\
+         def f (n: Nat): Nat :=\n  if n = 0 then 1 else if n = 1 then 2 else 3\n",
+    )
+    .unwrap();
+    let run = |equations: bool| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+        command
+            .args(["check", "--no-cache", "--timings=all", "A"])
+            .current_dir(&dir);
+        if !equations {
+            command.env("STITCHWORT_NO_EQUATIONS", "1");
+        }
+        let out = command.output().expect("run stitchwort");
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8_lossy(&out.stderr).into_owned()
+    };
+    let stderr = run(true);
+    for name in ["A.f ", "A.f (equations) "] {
+        assert!(
+            stderr.lines().any(|l| l.starts_with(name)),
+            "{name:?} missing:\n{stderr}"
+        );
+    }
+    let stderr = run(false);
+    assert!(stderr.lines().any(|l| l.starts_with("A.f ")), "{stderr}");
+    assert!(!stderr.contains("(equations)"), "{stderr}");
 }
