@@ -62645,7 +62645,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 15:22, Sonnet, est. 45 min; base has SW-7115.",
+      "body": "Started 16 Dec 15:22, Sonnet, est. 45 min; base has SW-7115.\n\n16 Dec 15:40: lane done (Sonnet, ~40 min, est. 45). pub struct Env(Values), no Deref; ptr_eq/address for identity; Value 56 / Env 16 asserted. Steps identical on d100, d200, Fmt.Blank; CPU within noise. Core 590, soundness, prelude hash, resources pass. Fable review before merge. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
