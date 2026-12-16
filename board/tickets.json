@@ -62637,7 +62637,7 @@
     {
       "id": 7116,
       "title": "[Sonnet] Persistent environment stage 1 (docs/proposals/persistent-environment.md): an Env newtype over today's flat closure environment, separate from constructor fields; every builder and reader through its small API; compile-time check that Value stays 56 bytes. Identical results: step counts per declaration on SW-7097 d100/d200/d400 and one tools/fmt namespace, hashes unchanged, soundness set, reference differential and deep-freeing tests",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62645,7 +62645,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 15:22, Sonnet, est. 45 min; base has SW-7115.",
+      "body": "Started 16 Dec 15:22, Sonnet, est. 45 min; base has SW-7115.\n\nDone 16 Dec 15:39, Sonnet: Env newtype in value.rs; steps identical on d100/d200/fmt Blank; d200 user CPU 5.31-5.47 before vs 5.33-5.37 after; core 590, soundness, snap:hashes PRELUDE=1 (unchanged), resources, differential unit test pass.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
