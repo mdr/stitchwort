@@ -1769,7 +1769,15 @@ impl An<'_> {
                     .len()
                     .checked_sub(ix + 1)
                     .ok_or((Reason::NotOwned, None))?;
-                let roots = self.owned(level, cut, env, lf)?;
+                let roots = match self.owned(level, cut, env, lf) {
+                    // A later use is the more direct reason: even a callback
+                    // that never keeps the array would copy here.
+                    Err((Reason::UnknownCallback, None)) => {
+                        self.last_use(env[level].key, env[level].lam, ptr(t), path, cut, lf)?;
+                        return Err((Reason::UnknownCallback, None));
+                    }
+                    roots => roots?,
+                };
                 self.last_use(env[level].key, env[level].lam, ptr(t), path, cut, lf)?;
                 let mut out = Vec::new();
                 for root in roots {
