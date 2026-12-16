@@ -62260,7 +62260,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 11:40, Opus, est. 45 min.",
+      "body": "Started 16 Dec 11:40, Opus, est. 45 min.\n\n16 Dec 12:04: lane done (Opus, 23 min, est. 45). lambda_result reports what a lambda's result relies on (its parameters → what the callee hands them); busy list breaks foldLeft's accumulator cycle; Own::Fails keeps the real reason. keepApplied 6 → 106, lastOf 8 → 108, machine copies 1 each. 47 examples identical. Opus review of the cycle guard before merge.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
