@@ -61521,7 +61521,7 @@
     {
       "id": 7054,
       "title": "[Sonnet] lsp::aoc_navigation_matches_check_index fails after the SW-7050/1910/4632 merges: hover on Nat.divSuccStep (aoc 2025 Day01 Proofs/Part2.sw:115:10) prints ((x => (x.decEq 0).holds) ((a + 1) % d)).toNat where the check index header has (((a + 1) % d).decEq 0).holds.toNat; find which merge (likely SW-7050's printer begin/end_printing) and fix (verifier finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
