@@ -62282,7 +62282,7 @@
     {
       "id": 7095,
       "title": "[Sonnet] W-ARRAY-COPY precision: binding a built value with let loses the 'skip another field' precision SW-7087 gives a direct call (let o = duo l r; o.left.push 1 stays a copy where (duo l r).left.push 1 is in place); carry result places through a let (SW-7087 review N3)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62293,7 +62293,9 @@
       "body": "Started 16 Dec 14:01, Sonnet, est. 35 min; Opus review after.\n\n16 Dec 14:16: lane done (Sonnet, ~45 min, est. 35). Own::Split: a let-bound call result that fails whole is judged per first step of its result places; let form now in place (machine none), controls copy. 49 examples identical. Opus review before merge.\n\n16 Dec 14:25: Opus review docs/reviews/SW-7095-let-split.md: merge; 35 probes, no undercharge; also frees lifted matches and whole-value calls (59 → 8, 61 → 10). S1/S2/nits → follow-up. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "25016f526"
+      ]
     },
     {
       "id": 7096,
