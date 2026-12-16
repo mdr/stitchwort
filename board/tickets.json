@@ -51309,17 +51309,17 @@
     {
       "id": 6470,
       "title": "Notes that read the attempt's obligations go missing when the error comes from a resumed queued comparison (solve_obligations_until_stuck takes them out while resuming); SW-6466 copied former_note at queue time as a patch; make the set-aside obligations visible while resuming, then drop the copy (SW-6466 finding)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 16 Dec 00:51, Opus, est. 30 min.",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
@@ -51868,7 +51868,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 00:46, Sonnet, est. 25 min.",
+      "body": "Started 16 Dec 00:46, Sonnet, est. 25 min.\n\n16 Dec 00:51: lane done (Sonnet, 5 min, est. 25). std File::lock on <cache>.lock around read-merge-rename; unlocked fallback if locking fails. Concurrency test fails without the lock (1 of 8 kept). Model result: Sonnet, worked.",
       "created": "2026-12-11",
       "updated": "2026-12-16",
       "commits": []
