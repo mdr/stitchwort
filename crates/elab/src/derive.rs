@@ -320,7 +320,7 @@ impl Elaborator {
     ) -> InstancesBefore {
         let had = group
             .iter()
-            .map(|&r| interface.is_some_and(|i| self.tables.instances.rows().contains_key(&(i, r))))
+            .map(|&r| interface.is_some_and(|i| self.tables.instances.get(&(i, r)).is_some()))
             .collect();
         InstancesBefore {
             interface,
