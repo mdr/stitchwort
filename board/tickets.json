@@ -1,5 +1,5 @@
 {
-  "next": 7069,
+  "next": 7071,
   "tickets": [
     {
       "id": 47,
@@ -61679,7 +61679,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "More repros from SW-7062: dev/repros/sw-7062/p10.sw (lifted: 1 copy at run time, no warning; same code written directly warns), p9b.sw (keepOld: 3 copies, no warning).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -61695,7 +61695,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 07:42, Opus, est. 30 min.",
+      "body": "Started 16 Dec 07:42, Opus, est. 30 min.\n\n16 Dec 07:57: lane done (Opus, 14 min, est. 30). Can't arise: a case tree splits each variable once on a path; later matches are lifted and passed the constructor, so aliasing shows as a reuse in the caller. Pin example array-copy-match-twice + comment. Reviewed. Repros kept in dev/repros/sw-7062. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -61798,6 +61798,38 @@
       ],
       "epic": "proof-automation",
       "body": "Started 16 Dec 07:44, Sonnet, est. 30 min.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7069,
+      "title": "[Sonnet] W-ARRAY-COPY false alarm on a decided if: in match state | Some a => Some (if a.size > 1000 then a else a.push i), the Prop comparison goes through the Decidable helper with lambda arms, so the analysis sees a captured ('a lambda captures it'; f.time 104 for 100 elements) though the run makes no copies; a Bool if (SW-6630) is read correctly. Read the Decidable helper's call like a Bool if. Repro dev/repros/sw-7062/p7.sw (SW-7062 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7070,
+      "title": "[Sonnet] f.time gives E-NO-TIME ('can't name its type') when a copy is charged on a pattern variable: match o | Some a => bump a + a.size; type_value in time.rs only knows parameters' types. Repro dev/repros/sw-7062/p4.sw (SW-7062 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
