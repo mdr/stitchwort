@@ -5219,7 +5219,7 @@
     {
       "id": 1862,
       "title": "[Sonnet] Tour page: holes and live goals (? in a proof, the goal it reports, the editor's hover)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5228,7 +5228,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 9). 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: web/guide (45 files) has no holes or live-goals page.\n\nTriage (D3799, 2026-11-29): Tour page for holes and live goals. Size S. Evidence: web/guide has 45 files, none on holes or live goals (ls)\n\nStarted 16 Dec 03:42, Sonnet, est. 20 min.",
+      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 9). 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: web/guide (45 files) has no holes or live-goals page.\n\nTriage (D3799, 2026-11-29): Tour page for holes and live goals. Size S. Evidence: web/guide has 45 files, none on holes or live goals (ls)\n\nStarted 16 Dec 03:42, Sonnet, est. 20 min.\n\nClosed 16 Dec 03:43 (orchestrator): already covered by the tour's 'Holes that warn and run' (web/guide/48-holes.sw) and 'split from a hole' (37); goals reported by check. No change.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
