@@ -132,15 +132,6 @@ expression: output
     │ 
     │ Note 3: the `≠` lines are known from the arms above; `auto` and `byDecision` prove them
 ────╯
-[E-TYPE-MISMATCH] Error: type mismatch
-    ╭─[ goals/arm-as-written-nested-match.sw:47:14 ]
-    │
- 47 │       | _ => k
-    │              ┬  
-    │              ╰── expected `p None (Some False)`, but this has type `p None None`
-    │ 
-    │ Note: this arm is checked in 4 cases, and this error is in the case where `o` is `None` and `r` is `Some False`
-────╯
 [GOAL] Goal: in `errorInBoth`
     ╭─[ goals/arm-as-written-nested-match.sw:43:18 ]
     │
@@ -162,4 +153,13 @@ expression: output
     │                          ⊢ p o (Some True)
     │ 
     │ Note: this arm is checked in 2 cases; the goal shown is the arm as written, not any one case
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ goals/arm-as-written-nested-match.sw:47:14 ]
+    │
+ 47 │       | _ => k
+    │              ┬  
+    │              ╰── expected `p None (Some False)`, but this has type `p None None`
+    │ 
+    │ Note: this arm is checked in 4 cases, and this error is in the case where `o` is `None` and `r` is `Some False`
 ────╯

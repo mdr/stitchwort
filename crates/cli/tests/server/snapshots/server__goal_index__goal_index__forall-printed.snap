@@ -66,59 +66,6 @@ expression: json
           {
             "range": [
               12,
-              23,
-              12,
-              23
-            ],
-            "replacement": "∀ "
-          },
-          {
-            "range": [
-              12,
-              32,
-              12,
-              34
-            ],
-            "replacement": "=>"
-          }
-        ],
-        "title": "Write ∀ instead of ->"
-      }
-    ],
-    "labels": [
-      {
-        "file": 0,
-        "message": "write `∀ (…) =>` instead of `(…) ->`",
-        "range": [
-          12,
-          23,
-          12,
-          31
-        ]
-      }
-    ],
-    "message": "this statement is written as a function type: `∀` is for a statement",
-    "notes": [
-      "a statement quantified over a variable is `∀ (x: T) => P`; `(x: T) -> V` is for a function type whose result is a type, and `A -> B` for an implication whose hypothesis is unnamed. The quick fix \"Write ∀ instead of ->\" does it"
-    ],
-    "range": [
-      12,
-      23,
-      12,
-      31
-    ],
-    "severity": "warning"
-  },
-  {
-    "code": "L-FORALL-ARROW",
-    "file": 0,
-    "fixes": [
-      {
-        "applicability": "certain",
-        "edits": [
-          {
-            "range": [
-              12,
               11,
               12,
               11
@@ -159,6 +106,59 @@ expression: json
       11,
       12,
       19
+    ],
+    "severity": "warning"
+  },
+  {
+    "code": "L-FORALL-ARROW",
+    "file": 0,
+    "fixes": [
+      {
+        "applicability": "certain",
+        "edits": [
+          {
+            "range": [
+              12,
+              23,
+              12,
+              23
+            ],
+            "replacement": "∀ "
+          },
+          {
+            "range": [
+              12,
+              32,
+              12,
+              34
+            ],
+            "replacement": "=>"
+          }
+        ],
+        "title": "Write ∀ instead of ->"
+      }
+    ],
+    "labels": [
+      {
+        "file": 0,
+        "message": "write `∀ (…) =>` instead of `(…) ->`",
+        "range": [
+          12,
+          23,
+          12,
+          31
+        ]
+      }
+    ],
+    "message": "this statement is written as a function type: `∀` is for a statement",
+    "notes": [
+      "a statement quantified over a variable is `∀ (x: T) => P`; `(x: T) -> V` is for a function type whose result is a type, and `A -> B` for an implication whose hypothesis is unnamed. The quick fix \"Write ∀ instead of ->\" does it"
+    ],
+    "range": [
+      12,
+      23,
+      12,
+      31
     ],
     "severity": "warning"
   },

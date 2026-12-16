@@ -11,15 +11,6 @@ expression: warnings
     │ 
     │ Note: `Unit` is the trivially true proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow "bool-false-prop"]` where the `Bool` is meant
 ────╯
-[L-WALK-UNUSED] Warning: this lemma fits no call the walk met
-    ╭─[ accept/walk-unused-item.sw:18:25 ]
-    │
- 18 │   byWalking [givesLook, oneEqOne]
-    │                         ────┬───  
-    │                             ╰───── unused
-    │ 
-    │ Note: remove it from the brackets; if a call was meant to use it, the walk didn't meet that call as written
-────╯
 [L-BOOL-FALSE-PROP] Hint: `True` here is the `Bool`, read as `True = True`: write `Unit`
     ╭─[ accept/walk-unused-item.sw:17:87 ]
     │
@@ -28,4 +19,13 @@ expression: warnings
     │                                                                                         ╰─── a proposition is expected, so this is `True = True`
     │ 
     │ Note: `Unit` is the trivially true proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow "bool-false-prop"]` where the `Bool` is meant
+────╯
+[L-WALK-UNUSED] Warning: this lemma fits no call the walk met
+    ╭─[ accept/walk-unused-item.sw:18:25 ]
+    │
+ 18 │   byWalking [givesLook, oneEqOne]
+    │                         ────┬───  
+    │                             ╰───── unused
+    │ 
+    │ Note: remove it from the brackets; if a call was meant to use it, the walk didn't meet that call as written
 ────╯

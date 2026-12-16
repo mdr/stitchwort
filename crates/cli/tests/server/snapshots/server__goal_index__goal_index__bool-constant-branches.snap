@@ -86,7 +86,7 @@ expression: json
     ],
     "message": "in `allTwo`",
     "notes": [
-      "this statement is false; a counterexample:\n  b = True\n  c = False\n`[b, c].all (x => x) = b` is false:\n  left:  False\n  right: True"
+      "this statement is false; a counterexample:\n  b = True\n  c = False\n`[b, c].all (x => x) = b` is false at those values:\n  left:  False\n  right: True"
     ],
     "range": [
       10,
@@ -143,7 +143,7 @@ expression: json
     ],
     "message": "in `anyTwo`",
     "notes": [
-      "this statement is false; a counterexample:\n  b = False\n  c = True\n`[b, c].any (x => x) = b` is false:\n  left:  True\n  right: False"
+      "this statement is false; a counterexample:\n  b = False\n  c = True\n`[b, c].any (x => x) = b` is false at those values:\n  left:  True\n  right: False"
     ],
     "range": [
       12,
@@ -199,7 +199,7 @@ expression: json
     ],
     "message": "in `besideBool`",
     "notes": [
-      "this statement is false; a counterexample:\n  k = 0\n  b = False\n`(k <= 2) = (k <= 2 && b)` is false:\n  left:  True\n  right: False"
+      "this statement is false; a counterexample:\n  k = 0\n  b = False\n`(k <= 2) = (k <= 2 && b)` is false at those values:\n  left:  True\n  right: False"
     ],
     "range": [
       14,

@@ -2,19 +2,6 @@
 source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
-[W-ARRAY-COPY] Warning: this `match` copies its array, which its `pop` changes: it is a callback's parameter, and the function calling the callback may keep the array it passes
-    ╭─[ accept/array-copy-fold-pop-shared.sw:10:5 ]
-    │
- 10 │ ╭─▶     match state with
-    ┆ ┆   
- 14 │ ├─▶           | None => (Array.empty, total))
-    │ │                                               
-    │ ╰─────────────────────────────────────────────── copies the whole array, O(size)
-    │     
-    │     Note 1: the check can't always see that the function calling the callback hands the array over: `stitchwort run --machine --profile` reports the copies a run really makes
-    │     
-    │     Note 2: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
-────╯
 [L-RANGE] Hint: write `List.range 0 n` as the range `0 ..< n`
    ╭─[ accept/array-copy-fold-pop-shared.sw:8:18 ]
    │
@@ -35,3 +22,16 @@ try: write a range
    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ───╯
 try: write a range
+[W-ARRAY-COPY] Warning: this `match` copies its array, which its `pop` changes: it is a callback's parameter, and the function calling the callback may keep the array it passes
+    ╭─[ accept/array-copy-fold-pop-shared.sw:10:5 ]
+    │
+ 10 │ ╭─▶     match state with
+    ┆ ┆   
+ 14 │ ├─▶           | None => (Array.empty, total))
+    │ │                                               
+    │ ╰─────────────────────────────────────────────── copies the whole array, O(size)
+    │     
+    │     Note 1: the check can't always see that the function calling the callback hands the array over: `stitchwort run --machine --profile` reports the copies a run really makes
+    │     
+    │     Note 2: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯

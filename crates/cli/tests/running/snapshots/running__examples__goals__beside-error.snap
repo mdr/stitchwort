@@ -2,6 +2,14 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[GOAL] Goal: in `zeroMul`
+   ╭─[ goals/beside-error.sw:5:13 ]
+   │
+ 5 │   | Zero => ?
+   │             ┬  
+   │             ╰── ⊢ 0 * 0 = 0 * 0
+   │                   computes to 0 = 0
+───╯
 [E-REFL] Error: `byComputing` can't prove this
    ╭─[ goals/beside-error.sw:6:15 ]
    │
@@ -10,12 +18,4 @@ expression: output
    │                    ╰─────── `0` and `k * 0` aren't equal
    │ 
    │ Note: `byComputing` proves `a = b` only when both sides compute to the same value
-───╯
-[GOAL] Goal: in `zeroMul`
-   ╭─[ goals/beside-error.sw:5:13 ]
-   │
- 5 │   | Zero => ?
-   │             ┬  
-   │             ╰── ⊢ 0 * 0 = 0 * 0
-   │                   computes to 0 = 0
 ───╯

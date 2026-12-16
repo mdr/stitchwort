@@ -41,7 +41,7 @@ expression: json
     ],
     "message": "in `doubleIsSquare`",
     "notes": [
-      "this statement is false; a counterexample:\n  n = 1\n`n + n = n * n` is false:\n  left:  2\n  right: 1"
+      "this statement is false; a counterexample:\n  n = 1\n`n + n = n * n` is false at those values:\n  left:  2\n  right: 1"
     ],
     "range": [
       2,

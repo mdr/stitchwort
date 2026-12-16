@@ -482,34 +482,6 @@ expression: json
     "severity": "goal"
   },
   {
-    "code": "E-TYPE-MISMATCH",
-    "file": 0,
-    "fixes": [],
-    "labels": [
-      {
-        "file": 0,
-        "message": "expected `p None (Some False)`, but this has type `p None None`",
-        "range": [
-          46,
-          13,
-          46,
-          14
-        ]
-      }
-    ],
-    "message": "type mismatch",
-    "notes": [
-      "this arm is checked in 4 cases, and this error is in the case where `o` is `None` and `r` is `Some False`"
-    ],
-    "range": [
-      46,
-      13,
-      46,
-      14
-    ],
-    "severity": "error"
-  },
-  {
     "code": "GOAL",
     "file": 0,
     "fixes": [],
@@ -598,5 +570,33 @@ expression: json
       22
     ],
     "severity": "goal"
+  },
+  {
+    "code": "E-TYPE-MISMATCH",
+    "file": 0,
+    "fixes": [],
+    "labels": [
+      {
+        "file": 0,
+        "message": "expected `p None (Some False)`, but this has type `p None None`",
+        "range": [
+          46,
+          13,
+          46,
+          14
+        ]
+      }
+    ],
+    "message": "type mismatch",
+    "notes": [
+      "this arm is checked in 4 cases, and this error is in the case where `o` is `None` and `r` is `Some False`"
+    ],
+    "range": [
+      46,
+      13,
+      46,
+      14
+    ],
+    "severity": "error"
   }
 ]

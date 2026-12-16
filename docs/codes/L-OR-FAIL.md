@@ -5,15 +5,19 @@ A hint: a `match` on an `Option` with the arms `Some x => x` and `None => Fail.f
 ```sw broken
 import Std (Fail, Nat, Option)
 
-def head (o: Option Nat): {Fail} Nat := match o with
-  | Some n => n
-  | None => Fail.fail "missing"
+def head (o: Option Nat): {Fail} Nat :=
+  let what := "missing"
+  match o with
+    | Some n => n
+    | None => Fail.fail what
 ```
 
 ```sw fixed
 import Std (Fail, Nat, Option)
 
-def head (o: Option Nat): {Fail} Nat := o.orFail "missing"
+def head (o: Option Nat): {Fail} Nat :=
+  let what := "missing"
+  o.orFail what
 ```
 
 It stays quiet where the `match` is something else: a value arm that does more than return what it binds, another failing arm (a different call, an arm that does more), a guard, a wildcard in place of `None` or `Err e`, a `Fail.fail` that is not the library's, several subjects, and, for a `Result`, `Err _ => Fail.fail msg` or any message but the error itself (`Result.orFail` fails with the error).

@@ -274,8 +274,9 @@ fn a_file_with_an_error_still_runs_the_tests_that_dont_use_it() {
 }
 
 /// A `decreasing` definition is admitted before the lemmas generated for
-/// it are checked, and `weird2`'s are refused (SW-2230), so its test must
-/// not run (SW-6204: it passed).
+/// it are checked, and `climbBoth`'s are refused (a call in the condition of
+/// an `if` whose branches call it too), so its test must not run (SW-6204: it
+/// passed). SW-2230's `weird2` was the case until it became supported.
 #[test]
 fn a_decreasing_definition_whose_generated_lemmas_are_refused_fails_its_tests() {
     let dir = std::env::temp_dir().join(format!(
@@ -286,14 +287,14 @@ fn a_decreasing_definition_whose_generated_lemmas_are_refused_fails_its_tests() 
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("t.sw"),
-        r#"def weird2 (n: Nat) (i: Nat): Nat
+        r#"def climbBoth (n: Nat) (i: Nat): Nat
     decreasing n - i
 :=
-  if h: i + 1 ≤ n then
-    (if big: (if i + 2 ≤ n then weird2 n (i + 2) else 0) < 100 then 1 else 0) + weird2 n (i + 1)
+  if (if i + 2 ≤ n then climbBoth n (i + 2) else 0) + i < n
+  then climbBoth n (i + 1)
   else 0
 
-test "uses weird2" := weird2 3 0 == 3
+test "uses climbBoth" := climbBoth 3 0 == 0
 test "independent" := 1 + 1 == 2
 "#,
     )
@@ -309,7 +310,7 @@ test "independent" := 1 + 1 == 2
         .collect();
     assert_eq!(
         outcomes,
-        [("uses weird2", "failed"), ("independent", "passed")]
+        [("uses climbBoth", "failed"), ("independent", "passed")]
     );
 }
 

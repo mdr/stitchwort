@@ -2,6 +2,19 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+    ╭─[ reject/match-not-found-eta-lambda.sw:11:84 ]
+    │
+ 11 │ theorem viaLambda ∀ (xs: List Nat): xs.map (n => combine n 3) = xs := match found: combine 3 with | g => byComputing
+    │                                                                                    ────┬────  
+    │                                                                                        ╰────── looked for `combine 3`
+    │ 
+    │ Note 1: in the goal `xs.map (n => combine n 3) = xs`
+    │ 
+    │ Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+    │ 
+    │ Note 3: the goal has a function written as a lambda: a function given without its argument (`f x`) is not the same term as `y => f x y`, so write the lambda
+────╯
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ reject/match-not-found-eta-lambda.sw:11:106 ]
     │
@@ -24,17 +37,4 @@ expression: output
     │ Note 4: `combine` is opaque, so its body isn't used here
     │ 
     │ Note 5: add `unfolding combine` after this declaration's signature, or rewrite with `combine.unfold`
-────╯
-[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
-    ╭─[ reject/match-not-found-eta-lambda.sw:11:84 ]
-    │
- 11 │ theorem viaLambda ∀ (xs: List Nat): xs.map (n => combine n 3) = xs := match found: combine 3 with | g => byComputing
-    │                                                                                    ────┬────  
-    │                                                                                        ╰────── looked for `combine 3`
-    │ 
-    │ Note 1: in the goal `xs.map (n => combine n 3) = xs`
-    │ 
-    │ Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
-    │ 
-    │ Note 3: the goal has a function written as a lambda: a function given without its argument (`f x`) is not the same term as `y => f x y`, so write the lambda
 ────╯
