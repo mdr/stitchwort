@@ -33,7 +33,7 @@ stitchwort-rt = { workspace = true, features = ["alloc-trace"] }
 # and everything above them, compile again for each selection (`task
 # test:features` compares the selections).
 smallvec = { workspace = true, features = ["const_generics", "union"] }
-nix = { workspace = true, features = ["fs", "ioctl", "poll", "process", "signal", "term"] }
+nix = { workspace = true, features = ["fs", "ioctl", "poll", "process", "resource", "signal", "term"] }
 rustix = { workspace = true, features = ["fs", "process", "termios"] }
 anstyle = { version = "1", default-features = true }
 cranelift-codegen = { version = "=0.136.2", features = ["x86", "arm64"] }
