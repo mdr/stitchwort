@@ -5766,10 +5766,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 6; F6). D2652. Not beside bounded readback 4a/4c. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/elab/src/unify.rs is 6,209 lines, still a single file.\n\nTriage (D3799, 2026-11-29): Pure move split Size M. Evidence: unify.rs 6.2k lines single file\n\nStarted 16 Dec 05:28, Sonnet, est. 25 min (pure move; D2652: no other lane touches unify.rs).\n\n16 Dec 05:36: lane done (Sonnet, 7 min, est. 25). unify/ with 8 theme modules + tests + proof_fixture; token-multiset check: pure apart from fmt rewraps. Reviewed. Model result: Sonnet, worked.",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 6; F6). D2652. Not beside bounded readback 4a/4c. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/elab/src/unify.rs is 6,209 lines, still a single file.\n\nTriage (D3799, 2026-11-29): Pure move split Size M. Evidence: unify.rs 6.2k lines single file\n\nStarted 16 Dec 05:28, Sonnet, est. 25 min (pure move; D2652: no other lane touches unify.rs).\n\n16 Dec 05:36: lane done (Sonnet, 7 min, est. 25). unify/ with 8 theme modules + tests + proof_fixture; token-multiset check: pure apart from fmt rewraps. Reviewed. Model result: Sonnet, worked.\n\nMerged 16 Dec 05:43.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "9364476dd"
+      ]
     },
     {
       "id": 1909,
@@ -5821,10 +5823,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 11). 30 min. F17 after SW-1902.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Small elab fixes Size S. Evidence: No commit names it\n\nStarted 16 Dec 04:47, Sonnet, est. 30 min.\n\n16 Dec 05:28: lane done (Sonnet, ~40 min, est. 30). F14: ref_log undone with the attempt (unit test; no source repro: retries re-note). F17: metas aren't empty per component (glued assertion fired thousands of times), so the invariant is at namespace start in module.rs; clear_metas calls not counted. F18 done. Reviewed. Model result: Sonnet, worked, 40 min (est. 30).",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 11). 30 min. F17 after SW-1902.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Small elab fixes Size S. Evidence: No commit names it\n\nStarted 16 Dec 04:47, Sonnet, est. 30 min.\n\n16 Dec 05:28: lane done (Sonnet, ~40 min, est. 30). F14: ref_log undone with the attempt (unit test; no source repro: retries re-note). F17: metas aren't empty per component (glued assertion fired thousands of times), so the invariant is at namespace start in module.rs; clear_metas calls not counted. F18 done. Reviewed. Model result: Sonnet, worked, 40 min (est. 30).\n\nMerged 16 Dec 05:43.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "fbff69b47"
+      ]
     },
     {
       "id": 1915,
@@ -61564,10 +61568,12 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 04:00, Sonnet, est. 30 min. Also: wording 'this call of this match copies the array it changes' on pushPop (SW-1815).\n\n16 Dec 04:34: lane done (Sonnet, 33 min, est. 30). Part 1 done: 'this match copies its array, which its pop changes'. Part 2 not: the check still can't see foldLeft hands over its accumulator when the None arm returns a fresh array; UnknownCallback warning gains a note pointing at run --machine --profile. Reviewed. Model result: Sonnet, needed fixes (part 2 unresolved, filed), 33 min (est. 30).",
+      "body": "Started 16 Dec 04:00, Sonnet, est. 30 min. Also: wording 'this call of this match copies the array it changes' on pushPop (SW-1815).\n\n16 Dec 04:34: lane done (Sonnet, 33 min, est. 30). Part 1 done: 'this match copies its array, which its pop changes'. Part 2 not: the check still can't see foldLeft hands over its accumulator when the None arm returns a fresh array; UnknownCallback warning gains a note pointing at run --machine --profile. Reviewed. Model result: Sonnet, needed fixes (part 2 unresolved, filed), 33 min (est. 30).\n\nMerged 16 Dec 05:43.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "cd38a8815"
+      ]
     },
     {
       "id": 7056,
@@ -61580,10 +61586,12 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Repro: scratch copy of tools/fmt, Result removed from CommentsKeptProof's import → E-UNKNOWN-NAME Result.okInjective (main binary with SW-6834+SW-7050). Next free slot, ahead of everything.\n\nStarted 16 Dec 04:15, Opus, est. 40 min.\n\n16 Dec 04:25: lane done (Opus, 10 min, est. 40). Not a bug: all 19 hints are real (each import removed, namespace still checks); my repro removed Result where the hint named Nat. Guard test an_import_reached_only_through_its_namespace_is_used added. Model result: Opus, worked.",
+      "body": "Repro: scratch copy of tools/fmt, Result removed from CommentsKeptProof's import → E-UNKNOWN-NAME Result.okInjective (main binary with SW-6834+SW-7050). Next free slot, ahead of everything.\n\nStarted 16 Dec 04:15, Opus, est. 40 min.\n\n16 Dec 04:25: lane done (Opus, 10 min, est. 40). Not a bug: all 19 hints are real (each import removed, namespace still checks); my repro removed Result where the hint named Nat. Guard test an_import_reached_only_through_its_namespace_is_used added. Model result: Opus, worked.\n\nMerged 16 Dec 05:43.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "17de60f8f"
+      ]
     },
     {
       "id": 7057,
@@ -61612,10 +61620,12 @@
         "impact:low"
       ],
       "epic": "parser-proofs",
-      "body": "Started 16 Dec 04:26, Sonnet, est. 15 min.\n\n16 Dec 04:31: lane done (Sonnet, 5 min, est. 15). 18 imports removed in 16 files via lint --fix; check 0, lint 0 hints, fmt clean. Waits for the running verifier. Model result: Sonnet, worked.",
+      "body": "Started 16 Dec 04:26, Sonnet, est. 15 min.\n\n16 Dec 04:31: lane done (Sonnet, 5 min, est. 15). 18 imports removed in 16 files via lint --fix; check 0, lint 0 hints, fmt clean. Waits for the running verifier. Model result: Sonnet, worked.\n\nMerged 16 Dec 05:43.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "fc9260575"
+      ]
     },
     {
       "id": 7059,
@@ -61628,10 +61638,12 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 04:45, Opus, est. 40 min. Branch from main + lane/SW-7055 + lane/SW-7060 (both touch the same analysis).\n\n16 Dec 05:23: lane done (Opus, 38 min, est. 40). Two failing steps: Own::Field refused non-record fields (Some (rest, x)); a named callback given type args (Array.push @Nat) wasn't seen as fresh. Fix: Root::Part / Source::Within for non-record fields (never charged to a caller), fresh_callback with an arity check. Examples array-copy-fold-pop(-shared). Reviewed. May change f.time terms: verifier runs hashes + aoc check. Model result: Opus, worked, 38 min (est. 40).",
+      "body": "Started 16 Dec 04:45, Opus, est. 40 min. Branch from main + lane/SW-7055 + lane/SW-7060 (both touch the same analysis).\n\n16 Dec 05:23: lane done (Opus, 38 min, est. 40). Two failing steps: Own::Field refused non-record fields (Some (rest, x)); a named callback given type args (Array.push @Nat) wasn't seen as fresh. Fix: Root::Part / Source::Within for non-record fields (never charged to a caller), fresh_callback with an arity check. Examples array-copy-fold-pop(-shared). Reviewed. May change f.time terms: verifier runs hashes + aoc check. Model result: Opus, worked, 38 min (est. 40).\n\nMerged 16 Dec 05:43.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "19cc7ee04"
+      ]
     },
     {
       "id": 7060,
@@ -61644,10 +61656,12 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 04:34, Sonnet, est. 20 min.\n\n16 Dec 04:45: lane done (Sonnet, 10 min, est. 20). judge(): an UnknownCallback owner still checks last_use first, so a later use reports UsedLater. Example array-copy-used-later-callback. Reviewed. Model result: Sonnet, worked.",
+      "body": "Started 16 Dec 04:34, Sonnet, est. 20 min.\n\n16 Dec 04:45: lane done (Sonnet, 10 min, est. 20). judge(): an UnknownCallback owner still checks last_use first, so a later use reports UsedLater. Example array-copy-used-later-callback. Reviewed. Model result: Sonnet, worked.\n\nMerged 16 Dec 05:43.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "fea8fbacf"
+      ]
     },
     {
       "id": 7061,
@@ -61692,10 +61706,12 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 05:24, Sonnet, est. 25 min. Based on lane/SW-7059.\n\n16 Dec 05:28: lane done (Sonnet, 4 min, est. 25). No analysis change: the run copies when the caller keeps the list (2 copies) and not otherwise; map's element is a Root::Part, and charging callers through list elements is a new design. One sentence in docs/codes/W-ARRAY-COPY.md. Reviewed. Model result: Sonnet, worked.",
+      "body": "Started 16 Dec 05:24, Sonnet, est. 25 min. Based on lane/SW-7059.\n\n16 Dec 05:28: lane done (Sonnet, 4 min, est. 25). No analysis change: the run copies when the caller keeps the list (2 copies) and not otherwise; map's element is a Root::Part, and charging callers through list elements is a new design. One sentence in docs/codes/W-ARRAY-COPY.md. Reviewed. Model result: Sonnet, worked.\n\nMerged 16 Dec 05:43.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "31ad1703c"
+      ]
     },
     {
       "id": 7064,
