@@ -1520,6 +1520,9 @@ impl LiveProject {
             // what it did is undone, and it is first again once that comes.
             self.session.rewind(&mark);
             self.session.release(mark);
+            // The rewind leaves the logs of failed declarations and broken
+            // tests: what this attempt logged goes.
+            (self.session.elab).retain_broken_tests(|ns| ns != name);
             self.plan.push_front(name);
             self.waiting = true;
             return Ok(Progress::Waiting);
@@ -1532,6 +1535,8 @@ impl LiveProject {
             Err(Cancelled) => {
                 // Rewound to it, and checked again from a new one.
                 self.session.release(mark);
+                // As above: the half-made check's logs go with it.
+                (self.session.elab).retain_broken_tests(|ns| ns != name);
                 self.plan.push_front(name);
                 return Err(Cancelled);
             }
