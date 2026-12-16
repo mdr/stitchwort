@@ -62342,7 +62342,7 @@
     {
       "id": 7099,
       "title": "[Sonnet] check --timings books a definition's generated equations under the definition's own row, so a slow equation group looks like a slow definition (sent SW-7098's profile to the kernel). Give equations their own row (or column), and add STITCHWORT_NO_EQUATIONS-style switch for profiling if cheap; docs/performance note: rule generated equations out first",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
