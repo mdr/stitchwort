@@ -61913,7 +61913,7 @@
     {
       "id": 7075,
       "title": "[Sonnet] reference.rs erased_argument: a Value::Lam head is checked only by its proof mark, so a literal lambda with a type parameter applied directly would have its type argument counted; find whether the elaborator ever makes one, and erase it like a Def head's if so (SW-7072 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -61921,7 +61921,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Started 16 Dec 09:44, Sonnet, est. 20 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
