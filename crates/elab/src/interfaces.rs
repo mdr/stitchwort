@@ -3235,3 +3235,70 @@ mod tests {
         assert_eq!(unsolved_in(&cx, &erased).map_err(|d| d.code), Ok(None));
     }
 }
+
+impl Elaborator {
+    /// Whether the module item being checked (a data type) has an instance
+    /// of `interface` declared by its module, by the names in the module's
+    /// instance declarations (§5.11).
+    pub(crate) fn declares_instance_of(&self, interface: DataId) -> bool {
+        let Some(item) = self.unit.module.item else {
+            return false;
+        };
+        self.item_declares_instance(item, interface)
+    }
+
+    /// [`Self::declares_instance_of`] for data type `d`: for a type of a
+    /// group, the module item that declared it, found by its key.
+    pub(crate) fn declares_instance_for(&self, d: DataId, interface: DataId) -> bool {
+        if self.kernel.data(d).group().len() == 1 {
+            return self.declares_instance_of(interface);
+        }
+        let key = self.data_key(d);
+        let item = self
+            .unit
+            .module
+            .item_keys
+            .iter()
+            .find(|(_, k)| **k == key)
+            .map(|(i, _)| *i);
+        item.is_some_and(|item| self.item_declares_instance(item, interface))
+    }
+
+    /// Whether the module, or an earlier one, declares an instance of
+    /// `interface` for data type `d`, whichever type is being derived now.
+    pub(crate) fn has_written_instance(&self, d: DataId, interface: DataId) -> bool {
+        if self.tables.instances.get(&(interface, d)).is_some() {
+            return true;
+        }
+        let key = self.data_key(d);
+        self.unit
+            .module
+            .item_keys
+            .iter()
+            .find(|(_, k)| **k == key)
+            .is_some_and(|(i, _)| self.item_declares_instance(*i, interface))
+    }
+
+    /// Whether the module declares an instance of `interface` for the data
+    /// type that `item` declares.
+    pub(crate) fn item_declares_instance(&self, item: usize, interface: DataId) -> bool {
+        let items = &self.unit.module.items;
+        let found = items.iter().any(|i| {
+            i.instance
+                && i.interface == Some(Global::Data(interface))
+                && i.head == Some(Global::Unchecked(item))
+        });
+        // The instance is usually a later component, so nothing else the
+        // data type's component reads covers it (SW-6413).
+        crate::reads::note(
+            || {
+                crate::reads::Ask::OwnInstance(
+                    self.kernel.data(interface).path().to_string(),
+                    items[item].name.clone(),
+                )
+            },
+            || crate::reads::answer_of([&[u8::from(found)][..]]),
+        );
+        found
+    }
+}

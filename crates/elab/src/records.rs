@@ -22,6 +22,7 @@ use std::borrow::Cow;
 use std::rc::Rc;
 use stitchwort_core::Ev;
 
+use crate::derive::Derivation;
 use crate::kernel;
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::registry::Builtin;
@@ -64,28 +65,32 @@ impl Elaborator {
         if self.is_abstract(d) {
             return self.unnoted(|e| {
                 e.no_derived_instances(d);
-                e.derive_nested(d)?;
+                e.derived(d, "its nested helpers", None, |e| e.derive_nested(d))?;
                 if !interface {
-                    e.derive_record_ext(d)?;
+                    e.derived(d, "its `ext`", None, |e| e.derive_record_ext(d))?;
                 }
                 Ok(())
             });
         }
         self.unnoted(|e| {
             if new_type {
-                e.derive_record_ext(d)?;
+                e.derived(d, "its `ext`", None, |e| e.derive_record_ext(d))?;
             }
-            e.derive_data_eq(d)?;
-            e.derive_data_show(d)?;
-            e.derive_data_ord(d)?;
-            e.derive_data_finite(d)?;
-            e.derive_nested(d)?;
+            e.derived(d, "`==`", Some(Derivation::Eq), |e| e.derive_data_eq(d))?;
+            e.derived(d, "`${…}`", Some(Derivation::Show), |e| {
+                e.derive_data_show(d)
+            })?;
+            e.derived(d, "`<`", Some(Derivation::Ord), |e| e.derive_data_ord(d))?;
+            e.derived(d, "its finiteness", None, |e| e.derive_data_finite(d))?;
+            e.derived(d, "its nested helpers", None, |e| e.derive_nested(d))?;
             if !interface {
-                e.derive_iso(d)?;
+                e.derived(d, "its isomorphism", None, |e| e.derive_iso(d))?;
             }
             if !interface && !new_type {
-                e.derive_record_ext(d)?;
-                e.derive_record_decidable(d)?;
+                e.derived(d, "its `ext`", None, |e| e.derive_record_ext(d))?;
+                e.derived(d, "its decision procedure", None, |e| {
+                    e.derive_record_decidable(d)
+                })?;
             }
             Ok(())
         })

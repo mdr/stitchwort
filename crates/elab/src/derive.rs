@@ -337,6 +337,63 @@ impl Elaborator {
         }
     }
 
+    /// Runs `f`, which derives `what` for `d` after `d` is admitted, on a
+    /// budget of its own, the size the declaration of `d` got. A derivation
+    /// can be much larger than the type it is for (the derived `==` of a
+    /// type with n constructors compares pairs of them, so its work grows
+    /// with n squared), so running it on the type's budget could fail the
+    /// type itself, for code its author never wrote.
+    ///
+    /// A derivation that runs out of steps or size is dropped instead:
+    /// `which` (if it has a table) records why, as a derivation that can't
+    /// be made does, and the `E-RESOURCE` error is kept for
+    /// [`Self::take_derive_resource_errors`] to report at the declaration
+    /// after its status is set, so the type stays checked. Running out of
+    /// stack or time is not the derivation's own: that fails the
+    /// declaration as before.
+    pub(crate) fn derived(
+        &mut self,
+        d: DataId,
+        what: &str,
+        which: Option<Derivation>,
+        f: impl FnOnce(&mut Self) -> Result<()>,
+    ) -> Result<()> {
+        let saved = self
+            .kernel
+            .machine
+            .budget
+            .start_attempt(self.options.limits);
+        let result = f(self);
+        let passed_on = self.kernel.machine.budget.restore_attempt(saved);
+        let Err(e) = result else {
+            return Ok(());
+        };
+        if passed_on || !e.is_resource() {
+            return Err(e);
+        }
+        self.clear_metas();
+        kernel::abandon_pending(&mut self.kernel);
+        let name = self.kernel.data(d).name().to_string();
+        if let Some(which) = which {
+            let group = self.kernel.data(d).group().to_vec();
+            let own = vec![false; group.len()];
+            let why = format!("deriving {what} for `{name}` ran out of resources");
+            self.refuse_group(which, &group, &own, &why);
+        }
+        let note = format!(
+            "it happened while deriving {what} for `{name}`, which the type's declaration generates; \
+             `{name}` itself is checked, and has no {what}"
+        );
+        self.unit.module.derive_resource.push(e.with_note(note));
+        Ok(())
+    }
+
+    /// The `E-RESOURCE` errors of derivations that [`Self::derived`] dropped
+    /// since the last call.
+    pub(crate) fn take_derive_resource_errors(&mut self) -> Vec<Diagnostic> {
+        std::mem::take(&mut self.unit.module.derive_resource)
+    }
+
     /// After data type or record `d` is admitted: its `DecEq` instance, if
     /// one can be derived, or else why not. The types of a group are
     /// derived together, once the last of them is admitted, each getting
