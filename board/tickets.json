@@ -62028,7 +62028,7 @@
     {
       "id": 7081,
       "title": "[Opus] Check cache: a component whose type nests a container declared earlier in the same namespace never gets a definition record (its generated Container.All row is keyed by the container, below the component's cut; SW-7080), so it is rechecked on every run. Measure how many AoC/std components this hits, then let a component record hold container-keyed generated rows, or key the row by the generated definition",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62036,7 +62036,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 16 Dec 12:01, Opus, est. 45 min: measure first.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
