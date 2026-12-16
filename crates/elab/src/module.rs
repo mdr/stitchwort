@@ -5599,7 +5599,7 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 }
                 stack.push(Work::Expr(e));
             }
-            // What the proof `arithmetic` writes refers to (crates/elab/src/omega.rs).
+            // What the proof `arithmetic` writes refers to (crates/elab/src/omega/).
             Expr::Omega { facts, .. } => {
                 out.extend(crate::omega::LIBRARY_NAMES.iter().map(Ref::Name));
                 then(&mut stack, facts.iter().map(Work::Expr).collect());

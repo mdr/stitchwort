@@ -1,0 +1,480 @@
+//! One linear search: reading the context, the facts the divisions and `natAbs` terms add, and the search with its certificate.
+
+use super::*;
+
+/// The hypotheses in scope and `extra`, read.
+pub(super) fn read_context<'l>(cx: &mut Ctx, lib: &'l Lib, extra: &[Extra]) -> Result<Reader<'l>> {
+    let mut reader = Reader {
+        lib,
+        facts: Vec::new(),
+        disjunctions: Vec::new(),
+        skipped: Vec::new(),
+        waiting: Vec::new(),
+    };
+    for level in 0..cx.level() {
+        // In a case `cases` made, a hypothesis it has copied is read as its
+        // latest copy only: the earlier ones say less (`cases.rs`).
+        if cx.cases.is_some() && crate::cases::stale(cx, level) {
+            continue;
+        }
+        let name = cx
+            .name_of_level(level)
+            .map_or_else(|| cx.names[level].to_string(), str::to_string);
+        let proof = Term::Var(cx.level() - 1 - level);
+        let ty = cx.types[level].clone();
+        if cx.lets[level].is_some()
+            && let Some(note) = waiting_note(cx, lib, &name, &ty)?
+        {
+            reader.waiting.push(note);
+        }
+        if let Some(note) = unknown_type_note(cx, &name, &ty)? {
+            reader.waiting.push(note);
+        }
+        reader.read(cx, proof, &ty, &name, 0)?;
+    }
+    for (name, term, ty) in cx.visible_locals()? {
+        if let Some(note) = unknown_type_note(cx, &name, &ty)? {
+            reader.waiting.push(note);
+        }
+        reader.read(cx, term, &ty, &name, 0)?;
+    }
+    for e in extra {
+        let before = reader.facts.len() + reader.disjunctions.len();
+        reader.read(cx, e.term.clone(), &e.ty, &e.name, 0)?;
+        if reader.facts.len() + reader.disjunctions.len() == before {
+            reader.waiting.push(format!(
+                "`arithmetic` couldn't use {}: `{}` isn't an arithmetic fact it reads",
+                e.written
+                    .as_ref()
+                    .map_or_else(|| e.name.clone(), |text| format!("listed fact `{text}`")),
+                cx.show(&e.ty)
+            ));
+        }
+    }
+    Ok(reader)
+}
+
+/// `name => body`, with `body` made with `name: p` in scope and `extra`
+/// moved under the binder.
+pub(super) fn assuming(
+    cx: &mut Ctx,
+    name: &str,
+    p: &Value,
+    extra: &[Extra],
+    body: impl FnOnce(&mut Ctx, &[Extra]) -> Result<Term>,
+) -> Result<Term> {
+    let mut shifted = Vec::new();
+    for e in extra {
+        shifted.push(Extra {
+            term: e.term.shift(&cx.g(), 1, 0)?,
+            ty: e.ty.clone(),
+            name: e.name.clone(),
+            written: e.written.clone(),
+        });
+    }
+    let mark = cx.mark();
+    cx.bind_hidden(name.into(), p.clone());
+    let made = body(cx, &shifted);
+    cx.reset(mark);
+    Ok(Term::Lam(
+        name.into(),
+        Icit::Explicit,
+        Rc::new(made?),
+        ProofMark::Unknown,
+    ))
+}
+
+/// `Int.natAbsDichotomy t` for each `t` in `sizes` (the arguments of the
+/// atoms `Int.natAbs t` that quoting found), as facts given by term, leaving
+/// out those already in `extra`. Its type is
+/// `(0 ≤ t ∧ (Int.natAbs t).toInt = t) ∨ (t < 0 ∧ (Int.natAbs t).toInt = 0 - t)`,
+/// proved in std by cases on `t` (`OfNat n`: both sides are `byComputing`; `NegSucc
+/// n`: likewise), so the kernel checks the fact like any lemma application.
+pub(super) fn nat_abs_dichotomies(
+    cx: &mut Ctx,
+    lib: &Lib,
+    extra: &[Extra],
+    sizes: &[Value],
+) -> Result<Vec<Extra>> {
+    let mut known = Vec::new();
+    for e in extra {
+        known.push(cx.quote_or_written(&e.ty)?);
+    }
+    let mut made = Vec::new();
+    for t in sizes {
+        let (term, ty) = lemma(cx, lib.nat_abs_dichotomy, &[both(cx, t)?])?;
+        let quoted = cx.quote_or_written(&ty)?;
+        if known.iter().any(|k| crate::matching::same(k, &quoted)) {
+            continue;
+        }
+        known.push(quoted);
+        let shown = cx.show(t);
+        let argument = if shown.contains(' ') {
+            format!("({shown})")
+        } else {
+            shown
+        };
+        made.push(Extra {
+            term,
+            ty,
+            name: format!("`Int.natAbsDichotomy {argument}`"),
+            written: None,
+        });
+    }
+    Ok(made)
+}
+
+/// Proves a linear goal (or `Void`) from the facts `reader` read. `sizes`
+/// gets the argument `t` of each atom `Int.natAbs t`, for
+/// [`nat_abs_dichotomies`] should this fail.
+pub(super) fn linear_once(
+    cx: &mut Ctx,
+    lib: &Lib,
+    goal: &Goal,
+    expected: &Value,
+    span: Span,
+    reader: Reader,
+    sizes: &mut Vec<Value>,
+) -> Result<Term> {
+    let mut quoter = Quoter::default();
+    let unknown = |what: &str| {
+        Diagnostic::error("E-ARITHMETIC", "`arithmetic` needs to know the goal")
+            .with_label(span, format!("{what} still has unknowns the compiler hasn't worked out"))
+            .with_note("give the missing arguments, or a type annotation, so the goal is known before `arithmetic`")
+    };
+    let sides = match goal {
+        Goal::Le(a, b) | Goal::Eq(a, b) => {
+            let a = quoter
+                .quote(cx, lib, a, span)?
+                .map_err(|_| unknown("the goal"))?;
+            let b = quoter
+                .quote(cx, lib, b, span)?
+                .map_err(|_| unknown("the goal"))?;
+            Some(Sides::Nat(a, b))
+        }
+        Goal::ILe(a, b)
+        | Goal::ILt(a, b)
+        | Goal::INotLe(a, b)
+        | Goal::INotLt(a, b)
+        | Goal::IEq(a, b) => {
+            let a = quoter
+                .quote_int(cx, lib, a, span)?
+                .map_err(|_| unknown("the goal"))?;
+            let b = quoter
+                .quote_int(cx, lib, b, span)?
+                .map_err(|_| unknown("the goal"))?;
+            Some(Sides::Int(a, b))
+        }
+        Goal::Void => None,
+    };
+    let mut quoted: Vec<Quoted> = Vec::new();
+    for fact in reader.facts {
+        if let Some(sides) = quote_fact(cx, lib, &mut quoter, &fact, span)? {
+            quoted.push(Quoted {
+                fact,
+                t: None,
+                sides,
+            });
+        }
+    }
+    // What each division atom is: on `Nat`, `q = x / k` has `q * k ≤ x` and
+    // `x < (q + 1) * k`; on `Int`, `x / k` and `x % k` have
+    // `k * (x / k) + x % k = x`, `0 ≤ x % k` and `x % k < |k|`. Quoting these
+    // may find more divisions.
+    let (mut next_division, mut next_int_division) = (0, 0);
+    loop {
+        let facts = if next_division < quoter.divisions.len() {
+            let division = quoter.divisions[next_division].clone();
+            next_division += 1;
+            division_facts(cx, lib, &quoter, &division)?
+        } else if next_int_division < quoter.int_divisions.len() {
+            let division = quoter.int_divisions[next_int_division].clone();
+            next_int_division += 1;
+            int_division_facts(cx, lib, &division)?
+        } else {
+            break;
+        };
+        for fact in facts {
+            if let Some(sides) = quote_fact(cx, lib, &mut quoter, &fact, span)? {
+                quoted.push(Quoted {
+                    fact,
+                    t: None,
+                    sides,
+                });
+            }
+        }
+    }
+    for atom in &quoter.atoms {
+        if let Some([t]) = call_args(&atom.value, lib.nat_abs).as_deref() {
+            sizes.push(t.clone());
+        }
+    }
+    // What each operation atom is, proved by `byComputing`: the environment holds
+    // the atom's own term.
+    for op in quoter.ops.clone() {
+        let atom = &quoter.atoms[op.t];
+        let nat = Rc::new(Value::Data(lib.nat, Vec::new().into()));
+        let prop = Value::Eq(
+            nat.into(),
+            Rc::new(atom.value.clone()).into(),
+            Rc::new(atom.value.clone()).into(),
+        );
+        let fact = Fact {
+            kind: Kind::Op(op.kind),
+            int: false,
+            a: atom.value.clone(),
+            b: atom.value.clone(),
+            proof: Term::Refl,
+            prop,
+            origin: format!("what `{}` is", atom_name(cx, &quoter, op.t)),
+        };
+        quoted.push(Quoted {
+            fact,
+            t: Some(NTerm::V(op.t)),
+            sides: Sides::Nat(op.a, op.b),
+        });
+    }
+    // `x * y` and `y * x` are two atoms, related by `Nat.mulComm x y` (or
+    // `Int.mulComm`).
+    for (k, (i, x, y, int)) in quoter.products.iter().enumerate() {
+        let (tx, ty) = (cx.quote_or_written(x)?, cx.quote_or_written(y)?);
+        for (j, x2, y2, int2) in &quoter.products[k + 1..] {
+            let same = crate::matching::same;
+            if int != int2
+                || !(same(&tx, &cx.quote_or_written(y2)?) && same(&ty, &cx.quote_or_written(x2)?))
+            {
+                continue;
+            }
+            let (which, name) = if *int {
+                (lib.int_mul_comm, "Int.mulComm")
+            } else {
+                (lib.mul_comm, "Nat.mulComm")
+            };
+            let (proof, prop) = lemma(cx, which, &[both(cx, x)?, both(cx, y)?])?;
+            let fact = Fact {
+                kind: Kind::Eq,
+                int: *int,
+                a: quoter.atoms[*i].value.clone(),
+                b: quoter.atoms[*j].value.clone(),
+                proof,
+                prop,
+                origin: format!("`{name} {} {}`", cx.show(x), cx.show(y)),
+            };
+            let sides = if *int {
+                Sides::Int(ITerm::V(*i), ITerm::V(*j))
+            } else {
+                Sides::Nat(NTerm::V(*i), NTerm::V(*j))
+            };
+            quoted.push(Quoted {
+                fact,
+                t: None,
+                sides,
+            });
+        }
+    }
+    let n = quoter.atoms.len();
+    let too_large = || {
+        Diagnostic::error(
+            "E-ARITHMETIC",
+            "`arithmetic` can't handle numbers this large",
+        )
+        .with_label(
+            span,
+            "a number in the goal or a fact is too large for the search",
+        )
+    };
+    // The facts' rows, flattened, and which fact each comes from.
+    let mut rows: Vec<(Source, Row)> = Vec::new();
+    let mut fact_of_row: Vec<(usize, usize)> = Vec::new();
+    for (f, q) in quoted.iter().enumerate() {
+        for (offset, row) in q.rows(n).ok_or_else(too_large)?.into_iter().enumerate() {
+            rows.push((Source::Input(rows.len()), row));
+            fact_of_row.push((f, offset));
+        }
+    }
+    let mut cases: Vec<Case> = Vec::new();
+    for (f, q) in quoted.iter().enumerate() {
+        if let Some((left, right)) = q.cases(n).ok_or_else(too_large)? {
+            cases.push(Case {
+                fact: f,
+                left,
+                right,
+            });
+        }
+    }
+    let ints: Vec<bool> = quoter.atoms.iter().map(|a| a.int).collect();
+    let mut certs: Vec<Cert> = Vec::new();
+    for neg in negations(goal, sides.as_ref(), n).ok_or_else(too_large)? {
+        let mut problem_rows = rows.clone();
+        if let Some(neg) = &neg {
+            problem_rows.push((Source::NegGoal, neg.clone()));
+        }
+        let problem = Problem {
+            n,
+            rows: problem_rows,
+            cases: cases.clone(),
+            ints: ints.clone(),
+        };
+        match search::refute(&problem, lib.limits) {
+            Ok(cert) => {
+                if !search::replay(&problem, &cert) {
+                    return Err(internal(
+                        span,
+                        "the search's certificate doesn't replay".into(),
+                    ));
+                }
+                certs.push(cert);
+            }
+            Err(failure) => {
+                let what = if neg.is_some() {
+                    "the facts and the goal's negation"
+                } else {
+                    "the facts"
+                };
+                // Shown only now: a goal can be large to print, and most
+                // calls succeed.
+                let shown = show_goal(cx, &quoter, goal, sides.as_ref(), expected);
+                return Err(failed(
+                    cx,
+                    &shown,
+                    what,
+                    &quoted,
+                    &quoter,
+                    &reader.skipped,
+                    &reader.waiting,
+                    &failure,
+                    span,
+                ));
+            }
+        }
+    }
+    emit(
+        cx,
+        lib,
+        goal,
+        expected,
+        sides,
+        &quoted,
+        &fact_of_row,
+        &quoter,
+        &certs,
+        span,
+    )
+}
+
+/// The facts saying what `x / k` and `x % k` are on `Int`, for a number `k`
+/// other than 0, from `Int.divAddMod x k`, `Int.modNonneg x k` and
+/// `Int.modLtAbs x k`. The last two take `k ≠ 0`, by `Int.neZeroOfNatAbs k
+/// rfl`.
+pub(super) fn int_division_facts(cx: &Ctx, lib: &Lib, division: &IntDivision) -> Result<Vec<Fact>> {
+    let numerator = both(cx, &division.numerator)?;
+    let divisor = both(cx, &division.divisor)?;
+    let (nonzero, _) = lemma(
+        cx,
+        lib.int_ne_zero,
+        &[divisor.clone(), (Term::Refl, Value::Refl)],
+    )?;
+    let nonzero = (nonzero.clone(), cx.eval(&nonzero)?);
+    let law = [numerator.clone(), divisor.clone()];
+    let bounds = [numerator, divisor, nonzero];
+    let origin = format!(
+        "what `{} / {}` and `{} % {}` are",
+        cx.show(&division.numerator),
+        cx.show(&division.divisor),
+        cx.show(&division.numerator),
+        cx.show(&division.divisor)
+    );
+    let mut reader = Reader {
+        lib,
+        facts: Vec::new(),
+        disjunctions: Vec::new(),
+        skipped: Vec::new(),
+        waiting: Vec::new(),
+    };
+    for (which, args) in [
+        (lib.int_div_add_mod, &law[..]),
+        (lib.int_mod_nonneg, &bounds[..]),
+        (lib.int_mod_lt_abs, &bounds[..]),
+    ] {
+        let (proof, prop) = lemma(cx, which, args)?;
+        reader.read(cx, proof, &prop, &origin, 0)?;
+    }
+    Ok(reader.facts)
+}
+
+/// The facts saying what `division`'s atom `q = x / k` is, from
+/// `Nat.divFuelLe x x k` and `Nat.divFuelBound x x k`, or for `k = 0` from
+/// `Nat.divFuelZero`.
+pub(super) fn division_facts(
+    cx: &Ctx,
+    lib: &Lib,
+    quoter: &Quoter,
+    division: &Division,
+) -> Result<Vec<Fact>> {
+    let number = |k: BigUint| (nat_term(k.clone()), Value::Nat(Rc::new(k)));
+    let numerator = both(cx, &division.numerator)?;
+    let fuel = both(cx, &division.fuel)?;
+    let origin = format!("what `{}` is", atom_name(cx, quoter, division.q));
+    let mut reader = Reader {
+        lib,
+        facts: Vec::new(),
+        disjunctions: Vec::new(),
+        skipped: Vec::new(),
+        waiting: Vec::new(),
+    };
+    // `x / 0`: the atom is `Nat.divFuel f x 0`, and `Nat.divFuelZero f x`
+    // proves it is 0 (by cases on the fuel `f`: `Nat.divFuel 0 x 0` is 0,
+    // and `Nat.divFuel (f + 1) x 0` takes a `Nat.divStep` that stops at the
+    // divisor 0). Then `x % 0`, which computes to `x - (x / 0) * 0`, is `x`.
+    if division.divisor == BigUint::default() {
+        let (proof, prop) = lemma(cx, lib.div_fuel_zero, &[fuel, numerator])?;
+        reader.read(cx, proof, &prop, &origin, 0)?;
+        return Ok(reader.facts);
+    }
+    let divisor = number(division.divisor.clone());
+    let low = lemma(
+        cx,
+        lib.div_fuel_le,
+        &[fuel.clone(), numerator.clone(), divisor.clone()],
+    )?;
+    let nonzero = lemma(cx, lib.succ_not_zero, &[number(&division.divisor - 1u32)])?;
+    // The bound needs the fuel to be enough, `numerator <= fuel`: by
+    // `Nat.leRefl` when they're the same, and by `Nat.leAddLeft k x` when the
+    // fuel is `k` more (`n + 1 <= n + 2` computes to `n <= 1 + n`).
+    // Otherwise only the lower bound is a fact.
+    let same = crate::matching::same;
+    let enough_fuel = if same(
+        &cx.quote_or_written(&division.numerator)?,
+        &cx.quote_or_written(&division.fuel)?,
+    ) {
+        Some(lemma(cx, lib.le_refl, std::slice::from_ref(&numerator))?)
+    } else {
+        let (k, base) = stitchwort_core::native::view(&cx.g(), &division.numerator)?;
+        let (k_fuel, base_fuel) = stitchwort_core::native::view(&cx.g(), &division.fuel)?;
+        match (base, base_fuel) {
+            (Some(base), Some(base_fuel))
+                if k_fuel >= k
+                    && same(
+                        &cx.quote_or_written(&base)?,
+                        &cx.quote_or_written(&base_fuel)?,
+                    ) =>
+            {
+                let more = number(&k_fuel - &k);
+                Some(lemma(cx, lib.le_add_left, &[more, both(cx, &base)?])?)
+            }
+            _ => None,
+        }
+    };
+    let high = match enough_fuel {
+        Some(enough_fuel) => Some(lemma(
+            cx,
+            lib.div_fuel_bound,
+            &[fuel, numerator, divisor, nonzero, enough_fuel],
+        )?),
+        None => None,
+    };
+    for (proof, prop) in std::iter::once(low).chain(high) {
+        reader.read(cx, proof, &prop, &origin, 0)?;
+    }
+    Ok(reader.facts)
+}

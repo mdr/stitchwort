@@ -219,7 +219,7 @@ compiler applies them itself. Congruence lemmas (`FCong`, `FCongMem`,
 `FCongRange`) have the parameters of `F`: `rewrite` and `decreasing` check
 that shape and build explicit applications (`Option.mapCong` stays
 `(x: Option a) → (f1: a → b) → (f2: a → b) → …`). And a lemma that
-`crates/elab/src/omega.rs` or `Decidable.elimEq`'s users build calls to
+`crates/elab/src/omega/` or `Decidable.elimEq`'s users build calls to
 changes only together with the code that builds them.
 
 ### A statement that spells out a match
@@ -1259,7 +1259,7 @@ hole's value comes before the argument that fixes it, you get:
   │       known before `arithmetic`
 ```
 
-(the code is `E-ARITHMETIC`, from `crates/elab/src/omega.rs`.) Moving the
+(the code is `E-ARITHMETIC`, from `crates/elab/src/omega/`.) Moving the
 equation hypothesis last in `finish`, and `byComputing` last in the call,
 produces it (checked on `solveAtMost`, 2 Dec 2026): the `ids => …` lambda is then checked while `done` is
 still `_`, and its `arithmetic` has no goal to read. The error points at the
