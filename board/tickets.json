@@ -62133,7 +62133,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 10:33, Sonnet, est. 25 min.",
+      "body": "Started 16 Dec 10:33, Sonnet, est. 25 min.\n\n16 Dec 10:45: lane done (Sonnet, ~55 min incl. redo, est. 25). left:/right: are the sides at the counterexample (the general form was already note 2); line now 'is false at those values:' when there are bindings. First pass sed-edited 90 files incl. lines without bindings; redone from real output (83 snapshots), quotes by hand. Reviewed. Model result: Sonnet, needed fixes (sed over-replaced snapshots and docs).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
