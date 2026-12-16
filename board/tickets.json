@@ -5356,7 +5356,7 @@
     {
       "id": 1876,
       "title": "[Sonnet] Parser quadratic scans: continues_bracket/bracket_depth rescan the declaration; equivalence::shape grows quadratically on long chains; timing test on a 20,000-line comma-first list",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -5365,9 +5365,9 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 4; F4, F5). 60 min.\n\nThe Opus review agrees (F9, F10): per-token depth table, push and reverse, own-span comparison.\n\nAudit note (22 Nov): Audit 22 Nov: still true: continues_bracket and bracket_depth are still in crates/syntax/src/parser.rs:639-709; equivalence::shape is still used by fmt (crates/fmt/src/same_program.rs:40), see 3225.\n\nTriage (D3799, 2026-11-29): Still true. Size M. Evidence: continues_bracket/bracket_depth still in crates/syntax/src/parser.rs; shape in fmt same_program.rs:40",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 4; F4, F5). 60 min.\n\nThe Opus review agrees (F9, F10): per-token depth table, push and reverse, own-span comparison.\n\nAudit note (22 Nov): Audit 22 Nov: still true: continues_bracket and bracket_depth are still in crates/syntax/src/parser.rs:639-709; equivalence::shape is still used by fmt (crates/fmt/src/same_program.rs:40), see 3225.\n\nTriage (D3799, 2026-11-29): Still true. Size M. Evidence: continues_bracket/bracket_depth still in crates/syntax/src/parser.rs; shape in fmt same_program.rs:40\n\nStarted 16 Dec 01:21, Sonnet, est. 40 min; parser scans only (equivalence::shape left, crates/fmt freeze D3677).",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
