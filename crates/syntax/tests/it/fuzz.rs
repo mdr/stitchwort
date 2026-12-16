@@ -28,15 +28,11 @@
 //!   case it was on behind.
 //! - `FUZZ_FILE=<path>`: runs `a_named_input_holds_the_invariants` on that
 //!   file, to minimise a failing input by hand.
-//! - `FUZZ_KNOWN_BUGS=1`: fail on the lexer bug the run otherwise counts and
-//!   reports at its end (an unlexed declaration overlapping a token), which
-//!   would hide what a change fixed or broke.
 
 use std::io::Write;
 use std::ops::Range;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -387,8 +383,8 @@ const CLEAN_BLOCK_PIECES: &[&str] = &[
     "😀",
 ];
 
-/// More pieces of a `"""` text, which lead to the lossless tree's known
-/// failure ([`is_known_round_trip_failure`]):
+/// More pieces of a `"""` text that don't lex (SW-1875, SW-7046), which
+/// test the recovery from a failed declaration:
 /// - a `}` inside a literal inside a `${…}`: the lexer's two scanners for
 ///   where such a hole ends disagree (F7 of docs/reviews/code-review-syntax.md);
 /// - a hole that isn't closed.
@@ -621,30 +617,10 @@ fn check_span(text: &str, start: u32, end: u32, what: &str) -> Result<(), String
     Ok(())
 }
 
-/// How many cases had a declaration that didn't lex overlapping a token, a
-/// known bug (see [`is_known_round_trip_failure`]).
-static UNLEXED_OVERLAPS: AtomicUsize = AtomicUsize::new(0);
-
-/// A declaration that fails to lex has its text taken as the range from its
-/// start to the next line at column 0. In a `"""` text that fails to lex, a
-/// line of the text at column 0 (`x := """` / `${` / `"""`, each on its own
-/// line) is taken for the next declaration, and the range ends inside the
-/// text. `check_round_trip` says "the declaration that didn't lex at byte N
-/// overlaps a token or a comment". Reported at the end of the run, and
-/// failing under `FUZZ_KNOWN_BUGS=1`.
-fn is_known_round_trip_failure(problem: &str) -> bool {
-    problem.contains("the declaration that didn't lex") && problem.contains("overlaps")
-}
-
 /// The lexical errors the cases got, by message, to show what keeps an input
 /// from reaching the parser.
 static LEX_FAILURES: std::sync::Mutex<std::collections::BTreeMap<String, usize>> =
     std::sync::Mutex::new(std::collections::BTreeMap::new());
-
-/// `FUZZ_KNOWN_BUGS=1`: fail on what fails today.
-fn known_bugs() -> bool {
-    std::env::var("FUZZ_KNOWN_BUGS").is_ok_and(|v| v == "1")
-}
 
 fn check_diagnostic(text: &str, diagnostic: &Diagnostic) -> Result<(), String> {
     for label in &diagnostic.labels {
@@ -771,11 +747,7 @@ fn run_case(text: &str) -> Result<Outcome, String> {
         return Err(format!("the marks of {misnested} declarations didn't nest"));
     }
     if let Err(problem) = tree.check_round_trip(text) {
-        if is_known_round_trip_failure(&problem) && !known_bugs() {
-            UNLEXED_OVERLAPS.fetch_add(1, Ordering::Relaxed);
-        } else {
-            return Err(format!("the lossless tree: {problem}"));
-        }
+        return Err(format!("the lossless tree: {problem}"));
     }
     check_nesting(&tree)?;
     Ok(Outcome {
@@ -889,13 +861,6 @@ fn the_lexer_and_parser_never_panic() {
             for (message, n) in top.into_iter().take(8) {
                 eprintln!("fuzz syntax: lex failure x{n}: {message}");
             }
-        }
-        let overlaps = UNLEXED_OVERLAPS.load(Ordering::Relaxed);
-        if overlaps > 0 {
-            eprintln!(
-                "fuzz syntax: known bug: {overlaps} cases with an unlexed declaration \
-                 overlapping a token"
-            );
         }
         // Sanity check that the generators aren't only producing nonsense:
         // most inputs should reach the parser.
