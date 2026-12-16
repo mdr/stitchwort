@@ -395,15 +395,12 @@ fn comments_go_mid_line_but_not_before_an_infix_operator() {
 /// generators; the formatter itself is frozen, D3677). They stay reachable:
 /// `FUZZ_CASE=n` runs one, and `FUZZ_KEEP_GOING=1` lists them with every other
 /// failure. Their minimal inputs, each an internal error of `stitchwort fmt`:
-/// - 9734: an `else` branch that is a `let` whose body is a `"""` text.
-///   `def d: Nat := if a then 1 else\n  let m := 1\n  """\n  a\n  """\n`
-///   formats to text that doesn't parse (`expected else`).
 /// - 14158 (and seed 0x7047's case 33924): a `"""` text with a `${…}` hole
 ///   whose declaration is laid out differently, so the text moves to another
 ///   line. `def f: Nat :=\n  """\n a${x}\n"""\n` shifts the text's lines by a
 ///   column (the token check reports it); the same text without a hole is
 ///   left alone.
-const KNOWN_FINDINGS: &[u64] = &[9734, 14158];
+const KNOWN_FINDINGS: &[u64] = &[14158];
 
 /// Formats `text` and the output again: `Ok(None)` if both are the same,
 /// `Ok(Some(_))` if the formatter refused it, and `Err` with what went wrong
