@@ -2084,6 +2084,14 @@ impl An<'_> {
                         // field of an unshared one is unshared too. A record
                         // path can't name a field of a constructor that isn't
                         // a record's: it is a [`Root::Part`].
+                        //
+                        // Only the leaf's uses of the scrutinee are checked:
+                        // no case tree matches one variable twice on a path.
+                        // A `match` written again on it is lifted, and its
+                        // helper is passed the constructor the split put in
+                        // its place (`Some a`, not `o`), so the alias is a
+                        // second use of the field in this leaf
+                        // (`examples/accept/array-copy-match-twice.sw`).
                         Root::Param(i, mut p) if is_record => {
                             p.push(*j);
                             Ok(Root::Param(i, p))
