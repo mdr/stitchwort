@@ -61472,7 +61472,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 02:53, Opus, est. 60 min; worktree from lane/SW-1903.",
+      "body": "Started 16 Dec 02:53, Opus, est. 60 min; worktree from lane/SW-1903.\n\nWaiting for a build slot (two in use).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
