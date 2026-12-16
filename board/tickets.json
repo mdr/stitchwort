@@ -51309,7 +51309,7 @@
     {
       "id": 6470,
       "title": "Notes that read the attempt's obligations go missing when the error comes from a resumed queued comparison (solve_obligations_until_stuck takes them out while resuming); SW-6466 copied former_note at queue time as a patch; make the set-aside obligations visible while resuming, then drop the copy (SW-6466 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -51317,7 +51317,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 00:51, Opus, est. 30 min.",
+      "body": "Started 16 Dec 00:51, Opus, est. 30 min.\n\n16 Dec 01:18: d5c13d047. Attempt::set_aside holds the waiting obligations while solve_obligations_until_stuck resumes the queue (auto.rs resume_setting_aside); Ctx::former_note reads it too. SW-6466's copy was already gone with its revert (64de3dade), so nothing to remove; with SW-6466's unifier patch applied on top (scratch build), type-constructor-ambiguous/-no-instance keep their note with no copy, matching the fixup's snapshots. No other obligation-reading note found (former_note is the only one; search_pending/find_ready_dictionaries/unify_guessing_instance read obligations for behaviour, not messages). Tests: the two examples, whole reject check, snap:hashes (no hash moved; two snapshots gain lines for SW-6704's new example defs, not committed here). Model result: Opus, worked, 27 min (est. 30)",
       "created": "2026-12-10",
       "updated": "2026-12-16",
       "commits": []
