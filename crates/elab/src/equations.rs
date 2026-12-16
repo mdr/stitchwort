@@ -132,6 +132,10 @@ fn too_large(size: usize, arm_size: usize) -> bool {
 /// loses its equation.
 const READ_CAP: usize = 1 << 16;
 
+/// A branch path at least this long gets its `if` branches' uses of their
+/// binders from one walk ([`lambda_uses`]); a shorter one asks each.
+const KNOWN_FROM: usize = 8;
+
 fn too_large_to_read(size: usize, arm_size: usize) -> String {
     format!(
         "its body with `let`s substituted would be {size} nodes, too many to read (over \
@@ -4194,11 +4198,28 @@ impl Elaborator {
         let mut unnamed = 0;
         let decreasing = matches!(d.kind, Kind::Decreasing { .. });
         // Whether a branch uses its binder, its decrease proofs aside.
-        let uses_var = |g: &Ev, t: &Term| -> stitchwort_core::budget::Result<bool> {
+        // The `if`s' branches along a long path each hold the rest of it, so
+        // their answers (by address, the branches being shared) come from one
+        // walk of the right side; any other term is asked directly.
+        // `whole` keeps every body the answers are for alive, so none of their
+        // addresses is reused by a term made later.
+        let whole = cur.clone();
+        let known = if path.len() >= KNOWN_FROM {
+            lambda_uses(&whole)
+        } else {
+            HashMap::default()
+        };
+        let raw_uses = |t: &Rc<Term>| {
+            known
+                .get(&(Rc::as_ptr(t) as usize))
+                .copied()
+                .unwrap_or_else(|| t.mentions(0))
+        };
+        let uses_var = |g: &Ev, t: &Rc<Term>| -> stitchwort_core::budget::Result<bool> {
             Ok(if marked {
                 unmark(g, d, t)?.mentions(0)
             } else {
-                t.mentions(0)
+                raw_uses(t)
             })
         };
         // Which lifted `match` each binder is a pattern variable of.
@@ -4209,7 +4230,7 @@ impl Elaborator {
             origin.resize(depth, None);
             let (head, args) = spine_icit(&cur);
             let lambda_body = |t: &Term| match t.strip_loc() {
-                Term::Lam(_, _, b, _) => Ok((**b).clone()),
+                Term::Lam(_, _, b, _) => Ok(b.clone()),
                 _ => skip("an `if`'s branch isn't a function as elaborated"),
             };
             match taken.split {
@@ -4232,9 +4253,10 @@ impl Elaborator {
                     }
                     if is(lib.ite) && args.len() == 4 && named.is_none() {
                         let branch = lambda_body(&args[if yes { 2 } else { 3 }].0)?;
-                        if branch.mentions(0) {
+                        if raw_uses(&branch) {
                             return skip("its `if`'s branch uses its `()`");
                         }
+                        let branch = Rc::unwrap_or_clone(branch);
                         unnamed += 1;
                         let name: Name = fresh(&used, &format!("h{unnamed}")).into();
                         let value = lib.bool_value(yes);
@@ -4254,9 +4276,9 @@ impl Elaborator {
                         cur = branch;
                     } else if is(lib.elim) && args.len() == 5 {
                         let p = args[0].0.clone();
-                        let mut branch = lambda_body(&args[if yes { 3 } else { 4 }].0)?;
-                        let uses = uses_var(&self.ev(), &branch)?
-                            && !self.proof_is_inert_in(&branch, marked.then_some(d), depth)?;
+                        let shared = lambda_body(&args[if yes { 3 } else { 4 }].0)?;
+                        let uses = uses_var(&self.ev(), &shared)?
+                            && !self.proof_is_inert_in(&shared, marked.then_some(d), depth)?;
                         if uses && !yes {
                             return skip(
                                 "its `else` branch uses the proof that the condition is false: \
@@ -4295,7 +4317,8 @@ impl Elaborator {
                         // A use of the refutation `Not (b = X)`, in a decrease
                         // proof or a later condition, gets it from the
                         // hypothesis `b = notX`.
-                        let reads_hyp = normal.is_some() && branch.mentions(0);
+                        let reads_hyp = normal.is_some() && raw_uses(&shared);
+                        let mut branch = Rc::unwrap_or_clone(shared);
                         if let Some((_, x)) = &normal
                             && reads_hyp
                         {
@@ -5848,6 +5871,44 @@ fn plain_ifs(g: &Ev, t: &Term) -> R<Term> {
             ],
         )))
     })?)
+}
+
+/// For every `λ` in `root`, keyed by the address of its body, whether the
+/// body mentions the `λ`'s own binder (`body.mentions(0)`), all in one walk.
+/// A long `if` chain's branches each hold the rest of the chain, so asking
+/// each branch along a path separately walks the chain's tail once per
+/// branch.
+fn lambda_uses(root: &Term) -> HashMap<usize, bool> {
+    let mut uses: HashMap<usize, bool> = HashMap::default();
+    // The `λ` body (by address) that each binder level up to here belongs to.
+    let mut owner: Vec<Option<usize>> = Vec::new();
+    // Each term with its depth, and the binders it sits under: the level
+    // they start at, how many, and the body's address when the parent is a `λ`.
+    let mut pending: Vec<(&Term, usize, usize, usize, Option<usize>)> = vec![(root, 0, 0, 0, None)];
+    while let Some((term, depth, from, count, lam)) = pending.pop() {
+        if count > 0 {
+            owner.truncate(from);
+            owner.resize(from + count, None);
+            if let Some(addr) = lam {
+                owner[from] = Some(addr);
+                uses.insert(addr, false);
+            }
+        }
+        if let Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) = term
+            && *i < depth
+            && let Some(addr) = owner[depth - 1 - *i]
+        {
+            uses.insert(addr, true);
+        }
+        let first = pending.len();
+        let parent_lam = matches!(term, Term::Lam(..));
+        term.for_each_child(|child, under| {
+            let addr = (parent_lam && under == 1).then_some(child as *const Term as usize);
+            pending.push((child, depth + under, depth, under, addr));
+        });
+        pending[first..].reverse();
+    }
+    uses
 }
 
 /// `t` as a head applied to arguments, with how each is passed, looking
