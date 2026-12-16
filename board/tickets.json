@@ -62800,7 +62800,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 17:39, Sonnet, est. 40 min; Opus review after (lowers a charge).",
+      "body": "Started 16 Dec 17:39, Sonnet, est. 40 min; Opus review after (lowers a charge).\n\n16 Dec 18:21: lane done (Sonnet, ~41 min, est. 40). Cause: walk2's third param unread; rt dead_params drops the argument; analysis only knew this for lifted matches. Fix: run_unread for all analysable fns, unread_fields for let literals. walk2.time 167 → 14. Opus review (undercharge risk: imitates optimiser by pattern).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62893,7 +62893,7 @@
     {
       "id": 7130,
       "title": "[Sonnet] SW-7120 surfaced two W-ARRAY-COPY warnings in aoc/src/Aoc/Common/Solver.sw (260:5 a match copies its array which its set changes; 267:23 a set copies its array, used again afterwards). Confirm on the machine (run --machine --profile on a day that uses the solver, grep 'array copies') whether the copies happen and how often; if real, restructure so the array's last use is the change (or .copy if meant) and measure the day before/after; if the machine makes none, it's an analysis overcharge: file against consume.rs instead. aoc/ edit: coordinate with the AoC session's ownership (Aoc.Common is shared)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62901,7 +62901,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 16 Dec 18:21, Sonnet, est. 35 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
