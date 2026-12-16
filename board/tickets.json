@@ -62440,7 +62440,7 @@
     {
       "id": 7104,
       "title": "[Sonnet] Deep nested matches, next per-leaf costs after SW-7086 (depth 300: 5 s, 9.3 M steps): quote_folded 16%, note_written_arm/different_ctors 10%, Ctx::refined copying the context vectors at each split 7%; decide_match.rs (~206) and arm_display replay still refine the whole context. Profile, fix measured hotspots only; perf log",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62451,7 +62451,9 @@
       "body": "Started 16 Dec 15:14, Sonnet, est. 40 min; profile first.\n\n16 Dec 15:35: lane done (Sonnet, ~35 min, est. 40). impossible_reason: lazy name, force_ref; ctor_side by reference, filter before copying, right side only if the left is a constructor. Depth 300 elab 4.2 → 3.7 s, steps identical (9.26 M). Remaining cost quadratic in hypotheses mentioning the scrutinee (refine_in 28%, enter_leaf 19%): the persistent-environment stages are the structural fix. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "c333d053b"
+      ]
     },
     {
       "id": 7105,
@@ -62492,7 +62494,7 @@
     {
       "id": 7107,
       "title": "[Sonnet] W-ARRAY-COPY precision: a let-bound constructor ({left = l, right = r}) loses per-field precision as a let-bound call did before SW-7095; extend Own::Split to constructor and record literals",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62503,7 +62505,9 @@
       "body": "Started 16 Dec 15:40, Sonnet, est. 35 min; base has SW-7108.\n\n16 Dec 16:10: lane done (Sonnet, ~30 min, est. 35). split_ctor: let-bound record literals and constructor applications split by field after the whole judgement fails; Array's own ctor excluded. 67 examples byte-identical; audit fails before. Opus review before merge.\n\n16 Dec 16:18: Opus review docs/reviews/SW-7107-ctor-split.md: no undercharge in 51 probes; merge. S1 docs, S2 audit pairs (dual*, tup*), nits → follow-up. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "9b5a1955c"
+      ]
     },
     {
       "id": 7108,
@@ -62593,7 +62597,7 @@
     {
       "id": 7113,
       "title": "[Opus] Kernel: Term::mentions on every checked let body (infer_let, check's Let arm) is quadratic on nested lets (~5% at depth 400 of SW-7098's proofs): skip when the let is erased (skip already decided), or a cached/bottom-up mentions; acceptance unchanged; Fable review. Overlaps SW-2021",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62604,7 +62608,9 @@
       "body": "Started 16 Dec 15:40, Opus, est. 40 min; Fable review after.\n\n16 Dec 16:10: lane done (Opus, ~30 min, est. 40). A run of nested lets decides skips bottom-up (free_levels; Weak-checked hand-off in Ctx), falling back to mentions. 2,000 single-use lets: kernel 135-153 → 17-21 ms; steps identical; d400 unchanged (its 5% was the elaborator's branch_run). Core 592, soundness, prelude hash pass. Fable review before merge.\n\n16 Dec 16:16: Fable review docs/reviews/SW-7113-let-skips.md: sound, merge; skip read only by erased runs, congruent (refuses) and cache identity; hand-off can't leak. S1/S2/N1-N3 → follow-up. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "ddfeabb27"
+      ]
     },
     {
       "id": 7114,
@@ -62643,7 +62649,7 @@
     {
       "id": 7116,
       "title": "[Sonnet] Persistent environment stage 1 (docs/proposals/persistent-environment.md): an Env newtype over today's flat closure environment, separate from constructor fields; every builder and reader through its small API; compile-time check that Value stays 56 bytes. Identical results: step counts per declaration on SW-7097 d100/d200/d400 and one tools/fmt namespace, hashes unchanged, soundness set, reference differential and deep-freeing tests",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62654,7 +62660,9 @@
       "body": "Started 16 Dec 15:22, Sonnet, est. 45 min; base has SW-7115.\n\n16 Dec 15:40: lane done (Sonnet, ~40 min, est. 45). pub struct Env(Values), no Deref; ptr_eq/address for identity; Value 56 / Env 16 asserted. Steps identical on d100, d200, Fmt.Blank; CPU within noise. Core 590, soundness, prelude hash, resources pass. Fable review before merge. Model result: Sonnet, worked.\n\n16 Dec 15:43: Fable review docs/reviews/SW-7116-env-newtype.md: sound, behaviour-preserving; B1 blocking: size asserts break wasm32 (Env is 8 bytes there): orchestrator fixup adds cfg(target_pointer_width = \"64\"), plus S1 (elab check.rs uses ptr_eq) and S2 (address doc). S3 (eval_ends' as_slice) and N1-N3 → stage 2's brief.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "c78c35018 9b3f6204d"
+      ]
     },
     {
       "id": 7117,
@@ -62691,7 +62699,7 @@
     {
       "id": 7119,
       "title": "[DeepSeek] env_metrics prints its total of values copied; cheaper-values.md §2.4 points to persistent-environment.md; Control::Tree (value.rs ~2625) and enter_run copy the whole environment with to_vec (note on the stage tickets)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62702,7 +62710,9 @@
       "body": "Started 16 Dec 16:11, DeepSeek, est. 15 min.\n\n16 Dec 16:16: DeepSeek done (~10 min, est. 15): env_metrics report prints values copied; cheaper-values §2.4 points to persistent-environment.md; comments at Control::Tree and enter_run copies. Reviewed. Model result: DeepSeek, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "d7ffa592d"
+      ]
     },
     {
       "id": 7120,
@@ -62723,7 +62733,7 @@
     {
       "id": 7121,
       "title": "[Sonnet] Elaborator branch_run (equations.rs ~4199, ~4235) asks mentions(0) of every if branch along each equation's path, each branch holding the rest of the chain: ~8% of a depth-400 if-chain's samples. Keep answers per shared branch body (by address with a Weak, as value.rs free_variables does) or compute once per chain; results identical",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62731,10 +62741,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 16:11, Sonnet, est. 35 min.",
+      "body": "Started 16 Dec 16:11, Sonnet, est. 35 min.\n\nModel result: Sonnet, worked, ~28 min (est. 35). Reviewed by orchestrator.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "d6d933d60"
+      ]
     },
     {
       "id": 7122,
