@@ -1018,39 +1018,36 @@ impl Elaborator {
             nav.ref_log.clear();
             std::mem::take(&mut nav.pending)
         };
-        // With gluing, as while checking, also where called outside a
-        // check (after each component, `elaborate_namespace`): unglued,
-        // calls unfold, and a type can print as a definition's whole body.
         let g = &self.ev();
-        let was = g.machine.glue.replace(self.gluing());
-        for (span, ty, names, expr) in pending {
-            // Also called between a declaration's operations, where nothing
-            // would limit the printer's evaluation or its depth (SW-1430):
-            // each type is printed within limits of its own, and no deeper
-            // than the operation running allows, if there is one. Running
-            // out shows `…` and, unlike an attempt's, isn't passed on, so a
-            // check doesn't depend on whether navigation is on.
-            let budget = &self.kernel.machine.budget;
-            let saved = budget.start_attempt(self.options.limits);
-            let text = pretty::value_for_message_in(g, self, &names, &ty);
-            let unfolded = value_not_unfolded(g, &names, &ty);
-            budget.restore(saved);
-            let mut nav = nav.borrow_mut();
-            if expr {
-                nav.expr_types.insert(span, text);
-                if let Some(unfolded) = unfolded {
-                    nav.expr_unfolded.insert(span, unfolded);
-                }
-            } else {
-                nav.local_types
-                    .insert((span.file, span.start, span.end), text);
-                if let Some(unfolded) = unfolded {
-                    nav.local_unfolded
-                        .insert((span.file, span.start, span.end), unfolded);
+        self.printing_as_checked(|| {
+            for (span, ty, names, expr) in pending {
+                // Also called between a declaration's operations, where nothing
+                // would limit the printer's evaluation or its depth (SW-1430):
+                // each type is printed within limits of its own, and no deeper
+                // than the operation running allows, if there is one. Running
+                // out shows `…` and, unlike an attempt's, isn't passed on, so a
+                // check doesn't depend on whether navigation is on.
+                let budget = &self.kernel.machine.budget;
+                let saved = budget.start_attempt(self.options.limits);
+                let text = pretty::value_for_message_in(g, self, &names, &ty);
+                let unfolded = value_not_unfolded(g, &names, &ty);
+                budget.restore(saved);
+                let mut nav = nav.borrow_mut();
+                if expr {
+                    nav.expr_types.insert(span, text);
+                    if let Some(unfolded) = unfolded {
+                        nav.expr_unfolded.insert(span, unfolded);
+                    }
+                } else {
+                    nav.local_types
+                        .insert((span.file, span.start, span.end), text);
+                    if let Some(unfolded) = unfolded {
+                        nav.local_unfolded
+                            .insert((span.file, span.start, span.end), unfolded);
+                    }
                 }
             }
-        }
-        g.machine.glue.set(was);
+        });
     }
 
     /// An import's item `item`, resolved to `key`.
