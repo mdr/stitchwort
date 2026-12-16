@@ -40,3 +40,15 @@ def wrongWay (o: Option Nat): {Fail} Nat := match o with
 def two (a b: Option Nat): {Fail} Nat := match a, b with
   | Some n, _ => n
   | None, _ => Fail.fail "missing"
+
+-- A definition whose whole body is the `match` is left alone, though
+-- `.orFail` would say it: that rewrite drops the definition's equations
+-- (`firstBig.eq.true`, …), which proofs rewrite with. After a `let`, the
+-- same `match` is reported (`lint-or-fail.sw`).
+def firstBig (xs: List Nat): {Fail} Nat := match xs |> .find (n => n > 9) with
+  | Some big => big
+  | None => Fail.fail "no big number"
+
+def passOn (r: Result Nat Text): {Fail} Nat := match r with
+  | Ok n => n
+  | Err e => Fail.fail e

@@ -2700,7 +2700,15 @@ impl Elaborator {
     }
 
     /// The lints that fire on `expr` itself, not on what it holds.
-    fn expression_lints(&self, expr: &Expr, site: &Site, bind_rest: bool) -> Vec<Diagnostic> {
+    /// `whole_body`: `expr` is a definition's whole body (or one equation's),
+    /// whose fixes would change the equations `f.eq.*` that proofs rewrite with.
+    fn expression_lints(
+        &self,
+        expr: &Expr,
+        site: &Site,
+        bind_rest: bool,
+        whole_body: bool,
+    ) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         if let Some(d) = self.numeral_wraps(expr) {
             found.push(d);
@@ -2922,10 +2930,10 @@ impl Elaborator {
                 }
             }
             Expr::Match { .. } => {
-                if let Some(flat) = self.option_map_kind(expr, site) {
+                if !whole_body && let Some(flat) = self.option_map_kind(expr, site) {
                     found.push(option_map_diagnostic(flat, expr.span()));
                 }
-                if let Some(result) = self.or_fail_kind(expr) {
+                if !whole_body && let Some(result) = self.or_fail_kind(expr) {
                     found.push(or_fail_diagnostic(result, expr.span()));
                 }
             }
@@ -3514,8 +3522,11 @@ impl Elaborator {
             if let Expr::Lam(_, body, _) = expr {
                 lambda_bodies.insert(&**body as *const Expr);
             }
+            // A definition's whole body written as such a lambda keeps its
+            // equations only as it is: `matches |` would restate them.
             if !bind_rests.contains(&(expr as *const Expr))
                 && let Some(code) = clause_lambda_kind(self, expr)
+                && !(code == MATCHES && whole_bodies.contains(&(expr as *const Expr)))
             {
                 found.push(clause_lambda_diagnostic(code, expr.span()));
             }
@@ -3565,17 +3576,16 @@ impl Elaborator {
                 covered.extend(arrow.inner.iter().copied());
                 found.push(arrow_list_diagnostic(expr.span(), &arrow));
             }
-            let mut here =
-                self.expression_lints(expr, site, bind_rests.contains(&(expr as *const Expr)));
+            let mut here = self.expression_lints(
+                expr,
+                site,
+                bind_rests.contains(&(expr as *const Expr)),
+                whole_bodies.contains(&(expr as *const Expr)),
+            );
             // A theorem, a `Prop` definition and a proof term in a program
             // may state `n / 0` on purpose, as a test does.
             if statement || proof_terms.contains(&(expr as *const Expr)) {
                 here.retain(|d| d.code != LITERAL_ZERO_DIVISOR);
-            }
-            // A definition's whole body keeps its equations (`L-MATCH-SOME`'s
-            // rule): the arms are what proofs about it case on.
-            if whole_bodies.contains(&(expr as *const Expr)) {
-                here.retain(|d| d.code != OPTION_MAP);
             }
             found.extend(here);
             // `x in List.range a b` is a membership test of the list, which

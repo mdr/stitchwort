@@ -782,13 +782,17 @@ namespace Failing
 
 import Std (Fail, List, Nat, Option)
 
-def firstBig (xs: List Nat): {Fail} Nat := match xs |> .find (n => n > 9) with
-  | Some big => big
-  | None => Fail.fail \"no big number\"
+def firstBig (xs: List Nat): {Fail} Nat :=
+  let limit := 9
+  match xs |> .find (n => n > limit) with
+    | Some big => big
+    | None => Fail.fail \"no big number\"
 
-def headOfMap (xs: List Nat) (f: Nat -> Nat): {Fail} Nat := match xs.map f |> .head with
-  | Some n => n
-  | None => Fail.fail \"empty\"
+def headOfMap (xs: List Nat) (f: Nat -> Nat): {Fail} Nat :=
+  let g := f
+  match xs.map g |> .head with
+    | Some n => n
+    | None => Fail.fail \"empty\"
 
 def bumped (xs: List Nat) (f: Nat -> Nat): {Fail} Option Nat :=
   let g := f
@@ -820,8 +824,8 @@ fn the_convertible_trial_reads_a_match_on_a_library_call_in_a_fail_definition() 
         }
         for (from, to) in [
             (
-                "Some big => big\n  | None => Fail.fail \"no big number\"",
-                "Some big => big\n  | None => Fail.fail \"another\"",
+                "Some big => big\n    | None => Fail.fail \"no big number\"",
+                "Some big => big\n    | None => Fail.fail \"another\"",
             ),
             ("Some (n + 1)", "Some (n + 2)"),
             // A failing path removed.
