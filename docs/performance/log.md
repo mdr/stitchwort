@@ -120,6 +120,41 @@ comparison; left as a finding. Tried and dropped: finding a closure pair's
 free variables only once its bodies matched (`Same::Envs`): no change in
 kernel time, 8M more steps at depth 200 (the record of pairs seen starts at
 another point), so reverted.
+### SW-7104: the per-leaf impossible-arm scan stops cloning and formatting; nested Text matches at depth 300 about 10% faster
+
+After SW-7086 the depth 300 nested Text match (`gen.py text 300`) took 4.2 s
+elaboration, 9.26 M steps. `sample` over the whole check, shares of the
+case-tree checking (`check_num_case_tree`): `Ctx::refined` 28% (`refine_in`
+on the variables that mention the split `t`: each of the D hypotheses
+`t = "a_i"` is rebuilt at each split, plus a clone of every skipped
+variable), `enter_leaf` 19% (nearly all `note_written_arm`'s
+`impossible_reason`, which looks at every variable in scope at every leaf),
+`restore_values` 9%, `quote_folded` 9% (`matching::as_written::search` quotes
+the types of the `base` variables for each `match`; the D hypotheses on `t`
+mention the scrutinee, so none is `untouched`). Those are all the square of
+the depth by construction, with a small constant: each of D matches meets
+the D hypotheses on `t`. `refine_in` is in crates/core, so left alone.
+
+Changed the elaborator's scan: `impossible_reason` built a `format!` name
+for every variable (20% of the scan) and cloned each type to force it;
+`ctor_equation_with` and `ctor_side` cloned both sides of every equation
+and the constructor's fields before the data type's filter. Now the name is
+built only when a reason is found, types and sides are forced by reference
+(`force_ref`), and the right side is looked at only when the left is a
+constructor. Same results; steps unchanged. Release `check --no-cache
+--timings=all`, `STITCHWORT_JOBS=2`, the definition's row (elaboration ms,
+steps), user CPU of the whole check, two runs each at 300:
+
+| depth | before | after |
+|---|---|---|
+| 100 | 322 ms, 1.14 M; 0.91 s | 297 ms, 1.14 M; 0.90 s |
+| 200 | 1678 ms, 4.40 M; 2.46 s | 1534 ms, 4.40 M; 2.31 s |
+| 300 | 4210/4230 ms, 9.26 M; 5.15 s | 3714/3727 ms, 9.26 M; 4.66 s |
+
+(The equations' row, 5.3 M steps at 300, is unchanged.) Not tried: sharing
+the context's vectors between a split and its parent (needs persistent
+vectors in `Ctx` and `refine_in`'s output), and skipping the scan for
+variables whose type is unchanged since the parent.
 ### SW-7086: a case split skips the variables that can't mention the one split; nested Text matches at depth 200 from 47.5 M to 4.4 M steps
 
 After SW-7082, text matches nested 200 deep still took 4.7 s CPU. Not the
