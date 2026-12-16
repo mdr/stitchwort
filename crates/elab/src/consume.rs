@@ -16,14 +16,16 @@
 //! the same calls (`reference::count_calls_charging`, by [`Self::consume_sites`]).
 //!
 //! **Ownership.** A definition owns its parameters: the caller decides.
-//! Each definition gets a [`Summary`]: which parameters (or fields of
-//! record parameters) a change inside relies on being unshared, its
+//! Each definition gets a [`Summary`]: which parameters (or parts of them,
+//! by a [`Step`] path) a change inside relies on being unshared, its
 //! "consumes" list. A caller passing something that isn't a last use to
-//! such a parameter is charged the copy there, `size + 1` of what it
-//! passes, which is what the runtime does (one copy, inside, after which
-//! the copy is unshared). A field matched out of an owned record that the
-//! leaf doesn't use again is owned too; a `let` is owned when its value
-//! is a last use or fresh.
+//! such a parameter is charged the copy there, `size + 1` of the array at
+//! the path in what it passes, which is what the runtime does (one copy,
+//! inside, after which the copy is unshared); nothing when the path goes
+//! through a constructor the argument wasn't made with (`None` for `Some
+//! a`). A field matched out of an owned value (a record, or any data type
+//! without indices) that the leaf doesn't use again is owned too; a `let`
+//! is owned when its value is a last use or fresh.
 //!
 //! **Callbacks.** A lambda's parameter is owned when the function it is
 //! passed to hands that argument over at its last use, every time it calls
@@ -43,12 +45,12 @@
 //!
 //! **Where it stops** (each a copy, never an undercharge): a call whose
 //! position has no source span (generated code); a lambda applied in
-//! place; a `case` inside a leaf; a change of a field of a value that isn't
-//! a record (`x` in `Some x`: owned, so a result holding it is unshared,
-//! but no record path can charge a caller the copy); a function that isn't
-//! a parameter or known callee. A recursive group
-//! whose summaries don't settle in a few rounds is analysed as owning
-//! nothing.
+//! place; a `case` inside a leaf; a change of a field of a value of an
+//! indexed type, or of part of a value reached through a callee's result
+//! (owned, so a result holding it is unshared, but no path names it to
+//! charge a caller the copy); a function that isn't a parameter or known
+//! callee. A recursive group whose summaries don't settle in a few rounds
+//! is analysed as owning nothing.
 //!
 //! **What a verdict does.** Verdicts only drive the time charges and
 //! `W-ARRAY-COPY`. The runtimes copy by reference count, so a wrong verdict
@@ -106,8 +108,30 @@ impl Reason {
     }
 }
 
+/// One step of a path into a value, to the array a change relies on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Step {
+    /// Field `j` of a record.
+    Field(usize),
+    /// Field `j` of constructor `c` of a type that isn't a record (`a` in
+    /// `Some a`): a value made with another constructor holds no array
+    /// there, so the path names nothing in it and nothing is copied.
+    Ctor(usize, usize),
+}
+
+impl Step {
+    /// The step as the reference counter takes it: (constructor, field),
+    /// a record's constructor being 0.
+    pub fn ctor_field(self) -> (usize, usize) {
+        match self {
+            Step::Field(j) => (0, j),
+            Step::Ctor(c, j) => (c, j),
+        }
+    }
+}
+
 /// One call's verdict: at `site`, a call of `callee` whose parameter
-/// `param` (its field `path`, for a record) it changes. For `set`, `push`
+/// `param` (the array at `path` in it) it changes. For `set`, `push`
 /// and `pop` the change is the call's; for a definition of the program, a
 /// copy verdict means the caller is charged the copy of what it passes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,22 +141,28 @@ pub struct Verdict {
     pub site: Span,
     pub callee: DefId,
     pub param: usize,
-    pub path: Vec<usize>,
+    pub path: Vec<Step>,
     pub reason: Reason,
     /// The use, capture or record that made it a copy, where known.
     pub at: Option<Span>,
 }
 
 /// Where an owned value comes from, for the summary of a definition that
-/// relies on it: a parameter (and record field path), or what the
+/// relies on it: a parameter (and the path to the part of it), or what the
 /// function parameter `k` returned.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum Root {
-    Param(usize, Vec<usize>),
-    /// Part of parameter `i` reached through a constructor that isn't a
-    /// record's (`rest` in `case s of Some (rest, x)`): unshared when the
-    /// whole argument is, at its last use. No record path names it, so it
-    /// may be returned ([`Source::Part`]) but a change of it is a copy.
+    /// Parameter `i`, or the part of it at the path. A path through a
+    /// constructor that isn't a record's ([`Step::Ctor`]: `a` in `case s of
+    /// Some a`) is unshared when the whole argument is, at its last use:
+    /// the runtime takes apart a scrutinee nothing uses again. A change of
+    /// it charges a caller passing a shared argument the copy of the array
+    /// at the path, if the argument's constructors match it (SW-7071).
+    Param(usize, Vec<Step>),
+    /// Part of parameter `i` at a position no path names: reached through
+    /// a callee's result ([`Source::Within`]), `List.headOr`'s element.
+    /// Unshared when the whole argument is, at its last use, so it may be
+    /// returned, but a change of it is a copy.
     Part(usize),
     Result(usize),
 }
@@ -150,8 +180,8 @@ enum Source {
     /// this, and a fold threading a `W` through it is in place (SW-6011).
     Part(usize),
     /// Only in a result: it holds part of parameter `i` reached through a
-    /// constructor that isn't a record's ([`Root::Part`]): `List.headOr`'s
-    /// element, or `rest` in `Some (rest, x)`. Unshared when the whole
+    /// constructor that isn't a record's ([`Step::Ctor`], [`Root::Part`]):
+    /// `List.headOr`'s element, or `rest` in `Some (rest, x)`. Unshared when the whole
     /// argument is, at its last use; in the caller it is a [`Root::Part`]
     /// of whatever the argument relies on, so no change of it is charged
     /// to a caller (the copy the runtime makes is of the part, not of the
@@ -185,9 +215,9 @@ impl Res {
 /// A definition's ownership summary (see the module's comment).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Summary {
-    /// The parameters (with a path of record fields) a change relies on
-    /// being unshared: a caller passing a shared one pays the copy.
-    consumes: Vec<(usize, Vec<usize>)>,
+    /// The parameters (with the path to the array in each) a change relies
+    /// on being unshared: a caller passing a shared one pays the copy.
+    consumes: Vec<(usize, Vec<Step>)>,
     result: Res,
     /// For function parameter `k` and its argument `j`: handed over at its
     /// last use, relying on these sources, or not (`None`).
@@ -213,6 +243,12 @@ impl Summary {
         self.hands.iter().filter(|((f, _), _)| *f == k).count()
     }
 
+    /// The parameters, with the path to the array in each, a change relies
+    /// on being unshared.
+    pub(crate) fn consumes(&self) -> &[(usize, Vec<Step>)] {
+        &self.consumes
+    }
+
     fn hands(&self, k: usize, j: usize) -> Option<&Vec<Source>> {
         (self.hands.iter())
             .find(|(at, _)| *at == (k, j))
@@ -234,12 +270,12 @@ pub(crate) struct Table {
 /// What the reference counter charges at one call, as `f.time` does
 /// (`reference::SiteCharge` in core's test-only evaluator): a change in
 /// place costs 1, and a call passing a shared array to a parameter its
-/// callee changes pays a copy of each listed one (parameter, record field
-/// path).
+/// callee changes pays a copy of each listed one (parameter, path to the
+/// array in it).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SiteCharge {
     InPlace,
-    Copies(Vec<(usize, Vec<usize>)>),
+    Copies(Vec<(usize, Vec<Step>)>),
 }
 
 impl Elaborator {
@@ -297,7 +333,7 @@ impl Elaborator {
                     out.push((*key, SiteCharge::InPlace));
                 }
             } else {
-                let mut copies: Vec<(usize, Vec<usize>)> = (verdicts.iter())
+                let mut copies: Vec<(usize, Vec<Step>)> = (verdicts.iter())
                     .filter(|v| !v.reason.in_place())
                     .map(|v| (v.param, v.path.clone()))
                     .collect();
@@ -464,7 +500,7 @@ impl Elaborator {
         None
     }
 
-    fn analysable(&self, id: DefId) -> bool {
+    pub(crate) fn analysable(&self, id: DefId) -> bool {
         let def = self.kernel.def(id);
         !def.proof()
             && def.state() == stitchwort_core::globals::State::Final
@@ -474,7 +510,7 @@ impl Elaborator {
     }
 
     /// `id`'s summary, its group analysed first if need be.
-    fn consume_summary(&self, id: DefId) -> Rc<Summary> {
+    pub(crate) fn consume_summary(&self, id: DefId) -> Rc<Summary> {
         if let Some(s) = self.caches.consume.borrow().summaries.get(&id) {
             // A memo keyed by a declaration: a hit is a read of it.
             crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
@@ -682,9 +718,9 @@ impl Elaborator {
 enum Own {
     /// Owned: unshared if each of these is (none: fresh).
     Roots(Vec<Root>),
-    /// Field `j` of a `case` on the variable with key `scrutinee`, of data
-    /// `d`.
-    Field(Key, usize, DataId),
+    /// Field `j` of constructor `c` in a `case` on the variable with key
+    /// `scrutinee`, of data `d` (`scrutinee, c, j, d`).
+    Field(Key, usize, usize, DataId),
     /// Field `j` of the variable with key `src`, bound by a `let` that
     /// projects it (`let a := %p.fst`, which is how a tuple pattern in a
     /// lambda's parameters or a `let` binds): `at` is the projection's
@@ -765,7 +801,7 @@ struct An<'a> {
     e: &'a Elaborator,
     id: DefId,
     owning: bool,
-    consumes: Vec<(usize, Vec<usize>)>,
+    consumes: Vec<(usize, Vec<Step>)>,
     result: Res,
     hands: Hands,
     verdicts: Vec<Verdict>,
@@ -940,7 +976,7 @@ impl An<'_> {
                     let base = env.len();
                     for j in 0..branch.names.len() {
                         env.push(Slot {
-                            own: Own::Field(scrutinee, j, *d),
+                            own: Own::Field(scrutinee, b, j, *d),
                             lam: 0,
                             key: (ptr(t), b << 16 | j),
                         });
@@ -1324,6 +1360,9 @@ impl An<'_> {
                     for root in roots {
                         match root {
                             Root::Param(i, path) if path.is_empty() => from.push(Source::Param(i)),
+                            Root::Param(i, path) if through_ctor(&path) => {
+                                from.push(Source::Within(i))
+                            }
                             Root::Param(i, _) => from.push(Source::Part(i)),
                             Root::Part(i) => from.push(Source::Within(i)),
                             Root::Result(k) => from.push(Source::Result(k)),
@@ -1526,7 +1565,7 @@ impl An<'_> {
         site: Span,
         callee: DefId,
         param: usize,
-        path: Vec<usize>,
+        path: Vec<Step>,
         arg: &Term,
         judged: Judged,
     ) {
@@ -1534,7 +1573,7 @@ impl An<'_> {
             Ok(roots) if roots.iter().any(|r| matches!(r, Root::Result(_))) => {
                 (Reason::UnknownCallback, None)
             }
-            // A caller couldn't be charged the copy by a record path.
+            // A caller couldn't be charged the copy by a path.
             Ok(roots) if roots.iter().any(|r| matches!(r, Root::Part(_))) => {
                 (Reason::NotOwned, None)
             }
@@ -1706,7 +1745,7 @@ impl An<'_> {
         s: &Summary,
         k: usize,
         j: usize,
-        path: &[usize],
+        path: &[Step],
         args: &[(&Rc<Term>, stitchwort_core::Icit)],
         cut: usize,
         env: &[Slot],
@@ -1743,7 +1782,7 @@ impl An<'_> {
         &self,
         arg: &Term,
         arity: usize,
-        path: &[usize],
+        path: &[Step],
         env: &[Slot],
         lf: &Leaf,
     ) -> Judged {
@@ -1822,7 +1861,7 @@ impl An<'_> {
 
     /// Whether `t` (its field `path`) is unshared where the value is taken
     /// at `cut`: what it relies on, or why not.
-    fn judge(&self, t: &Term, path: &[usize], cut: usize, env: &[Slot], lf: &Leaf) -> Judged {
+    fn judge(&self, t: &Term, path: &[Step], cut: usize, env: &[Slot], lf: &Leaf) -> Judged {
         if self.nesting() {
             return Err((Reason::NotOwned, None));
         }
@@ -1866,17 +1905,24 @@ impl An<'_> {
                 Ok(out)
             }
             Term::Proj(d, j, x) if !registry.is_data(Builtin::Array, *d) && record(g, *d) => {
-                let mut p = vec![*j];
+                let mut p = vec![Step::Field(*j)];
                 p.extend_from_slice(path);
                 self.judge(x, &p, cut, env, lf)
             }
             Term::Ctor(d, _, _) if registry.is_data(Builtin::Array, *d) => Ok(Vec::new()),
             Term::Ctor(d, c, args) => {
                 let erased = &g.env.data(*d).ctors()[*c].field_erased;
-                if let Some((&j, rest)) = path.split_first() {
-                    if !record(g, *d) {
-                        return Err((Reason::NotOwned, None));
-                    }
+                if let Some((&step, rest)) = path.split_first() {
+                    let j = match step {
+                        Step::Field(j) if record(g, *d) => j,
+                        // Another constructor holds no array at the path:
+                        // the callee changes nothing of it.
+                        Step::Ctor(c2, _) if c2 != *c && !record(g, *d) => {
+                            return Ok(Vec::new());
+                        }
+                        Step::Ctor(_, j) if !record(g, *d) => j,
+                        _ => return Err((Reason::NotOwned, None)),
+                    };
                     let a = args.get(j).ok_or((Reason::NotOwned, None))?;
                     return self.judge(a, rest, cut, env, lf);
                 }
@@ -1954,7 +2000,7 @@ impl An<'_> {
                         if let Some(j) = self.projection_field(*id)
                             && args.len() == def.arity()
                         {
-                            let mut p = vec![j];
+                            let mut p = vec![Step::Field(j)];
                             p.extend_from_slice(path);
                             return self.judge(args[def.arity() - 1].0, &p, cut, env, lf);
                         }
@@ -2046,12 +2092,12 @@ impl An<'_> {
                     .position(|s| s.key == *src)
                     .ok_or((Reason::NotOwned, None))?;
                 let roots = self.owned(at_level, cut, env, lf)?;
-                self.last_use(*src, *src_lam, *at, &[*j], cut, lf)?;
+                self.last_use(*src, *src_lam, *at, &[Step::Field(*j)], cut, lf)?;
                 roots
                     .into_iter()
                     .map(|r| match r {
                         Root::Param(i, mut p) => {
-                            p.push(*j);
+                            p.push(Step::Field(*j));
                             Ok(Root::Param(i, p))
                         }
                         Root::Part(i) => Ok(Root::Part(i)),
@@ -2059,7 +2105,7 @@ impl An<'_> {
                     })
                     .collect()
             }
-            Own::Field(scrutinee, j, d) => {
+            Own::Field(scrutinee, c, j, d) => {
                 let is_record = record(&self.e.kernel, *d);
                 let at = env
                     .iter()
@@ -2079,14 +2125,28 @@ impl An<'_> {
                     return Err((Reason::LiveRecord, o.span));
                 }
                 let roots = self.owned(at, cut, env, lf)?;
+                // A path names a field of a constructor that isn't a
+                // record's through a type the time function can split on
+                // (`Walk::copy_cost`): one without indices, so no
+                // constructor is impossible.
+                let data = self.e.kernel.env.data(*d);
+                let step = if is_record {
+                    Some(Step::Field(*j))
+                } else if data.indices().is_empty()
+                    && !self.e.kernel.env.registry().is_data(Builtin::Array, *d)
+                {
+                    Some(Step::Ctor(*c, *j))
+                } else {
+                    None
+                };
                 roots
                     .into_iter()
                     .map(|r| match r {
                         // The runtime takes apart a scrutinee nothing uses
                         // again, of any data type (`Instr::Unpack`), so a
-                        // field of an unshared one is unshared too. A record
-                        // path can't name a field of a constructor that isn't
-                        // a record's: it is a [`Root::Part`].
+                        // field of an unshared one is unshared too, and a
+                        // caller sharing it pays the copy of the array at
+                        // the path, which the runtime makes here.
                         //
                         // Only the leaf's uses of the scrutinee are checked:
                         // no case tree matches one variable twice on a path.
@@ -2095,8 +2155,8 @@ impl An<'_> {
                         // its place (`Some a`, not `o`), so the alias is a
                         // second use of the field in this leaf
                         // (`examples/accept/array-copy-match-twice.sw`).
-                        Root::Param(i, mut p) if is_record => {
-                            p.push(*j);
+                        Root::Param(i, mut p) if step.is_some() => {
+                            p.extend(step);
                             Ok(Root::Param(i, p))
                         }
                         Root::Param(i, _) | Root::Part(i) => Ok(Root::Part(i)),
@@ -2120,11 +2180,11 @@ impl An<'_> {
         key: Key,
         bound_lam: usize,
         at: usize,
-        path: &[usize],
+        path: &[Step],
         cut: usize,
         lf: &Leaf,
     ) -> Result<(), (Reason, Option<Span>)> {
-        let later = if path.is_empty() {
+        let later = if !matches!(path.first(), Some(Step::Field(_))) {
             Reason::UsedLater
         } else {
             Reason::LiveRecord
@@ -2148,7 +2208,7 @@ impl An<'_> {
             // of an unshared record on its own, so `{ cells = s.cells.set
             // i m, mark = s.mark }` makes no copy. Aliased fields are
             // caught where the record is built, by the caller's summary.
-            if matches!(o.kind, Kind::Field(j) if path.first().is_some_and(|f| *f != j)) {
+            if matches!((o.kind, path.first()), (Kind::Field(j), Some(Step::Field(f))) if *f != j) {
                 continue;
             }
             let used = match o.kind {
@@ -2205,6 +2265,11 @@ fn lambda_node(t: &Term) -> &Term {
 fn record(g: &stitchwort_core::Kernel, d: DataId) -> bool {
     let data = g.env.data(d);
     data.eta() && data.ctors().len() == 1
+}
+
+/// Whether `path` goes through a constructor that isn't a record's.
+pub(crate) fn through_ctor(path: &[Step]) -> bool {
+    path.iter().any(|s| matches!(s, Step::Ctor(..)))
 }
 
 /// What a judgement relies on, as sources a caller can check, or `None`.

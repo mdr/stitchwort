@@ -244,7 +244,11 @@ fn count(session: &mut Session, call: &str) -> (u64, String) {
         .map(|(key, charge)| {
             let charge = match charge {
                 stitchwort_elab::consume::SiteCharge::InPlace => reference::SiteCharge::InPlace,
-                stitchwort_elab::consume::SiteCharge::Copies(c) => reference::SiteCharge::Copies(c),
+                stitchwort_elab::consume::SiteCharge::Copies(c) => reference::SiteCharge::Copies(
+                    (c.into_iter())
+                        .map(|(k, path)| (k, path.iter().map(|s| s.ctor_field()).collect()))
+                        .collect(),
+                ),
             };
             (key, charge)
         })
@@ -1180,7 +1184,7 @@ fn array_operations_cost_their_natives_times() {
 /// function passed to one that keeps the array.
 const LAST_USE_SOURCE: &str = "namespace CostAuditLastUse
 
-import Std (Array, List, Nat)
+import Std (Array, List, Nat, Option)
 
 def bumpAt (array: Array Nat) (i: Nat): Array Nat := array.set i (array.getOr i 0 + 1)
 
@@ -1231,6 +1235,22 @@ def pushTwo (count: Nat): Nat :=
 def example: Array Nat := Array.replicate 3 0
 
 def setConstant (i: Nat): Nat := (example.set i 1).size
+
+def pushInto (state: Option (Array Nat)) (i: Nat): Option (Array Nat) := match state with
+  | Some a => Some (a.push i)
+  | None => None
+
+def sizeOf (state: Option (Array Nat)): Nat := match state with
+  | Some a => a.size
+  | None => 0
+
+def keepAndPush (state: Option (Array Nat)): Nat := sizeOf (pushInto state 0) + sizeOf state
+
+def pushSomeShared (array: Array Nat): Nat := keepAndPush (Some array)
+
+def pushNoneShared (count: Nat): Nat := count + keepAndPush None
+
+def pushSomeFresh (count: Nat): Nat := sizeOf (pushInto (Some (Array.replicate count 0)) 0)
 ";
 
 const LAST_USE: &[Pair] = &[
@@ -1306,6 +1326,24 @@ const LAST_USE: &[Pair] = &[
         args: |_| vec!["0".into()],
         audited: true,
     },
+    Pair {
+        f: "CostAuditLastUse.pushSomeShared",
+        time: "CostAuditLastUse.pushSomeShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.pushNoneShared",
+        time: "CostAuditLastUse.pushNoneShared.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.pushSomeFresh",
+        time: "CostAuditLastUse.pushSomeFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
 ];
 
 /// The definition named `name`.
@@ -1347,6 +1385,10 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         assert_eq!(reasons("pushTwo"), [Reason::UsedLater, Reason::LastUse]);
         assert_eq!(reasons("captured"), [Reason::Captured]);
         assert_eq!(reasons("setConstant"), [Reason::Constant]);
+        // The array inside a parameter's `Some`, used once: in place, and
+        // a caller using the `Option` again pays the copy (SW-7071).
+        assert_eq!(reasons("pushInto"), [Reason::LastUse]);
+        assert_eq!(reasons("keepAndPush"), [Reason::UsedLater]);
         // A named function passed to one that keeps the array: read as
         // `x => bumpFirst x`, each call charged the copy.
         assert_eq!(reasons("bumpKept"), [Reason::UnknownCallback]);
@@ -1393,14 +1435,17 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("pushTwo 50", true),
         ("setConstant 1", true),
         ("bumpKept (Array.replicate 50 0)", true),
+        ("pushSomeFresh 50", false),
+        ("pushSomeShared (Array.replicate 50 0)", true),
+        ("pushNoneShared 50", false),
     ];
     let mut made_all = Vec::new();
     for (call, copies) in cases {
         let source = format!(
             "{}\ndef main (): {{IO}} () := IO.print (Show.toText ({call}))\n",
             LAST_USE_SOURCE.replace(
-                "import Std (Array, List, Nat)",
-                "import Std (Array, List, Nat, Show)"
+                "import Std (Array, List, Nat, Option)",
+                "import Std (Array, List, Nat, Option, Show)"
             )
         );
         let made = stitchwort_driver::driver::with_stack(STACK, move || {

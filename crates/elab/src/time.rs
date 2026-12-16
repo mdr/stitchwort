@@ -188,6 +188,7 @@ use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Term};
 use stitchwort_syntax::ast::{self, Decl};
 use stitchwort_syntax::{Diagnostic, Span};
 
+use crate::consume::Step;
 use crate::{Elaborator, Global, kernel};
 
 /// The suffix of a derived time function's name.
@@ -510,6 +511,181 @@ impl Elaborator {
         format!("{}.{suffix}", self.def_key(id))
     }
 
+    /// The key `f`'s copy helper for its parameter `k` and `path` is in
+    /// scope under ([`Self::copy_helpers`]).
+    fn copy_key(&self, f: DefId, k: usize, path: &[Step]) -> String {
+        let steps: String = (path.iter())
+            .map(|s| match s {
+                Step::Field(j) => format!("_{j}"),
+                Step::Ctor(c, j) => format!("_{c}c{j}"),
+            })
+            .collect();
+        format!("{}.%copy{k}{steps}", self.def_key(f))
+    }
+
+    /// Makes `f`'s copy helpers, for the paths through a constructor that
+    /// isn't a record's in its consume summary (`crate::consume`): for
+    /// parameter `k` and `path`, `f.%copyK…` takes `f`'s parameters and
+    /// returns what copying the array at `path` in parameter `k` costs,
+    /// its size plus 1, or 0 when a constructor on the way isn't the
+    /// path's (a `None` passed for `Some a`). A caller passing a shared
+    /// argument is charged it ([`Walk::copy_cost`]); a `case` can't appear
+    /// in a time function's leaf, so the split is a definition of its own.
+    fn copy_helpers(&mut self, f: DefId) -> std::result::Result<(), Why> {
+        if !self.analysable(f) {
+            return Ok(());
+        }
+        let summary = self.consume_summary(f);
+        for (k, path) in summary.consumes() {
+            let key = self.copy_key(f, *k, path);
+            if !crate::consume::through_ctor(path) || self.scope.get(&key).is_some() {
+                continue;
+            }
+            if self.library_product(&key).is_some() {
+                let paused = self.kernel.env.pause_reads();
+                let saved = crate::reads::take();
+                let made = self.make_copy_helper(f, *k, path, &key);
+                if let Some(saved) = saved {
+                    crate::reads::resume(saved);
+                }
+                self.kernel.env.resume_reads(paused);
+                made?;
+            } else {
+                self.make_copy_helper(f, *k, path, &key)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// [`Self::copy_helpers`] for one parameter and path.
+    fn make_copy_helper(
+        &mut self,
+        f: DefId,
+        k: usize,
+        path: &[Step],
+        key: &str,
+    ) -> std::result::Result<(), Why> {
+        use stitchwort_core::value::{Value, eval};
+        let def = self.kernel.def(f);
+        let arity = def.arity();
+        let mut binders = Vec::new();
+        let mut ty = def.ty().clone();
+        for _ in 0..arity {
+            let Term::Pi(x, i, dom, cod, mark) = ty.strip_loc() else {
+                return Err("its type has fewer parameters than its body".into());
+            };
+            binders.push((x.clone(), *i, dom.clone(), *mark));
+            let next = (**cod).clone();
+            ty = next;
+        }
+        let nat = self.nat()?;
+        let helper_ty = (binders.iter().rev()).fold(nat, |cod, (x, i, dom, mark)| {
+            Term::Pi(x.clone(), *i, dom.clone(), Rc::new(cod), *mark)
+        });
+        let dom = &binders.get(k).ok_or("no such parameter")?.2;
+        let env: Vec<Value> = (0..k).map(Value::var).collect();
+        let param_ty = eval(&self.ev(), &env, dom).map_err(|e| e.to_string())?;
+        let tree = self.copy_tree(k, param_ty, path, arity)?;
+        let body = (binders.iter().rev()).fold(tree, |b, (x, i, _, mark)| {
+            Term::Lam(x.clone(), *i, Rc::new(b), *mark)
+        });
+        let suffix = key.rsplit_once(".%copy").map_or("", |(_, s)| s);
+        let name: Name = format!("{}.%copy{suffix}", def.name()).into();
+        let full: Name = format!("{}.%copy{suffix}", def.path()).into();
+        let span = def.span();
+        let id = kernel::declare_def_at(
+            &mut self.kernel,
+            &self.tables,
+            &name,
+            &full,
+            &helper_ty,
+            span,
+        )
+        .map_err(|d| format!("its copy's type was refused: {}", d.message))?;
+        kernel::define_group(&mut self.kernel, &self.tables, &[(id, body)])
+            .map_err(|d| format!("the kernel refused its copy's cost: {}", d.message))?;
+        if let Some(item) = self.unit.module.item {
+            self.unit.module.note_def(id, item);
+        }
+        self.scope.insert(key, Global::Def(id), span, false);
+        self.tables.helper_keys.add(key.to_string());
+        Ok(())
+    }
+
+    /// The case tree of a copy helper below `level` binders: the cost of
+    /// copying the array at `path` in the variable at level `var`, of type
+    /// `ty`.
+    fn copy_tree(
+        &self,
+        var: usize,
+        ty: stitchwort_core::value::Value,
+        path: &[Step],
+        level: usize,
+    ) -> std::result::Result<Term, Why> {
+        use stitchwort_core::value::{Value, eval, force};
+        let g = &self.ev();
+        let registry = self.kernel.env.registry();
+        let Value::Data(data, args) = force(g, ty).map_err(|e| e.to_string())? else {
+            return Err("a copy's path goes through something that isn't data".into());
+        };
+        let Some((step, rest)) = path.split_first() else {
+            if !registry.is_data(Builtin::Array, data) {
+                return Err("a copy charged for something that isn't an array".into());
+            }
+            let elem = args.first().ok_or("an array without its element type")?;
+            let elem = crate::check::quote_internal(g, level, elem).map_err(|e| e.to_string())?;
+            let length = registry
+                .def(Builtin::ListLength)
+                .ok_or("no `List.length`")?;
+            let add = registry.def(Builtin::Add).ok_or("no `+`")?;
+            let list = Term::Proj(data, 0, Rc::new(Term::Var(level - 1 - var)));
+            let call = Term::App(
+                Rc::new(Term::App(
+                    Rc::new(Term::Def(length)),
+                    Rc::new(elem),
+                    Icit::Implicit,
+                )),
+                Rc::new(list),
+                Icit::Explicit,
+            );
+            return Ok(Term::App(
+                Rc::new(Term::App(
+                    Rc::new(Term::Def(add)),
+                    Rc::new(call),
+                    Icit::Explicit,
+                )),
+                Rc::new(number(1)),
+                Icit::Explicit,
+            ));
+        };
+        let decl = self.kernel.env.data(data);
+        if !decl.indices().is_empty() {
+            return Err("a copy's path goes through a type with indices".into());
+        }
+        let params = args
+            .get(..decl.params().len())
+            .ok_or("a type missing parameters")?;
+        let (c, j) = step.ctor_field();
+        let mut branches = Vec::new();
+        for (b, ctor) in decl.ctors().iter().enumerate() {
+            let names: Vec<Name> = ctor.fields.iter().map(|(x, _)| x.clone()).collect();
+            let body = if b != c {
+                number(0)
+            } else {
+                let (_, field) = ctor.fields.get(j).ok_or("no such field")?;
+                let mut env = params.to_vec();
+                env.extend((0..j).map(|i| Value::var(level + i)));
+                let field_ty = eval(g, &env, field).map_err(|e| e.to_string())?;
+                self.copy_tree(level + j, field_ty, rest, level + names.len())?
+            };
+            branches.push(Branch {
+                names,
+                body: Some(Rc::new(body)),
+            });
+        }
+        Ok(Term::Case(level - 1 - var, data, branches.into()))
+    }
+
     fn time_of(
         &mut self,
         owner: DefId,
@@ -655,6 +831,18 @@ impl Elaborator {
             if !m.eta.is_empty() {
                 collect_leaf_heads(self, &tree, &mut callees)?;
             }
+        }
+        // What a caller pays to copy an array a callee changes, where a
+        // `case` finds it. One that can't be made is refused where it is
+        // charged (`Walk::copy_cost`).
+        let mut copied: Vec<DefId> = (ids.iter().copied())
+            .chain(callees.iter().map(|(c, _)| *c))
+            .chain(bare.iter().copied())
+            .collect();
+        copied.sort_by_key(|id| id.0);
+        copied.dedup();
+        for id in copied {
+            let _ = self.copy_helpers(id);
         }
         // A definition named without arguments is charged only if it is
         // passed as a function, so one whose time can't be made is refused
@@ -2669,13 +2857,43 @@ impl Walk<'_> {
         verdicts
     }
 
+    /// What copying the array at `path` in the argument `callee`'s call
+    /// passes for parameter `k` costs, where the path goes through a
+    /// constructor that isn't a record's: its copy helper on the call's
+    /// arguments ([`Elaborator::copy_helpers`]), its size plus 1 or 0, as
+    /// the counter charges it.
+    fn copy_helper_cost(
+        &self,
+        callee: DefId,
+        args: &[(&Rc<Term>, Icit)],
+        k: usize,
+        path: &[Step],
+    ) -> std::result::Result<Term, Why> {
+        let key = self.e.copy_key(callee, k, path);
+        let Some((Global::Def(helper), _)) = self.e.scope.get(&key) else {
+            return Err(format!(
+                "it passes an array that is used again to `{}`, which changes it inside a \
+                 constructor, and what the copy costs couldn't be made",
+                self.e.kernel.def(callee).name()
+            ));
+        };
+        let arity = self.e.kernel.def(callee).arity();
+        let args = args.get(..arity).ok_or("a call with too few arguments")?;
+        Ok(args.iter().fold(Term::Def(helper), |f, (a, icit)| {
+            Term::App(Rc::new(f), (*a).clone(), *icit)
+        }))
+    }
+
     /// What copying the array `arg` passes (its field `path`, for a
     /// record) costs: its size plus 1, as the counter charges it.
-    fn copy_cost(&self, arg: &Term, path: &[usize], d: usize) -> std::result::Result<Term, Why> {
+    fn copy_cost(&self, arg: &Term, path: &[Step], d: usize) -> std::result::Result<Term, Why> {
         use stitchwort_core::value::Value;
         let registry = self.e.kernel.env.registry();
         let mut target = arg.clone();
-        for &j in path {
+        for &step in path {
+            let Step::Field(j) = step else {
+                return Err("a record path through another constructor".into());
+            };
             // A record built at the call: its field is the argument there,
             // which has a type of its own (the record's type isn't named).
             if let Term::Ctor(_, _, fields) = target.strip_loc()
@@ -2868,7 +3086,11 @@ impl Walk<'_> {
                                 let Some((arg, _)) = args.get(v.param) else {
                                     continue;
                                 };
-                                let copy = self.copy_cost(arg, &v.path, d)?;
+                                let copy = if crate::consume::through_ctor(&v.path) {
+                                    self.copy_helper_cost(*id, &args, v.param, &v.path)?
+                                } else {
+                                    self.copy_cost(arg, &v.path, d)?
+                                };
                                 args_cost = self.plus(args_cost, Some(copy));
                             }
                         }
