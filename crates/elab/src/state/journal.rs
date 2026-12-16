@@ -479,7 +479,7 @@ pub(crate) struct Transaction {
 impl Drop for Transaction {
     fn drop(&mut self) {
         if !std::thread::panicking() {
-            debug_assert!(self.ended, "a transaction dropped without commit or abort");
+            invariant!(self.ended, "a transaction dropped without commit or abort");
         }
     }
 }

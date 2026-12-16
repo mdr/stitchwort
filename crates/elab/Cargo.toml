@@ -16,6 +16,10 @@ smallvec.workspace = true
 # `Options::stale_pins_fall_back`, for tests; on in dev and test builds only
 # (through `stitchwort-dev-features`).
 test-bypass = []
+# The elaborator's internal invariants (`invariant!`, e.g. the postponement
+# queue's) as real assertions in release builds; on in the dev and test
+# builds (through `stitchwort-dev-features`).
+invariants = []
 
 [dev-dependencies]
 # mimalloc in the unit-test and integration-test binaries (docs/testing.md, "Allocator").
