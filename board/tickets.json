@@ -7092,7 +7092,7 @@
     {
       "id": 2021,
       "title": "[Opus] Long blocks: kernel calls body.mentions(0) at every let (core check.rs:356, :535) and the elaborator recomputes a block's span per level: quadratic; then last-child loops (elaborator, kernel, term utilities, rt, JS) if stage 1 shows the playground can't do a 300-line block",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -7102,7 +7102,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From docs/proposals/long-chains.md (stages 4-8). D2840, D2842. After SW-2018.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; waits for SW-2018.\n\nTriage (D3799, 2026-11-29): quadratic in long blocks; waits for SW-2018's stress measurements Size M. Evidence: crates/core/src/check.rs:467,699 body.mentions(0) at each let still present; SW-2018 still in backlog\n\n16 Dec: kernel part (mentions(0) at every let) done by SW-7113. Elaborator part remains: 1,000 lets ~1.0 s, 2,000 ~4.3 s to elaborate (SW-7113 measurement).\n\n16 Dec: SW-7113 review measured the elaborator part: 2,000 nested lets ~4.5 s, 3,000 ~17 s to elaborate (worse than quadratic); kernel 17 ms.",
+      "body": "From docs/proposals/long-chains.md (stages 4-8). D2840, D2842. After SW-2018.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; waits for SW-2018.\n\nTriage (D3799, 2026-11-29): quadratic in long blocks; waits for SW-2018's stress measurements Size M. Evidence: crates/core/src/check.rs:467,699 body.mentions(0) at each let still present; SW-2018 still in backlog\n\n16 Dec: kernel part (mentions(0) at every let) done by SW-7113. Elaborator part remains: 1,000 lets ~1.0 s, 2,000 ~4.3 s to elaborate (SW-7113 measurement).\n\n16 Dec: SW-7113 review measured the elaborator part: 2,000 nested lets ~4.5 s, 3,000 ~17 s to elaborate (worse than quadratic); kernel 17 ms.\n\nStarted 16 Dec 16:16 (elaborator part only), Opus, est. 50 min; profile first.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
