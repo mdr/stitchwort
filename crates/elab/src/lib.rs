@@ -1953,6 +1953,18 @@ impl Elaborator {
         self.options.glue || self.unit.loading_prelude
     }
 
+    /// `f` with the machine's glue as while checking ([`Elaborator::gluing`]),
+    /// restored after. Every place that prints a type or goal for a message,
+    /// hover, goal or probe runs inside it, also when called outside a check
+    /// (after a component, `elaborate_namespace`): unglued, calls unfold and
+    /// a type can print as a definition's whole body.
+    pub(crate) fn printing_as_checked<R>(&self, f: impl FnOnce() -> R) -> R {
+        let was = self.kernel.machine.glue.replace(self.gluing());
+        let out = f();
+        self.kernel.machine.glue.set(was);
+        out
+    }
+
     /// `f` with gluing on if [`Elaborator::gluing`] says so: around the
     /// elaboration of one declaration (or component) or one expression.
     /// Evaluation outside it (running a program, the driver's own uses of

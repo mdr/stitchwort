@@ -1531,7 +1531,6 @@ impl Elaborator {
         if pending.is_empty() {
             return;
         }
-        let g = &self.ev();
         // Printing a goal that mentions a failed declaration isn't an error
         // message showing it (`Decl::failed_mentioned`).
         let mentioned = self.decl.failed_mentioned.get();
@@ -1539,12 +1538,8 @@ impl Elaborator {
         let printed: Vec<Found> = pending
             .iter()
             .map(|p| {
-                // With gluing, as while checking: calls stay folded, also
-                // under binders.
-                let was = g.machine.glue.replace(self.gluing());
-                let printed = self.print_goal(p);
-                let snapshot = self.goal_snapshot_of(p);
-                g.machine.glue.set(was);
+                let (printed, snapshot) =
+                    self.printing_as_checked(|| (self.print_goal(p), self.goal_snapshot_of(p)));
                 if let Some(snapshot) = snapshot {
                     let mut kept = self.present.goal_snapshots.borrow_mut();
                     kept.retain(|(span, _)| *span != p.span);
@@ -1993,94 +1988,108 @@ impl Elaborator {
             return;
         }
         let g = &self.ev();
-        let was = g.machine.glue.replace(self.gluing());
-        let mut printed = Vec::new();
-        for s in &steps {
-            let scope = GoalScope {
-                e: self,
-                span: s.note.head,
-            };
-            let predicates = self.predicate_flags(s.names.len(), &s.context, &[]);
-            let taken = s.taken.as_ref();
-            let show = |v: &Value| {
-                pretty::value_for_goal(g, &scope, &s.names, &predicates, &taken_value(taken, g, v))
-            };
-            let written = |v: &Value| {
-                written_unless_same(
+        let (printed, found) = self.printing_as_checked(|| {
+            let mut printed = Vec::new();
+            for s in &steps {
+                let scope = GoalScope {
+                    e: self,
+                    span: s.note.head,
+                };
+                let predicates = self.predicate_flags(s.names.len(), &s.context, &[]);
+                let taken = s.taken.as_ref();
+                let show = |v: &Value| {
+                    pretty::value_for_goal(
+                        g,
+                        &scope,
+                        &s.names,
+                        &predicates,
+                        &taken_value(taken, g, v),
+                    )
+                };
+                let written = |v: &Value| {
+                    written_unless_same(
+                        g,
+                        &scope,
+                        &s.names,
+                        &predicates,
+                        &taken_value(taken, g, v),
+                        &show(v),
+                    )
+                };
+                let locals = self.print_hypotheses(&scope, &s.names, &s.context, taken);
+                let adds = (s.context.iter())
+                    .filter(|e| s.note.adds.contains(&e.level))
+                    .map(|e| e.name.clone())
+                    .collect();
+                let after = show(&s.note.after);
+                let after_written = match &s.note.after_term {
+                    Some(term) => {
+                        let term = taken_term(taken, g, term);
+                        let line =
+                            pretty::term_for_goal_in(g, &scope, &s.names, &predicates, &term);
+                        (line != after && !shows_helper(&line)).then_some(line)
+                    }
+                    None => written(&s.note.after),
+                };
+                printed.push(StepAt {
+                    form: s.note.form,
+                    head: s.note.head,
+                    index: s.note.index,
+                    before: s.note.before.as_ref().map(show),
+                    before_written: s.note.before.as_ref().and_then(written),
+                    after,
+                    after_written,
+                    proof: s.proof,
+                    locals,
+                    adds,
+                    rule: s.note.rule.as_ref().map(show),
+                    target: s.note.target.clone(),
+                    parts: s.note.parts.clone(),
+                    extra: s.note.extra.clone(),
+                });
+            }
+            let found = pending.map(|p| {
+                let scope = GoalScope {
+                    e: self,
+                    span: p.span,
+                };
+                let taken = p.taken.as_ref();
+                let locals = self.print_hypotheses(&scope, &p.names, &p.context, taken);
+                let predicates = self.predicate_flags(p.names.len(), &p.context, &[]);
+                let show = |v: &Value| {
+                    pretty::value_for_goal(
+                        g,
+                        &scope,
+                        &p.names,
+                        &predicates,
+                        &taken_value(taken, g, v),
+                    )
+                };
+                let ty = show(&p.ty);
+                let ty_written = written_unless_same(
                     g,
                     &scope,
-                    &s.names,
+                    &p.names,
                     &predicates,
-                    &taken_value(taken, g, v),
-                    &show(v),
-                )
-            };
-            let locals = self.print_hypotheses(&scope, &s.names, &s.context, taken);
-            let adds = (s.context.iter())
-                .filter(|e| s.note.adds.contains(&e.level))
-                .map(|e| e.name.clone())
-                .collect();
-            let after = show(&s.note.after);
-            let after_written = match &s.note.after_term {
-                Some(term) => {
-                    let term = taken_term(taken, g, term);
-                    let line = pretty::term_for_goal_in(g, &scope, &s.names, &predicates, &term);
-                    (line != after && !shows_helper(&line)).then_some(line)
+                    &taken_value(taken, g, &p.ty),
+                    &ty,
+                );
+                let found = p.found.as_ref().map(show).filter(|f| *f != ty);
+                ContextAt {
+                    span: p.span,
+                    ty,
+                    ty_written,
+                    checked: p.checked,
+                    proof: p.proof,
+                    found,
+                    locals,
+                    declaration: None,
+                    step: None,
+                    steps: Vec::new(),
                 }
-                None => written(&s.note.after),
-            };
-            printed.push(StepAt {
-                form: s.note.form,
-                head: s.note.head,
-                index: s.note.index,
-                before: s.note.before.as_ref().map(show),
-                before_written: s.note.before.as_ref().and_then(written),
-                after,
-                after_written,
-                proof: s.proof,
-                locals,
-                adds,
-                rule: s.note.rule.as_ref().map(show),
-                target: s.note.target.clone(),
-                parts: s.note.parts.clone(),
-                extra: s.note.extra.clone(),
             });
-        }
-        let found = pending.map(|p| {
-            let scope = GoalScope {
-                e: self,
-                span: p.span,
-            };
-            let taken = p.taken.as_ref();
-            let locals = self.print_hypotheses(&scope, &p.names, &p.context, taken);
-            let predicates = self.predicate_flags(p.names.len(), &p.context, &[]);
-            let show = |v: &Value| {
-                pretty::value_for_goal(g, &scope, &p.names, &predicates, &taken_value(taken, g, v))
-            };
-            let ty = show(&p.ty);
-            let ty_written = written_unless_same(
-                g,
-                &scope,
-                &p.names,
-                &predicates,
-                &taken_value(taken, g, &p.ty),
-                &ty,
-            );
-            let found = p.found.as_ref().map(show).filter(|f| *f != ty);
-            ContextAt {
-                span: p.span,
-                ty,
-                ty_written,
-                checked: p.checked,
-                proof: p.proof,
-                found,
-                locals,
-                declaration: None,
-                step: None,
-                steps: Vec::new(),
-            }
+            (printed, found)
         });
-        g.machine.glue.set(was);
         let owner = self.goal_owner().0;
         let owner = owner.trim_matches('`').to_string();
         let mut goals = self.goals.borrow_mut();
