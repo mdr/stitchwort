@@ -7092,7 +7092,7 @@
     {
       "id": 2021,
       "title": "[Opus] Long blocks: kernel calls body.mentions(0) at every let (core check.rs:356, :535) and the elaborator recomputes a block's span per level: quadratic; then last-child loops (elaborator, kernel, term utilities, rt, JS) if stage 1 shows the playground can't do a 300-line block",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -7102,7 +7102,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From docs/proposals/long-chains.md (stages 4-8). D2840, D2842. After SW-2018.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; waits for SW-2018.\n\nTriage (D3799, 2026-11-29): quadratic in long blocks; waits for SW-2018's stress measurements Size M. Evidence: crates/core/src/check.rs:467,699 body.mentions(0) at each let still present; SW-2018 still in backlog\n\n16 Dec: kernel part (mentions(0) at every let) done by SW-7113. Elaborator part remains: 1,000 lets ~1.0 s, 2,000 ~4.3 s to elaborate (SW-7113 measurement).\n\n16 Dec: SW-7113 review measured the elaborator part: 2,000 nested lets ~4.5 s, 3,000 ~17 s to elaborate (worse than quadratic); kernel 17 ms.\n\nStarted 16 Dec 16:16 (elaborator part only), Opus, est. 50 min; profile first.",
+      "body": "From docs/proposals/long-chains.md (stages 4-8). D2840, D2842. After SW-2018.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; waits for SW-2018.\n\nTriage (D3799, 2026-11-29): quadratic in long blocks; waits for SW-2018's stress measurements Size M. Evidence: crates/core/src/check.rs:467,699 body.mentions(0) at each let still present; SW-2018 still in backlog\n\n16 Dec: kernel part (mentions(0) at every let) done by SW-7113. Elaborator part remains: 1,000 lets ~1.0 s, 2,000 ~4.3 s to elaborate (SW-7113 measurement).\n\n16 Dec: SW-7113 review measured the elaborator part: 2,000 nested lets ~4.5 s, 3,000 ~17 s to elaborate (worse than quadratic); kernel 17 ms.\n\nStarted 16 Dec 16:16 (elaborator part only), Opus, est. 50 min; profile first.\n\n16 Dec (lane, Opus, 7cfa34893): profiled l3000: 94% in the effects pre-pass (performing_special -> effects::walk), which walks the rest of the block at every let; each name lookup scanned the whole context (cubic), and the memo kept a square of entries. Fixed both: Ctx::scope_position indexes a 64+-name context by hash per identity; the walk records nothing past its first let. Elab ms: l2000 4,316 -> 1,016; l3000 17,858 -> 2,262; u3000 8,635 -> 1,298; l2000 RSS 1,016 MB -> 202 MB; steps/nodes/kernel unchanged. Test nesting::a_long_block_does_no_scans_of_its_names (counts: scanned 2.67e9 -> 7.9e6, memo peak 6.0M -> 8,003). Remaining: still quadratic (the pre-pass re-walks the tail per let; needs memo reuse across lets binding unmentioned names: new ticket). Effectful (Seq) blocks measured near-linear (2,000 lines 67 ms); no span recomputation seen in profiles.\n",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
