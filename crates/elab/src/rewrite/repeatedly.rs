@@ -562,10 +562,20 @@ fn set_named(cx: &mut Ctx, proof: &Expr) -> Result<Option<(DefId, Rc<RuleSet>)>>
     let snapshot = Snapshot::take(cx);
     let errors = cx.e.attempt.branch_errors.borrow().len();
     let found = infer(cx, proof);
+    let noted = cx.e.noted_at(proof.span());
     restore(cx, snapshot, errors);
     match found {
         Ok((term, _)) => Ok(match term.strip_loc() {
-            Term::Def(d) => cx.e.tables.rule_sets.get(d).map(|set| (*d, Rc::clone(set))),
+            Term::Def(d) => {
+                let set = cx.e.tables.rule_sets.get(d).map(|set| (*d, Rc::clone(set)));
+                // The probe is undone, and its reference with it; the set
+                // is what is written here, so hover and go-to-definition
+                // still find it.
+                if let (Some(noted), Some(_)) = (noted, &set) {
+                    cx.e.note(proof.span(), noted);
+                }
+                set
+            }
             _ => None,
         }),
         Err(e) if fatal(&e) => Err(e),
