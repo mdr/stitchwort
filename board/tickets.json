@@ -61947,7 +61947,7 @@
     {
       "id": 7077,
       "title": "[DeepSeek] docs/testing.md: one line under 'Measuring a probe' on STITCHWORT_WORK_LIMIT (and any sibling limits in crates/core budget.rs) as the quick way to reach E-RESOURCE from the CLI (SW-1929 friction)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
