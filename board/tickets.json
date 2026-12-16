@@ -5967,7 +5967,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-rest.md (ticket 5). F5, F24. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; derive.rs has no per-deriver budget (grep).\n\nTriage (D3799, 2026-11-29): Budget per deriver measured on 100-constructor type Size M. Evidence: derive.rs has no per-deriver budget\n\nStarted 16 Dec 09:22, Sonnet, est. 40 min (F5 budget per deriver, F24 one helper).",
+      "body": "From docs/reviews/code-review-elab-rest.md (ticket 5). F5, F24. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; derive.rs has no per-deriver budget (grep).\n\nTriage (D3799, 2026-11-29): Budget per deriver measured on 100-constructor type Size M. Evidence: derive.rs has no per-deriver budget\n\nStarted 16 Dec 09:22, Sonnet, est. 40 min (F5 budget per deriver, F24 one helper).\n\nLane: derived.rs wrapper Elaborator::derived gives each derivation a fresh budget; resource failure reported after status (type stays checked); test resources::a_derivation_that_runs_out_does_not_fail_its_type. F24: declares_dec_eq was already gone; moved declares_instance_of/for + item_declares_instance to interfaces.rs. Hashes (prelude) unchanged.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
