@@ -59037,7 +59037,7 @@
     {
       "id": 6915,
       "title": "[Sonnet] Under a guard (| n if p n =>), byComputing carries the goal through the guard's equation when the definition uses 'if b' but not when it uses 'match b with'; same goal and guard (SW-6912 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -59045,9 +59045,9 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 16 Dec 00:37, Sonnet, est. 30 min.",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
@@ -61293,7 +61293,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 00:28, Sonnet, est. 20 min.",
+      "body": "Started 16 Dec 00:28, Sonnet, est. 20 min.\n\n16 Dec 00:37: lane done (Sonnet, 8 min, est. 20). Both fired before; clause-lambda codes skip whole bodies. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
