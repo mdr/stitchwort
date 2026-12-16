@@ -61947,7 +61947,7 @@
     {
       "id": 7077,
       "title": "[DeepSeek] docs/testing.md: one line under 'Measuring a probe' on STITCHWORT_WORK_LIMIT (and any sibling limits in crates/core budget.rs) as the quick way to reach E-RESOURCE from the CLI (SW-1929 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -61955,7 +61955,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Started 16 Dec 10:01, DeepSeek, est. 10 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
