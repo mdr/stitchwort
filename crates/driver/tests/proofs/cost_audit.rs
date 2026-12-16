@@ -1382,6 +1382,20 @@ def stepSome (state: Option (Array Nat)) (i: Nat): Option (Array Nat) := match s
 def stepSomeFresh (count: Nat): Nat := match stepSome (Some (Array.replicate count 0)) 1 with
   | Some a => a.size
   | None => 0
+
+type Sack = { items: Array Nat, count: Nat }
+
+def Sack.itemsOf (sack: Sack): Array Nat := sack.items
+
+def growSack (sack: Sack): Array Nat := sack.itemsOf.push 1
+
+def growAndCount (sack: Sack): Nat := (growSack sack).size + sack.count
+
+def growAndKeep (sack: Sack): Nat := (growSack sack).size + sack.items.size
+
+def sackShared (array: Array Nat): Nat := growAndKeep { items = array, count = 0 }
+
+def sackFresh (count: Nat): Nat := (growSack { items = Array.replicate count 0, count = 0 }).size
 ";
 
 const LAST_USE: &[Pair] = &[
@@ -1553,6 +1567,24 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec![format!("(Some {})", array(n)), "0".into()],
         audited: true,
     },
+    Pair {
+        f: "CostAuditLastUse.growAndCount",
+        time: "CostAuditLastUse.growAndCount.time",
+        args: |n| vec![format!("{{ items = {}, count = 0 }}", array(n))],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.sackShared",
+        time: "CostAuditLastUse.sackShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.sackFresh",
+        time: "CostAuditLastUse.sackFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
 ];
 
 /// The definition named `name`.
@@ -1606,6 +1638,12 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
             reasons("pushEach"),
             [Reason::NotOwned, Reason::Fresh, Reason::LastUse]
         );
+        // A call returning a record field of its argument relies on that
+        // field, not on the whole record: another field read after it
+        // copies nothing, the field itself read after it copies (SW-7073).
+        assert_eq!(reasons("growSack"), [Reason::Fresh]);
+        assert_eq!(reasons("growAndCount"), [Reason::LastUse]);
+        assert_eq!(reasons("growAndKeep"), [Reason::LiveRecord]);
         // Each array the shapes change is in place in the callee.
         for name in ["pushSlot", "pushState", "pushTwin", "pushPoly", "pushSide"] {
             let got = reasons(name);
@@ -1676,6 +1714,12 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("pushUnlessBigFresh 50", false),
         ("pushUnlessBigShared (Array.replicate 50 0)", true),
         ("stepSomeFresh 50", false),
+        ("sackFresh 50", false),
+        (
+            "growAndCount { items = Array.replicate 50 0, count = 0 }",
+            false,
+        ),
+        ("sackShared (Array.replicate 50 0)", true),
     ];
     let mut made_all = Vec::new();
     for (call, copies) in cases {

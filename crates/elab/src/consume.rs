@@ -176,11 +176,18 @@ enum Root {
 enum Source {
     Param(usize),
     Result(usize),
-    /// Only in a result: it holds part of parameter `i` (a field matched
-    /// out of it), so it is unshared when the whole argument is at its last
-    /// use. `W.put`, which rebuilds its record with the old `n`, returns
-    /// this, and a fold threading a `W` through it is in place (SW-6011).
-    Part(usize),
+    /// Only in a result: it holds the part of parameter `i` at the path (a
+    /// record field read out of it), so it is unshared when that part of
+    /// the argument is at its last use. `W.put`, which rebuilds its record
+    /// with the old `n`, returns this, and a fold threading a `W` through
+    /// it is in place (SW-6011). Where in the result the part sits isn't
+    /// known, so a caller relies on the argument's part at the path, not
+    /// on the path it judges the result at: a change of an array the
+    /// result holds there charges a caller of the caller the copy of that
+    /// field, not of the whole argument (SW-7073). A part that is itself a
+    /// record holding the array (`o.bag` changed at `.items`) is still
+    /// charged whole, which `f.time` refuses.
+    Part(usize, Vec<Step>),
     /// Only in a result: it holds part of parameter `i` reached through a
     /// constructor that isn't a record's ([`Step::Ctor`], [`Root::Part`]):
     /// `List.headOr`'s element, or `rest` in `Some (rest, x)`. Unshared when the whole
@@ -1383,7 +1390,7 @@ impl An<'_> {
                             Root::Param(i, path) if through_ctor(&path) => {
                                 from.push(Source::Within(i))
                             }
-                            Root::Param(i, _) => from.push(Source::Part(i)),
+                            Root::Param(i, path) => from.push(Source::Part(i, path)),
                             Root::Part(i) => from.push(Source::Within(i)),
                             Root::Result(k) => from.push(Source::Result(k)),
                         }
@@ -1680,8 +1687,8 @@ impl An<'_> {
                     for source in sources {
                         let more = match source {
                             // Never in a hands list (`sources_of`).
-                            Source::Within(_) => None,
-                            Source::Param(i) | Source::Part(i) => match args.get(*i) {
+                            Source::Within(_) | Source::Part(..) => None,
+                            Source::Param(i) => match args.get(*i) {
                                 Some((a, _)) => sources_of(self.judge(a, &[], cut, env, lf)),
                                 None => None,
                             },
@@ -1730,8 +1737,9 @@ impl An<'_> {
         let mut roots = Vec::new();
         for source in sources {
             match source {
-                Source::Within(_) => return Own::No(Reason::UnknownCallback),
-                Source::Param(i) | Source::Part(i) => {
+                // Never in a hands list (`sources_of`).
+                Source::Within(_) | Source::Part(..) => return Own::No(Reason::UnknownCallback),
+                Source::Param(i) => {
                     let Some((a, _)) = args.get(*i) else {
                         return Own::No(Reason::UnknownCallback);
                     };
@@ -1785,14 +1793,13 @@ impl An<'_> {
         let mut roots = Vec::new();
         for source in sources {
             let judged = match *source {
-                Source::Within(_) => return Err((Reason::UnknownCallback, None)),
+                // Never in a hands list (`sources_of`).
+                Source::Within(_) | Source::Part(..) => {
+                    return Err((Reason::UnknownCallback, None));
+                }
                 Source::Param(i) => {
                     let (a, _) = args.get(i).ok_or((Reason::UnknownCallback, None))?;
                     self.judge(a, path, cut, env, lf)
-                }
-                Source::Part(i) => {
-                    let (a, _) = args.get(i).ok_or((Reason::UnknownCallback, None))?;
-                    self.judge(a, &[], cut, env, lf)
                 }
                 Source::Result(k2) => {
                     let (a, _) = args.get(k2).ok_or((Reason::UnknownCallback, None))?;
@@ -2051,10 +2058,12 @@ impl An<'_> {
                                             let a = args.get(i).ok_or((Reason::NotOwned, None))?;
                                             out.extend(self.judge(a.0, path, cut, env, lf)?);
                                         }
-                                        // Which part is unknown, so all of it.
-                                        Source::Part(i) => {
+                                        // Where the part sits in the result
+                                        // is unknown, so `path` can't be
+                                        // followed: all of the part.
+                                        Source::Part(i, ref p) => {
                                             let a = args.get(i).ok_or((Reason::NotOwned, None))?;
-                                            out.extend(self.judge(a.0, &[], cut, env, lf)?);
+                                            out.extend(self.judge(a.0, p, cut, env, lf)?);
                                         }
                                         Source::Within(i) => {
                                             let a = args.get(i).ok_or((Reason::NotOwned, None))?;
