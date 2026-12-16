@@ -61725,7 +61725,7 @@
     {
       "id": 7064,
       "title": "[Opus] Metavariables from one component are still held when the next component starts (check_component runs glued with 1-28 metas from earlier components; only the namespace's last clear_metas empties them): deliberate or wasted work? Bears on F1/F17 of docs/reviews/code-review-elab-checking.md, whose F17 premise ('a declaration starts with an empty Attempt') is wrong per component; correct that review text too (SW-1911 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61736,7 +61736,9 @@
       "body": "Started 16 Dec 08:43, Opus, est. 35 min.\n\n16 Dec 09:22: lane done (Opus, ~38 min, est. 35). Held metas were the component's own leftovers (up to 314/component in std, 90 in AoC 2020 day 7), already zonked out; clear_metas after each component, invariant at component start; output identical, time unchanged within noise. F17 review text corrected. Reviewed. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "c37ea4cec"
+      ]
     },
     {
       "id": 7065,
