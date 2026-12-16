@@ -61805,7 +61805,7 @@
     {
       "id": 7069,
       "title": "[Sonnet] W-ARRAY-COPY false alarm on a decided if: in match state | Some a => Some (if a.size > 1000 then a else a.push i), the Prop comparison goes through the Decidable helper with lambda arms, so the analysis sees a captured ('a lambda captures it'; f.time 104 for 100 elements) though the run makes no copies; a Bool if (SW-6630) is read correctly. Read the Decidable helper's call like a Bool if. Repro dev/repros/sw-7062/p7.sw (SW-7062 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -61813,7 +61813,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 07:57, Sonnet, est. 30 min.",
+      "body": "Started 16 Dec 07:57, Sonnet, est. 30 min.\n\nLane: if_parts in consume.rs also accepts Decidable.elim d (h => a) (r => b); example array-copy-decided-if; no existing snapshot changed; prelude hashes unchanged; proofs array tests pass.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
