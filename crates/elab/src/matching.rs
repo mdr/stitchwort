@@ -4840,8 +4840,9 @@ fn uses_all(base: usize, depth: usize) -> Term {
 /// Whether what [`check_motive`] couldn't build the helper's type from is
 /// what it leaves for lifting: no variable's type holds an unsolved
 /// unknown that isn't frozen ([`blocker`] waited for those), and the
-/// expected type or a `let`'s value does (an auto argument the obligations
-/// will prove, which the occurrence test doesn't read).
+/// expected type or a `let`'s value does, frozen or not (an auto argument
+/// the obligations will prove, which the occurrence test doesn't read, or a
+/// `match` not yet lifted).
 fn unknown_left_for_lifting(cx: &Ctx, draft: &Draft) -> Result<bool> {
     let g = cx.g();
     let depth = draft.env.len();
@@ -4851,14 +4852,19 @@ fn unknown_left_for_lifting(cx: &Ctx, draft: &Draft) -> Result<bool> {
             return Ok(false);
         }
     }
+    // A frozen unknown counts here: an inner `match` in the goal that has no
+    // definition to lift into yet (`Map.insertNewEq`'s motive holds the
+    // `match` of its `p`) makes the helper's type unbuildable too, and the
+    // motive is checked when that `match` is lifted.
+    let pending = |m: usize| g.meta_solution(m).is_none();
     let goal = cx.e.zonk_keeping(&draft.goal, depth, &|_| true)?;
-    if first_meta(&goal, &unsolved).is_some() {
+    if first_meta(&goal, &pending).is_some() {
         return Ok(true);
     }
     for (l, def) in draft.lets.iter().enumerate() {
         if let Some(def) = def {
             let value = cx.e.zonk_keeping(&def.value, l, &|_| true)?;
-            if first_meta(&value, &unsolved).is_some() {
+            if first_meta(&value, &pending).is_some() {
                 return Ok(true);
             }
         }
