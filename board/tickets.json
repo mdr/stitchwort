@@ -62440,7 +62440,7 @@
     {
       "id": 7104,
       "title": "[Sonnet] Deep nested matches, next per-leaf costs after SW-7086 (depth 300: 5 s, 9.3 M steps): quote_folded 16%, note_written_arm/different_ctors 10%, Ctx::refined copying the context vectors at each split 7%; decide_match.rs (~206) and arm_display replay still refine the whole context. Profile, fix measured hotspots only; perf log",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62448,7 +62448,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 15:14, Sonnet, est. 40 min; profile first.",
+      "body": "Started 16 Dec 15:14, Sonnet, est. 40 min; profile first.\n\nProfiled depth 300 (see docs/performance/log.md): remaining cost is quadratic by construction (D hypotheses on t rebuilt per split, per match). Fixed the impossible_reason scan's clones/format!: elab 4.2 -> 3.7 s at 300, steps unchanged. refine_in is crates/core: left. Tests: 58 nesting/number/int/admitted/bool_props, 11 examples, hashes PRELUDE=1 all pass.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
