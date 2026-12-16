@@ -1,5 +1,5 @@
 {
-  "next": 7122,
+  "next": 7123,
   "tickets": [
     {
       "id": 47,
@@ -7102,7 +7102,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From docs/proposals/long-chains.md (stages 4-8). D2840, D2842. After SW-2018.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; waits for SW-2018.\n\nTriage (D3799, 2026-11-29): quadratic in long blocks; waits for SW-2018's stress measurements Size M. Evidence: crates/core/src/check.rs:467,699 body.mentions(0) at each let still present; SW-2018 still in backlog\n\n16 Dec: kernel part (mentions(0) at every let) done by SW-7113. Elaborator part remains: 1,000 lets ~1.0 s, 2,000 ~4.3 s to elaborate (SW-7113 measurement).",
+      "body": "From docs/proposals/long-chains.md (stages 4-8). D2840, D2842. After SW-2018.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; waits for SW-2018.\n\nTriage (D3799, 2026-11-29): quadratic in long blocks; waits for SW-2018's stress measurements Size M. Evidence: crates/core/src/check.rs:467,699 body.mentions(0) at each let still present; SW-2018 still in backlog\n\n16 Dec: kernel part (mentions(0) at every let) done by SW-7113. Elaborator part remains: 1,000 lets ~1.0 s, 2,000 ~4.3 s to elaborate (SW-7113 measurement).\n\n16 Dec: SW-7113 review measured the elaborator part: 2,000 nested lets ~4.5 s, 3,000 ~17 s to elaborate (worse than quadratic); kernel 17 ms.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
@@ -62597,7 +62597,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 15:40, Opus, est. 40 min; Fable review after.\n\n16 Dec 16:10: lane done (Opus, ~30 min, est. 40). A run of nested lets decides skips bottom-up (free_levels; Weak-checked hand-off in Ctx), falling back to mentions. 2,000 single-use lets: kernel 135-153 → 17-21 ms; steps identical; d400 unchanged (its 5% was the elaborator's branch_run). Core 592, soundness, prelude hash pass. Fable review before merge.",
+      "body": "Started 16 Dec 15:40, Opus, est. 40 min; Fable review after.\n\n16 Dec 16:10: lane done (Opus, ~30 min, est. 40). A run of nested lets decides skips bottom-up (free_levels; Weak-checked hand-off in Ctx), falling back to mentions. 2,000 single-use lets: kernel 135-153 → 17-21 ms; steps identical; d400 unchanged (its 5% was the elaborator's branch_run). Core 592, soundness, prelude hash pass. Fable review before merge.\n\n16 Dec 16:16: Fable review docs/reviews/SW-7113-let-skips.md: sound, merge; skip read only by erased runs, congruent (refuses) and cache identity; hand-off can't leak. S1/S2/N1-N3 → follow-up. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62693,7 +62693,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 16:11, DeepSeek, est. 15 min.",
+      "body": "Started 16 Dec 16:11, DeepSeek, est. 15 min.\n\n16 Dec 16:16: DeepSeek done (~10 min, est. 15): env_metrics report prints values copied; cheaper-values §2.4 points to persistent-environment.md; comments at Control::Tree and enter_run copies. Reviewed. Model result: DeepSeek, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62726,6 +62726,22 @@
       ],
       "epic": "performance",
       "body": "Started 16 Dec 16:11, Sonnet, est. 35 min.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7122,
+      "title": "[Sonnet] SW-7113 review follow-ups: unit test for check_form's Let arm (check.rs ~907) chain, or one helper shared with infer_let; test chain with a let whose type mentions an earlier let and a last body that is a Case/NumCase on one; let_free doc states the invariant; debug_assert that a let which linked its body got a set back; test counter counts nodes walked",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
