@@ -1,5 +1,5 @@
 {
-  "next": 7075,
+  "next": 7077,
   "tickets": [
     {
       "id": 47,
@@ -61869,7 +61869,7 @@
         "impact:high"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 08:37, Opus, est. 30 min.",
+      "body": "Started 16 Dec 08:37, Opus, est. 30 min.\n\n16 Dec 08:49: lane done (Opus, 12 min, est. 30). Counter wrong (reference.rs erased_argument computed a Prop argument: 1000 < a.size ran Array.size twice) since SW-5580/5581 c22cb3ff0; now skips arguments whose parameter type is a sort or type former's type. No f.time claim changes. S3: machine IR of a Prop if is a plain branch, no closures; 0 copies over 500 pushes; SW-7069 sound (JS not checked). Reviewed. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -61901,6 +61901,38 @@
         "impact:low"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7075,
+      "title": "[Sonnet] reference.rs erased_argument: a Value::Lam head is checked only by its proof mark, so a literal lambda with a type parameter applied directly would have its type argument counted; find whether the elaborator ever makes one, and erase it like a Def head's if so (SW-7072 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7076,
+      "title": "[Sonnet] Docs for probing costs: docs/syntax.md's crib gets a ready main that prints a Nat (string interpolation \"${n}\"; def main(): {IO} () := …), and docs/testing.md a short 'measuring a probe' section: run --machine --profile (array copies; it doesn't count inlined natives), STITCHWORT_DUMP_IR=<defs> with run --machine, dev term FILE Ns.name --full --helpers (needs a namespace line), with_stack for generated deep inputs, kind(lib) for a crate's unit tests. Six lanes on 16 Dec lost 2-10 min each to these (agent feedback)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "docs-tutorials",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
