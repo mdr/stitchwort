@@ -62758,7 +62758,7 @@
     {
       "id": 7122,
       "title": "[Sonnet] SW-7113 review follow-ups: unit test for check_form's Let arm (check.rs ~907) chain, or one helper shared with infer_let; test chain with a let whose type mentions an earlier let and a last body that is a Case/NumCase on one; let_free doc states the invariant; debug_assert that a let which linked its body got a set back; test counter counts nodes walked",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62769,7 +62769,9 @@
       "body": "Started 16 Dec 17:21, Sonnet, est. 30 min.\n\n16 Dec 17:40: lane done (Sonnet, ~18 min, est. 30). Tests via Ann for check_form's Let arm, type mention, Case/NumCase; let_free invariant doc; debug_assert; WALKED doc. Non-test kernel change is a link_body signature refactor + debug_assert only: orchestrator's call, no Fable review. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "2ccacd2e7"
+      ]
     },
     {
       "id": 7123,
@@ -62857,7 +62859,7 @@
     {
       "id": 7128,
       "title": "[Fable→?] Kernel accepts a Case under a Let, against core.md (Let is a leaf: no Case under it) and let.md §A.5 (Case on a let-bound variable forbidden): SW-7122's test a_match_on_a_let_variable_keeps_that_let (crates/core/tests/it/let_term.rs) builds one and it checks; rejects_a_case_under_a_let fails only by an out-of-scope index. Is this a soundness hole (evaluation, termination, conversion, the machine/JS assume no Case under Let)? Then fix: refuse, or change the spec",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62868,7 +62870,9 @@
       "body": "Started 16 Dec 17:40, DeepSeek, est. 20 min.\n\n16 Dec 17:41: re-scoped from a test cleanup to a soundness question; Fable paper lane. SW-7122 merged locally but push held until this answers (its new test asserts the acceptance).\n\n16 Dec 17:53: Fable (~10 min): sound, on spec: case_only_in_tree refuses Case under Let at admission (admit_group, admit_trusted_group, set_run_body, declare sites); bare terms via infer_closed don't ask position (never enter the env). Tests widened, core.md states the rule. Review docs/reviews/SW-7128-case-under-let.md.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "0fb53dd86"
+      ]
     },
     {
       "id": 7129,
