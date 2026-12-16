@@ -61827,7 +61827,7 @@
     {
       "id": 7070,
       "title": "[Sonnet] f.time gives E-NO-TIME ('can't name its type') when a copy is charged on a pattern variable: match o | Some a => bump a + a.size; type_value in time.rs only knows parameters' types. Repro dev/repros/sw-7062/p4.sw (SW-7062 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61838,7 +61838,9 @@
       "body": "Started 16 Dec 08:07, Sonnet, est. 30 min.\n\n16 Dec 08:21: lane done (Sonnet, 13 min, est. 30). Walk keeps binder types (match fields from the scrutinee's constructor, let annotations); onSome.time 107 = copy 101 + 6, matches the run's one 100-element copy. Example time-array-copy-matched. Reviewed; merges after SW-7069's verifier. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "57d877d63"
+      ]
     },
     {
       "id": 7071,
@@ -61851,7 +61853,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 08:09, Sonnet, est. 30 min, on lane/SW-7069.\n\n16 Dec 08:11: Sonnet stopped as briefed (sound fix needs constructor-aware consume paths through time.rs copy_cost and reference.rs charge_copies). Rerun on Opus from lane/SW-7071, est. 60 min. Model result: Sonnet, stopped correctly (escalated), 1 min.\n\n16 Dec 08:37: Opus lane done (25 min, est. 60). Constructor-aware consume paths; callers charged through generated helpers (pushInto.%copy0_1c0: a case tree giving size+1 of the array at the path, 0 in other arms) since Case can't sit in a time leaf; reference.rs charge_copies takes (ctor, field) steps. Machine/counter/time agree (1 copy of 100 elements charged 101; None 0; fresh 0). Generates kernel terms → Opus review before merge. Model result: Opus, worked, 25 min (est. 60).",
+      "body": "Started 16 Dec 08:09, Sonnet, est. 30 min, on lane/SW-7069.\n\n16 Dec 08:11: Sonnet stopped as briefed (sound fix needs constructor-aware consume paths through time.rs copy_cost and reference.rs charge_copies). Rerun on Opus from lane/SW-7071, est. 60 min. Model result: Sonnet, stopped correctly (escalated), 1 min.\n\n16 Dec 08:37: Opus lane done (25 min, est. 60). Constructor-aware consume paths; callers charged through generated helpers (pushInto.%copy0_1c0: a case tree giving size+1 of the array at the path, 0 in other arms) since Case can't sit in a time leaf; reference.rs charge_copies takes (ctor, field) steps. Machine/counter/time agree (1 copy of 100 elements charged 101; None 0; fresh 0). Generates kernel terms → Opus review before merge. Model result: Opus, worked, 25 min (est. 60).\n\n16 Dec 08:46: Opus review docs/reviews/SW-7071-ctor-consume-paths.md: merge after fixes B1 (recursive groups don't settle), B2 (check cache unaware of %copy helpers), S1, S2, S4; sent back to the lane. S3 (Prop if on the machine) to SW-7072.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
