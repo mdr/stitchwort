@@ -4602,7 +4602,7 @@
     {
       "id": 1815,
       "title": "[Sonnet] pushPop (examples/extract/arrays.sw) destructures its state first (0 copies), and the guide's arrays section says 'take the pair apart first' beside the copy note; with SW-1809 closes SW-1678",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5134,7 +5134,7 @@
     {
       "id": 1854,
       "title": "[Sonnet] Guide arrays under --js (version arrays since SW-1638, not 'on the list'), the std Array doc too, the tour's 'arrays are for numbers', and the 'take the pair apart first' idiom",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5405,7 +5405,7 @@
     {
       "id": 1878,
       "title": "[Sonnet] Split parser.rs (5,259 lines now, after SW-3316's T3 split of entry points and failed-name scanning): cursor/layout, expression, pattern and block modules; schedule alone",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5703,7 +5703,7 @@
     {
       "id": 1903,
       "title": "[Sonnet] Run queue.rs's 17 invariant debug_asserts in the test tiers via an invariants feature (every tier builds --release, so they never run)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5757,7 +5757,7 @@
     {
       "id": 1906,
       "title": "[Sonnet] Split unify.rs, pure move: rules, solve, zonk",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5795,7 +5795,7 @@
     {
       "id": 1910,
       "title": "[Sonnet] Property test: with no unknowns, unify(a, b) agrees with conv(a, b) over the fuzz corpus's closed values",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5814,7 +5814,7 @@
     {
       "id": 1911,
       "title": "[Sonnet] elab small fixes: go-to-definition links kept from an undone attempt (F14), F17, F18's comments",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -20978,7 +20978,7 @@
     {
       "id": 4296,
       "title": "[Sonnet] LSP or-pattern hover (SW-4250 caveats): a let in the body shadowing an or-pattern name can give the alternative's binder the wrong type in hover (attribution by name only); multi-line alternatives show 'alternative N' instead of their text",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -22250,7 +22250,7 @@
     {
       "id": 4627,
       "title": "[Sonnet] Audit the language server for per-program session state that survives a rewind (failed_decls, broken_tests, expansions, walks, facts, stats) reaching what a later check reports (SW-4623 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -22286,7 +22286,7 @@
     {
       "id": 4632,
       "title": "[Sonnet] Session::load of a single file never clears broken_tests/failed_decls, so a host loading several files into one session sees stale broken tests in run_tests (the sweeps avoid it via rewind_fresh; the language server uses retain_broken_tests): clear or scope them per load, with a test (SW-4624 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -59412,7 +59412,7 @@
     {
       "id": 6934,
       "title": "[DeepSeek] The range hint's std sweep rewrote List/Toolkit.sw's six *CongRange lemmas to ..< despite their comment, pulling Int/Range.sw into every toolkit load (SW-6931). Make the range hint skip files Int/Range.sw can't be loaded with (or the loader test's failure point at that comment), so a future sweep can't repeat it (SW-6931 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -61472,7 +61472,7 @@
     {
       "id": 7050,
       "title": "[Sonnet] Guard the whole printer against counting import uses: SW-5857 and SW-6834 were the same bug (a lookup made while printing a hover or message marks an import used, hiding L-UNUSED-IMPORT under lint --fix / the editor). Make use_import count nothing while printing (a flag set in flush_navigation and message rendering) or check other printing paths that call resolve/resolve_any directly (shortest_written); test: lint and lint --fix agree on unused imports for a fixture with hovers and errors (SW-6834 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61490,7 +61490,7 @@
     {
       "id": 7051,
       "title": "[Opus] Four elaborator invariants fire once SW-1903's invariants feature makes them real asserts: table.rs:431 (a row for an older declaration was added: examples readings-across-namespaces, hash_stability::projects), queue.rs:2027 (invariant 7, a rewrite rule's default would settle an unknown from outside it: goals/closed-comparison-as-written, proof-tuple-unnamed-fields), queue.rs:508 (an item waits on an unknown head: accept/effectful-method-in-larger-lambda-body), journal.rs:482. For each: a real bug (fix it) or an invariant that's wrong as stated (correct the statement and say why), then re-land SW-1903 on top (branch lane/SW-1903) (SW-1903 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -61524,7 +61524,7 @@
     {
       "id": 7053,
       "title": "[Sonnet] SW-4627 follow-ups: a test for the waiting-for-library rewind path in LiveProject::step (partial-library session that logs a failure then waits); a test pinning that 'blocked' is written with tables.is_unfinished; check counterexample_memo's key covers everything the search reads; goal_snapshots cleared for kept namespaces loses search --at answers after an edit (decide if it matters) (SW-4627 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61542,7 +61542,7 @@
     {
       "id": 7054,
       "title": "[Sonnet] lsp::aoc_navigation_matches_check_index fails after the SW-7050/1910/4632 merges: hover on Nat.divSuccStep (aoc 2025 Day01 Proofs/Part2.sw:115:10) prints ((x => (x.decEq 0).holds) ((a + 1) % d)).toNat where the check index header has (((a + 1) % d).decEq 0).holds.toNat; find which merge (likely SW-7050's printer begin/end_printing) and fix (verifier finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -61560,7 +61560,7 @@
     {
       "id": 7055,
       "title": "[Sonnet] W-ARRAY-COPY warns on a destructured state pair inside a foldLeft callback ('the match's array is a callback parameter') though the run makes no copies (run --machine --profile: array copies none): see the 'take the pair apart first' form in docs/guide/06-namespaces-and-library.md. Make the check see through a match on the callback's own parameter, or say why not (SW-1854 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61578,7 +61578,7 @@
     {
       "id": 7056,
       "title": "[Opus] L-UNUSED-IMPORT false positive (Overmind, 19 hints after SW-6834): a qualified name through an imported type's namespace (Result.okInjective with import Std (Result), tools/fmt Fmt/CommentsKeptProof.sw:575) resolves without counting the import as used; until SW-6834 a printing lookup marked it used by accident. Removing the import breaks the check (E-UNKNOWN-NAME), so lint --fix=unused-import would delete needed imports. Make every resolution through an import's namespace note the use, generally; test: lint and check agree after applying the fix on a fixture with Type.lemma uses; then rerun lint over tools/fmt and aoc (counts should return to 0 unless genuinely unused) (Overmind finding, 16 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61612,7 +61612,7 @@
     {
       "id": 7058,
       "title": "[Sonnet] Remove the 18 unused imports in tools/fmt that L-UNUSED-IMPORT reports since SW-6834 (Result x14, Text x2, Bool, Nat: Fmt.CommentsKeptProof, Fmt.TraverseFail, 14 Syntax.Follows*/ParseWalk* namespaces) with lint --fix=unused-import; check those namespaces (SW-7056 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -61630,7 +61630,7 @@
     {
       "id": 7059,
       "title": "[Opus] W-ARRAY-COPY: find where the consume analysis loses pushPop's accumulator (examples/extract/arrays.sw): with None => (array, total) no warning, with None => (Array.empty, total) (or Array.replicate (count := 0) 0) it warns UnknownCallback though the run makes no copies. Trace which arm of judge fails for the %match helper's result (returns_unshared, helper summaries, Own::Field on Some (rest, x)) and fix soundly (SW-7055 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61648,7 +61648,7 @@
     {
       "id": 7060,
       "title": "[Sonnet] W-ARRAY-COPY gives the wrong reason for a fold's result used again: let a := foldLeft …; (a.push 1).size + a.size reports UnknownCallback ('a callback's parameter') where it means UsedLater; record() in consume.rs reports UnknownCallback whenever any root is a Root::Result (SW-7055 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61698,7 +61698,7 @@
     {
       "id": 7063,
       "title": "[Sonnet] W-ARRAY-COPY: the bumped example in examples/extract/arrays.sw (a set inside List.map's callback) warns UnknownCallback: map doesn't hand its elements over; decide whether List.map's summary can say it hands each element to the callback at its last use, or document why not (SW-7059 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
