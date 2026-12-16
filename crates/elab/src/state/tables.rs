@@ -1150,6 +1150,15 @@ impl Instances {
         self.rows.insert(key, info);
     }
 
+    /// Removes `key`'s instance, which `owners`' unit must own; whether
+    /// there was one.
+    pub(crate) fn remove(&mut self, owners: &Owners, key: &(DataId, DataId)) -> bool {
+        if let Some(old) = self.rows.get(key) {
+            owned(owners, old.def);
+        }
+        self.rows.remove(key)
+    }
+
     /// Changes `key`'s instance by `f`, as [`Instances::insert`]; whether
     /// there is one. `f` keeps its definition.
     pub(crate) fn update(
