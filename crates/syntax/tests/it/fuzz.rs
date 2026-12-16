@@ -28,10 +28,9 @@
 //!   case it was on behind.
 //! - `FUZZ_FILE=<path>`: runs `a_named_input_holds_the_invariants` on that
 //!   file, to minimise a failing input by hand.
-//! - `FUZZ_KNOWN_BUGS=1`: fail on the two lexer bugs the run otherwise
-//!   counts and reports at its end (a span inside a character, and an
-//!   unlexed declaration overlapping a token), which would hide what a
-//!   change fixed or broke.
+//! - `FUZZ_KNOWN_BUGS=1`: fail on the lexer bug the run otherwise counts and
+//!   reports at its end (an unlexed declaration overlapping a token), which
+//!   would hide what a change fixed or broke.
 
 use std::io::Write;
 use std::ops::Range;
@@ -607,11 +606,6 @@ fn dump_path() -> Option<PathBuf> {
     Some(PathBuf::from(path))
 }
 
-/// How many spans started or ended inside a character, which is a known bug
-/// (`"" """ℕ`: the parse error's label takes one byte of the `ℕ`); the run
-/// reports the count unless `FUZZ_KNOWN_BUGS=1`, which fails on the first.
-static INSIDE_CHARACTER: AtomicUsize = AtomicUsize::new(0);
-
 /// A span is a range of `text`, on character boundaries.
 fn check_span(text: &str, start: u32, end: u32, what: &str) -> Result<(), String> {
     let (start, end) = (start as usize, end as usize);
@@ -622,10 +616,7 @@ fn check_span(text: &str, start: u32, end: u32, what: &str) -> Result<(), String
         ));
     }
     if !text.is_char_boundary(start) || !text.is_char_boundary(end) {
-        if known_bugs() {
-            return Err(format!("{what} spans {start}..{end}, inside a character"));
-        }
-        INSIDE_CHARACTER.fetch_add(1, Ordering::Relaxed);
+        return Err(format!("{what} spans {start}..{end}, inside a character"));
     }
     Ok(())
 }
@@ -892,7 +883,6 @@ fn the_lexer_and_parser_never_panic() {
              lexed per kind: {}",
             by_kind.join(", ")
         );
-        let inside = INSIDE_CHARACTER.load(Ordering::Relaxed);
         if let Ok(why) = LEX_FAILURES.lock() {
             let mut top: Vec<_> = why.iter().collect();
             top.sort_by_key(|(_, n)| std::cmp::Reverse(**n));
@@ -906,9 +896,6 @@ fn the_lexer_and_parser_never_panic() {
                 "fuzz syntax: known bug: {overlaps} cases with an unlexed declaration \
                  overlapping a token"
             );
-        }
-        if inside > 0 {
-            eprintln!("fuzz syntax: known bug: {inside} spans started or ended inside a character");
         }
         // Sanity check that the generators aren't only producing nonsense:
         // most inputs should reach the parser.
