@@ -55606,7 +55606,7 @@
     {
       "id": 6719,
       "title": "[Sonnet] E-CASES prints Std.Nat.equal 0 (Dir.%tag shape.ends.one) = False in the split path for a derived ==; print it as written (SW-6711 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -59767,7 +59767,7 @@
     {
       "id": 6957,
       "title": "[Sonnet] Elaborator unifier (unify.rs) lambda-eta arm applies a glued call without computing it first, so a call whose unfolding isn't a function could panic, as core did before SW-6936; force it first, as core now does (SW-6936 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
