@@ -62093,7 +62093,7 @@
     {
       "id": 7085,
       "title": "[Sonnet] stitchwort build --timings: print time per phase (parse, check, lower, codegen per backend, link), so a backend can be measured without subtracting a separate check run (SW-1945 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62101,7 +62101,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 16 Dec 11:22, Sonnet, est. 35 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
