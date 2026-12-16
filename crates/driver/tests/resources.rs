@@ -170,6 +170,72 @@ fn a_derivation_that_runs_out_does_not_fail_its_type() {
     session.load("big.sw", &source).expect("checks");
 }
 
+/// Loads two mutually recursive types of `n` constructors each, and a use
+/// of `==` on each, with at most `work` steps for a derivation. The first
+/// is whether the group's `==` ran out, the second how many of the two uses
+/// found no `DecEq` instance.
+fn mutual_pair_at(n: usize, work: u64) -> (bool, usize) {
+    let mut source = String::new();
+    for (this, other) in [("A", "B"), ("B", "A")] {
+        source.push_str(&format!("type {this} =\n"));
+        for i in 1..=n {
+            source.push_str(&format!("  | {this}{i} (a: Nat) (b: Text)\n"));
+        }
+        source.push_str(&format!("  | {this}{other} (x: {other})\n\n"));
+    }
+    source.push_str("def ta (x: A) : Bool := x == x\ndef tb (x: B) : Bool := x == x\n");
+    let mut session = Session::new();
+    session.elab.options.limits = Limits {
+        work,
+        ..Limits::default()
+    };
+    let Err(diagnostics) = session.load("mutual.sw", &source) else {
+        return (false, 0);
+    };
+    let errors = diagnostics::errors(&diagnostics);
+    let ran_out = errors.iter().any(|e| {
+        e.code == "E-RESOURCE" && e.notes.iter().any(|n| n.contains("while deriving `==`"))
+    });
+    let missing = errors
+        .iter()
+        .filter(|e| e.code == "E-INSTANCE-NONE")
+        .count();
+    (ran_out, missing)
+}
+
+/// A derivation that runs out part way through a mutual group is dropped
+/// for the whole group (SW-7078): the instances it had already declared
+/// are taken back, so `==` is on both types or on neither, whatever the
+/// limit. The instances are the last thing derived, so only a narrow band
+/// of limits just below the one where the derivation succeeds stops
+/// between them; the test finds that limit and tries the band.
+#[test]
+fn a_mutual_derivation_that_runs_out_is_dropped_for_the_whole_group() {
+    let n = 12;
+    // The least limit at which `==` isn't dropped, between one where it is
+    // and one where it isn't.
+    let (mut low, mut high) = (1_000, 5_000_000);
+    assert!(mutual_pair_at(n, low).0 && !mutual_pair_at(n, high).0);
+    while high - low > 100 {
+        let middle = (low + high) / 2;
+        if mutual_pair_at(n, middle).0 {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    let mut work = low.saturating_sub(4_000);
+    while work <= high {
+        let (ran_out, missing) = mutual_pair_at(n, work);
+        assert_eq!(
+            missing,
+            if ran_out { 2 } else { 0 },
+            "limit {work}: ran out {ran_out}, uses without an instance {missing}"
+        );
+        work += 100;
+    }
+}
+
 #[test]
 fn printing_too_large_a_value_is_an_error() {
     let mut session = Session::new();

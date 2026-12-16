@@ -247,6 +247,7 @@ impl Elaborator {
         for member in &plan.members[plan.roots..] {
             self.derive_member_helpers(member, true)?;
         }
+        let before = self.instances_before(Some(ord), &group);
         let mut result = self.derive_rebuild(&plan);
         for definitions in self.ord_source(&plan, waiting) {
             self.clear_metas();
@@ -258,6 +259,7 @@ impl Elaborator {
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(e) => {
                 self.trace_derive_failure("`Ord`", d, &"(source not kept)", &e);
+                self.forget_new_instances(&before);
                 for &r in &group {
                     let why = self.derivation_bug("Ord", r, &e);
                     self.tables.no_ord.insert(&self.session.owners, r, why);
@@ -303,6 +305,8 @@ impl Elaborator {
             Err(e) if crate::undo::fatal(&e) => Err(e),
             Err(e) => {
                 self.trace_derive_failure("`Ord`", d, &"(source not kept)", &e);
+                // A new type is a group of one, and its only instance is
+                // the definition that failed.
                 let why = self.derivation_bug("Ord", d, &e);
                 self.tables.no_ord.insert(&self.session.owners, d, why);
                 Ok(())
@@ -333,6 +337,10 @@ impl Elaborator {
             Err(e) if crate::undo::fatal(&e) => Err(e),
             Err(e) => {
                 self.trace_derive_failure("`Ord`", d, &"(source not kept)", &e);
+                // Only `d` is refused: it was waiting for its own `DecEq`,
+                // so the group's other `Ord` instances were declared
+                // already and don't mention `d`'s `%instOrd`; no
+                // instance of `d` is declared before this definition.
                 let why = self.derivation_bug("Ord", d, &e);
                 self.tables.no_ord.insert(&self.session.owners, d, why);
                 Ok(())
