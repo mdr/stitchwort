@@ -1,5 +1,5 @@
 {
-  "next": 7096,
+  "next": 7098,
   "tickets": [
     {
       "id": 47,
@@ -62196,7 +62196,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "16 Dec 11:12: reproduced in worktree: features::the_outline_asked_as_the_file_opens_is_not_empty takes 292 s with c37ea4cec, 70 s with it reverted (release test build, load ~15). A 4x slowdown, not a hang. Revert of SW-7064 on main once the batch verifier ends; lane (Opus, est. 40 min) finds the cause and re-lands.\n\n16 Dec 11:13: Overmind lsp-features step of cycle 1821bee9d: 1168 s (previous 301 s); features::a_second_search_without_a_cache_folder_makes_no_equations timed out at 600 s. Check it after the fix too.",
+      "body": "16 Dec 11:12: reproduced in worktree: features::the_outline_asked_as_the_file_opens_is_not_empty takes 292 s with c37ea4cec, 70 s with it reverted (release test build, load ~15). A 4x slowdown, not a hang. Revert of SW-7064 on main once the batch verifier ends; lane (Opus, est. 40 min) finds the cause and re-lands.\n\n16 Dec 11:13: Overmind lsp-features step of cycle 1821bee9d: 1168 s (previous 301 s); features::a_second_search_without_a_cache_folder_makes_no_equations timed out at 600 s. Check it after the fix too.\n\n16 Dec 12:01: lane done (Opus, ~49 min, est. 40). Cause: clear_metas → flush_navigation printed hover types unglued after SW-7064's per-component clear (outside glued); std types printed as whole bodies: 206 of 248 s in printing ~936k noted types. Fix 587829efb: flush_navigation prints under self.gluing() like flush_goals. Cold outline test 252 → 65 s. Re-land = revert 7f4655bb4 + merge. Reviewed. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62228,7 +62228,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Also (SW-7090): docs/testing.md: LSP session test timings are dominated by the cold std cache fill (tests/it/common/mod.rs cached_memory, keyed by build fingerprint); delete target/test-std-cache/*/lsp* to measure cold. And an env-gated timing for nav/goal flushing in crate::timings would let a lane measure without a rebuild.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62276,6 +62276,38 @@
         "impact:low"
       ],
       "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7096,
+      "title": "[Sonnet] One helper for 'print as while checking': flush_goals, flush_probe, flush_navigation and the closing.rs/search.rs sites each set the machine's glue themselves before printing; SW-7064 hit a missed one (LSP 4x slower, SW-7090). Add a single helper and use it at every site",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7097,
+      "title": "[Sonnet] Printer: if/then/else printing calls Term::mentions at each nesting level (unused_branch, decided_if), quadratic on a deep if chain; one use pass per chain. Measure on an unglued std print first (SW-7090 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
