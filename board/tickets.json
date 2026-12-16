@@ -5706,7 +5706,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 3; F3). D2651 [rec: yes]. 30-45 min.\n\nFrom docs/reviews/code-review-tests.md (T13): correction: the daily tier runs builtins:: in the debug profile, so queue.rs's checks run once a day, but only on std. Fix still worth doing.\n\nAudit note (22 Nov): Audit 22 Nov: still open: no invariants feature in crates/elab/Cargo.toml.\n\nTriage (D3799, 2026-11-29): queue.rs debug_asserts never run in release tiers. Size M. Evidence: no invariants feature in crates/elab/Cargo.toml\n\nStarted 16 Dec 02:24, Sonnet, est. 30 min.",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 3; F3). D2651 [rec: yes]. 30-45 min.\n\nFrom docs/reviews/code-review-tests.md (T13): correction: the daily tier runs builtins:: in the debug profile, so queue.rs's checks run once a day, but only on std. Fix still worth doing.\n\nAudit note (22 Nov): Audit 22 Nov: still open: no invariants feature in crates/elab/Cargo.toml.\n\nTriage (D3799, 2026-11-29): queue.rs debug_asserts never run in release tiers. Size M. Evidence: no invariants feature in crates/elab/Cargo.toml\n\nStarted 16 Dec 02:24, Sonnet, est. 30 min.\n\nLane: invariant!/invariant_eq! macros in crates/elab/src/lib.rs; feature invariants (elab Cargo.toml), on via crates/dev-features. Cost on aoc 2024 Day06 check --no-cache: user 25.95/25.98 vs 25.49/26.01 s on/off, within noise. queue:: (38), state:: (16) and 3 examples pass with it on; nothing fired.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
