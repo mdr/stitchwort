@@ -1,5 +1,5 @@
 {
-  "next": 7045,
+  "next": 7048,
   "tickets": [
     {
       "id": 47,
@@ -5348,7 +5348,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 3; F3, F7). 60 min. Findings go to tickets.\n\nThe Opus review adds (F7): half the cases are token soup that almost always contains a tab, so never reach the parser; check span invariants; run each case on a thread; it should find SW-1916's panic before that lands.\n\nFrom docs/proposals/deep-input.md: the deep generators move to SW-1965.\n\nFrom SW-1916: the fuzz generator makes no \"\"\" texts, so it couldn't have found SW-1916's panic; add them.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches the parser fuzz test's generators; SW-3278 and SW-3285 (merged) fixed fuzz-found bugs without widening it as listed. Not re-run.\n\nTriage (D3799, 2026-11-29): Still open. Size M. Evidence: no commit widens the parser fuzz generators\n\nStarted 16 Dec 01:25, Sonnet, est. 45 min.",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 3; F3, F7). 60 min. Findings go to tickets.\n\nThe Opus review adds (F7): half the cases are token soup that almost always contains a tab, so never reach the parser; check span invariants; run each case on a thread; it should find SW-1916's panic before that lands.\n\nFrom docs/proposals/deep-input.md: the deep generators move to SW-1965.\n\nFrom SW-1916: the fuzz generator makes no \"\"\" texts, so it couldn't have found SW-1916's panic; add them.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches the parser fuzz test's generators; SW-3278 and SW-3285 (merged) fixed fuzz-found bugs without widening it as listed. Not re-run.\n\nTriage (D3799, 2026-11-29): Still open. Size M. Evidence: no commit widens the parser fuzz generators\n\nStarted 16 Dec 01:25, Sonnet, est. 45 min.\n\n16 Dec 01:35: lane done (Sonnet, 35 min, est. 45). New generators (\"\"\", ${}, Unicode/BOM/CRLF/bidi, long lines), soups reach the parser (3%→40%), per-case thread + 20 s limit, lex vs lex_with_trivia, span/tree invariants; FUZZ_* env vars in docs/testing.md. Default 20,000 cases ~3 s. Model result: Sonnet, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
@@ -61340,6 +61340,54 @@
         "impact:low"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7045,
+      "title": "[Sonnet] Lexer/parser: an E-PARSE label span ends inside a multibyte character: '\"\" \"\"\"ℕ' gives a label ending one byte into ℕ (~1 in 1,000 fuzz cases; FUZZ_KNOWN_BUGS=1 in crates/syntax/tests/it/fuzz.rs). Snap span ends to char boundaries at the source, generally, with a test (SW-1875 finding)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Started 16 Dec 01:35, Sonnet, est. 25 min; branch from main + lane/SW-1875 merged in (needs its fuzz test).",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7046,
+      "title": "[Sonnet] Lexer: a \"\"\" text that fails to lex and has a column-0 line inside it splits there: the line is taken as the next declaration and the unlexed declaration overlaps a token (minimal: three column-0 lines 'x := \"\"\"', '${', '\"\"\"'; ~0.6% of fuzz cases, counted under FUZZ_KNOWN_BUGS). Fix so the tree reads back, with a test (SW-1875 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7047,
+      "title": "[Sonnet] crates/fmt/tests/it/fuzz.rs keeps its own copy of the syntax fuzz generators, so SW-1875's new generators (\"\"\", ${}, Unicode, long lines) don't reach the formatter's idempotence fuzz: share the generators (a test-support module) or refresh the copy; test-only, fine under D3677 (SW-1875 finding). Also: soup reports 'unexpected character ℕ' though ℕ is in the IDENTS list; check whether intended",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
