@@ -57201,7 +57201,7 @@
     {
       "id": 6813,
       "title": "[Sonnet] L-MATCHES (whole-body x |> matches |), L-OPTION-MAP and L-OR-FAIL (whole-body match → .map/.orFail) fixes drop or restate a definition's equations, as L-MATCH-SOME's did (SW-6810); stop them firing on a definition's whole body (pass the flag into expression_lints), rework the lint-matches / lint-option-map / lint-or-fail examples and snapshots; consider making the lint-fix trial also compare generated equations (SW-6810's option b), which would also cover a nested fix restating an arm's equation (Map.lookupLast) (SW-6810 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
