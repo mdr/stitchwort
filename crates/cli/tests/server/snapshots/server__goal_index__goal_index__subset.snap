@@ -53,7 +53,7 @@ expression: json
     ],
     "message": "in `written`",
     "notes": [
-      "this statement is false; a counterexample:\n  a = { items = Map.fromList [(0, ())] }\n  b = { items = Map.fromList [] }\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false:\n  left:  False\n  right: True"
+      "this statement is false; a counterexample:\n  a = { items = Map.fromList [(0, ())] }\n  b = { items = Map.fromList [] }\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false at those values:\n  left:  False\n  right: True"
     ],
     "range": [
       5,
@@ -157,7 +157,7 @@ expression: json
     ],
     "message": "in `bounded`",
     "notes": [
-      "this statement is false; a counterexample:\n  a = { items = Map.fromList [(0, ())] }\n  b = { items = Map.fromList [] }\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false:\n  left:  False\n  right: True"
+      "this statement is false; a counterexample:\n  a = { items = Map.fromList [(0, ())] }\n  b = { items = Map.fromList [] }\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false at those values:\n  left:  False\n  right: True"
     ],
     "range": [
       7,
@@ -270,7 +270,7 @@ expression: json
     ],
     "message": "in `long`",
     "notes": [
-      "this statement is false; a counterexample:\n  a = { items = Map.fromList [(0, ())] }\n  b = { items = Map.fromList [] }\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false:\n  left:  False\n  right: True"
+      "this statement is false; a counterexample:\n  a = { items = Map.fromList [(0, ())] }\n  b = { items = Map.fromList [] }\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false at those values:\n  left:  False\n  right: True"
     ],
     "range": [
       9,
@@ -330,7 +330,7 @@ expression: json
     ],
     "message": "in `superset`",
     "notes": [
-      "this statement is false; a counterexample:\n  a = { items = Map.fromList [] }\n  b = { items = Map.fromList [(0, ())] }\n  x = 0\n`x ∈ b` holds\n`x ∈ a` is false:\n  left:  False\n  right: True"
+      "this statement is false; a counterexample:\n  a = { items = Map.fromList [] }\n  b = { items = Map.fromList [(0, ())] }\n  x = 0\n`x ∈ b` holds\n`x ∈ a` is false at those values:\n  left:  False\n  right: True"
     ],
     "range": [
       12,
@@ -450,7 +450,7 @@ expression: json
     ],
     "message": "in `mixed`",
     "notes": [
-      "this statement is false; a counterexample:\n  xs = [0]\n  m = Map.fromList []\n  x = 0\n`x ∈ xs` holds\n`x ∈ m` is false:\n  left:  False\n  right: True"
+      "this statement is false; a counterexample:\n  xs = [0]\n  m = Map.fromList []\n  x = 0\n`x ∈ xs` holds\n`x ∈ m` is false at those values:\n  left:  False\n  right: True"
     ],
     "range": [
       17,

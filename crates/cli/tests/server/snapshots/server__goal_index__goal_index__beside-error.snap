@@ -4,34 +4,6 @@ expression: json
 ---
 [
   {
-    "code": "E-REFL",
-    "file": 0,
-    "fixes": [],
-    "labels": [
-      {
-        "file": 0,
-        "message": "`0` and `k * 0` aren't equal",
-        "range": [
-          5,
-          14,
-          5,
-          25
-        ]
-      }
-    ],
-    "message": "`byComputing` can't prove this",
-    "notes": [
-      "`byComputing` proves `a = b` only when both sides compute to the same value"
-    ],
-    "range": [
-      5,
-      14,
-      5,
-      25
-    ],
-    "severity": "error"
-  },
-  {
     "code": "GOAL",
     "file": 0,
     "fixes": [],
@@ -62,5 +34,33 @@ expression: json
       13
     ],
     "severity": "goal"
+  },
+  {
+    "code": "E-REFL",
+    "file": 0,
+    "fixes": [],
+    "labels": [
+      {
+        "file": 0,
+        "message": "`0` and `k * 0` aren't equal",
+        "range": [
+          5,
+          14,
+          5,
+          25
+        ]
+      }
+    ],
+    "message": "`byComputing` can't prove this",
+    "notes": [
+      "`byComputing` proves `a = b` only when both sides compute to the same value"
+    ],
+    "range": [
+      5,
+      14,
+      5,
+      25
+    ],
+    "severity": "error"
   }
 ]

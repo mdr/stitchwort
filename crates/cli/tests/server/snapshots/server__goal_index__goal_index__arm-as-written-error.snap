@@ -4,34 +4,6 @@ expression: json
 ---
 [
   {
-    "code": "E-TYPE-MISMATCH",
-    "file": 0,
-    "fixes": [],
-    "labels": [
-      {
-        "file": 0,
-        "message": "expected `p (MkText ['a', 'b', head✝, ..tail✝])`, but this has type `p \"a\"`",
-        "range": [
-          9,
-          9,
-          9,
-          13
-        ]
-      }
-    ],
-    "message": "type mismatch",
-    "notes": [
-      "this arm is checked in 4 cases, and this error is in the case where `s` is `\"ab\" ++ …`"
-    ],
-    "range": [
-      9,
-      9,
-      9,
-      13
-    ],
-    "severity": "error"
-  },
-  {
     "code": "GOAL",
     "file": 0,
     "fixes": [],
@@ -109,5 +81,33 @@ expression: json
       11
     ],
     "severity": "goal"
+  },
+  {
+    "code": "E-TYPE-MISMATCH",
+    "file": 0,
+    "fixes": [],
+    "labels": [
+      {
+        "file": 0,
+        "message": "expected `p (MkText ['a', 'b', head✝, ..tail✝])`, but this has type `p \"a\"`",
+        "range": [
+          9,
+          9,
+          9,
+          13
+        ]
+      }
+    ],
+    "message": "type mismatch",
+    "notes": [
+      "this arm is checked in 4 cases, and this error is in the case where `s` is `\"ab\" ++ …`"
+    ],
+    "range": [
+      9,
+      9,
+      9,
+      13
+    ],
+    "severity": "error"
   }
 ]

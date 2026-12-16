@@ -4,45 +4,6 @@ expression: json
 ---
 [
   {
-    "code": "E-TYPE-MISMATCH",
-    "file": 0,
-    "fixes": [],
-    "labels": [
-      {
-        "file": 0,
-        "message": "expected `p \"\" (Some True)`, but this has type `p \"\" None`",
-        "range": [
-          8,
-          31,
-          8,
-          35
-        ]
-      },
-      {
-        "file": 0,
-        "message": "the error is in the case this alternative matches",
-        "range": [
-          8,
-          17,
-          8,
-          26
-        ]
-      }
-    ],
-    "message": "type mismatch",
-    "notes": [
-      "this arm is checked in 12 cases, and this error is in the case where `s` is `\"\"`",
-      "this error is in the alternative `Some True`"
-    ],
-    "range": [
-      8,
-      31,
-      8,
-      35
-    ],
-    "severity": "error"
-  },
-  {
     "code": "GOAL",
     "file": 0,
     "fixes": [],
@@ -80,6 +41,45 @@ expression: json
       27
     ],
     "severity": "goal"
+  },
+  {
+    "code": "E-TYPE-MISMATCH",
+    "file": 0,
+    "fixes": [],
+    "labels": [
+      {
+        "file": 0,
+        "message": "expected `p \"\" (Some True)`, but this has type `p \"\" None`",
+        "range": [
+          8,
+          31,
+          8,
+          35
+        ]
+      },
+      {
+        "file": 0,
+        "message": "the error is in the case this alternative matches",
+        "range": [
+          8,
+          17,
+          8,
+          26
+        ]
+      }
+    ],
+    "message": "type mismatch",
+    "notes": [
+      "this arm is checked in 12 cases, and this error is in the case where `s` is `\"\"`",
+      "this error is in the alternative `Some True`"
+    ],
+    "range": [
+      8,
+      31,
+      8,
+      35
+    ],
+    "severity": "error"
   },
   {
     "code": "GOAL",

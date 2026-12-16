@@ -343,6 +343,15 @@ def score (readings: List Reading): List Nat := readings.map (reading =>
    │     Note: `match some | p => e` is the lambda `x => match x with | p => Some e | _ => None`, the same term when `_ => None` is the only `None` arm and the last one, and otherwise a convertible term, so the hash may change (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match some |`" does it
 ───╯
 try: write `match some |`
+[L-ALLOW-UNUSED] Hint: `matches` doesn't fire here, so this allows nothing
+   ╭─[ lint.sw:8:3 ]
+   │
+ 8 │ @[allow "matches"]
+   │   ───────┬───────
+   │          ╰───────── `matches` finds nothing in this declaration
+   │
+   │ Note: remove the attribute
+───╯
 [L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`
     ╭─[ lint.sw:9:63 ]
     │
@@ -355,15 +364,6 @@ try: write `match some |`
     │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
 ────╯
 try: write `match |`
-[L-ALLOW-UNUSED] Hint: `matches` doesn't fire here, so this allows nothing
-   ╭─[ lint.sw:8:3 ]
-   │
- 8 │ @[allow "matches"]
-   │   ───────┬───────
-   │          ╰───────── `matches` finds nothing in this declaration
-   │
-   │ Note: remove the attribute
-───╯
 checked lint.sw
 lints: 0 errors, 2 warnings, 1 hint
 ```
