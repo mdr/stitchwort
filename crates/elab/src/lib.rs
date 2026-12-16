@@ -7253,19 +7253,35 @@ impl Elaborator {
 /// the ones the arm names in the order written and the rest by level.
 fn written_order(cx: &Ctx, aliases: &[(&str, usize)], written: &[&str]) -> Vec<usize> {
     let start = cx.tree_start.min(cx.level());
-    let rank = |l: usize| lift::rank(&cx.order, l);
+    // `lift::rank` of each level below `start`, from one pass over
+    // `cx.order` (a search per level made every leaf quadratic in the
+    // depth of the variables in scope).
+    let mut place = vec![usize::MAX; start];
+    for (i, &l) in cx.order.iter().enumerate().rev() {
+        if l < start {
+            place[l] = i;
+        }
+    }
+    let rank = |l: usize| match place[l] {
+        usize::MAX => cx.order.len() + l,
+        i => i,
+    };
     let mut order: Vec<usize> = (0..start).collect();
     order.sort_by_key(|&l| rank(l));
+    // Levels from `start` up, to keep each once.
+    let mut placed = vec![false; cx.level().saturating_sub(start)];
     for name in written {
         if let Some(&(_, level)) = aliases.iter().rev().find(|(x, _)| x == name)
             && level >= start
-            && !order.contains(&level)
+            && level < cx.level()
+            && !placed[level - start]
         {
+            placed[level - start] = true;
             order.push(level);
         }
     }
     for level in start..cx.level() {
-        if !order.contains(&level) {
+        if !placed[level - start] {
             order.push(level);
         }
     }

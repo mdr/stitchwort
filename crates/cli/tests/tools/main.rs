@@ -25,6 +25,7 @@ mod json_contract;
 mod kernel_dump;
 mod lambda_shadow;
 mod lint_fix;
+mod nested_text_match_speed;
 mod no_effect;
 mod opcode_census;
 mod open_goals;
