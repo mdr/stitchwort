@@ -1,5 +1,5 @@
 {
-  "next": 7091,
+  "next": 7093,
   "tickets": [
     {
       "id": 47,
@@ -62133,7 +62133,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 10:48, Opus, est. 50 min.",
+      "body": "Started 16 Dec 10:48, Opus, est. 50 min.\n\n16 Dec 11:21: lane done (Opus, 33 min, est. 50). Result sources record their position in the result; record/ctor literals place arguments at fields; callers map paths through; positions >3 steps fall back to Root::Part (B1 holds). Fixed (a)(b)(c) E-NO-TIME and (d) an undercharge on main (someOf a matched: claimed 7, machine copies). 53 examples identical. Opus review before merge (generated time terms).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62187,6 +62187,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "16 Dec 11:12: reproduced in worktree: features::the_outline_asked_as_the_file_opens_is_not_empty takes 292 s with c37ea4cec, 70 s with it reverted (release test build, load ~15). A 4x slowdown, not a hang. Revert of SW-7064 on main once the batch verifier ends; lane (Opus, est. 40 min) finds the cause and re-lands.\n\n16 Dec 11:13: Overmind lsp-features step of cycle 1821bee9d: 1168 s (previous 301 s); features::a_second_search_without_a_cache_folder_makes_no_equations timed out at 600 s. Check it after the fix too.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7091,
+      "title": "[Sonnet] W-ARRAY-COPY: a lifted match helper doesn't own its scrutinee, so match build 3 a Array.empty with | [b, ..rest] => b.push 1 copies ('doesn't own it') though the scrutinee is a fresh call result; let the helper own a fresh scrutinee (SW-7087 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7092,
+      "title": "[DeepSeek] Test and docs helpers for consume-analysis lanes: (1) cost_audit's verdict check prints every definition's reasons on failure; (2) docs/testing.md: how to build a 'before' binary without stash or checkout (git archive main into scratch, build with Taskfile's KACHE_CONFIG_SETUP env), and that main's target/release binary may be stale (SW-7087 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
