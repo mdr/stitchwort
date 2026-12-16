@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.drainSumKept fb4b8bbf0fe0d85a18896f8ae63e45af99d30de58ff53dfb5fdea1d54569a905
+Main.drainSumKept.%match2 51d3f6612f1f9c56c7368fa77423c7109ddb9b9f7774ed653bd3b6ea6363901a
+Main.drainSumKept.%match1 2e1bd3168e478567beabccd36a806f55cc5e2ff41025ec20c7121e2fb6159e80
