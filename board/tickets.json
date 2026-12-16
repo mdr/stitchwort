@@ -62589,7 +62589,7 @@
     {
       "id": 7113,
       "title": "[Opus] Kernel: Term::mentions on every checked let body (infer_let, check's Let arm) is quadratic on nested lets (~5% at depth 400 of SW-7098's proofs): skip when the let is erased (skip already decided), or a cached/bottom-up mentions; acceptance unchanged; Fable review. Overlaps SW-2021",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62597,7 +62597,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 15:40, Opus, est. 40 min; Fable review after.",
+      "body": "Started 16 Dec 15:40, Opus, est. 40 min; Fable review after.\n\nLane (16 Dec 16:10, Opus, ~30 min): ddfeabb27. Kernel decides a run of directly nested lets' skips bottom-up (free-variable sets by level handed up the run, identified by a weak ref to the let's body); same skips/terms/hashes/steps. 2,000-let late-use block: kernel 136-153 ms to 17-21 ms. Depth-400 if chain unchanged: sample shows only 6 of ~9,300 samples in kernel infer_let mentions; the ~5% is the elaborator's equations.rs branch_run asking mentions(0) of each if branch per equation (789 samples) - finding. SW-2021's kernel part done; its elaborator part (2,000-let block 2.6-4.5 s elaboration) not.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
