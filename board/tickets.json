@@ -59393,17 +59393,17 @@
     {
       "id": 6934,
       "title": "[DeepSeek] The range hint's std sweep rewrote List/Toolkit.sw's six *CongRange lemmas to ..< despite their comment, pulling Int/Range.sw into every toolkit load (SW-6931). Make the range hint skip files Int/Range.sw can't be loaded with (or the loader test's failure point at that comment), so a future sweep can't repeat it (SW-6931 finding)",
-      "status": "backlog",
-      "agent": "DeepSeek",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 16 Dec 03:10, Sonnet, est. 25 min.",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-16",
       "commits": []
     },
     {
