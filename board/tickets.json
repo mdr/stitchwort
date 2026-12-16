@@ -62474,7 +62474,7 @@
     {
       "id": 7106,
       "title": "[Sonnet] Errors from one theorem print out of source order: six E-UNKNOWN-NAME errors print at lines 26, 29, 35, 34, 32, 30 (SW-7086 review probe scratchpad/f7086/p/b.sw); same on main. Sort a declaration's diagnostics by position, or find why they're emitted out of order",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62485,7 +62485,9 @@
       "body": "Started 16 Dec 15:08, Sonnet, est. 30 min.\n\nCause: match arms are checked in decision-tree order and module.rs sorted diagnostics only by declaration. Now sorted within a declaration by first label (stable). Example reject/errors-in-source-order; six neighbouring reject snapshots unchanged.\n\n16 Dec 15:21: lane done (Sonnet, ~30 min, est. 30). Match arms checked in decision-tree order; module.rs sorted only by declaration: now declaration, then first label's file and start (stable; unlabelled last). New reject example; 5 multi-error snapshots unchanged. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "fbb21ac54"
+      ]
     },
     {
       "id": 7107,
@@ -62540,7 +62542,7 @@
     {
       "id": 7110,
       "title": "[DeepSeek] Equation-skip messages: equations.rs ~2987 formats (CODE: message; label) and adds '; ' with an empty label; induct.rs ~940-948 uses (CODE: message: label) and skips empty labels: one shared helper, induct's format. Also docs: branch_steps doc (equations.rs ~4130) says only f.induct converts the refutation (both do now); reads_hyp doc: set by any mention of h in the branch (SW-7103 review)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62551,7 +62553,9 @@
       "body": "Started 16 Dec 15:00, DeepSeek, est. 15 min; base has SW-7103.\n\n16 Dec 15:08: DeepSeek done (~10 min, est. 15): kernel_refusal helper in induct's format, used by both paths; branch_steps and reads_hyp docs. Examples 7/7. Reviewed. Model result: DeepSeek, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "abfbe688c"
+      ]
     },
     {
       "id": 7111,
@@ -62621,7 +62625,7 @@
     {
       "id": 7115,
       "title": "[Sonnet] SW-7101 review follow-ups: a test that a dropped large body's kept free-variable entry is never hit by a later body at the same address (loop: build, free_variables, drop, build same-size body with other variables, assert), plus debug_assert on a hit that the Weak upgrades to the body (value.rs ~9170); nits: uses_parameter on small bodies back to early-exit mentions(0); cap the record by total set length, not entry count; FREE_VARIABLES try_with during teardown",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62632,7 +62636,9 @@
       "body": "Started 16 Dec 15:00, Sonnet, est. 30 min; base has SW-7101.\n\n16 Dec 15:14: lane done (Sonnet, ~20 min, est. 30). Stale-address test (20,000 rounds; fails at round 119 with the Weak removed); debug_assert ptr_eq on hit; uses_parameter early-exit for small bodies; length cap 4M; try_with. Core 590/590. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "fdc5b027c"
+      ]
     },
     {
       "id": 7116,
