@@ -61883,7 +61883,7 @@
     {
       "id": 7073,
       "title": "[Opus] Source::Part drops the path: when a callee's result holds a record field of a parameter, the caller's judgement relies on the whole argument, so a caller of the caller can be charged a 'copy' of a record and copy_cost refuses it ('a copy charged for something that isn't an array'); more reachable since SW-7071's constructor paths. Build a repro first (SW-7071 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -61891,7 +61891,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 10:13, Opus, est. 40 min.",
+      "body": "Started 16 Dec 10:13, Opus, est. 40 min.\n\n16 Dec 10:25: reproduced at once (Bag.itemsOf returns bag.items; grow pushes it; growAndKeep's time E-NO-TIME 'a copy charged for something that isn't an array'). Fix: Source::Part carries the param path; the caller judges the argument's part at it. Array examples unchanged (old vs new check output identical on 29 files); new example + cost_audit Sack shapes.\n\n16 Dec 10:31: done (c1054a72a). Counter, f.time and machine agree on the Sack shapes (shared: 1 copy of n charged n+1; fresh and other-field reads: none). Left: a part that is itself a record (o.bag changed at .items) still refused; Source::Param through a record result gives a path into the array (finding).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
