@@ -62028,7 +62028,7 @@
     {
       "id": 7081,
       "title": "[Opus] Check cache: a component whose type nests a container declared earlier in the same namespace never gets a definition record (its generated Container.All row is keyed by the container, below the component's cut; SW-7080), so it is rechecked on every run. Measure how many AoC/std components this hits, then let a component record hold container-keyed generated rows, or key the row by the generated definition",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62036,7 +62036,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 16 Dec 12:01, Opus, est. 45 min: measure first.",
+      "body": "Started 16 Dec 12:01, Opus, est. 45 min: measure first.\n\n16 Dec 12:11: measured, no change (Opus, ~15 min, est. 45). STITCHWORT_CACHE_DEBUG=1 lists refused records: 0 dr. refusals of 4,035 in tools/fmt, 0 of 499 in AoC 2021 Day16; std unaffected (whole-file entries); no type in aoc/games/tools nests one from its own file. Warm runs replay the namespace, so the cost (~13 ms a component) is only after an edit. Closed as not worth doing; how to pick the rows if reopened: in the lane's report. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62230,7 +62230,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Also (SW-7090): docs/testing.md: LSP session test timings are dominated by the cold std cache fill (tests/it/common/mod.rs cached_memory, keyed by build fingerprint); delete target/test-std-cache/*/lsp* to measure cold. And an env-gated timing for nav/goal flushing in crate::timings would let a lane measure without a rebuild.",
+      "body": "Also (SW-7090): docs/testing.md: LSP session test timings are dominated by the cold std cache fill (tests/it/common/mod.rs cached_memory, keyed by build fingerprint); delete target/test-std-cache/*/lsp* to measure cold. And an env-gated timing for nav/goal flushing in crate::timings would let a lane measure without a rebuild.\n\nAlso (SW-7081): STITCHWORT_CACHE_DEBUG=1 lists each refused cache record (dr./pr.) with why; docs/syntax.md crib: a minimal project file (stitchwort.yaml needs sources:; without it check prints nothing).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62286,7 +62286,7 @@
     {
       "id": 7096,
       "title": "[Sonnet] One helper for 'print as while checking': flush_goals, flush_probe, flush_navigation and the closing.rs/search.rs sites each set the machine's glue themselves before printing; SW-7064 hit a missed one (LSP 4x slower, SW-7090). Add a single helper and use it at every site",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62294,7 +62294,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 16 Dec 12:11, Sonnet, est. 30 min; worktree has SW-7090 merged.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
