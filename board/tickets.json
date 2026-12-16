@@ -22269,7 +22269,7 @@
     {
       "id": 4632,
       "title": "[Sonnet] Session::load of a single file never clears broken_tests/failed_decls, so a host loading several files into one session sees stale broken tests in run_tests (the sweeps avoid it via rewind_fresh; the language server uses retain_broken_tests): clear or scope them per load, with a test (SW-4624 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -22279,7 +22279,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Needs a test Size S. Evidence: Session::load never clears broken_tests per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a Rust test of the Session API\n\nStarted 16 Dec 03:00, Sonnet, est. 20 min.",
+      "body": "Triage (D3799, 2026-11-29): Needs a test Size S. Evidence: Session::load never clears broken_tests per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a Rust test of the Session API\n\nStarted 16 Dec 03:00, Sonnet, est. 20 min.\n\nFixed: load_file and load_namespace clear broken_tests/failed_decls at the start of each load (driver.rs); test loading_a_file_forgets_the_broken_tests_of_an_earlier_one failed before (['fine','bad test']), passes after. LSP rebase/retain paths and sweep rewind_fresh unaffected.",
       "created": "2026-11-22",
       "updated": "2026-12-16",
       "commits": []
