@@ -9083,9 +9083,10 @@ fn same_closure_layer<'v>(a: &'v Closure, b: &'v Closure, work: &mut Vec<Same<'v
         work.push(Same::Terms(&a.body, &b.body));
     }
     // Variable `ix` of the body is `env[len - ix]`: index 0 is the closure's
-    // own parameter, the same fresh variable on both sides. (If the bodies
-    // turn out to differ, these pairs are never needed; they're only looked
-    // at if everything else matches.)
+    // own parameter, the same fresh variable on both sides. The body's term
+    // pair was pushed first, and the work list is last-in first-out, so these
+    // value pairs are compared before the bodies: if the bodies differ, the
+    // values were compared needlessly (never the other way round).
     let (x, y) = (&a.env, &b.env);
     for ix in free_variables(&a.body) {
         if ix == 0 {
