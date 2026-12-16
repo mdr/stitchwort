@@ -1,5 +1,5 @@
 {
-  "next": 7105,
+  "next": 7107,
   "tickets": [
     {
       "id": 47,
@@ -62124,7 +62124,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 13:16, Opus, est. 45 min: rule out generated equations first (SW-7098 lesson; SW-7099's timings row and STITCHWORT_NO_EQUATIONS).\n\n16 Dec 14:01: lane done (Opus, ~43 min, est. 45). Cause: elaborator's context-wide refinement at each split (enter_branch, number arms, guard_arms, refined_in_place), not kernel checking or equations. New core check.rs substitution_reach + refine_in (no rule change); Ctx caches each variable's reach and skips unchanged ones. Depth 200: 47.5 M → 4.4 M steps (elab 4.3 → 1.8 s). Prelude hash unchanged; soundness set, core 588/588 pass. Fable review before merge.",
+      "body": "Started 16 Dec 13:16, Opus, est. 45 min: rule out generated equations first (SW-7098 lesson; SW-7099's timings row and STITCHWORT_NO_EQUATIONS).\n\n16 Dec 14:01: lane done (Opus, ~43 min, est. 45). Cause: elaborator's context-wide refinement at each split (enter_branch, number arms, guard_arms, refined_in_place), not kernel checking or equations. New core check.rs substitution_reach + refine_in (no rule change); Ctx caches each variable's reach and skips unchanged ones. Depth 200: 47.5 M → 4.4 M steps (elab 4.3 → 1.8 s). Prelude hash unchanged; soundness set, core 588/588 pass. Fable review before merge.\n\n16 Dec 14:15: Fable review docs/reviews/SW-7086-refine-reach.md: merge; skips exactly what Unchanged returns as is; kernel paths unchanged; 108 examples + probes identical. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62440,6 +62440,38 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7105,
+      "title": "[Sonnet] SW-7086 review follow-ups: substitution_reach (core check.rs ~2253) is a hand copy of Unchanged::look (~2910): share the walk or debug_assert in refine_in that each kept value comes back unchanged; note the reach-cache invariant on Ctx's env field; facts_changed comment (elab check.rs ~932) says why it can't happen; kernel.rs ~531 doc mentions calls; tighten nesting test ceiling 12 M → ~4 M; decide_match.rs ~206 and families.rs ~956 use Ctx::refined",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7106,
+      "title": "[Sonnet] Errors from one theorem print out of source order: six E-UNKNOWN-NAME errors print at lines 26, 29, 35, 34, 32, 30 (SW-7086 review probe scratchpad/f7086/p/b.sw); same on main. Sort a declaration's diagnostics by position, or find why they're emitted out of order",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
