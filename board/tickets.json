@@ -61418,15 +61418,17 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 16 Dec 02:11, Sonnet, est. 30 min.",
+      "body": "Started 16 Dec 02:11, Sonnet, est. 30 min.\n\nMerged 16 Dec 02:16. Model result: Sonnet, worked, 4 min (est. 30). tools/fmt refuses text blocks (Slice5a), nothing to sync.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "d4ecbfae9"
+      ]
     },
     {
       "id": 7049,
       "title": "[Sonnet] stitchwort fmt shifts a \"\"\" text containing a ${…} hole by a column when its declaration is laid out differently, and its own token check reports an internal error: 'def f: Nat :=⏎  \"\"\"⏎ a${x}⏎\"\"\"⏎'. Fix in crates/fmt (bug, D3677), with a test; remove case 14158 from KNOWN_FINDINGS (also seed 0x7047 case 33924); check tools/fmt (SW-7047 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -61434,7 +61436,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Started 16 Dec 02:16, Sonnet, est. 30 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
