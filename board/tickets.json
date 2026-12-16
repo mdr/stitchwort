@@ -61727,7 +61727,7 @@
     {
       "id": 7064,
       "title": "[Opus] Metavariables from one component are still held when the next component starts (check_component runs glued with 1-28 metas from earlier components; only the namespace's last clear_metas empties them): deliberate or wasted work? Bears on F1/F17 of docs/reviews/code-review-elab-checking.md, whose F17 premise ('a declaration starts with an empty Attempt') is wrong per component; correct that review text too (SW-1911 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62109,7 +62109,8 @@
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": [
-        "16b3cb7e8"
+        "16b3cb7e8",
+        "d725b93f9"
       ]
     },
     {
@@ -62190,7 +62191,7 @@
     {
       "id": 7090,
       "title": "[Opus] Regression from SW-7064 (each component empties the metavariable store): Overmind cycle 1821bee9d timed out 6 stitchwort-lsp session tests at 300 s (features::signature_help_*, semantic_tokens_*, the_outline_asked_as_the_file_opens_is_not_empty, completion_offers_locals_*, tests::the_editor_carries_over_an_earlier_builds_entries); last green 1082871a9. Reproduce, find why clearing metas per component hangs the LSP, fix or revert",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62201,7 +62202,9 @@
       "body": "16 Dec 11:12: reproduced in worktree: features::the_outline_asked_as_the_file_opens_is_not_empty takes 292 s with c37ea4cec, 70 s with it reverted (release test build, load ~15). A 4x slowdown, not a hang. Revert of SW-7064 on main once the batch verifier ends; lane (Opus, est. 40 min) finds the cause and re-lands.\n\n16 Dec 11:13: Overmind lsp-features step of cycle 1821bee9d: 1168 s (previous 301 s); features::a_second_search_without_a_cache_folder_makes_no_equations timed out at 600 s. Check it after the fix too.\n\n16 Dec 12:01: lane done (Opus, ~49 min, est. 40). Cause: clear_metas → flush_navigation printed hover types unglued after SW-7064's per-component clear (outside glued); std types printed as whole bodies: 206 of 248 s in printing ~936k noted types. Fix 587829efb: flush_navigation prints under self.gluing() like flush_goals. Cold outline test 252 → 65 s. Re-land = revert 7f4655bb4 + merge. Reviewed. Model result: Opus, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "587829efb"
+      ]
     },
     {
       "id": 7091,
