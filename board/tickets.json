@@ -61683,7 +61683,7 @@
     {
       "id": 7062,
       "title": "[Opus] consume.rs: two top-level cases on the same variable in one branch would both own their fields (Root::Part), a possible f.time undercharge and missed warning (never a wrong result); find whether the elaborator produces this, and if so make the second case see the first's use (SW-7059 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -61691,7 +61691,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Started 16 Dec 07:42, Opus, est. 30 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
