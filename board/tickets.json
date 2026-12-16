@@ -61921,7 +61921,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 09:44, Sonnet, est. 20 min.",
+      "body": "Started 16 Dec 09:44, Sonnet, est. 20 min.\n\n16 Dec 10:01: lane done (Sonnet, ~16 min, est. 20). Such terms occur (literal and let-bound polymorphic lambdas applied directly); counter gave 3 vs f.time 1 on litTypeArg. reference.rs type_argument erases an argument headed by a type-former def, Sort, Pi or Data when f is a Lam. cost_audit case fails before. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
