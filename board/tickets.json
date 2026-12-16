@@ -62350,7 +62350,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 16 Dec 12:56, Sonnet, est. 35 min.",
+      "body": "Started 16 Dec 12:56, Sonnet, est. 35 min.\n\n16 Dec 13:11: lane done (Sonnet, ~25 min, est. 35). '(equations)' row in check --timings (equations_end moves their cost off the definition's row); STITCHWORT_NO_EQUATIONS=1 skips them (profiling only; use --no-cache). Docs testing.md, workflow.md. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
