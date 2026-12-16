@@ -484,6 +484,7 @@ impl Elaborator {
             discovery,
             outside: true,
             span: std::cell::Cell::new(None),
+            binders: Default::default(),
         };
         // First for the time functions it reaches that aren't made.
         let found = Discovery::default();
@@ -643,6 +644,9 @@ impl Elaborator {
     /// The case tree of a copy helper below `level` binders: the cost of
     /// copying the array at `path` in the variable at level `var`, of type
     /// `ty`.
+    ///
+    /// Depth: one frame for each step of `path`, which is as long as the
+    /// nesting of patterns the consume analysis followed in one definition.
     fn copy_tree(
         &self,
         var: usize,
@@ -1573,6 +1577,7 @@ impl Elaborator {
             // calls are keyed by the definition's span, as the counter
             // keys them.
             span: std::cell::Cell::new(Some(def.span())),
+            binders: Default::default(),
         };
         walk.tree(&tree, 0)
     }
@@ -2291,9 +2296,64 @@ struct Walk<'a> {
     /// leaf or the case tree above it: with the callee, the key of a
     /// call's last-use verdict (`crate::consume`), as the counter keys it.
     span: std::cell::Cell<Option<Span>>,
+    /// The types of the variables the walk has gone under, outermost
+    /// first from the tree's root (binder `k` is at depth `k`): a `let`'s
+    /// annotation or a `match` field's type, each in the context just
+    /// before its binder. Shorter than the depth where a binder's type
+    /// isn't known (a lambda's).
+    binders: std::cell::RefCell<Vec<Option<Term>>>,
 }
 
 impl Walk<'_> {
+    /// Runs `f` under binders at depth `d`, `d + 1`, … with the given
+    /// types, which are dropped again after.
+    fn under<T>(&self, d: usize, types: Vec<Option<Term>>, f: impl FnOnce() -> T) -> T {
+        {
+            let mut stack = self.binders.borrow_mut();
+            stack.resize(d, None);
+            stack.extend(types);
+        }
+        let result = f();
+        self.binders.borrow_mut().truncate(d);
+        result
+    }
+
+    /// The types of the fields a `match` branch on the variable `ix` at
+    /// depth `d` binds, for the branch's constructor `ctor`, each in the
+    /// context before its field. `None`s where the scrutinee's type is not
+    /// known or is an indexed family.
+    fn field_types(
+        &self,
+        ix: usize,
+        data: DataId,
+        ctor: usize,
+        d: usize,
+    ) -> std::result::Result<Vec<Option<Term>>, Why> {
+        use stitchwort_core::value::{Value, eval, force};
+        let decl = self.e.kernel.env.data(data);
+        let fields = &decl.ctors()[ctor].fields;
+        let none = || Ok(vec![None; fields.len()]);
+        let Some(Value::Data(d2, params)) = self.type_value(&Term::Var(ix), d)? else {
+            return none();
+        };
+        if d2 != data || params.len() != decl.params().len() {
+            return none();
+        }
+        let g = &self.e.ev();
+        let level = self.level(d);
+        let mut env: Vec<Value> = params.to_vec();
+        let mut out = Vec::with_capacity(fields.len());
+        for (i, (_, field_ty)) in fields.iter().enumerate() {
+            let value = eval(g, &env, field_ty).map_err(|e| e.to_string())?;
+            let value = force(g, value).map_err(|e| e.to_string())?;
+            out.push(Some(
+                crate::check::quote_internal(g, level + i, &value).map_err(|e| e.to_string())?,
+            ));
+            env.push(Value::var(level + i));
+        }
+        Ok(out)
+    }
+
     fn tree(&self, term: &Term, d: usize) -> std::result::Result<Term, Why> {
         nesting(self.e)?;
         match term {
@@ -2305,11 +2365,16 @@ impl Walk<'_> {
             }
             Term::Case(ix, data, branches) => {
                 let branches = (branches.iter())
-                    .map(|b| {
+                    .enumerate()
+                    .map(|(c, b)| {
                         Ok(Branch {
                             names: b.names.clone(),
                             body: match &b.body {
-                                Some(body) => Some(Rc::new(self.tree(body, d + b.names.len())?)),
+                                Some(body) => {
+                                    let types = self.field_types(*ix, *data, c, d)?;
+                                    let inner = d + b.names.len();
+                                    Some(Rc::new(self.under(d, types, || self.tree(body, inner))?))
+                                }
                                 None => None,
                             },
                         })
@@ -2692,7 +2757,7 @@ impl Walk<'_> {
                     self.cost(v, d)?
                 };
                 let rest = self
-                    .cost(b, d + 1)?
+                    .under(d, vec![Some((**ty).clone())], || self.cost(b, d + 1))?
                     .map(|b| Term::let_(x.clone(), (**ty).clone(), (**v).clone(), b));
                 Ok(self.plus(value, rest))
             }
@@ -2742,7 +2807,7 @@ impl Walk<'_> {
             .ok_or("no `List.length`")?;
         let elem = self.elem_type(typed, d)?.ok_or(
             "it builds an array, or reads an array's `toList`, whose element type the time \
-             function can't name (a value matched out of data, or a `let`): the copy's cost \
+             function can't name: the copy's cost \
              needs it",
         )?;
         let call = Term::App(
@@ -2830,7 +2895,18 @@ impl Walk<'_> {
                 Some(k) => (self.m.params[k].2)
                     .shift(&self.e.ev(), ix + 1, 0)
                     .map_err(|e| e.to_string())?,
-                None => return Ok(None),
+                None => {
+                    // A variable bound under the tree's root: by a `match`
+                    // field or a `let`, as recorded by `under`.
+                    let Some(k) = d.checked_sub(ix + 1) else {
+                        return Ok(None);
+                    };
+                    let Some(Some(ty)) = self.binders.borrow().get(k).cloned() else {
+                        return Ok(None);
+                    };
+                    ty.shift(&self.e.ev(), ix + 1, 0)
+                        .map_err(|e| e.to_string())?
+                }
             },
             Term::App(..) => {
                 let (head, args) = spine(term);

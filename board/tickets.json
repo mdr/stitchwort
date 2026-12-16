@@ -1,5 +1,5 @@
 {
-  "next": 7072,
+  "next": 7077,
   "tickets": [
     {
       "id": 47,
@@ -6170,7 +6170,7 @@
     {
       "id": 1942,
       "title": "[Sonnet] Check omega/ring output the way the kernel does; split omega.rs",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6179,10 +6179,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F9, F17). Smaller. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1942; omega.rs is now 4,328 lines, so the split is still due.\n\nTriage (D3799, 2026-11-29): Split omega.rs and check its output like the kernel Size L. Evidence: omega.rs is now 4,328 lines",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F9, F17). Smaller. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1942; omega.rs is now 4,328 lines, so the split is still due.\n\nTriage (D3799, 2026-11-29): Split omega.rs and check its output like the kernel Size L. Evidence: omega.rs is now 4,328 lines\n\nStarted 16 Dec 08:21, Sonnet, est. 45 min: F17 split (pure move commit) then F9 kernel check (own commit).\n\n16 Dec 08:43: lane done (Sonnet, ~40 min, est. 45). F17 split committed (9 modules, token-multiset pure; recursion allowlist, test-affected.toml, docs paths updated). F9 not committed: prototype made arithmetic-large-fact-atom hang (3.5 s → >120 s); filed SW-7074, patch on branch keep/SW-1942-f9. Reviewed. Model result: Sonnet, worked (stopped F9 on cost as briefed).",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-16",
+      "commits": [
+        "f33b065c8"
+      ]
     },
     {
       "id": 1944,
@@ -61723,7 +61725,7 @@
     {
       "id": 7064,
       "title": "[Opus] Metavariables from one component are still held when the next component starts (check_component runs glued with 1-28 metas from earlier components; only the namespace's last clear_metas empties them): deliberate or wasted work? Bears on F1/F17 of docs/reviews/code-review-elab-checking.md, whose F17 premise ('a declaration starts with an empty Attempt') is wrong per component; correct that review text too (SW-1911 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -61731,7 +61733,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 16 Dec 08:43, Opus, est. 35 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -61791,7 +61793,7 @@
     {
       "id": 7068,
       "title": "[Sonnet] arithmetic [] on a 30,000-term stuck sum (0 + h a + … = h a + …, h free) runs over a minute with no limit cutting it off; earlier notes saw E-RESOURCE at 30,000 (a different shape?). Profile it first, then a step budget or the fix the profile points to (SW-1936 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61802,12 +61804,14 @@
       "body": "Started 16 Dec 07:44, Sonnet, est. 30 min.\n\n16 Dec 08:06: lane done (Sonnet, 22 min, est. 30). Profile: 89% in Quoter::mul_left re-reading the rest of a left-nested sum at every level (quadratic). Fix: t read back only to the compared part's size, and not for the first part. 6,000 terms 28 s → 1.4 s; 12,000 >60 s → 3.9 s; 30,000 → E-RESOURCE (stack) in 8.6 s. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "da59050ca"
+      ]
     },
     {
       "id": 7069,
       "title": "[Sonnet] W-ARRAY-COPY false alarm on a decided if: in match state | Some a => Some (if a.size > 1000 then a else a.push i), the Prop comparison goes through the Decidable helper with lambda arms, so the analysis sees a captured ('a lambda captures it'; f.time 104 for 100 elements) though the run makes no copies; a Bool if (SW-6630) is read correctly. Read the Decidable helper's call like a Bool if. Repro dev/repros/sw-7062/p7.sw (SW-7062 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61818,12 +61822,14 @@
       "body": "Started 16 Dec 07:57, Sonnet, est. 30 min.\n\n16 Dec 08:09: lane done (Sonnet, 11 min, est. 30). if_parts reads Decidable.elim (5 args: test 2, arms 3 and 4, one-parameter lambdas) like Bool.ifThenElse; sound since exactly one branch runs, each arm once. Example array-copy-decided-if (2 warnings → 0); f.time drops the copy charge. Reviewed; merges after SW-7068's verifier. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "706700b09"
+      ]
     },
     {
       "id": 7070,
       "title": "[Sonnet] f.time gives E-NO-TIME ('can't name its type') when a copy is charged on a pattern variable: match o | Some a => bump a + a.size; type_value in time.rs only knows parameters' types. Repro dev/repros/sw-7062/p4.sw (SW-7062 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61831,26 +61837,112 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 08:07, Sonnet, est. 30 min.",
+      "body": "Started 16 Dec 08:07, Sonnet, est. 30 min.\n\n16 Dec 08:21: lane done (Sonnet, 13 min, est. 30). Walk keeps binder types (match fields from the scrutinee's constructor, let annotations); onSome.time 107 = copy 101 + 6, matches the run's one 100-element copy. Example time-array-copy-matched. Reviewed; merges after SW-7069's verifier. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "57d877d63"
+      ]
     },
     {
       "id": 7071,
       "title": "[Sonnet] W-ARRAY-COPY: match state with | Some a => … a.push i on a parameter state: Option (Array _) used once warns 'this definition doesn't own it: it may be shared elsewhere' (Bool and Prop if alike); since SW-7059 a field of an owned non-record value is owned, so find why the parameter itself isn't treated as handed over by its callers here and fix soundly, or say why not. Repro dev/repros/sw-7062/p7.sw stepOne (SW-7069 finding)",
-      "status": "review",
-      "agent": "Sonnet",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 08:09, Sonnet, est. 30 min, on lane/SW-7069.\n\n16 Dec 08:11: stopped, no code change (Sonnet, ~15 min). Cause: consume.rs record() (~l.1538) turns a change of Root::Part into NotOwned. A caller can't be soundly charged by recording 'consumes parameter i as a whole': the copy the runtime makes when the Option is shared is of the array inside Some (size+1 of that array, 0 on None). time.rs copy_cost / reference.rs charge_copies only follow record paths (Ctor index 0, field j) to an Array, so with path [] they would be handed an Option and charge nothing or error (undercharge). Sound fix needs ctor-aware consume paths (ctor, field steps) through Summary.consumes, Verdict.path, SiteCharge, charge_copies, and a case term in the time function summing the array copy per arm (needs field types of a non-record ctor). Design-sized: Opus, or a proposal note first.\n\n16 Dec 08:36: Opus lane done (~25 min). Consume paths are now Steps (record field, or constructor c's field j for a type without indices); the callee's change of 'a' in 'Some a' is in place, and a caller passing a shared Option is charged the copy through a helper f.%copyK... (a case tree; case can't sit in a time leaf): size+1 of the array in Some, 0 for None. Counter: SiteCharge paths are (ctor, field). Measured (run --machine --profile): shared Some of 100 -> 1 copy of 100, time charges 101; None and a fresh Some -> 0 copies, 0 charged. Examples array-copy-option-param.sw, time-array-copy-in-option.sw; cost_audit pairs pushSomeShared/pushNoneShared/pushSomeFresh agree. Finding: a Prop if 'if a.size > 1000' is counted 1 more than its time claims (Array.size counted twice).\n\n16 Dec 09:17: review fixes B1, B2, S1, S2, S4 done (Opus, ~35 min). B1 test: cost_audit pushEach reasons [NotOwned, Fresh, LastUse] (failed first with [NotOwned, NotOwned]); B2 tests: elab unit time::tests::a_copy_helpers_owner_is_its_definition (failed first) and projects check_cache::a_copy_helper_made_by_another_namespace_replays (passes with and without the owner_path change: the review's failing order needs an entry holding a helper without f.time, which the new make-with-f.time rule rules out); S4 shapes all agree with the counter and the machine. S2's premise (a record with indices) can't occur: eta needs no indices (docs/core.md); a general guard was added instead.",
+      "body": "Started 16 Dec 08:09, Sonnet, est. 30 min, on lane/SW-7069.\n\n16 Dec 08:11: Sonnet stopped as briefed (sound fix needs constructor-aware consume paths through time.rs copy_cost and reference.rs charge_copies). Rerun on Opus from lane/SW-7071, est. 60 min. Model result: Sonnet, stopped correctly (escalated), 1 min.\n\n16 Dec 08:37: Opus lane done (25 min, est. 60). Constructor-aware consume paths; callers charged through generated helpers (pushInto.%copy0_1c0: a case tree giving size+1 of the array at the path, 0 in other arms) since Case can't sit in a time leaf; reference.rs charge_copies takes (ctor, field) steps. Machine/counter/time agree (1 copy of 100 elements charged 101; None 0; fresh 0). Generates kernel terms → Opus review before merge. Model result: Opus, worked, 25 min (est. 60).\n\n16 Dec 08:46: Opus review docs/reviews/SW-7071-ctor-consume-paths.md: merge after fixes B1 (recursive groups don't settle), B2 (check cache unaware of %copy helpers), S1, S2, S4; sent back to the lane. S3 (Prop if on the machine) to SW-7072.\n\n16 Dec 09:18: review fixes done (Opus, 30 min, est. 60): B1 retry without constructor paths; B2 helpers made only with f.time, owner_path knows %copy; S1 build before declare; S2 copy_path_splits guard; S4 five shapes audited. Reviewed. Verifier per review S5: all hash_stability, cost audit, examples, check_cache, guide, aoc+rogue.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
+    },
+    {
+      "id": 7072,
+      "title": "[Opus] Counter and f.time disagree on an if over a Prop comparison: def ifGreater (a: Array Nat): Nat := if a.size > 1000 then 0 else 1 counts 4 (Array.size twice + Nat.leq) where its time function claims 3. Found by SW-7071's cost audit. Find which side is wrong (reference.rs counter vs time.rs reading of Decidable.elim, which SW-7069 just taught the copy analysis) and fix; add the case to cost_audit (SW-7071 finding)",
+      "status": "done",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "effects-native",
+      "body": "Started 16 Dec 08:37, Opus, est. 30 min.\n\n16 Dec 08:49: lane done (Opus, 12 min, est. 30). Counter wrong (reference.rs erased_argument computed a Prop argument: 1000 < a.size ran Array.size twice) since SW-5580/5581 c22cb3ff0; now skips arguments whose parameter type is a sort or type former's type. No f.time claim changes. S3: machine IR of a Prop if is a plain branch, no closures; 0 copies over 500 pushes; SW-7069 sound (JS not checked). Reviewed. Model result: Opus, worked.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": [
+        "07d638a4d"
+      ]
+    },
+    {
+      "id": 7073,
+      "title": "[Opus] Source::Part drops the path: when a callee's result holds a record field of a parameter, the caller's judgement relies on the whole argument, so a caller of the caller can be charged a 'copy' of a record and copy_cost refuses it ('a copy charged for something that isn't an array'); more reachable since SW-7071's constructor paths. Build a repro first (SW-7071 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7074,
+      "title": "[Opus] Check omega's and ring's emitted proof the way the kernel will (review F9, docs/reviews/code-review-elab-tactics.md) without the cost: SW-1942's prototype (kernel::check under without_glue at the end of emit) made examples/accept/arithmetic-large-fact-atom.sw hang (a hypothesis grow 30 (Leaf x), 2^30 nodes; accepted examples 3.5 s → >120 s). Options: check against a context of only the facts the certificate uses, or skip when the context holds large values. Prototype patch on branch keep/SW-1942-f9 (SW-1942 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7075,
+      "title": "[Sonnet] reference.rs erased_argument: a Value::Lam head is checked only by its proof mark, so a literal lambda with a type parameter applied directly would have its type argument counted; find whether the elaborator ever makes one, and erase it like a Def head's if so (SW-7072 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7076,
+      "title": "[Sonnet] Docs for probing costs: docs/syntax.md's crib gets a ready main that prints a Nat (string interpolation \"${n}\"; def main(): {IO} () := …), and docs/testing.md a short 'measuring a probe' section: run --machine --profile (array copies; it doesn't count inlined natives), STITCHWORT_DUMP_IR=<defs> with run --machine, dev term FILE Ns.name --full --helpers (needs a namespace line), with_stack for generated deep inputs, kind(lib) for a crate's unit tests. Six lanes on 16 Dec lost 2-10 min each to these (agent feedback)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "docs-tutorials",
+      "body": "Started 16 Dec 08:49, Sonnet, est. 20 min.\n\n16 Dec 08:51: lane done (Sonnet, ~1 min work, est. 20). syntax.md crib: a runnable main printing a Nat, list and array; testing.md 'Measuring a probe'. All commands run; two lane-reported claims worded as reported. Reviewed. Model result: Sonnet, worked.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": [
+        "7b6d73061"
+      ]
     }
   ]
 }

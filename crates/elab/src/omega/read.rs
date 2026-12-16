@@ -1,0 +1,815 @@
+//! Reading hypotheses as facts (the `Reader`), the syntax trees over atoms (`NTerm`, `ITerm`), and the quoter's own types.
+
+use super::*;
+
+/// A fact the search may use: `a <= b`, `a = b` or `Not (a <= b)`, with a
+/// proof of exactly `prop`; or what an operation atom is (`Op`, from
+/// quoting, proved by `byComputing`). On `Int`, `Le` and `NotLe` are `Int.leq a b =
+/// True`/`False` and `Lt` and `NotLt` the same for `Int.less`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Kind {
+    Le,
+    Eq,
+    NotLe,
+    Lt,
+    NotLt,
+    /// `Not (a = b)`: no rows, two cases (`a < b`, `b < a`).
+    Ne,
+    Op(OpKind),
+}
+
+/// An operation atom `t`: `a - b`, `Nat.max a b` or `Nat.min a b`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum OpKind {
+    Sub,
+    Max,
+    Min,
+}
+
+#[derive(Clone)]
+pub(super) struct Fact {
+    pub(super) kind: Kind,
+    /// Whether its sides are `Int`s.
+    pub(super) int: bool,
+    pub(super) a: Value,
+    pub(super) b: Value,
+    pub(super) proof: Term,
+    pub(super) prop: Value,
+    /// The hypothesis it comes from, for messages.
+    pub(super) origin: String,
+}
+
+/// A disjunction among the facts, which `arithmetic` may split on: `Or p q`, or
+/// `(p || q) = True` (`bools`), whose sides are `p = True` and `q = True`.
+#[derive(Clone)]
+pub(super) struct Disjunction {
+    pub(super) proof: Term,
+    pub(super) left: Value,
+    pub(super) right: Value,
+    pub(super) bools: Option<(Value, Value)>,
+    /// The hypothesis it comes from, for messages.
+    pub(super) origin: String,
+}
+
+/// `b = True`, or `b = False`.
+pub(super) fn bool_is(cx: &Ctx, lib: &Lib, b: &Value, truth: bool) -> Result<Value> {
+    let which = if truth { lib.tru } else { lib.fls };
+    let value = cx.eval(&Term::ctor(which.0, which.1, Vec::new()))?;
+    let bool_ty = Rc::new(Value::Data(lib.bool, Vec::new().into()));
+    Ok(Value::Eq(
+        bool_ty.into(),
+        Rc::new(b.clone()).into(),
+        Rc::new(value).into(),
+    ))
+}
+
+/// `Ord.lessThan [a] d x y` or `Ord.lessEq [a] d x y` at `Nat` or `Int`,
+/// where `d` is a global instance, as the relation the instance's field
+/// holds applied to `x` and `y` (`Nat.LessEq x y`). The kernel sees the two
+/// as convertible, so a proof of one is a proof of the other as it stands.
+pub(super) fn native_relation(cx: &Ctx, lib: &Lib, value: &Value) -> Result<Option<Value>> {
+    let Value::Neutral(Head::Def(p), _) = value else {
+        return Ok(None);
+    };
+    let Some(ord) = crate::interfaces::ord(cx.e) else {
+        return Ok(None);
+    };
+    let Some(info) = cx.e.tables.interfaces.get(&ord) else {
+        return Ok(None);
+    };
+    let Some(&(field, _)) = info
+        .relations
+        .iter()
+        .find(|(r, _)| info.projections[*r] == *p)
+    else {
+        return Ok(None);
+    };
+    let args = call_args(value, *p);
+    let Some([ty, dict, x, y]) = args.as_deref() else {
+        return Ok(None);
+    };
+    if !is_data(cx, ty, lib.nat)? && !is_data(cx, ty, lib.int)? {
+        return Ok(None);
+    }
+    let g = cx.g();
+    let dict = force(&g, dict.clone())?;
+    let dict = unfold_folded(&g, &dict)?.unwrap_or(dict);
+    let Value::Ctor(_, 0, fields) = dict else {
+        return Ok(None);
+    };
+    let relation = apply(&g, fields[field].clone(), x.clone())?;
+    Ok(Some(force(&g, apply(&g, relation, y.clone())?)?))
+}
+
+/// The data type of `ty` and its field's type, when `ty` is a `new` type
+/// whose field is a `Nat` or an `Int` (docs/proposals/microtypes-2.md,
+/// stage 2): `arithmetic` reads an equation between two of them as one
+/// between their `.value`s. Its order needs nothing here: the derived
+/// instance is `Ord.byKey T.value T.ext`, which [`native_relation`] sees
+/// through.
+pub(super) fn new_type_base(cx: &Ctx, lib: &Lib, ty: &Value) -> Result<Option<(DataId, Value)>> {
+    let g = cx.g();
+    let Value::Data(d, args) = force(&g, ty.clone())? else {
+        return Ok(None);
+    };
+    let data = g.data(d);
+    if !data.new_type() {
+        return Ok(None);
+    }
+    let params: Vec<Value> = args[..data.params().len()].to_vec();
+    let base = stitchwort_core::value::eval(&g, &params, &data.ctors()[0].fields[0].1)?;
+    if is_data(cx, &base, lib.nat)? || is_data(cx, &base, lib.int)? {
+        Ok(Some((d, base)))
+    } else {
+        Ok(None)
+    }
+}
+
+/// `x.value` for `x` of the `new` type `d`.
+pub(super) fn new_type_value(cx: &Ctx, d: DataId, x: &Value) -> Result<Value> {
+    cx.eval(&Term::Proj(d, 0, Rc::new(cx.quote_folded(x)?)))
+}
+
+/// `Eq.cong f p: f x = f y` for `f: a → b` and `p: x = y`, with its type.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn cong(
+    cx: &Ctx,
+    lib: &Lib,
+    a: &Value,
+    b: &Value,
+    f: Term,
+    x: &Value,
+    y: &Value,
+    p: (Term, Value),
+) -> Result<(Term, Value)> {
+    let f_value = cx.eval(&f)?;
+    let args = [
+        both(cx, a)?,
+        both(cx, b)?,
+        (f, f_value),
+        both(cx, x)?,
+        both(cx, y)?,
+        p,
+    ];
+    lemma(cx, lib.cong, &args)
+}
+
+/// `n => T n`, the constructor of the `new` type `d` as a function.
+pub(super) fn new_type_ctor(d: DataId) -> Term {
+    Term::Lam(
+        "n".into(),
+        Icit::Explicit,
+        Rc::new(Term::ctor(d, 0, vec![Term::Var(0)])),
+        ProofMark::Unknown,
+    )
+}
+
+/// `x => x.value` for the `new` type `d`.
+pub(super) fn new_type_field(d: DataId) -> Term {
+    Term::Lam(
+        "x".into(),
+        Icit::Explicit,
+        Rc::new(Term::Proj(d, 0, Rc::new(Term::Var(0)))),
+        ProofMark::Unknown,
+    )
+}
+
+/// `l = r` at `base`.
+pub(super) fn values_equal(base: &Value, l: &Value, r: &Value) -> Value {
+    Value::Eq(
+        Rc::new(base.clone()).into(),
+        Rc::new(l.clone()).into(),
+        Rc::new(r.clone()).into(),
+    )
+}
+
+/// Reads hypotheses into facts.
+pub(super) struct Reader<'l> {
+    pub(super) lib: &'l Lib,
+    pub(super) facts: Vec<Fact>,
+    pub(super) disjunctions: Vec<Disjunction>,
+    /// Hypotheses about `Nat` that aren't in the fragment, for messages.
+    pub(super) skipped: Vec<String>,
+    /// `let`s that are functions ending in a fact, so `arithmetic` can't use them,
+    /// for messages.
+    pub(super) waiting: Vec<String>,
+}
+
+impl Reader<'_> {
+    pub(super) fn read(
+        &mut self,
+        cx: &Ctx,
+        proof: Term,
+        prop: &Value,
+        origin: &str,
+        depth: usize,
+    ) -> Result<()> {
+        if depth > 16 {
+            return Ok(());
+        }
+        let lib = self.lib;
+        // A membership in a range is its two bounds.
+        if let Some(ranges) = &lib.ranges
+            && let Some((kind, mut args)) = ranges.parts(cx, prop)?
+        {
+            let which = ranges.bounds(kind);
+            args.push((proof.clone(), prop.clone()));
+            let (bounds, ty) = lemma(cx, which, &args)?;
+            return self.read(cx, bounds, &ty, origin, depth + 1);
+        }
+        let value = force(&cx.g(), prop.clone())?;
+        // `x <= y` through `Ord`'s instance for `Nat` or `Int` is that
+        // instance's relation, `Nat.LessEq x y`: the same proof has that type.
+        if let Some(native) = native_relation(cx, lib, &value)? {
+            return self.read(cx, proof, &native, origin, depth + 1);
+        }
+        // `a = b` between values of a `new` type over a number gives
+        // `a.value = b.value` (`Eq.cong T.value`).
+        if let Value::Eq(ty, a, b) = &value
+            && let Some((d, base)) = new_type_base(cx, lib, ty)?
+        {
+            let hyp = (proof, prop.clone());
+            let (values, ty) = cong(cx, lib, ty, &base, new_type_field(d), a, b, hyp)?;
+            return self.read(cx, values, &ty, origin, depth + 1);
+        }
+        let fact = |kind, int, a: &Value, b: &Value| Fact {
+            kind,
+            int,
+            a: a.clone(),
+            b: b.clone(),
+            proof: proof.clone(),
+            prop: prop.clone(),
+            origin: origin.to_string(),
+        };
+        match &value {
+            Value::Eq(ty, a, b) if is_data(cx, ty, lib.nat)? => {
+                self.facts.push(fact(Kind::Eq, false, a, b));
+            }
+            Value::Eq(ty, a, b) if is_data(cx, ty, lib.int)? => {
+                self.facts.push(fact(Kind::Eq, true, a, b));
+            }
+            Value::Eq(ty, l, r) if is_data(cx, ty, lib.bool)? => {
+                let truth = if is_ctor(cx, r, lib.tru)? {
+                    true
+                } else if is_ctor(cx, r, lib.fls)? {
+                    false
+                } else {
+                    return Ok(());
+                };
+                let l_forced = force(&cx.g(), (**l).clone())?;
+                if let Some([x, y]) = call_args(&l_forced, lib.nat_equal).as_deref() {
+                    let which = if truth {
+                        lib.equal_sound
+                    } else {
+                        lib.equal_false
+                    };
+                    let args = [both(cx, x)?, both(cx, y)?, (proof.clone(), prop.clone())];
+                    let (p, ty) = lemma(cx, which, &args)?;
+                    return self.read(cx, p, &ty, origin, depth + 1);
+                }
+                match (truth, bool_form(cx, lib, l)?) {
+                    (true, Some(BoolForm::Leq(x, y))) => {
+                        self.facts.push(fact(Kind::Le, false, &x, &y));
+                    }
+                    (truth, Some(BoolForm::IntLeq(x, y))) => {
+                        let kind = if truth { Kind::Le } else { Kind::NotLe };
+                        self.facts.push(fact(kind, true, &x, &y));
+                    }
+                    (truth, Some(BoolForm::IntLess(x, y))) => {
+                        let kind = if truth { Kind::Lt } else { Kind::NotLt };
+                        self.facts.push(fact(kind, true, &x, &y));
+                    }
+                    (false, Some(BoolForm::Leq(x, y))) => {
+                        let args = [both(cx, &x)?, both(cx, &y)?, (proof.clone(), prop.clone())];
+                        let (p, ty) = lemma(cx, lib.leq_false, &args)?;
+                        self.read(cx, p, &ty, origin, depth + 1)?;
+                    }
+                    (true, Some(BoolForm::And(p, q))) => {
+                        let args = [both(cx, &p)?, both(cx, &q)?, (proof.clone(), prop.clone())];
+                        let (left, ty) = lemma(cx, lib.and_left, &args)?;
+                        self.read(cx, left, &ty, origin, depth + 1)?;
+                        let (right, ty) = lemma(cx, lib.and_right, &args)?;
+                        self.read(cx, right, &ty, origin, depth + 1)?;
+                    }
+                    (true, Some(BoolForm::ToBool(p, d))) => {
+                        let sound = decision_field(cx, lib, 1, &d, proof.clone())?;
+                        self.read(cx, sound, &p, origin, depth + 1)?;
+                    }
+                    (false, Some(BoolForm::ToBool(p, d))) => {
+                        let args = [both(cx, &p)?, both(cx, &d)?, (proof.clone(), prop.clone())];
+                        let (not_p, ty) = lemma(cx, lib.refute, &args)?;
+                        // `a != b` is the decision of `¬(a = b)`, so its
+                        // `False` is `¬¬(a = b)`: the decision of `a = b`
+                        // inside it is decided, and the double negation goes.
+                        let d_forced = force(&cx.g(), d.clone())?;
+                        if let Some([q, d0]) = call_args(&d_forced, lib.decidable_not).as_deref() {
+                            let args = [both(cx, q)?, both(cx, d0)?, (not_p.clone(), ty.clone())];
+                            let (q_holds, q_ty) = lemma(cx, lib.not_not_of, &args)?;
+                            return self.read(cx, q_holds, &q_ty, origin, depth + 1);
+                        }
+                        self.read(cx, not_p, &ty, origin, depth + 1)?;
+                    }
+                    (true, Some(BoolForm::Or(p, q))) => {
+                        self.disjunctions.push(Disjunction {
+                            proof: proof.clone(),
+                            left: bool_is(cx, lib, &p, true)?,
+                            right: bool_is(cx, lib, &q, true)?,
+                            bools: Some((p, q)),
+                            origin: origin.to_string(),
+                        });
+                    }
+                    (false, Some(BoolForm::Or(p, q))) => {
+                        let args = [both(cx, &p)?, both(cx, &q)?, (proof.clone(), prop.clone())];
+                        let (left, ty) = lemma(cx, lib.or_false_left, &args)?;
+                        self.read(cx, left, &ty, origin, depth + 1)?;
+                        let (right, ty) = lemma(cx, lib.or_false_right, &args)?;
+                        self.read(cx, right, &ty, origin, depth + 1)?;
+                    }
+                    // One side is `False`: a disjunction.
+                    (false, Some(BoolForm::And(p, q))) => {
+                        let args = [both(cx, &p)?, both(cx, &q)?, (proof.clone(), prop.clone())];
+                        let (either, ty) = lemma(cx, lib.and_false_elim, &args)?;
+                        self.read(cx, either, &ty, origin, depth + 1)?;
+                    }
+                    (truth, Some(BoolForm::Not(p))) => {
+                        let which = if truth { lib.not_true } else { lib.not_false };
+                        let args = [both(cx, &p)?, (proof.clone(), prop.clone())];
+                        let (other, ty) = lemma(cx, which, &args)?;
+                        self.read(cx, other, &ty, origin, depth + 1)?;
+                    }
+                    _ => {}
+                }
+            }
+            Value::Data(d, params) if *d == lib.and && params.len() == 2 => {
+                let args = [
+                    both(cx, &params[0])?,
+                    both(cx, &params[1])?,
+                    (proof.clone(), prop.clone()),
+                ];
+                let (left, ty) = lemma(cx, lib.and_fst, &args)?;
+                self.read(cx, left, &ty, origin, depth + 1)?;
+                let (right, ty) = lemma(cx, lib.and_snd, &args)?;
+                self.read(cx, right, &ty, origin, depth + 1)?;
+            }
+            Value::Data(d, _) if crate::facts::is_record_of_proofs(cx, *d) => {
+                for (_, part, ty) in
+                    crate::facts::record_field_proofs(cx, &proof, &value)?.unwrap_or_default()
+                {
+                    self.read(cx, part, &ty, origin, depth + 1)?;
+                }
+            }
+            // `Void`, such as the end of a membership in a literal list
+            // (`Any p [] = Void`): read as `0 = 1`, which no model satisfies,
+            // so a case or hypothesis that is `Void` closes like any other
+            // contradiction.
+            Value::Data(d, params) if *d == lib.void && params.is_empty() => {
+                let zero = Value::Nat(Rc::new(BigUint::from(0u32)));
+                let one = Value::Nat(Rc::new(BigUint::from(1u32)));
+                let nat = Value::Data(lib.nat, Vec::new().into());
+                let impossible = values_equal(&nat, &zero, &one);
+                let args = [both(cx, &impossible)?, (proof.clone(), prop.clone())];
+                let (proof, _) = lemma(cx, lib.exfalso, &args)?;
+                self.facts.push(Fact {
+                    kind: Kind::Eq,
+                    int: false,
+                    a: zero,
+                    b: one,
+                    proof,
+                    prop: impossible,
+                    origin: origin.to_string(),
+                });
+            }
+            Value::Data(d, params) if *d == lib.or && params.len() == 2 => {
+                self.disjunctions.push(Disjunction {
+                    proof: proof.clone(),
+                    left: params[0].clone(),
+                    right: params[1].clone(),
+                    bools: None,
+                    origin: origin.to_string(),
+                });
+            }
+            _ => {
+                let Some(p) = negated(cx, lib, &value)? else {
+                    return Ok(());
+                };
+                let p = force(&cx.g(), p)?;
+                match &p {
+                    Value::Eq(ty, l, r)
+                        if is_data(cx, ty, lib.bool)? && is_ctor(cx, r, lib.tru)? =>
+                    {
+                        match bool_form(cx, lib, l)? {
+                            Some(BoolForm::Leq(x, y)) => {
+                                self.facts.push(fact(Kind::NotLe, false, &x, &y));
+                            }
+                            // `Not (Decidable.holds d = True)`, and the
+                            // same on `Int`: `= False` first.
+                            Some(
+                                BoolForm::ToBool(..)
+                                | BoolForm::IntLeq(..)
+                                | BoolForm::IntLess(..)
+                                | BoolForm::And(..)
+                                | BoolForm::Or(..)
+                                | BoolForm::Not(..),
+                            ) => {
+                                let args = [both(cx, l)?, (proof.clone(), prop.clone())];
+                                let (f, ty) = lemma(cx, lib.false_of_not_true, &args)?;
+                                self.read(cx, f, &ty, origin, depth + 1)?;
+                            }
+                            _ => {}
+                        }
+                    }
+                    Value::Eq(ty, a, b) if is_data(cx, ty, lib.nat)? => {
+                        self.facts.push(fact(Kind::Ne, false, a, b));
+                    }
+                    Value::Eq(ty, a, b) if is_data(cx, ty, lib.int)? => {
+                        self.facts.push(fact(Kind::Ne, true, a, b));
+                    }
+                    // `Not (a = b)` between values of a `new` type over a
+                    // number gives `Not (a.value = b.value)`, as `e => h
+                    // (Eq.cong T e)`.
+                    Value::Eq(ty, a, b) => {
+                        let Some((d, base)) = new_type_base(cx, lib, ty)? else {
+                            return Ok(());
+                        };
+                        let (av, bv) = (new_type_value(cx, d, a)?, new_type_value(cx, d, b)?);
+                        let values = values_equal(&base, &av, &bv);
+                        let args = [
+                            both(cx, &base)?,
+                            both(cx, ty)?,
+                            (new_type_ctor(d), cx.eval(&new_type_ctor(d))?),
+                            both(cx, &av)?,
+                            both(cx, &bv)?,
+                        ];
+                        let (cong, _) = lemma(cx, lib.cong, &args)?;
+                        let g = cx.g();
+                        let body = Term::app(
+                            proof.shift(&g, 1, 0)?,
+                            Term::app(cong.shift(&g, 1, 0)?, Term::Var(0)),
+                        );
+                        let refute = Term::Lam(
+                            "e".into(),
+                            Icit::Explicit,
+                            Rc::new(body),
+                            ProofMark::Unknown,
+                        );
+                        let not = Term::app(Term::Def(lib.not), cx.quote_folded(&values)?);
+                        let not = cx.eval(&not)?;
+                        self.read(cx, refute, &not, origin, depth + 1)?;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A quoted `Nat` term over numbered atoms (`Std.Omega.NTerm`).
+#[derive(Clone, Debug)]
+pub(super) enum NTerm {
+    V(usize),
+    Lit(BigUint),
+    Add(Box<NTerm>, Box<NTerm>),
+    Succ(Box<NTerm>),
+    MulLeft(BigUint, Box<NTerm>),
+    MulRight(Box<NTerm>, BigUint),
+}
+
+impl NTerm {
+    pub(super) fn atoms(&self, out: &mut BTreeSet<usize>) {
+        match self {
+            NTerm::V(i) => {
+                out.insert(*i);
+            }
+            NTerm::Lit(_) => {}
+            NTerm::Add(a, b) => {
+                a.atoms(out);
+                b.atoms(out);
+            }
+            NTerm::Succ(a) | NTerm::MulLeft(_, a) | NTerm::MulRight(a, _) => a.atoms(out),
+        }
+    }
+
+    pub(super) fn renumber(&self, map: &[Option<usize>]) -> NTerm {
+        match self {
+            NTerm::V(i) => NTerm::V(map[*i].expect("a used atom")),
+            NTerm::Lit(n) => NTerm::Lit(n.clone()),
+            NTerm::Add(a, b) => NTerm::Add(Box::new(a.renumber(map)), Box::new(b.renumber(map))),
+            NTerm::Succ(a) => NTerm::Succ(Box::new(a.renumber(map))),
+            NTerm::MulLeft(k, a) => NTerm::MulLeft(k.clone(), Box::new(a.renumber(map))),
+            NTerm::MulRight(a, k) => NTerm::MulRight(Box::new(a.renumber(map)), k.clone()),
+        }
+    }
+
+    /// Its linear form: `Std.Omega.NTerm.lin`.
+    pub(super) fn lin(&self, n: usize) -> Option<Row> {
+        Some(match self {
+            NTerm::V(i) => {
+                let mut row = Row::zero(n);
+                row.a[*i] = 1;
+                row
+            }
+            NTerm::Lit(k) => Row {
+                c: i128::try_from(k).ok()?,
+                a: vec![0; n],
+            },
+            NTerm::Add(a, b) => add(&a.lin(n)?, &b.lin(n)?, 1)?,
+            NTerm::Succ(a) => {
+                let mut row = a.lin(n)?;
+                row.c = row.c.checked_add(1)?;
+                row
+            }
+            NTerm::MulLeft(k, a) | NTerm::MulRight(a, k) => {
+                scale(&a.lin(n)?, i128::try_from(k).ok()?)?
+            }
+        })
+    }
+
+    pub(super) fn term(&self, lib: &Lib) -> Term {
+        match self {
+            NTerm::V(i) => lib.ctor(lib.nv, vec![nat_term(*i as u64)]),
+            NTerm::Lit(k) => lib.ctor(lib.nlit, vec![nat_term(k.clone())]),
+            NTerm::Add(a, b) => lib.ctor(lib.nadd, vec![a.term(lib), b.term(lib)]),
+            NTerm::Succ(a) => lib.ctor(lib.nsucc, vec![a.term(lib)]),
+            NTerm::MulLeft(k, a) => lib.ctor(lib.mul_left, vec![nat_term(k.clone()), a.term(lib)]),
+            NTerm::MulRight(a, k) => {
+                lib.ctor(lib.mul_right, vec![a.term(lib), nat_term(k.clone())])
+            }
+        }
+    }
+}
+
+/// A quoted `Int` term over numbered atoms (`Std.Omega.ITerm`): an atom is
+/// an `Int` atom, and the `Nat` terms inside are over `Nat` atoms.
+#[derive(Clone, Debug)]
+pub(super) enum ITerm {
+    V(usize),
+    OfNat(NTerm),
+    NegSucc(NTerm),
+    Add(Box<ITerm>, Box<ITerm>),
+    Neg(Box<ITerm>),
+    MulLeft(i128, Box<ITerm>),
+    MulRight(Box<ITerm>, i128),
+    /// `Int.subNatNat a b`
+    SubNat(NTerm, NTerm),
+}
+
+impl ITerm {
+    /// `a + 1` (`Std.Omega.ITerm.succ`).
+    pub(super) fn succ(&self) -> ITerm {
+        let one = ITerm::OfNat(NTerm::Lit(BigUint::from(1u32)));
+        ITerm::Add(Box::new(self.clone()), Box::new(one))
+    }
+
+    pub(super) fn atoms(&self, out: &mut BTreeSet<usize>) {
+        match self {
+            ITerm::V(i) => {
+                out.insert(*i);
+            }
+            ITerm::OfNat(t) | ITerm::NegSucc(t) => t.atoms(out),
+            ITerm::Add(a, b) => {
+                a.atoms(out);
+                b.atoms(out);
+            }
+            ITerm::Neg(a) | ITerm::MulLeft(_, a) | ITerm::MulRight(a, _) => a.atoms(out),
+            ITerm::SubNat(a, b) => {
+                a.atoms(out);
+                b.atoms(out);
+            }
+        }
+    }
+
+    pub(super) fn renumber(&self, map: &[Option<usize>]) -> ITerm {
+        match self {
+            ITerm::V(i) => ITerm::V(map[*i].expect("a used atom")),
+            ITerm::OfNat(t) => ITerm::OfNat(t.renumber(map)),
+            ITerm::NegSucc(t) => ITerm::NegSucc(t.renumber(map)),
+            ITerm::Add(a, b) => ITerm::Add(Box::new(a.renumber(map)), Box::new(b.renumber(map))),
+            ITerm::Neg(a) => ITerm::Neg(Box::new(a.renumber(map))),
+            ITerm::MulLeft(k, a) => ITerm::MulLeft(*k, Box::new(a.renumber(map))),
+            ITerm::MulRight(a, k) => ITerm::MulRight(Box::new(a.renumber(map)), *k),
+            ITerm::SubNat(a, b) => ITerm::SubNat(a.renumber(map), b.renumber(map)),
+        }
+    }
+
+    /// Its linear form: `Std.Omega.ITerm.lin`.
+    pub(super) fn lin(&self, n: usize) -> Option<Row> {
+        Some(match self {
+            ITerm::V(i) => {
+                let mut row = Row::zero(n);
+                row.a[*i] = 1;
+                row
+            }
+            ITerm::OfNat(t) => t.lin(n)?,
+            ITerm::NegSucc(t) => {
+                let minus_one = Row {
+                    c: -1,
+                    a: vec![0; n],
+                };
+                add(&minus_one, &t.lin(n)?, -1)?
+            }
+            ITerm::Add(a, b) => add(&a.lin(n)?, &b.lin(n)?, 1)?,
+            ITerm::Neg(a) => scale(&a.lin(n)?, -1)?,
+            ITerm::MulLeft(k, a) | ITerm::MulRight(a, k) => scale(&a.lin(n)?, *k)?,
+            ITerm::SubNat(a, b) => add(&a.lin(n)?, &b.lin(n)?, -1)?,
+        })
+    }
+
+    pub(super) fn term(&self, lib: &Lib) -> Term {
+        match self {
+            ITerm::V(i) => lib.ctor(lib.iv, vec![nat_term(*i as u64)]),
+            ITerm::OfNat(t) => lib.ctor(lib.iof_nat, vec![t.term(lib)]),
+            ITerm::NegSucc(t) => lib.ctor(lib.ineg_succ, vec![t.term(lib)]),
+            ITerm::Add(a, b) => lib.ctor(lib.iadd, vec![a.term(lib), b.term(lib)]),
+            ITerm::Neg(a) => lib.ctor(lib.ineg, vec![a.term(lib)]),
+            ITerm::MulLeft(k, a) => lib.ctor(lib.imul_left, vec![lib.int(*k), a.term(lib)]),
+            ITerm::MulRight(a, k) => lib.ctor(lib.imul_right, vec![a.term(lib), lib.int(*k)]),
+            ITerm::SubNat(a, b) => lib.ctor(lib.isub_nat, vec![a.term(lib), b.term(lib)]),
+        }
+    }
+}
+
+/// The two sides of a fact or goal, quoted.
+#[derive(Clone, Debug)]
+pub(super) enum Sides {
+    Nat(NTerm, NTerm),
+    Int(ITerm, ITerm),
+}
+
+impl Sides {
+    pub(super) fn atoms(&self, out: &mut BTreeSet<usize>) {
+        match self {
+            Sides::Nat(a, b) => {
+                a.atoms(out);
+                b.atoms(out);
+            }
+            Sides::Int(a, b) => {
+                a.atoms(out);
+                b.atoms(out);
+            }
+        }
+    }
+}
+
+/// `b - a`: the row `0 <= b - a` that `a <= b` gives on `Int`
+/// (`Std.Omega.ileRow`).
+pub(super) fn ile_row(a: &ITerm, b: &ITerm, n: usize) -> Option<Row> {
+    add(&b.lin(n)?, &a.lin(n)?, -1)
+}
+
+/// `r + k * s`.
+pub(super) fn add(r: &Row, s: &Row, k: i128) -> Option<Row> {
+    let mut out = r.clone();
+    out.c = out.c.checked_add(k.checked_mul(s.c)?)?;
+    for (x, &y) in out.a.iter_mut().zip(&s.a) {
+        *x = x.checked_add(k.checked_mul(y)?)?;
+    }
+    Some(out)
+}
+
+pub(super) fn scale(r: &Row, k: i128) -> Option<Row> {
+    add(&Row::zero(r.a.len()), r, k)
+}
+
+/// `b - a`: the row `0 <= b - a` that `a <= b` gives (`Std.Omega.leRow`).
+pub(super) fn le_row(a: &NTerm, b: &NTerm, n: usize) -> Option<Row> {
+    add(&b.lin(n)?, &a.lin(n)?, -1)
+}
+
+/// A fact form as `Std.Omega.Fact` has it, for the cases of a fact.
+pub(super) enum Form<'t> {
+    Le(&'t NTerm, &'t NTerm),
+    Lt(&'t NTerm, &'t NTerm),
+    Eq(&'t NTerm, &'t NTerm),
+}
+
+/// The rows of `forms` (`Std.Omega.Facts.rows`).
+pub(super) fn form_rows(forms: &[Form], n: usize) -> Option<Vec<Row>> {
+    let mut rows = Vec::new();
+    for f in forms {
+        match f {
+            Form::Le(a, b) => rows.push(le_row(a, b, n)?),
+            Form::Lt(a, b) => rows.push(le_row(&NTerm::Succ(Box::new((*a).clone())), b, n)?),
+            Form::Eq(a, b) => {
+                rows.push(le_row(a, b, n)?);
+                rows.push(le_row(b, a, n)?);
+            }
+        }
+    }
+    Some(rows)
+}
+
+/// An operation atom found while quoting: atom `t` is `a op b`.
+#[derive(Clone)]
+pub(super) struct Op {
+    pub(super) kind: OpKind,
+    pub(super) t: usize,
+    pub(super) a: NTerm,
+    pub(super) b: NTerm,
+}
+
+/// An atom: a `Nat` or `Int` subterm `arithmetic` doesn't look inside.
+pub(super) struct Atom {
+    pub(super) value: Value,
+    /// Read back in full, for finding the same atom again.
+    pub(super) term: Term,
+    /// Read back with its calls kept, for the certificate.
+    pub(super) written: Term,
+    /// Whether it's an `Int`.
+    pub(super) int: bool,
+    /// Why it's an atom, if that's because the fragment doesn't cover it.
+    pub(super) unsupported: Option<&'static str>,
+}
+
+/// A division atom found while quoting: atom `q` is `numerator / divisor`
+/// for a number `divisor` (0 only as `Nat.divFuel fuel numerator 0`).
+#[derive(Clone)]
+pub(super) struct Division {
+    pub(super) q: usize,
+    pub(super) numerator: Value,
+    /// The fuel of the `Nat.divFuel` call the atom is: the numerator, or
+    /// (after steps) a number at least as big.
+    pub(super) fuel: Value,
+    pub(super) quoted: NTerm,
+    pub(super) divisor: BigUint,
+}
+
+/// An `Int` division or remainder by a nonzero number found while quoting:
+/// `numerator / divisor` or `numerator % divisor`, with the proof `ok` that
+/// the divisor isn't 0.
+#[derive(Clone)]
+pub(super) struct IntDivision {
+    pub(super) numerator: Value,
+    pub(super) divisor: Value,
+}
+
+#[derive(Default)]
+pub(super) struct Quoter {
+    pub(super) atoms: Vec<Atom>,
+    /// What the operation atoms are, each atom at most once.
+    pub(super) ops: Vec<Op>,
+    /// The division atoms, each at most once.
+    pub(super) divisions: Vec<Division>,
+    /// The `Int` divisions and remainders, each numerator and divisor once.
+    pub(super) int_divisions: Vec<IntDivision>,
+    /// The atoms that are products of two unknowns, with their factors and
+    /// whether they're `Int`s.
+    pub(super) products: Vec<(usize, Value, Value, bool)>,
+}
+
+/// What [`recomputed`] made of a value.
+pub(super) enum Recomputed {
+    /// A stuck call that computed further once computed again.
+    Further(Value),
+    /// The value as it was, with its read-back for [`Quoter::atom`] if one
+    /// was made.
+    Same(Option<Term>),
+}
+
+/// Steps a folded call may take to unfold in [`Quoter::unfolded_arithmetic`]
+/// before it stays an atom, as small as the comparisons that find an atom
+/// again.
+pub(super) const UNFOLD_WORK: u64 = 20_000;
+
+/// Quoting stopped at an unsolved metavariable.
+pub(super) struct Unknown;
+
+/// What [`Quoter::quote_step`] made of a value: its term, or the part of it
+/// still to quote, with what goes around that part's term once it is quoted.
+pub(super) enum QuoteStep {
+    Done(NTerm),
+    Unknown,
+    Within(Around, Value),
+}
+
+/// What goes around the term of the part of a value still to quote.
+pub(super) enum Around {
+    /// Nothing: the part is the whole value, unfolded or recomputed.
+    Nothing,
+    /// `Succ t`, or `NLit k + t`.
+    Plus(BigUint),
+    /// `k * t`.
+    MulLeft(BigUint),
+    /// `t * k`.
+    MulRight(BigUint),
+    /// `a + t`.
+    AddTo(NTerm),
+    /// `a + (a + … + t)` with `n` copies of `a`.
+    Copies(usize, NTerm),
+}
+
+impl Around {
+    pub(super) fn apply(self, t: NTerm) -> NTerm {
+        match self {
+            Around::Nothing => t,
+            Around::Plus(k) if k == BigUint::from(1u32) => NTerm::Succ(Box::new(t)),
+            Around::Plus(k) => NTerm::Add(Box::new(NTerm::Lit(k)), Box::new(t)),
+            Around::MulLeft(k) => NTerm::MulLeft(k, Box::new(t)),
+            Around::MulRight(k) => NTerm::MulRight(Box::new(t), k),
+            Around::AddTo(a) => NTerm::Add(Box::new(a), Box::new(t)),
+            Around::Copies(n, a) => {
+                (0..n).fold(t, |t, _| NTerm::Add(Box::new(a.clone()), Box::new(t)))
+            }
+        }
+    }
+}

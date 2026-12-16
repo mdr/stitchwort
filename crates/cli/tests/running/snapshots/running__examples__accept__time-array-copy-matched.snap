@@ -1,0 +1,37 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this call of `bump` copies the array it changes: it is used again afterwards
+    ╭─[ accept/time-array-copy-matched.sw:14:15 ]
+    │
+ 14 │   | Some a => bump a + a.size
+    │               ───┬──   ┬  
+    │                  ╰──────── copies the whole array, O(size)
+    │                        │  
+    │                        ╰── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this call of `bump` copies the array it changes: it is used again afterwards
+    ╭─[ accept/time-array-copy-matched.sw:25:3 ]
+    │
+ 25 │   bump b + b.size
+    │   ───┬──   ┬  
+    │      ╰──────── copies the whole array, O(size)
+    │            │  
+    │            ╰── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this call of `bump` copies the array it changes: it is used again afterwards
+    ╭─[ accept/time-array-copy-matched.sw:29:67 ]
+    │
+ 29 │ def onPair (p: (Array Nat, Nat)): Nat := match p with | (a, n) => bump a + a.size + n
+    │                                                                   ───┬──   ┬  
+    │                                                                      ╰──────── copies the whole array, O(size)
+    │                                                                            │  
+    │                                                                            ╰── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
