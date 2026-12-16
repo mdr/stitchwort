@@ -1058,6 +1058,19 @@ tasks:
       - cargo build --release -p stitchwort-cli -p stitchwort-standalone {{.DEV_FEATURES}}
       - python3 -I dev/profile-native --sw {{.BENCH_SW}} {{.CLI_ARGS}}
 
+  perf:sample-top:
+    desc: 'Top functions by self samples in a macOS sample(1) report, with their biggest callers (args after --: report file)'
+    summary: |
+      Runs dev/sample-top.awk on one report file written by macOS
+      `sample <pid> <seconds> -file <path>`: prints the 25 functions with the
+      most self samples (samples in a frame minus its children) and each
+      one's total samples, then under each its 3 biggest callers with sample
+      counts. A frame's function name is the text after its count up to
+      `(in <binary>)`. To sample a check, run it from a small script that
+      starts it and samples it by PID; docs/testing.md, "Measuring a probe".
+    cmds:
+      - awk -f '{{.ROOT_DIR}}/dev/sample-top.awk' {{.CLI_ARGS}}
+
   bench:compare:proofs:
     desc: 'Checking speed, Stitchwort against Lean (bench/compare/lean-proofs): three AoC days, cold, library load apart; on a quiet machine (args after --: --runs N, day names)'
     summary: |
