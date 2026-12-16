@@ -61428,7 +61428,7 @@
     {
       "id": 7049,
       "title": "[Sonnet] stitchwort fmt shifts a \"\"\" text containing a ${…} hole by a column when its declaration is laid out differently, and its own token check reports an internal error: 'def f: Nat :=⏎  \"\"\"⏎ a${x}⏎\"\"\"⏎'. Fix in crates/fmt (bug, D3677), with a test; remove case 14158 from KNOWN_FINDINGS (also seed 0x7047 case 33924); check tools/fmt (SW-7047 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -61436,7 +61436,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 16 Dec 02:16, Sonnet, est. 30 min.",
+      "body": "Started 16 Dec 02:16, Sonnet, est. 30 min.\n\nCause: shift_lines clamped each StrStart/Mid/End piece by its own least indent; fixed with a literal-wide least (rules.rs text_block_least). Golden holeBlock added; fmt package 177 pass; FUZZ_SEED=0x7047 150000 cases pass; KNOWN_FINDINGS now empty.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
