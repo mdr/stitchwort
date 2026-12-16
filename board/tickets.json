@@ -61403,12 +61403,14 @@
       "body": "Started 16 Dec 02:00, Sonnet, est. 30 min; on lane/SW-7046.\n\n16 Dec 02:11: lane done (Sonnet, 10 min, est. 30; its own note's 60 min is wrong). Generators in crates/syntax/tests/support/fuzz_gen.rs, #[path]-included by both fuzz tests. Formatter fuzz found 2 bugs (filed). ℕ in IDENTS is intended. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "c7b8209ec"
+      ]
     },
     {
       "id": 7048,
       "title": "[Sonnet] stitchwort fmt makes unparsable output (expected else) when an else branch is a let whose body is a \"\"\" text: 'def d: Nat := if a then 1 else⏎  let m := 1⏎  \"\"\"⏎  a⏎  \"\"\"⏎'. Fix in crates/fmt (bug, allowed under D3677), with a test; remove case 9734 from KNOWN_FINDINGS in crates/fmt/tests/it/fuzz.rs; check tools/fmt refuses or matches (SW-7047 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -61416,7 +61418,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Started 16 Dec 02:11, Sonnet, est. 30 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
