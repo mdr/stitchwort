@@ -5339,7 +5339,7 @@
     {
       "id": 1875,
       "title": "[Sonnet] Widen the parser fuzz test: seed from env, \"\"\"/${}/BOM/Unicode/deep/long generators, per-case time limit, lex_with_trivia, docs, formatter idempotence and shape",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -5348,7 +5348,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 3; F3, F7). 60 min. Findings go to tickets.\n\nThe Opus review adds (F7): half the cases are token soup that almost always contains a tab, so never reach the parser; check span invariants; run each case on a thread; it should find SW-1916's panic before that lands.\n\nFrom docs/proposals/deep-input.md: the deep generators move to SW-1965.\n\nFrom SW-1916: the fuzz generator makes no \"\"\" texts, so it couldn't have found SW-1916's panic; add them.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches the parser fuzz test's generators; SW-3278 and SW-3285 (merged) fixed fuzz-found bugs without widening it as listed. Not re-run.\n\nTriage (D3799, 2026-11-29): Still open. Size M. Evidence: no commit widens the parser fuzz generators\n\nStarted 16 Dec 01:25, Sonnet, est. 45 min.",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 3; F3, F7). 60 min. Findings go to tickets.\n\nThe Opus review adds (F7): half the cases are token soup that almost always contains a tab, so never reach the parser; check span invariants; run each case on a thread; it should find SW-1916's panic before that lands.\n\nFrom docs/proposals/deep-input.md: the deep generators move to SW-1965.\n\nFrom SW-1916: the fuzz generator makes no \"\"\" texts, so it couldn't have found SW-1916's panic; add them.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches the parser fuzz test's generators; SW-3278 and SW-3285 (merged) fixed fuzz-found bugs without widening it as listed. Not re-run.\n\nTriage (D3799, 2026-11-29): Still open. Size M. Evidence: no commit widens the parser fuzz generators\n\nStarted 16 Dec 01:25, Sonnet, est. 45 min.\n\nFuzz widened (crates/syntax/tests/it/fuzz.rs, docs/testing.md). Findings: (1) a span ending inside a character: input `\"\" \"\"\"ℕ` gives an E-PARSE label 1 byte into ℕ; (2) an unlexed declaration overlapping a token when a \"\"\" text fails to lex and has a column-0 line: `x := \"\"\"` / `${` / `\"\"\"` on three lines; also F7's `${ \"}\" }`. Both counted, not failed (FUZZ_KNOWN_BUGS=1 fails on them). No panics or hangs in 190k+ cases.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
