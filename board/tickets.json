@@ -62857,7 +62857,7 @@
     {
       "id": 7128,
       "title": "[Fable→?] Kernel accepts a Case under a Let, against core.md (Let is a leaf: no Case under it) and let.md §A.5 (Case on a let-bound variable forbidden): SW-7122's test a_match_on_a_let_variable_keeps_that_let (crates/core/tests/it/let_term.rs) builds one and it checks; rejects_a_case_under_a_let fails only by an out-of-scope index. Is this a soundness hole (evaluation, termination, conversion, the machine/JS assume no Case under Let)? Then fix: refuse, or change the spec",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62865,7 +62865,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 17:40, DeepSeek, est. 20 min.\n\n16 Dec 17:41: re-scoped from a test cleanup to a soundness question; Fable paper lane. SW-7122 merged locally but push held until this answers (its new test asserts the acceptance).",
+      "body": "Started 16 Dec 17:40, DeepSeek, est. 20 min.\n\n16 Dec 17:41: re-scoped from a test cleanup to a soundness question; Fable paper lane. SW-7122 merged locally but push held until this answers (its new test asserts the acceptance).\n\n16 Dec 17:52, lane (Fable): sound, and on spec for definitions. Admission (case_only_in_tree, before type-checking) refuses a Case/NumCase under a Let in every body, run body and cached body; only the term rules on a bare term (infer_closed) accept one, as they do a case anywhere in a bare term. rejects_a_case_under_a_let's index 1 was in scope (it is n): it failed for the position. No kernel change; tests strengthened, core.md says where the rule is enforced. Review: docs/reviews/SW-7128-case-under-let.md. Optional follow-up: infer_closed refusing a case anywhere (removes a stuck-case panic reachable only by an elaborator bug). SW-7122 can be pushed.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
