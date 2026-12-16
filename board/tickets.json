@@ -62625,7 +62625,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 15:00, Sonnet, est. 30 min; base has SW-7101.",
+      "body": "Started 16 Dec 15:00, Sonnet, est. 30 min; base has SW-7101.\n\n16 Dec 15:14: lane done (Sonnet, ~20 min, est. 30). Stale-address test (20,000 rounds; fails at round 119 with the Weak removed); debug_assert ptr_eq on hit; uses_parameter early-exit for small bodies; length cap 4M; try_with. Core 590/590. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
