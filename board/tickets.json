@@ -28219,7 +28219,7 @@
     {
       "id": 5080,
       "title": "Lint match-lambda fix emits unparsable text for a lambda that is a record field's value or nested inside another fixed lambda (E-PARSE 'expected ), found |'); wrap or apply inner first",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -28229,7 +28229,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Found by SW-5070: 11 of 38 aoc sites refused cleanly and were hand-fixed (e.g. forward = x => match x with … became forward = match | …).\n\nTriage (D3799, 2026-11-29): Lint fix emits unparsable text. Size S. Evidence: found by SW-5070, not rerun here\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw lint --fix=match-lambda` Saw: record field and nested lambdas: 3 fixes, 0 refused; output checks Expected: fix emits parsable text Note: Overmind, at 10e6df74a. Not SW-5070's aoc sites\n\nStarted 16 Dec 03:08, Sonnet, est. 25 min.",
+      "body": "Found by SW-5070: 11 of 38 aoc sites refused cleanly and were hand-fixed (e.g. forward = x => match x with … became forward = match | …).\n\nTriage (D3799, 2026-11-29): Lint fix emits unparsable text. Size S. Evidence: found by SW-5070, not rerun here\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw lint --fix=match-lambda` Saw: record field and nested lambdas: 3 fixes, 0 refused; output checks Expected: fix emits parsable text Note: Overmind, at 10e6df74a. Not SW-5070's aoc sites\n\nStarted 16 Dec 03:08, Sonnet, est. 25 min.\n\nClosed 16 Dec 03:09: not reproduced at SW-5070's parent with today's binary (Day20 11 fixes/0 refused incl. record-field lambdas; 5 more days 18 fixes, no E-PARSE). Likely fixed by SW-5247/5356/6540 (bracket handling). Model result: Sonnet, worked (not reproduced), 3 min (est. 25).",
       "created": "2026-11-28",
       "updated": "2026-12-16",
       "commits": []
