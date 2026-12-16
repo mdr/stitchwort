@@ -62448,7 +62448,7 @@
     {
       "id": 7105,
       "title": "[Sonnet] SW-7086 review follow-ups: substitution_reach (core check.rs ~2253) is a hand copy of Unchanged::look (~2910): share the walk or debug_assert in refine_in that each kept value comes back unchanged; note the reach-cache invariant on Ctx's env field; facts_changed comment (elab check.rs ~932) says why it can't happen; kernel.rs ~531 doc mentions calls; tighten nesting test ceiling 12 M → ~4 M; decide_match.rs ~206 and families.rs ~956 use Ctx::refined",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62456,7 +62456,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 14:16, Sonnet, est. 30 min; base has SW-7086.",
+      "body": "Started 16 Dec 14:16, Sonnet, est. 30 min; base has SW-7086.\n\nLane: debug_assert in refine_in (skipped vars must come back unchanged), Ctx reach invariant doc, facts_changed/calls doc nits, nesting ceiling 8M (release only). decide_match/families left: they substitute by hand without a goal/with a base split, not a direct swap.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
