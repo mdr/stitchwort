@@ -1852,6 +1852,56 @@ def growCycle (array: Array Nat): Nat := handCycle 1 array (d => (d.left.push 1)
 def keepCycle (array: Array Nat): Nat := growCycle array + array.size
 
 def cycleFresh (count: Nat): Nat := growCycle (Array.replicate count 0)
+
+def walkKeep (n: Nat) (l: Array Nat) (r: Array Nat): Nat := match n with
+  | Zero => l.size + r.size
+  | Succ j =>
+    let o := { left = l, right = r }
+    walkKeep j (o.left.push 1) o.left
+
+def walkKeepFresh (count: Nat): Nat := walkKeep 3 (Array.replicate count 0) (Array.replicate count 0)
+
+def walkMove (n: Nat) (l: Array Nat) (r: Array Nat): Nat := match n with
+  | Zero => l.size + r.size
+  | Succ j =>
+    let o := { left = l, right = r }
+    walkMove j (o.left.push 1) o.right
+
+def walkMoveFresh (count: Nat): Nat := walkMove 3 (Array.replicate count 0) (Array.replicate count 0)
+
+def walkDead (n: Nat) (l: Array Nat) (r: Array Nat): Nat := match n with
+  | Zero => l.size
+  | Succ j =>
+    let o := { left = l, right = r }
+    walkDead j (o.left.push 1) o.left
+
+def walkDeadFresh (count: Nat): Nat := walkDead 3 (Array.replicate count 0) (Array.replicate count 0)
+
+def ignores (a: Array Nat) (b: Array Nat): Nat := a.size
+
+def pushIgnoring (l: Array Nat): Nat := ignores (l.push 1) l
+
+def ignoringFresh (count: Nat): Nat := pushIgnoring (Array.replicate count 0)
+
+def sizeOfDuo (o: Duo) (x: Nat): Nat := o.left.size
+
+def growDuoCase (o: Duo): Nat := (o.left.push 1).size + sizeOfDuo o 0
+
+def duoCaseFresh (count: Nat): Nat := growDuoCase { left = Array.replicate count 0, right = Array.replicate count 0 }
+
+def keepsLeft (l: Array Nat) (r: Array Nat): Nat :=
+  let o: Duo := { left = l, right = r }
+  ([1, 2, 3].map (u => o.left.size + u)).sum
+
+def pushKeepsLeft (a: Array Nat): Nat := keepsLeft (a.push 1) a
+
+def keepsLeftFresh (count: Nat): Nat := pushKeepsLeft (Array.replicate count 0)
+
+def ignoresNat (a: Array Nat) (b: Nat): Nat := b
+
+def pushPartial (l: Array Nat): Nat := (l.push 1).size + ([1, 2].map (ignoresNat l)).sum
+
+def partialFresh (count: Nat): Nat := pushPartial (Array.replicate count 0)
 ";
 
 const LAST_USE: &[Pair] = &[
@@ -2633,6 +2683,48 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec![n.to_string()],
         audited: true,
     },
+    Pair {
+        f: "CostAuditLastUse.walkKeepFresh",
+        time: "CostAuditLastUse.walkKeepFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.walkMoveFresh",
+        time: "CostAuditLastUse.walkMoveFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.walkDeadFresh",
+        time: "CostAuditLastUse.walkDeadFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.ignoringFresh",
+        time: "CostAuditLastUse.ignoringFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.duoCaseFresh",
+        time: "CostAuditLastUse.duoCaseFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.keepsLeftFresh",
+        time: "CostAuditLastUse.keepsLeftFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.partialFresh",
+        time: "CostAuditLastUse.partialFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
 ];
 
 /// The definition named `name`.
@@ -2757,6 +2849,13 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         check("growLeftRecAgain", &[Reason::LiveRecord]);
         check("growLeftRecWhole", &[Reason::LiveRecord]);
         check("growLeftRecBefore", &[Reason::Fresh]);
+        check("walkKeep", &[Reason::LiveRecord]);
+        check("walkMove", &[Reason::Fresh, Reason::Fresh]);
+        check("walkDead", &[Reason::Fresh, Reason::Fresh]);
+        check("pushIgnoring", &[Reason::LastUse]);
+        check("growDuoCase", &[Reason::LiveRecord]);
+        check("pushKeepsLeft", &[Reason::UsedLater]);
+        check("pushPartial", &[Reason::UsedLater]);
         check("growTwoLet", &[Reason::LastUse]);
         check("twoLetShared", &[Reason::UsedLater]);
         check("twoLetSame", &[Reason::UsedLater]);
@@ -3090,6 +3189,23 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("swapFresh 50", false),
         ("keepCycle (Array.replicate 50 0)", true),
         ("cycleFresh 50", false),
+        // A loop through a `let`-bound record, passing its field on
+        // (SW-7124): the push copies while the field is read again.
+        ("walkKeepFresh 50", true),
+        ("walkMoveFresh 50", false),
+        // A parameter the callee never reads gets nothing at run time
+        // (`dead_params`), so a variable passed for it is no use; one the
+        // callee only scrutinises is read (SW-7124).
+        ("walkDeadFresh 50", false),
+        ("ignoringFresh 50", false),
+        ("duoCaseFresh 50", true),
+        // A lambda capturing the record keeps its other field, which holds
+        // the array (SW-7124 review, B1).
+        ("keepsLeftFresh 50", true),
+        // Only a call with all its arguments drops one; the optimiser
+        // removes this partial application, so the charge is an
+        // overcharge (S1).
+        ("partialFresh 50", false),
     ];
     let mut made_all = Vec::new();
     for (call, copies) in cases {

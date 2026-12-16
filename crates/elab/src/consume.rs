@@ -30,7 +30,9 @@
 //! record literal or constructor application (`let o := { left = l, right
 //! = r }`), part by part ([`Own::Split`]): a use of `o.left` (or of a field matched out
 //! of `o`) relies only on the sources placed there. `let p := o` and a
-//! `let` inside a lambda stay whole-value or unowned.
+//! `let` inside a lambda stay whole-value or unowned. A variable (or a
+//! field of one) passed for a parameter the callee never reads isn't a use
+//! of it: the runtime passes nothing there (`run_unread`).
 //!
 //! **Callbacks.** A lambda's parameter is owned when the function it is
 //! passed to hands that argument over at its last use, every time it calls
@@ -1129,25 +1131,162 @@ impl An<'_> {
         None
     }
 
-    /// Whether `id` has a run body of its own that never reads its
-    /// parameter `k`: a lifted `match` given a `let` it would otherwise
-    /// re-create from the variables the `let` was computed from
-    /// (`Elaborator::run_body`), which it still takes. The runtimes pass
-    /// nothing for such a parameter when the argument is a variable, so
-    /// passing one isn't a use of it.
+    /// Whether the body `id` runs never reads its parameter `k`: a lifted
+    /// `match` given a `let` it would otherwise re-create from the
+    /// variables the `let` was computed from (`Elaborator::run_body`),
+    /// which it still takes, or any function that ignores a parameter
+    /// (SW-7124). The runtimes pass nothing for such a parameter when the
+    /// argument is a variable (`stitchwort_rt::dead_params`), so passing
+    /// one isn't a use of it. A parameter that is only handed on, bare,
+    /// to an unread one (of a lifted `match`'s helper, or of the function
+    /// itself in a loop) is unread too, as the runtime finds it: the
+    /// greatest such set, so a cycle of such calls is unread.
     fn run_unread(&self, id: DefId, k: usize) -> bool {
+        self.unread_param(id, k, &mut Vec::new())
+    }
+
+    /// [`Self::run_unread`], with `assumed` the parameters being decided up
+    /// the call chain, taken as unread. Occurrences it can't place count as
+    /// reads, so a doubt is a use of the argument and the copy is charged.
+    /// Past eight levels of hand-overs it answers "read", so a longer
+    /// chain than the runtime's greatest fixpoint is charged the copy.
+    fn unread_param(&self, id: DefId, k: usize, assumed: &mut Vec<(DefId, usize)>) -> bool {
+        const DEPTH: usize = 8;
+        if assumed.contains(&(id, k)) {
+            return true;
+        }
         let def = self.kernel().def(id);
         let n = def.arity();
-        let Some(run) = def.own_run_body() else {
+        // The runtime never drops a native's argument.
+        if self.e.consuming_native(id).is_some()
+            || self.e.reading_native(id).is_some()
+            || self.kernel().env.registry().is_runtime_native(id)
+        {
+            return false;
+        }
+        let Some(run) = def.own_run_body().or_else(|| def.computing_body()) else {
             return false;
         };
-        if k >= n || run.count_lams() < n {
+        if k >= n || run.count_lams() < n || assumed.len() >= DEPTH {
             return false;
         }
         let param = n - 1 - k;
-        !run.peel_lams(n)
-            .subterms()
-            .any(|(t, binders)| matches!(t, Term::Var(ix) if *ix == binders + param))
+        let body = run.peel_lams(n);
+        let mut mentions = 0;
+        let mut dead = 0;
+        let mut handed = Vec::new();
+        // The nodes that are a call's function part: only the whole call
+        // is looked at, since the runtime drops an argument of a call with
+        // all its arguments only.
+        let mut inner = std::collections::HashSet::new();
+        for (t, binders) in body.subterms() {
+            match t {
+                Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..)
+                    if *i == param + binders =>
+                {
+                    mentions += 1;
+                }
+                Term::App(f, _, _) if !inner.contains(&(t as *const Term)) => {
+                    let mut cur = &**f;
+                    loop {
+                        inner.insert(cur as *const Term);
+                        match cur {
+                            Term::Loc(_, x) | Term::Ann(x, _) => cur = x,
+                            _ => break,
+                        }
+                    }
+                    let (head, args) = crate::time::spine(t);
+                    if let Term::Def(g) = head
+                        && args.len() == self.kernel().def(*g).arity()
+                    {
+                        for (at, (a, _)) in args.iter().enumerate() {
+                            if matches!(a.strip_loc(), Term::Var(i) if *i == param + binders) {
+                                handed.push((*g, at));
+                            }
+                        }
+                    }
+                }
+                Term::Let(_, _, v, b, _, _) => {
+                    dead += self.unread_fields(v, b, param + binders);
+                }
+                _ => {}
+            }
+        }
+        // Each hand-over is also counted as a mention, by its variable.
+        if mentions > handed.len() + dead {
+            return false;
+        }
+        assumed.push((id, k));
+        let all = handed
+            .iter()
+            .all(|&(g, at)| self.unread_param(g, at, assumed));
+        assumed.pop();
+        all
+    }
+
+    /// For `let x := value; body`, how many times variable `var` (as `value`
+    /// sees it) is a field of a record literal `value` that `body` never
+    /// reads: every use of `x` there is a field read of another field.
+    /// The runtime's optimiser leaves such a field out of the record it
+    /// builds, so the variable isn't read there.
+    fn unread_fields(&self, value: &Term, body: &Term, var: usize) -> usize {
+        let Term::Ctor(d, _, args) = value.strip_loc() else {
+            return 0;
+        };
+        if !record(self.kernel(), *d) || self.kernel().env.registry().is_data(Builtin::Array, *d) {
+            return 0;
+        }
+        let dead: Vec<usize> = (args.iter().enumerate())
+            .filter(|(_, a)| matches!(a.strip_loc(), Term::Var(i) if *i == var))
+            .map(|(p, _)| p)
+            .collect();
+        if dead.is_empty() {
+            return 0;
+        }
+        // `x` is index 0 in `body`.
+        let (mut uses, mut projected) = (0, 0);
+        for (t, binders) in body.subterms() {
+            // A lambda holding `x` captures the whole record, fields and
+            // all, so the optimiser keeps every field.
+            if let Term::Lam(_, _, b, _) = t
+                && b.mentions(binders + 1)
+            {
+                return 0;
+            }
+            match t {
+                Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) if *i == binders => {
+                    uses += 1;
+                }
+                Term::App(f, a, _) if matches!(a.strip_loc(), Term::Var(i) if *i == binders) => {
+                    let (head, fargs) = crate::time::spine(f);
+                    if let Term::Def(p) = head
+                        && let Some(j) = self.projection_field(*p)
+                        && !dead.contains(&j)
+                        && fargs.len() + 1 == self.kernel().def(*p).arity()
+                    {
+                        projected += 1;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if uses == projected { dead.len() } else { 0 }
+    }
+
+    /// Whether `t` is a variable, or a field read of one by a record's
+    /// projection function.
+    fn is_variable_or_field(&self, t: &Term) -> bool {
+        let t = t.strip_loc();
+        if matches!(t, Term::Var(_)) {
+            return true;
+        }
+        let (head, args) = crate::time::spine(t);
+        let Term::Def(id) = head else { return false };
+        self.projection_field(*id).is_some()
+            && args.len() == self.kernel().def(*id).arity()
+            && args
+                .last()
+                .is_some_and(|(r, _)| matches!(r.strip_loc(), Term::Var(_)))
     }
 
     /// `t`'s parts, if it is a call of a row eliminator.
@@ -1271,11 +1410,16 @@ impl An<'_> {
                             let erased = self.e.erased_params(*id, args.len());
                             let borrow = self.e.reading_native(*id);
                             for (k, (a, _)) in args.iter().enumerate() {
-                                // A variable for a parameter the callee's
-                                // run body never reads isn't passed at run
-                                // time (`stitchwort_rt::dead_params`).
+                                // A variable, or a field of one, for a
+                                // parameter the callee's run body never
+                                // reads isn't passed at run time
+                                // (`stitchwort_rt::dead_params`; the
+                                // runtime takes a record apart before it
+                                // reads a field and the whole again, so
+                                // the field is a variable by then).
                                 if erased[k]
-                                    || (matches!(a.strip_loc(), Term::Var(_))
+                                    || (args.len() == def.arity()
+                                        && self.is_variable_or_field(a)
                                         && self.run_unread(*id, k))
                                 {
                                     continue;
