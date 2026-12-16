@@ -62382,7 +62382,7 @@
     {
       "id": 7101,
       "title": "[Opus] Kernel time per step grows with context depth: the checker's environment is a Vec copied into every closure, and identical's closure comparison walks the whole body for free variables (SW-7098 depth 400: 0.27 µs/step vs 0.076 at 50). Profile, then share the environment (persistent list / Rc chunks) or cache free-variable sets; acceptance unchanged; Fable review",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62390,7 +62390,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 16 Dec 14:15, Opus, est. 50 min; Fable review after.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62424,7 +62424,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 13:48, Sonnet, est. 35 min; base has SW-7098.",
+      "body": "Started 16 Dec 13:48, Sonnet, est. 35 min; base has SW-7098.\n\n16 Dec 14:15: lane done (Sonnet, ~45 min incl. a fix round, est. 35). refutation_of_other applied whenever the else branch reads h (not only marked); call_with_tail shifts with cutoff 0 when reads_hyp so the shared tail keeps sharing; skip message shows the kernel's first label. Reading chains quadratic (depth 100: 40.7 M steps; decreasing 50.5 M). No existing hash changed. Opus review before merge.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
