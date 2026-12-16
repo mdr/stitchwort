@@ -62827,22 +62827,6 @@
     {
       "id": 7126,
       "title": "[Opus] Effects pre-pass still walks the rest of a let block at every let (quadratic; ~84% of l3000 after SW-2021): let the performs memo reuse an answer across a let whose name the expression doesn't mention; short design note in the ticket first (what the memo may assume)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
-      "labels": [
-        "kind:perf",
-        "impact:low"
-      ],
-      "epic": "performance",
-      "body": "Design note started 16 Dec 17:05, Opus paper lane, est. 25 min.\n\n16 Dec 17:12: design note docs/proposals/effects-memo-across-lets.md (Opus paper, ~6 min): reuse across inert lets (name only ever read as a missing call head; rigid non-function, non-computation type), spine entries per let, base-identity chain; shadow memo covers it. Est. 3,000 lets 2.3 → ~0.4 s. Implementation choice, no D. Next: Opus implementation lane, ~60 min, after SW-7127 lands (both touch effects.rs).",
-      "created": "2026-12-16",
-      "updated": "2026-12-16",
-      "commits": []
-    },
-    {
-      "id": 7127,
-      "title": "[Sonnet] resolve_short_in on a miss formats strings and checks several levels per name: most of the remaining per-node cost of long let blocks (SW-2021); cache misses per declaration. Also check LocalDefs in the effects walk for the same memo square SW-2021 fixed for Let",
       "status": "doing",
       "agent": "",
       "where": "",
@@ -62851,7 +62835,23 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 17:05, Sonnet, est. 35 min.\n\n16 Dec 17:39: lane done (Sonnet, ~30 min, est. 35): miss cache in Scope; l3000 2.93 → ~2.5 s CPU, --no-cache only. Opus review (soundness of invalidation + value on ordinary code) before deciding merge/drop.",
+      "body": "Design note started 16 Dec 17:05, Opus paper lane, est. 25 min.\n\n16 Dec 17:12: design note docs/proposals/effects-memo-across-lets.md (Opus paper, ~6 min): reuse across inert lets (name only ever read as a missing call head; rigid non-function, non-computation type), spine entries per let, base-identity chain; shadow memo covers it. Est. 3,000 lets 2.3 → ~0.4 s. Implementation choice, no D. Next: Opus implementation lane, ~60 min, after SW-7127 lands (both touch effects.rs).\n\nImplementation started 16 Dec 17:54, Opus, est. 60 min.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7127,
+      "title": "[Sonnet] resolve_short_in on a miss formats strings and checks several levels per name: most of the remaining per-node cost of long let blocks (SW-2021); cache misses per declaration. Also check LocalDefs in the effects walk for the same memo square SW-2021 fixed for Let",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Started 16 Dec 17:05, Sonnet, est. 35 min.\n\n16 Dec 17:39: lane done (Sonnet, ~30 min, est. 35): miss cache in Scope; l3000 2.93 → ~2.5 s CPU, --no-cache only. Opus review (soundness of invalidation + value on ordinary code) before deciding merge/drop.\n\n16 Dec 17:54: DROPPED after Opus review (docs/reviews/SW-7127-miss-cache.md): sound, but ordinary code gains 0.1-2.7% user CPU (noise; AoC Day04/05/09, std Map, SortLemmas); used only with --no-cache/single files; every lookup pays a stamp check. l3000 probe -29%. Branch deleted; SW-7126 is the better route. Model result: Sonnet, worked (change not kept on measurement).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
