@@ -2383,6 +2383,24 @@ impl<'e> Ctx<'e> {
         clash.is_ok_and(|c| c.any)
     }
 
+    /// Whether `expected` and `found` are built from different type formers
+    /// (`Int` and a function type, say), so that no solution of an unknown
+    /// inside either would make them agree. A head that is computed, stuck
+    /// or an unknown itself settles nothing.
+    fn heads_clash(&self, expected: &Value, found: &Value) -> bool {
+        let g = self.g();
+        let tag = |v: &Value| -> Option<String> {
+            match force(&g, v.clone()).ok()? {
+                Value::Sort(_) => Some("sort".into()),
+                Value::Pi(..) => Some("pi".into()),
+                Value::Data(id, _) => Some(format!("data{id:?}")),
+                Value::Eq(..) => Some("eq".into()),
+                _ => None,
+            }
+        };
+        matches!((tag(expected), tag(found)), (Some(a), Some(b)) if a != b)
+    }
+
     /// A note for each unknown printed as `_name` in `shown` whose origin is
     /// recorded ([`stitchwort_core::globals::Meta::origin`]): what it stands
     /// for, so that the message doesn't leave `_name` unexplained.
@@ -2390,6 +2408,7 @@ impl<'e> Ctx<'e> {
         let mut seen = Vec::new();
         let mut present: Vec<(usize, String)> = Vec::new();
         let mut clashes = None;
+        let mut heads = None;
         for value in values {
             let Ok(term) = crate::interfaces::scanned(self, value) else {
                 continue;
@@ -2423,8 +2442,16 @@ impl<'e> Ctx<'e> {
                     present.push((*m, name.clone()));
                 }
                 if let Some(origin) = self.metas().meta_origin(*m) {
-                    // Where the types clash apart from it, giving it isn't
-                    // the fix, so the advice is left out.
+                    // Where the types are built from different type formers,
+                    // no solution of the unknown would mend the mismatch, so
+                    // saying it is not worked out only distracts from it.
+                    if *heads.get_or_insert_with(|| {
+                        values.len() == 2 && self.heads_clash(values[0], values[1])
+                    }) {
+                        continue;
+                    }
+                    // Where they clash elsewhere, giving it isn't the fix,
+                    // so the advice is left out.
                     let origin: &str = &origin;
                     let origin = match origin.split_once("; give it with") {
                         Some((what, _))
