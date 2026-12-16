@@ -214,13 +214,17 @@ enum Res {
 /// the root. A part placed deeper than [`MAX_PLACE`] steps sits somewhere
 /// at or below `at`, its root a [`Root::Part`], so that a recursive group
 /// building a recursive type (`[a, ..build rest]`) still settles. A
-/// callback's result ([`Root::Result`]) cut off there stays one: a value
-/// holding it inside fresh constructors is unshared when it is, and
-/// [`follow`] refuses any path past `at` into it.
+/// callback's result ([`Root::Result`]) cut off there stays one, not
+/// `exact`: a value holding it inside fresh constructors is unshared when
+/// it is, but no path is followed into it, and it is no source whose
+/// position a caller follows ([`sources_of`], [`Res::From`]). The flag
+/// outlives the cut: `x.a` of a value holding the result cut at `[a, b,
+/// c]` holds it at `[b, c]`, short of the cap but still not where it sits.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Placed {
     at: Vec<Step>,
     root: Root,
+    exact: bool,
 }
 
 /// The deepest position a part of a result is placed at exactly.
@@ -230,18 +234,26 @@ const MAX_PLACE: usize = 3;
 fn place(prefix: &[Step], placed: Vec<Placed>) -> Vec<Placed> {
     placed
         .into_iter()
-        .map(|Placed { at, root }| {
+        .map(|Placed { at, root, exact }| {
             let mut whole = prefix.to_vec();
             whole.extend(at);
             if whole.len() <= MAX_PLACE {
-                return Placed { at: whole, root };
+                return Placed {
+                    at: whole,
+                    root,
+                    exact,
+                };
             }
             whole.truncate(MAX_PLACE);
             let root = match root {
                 Root::Param(i, _) => Root::Part(i),
                 r => r,
             };
-            Placed { at: whole, root }
+            Placed {
+                at: whole,
+                root,
+                exact: false,
+            }
         })
         .collect()
 }
@@ -273,7 +285,7 @@ fn meet<'p>(at: &'p [Step], path: &'p [Step]) -> Meet<'p> {
 /// [`Root::Part`].
 fn follow(placed: Vec<Placed>, path: &[Step], named: bool) -> Judged {
     let mut out = Vec::new();
-    for Placed { at, root } in placed {
+    for Placed { at, root, exact } in placed {
         match meet(&at, path) {
             Meet::Into(rest) => {
                 let root = match root {
@@ -289,11 +301,13 @@ fn follow(placed: Vec<Placed>, path: &[Step], named: bool) -> Judged {
                 out.push(Placed {
                     at: Vec::new(),
                     root,
+                    exact,
                 });
             }
             Meet::Holds(below) => out.push(Placed {
                 at: below.to_vec(),
                 root,
+                exact,
             }),
             Meet::Apart => {}
         }
@@ -306,6 +320,7 @@ fn whole(root: Root) -> Placed {
     Placed {
         at: Vec::new(),
         root,
+        exact: true,
     }
 }
 
@@ -342,7 +357,16 @@ pub(crate) struct Summary {
 }
 
 /// [`Summary::hands`], keyed by (function parameter, its argument).
-type Hands = Vec<((usize, usize), Option<Vec<Source>>)>;
+type Hands = Vec<((usize, usize), Option<Sources>)>;
+
+/// What a handed-over value relies on: each source with where in the value
+/// it sits, so that `f (Some a)` hands `a` at `[Ctor(1, 0)]` and `f { inner
+/// = p, .. }` hands `p` at `.inner`. A path the callback follows into its
+/// parameter is followed past that position into the caller's argument
+/// (SW-7093). Every position is exact and at most [`MAX_PLACE`] deep: a
+/// source that would sit deeper, or a callback's result cut off where it
+/// was placed ([`Placed`]), makes the handing over fail.
+type Sources = Vec<(Vec<Step>, Source)>;
 
 impl Summary {
     /// Knows nothing: relies on nothing, so changes in it are copies.
@@ -366,7 +390,7 @@ impl Summary {
         &self.consumes
     }
 
-    fn hands(&self, k: usize, j: usize) -> Option<&Vec<Source>> {
+    fn hands(&self, k: usize, j: usize) -> Option<&Sources> {
         (self.hands.iter())
             .find(|(at, _)| *at == (k, j))
             .and_then(|(_, s)| s.as_ref())
@@ -809,10 +833,7 @@ impl Elaborator {
             } else if erased_k {
                 Own::No(Reason::NotOwned)
             } else {
-                Own::Roots(vec![Placed {
-                    at: Vec::new(),
-                    root: Root::Param(k, Vec::new()),
-                }])
+                Own::Roots(vec![whole(Root::Param(k, Vec::new()))])
             };
             env.push(Slot {
                 own,
@@ -1510,9 +1531,18 @@ impl An<'_> {
         }
         if tail && lam == 0 {
             let r = match self.judge(t, &[], lf.last, env, lf) {
+                // A callback's result cut off ([`Placed`]) has no position
+                // a caller could follow a path past.
+                Ok(placed)
+                    if placed
+                        .iter()
+                        .any(|p| !p.exact && matches!(p.root, Root::Result(_))) =>
+                {
+                    Res::Unknown
+                }
                 Ok(placed) => {
                     let mut from = Vec::new();
-                    for Placed { at, root } in placed {
+                    for Placed { at, root, .. } in placed {
                         let source = match root {
                             Root::Param(i, path) if path.is_empty() => Source::Param(i),
                             Root::Param(i, path) if through_ctor(&path) => Source::Within(i),
@@ -1739,11 +1769,14 @@ impl An<'_> {
                 (Reason::NotOwned, None)
             }
             // Nor by a path through a constructor that the time function
-            // can't split on its way (a record with indices).
+            // can't split on its way (a record with indices), or one that
+            // doesn't name an array in the parameter's type (a path the
+            // analysis followed wrongly).
             Ok(roots)
                 if roots.iter().any(|r| {
                     matches!(r, Root::Param(i, p)
-                        if through_ctor(p) && !self.e.copy_path_splits(self.id, *i, p))
+                        if !p.is_empty() && !self.e.copy_path_fits(self.id, *i, p)
+                            || through_ctor(p) && !self.e.copy_path_splits(self.id, *i, p))
                 }) =>
             {
                 (Reason::NotOwned, None)
@@ -1772,7 +1805,7 @@ impl An<'_> {
 
     /// Function parameter `k`'s handing over of argument `j` also relies on
     /// `sources`, or (`None`) fails.
-    fn and_hands(&mut self, k: usize, j: usize, sources: Option<Vec<Source>>) {
+    fn and_hands(&mut self, k: usize, j: usize, sources: Option<Sources>) {
         let Some(entry) = self.hands.iter_mut().find(|(at, _)| *at == (k, j)) else {
             return;
         };
@@ -1818,19 +1851,22 @@ impl An<'_> {
                 None => None,
                 Some(sources) => {
                     let mut out = Some(Vec::new());
-                    for source in sources {
+                    for (at, source) in sources {
                         let more = match source {
                             // Never in a hands list (`sources_of`).
                             Source::Within(_) | Source::Part(..) => None,
                             Source::Param(i) => match args.get(*i) {
-                                Some((a, _)) => sources_of(self.judge(a, &[], cut, env, lf)),
+                                Some((a, _)) => sources_of(self.judge(a, &[], cut, env, lf))
+                                    .and_then(|s| placed_sources(at, s)),
                                 None => None,
                             },
                             Source::Result(k2) => {
                                 match args.get(*k2).map(|(a, _)| a.strip_loc()) {
                                     Some(Term::Var(ix)) => (env.len().checked_sub(ix + 1))
                                         .and_then(|level| match env[level].own {
-                                            Own::Function(q) => Some(vec![Source::Result(q)]),
+                                            Own::Function(q) => {
+                                                Some(vec![(at.clone(), Source::Result(q))])
+                                            }
                                             _ => None,
                                         }),
                                     _ => None,
@@ -1896,42 +1932,35 @@ impl An<'_> {
         let unknown = (Reason::UnknownCallback, None);
         let sources = s.hands(k, j).ok_or(unknown)?;
         let mut roots = Vec::new();
-        for source in sources {
-            match source {
+        for (at, source) in sources {
+            let here = match source {
                 // Never in a hands list (`sources_of`).
                 Source::Within(_) | Source::Part(..) => return Err(unknown),
                 Source::Param(i) => {
                     let (a, _) = args.get(*i).ok_or(unknown)?;
-                    roots.extend(self.judge(a, &[], cut, env, lf)?);
+                    self.judge(a, &[], cut, env, lf)?
                 }
                 Source::Result(k2) if busy.iter().any(|b| b.k == *k2) => {
                     let b = busy.iter().find(|b| b.k == *k2).expect("checked");
                     b.used.set(true);
-                    roots.extend(b.result.iter().cloned());
+                    b.result.clone()
                 }
                 Source::Result(k2) => {
                     let (a, _) = args.get(*k2).ok_or(unknown)?;
                     match peel(a) {
-                        Term::Lam(..) => roots.extend(self.lambda_result(
-                            a,
-                            s,
-                            *k2,
-                            args,
-                            cut,
-                            &[],
-                            env,
-                            lf,
-                            busy,
-                        )?),
+                        Term::Lam(..) => {
+                            self.lambda_result(a, s, *k2, args, cut, &[], env, lf, busy)?
+                        }
                         Term::Var(ix) => match env.len().checked_sub(ix + 1).map(|l| &env[l].own) {
-                            Some(Own::Function(q)) => roots.push(whole(Root::Result(*q))),
+                            Some(Own::Function(q)) => vec![whole(Root::Result(*q))],
                             _ => return Err(unknown),
                         },
-                        _ if self.fresh_callback(a, s.callback_arity(*k2)) => {}
+                        _ if self.fresh_callback(a, s.callback_arity(*k2)) => Vec::new(),
                         _ => return Err(unknown),
                     }
                 }
-            }
+            };
+            roots.extend(place(at, here));
         }
         Ok(roots)
     }
@@ -1953,7 +1982,16 @@ impl An<'_> {
     ) -> Judged {
         let sources = s.hands(k, j).ok_or((Reason::UnknownCallback, None))?;
         let mut roots = Vec::new();
-        for source in sources {
+        for (at, source) in sources {
+            // The changed array is the argument's at `rest`. A source on
+            // another field or constructor isn't changed; one below the
+            // array would be a path the analysis followed wrongly: a copy,
+            // owned by nothing this analysis knows.
+            let rest = match meet(at, path) {
+                Meet::Into(rest) => rest,
+                Meet::Apart => continue,
+                Meet::Holds(_) => return Err((Reason::NotOwned, None)),
+            };
             let judged = match *source {
                 // Never in a hands list (`sources_of`).
                 Source::Within(_) | Source::Part(..) => {
@@ -1961,11 +1999,11 @@ impl An<'_> {
                 }
                 Source::Param(i) => {
                     let (a, _) = args.get(i).ok_or((Reason::UnknownCallback, None))?;
-                    self.judge(a, path, cut, env, lf)
+                    self.judge(a, rest, cut, env, lf)
                 }
                 Source::Result(k2) => {
                     let (a, _) = args.get(k2).ok_or((Reason::UnknownCallback, None))?;
-                    self.callback_result(a, s, k2, args, cut, path, env, lf)
+                    self.callback_result(a, s, k2, args, cut, rest, env, lf)
                 }
             };
             roots.extend(judged.map_err(|_| (Reason::UnknownCallback, None))?);
@@ -2541,21 +2579,30 @@ pub(crate) fn through_ctor(path: &[Step]) -> bool {
     path.iter().any(|s| matches!(s, Step::Ctor(..)))
 }
 
-/// What a judgement relies on, as sources a caller can check, or `None`.
-fn sources_of(judged: Judged) -> Option<Vec<Source>> {
+/// What a judgement relies on, as sources a caller can check, each where it
+/// sits in the value judged, or `None`. A callback's result cut off where
+/// it was placed ([`Placed`]) has no exact position and fails.
+fn sources_of(judged: Judged) -> Option<Sources> {
     let roots = judged.ok()?;
     roots
         .into_iter()
-        .map(|r| match r {
-            Placed {
-                root: Root::Param(i, p),
-                ..
-            } if p.is_empty() => Some(Source::Param(i)),
-            Placed {
-                root: Root::Result(k),
-                ..
-            } => Some(Source::Result(k)),
+        .map(|Placed { at, root, exact }| match root {
+            Root::Param(i, p) if p.is_empty() => Some((at, Source::Param(i))),
+            Root::Result(k) if exact => Some((at, Source::Result(k))),
             _ => None,
+        })
+        .collect()
+}
+
+/// `sources`, sitting in a larger value at `prefix`: or `None` when one
+/// would sit past [`MAX_PLACE`] (see [`Sources`]).
+fn placed_sources(prefix: &[Step], sources: Sources) -> Option<Sources> {
+    sources
+        .into_iter()
+        .map(|(at, source)| {
+            let mut whole = prefix.to_vec();
+            whole.extend(at);
+            (whole.len() <= MAX_PLACE).then_some((whole, source))
         })
         .collect()
 }

@@ -608,6 +608,59 @@ impl Elaborator {
     }
 
     /// A copy helper's type and body ([`Self::copy_helpers`]).
+    /// Whether `path` names an array in parameter `k` of `f`, step by step
+    /// through its type: each step a field of a constructor the type has,
+    /// never past an array. Unlike [`Self::copy_path_splits`] it accepts a
+    /// type with indices, which [`Self::copy_cost`] charges another way.
+    pub(crate) fn copy_path_fits(&self, f: DefId, k: usize, path: &[Step]) -> bool {
+        use stitchwort_core::value::{Value, eval, force};
+        let g = &self.ev();
+        let registry = self.kernel.env.registry();
+        let def = self.kernel.def(f);
+        let mut ty = def.ty().strip_loc();
+        for _ in 0..k {
+            let Term::Pi(_, _, _, cod, _) = ty else {
+                return false;
+            };
+            ty = cod.strip_loc();
+        }
+        let Term::Pi(_, _, dom, _, _) = ty else {
+            return false;
+        };
+        let env: Vec<Value> = (0..k).map(Value::var).collect();
+        let Ok(mut ty) = eval(g, &env, dom) else {
+            return false;
+        };
+        let mut level = def.arity();
+        for step in path {
+            let Ok(Value::Data(data, args)) = force(g, ty) else {
+                return false;
+            };
+            if registry.is_data(Builtin::Array, data) {
+                return false;
+            }
+            let decl = self.kernel.env.data(data);
+            let (c, j) = step.ctor_field();
+            let Some(ctor) = decl.ctors().get(c) else {
+                return false;
+            };
+            let Some((_, field)) = ctor.fields.get(j) else {
+                return false;
+            };
+            let Some(params) = args.get(..decl.params().len()) else {
+                return false;
+            };
+            let mut env = params.to_vec();
+            env.extend((0..j).map(|i| Value::var(level + i)));
+            level += ctor.fields.len();
+            let Ok(next) = eval(g, &env, field) else {
+                return false;
+            };
+            ty = next;
+        }
+        matches!(force(g, ty), Ok(Value::Data(data, _)) if registry.is_data(Builtin::Array, data))
+    }
+
     fn copy_helper_parts(
         &self,
         f: DefId,
@@ -690,6 +743,11 @@ impl Elaborator {
                 Icit::Explicit,
             ));
         };
+        // A path the consume analysis followed wrongly would otherwise cost
+        // nothing here while the machine copies (SW-7093).
+        if registry.is_data(Builtin::Array, data) {
+            return Err("a copy's path goes on past an array".into());
+        }
         let decl = self.kernel.env.data(data);
         if !decl.indices().is_empty() {
             return Err("a copy's path goes through a type with indices".into());
@@ -698,6 +756,9 @@ impl Elaborator {
             .get(..decl.params().len())
             .ok_or("a type missing parameters")?;
         let (c, j) = step.ctor_field();
+        if c >= decl.ctors().len() {
+            return Err("a copy's path names a constructor its type doesn't have".into());
+        }
         let mut branches = Vec::new();
         for (b, ctor) in decl.ctors().iter().enumerate() {
             let names: Vec<Name> = ctor.fields.iter().map(|(x, _)| x.clone()).collect();
