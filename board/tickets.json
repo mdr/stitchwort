@@ -61459,7 +61459,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 16 Dec 02:44, Sonnet, est. 30 min; on lane/SW-6834.",
+      "body": "Started 16 Dec 02:44, Sonnet, est. 30 min; on lane/SW-6834.\n\n16 Dec 02:56: lane done (Sonnet, 11 min, est. 30). NameScope begin/end_printing hooks called by Printer::new/Drop; Scope.printing depth makes use_import return early; direct naming helpers wrap in while_printing; SW-6834's per-method wrappers removed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -61475,7 +61475,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 02:53, Opus, est. 60 min; worktree from lane/SW-1903.\n\nWaiting for a build slot (two in use).",
+      "body": "Started 16 Dec 02:53, Opus, est. 60 min; worktree from lane/SW-1903.\n\nWaiting for a build slot (two in use).\n\nStarted 16 Dec 02:56 (slot free).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
