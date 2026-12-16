@@ -108,6 +108,7 @@ pub fn report() -> Option<String> {
         .collect();
     let total: u64 = counts.iter().map(|c| c.0).sum();
     let unshared: u64 = counts.iter().map(|c| c.1).sum();
+    let copied = COPIED.load(Relaxed);
     let pct = |n: u64, of: u64| {
         if of == 0 {
             0.0
@@ -119,7 +120,7 @@ pub fn report() -> Option<String> {
     let _ = writeln!(
         out,
         "environment extensions: {total}, {unshared} ({:.1}%) of an environment nothing else held; \
-         size_of Value {} bytes, Elim {} bytes",
+         {copied} values copied; size_of Value {} bytes, Elim {} bytes",
         pct(unshared, total),
         std::mem::size_of::<crate::value::Value>(),
         std::mem::size_of::<crate::value::Elim>(),

@@ -188,6 +188,10 @@ same for all (§2.8).
 
 ### 2.4 An environment that grows in place
 
+The step-0 counters (`STITCHWORT_ENV_METRICS=1`) answered this section's question: most long
+extensions are of environments something else also holds, so growing in place helps little.
+[persistent-environment.md](persistent-environment.md) proposes a chunked shared environment instead.
+
 - **Change.** `Env` stops being `Values` (which constructor fields keep) and becomes its own
   type: a shared buffer of fixed capacity plus a length, `{ buf: Rc<EnvBuf>, len: u32 }`. A view
   sees `buf[..len]`. Extending writes in place when this view's length is the buffer's filled
