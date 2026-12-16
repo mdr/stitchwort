@@ -61513,7 +61513,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 16 Dec 03:33, Sonnet, est. 30 min; on lane/SW-4627.",
+      "body": "Started 16 Dec 03:33, Sonnet, est. 30 min; on lane/SW-4627.\n\n16 Dec 03:45: lane done (Sonnet, 12 min, est. 30). Waiting-path test added (a pin: passes with or without SW-4627's line, the held attempt logs nothing); mark_relying (assume.rs) now drops the stale blocked row (no test); counterexample_memo key sound; goal_snapshots: search --at on an unedited namespace's ? finds no goal until rechecked. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
