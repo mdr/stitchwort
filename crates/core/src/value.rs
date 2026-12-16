@@ -993,7 +993,10 @@ impl Env {
         Rc::ptr_eq(&(self.0).0, &(other.0).0)
     }
 
-    /// An address identifying the allocation, for keying by identity.
+    /// An address identifying the allocation, for keying by identity: two
+    /// live environments with equal addresses are [`Env::ptr_eq`]. Valid only
+    /// while the caller keeps the environment alive (a freed allocation's
+    /// address can be reused); to compare two environments, use `ptr_eq`.
     pub fn address(&self) -> usize {
         Rc::as_ptr(&(self.0).0).cast::<Value>() as usize
     }
@@ -1031,8 +1034,11 @@ impl FromIterator<Value> for Env {
 
 /// A [`Value`] must stay at 56 bytes: a closure's environment (in `Pi` and
 /// `Lam`) is the one field whose size a change of representation could
-/// grow, and at 64 bytes every value in the machine costs more.
+/// grow, and at 64 bytes every value in the machine costs more. (On 64-bit
+/// targets: the browser build's 4-byte pointers make both smaller.)
+#[cfg(target_pointer_width = "64")]
 const _: () = assert!(std::mem::size_of::<Value>() == 56);
+#[cfg(target_pointer_width = "64")]
 const _: () = assert!(std::mem::size_of::<Env>() == 16);
 
 thread_local! {

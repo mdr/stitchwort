@@ -481,8 +481,7 @@ fn same_value(a: &Value, b: &Value) -> bool {
                 && i == j
                 && (stitchwort_core::value::Shared::ptr_eq(a, b) || same_value(a, b))
                 && Rc::ptr_eq(&f.body, &g.body)
-                && f.env.address() == g.env.address()
-                && f.env.len() == g.env.len()
+                && f.env.ptr_eq(&g.env)
         }
         _ => false,
     }
