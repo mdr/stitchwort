@@ -62297,7 +62297,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 12:11, Sonnet, est. 30 min; worktree has SW-7090 merged.",
+      "body": "Started 16 Dec 12:11, Sonnet, est. 30 min; worktree has SW-7090 merged.\n\n16 Dec 12:28: lane done (Sonnet, ~15 min, est. 30). printing_as_checked in lib.rs, used by flush_goals, flush_probe, flush_navigation; closing.rs/search.rs/library.rs sites are search/elaboration, left. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
