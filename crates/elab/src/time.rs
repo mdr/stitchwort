@@ -608,6 +608,59 @@ impl Elaborator {
     }
 
     /// A copy helper's type and body ([`Self::copy_helpers`]).
+    /// Whether `path` names an array in parameter `k` of `f`, step by step
+    /// through its type: each step a field of a constructor the type has,
+    /// never past an array. Unlike [`Self::copy_path_splits`] it accepts a
+    /// type with indices, which [`Self::copy_cost`] charges another way.
+    pub(crate) fn copy_path_fits(&self, f: DefId, k: usize, path: &[Step]) -> bool {
+        use stitchwort_core::value::{Value, eval, force};
+        let g = &self.ev();
+        let registry = self.kernel.env.registry();
+        let def = self.kernel.def(f);
+        let mut ty = def.ty().strip_loc();
+        for _ in 0..k {
+            let Term::Pi(_, _, _, cod, _) = ty else {
+                return false;
+            };
+            ty = cod.strip_loc();
+        }
+        let Term::Pi(_, _, dom, _, _) = ty else {
+            return false;
+        };
+        let env: Vec<Value> = (0..k).map(Value::var).collect();
+        let Ok(mut ty) = eval(g, &env, dom) else {
+            return false;
+        };
+        let mut level = def.arity();
+        for step in path {
+            let Ok(Value::Data(data, args)) = force(g, ty) else {
+                return false;
+            };
+            if registry.is_data(Builtin::Array, data) {
+                return false;
+            }
+            let decl = self.kernel.env.data(data);
+            let (c, j) = step.ctor_field();
+            let Some(ctor) = decl.ctors().get(c) else {
+                return false;
+            };
+            let Some((_, field)) = ctor.fields.get(j) else {
+                return false;
+            };
+            let Some(params) = args.get(..decl.params().len()) else {
+                return false;
+            };
+            let mut env = params.to_vec();
+            env.extend((0..j).map(|i| Value::var(level + i)));
+            level += ctor.fields.len();
+            let Ok(next) = eval(g, &env, field) else {
+                return false;
+            };
+            ty = next;
+        }
+        matches!(force(g, ty), Ok(Value::Data(data, _)) if registry.is_data(Builtin::Array, data))
+    }
+
     fn copy_helper_parts(
         &self,
         f: DefId,

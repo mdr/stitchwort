@@ -214,13 +214,17 @@ enum Res {
 /// the root. A part placed deeper than [`MAX_PLACE`] steps sits somewhere
 /// at or below `at`, its root a [`Root::Part`], so that a recursive group
 /// building a recursive type (`[a, ..build rest]`) still settles. A
-/// callback's result ([`Root::Result`]) cut off there stays one: a value
-/// holding it inside fresh constructors is unshared when it is, and
-/// [`follow`] refuses any path past `at` into it.
+/// callback's result ([`Root::Result`]) cut off there stays one, not
+/// `exact`: a value holding it inside fresh constructors is unshared when
+/// it is, but no path is followed into it, and it is no source whose
+/// position a caller follows ([`sources_of`], [`Res::From`]). The flag
+/// outlives the cut: `x.a` of a value holding the result cut at `[a, b,
+/// c]` holds it at `[b, c]`, short of the cap but still not where it sits.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Placed {
     at: Vec<Step>,
     root: Root,
+    exact: bool,
 }
 
 /// The deepest position a part of a result is placed at exactly.
@@ -230,18 +234,26 @@ const MAX_PLACE: usize = 3;
 fn place(prefix: &[Step], placed: Vec<Placed>) -> Vec<Placed> {
     placed
         .into_iter()
-        .map(|Placed { at, root }| {
+        .map(|Placed { at, root, exact }| {
             let mut whole = prefix.to_vec();
             whole.extend(at);
             if whole.len() <= MAX_PLACE {
-                return Placed { at: whole, root };
+                return Placed {
+                    at: whole,
+                    root,
+                    exact,
+                };
             }
             whole.truncate(MAX_PLACE);
             let root = match root {
                 Root::Param(i, _) => Root::Part(i),
                 r => r,
             };
-            Placed { at: whole, root }
+            Placed {
+                at: whole,
+                root,
+                exact: false,
+            }
         })
         .collect()
 }
@@ -273,7 +285,7 @@ fn meet<'p>(at: &'p [Step], path: &'p [Step]) -> Meet<'p> {
 /// [`Root::Part`].
 fn follow(placed: Vec<Placed>, path: &[Step], named: bool) -> Judged {
     let mut out = Vec::new();
-    for Placed { at, root } in placed {
+    for Placed { at, root, exact } in placed {
         match meet(&at, path) {
             Meet::Into(rest) => {
                 let root = match root {
@@ -289,11 +301,13 @@ fn follow(placed: Vec<Placed>, path: &[Step], named: bool) -> Judged {
                 out.push(Placed {
                     at: Vec::new(),
                     root,
+                    exact,
                 });
             }
             Meet::Holds(below) => out.push(Placed {
                 at: below.to_vec(),
                 root,
+                exact,
             }),
             Meet::Apart => {}
         }
@@ -306,6 +320,7 @@ fn whole(root: Root) -> Placed {
     Placed {
         at: Vec::new(),
         root,
+        exact: true,
     }
 }
 
@@ -348,8 +363,9 @@ type Hands = Vec<((usize, usize), Option<Sources>)>;
 /// it sits, so that `f (Some a)` hands `a` at `[Ctor(1, 0)]` and `f { inner
 /// = p, .. }` hands `p` at `.inner`. A path the callback follows into its
 /// parameter is followed past that position into the caller's argument
-/// (SW-7093). Positions are at most [`MAX_PLACE`] deep: a source that
-/// would sit deeper makes the handing over fail.
+/// (SW-7093). Every position is exact and at most [`MAX_PLACE`] deep: a
+/// source that would sit deeper, or a callback's result cut off where it
+/// was placed ([`Placed`]), makes the handing over fail.
 type Sources = Vec<(Vec<Step>, Source)>;
 
 impl Summary {
@@ -817,10 +833,7 @@ impl Elaborator {
             } else if erased_k {
                 Own::No(Reason::NotOwned)
             } else {
-                Own::Roots(vec![Placed {
-                    at: Vec::new(),
-                    root: Root::Param(k, Vec::new()),
-                }])
+                Own::Roots(vec![whole(Root::Param(k, Vec::new()))])
             };
             env.push(Slot {
                 own,
@@ -1518,9 +1531,18 @@ impl An<'_> {
         }
         if tail && lam == 0 {
             let r = match self.judge(t, &[], lf.last, env, lf) {
+                // A callback's result cut off ([`Placed`]) has no position
+                // a caller could follow a path past.
+                Ok(placed)
+                    if placed
+                        .iter()
+                        .any(|p| !p.exact && matches!(p.root, Root::Result(_))) =>
+                {
+                    Res::Unknown
+                }
                 Ok(placed) => {
                     let mut from = Vec::new();
-                    for Placed { at, root } in placed {
+                    for Placed { at, root, .. } in placed {
                         let source = match root {
                             Root::Param(i, path) if path.is_empty() => Source::Param(i),
                             Root::Param(i, path) if through_ctor(&path) => Source::Within(i),
@@ -1747,11 +1769,14 @@ impl An<'_> {
                 (Reason::NotOwned, None)
             }
             // Nor by a path through a constructor that the time function
-            // can't split on its way (a record with indices).
+            // can't split on its way (a record with indices), or one that
+            // doesn't name an array in the parameter's type (a path the
+            // analysis followed wrongly).
             Ok(roots)
                 if roots.iter().any(|r| {
                     matches!(r, Root::Param(i, p)
-                        if through_ctor(p) && !self.e.copy_path_splits(self.id, *i, p))
+                        if !p.is_empty() && !self.e.copy_path_fits(self.id, *i, p)
+                            || through_ctor(p) && !self.e.copy_path_splits(self.id, *i, p))
                 }) =>
             {
                 (Reason::NotOwned, None)
@@ -1960,11 +1985,12 @@ impl An<'_> {
         for (at, source) in sources {
             // The changed array is the argument's at `rest`. A source on
             // another field or constructor isn't changed; one below the
-            // array would be a path the analysis followed wrongly.
+            // array would be a path the analysis followed wrongly: a copy,
+            // owned by nothing this analysis knows.
             let rest = match meet(at, path) {
                 Meet::Into(rest) => rest,
                 Meet::Apart => continue,
-                Meet::Holds(_) => return Err((Reason::UnknownCallback, None)),
+                Meet::Holds(_) => return Err((Reason::NotOwned, None)),
             };
             let judged = match *source {
                 // Never in a hands list (`sources_of`).
@@ -2554,16 +2580,15 @@ pub(crate) fn through_ctor(path: &[Step]) -> bool {
 }
 
 /// What a judgement relies on, as sources a caller can check, each where it
-/// sits in the value judged, or `None`. A callback's result placed
-/// [`MAX_PLACE`] deep may sit anywhere below there ([`place`]), so it has
-/// no exact position and fails.
+/// sits in the value judged, or `None`. A callback's result cut off where
+/// it was placed ([`Placed`]) has no exact position and fails.
 fn sources_of(judged: Judged) -> Option<Sources> {
     let roots = judged.ok()?;
     roots
         .into_iter()
-        .map(|Placed { at, root }| match root {
+        .map(|Placed { at, root, exact }| match root {
             Root::Param(i, p) if p.is_empty() => Some((at, Source::Param(i))),
-            Root::Result(k) if at.len() < MAX_PLACE => Some((at, Source::Result(k))),
+            Root::Result(k) if exact => Some((at, Source::Result(k))),
             _ => None,
         })
         .collect()
@@ -2577,11 +2602,7 @@ fn placed_sources(prefix: &[Step], sources: Sources) -> Option<Sources> {
         .map(|(at, source)| {
             let mut whole = prefix.to_vec();
             whole.extend(at);
-            let deepest = match source {
-                Source::Result(_) => MAX_PLACE - 1,
-                _ => MAX_PLACE,
-            };
-            (whole.len() <= deepest).then_some((whole, source))
+            (whole.len() <= MAX_PLACE).then_some((whole, source))
         })
         .collect()
 }
