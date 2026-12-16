@@ -62448,7 +62448,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 16 Dec 15:14, Sonnet, est. 40 min; profile first.",
+      "body": "Started 16 Dec 15:14, Sonnet, est. 40 min; profile first.\n\n16 Dec 15:35: lane done (Sonnet, ~35 min, est. 40). impossible_reason: lazy name, force_ref; ctor_side by reference, filter before copying, right side only if the left is a constructor. Depth 300 elab 4.2 → 3.7 s, steps identical (9.26 M). Remaining cost quadratic in hypotheses mentioning the scrutinee (refine_in 28%, enter_leaf 19%): the persistent-environment stages are the structural fix. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
