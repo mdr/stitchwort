@@ -61933,7 +61933,7 @@
         "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "Started 16 Dec 08:49, Sonnet, est. 20 min.",
+      "body": "Started 16 Dec 08:49, Sonnet, est. 20 min.\n\n16 Dec 08:51: lane done (Sonnet, ~1 min work, est. 20). syntax.md crib: a runnable main printing a Nat, list and array; testing.md 'Measuring a probe'. All commands run; two lane-reported claims worded as reported. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
