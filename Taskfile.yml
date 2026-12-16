@@ -773,12 +773,14 @@ tasks:
       - cargo run --release -q -p stitchwort-driver --example pins
 
   snap:hashes:
-    desc: 'Update the hash-stability snapshots (NAME=part of an example file name, e.g. NAME=ranges-omega, or a comma-separated list; PRELUDE=1 for the prelude snapshot alone; without either, all of hash_stability:: for std changes), then list them'
+    desc: 'Update the hash-stability snapshots (NAME=part of an example file name, e.g. NAME=ranges-omega, or a comma-separated list; it takes example file names, e.g. float-times, not snapshot names, e.g. extract-float-times; PRELUDE=1 for the prelude snapshot alone; without either, all of hash_stability:: for std changes), then list them'
     summary: |
       Records the new hashes into the `.snap` files and lists what changed.
-      NAME is part of an example or project folder name: it runs only
-      `hash_stability`'s `examples` and `projects` tests, filtered to those
-      names. Without NAME it runs all of `hash_stability::`, which is what a
+      NAME is part of an example or project folder name: it takes example
+      file names (e.g. float-times), not snapshot names (e.g.
+      extract-float-times). It runs only `hash_stability`'s `examples` and
+      `projects` tests, filtered to those names. Without NAME it runs all
+      of `hash_stability::`, which is what a
       std change needs. PRELUDE=1 runs only the prelude test
       (`hash_stability::prelude`) and shows `git diff --stat` of its
       snapshot, `crates/driver/tests/library/snapshots/
