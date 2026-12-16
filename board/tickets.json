@@ -5786,7 +5786,7 @@
     {
       "id": 1910,
       "title": "[Sonnet] Property test: with no unknowns, unify(a, b) agrees with conv(a, b) over the fuzz corpus's closed values",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -5795,7 +5795,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 10). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no unify-vs-conv property test exists in crates (grep).\n\nTriage (D3799, 2026-11-29): Property test Size S. Evidence: No unify-vs-conv property test in crates\n\nStarted 16 Dec 02:36, Sonnet, est. 40 min.",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 10). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no unify-vs-conv property test exists in crates (grep).\n\nTriage (D3799, 2026-11-29): Property test Size S. Evidence: No unify-vs-conv property test in crates\n\nStarted 16 Dec 02:36, Sonnet, est. 40 min.\n\nProperty test unify_agrees_with_conv_on_closed_values (crates/elab/src/unify_conv_tests.rs): 20000 pairs default (0.3 s), 1M pairs 3 s; 0 disagreements over seeds 0x5eed1910, 1, 2, 0xabc; a deliberate unify bug (Pi always false) is caught (3866 of 20000). Values come from the elaborated core, not the fuzz corpus (program text). Documented in docs/testing.md.",
       "created": "2026-11-07",
       "updated": "2026-12-16",
       "commits": []
