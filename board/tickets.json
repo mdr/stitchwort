@@ -6170,7 +6170,7 @@
     {
       "id": 1942,
       "title": "[Sonnet] Check omega/ring output the way the kernel does; split omega.rs",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
