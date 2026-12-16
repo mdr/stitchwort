@@ -142,6 +142,16 @@ test('show --body-only prints the body exactly, with no header, and nothing for 
   assert.notEqual(raw('show', '1', '--json', '--body-only').code, 0);
 });
 
+test('show exits 0 for a ticket with an empty body', () => {
+  const f = tmpFile();
+  cli(f, 'add', 'empty');
+  const r = cli(f, 'show', 'SW-1');
+  assert.equal(r.code, 0);
+  assert.equal(r.err, '');
+  assert.match(r.out, /^SW-1 {2}empty\nstatus: {2}backlog\n/);
+  assert.ok(r.out.endsWith('commits: -'));
+});
+
 test('errors are clear and exit non-zero without changing the file', () => {
   const f = tmpFile();
   cli(f, 'add', 'a');
