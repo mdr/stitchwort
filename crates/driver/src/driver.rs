@@ -1558,6 +1558,10 @@ impl Session {
         text: &str,
         context: Option<FileModeContext>,
     ) -> Result<FileId, Vec<Diagnostic>> {
+        // The logs describe the latest load: a host that loads several
+        // files into one session mustn't see an earlier file's broken
+        // tests among this one's results.
+        self.elab.clear_broken_tests();
         let file = self.sources.add(name, text);
         if let Some(location) = self.elab.take_next_include_location() {
             self.elab.set_include_location(file, location, text);
@@ -1638,6 +1642,7 @@ impl Session {
                 module,
             })
             .collect();
+        self.elab.clear_broken_tests();
         let first_new_def = self.elab.kernel.env.defs().len();
         let mut diagnostics = self
             .elab
