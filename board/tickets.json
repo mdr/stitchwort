@@ -1,5 +1,5 @@
 {
-  "next": 7052,
+  "next": 7053,
   "tickets": [
     {
       "id": 47,
@@ -61481,7 +61481,23 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 02:53, Opus, est. 60 min; worktree from lane/SW-1903.\n\nWaiting for a build slot (two in use).\n\nStarted 16 Dec 02:56 (slot free).",
+      "body": "Started 16 Dec 02:53, Opus, est. 60 min; worktree from lane/SW-1903.\n\nWaiting for a build slot (two in use).\n\nStarted 16 Dec 02:56 (slot free).\n\n16 Dec 03:21: lane done (Opus, 23 min, est. 60). 1 real bug fixed (effects.rs waiting_dot_inside queued a ready item), invariant 7 scoped to variables in scope before the rule (goals read back as written), table.rs assertion exempts proof records (marked after statements, refusal by design), journal.rs a knock-on. All examples + hashes pass with invariants on; no hash/message moved. Reviewed by orchestrator. Model result: Opus, worked.",
+      "created": "2026-12-16",
+      "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7052,
+      "title": "[Opus] @[reading] theorems (and probably @[walk]) never get a proof record: their table row is filed once proved, below the proof record's mark, so the record is refused by design (proof_record.rs:371) and the namespace's proofs are re-checked every run. Measure how many proof records this costs across std/aoc, then design marking at the statements' start or replaying those rows (SW-7051 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
