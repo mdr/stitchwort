@@ -5958,7 +5958,7 @@
     {
       "id": 1929,
       "title": "[Sonnet] Derive budgets: a budget per deriver (today the data type's own; some grow with constructors squared), measured on a 100-constructor type",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5970,7 +5970,9 @@
       "body": "From docs/reviews/code-review-elab-rest.md (ticket 5). F5, F24. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; derive.rs has no per-deriver budget (grep).\n\nTriage (D3799, 2026-11-29): Budget per deriver measured on 100-constructor type Size M. Evidence: derive.rs has no per-deriver budget\n\nStarted 16 Dec 09:22, Sonnet, est. 40 min (F5 budget per deriver, F24 one helper).\n\n16 Dec 09:44: lane done (Sonnet, ~20 min, est. 40). Elaborator::derived: each derivation on a fresh budget of the type's size; steps/size exhaustion drops the derivation (reason recorded) and reports E-RESOURCE at the type after its status is set; F24 helper moved to interfaces.rs. Measured: no failure at default limits up to 200 constructors (12 s); at work limit 1M main fails the type at 50, now only the derive. Test resources::a_derivation_that_runs_out_does_not_fail_its_type. Reviewed; merges after SW-7064's verifier. Model result: Sonnet, worked (used python edits and git checkout against the rules; flagged itself).",
       "created": "2026-11-07",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "56b367bd8"
+      ]
     },
     {
       "id": 1930,
@@ -61849,7 +61851,7 @@
     {
       "id": 7071,
       "title": "[Sonnet] W-ARRAY-COPY: match state with | Some a => … a.push i on a parameter state: Option (Array _) used once warns 'this definition doesn't own it: it may be shared elsewhere' (Bool and Prop if alike); since SW-7059 a field of an owned non-record value is owned, so find why the parameter itself isn't treated as handed over by its callers here and fix soundly, or say why not. Repro dev/repros/sw-7062/p7.sw stepOne (SW-7069 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -61860,7 +61862,9 @@
       "body": "Started 16 Dec 08:09, Sonnet, est. 30 min, on lane/SW-7069.\n\n16 Dec 08:11: Sonnet stopped as briefed (sound fix needs constructor-aware consume paths through time.rs copy_cost and reference.rs charge_copies). Rerun on Opus from lane/SW-7071, est. 60 min. Model result: Sonnet, stopped correctly (escalated), 1 min.\n\n16 Dec 08:37: Opus lane done (25 min, est. 60). Constructor-aware consume paths; callers charged through generated helpers (pushInto.%copy0_1c0: a case tree giving size+1 of the array at the path, 0 in other arms) since Case can't sit in a time leaf; reference.rs charge_copies takes (ctor, field) steps. Machine/counter/time agree (1 copy of 100 elements charged 101; None 0; fresh 0). Generates kernel terms → Opus review before merge. Model result: Opus, worked, 25 min (est. 60).\n\n16 Dec 08:46: Opus review docs/reviews/SW-7071-ctor-consume-paths.md: merge after fixes B1 (recursive groups don't settle), B2 (check cache unaware of %copy helpers), S1, S2, S4; sent back to the lane. S3 (Prop if on the machine) to SW-7072.\n\n16 Dec 09:18: review fixes done (Opus, 30 min, est. 60): B1 retry without constructor paths; B2 helpers made only with f.time, owner_path knows %copy; S1 build before declare; S2 copy_path_splits guard; S4 five shapes audited. Reviewed. Verifier per review S5: all hash_stability, cost audit, examples, check_cache, guide, aoc+rogue.\n\n16 Dec 09:48: main merged into the lane (f0587f76a), cost_audit cases from both kept; copy_tree got a Depth doc line for the recursion allowlist. Proofs binary 193/194 (differential overflow = SW-4908).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "c04df0da0"
+      ]
     },
     {
       "id": 7072,
@@ -61915,7 +61919,7 @@
     {
       "id": 7075,
       "title": "[Sonnet] reference.rs erased_argument: a Value::Lam head is checked only by its proof mark, so a literal lambda with a type parameter applied directly would have its type argument counted; find whether the elaborator ever makes one, and erase it like a Def head's if so (SW-7072 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61926,7 +61930,9 @@
       "body": "Started 16 Dec 09:44, Sonnet, est. 20 min.\n\n16 Dec 10:01: lane done (Sonnet, ~16 min, est. 20). Such terms occur (literal and let-bound polymorphic lambdas applied directly); counter gave 3 vs f.time 1 on litTypeArg. reference.rs type_argument erases an argument headed by a type-former def, Sort, Pi or Data when f is a Lam. cost_audit case fails before. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "0bc6af1aa"
+      ]
     },
     {
       "id": 7076,
