@@ -3521,10 +3521,10 @@ impl Elaborator {
                 lambda_bodies.insert(&**body as *const Expr);
             }
             // A definition's whole body written as such a lambda keeps its
-            // equations only as it is: `matches |` would restate them.
+            // equations only as it is: any clause form would restate them.
             if !bind_rests.contains(&(expr as *const Expr))
                 && let Some(code) = clause_lambda_kind(self, expr)
-                && !(code == MATCHES && whole_bodies.contains(&(expr as *const Expr)))
+                && !whole_bodies.contains(&(expr as *const Expr))
             {
                 found.push(clause_lambda_diagnostic(code, expr.span()));
             }

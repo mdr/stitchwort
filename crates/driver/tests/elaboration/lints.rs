@@ -2135,3 +2135,38 @@ fn require_ensure_fires_where_the_proof_is_never_written() {
     let reported = definitions_reported(&session, &text, "L-REQUIRE-ENSURE");
     assert_eq!(reported, ["divided"], "{:#?}", lints(&session));
 }
+
+/// `match-some` and `match-lambda` leave a definition whose whole body is a
+/// lambda that only matches alone: their fixes restate its equations; a
+/// lambda passed on still fires (SW-7042).
+#[test]
+fn clause_lambdas_stay_quiet_on_a_definitions_whole_body() {
+    let text = r#"import Std (List, Nat, Option)
+
+type Event = | BeginsShift (guard: Nat) | FallsAsleep
+
+def shift: Event → Option Nat := event =>
+  match event with
+    | BeginsShift guard => Some guard
+    | _ => None
+
+def size: Event → Nat := event =>
+  match event with
+    | BeginsShift guard => guard
+    | _ => 0
+
+def shifts (events: List Event): List Nat := events.filterMap (event =>
+  match event with
+    | BeginsShift guard => Some guard
+    | _ => None)
+
+def sizes (events: List Event): List Nat := events.map (event =>
+  match event with
+    | BeginsShift guard => guard
+    | _ => 0)
+"#;
+    assert_eq!(
+        lint_codes("clause-lambda.sw", text),
+        vec!["L-MATCH-SOME", "L-MATCH-LAMBDA"]
+    );
+}

@@ -43,3 +43,15 @@ def writtenBody (event: Event): Option Nat := event |> match some | BeginsShift 
 def morePlus (record: Record): Option Nat := match record.event with
   | BeginsShift guard => Some (guard + record.time)
   | _ => Some 0
+
+-- A definition whose whole body is a lambda that only matches keeps it
+-- (SW-7042): `match some |` and `match |` would restate its equations.
+def sleepsAt: Event → Option Nat := event =>
+  match event with
+    | BeginsShift guard => Some guard
+    | _ => None
+
+def shiftSize: Event → Nat := event =>
+  match event with
+    | BeginsShift guard => guard
+    | _ => 0
