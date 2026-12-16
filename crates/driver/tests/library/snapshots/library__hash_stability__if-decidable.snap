@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.smaller 1e025fc2f72b19a8986b050275456ecea7c2315c30b9edff6714bbe1ab562ade
 Main.smaller.eq.ifTrue 0a44671d2f029ffe2bdd388a469cf018bdb7689d8b2b9be2c621770fa1b544b0
@@ -14,8 +14,8 @@ Main.test "clamp, below" b0698dcd5cd0c1a9e2c912d56cb552c03b46d31a53fec5384c88c1f
 Main.test "clamp, above" 6446212c1eb6665cfc9407301afd917187f31e2ba6b10f7019a87b0b1ed0b38a
 Main.sign 07383562c83ab7c69ecd2d22f29da74a300aaeff3cc0d98acf7eaa684b355ae7
 Main.sign.eq.ifTrue 24f1f279bafe21dae3e6b51705e0a752bd6d1b27507edde5f4900b7aada0bc9f
-Main.sign.eq.ifFalse.ifTrue f58cf3d78e097bdc8dbf68887485414964ce37438a17750e16aa64742b97f1da
-Main.sign.eq.ifFalse.ifFalse 51465790a37c257616917023f67be75cc759d1f9ea1ae6780f2e91e6b51799a0
+Main.sign.eq.ifFalse.ifTrue 6a05ee2596ce49ccee3236008ccd4723e34ba795ac5990c2137ca6c17542b262
+Main.sign.eq.ifFalse.ifFalse 227ae15952a5447a86dd17a7778c4f897c569d634fdc649403d4def65c27c2cd
 Main.test "sign, negative" af1764bff07ddd1a5eac1a131bd4f92b77f8533d459900cd4b2fd4db62304788
 Main.test "sign, zero" efee918be49d5f9a125a4aeac80bbf9503914e7ee0fbdb32f6a4c004f5b72a0d
 Main.test "sign, positive" b71b2adc71614f4de4184f76bcf0b68c6112ca8baca77ccfcea504ae368913ff

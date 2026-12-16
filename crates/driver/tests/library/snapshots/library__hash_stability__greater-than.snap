@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Suit 1b844bd5a200565c27b440cd488c868e35fe20ed1c2d46630dbc0f80297ca55d
 Main.Suit.%tag 2cd8a7dfe05b73cdfa1d90b66fa97e74f1ef8769bcba03bf8500b11ebd61aacd
@@ -63,8 +63,8 @@ Main.test "precedence" 9cde2b115c3af929e3c8d4fbd827ac436b5ab6475d16defeb3c61c986
 Main.test "a decision" 23c799bc480d31d34bf96275b1d44d71067f947ec82286bf1c71dbdf3a9c82d1
 Main.sign d69e9ead2ec6b0ab533eafe9be3486ca64ffb7abd99dd12ac246ea323304827b
 Main.sign.eq.ifTrue 9b4d2836c5c7b7ddee85412d555692be40763b76cdf729f30faee51c8df5659a
-Main.sign.eq.ifFalse.ifTrue d94c44230931a94915d798abba3c99ca2f5b32c3ad65d313efd44448b4f68e76
-Main.sign.eq.ifFalse.ifFalse 9059edc458e1fb133fafebb925be3bbff4ac2a860d5cefd6b3e3f398733454ec
+Main.sign.eq.ifFalse.ifTrue 226cfb90fadee5e55dde42bd169e3cce05170a393aef8a1c43ca689feb829a8f
+Main.sign.eq.ifFalse.ifFalse b12eeb274cb00ed75427628061bcf11e1998b35ea3261a1c4463a6d29027edf6
 Main.test "if on >" ebfa9d261437d827350b13be2d905771689129e8be6c4a11dabf6d1195adcf4b
 Main.nonEmpty 6b830ac9be8e122d29d1be04173db3524aef711b7fc8fafcc8b50a6f262afa42
 Main.test "bang on a method call" 6e426878fa24728da07b93fc368ad17dd0a3a26e473027c4f0e9aabdb425d744

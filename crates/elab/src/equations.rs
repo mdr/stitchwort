@@ -1086,12 +1086,13 @@ struct Stepped {
 /// `depth` is how many binders the statement has before the split's, and
 /// the terms are at that depth.
 enum Step {
-    /// `Bool.ifThenElse [a] c t e`, either way; its hypothesis `c = True` (or
-    /// `False`) is the binder at level `depth`.
+    /// `Bool.ifThenElse [a] c t e`, the way `yes` says; its hypothesis `c =
+    /// True` (or `False`) is the binder at level `depth`.
     Ite {
         depth: usize,
         head: Term,
         args: Vec<(Term, Icit)>,
+        yes: bool,
     },
     /// `Decidable.elim [p] [a] d y n` (`if h: p`), one way; its hypothesis
     /// is the binder at level `depth`: `p`, or `Not p`, or for `p` of the
@@ -1836,8 +1837,18 @@ impl BranchLib {
     }
 
     /// From `q`, a proof (at `top`, the statement's depth) that the tail
-    /// below `step` is `z`, a proof that the tail at `step` is.
-    fn step_proof(&self, g: &Ev, step: &Step, top: usize, z: &Term, q: Term) -> R<Term> {
+    /// below `step` is `z`, a proof that the tail at `step` is. With
+    /// `tail` (at `top`), the branch the step takes is written as it rather
+    /// than copied out ([`BranchLib::chosen`], [`BranchLib::steps_proof`]).
+    fn step_proof(
+        &self,
+        g: &Ev,
+        step: &Step,
+        top: usize,
+        z: &Term,
+        q: Term,
+        tail: Option<&Term>,
+    ) -> R<Term> {
         let up = |t: &Term, from: usize, by: usize| t.shift(g, top - from + by, 0);
         let lam = |x: &str, body: Term| {
             Term::Lam(x.into(), Icit::Explicit, Rc::new(body), ProofMark::Unknown)
@@ -1857,10 +1868,23 @@ impl BranchLib {
                 .map(|(t, icit)| Ok((up(t, depth, 0)?, *icit)))
                 .collect()
         };
+        // The arguments at `top`, the chosen branch replaced by `tail`
+        // (which is not shifted: shifting the branch would cost its size).
+        let with_tail = |args: &[(Term, Icit)], depth: usize| -> R<Vec<(Term, Icit)>> {
+            let chosen = self.chosen(step);
+            (args.iter().enumerate())
+                .map(|(i, (t, icit))| match tail {
+                    Some(tail) if Some(i) == chosen => Ok((tail.clone(), *icit)),
+                    _ => Ok((up(t, depth, 0)?, *icit)),
+                })
+                .collect()
+        };
         Ok(match step {
-            Step::Ite { depth, head, args } => {
+            Step::Ite {
+                depth, head, args, ..
+            } => {
                 let hyp = Term::Var(top - 1 - depth);
-                self.ite_step(g, head, &at_top(args, *depth)?, hyp, z, q)?
+                self.ite_step(g, head, &with_tail(args, *depth)?, hyp, z, q)?
             }
             Step::Dec {
                 depth,
@@ -1888,7 +1912,7 @@ impl BranchLib {
                 };
                 self.dec_step(
                     g,
-                    &at_top(args, *depth)?,
+                    &with_tail(args, *depth)?,
                     *yes,
                     uniq.as_ref(),
                     normal.as_ref(),
@@ -1990,6 +2014,146 @@ impl BranchLib {
                 }
             }
         })
+    }
+
+    /// Which argument of `step`'s call is the branch it takes, where that
+    /// branch can be shared ([`Self::steps_proof`]): an `if`'s, or an `if
+    /// h:`'s whose branch's proof of `h` isn't compared (`uniq`, which
+    /// opens the branch).
+    fn chosen(&self, step: &Step) -> Option<usize> {
+        match step {
+            Step::Ite { yes, .. } => Some(if *yes { 2 } else { 3 }),
+            Step::Dec {
+                yes, uniq: None, ..
+            } => Some(if *yes { 3 } else { 4 }),
+            _ => None,
+        }
+    }
+
+    /// The proof (at `top`) that the right side is `z`, from the inside
+    /// out along `steps`, each by [`Self::step_proof`].
+    ///
+    /// The branch a step takes holds the rest of the chain, the next step's
+    /// call, and each step's motive states its call: written out, a chain
+    /// of `k` steps under `n` nested `if`s would copy about `k * n` nodes,
+    /// and a definition's `n` branch equations `n³` in all (SW-7098). So
+    /// along a run of two or more steps that can be shared ([`Self::chosen`]),
+    /// each taken branch is bound once by a `let`, `%tail = _ => next`, the
+    /// next step's call with its own branch the next `let`'s variable, and
+    /// each call names its branch by its variable. A `let` is transparent
+    /// (docs/core.md), so the statement each step proves is the same, and
+    /// the kernel compares the branches the two sides share as one value.
+    fn steps_proof(&self, g: &Ev, steps: &[Step], top: usize, z: &Term) -> R<Term> {
+        let shareable = |i: usize| i < steps.len() && self.chosen(&steps[i]).is_some();
+        // The steps whose branch gets a `let`, outermost first.
+        let shared: Vec<usize> = (0..steps.len())
+            .filter(|&i| shareable(i) && (shareable(i + 1) || (i > 0 && shareable(i - 1))))
+            .collect();
+        let s = shared.len();
+        // Under the `let`s, outermost step's innermost: step `shared[j]`'s
+        // variable is `Var(j)` at `top + s`.
+        let at = top + s;
+        let z_at = z.shift(g, s, 0)?;
+        let mut q = Term::Refl;
+        for (i, step) in steps.iter().enumerate().rev() {
+            let tail = shared.iter().position(|&k| k == i).map(Term::Var);
+            q = self.step_proof(g, step, at, &z_at, q, tail.as_ref())?;
+        }
+        // The `let`s, innermost first: the one at position `p` (from the
+        // outside) is step `shared[s - 1 - p]`'s, at depth `top + p`.
+        for p in (0..s).rev() {
+            let j = s - 1 - p;
+            let i = shared[j];
+            let (ty, value) =
+                self.shared_branch(g, steps, i, top + p, shared.get(j + 1) == Some(&(i + 1)))?;
+            q = Term::let_("%tail".into(), ty, value, q);
+        }
+        Ok(q)
+    }
+
+    /// The type and value (at depth `to`) of the `let` binding step `i`'s
+    /// taken branch, `x => body`. With `linked`, the next step's `let` is
+    /// the one just outside this one, and `body`, which is that step's call,
+    /// is written as it with its branch that `let`'s variable; else `body`
+    /// is moved as it is.
+    fn shared_branch(
+        &self,
+        g: &Ev,
+        steps: &[Step],
+        i: usize,
+        to: usize,
+        linked: bool,
+    ) -> R<(Term, Term)> {
+        let (depth, head, args) = match &steps[i] {
+            Step::Ite {
+                depth, head, args, ..
+            } => (*depth, head.clone(), args),
+            Step::Dec { depth, args, .. } => (*depth, Term::Def(self.elim), args),
+            Step::Helper { .. } => unreachable!("a helper's step isn't shared"),
+        };
+        let chosen = self.chosen(&steps[i]).expect("a shared step");
+        // The branch's type: the head's parameter's, at the call's
+        // arguments.
+        let Term::Def(h) = head.strip_loc() else {
+            return skip("an `if` isn't a call of its definition as elaborated");
+        };
+        let (params, _) = split_pis(g.def(*h).ty(), Some(chosen + 1));
+        if params.len() <= chosen {
+            return skip("an `if`'s definition doesn't take its branches as stage 1b expects");
+        }
+        let mut ty = params[chosen].ty.clone();
+        for k in (0..chosen).rev() {
+            let arg = args[k].0.shift(g, to - depth + k, 0)?;
+            ty = ty.instantiate(g, &arg)?;
+        }
+        let Term::Lam(x, icit, body, mark) = args[chosen].0.strip_loc() else {
+            return skip("an `if`'s branch isn't a function as elaborated");
+        };
+        // From `depth + 1` (the branch's own variable innermost, at level
+        // `depth`) to `to + 1`.
+        let by = to - depth;
+        let body = match &steps.get(i + 1) {
+            Some(Step::Ite {
+                depth: next,
+                head,
+                args,
+                ..
+            }) if linked && *next == depth + 1 => {
+                self.call_with_tail(g, head.clone(), args, &steps[i + 1], by)?
+            }
+            Some(Step::Dec {
+                depth: next, args, ..
+            }) if linked && *next == depth + 1 => {
+                self.call_with_tail(g, Term::Def(self.elim), args, &steps[i + 1], by)?
+            }
+            _ => body.shift(g, by, 1)?,
+        };
+        Ok((ty, Term::Lam(x.clone(), *icit, Rc::new(body), *mark)))
+    }
+
+    /// `head` applied to `args` (at the depth of the branch holding them),
+    /// each shifted by `by` above its innermost variable, but `step`'s taken
+    /// branch, which is `Var(1)`: the variable of the `let` just outside
+    /// the branch's.
+    fn call_with_tail(
+        &self,
+        g: &Ev,
+        head: Term,
+        args: &[(Term, Icit)],
+        step: &Step,
+        by: usize,
+    ) -> R<Term> {
+        let chosen = self.chosen(step);
+        let mut out = head;
+        for (k, (a, icit)) in args.iter().enumerate() {
+            let a = if Some(k) == chosen {
+                Term::Var(1)
+            } else {
+                a.shift(g, by, 1)?
+            };
+            out = Term::app_icit(out, a, *icit);
+        }
+        Ok(out)
     }
 }
 
@@ -3820,10 +3984,7 @@ impl Elaborator {
                 let top = run.binders.len();
                 // The proof that the row's right side is the branch's, from
                 // the inside out.
-                let mut q = Term::Refl;
-                for step in run.steps.iter().rev() {
-                    q = lib.step_proof(g, step, top, &run.cur, q)?;
-                }
+                let q = lib.steps_proof(g, &run.steps, top, &run.cur)?;
                 let lhs = s.lhs.shift(g, top - base, 0)?;
                 let then = if matches!(q, Term::Refl) {
                     Then::Own
@@ -3867,10 +4028,7 @@ impl Elaborator {
                     )?;
                     let g = &self.ev();
                     let top = run.binders.len();
-                    let mut q = Term::Refl;
-                    for step in run.steps.iter().rev() {
-                        q = lib.step_proof(g, step, top, &run.cur, q)?;
-                    }
+                    let q = lib.steps_proof(g, &run.steps, top, &run.cur)?;
                     let left_over = || {
                         Stop::Skip(if path.is_empty() {
                             let rhs = d.rows[k].rhs.as_ref();
@@ -4062,6 +4220,7 @@ impl Elaborator {
                             depth,
                             head: head.clone(),
                             args,
+                            yes,
                         });
                         cur = branch;
                     } else if is(lib.elim) && args.len() == 5 {
