@@ -62262,7 +62262,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 11:40, Opus, est. 45 min.\n\n16 Dec 12:04: lane done (Opus, 23 min, est. 45). lambda_result reports what a lambda's result relies on (its parameters → what the callee hands them); busy list breaks foldLeft's accumulator cycle; Own::Fails keeps the real reason. keepApplied 6 → 106, lastOf 8 → 108, machine copies 1 each. 47 examples identical. Opus review of the cycle guard before merge.\n\n16 Dec 12:10: Opus review docs/reviews/SW-7094-lambda-results.md: merge after fixes; B1 (cycle guard drops a need when paths rotate; fixed point), S2, nits sent back. S1 → SW-7093.",
+      "body": "Started 16 Dec 11:40, Opus, est. 45 min.\n\n16 Dec 12:04: lane done (Opus, 23 min, est. 45). lambda_result reports what a lambda's result relies on (its parameters → what the callee hands them); busy list breaks foldLeft's accumulator cycle; Own::Fails keeps the real reason. keepApplied 6 → 106, lastOf 8 → 108, machine copies 1 each. 47 examples identical. Opus review of the cycle guard before merge.\n\n16 Dec 12:10: Opus review docs/reviews/SW-7094-lambda-results.md: merge after fixes; B1 (cycle guard drops a need when paths rotate; fixed point), S2, nits sent back. S1 → SW-7093.\n\n16 Dec 12:25: review fixes done (6ff92d0bd, 15 min): busy guard replaced by a fixed point over the cyclic callback's whole result (8 rounds, then UnknownCallback = copy); keepRotated 24 → 125 with warning; S2 docs, N1-N3; audit shapes added. 47 examples identical. Model result: Opus, worked (review found the cycle gap).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
