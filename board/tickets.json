@@ -61973,7 +61973,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 10:32, Sonnet, est. 30 min.",
+      "body": "Started 16 Dec 10:32, Sonnet, est. 30 min.\n\nReproduced: 2 mutual types of 20 ctors, STITCHWORT_WORK_LIMIT=1122000 gave == on A but not B (E-INSTANCE-NONE only for B); 1123000+ gave both instances but a reported run-out. Fixed in Elaborator::derived: instances added during a failed group derivation are removed. Test a_mutual_derivation_that_runs_out_is_dropped_for_the_whole_group (fails before, passes after).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
