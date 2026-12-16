@@ -497,7 +497,7 @@ test "getLt needs no Option when the index is in range" := ([7, 8, 9].toArray).g
 
 Nothing panics. `get array i` is an `Option`, `None` past the end; `getOr array i fallback` takes the answer for that case; and `getLt array i` takes a proof that `i < array.size`, found by `auto` where the compiler can see it (as for a literal array above, or after a check such as `if i < array.size`), so the result needs no `Option` at all. `set array i x` past the end leaves the array unchanged, as `List.set` does, and so do `modify` and `swap`. The rest: `size`, `push`, `pop`, `copy`, `replicate`, `tabulate`, `map`, `foldLeft`, `withIndex`, `toList` and `toVec`. Two arrays are equal when their lists are, and `toList` is what a proof sees: an array *is* its list, so every list lemma applies, and the proofs about a program that uses arrays are the proofs about the lists it would have used.
 
-**In place.** `set`, `push`, `pop` and `modify` take the array and give back a new one, but when nothing else holds the old one, `stitchwort run` (native code or `--machine`, and the playground) changes the same buffer instead of copying it. That is what makes the loop above linear. It only works while you pass the new array on and don't use the old one again. If you do (the old array is kept in a variable you read later, a `Map`, a closure), the first change must copy it first: the answer is still right, but that step takes time in proportion to the array's size, which brings back the cost you used an array to avoid. Under `--js` every operation runs as written, on the list, so it is correct but slow.
+**In place.** `set`, `push`, `pop` and `modify` take the array and give back a new one, but when nothing else holds the old one, `stitchwort run` (native code or `--machine`, and the playground) changes the same buffer instead of copying it. That is what makes the loop above linear. It only works while you pass the new array on and don't use the old one again. If you do (the old array is kept in a variable you read later, a `Map`, a closure), the first change must copy it first: the answer is still right, but that step takes time in proportion to the array's size, which brings back the cost you used an array to avoid. Under `--js` (and in exported JavaScript) an array is a *version array*: the newest version holds the buffer and an older one a record of the changes since, so changing the newest is one step too and nothing is copied; reading or changing an old version rebuilds it first, which takes time in proportion to the changes made after it. So the advice is the same everywhere: pass the new array on.
 
 `check` tells you where this happens, before anything runs: a change that will copy its array gets a warning, `W-ARRAY-COPY`, which points at the change and at what still holds the array (a later use, a lambda that captured it, the record it came from, a top-level constant):
 
@@ -524,6 +524,17 @@ note: an array was copied 4000 times (20000000 elements in all, the largest 5000
 ```
 
 It appears after ten copies that add up to ten thousand elements or more, from `stitchwort run` and, once per test that makes them, from `stitchwort test` (a test whose result is cached doesn't run, so says nothing). It names the (up to three) definitions whose `set`, `push` or `pop` copied the most elements; native code and the machine name them, `--js` has no note. It means some loop is holding on to an old version of the array: look for a place that uses the array both before and after a `set`, such as comparing the new array with the old one, or a step that returns a pair containing both. The note never appears for an array that is changed in place, and a few small copies never trigger it.
+
+A common case is a loop whose state is a pair, an array and a total. A step that reads the array from the pair, `state.fst.pop`, and in some branch returns `state` unchanged, keeps the whole pair, array included, alive across the change, so `pop` copies on every turn. Take the pair apart first, use only its parts, and rebuild the pair from them:
+
+```
+match state with
+  | (array, total) => match array.pop with
+    | Some (rest, x) => (rest, total + x)
+    | None => (Array.empty, total)
+```
+
+Here the pair is gone once it is matched, so `pop` holds the only reference. (Returning `(array, total)` in the `None` arm would use `array` again after `pop` and copy, which is why that arm starts afresh.) `stitchwort run --machine --profile` says `array copies: none` for this form, where the `state.fst.pop` form copies every turn. `check` may still warn here, since the step is a callback and the function calling it could keep what it passes; the run is the measure.
 
 ### NonEmptyList
 

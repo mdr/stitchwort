@@ -102,9 +102,9 @@
 </section>
 
 <section data-slug="arrays" data-title="Arrays: state updated in place">
-  <p>When a program keeps numbers by position and changes them in a loop (a table of counters, the cells of a board), use an <code>Array</code>. Reading and changing a position takes one step, and when nothing else holds the array, the change happens <b>in place</b>, with no copy. Advent of Code 2020 day 15, a memory game of thirty million turns that updates a table of positions, went from 357 seconds with a Map to 16 seconds with an array, with the same answer and the same proofs. An array is its list to a proof, so the list lemmas still apply. <code>get</code> gives an <code>Option</code>, <code>getOr</code> a fallback, and <code>getLt</code> a plain value when the index is known to be in range; nothing panics. It needs <code>import Std (Array)</code>.</p>
+  <p>When a program keeps values by position (numbers, text, records) and changes them in a loop (a table of counters, the cells of a board), use an <code>Array</code>. Reading and changing a position takes one step, and when nothing else holds the array, the change happens <b>in place</b>, with no copy. Advent of Code 2020 day 15, a memory game of thirty million turns that updates a table of positions, went from 357 seconds with a Map to 16 seconds with an array, with the same answer and the same proofs. An array is its list to a proof, so the list lemmas still apply. <code>get</code> gives an <code>Option</code>, <code>getOr</code> a fallback, and <code>getLt</code> a plain value when the index is known to be in range; nothing panics. It needs <code>import Std (Array)</code>.</p>
   <pre data-src="35-arrays.sw"></pre>
-  <p class="guide-note">One thing to know: if you keep the old array and use it after a change, the change must copy it first. The answer is still right, but a run that does this many times on big arrays prints a note saying so at its end.</p>
+  <p class="guide-note">One thing to know: if you keep the old array and use it after a change, the change must copy it first. The answer is still right, but a run that does this many times on big arrays prints a note saying so at its end. In JavaScript an array is a version array, also one step per read and change; it crosses the boundary as a JS array.</p>
 </section>
 
 <section data-slug="namespaces-and-projects" data-title="Namespaces, imports and projects">
@@ -282,7 +282,7 @@
 </section>
 
 <section data-slug="javascript" data-title="Exporting to JavaScript and TypeScript">
-  <p><code>export</code> on a definition makes it part of a generated ES module with TypeScript declarations (the JavaScript tab shows both). Records become plain objects, variants become objects with a <code>tag</code>, <code>Nat</code> is a <code>bigint</code>, and <code>Option a</code> is <code>a | undefined</code>. <code>SafeNat</code> is a whole number that fits a JS <code>number</code>. When a function asks for a proof the caller can't supply, such as <code>percent &lt;= 100</code>, the generated code checks it when called and throws <code>StitchwortInputError</code>. The declarations for the example below:</p>
+  <p><code>export</code> on a definition makes it part of a generated ES module with TypeScript declarations (the JavaScript tab shows both). Records become plain objects, variants become objects with a <code>tag</code>, <code>Nat</code> is a <code>bigint</code>, <code>Option a</code> is <code>a | undefined</code>, and <code>Array a</code> is a JS array (<code>readonly a[]</code> as an argument). <code>SafeNat</code> is a whole number that fits a JS <code>number</code>. When a function asks for a proof the caller can't supply, such as <code>percent &lt;= 100</code>, the generated code checks it when called and throws <code>StitchwortInputError</code>. The declarations for the example below:</p>
   <pre data-src="33-export.sw"></pre>
   <pre class="guide-output" data-dts-of="33-export.sw">export type Profile = { readonly name: string; readonly nickname?: string };
 export declare function displayName(p: Profile): string;
