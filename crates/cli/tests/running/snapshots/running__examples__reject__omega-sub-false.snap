@@ -20,5 +20,7 @@ expression: output
    │ 
    │ Note 3: atoms: `a - b`, `a`, `b`
    │ 
-   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): a - b = 0, a = 0, b = 1
+   │ Note 4: `Nat` subtraction stops at 0: `a - b` is only `a` minus `b` when `b ≤ a`, and no fact says so
+   │ 
+   │ Note 5: an integer model of the arithmetic abstraction (it may not be a real counterexample): a - b = 0, a = 0, b = 1
 ───╯
