@@ -62257,7 +62257,7 @@
     {
       "id": 7094,
       "title": "[Opus] W-ARRAY-COPY: a lambda returning its own parameter is treated as returning something fresh (SW-7087 review F2, on main): (apply a (fun x => x)).push 1 is judged in place with a shared, the machine copies, nothing refuses; same for foldLeft with a lambda returning the element. Confirm with the review's probe, then make returns_unshared report what the lambda's parameters rely on instead of a bool",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62268,7 +62268,10 @@
       "body": "Started 16 Dec 11:40, Opus, est. 45 min.\n\n16 Dec 12:04: lane done (Opus, 23 min, est. 45). lambda_result reports what a lambda's result relies on (its parameters → what the callee hands them); busy list breaks foldLeft's accumulator cycle; Own::Fails keeps the real reason. keepApplied 6 → 106, lastOf 8 → 108, machine copies 1 each. 47 examples identical. Opus review of the cycle guard before merge.\n\n16 Dec 12:10: Opus review docs/reviews/SW-7094-lambda-results.md: merge after fixes; B1 (cycle guard drops a need when paths rotate; fixed point), S2, nits sent back. S1 → SW-7093.\n\n16 Dec 12:25: review fixes done (6ff92d0bd, 15 min): busy guard replaced by a fixed point over the cyclic callback's whole result (8 rounds, then UnknownCallback = copy); keepRotated 24 → 125 with warning; S2 docs, N1-N3; audit shapes added. 47 examples identical. Model result: Opus, worked (review found the cycle gap).",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "ef059e582",
+        "6ff92d0bd"
+      ]
     },
     {
       "id": 7095,
@@ -62289,7 +62292,7 @@
     {
       "id": 7096,
       "title": "[Sonnet] One helper for 'print as while checking': flush_goals, flush_probe, flush_navigation and the closing.rs/search.rs sites each set the machine's glue themselves before printing; SW-7064 hit a missed one (LSP 4x slower, SW-7090). Add a single helper and use it at every site",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62300,7 +62303,9 @@
       "body": "Started 16 Dec 12:11, Sonnet, est. 30 min; worktree has SW-7090 merged.\n\n16 Dec 12:28: lane done (Sonnet, ~15 min, est. 30). printing_as_checked in lib.rs, used by flush_goals, flush_probe, flush_navigation; closing.rs/search.rs/library.rs sites are search/elaboration, left. Reviewed. Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "f97ef22ce"
+      ]
     },
     {
       "id": 7097,
