@@ -12,7 +12,7 @@ expression: output
     │ Note 1: this statement is false; a counterexample:
     │           n = 0
     │         `¬Void` holds
-    │         `applyAt (J (y e => y) (x => x) (fnEq n u)) 3 = applyAt (J (y e => y) (x => x) (fnEq n u)) 4` is false at those values:
+    │         `applyAt (J (y e => y) (x => x) (fnEq n u)) 3 = applyAt (J (y e => y) (x => x) (fnEq n u)) 4` is false:
     │           left:  3
     │           right: 4
     │ 

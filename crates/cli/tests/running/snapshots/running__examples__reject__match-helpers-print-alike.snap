@@ -18,7 +18,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           xs = [None]
-    │         `foo xs = bar xs` is false at those values:
+    │         `foo xs = bar xs` is false:
     │           left:  0
     │           right: 1
     │ 

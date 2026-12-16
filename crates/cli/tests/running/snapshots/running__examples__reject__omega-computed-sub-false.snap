@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           n = 0
-   │         `(n + 1).toInt - 2 = n.toInt` is false at those values:
+   │         `(n + 1).toInt - 2 = n.toInt` is false:
    │           left:  -1
    │           right: 0
    │ 

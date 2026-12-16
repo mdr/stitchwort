@@ -19,7 +19,7 @@ expression: output
       │     
       │     Note 1: this statement is false; a counterexample:
       │               state = (0, False)
-      │             `List.maxUniqueByResult state = Some state.fst` is false at those values:
+      │             `List.maxUniqueByResult state = Some state.fst` is false:
       │               left:  None
       │               right: Some 0
       │               first difference at the top: None vs Some 0 (different constructors: None and Some)

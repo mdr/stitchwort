@@ -13,7 +13,7 @@ expression: output
    │           n = 2
    │           p = 1
    │         `p + p = n` holds
-   │         `p + p + p = n + n` is false at those values:
+   │         `p + p + p = n + n` is false:
    │           left:  3
    │           right: 4
    │ 

@@ -16,7 +16,7 @@ expression: output
    │         d = 1
    │       `a = b` holds
    │       `b = c` holds
-   │       `a = d` is false at those values:
+   │       `a = d` is false:
    │         left:  0
    │         right: 1
 ───╯

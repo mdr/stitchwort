@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           x = 0
-   │         `x + 3 = Succ (x + 1)` is false at those values:
+   │         `x + 3 = Succ (x + 1)` is false:
    │           left:  3
    │           right: 2
    │ 

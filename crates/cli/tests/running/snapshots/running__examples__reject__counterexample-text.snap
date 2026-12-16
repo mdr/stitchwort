@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           t = "ab"
-   │         `Text.fromList t.toList.reverse = t` is false at those values:
+   │         `Text.fromList t.toList.reverse = t` is false:
    │           left:  "ba"
    │           right: "ab"
    │           first difference at [0]: 'b' vs 'a'

@@ -23,7 +23,7 @@ expression: output
    │ Note 1: this statement is false; a counterexample:
    │           n = 0
    │         `n = 0` holds
-   │         `False = True` is false at those values:
+   │         `False = True` is false:
    │           left:  False
    │           right: True
    │ 

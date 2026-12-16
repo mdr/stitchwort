@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           x = 1
-   │         `x / 3 * 3 = x` is false at those values:
+   │         `x / 3 * 3 = x` is false:
    │           left:  0
    │           right: 1
    │ 

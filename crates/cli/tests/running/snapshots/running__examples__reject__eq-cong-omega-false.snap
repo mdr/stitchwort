@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           n = 0
-   │         `Some (n + 1) = Some (n + 2)` is false at those values:
+   │         `Some (n + 1) = Some (n + 2)` is false:
    │           left:  Some 1
    │           right: Some 2
    │           first difference at .Some.value: 1 vs 2

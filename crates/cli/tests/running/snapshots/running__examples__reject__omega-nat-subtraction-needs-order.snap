@@ -12,7 +12,7 @@ expression: output
    │ Note 1: this statement is false; a counterexample:
    │           total = 0
    │           target = 1
-   │         `total - (total - target) = target` is false at those values:
+   │         `total - (total - target) = target` is false:
    │           left:  0
    │           right: 1
    │ 

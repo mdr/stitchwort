@@ -24,7 +24,7 @@ expression: output
    │ Note: this statement is false; a counterexample:
    │         x = 0
    │         y = 0
-   │       `x + 3 = y + (x + 2)` is false at those values:
+   │       `x + 3 = y + (x + 2)` is false:
    │         left:  3
    │         right: 2
 ───╯
@@ -38,7 +38,7 @@ expression: output
    │ 
    │ Note: this statement is false; a counterexample:
    │         n = 0
-   │       `Succ n = Succ (Succ n)` is false at those values:
+   │       `Succ n = Succ (Succ n)` is false:
    │         left:  1
    │         right: 2
 ───╯

@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           n = 0
-   │         `double n = n + 1` is false at those values:
+   │         `double n = n + 1` is false:
    │           left:  0
    │           right: 1
    │         the search ran the real code, but `double` is opaque, so a proof can't use its body unless the theorem says `unfolding double`

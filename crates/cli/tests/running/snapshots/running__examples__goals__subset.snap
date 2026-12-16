@@ -16,7 +16,7 @@ expression: output
    │         b = { items = Map.fromList [] }
    │         x = 0
    │       `x ∈ a` holds
-   │       `x ∈ b` is false at those values:
+   │       `x ∈ b` is false:
    │         left:  False
    │         right: True
 ───╯
@@ -44,7 +44,7 @@ try: write ⊆
    │         b = { items = Map.fromList [] }
    │         x = 0
    │       `x ∈ a` holds
-   │       `x ∈ b` is false at those values:
+   │       `x ∈ b` is false:
    │         left:  False
    │         right: True
 ───╯
@@ -72,7 +72,7 @@ try: write ∀ (x ∈ c)
     │         b = { items = Map.fromList [] }
     │         x = 0
     │       `x ∈ a` holds
-    │       `x ∈ b` is false at those values:
+    │       `x ∈ b` is false:
     │         left:  False
     │         right: True
 ────╯
@@ -90,7 +90,7 @@ try: write ∀ (x ∈ c)
     │         b = { items = Map.fromList [(0, ())] }
     │         x = 0
     │       `x ∈ b` holds
-    │       `x ∈ a` is false at those values:
+    │       `x ∈ a` is false:
     │         left:  False
     │         right: True
 ────╯
@@ -124,7 +124,7 @@ try: write ∀ (x ∈ c)
     │         m = Map.fromList []
     │         x = 0
     │       `x ∈ xs` holds
-    │       `x ∈ m` is false at those values:
+    │       `x ∈ m` is false:
     │         left:  False
     │         right: True
 ────╯

@@ -137,7 +137,7 @@ def lowerLetter (l: Letter): Letter := match l with
 --       Note 3: 4 other cases were closed (4 by computation)
 --       Note 4: this statement is false; a counterexample:
 --                 l = F
---               `letterComparison (lowerLetter l) l = Less` is false at those values:
+--               `letterComparison (lowerLetter l) l = Less` is false:
 --                 left:  Equal
 --                 right: Less
 --

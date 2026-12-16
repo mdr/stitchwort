@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           a = 2
-   │         `0 + a % 2 + a / 2 = a` is false at those values:
+   │         `0 + a % 2 + a / 2 = a` is false:
    │           left:  1
    │           right: 2
    │ 

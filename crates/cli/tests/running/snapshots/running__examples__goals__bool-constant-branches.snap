@@ -23,7 +23,7 @@ expression: output
     │ Note: this statement is false; a counterexample:
     │         b = True
     │         c = False
-    │       `[b, c].all (x => x) = b` is false at those values:
+    │       `[b, c].all (x => x) = b` is false:
     │         left:  False
     │         right: True
 ────╯
@@ -40,7 +40,7 @@ expression: output
     │ Note: this statement is false; a counterexample:
     │         b = False
     │         c = True
-    │       `[b, c].any (x => x) = b` is false at those values:
+    │       `[b, c].any (x => x) = b` is false:
     │         left:  True
     │         right: False
 ────╯
@@ -56,7 +56,7 @@ expression: output
     │ Note: this statement is false; a counterexample:
     │         k = 0
     │         b = False
-    │       `(k <= 2) = (k <= 2 && b)` is false at those values:
+    │       `(k <= 2) = (k <= 2 && b)` is false:
     │         left:  True
     │         right: False
 ────╯

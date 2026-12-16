@@ -13,7 +13,7 @@ expression: output
    │           n = 0
    │           m = 0
    │         `n = m` holds
-   │         `n = 7` is false at those values:
+   │         `n = 7` is false:
    │           left:  0
    │           right: 7
    │ 

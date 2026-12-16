@@ -11,7 +11,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           xs = [0]
-    │         `xs.map (n => combine n 3) = xs` is false at those values:
+    │         `xs.map (n => combine n 3) = xs` is false:
     │           left:  [3]
     │           right: [0]
     │           first difference at [0]: 3 vs 0

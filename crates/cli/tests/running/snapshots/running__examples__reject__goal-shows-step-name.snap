@@ -11,7 +11,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           n = 2
-    │         `half n = 0` is false at those values:
+    │         `half n = 0` is false:
     │           left:  1
     │           right: 0
     │ 

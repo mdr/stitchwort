@@ -11,7 +11,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           x = 1
-    │         `(f x, g x, f x) = (g x, f x, h x)` is false at those values:
+    │         `(f x, g x, f x) = (g x, f x, h x)` is false:
     │           left:  (1, 1, 1)
     │           right: (1, 1, 2)
     │           first difference at .2: 1 vs 2

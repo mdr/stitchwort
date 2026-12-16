@@ -12,7 +12,7 @@ expression: output
     │ Note 1: this statement is false; a counterexample:
     │           a = 0
     │           b = 0
-    │         `range (a + 1) b = [a, b, 1]` is false at those values:
+    │         `range (a + 1) b = [a, b, 1]` is false:
     │           left:  [1, 0, 1]
     │           right: [0, 0, 1]
     │           first difference at [0]: 1 vs 0
@@ -31,7 +31,7 @@ expression: output
     │ Note 1: this statement is false; a counterexample:
     │           a = 0
     │           b = 0
-    │         `range a b (step := 3) = [a, b, 1]` is false at those values:
+    │         `range a b (step := 3) = [a, b, 1]` is false:
     │           left:  [0, 0, 3]
     │           right: [0, 0, 1]
     │           first difference at [2]: 3 vs 1
@@ -50,7 +50,7 @@ expression: output
     │ Note 1: this statement is false; a counterexample:
     │           a = 0
     │           x = 1
-    │         `mix a (late := x) = a` is false at those values:
+    │         `mix a (late := x) = a` is false:
     │           left:  1
     │           right: 0
     │ 
@@ -67,7 +67,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           x = 1
-    │         `(scaler 5) x = x` is false at those values:
+    │         `(scaler 5) x = x` is false:
     │           left:  5
     │           right: 1
     │ 

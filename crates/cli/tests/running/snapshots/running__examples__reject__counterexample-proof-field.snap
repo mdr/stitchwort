@@ -22,7 +22,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           r = { lo = 0, hi = 1, ok = byComputing }
-   │         `r.lo = r.hi` is false at those values:
+   │         `r.lo = r.hi` is false:
    │           left:  0
    │           right: 1
    │ 

@@ -29,7 +29,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           p = Pair None (Option.Some 0)
-    │         `bump p = p` is false at those values:
+    │         `bump p = p` is false:
     │           left:  Pair None (Option.Some 1)
     │           right: Pair None (Option.Some 0)
     │           first difference at .Pair.y.Option.Some.value: 1 vs 0

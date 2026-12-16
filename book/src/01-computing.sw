@@ -185,7 +185,7 @@ theorem otherSideOfAWin: otherSide (play Paper Rock) = Lose := byComputing
 --
 --     Note: this statement is false; a counterexample:
 --             m = Rock
---           `beats Rock m` is false at those values:
+--           `beats Rock m` is false:
 --             left:  False
 --             right: True
 --

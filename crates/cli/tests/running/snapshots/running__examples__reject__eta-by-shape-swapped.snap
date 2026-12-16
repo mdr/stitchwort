@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           p = (0, 1)
-   │         `p = (p.snd, p.fst)` is false at those values:
+   │         `p = (p.snd, p.fst)` is false:
    │           left:  (0, 1)
    │           right: (1, 0)
    │           first difference at .0: 0 vs 1

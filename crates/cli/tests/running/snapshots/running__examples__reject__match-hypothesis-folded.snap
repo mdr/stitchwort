@@ -14,7 +14,7 @@ expression: output
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           n = 4
-    │         `isBig n = False` is false at those values:
+    │         `isBig n = False` is false:
     │           left:  True
     │           right: False
     │ 

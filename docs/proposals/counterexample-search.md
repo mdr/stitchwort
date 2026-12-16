@@ -482,7 +482,7 @@ error[E-TYPE-MISMATCH]: type mismatch
    = note: this statement is false; a counterexample:
              xs = [0]
              ys = [1]
-           `List.reverse (xs ++ ys) = List.reverse xs ++ List.reverse ys` is false at those values:
+           `List.reverse (xs ++ ys) = List.reverse xs ++ List.reverse ys` is false:
              left:  [1, 0]
              right: [0, 1]
              first difference at [0]: 1 vs 0
@@ -677,7 +677,7 @@ and with proofs erased if that doesn't give data (a definition by well-founded r
    │ Note 3: this statement is false; a counterexample:
    │           xs = [0]
    │           ys = [1]
-   │         `List.reverse (List.append xs ys) = List.append (List.reverse xs) (List.reverse ys)` is false at those values:
+   │         `List.reverse (List.append xs ys) = List.append (List.reverse xs) (List.reverse ys)` is false:
    │           left:  [1, 0]
    │           right: [0, 1]
    │           first difference at [0]: 1 vs 0

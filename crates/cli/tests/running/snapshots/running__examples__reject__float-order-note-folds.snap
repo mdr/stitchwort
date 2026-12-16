@@ -12,7 +12,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           x = 1.0
-   │         `x ≤ 0.0` is false at those values:
+   │         `x ≤ 0.0` is false:
    │           left:  False
    │           right: True
    │ 
@@ -29,7 +29,7 @@ expression: output
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           x = 0.0
-   │         `x < 0.0` is false at those values:
+   │         `x < 0.0` is false:
    │           left:  False
    │           right: True
    │ 

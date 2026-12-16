@@ -35,8 +35,8 @@ theorem doubleFour: double 4 = 9 := byComputing
    │                                     ─────┬─────
    │                                          ╰─────── `double 4` and `9` aren't equal
    │
-   │ Note 1: this statement is false at those values:
-   │         `double 4 = 9` is false at those values:
+   │ Note 1: this statement is false:
+   │         `double 4 = 9` is false:
    │           left:  8
    │           right: 9
    │
@@ -342,7 +342,7 @@ theorem squareOfSum ∀ (a b: Int): (a + b) * (a + b) = a * a + b * b := algebra
    │ Note 1: this statement is false; a counterexample:
    │           a = 1
    │           b = 1
-   │         `(a + b) * (a + b) = a * a + b * b` is false at those values:
+   │         `(a + b) * (a + b) = a * a + b * b` is false:
    │           left:  4
    │           right: 2
    │
