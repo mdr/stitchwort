@@ -104,6 +104,15 @@ pub trait NameScope {
     fn ctor_name(&self, _d: DataId, _c: usize) -> Option<String> {
         None
     }
+
+    /// A printer starts using this scope: until the matching
+    /// [`Self::end_printing`], its lookups are for writing text only, and
+    /// count as no use of the names they reach (an import that only a
+    /// printed type names is still unused). Every printer calls the pair
+    /// around its whole run, so a lookup any method makes is covered.
+    fn begin_printing(&self) {}
+
+    fn end_printing(&self) {}
 }
 
 /// How the match compiler names the characters left after a text prefix
@@ -171,6 +180,7 @@ pub fn term_deciding(g: &Ev, decider: &dyn NameScope, names: &[Name], term: &Ter
         let mut names = names.to_vec();
         let printer = Printer::new(g, None);
         printer.equations.set(true);
+        decider.begin_printing();
         *printer.decider.borrow_mut() = Some(decider);
         printer.print(&mut names, term, Prec::Arrow)
     })
@@ -1052,8 +1062,22 @@ struct Printer<'g> {
     meant: RefCell<HashMap<(Declaration, String), bool>>,
 }
 
+impl Drop for Printer<'_> {
+    fn drop(&mut self) {
+        if let Some(scope) = self.scope {
+            scope.end_printing();
+        }
+        if let Some(decider) = *self.decider.borrow() {
+            decider.end_printing();
+        }
+    }
+}
+
 impl<'g> Printer<'g> {
     fn new(g: &'g Ev<'g>, scope: Option<&'g dyn NameScope>) -> Self {
+        if let Some(scope) = scope {
+            scope.begin_printing();
+        }
         Printer {
             g,
             expect: Cell::new(None),
