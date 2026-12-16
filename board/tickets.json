@@ -61840,14 +61840,14 @@
       "id": 7071,
       "title": "[Sonnet] W-ARRAY-COPY: match state with | Some a => … a.push i on a parameter state: Option (Array _) used once warns 'this definition doesn't own it: it may be shared elsewhere' (Bool and Prop if alike); since SW-7059 a field of an owned non-record value is owned, so find why the parameter itself isn't treated as handed over by its callers here and fix soundly, or say why not. Repro dev/repros/sw-7062/p7.sw stepOne (SW-7069 finding)",
       "status": "doing",
-      "agent": "Sonnet",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 08:09, Sonnet, est. 30 min, on lane/SW-7069.",
+      "body": "Started 16 Dec 08:09, Sonnet, est. 30 min, on lane/SW-7069.\n\n16 Dec 08:11: Sonnet stopped as briefed (sound fix needs constructor-aware consume paths through time.rs copy_cost and reference.rs charge_copies). Rerun on Opus from lane/SW-7071, est. 60 min. Model result: Sonnet, stopped correctly (escalated), 1 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
