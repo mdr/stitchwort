@@ -62474,7 +62474,7 @@
     {
       "id": 7106,
       "title": "[Sonnet] Errors from one theorem print out of source order: six E-UNKNOWN-NAME errors print at lines 26, 29, 35, 34, 32, 30 (SW-7086 review probe scratchpad/f7086/p/b.sw); same on main. Sort a declaration's diagnostics by position, or find why they're emitted out of order",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62482,10 +62482,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 16 Dec 15:08, Sonnet, est. 30 min.",
+      "body": "Started 16 Dec 15:08, Sonnet, est. 30 min.\n\nCause: match arms are checked in decision-tree order and module.rs sorted diagnostics only by declaration. Now sorted within a declaration by first label (stable). Example reject/errors-in-source-order; six neighbouring reject snapshots unchanged.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
-      "commits": []
+      "commits": [
+        "fbb21ac54"
+      ]
     },
     {
       "id": 7107,
