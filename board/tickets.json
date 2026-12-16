@@ -62508,7 +62508,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 14:36, Sonnet, est. 30 min; base has SW-7095.",
+      "body": "Started 16 Dec 14:36, Sonnet, est. 30 min; base has SW-7095.\n\n16 Dec 14:56: lane done (Sonnet, ~35 min, est. 30). owned_at filters Own::Split by the use's first step in judge's Var, Own::Proj and Own::Field; split_roots; docs. let a := o.left .time 57 → 7, record pattern 58 → 8, machine none; controls copy. 67 examples identical. Reviewed (the review's own fix; merging on tests). Model result: Sonnet, worked.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
