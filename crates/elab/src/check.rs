@@ -132,6 +132,15 @@ pub struct Ctx<'e> {
     /// ([`Ctx::refined`]). A cache: it holds only what's true of `env` and
     /// `types` as they are, so every change to them changes it too, and a
     /// length other than theirs means nothing is known.
+    ///
+    /// Invariant: an entry other than `Unknown` was worked out from the
+    /// current `env[l]`, `types[l]` and the facts (`Apart`) of the
+    /// variables below `l`. So every mutation of `env` or `types` must
+    /// clear the cache, reset the entries it touches to `Unknown`, or carry
+    /// over the entries of values that came back as they were (as
+    /// `set_values`, `set_type`, `narrow_with_reach` and the pushes do).
+    /// A stale entry makes a split skip a variable it should refine; debug
+    /// builds catch that in `kernel::refine_in`.
     reach: Vec<VarReach>,
     /// Display names, for error messages.
     pub names: Frozen<Name>,
@@ -927,8 +936,12 @@ impl<'e> Ctx<'e> {
         })?;
         // What's known stays known of a variable that came back as it
         // was, unless some other variable's facts changed, which the
-        // reach of one mentioning it took as they were. Only `x`'s do, in
-        // practice, and the variables mentioning `x` weren't skipped.
+        // reach of one mentioning it took as they were. That shouldn't
+        // happen: a slot holding its own variable is substituted into as
+        // `identity_in`'s entry for it, which is the slot itself, and no
+        // other slot becomes one. Only `x`'s slot changes, and the
+        // variables mentioning `x` weren't skipped. It's a guard against a
+        // stale cache, not a case that arises.
         let facts_changed = (0..n).any(|m| {
             m != x
                 && !refined.unchanged[m]

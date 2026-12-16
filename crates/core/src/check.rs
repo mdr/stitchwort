@@ -2211,6 +2211,18 @@ pub fn refine_in(
     };
     for (l, (v, ty)) in env.iter().zip(types).enumerate() {
         if keeping && l != x && kept(l) {
+            // `substitution_reach` and `Unchanged::look` are two walks that
+            // must agree; in debug builds, check that what `kept` vouched
+            // for does come back as it was.
+            #[cfg(debug_assertions)]
+            {
+                let (_, v_same) = rebuild.substitute_same(v)?;
+                let (_, ty_same) = rebuild.substitute_same(ty)?;
+                debug_assert!(
+                    v_same && ty_same,
+                    "refine_in kept variable {l} (substituting for {x}), but substitution changes it"
+                );
+            }
             out.env.push(v.clone());
             out.types.push(ty.clone());
             out.unchanged.push(true);

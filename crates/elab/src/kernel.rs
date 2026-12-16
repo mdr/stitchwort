@@ -529,7 +529,8 @@ pub fn refine_in(
 }
 
 /// The least level from which a case split's refinement in `env` gives
-/// `v` back as it is (`check::substitution_reach`).
+/// `v` back as it is, and whether that needs evaluation to be gluing
+/// because `v` holds a glued call (`check::substitution_reach`).
 pub fn substitution_reach(
     g: &Ev,
     env: &[stitchwort_core::Value],

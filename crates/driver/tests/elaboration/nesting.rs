@@ -244,8 +244,8 @@ fn nested_text_matches(depth: usize) -> String {
 /// million for depth 200's (SW-7086, with 3 to 4 million more for the
 /// branch equations). A split now skips the variables that can't mention
 /// the one split (`Ctx::refined`), most of them: 2.6 million at depth
-/// 150, 4.4 million at 200. The ceiling, on the whole check, is well
-/// under the quadratic count.
+/// 150, 4.4 million at 200 (5.2 million in some runs). The ceiling, on
+/// the whole check, is 1.5 times that and well under the quadratic count.
 #[test]
 fn nested_text_matches_refine_only_what_can_change() {
     isolated("nested_text_matches_refine_only_what_can_change", || {
@@ -259,8 +259,10 @@ fn nested_text_matches_refine_only_what_can_change() {
             );
             let steps = session.elab.kernel.machine.budget.total_work() - before;
             println!("depth 150: {steps} steps");
+            // A debug build's `refine_in` also refines what it skips, to
+            // check it, which counts here.
             assert!(
-                steps < 12_000_000,
+                cfg!(debug_assertions) || steps < 8_000_000,
                 "{steps} steps for text matches nested 150 deep"
             );
         });
