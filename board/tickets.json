@@ -61410,7 +61410,7 @@
     {
       "id": 7048,
       "title": "[Sonnet] stitchwort fmt makes unparsable output (expected else) when an else branch is a let whose body is a \"\"\" text: 'def d: Nat := if a then 1 else⏎  let m := 1⏎  \"\"\"⏎  a⏎  \"\"\"⏎'. Fix in crates/fmt (bug, allowed under D3677), with a test; remove case 9734 from KNOWN_FINDINGS in crates/fmt/tests/it/fuzz.rs; check tools/fmt refuses or matches (SW-7047 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
