@@ -62490,7 +62490,8 @@
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": [
-        "fbb21ac54"
+        "fbb21ac54",
+        "e12cb3ddf"
       ]
     },
     {
@@ -62815,13 +62816,14 @@
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": [
-        "b5a587a86"
+        "b5a587a86",
+        "e12cb3ddf"
       ]
     },
     {
       "id": 7126,
       "title": "[Opus] Effects pre-pass still walks the rest of a let block at every let (quadratic; ~84% of l3000 after SW-2021): let the performs memo reuse an answer across a let whose name the expression doesn't mention; short design note in the ticket first (what the memo may assume)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62829,7 +62831,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Design note started 16 Dec 17:05, Opus paper lane, est. 25 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
@@ -62837,7 +62839,7 @@
     {
       "id": 7127,
       "title": "[Sonnet] resolve_short_in on a miss formats strings and checks several levels per name: most of the remaining per-node cost of long let blocks (SW-2021); cache misses per declaration. Also check LocalDefs in the effects walk for the same memo square SW-2021 fixed for Let",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62845,7 +62847,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 16 Dec 17:05, Sonnet, est. 35 min.",
       "created": "2026-12-16",
       "updated": "2026-12-16",
       "commits": []
