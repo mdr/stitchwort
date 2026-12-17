@@ -63193,7 +63193,7 @@
     {
       "id": 7147,
       "title": "Bench regression in 162c51726..e08122c1f (Overmind cycle e08122c1f): check-nested-apps visits ×77 (26,042 → 2,027,043) and allocations ×23; check-list-byComputing visits +28%, check-list-sym-rfl +18%; text-split-join +25%, text-append +19%, text-literal-walk +17%, eval-lengths +11%, text-nat-to-text +11% visits. Suspects: SW-6517 (fn_depth compared in SavedContext::is, so save_sharing shares less under lambdas; in_lambda/in_computation wrappers) for check-*; SW-6840 (std Split.sw rangeFrom → ..<) for text-*/eval-*. Measure with bench --no-time per suspect commit, fix or revert.",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63201,7 +63201,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 17 Dec 13:34, Opus, est. 40 min.",
+      "body": "Started 17 Dec 13:34, Opus, est. 40 min.\n\n17 Dec 13:46: not a code regression. Overmind's numbers are reproduced exactly by main with STITCHWORT_SHADOW_MEMO=1 set; without it, main (e09a3b046) and e08122c1f's elab/driver give every reported row at the baseline. Fix: the bench and baseline test refuse to run with the variable set (21ec5f8f3); perf-log entry 17 Dec. Overmind's environment should drop the variable for bench runs.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
