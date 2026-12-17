@@ -1762,7 +1762,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Editor latency in a folder without a cache. Size M. Evidence: ticket: ~9 s per code action without .stitchwort/cache; no commit since\n\nStarted 17 Dec 17:00, Sonnet, est. 45 min (reproduce + profile first).\n\n17 Dec 17:14: Sonnet (~14 min, est. 45): cost was the search command, not the code action. Lone file, no cache: second search 34 s → 0.19 s (kept library session); first search ~33 s unchanged. Review: isolation check between lone files requested.",
+      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Editor latency in a folder without a cache. Size M. Evidence: ticket: ~9 s per code action without .stitchwort/cache; no commit since\n\nStarted 17 Dec 17:00, Sonnet, est. 45 min (reproduce + profile first).\n\n17 Dec 17:14: Sonnet (~14 min, est. 45): cost was the search command, not the code action. Lone file, no cache: second search 34 s → 0.19 s (kept library session); first search ~33 s unchanged. Review: isolation check between lone files requested.\n\n17 Dec 17:18: isolation check passed: searches_of_files_on_their_own_share_no_definitions (two lone files defining helper differently, then an edit; byComputing closes each only against its own). Reviewed: approved.",
       "created": "2026-11-04",
       "updated": "2026-12-17",
       "commits": []
