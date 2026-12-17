@@ -748,7 +748,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From docs/proposals/direct-style-grammars.md §8 (SW-883).\n\nAudit note (22 Nov): 22 Nov: not rechecked by running; Parse.natDigits (Parse/Chars.sw:44) not changed by a cited commit.\n\nTriage (D3799, 2026-11-29): Still the behaviour; message wording only. Size S. Evidence: crates/elab/src/std/Parse/Chars.sw:898 test still pins \"got '1'\" for an over-long number\n\nStarted 17 Dec 15:18, Sonnet, est. 30 min (message only; no change to what's accepted).",
+      "body": "From docs/proposals/direct-style-grammars.md §8 (SW-883).\n\nAudit note (22 Nov): 22 Nov: not rechecked by running; Parse.natDigits (Parse/Chars.sw:44) not changed by a cited commit.\n\nTriage (D3799, 2026-11-29): Still the behaviour; message wording only. Size S. Evidence: crates/elab/src/std/Parse/Chars.sw:898 test still pins \"got '1'\" for an over-long number\n\nStarted 17 Dec 15:18, Sonnet, est. 30 min (message only; no change to what's accepted).\n\n17 Dec 15:28: Sonnet (~9 min, est. 30): 'expected a number of 1 to 3 digits, got a 4-digit number' (Parse.natDigitsFailure); no statement changed; readsNatDigits gains a case split. Wording: orchestrator's call. Reviewed: approved.",
       "created": "2026-10-29",
       "updated": "2026-12-17",
       "commits": []
