@@ -369,6 +369,11 @@ pub(crate) struct Summary {
     /// The parameters (with the path to the array in each) a change relies
     /// on being unshared: a caller passing a shared one pays the copy.
     consumes: Vec<(usize, Vec<Step>)>,
+    /// For a parameter in `consumes`, the other parameters the runtime has
+    /// dropped before every change that relies on it: each used, if at all,
+    /// only in other arms of the `case`s the change is in ([`An::dropped`]).
+    /// A caller may pass a record holding the array as one of these.
+    drops: Vec<(usize, Vec<usize>)>,
     result: Res,
     /// For function parameter `k` and its argument `j`: handed over at its
     /// last use, relying on these sources, or not (`None`).
@@ -392,6 +397,7 @@ impl Summary {
     fn opaque() -> Summary {
         Summary {
             consumes: Vec::new(),
+            drops: Vec::new(),
             result: Res::Unknown,
             hands: Vec::new(),
         }
@@ -407,6 +413,12 @@ impl Summary {
     /// on being unshared.
     pub(crate) fn consumes(&self) -> &[(usize, Vec<Step>)] {
         &self.consumes
+    }
+
+    /// Whether the runtime has dropped parameter `j` before every change
+    /// relying on parameter `k` ([`Summary::drops`]).
+    fn drops(&self, k: usize, j: usize) -> bool {
+        (self.drops.iter()).any(|(c, dropped)| *c == k && dropped.contains(&j))
     }
 
     fn hands(&self, k: usize, j: usize) -> Option<&Sources> {
@@ -786,6 +798,7 @@ impl Elaborator {
         }
         Summary {
             consumes: Vec::new(),
+            drops: Vec::new(),
             result: Res::Fresh,
             hands,
         }
@@ -830,6 +843,69 @@ impl Elaborator {
         out
     }
 
+    /// Whether the run body `run` of `id` is what to analyse: `id` is a
+    /// lifted `match`'s helper, given `let`s its kernel body re-creates from
+    /// the variables they were computed from (`Elaborator::run_body`). The
+    /// runtimes run that body, reading the `let` from its parameter, and
+    /// pass nothing for a variable it then never reads ([`Self::run_unread`]
+    /// already looks at it), so a change of the `let` is a change of that
+    /// parameter, not of the variable it came from (`let { cells, .. } :=
+    /// s`, re-created as `s.cells`). Its calls are the kernel body's, at the
+    /// same sites, where `f.time` and the reference counter look the
+    /// verdicts up, less the re-creations. Only a body whose re-creations
+    /// are field reads and reading natives is taken: one that re-creates a
+    /// call that may change an array (`match store.step p with`) would move
+    /// that change to the caller's argument, judged there as a call's
+    /// result, which is coarser. A run body that calls a definition the
+    /// kernel body doesn't (a run twin, `owner.f%run`) has sites `f.time`
+    /// can't find, so the kernel body is analysed instead.
+    fn match_run_body(&self, id: DefId, run: &Term) -> bool {
+        if !crate::carry::is_user_match_helper(&self.ev(), id) {
+            return false;
+        }
+        let Some(body) = self.kernel.def(id).computing_body() else {
+            return false;
+        };
+        let defs = |t: &Term| -> HashSet<DefId> {
+            (t.subterms())
+                .filter_map(|(t, _)| match t {
+                    Term::Def(d) => Some(*d),
+                    _ => None,
+                })
+                .collect()
+        };
+        let (kernel, ran) = (defs(body), defs(run));
+        let cheap = |d: &DefId| {
+            let def = self.kernel.def(*d);
+            def.proof()
+                || def.ty().is_type_former_type()
+                || self.reading_native(*d).is_some()
+                || self.field_function(*d)
+        };
+        ran.is_subset(&kernel) && kernel.difference(&ran).all(cheap)
+    }
+
+    /// Whether `id` is a record's field function (`Store.cells`): a `case`
+    /// on its last parameter, a record, whose one branch returns a field.
+    fn field_function(&self, id: DefId) -> bool {
+        let def = self.kernel.def(id);
+        let n = def.arity();
+        if n == 0 {
+            return false;
+        }
+        let Some(body) = def.computing_body() else {
+            return false;
+        };
+        let Term::Case(0, d, branches) = body.peel_lams(n).strip_loc() else {
+            return false;
+        };
+        let [branch] = &**branches else { return false };
+        matches!(
+            branch.body.as_ref().map(|b| b.strip_loc()),
+            Some(Term::Var(_))
+        ) && record(&self.kernel, *d)
+    }
+
     /// One pass over `id`'s body with the summaries as they stand: its
     /// summary, and its verdicts. With `owning` false nothing is owned.
     fn analyse(&self, id: DefId, owning: bool, ctors: bool) -> (Summary, Vec<Verdict>) {
@@ -839,6 +915,7 @@ impl Elaborator {
             Some(run) if crate::time::runs_step(def.name().as_ref(), n, run, &self.kernel) => {
                 run.clone()
             }
+            Some(run) if self.match_run_body(id, run) => run.clone(),
             _ => def.computing_body().cloned().expect("analysable"),
         };
         let functions = self.function_params(id);
@@ -866,6 +943,8 @@ impl Elaborator {
             owning,
             ctors,
             consumes: Vec::new(),
+            drops: Vec::new(),
+            judging: std::cell::Cell::new(None),
             result: Res::Fresh,
             hands: self.optimistic(id).hands,
             verdicts: Vec::new(),
@@ -882,9 +961,12 @@ impl Elaborator {
         let mut consumes = a.consumes;
         consumes.sort();
         consumes.dedup();
+        let mut drops = a.drops;
+        drops.sort();
         (
             Summary {
                 consumes,
+                drops,
                 result: a.result,
                 hands: a.hands,
             },
@@ -982,6 +1064,10 @@ struct Occ {
     /// the use is the bare variable: the record holds the value until the
     /// runtime drops it (`holder_gone`).
     holder: Option<Key>,
+    /// When the use is a bare variable passed to a definition with all its
+    /// arguments, itself or as a field of a record literal written as the
+    /// argument: the call's node, the callee and the argument's position.
+    call: Option<(usize, DefId, usize)>,
 }
 
 /// A leaf's uses, in strict evaluation order, and where each node's
@@ -1000,6 +1086,11 @@ struct Leaf {
     pending_holder: Option<Key>,
     /// Set for one field of that literal: the key its bare variable is held by.
     field_holder: Option<Key>,
+    /// Set for one argument of a call: [`Occ::call`].
+    arg_call: Option<(usize, DefId, usize)>,
+    /// Set for an argument of a call that is a record literal, taken by
+    /// that literal for its fields: [`Occ::call`].
+    literal_call: Option<(usize, DefId, usize)>,
 }
 
 type Judged = Result<Vec<Placed>, (Reason, Option<Span>)>;
@@ -1012,6 +1103,11 @@ struct An<'a> {
     /// path ([`Step::Ctor`]), or is a [`Root::Part`].
     ctors: bool,
     consumes: Vec<(usize, Vec<Step>)>,
+    /// [`Summary::drops`]: the intersection over the changes seen so far.
+    drops: Vec<(usize, Vec<usize>)>,
+    /// The call (its node) and the parameter `k` of it whose argument is
+    /// being judged against the callee's summary ([`Summary::drops`]).
+    judging: std::cell::Cell<Option<(usize, usize)>>,
     result: Res,
     hands: Hands,
     verdicts: Vec<Verdict>,
@@ -1379,9 +1475,11 @@ impl An<'_> {
                         span,
                         arms: lf.arms.clone(),
                         holder: lf.field_holder.take(),
+                        call: lf.arg_call.take(),
                     });
                 }
                 lf.field_holder = None;
+                lf.arg_call = None;
                 lf.last += 1;
             }
             Term::App(..) if self.if_parts(t).is_some() => {
@@ -1456,7 +1554,24 @@ impl An<'_> {
                                 } else {
                                     span
                                 };
+                                if args.len() == def.arity() {
+                                    match peel(a) {
+                                        Term::Var(_) => lf.arg_call = Some((ptr(t), *id, k)),
+                                        Term::Ctor(d, ..)
+                                            if record(g, *d)
+                                                && !g
+                                                    .env
+                                                    .registry()
+                                                    .is_data(Builtin::Array, *d) =>
+                                        {
+                                            lf.literal_call = Some((ptr(t), *id, k));
+                                        }
+                                        _ => {}
+                                    }
+                                }
                                 self.order(a, lam, kind, span, keys, lf);
+                                lf.arg_call = None;
+                                lf.literal_call = None;
                             }
                         }
                     }
@@ -1496,10 +1611,12 @@ impl An<'_> {
             Term::Ctor(d, c, args) => {
                 let erased = &g.env.data(*d).ctors()[*c].field_erased;
                 let holder = lf.pending_holder.take();
+                let call = lf.literal_call.take();
                 for (k, a) in args.iter().enumerate() {
                     if !erased.get(k).copied().unwrap_or(false) {
                         if matches!(peel(a), Term::Var(_)) {
                             lf.field_holder = holder;
+                            lf.arg_call = call;
                         }
                         self.order(a, lam, Kind::Plain, span, keys, lf);
                         lf.field_holder = None;
@@ -1540,6 +1657,7 @@ impl An<'_> {
                         span,
                         arms: lf.arms.clone(),
                         holder: None,
+                        call: None,
                     });
                 }
                 lf.last += 1;
@@ -1566,6 +1684,7 @@ impl An<'_> {
                         span,
                         arms: lf.arms.clone(),
                         holder: None,
+                        call: None,
                     });
                 }
                 lf.last += 1;
@@ -1881,7 +2000,7 @@ impl An<'_> {
                             let callback = self.e.consume_summary(*g);
                             for (j, path) in callback.consumes.clone() {
                                 let judged = self.handed(s, k, j, &path, &args, cut, env, lf);
-                                self.record(site, *g, j, path, a, judged);
+                                self.record(site, *g, j, path, a, judged, Vec::new());
                             }
                             continue;
                         }
@@ -1895,13 +2014,19 @@ impl An<'_> {
                 if let Some(k) = self.e.consuming_native(id) {
                     if let Some((a, _)) = args.get(k) {
                         let judged = self.judge(a, &[], cut, env, lf);
-                        self.record(site, id, k, Vec::new(), a, judged);
+                        let dropped = self.dropped(a, env, lf);
+                        self.record(site, id, k, Vec::new(), a, judged, dropped);
                     }
                 } else if let Some(s) = &summary {
                     for (k, path) in s.consumes.clone() {
                         if let Some((a, _)) = args.get(k) {
+                            // The callee's drops apply to this judgement
+                            // alone: the argument is its parameter `k`.
+                            self.judging.set(Some((ptr(t), k)));
                             let judged = self.judge(a, &path, cut, env, lf);
-                            self.record(site, id, k, path, a, judged);
+                            self.judging.set(None);
+                            let dropped = self.dropped(a, env, lf);
+                            self.record(site, id, k, path, a, judged, dropped);
                         }
                     }
                 }
@@ -1937,7 +2062,10 @@ impl An<'_> {
         }
     }
 
-    /// Records a verdict, and what an in-place one relies on.
+    /// Records a verdict, and what an in-place one relies on. `dropped`:
+    /// the parameters the runtime has dropped before the change
+    /// ([`Self::dropped`]).
+    #[allow(clippy::too_many_arguments)]
     fn record(
         &mut self,
         site: Span,
@@ -1946,6 +2074,7 @@ impl An<'_> {
         path: Vec<Step>,
         arg: &Term,
         judged: Judged,
+        dropped: Vec<usize>,
     ) {
         // An array holds no part placed below it; one that seems to (a
         // value the analysis followed wrongly) is a copy, never a charge of
@@ -1976,8 +2105,22 @@ impl An<'_> {
                 (Reason::NotOwned, None)
             }
             Ok(roots) => {
+                let relied: Vec<usize> = (roots.iter())
+                    .filter_map(|r| match r {
+                        Root::Param(i, _) => Some(*i),
+                        _ => None,
+                    })
+                    .collect();
+                let dropped: Vec<usize> = dropped
+                    .into_iter()
+                    .filter(|j| !relied.contains(j))
+                    .collect();
                 for root in roots {
                     if let Root::Param(i, p) = root {
+                        match self.drops.iter_mut().find(|(c, _)| *c == i) {
+                            Some((_, d)) => d.retain(|j| dropped.contains(j)),
+                            None => self.drops.push((i, dropped.clone())),
+                        }
                         self.consumes.push((i, p));
                     }
                 }
@@ -2792,7 +2935,8 @@ impl An<'_> {
         } else {
             Reason::LiveRecord
         };
-        let here = lf.occs.iter().find(|o| o.ptr == at).map(|o| &o.arms);
+        let change = lf.occs.iter().find(|o| o.ptr == at);
+        let here = change.map(|o| &o.arms);
         for o in lf.occs.iter().filter(|o| o.key == key) {
             if o.lam > bound_lam {
                 return Err((Reason::Captured, o.span));
@@ -2823,9 +2967,12 @@ impl An<'_> {
             }
             match o.kind {
                 Kind::Borrow | Kind::Change | Kind::Read(_) => {}
+                // Passed to the call being judged, bare or in a record
+                // literal, as a parameter the callee drops before the change.
+                _ if change.is_some_and(|c| self.dropped_by_call(c, o)) => {}
                 _ if o
                     .holder
-                    .is_some_and(|h| self.holder_gone(h, o.lam, here, lf)) => {}
+                    .is_some_and(|h| self.holder_gone(h, o.lam, change, lf)) => {}
                 _ => return Err((Reason::UsedLater, o.span)),
             }
         }
@@ -2836,23 +2983,94 @@ impl An<'_> {
     /// at arms `here` is of, is dropped before the change: the runtime drops
     /// a variable a branch doesn't use as the branch starts, so a record
     /// used only in other arms of the `case`s the change is in holds
-    /// nothing there. Any use of it beside the change, in a closure, or
-    /// after the arms join keeps it held.
-    fn holder_gone(
-        &self,
-        holder: Key,
-        lam: usize,
-        here: Option<&Vec<(usize, usize)>>,
-        lf: &Leaf,
-    ) -> bool {
-        let Some(here) = here else { return false };
+    /// nothing there. So does passing it, bare, to the call whose argument
+    /// `change` is, as a parameter the callee drops before every change of
+    /// that argument ([`Summary::drops`]). Any other use of it beside the
+    /// change, in a closure, or after the arms join keeps it held.
+    fn holder_gone(&self, holder: Key, lam: usize, change: Option<&Occ>, lf: &Leaf) -> bool {
+        let Some(change) = change else { return false };
         lf.occs.iter().filter(|u| u.key == holder).all(|u| {
-            u.lam == lam
-                && here
-                    .iter()
-                    .any(|(c, i)| u.arms.iter().any(|(c2, i2)| c == c2 && i != i2))
+            u.lam == lam && (other_arm(&change.arms, &u.arms) || self.dropped_by_call(change, u))
         })
     }
+
+    /// [`Self::callee_drops`], for the call whose argument `change` is being
+    /// judged against its callee's summary ([`An::judging`]) only.
+    fn dropped_by_call(&self, change: &Occ, u: &Occ) -> bool {
+        matches!((self.judging.get(), change.call), (Some((node, k)), Some((n, _, k1)))
+            if node == n && k == k1)
+            && self.callee_drops(change, u)
+    }
+
+    /// Whether `u` is a variable passed to the same call as the change
+    /// `change` (bare, or a field of a record literal written as the
+    /// argument), as a parameter the callee drops before every change of the
+    /// one `change` is passed as ([`Summary::drops`]). The callee gets the
+    /// only reference to a literal, so dropping it lets go of the field.
+    fn callee_drops(&self, change: &Occ, u: &Occ) -> bool {
+        match (change.call, u.call) {
+            (Some((n1, callee, k)), Some((n2, callee2, j))) => {
+                n1 == n2
+                    && callee == callee2
+                    && j != k
+                    && self.e.consume_summary(callee).drops(k, j)
+            }
+            _ => false,
+        }
+    }
+
+    /// The parameters of the definition analysed that the runtime has
+    /// dropped before the change of argument `a`, a variable: each used in
+    /// the leaf, if at all, only in other arms of the `case`s the change is
+    /// in, outside any lambda, or passed bare to the call that makes the
+    /// change as a parameter its callee drops in turn; and nothing bound in
+    /// scope taken from it (a field matched out of it, say). The runtime
+    /// drops a variable a branch doesn't use as the branch starts.
+    fn dropped(&self, a: &Term, env: &[Slot], lf: &Leaf) -> Vec<usize> {
+        let a = peel(a);
+        if !matches!(a, Term::Var(_)) {
+            return Vec::new();
+        }
+        let Some(change) = lf.occs.iter().find(|o| o.ptr == ptr(a)) else {
+            return Vec::new();
+        };
+        if change.lam != 0 {
+            return Vec::new();
+        }
+        let n = self.kernel().def(self.id).arity();
+        let from = |own: &Own, key: Key| match own {
+            Own::Field(src, ..) | Own::Proj { src, .. } => *src == key,
+            Own::Roots(placed) => placed.iter().any(|p| relies_on(&p.root, key)),
+            Own::Split(parts) => parts.iter().any(|(_, j)| {
+                j.as_ref()
+                    .is_ok_and(|placed| placed.iter().any(|p| relies_on(&p.root, key)))
+            }),
+            Own::Function(_) | Own::No(_) | Own::Fails(..) => false,
+        };
+        (0..n)
+            .filter(|&j| {
+                let key = (0, j);
+                env.get(j).is_some_and(|s| s.key == key)
+                    && !env.iter().skip(n).any(|s| from(&s.own, key))
+                    && (lf.occs.iter().filter(|u| u.key == key)).all(|u| {
+                        u.lam == 0
+                            && (other_arm(&change.arms, &u.arms) || self.callee_drops(change, u))
+                    })
+            })
+            .collect()
+    }
+}
+
+/// Whether a use in the `case` arms `there` can't happen together with one
+/// in `here`: they are in different arms of one `case`.
+fn other_arm(here: &[(usize, usize)], there: &[(usize, usize)]) -> bool {
+    here.iter()
+        .any(|(c, i)| there.iter().any(|(c2, i2)| c == c2 && i != i2))
+}
+
+/// Whether `root` is part of parameter `key`, `(0, i)`.
+fn relies_on(root: &Root, key: Key) -> bool {
+    key.0 == 0 && matches!(root, Root::Param(i, _) | Root::Part(i) if *i == key.1)
 }
 
 /// The innermost location over the body of the lambda `t`: the last one
