@@ -43041,12 +43041,12 @@
     {
       "id": 5959,
       "title": "L-GUARD-REPEAT: widen to arms where b is still used in the body or later guard (rename those uses to a, with scope checking), and consider b = a with b bound first (fire without a fix, or a convertible fix)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5936 (Sonnet). Sonnet, 30 min. Low priority: the hint fires nowhere in std/aoc/games/tools today.\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).",
+      "body": "From SW-5936 (Sonnet). Sonnet, 30 min. Low priority: the hint fires nowhere in std/aoc/games/tools today.\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 11:07, Sonnet, est. 40 min (hint day).",
       "created": "2026-12-04",
       "updated": "2026-12-17",
       "commits": []
