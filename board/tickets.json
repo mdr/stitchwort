@@ -1681,7 +1681,7 @@
     {
       "id": 1234,
       "title": "Test @[tailrec] with polymorphic recursion (self-call at a different row) for the translate/translateD/mapSig rule",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -1690,10 +1690,12 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Follow-up to SW-1222. tailrec.rs treats translate/translateD/mapSig as non-tail (label: converted to the effect row), untested against a real program. Find or build one; confirm the label, or whether such a call is really a tail call.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/tailrec.rs:648 still special-cases translate/translateD/mapSig; no test found for it.\n\nTriage (D3799, 2026-11-29): tailrec's translate/translateD/mapSig special case still has no test with polymorphic recursion. Size S. Evidence: crates/elab/src/tailrec.rs:648\n\nStarted 17 Dec 19:48, DeepSeek, est. 25 min.",
+      "body": "Follow-up to SW-1222. tailrec.rs treats translate/translateD/mapSig as non-tail (label: converted to the effect row), untested against a real program. Find or build one; confirm the label, or whether such a call is really a tail call.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/tailrec.rs:648 still special-cases translate/translateD/mapSig; no test found for it.\n\nTriage (D3799, 2026-11-29): tailrec's translate/translateD/mapSig special case still has no test with polymorphic recursion. Size S. Evidence: crates/elab/src/tailrec.rs:648\n\nStarted 17 Dec 19:48, DeepSeek, est. 25 min.\n\nModel result: DeepSeek, worked, ~20 min (est. 25). Reached via a self-call inside handle at an open row; translate rebuilds the computation after the call, so non-tail is right. Nuance: the conversion label replaces the enclosing handler's label in that example; a direct tail-position conversion without a handler seems unreachable (a self-call's row can't be narrower than its enclosing row).",
       "created": "2026-11-04",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "5a0aa6596b"
+      ]
     },
     {
       "id": 1237,
