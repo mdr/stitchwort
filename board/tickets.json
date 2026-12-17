@@ -3108,7 +3108,7 @@
     {
       "id": 1548,
       "title": "Unsolved-unknown notes: unknowns made by record or lambda checking (e.g. ?7, a v => … inside readsMap's spec) have no recorded origin; record it there too (SW-1536)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -17280,7 +17280,7 @@
     {
       "id": 3576,
       "title": "[Sonnet] Errors follow-ups from E2 (SW-3548): (1) unnamed unknowns (rows, motives, Pretty _) get a note saying where each comes from; (2) reword E-INSTANCE-STUCK ('until _ is known', '_ is what goes here') to name the unknown part of the type; (3) a lone unknown can print as _n₂ outside a mismatch (relabel only in unknown_notes)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
