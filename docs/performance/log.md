@@ -71,6 +71,31 @@ uses the kept session as the folder with no cache does: 1.1 s to 0.8 s a
 search (0.3 s less), the first search about the same (a cold cache fills in
 both).
 
+### SW-7157: proof search also compares the goal as the call it was, before it unfolded
+
+Of the 10 pinned std theorems whose one lemma `search --at` didn't offer
+(SW-7156), the stage-1 unification failed for all of them but one. A goal
+that is a call of a definition which computes on its arguments (`List.Distinct
+(List.append [1] [2])`, a closed list) was opened already unfolded (`1 ∉ [2]
+∧ 2 ∉ [] ∧ Unit`), which a lemma stating `(xs ++ ys).Distinct` can't be
+unified with, while the two calls would be compared by their arguments.
+Change: `Goal` keeps the target before it was forced, when that is a call
+(`folded`), `closing_plans` searches both patterns, and plans are made from
+the folded value where the unfolded one gives none. Measured with the work
+budget, so exact: `stage_two_closes_std_goals_with_their_lemma` 17 of 27
+(63.0%) before, 18 of 27 (66.7%) after (`List.distinctAppendExample`; bar 65%);
+closed by something 74.1% both; 49 s against 51 s. `search_at_on_real_2021_goals`
+22 of 26 both.
+
+The other nine are not this: a `[auto]` dictionary the search leaves
+unsolved so `DecEq.decide ?eq` can't meet a concrete `Option.decEq`
+(`someBeqSomeExample`, `Rat.invMul`); arithmetic or an argument to compute
+(`0 + length bits`, `?a + ?b + 2` against `8`, `joinReads ?steps` against a
+literal; `toBitsFromBits`, `compareNatsTimeAtMost`, `runsExactlyExample`,
+`countAdd`); `Runs` against its `RunsOn` form or `noteWords` against `note`
+(`runsOnSatisfy`, `runsNoteWords`); and `getIndexByOfMemExample`, found as a
+hit with plans but not closing.
+
 ### SW-7155: proof search reserves a tenth of its work budget for the induction-hypothesis stage
 
 `search --at`'s stages share one work cap, and the induction hypothesis's

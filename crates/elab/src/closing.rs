@@ -45,6 +45,9 @@ const MAX_NODES: usize = 200;
 /// A goal opened for search: its target as a pattern, and its variables.
 pub struct Goal {
     pattern: Pattern,
+    /// The target as the call it was before it unfolded, if it was one:
+    /// searched as well as `pattern`.
+    folded: Option<Pattern>,
     /// The hypotheses, outermost first, then what the proof introduces:
     /// each one's name and frozen unknown.
     vars: Vec<(Name, usize)>,
@@ -298,23 +301,25 @@ impl Elaborator {
                 vars.push((name, m));
                 v = closure.apply(g, var)?;
             }
+            let unforced = v.clone();
             let target = force(g, v)?;
             let prop = crate::rewrite::is_proof_type(cx, &target)?;
             let quoted = quote_folded(g, 0, &target)?;
             let shown = self.show_with_vars(&vars, &target)?;
             let metas = self.metas().metas.borrow().len();
-            let pattern = Pattern {
+            let free: Vec<usize> = (0..metas)
+                .filter(|m| g.meta_solution(*m).is_none())
+                .collect();
+            let make = |value: Value| Pattern {
                 head: head_key(&quoted),
                 constants: constants(&quoted),
                 written: written.map(constants),
                 data: data_types(&quoted),
                 ctors: crate::search::ctors(&quoted),
                 size: size(&quoted),
-                value: target,
+                value,
                 metas,
-                free: (0..metas)
-                    .filter(|m| g.meta_solution(*m).is_none())
-                    .collect(),
+                free: free.clone(),
                 decisive: Vec::new(),
                 distinct: true,
                 ty: Some(Ty::Type),
@@ -323,8 +328,16 @@ impl Elaborator {
                 opened_params: Default::default(),
                 written_arrows: Default::default(),
             };
+            // The target as a call, before its definition unfolds: a lemma
+            // about `Distinct (xs ++ ys)` says nothing a goal already
+            // unfolded to a conjunction of memberships can be compared
+            // with, while two calls of one definition are compared by their
+            // arguments.
+            let folded = matches!(unforced, Value::Call(..)).then(|| make(unforced));
+            let pattern = make(target);
             Ok(Goal {
                 pattern,
+                folded,
                 vars,
                 intros,
                 prop,
@@ -382,7 +395,11 @@ impl Elaborator {
             filter: false,
             deadline: goal.deadline,
         };
-        let found = self.search(std::slice::from_ref(&goal.pattern), candidates, &opts, keep);
+        let patterns: Vec<Pattern> = std::iter::once(&goal.pattern)
+            .chain(goal.folded.as_ref())
+            .cloned()
+            .collect();
+        let found = self.search(&patterns, candidates, &opts, keep);
         // The candidates whose conclusion names more definitions first (SW-989):
         // a goal `f a ≤ f b` (`Nat.leq … = True`) is an instance of `b = True`
         // as of `List.count xs p ≤ List.count xs q`, and the search ranks the
@@ -463,7 +480,15 @@ impl Elaborator {
                         }
                         plans
                     }
-                    _ => self.plans_for(goal, &goal.pattern.value, candidate),
+                    _ => {
+                        let mut plans = self.plans_for(goal, &goal.pattern.value, candidate);
+                        if plans.is_empty()
+                            && let Some(folded) = &goal.folded
+                        {
+                            plans = self.plans_for(goal, &folded.value, candidate);
+                        }
+                        plans
+                    }
                 };
                 plans.retain(|p| !(sym && p.general));
                 Some((hit, plans))
