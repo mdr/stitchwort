@@ -6337,7 +6337,7 @@
     {
       "id": 1954,
       "title": "[DeepSeek] Small editor and formatter fixes (see the review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -6346,9 +6346,9 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From docs/reviews/code-review-cli-lsp-web-fmt.md (lane H). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Small fixes listed in the review. Size M. Evidence: docs/reviews/code-review-cli-lsp-web-fmt.md lane H",
+      "body": "From docs/reviews/code-review-cli-lsp-web-fmt.md (lane H). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Small fixes listed in the review. Size M. Evidence: docs/reviews/code-review-cli-lsp-web-fmt.md lane H\n\nStarted 17 Dec 14:32, DeepSeek, est. 30 min (check each finding still applies; F10 skipped, needs SW-1922).",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
