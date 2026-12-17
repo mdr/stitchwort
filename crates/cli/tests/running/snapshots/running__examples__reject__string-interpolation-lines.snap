@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: this `${…}` isn't closed on its line: an interpolation in a `"…"` string must end with its `}` before the end of the line
+   ╭─[ reject/string-interpolation-lines.sw:3:41 ]
+   │
+ 3 │ def example (x y: Nat): Text := "total: ${x +
+   │                                         ──┬──  
+   │                                           ╰──── here
+   │ 
+   │ Note: bind the value with `let` on its own line first, then write `${name}`
+───╯
