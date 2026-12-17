@@ -2267,6 +2267,15 @@ impl<'g> Printer<'g> {
             let rhs = self.print(names, rhs, Prec::Range);
             return Some((format!("{lhs} {op} {rhs}"), Prec::Eq));
         }
+        // A closed decision's test is the answer it carries:
+        // `(Decidable.yes …).holds` is `True`, `(Decidable.no …).holds`
+        // `False` (SW-7154).
+        if self.g.env.registry().loaded_def(Builtin::Holds) == Some(*id)
+            && let [decision] = args[..]
+            && let Some(shown) = self.closed_decision_test(decision)
+        {
+            return Some((shown.into(), Prec::Atom));
+        }
         if let Some((op, lhs, rhs)) = self.decided_equation(names.len(), term) {
             let lhs = self.print(names, lhs, Prec::Range);
             let rhs = self.print(names, rhs, Prec::Add);
@@ -2465,6 +2474,15 @@ impl<'g> Printer<'g> {
             Term::J(m, b, p, _) => self.applied(names, "J".into(), [&**m, &**b, &**p].into_iter()),
             // A projection, as field access is written: `p.row`.
             Term::Proj(d, i, t) => {
+                // A closed decision's test is the answer it carries:
+                // `(Decidable.yes …).holds` is `True`, `(Decidable.no
+                // …).holds` `False` (SW-7154).
+                if *i == 0
+                    && self.g.env.registry().data(Builtin::Decidable) == Some(*d)
+                    && let Some(shown) = self.closed_decision_test(t)
+                {
+                    return (shown.into(), Prec::Atom);
+                }
                 let t = self.print(names, t, Prec::Atom);
                 let field = self
                     .g
@@ -3150,6 +3168,19 @@ impl<'g> Printer<'g> {
     /// False`.
     fn both_constants(&self, then: &Branch, otherwise: &Branch) -> bool {
         self.is_ctor(&then.1, Builtin::True) && self.is_ctor(&otherwise.1, Builtin::False)
+    }
+
+    /// The test a decision of `Decidable.yes` or `Decidable.no` carries:
+    /// `Some("True")` or `Some("False")`, for display (SW-7154).
+    fn closed_decision_test(&self, decision: &Term) -> Option<&'static str> {
+        let (Term::Def(d), _) = explicit_spine(decision.strip_loc()) else {
+            return None;
+        };
+        match &*self.g.def(*d).path {
+            "Std.Decidable.yes" => Some("True"),
+            "Std.Decidable.no" => Some("False"),
+            _ => None,
+        }
     }
 
     /// The operator and operands of a `Bool` comparison, as `<` and `<=`
