@@ -1230,6 +1230,10 @@ fn profile_hints_a_function_called_on_few_distinct_first_arguments() {
         err.contains("compute once: `Main.Rules.lookup`: 1,200 calls on 1 value; compute it once"),
         "no compute-once hint for Main.Rules.lookup:\n{err}"
     );
+    assert!(
+        !err.contains("compute once: `Std."),
+        "library function got a compute-once hint:\n{err}"
+    );
 }
 
 /// SW-6607: a local definition that uses a `let` of its owner's body runs

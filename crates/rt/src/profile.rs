@@ -364,13 +364,18 @@ impl Profile {
     }
 }
 
-/// A hint line for each row called at least [`HINT_CALLS`] times on at most
-/// [`HINT_VALUES`] distinct first arguments, most calls first.
+/// A hint line for each of the program's own rows called at least
+/// [`HINT_CALLS`] times on at most [`HINT_VALUES`] distinct first
+/// arguments, most calls first. Library rows are left out: a user can't
+/// compute a standard-library function once.
 fn hint_lines(rows: &[Row]) -> String {
     let mut hints: Vec<&Row> = rows
         .iter()
         .filter(|row| {
-            row.calls >= HINT_CALLS && row.distinct_args >= 1 && row.distinct_args <= HINT_VALUES
+            !row.name.starts_with("Std.")
+                && row.calls >= HINT_CALLS
+                && row.distinct_args >= 1
+                && row.distinct_args <= HINT_VALUES
         })
         .collect();
     hints.sort_by(|a, b| b.calls.cmp(&a.calls).then_with(|| a.name.cmp(&b.name)));
@@ -799,6 +804,7 @@ mod tests {
                 "Rare.f".into(),
                 "Varied.g".into(),
                 "NoArgs.h".into(),
+                "Std.Map.Tree.buildFuel".into(),
             ],
             Sampling::EachEntry,
         );
@@ -819,6 +825,11 @@ mod tests {
         }
         // No runtime argument, so no hint.
         profile.calls[3].store(1200, Relaxed);
+        // A library function, called often on one value, is left out.
+        profile.calls[4].store(1200, Relaxed);
+        for _ in 0..1200 {
+            profile.record_arg(4, &arg);
+        }
 
         let report = profile.report(0);
         assert!(
@@ -830,5 +841,9 @@ mod tests {
         assert!(!report.contains("compute once: `Rare.f`"), "{report}");
         assert!(!report.contains("compute once: `Varied.g`"), "{report}");
         assert!(!report.contains("compute once: `NoArgs.h`"), "{report}");
+        assert!(
+            !report.contains("compute once: `Std.Map.Tree.buildFuel`"),
+            "{report}"
+        );
     }
 }
