@@ -360,26 +360,30 @@ pub(crate) fn is_user_match_helper(g: &Ev, id: stitchwort_core::DefId) -> bool {
     g.def(id).name().contains(".%match") && Some(id) != elim_helper(g)
 }
 
+/// An `if h: prop then yes h else no h` on the decision `decision`, computed
+/// to [`elim_helper`]'s call stuck on `test` (`decision.holds`).
+pub(crate) struct DecidedIf {
+    pub prop: stitchwort_core::Value,
+    pub decision: stitchwort_core::Value,
+    pub test: stitchwort_core::Value,
+    /// A function of the proof of `prop`.
+    pub yes: stitchwort_core::Value,
+    /// A function of the refutation of `prop`.
+    pub no: stitchwort_core::Value,
+}
+
 /// `value` as an `if`, if it is a decision's `if` computed to
-/// [`elim_helper`]'s call: the test, and each branch given a proof its
-/// body doesn't look at.
+/// [`elim_helper`]'s call.
 pub(crate) fn as_if(
-    g: &Ev,
     helper: Option<stitchwort_core::DefId>,
     value: &stitchwort_core::Value,
-) -> stitchwort_core::budget::Result<
-    Option<(
-        stitchwort_core::Value,
-        stitchwort_core::Value,
-        stitchwort_core::Value,
-    )>,
-> {
-    use stitchwort_core::value::{Elim, Head, Value, apply};
+) -> Option<DecidedIf> {
+    use stitchwort_core::value::{Elim, Head, Value};
     let (Some(helper), Value::Neutral(Head::Def(id), spine)) = (helper, value) else {
-        return Ok(None);
+        return None;
     };
     if *id != helper {
-        return Ok(None);
+        return None;
     }
     let args: Option<Vec<&Value>> = spine
         .iter()
@@ -388,12 +392,14 @@ pub(crate) fn as_if(
             _ => None,
         })
         .collect();
-    let Some([_, _, _, yes, no, test, _]) = args.as_deref() else {
-        return Ok(None);
+    let Some([prop, _, decision, yes, no, test, _]) = args.as_deref() else {
+        return None;
     };
-    Ok(Some((
-        (*test).clone(),
-        apply(g, (*yes).clone(), Value::Refl)?,
-        apply(g, (*no).clone(), Value::Refl)?,
-    )))
+    Some(DecidedIf {
+        prop: (*prop).clone(),
+        decision: (*decision).clone(),
+        test: (*test).clone(),
+        yes: (*yes).clone(),
+        no: (*no).clone(),
+    })
 }

@@ -291,6 +291,21 @@ impl Reader<'_> {
                         let (right, ty) = lemma(cx, lib.and_right, &args)?;
                         self.read(cx, right, &ty, origin, depth + 1)?;
                     }
+                    // The test, then the branch given the proof (or
+                    // refutation) the test gives it.
+                    (true, Some(BoolForm::IfAnd(then, p, d, branch))) => {
+                        let [test, of_branch, _] = lib.if_and_lemmas(then);
+                        let args = [
+                            both(cx, &p)?,
+                            both(cx, &d)?,
+                            both(cx, &branch)?,
+                            (proof.clone(), cx.eval(&proof)?),
+                        ];
+                        let (t, ty) = lemma(cx, test, &args)?;
+                        self.read(cx, t, &ty, origin, depth + 1)?;
+                        let (b, ty) = lemma(cx, of_branch, &args)?;
+                        self.read(cx, b, &ty, origin, depth + 1)?;
+                    }
                     (true, Some(BoolForm::ToBool(p, d))) => {
                         let sound = decision_field(cx, lib, 1, &d, proof.clone())?;
                         self.read(cx, sound, &p, origin, depth + 1)?;
