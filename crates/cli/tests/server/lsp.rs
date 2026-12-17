@@ -3366,6 +3366,36 @@ fn a_cancelled_proof_search_frees_its_worker() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Closing the editor while a proof search runs doesn't wait for the search
+/// to reach its time limit (SW-2066): shutdown cancels every pending search.
+#[test]
+fn shutdown_during_a_proof_search_is_prompt() {
+    let dir = temp_dir("action-shutdown");
+    let file = dir.join("swap.sw");
+    std::fs::write(&file, SWAP).unwrap();
+    let uri = uri(&file);
+    let mut options = options();
+    options.search_workers = 1;
+    options.search_wanted = 1000;
+    options.search_time = Duration::from_secs(120);
+    let peak = options.search_peak.clone();
+    let mut client = Client::start_with(options);
+    client.open(&uri, SWAP);
+    client.diagnostics(&uri, 1);
+    let _search = swap_search(&mut client, &uri);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while peak.load(Ordering::SeqCst) < 1 {
+        assert!(Instant::now() < deadline, "the search never ran");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    let started = Instant::now();
+    client.shutdown();
+    let took = started.elapsed();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(took < Duration::from_secs(10), "shutdown took {took:?}");
+}
+
 /// Searches for several documents run at most `search_workers` at a time.
 #[test]
 fn proof_searches_are_bounded_by_the_pool() {
