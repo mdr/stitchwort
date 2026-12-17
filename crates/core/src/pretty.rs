@@ -3166,16 +3166,20 @@ impl<'g> Printer<'g> {
             let [decision] = args[..] else {
                 return None;
             };
-            // `Nat` and `Int` decide `<` and `<=` by their own instances,
-            // not through an `Ord` dictionary: `(n.decLessEq 2).holds` is
-            // `n <= 2` (SW-2750).
+            // `Nat`, `Int` and `Float` decide `<` and `<=` by their own
+            // instances, not through an `Ord` dictionary:
+            // `(n.decLessEq 2).holds` is `n <= 2` (SW-2750, SW-7152).
             let (head, operands) = explicit_spine(decision.strip_loc());
             if let Term::Def(d) = head
                 && let [lhs, rhs] = operands[..]
             {
                 match &*self.g.def(*d).path {
-                    "Std.Nat.decLessThan" | "Std.Int.decLessThan" => return Some(("<", lhs, rhs)),
-                    "Std.Nat.decLessEq" | "Std.Int.decLessEq" => return Some(("<=", lhs, rhs)),
+                    "Std.Nat.decLessThan" | "Std.Int.decLessThan" | "Std.Float.decLessThan" => {
+                        return Some(("<", lhs, rhs));
+                    }
+                    "Std.Nat.decLessEq" | "Std.Int.decLessEq" | "Std.Float.decLessEq" => {
+                        return Some(("<=", lhs, rhs));
+                    }
                     _ => {}
                 }
             }
