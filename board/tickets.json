@@ -2890,7 +2890,7 @@
     {
       "id": 1500,
       "title": "Navigation: record types for unused pattern binders (hover, inlay hints); case split works around it with a probe",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -2899,7 +2899,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Record types for unused pattern binders in hover and inlay hints. Size M. Evidence: audit 22 Nov: still open\n\nStarted 17 Dec 14:11, Sonnet, est. 40 min (reproduce first).",
+      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Record types for unused pattern binders in hover and inlay hints. Size M. Evidence: audit 22 Nov: still open\n\nStarted 17 Dec 14:11, Sonnet, est. 40 min (reproduce first).\n\nProgress 17 Dec: hover on an unused pattern variable now shows its type in match arms, clauses (arm leaves record binder spans and levels while navigation is on; noted in enter_leaf) and destructuring lets (patlet). Inlay hints are let-only by design (D2244), unchanged. The case-split probe is not redundant: it needs the type's constructors, not its printed text.",
       "created": "2026-11-06",
       "updated": "2026-12-17",
       "commits": []
