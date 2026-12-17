@@ -63396,7 +63396,7 @@
     {
       "id": 7155,
       "title": "Proof search: reserve a share of the work budget for the induction-hypothesis stage (search_at.rs breaks out once the checker is out of budget), so goals needing the IH plus facts (2021 day 12 Rules.sw 'Inr later') are found; then restore search_at_on_real_2021_goals' bar from 76% to 84% (SW-7153 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63404,7 +63404,7 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "Started 17 Dec 18:19, Sonnet, est. 45 min.",
+      "body": "\nStarted 17 Dec 18:19, Sonnet, est. 45 min.\n\n18:50 Reserve of a tenth: search_at_on_real_2021_goals 20/26 -> 22/26; Model result: Sonnet, worked, 30 min (est. 45)\n",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
