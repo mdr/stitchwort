@@ -63105,7 +63105,7 @@
     {
       "id": 7142,
       "title": "W-ARRAY-COPY: result summary for functions whose result is built in a lifted match (Res::From through the helper's result), so a caller can place the scrutinee's .fst.cells: false warning at aoc Aoc/Common/Solver.sw:303 Store.applyAllKeeping (machine: no copy), probe a1 in SW-7131's scratch r/. From SW-7131 (docs/reviews/SW-7131-held-record.md). Opus (consume analysis); Opus review.",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63113,7 +63113,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 17 Dec 13:03, Opus, est. 45 min.",
+      "body": "Started 17 Dec 13:03, Opus, est. 45 min.\n\n17 Dec 13:44: done in 8e02424a3 (lane/SW-7142), 40 min. Three causes of Store.step's Unknown result fixed in consume.rs: an argument the call lets go of no longer shares its result; Nat-typed parameters are Own::Nothing; a result failing as a whole is split by field with Source::Shared. Aoc.Common (--no-cache) has no warning; SW-7131 probes all rerun, every machine copy still warns. Notes: docs/reviews/SW-7142-result-summary.md.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
