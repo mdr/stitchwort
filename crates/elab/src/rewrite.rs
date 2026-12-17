@@ -509,7 +509,33 @@ fn report_retried(span: Span) {
     );
 }
 
+/// [`rewrite_goal_inner`], with the `W-REWRITE-UNCONFIRMED` its rules left
+/// attached to the error as a note when it fails: the failed attempt's
+/// warnings are dropped, and the unchecked copy may be why it failed.
 fn rewrite_goal_once(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let result = rewrite_goal_inner(cx, expr, expected);
+    let Err(error) = result else {
+        return result;
+    };
+    let span = expr.span();
+    let warnings = cx.e.attempt.lambda_warnings.borrow();
+    let unconfirmed = warnings.iter().find(|w| {
+        w.code == "W-REWRITE-UNCONFIRMED"
+            && (w.labels.first())
+                .is_some_and(|l| span.start <= l.span.start && l.span.end <= span.end)
+    });
+    match unconfirmed {
+        Some(w) => Err(error.with_note(format!(
+            "{} ({}): {}",
+            w.message,
+            w.code,
+            w.notes.get(1).map_or("", String::as_str)
+        ))),
+        None => Err(error),
+    }
+}
+
+fn rewrite_goal_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let Expr::Rewrite {
         rules,
         target,
