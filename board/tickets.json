@@ -63466,7 +63466,7 @@
     {
       "id": 7157,
       "title": "Proof search: 8 of the 10 misses in the pinned std bench sample are …Example theorems or runs… lemmas proved by a lemma applied at a different instance; see whether stage 2 should find those (SW-7156 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63474,10 +63474,12 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Started 17 Dec 21:10, Sonnet, est. 45 min; investigate first, change only if a clear rule emerges.",
+      "body": "Started 17 Dec 21:10, Sonnet, est. 45 min; investigate first, change only if a clear rule emerges.\n\nModel result: Sonnet, worked, ~23 min (est. 45). Goals keep their folded form for lemma lookup: std bench 17 → 18/27 (bar 65%), real 2021 goals 22/26 unchanged. Other 9 misses: 2 instance dictionaries (SW-7163), 4 arithmetic/computed args, 2 unfolding mismatch, 1 planned-not-closing (SW-7164).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "c05930fde8"
+      ]
     },
     {
       "id": 7158,
