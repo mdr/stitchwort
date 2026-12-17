@@ -1622,7 +1622,7 @@
     {
       "id": 1223,
       "title": "Editor hint for recursive functions: 'runs as a loop' or 'a frame per call (line N, under +)', no warning",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -1631,7 +1631,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "D2315 (Matt, 4 Nov 2026): yes, after the @[tailrec] lane.\n\nAudit note (22 Nov): Audit 22 Nov: no hint exists (nothing in crates/lsp or crates/driver says 'runs as a loop'); D2315 was answered yes by Matt and @[tailrec] has landed (crates/elab/src/attributes.rs), so this is ready to schedule.\n\nTriage (D3799, 2026-11-29): D2315 answered yes and @[tailrec] has landed, so ready to schedule. Size M. Evidence: grep 'runs as a loop' finds no editor hint (only attributes.rs:100 docs, tests)\n\n17 Dec 10:13: design look started (Opus paper lane), hint day.",
+      "body": "D2315 (Matt, 4 Nov 2026): yes, after the @[tailrec] lane.\n\nAudit note (22 Nov): Audit 22 Nov: no hint exists (nothing in crates/lsp or crates/driver says 'runs as a loop'); D2315 was answered yes by Matt and @[tailrec] has landed (crates/elab/src/attributes.rs), so this is ready to schedule.\n\nTriage (D3799, 2026-11-29): D2315 answered yes and @[tailrec] has landed, so ready to schedule. Size M. Evidence: grep 'runs as a loop' finds no editor hint (only attributes.rs:100 docs, tests)\n\n17 Dec 10:13: design look started (Opus paper lane), hint day.\n\nStarted 17 Dec 10:16, Sonnet, est. 50 min.",
       "created": "2026-11-04",
       "updated": "2026-12-17",
       "commits": []
@@ -62838,9 +62838,9 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Design note started 16 Dec 17:05, Opus paper lane, est. 25 min.\n\n16 Dec 17:12: design note docs/proposals/effects-memo-across-lets.md (Opus paper, ~6 min): reuse across inert lets (name only ever read as a missing call head; rigid non-function, non-computation type), spine entries per let, base-identity chain; shadow memo covers it. Est. 3,000 lets 2.3 → ~0.4 s. Implementation choice, no D. Next: Opus implementation lane, ~60 min, after SW-7127 lands (both touch effects.rs).\n\nImplementation started 16 Dec 17:54, Opus, est. 60 min.\n\n16 Dec 20:31: stopped at 1.5x (2.5 h; ~1.5 h build starved at load 39). Works: l3000 pre-pass 2,087 → 196 ms, u3000 3,548 → 309; steps same; shadow memo clean. Last edit untested; resumed to finish checks only. Opus review after.",
+      "body": "Design note started 16 Dec 17:05, Opus paper lane, est. 25 min.\n\n16 Dec 17:12: design note docs/proposals/effects-memo-across-lets.md (Opus paper, ~6 min): reuse across inert lets (name only ever read as a missing call head; rigid non-function, non-computation type), spine entries per let, base-identity chain; shadow memo covers it. Est. 3,000 lets 2.3 → ~0.4 s. Implementation choice, no D. Next: Opus implementation lane, ~60 min, after SW-7127 lands (both touch effects.rs).\n\nImplementation started 16 Dec 17:54, Opus, est. 60 min.\n\n16 Dec 20:31: stopped at 1.5x (2.5 h; ~1.5 h build starved at load 39). Works: l3000 pre-pass 2,087 → 196 ms, u3000 3,548 → 309; steps same; shadow memo clean. Last edit untested; resumed to finish checks only. Opus review after.\n\n17 Dec 10:16: lane finished: shadow mode clean with final binary; Opus review started. Model result: Opus, worked, ~3.5 h wall (est. 60 min; ~2 h build starvation at load 39-90).",
       "created": "2026-12-16",
-      "updated": "2026-12-16",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
