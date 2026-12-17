@@ -46,6 +46,27 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 17 Dec 2026
 
+### SW-1241: a proof search for a file on its own, in a folder with no check cache, reuses the search thread's library session
+
+Reported 4 Nov: a code action in a folder with no `.stitchwort/cache`
+elaborates the whole library each time (about 9 s). Reproduced 17 Dec with
+`stitchwort lsp` over stdio (release, load about 10): the code action
+itself and hover answer in 0.00 s (the action list is built from the
+published goal; the search is the "Search for a proof" command it carries).
+That command, for a file with no `stitchwort.yaml`, took 32 s and again
+34 s: `closing_actions` made a fresh session for each search, which loaded
+every library file, and a second for checking. A project's file already
+searched in the kept session (`with_project_session`): 39 s the first time
+with no cache, 0.08 s after. With a `.stitchwort/cache` beside the file, 37 s
+once then 0.8 s.
+
+Change: a file on its own with no cache folder searches in that kept
+session too (`actions_at_text_in`, `search_at_text_in`); the checking
+session stays fresh, loading only what the file imports. Second search of
+the same file: 34 s to 0.19 s, the same proof offered. Not changed: the
+first search of a cache-less folder (32 to 39 s, the library's cold load);
+a file with a cache folder keeps its own path.
+
 ### SW-7147: the bench regression at e08122c1f was the shadow memo mode, not a commit; the bench now refuses to run with it set
 
 Overmind's bench at e08122c1f reported, against `bench/baseline.toml`:

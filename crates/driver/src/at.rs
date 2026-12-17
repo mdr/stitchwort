@@ -20,7 +20,8 @@ use crate::live::{FileAnswers, LiveRef, Place, ScopeName};
 use crate::nav::Range;
 use crate::project::Files;
 use crate::search_at::{
-    AtOptions, AtReport, GoalAt, ProjectGoal, paste_text, search_at_text, tactic_proof,
+    AtOptions, AtReport, GoalAt, ProjectGoal, paste_text, search_at_text, search_at_text_in,
+    tactic_proof,
 };
 
 // ---- text positions -----------------------------------------------------
@@ -766,6 +767,29 @@ pub fn actions_at_text(
     cache: Option<&std::path::Path>,
 ) -> Option<Vec<Action>> {
     let report = search_at_text(new_session, name, text, goal_line(range), options, cache).ok()?;
+    Some(actions_from(&report, text, range))
+}
+
+/// [`actions_at_text`] searching in `session`, which a host keeps with the
+/// library loaded (SW-1241); `new_session` makes the checking session.
+pub fn actions_at_text_in(
+    session: &mut Session,
+    new_session: &dyn Fn() -> Session,
+    name: &str,
+    text: &str,
+    range: Range,
+    options: &AtOptions,
+) -> Option<Vec<Action>> {
+    let report = search_at_text_in(
+        session,
+        new_session,
+        name,
+        text,
+        goal_line(range),
+        options,
+        None,
+    )
+    .ok()?;
     Some(actions_from(&report, text, range))
 }
 

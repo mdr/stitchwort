@@ -3066,6 +3066,50 @@ fn a_second_search_without_a_cache_folder_makes_no_equations() {
     });
 }
 
+/// A file on its own in a folder with no check cache searches in the thread's
+/// kept session, as a project's file does: a fresh session per search loaded
+/// the whole library each time (about 30 s cold, SW-1241). The kept session
+/// exists after the first search and the second makes no equations.
+#[test]
+fn a_second_search_of_a_file_on_its_own_reuses_the_library_session() {
+    big_stack(|| {
+        let text = "namespace Demo\n\ntheorem f (o: Option (Option Nat)): o = o := ?\n";
+        let options = Options::new(STACK);
+        let bytes = common::cached_bundle(&options, STACK);
+        let bundle = stitchwort_driver::check_cache::LibraryBundle::decode(&bytes).unwrap();
+        options.library.set(Arc::new(bundle)).ok().unwrap();
+        let mut s = Session::open_loose(text, options.clone());
+        s.searcher = Arc::new(stitchwort_lsp::Searcher::new(options, s.memory.clone()));
+        let character = text.lines().nth(2).unwrap().find('?').unwrap() as u32;
+        let search = |s: &mut Session| {
+            let at = json!({"textDocument": {"uri": URI},
+                            "range": {"start": {"line": 2, "character": character},
+                                      "end": {"line": 2, "character": character}},
+                            "context": {"diagnostics": []}});
+            let actions = s.request_any("textDocument/codeAction", at);
+            let titles: Vec<&str> = (actions.as_array().unwrap().iter())
+                .map(|a| a["title"].as_str().unwrap())
+                .collect();
+            let search = (actions.as_array().unwrap().iter())
+                .find(|a| a["title"] == "Search for a proof")
+                .unwrap_or_else(|| panic!("{titles:?}"));
+            let answer = s.request_searched(
+                "workspace/executeCommand",
+                json!({"command": search["command"]["command"],
+                       "arguments": search["command"]["arguments"]}),
+            );
+            assert_eq!(answer["proofs"].as_array().unwrap().len(), 1, "{answer}");
+            stitchwort_lsp::warm_search_equation_counts()
+        };
+        let first = search(&mut s).expect("the first search kept no session");
+        let second = search(&mut s).expect("the second search kept no session");
+        assert_eq!(
+            first, second,
+            "the second search made or replayed equations"
+        );
+    });
+}
+
 /// With a cache folder the first search replays the equations from it, and
 /// the second replays none again: the warm session kept them (SW-4978; it
 /// replayed all 895 segments each search before, about 0.5 s).
@@ -3424,4 +3468,62 @@ fn selecting_a_pipe_statement_shows_its_type() {
 #[test]
 fn selecting_a_call_with_a_performing_argument_shows_its_type() {
     assert_selection_type("check (step n)\n  \"done\"", "check (step n)", "()");
+}
+
+/// The kept session a file on its own is searched in doesn't carry one
+/// file's definitions into the next search: two files that define `helper`
+/// differently, one with a lemma the other lacks, each searched in turn and
+/// the first again after an edit (SW-1241).
+#[test]
+fn searches_of_files_on_their_own_share_no_definitions() {
+    big_stack(|| {
+        let options = Options::new(STACK);
+        let bytes = common::cached_bundle(&options, STACK);
+        let bundle = stitchwort_driver::check_cache::LibraryBundle::decode(&bytes).unwrap();
+        options.library.set(Arc::new(bundle)).ok().unwrap();
+        let proofs = |text: &str| -> Vec<String> {
+            let mut s = Session::open_loose(text, options.clone());
+            s.searcher = Arc::new(stitchwort_lsp::Searcher::new(
+                options.clone(),
+                s.memory.clone(),
+            ));
+            let line = text.lines().count() - 1;
+            let character = text.lines().last().unwrap().find('?').unwrap() as u32;
+            let at = json!({"textDocument": {"uri": URI},
+                            "range": {"start": {"line": line, "character": character},
+                                      "end": {"line": line, "character": character}},
+                            "context": {"diagnostics": []}});
+            let actions = s.request_any("textDocument/codeAction", at);
+            let search = (actions.as_array().unwrap().iter())
+                .find(|a| a["title"] == "Search for a proof")
+                .unwrap_or_else(|| panic!("{actions}"));
+            let answer = s.request_searched(
+                "workspace/executeCommand",
+                json!({"command": search["command"]["command"],
+                       "arguments": search["command"]["arguments"]}),
+            );
+            (answer["proofs"].as_array().unwrap().iter())
+                .map(|p| p["title"].as_str().unwrap().to_string())
+                .collect()
+        };
+        let a = "namespace Demo\n\ndef helper: Nat := 1\n\ntheorem onlyA: helper = 1 := byComputing\n\n\
+                 theorem g: helper = 1 := ?\n";
+        let b = "namespace Demo\n\ndef helper: Nat := 2\n\ntheorem g: helper = 2 := ?\n";
+        let a_edited = "namespace Demo\n\ndef helper: Nat := 3\n\ntheorem g: helper = 3 := ?\n";
+        let closes = |found: Vec<String>, what: &str| {
+            assert!(
+                found
+                    .iter()
+                    .any(|t| t.starts_with("Replace ? with `byComputing`")),
+                "{what}: {found:?}"
+            );
+            assert!(
+                found.iter().all(|t| !t.contains("onlyA") || what == "a"),
+                "{what}: {found:?}"
+            );
+        };
+        closes(proofs(a), "a");
+        closes(proofs(b), "b");
+        closes(proofs(a_edited), "a edited");
+    });
 }

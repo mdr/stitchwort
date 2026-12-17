@@ -6365,12 +6365,22 @@ fn closing_actions(
         .and_then(|n| n.to_str())
         .unwrap_or("file.sw");
     let cache = path.parent().and_then(|dir| source.file_cache(dir));
+    let new_session = || {
+        let mut session = search_session(server);
+        watch_cancel(&mut session, cancel.clone());
+        session
+    };
+    if cache.is_none() {
+        // No check cache in the folder: the search thread's kept session
+        // already has the library loaded, which a fresh one would load again
+        // for every search (about 30 s cold, SW-1241).
+        return with_project_session(server, None, true, cancel.clone(), |session| {
+            pos::actions_at_text_in(session, &new_session, name, text, ranged(range), options)
+        })
+        .flatten();
+    }
     pos::actions_at_text(
-        &|| {
-            let mut session = search_session(server);
-            watch_cancel(&mut session, cancel.clone());
-            session
-        },
+        &new_session,
         name,
         text,
         ranged(range),
