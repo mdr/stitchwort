@@ -2822,7 +2822,7 @@
     {
       "id": 1487,
       "title": "stitchwort doc should list and find a record's generated T.ext (today: no declaration named); and T.ext should take its two records implicitly (D2422)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -2831,10 +2831,12 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From 2020 day 12 (SW-1483), 5 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nTriage (D3799, 2026-11-29): doc should list T.ext; implicit-record change is D2422 follow-up. Size S. Evidence: docs/syntax.md:559 documents T.ext as generated, but doc has no entry for it (audit 22 Nov; my probe was inconclusive: the scratch binary is older than std)\n\nStarted 17 Dec 21:35, DeepSeek, est. 25 min; first part only (doc lists and finds T.ext); the implicit-records part stays for D2422.",
+      "body": "From 2020 day 12 (SW-1483), 5 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nTriage (D3799, 2026-11-29): doc should list T.ext; implicit-record change is D2422 follow-up. Size S. Evidence: docs/syntax.md:559 documents T.ext as generated, but doc has no entry for it (audit 22 Nov; my probe was inconclusive: the scratch binary is older than std)\n\nStarted 17 Dec 21:35, DeepSeek, est. 25 min; first part only (doc lists and finds T.ext); the implicit-records part stays for D2422.\n\nModel result: DeepSeek, worked, ~20 min (est. 25). doc lists a record's generated T.ext (marked generated) and finds doc T.ext; a project record is checked even with --theorems 0 to list it (documented). Implicit-records part still waits on D2422.",
       "created": "2026-11-05",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "2c3d613088"
+      ]
     },
     {
       "id": 1491,
