@@ -1,5 +1,5 @@
 {
-  "next": 7145,
+  "next": 7146,
   "tickets": [
     {
       "id": 47,
@@ -53537,7 +53537,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6573 (11 Dec 2026).\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 11:23, Sonnet, est. 40 min (hint day).\n\n17 Dec 12:18: Sonnet stopped at ~54 min (est. 40): (b) prefix form works (34eafe597); (a) Nat fact recorded in an undone attempt, lost; no tests run; docs describe (a). Model result: Sonnet, partly done (elaborator undo/queue plumbing). Escalate to Opus from the branch at the next free slot.\n\n17 Dec 12:22: Opus started from the branch.",
+      "body": "From SW-6573 (11 Dec 2026).\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 11:23, Sonnet, est. 40 min (hint day).\n\n17 Dec 12:18: Sonnet stopped at ~54 min (est. 40): (b) prefix form works (34eafe597); (a) Nat fact recorded in an undone attempt, lost; no tests run; docs describe (a). Model result: Sonnet, partly done (elaborator undo/queue plumbing). Escalate to Opus from the branch at the next free slot.\n\n17 Dec 12:22: Opus started from the branch.\n\n17 Dec 12:41: Opus finished (52ded5f95, ~20 min): note_map_call at the end of infer/infer_unrun/check (every route), undo-logged; list_of_nats accepts List Nat / CompIn Empty / CompD Total Empty only. Reviewed by orchestrator: approved; label mismatch → SW-7145. Merges after SW-7131's check.",
       "created": "2026-12-11",
       "updated": "2026-12-17",
       "commits": []
@@ -63130,6 +63130,22 @@
     {
       "id": 7144,
       "title": "[DeepSeek] L-UNUSED-ABILITY's fix leaves spare brackets: def f (n: Nat): {Fail} (Nat → {Fail} Nat) becomes (Nat → {Fail} Nat); drop the brackets when the removed row was the only thing outside them (also the older f2 shape). From SW-6517. XS.",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7145,
+      "title": "[DeepSeek] L-SUM-BY on a Nat Map sum whose function isn't a lambda (mapOpaque in examples/accept/lint-sum-by.sw): the label says write `m.sumBy (key value => …)` but the fix keeps the list; make the label match the fix (say the list form) there. Also: the piped `xs |> .map f |> .sum` form isn't recognised as a Set/Map container by map_fold_parts (lint.rs). From SW-6591. XS.",
       "status": "backlog",
       "agent": "",
       "where": "",
