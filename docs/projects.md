@@ -421,6 +421,11 @@ whatever directory the command runs from. When Stitchwort creates
 don't edit your own `.gitignore`. File mode keeps today's location: under
 the working directory. `--cache-dir` overrides both.
 
+The editor keeps a shared library cache at `$XDG_CACHE_HOME/stitchwort/lone`
+(or `~/.cache/stitchwort/lone`) for proof searches of files outside a
+project and outside any folder with its own cache; it holds the library's
+entries only.
+
 ## Errors you may see
 
 | Code | Meaning |

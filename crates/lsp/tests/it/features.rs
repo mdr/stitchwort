@@ -3110,6 +3110,42 @@ fn a_second_search_of_a_file_on_its_own_reuses_the_library_session() {
     });
 }
 
+/// A file on its own in a folder with no check cache of its own reads the
+/// library from the cache the source gives such files (the user's, on disk),
+/// as a folder's cache would serve: the first search replays the library's
+/// files and checks none, where it checked them all from source (about 35 s
+/// cold, SW-7151).
+#[test]
+fn the_first_search_of_a_file_on_its_own_replays_the_library_from_the_shared_cache() {
+    big_stack(|| {
+        let text = "namespace Demo\n\ntheorem f (o: Option (Option Nat)): o = o := ?\n";
+        // Fills the shared folder, as a first search in any folder would.
+        let _ = common::cached_memory(STACK);
+        let shared = stitchwort_driver::driver::test_std_cache_dir(STACK).join("lsp");
+        let memory = Arc::new(Memory::with_lone_cache(shared));
+        let options = Options::new(STACK);
+        let mut s = Session::open_in(text, json!({}), options.clone(), memory.clone());
+        s.searcher = Arc::new(stitchwort_lsp::Searcher::new(options, memory));
+        let character = text.lines().nth(2).unwrap().find('?').unwrap() as u32;
+        let at = json!({"textDocument": {"uri": URI},
+                        "range": {"start": {"line": 2, "character": character},
+                                  "end": {"line": 2, "character": character}},
+                        "context": {"diagnostics": []}});
+        let actions = s.request_any("textDocument/codeAction", at);
+        let search = (actions.as_array().unwrap().iter())
+            .find(|a| a["title"] == "Search for a proof")
+            .unwrap();
+        let answer = s.request_searched(
+            "workspace/executeCommand",
+            json!({"command": search["command"]["command"],
+                   "arguments": search["command"]["arguments"]}),
+        );
+        assert_eq!(answer["proofs"].as_array().unwrap().len(), 1, "{answer}");
+        let (hits, misses) = stitchwort_lsp::warm_search_file_counts().unwrap();
+        assert!(hits > 0 && misses < 5, "{hits} hits, {misses} misses");
+    });
+}
+
 /// With a cache folder the first search replays the equations from it, and
 /// the second replays none again: the warm session kept them (SW-4978; it
 /// replayed all 895 segments each search before, about 0.5 s).

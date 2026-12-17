@@ -6082,6 +6082,19 @@ pub fn warm_search_equation_counts() -> Option<(usize, usize)> {
     })
 }
 
+/// How many files the calling thread's search session replayed from its
+/// check cache and how many it checked, as `(hits, misses)`, once it has
+/// searched. For tests of where a search gets the library.
+#[doc(hidden)]
+pub fn warm_search_file_counts() -> Option<(usize, usize)> {
+    WARM.with(|w| {
+        (w.borrow().as_ref()).map(|warm| {
+            let stats = warm.session.elab.check_cache_stats();
+            (stats.hits, stats.misses)
+        })
+    })
+}
+
 /// Makes the library's put-off equations in the warm session, with the cache
 /// a search would read them from, and moves the session's mark after them:
 /// the rewind after each search then keeps them, where it forgot them and the
@@ -6089,13 +6102,13 @@ pub fn warm_search_equation_counts() -> Option<(usize, usize)> {
 /// (seconds). They are std's only (`eqs.std.`; a project's are made on demand,
 /// after the mark), and std can't change in a running server, so what is kept
 /// can't go stale. A cancelled or failed generation is rewound away.
-fn keep_equations(mut warm: Warm, cache: Option<&Path>) -> Warm {
+fn keep_equations(mut warm: Warm, cache: Option<&Path>, library_only: bool) -> Warm {
     warm.session.elab.clear_check_cache();
     if let Some(store) = &warm.store {
         warm.session.elab.set_check_cache(store.clone());
     }
     if let Some(dir) = cache {
-        warm.session.use_check_cache(dir);
+        use_cache(&mut warm.session, dir, library_only);
     }
     let made = warm.session.elab.generate_deferred_equations().is_ok()
         && !warm.session.elab.kernel.machine.budget.cancelled();
@@ -6142,6 +6155,29 @@ fn with_project_session<T>(
     cancel: Arc<AtomicBool>,
     f: impl FnOnce(&mut Session) -> T,
 ) -> Option<T> {
+    with_cached_session(server, cache, false, equations, cancel, f)
+}
+
+/// `session` reading and writing the check cache in `dir`: the library's
+/// entries only when the folder is shared by files from any folder
+/// ([`Source::lone_cache`]), so it doesn't collect their own namespaces'.
+fn use_cache(session: &mut Session, dir: &Path, library_only: bool) {
+    if library_only {
+        session.use_library_check_cache(dir);
+    } else {
+        session.use_check_cache(dir);
+    }
+}
+
+/// [`with_project_session`] with the cache's `library_only` stated.
+fn with_cached_session<T>(
+    server: &Options,
+    cache: Option<&Path>,
+    library_only: bool,
+    equations: bool,
+    cancel: Arc<AtomicBool>,
+    f: impl FnOnce(&mut Session) -> T,
+) -> Option<T> {
     {
         let key = (server.stack, server.library.get().map(|b| b.id()));
         // Taken out while in use, so that a panic leaves none behind.
@@ -6151,7 +6187,7 @@ fn with_project_session<T>(
             None => {
                 let mut session = search_session(server);
                 if let Some(dir) = cache {
-                    session.use_check_cache(dir);
+                    use_cache(&mut session, dir, library_only);
                 }
                 // A failed load isn't repeated by `f` in the same request:
                 // its probe or search would load the library again.
@@ -6178,7 +6214,7 @@ fn with_project_session<T>(
         }
         watch_cancel(&mut warm.session, cancel);
         if equations && !warm.equations {
-            warm = keep_equations(warm, cache);
+            warm = keep_equations(warm, cache, library_only);
         }
         let found = f(&mut warm.session);
         warm.session.elab.kernel.machine.budget.watch_cancel(false);
@@ -6374,9 +6410,20 @@ fn closing_actions(
         // No check cache in the folder: the search thread's kept session
         // already has the library loaded, which a fresh one would load again
         // for every search (about 30 s cold, SW-1241).
-        return with_project_session(server, None, true, cancel.clone(), |session| {
-            pos::actions_at_text_in(session, &new_session, name, text, ranged(range), options)
-        })
+        // The kept session's first load reads the library from the shared
+        // cache for files on their own, if there is one: the same entries
+        // `check` and `search` replay from a folder's cache (SW-7151).
+        let shared = path.parent().and_then(|dir| source.lone_cache(dir));
+        return with_cached_session(
+            server,
+            shared.as_deref(),
+            true,
+            true,
+            cancel.clone(),
+            |session| {
+                pos::actions_at_text_in(session, &new_session, name, text, ranged(range), options)
+            },
+        )
         .flatten();
     }
     pos::actions_at_text(
