@@ -7198,7 +7198,7 @@
     {
       "id": 2023,
       "title": "[Sonnet] Profiler: a line naming a function called many times on few distinct values",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -7207,10 +7207,13 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From docs/proposals/compute-once.md. Stage 0b; replaces SW-1576's lint. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: open; no profiler line for repeated calls found.\n\nTriage (D3799, 2026-11-29): profiler line for a function called many times on few values Size S. Evidence: no profiler line for repeated calls found\n\nStarted 17 Dec 22:45, DeepSeek, est. 30 min (compute-once.md stage 0b).",
+      "body": "From docs/proposals/compute-once.md. Stage 0b; replaces SW-1576's lint. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: open; no profiler line for repeated calls found.\n\nTriage (D3799, 2026-11-29): profiler line for a function called many times on few values Size S. Evidence: no profiler line for repeated calls found\n\nStarted 17 Dec 22:45, DeepSeek, est. 30 min (compute-once.md stage 0b).\n\nModel result: DeepSeek, needed fixes (hinted Std internals; filtered), ~25 min (est. 30). Machine profiler counts distinct first args per row (cap 64); hint for >=1000 calls on <=8 values, program's own rows only. False hint on recursive helpers with a fixed first arg -> SW-7167.",
       "created": "2026-11-07",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "70de8c59ff",
+        "3c270f2ca1"
+      ]
     },
     {
       "id": 2024,
