@@ -808,8 +808,15 @@ pub fn index_data_within(
                 .collect(),
             _ => Vec::new(),
         };
+        // Readers tell goals by this severity; `check: open-goals: warn`
+        // softens the report's goals to warnings, but the index keeps them.
+        let severity = if d.code == "GOAL" {
+            Severity::Goal
+        } else {
+            d.severity
+        };
         diags.push(IndexDiagnostic {
-            severity: d.severity,
+            severity,
             code: d.code,
             message: d.message.clone(),
             at,
