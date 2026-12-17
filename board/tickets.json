@@ -2709,7 +2709,7 @@
     {
       "id": 1478,
       "title": "E-REFL after a match: when the sides differ only in a term the match split on, say so and suggest match e: and rewriting with e; omega's 'facts: none in scope' after an unnamed match comparison likewise suggests naming it",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -2718,10 +2718,13 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From 2020 day 11 (SW-1470), 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: related but not the same: SW-3678 (merged, 85cc14733/8e18aa3b9) adds an E-REFL note when a match e: left its scrutinee only inside a stuck call; this ticket's case (sides differing only in a term the match split on) and omega's 'facts: none in scope' note are not covered by it as far as the commit message says. Recheck on the day 11 repro.\n\nBacklog grooming 27 Nov 2026: Vocabulary: \"E-REFL\" is still the code, but the message says `byComputing`; \"omega's 'facts: none in scope'\" is `arithmetic`'s Note 1 (`facts: none in scope`, reproduced with `theorem u (a b c: Nat): a - (a - c) = c := arithmetic`). Suggest `match e:` and `rewrite e then …` (not `in`).\n\nTriage (D3799, 2026-11-29): Different case from SW-3678 remains; suggest match e: and rewrite e then. Size S. Evidence: SW-3678 (85cc14733/8e18aa3b9) covers only the stuck-call case; arithmetic note 'facts: none in scope' reproduced by grooming 27 Nov\n\nStarted 17 Dec 16:26, Sonnet, est. 40 min (reproduce first).\n\n17 Dec 16:42: Sonnet: item 2 (arithmetic 'facts: none in scope' after an unnamed comparison match → 'write `match h: a <= b`') approved. Item 1 (byComputing note) dropped: over-general (fires where naming doesn't help, match-refl-false-premise) and duplicates the existing 'an arm needed this match's equation … Name it' note in the only reproducing case; the original day 11 case no longer arises. Orchestrator's call.",
+      "body": "From 2020 day 11 (SW-1470), 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: related but not the same: SW-3678 (merged, 85cc14733/8e18aa3b9) adds an E-REFL note when a match e: left its scrutinee only inside a stuck call; this ticket's case (sides differing only in a term the match split on) and omega's 'facts: none in scope' note are not covered by it as far as the commit message says. Recheck on the day 11 repro.\n\nBacklog grooming 27 Nov 2026: Vocabulary: \"E-REFL\" is still the code, but the message says `byComputing`; \"omega's 'facts: none in scope'\" is `arithmetic`'s Note 1 (`facts: none in scope`, reproduced with `theorem u (a b c: Nat): a - (a - c) = c := arithmetic`). Suggest `match e:` and `rewrite e then …` (not `in`).\n\nTriage (D3799, 2026-11-29): Different case from SW-3678 remains; suggest match e: and rewrite e then. Size S. Evidence: SW-3678 (85cc14733/8e18aa3b9) covers only the stuck-call case; arithmetic note 'facts: none in scope' reproduced by grooming 27 Nov\n\nStarted 17 Dec 16:26, Sonnet, est. 40 min (reproduce first).\n\n17 Dec 16:42: Sonnet: item 2 (arithmetic 'facts: none in scope' after an unnamed comparison match → 'write `match h: a <= b`') approved. Item 1 (byComputing note) dropped: over-general (fires where naming doesn't help, match-refl-false-premise) and duplicates the existing 'an arm needed this match's equation … Name it' note in the only reproducing case; the original day 11 case no longer arises. Orchestrator's call.\n\nModel result: Sonnet, needed fixes (item 1's note over-general; removed), ~15+5 min (est. 40).",
       "created": "2026-11-05",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "43b4e4ca1a",
+        "e615e6c89f"
+      ]
     },
     {
       "id": 1479,
