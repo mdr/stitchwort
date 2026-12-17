@@ -763,7 +763,6 @@ An arm below arms that match numbers, characters or texts gets an equation with 
 type Keyword = | Def | Theorem
 
 -- Written as arms: the proofs below use its equations, `keyword.eq3`.
-@[allow "match-some"]
 def keyword (word: Text): Option Keyword := match word with
   | "def" => Some Def
   | "theorem" => Some Theorem
