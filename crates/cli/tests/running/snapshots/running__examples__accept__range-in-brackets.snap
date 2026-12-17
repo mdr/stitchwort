@@ -9,5 +9,14 @@ expression: warnings
    │                                 ───┬───  
    │                                    ╰───── this range is the list's only element
    │ 
-   │ Note: write `0 ..< n` for the numbers, or `[(0 ..< n)]` if a list holding a list is meant
+   │ Note: write `0 ..< 3` for the numbers, or `[(0 ..< 3)]` if a list holding a list is meant
 ───╯
+[W-RANGE-IN-BRACKETS] Warning: this is a list with one element, the range inside the brackets; a range is already a list, so drop the brackets
+    ╭─[ accept/range-in-brackets.sw:14:51 ]
+    │
+ 14 │ def nestedThrough (a b: Nat): List (List Nat) := [a ..= b]
+    │                                                   ───┬───  
+    │                                                      ╰───── this range is the list's only element
+    │ 
+    │ Note: write `a ..= b` for the numbers, or `[(a ..= b)]` if a list holding a list is meant
+────╯
