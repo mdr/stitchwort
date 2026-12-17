@@ -1442,7 +1442,7 @@ fn keep_search_worker(
                 notices.recovery(
                     lsp_types::MessageType::ERROR,
                     "Stitchwort stopped running proof searches after repeated internal errors. \
-                     Reload the window to get them back.",
+                     Restart the server to get them back.",
                 );
             }
             // Answered at once, rather than left waiting for a worker.
@@ -4269,7 +4269,7 @@ fn keep_checker(
                 notices.recovery(
                     lsp_types::MessageType::ERROR,
                     "Stitchwort stopped checking after an internal error. \
-                     Reload the window.",
+                     Restart the server.",
                 );
                 return;
             }
@@ -4307,8 +4307,8 @@ fn keep_checker(
         } else if !session.spend() {
             notices.recovery(
                 lsp_types::MessageType::ERROR,
-                "Stitchwort stopped checking after repeated internal errors. Reload \
-                 the window to start again.",
+                "Stitchwort stopped checking after repeated internal errors. Restart \
+                 the server to start again.",
             );
             kept.stopped = Some(
                 "internal error: checking stopped after repeated internal errors; reload \
@@ -4351,7 +4351,7 @@ fn quarantine(
             &format!(
                 "Stitchwort stopped checking {name} after repeated internal errors. {}",
                 if retired {
-                    "Reload the window to start again."
+                    "Restart the server to start again."
                 } else {
                     "Edit one of its files to try again."
                 }

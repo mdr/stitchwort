@@ -602,7 +602,7 @@ fn a_projects_budget_runs_out_and_another_project_goes_on() {
     let stopped = |p: &&String| p.contains("stopped checking proj");
     assert_eq!(pop_ups.iter().filter(stopped).count(), 2, "{pop_ups:?}");
     assert!(
-        pop_ups.iter().any(|p| p.contains("Reload the window")),
+        pop_ups.iter().any(|p| p.contains("Restart the server")),
         "{pop_ups:?}"
     );
     assert!(!pop_ups.iter().any(|p| p.contains("checking after")));
@@ -839,7 +839,7 @@ fn a_quarantine_is_told_once_however_many_edits_retry_it() {
     let told: Vec<_> = pop_ups.iter().filter(stopped).collect();
     assert_eq!(told.len(), 2, "{pop_ups:?}");
     assert!(told[0].contains("Edit one of its files"), "{told:?}");
-    assert!(told[1].contains("Reload the window"), "{told:?}");
+    assert!(told[1].contains("Restart the server"), "{told:?}");
     s.stop();
 }
 
