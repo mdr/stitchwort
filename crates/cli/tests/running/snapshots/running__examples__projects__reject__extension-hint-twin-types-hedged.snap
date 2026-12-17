@@ -8,4 +8,6 @@ expression: output
  5 │ def total (barcode: Barcode): Nat := barcode.extra
    │                                              ──┬──  
    │                                                ╰──── looked in `Scanner.Barcode`
+   │ 
+   │ Note: its fields are `digits`
 ───╯

@@ -2171,8 +2171,10 @@ fn unknown_member_worded(
             .with_note(format!("did you mean `{best}`?"))
             .with_replacement(best.as_str());
     }
+    // A one-constructor type reads its fields with dots, as a record does
+    // (`h.left` on `p ∧ q`).
     if let TyHead::Data(dd) = last
-        && g.data(dd).record()
+        && (g.data(dd).record() || g.data(dd).ctors().len() == 1)
     {
         let fields: Vec<String> = g.data(dd).ctors()[0]
             .fields
@@ -2184,6 +2186,21 @@ fn unknown_member_worded(
         } else {
             format!("its fields are {}", fields.join(", "))
         });
+        // Pairs read `.fst` and `.snd`, so a conjunction's fields are easy
+        // to misname after them.
+        if scope::display(&ns) == "And"
+            && let Some(right) = match field.text.as_str() {
+                "fst" => Some("left"),
+                "snd" => Some("right"),
+                _ => None,
+            }
+        {
+            d = d
+                .with_note(format!(
+                    "a conjunction's fields are `left` and `right`, not `fst` and `snd`: write `.{right}`"
+                ))
+                .with_replacement(right);
+        }
     }
     // The derived enumeration index is left out of a module that declares
     // one of its names (docs/proposals/enum-index.md §5.2).

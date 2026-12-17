@@ -8,4 +8,6 @@ expression: output
  6 │ def size (p: Pair Nat Nat): Nat := p.size
    │                                      ──┬─  
    │                                        ╰─── looked in `Pair`
+   │ 
+   │ Note: its fields are `fst`, `snd`
 ───╯
