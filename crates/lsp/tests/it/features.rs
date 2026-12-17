@@ -3469,3 +3469,61 @@ fn selecting_a_pipe_statement_shows_its_type() {
 fn selecting_a_call_with_a_performing_argument_shows_its_type() {
     assert_selection_type("check (step n)\n  \"done\"", "check (step n)", "()");
 }
+
+/// The kept session a file on its own is searched in doesn't carry one
+/// file's definitions into the next search: two files that define `helper`
+/// differently, one with a lemma the other lacks, each searched in turn and
+/// the first again after an edit (SW-1241).
+#[test]
+fn searches_of_files_on_their_own_share_no_definitions() {
+    big_stack(|| {
+        let options = Options::new(STACK);
+        let bytes = common::cached_bundle(&options, STACK);
+        let bundle = stitchwort_driver::check_cache::LibraryBundle::decode(&bytes).unwrap();
+        options.library.set(Arc::new(bundle)).ok().unwrap();
+        let proofs = |text: &str| -> Vec<String> {
+            let mut s = Session::open_loose(text, options.clone());
+            s.searcher = Arc::new(stitchwort_lsp::Searcher::new(
+                options.clone(),
+                s.memory.clone(),
+            ));
+            let line = text.lines().count() - 1;
+            let character = text.lines().last().unwrap().find('?').unwrap() as u32;
+            let at = json!({"textDocument": {"uri": URI},
+                            "range": {"start": {"line": line, "character": character},
+                                      "end": {"line": line, "character": character}},
+                            "context": {"diagnostics": []}});
+            let actions = s.request_any("textDocument/codeAction", at);
+            let search = (actions.as_array().unwrap().iter())
+                .find(|a| a["title"] == "Search for a proof")
+                .unwrap_or_else(|| panic!("{actions}"));
+            let answer = s.request_searched(
+                "workspace/executeCommand",
+                json!({"command": search["command"]["command"],
+                       "arguments": search["command"]["arguments"]}),
+            );
+            (answer["proofs"].as_array().unwrap().iter())
+                .map(|p| p["title"].as_str().unwrap().to_string())
+                .collect()
+        };
+        let a = "namespace Demo\n\ndef helper: Nat := 1\n\ntheorem onlyA: helper = 1 := byComputing\n\n\
+                 theorem g: helper = 1 := ?\n";
+        let b = "namespace Demo\n\ndef helper: Nat := 2\n\ntheorem g: helper = 2 := ?\n";
+        let a_edited = "namespace Demo\n\ndef helper: Nat := 3\n\ntheorem g: helper = 3 := ?\n";
+        let closes = |found: Vec<String>, what: &str| {
+            assert!(
+                found
+                    .iter()
+                    .any(|t| t.starts_with("Replace ? with `byComputing`")),
+                "{what}: {found:?}"
+            );
+            assert!(
+                found.iter().all(|t| !t.contains("onlyA") || what == "a"),
+                "{what}: {found:?}"
+            );
+        };
+        closes(proofs(a), "a");
+        closes(proofs(b), "b");
+        closes(proofs(a_edited), "a edited");
+    });
+}
