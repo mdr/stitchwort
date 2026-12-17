@@ -63463,7 +63463,7 @@
     {
       "id": 7158,
       "title": "Editor: a search cancelled (or shutdown) during the first, cold library load waits the load out (~40 s); make the library load in a search's session cancellable (SW-2066 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63471,7 +63471,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Started 17 Dec 20:16, Sonnet, est. 40 min.",
+      "body": "Started 17 Dec 20:16, Sonnet, est. 40 min.\n\n17 Dec: reproduced (cancel then shutdown 45 s, shutdown 48 s, cold lone cache); fix: load stops between files on the request's cancel flag, shutdown cancels pending searches; 3 new lsp tests; cache entries are written atomically per unit.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
