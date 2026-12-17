@@ -175,6 +175,49 @@ impl Pattern {
     }
 }
 
+/// The lemma name or substring `STITCHWORT_SEARCH_EXPLAIN` names, read once
+/// (SW-7165). `None` when unset or empty, so an unset variable costs only
+/// this cached lookup.
+pub fn explain_needle() -> Option<&'static str> {
+    static NEEDLE: OnceLock<Option<String>> = OnceLock::new();
+    NEEDLE
+        .get_or_init(|| {
+            std::env::var("STITCHWORT_SEARCH_EXPLAIN")
+                .ok()
+                .filter(|s| !s.is_empty())
+        })
+        .as_deref()
+}
+
+/// The full path of `item` when it is a candidate `STITCHWORT_SEARCH_EXPLAIN`
+/// asks to explain (`path` contains the text), else `None`.
+pub fn explain_candidate(item: Item, g: &Ev) -> Option<String> {
+    let needle = explain_needle()?;
+    let path = item.path(g);
+    path.contains(needle).then_some(path)
+}
+
+/// `text` cut to at most `limit` characters, ending in `…` when it was
+/// longer.
+pub(crate) fn explain_cut(text: &str, limit: usize) -> String {
+    if text.chars().count() <= limit {
+        return text.to_string();
+    }
+    let mut out: String = text.chars().take(limit.saturating_sub(1)).collect();
+    out.push('…');
+    out
+}
+
+/// A value for an explain line: read back folded, printed with the existing
+/// pretty printer, and cut to 240 characters.
+pub(crate) fn explain_value(g: &Ev, value: &Value) -> String {
+    let text = match crate::check::quote_folded(g, 0, value) {
+        Ok(term) => stitchwort_core::pretty::term(g, &[], &term),
+        Err(_) => "?".to_string(),
+    };
+    explain_cut(&text, 240)
+}
+
 impl Pattern {
     /// The pattern, read back folded, for messages and the JSON's `query`.
     pub fn show(&self, g: &Ev) -> String {
@@ -2086,7 +2129,15 @@ impl Elaborator {
                     break;
                 }
                 stats.candidates += 1;
-                for pattern in patterns {
+                for (pi, pattern) in patterns.iter().enumerate() {
+                    if let Some(path) = explain_candidate(candidate.item, g) {
+                        eprintln!(
+                            "search explain: {path}: considered as a candidate (candidates[{i}], pattern {}/{}, tier {})",
+                            pi + 1,
+                            patterns.len(),
+                            tier.name()
+                        );
+                    }
                     let filtered = tier == SearchTier::Filtered;
                     // In the relaxed pass, a pattern with premises (a
                     // function type) still asks for a definition or data
@@ -2100,6 +2151,11 @@ impl Elaborator {
                         && pattern.head == HeadKey::Pi
                         && !overlaps(pattern, &candidate.index, unit)
                     {
+                        if let Some(path) = explain_candidate(candidate.item, g) {
+                            eprintln!(
+                                "search explain: {path}: skipped (relaxed pass: names no definition or data type in common with the pattern)"
+                            );
+                        }
                         continue;
                     }
                     let attempt = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -2170,7 +2226,16 @@ impl Elaborator {
         pure: bool,
         stats: &mut Stats,
     ) -> Option<Hit> {
+        let explained = explain_needle().and_then(|needle| {
+            let path = candidate.item.path(&self.ev());
+            path.contains(needle).then_some(path)
+        });
         if filtered && !passes(pattern, &candidate.index) {
+            if let Some(path) = &explained {
+                eprintln!(
+                    "search explain: {path}: filtered out (its type index doesn't name the pattern's definitions and data types)"
+                );
+            }
             return None;
         }
         stats.compared += 1;
@@ -2371,10 +2436,37 @@ impl Elaborator {
                 }
                 let inner = g.store.meta_trail.borrow().len();
                 stats.unifications += 1;
+                let explain_target = if place == Place::Conclusion {
+                    explained.as_ref().map(|path| {
+                        let goal = explain_value(g, &pattern.value);
+                        let conclusion = eval(g, &env[..at], &target)
+                            .map(|v| explain_value(g, &v))
+                            .unwrap_or_else(|_| "?".to_string());
+                        (path.clone(), goal, conclusion)
+                    })
+                } else {
+                    None
+                };
                 let Some((same, mut absorbs)) = try_target(place, &target, at)? else {
                     stats.unifications -= 1;
+                    if let Some((path, _, _)) = &explain_target {
+                        eprintln!(
+                            "search explain: {path}: conclusion is one of the candidate's own variables, not comparable with the goal"
+                        );
+                    }
                     continue;
                 };
+                if let Some((path, goal, conclusion)) = &explain_target {
+                    if same {
+                        eprintln!(
+                            "search explain: {path}: conclusion unification with the goal succeeded"
+                        );
+                    } else {
+                        eprintln!(
+                            "search explain: {path}: conclusion unification with the goal failed: goal `{goal}` vs conclusion `{conclusion}`"
+                        );
+                    }
+                }
                 let performs = match &arrows {
                     Some(arrows) if same => arrows_perform(&g.ev, &pattern.value, arrows, 0)?,
                     _ => false,
@@ -2738,4 +2830,23 @@ fn reordered_with_implicit(
         return Ok(false);
     }
     assign_parameters(g, 0, &ours, theirs, &mut vec![false; theirs.len()])
+}
+
+#[cfg(test)]
+mod explain_tests {
+    use super::explain_cut;
+
+    /// Explain terms are cut to 240 characters, ending in `…` when cut.
+    #[test]
+    fn explain_cut_keeps_at_most_the_limit() {
+        assert_eq!(explain_cut("short", 240), "short");
+        let long = "x".repeat(300);
+        let cut = explain_cut(&long, 240);
+        assert_eq!(cut.chars().count(), 240);
+        assert!(cut.ends_with('…'));
+        assert_eq!(
+            explain_cut("é".repeat(241).as_str(), 240).chars().count(),
+            240
+        );
+    }
 }

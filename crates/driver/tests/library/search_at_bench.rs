@@ -8,6 +8,7 @@
 //!
 //! Every theorem in the all tier (minutes); a pinned list in broad; none in
 //! the quick and lane tiers, which run `search_at` instead.
+//! `SEARCH_AT_BENCH_ONLY` takes bare theorem paths (e.g. `Std.Map.getIndexByOfMemExample`), and `STITCHWORT_SEARCH_EXPLAIN=<lemma>` explains a miss.
 
 use stitchwort_core::{DefId, Name, Term};
 use stitchwort_driver::driver::{Session, Tier, tier, with_session};
