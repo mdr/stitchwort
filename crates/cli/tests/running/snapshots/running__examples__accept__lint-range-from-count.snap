@@ -9,7 +9,7 @@ expression: warnings
    │                                   ────────────┬───────────  
    │                                               ╰───────────── write `a ..< b`
    │ 
-   │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+   │ Note: `List.range a b` unfolds to `List.rangeFrom (b - a) a`, so `a ..< b` has the same value but is a different term (it converts to the call, it is not written the same); the quick fix "Write a range" does it (docs/syntax.md, "Ranges")
 ───╯
 try: write a range
 [L-RANGE] Hint: write `List.rangeFrom (xs.length - lo) lo` as the range `lo ..< xs.length`
@@ -19,6 +19,6 @@ try: write a range
     │                                                 ─────────────────┬────────────────  
     │                                                                  ╰────────────────── write `lo ..< xs.length`
     │ 
-    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+    │ Note: `List.range a b` unfolds to `List.rangeFrom (b - a) a`, so `a ..< b` has the same value but is a different term (it converts to the call, it is not written the same); the quick fix "Write a range" does it (docs/syntax.md, "Ranges")
 ────╯
 try: write a range

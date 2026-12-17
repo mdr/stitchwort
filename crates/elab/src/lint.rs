@@ -3621,7 +3621,7 @@ impl Elaborator {
             if !not_ranges.contains(&(expr as *const Expr))
                 && let Some((start, end)) = self.range_call(expr)
             {
-                found.push(range_diagnostic(expr.span(), start, end));
+                found.push(range_diagnostic(expr.span(), start, end, false));
                 ranged = true;
             }
             if matches!(
@@ -3646,7 +3646,7 @@ impl Elaborator {
                 // is the same term only for literal numbers), but the call still
                 // keeps `named-arguments` quiet, as a range does.
                 if let Some((start, end)) = self.range_from_range(expr) {
-                    found.push(range_diagnostic(expr.span(), start, end));
+                    found.push(range_diagnostic(expr.span(), start, end, true));
                 }
                 ranged = true;
             }
@@ -5968,18 +5968,23 @@ pub fn range_through_of(end: &Expr) -> bool {
     matches!(end, Expr::Binary(BinOp::Add, _, one, _) if matches!(&**one, Expr::Num(n, _) if n.bits() == 1))
 }
 
-fn range_diagnostic(span: Span, _start: &Expr, end: &Expr) -> Diagnostic {
+fn range_diagnostic(span: Span, _start: &Expr, end: &Expr, from_call: bool) -> Diagnostic {
     let (call, range) = if range_through_of(end) {
         ("List.range a (b + 1)", "a ..= b")
     } else {
         ("List.range a b", "a ..< b")
     };
+    let note = if from_call {
+        "`List.range a b` unfolds to `List.rangeFrom (b - a) a`, so `a ..< b` has the same value \
+         but is a different term (it converts to the call, it is not written the same); the quick \
+         fix \"Write a range\" does it (docs/syntax.md, \"Ranges\")"
+    } else {
+        "`a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term \
+         (docs/syntax.md, \"Ranges\"); the quick fix \"Write a range\" does it"
+    };
     Diagnostic::hint(RANGE, format!("write `{call}` as the range `{range}`"))
         .with_label(span, format!("write `{range}`"))
-        .with_note(
-            "`a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term \
-         (docs/syntax.md, \"Ranges\"); the quick fix \"Write a range\" does it",
-        )
+        .with_note(note)
 }
 
 /// A block that reads a `List` with `<-` (`arrow-list`).
