@@ -3118,7 +3118,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-1536, 6 Nov 2026. Small.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-3548 (E2, merged) made unknowns print as _name, which may have changed this note; recheck whether an origin is still missing.\n\nTriage (D3799, 2026-11-29): Overlaps SW-3576 item 1 (unnamed unknowns get an origin note); do together. Size S. Evidence: SW-3548 made unknowns print as _name; origin for record/lambda unknowns unchecked\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. overlap is partial; do together but keep separate Evidence: SW-3576 item 1 covers unnamed unknowns generally (body is a bare title); this is the specific record/lambda case; no commit touches either\n\nStarted 17 Dec 15:51 with SW-1548/SW-3576 together, Sonnet, est. 45 min (reproduce each first).",
+      "body": "From SW-1536, 6 Nov 2026. Small.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-3548 (E2, merged) made unknowns print as _name, which may have changed this note; recheck whether an origin is still missing.\n\nTriage (D3799, 2026-11-29): Overlaps SW-3576 item 1 (unnamed unknowns get an origin note); do together. Size S. Evidence: SW-3548 made unknowns print as _name; origin for record/lambda unknowns unchecked\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. overlap is partial; do together but keep separate Evidence: SW-3576 item 1 covers unnamed unknowns generally (body is a bare title); this is the specific record/lambda case; no commit touches either\n\nStarted 17 Dec 15:51 with SW-1548/SW-3576 together, Sonnet, est. 45 min (reproduce each first).\n\n17 Dec 16:03: Sonnet (~25 min, est. 45) f81e30e62 with SW-3576/1548: origin notes for type-parameter/lambda/row/match unknowns; E-INSTANCE-STUCK 'the `a` of `List _a` isn't known'; subscripts only inside mismatches. SW-1548's v => … spec case not reproducible. Wording: orchestrator's call. Reviewed: approved.",
       "created": "2026-11-06",
       "updated": "2026-12-17",
       "commits": []
@@ -17289,7 +17289,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Three message follow-ups from E2. Size M. Evidence: no commit; overlaps SW-1548\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. three real follow-ups, none done Evidence: no commit; body is a bare title\n\nStarted 17 Dec 15:51 with SW-1548/SW-3576 together, Sonnet, est. 45 min (reproduce each first).",
+      "body": "Triage (D3799, 2026-11-29): Three message follow-ups from E2. Size M. Evidence: no commit; overlaps SW-1548\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. three real follow-ups, none done Evidence: no commit; body is a bare title\n\nStarted 17 Dec 15:51 with SW-1548/SW-3576 together, Sonnet, est. 45 min (reproduce each first).\n\n17 Dec 16:03: Sonnet (~25 min, est. 45) f81e30e62 with SW-3576/1548: origin notes for type-parameter/lambda/row/match unknowns; E-INSTANCE-STUCK 'the `a` of `List _a` isn't known'; subscripts only inside mismatches. SW-1548's v => … spec case not reproducible. Wording: orchestrator's call. Reviewed: approved.",
       "created": "2026-11-16",
       "updated": "2026-12-17",
       "commits": []
