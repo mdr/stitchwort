@@ -63493,7 +63493,7 @@
     {
       "id": 7160,
       "title": "Messages: inside a match arm, rewrite's 'goal as written' note shows the outer theorem goal, not the arm's (goal_as_written needs cx.goal's level = the context's; fails in arms). Keep the arm's goal as written (SW-1570 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63501,10 +63501,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 19:29, Sonnet, est. 35 min.",
+      "body": "Started 17 Dec 19:29, Sonnet, est. 35 min.\n\nDone 19:55: Ctx::arm_goal_as_written (check.rs) evaluates the statement in the context prefix it was written in and reads it back at the arm level; used by the mismatch note and rewrite. Snapshot changed: reject/rewrite-after-match-computed. Tests: rejected_examples, elaboration rewrite|goal, soundness, core self_recursion.\n",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "392893ce8d"
+      ]
     },
     {
       "id": 7161,
