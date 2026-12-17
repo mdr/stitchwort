@@ -9197,7 +9197,7 @@
     {
       "id": 2210,
       "title": "[Sonnet] decreasing small findings from SW-2030: a lifted match's scrutinee is always named s, so a parameter s shows as s✝¹ in E-DECREASING and goals; an if on a comparison whose branch holds a match stays Decidable.elim in statements (Nat.leq works); goals after rewrite f.unfold show f.%plain x … (… => f …) rather than the body",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -9206,9 +9206,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-2030. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2210; not re-checked.\n\nTriage (D3799, 2026-11-29): Small decreasing findings, s shown as s-dagger etc.; re-check each Size M. Evidence: not re-checked",
+      "body": "From SW-2030. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2210; not re-checked.\n\nTriage (D3799, 2026-11-29): Small decreasing findings, s shown as s-dagger etc.; re-check each Size M. Evidence: not re-checked\n\nStarted 17 Dec 21:34, Sonnet, est. 45 min; re-check each of the three first.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
