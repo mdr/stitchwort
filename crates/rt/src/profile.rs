@@ -23,6 +23,11 @@
 //!   row's calls from itself are left out: recursion is not a caller.
 //!   A row remembers [`CALLERS`] distinct callers; calls from any further
 //!   ones are counted together as "others".
+//! - **First arguments.** Each frame entry with at least one runtime
+//!   argument records the first one in its row: by pointer for heap values,
+//!   by value for immediates. A row remembers up to [`ARG_VALUES`] distinct
+//!   ones, so the report can hint definitions called often on few distinct
+//!   arguments to compute the result once.
 //!
 //! The counters are relaxed atomics in a [`Profile`] shared with the
 //! caller, written only by the machine's thread, so a signal handler on
@@ -31,7 +36,7 @@
 use std::fmt::Write as _;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 use smallvec::SmallVec;
@@ -40,6 +45,7 @@ use stitchwort_core::collections::HashMap;
 use crate::code::{Image, Instr};
 use crate::ir::Program;
 use crate::natives::TextNative;
+use crate::value::Value;
 
 /// Every `Text` native, in declaration order, so that `op as usize` is its
 /// place.
@@ -82,6 +88,16 @@ const CALLERS: usize = 6;
 const CALLER_ROWS: usize = 5;
 const CALLERS_SHOWN: usize = 3;
 
+/// The distinct first runtime arguments a row remembers; past this it stops
+/// counting them. Only rows with at most [`HINT_VALUES`] are reported, so
+/// the set stays small.
+const ARG_VALUES: usize = 64;
+
+/// Rows called at least this many times on at most [`HINT_VALUES`] distinct
+/// first arguments get a "compute once" hint.
+const HINT_CALLS: u64 = 1000;
+const HINT_VALUES: u64 = 8;
+
 /// When the profiler samples.
 #[derive(Clone, Copy, Debug)]
 pub enum Sampling {
@@ -107,6 +123,13 @@ pub struct Profile {
     caller_calls: Vec<AtomicU64>,
     /// Per row, the calls from callers that didn't fit in its slots.
     other_calls: Vec<AtomicU64>,
+    /// Per row, the distinct first arguments seen ([`ARG_VALUES`] + 1 once
+    /// more than [`ARG_VALUES`] were seen).
+    arg_distinct: Vec<AtomicU64>,
+    /// Per row and slot, the kind and value of a distinct first argument
+    /// (kind 0 is a free slot).
+    arg_kind: Vec<AtomicU8>,
+    arg_value: Vec<AtomicU64>,
     samples: AtomicU64,
     sampling: Sampling,
     /// The run's array copies, set once the run ends.
@@ -130,9 +153,33 @@ pub struct Row {
     /// Nanoseconds, or samples with [`Sampling::EachEntry`].
     pub self_time: u64,
     pub total_time: u64,
+    /// Distinct first runtime arguments, up to [`ARG_VALUES`], or
+    /// [`ARG_VALUES`] + 1 if more were seen; 0 for a row that takes none.
+    pub distinct_args: u64,
 }
 
 impl Profile {
+    /// An empty profile for rows named `names`.
+    fn new(names: Vec<Box<str>>, sampling: Sampling) -> Profile {
+        let n = names.len();
+        let counters = || (0..n).map(|_| AtomicU64::new(0)).collect::<Vec<_>>();
+        Profile {
+            names,
+            calls: counters(),
+            self_time: counters(),
+            total_time: counters(),
+            caller_row: (0..n * CALLERS).map(|_| AtomicU64::new(0)).collect(),
+            caller_calls: (0..n * CALLERS).map(|_| AtomicU64::new(0)).collect(),
+            other_calls: counters(),
+            arg_distinct: counters(),
+            arg_kind: (0..n * ARG_VALUES).map(|_| AtomicU8::new(0)).collect(),
+            arg_value: (0..n * ARG_VALUES).map(|_| AtomicU64::new(0)).collect(),
+            samples: AtomicU64::new(0),
+            sampling,
+            copies: std::sync::Mutex::new(None),
+        }
+    }
+
     /// Counts a call of `row` from `caller`.
     #[inline]
     fn call_from(&self, row: u32, caller: u32) {
@@ -155,6 +202,31 @@ impl Profile {
         other.store(other.load(Relaxed) + 1, Relaxed);
     }
 
+    /// Records that `row` was entered with `arg` as its first runtime
+    /// argument.
+    #[inline]
+    fn record_arg(&self, row: usize, arg: &Value) {
+        let count = self.arg_distinct[row].load(Relaxed);
+        if count > ARG_VALUES as u64 {
+            return;
+        }
+        let (kind, value) = arg_identity(arg);
+        let base = row * ARG_VALUES;
+        for slot in base..base + ARG_VALUES {
+            let held_kind = self.arg_kind[slot].load(Relaxed);
+            if held_kind == 0 {
+                self.arg_value[slot].store(value, Relaxed);
+                self.arg_kind[slot].store(kind, Relaxed);
+                self.arg_distinct[row].store(count + 1, Relaxed);
+                return;
+            }
+            if held_kind == kind && self.arg_value[slot].load(Relaxed) == value {
+                return;
+            }
+        }
+        self.arg_distinct[row].store(ARG_VALUES as u64 + 1, Relaxed);
+    }
+
     /// The rows with anything counted, most self time first (then most
     /// calls, then by name).
     pub fn rows(&self) -> Vec<Row> {
@@ -164,6 +236,7 @@ impl Profile {
                 calls: self.calls[i].load(Relaxed),
                 self_time: self.self_time[i].load(Relaxed),
                 total_time: self.total_time[i].load(Relaxed),
+                distinct_args: self.arg_distinct[i].load(Relaxed),
             })
             .filter(|row| row.calls > 0 || row.total_time > 0)
             .collect();
@@ -258,6 +331,7 @@ impl Profile {
                 rows.len() - shown
             );
         }
+        out.push_str(&hint_lines(&rows));
         let copies = self.copies.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(summary) = copies.as_ref() {
             out.push_str(&copy_lines(summary));
@@ -287,6 +361,63 @@ impl Profile {
             parts.push(format!("others {}", share(calls - named, calls)));
         }
         format!("{:>57}called from: {}\n", "", parts.join(", "))
+    }
+}
+
+/// A hint line for each of the program's own rows called at least
+/// [`HINT_CALLS`] times on at most [`HINT_VALUES`] distinct first
+/// arguments, most calls first. Library rows are left out: a user can't
+/// compute a standard-library function once.
+fn hint_lines(rows: &[Row]) -> String {
+    let mut hints: Vec<&Row> = rows
+        .iter()
+        .filter(|row| {
+            !row.name.starts_with("Std.")
+                && row.calls >= HINT_CALLS
+                && row.distinct_args >= 1
+                && row.distinct_args <= HINT_VALUES
+        })
+        .collect();
+    hints.sort_by(|a, b| b.calls.cmp(&a.calls).then_with(|| a.name.cmp(&b.name)));
+    if hints.is_empty() {
+        return String::new();
+    }
+    let mut out = String::new();
+    for row in hints {
+        let values = if row.distinct_args == 1 {
+            "value"
+        } else {
+            "values"
+        };
+        let _ = writeln!(
+            out,
+            "compute once: `{}`: {} calls on {} {values}; compute it once (guide: Keeping a derived value)",
+            row.name,
+            grouped(row.calls),
+            row.distinct_args
+        );
+    }
+    out
+}
+
+/// A first argument's identity for [`Profile::record_arg`]: its kind and,
+/// for heavy values, the heap pointer it holds, otherwise its value.
+fn arg_identity(value: &Value) -> (u8, u64) {
+    let pointer = |p: *const ()| p as usize as u64;
+    match value {
+        Value::Erased => (1, 0),
+        Value::Nat(n) => (2, *n),
+        Value::BigNat(n) => (3, pointer(Rc::as_ptr(n).cast())),
+        Value::Int(n) => (4, *n as u64),
+        Value::BigInt(n) => (5, pointer(Rc::as_ptr(n).cast())),
+        Value::Text(t) => (6, pointer(t.units_address().cast())),
+        // -0.0 and 0.0 are the same number; every NaN is the one NaN.
+        Value::Float(f) => (7, if *f == 0.0 { 0 } else { f.to_bits() }),
+        Value::Tag(t) => (8, u64::from(*t)),
+        Value::Data(_, fields) => (9, pointer(Rc::as_ptr(&fields.0).cast())),
+        Value::Fun(f) => (10, pointer(Rc::as_ptr(f).cast())),
+        Value::Delay(d) => (11, pointer(Rc::as_ptr(d).cast())),
+        Value::Array(a) => (12, pointer(Rc::as_ptr(a).cast())),
     }
 }
 
@@ -380,24 +511,12 @@ impl Profiler {
                 .map(|op| format!("{op:?} (native)").into()),
         );
         let n = names.len();
-        let counters = || (0..n).map(|_| AtomicU64::new(0)).collect::<Vec<_>>();
         let (sampling, due) = sampling_and_timer(sampling, |run| {
             std::thread::Builder::new()
                 .name("profile timer".into())
                 .spawn(run)
         });
-        let shared = Arc::new(Profile {
-            names,
-            calls: counters(),
-            self_time: counters(),
-            total_time: counters(),
-            caller_row: (0..n * CALLERS).map(|_| AtomicU64::new(0)).collect(),
-            caller_calls: (0..n * CALLERS).map(|_| AtomicU64::new(0)).collect(),
-            other_calls: counters(),
-            samples: AtomicU64::new(0),
-            sampling,
-            copies: std::sync::Mutex::new(None),
-        });
+        let shared = Arc::new(Profile::new(names, sampling));
         Profiler {
             shared,
             native_base,
@@ -422,12 +541,22 @@ impl Profiler {
     }
 
     /// A frame for `code` has just been pushed at `depth` (0 for the
-    /// bottom frame), or (`tail`) has replaced the frame there.
+    /// bottom frame), or (`tail`) has replaced the frame there, with its
+    /// first runtime argument `first_arg` if it takes any.
     #[inline(never)]
-    pub(crate) fn entered(&mut self, code: u32, depth: usize, tail: bool) {
+    pub(crate) fn entered(
+        &mut self,
+        code: u32,
+        depth: usize,
+        tail: bool,
+        first_arg: Option<&Value>,
+    ) {
         let row = self.row_of[code as usize];
         let calls = &self.shared.calls[row as usize];
         calls.store(calls.load(Relaxed) + 1, Relaxed);
+        if let Some(arg) = first_arg {
+            self.shared.record_arg(row as usize, arg);
+        }
         if self.chains.len() <= depth {
             self.chains.resize_with(depth + 1, SmallVec::new);
         }
@@ -638,5 +767,83 @@ mod tests {
         });
         assert!(matches!(sampling, Sampling::EachEntry));
         assert!(due.is_none());
+    }
+
+    #[test]
+    fn distinct_first_arguments_are_counted_by_value_and_pointer() {
+        let profile = Profile::new(vec!["F".into()], Sampling::EachEntry);
+        profile.calls[0].store(1, Relaxed);
+        for _ in 0..5 {
+            profile.record_arg(0, &Value::Nat(1));
+        }
+        profile.record_arg(0, &Value::Nat(2));
+        profile.record_arg(0, &Value::Int(-1));
+        let data = Value::data(1, [Value::Nat(1)]);
+        profile.record_arg(0, &data);
+        profile.record_arg(0, &data.clone());
+        profile.record_arg(0, &Value::data(1, [Value::Nat(1)]));
+        assert_eq!(profile.rows()[0].distinct_args, 5);
+
+        let saturated = Profile::new(vec!["F".into()], Sampling::EachEntry);
+        saturated.calls[0].store(1, Relaxed);
+        for n in 0..80 {
+            saturated.record_arg(0, &Value::Nat(n));
+        }
+        assert_eq!(
+            saturated.rows()[0].distinct_args,
+            ARG_VALUES as u64 + 1,
+            "counting stops once the cap is passed"
+        );
+    }
+
+    #[test]
+    fn a_hint_names_rows_called_often_on_few_distinct_first_arguments() {
+        let profile = Profile::new(
+            vec![
+                "Rules.table".into(),
+                "Rare.f".into(),
+                "Varied.g".into(),
+                "NoArgs.h".into(),
+                "Std.Map.Tree.buildFuel".into(),
+            ],
+            Sampling::EachEntry,
+        );
+        profile.calls[0].store(1200, Relaxed);
+        let arg = Value::data(1, [Value::Nat(7)]);
+        for _ in 0..1200 {
+            profile.record_arg(0, &arg);
+        }
+        // Below the call threshold.
+        profile.calls[1].store(999, Relaxed);
+        for _ in 0..999 {
+            profile.record_arg(1, &Value::Nat(1));
+        }
+        // Too many distinct first arguments.
+        profile.calls[2].store(1200, Relaxed);
+        for n in 0..1200 {
+            profile.record_arg(2, &Value::Nat(n % 9));
+        }
+        // No runtime argument, so no hint.
+        profile.calls[3].store(1200, Relaxed);
+        // A library function, called often on one value, is left out.
+        profile.calls[4].store(1200, Relaxed);
+        for _ in 0..1200 {
+            profile.record_arg(4, &arg);
+        }
+
+        let report = profile.report(0);
+        assert!(
+            report.contains(
+                "compute once: `Rules.table`: 1,200 calls on 1 value; compute it once (guide: Keeping a derived value)\n"
+            ),
+            "{report}"
+        );
+        assert!(!report.contains("compute once: `Rare.f`"), "{report}");
+        assert!(!report.contains("compute once: `Varied.g`"), "{report}");
+        assert!(!report.contains("compute once: `NoArgs.h`"), "{report}");
+        assert!(
+            !report.contains("compute once: `Std.Map.Tree.buildFuel`"),
+            "{report}"
+        );
     }
 }

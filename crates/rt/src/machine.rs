@@ -464,10 +464,20 @@ impl State {
     /// Tells the profiler, if there is one, that the top frame has just
     /// been pushed, or (`tail`) replaced. Off, this is the only cost.
     #[inline(always)]
-    fn profile_entered(&mut self, tail: bool) {
+    fn profile_entered(&mut self, image: &Image, tail: bool) {
+        if self.profile.is_none() {
+            return;
+        }
+        let depth = self.frames.len() - 1;
+        let code = self.frames[depth].code;
+        let first_arg = if image.codes[code as usize].params > 0 {
+            let base = self.frames[depth].base as usize;
+            Some(&self.regs[base])
+        } else {
+            None
+        };
         if let Some(profiler) = &mut self.profile {
-            let depth = self.frames.len() - 1;
-            profiler.entered(self.frames[depth].code, depth, tail);
+            profiler.entered(code, depth, tail, first_arg);
         }
     }
 
@@ -550,7 +560,7 @@ impl State {
             env,
             ret,
         });
-        self.profile_entered(false);
+        self.profile_entered(image, false);
         Ok(())
     }
 
@@ -572,7 +582,7 @@ impl State {
             base + image.codes[code as usize].regs as usize,
             Value::Erased,
         );
-        self.profile_entered(true);
+        self.profile_entered(image, true);
         Ok(())
     }
 
@@ -1291,7 +1301,7 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                         env: None,
                         ret: Ret::Reg(u32::try_from(base + dst as usize).expect("fits")),
                     });
-                    st.profile_entered(false);
+                    st.profile_entered(image, false);
                     continue 'outer;
                 }
                 Instr::TailCall { g, args } => {
@@ -1452,7 +1462,7 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                             env,
                             ret: Ret::Reg(to),
                         });
-                        st.profile_entered(false);
+                        st.profile_entered(image, false);
                         continue 'outer;
                     }
                     for r in ops!(args) {
