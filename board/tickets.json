@@ -63740,7 +63740,7 @@
     {
       "id": 7172,
       "title": "[DeepSeek] Since SW-7171 searches share the editor's +nav+ty cache keys, the separate +nav search entries and crates/lsp/tests/it/common/mod.rs's fill_for_searches helper (and its comment) look stale; confirm no path still reads +nav without +ty and remove them (SW-7171 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63748,7 +63748,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Started 17 Dec 23:44, DeepSeek, est. 20 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
@@ -63756,7 +63756,7 @@
     {
       "id": 7173,
       "title": "Playground first proof search: after SW-7171 it still makes ~1014 std equations (~2-3 s, 6 s under load) because the library bundle holds no eqs. entries; put them in the bundle (SW-4976 declined it as a one-off gain, but it is now the main cost of the playground's first search) (SW-7171 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63764,7 +63764,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Started 17 Dec 23:44, Sonnet, est. 40 min; measure bundle size and first-search time; implement only if the bundle grows little (report either way).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
