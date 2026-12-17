@@ -3003,7 +3003,7 @@
     {
       "id": 1522,
       "title": "Type mismatch for a parser lemma off by one repetition: point at the differing argument (35 vs 36), not 'Done … against Call …' (SW-1506)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -3012,9 +3012,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-1506, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Point at the differing argument in a parser-lemma mismatch; body is one line. Size S. Evidence: no commit; not re-run",
+      "body": "From SW-1506, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Point at the differing argument in a parser-lemma mismatch; body is one line. Size S. Evidence: no commit; not re-run\n\nStarted 17 Dec 15:48, Sonnet, est. 30 min (reproduce first).",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -8411,7 +8411,7 @@
     {
       "id": 2142,
       "title": "[DeepSeek] Small std reuse: 2024 day 23's noneHeld (Day23/Proofs/Part2.sw:74) re-proves Set.missingOfMinNone; after SW-2138, day 6's Sightlines.add/lineAfterAdd onto insertIn and 2021 day 18's findUnreducedNone (Day18/Proofs/Parse.sw:23) onto the findIndex lemmas",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -8420,9 +8420,9 @@
         "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "From docs/proposals/map-set-list-model.md. After SW-2138. 45 min.\n\n7 Nov: docs/reviews/SW-2159-aoc-lemmas-to-std.md says which of its lanes absorbs this (SW-2169-SW-2175).\n\nAudit note (22 Nov): Audit 22 Nov: still true: noneHeld is at Year2024/Day23/Proofs/Part2.sw:90 (the ticket cites :74); SW-2138 not checked here; SW-2174 is the neighbouring std-from-AoC ticket.\n\nBacklog grooming 27 Nov 2026: noneHeld is at Year2024/Day23/Proofs/Part2.sw:90, not :74. SW-2138 is done (map-of-sets). Day 6 Sightlines/day 18 findUnreducedNone items not checked.\n\nTriage (D3799, 2026-11-29): Reuse std lemmas; line numbers in title are stale (:90/:23 now :87/:28). Size S. Evidence: Year2024/Day23/Proofs/Part2.sw:87 noneHeld; Year2021/Day18/Proofs/Parse.sw:28 findUnreducedNone; SW-2138 done",
+      "body": "From docs/proposals/map-set-list-model.md. After SW-2138. 45 min.\n\n7 Nov: docs/reviews/SW-2159-aoc-lemmas-to-std.md says which of its lanes absorbs this (SW-2169-SW-2175).\n\nAudit note (22 Nov): Audit 22 Nov: still true: noneHeld is at Year2024/Day23/Proofs/Part2.sw:90 (the ticket cites :74); SW-2138 not checked here; SW-2174 is the neighbouring std-from-AoC ticket.\n\nBacklog grooming 27 Nov 2026: noneHeld is at Year2024/Day23/Proofs/Part2.sw:90, not :74. SW-2138 is done (map-of-sets). Day 6 Sightlines/day 18 findUnreducedNone items not checked.\n\nTriage (D3799, 2026-11-29): Reuse std lemmas; line numbers in title are stale (:90/:23 now :87/:28). Size S. Evidence: Year2024/Day23/Proofs/Part2.sw:87 noneHeld; Year2021/Day18/Proofs/Parse.sw:28 findUnreducedNone; SW-2138 done\n\nStarted 17 Dec 15:48, DeepSeek, est. 30 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
