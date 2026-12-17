@@ -7,7 +7,7 @@ expression: output
    │
  5 │ theorem kept ∀ (h: 1 = 1): 1 = 1 := (let o := Some h; h)
    │                                               ───┬──  
-   │                                                  ╰──── an implicit type here must be a `Type`, but it is `1 = 1`, a proposition
+   │                                                  ╰──── `Option`'s implicit `a` must be a `Type`, but here it is `1 = 1`, a proposition
    │ 
    │ Note: a proposition is in `Prop`, not `Type`, and the two are separate universes: a parameter declared `[a: Type]` takes types of data only, so a proof can't be passed where it wants a value of `a`
 ───╯
