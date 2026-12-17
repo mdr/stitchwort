@@ -63319,7 +63319,7 @@
     {
       "id": 7151,
       "title": "Editor: the first proof search in a folder with no check cache takes 32-39 s (cold library load); load or replay the library at server start, or keep a user-level cache (SW-1241 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63327,7 +63327,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Started 17 Dec 17:25, Sonnet, est. 45 min (profile first).",
+      "body": "Started 17 Dec 17:25, Sonnet, est. 45 min (profile first).\n\n17 Dec: cold first search is the library checked from source (CLI too: 34.7 s, 1.7 s with its folder cache). Lone files now read a user-level cache (Source::lone_cache, ~/.cache/stitchwort/lone): second folder's first search 1.9 s. Model result: Sonnet, worked, ~45 min (est. 45)",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
