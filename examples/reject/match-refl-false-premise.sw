@@ -1,6 +1,6 @@
 -- expect-error: E-REFL
 -- SW-1538: `width slot.field 3 = 4` mentions the scrutinee but is false
--- in the `None` arm, so neither error says an arm needed the `match`'s equation.
+-- in the `None` arm, so neither error suggests the `match`'s equation.
 import Std (Eq, Nat, Option)
 
 type Slot = { field: Option Nat, size: Nat }
