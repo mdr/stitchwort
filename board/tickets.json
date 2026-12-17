@@ -3248,7 +3248,7 @@
     {
       "id": 1578,
       "title": "Small messages and signatures: List.memFlatMap (Membership.sw:173) takes its function, element and list explicitly, make them implicit; an arm proving Void could hint Void.impossible (day 19)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -3257,7 +3257,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Filed overnight 6 Nov 2026 from SW-1571 (2020 day 19).\n\nAudit note (22 Nov): Audit 22 Nov: partly done: Char.isAlpha now suggests isAsciiLetter (crates/elab/src/scope.rs:3424-3425); the other items (List.memFlatMap's implicits, an arm proving Void) not checked.\n\nBacklog grooming 27 Nov 2026: Part done: `Char.isAlpha` suggests `isAsciiLetter` (scope.rs:3424). Remaining: `List.memFlatMap` implicits and an arm proving Void hinting `Void.impossible` (new name; `Void.exfalso` is the old one, SW-3564).\n\nTriage (D3799, 2026-11-29): Two of three small items remain; hint name is now Void.impossible. Size S. Evidence: Char.isAlpha part done (scope.rs:3424); List.memFlatMap implicits and Void hint remain\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Small messages and signatures: E-UNKNOWN-NAME for Char.isAlpha should suggest isAsciiLowercase/Uppercase; List.memFlatMap's function, element and list implicit; an arm proving Void could hint Void.exfalso (day 19)). Char.isAlpha part done, name changed to Void.impossible Evidence: scope.rs:3545 Char.isAlpha suggestion done; scope.rs:3724 has a Void.exfalso -> impossible unknown-name hint, but nothing for an arm that proves Void; memFlatMap still explicit\n\nStarted 17 Dec 13:48, Sonnet, est. 35 min.",
+      "body": "Filed overnight 6 Nov 2026 from SW-1571 (2020 day 19).\n\nAudit note (22 Nov): Audit 22 Nov: partly done: Char.isAlpha now suggests isAsciiLetter (crates/elab/src/scope.rs:3424-3425); the other items (List.memFlatMap's implicits, an arm proving Void) not checked.\n\nBacklog grooming 27 Nov 2026: Part done: `Char.isAlpha` suggests `isAsciiLetter` (scope.rs:3424). Remaining: `List.memFlatMap` implicits and an arm proving Void hinting `Void.impossible` (new name; `Void.exfalso` is the old one, SW-3564).\n\nTriage (D3799, 2026-11-29): Two of three small items remain; hint name is now Void.impossible. Size S. Evidence: Char.isAlpha part done (scope.rs:3424); List.memFlatMap implicits and Void hint remain\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Small messages and signatures: E-UNKNOWN-NAME for Char.isAlpha should suggest isAsciiLowercase/Uppercase; List.memFlatMap's function, element and list implicit; an arm proving Void could hint Void.exfalso (day 19)). Char.isAlpha part done, name changed to Void.impossible Evidence: scope.rs:3545 Char.isAlpha suggestion done; scope.rs:3724 has a Void.exfalso -> impossible unknown-name hint, but nothing for an arm that proves Void; memFlatMap still explicit\n\nStarted 17 Dec 13:48, Sonnet, est. 35 min.\n\n17 Dec: item 1 done (List.memFlatMap's f, y, xs implicit; 13 call sites in std and aoc simplified; commit c5d1105e0). Item 2 not built: Void-proving shapes in real code are `Void.impossible x` (905) vs `x.impossible` (1212), 9 `Void.absurd`, ~7 `match never with | ()` in Doc/Touches.sw; no exact SameTerm fix and the common one is a taste split, so no hint.",
       "created": "2026-11-06",
       "updated": "2026-12-17",
       "commits": []
