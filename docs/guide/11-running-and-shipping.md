@@ -363,4 +363,50 @@ A short test hides both traps. Measured with `stitchwort run` (native code, warm
 
 Ten times the items took about twenty times as long with the length recomputed and sixty times with the text copied, so both grow far faster than the input; the fixed versions hardly change.
 
+### Keeping a derived value
+
+A method is a function call. If it works something out from a field of the record, such as a `Map` built from a list field, it works it out again on every call, even though the record hasn't changed. Called once per item in a loop, the same map is rebuilt at every step. Nothing warns about it; `stitchwort run --profile` (see [Finding where the time goes](#finding-where-the-time-goes)) shows the time in the method and in `Map.fromList`. Here a price list's lookup method builds its map from `entries` on each call, and an order calls it once per item:
+
+<!-- snippet: running-derived.sw#slow -->
+```stitchwort
+type PriceList = { entries: List (Text, Nat) }
+
+-- slow: builds the whole map on every lookup
+def PriceList.lookup (prices: PriceList) (item: Text): Option Nat := (Map.fromList prices.entries).get item
+
+type Order = { items: List Text }
+
+-- slow: one lookup per item, so the map is rebuilt for every item
+def Order.total (order: Order) (prices: PriceList): Nat := order.items.filterMap (item => prices.lookup item) |> .sum
+```
+
+`prices.lookup item` looks like a property of `prices`, but it is `PriceList.lookup prices item`, and each call builds the map before the lookup.
+
+**Compute it once, outside the loop.** Build the map with a `let` before the walk and pass it in to the function that does the walking. The `let` runs once per order, not once per item:
+
+<!-- snippet: running-derived.sw#let -->
+```stitchwort
+-- fast: build the map once, then pass it in to the walk over the items
+def Order.totalWith (order: Order) (table: Map Text Nat): Nat := order.items.filterMap (item => table.get item) |> .sum
+
+def Order.totalFast (order: Order) (prices: PriceList): Nat :=
+  let table := Map.fromList prices.entries
+  order.totalWith table
+```
+
+**Keep it in the record.** When every caller needs the derived value, store it as a field and build the record through a constructor function that fills it in, so callers can't forget:
+
+<!-- snippet: running-derived.sw#constructor -->
+```stitchwort
+-- The map is stored in the record, and only the constructor fills it in.
+type IndexedPrices = { entries: List (Text, Nat), byName: Map Text Nat }
+
+def IndexedPrices.of (entries: List (Text, Nat)): IndexedPrices := { entries, byName = Map.fromList entries }
+
+-- fast: a read of the stored map
+def IndexedPrices.lookup (prices: IndexedPrices) (item: Text): Option Nat := prices.byName.get item
+```
+
+Now `prices.lookup item` reads the stored map, built once when the record is built. Make updates through `IndexedPrices.of` too, so `entries` and `byName` stay in step. The map is built even if nothing is looked up, so for a single pass the `let` form does less work.
+
 More: DESIGN.md §12 (the JavaScript contract), [evaluator-speed.md](../evaluator-speed.md), [fast-runtime.md](../proposals/fast-runtime.md), and [publishing.md](../publishing.md) for publishing the playground.
