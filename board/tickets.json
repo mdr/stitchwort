@@ -2009,7 +2009,7 @@
     {
       "id": 1271,
       "title": "Std: characterisation lemmas for Text.splitOn, startsWith, endsWith",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -2018,10 +2018,13 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-1260: stripPrefix/stripSuffix now have ↔ characterisations (stripPrefixSome, stripSuffixSome); splitOn, startsWith and endsWith have none yet. Natural follow-up when an AoC day needs them.\n\nAudit note (22 Nov): 22 Nov: still true. No Text.splitOn/startsWith/endsWith characterisation lemmas found (Text/Basics.sw); no later ticket covers them.\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: Text/Basics.sw: no splitOn/startsWith/endsWith characterisation lemmas\n\nStarted 17 Dec 15:50, DeepSeek, est. 40 min.\n\n17 Dec 16:13: DeepSeek 173d5c0be: startsWithSome/endsWithSome (↔ ∃ rest, text = prefix ++ rest / rest ++ suffix), list forms startsWithCharsRest/endsWithCharsRest, joinWithSplitOn (joinWith (splitOn text sep).toList sep = text, any sep) with helpers. 'No piece contains sep' not attempted. Statements checked by the orchestrator: say what they claim. Reviewed: approved.",
+      "body": "From SW-1260: stripPrefix/stripSuffix now have ↔ characterisations (stripPrefixSome, stripSuffixSome); splitOn, startsWith and endsWith have none yet. Natural follow-up when an AoC day needs them.\n\nAudit note (22 Nov): 22 Nov: still true. No Text.splitOn/startsWith/endsWith characterisation lemmas found (Text/Basics.sw); no later ticket covers them.\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: Text/Basics.sw: no splitOn/startsWith/endsWith characterisation lemmas\n\nStarted 17 Dec 15:50, DeepSeek, est. 40 min.\n\n17 Dec 16:13: DeepSeek 173d5c0be: startsWithSome/endsWithSome (↔ ∃ rest, text = prefix ++ rest / rest ++ suffix), list forms startsWithCharsRest/endsWithCharsRest, joinWithSplitOn (joinWith (splitOn text sep).toList sep = text, any sep) with helpers. 'No piece contains sep' not attempted. Statements checked by the orchestrator: say what they claim. Reviewed: approved.\n\nModel result: DeepSeek, needed fixes (3 std warnings over pins: L-REWRITE-JOIN, 2 W-UNREACHABLE; fixed via --continue), ~35+10 min (est. 40).",
       "created": "2026-11-04",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "173d5c0be",
+        "dc3b120d8"
+      ]
     },
     {
       "id": 1274,
@@ -2173,7 +2176,7 @@
     {
       "id": 1351,
       "title": "Tour page web/guide/28-chained-comparisons.sw:19 defines its own `at` over List.get: use List.getLt (Index.sw:65)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -2182,10 +2185,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-1348: the tour page had to define its own at. Name to pick (get exists and returns Option): e.g. List.at. Then use it in examples/accept/decisions.sw, examples/soundness/absurd-without-proof.sw, examples/extract/numbers.sw, web/guide/28-chained-comparisons.sw.\n\nAudit note (22 Nov): 22 Nov: partly done. List.getLt (List/Index.sw:65, 13548e4e1, SW-1637) is the proof-indexed get; web/guide/28-chained-comparisons.sw:19 still defines its own `at` and could use it. Reword to 'use List.getLt in the tour page and examples'.\n\nBacklog grooming 27 Nov 2026: As the audit says: List.getLt (List/Index.sw:65) is the proof-indexed get. Reword: \"use List.getLt in web/guide/28-chained-comparisons.sw and the three examples that define their own at.\"\n\nTriage (D3799, 2026-11-29): Part done: left is replacing the hand-written copies in the examples and tour page with getLt (not rechecked) Size S. Evidence: List/Index.sw:65 List.getLt exists with [auto ok: index < length]\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Std: a proof-indexed List.get (xs.get i [auto ok: i < xs.length]: a), redefined by hand in three examples and the chained-comparisons tour page). only the tour page copy is left Evidence: grep: examples/accept/decisions.sw, soundness/absurd-without-proof.sw, extract/numbers.sw no longer define their own at; the tour page does",
+      "body": "From SW-1348: the tour page had to define its own at. Name to pick (get exists and returns Option): e.g. List.at. Then use it in examples/accept/decisions.sw, examples/soundness/absurd-without-proof.sw, examples/extract/numbers.sw, web/guide/28-chained-comparisons.sw.\n\nAudit note (22 Nov): 22 Nov: partly done. List.getLt (List/Index.sw:65, 13548e4e1, SW-1637) is the proof-indexed get; web/guide/28-chained-comparisons.sw:19 still defines its own `at` and could use it. Reword to 'use List.getLt in the tour page and examples'.\n\nBacklog grooming 27 Nov 2026: As the audit says: List.getLt (List/Index.sw:65) is the proof-indexed get. Reword: \"use List.getLt in web/guide/28-chained-comparisons.sw and the three examples that define their own at.\"\n\nTriage (D3799, 2026-11-29): Part done: left is replacing the hand-written copies in the examples and tour page with getLt (not rechecked) Size S. Evidence: List/Index.sw:65 List.getLt exists with [auto ok: index < length]\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Std: a proof-indexed List.get (xs.get i [auto ok: i < xs.length]: a), redefined by hand in three examples and the chained-comparisons tour page). only the tour page copy is left Evidence: grep: examples/accept/decisions.sw, soundness/absurd-without-proof.sw, extract/numbers.sw no longer define their own at; the tour page does\n\n17 Dec: done by the orchestrator (3-line tour edit); pick/pickAuto use xs.getLt.",
       "created": "2026-11-05",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "99b42d5757"
+      ]
     },
     {
       "id": 1360,
@@ -3109,7 +3114,7 @@
     {
       "id": 1548,
       "title": "Unsolved-unknown notes: unknowns made by record or lambda checking (e.g. ?7, a v => … inside readsMap's spec) have no recorded origin; record it there too (SW-1536)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -3118,10 +3123,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-1536, 6 Nov 2026. Small.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-3548 (E2, merged) made unknowns print as _name, which may have changed this note; recheck whether an origin is still missing.\n\nTriage (D3799, 2026-11-29): Overlaps SW-3576 item 1 (unnamed unknowns get an origin note); do together. Size S. Evidence: SW-3548 made unknowns print as _name; origin for record/lambda unknowns unchecked\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. overlap is partial; do together but keep separate Evidence: SW-3576 item 1 covers unnamed unknowns generally (body is a bare title); this is the specific record/lambda case; no commit touches either\n\nStarted 17 Dec 15:51 with SW-1548/SW-3576 together, Sonnet, est. 45 min (reproduce each first).\n\n17 Dec 16:03: Sonnet (~25 min, est. 45) f81e30e62 with SW-3576/1548: origin notes for type-parameter/lambda/row/match unknowns; E-INSTANCE-STUCK 'the `a` of `List _a` isn't known'; subscripts only inside mismatches. SW-1548's v => … spec case not reproducible. Wording: orchestrator's call. Reviewed: approved.",
+      "body": "From SW-1536, 6 Nov 2026. Small.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-3548 (E2, merged) made unknowns print as _name, which may have changed this note; recheck whether an origin is still missing.\n\nTriage (D3799, 2026-11-29): Overlaps SW-3576 item 1 (unnamed unknowns get an origin note); do together. Size S. Evidence: SW-3548 made unknowns print as _name; origin for record/lambda unknowns unchecked\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. overlap is partial; do together but keep separate Evidence: SW-3576 item 1 covers unnamed unknowns generally (body is a bare title); this is the specific record/lambda case; no commit touches either\n\nStarted 17 Dec 15:51 with SW-1548/SW-3576 together, Sonnet, est. 45 min (reproduce each first).\n\n17 Dec 16:03: Sonnet (~25 min, est. 45) f81e30e62 with SW-3576/1548: origin notes for type-parameter/lambda/row/match unknowns; E-INSTANCE-STUCK 'the `a` of `List _a` isn't known'; subscripts only inside mismatches. SW-1548's v => … spec case not reproducible. Wording: orchestrator's call. Reviewed: approved.\n\nDone with SW-3576 (f81e30e62).",
       "created": "2026-11-06",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "f81e30e62"
+      ]
     },
     {
       "id": 1549,
@@ -17281,7 +17288,7 @@
     {
       "id": 3576,
       "title": "[Sonnet] Errors follow-ups from E2 (SW-3548): (1) unnamed unknowns (rows, motives, Pretty _) get a note saying where each comes from; (2) reword E-INSTANCE-STUCK ('until _ is known', '_ is what goes here') to name the unknown part of the type; (3) a lone unknown can print as _n₂ outside a mismatch (relabel only in unknown_notes)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -17289,10 +17296,13 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Three message follow-ups from E2. Size M. Evidence: no commit; overlaps SW-1548\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. three real follow-ups, none done Evidence: no commit; body is a bare title\n\nStarted 17 Dec 15:51 with SW-1548/SW-3576 together, Sonnet, est. 45 min (reproduce each first).\n\n17 Dec 16:03: Sonnet (~25 min, est. 45) f81e30e62 with SW-3576/1548: origin notes for type-parameter/lambda/row/match unknowns; E-INSTANCE-STUCK 'the `a` of `List _a` isn't known'; subscripts only inside mismatches. SW-1548's v => … spec case not reproducible. Wording: orchestrator's call. Reviewed: approved.",
+      "body": "Triage (D3799, 2026-11-29): Three message follow-ups from E2. Size M. Evidence: no commit; overlaps SW-1548\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. three real follow-ups, none done Evidence: no commit; body is a bare title\n\nStarted 17 Dec 15:51 with SW-1548/SW-3576 together, Sonnet, est. 45 min (reproduce each first).\n\n17 Dec 16:03: Sonnet (~25 min, est. 45) f81e30e62 with SW-3576/1548: origin notes for type-parameter/lambda/row/match unknowns; E-INSTANCE-STUCK 'the `a` of `List _a` isn't known'; subscripts only inside mismatches. SW-1548's v => … spec case not reproducible. Wording: orchestrator's call. Reviewed: approved.\n\nModel result: Sonnet, needed fixes (one reject snapshot not re-recorded; done at merge), ~25 min (est. 45).",
       "created": "2026-11-16",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "f81e30e62",
+        "d032cc4826"
+      ]
     },
     {
       "id": 3579,
@@ -63265,7 +63275,7 @@
     {
       "id": 7149,
       "title": "Unknowns: origin note suppressed when the two sides' heads clash ([[]] against List (Option Nat) leaves _a unexplained); patlet fresh_telescope and effects operation-argument unknowns have no origin; origin notes could point at the span when two of the same type are involved (SW-3576 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63273,10 +63283,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 16:03, Sonnet, est. 35 min.\n\n17 Dec 16:22: Sonnet (~18 min, est. 35) af34ed778: suppressed-note unknowns print as bare _ (SW-7043's suppression kept); patlet/effects: no message can show them, no change; two same-origin unknowns get 'made here' labels. section-minus-is-negation now 'Int → {_} _'. Reviewed: approved.",
+      "body": "Started 17 Dec 16:03, Sonnet, est. 35 min.\n\n17 Dec 16:22: Sonnet (~18 min, est. 35) af34ed778: suppressed-note unknowns print as bare _ (SW-7043's suppression kept); patlet/effects: no message can show them, no change; two same-origin unknowns get 'made here' labels. section-minus-is-negation now 'Int → {_} _'. Reviewed: approved.\n\nModel result: Sonnet, worked, ~18 min (est. 35).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "af34ed778"
+      ]
     }
   ]
 }
