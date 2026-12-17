@@ -3813,7 +3813,7 @@
     {
       "id": 1655,
       "title": "Float native hash pins break on any change to std proof terms, with a hard-to-diagnose panic; the_float_bindings_are_the_pinned_declarations prints the new hashes — say so in the panic, or pin by something that ignores proof terms (SW-1627)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -3822,9 +3822,9 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From SW-1627, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: the test still exists (crates/driver/tests/elaboration/float.rs:67); no change to its panic message found.\n\nTriage (D3799, 2026-11-29): The float pin test's assertion prints new hashes and its doc tells how to update pins.rs, but the ticket's ask (say so in the panic of a failed load) is unchecked. Size S. Evidence: crates/driver/tests/elaboration/float.rs:62-85",
+      "body": "From SW-1627, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: the test still exists (crates/driver/tests/elaboration/float.rs:67); no change to its panic message found.\n\nTriage (D3799, 2026-11-29): The float pin test's assertion prints new hashes and its doc tells how to update pins.rs, but the ticket's ask (say so in the panic of a failed load) is unchecked. Size S. Evidence: crates/driver/tests/elaboration/float.rs:62-85\n\n17 Dec precheck: done: a stale pin is no longer a panic; pins::check returns E-BUILTIN naming the declaration, its new hash and crates/core/src/pins.rs (test in crates/core/src/pins.rs ~line 410; introduced around 687005c6fa).",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
