@@ -124,6 +124,11 @@ pub struct MetaStore {
     /// computed again if the count has moved since: it may have used a
     /// solution that's gone.
     pub meta_epoch: Cell<u64>,
+    /// Whether unknowns print with subscripts that tell apart those with
+    /// the same parameter name (`_n`, `_n₂`). Set only while a type
+    /// mismatch is worded, where several are compared and its notes name
+    /// them; elsewhere a lone unknown prints as the plain `_n`.
+    pub label_subscripts: Cell<bool>,
 }
 
 impl Default for MetaStore {
@@ -136,6 +141,7 @@ impl Default for MetaStore {
             mirrors: Default::default(),
             print_labels: Default::default(),
             meta_epoch: Cell::new(1),
+            label_subscripts: Cell::new(false),
         }
     }
 }
@@ -210,10 +216,14 @@ impl MetaStore {
     pub fn meta_param_label(&self, m: usize) -> Option<String> {
         let metas = self.metas.borrow();
         let param = metas.get(m)?.param.clone()?;
-        let earlier = metas[..m]
-            .iter()
-            .filter(|o| o.solution.is_none() && o.param.as_deref() == Some(&*param))
-            .count();
+        let earlier = if self.label_subscripts.get() {
+            metas[..m]
+                .iter()
+                .filter(|o| o.solution.is_none() && o.param.as_deref() == Some(&*param))
+                .count()
+        } else {
+            0
+        };
         Some(crate::check::unknown_label(&param, earlier))
     }
 
@@ -337,6 +347,7 @@ impl MetaStore {
             // (`Queue::restore`, which `Attempt::restore` calls next).
             mirrors: _,
             meta_epoch: _,
+            label_subscripts: _,
         } = self;
         let mut metas = metas.borrow_mut();
         let mut trail = meta_trail.borrow_mut();
@@ -370,6 +381,7 @@ impl MetaStore {
             print_labels,
             // Bumped: no kept unfolding is trusted after.
             meta_epoch: _,
+            label_subscripts: _,
         } = self;
         self.metas_taken_back();
         metas.borrow_mut().clear();

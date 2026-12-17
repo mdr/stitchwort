@@ -2348,6 +2348,16 @@ impl<'e> Ctx<'e> {
         expected: &Value,
         found: &Value,
     ) -> Diagnostic {
+        // Only here are unknowns told apart by subscripts: two sides are
+        // compared, and `unknown_notes` shortens the labels again.
+        let store = &self.metas();
+        let before = store.label_subscripts.replace(true);
+        let d = self.mismatch_worded(term, expected, found);
+        store.label_subscripts.set(before);
+        d
+    }
+
+    fn mismatch_worded(&self, term: Option<&Term>, expected: &Value, found: &Value) -> Diagnostic {
         let expected_shown = self.show_expected(expected);
         let found_shown = self.show(found);
         if let (Ok(Value::Sort(e)), Ok(Value::Sort(f))) = (
@@ -4604,10 +4614,7 @@ fn infer_ctor_fields(
 fn infer_list(cx: &mut Ctx, expr: &Expr, items: &[Expr]) -> Result<(Term, Value)> {
     warn_range_in_brackets(cx, items);
     let list = builtin_data(cx, Builtin::List)?;
-    let ty = Value::Data(
-        list,
-        fresh_telescope(cx, cx.g().data(list).params())?.into(),
-    );
+    let ty = Value::Data(list, fresh_params(cx, list)?.into());
     let term = check(cx, expr, &ty)?;
     Ok((annotate(cx, term, &ty)?, ty))
 }
@@ -4977,6 +4984,12 @@ fn fresh_function_type_in(
         });
     };
     let dom = cx.fresh_meta();
+    note_param_origin(
+        cx,
+        &dom,
+        name,
+        format!("the type of the parameter `{name}`, not worked out"),
+    );
     let mark = cx.mark();
     let dom_value = cx.eval(&dom)?;
     // Noted now, not only once the lambda is checked: a case split in its
@@ -5113,6 +5126,12 @@ fn infer_section(cx: &mut Ctx, section: &Expr) -> Result<(Term, Value)> {
     let name: Name = names[0].text.as_str().into();
     let (row, row_value) = inferred_row(cx)?;
     let dom = cx.fresh_meta();
+    note_param_origin(
+        cx,
+        &dom,
+        &name,
+        format!("the type of the parameter `{name}`, not worked out"),
+    );
     let mark = cx.mark();
     let dom_value = cx.eval(&dom)?;
     cx.bind_hidden(name.clone(), dom_value);
@@ -14231,6 +14250,46 @@ pub(crate) fn fresh_telescope<'t>(
     Ok(params)
 }
 
+/// [`fresh_telescope`] for the parameters of data type `data`, each
+/// unknown recording that it is that parameter of that type, so that a
+/// message printing it as `_a` can say where it comes from.
+pub(crate) fn fresh_params(cx: &Ctx, data: DataId) -> Result<Vec<Value>> {
+    let g = cx.g();
+    let owner = g.data(data).name().to_string();
+    let owner = owner.rsplit('.').next().unwrap_or(&owner).to_string();
+    let mut params = Vec::new();
+    for (name, ty) in g.data(data).params() {
+        let ty = eval(&g, &params, ty)?;
+        let meta = cx.fresh_meta_of(&ty);
+        note_param_origin(
+            cx,
+            &meta,
+            name,
+            format!("`{owner}`'s type parameter `{name}`, not worked out"),
+        );
+        params.push(cx.eval(&meta)?);
+    }
+    Ok(params)
+}
+
+/// Records that unknown `meta` stands for `param`, in words `origin`
+/// completes ("`_param` is …"), for the note a message gives it. The first
+/// recorded origin stays.
+pub(crate) fn note_param_origin(cx: &Ctx, meta: &Term, param: &Name, origin: String) {
+    let Term::Meta(m) = meta.spine().0 else {
+        return;
+    };
+    if cx.metas().meta_origin(*m).is_some() {
+        return;
+    }
+    cx.metas().set_meta_origin(
+        *m,
+        param.to_string().into(),
+        origin.into(),
+        meta.spine().1.len(),
+    );
+}
+
 /// Elaborates constructor `c` of `d` applied to `args`. The data type's
 /// parameters come from `expected` if given, or are left to unification;
 /// implicit fields not given by name are left to unification too.
@@ -14311,7 +14370,7 @@ fn ctor_app(
             args[..np].to_vec()
         }
         _ if !missing.is_empty() => fallback_params,
-        _ => fresh_telescope(cx, data.params())?,
+        _ => fresh_params(cx, d)?,
     };
     // A parameter given by name, `[a := Nat]`, is checked against its type
     // and must agree with what `expected` says, if anything. A disagreement

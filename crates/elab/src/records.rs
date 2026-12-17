@@ -1258,7 +1258,7 @@ impl crate::queue::Check for Literal {
         let [(d, _)] = with_field_names(cx, &self.fields)[..] else {
             return Ok(false);
         };
-        let params = crate::check::fresh_telescope(cx, cx.g().data(d).params())?;
+        let params = crate::check::fresh_params(cx, d)?;
         let chosen = cx.unify(&Value::Data(d, params.into()), &self.expected)?;
         if chosen {
             let name = cx.g().data(d).name().to_string();
