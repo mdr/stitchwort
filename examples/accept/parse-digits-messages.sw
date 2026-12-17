@@ -14,7 +14,7 @@ def code(): {Parse Char} Nat := natDigits 2 5
 test "digits" := toResult (() => Parse.all "0,3,5" threeBits) == Ok [0, 3, 5]
 
 test "one digit" :=
-  toResult (() => Parse.all "0,10" threeBits) == Err "line 1, column 3: expected a 1-digit number, got '1'"
+  toResult (() => Parse.all "0,10" threeBits) == Err "line 1, column 3: expected a 1-digit number, got a 2-digit number"
 
 test "four digits" :=
   toResult (() => Parse.all "202" year) == Err "line 1, column 1: expected a 4-digit number, got '2'"
