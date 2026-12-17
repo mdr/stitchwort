@@ -63586,7 +63586,7 @@
     {
       "id": 7164,
       "title": "Proof search: Map.getIndexByOfMemExample's lemma is a hit with 2 plans but no plan's check closes the goal; find out why (SW-7157 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63595,7 +63595,7 @@
         "sev:minor"
       ],
       "epic": "proof-search",
-      "body": "Started 17 Dec 21:54, Sonnet, est. 30 min.",
+      "body": "Started 17 Dec 21:54, Sonnet, est. 30 min.\n\nCause: the parser's lambda-result-type lookahead took an ∃'s => in the wrapped check text for a lambda's, so every check of the goal was E-PARSE. Fixed in quantifiers.rs; std bench 18 to 19/27 (bar 70%), 2021 goals 22/26 unchanged.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
