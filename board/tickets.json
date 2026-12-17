@@ -63513,7 +63513,7 @@
     {
       "id": 7161,
       "title": "Messages: rewrite quotes a lemma's left side as computed (Succ (acc + steps)) not as written (acc + Succ steps), because the rule is elaborated by evaluating its type; keep the folded form for messages (SW-1570 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63521,7 +63521,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 17 Dec 19:55, Sonnet (one lane, SW-7162 then SW-7161), est. 45 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
@@ -63529,7 +63529,7 @@
     {
       "id": 7162,
       "title": "Messages: inside a match arm, 'this statement is false; a counterexample' prints the statement unsubstituted (walk steps f acc = x); use the arm's goal as written like SW-7160 (SW-7160 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63537,7 +63537,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 17 Dec 19:55, Sonnet (one lane, SW-7162 then SW-7161), est. 45 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
