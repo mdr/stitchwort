@@ -7868,7 +7868,7 @@
     {
       "id": 2066,
       "title": "[Sonnet] Wire cancellation into the editor's project searches (nothing calls Session::cancellable, so a cancelled search runs to its end): six search paths handle Err(Cancelled); set cancel on every pending search at shutdown",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
