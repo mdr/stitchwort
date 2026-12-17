@@ -84,7 +84,10 @@ under `$XDG_CACHE_HOME` (or `~/.cache`), shared by every such folder (entries
 are keyed by file text and needs), so nothing is written into the user's
 folder and an installed binary's bundle seeds it. Measured with a fresh cache
 home: first folder 41.4 s (it fills the cache), a second folder 1.87 s, then
-0.21 s. Server start is unchanged (the cache is read on the first search).
+0.21 s. Server start is unchanged (the cache is read on the first search). The
+shared cache keeps the library's entries only (`use_library_check_cache`), so
+it doesn't collect the user's own files' entries: with that, folder A 38.4 s,
+folder B 1.75 s.
 Not done: loading the library at server start, which would add the 35 s
 cold fill to a machine's load while the user edits; with the shared cache it
 is only the very first search ever (per build).
