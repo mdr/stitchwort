@@ -2919,13 +2919,14 @@ impl Main {
             panic!("injected request fault");
         }
         let id = request.id.clone();
-        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
         let result = match request.method.as_str() {
             request::GotoDefinition::METHOD => parse::<lsp_types::GotoDefinitionParams>(&request)
                 .map(|p| {
                     let at = p.text_document_position_params;
                     let uri = &at.text_document.uri;
-                    let include = self.text(uri).and_then(|text| {
+                    let text = self.text(uri);
+                    let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                    let include = text.and_then(|text| {
                         include_definition(&*self.source, &nav, uri, &text, at.position)
                     });
                     let found = lookup(&nav, uri, at.position);
@@ -2947,6 +2948,7 @@ impl Main {
                 parse::<lsp_types::DocumentLinkParams>(&request).map(|p| {
                     let uri = p.text_document.uri;
                     let text = self.text(&uri);
+                    let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
                     serde_json::to_value(document_links(&*self.source, &nav, &uri, text.as_deref()))
                 })
             }
@@ -2965,19 +2967,22 @@ impl Main {
                 let selection = selection
                     .map(|r| [r.start.line, r.start.character, r.end.line, r.end.character]);
                 let (line, character) = (at.position.line, at.position.character);
-                let found = match std_path(uri) {
-                    // Any workspace that has a reference there.
-                    Some(std) => {
-                        let place = Place::Library(std);
-                        nav.workspaces.values().find_map(|ws| {
+                let found = {
+                    let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                    match std_path(uri) {
+                        // Any workspace that has a reference there.
+                        Some(std) => {
+                            let place = Place::Library(std);
+                            nav.workspaces.values().find_map(|ws| {
+                                let file = ws.files.get(&place)?;
+                                pos::hover_at(file, &place, text, line, character, selection)
+                            })
+                        }
+                        None => locate(&nav, uri).and_then(|(_, ws, place)| {
                             let file = ws.files.get(&place)?;
                             pos::hover_at(file, &place, text, line, character, selection)
-                        })
+                        }),
                     }
-                    None => locate(&nav, uri).and_then(|(_, ws, place)| {
-                        let file = ws.files.get(&place)?;
-                        pos::hover_at(file, &place, text, line, character, selection)
-                    }),
                 };
                 serde_json::to_value(found.map(hover))
             }),
@@ -2988,7 +2993,10 @@ impl Main {
                         .context
                         .as_ref()
                         .and_then(|c| c.trigger_character.as_deref());
-                    let items = self.completions(&nav, &at.text_document.uri, at.position, trigger);
+                    let items = {
+                        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                        self.completions(&nav, &at.text_document.uri, at.position, trigger)
+                    };
                     // Incomplete: the names an import would bring are
                     // offered by what is typed, so ask again as it grows.
                     serde_json::to_value(items.map(|items| {
@@ -2999,26 +3007,39 @@ impl Main {
                     }))
                 })
             }
-            request::InlayHintRequest::METHOD => parse::<lsp_types::InlayHintParams>(&request)
-                .map(|p| serde_json::to_value(self.inlay_hints(&nav, &p))),
+            request::InlayHintRequest::METHOD => {
+                parse::<lsp_types::InlayHintParams>(&request).map(|p| {
+                    let hints = {
+                        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                        self.inlay_hints(&nav, &p)
+                    };
+                    serde_json::to_value(hints)
+                })
+            }
             request::SemanticTokensFullRequest::METHOD => {
-                parse::<lsp_types::SemanticTokensParams>(&request)
-                    .map(|p| serde_json::to_value(self.semantic_tokens(&nav, &p.text_document.uri)))
+                parse::<lsp_types::SemanticTokensParams>(&request).map(|p| {
+                    let tokens = {
+                        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                        self.semantic_tokens(&nav, &p.text_document.uri)
+                    };
+                    serde_json::to_value(tokens)
+                })
             }
             request::SignatureHelpRequest::METHOD => {
                 parse::<lsp_types::SignatureHelpParams>(&request).map(|p| {
                     let at = p.text_document_position_params;
-                    serde_json::to_value(self.signature_help(
-                        &nav,
-                        &at.text_document.uri,
-                        at.position,
-                    ))
+                    let help = {
+                        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                        self.signature_help(&nav, &at.text_document.uri, at.position)
+                    };
+                    serde_json::to_value(help)
                 })
             }
             request::SelectionRangeRequest::METHOD => {
                 parse::<lsp_types::SelectionRangeParams>(&request).map(|p| {
                     let texts = self.texts.borrow();
                     let text = texts.get(&p.text_document.uri).map(String::as_str);
+                    let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
                     let found = locate(&nav, &p.text_document.uri)
                         .and_then(|(_, ws, place)| ws.files.get(&place));
                     let chains: Vec<lsp_types::SelectionRange> = p
@@ -3031,9 +3052,13 @@ impl Main {
             }
             request::References::METHOD => parse::<lsp_types::ReferenceParams>(&request).map(|p| {
                 let at = p.text_document_position;
-                let found = lookup(&nav, &at.text_document.uri, at.position);
-                let locations = found
-                    .map(|(root, ws, r)| references(root, ws, &r, p.context.include_declaration));
+                let locations = {
+                    let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                    let found = lookup(&nav, &at.text_document.uri, at.position);
+                    found.map(|(root, ws, r)| {
+                        references(root, ws, &r, p.context.include_declaration)
+                    })
+                };
                 serde_json::to_value(locations)
             }),
             request::DocumentSymbolRequest::METHOD => {
@@ -3042,8 +3067,14 @@ impl Main {
                     // Until the file's first check has finished, the outline
                     // comes from its text alone: the client asks once, as
                     // the file opens, and keeps the answer.
-                    let outline = match locate(&nav, uri).and_then(|(_, ws, p)| ws.files.get(&p)) {
-                        Some(f) => Some(document_symbols(&f.outline)),
+                    let located = {
+                        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                        locate(&nav, uri)
+                            .and_then(|(_, ws, p)| ws.files.get(&p))
+                            .map(|f| document_symbols(&f.outline))
+                    };
+                    let outline = match located {
+                        Some(symbols) => Some(symbols),
                         None => (uri.scheme() == "file" && std_path(uri).is_none())
                             .then(|| self.text(uri))
                             .flatten()
@@ -3056,22 +3087,28 @@ impl Main {
                 parse::<lsp_types::FoldingRangeParams>(&request).map(|p| {
                     let uri = &p.text_document.uri;
                     let text = self.text(uri);
-                    let ranges = match locate(&nav, uri).and_then(|(_, ws, p)| ws.files.get(&p)) {
-                        Some(f) => folding_ranges(&f.outline, text.as_deref()),
-                        None => text.as_deref().map_or_else(Vec::new, |text| {
-                            (uri.scheme() == "file" && std_path(uri).is_none())
-                                .then(|| outline_of_text(text, OUTLINE_STACK))
-                                .map_or_else(Vec::new, |outline| {
-                                    folding_ranges(&outline, Some(text))
-                                })
-                        }),
+                    let ranges = {
+                        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                        match locate(&nav, uri).and_then(|(_, ws, p)| ws.files.get(&p)) {
+                            Some(f) => folding_ranges(&f.outline, text.as_deref()),
+                            None => text.as_deref().map_or_else(Vec::new, |text| {
+                                (uri.scheme() == "file" && std_path(uri).is_none())
+                                    .then(|| outline_of_text(text, OUTLINE_STACK))
+                                    .map_or_else(Vec::new, |outline| {
+                                        folding_ranges(&outline, Some(text))
+                                    })
+                            }),
+                        }
                     };
                     serde_json::to_value(ranges)
                 })
             }
             request::WorkspaceSymbolRequest::METHOD => {
                 parse::<lsp_types::WorkspaceSymbolParams>(&request).map(|p| {
-                    let found = workspace_symbols(&nav, &p.query);
+                    let found = {
+                        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                        workspace_symbols(&nav, &p.query)
+                    };
                     serde_json::to_value(WorkspaceSymbolResponse::Flat(found))
                 })
             }
@@ -3104,8 +3141,13 @@ impl Main {
                 };
                 Ok(serde_json::Value::Array(tests))
             }),
-            GOAL_AT => parse::<lsp_types::TextDocumentPositionParams>(&request)
-                .map(|p| serde_json::to_value(goal_at(&nav, &p.text_document.uri, p.position))),
+            GOAL_AT => parse::<lsp_types::TextDocumentPositionParams>(&request).map(|p| {
+                let goal = {
+                    let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                    goal_at(&nav, &p.text_document.uri, p.position)
+                };
+                serde_json::to_value(goal)
+            }),
             request::Formatting::METHOD => parse::<lsp_types::DocumentFormattingParams>(&request)
                 .map(|p| serde_json::to_value(self.formatted(&p.text_document.uri, None))),
             request::RangeFormatting::METHOD => {
