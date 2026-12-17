@@ -601,7 +601,6 @@ theorem Text.startsWithCharsRest ∀ (prefix chars: List Char)
     ∃ (rest: List Char) => chars = List.append prefix rest :=
   match prefix, chars with
     | [], chars => Witness chars byComputing
-    | [p, ..ps], [] => (Bool.falseNotTrue starts).impossible
     | [p, ..ps], [y, ..ys] =>
       match same: Text.sameChar p y with
         | True =>
@@ -611,10 +610,6 @@ theorem Text.startsWithCharsRest ∀ (prefix chars: List Char)
             | Witness rest eq =>
               Witness rest
                 (Eq.trans (Eq.cong (head => [head, ..ys]) (Text.sameCharSound p y same).flipped) (Eq.cong (Cons p) eq))
-        | False =>
-          let impossible: False = True :=
-            Eq.trans (Eq.cong (b => if b then Text.startsWithChars ps ys else False) same) starts
-          (Bool.falseNotTrue impossible).impossible
 
 --| A character after which the list continues starts with the same one as the whole list:
 --| `startsWithChars [mark]` of `ys ++ zs` is of `ys`, for a `ys` that isn't empty.
@@ -659,9 +654,8 @@ theorem Text.startsWithSome ∀ (text prefix: Text):
       match Text.startsWithCharsRest (Text.toList prefix) (Text.toList text) starts with
         | Witness rest same =>
           Witness (Text.fromList rest) (Text.ext text (Text.append prefix (Text.fromList rest)) same),
-    backward = found =>
-      match found with
-        | Witness rest same => rewrite same then Text.startsWithCharsAppend (Text.toList rest) (Text.toList prefix)
+    backward = match
+      | Witness rest same => rewrite same then Text.startsWithCharsAppend (Text.toList rest) (Text.toList prefix)
   }
 
 --| Characters that end with `suffix` are some front followed by `suffix`:
@@ -674,13 +668,13 @@ theorem Text.endsWithCharsRest ∀ (suffix chars: List Char)
     | Witness rest same =>
       Witness
         (List.reverse rest)
-        (Eq.trans
-          (List.reverseReverse chars).flipped
-          (Eq.trans
-            (Eq.cong List.reverse same)
-            (Eq.trans
-              (List.reverseAppend (List.reverse suffix) rest)
-              (Eq.cong (z => List.append (List.reverse rest) z) (List.reverseReverse suffix)))))
+        (calc chars
+          _ = List.reverse (List.reverse chars) := (List.reverseReverse chars).flipped
+          _ = List.reverse (List.append (List.reverse suffix) rest) := Eq.cong List.reverse same
+          _ = List.append (List.reverse rest) (List.reverse (List.reverse suffix)) :=
+            List.reverseAppend (List.reverse suffix) rest
+          _ = List.append (List.reverse rest) suffix :=
+            Eq.cong (z => List.append (List.reverse rest) z) (List.reverseReverse suffix))
 
 --| `text` ends with `suffix` exactly when it is some rest followed by
 --| `suffix`: `Text.endsWith text suffix = True ↔ ∃ rest, text = rest ++ suffix`.
@@ -691,12 +685,10 @@ theorem Text.endsWithSome ∀ (text suffix: Text):
       match Text.endsWithCharsRest (Text.toList suffix) (Text.toList text) starts with
         | Witness front same =>
           Witness (Text.fromList front) (Text.ext text (Text.append (Text.fromList front) suffix) same),
-    backward = found =>
-      match found with
-        | Witness rest same =>
-          rewrite same then
-            rewrite List.reverseAppend (Text.toList rest) (Text.toList suffix) then
-              Text.startsWithCharsAppend (List.reverse (Text.toList rest)) (List.reverse (Text.toList suffix))
+    backward = match
+      | Witness rest same =>
+        rewrite same, List.reverseAppend (Text.toList rest) (Text.toList suffix) then
+          Text.startsWithCharsAppend (List.reverse (Text.toList rest)) (List.reverse (Text.toList suffix))
   }
 
 --| Whatever the characters are, they start with no characters.
