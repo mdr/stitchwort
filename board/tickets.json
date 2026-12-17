@@ -3248,7 +3248,7 @@
     {
       "id": 1578,
       "title": "Small messages and signatures: List.memFlatMap (Membership.sw:173) takes its function, element and list explicitly, make them implicit; an arm proving Void could hint Void.impossible (day 19)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -3257,9 +3257,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Filed overnight 6 Nov 2026 from SW-1571 (2020 day 19).\n\nAudit note (22 Nov): Audit 22 Nov: partly done: Char.isAlpha now suggests isAsciiLetter (crates/elab/src/scope.rs:3424-3425); the other items (List.memFlatMap's implicits, an arm proving Void) not checked.\n\nBacklog grooming 27 Nov 2026: Part done: `Char.isAlpha` suggests `isAsciiLetter` (scope.rs:3424). Remaining: `List.memFlatMap` implicits and an arm proving Void hinting `Void.impossible` (new name; `Void.exfalso` is the old one, SW-3564).\n\nTriage (D3799, 2026-11-29): Two of three small items remain; hint name is now Void.impossible. Size S. Evidence: Char.isAlpha part done (scope.rs:3424); List.memFlatMap implicits and Void hint remain\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Small messages and signatures: E-UNKNOWN-NAME for Char.isAlpha should suggest isAsciiLowercase/Uppercase; List.memFlatMap's function, element and list implicit; an arm proving Void could hint Void.exfalso (day 19)). Char.isAlpha part done, name changed to Void.impossible Evidence: scope.rs:3545 Char.isAlpha suggestion done; scope.rs:3724 has a Void.exfalso -> impossible unknown-name hint, but nothing for an arm that proves Void; memFlatMap still explicit",
+      "body": "Filed overnight 6 Nov 2026 from SW-1571 (2020 day 19).\n\nAudit note (22 Nov): Audit 22 Nov: partly done: Char.isAlpha now suggests isAsciiLetter (crates/elab/src/scope.rs:3424-3425); the other items (List.memFlatMap's implicits, an arm proving Void) not checked.\n\nBacklog grooming 27 Nov 2026: Part done: `Char.isAlpha` suggests `isAsciiLetter` (scope.rs:3424). Remaining: `List.memFlatMap` implicits and an arm proving Void hinting `Void.impossible` (new name; `Void.exfalso` is the old one, SW-3564).\n\nTriage (D3799, 2026-11-29): Two of three small items remain; hint name is now Void.impossible. Size S. Evidence: Char.isAlpha part done (scope.rs:3424); List.memFlatMap implicits and Void hint remain\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Small messages and signatures: E-UNKNOWN-NAME for Char.isAlpha should suggest isAsciiLowercase/Uppercase; List.memFlatMap's function, element and list implicit; an arm proving Void could hint Void.exfalso (day 19)). Char.isAlpha part done, name changed to Void.impossible Evidence: scope.rs:3545 Char.isAlpha suggestion done; scope.rs:3724 has a Void.exfalso -> impossible unknown-name hint, but nothing for an arm that proves Void; memFlatMap still explicit\n\nStarted 17 Dec 13:48, Sonnet, est. 35 min.",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -63041,7 +63041,7 @@
     {
       "id": 7138,
       "title": "[DeepSeek] SW-7126 review follow-ups: design note step 4 (docs/proposals/effects-memo-across-lets.md ~119) says a walk with any hit records nothing; code reuses entries after the last hit: update; comment at inert_binding_type (effects.rs ~3134) why equality types and types stuck on a rigid variable are safe (and that other stuck types are not); comment at performs_memo::read (~601) that callers mustn't hold the memo; debug_assert on known's unreachable (0, false); add review probe p3 (record with a function field, r.go b) as a reject example",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63049,7 +63049,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 17 Dec 13:48, DeepSeek, est. 20 min; with the consume.rs HashSet clippy fix (SW-7143's note).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
