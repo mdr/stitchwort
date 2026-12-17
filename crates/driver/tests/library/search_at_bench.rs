@@ -6,7 +6,7 @@
 //! lemma itself among the closers for many. The theorem itself is left out
 //! of the candidates.
 //!
-//! Every theorem in the all tier (minutes); every 25th in broad; none in
+//! Every theorem in the all tier (minutes); a pinned list in broad; none in
 //! the quick and lane tiers, which run `search_at` instead.
 
 use stitchwort_core::{DefId, Name, Term};
@@ -133,11 +133,15 @@ struct Recall {
     with_lemma: usize,
 }
 
-/// Runs stage 2 on the statement of each theorem `pick` selects (every
-/// `stride`-th), with the lemma its proof applies, if one is known.
+/// Runs stage 2 on the statement of each theorem `pick` selects, with the
+/// lemma its proof applies, if one is known. Which of them: the named
+/// `pinned` theorems, each of which must still be selected (the run panics
+/// naming any that isn't, so a rename or removal can't shrink the sample
+/// unseen), or, with none given, every `stride`-th.
 fn run(
     label: &str,
     stride: usize,
+    pinned: Option<&[&str]>,
     pick: &(dyn Fn(&Session, DefId) -> Option<Option<DefId>> + Sync),
 ) -> Recall {
     with_session(STACK, Session::for_stack, |session| {
@@ -155,8 +159,20 @@ fn run(
             .filter(|id| g.def(*id).theorem() && g.def(*id).path().starts_with("Std."))
             .filter(|id| !g.def(*id).path().contains('%') && !session.elab.is_unfinished(*id))
             .filter_map(|id| Some((id, pick(session, id)?)))
-            .step_by(stride)
+            .filter(|(id, _)| pinned.is_none_or(|p| p.contains(&&**g.def(*id).path())))
+            .step_by(if pinned.is_some() { 1 } else { stride })
             .collect();
+        if let Some(pinned) = pinned {
+            let gone: Vec<_> = (pinned.iter())
+                .filter(|p| !picked.iter().any(|(id, _)| &**g.def(*id).path() == **p))
+                .collect();
+            // `SEARCH_AT_BENCH_ONLY` runs a part of the sample, even against
+            // a std that lacks some of it.
+            assert!(
+                gone.is_empty() || std::env::var_os("SEARCH_AT_BENCH_ONLY").is_some(),
+                "pinned theorems no longer std theorems proved by one lemma (renamed or removed?): {gone:?}"
+            );
+        }
         let mut r = Recall {
             goals: 0,
             closed: 0,
@@ -246,29 +262,67 @@ fn run(
     })
 }
 
+/// The broad tier's sample: the 27 std theorems proved by one lemma that
+/// "every 4th" picked on 17 December 2026 (SW-7156). Named, so that a theorem
+/// std gains or loses doesn't reshuffle it and move the hit rate.
+const PINNED: &[&str] = &[
+    "Std.DecEq.reflDecide",
+    "Std.Nat.divMulLe",
+    "Std.Nat.LessThan.leqFalse",
+    "Std.List.partitionFilters",
+    "Std.List.reverseCons",
+    "Std.Option.someBeqSomeExample",
+    "Std.List.distinctAppendExample",
+    "Std.List.allReverseTrue",
+    "Std.List.partitionMapLength",
+    "Std.List.countFilter",
+    "Std.List.withIndexRange",
+    "Std.Nat.toBitsFromBits",
+    "Std.Nat.digitCountPos",
+    "Std.Pair.compareNatsTimeAtMost",
+    "Std.Rat.invMul",
+    "Std.Rat.mulDivCancel",
+    "Std.Text.linesUnterminated",
+    "Std.Doc.Proofs.spacesAfterCommentExample",
+    "Std.Parse.runsOnSatisfy",
+    "Std.Map.toListFromList",
+    "Std.Map.getIndexByOfMemExample",
+    "Std.Parse.runsNoteWords",
+    "Std.Parse.runsExactlyExample",
+    "Std.Bag.countAdd",
+    "Std.Set.memIntersect",
+    "Std.Vec.getOrGet",
+    "Std.InfiniteGraph.consistentAdmissible",
+];
+
 /// Theorems proved by one lemma applied to their variables: the lemma
 /// must be found, checked, for most.
 #[test]
 fn stage_two_closes_std_goals_with_their_lemma() {
-    let stride = match tier() {
+    let pinned = match tier() {
         Tier::Lane | Tier::Quick => {
             eprintln!("skipped: broad and all tiers only");
             return;
         }
-        Tier::Broad => 4,
-        Tier::All => 1,
+        Tier::Broad => Some(PINNED),
+        Tier::All => None,
     };
-    let r = run("std theorems proved by one lemma", stride, &|s, id| {
+    let r = run("std theorems proved by one lemma", 1, pinned, &|s, id| {
         applied_lemma(s, id).map(Some)
     });
     assert!(r.goals > 0);
-    // 11 December 2026 (SW-2049): 20 of 27 in broad (74.1%) on every run,
-    // with the work budget; the bar had been 45% for the time limit's sake.
-    // The sample is every 4th std theorem proved by one lemma, so each
-    // theorem std gains or loses moves it: 18 of 26 (69.2%) on 12 December,
-    // 17 of 27 (63.0%) on 17 December (SW-7153). Building 14 December's
-    // commit gave the same ten misses as 17 December's; so the bar at that
-    // one sample's 74.1% was a sample's, not the search's; the bar is 60%.
+    if let Some(pinned) = pinned
+        && std::env::var_os("SEARCH_AT_BENCH_ONLY").is_none()
+    {
+        assert_eq!(r.goals, pinned.len(), "a pinned goal couldn't be written");
+    }
+    // The pinned sample's hit rate on 17 December 2026 is 17 of 27 (63.0%),
+    // the same on every run (the work budget makes it deterministic). The
+    // bar is 60%, which for 27 goals means those 17: a theorem the search
+    // stops closing fails the test. (The earlier bar of 74% was the rate of
+    // an every-4th sample of 11 December, SW-2049, and the sample moved with
+    // std; checked at that day's commit a66bb9cfdf, the pinned goals give
+    // the same ten misses, 16 of 26, so the search did not regress, SW-7156.)
     assert!(
         r.lemma_found * 100 >= r.with_lemma * 60,
         "the lemma was among the closers for too few goals"
@@ -284,6 +338,6 @@ fn stage_two_on_any_std_statement() {
         eprintln!("skipped: all tier only");
         return;
     }
-    let r = run("std statements (every 10th)", 10, &|_, _| Some(None));
+    let r = run("std statements (every 10th)", 10, None, &|_, _| Some(None));
     assert!(r.goals > 100);
 }
