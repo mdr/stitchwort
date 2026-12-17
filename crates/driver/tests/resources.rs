@@ -768,7 +768,7 @@ fn a_long_if_chain_has_equations_quadratic_in_it() {
         .collect();
     // An equation of the chain is used, so its statement is the one stated.
     let seventh = format!("f.eq{}.ifTrue", ".ifFalse".repeat(6));
-    let facts = vec!["byComputing"; 7].join(" ");
+    let facts = ["byComputing"; 7].join(" ");
     let source = format!(
         "def f (n: Nat): Nat :=\n  {chain}0\n\n\
          theorem g: f 7 = 7 := {seventh} 7 {facts}\n"

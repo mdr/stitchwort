@@ -3251,28 +3251,6 @@ pub(crate) fn written_relation_decider(e: &Elaborator, prop: &Term) -> Option<Te
     None
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use stitchwort_syntax::SourceMap;
-
-    /// The erased placeholder isn't an unknown: asking whether a value that
-    /// is one holds an unsolved unknown must not look it up in the store
-    /// (where its read-back, `ELIDED`, is far out of range).
-    #[test]
-    fn the_erased_placeholder_is_not_looked_up_as_an_unknown() {
-        let e = Elaborator::new();
-        let mut sources = SourceMap::new();
-        let span = Span::point(sources.add("test", ""), 0);
-        let cx = Ctx::from_parts(&e, Vec::new(), Vec::new(), Vec::new(), span);
-        let erased = stitchwort_core::erase::erased();
-        let g = cx.g();
-        let _op = g.machine.budget.operation(e.options.limits);
-        assert_eq!(has_unsolved(&cx, &erased).map_err(|d| d.code), Ok(false));
-        assert_eq!(unsolved_in(&cx, &erased).map_err(|d| d.code), Ok(None));
-    }
-}
-
 impl Elaborator {
     /// Whether the module item being checked (a data type) has an instance
     /// of `interface` declared by its module, by the names in the module's
@@ -3337,5 +3315,27 @@ impl Elaborator {
             || crate::reads::answer_of([&[u8::from(found)][..]]),
         );
         found
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stitchwort_syntax::SourceMap;
+
+    /// The erased placeholder isn't an unknown: asking whether a value that
+    /// is one holds an unsolved unknown must not look it up in the store
+    /// (where its read-back, `ELIDED`, is far out of range).
+    #[test]
+    fn the_erased_placeholder_is_not_looked_up_as_an_unknown() {
+        let e = Elaborator::new();
+        let mut sources = SourceMap::new();
+        let span = Span::point(sources.add("test", ""), 0);
+        let cx = Ctx::from_parts(&e, Vec::new(), Vec::new(), Vec::new(), span);
+        let erased = stitchwort_core::erase::erased();
+        let g = cx.g();
+        let _op = g.machine.budget.operation(e.options.limits);
+        assert_eq!(has_unsolved(&cx, &erased).map_err(|d| d.code), Ok(false));
+        assert_eq!(unsolved_in(&cx, &erased).map_err(|d| d.code), Ok(None));
     }
 }

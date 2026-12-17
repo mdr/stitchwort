@@ -2466,12 +2466,15 @@ mod tests {
             let ranges: Vec<_> = recovered.failures.iter().map(|f| f.range.clone()).collect();
             (ranges, recovered.tokens.len())
         };
-        assert_eq!(ranges("x := \"\"\"\n${\n\"\"\"\n"), ([0..16].to_vec(), 0));
+        let (found, tokens) = ranges("x := \"\"\"\n${\n\"\"\"\n");
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].start, found[0].end), (0, 16));
+        assert_eq!(tokens, 0);
         // A good declaration after it still lexes.
-        assert_eq!(
-            ranges("x := \"\"\"\n${\n\"\"\"\ny := 1\n"),
-            ([0..16].to_vec(), 3)
-        );
+        let (found, tokens) = ranges("x := \"\"\"\n${\n\"\"\"\ny := 1\n");
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].start, found[0].end), (0, 16));
+        assert_eq!(tokens, 3);
         // Two failed texts in a row stay two declarations.
         assert_eq!(
             ranges("x := \"\"\"\n${\n\"\"\"\ny := \"\"\"\n${\n\"\"\"\n"),
