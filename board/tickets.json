@@ -12211,7 +12211,7 @@
     {
       "id": 2750,
       "title": "Messages show (Nat.decEq 0 0).holds where they showed True after SW-2746: compute or fold a closed decision's test when printing",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -12219,10 +12219,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: examples such as examples/accept/decide-bool.sw print .holds; SW-2761 (f1216be8c) changed decision terms after this was filed, so recheck.\n\nTriage (D3799, 2026-11-29): Recheck first. Size S. Evidence: examples/accept/decide-bool.sw prints .holds; SW-2761 changed decision terms since\n\nStarted 17 Dec 17:00, Sonnet, est. 35 min (precheck: cases-step-budget snapshot shows '(map.depth.decLessEq 2).holds').\n\n17 Dec 17:15: Sonnet (~15 min, est. 35): pretty.rs comparison() refolds Nat/Int decLessEq/decLessThan .holds to <= / <; display only. Closed decisions print as the comparison, not computed. Reviewed: approved.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: examples such as examples/accept/decide-bool.sw print .holds; SW-2761 (f1216be8c) changed decision terms after this was filed, so recheck.\n\nTriage (D3799, 2026-11-29): Recheck first. Size S. Evidence: examples/accept/decide-bool.sw prints .holds; SW-2761 changed decision terms since\n\nStarted 17 Dec 17:00, Sonnet, est. 35 min (precheck: cases-step-budget snapshot shows '(map.depth.decLessEq 2).holds').\n\n17 Dec 17:15: Sonnet (~15 min, est. 35): pretty.rs comparison() refolds Nat/Int decLessEq/decLessThan .holds to <= / <; display only. Closed decisions print as the comparison, not computed. Reviewed: approved.\n\nModel result: Sonnet, worked, ~15 min (est. 35).",
       "created": "2026-11-11",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "1399ee7505"
+      ]
     },
     {
       "id": 2752,
