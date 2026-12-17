@@ -535,12 +535,20 @@ impl Elaborator {
                 default,
                 ..
             } => {
-                for (n, subtree) in arms.iter_mut() {
+                // The numbers' arms come in order and the default last, so
+                // that the row for the numbers no arm lists is listed after
+                // the rows it would otherwise cover.
+                let defaulted = arms.len();
+                for (i, (n, subtree)) in arms.iter_mut().enumerate() {
                     shapes.insert(*level, Shape::Num(n.clone()));
+                    path.push(i);
                     self.annotate_in(subtree, root, shapes, path);
+                    path.pop();
                 }
                 shapes.remove(level);
+                path.push(defaulted);
                 self.annotate_in(default, root, shapes, path);
+                path.pop();
             }
             // A number is shown as one, as for a `Nat`.
             Tree::FinNumbers { numbers, .. } => {

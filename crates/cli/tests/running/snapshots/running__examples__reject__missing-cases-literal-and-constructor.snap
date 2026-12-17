@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 5 patterns
+| 'a', Green => ?
+| 'a', Blue => ?
+| 'b', Red => ?
+| 'b', Blue => ?
+| _, _ => ?
+    ╭─[ reject/missing-cases-literal-and-constructor.sw:9:3 ]
+    │
+  9 │ ╭─▶   | 'a', Red => True
+ 10 │ ├─▶   | 'b', Green => True
+    │ │                            
+    │ ╰──────────────────────────── missing cases: no arm matches 5 patterns
+────╯
+try: add the missing arms
