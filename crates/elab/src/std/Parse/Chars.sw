@@ -37,10 +37,20 @@ def Parse.nat(): {Parse Char} Nat := match Parse.span Parse.isDigit with
   | [] => Parse.expected "a number"
   | digits => digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits
 
+--| The failure of `natDigits atLeast atMost` on a run of `count` digits that
+--| doesn't fit: "expected a number of 1 to 3 digits, got a 4-digit number"
+--| for one that is too long, else "expected a number of 1 to 3 digits" (the
+--| next character is shown as found).
+def Parse.natDigitsFailure (atLeast atMost count: Nat): {Parse Char} a :=
+  let fewest := if atLeast == 0 then 1 else atLeast
+  let wanted := if fewest == atMost then "a ${atMost}-digit number" else "a number of ${fewest} to ${atMost} digits"
+  if atMost < count then Parse.fail "expected ${wanted}, got a ${count}-digit number" else Parse.expected wanted
+
 --| A whole number of `atLeast` to `atMost` decimal digits (at least one).
 --| Otherwise it fails with "expected a number of 1 to 3 digits", or "expected
---| a 2-digit number", where the number starts. All the digits there are read
---| first, so "1234" is too long, not 123 and a 4.
+--| a 2-digit number", where the number starts; a number with too many digits
+--| says how many, "expected a number of 1 to 3 digits, got a 4-digit number".
+--| All the digits there are read first, so "1234" is too long, not 123 and a 4.
 def Parse.natDigits (atLeast atMost: Nat): {Parse Char} Nat :=
   let start := Parse.mark()
   let digits := Parse.span Parse.isDigit
@@ -48,9 +58,7 @@ def Parse.natDigits (atLeast atMost: Nat): {Parse Char} Nat :=
   if 0 < count ∧ atLeast ≤ count ≤ atMost then digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits
   else
     Parse.reset start
-    let fewest := if atLeast == 0 then 1 else atLeast
-    Parse.expected
-      (if fewest == atMost then "a ${atMost}-digit number" else "a number of ${fewest} to ${atMost} digits")
+    Parse.natDigitsFailure atLeast atMost count
 
 --| A whole number with an optional '+' or '-' in front, else "expected a
 --| number". A leading '+' is accepted like a '-', so a stray '+' before a
@@ -896,16 +904,17 @@ test "Parse: natDigits, too long" :=
   Parse.Tests.lineResult "x1234" (() =>
     Parse.char 'x'
     Parse.natDigits 1 3)
-    == Err "column 2: expected a number of 1 to 3 digits, got '1'"
+    == Err "column 2: expected a number of 1 to 3 digits, got a 4-digit number"
 test "Parse: natDigits, too short" :=
   Parse.Tests.lineResult "12" (() => Parse.natDigits 3 3) == Err "column 1: expected a 3-digit number, got '1'"
 test "Parse: natDigits, none" :=
   Parse.Tests.lineResult "x" (() => Parse.natDigits 0 3) == Err "column 1: expected a number of 1 to 3 digits, got 'x'"
 test "Parse: natDigits, a range" :=
   Parse.Tests.lineResult "123456" (() => Parse.natDigits 2 5)
-    == Err "column 1: expected a number of 2 to 5 digits, got '1'"
+    == Err "column 1: expected a number of 2 to 5 digits, got a 6-digit number"
 test "Parse: natDigits, one digit" :=
-  Parse.Tests.lineResult "10" (() => Parse.natDigits 1 1) == Err "column 1: expected a 1-digit number, got '1'"
+  Parse.Tests.lineResult "10" (() => Parse.natDigits 1 1)
+    == Err "column 1: expected a 1-digit number, got a 2-digit number"
 test "Parse: repeat" :=
   Parse.Tests.lineResult "aab" (() =>
     let found := Parse.repeat (atLeast := 1) (atMost := 3) (() => Parse.satisfy "an a" (== 'a'))
