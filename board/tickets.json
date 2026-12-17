@@ -2018,7 +2018,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-1260: stripPrefix/stripSuffix now have ↔ characterisations (stripPrefixSome, stripSuffixSome); splitOn, startsWith and endsWith have none yet. Natural follow-up when an AoC day needs them.\n\nAudit note (22 Nov): 22 Nov: still true. No Text.splitOn/startsWith/endsWith characterisation lemmas found (Text/Basics.sw); no later ticket covers them.\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: Text/Basics.sw: no splitOn/startsWith/endsWith characterisation lemmas\n\nStarted 17 Dec 15:50, DeepSeek, est. 40 min.",
+      "body": "From SW-1260: stripPrefix/stripSuffix now have ↔ characterisations (stripPrefixSome, stripSuffixSome); splitOn, startsWith and endsWith have none yet. Natural follow-up when an AoC day needs them.\n\nAudit note (22 Nov): 22 Nov: still true. No Text.splitOn/startsWith/endsWith characterisation lemmas found (Text/Basics.sw); no later ticket covers them.\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: Text/Basics.sw: no splitOn/startsWith/endsWith characterisation lemmas\n\nStarted 17 Dec 15:50, DeepSeek, est. 40 min.\n\n17 Dec 16:13: DeepSeek 173d5c0be: startsWithSome/endsWithSome (↔ ∃ rest, text = prefix ++ rest / rest ++ suffix), list forms startsWithCharsRest/endsWithCharsRest, joinWithSplitOn (joinWith (splitOn text sep).toList sep = text, any sep) with helpers. 'No piece contains sep' not attempted. Statements checked by the orchestrator: say what they claim. Reviewed: approved.",
       "created": "2026-11-04",
       "updated": "2026-12-17",
       "commits": []
