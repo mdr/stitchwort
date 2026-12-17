@@ -57731,7 +57731,7 @@
     {
       "id": 6840,
       "title": "[Sonnet] Allow audit T8: L-RANGE learns List.rangeFrom (b - a) a is a ..< b (convertible) with a real fix; convert Sort.sw:12, Split.sw:257, 341 and the AoC sites, restating statements that mention them (same meaning). See docs/reviews/allow-audit-2026-12-13.md (SW-6838)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -57739,10 +57739,12 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 10:28, Sonnet, est. 45 min (hint day).",
+      "body": "17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 10:28, Sonnet, est. 45 min (hint day).\n\nLane 17 Dec (9a426c051): L-RANGE fires on List.rangeFrom (b - a) a in definition bodies (convertible fix); Sort.sw:12, Split.sw runAt/isRun, Day 2 2025 repeatedSpec converted; closeRunSum/isRunSepStart statements left (proofs rewrite the unfolded form).\n",
       "created": "2026-12-13",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "9a426c051"
+      ]
     },
     {
       "id": 6841,
