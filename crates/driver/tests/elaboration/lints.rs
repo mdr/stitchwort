@@ -195,14 +195,21 @@ def pick (n: Nat): Option Nat := match n with\n  | 1 => Some 10\n  | _ => None\n
 theorem pickOne: pick 1 = Some 10 := pick.eq1\n\n\
 def first: (n: Nat) → Option Nat\n  | Zero => None\n  | Succ m => Some m\n  | _ => None\n\n\
 def nested (n: Nat) (flag: Bool): Option Nat := match flag with\n  | True =>\n    match n with\n      | 1 => Some 10\n      | _ => None\n  | False => Some 0\n\n\
-def trailing: (n: Nat) → Option Nat\n  | 1 => Some 10\n  | _ => None\n";
+def trailing: (n: Nat) → Option Nat\n  | 1 => Some 10\n  | _ => None\n\n\
+theorem trailingOne: trailing 1 = Some 10 := trailing.eq1\n\n\
+theorem trailingOther ∀ (n: Nat) (h: n ≠ 1): trailing n = None := trailing.eq2 n h\n\n\
+def isZ: Nat → Bool\n  | 0 => True\n  | _ => False\n\n\
+theorem isZZero: isZ 0 = True := isZ.eq1\n\n\
+theorem isZOther ∀ (n: Nat) (h: n ≠ 0): isZ n = False := isZ.eq2 n h\n";
     let before = checked("x.sw", text);
     let found = lints(&before);
-    assert_eq!(found.len(), 2, "{found:#?}");
+    assert_eq!(found.len(), 3, "{found:#?}");
     let fixed = with_fixes("x.sw", text, &before);
     assert!(fixed.contains("n |> match some"), "{fixed}");
     assert!(fixed.contains("def pick (n: Nat): Option Nat := match n with"));
     assert!(fixed.contains("| Zero => None"));
+    let after = checked("x.sw", &fixed);
+    assert!(lints(&after).is_empty(), "{fixed}");
 }
 
 /// An arm whose body is a bracketed application over several lines (the
