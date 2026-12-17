@@ -542,7 +542,11 @@ impl Elaborator {
             let _op = g.machine.budget.attempt(ATTEMPT);
             let opened = open_binders(g, &candidate.ty, span)?;
             let conclusion = eval(g, &opened.env, &opened.conclusion)?;
-            if !crate::unify::unify_solving_arguments(g, 0, target, &conclusion)? {
+            let autos: Vec<usize> = (opened.binders.iter())
+                .filter(|(_, icit, _)| *icit == Icit::Auto)
+                .map(|(_, _, m)| *m)
+                .collect();
+            if !self.unify_finding_instances(g, target, &conclusion, &autos, span)? {
                 return Ok(Vec::new());
             }
             let cx = Ctx::new(self, span);
