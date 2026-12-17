@@ -28798,7 +28798,7 @@
     {
       "id": 5106,
       "title": "Add dev/lsp-probe.py: a small stdio LSP client (open, edit, hover, collect diagnostics) for reproducing editor bugs without a GUI",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -28806,9 +28806,9 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "SW-5099 retry lane (29 Nov 2026) wrote one from scratch (seed copy: scratchpad lsp-probe-seed.py; check it in from there or rewrite) and used it to settle 4 editor tickets. Traps: bufsize=0 for unbuffered stdout; cold std needs ~10 s before first diagnostics. Add a line in docs/workflow.md's repro section.",
+      "body": "SW-5099 retry lane (29 Nov 2026) wrote one from scratch (seed copy: scratchpad lsp-probe-seed.py; check it in from there or rewrite) and used it to settle 4 editor tickets. Traps: bufsize=0 for unbuffered stdout; cold std needs ~10 s before first diagnostics. Add a line in docs/workflow.md's repro section.\n\nStarted 17 Dec 23:32, DeepSeek, est. 30 min; with request timing (SW-1807 friction: lanes write their own LSP timing clients).",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
