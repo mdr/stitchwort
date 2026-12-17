@@ -63380,7 +63380,7 @@
     {
       "id": 7154,
       "title": "Messages: after cases splits a comparison, a residual goal prints '(Std.Decidable.yes byComputing).holds = False'; print a closed decision's holds as True/False (SW-7152 finding; SW-2750 left closed decisions as comparisons)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63388,7 +63388,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 17 Dec 18:19, DeepSeek, est. 25 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
@@ -63396,7 +63396,7 @@
     {
       "id": 7155,
       "title": "Proof search: reserve a share of the work budget for the induction-hypothesis stage (search_at.rs breaks out once the checker is out of budget), so goals needing the IH plus facts (2021 day 12 Rules.sw 'Inr later') are found; then restore search_at_on_real_2021_goals' bar from 76% to 84% (SW-7153 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63404,7 +63404,7 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Started 17 Dec 18:19, Sonnet, est. 45 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
