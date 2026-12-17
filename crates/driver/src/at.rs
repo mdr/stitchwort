@@ -714,10 +714,22 @@ pub fn action_options(wanted: usize) -> AtOptions {
     }
 }
 
+/// Whether `proof` is a lemma applied to the goal and then handed to a
+/// tactic that closes the goal on its own (`Std.Bool.notFalse (a <= b)
+/// cases`, `rewrite p then arithmetic`): it is the tactic's own proof with
+/// a detour in front, no use to a reader.
+fn detours_through_a_closer(report: &AtReport, proof: &str) -> bool {
+    report
+        .tactics
+        .iter()
+        .any(|t| proof.ends_with(&format!(" {t}")))
+}
+
 /// The quick fixes for what `search --at` found at the `?` at `range` of
 /// `text`: each tactic that closes it alone, then the top three closing
 /// proofs, written as they go there (in brackets where the `?` is an
-/// argument).
+/// argument). A closing proof that only ends in one of those tactics after
+/// a lemma is left out ([`detours_through_a_closer`]).
 pub fn actions_from(report: &AtReport, text: &str, range: Range) -> Vec<Action> {
     let span = (
         offset_at(text, range[0], range[1]),
@@ -741,6 +753,7 @@ pub fn actions_from(report: &AtReport, text: &str, range: Range) -> Vec<Action> 
         .results
         .iter()
         .filter(|s| s.class != "applicable")
+        .filter(|s| !detours_through_a_closer(report, &s.proof))
         .take(3)
     {
         actions.push(action(

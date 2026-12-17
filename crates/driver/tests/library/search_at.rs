@@ -814,3 +814,39 @@ fn simplest_first_leaves_the_full_search_when_no_rung_closes() {
     );
     assert!(report.budget.candidates > 0);
 }
+
+/// The light bulb on a bare `?` that `cases` closes alone offers `cases`,
+/// not also lemmas whose only work is to hand the goal to `cases`
+/// (`Std.Bool.notFalse (… <= total) cases`, SW-1677).
+#[test]
+fn the_light_bulb_drops_lemmas_that_only_hand_the_goal_to_a_closer() {
+    let text = "\
+import Std (Nat)
+
+type Coupon = | NoCoupon | PenceOff (pence: Nat)
+
+def Coupon.apply (coupon: Coupon) (total: Nat): Nat := match coupon with
+  | NoCoupon => total
+  | PenceOff pence => total - pence
+
+theorem couponNeverAdds ∀ (coupon: Coupon) (total: Nat): coupon.apply total ≤ total := ?
+";
+    let line = text
+        .lines()
+        .position(|l| l.contains("couponNeverAdds"))
+        .unwrap();
+    let report = at(text, line + 1);
+    assert_eq!(report.tactics, ["cases"], "{report:#?}");
+    assert!(
+        report.results.iter().any(|s| s.proof.ends_with(" cases")),
+        "the search no longer finds the detours this test is about: {report:#?}"
+    );
+    let column = text.lines().nth(line).unwrap().find('?').unwrap() as u32;
+    let range = [line as u32, column, line as u32, column + 1];
+    let titles: Vec<String> = stitchwort_driver::at::actions_from(&report, text, range)
+        .into_iter()
+        .map(|a| a.title)
+        .collect();
+    assert_eq!(titles[0], "Replace ? with `cases` (closes it alone)");
+    assert!(!titles.iter().any(|t| t.contains(" cases`")), "{titles:#?}");
+}
