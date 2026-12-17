@@ -1963,6 +1963,7 @@ fn unknown_part(cx: &Ctx, ty: &Value, m: usize) -> Option<(String, String)> {
         return None;
     };
     for arg in args.iter() {
+        // Depth: one frame per type former nested in a stuck instance's type, as written in source.
         if let Some(found) = unknown_part(cx, arg, m) {
             return Some(found);
         }
