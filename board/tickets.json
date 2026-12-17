@@ -63667,7 +63667,7 @@
     {
       "id": 7168,
       "title": "lsp-features step on Overmind's rolling check grew ~305 s -> ~410 s between ffa92b6b9 and 9887a2c67 (lsp commits there: SW-1241 7870a753f1/01f524ae3c, SW-7151 202bedf220/0e0da6f8c2: lone-file searches read std from a user-level shared cache). Find which tests grew (per-test times from Overmind's logs of both cycles) and why (likely a cold user-level cache per test process, or the new isolation test); bring it back near 305 s without losing coverage",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63676,7 +63676,7 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "17 Dec, Overmind per-test times: the growth is three NEW tests in crates/lsp/tests/it/features.rs, no old test slowed: a_second_search_of_a_file_on_its_own_reuses_the_library_session 198.6 s, searches_of_files_on_their_own_share_no_definitions 93.6 s, the_first_search_of_a_file_on_its_own_replays_the_library_from_the_shared_cache 6.0 s (SW-1241/SW-7151). Fix: make the two long ones cheap (likely a cold std load or full-library search per test; share a warm cache or search a tiny goal), keeping what they assert. Next free build slot, Sonnet. Overmind cap raised to 4200 meanwhile.\n\nStarted 17 Dec 23:20, Sonnet, est. 30 min.",
+      "body": "17 Dec, Overmind per-test times: the growth is three NEW tests in crates/lsp/tests/it/features.rs, no old test slowed: a_second_search_of_a_file_on_its_own_reuses_the_library_session 198.6 s, searches_of_files_on_their_own_share_no_definitions 93.6 s, the_first_search_of_a_file_on_its_own_replays_the_library_from_the_shared_cache 6.0 s (SW-1241/SW-7151). Fix: make the two long ones cheap (likely a cold std load or full-library search per test; share a warm cache or search a tiny goal), keeping what they assert. Next free build slot, Sonnet. Overmind cap raised to 4200 meanwhile.\n\nStarted 17 Dec 23:20, Sonnet, est. 30 min.\n\nCause: bundle-only tests made the library's put-off equations in the first search (~35 s warm). Fix: both tests use the filled shared cache (Memory::with_lone_cache). Local: reuses_the_library_session 39 s -> 2.7 s, share_no_definitions -> 3.5 s; SW-1807 test already 2.8 s.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
