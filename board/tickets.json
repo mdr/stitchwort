@@ -14854,7 +14854,7 @@
     {
       "id": 3123,
       "title": "[DeepSeek] Pin churn: std proof edits move Float.neg/abs/sub pins (they hash through Nat lemma proofs); add a task that reprints new pin values from the E-BUILTIN messages, or make pins cover statements and computation only (SW-3102 finding 5)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -14862,9 +14862,9 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): Pin churn task. Size S. Evidence: none",
+      "body": "Triage (D3799, 2026-11-29): Pin churn task. Size S. Evidence: none\n\n17 Dec precheck: done by 'task pins:show' (added in 687005c6fa): prints each pinned declaration's hash now beside the pin table, so stale pins are read off in one command.",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
