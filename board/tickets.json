@@ -1,5 +1,5 @@
 {
-  "next": 7148,
+  "next": 7149,
   "tickets": [
     {
       "id": 47,
@@ -63231,6 +63231,23 @@
       "commits": [
         "21ec5f8f3"
       ]
+    },
+    {
+      "id": 7148,
+      "title": "Near-miss 'did you mean' on an abstract type outside its home names a hidden field (tally.yess → 'did you mean `yes`?'): skip hidden fields in the suggestion (SW-1593 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
     }
   ]
 }
