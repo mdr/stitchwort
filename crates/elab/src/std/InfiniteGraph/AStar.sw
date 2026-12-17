@@ -2013,10 +2013,10 @@ theorem InfiniteGraph.aStarPathStartState ∀ [auto ord: Ord v] (graph: Infinite
     rewrite sameQueue, sameBest then
       InfiniteGraph.aStarStartState graph costs sources heuristic goal (vertex cost => Unit) (source member => Trivial),
     InfiniteGraph.aStarPathRelaxTrails graph costs sources heuristic 0 trailOf starts Set.empty costs.empty Map.empty
-      (next weight member =>
+      (start weight member =>
         let (Witness source (Both inSources made)) :=
-          List.memMapElim (source => (source, 0)) (next, weight) sources member
-        let sameVertex: source = next := Eq.cong Pair.fst made
+          List.memMapElim (source => (source, 0)) (start, weight) sources member
+        let sameVertex: source = start := Eq.cong Pair.fst made
         let zero: 0 = weight := Eq.cong Pair.snd made
         (rewrite <- sameVertex then inSources, byComputing, rewrite <- zero))
       (vertex found got => (Option.noneNotSome found (Eq.trans (costs.getEmpty vertex).flipped got)).impossible),
