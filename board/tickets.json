@@ -52206,7 +52206,7 @@
     {
       "id": 6517,
       "title": "L-UNUSED-ABILITY: tag the definition's own row in the performed record instead of matching rows by their abilities, so a nested lambda whose row lists the same abilities no longer hides a hint (def f (n: Nat): {Fail} (Nat → {Fail} Nat) := x => Fail.fail \"no\")",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -52214,7 +52214,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6072 (11 Dec 2026).\n\nSW-6516 lane (11 Dec): repro confirmed; not contained. Plan: Ctx fields fn_depth and in_comp carried in SavedContext (affects save_sharing identity), set in check() for computation types, lambdas deepen only inside a computation, Performed gains depth, note_passed adds 1 per function type inside a computation; lint keeps depth 0. Est. 1-2 h Opus. Local defs with the same row are the same root cause and not fixed by it. Low impact (hides a hint only): orchestrator's call, deferred.\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 11:49, Opus, est. 45 min (hint day).",
+      "body": "From SW-6072 (11 Dec 2026).\n\nSW-6516 lane (11 Dec): repro confirmed; not contained. Plan: Ctx fields fn_depth and in_comp carried in SavedContext (affects save_sharing identity), set in check() for computation types, lambdas deepen only inside a computation, Performed gains depth, note_passed adds 1 per function type inside a computation; lint keeps depth 0. Est. 1-2 h Opus. Local defs with the same row are the same root cause and not fixed by it. Low impact (hides a hint only): orchestrator's call, deferred.\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 11:49, Opus, est. 45 min (hint day).\n\nLane 17 Dec (Opus, 11:50-12:13, 23 min, est. 45): done as planned, simplified to one field: Ctx.fn_depth (None before any computation, 0 in the first, +1 per lambda checked inside), saved in SavedContext and compared by save_sharing; reset only lowers it. Performed entries carry the depth; the lint reads depth 0. note_passed adds one per parameter of the expected type, and notes nothing for a function given as a value where a computation is expected. Newly fires on the repro, curried, partial application, a lambda returned through a let, a handler inside the lambda; stays quiet where the outer level fails, calls the lambda, maps a failing callback, or passes Log through a handler (lints::unused_ability_tells_a_returned_lambdas_row_from_its_own). Sweep: no nested-row signature in std/aoc/games/tools; examples with them gain no hint. Local defs with the same row: not addressed (still the over-approximate side).",
       "created": "2026-12-11",
       "updated": "2026-12-17",
       "commits": []
