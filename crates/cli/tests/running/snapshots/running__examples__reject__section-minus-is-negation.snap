@@ -7,7 +7,7 @@ expression: output
    │
  6 │ def decrement (xs: List Int): List Int := xs.map (- 1)
    │                                                   ─┬─  
-   │                                                    ╰─── expected `Int → {_e} _b`, but this has type `Int`
+   │                                                    ╰─── expected `Int → {_} _`, but this has type `Int`
    │ 
    │ Note: a numeral is a number type's (`Nat`, `Int`, `Fin`, `Rat`, …) or a `CommutativeRing` type's
 ───╯

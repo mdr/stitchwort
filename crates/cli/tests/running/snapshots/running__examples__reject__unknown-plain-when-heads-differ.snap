@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/unknown-plain-when-heads-differ.sw:5:30 ]
+   │
+ 5 │ def d: List (Option Nat) := [[]]
+   │                              ─┬  
+   │                               ╰── expected `Option Nat`, but this has type `List _`
+───╯
