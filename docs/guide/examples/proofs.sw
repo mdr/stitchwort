@@ -365,6 +365,14 @@ theorem keptAfter ∀ (n: Nat): kept (drop n) = True := match spare n with
   | False => byComputing
 -- end match-uncovered
 
+-- begin match-if
+def step (xs: List Nat) (x: Nat): Nat := if seen: xs.contains x = True then 0 else 1
+
+theorem stepLeOne ∀ (xs: List Nat) (x: Nat): step xs x ≤ 1 := match c: xs.contains x with
+  | True => byComputing
+  | False => byComputing
+-- end match-if
+
 -- begin decide
 def firstOr (fallback: Nat) (xs: List Nat): Nat := if nonempty: 0 < xs.length then xs.headOr fallback else fallback
 
