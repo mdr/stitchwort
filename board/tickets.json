@@ -1423,7 +1423,7 @@
     {
       "id": 1185,
       "title": "fuzz_elab oracle 3 matches a kernel refusal to a diagnostic by message only",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -1432,9 +1432,9 @@
         "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "SW-1182: a silently skipped kernel refusal (E-TYPE-MISMATCH, 'type mismatch') was matched by an unrelated user error with the same message, so the oracle fired on a case that wasn't a user-visible bug. Compare code, message and labels instead. Also: per-alternative check would let catch-all branches of generalising matches keep their equations (small loss today).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true as filed; fuzz_elab changed since only for speed and its watchdog (SW-3705, SW-3707), not oracle 3.\n\nTriage (D3799, 2026-11-29): Compare code, message and labels, not message only Size S. Evidence: fuzz_elab oracle 3 unchanged since filing (audit note 22 Nov; commits SW-3705/3707 only speed and watchdog)",
+      "body": "SW-1182: a silently skipped kernel refusal (E-TYPE-MISMATCH, 'type mismatch') was matched by an unrelated user error with the same message, so the oracle fired on a case that wasn't a user-visible bug. Compare code, message and labels instead. Also: per-alternative check would let catch-all branches of generalising matches keep their equations (small loss today).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true as filed; fuzz_elab changed since only for speed and its watchdog (SW-3705, SW-3707), not oracle 3.\n\nTriage (D3799, 2026-11-29): Compare code, message and labels, not message only Size S. Evidence: fuzz_elab oracle 3 unchanged since filing (audit note 22 Nov; commits SW-3705/3707 only speed and watchdog)\n\n17 Dec precheck: done by SW-4888 (f7a21c156b): oracle 3 compares code, message and span (ReportMessage), test oracle_3_ignores_unrelated_messages. The aside (per-alternative check for catch-all branches) was 'small loss today', not filed separately.",
       "created": "2026-11-04",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
