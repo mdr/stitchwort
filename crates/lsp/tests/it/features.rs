@@ -3549,6 +3549,45 @@ fn selecting_a_call_with_a_performing_argument_shows_its_type() {
     assert_selection_type("check (step n)\n  \"done\"", "check (step n)", "()");
 }
 
+/// The playground's situation, a lone file with the library bundle and no
+/// cache folder: the first search replays every library file from the bundle.
+/// Its search session had dropped the editor's expression-type recording
+/// when it started navigation again, so it asked for entries the bundle
+/// lacks and checked the library from source (35 s, SW-7171).
+#[test]
+fn the_first_search_of_a_file_on_its_own_replays_the_library_from_the_bundle() {
+    big_stack(|| {
+        let text = "namespace Demo\n\ntheorem f (o: Option (Option Nat)): o = o := ?\n";
+        let options = Options::new(STACK);
+        let bytes = common::cached_bundle(&options, STACK);
+        let bundle = stitchwort_driver::check_cache::LibraryBundle::decode(&bytes).unwrap();
+        options.library.set(Arc::new(bundle)).ok().unwrap();
+        let mut s = Session::open_loose(text, options.clone());
+        s.searcher = Arc::new(stitchwort_lsp::Searcher::new(options, s.memory.clone()));
+        let character = text.lines().nth(2).unwrap().find('?').unwrap() as u32;
+        let t = std::time::Instant::now();
+        let at = json!({"textDocument": {"uri": URI},
+                        "range": {"start": {"line": 2, "character": character},
+                                  "end": {"line": 2, "character": character}},
+                        "context": {"diagnostics": []}});
+        let actions = s.request_any("textDocument/codeAction", at);
+        let search = (actions.as_array().unwrap().iter())
+            .find(|a| a["title"] == "Search for a proof")
+            .unwrap();
+        let _ = s.request_searched(
+            "workspace/executeCommand",
+            json!({"command": search["command"]["command"],
+                   "arguments": search["command"]["arguments"]}),
+        );
+        eprintln!(
+            "first search of a lone file with a bundle: {:?}",
+            t.elapsed()
+        );
+        let (hits, misses) = stitchwort_lsp::warm_search_file_counts().unwrap();
+        assert!(hits > 100 && misses == 0, "{hits} hits, {misses} misses");
+    });
+}
+
 /// The kept session a file on its own is searched in doesn't carry one
 /// file's definitions into the next search: two files that define `helper`
 /// differently, one with a lemma the other lacks, each searched in turn and
