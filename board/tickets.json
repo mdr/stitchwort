@@ -63468,7 +63468,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Started 17 Dec 21:10, Sonnet, est. 45 min; investigate first, change only if a clear rule emerges.",
+      "body": "Started 17 Dec 21:10, Sonnet, est. 45 min; investigate first, change only if a clear rule emerges.\n\nInvestigated 10 misses: 1 fixed (goal opened already unfolded: searched folded call too, distinctAppendExample; bench 17 to 18 of 27, real-2021 22/26 unchanged). Others: unsolved [auto] dictionaries (someBeqSomeExample, Rat.invMul), arithmetic/computed args (toBitsFromBits, compareNatsTimeAtMost, runsExactlyExample, countAdd), RunsOn/noteWords unfolding (runsOnSatisfy, runsNoteWords), getIndexByOfMemExample found+planned but not closing.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
