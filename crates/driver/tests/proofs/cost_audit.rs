@@ -1902,6 +1902,39 @@ def ignoresNat (a: Array Nat) (b: Nat): Nat := b
 def pushPartial (l: Array Nat): Nat := (l.push 1).size + ([1, 2].map (ignoresNat l)).sum
 
 def partialFresh (count: Nat): Nat := pushPartial (Array.replicate count 0)
+
+type Held = { cells: Array Nat, n: Nat }
+
+def heldSize (h: Held): Nat := h.cells.size
+
+def holdOther (s: Held) (c: Bool): Held :=
+  let { cells, n } := s
+  let same: Held := { cells, n }
+  if c then same else { cells = cells.set 0 7, n = n + 1 }
+
+def holdOtherFresh (count: Nat): Nat := (holdOther { cells = Array.replicate count 0, n = 0 } False).n
+
+def holdAfter (s: Held) (c: Bool): (Held, Nat) :=
+  let { cells, n } := s
+  let same: Held := { cells, n }
+  if c then (same, 0) else ({ cells = cells.set 0 7, n = n + 1 }, same.cells.size)
+
+def holdAfterFresh (count: Nat): Nat := (holdAfter { cells = Array.replicate count 0, n = 0 } False).snd
+
+def holdPassed (s: Held) (c: Bool): (Held, Nat) :=
+  let { cells, n } := s
+  let same: Held := { cells, n }
+  if c then (same, 0) else ({ cells = cells.set 0 7, n = n + 1 }, heldSize same)
+
+def holdPassedFresh (count: Nat): Nat := (holdPassed { cells = Array.replicate count 0, n = 0 } False).snd
+
+def holdLambda (s: Held) (c: Bool): (Held, Nat) :=
+  let { cells, n } := s
+  let same: Held := { cells, n }
+  let f := (u: Nat) => same.cells.size + u
+  if c then (same, 0) else ({ cells = cells.set 0 7, n = n + 1 }, f 1)
+
+def holdLambdaFresh (count: Nat): Nat := (holdLambda { cells = Array.replicate count 0, n = 0 } False).snd
 ";
 
 const LAST_USE: &[Pair] = &[
@@ -2725,6 +2758,24 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec![n.to_string()],
         audited: true,
     },
+    Pair {
+        f: "CostAuditLastUse.holdOtherFresh",
+        time: "CostAuditLastUse.holdOtherFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.holdAfterFresh",
+        time: "CostAuditLastUse.holdAfterFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.holdPassedFresh",
+        time: "CostAuditLastUse.holdPassedFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
 ];
 
 /// The definition named `name`.
@@ -3206,6 +3257,16 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         // removes this partial application, so the charge is an
         // overcharge (S1).
         ("partialFresh 50", false),
+        // A record built from the array before a branch holds it only in
+        // the arms that use the record: the runtime drops it as another
+        // arm starts, so that arm's `set` makes no copy (SW-7131); a use
+        // in the same arm, a lambda, or a call still holds it.
+        ("holdOtherFresh 50", false),
+        ("holdAfterFresh 50", true),
+        ("holdPassedFresh 50", true),
+        // (The lambda control has no pair: `f.time` can't count a call of a
+        // `let`-bound function; only the machine side is checked.)
+        ("holdLambdaFresh 50", true),
     ];
     let mut made_all = Vec::new();
     for (call, copies) in cases {

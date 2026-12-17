@@ -978,6 +978,10 @@ struct Occ {
     /// The `case` arms it is inside, as (the `case`'s node, the arm): two
     /// uses in different arms of one `case` never both happen.
     arms: Vec<(usize, usize)>,
+    /// The `let` variable whose record literal this use is a field of, when
+    /// the use is the bare variable: the record holds the value until the
+    /// runtime drops it (`holder_gone`).
+    holder: Option<Key>,
 }
 
 /// A leaf's uses, in strict evaluation order, and where each node's
@@ -991,6 +995,11 @@ struct Leaf {
     last: usize,
     /// The arms of the `case`s being ordered ([`Occ::arms`]).
     arms: Vec<(usize, usize)>,
+    /// The `let` variable the record literal being ordered is bound to,
+    /// taken by that literal ([`Occ::holder`]).
+    pending_holder: Option<Key>,
+    /// Set for one field of that literal: the key its bare variable is held by.
+    field_holder: Option<Key>,
 }
 
 type Judged = Result<Vec<Placed>, (Reason, Option<Span>)>;
@@ -1369,8 +1378,10 @@ impl An<'_> {
                         kind,
                         span,
                         arms: lf.arms.clone(),
+                        holder: lf.field_holder.take(),
                     });
                 }
+                lf.field_holder = None;
                 lf.last += 1;
             }
             Term::App(..) if self.if_parts(t).is_some() => {
@@ -1469,7 +1480,14 @@ impl An<'_> {
             }
             Term::Let(_, _, v, b, _, mark) => {
                 if !mark.is_proof() {
+                    if let Term::Ctor(d, ..) = peel(v)
+                        && record(g, *d)
+                        && !g.env.registry().is_data(Builtin::Array, *d)
+                    {
+                        lf.pending_holder = Some((ptr(t), 0));
+                    }
                     self.order(v, lam, Kind::Plain, span, keys, lf);
+                    lf.pending_holder = None;
                 }
                 keys.push(((ptr(t), 0), lam));
                 self.order(b, lam, Kind::Plain, span, keys, lf);
@@ -1477,9 +1495,14 @@ impl An<'_> {
             }
             Term::Ctor(d, c, args) => {
                 let erased = &g.env.data(*d).ctors()[*c].field_erased;
+                let holder = lf.pending_holder.take();
                 for (k, a) in args.iter().enumerate() {
                     if !erased.get(k).copied().unwrap_or(false) {
+                        if matches!(peel(a), Term::Var(_)) {
+                            lf.field_holder = holder;
+                        }
                         self.order(a, lam, Kind::Plain, span, keys, lf);
+                        lf.field_holder = None;
                     }
                 }
                 lf.last += 1;
@@ -1516,6 +1539,7 @@ impl An<'_> {
                         kind: Kind::Plain,
                         span,
                         arms: lf.arms.clone(),
+                        holder: None,
                     });
                 }
                 lf.last += 1;
@@ -1541,6 +1565,7 @@ impl An<'_> {
                         kind: Kind::Plain,
                         span,
                         arms: lf.arms.clone(),
+                        holder: None,
                     });
                 }
                 lf.last += 1;
@@ -2798,10 +2823,35 @@ impl An<'_> {
             }
             match o.kind {
                 Kind::Borrow | Kind::Change | Kind::Read(_) => {}
+                _ if o
+                    .holder
+                    .is_some_and(|h| self.holder_gone(h, o.lam, here, lf)) => {}
                 _ => return Err((Reason::UsedLater, o.span)),
             }
         }
         Ok(())
+    }
+
+    /// Whether the record bound to `holder`, built with a field the change
+    /// at arms `here` is of, is dropped before the change: the runtime drops
+    /// a variable a branch doesn't use as the branch starts, so a record
+    /// used only in other arms of the `case`s the change is in holds
+    /// nothing there. Any use of it beside the change, in a closure, or
+    /// after the arms join keeps it held.
+    fn holder_gone(
+        &self,
+        holder: Key,
+        lam: usize,
+        here: Option<&Vec<(usize, usize)>>,
+        lf: &Leaf,
+    ) -> bool {
+        let Some(here) = here else { return false };
+        lf.occs.iter().filter(|u| u.key == holder).all(|u| {
+            u.lam == lam
+                && here
+                    .iter()
+                    .any(|(c, i)| u.arms.iter().any(|(c2, i2)| c == c2 && i != i2))
+        })
     }
 }
 
