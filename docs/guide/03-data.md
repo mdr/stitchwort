@@ -389,6 +389,7 @@ def keyword: Text → Nat
    │
    │     Note: text patterns can't list every text: add an arm with a variable or `_` in that position, such as a last arm `| _ => …`
 ───╯
+try: add `| x => ?`
 1 error: in `keyword`
 ```
 
