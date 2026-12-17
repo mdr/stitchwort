@@ -29,7 +29,7 @@ try: write a range
     │                                                                                                      ──┬──  
     │                                                                                                        ╰──── this `cases`
     │ 
-    │ Note 1: it split on 1: `(map.depth.decLessEq 2).holds`
+    │ Note 1: it split on 1: `map.depth <= 2`
     │ 
     │ Note 2: prove a fact that decides some of the cases at once and give it as `cases then t`, or split by hand with `match`
 ────╯
