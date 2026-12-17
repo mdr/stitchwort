@@ -63493,7 +63493,7 @@
     {
       "id": 7160,
       "title": "Messages: inside a match arm, rewrite's 'goal as written' note shows the outer theorem goal, not the arm's (goal_as_written needs cx.goal's level = the context's; fails in arms). Keep the arm's goal as written (SW-1570 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63501,7 +63501,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 17 Dec 19:29, Sonnet, est. 35 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
