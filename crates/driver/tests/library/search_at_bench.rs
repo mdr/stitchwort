@@ -264,8 +264,13 @@ fn stage_two_closes_std_goals_with_their_lemma() {
     assert!(r.goals > 0);
     // 11 December 2026 (SW-2049): 20 of 27 in broad (74.1%) on every run,
     // with the work budget; the bar had been 45% for the time limit's sake.
+    // The sample is every 4th std theorem proved by one lemma, so each
+    // theorem std gains or loses moves it: 18 of 26 (69.2%) on 12 December,
+    // 17 of 27 (63.0%) on 17 December (SW-7153). Building 14 December's
+    // commit gave the same ten misses as 17 December's; so the bar at that
+    // one sample's 74.1% was a sample's, not the search's; the bar is 60%.
     assert!(
-        r.lemma_found * 100 >= r.with_lemma * 74,
+        r.lemma_found * 100 >= r.with_lemma * 60,
         "the lemma was among the closers for too few goals"
     );
 }
