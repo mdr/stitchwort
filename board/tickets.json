@@ -3108,7 +3108,7 @@
     {
       "id": 1548,
       "title": "Unsolved-unknown notes: unknowns made by record or lambda checking (e.g. ?7, a v => … inside readsMap's spec) have no recorded origin; record it there too (SW-1536)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -3117,9 +3117,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-1536, 6 Nov 2026. Small.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-3548 (E2, merged) made unknowns print as _name, which may have changed this note; recheck whether an origin is still missing.\n\nTriage (D3799, 2026-11-29): Overlaps SW-3576 item 1 (unnamed unknowns get an origin note); do together. Size S. Evidence: SW-3548 made unknowns print as _name; origin for record/lambda unknowns unchecked\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. overlap is partial; do together but keep separate Evidence: SW-3576 item 1 covers unnamed unknowns generally (body is a bare title); this is the specific record/lambda case; no commit touches either",
+      "body": "From SW-1536, 6 Nov 2026. Small.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-3548 (E2, merged) made unknowns print as _name, which may have changed this note; recheck whether an origin is still missing.\n\nTriage (D3799, 2026-11-29): Overlaps SW-3576 item 1 (unnamed unknowns get an origin note); do together. Size S. Evidence: SW-3548 made unknowns print as _name; origin for record/lambda unknowns unchecked\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. overlap is partial; do together but keep separate Evidence: SW-3576 item 1 covers unnamed unknowns generally (body is a bare title); this is the specific record/lambda case; no commit touches either\n\nStarted 17 Dec 15:51 with SW-1548/SW-3576 together, Sonnet, est. 45 min (reproduce each first).",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -17280,7 +17280,7 @@
     {
       "id": 3576,
       "title": "[Sonnet] Errors follow-ups from E2 (SW-3548): (1) unnamed unknowns (rows, motives, Pretty _) get a note saying where each comes from; (2) reword E-INSTANCE-STUCK ('until _ is known', '_ is what goes here') to name the unknown part of the type; (3) a lone unknown can print as _n₂ outside a mismatch (relabel only in unknown_notes)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -17288,9 +17288,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Three message follow-ups from E2. Size M. Evidence: no commit; overlaps SW-1548\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. three real follow-ups, none done Evidence: no commit; body is a bare title",
+      "body": "Triage (D3799, 2026-11-29): Three message follow-ups from E2. Size M. Evidence: no commit; overlaps SW-1548\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. three real follow-ups, none done Evidence: no commit; body is a bare title\n\nStarted 17 Dec 15:51 with SW-1548/SW-3576 together, Sonnet, est. 45 min (reproduce each first).",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
