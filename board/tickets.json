@@ -11243,7 +11243,7 @@
     {
       "id": 2632,
       "title": "[Sonnet] Language server recovery notices offer Stitchwort: Restart Server as an action (window/showMessageRequest or a client error handler); today they are plain text, and the command exists since SW-1980",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -11252,9 +11252,9 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1980's lane (10 Nov 2026). Est. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: window/showMessageRequest is used only for the rename refusal (crates/lsp/src/lib.rs:136); the Restart Server command exists (editors/vscode/extension.js:148) but the recovery notices don't offer it.\n\nTriage (D3799, 2026-11-29): Offer Restart Server on recovery notices. Size S. Evidence: showMessageRequest used only for rename refusal (crates/lsp/src/lib.rs:161); Restart command in editors/vscode/extension.js",
+      "body": "From SW-1980's lane (10 Nov 2026). Est. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: window/showMessageRequest is used only for the rename refusal (crates/lsp/src/lib.rs:136); the Restart Server command exists (editors/vscode/extension.js:148) but the recovery notices don't offer it.\n\nTriage (D3799, 2026-11-29): Offer Restart Server on recovery notices. Size S. Evidence: showMessageRequest used only for rename refusal (crates/lsp/src/lib.rs:161); Restart command in editors/vscode/extension.js\n\nStarted 17 Dec 21:13, DeepSeek, est. 30 min.",
       "created": "2026-11-10",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
