@@ -1,5 +1,5 @@
 {
-  "next": 7139,
+  "next": 7140,
   "tickets": [
     {
       "id": 47,
@@ -57731,7 +57731,7 @@
     {
       "id": 6840,
       "title": "[Sonnet] Allow audit T8: L-RANGE learns List.rangeFrom (b - a) a is a ..< b (convertible) with a real fix; convert Sort.sw:12, Split.sw:257, 341 and the AoC sites, restating statements that mention them (same meaning). See docs/reviews/allow-audit-2026-12-13.md (SW-6838)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -57742,7 +57742,9 @@
       "body": "17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 10:28, Sonnet, est. 45 min (hint day).\n\n17 Dec 10:29: held: two build lanes running (SW-1223, SW-7131) and load 28; worktree made, starts at the next free slot.\n\n17 Dec 10:40: lane started.\n\n17 Dec 10:58: lane done (~18 min, est. 45). Review: revert Sort.sw conversion (would load Int/Range.sw for every importer; SW-6934); make the note accurate (convertible, not same term) for the rangeFrom shape. Sent back.\n\n17 Dec 11:06: review fixes 2e16fe748 (Sort.sw kept; note accurate). Model result: Sonnet, needed fixes (a std edit adding a library load; note wording), ~45 min.",
       "created": "2026-12-13",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "ffee144cf"
+      ]
     },
     {
       "id": 6841,
@@ -63035,6 +63037,22 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7139,
+      "title": "W-LAMBDA-SHADOW in std InfiniteGraph/AStar.sw:2016 said lambda parameter `next` hides `Parse.next`, though AStar.sw doesn't import Parse (found by warning_pins on 17 Dec; present before SW-7126/SW-6840, on SW-1223's and SW-7131's binaries; Overmind's quick tier on 11542959e didn't report it). Parameter renamed to `start` to clear the pin. Check: is Parse.next really in scope unqualified there (names_a_function's cx.e.named / Global::Pending path, check.rs ~13767)? If not, the warning is a false positive: fix names_a_function, with a test. Also why the pin test didn't catch it earlier.",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-17",
       "updated": "2026-12-17",
