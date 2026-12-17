@@ -44,7 +44,34 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
-## 16 Dec 2026
+## 17 Dec 2026
+
+### SW-7147: the bench regression at e08122c1f was the shadow memo mode, not a commit; the bench now refuses to run with it set
+
+Overmind's bench at e08122c1f reported, against `bench/baseline.toml`:
+`check-nested-apps` visits 26,042 → 2,027,043 and allocations 90,785 →
+2,093,820; `check-list-byComputing` visits 360,038 → 460,039;
+`check-list-sym-rfl` 560,063 → 660,065; `text-split-join` 56 → 70;
+`text-append` 31 → 37; `text-literal-walk` 30 → 35; `eval-lengths` and
+`text-nat-to-text` 18 → 20. Suspects were SW-6517 (`fn_depth` in the saved
+context's identity) and SW-6840 (`..<` in `List/Split.sw`).
+
+Measured (`stitchwort-bench --no-time`, release, counts): main at
+e09a3b046 and the elaborator and driver sources of e08122c1f both give
+every one of those rows exactly at the baseline (`check-nested-apps` 26,042
+visits, 92,820 allocations; `check-list-byComputing` 360,038;
+`check-list-sym-rfl` 560,063; `text-split-join` 56; `text-append` 31;
+`text-literal-walk` 30; `eval-lengths` and `text-nat-to-text` 18). The same
+build with `STITCHWORT_SHADOW_MEMO=1` gives Overmind's numbers digit for
+digit: the shadow mode works out every effects-memo answer again without
+the memo, so the 2,000-deep `f (f (… 0))` walks its rest at every level
+(about 2,000²/2 visits), and every other check pays the second walk too.
+No commit in 162c51726..e08122c1f moved the counts. The other rows of the
+full run at e09a3b046 (`std` visits +5.8%, `check-closed-*` +1.2%) are
+under the threshold and weren't in Overmind's report.
+
+Change: `stitchwort-bench` and the `baseline` test refuse to run with
+`STITCHWORT_SHADOW_MEMO=1` set, naming it. Baseline unchanged.
 
 ### SW-7126: the effects pre-pass reuses its answer for the rest of a block across inert `let`s; 3,000 `let`s from 2.1 s to 0.20 s to elaborate, pre-pass steps linear
 

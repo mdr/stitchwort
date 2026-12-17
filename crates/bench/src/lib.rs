@@ -42,6 +42,20 @@ static GLOBAL: alloc::Counting = alloc::Counting;
 /// the command line's.
 pub const STACK: usize = 64 * 1024 * 1024;
 
+/// Why this process's counts can't be compared with the baseline, if they
+/// can't: `STITCHWORT_SHADOW_MEMO=1` works out every effects-memo answer
+/// again without the memo, which makes `check-nested-apps` quadratic (visits
+/// ×77) and adds visits elsewhere, so a run with it set reports regressions
+/// the compiler doesn't have (SW-7147).
+pub fn counts_disturbed() -> Option<String> {
+    let set = std::env::var_os("STITCHWORT_SHADOW_MEMO").is_some_and(|v| v == "1");
+    set.then(|| {
+        "STITCHWORT_SHADOW_MEMO=1 is set: the shadow mode redoes every effects-memo answer, \
+         so the counts aren't comparable with the baseline; unset it"
+            .to_string()
+    })
+}
+
 pub struct Benchmark {
     pub name: &'static str,
     pub about: &'static str,
