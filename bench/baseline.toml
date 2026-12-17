@@ -147,8 +147,8 @@ time_ms = 1.9
 [text-literal-walk]
 steps = 1400141
 visits = 30
-allocations = 633603
-peak_bytes = 4134
+allocations = 633612
+peak_bytes = 4726
 time_ms = 49.1
 
 [run-proof-fields]

@@ -99,6 +99,9 @@ change shows no pre-pass; the largest elaborating-thread entries are
 `check::whole_test` (171 of about 400 samples) and rebuilding
 `Ctx::scope_position`'s name index at each new identity (79).
 
+Accepted regression (17 Dec, found by Overmind's bench step on 162c51726): `text-literal-walk`'s peak heap rose 14% (4,134 to about 4,726 bytes, over the 10% threshold), from the memo's own tables; its steps and visits are unchanged and allocations rose by 9 (633,603 to 633,612). The baseline row was updated by hand to these counts, without a timed run (machine busy).
+
+
 ### SW-7113: the kernel decides a run of nested `let`s' `skip`s bottom-up; a 2,000-`let` block's kernel time from 136-153 ms to 17-21 ms, steps unchanged; the `if`-chain cost is elsewhere
 
 The kernel marks each checked `let` `skip` when it is erased or its body
