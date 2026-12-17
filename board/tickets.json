@@ -63718,7 +63718,7 @@
     {
       "id": 7171,
       "title": "A lone file's first proof search with no cache folder (the playground's case) took 36.3 s making std's put-off equations in SW-7168's measurement (bundle read 21 ms, decode 27 ms, session 0.6 s, first search 36.3 s, second 0.25 s), against ~2.4 s cold measured in SW-4976/SW-4980; find whether equation generation regressed or the bundle path makes many more, and what the playground's first search pays (SW-7168 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63727,7 +63727,7 @@
         "sev:minor"
       ],
       "epic": "performance",
-      "body": "Started 17 Dec 23:28, Sonnet, est. 40 min; measure and profile first.",
+      "body": "Started 17 Dec 23:28, Sonnet, est. 40 min; measure and profile first.\n\nCause: not equations. load_libraries_for_probes re-called enable_navigation, dropping the editor session's expression-type recording, so a bundle-only lone file asked for +nav entries (bundle has +nav+ty) and checked all 178 library files (0 hits). Fixed: first search 35-39 s -> 6.2 s (178 hits; 1014 equations still made, bundle holds none). Test the_first_search_of_a_file_on_its_own_replays_the_library_from_the_bundle.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
