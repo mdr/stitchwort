@@ -23,11 +23,13 @@
 //!   row's calls from itself are left out: recursion is not a caller.
 //!   A row remembers [`CALLERS`] distinct callers; calls from any further
 //!   ones are counted together as "others".
-//! - **First arguments.** Each frame entry with at least one runtime
-//!   argument records the first one in its row: by pointer for heap values,
-//!   by value for immediates. A row remembers up to [`ARG_VALUES`] distinct
-//!   ones, so the report can hint definitions called often on few distinct
-//!   arguments to compute the result once.
+//! - **First arguments.** Each frame entry from a different function with
+//!   at least one runtime argument records the first one in its row: by
+//!   pointer for heap values, by value for immediates. A row remembers up
+//!   to [`ARG_VALUES`] distinct ones. A function's calls of itself (a
+//!   loop, or a tail call replacing its own frame) are left out, so the
+//!   report can hint definitions called often from elsewhere on few
+//!   distinct arguments to compute the result once.
 //!
 //! The counters are relaxed atomics in a [`Profile`] shared with the
 //! caller, written only by the machine's thread, so a signal handler on
@@ -93,8 +95,8 @@ const CALLERS_SHOWN: usize = 3;
 /// the set stays small.
 const ARG_VALUES: usize = 64;
 
-/// Rows called at least this many times on at most [`HINT_VALUES`] distinct
-/// first arguments get a "compute once" hint.
+/// Rows called at least this many times from another function on at most
+/// [`HINT_VALUES`] distinct first arguments get a "compute once" hint.
 const HINT_CALLS: u64 = 1000;
 const HINT_VALUES: u64 = 8;
 
@@ -114,6 +116,9 @@ pub enum Sampling {
 pub struct Profile {
     names: Vec<Box<str>>,
     calls: Vec<AtomicU64>,
+    /// Per row, calls from a different function: a function's calls of
+    /// itself are left out. The compute-once hint counts these.
+    external_calls: Vec<AtomicU64>,
     /// Nanoseconds, or samples with [`Sampling::EachEntry`].
     self_time: Vec<AtomicU64>,
     total_time: Vec<AtomicU64>,
@@ -150,6 +155,9 @@ pub struct CopySummary {
 pub struct Row {
     pub name: String,
     pub calls: u64,
+    /// Calls from another function, leaving out a function's calls of
+    /// itself: what the compute-once hint counts.
+    pub external_calls: u64,
     /// Nanoseconds, or samples with [`Sampling::EachEntry`].
     pub self_time: u64,
     pub total_time: u64,
@@ -166,6 +174,7 @@ impl Profile {
         Profile {
             names,
             calls: counters(),
+            external_calls: counters(),
             self_time: counters(),
             total_time: counters(),
             caller_row: (0..n * CALLERS).map(|_| AtomicU64::new(0)).collect(),
@@ -234,6 +243,7 @@ impl Profile {
             .map(|i| Row {
                 name: self.names[i].to_string(),
                 calls: self.calls[i].load(Relaxed),
+                external_calls: self.external_calls[i].load(Relaxed),
                 self_time: self.self_time[i].load(Relaxed),
                 total_time: self.total_time[i].load(Relaxed),
                 distinct_args: self.arg_distinct[i].load(Relaxed),
@@ -365,20 +375,24 @@ impl Profile {
 }
 
 /// A hint line for each of the program's own rows called at least
-/// [`HINT_CALLS`] times on at most [`HINT_VALUES`] distinct first
-/// arguments, most calls first. Library rows are left out: a user can't
-/// compute a standard-library function once.
+/// [`HINT_CALLS`] times from another function on at most [`HINT_VALUES`]
+/// distinct first arguments, most calls first. Library rows are left out:
+/// a user can't compute a standard-library function once.
 fn hint_lines(rows: &[Row]) -> String {
     let mut hints: Vec<&Row> = rows
         .iter()
         .filter(|row| {
             !row.name.starts_with("Std.")
-                && row.calls >= HINT_CALLS
+                && row.external_calls >= HINT_CALLS
                 && row.distinct_args >= 1
                 && row.distinct_args <= HINT_VALUES
         })
         .collect();
-    hints.sort_by(|a, b| b.calls.cmp(&a.calls).then_with(|| a.name.cmp(&b.name)));
+    hints.sort_by(|a, b| {
+        b.external_calls
+            .cmp(&a.external_calls)
+            .then_with(|| a.name.cmp(&b.name))
+    });
     if hints.is_empty() {
         return String::new();
     }
@@ -393,7 +407,7 @@ fn hint_lines(rows: &[Row]) -> String {
             out,
             "compute once: `{}`: {} calls on {} {values}; compute it once (guide: Keeping a derived value)",
             row.name,
-            grouped(row.calls),
+            grouped(row.external_calls),
             row.distinct_args
         );
     }
@@ -491,6 +505,9 @@ pub(crate) struct Profiler {
     native_base: usize,
     /// Each code's row.
     row_of: Vec<u32>,
+    /// Per frame depth, the code running there: what a call's caller is,
+    /// to tell a function's calls of itself from calls from elsewhere.
+    frame_codes: Vec<u32>,
     /// Per frame depth, the rows that have run in that frame, the current
     /// one last.
     chains: Vec<SmallVec<[u32; 4]>>,
@@ -521,6 +538,7 @@ impl Profiler {
             shared,
             native_base,
             row_of,
+            frame_codes: Vec::new(),
             chains: Vec::new(),
             stamp: vec![0; n],
             due,
@@ -554,8 +572,23 @@ impl Profiler {
         let row = self.row_of[code as usize];
         let calls = &self.shared.calls[row as usize];
         calls.store(calls.load(Relaxed) + 1, Relaxed);
-        if let Some(arg) = first_arg {
-            self.shared.record_arg(row as usize, arg);
+        if self.frame_codes.len() <= depth {
+            self.frame_codes.resize(depth + 1, u32::MAX);
+        }
+        let caller_code = if tail {
+            self.frame_codes[depth]
+        } else {
+            depth
+                .checked_sub(1)
+                .map_or(u32::MAX, |d| self.frame_codes[d])
+        };
+        self.frame_codes[depth] = code;
+        if caller_code != code {
+            let external = &self.shared.external_calls[row as usize];
+            external.store(external.load(Relaxed) + 1, Relaxed);
+            if let Some(arg) = first_arg {
+                self.shared.record_arg(row as usize, arg);
+            }
         }
         if self.chains.len() <= depth {
             self.chains.resize_with(depth + 1, SmallVec::new);
@@ -805,31 +838,41 @@ mod tests {
                 "Varied.g".into(),
                 "NoArgs.h".into(),
                 "Std.Map.Tree.buildFuel".into(),
+                "Recursive.walk".into(),
             ],
             Sampling::EachEntry,
         );
         profile.calls[0].store(1200, Relaxed);
+        profile.external_calls[0].store(1200, Relaxed);
         let arg = Value::data(1, [Value::Nat(7)]);
         for _ in 0..1200 {
             profile.record_arg(0, &arg);
         }
         // Below the call threshold.
         profile.calls[1].store(999, Relaxed);
+        profile.external_calls[1].store(999, Relaxed);
         for _ in 0..999 {
             profile.record_arg(1, &Value::Nat(1));
         }
         // Too many distinct first arguments.
         profile.calls[2].store(1200, Relaxed);
+        profile.external_calls[2].store(1200, Relaxed);
         for n in 0..1200 {
             profile.record_arg(2, &Value::Nat(n % 9));
         }
         // No runtime argument, so no hint.
         profile.calls[3].store(1200, Relaxed);
+        profile.external_calls[3].store(1200, Relaxed);
         // A library function, called often on one value, is left out.
         profile.calls[4].store(1200, Relaxed);
+        profile.external_calls[4].store(1200, Relaxed);
         for _ in 0..1200 {
             profile.record_arg(4, &arg);
         }
+        // A recursive loop called 1,200 times, but only once from outside.
+        profile.calls[5].store(1201, Relaxed);
+        profile.external_calls[5].store(1, Relaxed);
+        profile.record_arg(5, &arg);
 
         let report = profile.report(0);
         assert!(
@@ -843,6 +886,10 @@ mod tests {
         assert!(!report.contains("compute once: `NoArgs.h`"), "{report}");
         assert!(
             !report.contains("compute once: `Std.Map.Tree.buildFuel`"),
+            "{report}"
+        );
+        assert!(
+            !report.contains("compute once: `Recursive.walk`"),
             "{report}"
         );
     }

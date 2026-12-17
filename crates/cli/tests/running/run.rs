@@ -1197,8 +1197,10 @@ fn machine_profile_counts_array_copies() {
 
 /// SW-2023: `run --profile` hints a function called many times on the same
 /// first argument: `Rules.lookup` rebuilds a `Map` from the same `Rules` on
-/// every call. Without `samply`, `--profile` profiles on the machine, whose
-/// exact calls and distinct first arguments give the hint.
+/// every call. `walk`'s first argument is also fixed, but its calls are
+/// nearly all of itself, so it gets no hint. Without `samply`, `--profile`
+/// profiles on the machine, whose exact calls and distinct first arguments
+/// give the hint.
 #[test]
 fn profile_hints_a_function_called_on_few_distinct_first_arguments() {
     let source = "import Std (IO, List, Map, Nat)\n\n\
@@ -1229,6 +1231,10 @@ fn profile_hints_a_function_called_on_few_distinct_first_arguments() {
     assert!(
         err.contains("compute once: `Main.Rules.lookup`: 1,200 calls on 1 value; compute it once"),
         "no compute-once hint for Main.Rules.lookup:\n{err}"
+    );
+    assert!(
+        !err.contains("compute once: `Main.walk`"),
+        "recursive helper got a compute-once hint:\n{err}"
     );
     assert!(
         !err.contains("compute once: `Std."),
