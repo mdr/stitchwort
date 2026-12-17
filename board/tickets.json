@@ -63479,7 +63479,7 @@
     {
       "id": 7159,
       "title": "arithmetic: no bound for Fin.toNat ((Fin.ofNatLt k n h).toNat < k, x.toNat < k for x: Fin k), so goals about a Fin built in a dependent if's branch aren't provable (SW-2816 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63487,10 +63487,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Started 17 Dec 19:28, DeepSeek, est. 25 min.",
+      "body": "Started 17 Dec 19:28, DeepSeek, est. 25 min.\n\nModel result: DeepSeek, worked, ~16 min (est. 25).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "394b9ab2ac"
+      ]
     },
     {
       "id": 7160,
