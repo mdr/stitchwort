@@ -1,5 +1,5 @@
 {
-  "next": 7168,
+  "next": 7169,
   "tickets": [
     {
       "id": 47,
@@ -63658,6 +63658,23 @@
       ],
       "epic": "performance",
       "body": "Started 17 Dec 23:06, DeepSeek, est. 20 min.",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7168,
+      "title": "lsp-features step on Overmind's rolling check grew ~305 s -> ~410 s between ffa92b6b9 and 9887a2c67 (lsp commits there: SW-1241 7870a753f1/01f524ae3c, SW-7151 202bedf220/0e0da6f8c2: lone-file searches read std from a user-level shared cache). Find which tests grew (per-test times from Overmind's logs of both cycles) and why (likely a cold user-level cache per test process, or the new isolation test); bring it back near 305 s without losing coverage",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "test-infra",
+      "body": "",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
