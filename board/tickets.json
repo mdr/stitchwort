@@ -2532,7 +2532,7 @@
     {
       "id": 1418,
       "title": "Std: Char.isLineFeedCode as code == 10 instead of a matches | 10 that doesn't unfold to Nat.equal (Char.lineFeedCodeIs needs eleven cases today)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -2541,7 +2541,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-1401, 5 Nov 2026. Small improvement.\n\nAudit note (22 Nov): 22 Nov: still true. Char.isLineFeedCode is still `matches | 10` (Text/Text.sw:157).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Text/Text.sw:154 isLineFeedCode is still `matches | 10`\n\nStarted 17 Dec 21:09, DeepSeek, est. 25 min.",
+      "body": "From SW-1401, 5 Nov 2026. Small improvement.\n\nAudit note (22 Nov): 22 Nov: still true. Char.isLineFeedCode is still `matches | 10` (Text/Text.sw:157).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Text/Text.sw:154 isLineFeedCode is still `matches | 10`\n\nStarted 17 Dec 21:09, DeepSeek, est. 25 min.\n\n17 Dec 21:13: closed as moot (orchestrator's call). Char.lineFeedCodeIs is already 'match code with | 10 => byComputing' (2 lines), not eleven cases. Writing isLineFeedCode as code == 10 costs 2 steps instead of 1 (Nat.equal call), so Text/Time.sw's isLineFeedCodeTime/isCarriageReturnCodeTime (= 1) would have to become = 2 and the line-splitting bounds would loosen: worse, for no gain. DeepSeek, ~10 min, stopped correctly at the statement change.",
       "created": "2026-11-05",
       "updated": "2026-12-17",
       "commits": []
