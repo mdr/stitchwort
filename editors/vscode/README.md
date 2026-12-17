@@ -142,8 +142,13 @@ Syntax colouring for `.sw` files, and a thin client for the language server
 - **Rename.** F2 renames a local, hypothesis, function, theorem, type,
   constructor, field, interface method, ability operation or namespace in
   every file of the project, served by `stitchwort lsp` (`prepareRename`, `rename`).
-  The renamed project is checked first: a rename that would cause an error or
-  change what a declaration means is refused, with the problems listed. The
+  The renamed project is checked first, which can take a while on a large
+  project: the editor shows "Renaming `x`: checking N files…" as work-done
+  progress, under the request's `workDoneToken` or a token the server
+  creates (`window/workDoneProgress/create`), ended when the check is done,
+  whether the rename is then answered or refused. A rename that would cause
+  an error or change what a declaration means is refused, with the problems
+  listed. The
   server then offers a "Rename anyway" button (`window/showMessageRequest`),
   and on it applies the edit (`workspace/applyEdit`); the declarations whose
   meaning changed get a warning until the file is next edited. The extension

@@ -1831,6 +1831,8 @@ impl Main {
             let _ = self.connection.sender.send(response.into());
         };
         let document_changes = self.document_changes;
+        // The client's own progress token, if it sent one with the request.
+        let token = request.params.get("workDoneToken").cloned();
         let file = |uri: &Url| -> Result<PathBuf, &'static str> {
             if std_path(uri).is_some() {
                 return Err("the standard library can't be renamed here");
@@ -1867,6 +1869,7 @@ impl Main {
                         position: at.position,
                         new_name: p.new_name,
                         document_changes,
+                        token,
                     },
                     Err(why) => return refuse(why),
                 }
@@ -1874,6 +1877,7 @@ impl Main {
             _ => rename::RenameJob::Anyway {
                 id,
                 document_changes,
+                token,
             },
         };
         let _ = self.to_checker.send(Edit::Rename(job));
@@ -5774,6 +5778,7 @@ impl Inline {
                     (self.main.refresh_hints).store(self.options.refresh_hints, Ordering::Relaxed);
                     self.checker.options.refresh_tokens = self.options.refresh_tokens;
                     self.checker.options.refresh_hints = self.options.refresh_hints;
+                    self.checker.options.work_done_progress = self.options.work_done_progress;
                     self.checker.options.offer_buttons = self.options.offer_buttons;
                     self.main.notices.set_buttons(self.options.offer_buttons);
                     self.checker.options.apply_edit = self.options.apply_edit;

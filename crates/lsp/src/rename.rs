@@ -66,11 +66,14 @@ pub(super) enum RenameJob {
         position: Position,
         new_name: String,
         document_changes: bool,
+        /// The `workDoneToken` the client sent with the request.
+        token: Option<Value>,
     },
     /// `workspace/executeCommand` of [`RENAME_ANYWAY`].
     Anyway {
         id: RequestId,
         document_changes: bool,
+        token: Option<Value>,
     },
     /// The client's response to a request of the server's.
     Reply {
@@ -182,11 +185,14 @@ impl Checker {
                 position,
                 new_name,
                 document_changes,
+                token,
                 ..
-            } => Some(self.rename(&path, position, &new_name, document_changes)),
+            } => Some(self.rename(&path, position, &new_name, document_changes, token)),
             RenameJob::Anyway {
-                document_changes, ..
-            } => Some(self.rename_anyway(document_changes)),
+                document_changes,
+                token,
+                ..
+            } => Some(self.rename_anyway(document_changes, token)),
             RenameJob::Reply {
                 id,
                 result,
@@ -310,18 +316,23 @@ impl Checker {
         position: Position,
         new: &str,
         document_changes: bool,
+        token: Option<Value>,
     ) -> Result<Value, Failure> {
         let (key, relative) = self.project_for(path)?;
         let plan = match self.plan(&key, &relative, position, new) {
             Ok(plan) => plan,
             Err(e) => return Err(self.plan_failure(&key, &e)),
         };
-        self.try_plan(&key, plan, false, document_changes)
+        self.try_plan(&key, plan, false, document_changes, token)
     }
 
     /// `workspace/executeCommand` of [`RENAME_ANYWAY`]: the edit of the
     /// rename last refused.
-    fn rename_anyway(&mut self, document_changes: bool) -> Result<Value, Failure> {
+    fn rename_anyway(
+        &mut self,
+        document_changes: bool,
+        token: Option<Value>,
+    ) -> Result<Value, Failure> {
         let Some(anyway) = self.anyway.take() else {
             return Err(fail(
                 "there's no refused rename to apply: ask for the rename again",
@@ -340,7 +351,48 @@ impl Checker {
                 "the files changed since the rename was refused: ask for the rename again",
             ));
         }
-        self.try_plan(&anyway.key, anyway.plan, true, document_changes)
+        self.try_plan(&anyway.key, anyway.plan, true, document_changes, token)
+    }
+
+    /// Starts the progress the person sees while the trial checks: under
+    /// the client's own token if it sent one, else a token the server
+    /// creates, if the client shows server-started progress. The token
+    /// to end it with, if it was started.
+    fn begin_progress(&mut self, title: &str, files: usize, given: Option<Value>) -> Option<Value> {
+        let token = match given {
+            Some(token) => token,
+            None if self.options.work_done_progress => {
+                self.requests += 1;
+                let token = json!(format!("stitchwort-rename-{}", self.requests));
+                let create = Request::new(
+                    RequestId::from(format!("stitchwort-{}", self.requests)),
+                    "window/workDoneProgress/create".to_string(),
+                    json!({ "token": token }),
+                );
+                let _ = self.sender.send(create.into());
+                token
+            }
+            None => return None,
+        };
+        let noun = if files == 1 { "file" } else { "files" };
+        self.send_progress(
+            &token,
+            json!({
+                "kind": "begin",
+                "title": title,
+                "message": format!("checking {files} {noun}…"),
+                "cancellable": false,
+            }),
+        );
+        Some(token)
+    }
+
+    fn send_progress(&self, token: &Value, value: Value) {
+        let n = Notification::new(
+            "$/progress".to_string(),
+            json!({ "token": token, "value": value }),
+        );
+        let _ = self.sender.send(n.into());
     }
 
     /// Tries `plan` on the project, and either keeps it, answering the
@@ -351,6 +403,7 @@ impl Checker {
         plan: RenamePlan,
         anyway: bool,
         document_changes: bool,
+        token: Option<Value>,
     ) -> Result<Value, Failure> {
         let Some(Work::Project(p)) = self.work.get_mut(key) else {
             unreachable!("project_for found it")
@@ -375,7 +428,20 @@ impl Checker {
         let Some(Work::Project(p)) = self.work.get_mut(key) else {
             unreachable!("project_for found it")
         };
-        let trial = match p.live.trial(&plan.edits, &plan.promise) {
+        let files = p.live.paths().count();
+        let title = format!("Renaming `{}`", plan.old);
+        let progress = self.begin_progress(&title, files, token);
+        let Some(Work::Project(p)) = self.work.get_mut(key) else {
+            unreachable!("project_for found it")
+        };
+        let trial = p.live.trial(&plan.edits, &plan.promise);
+        if let Some(token) = &progress {
+            self.send_progress(token, json!({ "kind": "end" }));
+        }
+        let Some(Work::Project(p)) = self.work.get_mut(key) else {
+            unreachable!("project_for found it")
+        };
+        let trial = match trial {
             Ok(TrialOutcome::Checked(trial)) => trial,
             Ok(TrialOutcome::Refused(refusals)) => {
                 let lines: Vec<String> = refusals.iter().map(|r| r.describe(&doing)).collect();
@@ -578,7 +644,7 @@ impl Checker {
         if !ours || !pressed {
             return;
         }
-        match self.rename_anyway(document_changes) {
+        match self.rename_anyway(document_changes, None) {
             Ok(edit) => {
                 self.requests += 1;
                 let request = Request::new(

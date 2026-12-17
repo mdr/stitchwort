@@ -274,6 +274,89 @@ fn a_client_that_takes_document_changes_gets_them() {
     });
 }
 
+/// The `$/progress` values the server sent for `token`, as (kind, text).
+fn progress_for(c: &Client, token: &Value) -> Vec<(String, String)> {
+    (c.seen.iter())
+        .filter(|m| m["method"] == "$/progress" && &m["params"]["token"] == token)
+        .map(|m| {
+            let v = &m["params"]["value"];
+            let text = |k: &str| v[k].as_str().unwrap_or_default().to_string();
+            (
+                text("kind"),
+                format!("{} {}", text("title"), text("message")),
+            )
+        })
+        .collect()
+}
+
+/// A rename's trial check is the slow part, so the person is shown it: a
+/// begin naming the rename and the files, and an end when it is answered,
+/// refused or not (SW-2645).
+#[test]
+fn a_rename_reports_progress_to_a_client_that_shows_it() {
+    big_stack(|| {
+        let mut c = Client::start(json!({"window": {"workDoneProgress": true}}));
+        let reply = c.rename(SHOP_URI, at(SHOP, "cap", 0), "limited");
+        assert!(reply["result"]["changes"].is_object(), "{reply}");
+        let create = (c.seen.iter())
+            .find(|m| m["method"] == "window/workDoneProgress/create")
+            .unwrap_or_else(|| panic!("no create: {:?}", c.seen));
+        let token = create["params"]["token"].clone();
+        let progress = progress_for(&c, &token);
+        assert_eq!(progress.len(), 2, "{progress:?}");
+        assert_eq!(progress[0].0, "begin");
+        assert!(
+            progress[0].1.starts_with("Renaming `cap`") && progress[0].1.contains("2 files"),
+            "{progress:?}"
+        );
+        assert_eq!(progress[1].0, "end");
+
+        // A refused rename ends it too.
+        c.settle();
+        let before = c.seen.len();
+        let reply = c.rename(SHOP_URI, at(SHOP, "n:", 0), "limit");
+        assert!(reply["error"].is_object(), "{reply}");
+        let create = (c.seen[before..].iter())
+            .find(|m| m["method"] == "window/workDoneProgress/create")
+            .unwrap_or_else(|| panic!("no create: {:?}", &c.seen[before..]));
+        let progress = progress_for(&c, &create["params"]["token"]);
+        let kinds: Vec<&str> = progress.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(kinds, ["begin", "end"], "{progress:?}");
+    });
+}
+
+/// The token the client gave in the request is the one used: nothing is
+/// created.
+#[test]
+fn a_rename_reports_progress_under_the_clients_own_token() {
+    big_stack(|| {
+        let mut c = Client::start(json!({}));
+        let reply = c.call(
+            "textDocument/rename",
+            json!({"textDocument": {"uri": SHOP_URI}, "position": at(SHOP, "cap", 0),
+                   "newName": "limited", "workDoneToken": "mine"}),
+        );
+        assert!(reply["result"]["changes"].is_object(), "{reply}");
+        let progress = progress_for(&c, &json!("mine"));
+        let kinds: Vec<&str> = progress.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(kinds, ["begin", "end"], "{progress:?}");
+        assert!(
+            (c.seen.iter()).all(|m| m["method"] != "window/workDoneProgress/create"),
+            "{:?}",
+            c.seen
+        );
+    });
+}
+
+#[test]
+fn a_client_that_shows_no_progress_gets_none() {
+    big_stack(|| {
+        let mut c = Client::start(json!({}));
+        c.rename(SHOP_URI, at(SHOP, "cap", 0), "limited");
+        assert!((c.seen.iter()).all(|m| m["method"] != "$/progress"));
+    });
+}
+
 #[test]
 fn a_capture_is_refused_with_the_problems_listed() {
     big_stack(|| {
