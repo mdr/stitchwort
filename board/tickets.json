@@ -62827,7 +62827,7 @@
     {
       "id": 7126,
       "title": "[Opus] Effects pre-pass still walks the rest of a let block at every let (quadratic; ~84% of l3000 after SW-2021): let the performs memo reuse an answer across a let whose name the expression doesn't mention; short design note in the ticket first (what the memo may assume)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62837,7 +62837,7 @@
       "epic": "performance",
       "body": "Design note started 16 Dec 17:05, Opus paper lane, est. 25 min.\n\n16 Dec 17:12: design note docs/proposals/effects-memo-across-lets.md (Opus paper, ~6 min): reuse across inert lets (name only ever read as a missing call head; rigid non-function, non-computation type), spine entries per let, base-identity chain; shadow memo covers it. Est. 3,000 lets 2.3 → ~0.4 s. Implementation choice, no D. Next: Opus implementation lane, ~60 min, after SW-7127 lands (both touch effects.rs).\n\nImplementation started 16 Dec 17:54, Opus, est. 60 min.\n\n16 Dec 20:30: stopped past 1.5x (machine at load 39 starved the last test build). Implemented, commit 0db8c42bb on lane/SW-7126. l3000 2,087 -> 196 ms elab, u3000 3,548 -> 309 ms, nested-value n2000 1,498 -> 164 ms; g1000 (never inert) memory unchanged. New test nesting::a_long_block_walks_its_lines_once passed (11k/22k steps; 2.0M/8.0M with reuse off), as did a_long_block_does_no_scans_of_its_names. New examples check under STITCHWORT_SHADOW_MEMO=1. Not yet run after the last edit (spine entries only when recorded in the walk's own scope): nesting tests, elab effects tests, test:example, snap:hashes.\n",
       "created": "2026-12-16",
-      "updated": "2026-12-16",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
