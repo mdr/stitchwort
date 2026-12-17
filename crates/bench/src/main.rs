@@ -56,6 +56,10 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
+    if let Some(why) = stitchwort_bench::counts_disturbed() {
+        eprintln!("error: {why}");
+        return ExitCode::FAILURE;
+    }
     if selected.is_empty() {
         eprintln!("error: no benchmark matches {:?}", cli.filters);
         return ExitCode::FAILURE;

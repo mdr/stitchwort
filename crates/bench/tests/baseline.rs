@@ -16,6 +16,9 @@ fn counts_have_not_regressed() {
         eprintln!("skipped: run in a release build (`cargo test --release`)");
         return;
     }
+    if let Some(why) = stitchwort_bench::counts_disturbed() {
+        panic!("{why}");
+    }
     let baseline = Baseline::read(&baseline::default_path()).expect("a readable baseline");
     let mut records: Vec<(&str, Record)> = Vec::new();
     let mut failures = Vec::new();
