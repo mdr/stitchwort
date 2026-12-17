@@ -3153,9 +3153,16 @@ fn head_type(cx: &Ctx, name: &AstName) -> HeadType {
 /// computation type at `cx`'s level (what its first step asks) nor a
 /// function; so [`pi_slots`] gives no parameters, and no argument goes to
 /// a computation type. A data type, a sort, an equality or a type stuck on
-/// a rigid variable keeps its head whatever is solved later; anything else
-/// (a function type, an unsolved metavariable, a definition stuck on one)
-/// doesn't count.
+/// a rigid variable (`Neutral(Head::Var, _)`) keeps its head whatever is
+/// solved later; anything else (a function type, an unsolved metavariable,
+/// a definition stuck on one) doesn't count. An equality or a type stuck on
+/// a rigid variable is safe because it can change only by narrowing, which
+/// gives the context a new identity and breaks `extends()`, and a `let`
+/// slot is never stored as its own variable (`define` stores the value or a
+/// deferred metavariable, so a transparent `let` can't hide behind
+/// `Neutral(Var)`). Don't add another stuck type (a definition or
+/// metavariable head) without that argument: it can become a function
+/// without narrowing.
 pub(crate) fn inert_binding_type(cx: &Ctx, ty: &Value) -> bool {
     if !matches!(comp_parts_at(cx, cx.level(), ty), Ok(None))
         || !matches!(is_comp_type(cx, ty), Ok(false))
