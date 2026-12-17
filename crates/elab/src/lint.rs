@@ -3257,6 +3257,7 @@ impl Elaborator {
             dotted,
             map_dotted,
             receiver,
+            function,
             ..
         } = sum_by_parts(expr)?;
         let ok = [
