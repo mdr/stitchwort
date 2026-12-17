@@ -1,5 +1,5 @@
 {
-  "next": 7160,
+  "next": 7162,
   "tickets": [
     {
       "id": 47,
@@ -63486,6 +63486,38 @@
       ],
       "epic": "proof-automation",
       "body": "Started 17 Dec 19:28, DeepSeek, est. 25 min.",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7160,
+      "title": "Messages: inside a match arm, rewrite's 'goal as written' note shows the outer theorem goal, not the arm's (goal_as_written needs cx.goal's level = the context's; fails in arms). Keep the arm's goal as written (SW-1570 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7161,
+      "title": "Messages: rewrite quotes a lemma's left side as computed (Succ (acc + steps)) not as written (acc + Succ steps), because the rule is elaborated by evaluating its type; keep the folded form for messages (SW-1570 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
