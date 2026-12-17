@@ -4007,7 +4007,7 @@
     {
       "id": 1677,
       "title": "Light bulb on a bare ? offers noisy suggestions (Std.Bool.notFalse (… <= total) cases); rank or filter them (SW-1666)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -4016,7 +4016,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1666, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Rank or filter noisy light-bulb suggestions on a bare ?. Size S. Evidence: audit 22 Nov: still open\n\nStarted 17 Dec 20:35, Sonnet, est. 40 min; reproduce first.",
+      "body": "From SW-1666, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Rank or filter noisy light-bulb suggestions on a bare ?. Size S. Evidence: audit 22 Nov: still open\n\nStarted 17 Dec 20:35, Sonnet, est. 40 min; reproduce first.\n\nReproduced on couponNeverAdds' bare ?: offered cases, then three 'lemma … cases' closers (Nat.leOfNotLt, Nat.leOfCompare, Std.Bool.notFalse). Fix in driver at.rs actions_from: drop closing proofs ending in a tactic that closes the goal alone. Other tutorial goals were clean. Test the_light_bulb_drops_lemmas_that_only_hand_the_goal_to_a_closer.",
       "created": "2026-11-06",
       "updated": "2026-12-17",
       "commits": []
