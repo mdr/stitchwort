@@ -1,5 +1,5 @@
 {
-  "next": 7163,
+  "next": 7166,
   "tickets": [
     {
       "id": 47,
@@ -63561,6 +63561,55 @@
       ],
       "epic": "diagnostics",
       "body": "Started 17 Dec 19:55, Sonnet (one lane, SW-7162 then SW-7161), est. 45 min.\n\n17 Dec 20:16: closed as intended (orchestrator's call). The counterexample note (counterexample/mod.rs) searches the whole theorem and lists f's binding (f = 0 in one arm, f = 1 in another); printing the arm's form would contradict it. The arm's goal is shown by SW-7160's 'as written' note right after. Sonnet, ~7 min.",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7163,
+      "title": "[Opus] Proof search: candidates with [auto] instance arguments leave the dictionary as a plain unknown, so DecEq.decide ?eq … can't meet Option.decEq on Char (Option.someBeqSomeExample) and Field.inv [?field] can't meet Rat.inv (Rat.invMul); resolve instances after the type arguments are solved, as unifies_with_instances does (SW-7157 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-search",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7164,
+      "title": "Proof search: Map.getIndexByOfMemExample's lemma is a hit with 2 plans but no plan's check closes the goal; find out why (SW-7157 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "proof-search",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7165,
+      "title": "Proof search: a permanent explain switch (e.g. STITCHWORT_SEARCH_EXPLAIN=thm:lemma) printing each candidate's unification and why it failed; lanes add temporary eprintlns today (SW-7157 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-search",
+      "body": "",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
