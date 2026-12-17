@@ -2383,7 +2383,7 @@
     {
       "id": 1388,
       "title": "W-RANGE-IN-BRACKETS: quote the range's text in the message (needs the elaborator to slice source or print the Expr)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -2392,9 +2392,9 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-1358, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/check.rs:7549 W-RANGE-IN-BRACKETS still says 'the range inside the brackets' without quoting its text.\n\nTriage (D3799, 2026-11-29): Message still doesn't quote the range. Size S. Evidence: crates/elab/src/check.rs:7892 W-RANGE-IN-BRACKETS message unchanged",
+      "body": "From SW-1358, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/check.rs:7549 W-RANGE-IN-BRACKETS still says 'the range inside the brackets' without quoting its text.\n\nTriage (D3799, 2026-11-29): Message still doesn't quote the range. Size S. Evidence: crates/elab/src/check.rs:7892 W-RANGE-IN-BRACKETS message unchanged\n\nStarted 17 Dec 18:32, DeepSeek, est. 20 min: the note quotes the user's range (from source text, or printed from the Expr) instead of the generic 0 ..< n.",
       "created": "2026-11-05",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
