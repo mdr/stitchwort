@@ -43041,15 +43041,17 @@
     {
       "id": 5959,
       "title": "L-GUARD-REPEAT: widen to arms where b is still used in the body or later guard (rename those uses to a, with scope checking), and consider b = a with b bound first (fire without a fix, or a convertible fix)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5936 (Sonnet). Sonnet, 30 min. Low priority: the hint fires nowhere in std/aoc/games/tools today.\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 11:07, Sonnet, est. 40 min (hint day).\n\n17 Dec 11:23: lane done (Sonnet, ~15 min, est. 40); reviewed: renames checked for capture; b = a and renames are proved-equal fixes (not applied by bare --fix). Merges with the next batch.",
+      "body": "From SW-5936 (Sonnet). Sonnet, 30 min. Low priority: the hint fires nowhere in std/aoc/games/tools today.\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 11:07, Sonnet, est. 40 min (hint day).\n\n17 Dec 11:23: lane done (Sonnet, ~15 min, est. 40); reviewed: renames checked for capture; b = a and renames are proved-equal fixes (not applied by bare --fix). Merges with the next batch.\n\nModel result: Sonnet, worked (one reject snapshot re-recorded at merge), ~15 min (est. 40).",
       "created": "2026-12-04",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "1fce9216c"
+      ]
     },
     {
       "id": 5960,
