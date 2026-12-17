@@ -103,6 +103,7 @@ pub struct RowHole {
 }
 
 /// An elaborated pattern.
+#[derive(Clone)]
 pub struct Pattern {
     pub(crate) value: Value,
     /// The definitions the pattern names: in the filtered pass, a candidate
@@ -160,6 +161,7 @@ pub struct Pattern {
 }
 
 /// A function-type pattern with its binders opened with rigid variables.
+#[derive(Clone)]
 pub(crate) struct Opened {
     params: Vec<Value>,
     concl: Value,
@@ -976,6 +978,7 @@ pub enum Rows {
 /// A hole that becomes an arrow isn't one the pattern wrote: `?r` in
 /// `Doc → ?r` may become `Nat → {Tick} Nat`, as a type variable may in
 /// code, leaving `Doc → ?r` itself pure.
+#[derive(Clone)]
 pub(crate) struct Arrows(Vec<Option<Arrows>>);
 
 fn written_arrows(g: &Ev, value: &Value, level: usize, stack: StackLimit) -> Res<Arrows> {
