@@ -28183,7 +28183,7 @@
     {
       "id": 5076,
       "title": "Lint conjunction-record: flag a take-apart only when its head is a theorem concluding 4+ conjuncts, as lint.md words it",
-      "status": "backlog",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -28191,9 +28191,9 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Found by SW-5069: today any 3-deep .left/.right chain in a theorem fires.\n\nTriage (D3799, 2026-11-29): Lint threshold. Size S. Evidence: no commit",
+      "body": "Found by SW-5069: today any 3-deep .left/.right chain in a theorem fires.\n\nTriage (D3799, 2026-11-29): Lint threshold. Size S. Evidence: no commit\n\n17 Dec 10:22: moot: the statement lint already needs 4+ conjuncts and a 3-deep take-apart needs 4+ anyway (hint triage, probes). Closed.",
       "created": "2026-11-28",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -30979,9 +30979,9 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From the SW-5225 sweep, 30 Nov 2026: --fix turned Nat.xor 29 7 into Nat.xor (m := 29) (n := 7); reverted by hand, leaving 5 hints in 2024 Day 17 Tests. Changing what the lint flags is Matt's (D-question when ready). Options: an attribute on the callee (@[symmetric]) or a rule for parameters of the same type named m/n or a/b.",
+      "body": "From the SW-5225 sweep, 30 Nov 2026: --fix turned Nat.xor 29 7 into Nat.xor (m := 29) (n := 7); reverted by hand, leaving 5 hints in 2024 Day 17 Tests. Changing what the lint flags is Matt's (D-question when ready). Options: an attribute on the callee (@[symmetric]) or a rule for parameters of the same type named m/n or a/b.\n\n17 Dec: D4099→ no: D4098 asks the skip rule (rec: same-type single-letter parameter pairs).\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -33108,9 +33108,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5336 (30 Nov 2026).\n\nSW-5258 (11 Dec): needs a unit-wide fact (which f.eqN are used by name), since lints run per declaration and the check cache keeps per-declaration results; possibly a --fix-time check instead. Needs design (Opus).",
+      "body": "From SW-5336 (30 Nov 2026).\n\nSW-5258 (11 Dec): needs a unit-wide fact (which f.eqN are used by name), since lints run per declaration and the check cache keeps per-declaration results; possibly a --fix-time check instead. Needs design (Opus).\n\n17 Dec: still applies only for definitions written as arms whose eqN is used by name (probe kw3). guide proofs.sw's @[allow \"match-some\"] was unused and removed (17 Dec). Fix trial may already refuse; check lint --fix=match-some --dry-run first. Opus, M-L.",
       "created": "2026-11-30",
-      "updated": "2026-12-11",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -41943,9 +41943,9 @@
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Finding 5; moot if D3945 is yes. Sonnet, 15 min.",
+      "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Finding 5; moot if D3945 is yes. Sonnet, 15 min.\n\n17 Dec 10:22: original case moot ((a, a) now compares; E-NONEXHAUSTIVE). Remaining question, whether check shows hints, is D4099 (rec: keep, close).",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -43046,9 +43046,9 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5936 (Sonnet). Sonnet, 30 min. Low priority: the hint fires nowhere in std/aoc/games/tools today.",
+      "body": "From SW-5936 (Sonnet). Sonnet, 30 min. Low priority: the hint fires nowhere in std/aoc/games/tools today.\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -52212,9 +52212,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6072 (11 Dec 2026).\n\nSW-6516 lane (11 Dec): repro confirmed; not contained. Plan: Ctx fields fn_depth and in_comp carried in SavedContext (affects save_sharing identity), set in check() for computation types, lambdas deepen only inside a computation, Performed gains depth, note_passed adds 1 per function type inside a computation; lint keeps depth 0. Est. 1-2 h Opus. Local defs with the same row are the same root cause and not fixed by it. Low impact (hides a hint only): orchestrator's call, deferred.",
+      "body": "From SW-6072 (11 Dec 2026).\n\nSW-6516 lane (11 Dec): repro confirmed; not contained. Plan: Ctx fields fn_depth and in_comp carried in SavedContext (affects save_sharing identity), set in check() for computation types, lambdas deepen only inside a computation, Performed gains depth, note_passed adds 1 per function type inside a computation; lint keeps depth 0. Est. 1-2 h Opus. Local defs with the same row are the same root cause and not fixed by it. Low impact (hides a hint only): orchestrator's call, deferred.\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -53532,9 +53532,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6573 (11 Dec 2026).",
+      "body": "From SW-6573 (11 Dec 2026).\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -57410,9 +57410,9 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "17 Dec: D4100 (rec: leave silent; Opus design note on lowering let…else to the written constructor).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -57554,7 +57554,7 @@
     {
       "id": 6830,
       "title": "[Sonnet] Chain lint fixes: bounded-forall is refused when its result triggers L-SUBSET, and --fix=subset has no fix for a typed binder; let lint --fix apply follow-on fixes (or bounded-forall produce ⊆ directly) so these 22 cases fix automatically (SW-6819 finding 5)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -57562,9 +57562,9 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "17 Dec 10:22: already done by SW-6846 (c4430cc5e): lint --fix=bounded-forall,subset --dry-run ends at xs ⊆ ys for list, set and hypothesis (6 fixes, 0 refused; hint triage). Closed.",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -57739,9 +57739,9 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
