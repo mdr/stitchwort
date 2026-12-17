@@ -116,9 +116,14 @@ way; each read of a new name took the `Other`/`None` branch in `Γ`, and in
    since the base, or "broken" if a binding isn't inert by (b). O(1) per
    `let`. Then `(R, base)` is looked up, and its answer reused if its
    stamp holds and `M < s_R`.
-4. *Fall back.* A walk that itself took any memo hit (whose reads are in
-   another walk's log) records no spine reads: its entries are used only
-   by exact key, as today.
+4. *Walks with a hit.* A walk that itself took any memo hit (whose reads
+   are in another walk's log) still records its spine entries, but a later
+   context's chain reuses only those recorded after the walk's last hit
+   (`Reads.last_hit`, `Chain.after`). That's sound because an entry's part
+   starts at its `at` (the key is noted after the reads before it and
+   before the reads of its own part), so an entry whose part contains a
+   hit is never reused. Entries before the last hit stay usable only by
+   exact key, as today.
 
 **Cases that must still miss:** a later `let` that binds a function or an
 effectful value (`let f := print; f "x"`); one whose name is a global or an

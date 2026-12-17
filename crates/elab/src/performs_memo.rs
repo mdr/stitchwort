@@ -405,7 +405,13 @@ impl Walk {
                             crate::check::name_hash(name),
                             crate::effects::inert_binding_type(cx, ty),
                         ),
-                        _ => (0, false),
+                        _ => {
+                            debug_assert!(
+                                false,
+                                "extends() is Some only while a scope and a type are present"
+                            );
+                            (0, false)
+                        }
                     };
                     memo = cx.e.decl.performs_memo.borrow_mut();
                     memo.chain(key.1, prev, name, inert)
@@ -598,6 +604,10 @@ impl Drop for Scope<'_> {
 /// Notes a read of `name` from the context, which found something if
 /// `found` (see the module doc): one that may matter unless it's a call
 /// head's ([`head`]) that found nothing.
+///
+/// Takes a `borrow_mut` of the memo, so callers must not hold a borrow of
+/// it across this call (nor across anything that may read a name or the
+/// context, such as `inert_binding_type`).
 pub(crate) fn read(cx: &Ctx, name: &str, found: bool) {
     let mut memo = cx.e.decl.performs_memo.borrow_mut();
     if memo.current.is_some() && (found || !memo.head) {
