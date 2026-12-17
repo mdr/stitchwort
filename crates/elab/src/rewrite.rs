@@ -4308,6 +4308,15 @@ fn nothing_found(
     if let Some(note) = crate::matching::unsplit_match_note(&goal_text) {
         error = error.with_note(note);
     }
+    // A goal shown with `…` may hide the part that nearly matched.
+    if goal_text.contains('…')
+        && let Some(near) = nearest_call(cx, lhs, goal)
+    {
+        error = error.with_note(format!(
+            "the goal is shortened above; the nearest call to `{}` in it is `{near}`",
+            shown_computed(cx, lhs)
+        ));
+    }
     // The pattern may be inside the body of an opaque definition in the goal.
     if !cx.e.only_tested()
         && let (Some(pattern), Ok(goal_term)) = (folded(cx, lhs), cx.quote_unfolded(goal))
@@ -4318,6 +4327,37 @@ fn nothing_found(
         }
     }
     error
+}
+
+/// The call in `goal`, as it computes, that has the same function and
+/// number of arguments as `lhs` and the most arguments in common with it
+/// (the smallest such call if they tie), written for a message. Only calls
+/// outside any binder of the goal, whose variables a message can name; an
+/// argument of `lhs` that is an unknown the rule left open matches anything.
+fn nearest_call(cx: &Ctx, lhs: &Value, goal: &Value) -> Option<String> {
+    let needle = cx.quote_unfolded(lhs).ok()?;
+    let hay = cx.quote_unfolded(goal).ok()?;
+    let (head, wanted) = needle.spine();
+    if wanted.is_empty() {
+        return None;
+    }
+    let open = |t: &Term| matches!(t.spine().0, Term::Meta(_));
+    hay.subterms()
+        .filter(|&(_, under)| under == 0)
+        .filter_map(|(t, _)| {
+            let (h, args) = t.spine();
+            if args.len() != wanted.len() || !crate::matching::same(head, h) {
+                return None;
+            }
+            let differing = args
+                .iter()
+                .zip(&wanted)
+                .filter(|(a, w)| !open(w) && !crate::matching::same(w, a))
+                .count();
+            Some((differing, t.subterms().count(), t))
+        })
+        .min_by_key(|&(differing, size, _)| (differing, size))
+        .map(|(_, _, t)| written(cx, t))
 }
 
 /// The name of the latest variable in scope whose type has `lhs` in it, as
