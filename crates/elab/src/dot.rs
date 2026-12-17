@@ -2175,6 +2175,7 @@ fn unknown_member_worded(
     // (`h.left` on `p ∧ q`).
     if let TyHead::Data(dd) = last
         && (g.data(dd).record() || g.data(dd).ctors().len() == 1)
+        && cx.e.abstract_outside(dd).is_none()
     {
         let fields: Vec<String> = g.data(dd).ctors()[0]
             .fields

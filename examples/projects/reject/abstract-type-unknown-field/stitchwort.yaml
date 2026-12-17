@@ -1,0 +1,3 @@
+# expect-error: E-UNKNOWN-FIELD
+# An unknown name on an abstract Tally outside its home, Counts: the
+# message doesn't list the fields the type hides.
