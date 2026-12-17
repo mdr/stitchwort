@@ -63463,7 +63463,7 @@
     {
       "id": 7158,
       "title": "Editor: a search cancelled (or shutdown) during the first, cold library load waits the load out (~40 s); make the library load in a search's session cancellable (SW-2066 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63471,7 +63471,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Started 17 Dec 20:16, Sonnet, est. 40 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
