@@ -163,6 +163,33 @@ pub(super) struct Lib {
     pub(super) limits: search::Limits,
     /// The range lemmas, when the list library is loaded.
     pub(super) ranges: Option<Ranges>,
+    /// `Fin.toNat` and the lemmas bounding and unfolding it, when `Fin` is loaded.
+    pub(super) fins: Option<Fins>,
+}
+
+/// `Fin.toNat`, `Fin.ofNatLt` and the lemmas reading a `Fin.toNat` atom: `i`
+/// is below `n` (`Fin.toNatLt`) and `(Fin.ofNatLt n i h).toNat` is `i`
+/// (`Fin.toNatOfNatLt`).
+pub(super) struct Fins {
+    pub(super) to_nat: DefId,
+    pub(super) of_nat_lt: DefId,
+    pub(super) to_nat_lt: DefId,
+    pub(super) to_nat_of_nat_lt: DefId,
+}
+
+impl Fins {
+    pub(super) fn new(cx: &Ctx) -> Option<Fins> {
+        let def = |key: &str| match cx.e.named(key) {
+            Some((Global::Def(id), _)) => Some(*id),
+            _ => None,
+        };
+        Some(Fins {
+            to_nat: def("Std.Fin.toNat")?,
+            of_nat_lt: def("Std.Fin.ofNatLt")?,
+            to_nat_lt: def("Std.Fin.toNatLt")?,
+            to_nat_of_nat_lt: def("Std.Fin.toNatOfNatLt")?,
+        })
+    }
 }
 
 /// What reads `x ∈ a ..< b` as `a ≤ x < b` and back.
@@ -599,6 +626,7 @@ impl Lib {
             succ: builtin_ctor(cx, Builtin::Succ)?,
             limits: search::LIMITS,
             ranges: Ranges::new(cx),
+            fins: Fins::new(cx),
         })
     }
 

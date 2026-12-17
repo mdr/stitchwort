@@ -177,11 +177,12 @@ pub(super) fn linear_once(
             });
         }
     }
-    // What each division atom is: on `Nat`, `q = x / k` has `q * k ≤ x` and
-    // `x < (q + 1) * k`; on `Int`, `x / k` and `x % k` have
-    // `k * (x / k) + x % k = x`, `0 ≤ x % k` and `x % k < |k|`. Quoting these
-    // may find more divisions.
-    let (mut next_division, mut next_int_division) = (0, 0);
+    // What each division or `Fin.toNat` atom is: on `Nat`, `q = x / k` has
+    // `q * k ≤ x` and `x < (q + 1) * k`; on `Int`, `x / k` and `x % k` have
+    // `k * (x / k) + x % k = x`, `0 ≤ x % k` and `x % k < |k|`; a `Fin.toNat`
+    // has its bound and, over `Fin.ofNatLt`, its value. Quoting these may
+    // find more atoms and divisions.
+    let (mut next_division, mut next_int_division, mut next_fin) = (0, 0, 0);
     loop {
         let facts = if next_division < quoter.divisions.len() {
             let division = quoter.divisions[next_division].clone();
@@ -191,6 +192,13 @@ pub(super) fn linear_once(
             let division = quoter.int_divisions[next_int_division].clone();
             next_int_division += 1;
             int_division_facts(cx, lib, &division)?
+        } else if next_fin < quoter.atoms.len() {
+            let value = quoter.atoms[next_fin].value.clone();
+            next_fin += 1;
+            match &lib.fins {
+                Some(fins) => fin_facts(cx, lib, &value, fins)?,
+                None => Vec::new(),
+            }
         } else {
             break;
         };
@@ -398,6 +406,48 @@ pub(super) fn int_division_facts(cx: &Ctx, lib: &Lib, division: &IntDivision) ->
     ] {
         let (proof, prop) = lemma(cx, which, args)?;
         reader.read(cx, proof, &prop, &origin, 0)?;
+    }
+    Ok(reader.facts)
+}
+
+/// The facts a `Fin.toNat` atom gives (`Fin/Fin.sw`): for `Fin.toNat i`
+/// with `i: Fin k`, `Fin.toNat i < k` (`Fin.toNatLt`), and when `i` is
+/// `Fin.ofNatLt n j h`, `Fin.toNat i = j` (`Fin.toNatOfNatLt`). Both lemmas
+/// are std theorems, so the kernel checks the facts like any hypothesis.
+pub(super) fn fin_facts(cx: &Ctx, lib: &Lib, value: &Value, fins: &Fins) -> Result<Vec<Fact>> {
+    let to_nat = call_args(value, fins.to_nat);
+    let Some([k, i]) = to_nat.as_deref() else {
+        return Ok(Vec::new());
+    };
+    let mut reader = Reader {
+        lib,
+        facts: Vec::new(),
+        disjunctions: Vec::new(),
+        skipped: Vec::new(),
+        waiting: Vec::new(),
+    };
+    let (proof, prop) = lemma(cx, fins.to_nat_lt, &[both(cx, k)?, both(cx, i)?])?;
+    reader.read(
+        cx,
+        proof,
+        &prop,
+        &format!("`Fin.toNatLt` for `{}`", cx.show(value)),
+        0,
+    )?;
+    let of_nat_lt = call_args(i, fins.of_nat_lt);
+    if let Some([n, j, h]) = of_nat_lt.as_deref() {
+        let (proof, prop) = lemma(
+            cx,
+            fins.to_nat_of_nat_lt,
+            &[both(cx, n)?, both(cx, j)?, both(cx, h)?],
+        )?;
+        reader.read(
+            cx,
+            proof,
+            &prop,
+            &format!("`Fin.toNatOfNatLt` for `{}`", cx.show(value)),
+            0,
+        )?;
     }
     Ok(reader.facts)
 }

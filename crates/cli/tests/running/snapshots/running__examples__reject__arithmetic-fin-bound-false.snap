@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `i.toNat < k - 1`
+   ╭─[ reject/arithmetic-fin-bound-false.sw:6:60 ]
+   │
+ 6 │ theorem tooSmall ∀ (k: Nat) (i: Fin k): i.toNat < k - 1 := arithmetic
+   │                                                            ─────┬────  
+   │                                                                 ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: `i.toNat < k` (`Fin.toNatLt` for `i.toNat`)
+   │ 
+   │ Note 2: atoms: `i.toNat`, `k - 1`, `k`
+   │ 
+   │ Note 3: `Nat` subtraction stops at 0: `k - 1` is only `k` minus `1` when `1 ≤ k`, and no fact says so
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): i.toNat = 0, k - 1 = 0, k = 1
+───╯
