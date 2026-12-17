@@ -37,6 +37,7 @@ impl Elaborator {
                     found.push(warning);
                     continue;
                 }
+                self.note_lint_redundant_arm(row.span);
                 let mut warning = Diagnostic::warning(
                     "W-REDUNDANT",
                     "this arm can never be chosen: earlier arms match everything it matches",

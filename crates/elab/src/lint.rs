@@ -1127,16 +1127,23 @@ fn clause_lambda_kind(e: &Elaborator, expr: &Expr) -> Option<&'static str> {
 /// alone.
 fn definition_alts_kind(
     e: &Elaborator,
-    alts: &[(&Pattern, bool, Option<&Expr>)],
+    alts: &[(&Pattern, bool, Option<&Expr>, Span)],
 ) -> Option<&'static str> {
-    let ((last_pattern, _, last_body), init) = alts.split_last()?;
+    let ((last_pattern, _, last_body, last_span), init) = alts.split_last()?;
     if init.is_empty() {
         return None;
     }
     if alts
         .iter()
-        .any(|(_, guarded, body)| *guarded || body.is_none())
+        .any(|(_, guarded, body, _)| *guarded || body.is_none())
     {
+        return None;
+    }
+    // The clause form leaves out the trailing `_ => None` or `_ => False`,
+    // which `match some` and `matches` add back as an arm (or warn
+    // `W-MATCH-TOTAL` on when nothing is left for it): one already redundant
+    // stays as written.
+    if e.lint_redundant_arm(*last_span) {
         return None;
     }
     let last_body = (*last_body)?;
@@ -1147,7 +1154,7 @@ fn definition_alts_kind(
     let trailing = matches!(last_pattern, Pattern::Wildcard(_))
         && written(last_body)
         && is_ctor(last_body, Builtin::None)
-        && init.iter().all(|(_, _, body)| some(*body));
+        && init.iter().all(|(_, _, body, _)| some(*body));
     if trailing {
         return Some(MATCH_SOME);
     }
@@ -1278,6 +1285,8 @@ pub(crate) struct LintFacts {
     /// The proofs written as `[decreasing := proof]` that `auto` finds too
     /// ([`crate::decreasing::note_given_proof`]).
     decreasing_redundant: stitchwort_core::collections::HashSet<Span>,
+    /// The arms `warn_redundant` found `W-REDUNDANT` on.
+    redundant_arms: stitchwort_core::collections::HashSet<Span>,
     /// The plain names listed in an `arithmetic [...]` (the item's span),
     /// whether every check of the tactic proved the goal without the item
     /// as well: an `arithmetic` checked more than once, in another context
@@ -1325,6 +1334,7 @@ enum Noted {
     Collection(Span),
     ProofComposition(Span),
     DecreasingRedundant(Span),
+    RedundantArm(Span),
     IfNameUnused(Span),
     MatchOrFail(Span),
     RequireEnsure(Span),
@@ -1377,6 +1387,9 @@ impl LintFacts {
                 }
                 Noted::DecreasingRedundant(s) => {
                     self.decreasing_redundant.remove(&s);
+                }
+                Noted::RedundantArm(s) => {
+                    self.redundant_arms.remove(&s);
                 }
                 Noted::IfNameUnused(s) => {
                     self.if_name_unused.remove(&s);
@@ -1509,6 +1522,7 @@ impl Elaborator {
                 guard,
                 rhs,
                 arm: Some(h),
+                span,
                 ..
             } = eq
             else {
@@ -1520,7 +1534,7 @@ impl Elaborator {
                 break;
             }
             header_len = Some(*h);
-            arms.push((&patterns[*h], guard.is_some(), rhs.as_ref()));
+            arms.push((&patterns[*h], guard.is_some(), rhs.as_ref(), *span));
         }
         // `matches` checks a pure `Bool`: a `Prop` whose conditions it can't
         // decide, or an effectful result, stays a `match`.
@@ -1745,6 +1759,28 @@ impl Elaborator {
     /// Whether lint facts are being recorded for the code being checked.
     pub(crate) fn records_lint_facts(&self) -> bool {
         self.recording_facts()
+    }
+
+    /// The arm at `span` is never chosen (`W-REDUNDANT`).
+    pub(crate) fn note_lint_redundant_arm(&self, span: Span) {
+        if self.recording_facts() {
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            LintFacts::add(
+                &mut facts.redundant_arms,
+                &mut facts.log,
+                span,
+                Noted::RedundantArm,
+            );
+        }
+    }
+
+    /// Whether the arm at `span` is never chosen.
+    fn lint_redundant_arm(&self, span: Span) -> bool {
+        self.goals
+            .borrow()
+            .lint_facts
+            .redundant_arms
+            .contains(&span)
     }
 
     /// The named `match` at `span` is `let x := o.orFail m` too.

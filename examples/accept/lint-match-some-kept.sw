@@ -19,6 +19,15 @@ def predecessor: (n: Nat) → Option Nat
   | Succ m => Some m
   | Zero => None
 
+-- A trailing `_ => None` that earlier arms already cover is `W-REDUNDANT`:
+-- the clause form adds back an implicit `None` arm no value reaches
+-- (`W-MATCH-TOTAL`), so the lint leaves the definition alone.
+
+def withP (d: Nat): Nat → Option Nat
+  | 0 => Some d
+  | Succ m => Some m
+  | _ => None
+
 -- A definition's whole body that is `Some`s and `None`s is left alone too,
 -- though `x |> match some | …` would say it: that rewrite drops the
 -- definition's equations (`firstGuard.eq.true`, …), which proofs rewrite with.
