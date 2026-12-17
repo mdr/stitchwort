@@ -63380,7 +63380,7 @@
     {
       "id": 7154,
       "title": "Messages: after cases splits a comparison, a residual goal prints '(Std.Decidable.yes byComputing).holds = False'; print a closed decision's holds as True/False (SW-7152 finding; SW-2750 left closed decisions as comparisons)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63388,10 +63388,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 18:19, DeepSeek, est. 25 min.",
+      "body": "Started 17 Dec 18:19, DeepSeek, est. 25 min.\n\nModel result: DeepSeek, worked, ~12 min (est. 25).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "8c16f62fe5"
+      ]
     },
     {
       "id": 7155,
