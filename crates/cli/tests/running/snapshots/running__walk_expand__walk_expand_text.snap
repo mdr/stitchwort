@@ -39,7 +39,7 @@ theorem givesCapped ∀ (limit: Nat): Parse.Gives Parse.Invariant.any (() => cap
   Parse.givesThen givesLook (lookValue lookValueFacts =>
     (match branch1: lookValue with
       | None => Parse.givesDone lookValueFacts
-      | Some n => (match branch2: (n.decLessEq limit).holds with
+      | Some n => (match branch2: n <= limit with
         | False => Parse.givesDone arithmetic
         | True => Parse.givesDone branch2)))
 

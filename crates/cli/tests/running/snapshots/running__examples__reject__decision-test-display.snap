@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits (n <= 2) = True
+   ╭─[ reject/decision-test-display.sw:5:73 ]
+   │
+ 5 │ theorem openDecision (n: Nat): (Std.Nat.decLessEq n 2).holds = False := cases
+   │                                                                         ──┬──  
+   │                                                                           ╰──── this `cases`
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           n = 0
+   │         `(n ≤ 2) = False` is false at those values:
+   │           left:  True
+   │           right: False
+   │ 
+   │ Note 2: goal: True = False
+   │ 
+   │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ 
+   │ Note 4: 1 other case was closed (1 by computation)
+───╯
+[E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
+   ╭─[ reject/decision-test-display.sw:7:74 ]
+   │
+ 7 │ theorem closedDecision (n: Nat): (Std.Nat.decLessEq 3 2).holds = True := cases
+   │                                                                          ──┬──  
+   │                                                                            ╰──── this `cases`
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           n = 0
+   │         `3 ≤ 2` is false at those values:
+   │           left:  False
+   │           right: True
+   │ 
+   │ Note 2: goal: 3 ≤ 2
+   │ 
+   │ Note 3: (see the note above: "the goal isn't stuck…")
+───╯
