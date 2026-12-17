@@ -71,6 +71,37 @@ uses the kept session as the folder with no cache does: 1.1 s to 0.8 s a
 search (0.3 s less), the first search about the same (a cold cache fills in
 both).
 
+### SW-7163: proof search finds a candidate's `auto` dictionaries once matching fixes their types
+
+A lemma such as `Field.invMul ∀ [auto field: Field k] (x: k) …: Field.inv x
+* x = Mul.one` was opened with its dictionary a plain unknown, so its
+conclusion (`Field.inv ?field ?x`, stuck on `?field`) could not meet a goal
+whose operations are Rat's own (`Rat.inv x * x = Rat.one`); the same for
+`Option.someBeqSome`'s `DecEq` on `Char`. Change (`search.rs`,
+`unify_finding_instances`, used by stage 1's `search_one` and stage 2's
+`plans_for`): where a candidate's comparison fails, each of its `auto`
+unknowns whose interface's type that comparison fixed is found by instance
+search, as an application's would be, and the two are compared again.
+Measured with the work budget, so exact: `stage_two_closes_std_goals_with_their_lemma`
+19 of 27 (70.4%) before, 21 of 27 (77.8%) after (`Option.someBeqSomeExample`,
+`Rat.invMul`; bar 70% raised to 77%); closed by something 77.8% to 81.5%;
+46 s against 43 s. `search_at_on_real_2021_goals` 22 of 26 both; work over
+the 26 goals 1,408.7 M before, 1,398.6 M after (most goals +0.1 to 1 M,
+`stepRepresents` 39.5 M to 22.5 M); median 4.2 s to 4.1 s, max 63.6 s to
+59.9 s, the run 141 s to 135 s (load about 15-20, so times are rough).
+Three of those goals now offer a general lemma first where a type's own was
+first before: `Std.Add.addZero` for `Int.addZero` (`dyAfter`, and
+`widthCons`'s first closer), `DecEq.falseOfNe ne` for
+`Decidable.toBoolOfNot _ ne` (`differ`).
+
+Rejected: searching for every such unknown whose type is known. The first
+version did, and a failed search (`CommutativeRing Bool`, `Add Bool` in a
+goal about `Bool`s: hundreds per goal) costs thousands of steps, mostly
+wording its message: +0.3 to 6 M a goal on the real goals (5.8 M to 11.6 M
+on `addToFirstZero`), 2.8 M of 2.9 M added on a one-goal test. The kept
+version first looks the interface and the type's head up in the instance
+table and skips the search when there is no instance (2.8 M to 2 k there).
+
 ### SW-7157: proof search also compares the goal as the call it was, before it unfolded
 
 Of the 10 pinned std theorems whose one lemma `search --at` didn't offer

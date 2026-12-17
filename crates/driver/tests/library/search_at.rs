@@ -850,3 +850,23 @@ theorem couponNeverAdds âˆ€ (coupon: Coupon) (total: Nat): coupon.apply total â‰
     assert_eq!(titles[0], "Replace ? with `cases` (closes it alone)");
     assert!(!titles.iter().any(|t| t.contains(" cases`")), "{titles:#?}");
 }
+
+/// A lemma with an `auto` dictionary meets a goal about a concrete type once
+/// the dictionary is found, as an application's would be (SW-7163):
+/// `Option.someBeqSome`'s `DecEq.decide` on `Option a` is stuck on its
+/// unknown dictionary until `a` is `Nat` and the instance for it is found.
+#[test]
+fn a_lemma_with_an_instance_argument_closes_a_concrete_goal() {
+    let text = "\
+import Std (Bool, Nat, Option)
+
+theorem someThree (n: Nat): (Some n == Some 3) = (n == 3) := ?
+";
+    let report = at(text, 3);
+    let want = "Option.someBeqSome n 3";
+    assert!(
+        (report.results.iter()).any(|s| s.proof == want && s.class != "applicable"),
+        "`{want}` not suggested: {report:#?}"
+    );
+    pastes_at(text, 3, want);
+}

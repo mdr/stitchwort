@@ -2211,6 +2211,7 @@ impl Elaborator {
             // The implicit binders, which a pattern may write as explicit
             // ones (SW-2571).
             let mut implicit_params: Vec<(Term, usize)> = Vec::new();
+            let mut autos: Vec<usize> = Vec::new();
             let mut t = candidate.ty.strip_loc();
             let mut whole: Option<(Term, usize)> = None;
             // A pattern that starts with an `auto` or implicit binder
@@ -2236,6 +2237,9 @@ impl Elaborator {
                 let m = g.store.new_meta(span);
                 g.store.set_meta_type(m, eval(g, &env, dom)?, 0);
                 opened.push(m);
+                if *icit == Icit::Auto {
+                    autos.push(m);
+                }
                 env.push(eval(g, &[], &Term::Meta(m))?);
                 t = cod.strip_loc();
             }
@@ -2300,67 +2304,69 @@ impl Elaborator {
             // `None` for a target that can't be a match, else whether it
             // matched and whether the target is headed by one of the
             // candidate's variables.
-            let try_target =
-                |place: Place, target: &Term, at: usize| -> Res<Option<(bool, bool)>> {
-                    if place == Place::Reordered {
-                        let theirs: Vec<Value> = (premises.iter())
+            let try_target = |place: Place,
+                              target: &Term,
+                              at: usize|
+             -> Res<Option<(bool, bool)>> {
+                if place == Place::Reordered {
+                    let theirs: Vec<Value> = (premises.iter())
+                        .map(|(h, at)| eval(g, &env[..*at], h))
+                        .collect::<Res<_>>()?;
+                    let concl = eval(g, &env, &conclusion)?;
+                    // A conclusion that is one of the candidate's own
+                    // variables (an eliminator's `goal`) takes any
+                    // pattern's: no match, as for the other places below.
+                    if let Value::Neutral(Head::Meta(m), s) = force(g, concl.clone())?
+                        && s.is_empty()
+                        && opened.contains(&m)
+                    {
+                        return Ok(None);
+                    }
+                    let mut same =
+                        reordered(g, &pattern.value, &pattern.opened_params, &theirs, &concl)?;
+                    if !same && !implicit_params.is_empty() {
+                        // The explicit binders first, so they match as
+                        // before where they can.
+                        let all: Vec<Value> = (premises.iter().chain(implicit_params.iter()))
                             .map(|(h, at)| eval(g, &env[..*at], h))
                             .collect::<Res<_>>()?;
-                        let concl = eval(g, &env, &conclusion)?;
-                        // A conclusion that is one of the candidate's own
-                        // variables (an eliminator's `goal`) takes any
-                        // pattern's: no match, as for the other places below.
-                        if let Value::Neutral(Head::Meta(m), s) = force(g, concl.clone())?
-                            && s.is_empty()
-                            && opened.contains(&m)
-                        {
+                        same = reordered_with_implicit(g, &pattern.value, &all, &concl, span)?;
+                    }
+                    return Ok(Some((same, false)));
+                }
+                // Of another type, it isn't a match, and unifying could
+                // solve an unknown with a term of the wrong type
+                // (SW-924).
+                let theirs = match place {
+                    Place::Left | Place::Right => match conclusion.strip_loc() {
+                        Term::Eq(Some(ty), ..) => Some(Ty::of(&g.ev, eval(g, &env, ty)?)?),
+                        Term::Eq(None, ..) => type_of_target(g, &env[..at], target)?,
+                        _ => Some(Ty::Type),
+                    },
+                    Place::Whole | Place::Conclusion | Place::Premise => Some(Ty::Type),
+                    _ => type_of_target(g, &env[..at], target)?,
+                };
+                if !types_agree(g, pattern.ty.as_ref(), theirs.as_ref())? {
+                    return Ok(Some((false, false)));
+                }
+                let target_value = eval(g, &env[..at], target)?;
+                // A target that is one of the candidate's own variables
+                // (`(p: Prop) (h: p): p`) matches anything: no match.
+                // One applied to arguments (`p x`) is tried (D2067), and
+                // ranks after its relation's other matches.
+                let absorbs = match force(g, target_value.clone())? {
+                    Value::Neutral(Head::Meta(m), s) if opened.contains(&m) => {
+                        if s.is_empty() {
                             return Ok(None);
                         }
-                        let mut same =
-                            reordered(g, &pattern.value, &pattern.opened_params, &theirs, &concl)?;
-                        if !same && !implicit_params.is_empty() {
-                            // The explicit binders first, so they match as
-                            // before where they can.
-                            let all: Vec<Value> = (premises.iter().chain(implicit_params.iter()))
-                                .map(|(h, at)| eval(g, &env[..*at], h))
-                                .collect::<Res<_>>()?;
-                            same = reordered_with_implicit(g, &pattern.value, &all, &concl, span)?;
-                        }
-                        return Ok(Some((same, false)));
+                        true
                     }
-                    // Of another type, it isn't a match, and unifying could
-                    // solve an unknown with a term of the wrong type
-                    // (SW-924).
-                    let theirs = match place {
-                        Place::Left | Place::Right => match conclusion.strip_loc() {
-                            Term::Eq(Some(ty), ..) => Some(Ty::of(&g.ev, eval(g, &env, ty)?)?),
-                            Term::Eq(None, ..) => type_of_target(g, &env[..at], target)?,
-                            _ => Some(Ty::Type),
-                        },
-                        Place::Whole | Place::Conclusion | Place::Premise => Some(Ty::Type),
-                        _ => type_of_target(g, &env[..at], target)?,
-                    };
-                    if !types_agree(g, pattern.ty.as_ref(), theirs.as_ref())? {
-                        return Ok(Some((false, false)));
-                    }
-                    let target_value = eval(g, &env[..at], target)?;
-                    // A target that is one of the candidate's own variables
-                    // (`(p: Prop) (h: p): p`) matches anything: no match.
-                    // One applied to arguments (`p x`) is tried (D2067), and
-                    // ranks after its relation's other matches.
-                    let absorbs = match force(g, target_value.clone())? {
-                        Value::Neutral(Head::Meta(m), s) if opened.contains(&m) => {
-                            if s.is_empty() {
-                                return Ok(None);
-                            }
-                            true
-                        }
-                        _ => false,
-                    };
-                    let same =
-                        crate::unify::unify_solving_arguments(g, 0, &pattern.value, &target_value)?;
-                    Ok(Some((same, absorbs)))
+                    _ => false,
                 };
+                let same =
+                    self.unify_finding_instances(g, &pattern.value, &target_value, &autos, span)?;
+                Ok(Some((same, absorbs)))
+            };
             let mut best: Option<Hit> = None;
             for (place, target, at, iff) in targets {
                 if let Some(b) = &best
@@ -2500,6 +2506,114 @@ impl Elaborator {
                 stats.out_of_budget_items.push(candidate.item);
                 None
             }
+        }
+    }
+
+    /// Whether `ours` and `theirs` unify, solving arguments, where `theirs`
+    /// is a candidate's statement opened with unknowns, `autos` those of its
+    /// `auto` binders: if they don't at first, each of `autos` whose
+    /// interface's type that comparison fixed is found by instance search,
+    /// as an application's dictionary is (`check::unifies_with_instances`),
+    /// and the two are compared again. `Field.inv ?field ?x * ?x = Mul.one`
+    /// meets `Rat.inv x * x = Rat.one` only once `?field` is Rat's
+    /// instance, whose projections then compute to Rat's operations. What
+    /// the first comparison solved is kept for the second, as in the
+    /// elaborator's last way (a dictionary whose type only the comparison
+    /// fixes); the caller undoes both.
+    pub(crate) fn unify_finding_instances(
+        &self,
+        g: &crate::unify::Unifier<'_>,
+        ours: &Value,
+        theirs: &Value,
+        autos: &[usize],
+        span: Span,
+    ) -> Res<bool> {
+        if crate::unify::unify_solving_arguments(g, 0, ours, theirs)? {
+            return Ok(true);
+        }
+        if autos.is_empty()
+            || self.tables.interfaces.is_empty()
+            || !self.find_instances(autos, span)?
+        {
+            return Ok(false);
+        }
+        crate::unify::unify_solving_arguments(g, 0, ours, theirs)
+    }
+
+    /// Finds the dictionary for each of `autos`, a candidate's `auto`
+    /// binders opened as unknowns at level 0, that is still unknown and
+    /// whose interface's type is known: whether any was found. The
+    /// obligations this makes are dropped again, so only the solutions
+    /// stay, for the caller to undo with the rest.
+    fn find_instances(&self, autos: &[usize], span: Span) -> Res<bool> {
+        let g = &self.unifier();
+        let obligations = self.attempt.obligations.borrow().len();
+        let mut found = false;
+        let mut result = Ok(());
+        for &m in autos {
+            if g.meta_solution(m).is_some() {
+                continue;
+            }
+            let Some((goal, _)) = g.store.meta_type(m) else {
+                continue;
+            };
+            let Ok(Some((interface, arg))) = crate::interfaces::interface_goal(self, &goal) else {
+                continue;
+            };
+            // Most candidates fail before their type is known, or at a type
+            // with no instance (`CommutativeRing Bool` in a goal about
+            // `Bool`s): both are seen at the type's head, without the search,
+            // whose failure words a message and costs some thousands of steps.
+            match force(g, arg.clone())? {
+                Value::Neutral(Head::Meta(_), _) => continue,
+                Value::Data(head, _) if self.tables.instances.get(&(interface, head)).is_none() => {
+                    continue;
+                }
+                _ => {}
+            }
+            let cx = Ctx::from_parts(self, Vec::new(), Vec::new(), Vec::new(), span);
+            if crate::interfaces::has_unsolved(&cx, &arg).unwrap_or(true) {
+                continue;
+            }
+            self.attempt
+                .obligations
+                .borrow_mut()
+                .push(crate::auto::Obligation {
+                    env: Vec::new(),
+                    types: Vec::new(),
+                    names: Vec::new(),
+                    written: Vec::new(),
+                    scope: Vec::new(),
+                    goal,
+                    meta: Term::Meta(m),
+                    span,
+                    tree: m,
+                    call: None,
+                    note: None,
+                });
+            // No instance, or an ambiguous one, leaves it unknown and the
+            // comparison fails as before; running out of resources stops
+            // the candidate.
+            if let Err(e) = self.solve_tree(&Term::Meta(m), false)
+                && e.is_resource()
+            {
+                result = Err(e);
+                break;
+            }
+            found |= g.meta_solution(m).is_some();
+        }
+        self.attempt.obligations.borrow_mut().truncate(obligations);
+        // The trees are numbered by their unknowns, which later candidates
+        // reuse: each starts with the whole instance budget.
+        let mut steps = self.attempt.instance_steps.borrow_mut();
+        for m in autos {
+            steps.remove(m);
+        }
+        // The diagnostic no longer says which resource ran out; the search
+        // counts any as the candidate's budget spent.
+        match result {
+            Ok(()) => Ok(found),
+            Err(_) => Err(stitchwort_core::ResourceError::Work),
         }
     }
 }
