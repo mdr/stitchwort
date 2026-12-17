@@ -13,7 +13,9 @@ expression: output
     │ 
     │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
     │ 
-    │ Note 3: an arm needed this `match`'s equation (`f n = …`): checked again with it, the arms fail elsewhere instead. Name it, `match h: … with`, so that the arms have it
+    │ Note 3: the sides still hold `f n`, which the enclosing `match` split on: it replaced it in the goal only; `match e: f n` names its equation, which `rewrite e then …` can use here
+    │ 
+    │ Note 4: an arm needed this `match`'s equation (`f n = …`): checked again with it, the arms fail elsewhere instead. Name it, `match h: … with`, so that the arms have it
 ────╯
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ reject/match-equation-wanted-note.sw:16:17 ]

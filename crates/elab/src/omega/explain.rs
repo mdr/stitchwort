@@ -547,6 +547,14 @@ pub(super) fn failed(
     } else {
         format!("facts: {}", facts.join(", "))
     });
+    if facts.is_empty()
+        && let Some(shown) = crate::check::unnamed_comparison_scrutinee(cx)
+    {
+        d = d.with_note(format!(
+            "the enclosing `match` on `{shown}` doesn't name its equation, so the fact isn't \
+             in scope: write `match h: {shown}`"
+        ));
+    }
     if !quoter.atoms.is_empty() {
         let atoms: Vec<String> = (0..quoter.atoms.len())
             .map(|i| format!("`{}`", atom_name(i)))

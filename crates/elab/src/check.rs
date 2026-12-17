@@ -15267,6 +15267,55 @@ fn match_not_inside_note(cx: &Ctx, sides: &[NoteSide; 2]) -> Option<String> {
     ))
 }
 
+/// SW-1478: the comparison an enclosing `match` split on without naming its
+/// equation, as printed (`a < b`), if there is one: the fact it gives
+/// is out of scope for `arithmetic` unless the `match` names it.
+pub(crate) fn unnamed_comparison_scrutinee(cx: &Ctx) -> Option<String> {
+    let g = cx.g();
+    let level = cx.level();
+    cx.scrutinees
+        .iter()
+        .chain(&cx.unread_scrutinees)
+        .rev()
+        .find_map(|(base, needle, _, _, equation)| {
+            if equation.is_some() {
+                return None;
+            }
+            let needle = needle.shift(&g, level.checked_sub(*base)?, 0).ok()?;
+            let shown = pretty::term_for_message_in(&g, cx.e, &cx.shown_names(false), &needle);
+            [" <= ", " < ", " >= ", " > "]
+                .iter()
+                .any(|op| shown.contains(op))
+                .then_some(shown)
+        })
+}
+
+/// SW-1478: a side still holds the expression an enclosing unnamed `match`
+/// split on. The `match` replaced it in the goal only, so a proof the goal
+/// doesn't hand over (a hypothesis's argument, say) still shows the
+/// expression, and only the arm's equation says what it is.
+fn match_unreplaced_note(cx: &Ctx, sides: &[NoteSide; 2]) -> Option<String> {
+    let g = cx.g();
+    let level = cx.level();
+    let normals: Vec<&Term> = sides.iter().filter_map(|s| cx.normal_of(s)).collect();
+    cx.scrutinees.iter().rev().find_map(|entry| {
+        let (base, needle, _, _, equation) = entry;
+        if equation.is_some() || matches!(needle.strip_loc(), Term::Var(_)) {
+            return None;
+        }
+        let needle = needle.shift(&g, level - base, 0).ok()?;
+        if !normals.iter().any(|t| crate::matching::occurs(&needle, t)) {
+            return None;
+        }
+        let shown = pretty::term_for_message_in(&g, cx.e, &cx.shown_names(false), &needle);
+        Some(format!(
+            "the sides still hold `{shown}`, which the enclosing `match` split on: it replaced \
+             it in the goal only; `match e: {shown}` names its equation, which \
+             `rewrite e then …` can use here"
+        ))
+    })
+}
+
 /// Runs `f`, whose errors are only tested: its caller reads an error's code
 /// and message, if anything, and throws the rest away. The errors made
 /// meanwhile leave out their labels' read-backs and their notes, and the
@@ -15380,6 +15429,10 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
             Some(note) => error.with_note(note),
             None => error,
         },
+    };
+    let error = match match_unreplaced_note(cx, &sides) {
+        Some(note) => error.with_note(note),
+        None => error,
     };
     let error = cx.with_unused_equation_notes_in(error, &sides);
     // A side stuck on a lifted `match`: its branches' equations.
