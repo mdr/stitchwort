@@ -5926,7 +5926,7 @@
     {
       "id": 1921,
       "title": "[Sonnet] Test std cache: the 'cache is full' marker survives a std-only edit, so every test process rechecks the edited files at once; include the library's keys in the marker; its first tests",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5935,9 +5935,9 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-driver.md (lane C). L2. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Std cache full marker survives std-only edit. Size S. Evidence: no change found",
+      "body": "From docs/reviews/code-review-driver.md (lane C). L2. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Std cache full marker survives std-only edit. Size S. Evidence: no change found\n\n17 Dec precheck: done by SW-3000 (e836a0ac92, 12 Nov): the marker holds a hash of the library's text (cache_stamp in crates/driver/src/driver.rs).",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -11284,7 +11284,7 @@
     {
       "id": 2635,
       "title": "[Sonnet] Reference gaps left after SW-2627: named arguments to library callees and on method sections (.map (f := …)); a constructor field's uses inside the constructor's type; doc links in docs of fields, constructors and namespaces; an f.eq2 fixture",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -11294,9 +11294,9 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2627 (10 Nov 2026). The field case matters for R7 (field renames); the rest for find references. Est. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Reference gaps: named arguments, constructor fields in types, doc links; matters for field rename. Size M. Evidence: audit 22 Nov: still open",
+      "body": "From SW-2627 (10 Nov 2026). The field case matters for R7 (field renames); the rest for find references. Est. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Reference gaps: named arguments, constructor fields in types, doc links; matters for field rename. Size M. Evidence: audit 22 Nov: still open\n\nStarted 17 Dec 21:39, Sonnet, est. 45 min; re-check each gap first.",
       "created": "2026-11-10",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
