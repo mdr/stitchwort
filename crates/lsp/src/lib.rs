@@ -6011,6 +6011,9 @@ fn with_context<R>(
             })
         }
         None => {
+            // A fresh session loads only the library files the file uses
+            // (about 0.17 s); a kept one, with all of it loaded, took about
+            // 1 s and found no context (SW-1807).
             let mut session = search_session(server);
             watch_cancel(&mut session, cancel);
             let name = target
@@ -6288,6 +6291,9 @@ fn members_at(
                     .flatten()
                 }
                 None => {
+                    // A fresh session loads only the library files the file
+                    // uses (about 0.17 s); a kept one, with all of it loaded,
+                    // took about 1 s and found no members (SW-1807).
                     let mut session = search_session(server);
                     watch_cancel(&mut session, cancel.clone());
                     if server.library.get().is_none()
@@ -6413,40 +6419,29 @@ fn closing_actions(
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("file.sw");
-    let cache = path.parent().and_then(|dir| source.file_cache(dir));
     let new_session = || {
         let mut session = search_session(server);
         watch_cancel(&mut session, cancel.clone());
         session
     };
-    if cache.is_none() {
-        // No check cache in the folder: the search thread's kept session
-        // already has the library loaded, which a fresh one would load again
-        // for every search (about 30 s cold, SW-1241).
-        // The kept session's first load reads the library from the shared
-        // cache for files on their own, if there is one: the same entries
-        // `check` and `search` replay from a folder's cache (SW-7151).
-        let shared = path.parent().and_then(|dir| source.lone_cache(dir));
-        return with_cached_session(
-            server,
-            shared.as_deref(),
-            true,
-            true,
-            cancel.clone(),
-            |session| {
-                pos::actions_at_text_in(session, &new_session, name, text, ranged(range), options)
-            },
-        )
-        .flatten();
-    }
-    pos::actions_at_text(
-        &new_session,
-        name,
-        text,
-        ranged(range),
-        options,
-        cache.as_deref(),
+    // The search thread's kept session already has the library loaded,
+    // which a fresh one would load again for every search (about 30 s cold,
+    // SW-1241), and again for the session that checks the proofs when the
+    // folder has a cache (SW-1807). Its first load reads the library from
+    // the folder's cache or the shared one for files on their own
+    // (SW-7151): the entries `check` and `search` replay.
+    let shared = path.parent().and_then(|dir| source.lone_cache(dir));
+    with_cached_session(
+        server,
+        shared.as_deref(),
+        true,
+        true,
+        cancel.clone(),
+        |session| {
+            pos::actions_at_text_in(session, &new_session, name, text, ranged(range), options)
+        },
     )
+    .flatten()
 }
 
 /// [`closing_actions`] for a goal in the file `relative` of the project in
