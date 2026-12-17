@@ -2565,7 +2565,7 @@
     {
       "id": 1423,
       "title": "Proof's own if h: doesn't follow the program's if h: (matching the Bool does), and the goal shows the compiled Decidable.elim without saying so: guide note or message",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -2575,9 +2575,9 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From 2020 day 8 (SW-1416), 5 Nov 2026; see aoc/NOTES-2020.md Day 8.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nTriage (D3799, 2026-11-29): Guide note or message about the proof's if h: vs the program's, and the compiled Decidable.elim in the goal. Size S. Evidence: audit 22 Nov: no commit; not retested",
+      "body": "From 2020 day 8 (SW-1416), 5 Nov 2026; see aoc/NOTES-2020.md Day 8.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nTriage (D3799, 2026-11-29): Guide note or message about the proof's if h: vs the program's, and the compiled Decidable.elim in the goal. Size S. Evidence: audit 22 Nov: no commit; not retested\n\nStarted 17 Dec 20:18, DeepSeek, est. 25 min; reproduce first (today's decision-printing changes may affect the goal display).",
       "created": "2026-11-05",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
