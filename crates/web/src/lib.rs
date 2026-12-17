@@ -75,13 +75,13 @@ fn stack() -> usize {
         .expect("build.rs sets a number")
 }
 
-/// The limits sessions run with: sized to the stack, except that in
-/// WebAssembly the stack guard is much smaller (see `build.rs`).
+/// The limits the exported calls run with, sized to the stack guard (in
+/// WebAssembly the guard is much smaller than the stack; see `build.rs`),
+/// as the language server's sessions and the single-file playground sessions
+/// are. Native project tests set their own: see `project.rs`.
 fn session_limits() -> stitchwort_core::Limits {
     let mut l = stitchwort_core::Limits::for_stack(stack());
-    if cfg!(target_arch = "wasm32") {
-        l.stack = guard();
-    }
+    l.stack = guard();
     l
 }
 
@@ -127,7 +127,8 @@ thread_local! {
 /// its own (`stitchwort_lsp::library_session`), so that it replays the
 /// standard library from the check cache the page loaded
 /// ([`load_library_cache`]) instead of checking it again. The cache's keys
-/// cover the session's modes and limits, so no caller sets them differently.
+/// cover the session's modes and limits, so no caller sets them differently
+/// (the native project tests in `project.rs` excepted: see `limits` there).
 fn new_session() -> Session {
     SHARED.with(stitchwort_lsp::library_session)
 }
@@ -859,10 +860,6 @@ fn load_keeping(source: &str) -> (Session, Result<(), String>) {
     #[cfg(test)]
     LOADS.with(|loads| loads.set(loads.get() + 1));
     let mut session = new_session();
-    #[cfg(test)]
-    {
-        session.elab.options.limits = session_limits();
-    }
     let loaded = match session.load(FILE, source) {
         Ok(_) => Ok(()),
         Err(diagnostics) => {

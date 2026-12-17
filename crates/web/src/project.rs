@@ -19,9 +19,10 @@ use super::{
     rendered_field, run_by_line_of, split_goals, test_answer,
 };
 
-/// The tests run on threads with a big stack: the AoC proofs need more than
-/// the 2 MiB a test thread has (in WebAssembly most fit its guard, set in
-/// `build.rs`).
+/// The tests run on threads with a big stack: the AoC proofs need more
+/// native stack than a 2 MiB test thread has (their frames are larger than
+/// WebAssembly's, and the guard is sized for those), so project sessions use
+/// the thread's limits rather than the guard's.
 #[cfg(test)]
 const TEST_STACK: usize = 256 * 1024 * 1024;
 

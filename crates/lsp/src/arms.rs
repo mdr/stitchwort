@@ -20,6 +20,19 @@ fn is_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '\''
 }
 
+/// The index in `line.chars()` of the char at UTF-16 column `character`,
+/// clamped to the line's end.
+fn char_at(line: &str, character: u32) -> usize {
+    let mut units = 0u32;
+    for (i, c) in line.chars().enumerate() {
+        if units >= character {
+            return i;
+        }
+        units += c.len_utf16() as u32;
+    }
+    line.chars().count()
+}
+
 /// The variable of an arm's patterns at `(line, character)`, if the cursor
 /// is on one: a lowercase name between the arm's `|` and its `=>`, where
 /// the right-hand side doesn't use it (it is gone once the arm splits).
@@ -31,9 +44,9 @@ pub fn split_target(text: &str, line: u32, character: u32) -> Option<Split> {
     if chars.get(bar) != Some(&'|') || chars.get(bar + 1) != Some(&' ') {
         return None;
     }
-    let arrow = l.find("=>")?;
-    let arrow = l[..arrow].chars().count();
-    let at = character as usize;
+    let arrow_byte = l.find("=>")?;
+    let arrow = l[..arrow_byte].chars().count();
+    let at = char_at(l, character);
     let mut start = at.min(chars.len());
     while start > 0 && is_word(chars[start - 1]) {
         start -= 1;
@@ -50,18 +63,21 @@ pub fn split_target(text: &str, line: u32, character: u32) -> Option<Split> {
         return None;
     }
     let (arm_end, _) = arm_extent(&lines, line as usize);
-    let mut body = (line, u32::try_from(arrow + 2).ok()?);
-    let rest: String = chars[arrow + 2..].iter().collect();
-    let mut body_text = rest.clone();
+    let mut body = (line, column_of(l, arrow_byte + 2)?);
+    let rest = &l[arrow_byte + 2..];
+    let mut body_text = rest.to_string();
     if rest.trim().is_empty() {
         let next = (line as usize + 1..=arm_end).find(|&i| !lines[i].trim().is_empty())?;
         body = (
             u32::try_from(next).ok()?,
-            u32::try_from(lines[next].len() - lines[next].trim_start().len()).ok()?,
+            column_of(
+                lines[next],
+                lines[next].len() - lines[next].trim_start().len(),
+            )?,
         );
     } else {
         let skip = rest.len() - rest.trim_start().len();
-        body.1 += u32::try_from(skip).ok()?;
+        body.1 = column_of(l, arrow_byte + 2 + skip)?;
     }
     for l in &lines[line as usize + 1..=arm_end] {
         body_text.push(' ');
@@ -87,7 +103,7 @@ fn arm_extent(lines: &[&str], first: usize) -> (usize, usize) {
     for (i, line) in lines.iter().enumerate().skip(first + 1) {
         let trimmed = line.trim_start();
         let indent = line.len() - trimmed.len();
-        if trimmed.is_empty() || trimmed.starts_with("--") {
+        if line.trim().is_empty() || trimmed.starts_with("--") {
             continue;
         }
         if indent > column {
@@ -103,7 +119,7 @@ fn arm_extent(lines: &[&str], first: usize) -> (usize, usize) {
 /// `patterns` (`MissingCases::fills` form), each the arm with the variable
 /// written as that pattern.
 pub fn split_arm(text: &str, split: &Split, patterns: &[String]) -> Option<TextEdit> {
-    let lines: Vec<&str> = text.lines().collect();
+    let lines: Vec<&str> = text.split('\n').collect();
     let first = split.line as usize;
     let (end, _) = arm_extent(&lines, first);
     let head: Vec<char> = lines[first].chars().collect();
@@ -464,5 +480,22 @@ mod tests {
     fn a_variable_the_body_uses_is_not_split() {
         assert!(split_target("def f: Nat -> Nat\n  | n => n\n", 1, 4).is_none());
         assert!(split_target("def f: Nat -> Nat\n  | Succ n => 0\n", 1, 2).is_none());
+    }
+
+    #[test]
+    fn split_target_converts_lsp_utf16_columns_at_the_boundary() {
+        let text = "def f: Nat -> Nat\n  | 😀 o => 0\n";
+        let split = split_target(text, 1, 8).unwrap();
+        assert_eq!(split.name, "o");
+        assert_eq!(split.body, (1, 12));
+    }
+
+    #[test]
+    fn split_arm_keeps_crlf_line_endings() {
+        let text = "def f: Option Nat -> Nat\r\n  | Some o => 0\r\n  | None => 0\r\n";
+        let split = split_target(text, 1, 10).unwrap();
+        let edit = split_arm(text, &split, &["a".to_string(), "b".to_string()]).unwrap();
+        assert_eq!(edit.range.end, Position::new(1, 16));
+        assert_eq!(edit.new_text, "  | Some a => 0\r\n  | Some b => 0\r");
     }
 }
