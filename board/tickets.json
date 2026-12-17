@@ -1,5 +1,5 @@
 {
-  "next": 7136,
+  "next": 7138,
   "tickets": [
     {
       "id": 47,
@@ -62792,7 +62792,7 @@
     {
       "id": 7124,
       "title": "[Sonnet] W-ARRAY-COPY overcharge: probe walk2 (SW-7107 review, scratchpad/r7107/) is charged three copies (.time 271) the machine never makes; find which judgement fails and whether it's a precision gap or a bug",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62802,8 +62802,11 @@
       "epic": "effects-native",
       "body": "Started 16 Dec 17:39, Sonnet, est. 40 min; Opus review after (lowers a charge).\n\n16 Dec 18:21: lane done (Sonnet, ~41 min, est. 40). Cause: walk2's third param unread; rt dead_params drops the argument; analysis only knew this for lifted matches. Fix: run_unread for all analysable fns, unread_fields for let literals. walk2.time 167 → 14. Opus review (undercharge risk: imitates optimiser by pattern).\n\n16 Dec 20:30: Opus review docs/reviews/SW-7124-unread-params.md: B1 undercharge (record captured by a lambda: .time 76 → 26, machine copies 1); S1 full calls only; S2 natives read; sent back to the lane.\n\n16 Dec 20:39: review fixes ae9f9970d: B1 lambda capture keeps the record; S1 full calls only; S2 natives read; S3 doc. keepsLeft 76 (machine copies), partial 67 (overcharge, safe). Model result: Sonnet, needed fixes (undercharge under lambda capture; partial applications), ~50 min.",
       "created": "2026-12-16",
-      "updated": "2026-12-16",
-      "commits": []
+      "updated": "2026-12-17",
+      "commits": [
+        "481c5370e",
+        "ae9f9970d"
+      ]
     },
     {
       "id": 7125,
@@ -62984,6 +62987,38 @@
       "body": "",
       "created": "2026-12-16",
       "updated": "2026-12-16",
+      "commits": []
+    },
+    {
+      "id": 7136,
+      "title": "[Sonnet] Fuzz find (Overmind, seed 0x26121902 case 7813, from accept/not-equal-bool-in-statement.sw): E-INTERNAL panic at crates/core/src/value.rs:6208 'variable at level 2 read back with 2 in scope: the caller is quoting outside the context the value was made in'. Mutation: line 9 (xs: List Nat) → (xs: True Nat); line 13 drops the ': List Nat' on a lambda binder. Repro: task fuzz:elab SEED=0x26121902 CASES=12000 ONLY=7813. Reproduce, minimise, fix in the elaborator (an error, not a panic), example",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7137,
+      "title": "[Sonnet] Fuzz find (Overmind, seed 0x26121902 case 9944, from accept/rewrite-waits-for-dictionary.sw): panic index out of bounds at crates/elab/src/state/metas.rs:166 (len 18, index 18). Mutation: line 13, List.sumBy ys g → List.xs ys g (unknown name) inside a rewrite's stated equation. Repro: task fuzz:elab SEED=0x26121902 CASES=12000 ONLY=9944. Reproduce, minimise, fix (likely metas rolled back while a deferred rewrite still holds an index), example",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
       "commits": []
     }
   ]
