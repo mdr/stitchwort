@@ -6314,9 +6314,9 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From docs/reviews/code-review-cli-lsp-web-fmt.md (lane C). D2733 [rec: yes]. 60-90 min.\n\nFrom docs/proposals/lsp-failure-policy.md: stages 4 (reread stitchwort.yaml; unreadable projects shown in the editor, D2744) and 5 (unload closed projects, D2733), after SW-1948, one after the other.\n\nAudit note (22 Nov): Audit 22 Nov: still open; crates/lsp/src/lib.rs:3430 comments that rereading a changed stitchwort.yaml (SW-1950) 'should be' done, but no code does it.\n\nTriage (D3799, 2026-11-29): LSP rereads stitchwort.yaml on change; drop sessions of closed projects. Size M. Evidence: crates/lsp/src/lib.rs:3884 comment says rereading stitchwort.yaml 'should be' done; no code does",
+      "body": "From docs/reviews/code-review-cli-lsp-web-fmt.md (lane C). D2733 [rec: yes]. 60-90 min.\n\nFrom docs/proposals/lsp-failure-policy.md: stages 4 (reread stitchwort.yaml; unreadable projects shown in the editor, D2744) and 5 (unload closed projects, D2733), after SW-1948, one after the other.\n\nAudit note (22 Nov): Audit 22 Nov: still open; crates/lsp/src/lib.rs:3430 comments that rereading a changed stitchwort.yaml (SW-1950) 'should be' done, but no code does it.\n\nTriage (D3799, 2026-11-29): LSP rereads stitchwort.yaml on change; drop sessions of closed projects. Size M. Evidence: crates/lsp/src/lib.rs:3884 comment says rereading stitchwort.yaml 'should be' done; no code does\n\n17 Dec precheck: depends on D2733/D2744 (rec yes, 7 Nov digest); no answer from Matt found, so not started.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -7868,7 +7868,7 @@
     {
       "id": 2066,
       "title": "[Sonnet] Wire cancellation into the editor's project searches (nothing calls Session::cancellable, so a cancelled search runs to its end): six search paths handle Err(Cancelled); set cancel on every pending search at shutdown",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -7877,9 +7877,9 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1820 (SW-1808 review finding 6). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: Session::cancellable (crates/driver/src/rewind.rs:87) is called only from driver tests, never from crates/lsp/src.\n\nTriage (D3799, 2026-11-29): A cancelled search runs to its end; wire cancellation. Size M. Evidence: Session::cancellable (crates/driver/src/rewind.rs:87) is called only from driver tests; crates/lsp/src has only a 'cancellable': false literal",
+      "body": "From SW-1820 (SW-1808 review finding 6). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: Session::cancellable (crates/driver/src/rewind.rs:87) is called only from driver tests, never from crates/lsp/src.\n\nTriage (D3799, 2026-11-29): A cancelled search runs to its end; wire cancellation. Size M. Evidence: Session::cancellable (crates/driver/src/rewind.rs:87) is called only from driver tests; crates/lsp/src has only a 'cancellable': false literal\n\nStarted 17 Dec 19:01, Sonnet, est. 40 min; reproduce first (SW-5591 made checks cancellable; searches may still not be).",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
