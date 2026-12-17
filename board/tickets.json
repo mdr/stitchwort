@@ -63418,7 +63418,7 @@
     {
       "id": 7156,
       "title": "Proof search bench: pin a stable sample for search_at_bench::stage_two_closes_std_goals_with_their_lemma (every-4th std theorem drifts as std grows); bisect 11-12 Dec 2026 (a66bb9cfdf passes ~74% → 8501af46d1 69%) for a real search regression; restore the bar from 60% (SW-7153 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63426,10 +63426,12 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "Started 17 Dec 18:45, Sonnet, est. 40 min.",
+      "body": "Started 17 Dec 18:45, Sonnet, est. 40 min.\n\nModel result: Sonnet, worked, ~10 min (est. 40). Pinned 27 named theorems; no regression 11-12 Dec (search code unchanged; a66bb9cfdf scores 16/26 on the pinned goals, same ten misses); bar stays 60% (17/27). Finding SW-7157.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "865abccda1"
+      ]
     },
     {
       "id": 7157,
