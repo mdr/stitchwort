@@ -3248,7 +3248,7 @@
     {
       "id": 1578,
       "title": "Small messages and signatures: List.memFlatMap (Membership.sw:173) takes its function, element and list explicitly, make them implicit; an arm proving Void could hint Void.impossible (day 19)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -3257,10 +3257,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Filed overnight 6 Nov 2026 from SW-1571 (2020 day 19).\n\nAudit note (22 Nov): Audit 22 Nov: partly done: Char.isAlpha now suggests isAsciiLetter (crates/elab/src/scope.rs:3424-3425); the other items (List.memFlatMap's implicits, an arm proving Void) not checked.\n\nBacklog grooming 27 Nov 2026: Part done: `Char.isAlpha` suggests `isAsciiLetter` (scope.rs:3424). Remaining: `List.memFlatMap` implicits and an arm proving Void hinting `Void.impossible` (new name; `Void.exfalso` is the old one, SW-3564).\n\nTriage (D3799, 2026-11-29): Two of three small items remain; hint name is now Void.impossible. Size S. Evidence: Char.isAlpha part done (scope.rs:3424); List.memFlatMap implicits and Void hint remain\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Small messages and signatures: E-UNKNOWN-NAME for Char.isAlpha should suggest isAsciiLowercase/Uppercase; List.memFlatMap's function, element and list implicit; an arm proving Void could hint Void.exfalso (day 19)). Char.isAlpha part done, name changed to Void.impossible Evidence: scope.rs:3545 Char.isAlpha suggestion done; scope.rs:3724 has a Void.exfalso -> impossible unknown-name hint, but nothing for an arm that proves Void; memFlatMap still explicit\n\nStarted 17 Dec 13:48, Sonnet, est. 35 min.\n\n17 Dec 13:58: Sonnet (~9 min, est. 35): memFlatMap's f, y, xs implicit (c5d1105e0), 13 call sites simpler; 4 keep named args (type only computes to flatMap). Void hint not built: real code already uses e.impossible (1,212); Void.impossible e prefix form 905 (style-only); Void.absurd and inline matches have no exact rewrite. Reviewed: approved; merges with the next batch.",
+      "body": "Filed overnight 6 Nov 2026 from SW-1571 (2020 day 19).\n\nAudit note (22 Nov): Audit 22 Nov: partly done: Char.isAlpha now suggests isAsciiLetter (crates/elab/src/scope.rs:3424-3425); the other items (List.memFlatMap's implicits, an arm proving Void) not checked.\n\nBacklog grooming 27 Nov 2026: Part done: `Char.isAlpha` suggests `isAsciiLetter` (scope.rs:3424). Remaining: `List.memFlatMap` implicits and an arm proving Void hinting `Void.impossible` (new name; `Void.exfalso` is the old one, SW-3564).\n\nTriage (D3799, 2026-11-29): Two of three small items remain; hint name is now Void.impossible. Size S. Evidence: Char.isAlpha part done (scope.rs:3424); List.memFlatMap implicits and Void hint remain\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Small messages and signatures: E-UNKNOWN-NAME for Char.isAlpha should suggest isAsciiLowercase/Uppercase; List.memFlatMap's function, element and list implicit; an arm proving Void could hint Void.exfalso (day 19)). Char.isAlpha part done, name changed to Void.impossible Evidence: scope.rs:3545 Char.isAlpha suggestion done; scope.rs:3724 has a Void.exfalso -> impossible unknown-name hint, but nothing for an arm that proves Void; memFlatMap still explicit\n\nStarted 17 Dec 13:48, Sonnet, est. 35 min.\n\n17 Dec 13:58: Sonnet (~9 min, est. 35): memFlatMap's f, y, xs implicit (c5d1105e0), 13 call sites simpler; 4 keep named args (type only computes to flatMap). Void hint not built: real code already uses e.impossible (1,212); Void.impossible e prefix form 905 (style-only); Void.absurd and inline matches have no exact rewrite. Reviewed: approved; merges with the next batch.\n\nModel result: Sonnet, worked, ~9 min (est. 35). Closed: memFlatMap implicit; Void hint not worth building (evidence on ticket).",
       "created": "2026-11-06",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "c5d1105e0"
+      ]
     },
     {
       "id": 1581,
