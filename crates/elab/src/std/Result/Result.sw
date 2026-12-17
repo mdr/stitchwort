@@ -62,6 +62,15 @@ def Result.isOk: (result: Result a e) → Bool
   | Ok _ => True
   | Err _ => False
 
+--| Whether there is an error: `(Err "no").isErr` is `True`; it is the
+--| opposite of [`Result.isOk`].
+def Result.isErr: (result: Result a e) → Bool
+  | Ok _ => False
+  | Err _ => True
+
+--| `isErr` is the opposite of `isOk`.
+theorem Result.isErrNotOk ∀ (r: Result a e): r.isErr = !r.isOk := match r with | Ok _ | Err _ => byComputing
+
 --| `f` of each element in turn: every value, or the first error. A loop, so
 --| it is stack-safe on long lists; [`Result.traverseCons`] is its step.
 def Result.traverse (xs: List a) (f: a → {e} Result b err): {e} Result (List b) err := Result.traverseLoop f [] xs
@@ -193,6 +202,7 @@ theorem Result.toOptionToResult ∀ (err: e) (o: Option a): Result.toOption (Opt
   | None | Some _ => byComputing
 
 test "Result of ()" := (Ok (): Result () Text) == Ok () ∧ (Err "no": Result () Text) != Ok ()
+test "Result.isErr" := (Err "no": Result Nat Text).isErr ∧ ¬(Ok 2: Result Nat Text).isErr
 test "Result.map" := Result.map (Ok 2: Result Nat Text) (+ 1) == Ok 3
 test "Result.map, an error" := Result.map (Err "no": Result Nat Text) (+ 1) == Err "no"
 test "Result.mapError" := Result.mapError (Err "no": Result Nat Text) (m => Text.append m "!") == Err "no!"
