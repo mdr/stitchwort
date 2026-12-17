@@ -139,6 +139,40 @@ fn errors_still_write_the_index_and_fail() {
     assert!(out(&output).contains(r#""name":"Std.List.length""#));
 }
 
+/// `check: open-goals: warn` softens the warning `check` prints, but the
+/// index still records each open goal as a goal (code-navigation.md), so
+/// navigation and the editor's goal list keep it.
+#[test]
+fn goals_in_the_index_stay_goals_under_open_goals_warn() {
+    let files = [
+        (
+            "stitchwort.yaml",
+            "sources: [src]\ncheck:\n  open-goals: warn\n",
+        ),
+        (
+            "src/Demo.sw",
+            "namespace Demo\n\ntheorem unfinished (n: Nat): n = n := ?\n",
+        ),
+    ];
+    let dir = project("warn-goal", &files);
+    let output = stitchwort(&dir, &["check", "--index", "-"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{stderr}");
+    assert!(
+        stderr.contains("[GOAL] Warning: in `unfinished`"),
+        "{stderr}"
+    );
+    let index: serde_json::Value = serde_json::from_str(out(&output)).unwrap();
+    let goals: Vec<&serde_json::Value> = index["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["code"] == "GOAL")
+        .collect();
+    assert_eq!(goals.len(), 1, "{index}");
+    assert_eq!(goals[0]["severity"], "goal", "{index}");
+}
+
 #[test]
 fn std_source_prints_embedded_files() {
     let dir = project("std", &[]);
