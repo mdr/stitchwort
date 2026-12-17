@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `Fail`, which isn't allowed here
+    ╭─[ reject/effects-memo-bound-function.sw:16:3 ]
+    │
+ 16 │   step start
+    │   ─────┬────  
+    │        ╰────── `Fail` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
+────╯

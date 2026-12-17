@@ -1,7 +1,15 @@
 # Reusing the effects pre-pass's answers across a `let` (SW-7126)
 
-Status: design note, 16 Dec 2026. An implementation choice: no answer
-changes, so nothing here is user-visible and no decision is Matt's.
+Status: implemented, 16 Dec 2026 (SW-7126; measurements in
+docs/performance/log.md). An implementation choice: no answer changes, so
+nothing here is user-visible and no decision is Matt's. As built: a
+context keeps up to two chains (from a walk in the context before, and
+the oldest chain, so a `let` whose value is a block of its own doesn't
+break the outer block's); the entries past a `let` are kept only for the
+walks a later context can still use (a block whose bindings are never
+inert would otherwise keep a square of them), and only when recorded
+while the walk's own scope is the innermost; the bound on steps per `let`
+in the test is 20 (about 11 to 16 measured).
 
 ## The problem
 

@@ -29,6 +29,29 @@
 //! up needs no such care: while an entry's expression is allocated, no
 //! other expression can be at its address.
 //!
+//! An answer is also reused across the bindings of a block's `let`s
+//! (docs/proposals/effects-memo-across-lets.md): checking `let x := v; r`
+//! asks about the rest `r` once `x` is bound, which the walk of the whole
+//! block already went through without `x`, and that again at every `let`
+//! made a long block's pre-pass quadratic. The answer for `e` in a context
+//! `Γ` holds in `Γ, x : T` when the binding is *inert* for the walk that
+//! found it: every read of `x` from `e` on was a call head's
+//! ([`head`]) that found nothing, and `T`, forced, is a type that can't
+//! become a function or a computation type
+//! ([`crate::effects::inert_binding_type`]). Then `x` as a head is a
+//! variable whose type reaches no computation type and has no parameters,
+//! which decides every question as the nothing found did. So a walk logs
+//! the reads of names that could matter (found, or not a head's) by
+//! position, and each context bound by a single named binding
+//! ([`Ctx::extends`]) keeps, from the one before it, the context whose
+//! answers it can use and the last position any binding since was read at
+//! there ([`Chain`]): O(1) per `let`. A walk that found an answer here
+//! didn't read what that answer's walk read, so its answers are reused
+//! across a binding only where the hit came before them. The entries a
+//! walk records past a `let`, which only this reuse looks up, are kept
+//! only for the latest such walk of a block, so a block whose bindings are
+//! never inert holds no square of them.
+//!
 //! With `STITCHWORT_SHADOW_MEMO=1`, every answer found here is worked out
 //! again without the memo, and a difference panics.
 
@@ -58,8 +81,27 @@ pub(crate) struct Memo {
     /// opening on.
     log: Vec<Key>,
     /// The open scopes, innermost last: the address of each one's
-    /// expression and the log's length when it opened.
-    scopes: Vec<(usize, usize)>,
+    /// expression, the log's length and `walks`' when it opened.
+    scopes: Vec<(usize, usize, usize)>,
+    /// The next read's position, from 1; an entry's `at` is taken from it
+    /// too, so a read during the entry's part of its walk is at or after it.
+    clock: u64,
+    /// How many walks are in progress (each nested in the one before).
+    depth: u32,
+    /// Set while [`head`] resolves a name as a call's head.
+    head: bool,
+    /// The reads of the outermost walk in progress.
+    current: Option<Reads>,
+    /// The outermost walks finished in the open scopes that recorded
+    /// anything, ids ascending.
+    walks: Vec<Reads>,
+    /// The id the next outermost walk takes.
+    next_walk: u32,
+    /// For each context asked about that extends one other by a binding
+    /// ([`Ctx::extends`]): the answers it can use.
+    chains: HashMap<u64, Chains>,
+    /// For each context, the walk that recorded entries past a `let` in it.
+    bases: HashMap<u64, u32>,
     /// The store's `meta_epoch` that the entries and `minima` belong to.
     epoch: u64,
     /// How much of the store's solution trail `minima` has taken in.
@@ -81,7 +123,60 @@ struct Entry {
     /// the walk that found it began.
     metas: u32,
     trail: u32,
+    /// The outermost walk it was found in ([`NO_WALK`] if none is kept),
+    /// and the position its own walk began at: the reads from there to the
+    /// end of that walk include all of its own.
+    walk: u32,
+    at: u64,
 }
+
+const NO_WALK: u32 = u32::MAX;
+
+/// What an outermost walk read (see the module doc).
+struct Reads {
+    id: u32,
+    /// For each name read in a way that could matter, by its hash (two
+    /// names with one hash only make more reads count), the last position.
+    sensitive: HashMap<u64, u64>,
+    /// The last position at which a walk inside found an answer in the
+    /// memo, whose own reads aren't in `sensitive`; 0 for none.
+    last_hit: u64,
+    /// The keys recorded past a `let`, kept here instead of the scope's log.
+    spine: Vec<Key>,
+    /// Whether anything was recorded with this walk's id.
+    used: bool,
+    /// How many scopes were open when it began: the innermost then is the
+    /// one that drops it.
+    scopes: usize,
+}
+
+impl Reads {
+    fn new(id: u32, scopes: usize) -> Reads {
+        Reads {
+            id,
+            sensitive: HashMap::default(),
+            last_hit: 0,
+            spine: Vec::new(),
+            used: false,
+            scopes,
+        }
+    }
+}
+
+/// For a context `Γ'` extending `base` by bindings each inert so far for
+/// `walk`: an entry of `walk`'s for `base` holds in `Γ'` if its `at` is
+/// after `after`, the last position any of them was read at in `walk` (or
+/// a hit was).
+#[derive(Clone, Copy)]
+struct Chain {
+    base: u64,
+    walk: u32,
+    after: u64,
+}
+
+/// The chains a context's answers can come from, at most two
+/// ([`Memo::chains_from`]).
+type Chains = [Option<Chain>; 2];
 
 impl Memo {
     /// Whether nothing is recorded and no scope is open: so between
@@ -110,6 +205,91 @@ impl Memo {
         self.seen = trail.len();
     }
 
+    /// The position of the next read: an entry recorded now has it as `at`.
+    fn next(&self) -> u64 {
+        self.clock + 1
+    }
+
+    /// Notes a read of the name with hash `name` that could matter.
+    fn sensitive(&mut self, name: u64) {
+        if let Some(reads) = &mut self.current {
+            self.clock += 1;
+            reads.sensitive.insert(name, self.clock);
+        }
+    }
+
+    /// Notes an answer found in the memo by a walk in progress.
+    fn hit(&mut self) {
+        if let Some(reads) = &mut self.current {
+            self.clock += 1;
+            reads.last_hit = self.clock;
+        }
+    }
+
+    fn finished(&self, walk: u32) -> Option<&Reads> {
+        let i = self.walks.binary_search_by_key(&walk, |r| r.id).ok()?;
+        Some(&self.walks[i])
+    }
+
+    /// What a context extending `prev` can continue from: the walk recorded
+    /// in `prev`, if any, and the oldest of `prev`'s own chains. The walk
+    /// in `prev` may be of the rest of the block, when `prev`'s chains
+    /// missed (a binding read in a way that matters), or of something else
+    /// (a `let`'s value with a block of its own), when the oldest is the
+    /// block's own.
+    fn chains_from(&self, prev: u64) -> Chains {
+        let older = self.chains.get(&prev).copied().unwrap_or_default();
+        let fresh = self.bases.get(&prev).and_then(|&walk| {
+            Some(Chain {
+                base: prev,
+                walk,
+                after: self.finished(walk)?.last_hit,
+            })
+        });
+        match fresh {
+            None => older,
+            Some(fresh) => [
+                Some(fresh),
+                older
+                    .into_iter()
+                    .flatten()
+                    .filter(|c| c.walk != fresh.walk)
+                    .min_by_key(|c| c.walk),
+            ],
+        }
+    }
+
+    /// The chains of the context `identity`, which extends `prev` by a
+    /// binding of the name with hash `name`, inert by its type if `inert`,
+    /// worked out from `prev`'s and kept.
+    fn chain(&mut self, identity: u64, prev: u64, name: u64, inert: bool) -> Chains {
+        let chains = self.chains_from(prev).map(|from| {
+            let from = from.filter(|_| inert)?;
+            let reads = self.finished(from.walk)?;
+            Some(Chain {
+                after: from
+                    .after
+                    .max(reads.sensitive.get(&name).copied().unwrap_or(0)),
+                ..from
+            })
+        });
+        self.chains.insert(identity, chains);
+        chains
+    }
+
+    /// Takes out the entries `walk` recorded past a `let`.
+    fn drop_spine(&mut self, walk: u32) {
+        let Ok(i) = self.walks.binary_search_by_key(&walk, |r| r.id) else {
+            return;
+        };
+        let spine = std::mem::take(&mut self.walks[i].spine);
+        for key in spine {
+            if self.entries.get(&key).is_some_and(|e| e.walk == walk) {
+                self.entries.remove(&key);
+            }
+        }
+    }
+
     /// Whether `entry` still holds: no solution since its walk began is of
     /// a metavariable that existed then.
     fn holds(&self, entry: &Entry) -> bool {
@@ -123,11 +303,16 @@ impl Memo {
 }
 
 /// A walk's use of the memo: the keys of the expressions it went through
-/// in its loop (each has the walk's answer), whether it may record them,
-/// and its stamp.
+/// in its loop (each has the walk's answer), with the position each was
+/// reached at and whether past a `let`, whether it may record them, and
+/// its stamp.
 pub(crate) struct Walk {
     pub(crate) live: bool,
-    keys: Vec<Key>,
+    /// Whether the loop has gone past a `let`: the parts reached from here
+    /// on are asked about again a binding later, and found through
+    /// [`Chain`]s, not by their own key.
+    pub(crate) past_let: bool,
+    keys: Vec<(Key, u64, bool)>,
     epoch: u64,
     metas: usize,
     trail: usize,
@@ -162,11 +347,18 @@ impl Walk {
             && (live
                 || memo.scopes.last().is_some_and(|s| s.0 == address)
                 || memo.alive.contains(&address));
+        memo.depth += 1;
+        if memo.depth == 1 && memo.next_walk != NO_WALK {
+            let id = memo.next_walk;
+            memo.next_walk += 1;
+            memo.current = Some(Reads::new(id, memo.scopes.len()));
+        }
         // So that `minima` covers the trail from the walk's start on.
         memo.catch_up(cx);
         let store = cx.metas();
         Walk {
             live,
+            past_let: false,
             keys: Vec::new(),
             epoch: store.meta_epoch.get(),
             metas: store.metas.borrow().len(),
@@ -196,26 +388,100 @@ impl Walk {
         memo.catch_up(cx);
         if let Some(entry) = memo.entries.get(&key).copied() {
             if memo.holds(&entry) {
+                memo.hit();
                 return Some(entry.performs);
             }
             memo.entries.remove(&key);
         }
+        let chains = match cx.extends() {
+            None => Chains::default(),
+            Some(prev) => match memo.chains.get(&key.1) {
+                Some(chains) => *chains,
+                None if memo.chains_from(prev).iter().all(Option::is_none) => Chains::default(),
+                None => {
+                    drop(memo);
+                    let (name, inert) = match (cx.scope.last(), cx.types.last()) {
+                        (Some((name, _)), Some(ty)) => (
+                            crate::check::name_hash(name),
+                            crate::effects::inert_binding_type(cx, ty),
+                        ),
+                        _ => (0, false),
+                    };
+                    memo = cx.e.decl.performs_memo.borrow_mut();
+                    memo.chain(key.1, prev, name, inert)
+                }
+            },
+        };
+        for chain in chains.into_iter().flatten() {
+            if let Some(entry) = memo.entries.get(&(key.0, chain.base, key.2)).copied()
+                && entry.walk == chain.walk
+                && entry.at > chain.after
+                && memo.holds(&entry)
+            {
+                memo.hit();
+                return Some(entry.performs);
+            }
+        }
         if self.live {
-            self.keys.push(key);
+            let at = memo.next();
+            self.keys.push((key, at, self.past_let));
         }
         None
     }
 
-    /// Records `performs` as the answer for the expressions the walk went
-    /// through, if it may.
-    pub(crate) fn record(self, cx: &Ctx, performs: bool) {
+    /// Ends the walk: records `performs`, its answer if it found one, for
+    /// the expressions it went through, if it may.
+    pub(crate) fn finish(self, cx: &Ctx, performs: Option<bool>) {
+        if let Some(performs) = performs {
+            self.record(cx, performs);
+        }
+        let mut memo = cx.e.decl.performs_memo.borrow_mut();
+        memo.depth -= 1;
+        if memo.depth > 0 {
+            return;
+        }
+        let Some(reads) = memo.current.take() else {
+            return;
+        };
+        if !reads.used {
+            return;
+        }
+        let id = reads.id;
+        let spine = !reads.spine.is_empty();
+        memo.walks.push(reads);
+        if spine {
+            // The contexts after this one continue from this walk and the
+            // oldest of this context's chains (`chains_from`): the entries
+            // past a `let` of the other walks they might have used are
+            // dropped, so a block whose bindings keep breaking the chain
+            // doesn't keep a square of them. Dropping one only ever makes
+            // a later question walk again.
+            let identity = cx.identity();
+            let own = memo.chains.get(&identity).copied().unwrap_or_default();
+            let oldest = own.iter().flatten().map(|c| c.walk).min();
+            let mut superseded: Vec<u32> = own.iter().flatten().map(|c| c.walk).collect();
+            if let Some(prev) = cx.extends() {
+                superseded.extend(memo.chains_from(prev).iter().flatten().map(|c| c.walk));
+            }
+            for walk in superseded {
+                if walk != id && Some(walk) != oldest {
+                    memo.drop_spine(walk);
+                }
+            }
+            memo.bases.insert(identity, id);
+        }
+    }
+
+    fn record(self, cx: &Ctx, performs: bool) {
         if self.keys.is_empty() {
             return;
         }
         let mut memo = cx.e.decl.performs_memo.borrow_mut();
-        for key in &self.keys {
-            memo.alive.insert(key.0);
-            memo.log.push(*key);
+        for (key, _, past_let) in &self.keys {
+            if !past_let {
+                memo.alive.insert(key.0);
+                memo.log.push(*key);
+            }
         }
         // Solutions taken back during the walk: the answer may have read
         // them.
@@ -227,18 +493,36 @@ impl Walk {
         let (Ok(metas), Ok(trail)) = (u32::try_from(self.metas), u32::try_from(self.trail)) else {
             return;
         };
+        let walk = memo.current.as_ref().map_or(NO_WALK, |r| r.id);
         let entry = Entry {
             performs,
             metas,
             trail,
+            walk,
+            at: 0,
         };
         // Or a solution of an older metavariable made during the walk, which
         // may have read it unsolved first.
         if !memo.holds(&entry) {
             return;
         }
-        for key in self.keys {
-            memo.entries.insert(key, entry);
+        let memo = &mut *memo;
+        for (key, at, past_let) in self.keys {
+            // An entry past a `let` lives as long as its walk's reads,
+            // which a closing scope drops with it.
+            // So only one recorded while the scope the walk began in is the
+            // innermost: one opened inside it since would have dropped it
+            // on closing.
+            if past_let {
+                match &mut memo.current {
+                    Some(reads) if reads.scopes == memo.scopes.len() => reads.spine.push(key),
+                    _ => continue,
+                }
+            }
+            if let Some(reads) = &mut memo.current {
+                reads.used = true;
+            }
+            memo.entries.insert(key, Entry { at, ..entry });
         }
         #[cfg(feature = "test-bypass")]
         crate::work_counts::memo_entries(memo.entries.len());
@@ -273,15 +557,16 @@ pub(crate) fn scope<'e>(e: &'e Elaborator, expr: &Expr) -> Scope<'e> {
     let mut memo = e.decl.performs_memo.borrow_mut();
     let depth = memo.scopes.len();
     let logged = memo.log.len();
+    let walks = memo.walks.len();
     memo.scopes
-        .push((std::ptr::from_ref(expr) as usize, logged));
+        .push((std::ptr::from_ref(expr) as usize, logged, walks));
     Scope { e, depth }
 }
 
 impl Drop for Scope<'_> {
     fn drop(&mut self) {
         let mut memo = self.e.decl.performs_memo.borrow_mut();
-        let Some(&(_, logged)) = memo.scopes.get(self.depth) else {
+        let Some(&(_, logged, walked)) = memo.scopes.get(self.depth) else {
             return;
         };
         memo.scopes.truncate(self.depth);
@@ -289,11 +574,54 @@ impl Drop for Scope<'_> {
             entries,
             alive,
             log,
+            walks,
             ..
         } = &mut *memo;
         for key in log.drain(logged.min(log.len())..) {
             entries.remove(&key);
             alive.remove(&key.0);
         }
+        for reads in walks.drain(walked.min(walks.len())..) {
+            for key in reads.spine {
+                if entries.get(&key).is_some_and(|e| e.walk == reads.id) {
+                    entries.remove(&key);
+                }
+            }
+        }
+        if memo.scopes.is_empty() {
+            memo.chains.clear();
+            memo.bases.clear();
+        }
     }
+}
+
+/// Notes a read of `name` from the context, which found something if
+/// `found` (see the module doc): one that may matter unless it's a call
+/// head's ([`head`]) that found nothing.
+pub(crate) fn read(cx: &Ctx, name: &str, found: bool) {
+    let mut memo = cx.e.decl.performs_memo.borrow_mut();
+    if memo.current.is_some() && (found || !memo.head) {
+        memo.sensitive(crate::check::name_hash(name));
+    }
+}
+
+/// Notes that `name`, as a call's head, is a global.
+pub(crate) fn global(cx: &Ctx, name: &str) {
+    read(cx, name, true);
+}
+
+/// Notes a read of every name in the context: no answer of the walk in
+/// progress from here on is reused across a binding.
+pub(crate) fn read_all(cx: &Ctx) {
+    cx.e.decl.performs_memo.borrow_mut().hit();
+}
+
+/// `f`, which resolves a name as a call's head: what each of its reads
+/// that finds nothing tells the effects pre-pass is what a variable of an
+/// inert type would (see the module doc).
+pub(crate) fn head<T>(cx: &Ctx, f: impl FnOnce() -> T) -> T {
+    let before = std::mem::replace(&mut cx.e.decl.performs_memo.borrow_mut().head, true);
+    let result = f();
+    cx.e.decl.performs_memo.borrow_mut().head = before;
+    result
 }

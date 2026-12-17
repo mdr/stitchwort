@@ -46,6 +46,59 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 16 Dec 2026
 
+### SW-7126: the effects pre-pass reuses its answer for the rest of a block across inert `let`s; 3,000 `let`s from 2.1 s to 0.20 s to elaborate, pre-pass steps linear
+
+After SW-2021 the pre-pass still walked the rest of a block at every
+`let`: the rest is asked about again a `let` later, in a context with one
+more name, so the memo's key (expression, context identity) never matched,
+and the walk was N²/2 steps (about 84% of l3000's time). The design is
+docs/proposals/effects-memo-across-lets.md. A binding is *inert* for a walk
+when every read of its name from the expression on was a call head's that
+found nothing, and its type, forced, is a data type (not `Comp`), a sort,
+an equality or stuck on a rigid variable: then as a head it decides
+nothing differently. Walks log the names they read in a way that could
+matter (found, or not as a head, or a whole-scope read), by position; each
+context made by one named binding (`Ctx::extends`) keeps, from the one
+before, up to two base contexts whose answers it can use (the walk in the
+context before, if there was one, and the oldest chain: a `let`'s value
+with a block of its own has a walk of its own there) with the last
+position any binding since was read at; an answer is reused if its walk
+read none of them from the answer's own start on. A walk with a memo hit
+inside doesn't log the hit's reads, so it counts as a read of everything
+from there. Entries past a `let` are kept only for the walks a later
+context can still use, so a block whose bindings are never inert holds
+one walk's worth (`g1000` below: peak memory unchanged).
+
+Probes as SW-2021's but on `Text` (`let xi := x(i-1) ++ "a"`, `l`; `let xi
+:= a ++ "a"` read only by the last line, `u`; `g`: every other `let` binds
+a function, so nothing is reused; `n`: `l` with each value a block, `(let
+t := x(i-1); t ++ "a")`). Release `check --no-cache --timings=all`,
+`STITCHWORT_JOBS=2`, `Probe.f`'s elab ms (measured; user CPU for the whole
+run in brackets); steps, nodes and kernel time unchanged:
+
+| probe | before | after |
+|---|---|---|
+| l1000 | 213 ms (0.69 s) | 21 ms (0.49 s) |
+| l2000 | 887 ms (1.37 s) | 81 ms (0.55 s) |
+| l3000 | 2,087 ms (2.59 s) | 196 ms (0.68 s) |
+| u1000 | 355 ms (0.83 s) | 27 ms (0.48 s) |
+| u2000 | 1,522 ms (2.00 s) | 115 ms (0.59 s) |
+| u3000 | 3,548 ms (4.04 s) | 309 ms (0.80 s) |
+| n1000 | 361 ms (0.84 s) | 41 ms (0.50 s) |
+| n2000 | 1,498 ms (1.99 s) | 164 ms (0.63 s) |
+| g1000 | 773 ms (1.28 s), 432 MB | 573 ms (1.08 s), 436 MB |
+
+Pre-pass loop steps (`work_counts::walked`, the test
+`nesting::a_long_block_walks_its_lines_once`): the chained block from
+2.0 M at 1,000 lines and 8.0 M at 2,000 (measured with the reuse turned
+off, the counter being new) to 11 k and 22 k; the block read by its last
+line 16 k and 32 k.
+
+What's left is still quadratic but smaller: `sample` of l8000 after the
+change shows no pre-pass; the largest elaborating-thread entries are
+`check::whole_test` (171 of about 400 samples) and rebuilding
+`Ctx::scope_position`'s name index at each new identity (79).
+
 ### SW-7113: the kernel decides a run of nested `let`s' `skip`s bottom-up; a 2,000-`let` block's kernel time from 136-153 ms to 17-21 ms, steps unchanged; the `if`-chain cost is elsewhere
 
 The kernel marks each checked `let` `skip` when it is erased or its body
