@@ -888,6 +888,53 @@ fn hover_at_despite_errors(s: &mut Session, text: &str, needle: &str) -> Value {
     )
 }
 
+/// The hover text at the `at`th character of the first `needle` in `text`.
+fn hover_in(s: &mut Session, text: &str, needle: &str, at: usize) -> String {
+    let offset = text.find(needle).expect("in the text") + at;
+    let before = &text[..offset];
+    let line = before.matches('\n').count();
+    let character = before.rsplit('\n').next().unwrap_or("").chars().count();
+    hover_text(s, json!({"line": line, "character": character}))
+}
+
+/// A pattern variable the body never uses shows its type on hover, as a
+/// used one does, in a `match` arm, a definition's clause and a destructuring
+/// `let` (SW-1500).
+#[test]
+fn hover_on_an_unused_pattern_binder_shows_its_type() {
+    big_stack(|| {
+        let text = "namespace Demo\nimport Std (Bool, Nat, Text)\n\ndef arm (p: (Nat, Text)): Text :=\n  match p with\n    | (armA, armB) => armB\n\ndef clause: (Nat, Text) -> Text\n  | (clauseA, clauseB) => clauseB\n\ndef destructure (p: (Nat, Text)): Text :=\n  let (letA, letB) := p\n  letB\n";
+        let mut s = Session::open(text);
+        let errors: Vec<&Value> = s
+            .diagnostics
+            .iter()
+            .filter(|d| d["severity"] == 1)
+            .collect();
+        assert!(errors.is_empty(), "{errors:?}");
+        for (used, unused) in [
+            ("armB) =>", "armA"),
+            ("clauseB) =>", "clauseA"),
+            ("letB) :=", "letA"),
+        ] {
+            let shown = hover_in(&mut s, text, used, 1);
+            assert!(shown.contains("Text"), "{used}: {shown}");
+            let shown = hover_in(&mut s, text, unused, 1);
+            assert!(shown.contains("Nat"), "{unused}: {shown}");
+        }
+    });
+}
+
+/// The same for a constructor's argument (SW-1500).
+#[test]
+fn hover_on_an_unused_constructor_argument_shows_its_type() {
+    big_stack(|| {
+        let text = "namespace Demo\nimport Std (Nat, Option)\n\ndef f (o: Option Nat): Nat :=\n  match o with\n    | Some unusedValue => 1\n    | None => 0\n";
+        let mut s = Session::open(text);
+        let shown = hover_in(&mut s, text, "unusedValue", 2);
+        assert!(shown.contains("Nat"), "{shown}");
+    });
+}
+
 /// A long left-nested sum of stuck terms under `algebra` (SW-1936) gives the
 /// server its diagnostics and a hover instead of overflowing its stack. The
 /// source is generated here; the CLI check of the same file is clean too.

@@ -601,7 +601,11 @@ fn project(cx: &Ctx, def: DefId, params: &[Value], level: usize) -> Result<(Term
 fn component(cx: &mut Ctx, p: &Pattern, term: Term, ty: Value, lets: &mut Lets) -> Result<bool> {
     match p {
         Pattern::Wildcard(_) => Ok(true),
-        Pattern::Var(x) => bind(cx, Some(&x.text), term, ty, lets).map(|_| true),
+        Pattern::Var(x) => {
+            let level = bind(cx, Some(&x.text), term, ty, lets)?;
+            cx.e.note_let_binder(cx, x, &cx.types[level]);
+            Ok(true)
+        }
         p => {
             let level = bind(cx, None, term, ty, lets)?;
             destructure(cx, p, level, lets)
