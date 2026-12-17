@@ -1,5 +1,5 @@
 {
-  "next": 7152,
+  "next": 7153,
   "tickets": [
     {
       "id": 47,
@@ -63319,7 +63319,7 @@
     {
       "id": 7151,
       "title": "Editor: the first proof search in a folder with no check cache takes 32-39 s (cold library load); load or replay the library at server start, or keep a user-level cache (SW-1241 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63327,7 +63327,23 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Started 17 Dec 17:25, Sonnet, est. 45 min (profile first).",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7152,
+      "title": "Messages: check whether Char, Float and derived-Ord comparisons still print as (d).holds; refold them in pretty.rs comparison() like Nat/Int (SW-2750 finding)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Started 17 Dec 17:25, DeepSeek, est. 25 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
