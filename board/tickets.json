@@ -2675,7 +2675,7 @@
     {
       "id": 1468,
       "title": "Std List.chainMono: a chain of a stronger relation is a chain of a weaker one (takeWhile step lemmas landed in SW-4218)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -2684,10 +2684,13 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From 2020 day 10 (SW-1461), 5 Nov 2026. Small improvement.\n\n7 Nov: docs/reviews/SW-2159-aoc-lemmas-to-std.md says which of its lanes absorbs this (SW-2169-SW-2175).\n\nAudit note (22 Nov): 22 Nov: partly done. SW-4218 (1601e8f1c) added takeWhile lemmas (takeWhileConsOf, takeWhileHeadFails etc., List/Zip.sw); no chainMono. Overlaps SW-2170. Check whether the step lemmas are now covered.\n\nBacklog grooming 27 Nov 2026: takeWhile step lemmas landed (SW-4218, 1601e8f1c); only List.chainMono is missing. Reword to chainMono only and note SW-2170 absorbs it.\n\nTriage (D3799, 2026-11-29): Part done: left is List.chainMono (overlaps SW-2170) Size S. Evidence: takeWhile step lemmas landed (SW-4218, List/Zip.sw); no chainMono in std\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Std List: takeWhile step lemmas ([x, ..xs].takeWhile p when p x is True / False) and List.chainMono (a chain of a stronger relation is a chain of a weaker one)). only chainMono is left; not covered by SW-2170 Evidence: 1601e8f1c SW-4218 takeWhile lemmas (List/Zip.sw); no chainMono in std; not in SW-2170's table D (docs/reviews/SW-2159-aoc-lemmas-to-std.md)\n\nStarted 17 Dec 20:44, DeepSeek (with SW-1479/1468 together), est. 30 min.",
+      "body": "From 2020 day 10 (SW-1461), 5 Nov 2026. Small improvement.\n\n7 Nov: docs/reviews/SW-2159-aoc-lemmas-to-std.md says which of its lanes absorbs this (SW-2169-SW-2175).\n\nAudit note (22 Nov): 22 Nov: partly done. SW-4218 (1601e8f1c) added takeWhile lemmas (takeWhileConsOf, takeWhileHeadFails etc., List/Zip.sw); no chainMono. Overlaps SW-2170. Check whether the step lemmas are now covered.\n\nBacklog grooming 27 Nov 2026: takeWhile step lemmas landed (SW-4218, 1601e8f1c); only List.chainMono is missing. Reword to chainMono only and note SW-2170 absorbs it.\n\nTriage (D3799, 2026-11-29): Part done: left is List.chainMono (overlaps SW-2170) Size S. Evidence: takeWhile step lemmas landed (SW-4218, List/Zip.sw); no chainMono in std\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Std List: takeWhile step lemmas ([x, ..xs].takeWhile p when p x is True / False) and List.chainMono (a chain of a stronger relation is a chain of a weaker one)). only chainMono is left; not covered by SW-2170 Evidence: 1601e8f1c SW-4218 takeWhile lemmas (List/Zip.sw); no chainMono in std; not in SW-2170's table D (docs/reviews/SW-2159-aoc-lemmas-to-std.md)\n\nStarted 17 Dec 20:44, DeepSeek (with SW-1479/1468 together), est. 30 min.\n\nModel result: DeepSeek, needed fixes (doc had the implication backwards; fixed by orchestrator), ~20 min. List.chainMono in List/Toolkit.sw.",
       "created": "2026-11-05",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "e482f39e0b",
+        "47bb5b125e"
+      ]
     },
     {
       "id": 1474,
@@ -2746,7 +2749,7 @@
     {
       "id": 1479,
       "title": "Std Result.isErr (only isOk exists); Grid.zipWith for two grids of one shape",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -2755,10 +2758,13 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From 2020 day 11 (SW-1470), 5 Nov 2026.\n\nAudit note (22 Nov): 22 Nov: still true. No Result.isErr and no Grid.zipWith in std (Result/Result.sw has isOk at :27).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: no Result.isErr or Grid.zipWith in std (Result/Result.sw:27 has isOk only)\n\nStarted 17 Dec 20:44, DeepSeek (with SW-1479/1468 together), est. 30 min.",
+      "body": "From 2020 day 11 (SW-1470), 5 Nov 2026.\n\nAudit note (22 Nov): 22 Nov: still true. No Result.isErr and no Grid.zipWith in std (Result/Result.sw has isOk at :27).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: no Result.isErr or Grid.zipWith in std (Result/Result.sw:27 has isOk only)\n\nStarted 17 Dec 20:44, DeepSeek (with SW-1479/1468 together), est. 30 min.\n\nModel result: DeepSeek, worked (Grid.zipWith left out: std has no Grid; DeepSeek put it in Aoc.Common, which is the AoC session's; its commit 870f0f6358 was dropped), ~20 min (est. 30). Result.isErr + isErrNotOk in std.",
       "created": "2026-11-05",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "095c0980a4",
+        "86522a3104"
+      ]
     },
     {
       "id": 1480,
