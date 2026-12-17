@@ -431,9 +431,11 @@ fn lint_edits(
         }
         stitchwort_elab::lint::VEC_BRACKETS => vec_brackets(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::SET_OPERATOR => set_operator_edit(text, from, to).map(|e| vec![e]),
-        stitchwort_elab::lint::SUM_BY => sum_by_edit(text, from, to, "sumBy").map(|e| vec![e]),
+        stitchwort_elab::lint::SUM_BY => {
+            sum_by_edit(text, from, to, "sumBy", data).map(|e| vec![e])
+        }
         stitchwort_elab::lint::PRODUCT_BY => {
-            sum_by_edit(text, from, to, "productBy").map(|e| vec![e])
+            sum_by_edit(text, from, to, "productBy", None).map(|e| vec![e])
         }
         stitchwort_elab::lint::NON_EMPTY_METHOD => {
             non_empty_method_edit(text, from, to).map(|e| vec![e])
@@ -1458,7 +1460,12 @@ fn set_operator_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
 /// `xs.sumBy f` (or `productBy`, as `name` says) for the `xs.map f |> .sum`,
 /// `(xs.map f).sum` or `xs |> .map f |> .sum` written at `from..to`: the receiver as written, the function
 /// in brackets unless it is a name, a field, a section or already bracketed.
-fn sum_by_edit(text: &str, from: usize, to: usize, name: &str) -> Option<Edit> {
+///
+/// `own` is `set` or `map` where the checker saw that the sum is of a `Nat`
+/// list made from a `Set`'s or `Map`'s `toList`: then the receiver's own
+/// `sumBy` is written (`s.sumBy f`, `m.sumBy (key value => …)`), if the
+/// function allows it, and else the list is kept.
+fn sum_by_edit(text: &str, from: usize, to: usize, name: &str, own: Option<&str>) -> Option<Edit> {
     use stitchwort_syntax::ast::Expr;
     // A `(xs.map f).sum` is reported from inside its brackets.
     let (from, to) = bracket_range(text, from, to)?;
@@ -1483,6 +1490,12 @@ fn sum_by_edit(text: &str, from: usize, to: usize, name: &str) -> Option<Edit> {
         // Not just `(` first and `)` last: `(j, x) => x * (j + k)` has both.
         Some((t.to_string(), plain || wholly_bracketed(t)))
     };
+    if let Some(new_text) = own.and_then(|own| own_sum_by(written, &call, own, &piece)) {
+        return Some(Edit {
+            range: span(text, from, to),
+            new_text,
+        });
+    }
     let (receiver, receiver_plain) = piece(call.receiver)?;
     let (function, function_plain) = piece(call.function)?;
     let receiver = if receiver_plain {
@@ -1499,6 +1512,98 @@ fn sum_by_edit(text: &str, from: usize, to: usize, name: &str) -> Option<Edit> {
         range: span(text, from, to),
         new_text: format!("{receiver}.{name} {function}"),
     })
+}
+
+/// `s.sumBy f` for `(s.toList.map f).sum` of a `Set` (`own` is `set`), and
+/// `m.sumBy (key value => …)` for a `Map` (`map`) whose function is a lambda
+/// over the pair that only reads `.fst` and `.snd` of it. `written` is the
+/// call as written; `piece` gives an expression's text and whether it needs
+/// brackets as an operand.
+fn own_sum_by(
+    written: &str,
+    call: &stitchwort_elab::lint::SumByCall<'_>,
+    own: &str,
+    piece: &dyn Fn(&stitchwort_syntax::ast::Expr) -> Option<(String, bool)>,
+) -> Option<String> {
+    use stitchwort_elab::lint::strip_brackets;
+    use stitchwort_syntax::ast::Expr;
+    let Expr::Field(set, to_list, _) = strip_brackets(call.receiver) else {
+        return None;
+    };
+    if to_list.text != "toList" {
+        return None;
+    }
+    let (receiver, plain) = piece(set)?;
+    let receiver = if plain {
+        receiver
+    } else {
+        format!("({receiver})")
+    };
+    let function = if own == "set" {
+        let (function, plain) = piece(call.function)?;
+        if plain {
+            function
+        } else {
+            format!("({function})")
+        }
+    } else {
+        let Expr::Lam(names, body, _) = strip_brackets(call.function) else {
+            return None;
+        };
+        let [entry] = &names[..] else {
+            return None;
+        };
+        if entry.text == stitchwort_syntax::ast::SECTION {
+            return None;
+        }
+        let (a, b) = (body.span().start as usize, body.span().end as usize);
+        let (a, b) = bracket_range(written, a, b)?;
+        let body = pair_parts_renamed(written.get(a..b)?, &entry.text)?;
+        format!("(key value => {body})")
+    };
+    Some(format!("{receiver}.sumBy {function}"))
+}
+
+/// `body` with the pair `entry`'s `entry.fst` written `key` and `entry.snd`
+/// written `value`; none if `entry` is used any other way, or the body
+/// already uses `key` or `value`.
+fn pair_parts_renamed(body: &str, entry: &str) -> Option<String> {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'';
+    let mut out = String::new();
+    let mut rest = body;
+    let mut previous = ' ';
+    while let Some(c) = rest.chars().next() {
+        if !is_word(c) || is_word(previous) {
+            out.push(c);
+            previous = c;
+            rest = &rest[c.len_utf8()..];
+            continue;
+        }
+        let end = rest.find(|c: char| !is_word(c)).unwrap_or(rest.len());
+        let word = &rest[..end];
+        rest = &rest[end..];
+        if word == "key" || word == "value" {
+            return None;
+        }
+        if word == entry {
+            if previous == '.' {
+                return None;
+            }
+            let after = rest
+                .strip_prefix(".fst")
+                .map(|r| ("key", r))
+                .or_else(|| rest.strip_prefix(".snd").map(|r| ("value", r)))?;
+            if after.1.starts_with(is_word) {
+                return None;
+            }
+            out.push_str(after.0);
+            rest = after.1;
+        } else {
+            out.push_str(word);
+        }
+        previous = word.chars().last().unwrap_or(' ');
+    }
+    Some(out)
 }
 
 /// The `.toList` dropped from the call written at `from..to`, whatever the

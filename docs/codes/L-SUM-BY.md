@@ -6,7 +6,9 @@ A `Set` is not covered: `set.map f` is a set, so equal results collapse before t
 
 The hint stays silent in a theorem and in a `Prop`-valued definition: they state the `map`-then-`sum` form for proofs to unfold, and nothing is computed there. Allow it with `@[allow "sum-by"]` in a definition that keeps the form on purpose.
 
-`s.toList.map f |> .sum` on a `Set` and `m.toList.map f |> .sum` on a `Map` fire like any list, and the fix writes `s.toList.sumBy f`. When the values added are `Nat`s, `s.sumBy f` and `m.sumBy (key value => …)` skip the list too (`Set.sumByToList`, `Map.sumByToList`), and the hint says so in its note. They are not the fix because the lint doesn't read the type of the sum: `Set.sumBy` and `Map.sumBy` return `Nat` only.
+`List.sum (List.map xs f)`, the prefix call, fires like the dotted `List.sum (xs.map f)` and has the same fix.
+
+`s.toList.map f |> .sum` on a `Set` and `m.toList.map f |> .sum` on a `Map` fire like any list. When the checker saw that the `map` made a list of `Nat`s (and performs nothing: a `map` whose function uses an ability isn't covered), `s.sumBy f` and `m.sumBy (key value => …)` skip the list too (`Set.sumByToList`, `Map.sumByToList` prove them equal), and the fix writes them: `(s.toList.map f).sum` becomes `s.sumBy f`. For a `Map` the function must be a lambda over the pair that reads it only as `entry.fst` and `entry.snd` (they become `key` and `value`); any other function keeps the list, `m.toList.sumBy f`. When the sum is not of `Nat`s (an `Int`, say) `Set.sumBy` and `Map.sumBy`, which return `Nat` only, don't fit, so the fix keeps the list, `s.toList.sumBy f`, which works for any number type. The `Nat` fact is noted for the dotted `map` only: `List.sum (List.map s.toList f)` keeps the list.
 
 ```sw broken
 import Std (List, Nat)

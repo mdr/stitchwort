@@ -40,3 +40,5 @@ theorem totalIsSumBy ∀ (xs: List Nat): List.sum (xs.map (x => x + 1)) = xs.sum
   List.sumMap xs (x => x + 1)
 
 theorem totalTwice ∀ (xs: List Nat): (xs.map (x => x + 1)).sum = xs.sumBy (x => x + 1) := List.sumMap xs (x => x + 1)
+
+def ownPrefix (bag: Bag): Nat := List.sum (Bag.map bag (x => x + 1))
