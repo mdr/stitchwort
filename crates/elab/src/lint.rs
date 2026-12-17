@@ -3294,7 +3294,14 @@ impl Elaborator {
         let nat = map_dotted
             && container.is_some()
             && self.goals.borrow().lint_facts.nat_maps.contains(&map.span);
-        ok.then(|| sum_by_diagnostic(expr.span(), container, nat))
+        // A `Map`'s own `sumBy` needs a lambda over the pair's parts; any
+        // other function keeps the list in the fix.
+        let map_lambda = matches!(
+            strip_brackets(function),
+            Expr::Lam(names, _, _)
+                if matches!(&names[..], [n] if n.text != stitchwort_syntax::ast::SECTION)
+        );
+        ok.then(|| sum_by_diagnostic(expr.span(), container, nat, map_lambda))
     }
 
     /// `xs.map f |> .product`, `(xs.map f).product`, `xs |> .map f |>
@@ -6455,7 +6462,12 @@ enum SumByContainer {
     Map,
 }
 
-fn sum_by_diagnostic(span: Span, container: Option<SumByContainer>, nat: bool) -> Diagnostic {
+fn sum_by_diagnostic(
+    span: Span,
+    container: Option<SumByContainer>,
+    nat: bool,
+    map_lambda: bool,
+) -> Diagnostic {
     let (own, label) = match (container, nat) {
         (None, _) => ("", "write `xs.sumBy f`"),
         (Some(SumByContainer::Set), true) => (
@@ -6468,7 +6480,11 @@ fn sum_by_diagnostic(span: Span, container: Option<SumByContainer>, nat: bool) -
              its own `m.sumBy (key value => …)` (`Map.sumByToList` proves it equal to \
              `m.toList.sumBy (entry => …)`); where the function isn't a lambda over the pair's \
              `.fst` and `.snd`, the fix keeps the list",
-            "write `m.sumBy (key value => …)`",
+            if map_lambda {
+                "write `m.sumBy (key value => …)`"
+            } else {
+                "write `m.toList.sumBy f`"
+            },
         ),
         (Some(SumByContainer::Set), false) => (
             ". When the values added are `Nat`s, a `Set` has its own `s.sumBy f`, which skips \

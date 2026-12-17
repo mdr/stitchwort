@@ -142,7 +142,7 @@ expression: warnings
     │
  41 │ def mapOpaque (m: Map Nat Nat) (weight: (Nat, Nat) -> Nat): Nat := (m.toList.map weight).sum
     │                                                                     ────────────┬───────────  
-    │                                                                                 ╰───────────── write `m.sumBy (key value => …)`
+    │                                                                                 ╰───────────── write `m.toList.sumBy f`
     │ 
     │ Note: `List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix "Write `.sumBy`" does it, and `stitchwort lint --fix=sum-by` applies it only where the check afterwards is clean. The values added are `Nat`s, so the fix skips the list of pairs too: a `Map` has its own `m.sumBy (key value => …)` (`Map.sumByToList` proves it equal to `m.toList.sumBy (entry => …)`); where the function isn't a lambda over the pair's `.fst` and `.snd`, the fix keeps the list
 ────╯
