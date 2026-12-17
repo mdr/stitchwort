@@ -63235,7 +63235,7 @@
     {
       "id": 7148,
       "title": "Near-miss 'did you mean' on an abstract type outside its home names a hidden field (tally.yess → 'did you mean `yes`?'): skip hidden fields in the suggestion (SW-1593 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63244,7 +63244,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 17 Dec 15:28, DeepSeek, est. 20 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
