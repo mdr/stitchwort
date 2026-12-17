@@ -184,7 +184,7 @@ theorem List.memFlatMapElim ∀ (f: a → List b) (y: b) (xs: List a)
 --| What is in a `flatMap` is in `f x` for some `x` of the list, and back:
 --| [`List.memFlatMapIntro`] and [`List.memFlatMapElim`] as one statement, to
 --| rewrite with.
-theorem List.memFlatMap ∀ (f: a → List b) (y: b) (xs: List a): (y ∈ xs.flatMap f) ↔ (∃ (x ∈ xs) => y ∈ f x) := {
+theorem List.memFlatMap ∀ [f: a → List b] [y: b] [xs: List a]: (y ∈ xs.flatMap f) ↔ (∃ (x ∈ xs) => y ∈ f x) := {
   forward = h => List.anyMember (x => y ∈ f x) xs (List.memFlatMapElim f y xs h),
   backward = found => Exists.elim found (x both => List.memFlatMapIntro f x y xs both.left both.right)
 }
@@ -195,13 +195,13 @@ theorem List.memFlatMapMap ∀ (xs: List a) (g: a → List b) (f: a → b → c)
     (y ∈ List.flatMap xs (x => List.map (g x) (f x))) ↔ (∃ (x: a) (z: b) => (x ∈ xs) ∧ (z ∈ g x) ∧ (y = f x z)) :=
   {
     forward = m =>
-      Exists.elim ((List.memFlatMap (x => List.map (g x) (f x)) y xs).forward m) (x both =>
+      Exists.elim (List.memFlatMap.forward m) (x both =>
         Exists.elim (List.memMapElim (f x) y (g x) both.right) (z inner =>
           Witness x (Witness z (Both both.left (Both inner.left (Eq.flipped inner.right)))))),
     backward = found =>
       Exists.elim found (x rest =>
         Exists.elim rest (z all =>
-          (List.memFlatMap (x => List.map (g x) (f x)) y xs).backward
+          List.memFlatMap.backward
             (Witness x (Both all.left (rewrite all.right.right then List.memMap (g x) z all.right.left (f x))))))
   }
 
@@ -515,7 +515,7 @@ theorem List.memFlatMapExample: 20 ∈ List.flatMap [1, 2] (x => [x, x * 10]) :=
 
 theorem List.memFlatMapExample2: 20 ∈ List.flatMap [1, 2] (x => [x, x * 10])
       ↔ (∃ ((x: Nat) ∈ [1, 2]) => 20 ∈ [x, x * 10]) :=
-  List.memFlatMap (x => [x, x * 10]) 20 [1, 2]
+  List.memFlatMap [f := x => [x, x * 10]] [xs := [1, 2]]
 
 theorem List.distinctAppendExample: List.Distinct (List.append [1] [2]) :=
   List.distinctAppend

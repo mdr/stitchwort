@@ -434,8 +434,7 @@ theorem linearSystemAgrees ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field
     (got: (store.settled (equations.flatMap (.terms.keys) |> .unique)).get x = Some value):
     a.get x = Some value :=
   let (inScope, settled) := settledGet store (equations.flatMap (.terms.keys) |> .unique) x value got
-  let (equation, inEquations, named) :=
-    (List.memFlatMap (.terms.keys) x equations).forward ((List.memUnique x _).forward inScope)
+  let (equation, inEquations, named) := List.memFlatMap.forward ((List.memUnique x _).forward inScope)
   match g: a.get x with
     | Some given => Store.valueAdmits store a x value within settled
     | None =>
@@ -602,8 +601,7 @@ theorem Constraint.linearSystemNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord
     [auto space: VectorSpace d k] (equations: List (LinearEquation v k d)):
     (Constraint.linearSystem equations: Constraint v d).NeedsScope :=
   a x member none =>
-    let (equation, inEquations, named) :=
-      (List.memFlatMap (.terms.keys) x equations).forward ((List.memUnique x _).forward member)
+    let (equation, inEquations, named) := List.memFlatMap.forward ((List.memUnique x _).forward member)
     Bool.falseOfNotTrue _ (allTrue =>
       Bool.falseNotTrue
         (Eq.trans
@@ -613,9 +611,7 @@ theorem Constraint.linearSystemNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord
 theorem Constraint.equationNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord d] (deductions: List (Deduction v d)):
     (Constraint.equation deductions).NeedsScope :=
   a x member none =>
-    let (d, inDeductions, inDeduction) :=
-      (List.memFlatMap (deduction => [deduction.target, ..deduction.sources]) x deductions).forward
-        ((List.memUnique x _).forward member)
+    let (d, inDeductions, inDeduction) := List.memFlatMap.forward ((List.memUnique x _).forward member)
     let notAgreed: Constraint.equation.agrees a d = False := match inDeduction with
       | Inl same =>
         let atTarget: a.get d.target = None := rewrite same then none

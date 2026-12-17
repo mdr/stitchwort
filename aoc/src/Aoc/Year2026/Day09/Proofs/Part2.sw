@@ -171,7 +171,7 @@ theorem roundGet ∀ (board: Board) (loopTiles: Set Position) (known: Map Positi
   match unionListGet known _ position shape got with
     | Inl before => Inl before
     | Inr listed =>
-      let (pocket, inPockets, inAgreed) := (List.memFlatMap _ (position, shape) _).forward listed
+      let (pocket, inPockets, inAgreed) := List.memFlatMap.forward listed
       match e: (board.pocketProblem loopTiles known (chainEnds known) pocket).solutions with
         | Complete found => Inr (pocket, found, inPockets, byComputing, inAgreed)
 
@@ -241,7 +241,7 @@ theorem pocketConstraint ∀ (board: Board) (loopTiles: Set Position) (known: Ma
     [noEarlyLoop loopTiles chains pocket]
     member with
     | Inl linked =>
-      let (position, listed, inLinks) := (List.memFlatMap (linksWithin (∈ pocket)) c _).forward linked
+      let (position, listed, inLinks) := List.memFlatMap.forward linked
       let (neighbour, direction, step, inPocket, made) := linkShape (∈ pocket) position c inLinks
       Inl (position, neighbour, direction, listed, step, inPocket, made)
     | Inr (Inl same) => Inr same.flipped
@@ -1135,7 +1135,7 @@ theorem pocketLinkHolds ∀ (grid: Grid Tile) (known completion: Map Position Sh
   let inLinks: link ∈ linksWithin (∈ pocket) position :=
     (List.memFilterMap _ link [Right, Down]).backward (direction, forward, made)
   let inAll: link ∈ pocket.toList.flatMap (linksWithin (∈ pocket)) :=
-    (List.memFlatMap _ link pocket.toList).backward (position, (Set.memToList pocket position).backward inside, inLinks)
+    List.memFlatMap.backward (position, (Set.memToList pocket position).backward inside, inLinks)
   let member: link ∈ ((Board.ofGrid grid).pocketProblem (traceTiles grid) known (chainEnds known) pocket).constraints :=
     List.memAppendLeft link _ _ inAll
   let holds := solution.right.right link member

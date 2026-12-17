@@ -98,10 +98,7 @@ theorem matchesCompletelyCorrect ∀ (rules: Rules)
             (rules.enough message)
             enough
             []
-        match (List.memFlatMap
-              (left => rules.leftAfterAll (rules.enough message) [] left)
-              []
-              (rules.leftAfter (rules.enough message) 0 (message.letters ++ []))).forward found with
+        match List.memFlatMap.forward found with
           | Witness middle (Both first (Inl empty)) =>
             rewrite empty, List.appendNil message.letters at first then Witness [] (Both first byComputing)
           | Witness middle (Both first (Inr never)) => never.impossible

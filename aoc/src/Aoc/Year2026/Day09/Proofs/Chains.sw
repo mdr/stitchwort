@@ -135,7 +135,7 @@ theorem chainLookup ∀ (known: Map Position Shape) (tile: Position) (towards: D
       ∧ shape.otherEnd towards = Some other
       ∧ farEnd known tile other (known.keySet.remove tile) = Some far :=
   let listed := Map.getFromListMem _ { tile, towards } far found
-  let ((position, shape), entry, inLoose) := (List.memFlatMap _ ({ tile, towards }, far) known.toList).forward listed
+  let ((position, shape), entry, inLoose) := List.memFlatMap.forward listed
   let loose := (direction: Direction) =>
     if (connectedNext known position direction).isSome then None
     else
@@ -192,11 +192,7 @@ theorem chainPresent ∀ (known: Map Position Shape) (tile: Position) (towards o
       made
     )
   let listed: ({ tile, towards }, far) ∈ known.flatMapToList (chainEnds.looseEnds known) :=
-    (List.memFlatMap _ ({ tile, towards }, far) known.toList).backward (
-      (tile, shape),
-      (Map.memToList known tile shape).backward got,
-      inLoose
-    )
+    List.memFlatMap.backward ((tile, shape), (Map.memToList known tile shape).backward got, inLoose)
   let (found, last) := Map.lookupLastSome { tile, towards } _ far listed
   let lookedUp: (chainEnds known).get { tile, towards } = Some found :=
     Eq.trans (Map.getFromList { tile, towards } _) last

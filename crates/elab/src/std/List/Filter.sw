@@ -1109,15 +1109,13 @@ theorem List.memFlatMapFilterMapIf ∀ (xs: List a) (g: a → List b) (p: a → 
       ↔ (∃ (x: a) (z: b) => (x ∈ xs) ∧ (z ∈ g x) ∧ (p x z = True) ∧ (y = f x z)) :=
   {
     forward = m =>
-      Exists.elim
-        ((List.memFlatMap (x => List.filterMap (g x) (z => if p x z then Some (f x z) else None)) y xs).forward m)
-        (x both =>
-          Exists.elim ((List.memFilterMapIf (g x) (p x) (f x) y).forward both.right) (z kept =>
-            Witness x (Witness z (Both both.left kept)))),
+      Exists.elim (List.memFlatMap.forward m) (x both =>
+        Exists.elim ((List.memFilterMapIf (g x) (p x) (f x) y).forward both.right) (z kept =>
+          Witness x (Witness z (Both both.left kept)))),
     backward = found =>
       Exists.elim found (x rest =>
         Exists.elim rest (z all =>
-          (List.memFlatMap (x => List.filterMap (g x) (z => if p x z then Some (f x z) else None)) y xs).backward
+          List.memFlatMap.backward
             (Witness x (Both all.left ((List.memFilterMapIf (g x) (p x) (f x) y).backward (Witness z all.right))))))
   }
 

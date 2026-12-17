@@ -849,14 +849,14 @@ theorem NonEmptyList.memFlatten ∀ (x: a) (xss: NonEmptyList (NonEmptyList a)):
     forward = m =>
       let inFlat: x ∈ xss.flatMap NonEmptyList.toList :=
         J (l e => x ∈ l) ((NonEmptyList.memToList x xss.flatten).forward m) (NonEmptyList.flattenToList xss)
-      Exists.elim ((List.memFlatMap NonEmptyList.toList x xss.toList).forward inFlat) (xs found =>
+      Exists.elim ((List.memFlatMap [f := NonEmptyList.toList] [xs := xss.toList]).forward inFlat) (xs found =>
         Witness xs
           (Both
             ((NonEmptyList.memToList xs xss).backward found.left)
             ((NonEmptyList.memToList x xs).backward found.right))),
     backward = found =>
       let inFlat: x ∈ xss.flatMap NonEmptyList.toList :=
-        (List.memFlatMap NonEmptyList.toList x xss.toList).backward
+        (List.memFlatMap [f := NonEmptyList.toList] [xs := xss.toList]).backward
           (Exists.elim found (xs both =>
             Witness xs
               (Both

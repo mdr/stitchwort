@@ -266,7 +266,7 @@ theorem locationsSolution ∀ (instructions: List Instruction)
     let (instruction, inInstructions, made) := List.memMapElim (.equation) equation instructions member
     let covers: instruction.equation.terms.keys ⊆ names := name inKeys =>
       (Set.containsFromListIff _ name).backward
-        ((List.memFlatMap (.terms.keys) name equations).backward (
+        (List.memFlatMap.backward (
           instruction.equation,
           List.memMap instructions instruction inInstructions (.equation),
           inKeys
@@ -401,11 +401,7 @@ theorem balancedObeys ∀ (instructions: List Instruction) (a: Map LocationName 
     let equation := instruction.equation
     let covers: equation.terms.keys ⊆ names := name inKeys =>
       (Set.containsFromListIff _ name).backward
-        ((List.memFlatMap (.terms.keys) name equations).backward (
-          equation,
-          List.memMap instructions instruction inInstructions (.equation),
-          inKeys
-        ))
+        (List.memFlatMap.backward (equation, List.memMap instructions instruction inInstructions (.equation), inKeys))
     let inNames: ∀ (name: LocationName) (c: Rat) => (name, c) ∈ equation.terms.toList → name ∈ names := name c member =>
       covers name
         (Map.memKeysOfContains equation.terms name
@@ -535,8 +531,7 @@ theorem locateAmbiguous ∀ (instructions: List Instruction) (location: Location
   let inSystem: system ∈ problem.constraints :=
     List.memAppendRight system (equations.map Constraint.linear) [system] (Inl byComputing)
   let keysNamed: ∀ (e ∈ equations) => e.terms.keys ⊆ problem.variables := e member name inKeys =>
-    (Set.containsFromListIff _ name).backward
-      ((List.memFlatMap (.terms.keys) name equations).backward (e, member, inKeys))
+    (Set.containsFromListIff _ name).backward (List.memFlatMap.backward (e, member, inKeys))
   let byFound: ∀ (f: Option (Nat, Instruction)) => instructions.withIndex.find (.snd.impossible) = f
     → ∃ (other: Placement) => (∀ (instruction ∈ instructions) => other.Satisfies instruction)
       ∧ other location = wanted :=

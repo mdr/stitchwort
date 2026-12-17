@@ -12,13 +12,12 @@ theorem memAllergens ∀ (list: FoodList) (allergen: Allergen): allergen ∈ lis
   let sorted := List.sortOnPerm all.unique .name
   {
     forward = member =>
-      (List.memFlatMap .allergens allergen list.foods).forward
-        ((List.memUnique allergen all).forward (List.memPerm _ _ sorted allergen member)),
+      List.memFlatMap.forward ((List.memUnique allergen all).forward (List.memPerm _ _ sorted allergen member)),
     backward = listed =>
       List.memPerm _ _
         (List.permSym _ _ sorted)
         allergen
-        ((List.memUnique allergen all).backward ((List.memFlatMap .allergens allergen list.foods).backward listed))
+        ((List.memUnique allergen all).backward (List.memFlatMap.backward listed))
   }
 
 theorem distinctAllergens ∀ (list: FoodList): list.allergens.Distinct :=
@@ -34,10 +33,8 @@ theorem memIngredients ∀ (list: FoodList) (ingredient: Ingredient):
     ingredient ∈ list.ingredients ↔ (∃ (food ∈ list.foods) => ingredient ∈ food.ingredients) :=
   let all := list.foods.flatMap .ingredients
   {
-    forward = member =>
-      (List.memFlatMap .ingredients ingredient list.foods).forward ((List.memUnique ingredient all).forward member),
-    backward = found =>
-      (List.memUnique ingredient all).backward ((List.memFlatMap .ingredients ingredient list.foods).backward found)
+    forward = member => List.memFlatMap.forward ((List.memUnique ingredient all).forward member),
+    backward = found => (List.memUnique ingredient all).backward (List.memFlatMap.backward found)
   }
 
 --| An ingredient in every food that lists the allergen.
