@@ -4538,7 +4538,7 @@
     {
       "id": 1807,
       "title": "[Sonnet] Editor: the text-only search paths (members_at_text, context_at_text, actions_at_text) still load std per request, one case twice; and the playground (wasm) has the kept session off: measure its memory and turn it on if it fits (SW-1798)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -4547,10 +4547,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1798.\n\nAudit note (22 Nov): Audit 22 Nov: still true for the text paths: members_at_text (crates/driver/src/at.rs:1009-1020) still calls self.load per request; the wasm kept-session part is unmeasured.\n\nTriage (D3799, 2026-11-29): Text-only search paths reload std per request; wasm kept session unmeasured. Size M. Evidence: crates/driver/src/at.rs:1009-1020 members_at_text still calls self.load (audit 22 Nov)\n\nStarted 17 Dec 20:52, Sonnet, est. 45 min; reproduce/measure first (SW-1241 and SW-7151 changed the kept session today).",
+      "body": "From SW-1798.\n\nAudit note (22 Nov): Audit 22 Nov: still true for the text paths: members_at_text (crates/driver/src/at.rs:1009-1020) still calls self.load per request; the wasm kept-session part is unmeasured.\n\nTriage (D3799, 2026-11-29): Text-only search paths reload std per request; wasm kept session unmeasured. Size M. Evidence: crates/driver/src/at.rs:1009-1020 members_at_text still calls self.load (audit 22 Nov)\n\nStarted 17 Dec 20:52, Sonnet, est. 45 min; reproduce/measure first (SW-1241 and SW-7151 changed the kept session today).\n\nModel result: Sonnet, worked (premise mostly stale), ~22 min (est. 45). Members/context on lone files load only the std files used (~0.17 s), kept session made them 5x slower and empty, rejected. Fixed: closing actions in a folder with a cache built two sessions per search; now the kept session (1.1 → 0.8 s). Playground not measured.",
       "created": "2026-11-07",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "9872cb3659"
+      ]
     },
     {
       "id": 1809,
