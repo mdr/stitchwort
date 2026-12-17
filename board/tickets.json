@@ -63460,7 +63460,7 @@
     {
       "id": 7157,
       "title": "Proof search: 8 of the 10 misses in the pinned std bench sample are …Example theorems or runs… lemmas proved by a lemma applied at a different instance; see whether stage 2 should find those (SW-7156 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63468,7 +63468,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Started 17 Dec 21:10, Sonnet, est. 45 min; investigate first, change only if a clear rule emerges.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
