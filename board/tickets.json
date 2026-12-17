@@ -3387,7 +3387,7 @@
     {
       "id": 1593,
       "title": "Messages: list And's fields (left/right) when one is misnamed; suggest Succ n for an n + 1 pattern (day 20)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -3396,9 +3396,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Filed overnight 6 Nov 2026 from SW-1580 (2020 day 20).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Small message additions (And fields, Succ n for n + 1). Size S. Evidence: no commit; not re-run\n\nFrom Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Hit again: a proof of a ∧ b used as h.fst gave 'And has no field fst', and the session took every conjunction apart with a pattern let instead of h.left/h.right. The message should name left and right (and suggest them for fst/snd, as tuples use).\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1580 (2020 day 20).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Small message additions (And fields, Succ n for n + 1). Size S. Evidence: no commit; not re-run\n\nFrom Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Hit again: a proof of a ∧ b used as h.fst gave 'And has no field fst', and the session took every conjunction apart with a pattern let instead of h.left/h.right. The message should name left and right (and suggest them for fst/snd, as tuples use).\n\nStarted 17 Dec 15:08, Sonnet, est. 30 min (reproduce first).",
       "created": "2026-11-06",
-      "updated": "2026-11-30",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
