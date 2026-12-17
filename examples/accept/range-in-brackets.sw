@@ -9,3 +9,7 @@ test "one element" := nested == [[0, 1, 2]]
 -- Written with its own brackets, the range is meant as the element.
 def nestedOnPurpose: List (List Nat) := [(0 ..< 3)]
 test "on purpose" := nestedOnPurpose == [[0, 1, 2]]
+
+-- A `..=` range with variables is quoted back as written.
+def nestedThrough (a b: Nat): List (List Nat) := [a ..= b]
+test "through" := nestedThrough (a := 1) (b := 3) == [[1, 2, 3]]

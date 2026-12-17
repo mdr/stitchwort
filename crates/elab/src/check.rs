@@ -10503,11 +10503,15 @@ fn char_term(cx: &Ctx, c: char) -> Result<Term> {
     Ok(Term::ctor(char_data, mk_char, vec![code, Term::Refl]))
 }
 
+/// The longest range the `W-RANGE-IN-BRACKETS` note quotes back; longer ones
+/// get the generic wording.
+const RANGE_QUOTE_MAX: usize = 40;
+
 /// `W-RANGE-IN-BRACKETS`: a list literal whose only item is a range is a
 /// list of one list, which is almost never meant (docs/proposals/ranges.md
 /// §5). `[(0 ..< n)]` says it is.
 fn warn_range_in_brackets(cx: &Ctx, items: &[Expr]) {
-    let [Expr::Binary(BinOp::Range | BinOp::RangeThrough, ..)] = items else {
+    let [range @ Expr::Binary(BinOp::Range | BinOp::RangeThrough, ..)] = items else {
         return;
     };
     let span = items[0].span();
@@ -10517,15 +10521,24 @@ fn warn_range_in_brackets(cx: &Ctx, items: &[Expr]) {
     }) {
         return;
     }
+    // The elaborator has no source text (`negative_argument_note`), so the
+    // range is shown from its syntax tree, as `queue::syntax` prints it.
+    let written = crate::queue::syntax(range);
+    let note = if written.contains('\n') || written.chars().count() > RANGE_QUOTE_MAX {
+        "write `0 ..< n` for the numbers, or `[(0 ..< n)]` if a list holding a list is meant"
+            .to_string()
+    } else {
+        format!(
+            "write `{written}` for the numbers, or `[({written})]` if a list holding a list is meant"
+        )
+    };
     seen.push(
         Diagnostic::warning(
             "W-RANGE-IN-BRACKETS",
             "this is a list with one element, the range inside the brackets; a range is already a list, so drop the brackets",
         )
         .with_label(span, "this range is the list's only element")
-        .with_note(
-            "write `0 ..< n` for the numbers, or `[(0 ..< n)]` if a list holding a list is meant",
-        ),
+        .with_note(note),
     );
 }
 
