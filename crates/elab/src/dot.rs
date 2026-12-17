@@ -374,21 +374,8 @@ pub(crate) fn infer_dot(
 ) -> Result<(Term, Value)> {
     probe_members(cx, recv, field);
     match dot_or_block(cx, recv, field, args)? {
-        Dotted::Done(term, ty) => {
-            note_nat_map(cx, field, &ty);
-            Ok((term, ty))
-        }
+        Dotted::Done(term, ty) => Ok((term, ty)),
         Dotted::Blocked(blocked) => queue_call(cx, recv, field, args, Route::Dot, blocked),
-    }
-}
-
-/// Tells the lints the type of the `map` call written at `field`: it may
-/// still hold unsolved variables (a numeral's type not yet chosen), so the
-/// lint reads it once the declaration part is finished
-/// ([`crate::Elaborator::settle_lint_map_elements`]).
-fn note_nat_map(cx: &Ctx, field: &AstName, ty: &Value) {
-    if field.text == "map" && cx.e.records_lint_facts() {
-        cx.e.note_lint_map_element(field.span, ty.clone());
     }
 }
 
@@ -641,25 +628,6 @@ fn local_method_call(
 /// namespace.
 #[allow(clippy::too_many_arguments)]
 fn dot_found(
-    cx: &mut Ctx,
-    recv: &Expr,
-    field: &AstName,
-    args: &[Arg],
-    rterm: Term,
-    rty: Value,
-    owner: TyHead,
-    f: DefId,
-    key: String,
-) -> Result<std::result::Result<(Term, Value), (usize, Diagnostic)>> {
-    let found = dot_found_call(cx, recv, field, args, rterm, rty, owner, f, key)?;
-    if let Ok((_, ty)) = &found {
-        note_nat_map(cx, field, ty);
-    }
-    Ok(found)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn dot_found_call(
     cx: &mut Ctx,
     recv: &Expr,
     field: &AstName,
@@ -992,10 +960,7 @@ impl crate::queue::Check for DotCall {
             }
         };
         let (term, ty) = match dotted {
-            Dotted::Done(term, ty) => {
-                note_nat_map(cx, field, &ty);
-                (term, ty)
-            }
+            Dotted::Done(term, ty) => (term, ty),
             // Further along the view, another unknown: wait on it, keeping
             // the receiver by the same rule. One that made this unknown now
             // (elaborated again from syntax, or given implicit arguments
@@ -3398,10 +3363,7 @@ pub(crate) fn infer_call(
 ) -> Result<(Term, Value)> {
     probe_members(cx, recv, field);
     match call_or_block(cx, recv, field, id, args)? {
-        Dotted::Done(term, ty) => {
-            note_nat_map(cx, field, &ty);
-            Ok((term, ty))
-        }
+        Dotted::Done(term, ty) => Ok((term, ty)),
         Dotted::Blocked(blocked) => queue_call(cx, recv, field, args, Route::Call, blocked),
     }
 }

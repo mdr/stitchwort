@@ -3871,6 +3871,7 @@ pub fn infer(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     with_span(cx, span, |cx| {
         let (term, ty) = infer_inner(cx, expr)?;
         cx.e.note_expr(cx, span, &ty, false);
+        note_map_call(cx, expr, &ty);
         Ok((Term::Loc(span, Rc::new(term)), ty))
     })
 }
@@ -3887,6 +3888,7 @@ pub(crate) fn infer_unrun(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     with_span(cx, span, |cx| {
         let (term, ty) = infer_value(cx, expr)?;
         cx.e.note_expr(cx, span, &ty, false);
+        note_map_call(cx, expr, &ty);
         Ok((Term::Loc(span, Rc::new(term)), ty))
     })
 }
@@ -8315,6 +8317,7 @@ pub fn check(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         }
         .map_err(|e| explain_check_error(cx, expr, expected, e))?;
         note_after_check(cx, span, &term, expected);
+        note_map_call(cx, expr, expected);
         Ok(Term::Loc(span, Rc::new(term)))
     })
 }
@@ -8326,6 +8329,19 @@ fn note_before_check(cx: &mut Ctx, expr: &Expr, span: Span, expected: &Value) {
     cx.e.note_probe(cx, span, expected, true);
     if matches!(expr, Expr::App(..) | Expr::Binary(BinOp::Eq, ..)) && cx.e.lints_on() {
         crate::membership::note_for_lint(cx, expr, expected);
+    }
+}
+
+/// The type of a `xs.map f` call, for the lints (`L-SUM-BY` reads whether
+/// it is a list of `Nat`s). Noted wherever the call is inferred or checked,
+/// so whichever route elaborated it, the note of the elaboration that
+/// stands survives: an undone attempt's notes are taken back with it.
+fn note_map_call(cx: &Ctx, expr: &Expr, ty: &Value) {
+    if let Expr::App(f, _) = expr
+        && let Expr::Field(_, field, _) = &**f
+        && field.text == "map"
+    {
+        cx.e.note_lint_map_element(field.span, ty);
     }
 }
 

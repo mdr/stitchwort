@@ -1284,9 +1284,10 @@ pub(crate) struct LintFacts {
     /// The spans of number groups whose type the `Nat` default chose, where a
     /// `/` of two whole numerals may have rounded down.
     nat_defaulted_groups: stitchwort_core::collections::HashSet<Span>,
-    /// The element type of the `List` each `map` field (its span) made, as
-    /// it stood then: still a metavariable where a numeral's type was not
-    /// yet chosen, so it is read when linting (`L-SUM-BY`).
+    /// The type of each `xs.map f` call (by its `map` field's span), as it
+    /// stood when the call was elaborated: it may still hold unknowns (a
+    /// numeral's type not yet chosen), so it is read once they are solved
+    /// ([`Elaborator::settle_lint_map_elements`], for `L-SUM-BY`).
     map_elements: stitchwort_core::collections::HashMap<Span, stitchwort_core::Value>,
     /// The `map` fields (their spans) whose element type turned out `Nat`
     /// ([`Elaborator::settle_lint_map_elements`]).
@@ -1853,11 +1854,11 @@ impl Elaborator {
         }
     }
 
-    /// The `map` written at `field` made a list of `element`s.
-    pub(crate) fn note_lint_map_element(&self, field: Span, element: stitchwort_core::Value) {
+    /// The `map` call whose field is written at `field` has type `ty`.
+    pub(crate) fn note_lint_map_element(&self, field: Span, ty: &stitchwort_core::Value) {
         if self.recording_facts() {
             let facts = &mut self.goals.borrow_mut().lint_facts;
-            let old = facts.map_elements.insert(field, element);
+            let old = facts.map_elements.insert(field, ty.clone());
             facts.log.push(Noted::MapElement(field, old));
         }
     }
@@ -6454,31 +6455,52 @@ fn sum_by_diagnostic(span: Span, container: Option<SumByContainer>, nat: bool) -
     ))
 }
 
-/// Whether `ty`, the type of a `map` call, is `List Nat`: possibly under an
-/// ability row's binder or its computation type, which the list doesn't
-/// depend on.
+/// Whether `ty`, the type of a `map` call, is `List Nat`, or a computation
+/// of one that performs nothing and can't diverge (`CompIn Empty (List
+/// Nat)`, `CompD Total Empty (List Nat)`): only then does `s.sumBy f` say
+/// the same. Each argument is forced on its own, since a `CompD` whose
+/// unknowns were solved after it was made stays stuck under [`force`].
 fn list_of_nats(ev: &stitchwort_core::Ev<'_>, nat: stitchwort_core::DataId, ty: Value) -> bool {
-    use stitchwort_core::Icit;
     use stitchwort_core::value::{Elim, Head};
-    let list = ev.env.registry().loaded_data(Builtin::List);
+    let registry = ev.env.registry();
+    let list = registry.loaded_data(Builtin::List);
+    let (comp_in, comp_d) = (registry.def(Builtin::CompIn), registry.def(Builtin::CompD));
+    let is_ctor = |value: &Value, builtin| {
+        matches!(force(ev, value.clone()), Ok(Value::Ctor(d, c, _))
+            if Some((d, c)) == registry.ctor(builtin))
+    };
     let mut ty = ty;
-    for _ in 0..4 {
+    // `CompD d row a` unfolds to `CompIn row a`: at most two steps.
+    for _ in 0..3 {
         let Ok(forced) = force(ev, ty) else {
             return false;
         };
         ty = match forced {
-            Value::Pi(_, Icit::Implicit | Icit::Auto, _, cod, _) => {
-                match cod.apply(ev, Value::Refl) {
-                    Ok(next) => next,
-                    Err(_) => return false,
+            Value::Neutral(Head::Def(d), spine) if Some(d) == comp_in || Some(d) == comp_d => {
+                let args: Vec<&Value> = spine
+                    .iter()
+                    .map(|elim| match elim {
+                        Elim::App(arg, _) => Some(arg),
+                        _ => None,
+                    })
+                    .collect::<Option<_>>()
+                    .unwrap_or_default();
+                match &args[..] {
+                    [row, a] if Some(d) == comp_in && is_ctor(row, Builtin::RowEmpty) => {
+                        (*a).clone()
+                    }
+                    [div, row, a]
+                        if Some(d) == comp_d
+                            && is_ctor(div, Builtin::DivTotal)
+                            && is_ctor(row, Builtin::RowEmpty) =>
+                    {
+                        (*a).clone()
+                    }
+                    _ => return false,
                 }
             }
-            Value::Neutral(Head::Def(_), spine) => match spine.iter().last() {
-                Some(Elim::App(last, _)) => last.clone(),
-                _ => return false,
-            },
             Value::Data(d, args) if Some(d) == list => {
-                let Some(element) = args.first() else {
+                let [element] = &args[..] else {
                     return false;
                 };
                 return matches!(

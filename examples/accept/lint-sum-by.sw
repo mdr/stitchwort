@@ -24,13 +24,12 @@ def pipedIntoSum (xs: List Nat): Nat := xs.map (x => x + 5) |> List.sum
 
 def appliedInt (xs: List Nat): Int := List.sum (xs.map Nat.toInt)
 
--- The list of a `Set` or a `Map`, summed as `Nat`s: the fix skips the list.
+-- A `Nat` sum over a `Set` or a `Map` skips the list: the fix writes the
+-- container's own `sumBy` (`Set.sumByToList`, `Map.sumByToList`).
 def ofSet (s: Set Nat): Nat := (s.toList.map (x => x + 1)).sum
 
 def ofMap (m: Map Nat Nat): Nat := m.toList.map (entry => entry.fst + entry.snd) |> .sum
 
--- A `Nat` sum over a `Set` or a `Map` skips the list: the fix writes the
--- container's own `sumBy` (`Set.sumByToList`, `Map.sumByToList`).
 def setTotal (s: Set Nat): Nat := (s.toList.map (x => x * 7)).sum
 
 def mapTotal (m: Map Nat Nat): Nat := (m.toList.map (entry => entry.fst * entry.snd)).sum
