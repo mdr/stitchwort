@@ -63121,7 +63121,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 17 Dec 13:03, Opus, est. 45 min.\n\n17 Dec 13:44: lane done (Opus, ~40 min, est. 45, 8e02424a3): three causes (unnamed args let go; Own::Nothing for array-free types; field-by-field Shared). Aoc.Common clean. Independent Opus review started. Findings: n1-style overwarning; let/case bindings get no type-based nothing; HashSet clippy (in SW-7143).\n\n17 Dec 13:50: independent Opus review (docs/reviews/SW-7142-review.md, uncommitted): B1 undercharge: a callback-result source (Source::Result) counts as holding only the callback, but the callee may pass any parameter to it (k1,k2,k3,k5,k6; machine copies, no warning). Parts (2) and (3) sound over ~25 probes. Sent back to the Opus lane.",
+      "body": "Started 17 Dec 13:03, Opus, est. 45 min.\n\n17 Dec 13:44: lane done (Opus, ~40 min, est. 45, 8e02424a3): three causes (unnamed args let go; Own::Nothing for array-free types; field-by-field Shared). Aoc.Common clean. Independent Opus review started. Findings: n1-style overwarning; let/case bindings get no type-based nothing; HashSet clippy (in SW-7143).\n\n17 Dec 13:50: independent Opus review (docs/reviews/SW-7142-review.md, uncommitted): B1 undercharge: a callback-result source (Source::Result) counts as holding only the callback, but the callee may pass any parameter to it (k1,k2,k3,k5,k6; machine copies, no warning). Parts (2) and (3) sound over ~25 probes. Sent back to the Opus lane.\n\n17 Dec 14:20: B2 fixed 38e7f8509 (over-applied calls never judged through the summary); recheck 2 approved (docs/reviews/SW-7142-review.md): every machine copy warns, gains kept; r5/r1n/k4 overcharge (safe).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
@@ -63137,7 +63137,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "17 Dec: add probe m2 from SW-7131 review (scratch r7131b): match_run_body charges the copy at the helper's call on every path (run.time 54 vs 3 at k=0); s1 loop .time 336 → 387. Machine-referee probes need a non-inlined (recursive) callee.\n\n17 Dec: also z1 (record passed to an unread parameter in another arm only: Leaf::held ignores arms) and z5 (literal nested in a literal), from SW-7131's recheck (scratch keep/r7131b).\n\n17 Dec: clippy HashSet fixed (cf0eee781); the overcharges remain open.",
+      "body": "17 Dec: add probe m2 from SW-7131 review (scratch r7131b): match_run_body charges the copy at the helper's call on every path (run.time 54 vs 3 at k=0); s1 loop .time 336 → 387. Machine-referee probes need a non-inlined (recursive) callee.\n\n17 Dec: also z1 (record passed to an unread parameter in another arm only: Leaf::held ignores arms) and z5 (literal nested in a literal), from SW-7131's recheck (scratch keep/r7131b).\n\n17 Dec: clippy HashSet fixed (cf0eee781); the overcharges remain open.\n\n17 Dec: add SW-7142's overcharges r5 (callback returning Nat makes every parameter held), r1n, k4 (scratch r7142/).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": [
