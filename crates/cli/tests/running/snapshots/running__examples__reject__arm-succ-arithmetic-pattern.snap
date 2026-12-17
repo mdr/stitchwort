@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected `=>` and the arm's body, but found `+`
+   ╭─[ reject/arm-succ-arithmetic-pattern.sw:6:7 ]
+   │
+ 6 │   | n + 1 => n
+   │       ┬  
+   │       ╰── here
+   │ 
+   │ Note: a pattern can't be arithmetic: match a successor as `Succ n`, not `n + 1`
+───╯

@@ -182,6 +182,14 @@ impl<'t> Parser<'t> {
                 .with_note("lambdas and arms use `=>`: `x => e`, `| p => e`")
                 .into());
         }
+        if self.peek() == Some(&Tok::Plus) {
+            return Err(self
+                .unexpected(what)
+                .with_note(
+                    "a pattern can't be arithmetic: match a successor as `Succ n`, not `n + 1`",
+                )
+                .into());
+        }
         self.expect(Tok::FatArrow, what)
     }
 

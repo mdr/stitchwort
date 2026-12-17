@@ -36,7 +36,9 @@ expression: output
     │                    ─────┬─────  
     │                         ╰─────── looked in `Char`
     │ 
-    │ Note: did you mean `isAsciiLowercase`?
+    │ Note 1: did you mean `isAsciiLowercase`?
+    │ 
+    │ Note 2: its fields are `code`, `valid`
 ────╯
 [E-UNKNOWN-NAME] Error: no function `isFrobnicated` in `Char`
     ╭─[ reject/unknown-name-by-meaning.sw:12:16 ]

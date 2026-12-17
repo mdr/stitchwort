@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `And` has no field or function `fst`
+   ╭─[ reject/and-fst-field.sw:5:55 ]
+   │
+ 5 │ theorem leftOf (p: Prop) (q: Prop) (h: p ∧ q): p := h.fst
+   │                                                       ─┬─  
+   │                                                        ╰─── looked in `And`
+   │ 
+   │ Note 1: its fields are `left`, `right`
+   │ 
+   │ Note 2: a conjunction's fields are `left` and `right`, not `fst` and `snd`: write `.left`
+───╯
