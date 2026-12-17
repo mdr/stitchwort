@@ -62922,7 +62922,7 @@
     {
       "id": 7131,
       "title": "[Sonnet] W-ARRAY-COPY false positive (from SW-7120's lifted-match reporting): aoc/src/Aoc/Common/Solver.sw Store.step (~250) warns at 260:5 and 267:23, but the machine makes no copies (SW-7130: Day09 Bench.part1, 639,942 calls). Shape: let same := { numbering, cells, ... } built before a branch; the other branch does cells.set. The machine builds same only on paths that return it (or the optimiser sinks it). Make the analysis agree (verdict, f.time, charge_copies), never undercharging; cost_audit pair + machine case from a small probe; then the two warnings vanish. After SW-7124 lands (same file)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62930,10 +62930,14 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 20:39, Sonnet, est. 40 min; Opus review after if it lowers a charge.\n\n17 Dec 10:50: Sonnet stopped at 60 min, partly done (977e8e9dc: holder_gone fixes 267:23; 260:5 remains). Model result: Sonnet, partly done (hard diagnosis; heavy load). Escalated to Opus from the branch: review own partial fix for undercharge, then 260:5.\n\n17 Dec 11:49: Opus finished (c386f4d21, ~58 min): both Store.step warnings gone; 47 probes, no undercharge; a false warning moved to Solver.sw:303 (SW-7142). Overcharges filed SW-7143. Independent Opus review started.\n\n17 Dec 12:00: independent Opus review (docs/reviews/SW-7131-review.md, uncommitted): B1 dropped params with no uses/self-only undercharge; B2 same array passed twice undercharges; probes r7131b used recursive callees (lane's were inlined). Sent back to the Opus lane.\n\n17 Dec 12:34: B1/B2 fixed fd0ef1990 (~35 min); 80 probes, every machine copy warns; recursive cost_audit cases. Recheck by the reviewer started. Finding: whether a caller holds a variable passed to an unread parameter isn't documented (array-costs.md or an rt test).\n\n17 Dec 12:36: recheck approved (docs/reviews/SW-7131-review.md): B1/B2 fixed; 8 new adversarial probes, no undercharge; z1/z5 overcharge (safe). S2 overcharge on SW-7142/7143.",
+      "body": "Started 16 Dec 20:39, Sonnet, est. 40 min; Opus review after if it lowers a charge.\n\n17 Dec 10:50: Sonnet stopped at 60 min, partly done (977e8e9dc: holder_gone fixes 267:23; 260:5 remains). Model result: Sonnet, partly done (hard diagnosis; heavy load). Escalated to Opus from the branch: review own partial fix for undercharge, then 260:5.\n\n17 Dec 11:49: Opus finished (c386f4d21, ~58 min): both Store.step warnings gone; 47 probes, no undercharge; a false warning moved to Solver.sw:303 (SW-7142). Overcharges filed SW-7143. Independent Opus review started.\n\n17 Dec 12:00: independent Opus review (docs/reviews/SW-7131-review.md, uncommitted): B1 dropped params with no uses/self-only undercharge; B2 same array passed twice undercharges; probes r7131b used recursive callees (lane's were inlined). Sent back to the Opus lane.\n\n17 Dec 12:34: B1/B2 fixed fd0ef1990 (~35 min); 80 probes, every machine copy warns; recursive cost_audit cases. Recheck by the reviewer started. Finding: whether a caller holds a variable passed to an unread parameter isn't documented (array-costs.md or an rt test).\n\n17 Dec 12:36: recheck approved (docs/reviews/SW-7131-review.md): B1/B2 fixed; 8 new adversarial probes, no undercharge; z1/z5 overcharge (safe). S2 overcharge on SW-7142/7143.\n\nModel result: Sonnet partly done → Opus, needed fixes (two undercharges found in independent review), ~60+58+35 min.",
       "created": "2026-12-16",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "977e8e9dc",
+        "c386f4d21",
+        "fd0ef1990"
+      ]
     },
     {
       "id": 7132,
