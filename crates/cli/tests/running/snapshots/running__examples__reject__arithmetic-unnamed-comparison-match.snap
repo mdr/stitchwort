@@ -1,0 +1,56 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+   ╭─[ reject/arithmetic-unnamed-comparison-match.sw:5:51 ]
+   │
+ 5 │ theorem back (a b: Nat): b - (b - a) = a := match a <= b with
+   │                                                   ───┬──  
+   │                                                      ╰──── looked for `_ <= _`
+   │ 
+   │ Note 1: in the goal `b - (b - a) = a`
+   │ 
+   │ Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+───╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `b - (b - a) = a`
+   ╭─[ reject/arithmetic-unnamed-comparison-match.sw:6:13 ]
+   │
+ 6 │   | True => arithmetic
+   │             ─────┬────  
+   │                  ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: none in scope
+   │ 
+   │ Note 2: the enclosing `match` on `a <= b` doesn't name its equation, so the fact isn't in scope: write `match h: a <= b`
+   │ 
+   │ Note 3: atoms: `b - (b - a)`, `b`, `b - a`, `a`
+   │ 
+   │ Note 4: `Nat` subtraction stops at 0: `b - a` is only `b` minus `a` when `a ≤ b`, and no fact says so
+   │ 
+   │ Note 5: an integer model of the arithmetic abstraction (it may not be a real counterexample): b - (b - a) = 0, b = 0, b - a = 0, a = 1
+───╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `b - (b - a) = a`
+   ╭─[ reject/arithmetic-unnamed-comparison-match.sw:7:14 ]
+   │
+ 7 │   | False => arithmetic
+   │              ─────┬────  
+   │                   ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           a = 1
+   │           b = 0
+   │         `b - (b - a) = a` is false at those values:
+   │           left:  0
+   │           right: 1
+   │ 
+   │ Note 2: facts: none in scope
+   │ 
+   │ Note 3: the enclosing `match` on `a <= b` doesn't name its equation, so the fact isn't in scope: write `match h: a <= b`
+   │ 
+   │ Note 4: atoms: `b - (b - a)`, `b`, `b - a`, `a`
+   │ 
+   │ Note 5: `Nat` subtraction stops at 0: `b - a` is only `b` minus `a` when `a ≤ b`, and no fact says so
+   │ 
+   │ Note 6: an integer model of the arithmetic abstraction (it may not be a real counterexample): b - (b - a) = 0, b = 0, b - a = 0, a = 1
+───╯
