@@ -2103,6 +2103,19 @@ theorem List.lengthCombinationsCons ∀ (x: a) (xs: List a) (k: Nat):
   rewrite List.lengthAppend (List.map (List.combinations xs k) (zs => [x, ..zs])) (List.combinations xs (Succ k)),
       List.lengthMap (List.combinations xs k) (zs => [x, ..zs])
 
+--| The number of `k`-element choices is the binomial coefficient: by induction
+--| on `xs` and `k`, where the cons case splits the choices by whether they
+--| take the head with [`List.lengthCombinationsCons`].
+theorem List.lengthCombinations ∀ (xs: List a) (k: Nat):
+    List.length (List.combinations xs k) = Nat.choose (List.length xs) k :=
+  match k with
+    | Zero => byComputing
+    | Succ k =>
+      match xs with
+        | [] => byComputing
+        | [x, ..xs] =>
+          rewrite List.lengthCombinationsCons x xs k, List.lengthCombinations xs k, List.lengthCombinations xs (Succ k)
+
 theorem List.mergeCount ∀ (xs ys: List a) (le: a → a → Bool) (p: a → Bool):
     List.occurrences (List.merge le xs ys) p = List.occurrences xs p + List.occurrences ys p :=
   match xs, ys with
