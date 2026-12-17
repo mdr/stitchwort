@@ -273,6 +273,14 @@ pub struct Ctx<'e> {
     /// `→`, as the statement writes them, by the variable's level and in
     /// the context of the variables before it. Display only.
     pub(crate) statement_params: Vec<(usize, Rc<Term>)>,
+    /// How many lambdas deep in a computation this is: `None` before any
+    /// computation is checked (a definition's parameters), `Some(0)` in the
+    /// first one (the definition's own row), and one more for each lambda
+    /// inside it. `L-UNUSED-ABILITY` counts only what is performed at
+    /// depth 0: a lambda's body runs where the lambda is called, which is
+    /// noted there ([`crate::effects::note_passed`]). Not part of the
+    /// identity: the effects pre-pass never reads it.
+    pub(crate) fn_depth: Option<usize>,
     /// The identity the last named binding ([`Ctx::bind`], a named
     /// [`Ctx::define`]) gave, and the one before it: while the first is
     /// still `identity`, the context is the earlier one with that binding
@@ -382,6 +390,7 @@ struct SavedContext {
     unread_scrutinees: Vec<(usize, Term, Span, usize, Option<usize>)>,
     reify_display: Option<ReifyDisplay>,
     cases: Option<Rc<crate::cases::Run>>,
+    fn_depth: Option<usize>,
 }
 
 impl Values {
@@ -427,6 +436,7 @@ impl Saved {
             statement_arms: false,
             kept_matches: false,
             statement_params: Vec::new(),
+            fn_depth: c.fn_depth,
             last_bind: None,
             span: self.span,
         }
@@ -458,6 +468,7 @@ impl SavedContext {
         };
         self.env.len() == cx.env.len()
             && self.tree_start == cx.tree_start
+            && self.fn_depth == cx.fn_depth
             && self.locals.is_empty()
             && cx.locals.is_empty()
             && self.scrutinees.is_empty()
@@ -523,6 +534,7 @@ pub struct Mark {
     locals: usize,
     identity: u64,
     epoch: u64,
+    fn_depth: Option<usize>,
 }
 
 /// The proofs a generalised `match` (`cases`) took out of its goal that are
@@ -708,6 +720,7 @@ impl<'e> Ctx<'e> {
             statement_arms: false,
             kept_matches: false,
             statement_params: Vec::new(),
+            fn_depth: None,
             last_bind: None,
             span,
         }
@@ -757,6 +770,7 @@ impl<'e> Ctx<'e> {
             statement_arms: false,
             kept_matches: false,
             statement_params: Vec::new(),
+            fn_depth: None,
             last_bind: None,
             span,
         }
@@ -801,6 +815,7 @@ impl<'e> Ctx<'e> {
                 unread_scrutinees: self.unread_scrutinees.clone(),
                 reify_display: self.reify_display.clone(),
                 cases: self.cases.clone(),
+                fn_depth: self.fn_depth,
             }),
         };
         Saved {
@@ -828,6 +843,26 @@ impl<'e> Ctx<'e> {
         self.env.len()
     }
 
+    /// `f`, checking a lambda: inside a computation, one deeper
+    /// ([`Ctx::fn_depth`]).
+    pub(crate) fn in_lambda<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let saved = self.fn_depth;
+        self.fn_depth = saved.map(|depth| depth + 1);
+        let result = f(self);
+        self.fn_depth = saved;
+        result
+    }
+
+    /// `f`, checking a computation: the first one is at depth 0
+    /// ([`Ctx::fn_depth`]).
+    pub(crate) fn in_computation<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let saved = self.fn_depth;
+        self.fn_depth = Some(saved.unwrap_or(0));
+        let result = f(self);
+        self.fn_depth = saved;
+        result
+    }
+
     pub fn mark(&self) -> Mark {
         Mark {
             level: self.level(),
@@ -835,10 +870,14 @@ impl<'e> Ctx<'e> {
             locals: self.locals.len(),
             identity: self.identity,
             epoch: self.epoch,
+            fn_depth: self.fn_depth,
         }
     }
 
     pub fn reset(&mut self, mark: Mark) {
+        // Never deeper than either: a depth too shallow only hides an
+        // `L-UNUSED-ABILITY` hint, one too deep would give a wrong one.
+        self.fn_depth = self.fn_depth.min(mark.fn_depth);
         self.env.0.truncate(mark.level);
         self.types.0.truncate(mark.level);
         self.reach.truncate(mark.level);
@@ -4117,8 +4156,10 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         // `x => y => b` is inferred as `x y => b` is (SW-910): one function
         // type for all its parameters, so the inner lambda is checked
         // against a function type, not an unknown.
-        Expr::Lam(..) => infer_curried_lambda(cx, expr),
-        Expr::TypedLam(name, mode, ann, body, _) => infer_typed_lambda(cx, name, *mode, ann, body),
+        Expr::Lam(..) => cx.in_lambda(|cx| infer_curried_lambda(cx, expr)),
+        Expr::TypedLam(name, mode, ann, body, _) => {
+            cx.in_lambda(|cx| infer_typed_lambda(cx, name, *mode, ann, body))
+        }
         Expr::Pi { .. } => infer_pi(cx, expr),
         Expr::Arrow(a, b) => infer_arrow(cx, a, b),
         // `x in c`: a proposition, by the type of `c`.
@@ -9478,14 +9519,14 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
         // Elaborated as the nested form of its reading (`if_line.rs`).
         (Expr::IfLine { .. }, _) => if_line_against(cx, expr, &expected, named),
         (Expr::Lam(names, body, span), Value::Pi(_, Icit::Explicit, dom, cod, _)) => {
-            lambda_against(cx, expr, (names, body, *span), dom, cod, &expected)
+            cx.in_lambda(|cx| lambda_against(cx, expr, (names, body, *span), dom, cod, &expected))
         }
         (
             Expr::TypedLam(name, Mode::Explicit, ann, body, _),
             Value::Pi(_, Icit::Explicit, dom, cod, _),
         ) => {
             crate::membership::note_bounded(cx, name, body);
-            typed_lambda(cx, name, Icit::Explicit, ann, body, dom, cod)
+            cx.in_lambda(|cx| typed_lambda(cx, name, Icit::Explicit, ann, body, dom, cod))
         }
         (Expr::Lam(names, _, span), _) => lambda_at_non_function(cx, expr, names, *span, &expected),
         (Expr::Var(name), Value::Eq(_, a, b))

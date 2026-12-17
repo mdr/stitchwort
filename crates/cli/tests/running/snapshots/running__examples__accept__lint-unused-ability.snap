@@ -74,3 +74,12 @@ expression: warnings
      │ 
      │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
 ─────╯
+[L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
+     ╭─[ accept/lint-unused-ability.sw:125:31 ]
+     │
+ 125 │ def returnsFailing (n: Nat): {Fail} (Nat → {Fail} Nat) := x => Fail.fail "no"
+     │                               ──┬─  
+     │                                 ╰─── nothing here performs `Fail`
+     │ 
+     │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+─────╯

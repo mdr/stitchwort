@@ -1290,9 +1290,10 @@ pub(crate) struct LintFacts {
     /// value each wraps to.
     numeral_wraps: stitchwort_core::collections::HashMap<Span, BigUint>,
     /// What the ability checker moved into a row with no variable: the
-    /// item being checked, the row's abilities (sorted), and an ability a
+    /// item being checked, the row's abilities (sorted), how many lambdas
+    /// deep the row is ([`crate::check::Ctx::fn_depth`]), and an ability a
     /// computation moved into it has ([`Elaborator::note_lint_performed`]).
-    /// A definition's body performs what went into its own row
+    /// A definition's body performs what went into its own row, at depth 0
     /// ([`crate::lint_unused_ability`]).
     performed: stitchwort_core::collections::HashSet<Performed>,
     /// What was newly noted, in order, so that an attempt undone
@@ -1327,7 +1328,7 @@ enum Noted {
 }
 
 /// One entry of [`LintFacts::performed`].
-type Performed = (Option<usize>, Box<[usize]>, usize);
+type Performed = (Option<usize>, Box<[usize]>, usize, usize);
 
 impl LintFacts {
     /// How many changes have been noted, to return to with [`Self::undo_to`].
@@ -1643,9 +1644,9 @@ impl Elaborator {
     }
 
     /// The ability checker moved a computation performing `abilities` into
-    /// a row with no variable whose abilities are `row`, in the item being
-    /// checked.
-    pub(crate) fn note_lint_performed(&self, row: &[usize], abilities: &[usize]) {
+    /// a row with no variable whose abilities are `row`, `depth` lambdas
+    /// deep, in the item being checked.
+    pub(crate) fn note_lint_performed(&self, row: &[usize], abilities: &[usize], depth: usize) {
         if !self.recording_facts() || abilities.is_empty() {
             return;
         }
@@ -1654,7 +1655,7 @@ impl Elaborator {
         let item = self.unit.module.item;
         let facts = &mut self.goals.borrow_mut().lint_facts;
         for &ability in abilities {
-            let entry = (item, key.clone(), ability);
+            let entry = (item, key.clone(), depth, ability);
             if facts.performed.insert(entry.clone()) {
                 facts.log.push(Noted::Performed(entry));
             }
@@ -1662,18 +1663,21 @@ impl Elaborator {
     }
 
     /// The abilities the item being checked moved into a row with no
-    /// variable whose abilities are `row`. An entry noted while no item was
-    /// known counts for every item.
+    /// variable whose abilities are `row`, `depth` lambdas deep. An entry
+    /// noted while no item was known counts for every item.
     pub(crate) fn lint_performed(
         &self,
         row: &[usize],
+        depth: usize,
     ) -> stitchwort_core::collections::HashSet<usize> {
         let mut key = row.to_vec();
         key.sort_unstable();
         let item = self.unit.module.item;
         (self.goals.borrow().lint_facts.performed.iter())
-            .filter(|(at, into, _)| (at.is_none() || *at == item) && **into == *key)
-            .map(|(_, _, ability)| *ability)
+            .filter(|(at, into, d, _)| {
+                (at.is_none() || *at == item) && **into == *key && *d == depth
+            })
+            .map(|(_, _, _, ability)| *ability)
             .collect()
     }
 

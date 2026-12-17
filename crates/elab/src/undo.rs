@@ -541,18 +541,21 @@ mod tests {
     fn abilities_performed_in_an_undone_attempt_are_taken_back() {
         let e = crate::Elaborator::test_elaborator();
         let mut cx = Ctx::new(&e, span());
-        cx.e.note_lint_performed(&[1, 0], &[0]);
+        cx.e.note_lint_performed(&[1, 0], &[0], 0);
         let found: Option<()> = transaction(&mut cx, |cx| {
-            cx.e.note_lint_performed(&[0, 1], &[1]);
-            assert_eq!(cx.e.lint_performed(&[1, 0]).len(), 2);
+            cx.e.note_lint_performed(&[0, 1], &[1], 0);
+            assert_eq!(cx.e.lint_performed(&[1, 0], 0).len(), 2);
             Ok(None)
         })
         .unwrap();
         assert!(found.is_none());
-        let kept: Vec<usize> = cx.e.lint_performed(&[0, 1]).into_iter().collect();
+        let kept: Vec<usize> = cx.e.lint_performed(&[0, 1], 0).into_iter().collect();
         assert_eq!(kept, [0]);
-        // Another row's abilities are its own.
-        assert!(cx.e.lint_performed(&[0]).is_empty());
+        // Another row's abilities are its own, and so are a lambda's inside
+        // it with the same abilities.
+        assert!(cx.e.lint_performed(&[0], 0).is_empty());
+        cx.e.note_lint_performed(&[0, 1], &[1], 1);
+        assert_eq!(cx.e.lint_performed(&[0, 1], 0).len(), 1);
     }
 
     #[test]

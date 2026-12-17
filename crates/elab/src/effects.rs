@@ -1436,14 +1436,25 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
 /// recursion label a partial group's bodies are checked with ([`REC`]) is
 /// the checker's own, not an ability the definition names.
 fn note_performed(cx: &Ctx, from: &Row, to: &Row) {
+    note_performed_at(cx, from, to, depth(cx));
+}
+
+/// How many lambdas deep in its definition's first computation `cx` is
+/// ([`Ctx::fn_depth`]): before it, still at the definition's own level.
+fn depth(cx: &Ctx) -> usize {
+    cx.fn_depth.unwrap_or(0)
+}
+
+/// [`note_performed`] into a row `depth` lambdas deep.
+fn note_performed_at(cx: &Ctx, from: &Row, to: &Row, depth: usize) {
     if to.tail.is_some() || !cx.e.lints_record_facts() {
         return;
     }
     let into = named_abilities(to);
     if from.tail.is_some() {
-        cx.e.note_lint_performed(&into, &into);
+        cx.e.note_lint_performed(&into, &into, depth);
     } else {
-        cx.e.note_lint_performed(&into, &named_abilities(from));
+        cx.e.note_lint_performed(&into, &named_abilities(from), depth);
     }
 }
 
@@ -1468,30 +1479,39 @@ fn note_handled(cx: &Ctx, handled: usize, inner: &Row, out: &Row) {
     if inner.tail.is_some() || out.tail.is_some() {
         return;
     }
-    let passed: Vec<usize> = (cx.e.lint_performed(&named_abilities(&inner)).into_iter())
+    let depth = depth(cx);
+    let performed = cx.e.lint_performed(&named_abilities(&inner), depth);
+    let passed: Vec<usize> = (performed.into_iter())
         .filter(|&ability| ability != handled)
         .collect();
-    cx.e.note_lint_performed(&named_abilities(&out), &passed);
+    cx.e.note_lint_performed(&named_abilities(&out), &passed, depth);
 }
 
 /// Notes for `L-UNUSED-ABILITY` that a value of type `found` was given as
 /// it is where one of type `expected` was: a computation, or a function
 /// whose result is one. What `found`'s row has may be performed where
 /// `expected`'s runs. Reads only: what it can't read is not noted.
+///
+/// A row past `k` parameters of `expected` is `k` lambdas deeper, once in a
+/// computation ([`Ctx::fn_depth`]). A `found` whose row is past more
+/// parameters than `expected`'s is a function given as a value there
+/// (`x => …` where `{Fail} (Nat → {Fail} Nat)` is expected): it performs
+/// nothing in `expected`'s row.
 pub(crate) fn note_passed(cx: &Ctx, found: &Value, expected: &Value) {
     if !cx.e.lints_record_facts() {
         return;
     }
-    // `Some(None)` for a type that is no computation, `None` for one that
-    // can't be told yet.
-    let row_of = |ty: &Value| -> Option<Option<Row>> {
-        let read = || -> Result<Option<Option<Row>>> {
+    // The row and how many parameters precede it; `Some(None)` for a type
+    // that is no computation, `None` for one that can't be told yet.
+    let row_of = |ty: &Value| -> Option<Option<(Row, usize)>> {
+        let read = || -> Result<Option<Option<(Row, usize)>>> {
             let mut ty = force(&cx.g(), ty.clone())?;
-            let mut level = cx.level();
+            let start = cx.level();
+            let mut level = start;
             loop {
                 if comp_headed(cx, &ty) {
                     return match comp_parts_at(cx, level, &ty)? {
-                        Some((row, _)) => Ok(Some(Some(refresh(cx, &row)?))),
+                        Some((row, _)) => Ok(Some(Some((refresh(cx, &row)?, level - start)))),
                         None => Ok(None),
                     };
                 }
@@ -1507,13 +1527,18 @@ pub(crate) fn note_passed(cx: &Ctx, found: &Value, expected: &Value) {
         };
         read().ok().flatten()
     };
-    let Some(Some(to)) = row_of(expected) else {
+    let Some(Some((to, params))) = row_of(expected) else {
         return;
     };
+    let depth = match cx.fn_depth {
+        Some(depth) => depth + params,
+        None => 0,
+    };
     match row_of(found) {
-        Some(Some(from)) => note_performed(cx, &from, &to),
+        Some(Some((_, more))) if more > params => {}
+        Some(Some((from, _))) => note_performed_at(cx, &from, &to, depth),
         Some(None) => {}
-        None => note_performed(cx, &to, &to),
+        None => note_performed_at(cx, &to, &to, depth),
     }
 }
 
@@ -3260,13 +3285,15 @@ fn comp_check_in(
     t: &Value,
     as_written: bool,
 ) -> Result<Term> {
-    let term = comp_check_in_unhinted(cx, expr, row, t, as_written)?;
-    if matches!(expr, Expr::Match { .. }) {
-        crate::lint_fact_hints::note_fact_hints(cx, expr, |cx, rewritten| {
-            comp_check_in_unhinted(cx, rewritten, row, t, as_written)
-        })?;
-    }
-    Ok(term)
+    cx.in_computation(|cx| {
+        let term = comp_check_in_unhinted(cx, expr, row, t, as_written)?;
+        if matches!(expr, Expr::Match { .. }) {
+            crate::lint_fact_hints::note_fact_hints(cx, expr, |cx, rewritten| {
+                comp_check_in_unhinted(cx, rewritten, row, t, as_written)
+            })?;
+        }
+        Ok(term)
+    })
 }
 
 fn comp_check_in_unhinted(

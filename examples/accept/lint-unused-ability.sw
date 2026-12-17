@@ -120,6 +120,13 @@ def countdown (n: Nat): {Fail, Partial} Nat := if n == 0 then Fail.fail "zero" e
 -- composition fails where `parseGrid` does.
 def cellsParsed: Text → {Fail} List Nat := .cells ∘ parseGrid
 
+-- Fires: the `Fail` performed is the returned function's, in its own row; it
+-- runs where that function is called, not here.
+def returnsFailing (n: Nat): {Fail} (Nat → {Fail} Nat) := x => Fail.fail "no"
+
+-- Not: this one fails before it returns the function, too.
+def failsFirst (n: Nat): {Fail} (Nat → {Fail} Nat) := if n == 0 then Fail.fail "zero" else x => Fail.fail "no"
+
 -- Not: `main`'s row is the runner's, so the lint leaves it alone.
 def main(): {Fail, IO} () := IO.print "unused-ability"
 
