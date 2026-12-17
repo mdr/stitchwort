@@ -53532,7 +53532,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6573 (11 Dec 2026).\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 11:23, Sonnet, est. 40 min (hint day).",
+      "body": "From SW-6573 (11 Dec 2026).\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 11:23, Sonnet, est. 40 min (hint day).\n\n17 Dec 12:17 (Sonnet lane, stopped at ~54 min, not finished): part (b) prefix form done on branch lane/SW-6591 (34eafe597). Part (a): fix/label/driver code and a `map_elements` lint fact (dot.rs note_nat_map, settled in Elaborator::finish) are in, but the fact never reaches the lint: notes made at the dot call are rolled back by an undone attempt and the surviving elaboration path does not note. Not tested (no test runs), snapshot lint-sum-by.snap not re-recorded, sweep not done.\n",
       "created": "2026-12-11",
       "updated": "2026-12-17",
       "commits": []
