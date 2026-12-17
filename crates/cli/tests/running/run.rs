@@ -1195,6 +1195,43 @@ fn machine_profile_counts_array_copies() {
     );
 }
 
+/// SW-2023: `run --profile` hints a function called many times on the same
+/// first argument: `Rules.lookup` rebuilds a `Map` from the same `Rules` on
+/// every call. Without `samply`, `--profile` profiles on the machine, whose
+/// exact calls and distinct first arguments give the hint.
+#[test]
+fn profile_hints_a_function_called_on_few_distinct_first_arguments() {
+    let source = "import Std (IO, List, Map, Nat)\n\n\
+        type Rules = { entries: List (Nat, Nat) }\n\n\
+        def Rules.lookup (rules: Rules) (n: Nat): Nat :=\n  \
+        let table := Map.fromList rules.entries\n  \
+        table.getOr n 0\n\n\
+        def walk (rules: Rules) (n: Nat) (acc: Nat): Nat :=\n  \
+        match n with\n    \
+        | 0 => acc\n    \
+        | Succ k => walk rules k (acc + rules.lookup n)\n\n\
+        def main(): {IO} () :=\n  \
+        let rules := { entries = [(1, 10), (2, 20), (3, 30)] }\n  \
+        IO.print \"${walk rules 1200 0}\"\n";
+    let path = source_file("profile-hint.sw", source);
+    let empty = std::env::temp_dir().join(format!("stitchwort-no-samply-{}", std::process::id()));
+    std::fs::create_dir_all(&empty).expect("create temp dir");
+    let output = common::cli_plain("run")
+        .args(["--cache-dir", CACHE, "--profile"])
+        .arg(&path)
+        .env("PATH", &empty)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let err = stderr(&output);
+    assert!(output.status.success(), "{err}");
+    assert_eq!(stdout(&output), "60\n");
+    assert!(
+        err.contains("compute once: `Main.Rules.lookup`: 1,200 calls on 1 value; compute it once"),
+        "no compute-once hint for Main.Rules.lookup:\n{err}"
+    );
+}
+
 /// SW-6607: a local definition that uses a `let` of its owner's body runs
 /// with the value the owner computed. Each of the example's six
 /// definitions run builds its 200-element table once, so `List.map` is
