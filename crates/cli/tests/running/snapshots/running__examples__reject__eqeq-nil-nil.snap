@@ -7,7 +7,7 @@ expression: output
    │
  5 │ test "nil nil" := Nil == Nil
    │                   ─────┬────  
-   │                        ╰────── this needs `DecEq _`
+   │                        ╰────── this needs `DecEq _a`
    │ 
    │ Note: annotate the value, so its type is known: `([]: List _)`, filling in what `_` stands for
 ───╯

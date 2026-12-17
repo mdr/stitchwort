@@ -1926,16 +1926,52 @@ fn stuck(cx: &Ctx, goal: &Value, m: usize, what: &str) -> Diagnostic {
         Head::Meta(m),
         stitchwort_core::value::Spine::new(),
     ));
-    let mut d = cx.error(
-        "E-INSTANCE-STUCK",
-        format!("can't tell {what} until `{shown_meta}` is known"),
-        format!("this needs `{}`", cx.show(goal)),
-    );
+    // Naming the part of the type that's unknown (the `a` of `List _`) says
+    // more than the bare `_`, which may stand anywhere in the goal.
+    let part = unknown_part(cx, goal, m);
+    let mut d = match &part {
+        Some((param, ty)) => cx.error(
+            "E-INSTANCE-STUCK",
+            format!("can't tell {what} yet: the `{param}` of `{ty}` isn't known"),
+            format!("this needs `{}`", cx.show(goal)),
+        ),
+        None => cx.error(
+            "E-INSTANCE-STUCK",
+            format!("can't tell {what} until `{shown_meta}` is known"),
+            format!("this needs `{}`", cx.show(goal)),
+        ),
+    };
     let span = cx.metas().metas.borrow()[m].span;
     if span != cx.span {
-        d = d.with_label(span, format!("`{shown_meta}` is what goes here"));
+        d = d.with_label(
+            span,
+            match &part {
+                Some((param, ty)) => format!("the `{param}` of `{ty}` isn't known here"),
+                None => format!("`{shown_meta}` is what goes here"),
+            },
+        );
     }
     d.with_note("pass the dictionary by name, or annotate")
+}
+
+/// The innermost type former in `ty` that has unknown `m` as an argument:
+/// that argument's parameter name, and the type shown as written (`a`,
+/// `List _`).
+fn unknown_part(cx: &Ctx, ty: &Value, m: usize) -> Option<(String, String)> {
+    let g = cx.g();
+    let Value::Data(id, args) = force(&g, ty.clone()).ok()? else {
+        return None;
+    };
+    for arg in args.iter() {
+        if let Some(found) = unknown_part(cx, arg, m) {
+            return Some(found);
+        }
+    }
+    let at = args.iter().position(
+        |arg| matches!(force(&g, arg.clone()), Ok(Value::Neutral(Head::Meta(k), _)) if k == m),
+    )?;
+    let (param, _) = g.data(id).params().get(at)?;
+    Some((param.to_string(), cx.show(&Value::Data(id, args))))
 }
 
 /// Why there's no `Ord` for `ty`, for a note: that it wasn't derived, and

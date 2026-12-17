@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/unknown-note-list-element.sw:7:42 ]
+   │
+ 7 │ def pairs (n: Nat): List (Option Nat) := twice [[]] [[], []]
+   │                                          ─────────┬─────────  
+   │                                                   ╰─────────── expected `List (Option Nat)`, but this has type `List (List _a)`
+   │ 
+   │ Note: `_a` is `List`'s type parameter `a`, not worked out
+───╯

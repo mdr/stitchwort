@@ -7,7 +7,7 @@ expression: output
     │
  15 │ def shown: Text := Pretty.pretty []
     │                    ────────┬───────  
-    │                            ╰───────── this needs `Pretty _`
+    │                            ╰───────── this needs `Pretty _a`
     │ 
     │ Note: annotate the value, so its type is known: `([]: List _)`, filling in what `_` stands for
 ────╯

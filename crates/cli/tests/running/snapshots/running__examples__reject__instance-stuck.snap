@@ -2,14 +2,14 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-INSTANCE-STUCK] Error: can't tell whether `p` gives `Pretty (List _)` until `_` is known
+[E-INSTANCE-STUCK] Error: can't tell whether `p` gives `Pretty (List _a)` yet: the `a` of `List _a` isn't known
     ╭─[ reject/instance-stuck.sw:11:53 ]
     │
  11 │ def shown [auto p: Pretty (List a)] (x: a): Text := Pretty.pretty []
     │                                                     ────────┬──────┬  
-    │                                                             ╰───────── this needs `Pretty (List _)`
+    │                                                             ╰───────── this needs `Pretty (List _a)`
     │                                                                    │  
-    │                                                                    ╰── `_` is what goes here
+    │                                                                    ╰── the `a` of `List _a` isn't known here
     │ 
     │ Note: pass the dictionary by name, or annotate
 ────╯

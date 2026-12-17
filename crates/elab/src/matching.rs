@@ -74,6 +74,12 @@ pub(crate) fn unknown_type(cx: &Ctx, expr: &Expr) -> Term {
             ty = Term::app(ty, Term::Var(cx.level() - 1 - level));
         }
     }
+    crate::check::note_param_origin(
+        cx,
+        &ty,
+        &"type".into(),
+        "the type of this `match`, not worked out from its arms".into(),
+    );
     ty
 }
 
