@@ -1,5 +1,5 @@
 {
-  "next": 7157,
+  "next": 7158,
   "tickets": [
     {
       "id": 47,
@@ -63427,6 +63427,22 @@
       ],
       "epic": "proof-search",
       "body": "Started 17 Dec 18:45, Sonnet, est. 40 min.",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7157,
+      "title": "Proof search: 8 of the 10 misses in the pinned std bench sample are …Example theorems or runs… lemmas proved by a lemma applied at a different instance; see whether stage 2 should find those (SW-7156 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-search",
+      "body": "",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
