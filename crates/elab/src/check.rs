@@ -279,7 +279,9 @@ pub struct Ctx<'e> {
     /// inside it. `L-UNUSED-ABILITY` counts only what is performed at
     /// depth 0: a lambda's body runs where the lambda is called, which is
     /// noted there ([`crate::effects::note_passed`]). Not part of the
-    /// identity: the effects pre-pass never reads it.
+    /// identity: the effects pre-pass never reads it. Only
+    /// [`Ctx::in_lambda`] and [`Ctx::in_computation`] change it, and they
+    /// put it back however their check ends, so a [`Mark`] needn't keep it.
     pub(crate) fn_depth: Option<usize>,
     /// The identity the last named binding ([`Ctx::bind`], a named
     /// [`Ctx::define`]) gave, and the one before it: while the first is
@@ -534,7 +536,6 @@ pub struct Mark {
     locals: usize,
     identity: u64,
     epoch: u64,
-    fn_depth: Option<usize>,
 }
 
 /// The proofs a generalised `match` (`cases`) took out of its goal that are
@@ -870,14 +871,10 @@ impl<'e> Ctx<'e> {
             locals: self.locals.len(),
             identity: self.identity,
             epoch: self.epoch,
-            fn_depth: self.fn_depth,
         }
     }
 
     pub fn reset(&mut self, mark: Mark) {
-        // Never deeper than either: a depth too shallow only hides an
-        // `L-UNUSED-ABILITY` hint, one too deep would give a wrong one.
-        self.fn_depth = self.fn_depth.min(mark.fn_depth);
         self.env.0.truncate(mark.level);
         self.types.0.truncate(mark.level);
         self.reach.truncate(mark.level);
