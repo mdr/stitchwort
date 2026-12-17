@@ -11284,7 +11284,7 @@
     {
       "id": 2635,
       "title": "[Sonnet] Reference gaps left after SW-2627: named arguments to library callees and on method sections (.map (f := …)); a constructor field's uses inside the constructor's type; doc links in docs of fields, constructors and namespaces; an f.eq2 fixture",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -11294,7 +11294,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2627 (10 Nov 2026). The field case matters for R7 (field renames); the rest for find references. Est. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Reference gaps: named arguments, constructor fields in types, doc links; matters for field rename. Size M. Evidence: audit 22 Nov: still open\n\nStarted 17 Dec 21:39, Sonnet, est. 45 min; re-check each gap first.",
+      "body": "From SW-2627 (10 Nov 2026). The field case matters for R7 (field renames); the rest for find references. Est. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Reference gaps: named arguments, constructor fields in types, doc links; matters for field rename. Size M. Evidence: audit 22 Nov: still open\n\nStarted 17 Dec 21:39, Sonnet, est. 45 min; re-check each gap first.\n\n17 Dec: gap 1 (library named args, method sections) already fixed (SW-2665), test added; gaps 2 (field use in later field type), 3 (file/namespace doc links; field and ctor docs already worked), 4 (f in f.eq2) fixed in lane/SW-2635 with tests.",
       "created": "2026-11-10",
       "updated": "2026-12-17",
       "commits": []
