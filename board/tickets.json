@@ -63105,7 +63105,7 @@
     {
       "id": 7142,
       "title": "W-ARRAY-COPY: result summary for functions whose result is built in a lifted match (Res::From through the helper's result), so a caller can place the scrutinee's .fst.cells: false warning at aoc Aoc/Common/Solver.sw:303 Store.applyAllKeeping (machine: no copy), probe a1 in SW-7131's scratch r/. From SW-7131 (docs/reviews/SW-7131-held-record.md). Opus (consume analysis); Opus review.",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63113,7 +63113,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 17 Dec 13:03, Opus, est. 45 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
