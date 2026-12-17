@@ -183,8 +183,8 @@ theorem List.chainCong ∀ (xs: List a) (holds1 holds2: a → a → Bool)
     | [] | [_] => byComputing
     | [x, next, ..rest] => rewrite eh x next, List.chainCong [next, ..rest] holds1 holds2 eh
 
---| A chain of a stronger test is a chain of a weaker one: if `p` holds
---| whenever `q` does on every pair, `List.chain xs p = True` gives
+--| A chain of a stronger test is a chain of a weaker one: if `q` holds
+--| whenever `p` does on every pair, `List.chain xs p = True` gives
 --| `List.chain xs q = True`.
 theorem List.chainMono ∀ (xs: List a) (p q: a → a → Bool)
     (weaker: ∀ (x y: a) => p x y = True → q x y = True)
