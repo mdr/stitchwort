@@ -1415,12 +1415,21 @@ impl Elaborator {
             {
                 continue;
             }
+            // An earlier field named in a later field's type (`items: Ix
+            // size`) is a use of the field, not of a local of its own.
+            let field = by_span
+                .get(&local.binder)
+                .copied()
+                .filter(|&i| symbols[i].kind == "field");
             refs.push(NavRef {
                 span: local.span,
                 dot: None,
-                target: NavTarget::Binder {
-                    name: local.name.clone(),
-                    span: local.binder,
+                target: match field {
+                    Some(i) => NavTarget::Symbol(i),
+                    None => NavTarget::Binder {
+                        name: local.name.clone(),
+                        span: local.binder,
+                    },
                 },
                 ty: nav
                     .local_types

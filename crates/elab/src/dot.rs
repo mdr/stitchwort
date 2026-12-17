@@ -435,6 +435,14 @@ fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Res
             return Err(cx.e.unfold_sealed_error(f, &home, span));
         }
         cx.e.note_dot(field, id);
+        // `f.eq2`: the `f` is a use of the definition, which renaming it
+        // must find.
+        if let Some((written, _)) = dotted(recv) {
+            cx.e.note_name(&AstName {
+                text: written,
+                span: recv.span(),
+            });
+        }
         let head = (Term::Def(id), crate::kernel::def_ty(&cx.g(), id)?);
         let (term, ty) = crate::check::apply_args(cx, head, args)?;
         return Ok(Dotted::Done(term, ty));
