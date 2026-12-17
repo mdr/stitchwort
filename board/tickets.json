@@ -1,5 +1,5 @@
 {
-  "next": 7166,
+  "next": 7167,
   "tickets": [
     {
       "id": 47,
@@ -63616,6 +63616,22 @@
       ],
       "epic": "proof-search",
       "body": "Started 17 Dec 22:12, DeepSeek, est. 30 min.",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7166,
+      "title": "[DeepSeek] clippy on stitchwort-syntax fails on two lexer.rs lints (lines ~2469, ~2473: single-element array of Range); fix them (SW-7164 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
