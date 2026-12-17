@@ -3074,12 +3074,15 @@ fn a_second_search_without_a_cache_folder_makes_no_equations() {
 fn a_second_search_of_a_file_on_its_own_reuses_the_library_session() {
     big_stack(|| {
         let text = "namespace Demo\n\ntheorem f (o: Option (Option Nat)): o = o := ?\n";
+        // The library and its put-off equations replay from the shared cache
+        // (filled once per build); with only a bundle, the first search made
+        // the equations, about 35 s.
+        let _ = common::cached_memory(STACK);
+        let shared = stitchwort_driver::driver::test_std_cache_dir(STACK).join("lsp");
+        let memory = Arc::new(Memory::with_lone_cache(shared));
         let options = Options::new(STACK);
-        let bytes = common::cached_bundle(&options, STACK);
-        let bundle = stitchwort_driver::check_cache::LibraryBundle::decode(&bytes).unwrap();
-        options.library.set(Arc::new(bundle)).ok().unwrap();
-        let mut s = Session::open_loose(text, options.clone());
-        s.searcher = Arc::new(stitchwort_lsp::Searcher::new(options, s.memory.clone()));
+        let mut s = Session::open_in(text, json!({}), options.clone(), memory.clone());
+        s.searcher = Arc::new(stitchwort_lsp::Searcher::new(options, memory));
         let character = text.lines().nth(2).unwrap().find('?').unwrap() as u32;
         let search = |s: &mut Session| {
             let at = json!({"textDocument": {"uri": URI},
@@ -3553,16 +3556,16 @@ fn selecting_a_call_with_a_performing_argument_shows_its_type() {
 #[test]
 fn searches_of_files_on_their_own_share_no_definitions() {
     big_stack(|| {
+        // The library replays from the shared cache, as in the neighbouring
+        // tests: with only a bundle the first search made the library's
+        // put-off equations, about 35 s.
+        let _ = common::cached_memory(STACK);
+        let shared = stitchwort_driver::driver::test_std_cache_dir(STACK).join("lsp");
         let options = Options::new(STACK);
-        let bytes = common::cached_bundle(&options, STACK);
-        let bundle = stitchwort_driver::check_cache::LibraryBundle::decode(&bytes).unwrap();
-        options.library.set(Arc::new(bundle)).ok().unwrap();
         let proofs = |text: &str| -> Vec<String> {
-            let mut s = Session::open_loose(text, options.clone());
-            s.searcher = Arc::new(stitchwort_lsp::Searcher::new(
-                options.clone(),
-                s.memory.clone(),
-            ));
+            let memory = Arc::new(Memory::with_lone_cache(shared.clone()));
+            let mut s = Session::open_in(text, json!({}), options.clone(), memory.clone());
+            s.searcher = Arc::new(stitchwort_lsp::Searcher::new(options.clone(), memory));
             let line = text.lines().count() - 1;
             let character = text.lines().last().unwrap().find('?').unwrap() as u32;
             let at = json!({"textDocument": {"uri": URI},
