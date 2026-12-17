@@ -20516,7 +20516,7 @@
     {
       "id": 4095,
       "title": "[Sonnet] checker diagnostics: when an argument can't be inferred, name the unsolved term, not the parameter (_decl) (SW-4093)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -20524,9 +20524,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Name the unsolved term, not the parameter _decl. Size S. Evidence: no commit",
+      "body": "Triage (D3799, 2026-11-29): Name the unsolved term, not the parameter _decl. Size S. Evidence: no commit\n\nStarted 17 Dec 23:55, Sonnet, est. 30 min; reproduce first (no repro on the ticket).",
       "created": "2026-11-18",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
