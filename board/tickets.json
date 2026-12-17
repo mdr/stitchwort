@@ -6342,7 +6342,7 @@
     {
       "id": 1954,
       "title": "[DeepSeek] Small editor and formatter fixes (see the review)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6351,10 +6351,15 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From docs/reviews/code-review-cli-lsp-web-fmt.md (lane H). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Small fixes listed in the review. Size M. Evidence: docs/reviews/code-review-cli-lsp-web-fmt.md lane H\n\nStarted 17 Dec 14:32, DeepSeek, est. 30 min (check each finding still applies; F10 skipped, needs SW-1922).",
+      "body": "From docs/reviews/code-review-cli-lsp-web-fmt.md (lane H). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Small fixes listed in the review. Size M. Evidence: docs/reviews/code-review-cli-lsp-web-fmt.md lane H\n\nStarted 17 Dec 14:32, DeepSeek, est. 30 min (check each finding still applies; F10 skipped, needs SW-1922).\n\nModel result: DeepSeek, worked (F14 already fixed by SW-3606; F18's project-test override kept with reason), ~30 min (est. 30). Broke the test budget once: ran the whole-AoC web project test (317 s) to try removing the override.",
       "created": "2026-11-07",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "b08a30e00",
+        "7e52e6b7f",
+        "caf4388e0",
+        "78cbb69a0"
+      ]
     },
     {
       "id": 1958,
