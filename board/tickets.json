@@ -63460,7 +63460,7 @@
     {
       "id": 7157,
       "title": "Proof search: 8 of the 10 misses in the pinned std bench sample are …Example theorems or runs… lemmas proved by a lemma applied at a different instance; see whether stage 2 should find those (SW-7156 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
