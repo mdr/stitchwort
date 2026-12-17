@@ -63590,7 +63590,7 @@
     {
       "id": 7164,
       "title": "Proof search: Map.getIndexByOfMemExample's lemma is a hit with 2 plans but no plan's check closes the goal; find out why (SW-7157 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63599,10 +63599,13 @@
         "sev:minor"
       ],
       "epic": "proof-search",
-      "body": "Started 17 Dec 21:54, Sonnet, est. 30 min.",
+      "body": "Started 17 Dec 21:54, Sonnet, est. 30 min.\n\nModel result: Sonnet, worked (one rework on my wrong review premise), ~45 min (est. 30). Cause: parser's lambda-result-type lookahead took an ∃/∀'s => in an annotation for a lambda's, so search's text-path checks of any quantified goal failed E-PARSE. Now each ∃/∀ consumes one =>. Std bench 18 → 19/27 (bar 70%); real 2021 goals 22/26.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "a477e98225",
+        "b4d4887c7d"
+      ]
     },
     {
       "id": 7165,
