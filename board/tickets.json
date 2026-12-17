@@ -63265,7 +63265,7 @@
     {
       "id": 7149,
       "title": "Unknowns: origin note suppressed when the two sides' heads clash ([[]] against List (Option Nat) leaves _a unexplained); patlet fresh_telescope and effects operation-argument unknowns have no origin; origin notes could point at the span when two of the same type are involved (SW-3576 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63273,7 +63273,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 16:03, Sonnet, est. 35 min.",
+      "body": "Started 17 Dec 16:03, Sonnet, est. 35 min.\n\nItem 1: SW-7043 suppression kept (a mismatch of List against Option is not about the unknown); the dangling _a now prints as _. Item 2: no origin added: patlet unknowns only show in head-clash mismatches (now _), effect label args print as an ellipsis. Item 3: label at each of two alike unknowns. Commit af34ed7781.\n",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
