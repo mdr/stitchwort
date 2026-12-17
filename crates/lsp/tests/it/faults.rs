@@ -31,7 +31,11 @@ struct Server {
 
 impl Server {
     fn start(options: Options) -> Server {
-        let s = Server::bare(options);
+        Server::start_with(json!({}), options)
+    }
+
+    fn start_with(capabilities: Value, options: Options) -> Server {
+        let s = Server::bare_with(capabilities, options);
         s.open(URI, TEXT);
         s.wait_for(|m| m["method"] == "textDocument/publishDiagnostics");
         s
@@ -39,6 +43,10 @@ impl Server {
 
     /// Initialized, with nothing open; two projects.
     fn bare(options: Options) -> Server {
+        Server::bare_with(json!({}), options)
+    }
+
+    fn bare_with(capabilities: Value, options: Options) -> Server {
         let memory = common::cached_memory(STACK);
         memory.add(MemoryProject {
             root: "/memory/proj".into(),
@@ -61,7 +69,7 @@ impl Server {
             next_id: 1,
             seen: Default::default(),
         };
-        s.request("initialize", json!({"capabilities": {}}));
+        s.request("initialize", json!({"capabilities": capabilities}));
         s.notify("initialized", json!({}));
         s
     }
@@ -103,6 +111,15 @@ impl Server {
         self.client
             .sender
             .send(serde_json::from_value::<Message>(n).unwrap())
+            .unwrap();
+    }
+
+    /// Answers a request the server made to the client.
+    fn answer(&self, ask: &Value, result: Value) {
+        let response = json!({"jsonrpc": "2.0", "id": ask["id"], "result": result});
+        self.client
+            .sender
+            .send(serde_json::from_value::<Message>(response).unwrap())
             .unwrap();
     }
 
@@ -223,6 +240,36 @@ fn a_panicking_hover_is_answered_with_an_error_and_the_server_goes_on() {
     let mut s = Server::start(options);
     let first = s.hover();
     assert_eq!(first["error"]["code"], -32603, "{first}");
+    let second = s.hover();
+    assert!(second.get("error").is_none(), "{second}");
+    s.stop();
+}
+
+/// SW-2632: a client that can show buttons is offered "Restart Server" on a
+/// recovery notice, through `window/showMessageRequest`; its answer leaves
+/// the server running.
+#[test]
+fn a_recovery_notice_offers_restart_server_when_the_client_can_show_buttons() {
+    let options = Options::new(STACK);
+    *options.faults.request_panic.lock().unwrap() = Some("textDocument/hover".to_string());
+    let mut s = Server::start_with(json!({"window": {"showMessage": {}}}), options);
+    let first = s.hover();
+    assert_eq!(first["error"]["code"], -32603, "{first}");
+    let seen = (s.seen.borrow().iter())
+        .find(|m| m["method"] == "window/showMessageRequest")
+        .cloned();
+    let ask = match seen {
+        Some(ask) => ask,
+        None => s.wait_for(|m| m["method"] == "window/showMessageRequest"),
+    };
+    let message = ask["params"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("recovered"), "{ask}");
+    assert_eq!(
+        ask["params"]["actions"],
+        json!([{"title": "Restart Server"}]),
+        "{ask}"
+    );
+    s.answer(&ask, json!({"title": "Restart Server"}));
     let second = s.hover();
     assert!(second.get("error").is_none(), "{second}");
     s.stop();

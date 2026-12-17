@@ -29,6 +29,30 @@ function configuredPath() {
   return vscode.workspace.getConfiguration('stitchwort').get('path');
 }
 
+// A server's message with buttons (`window/showMessageRequest`), shown the
+// way vscode-languageclient shows it, except that the recovery notices'
+// "Restart Server" button runs this extension's command: the server can't
+// restart itself.
+function showMessageRequest(params) {
+  const show = (message, ...items) => {
+    switch (params.type) {
+      case 1: // LSP MessageType.Error
+        return vscode.window.showErrorMessage(message, ...items);
+      case 2: // LSP MessageType.Warning
+        return vscode.window.showWarningMessage(message, ...items);
+      default:
+        return vscode.window.showInformationMessage(message, ...items);
+    }
+  };
+  return show(params.message, ...(params.actions || [])).then((picked) => {
+    if (picked && picked.title === 'Restart Server') {
+      // After the answer goes back: stopping the client closes the connection.
+      setTimeout(() => vscode.commands.executeCommand('stitchwort.restartServer'), 0);
+    }
+    return picked;
+  });
+}
+
 // The settings the server reads, from the user's configuration.
 function serverSettings() {
   const config = vscode.workspace.getConfiguration('stitchwort');
@@ -76,6 +100,9 @@ function startClient() {
     },
   };
   client = new LanguageClient('stitchwort', 'Stitchwort', serverOptions, clientOptions);
+  // The client's own handler sends the chosen button to the server and no
+  // further; ours catches the "Restart Server" one here.
+  client.onRequest('window/showMessageRequest', showMessageRequest);
   clientStarted = client.start();
   clientStarted.catch((err) => {
     if (!warnedMissingCli) {

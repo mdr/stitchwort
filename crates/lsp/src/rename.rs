@@ -545,7 +545,7 @@ impl Checker {
     /// Asks the client to offer "Rename anyway", if it can: the id of the
     /// request.
     fn offer(&mut self, plan: &RenamePlan, count: usize) -> Option<String> {
-        if !self.options.offer_rename_anyway {
+        if !self.options.offer_buttons {
             return None;
         }
         self.requests += 1;

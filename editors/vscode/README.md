@@ -236,7 +236,12 @@ on a reload.
 
 The server catches internal errors and tells the editor in a pop-up; these
 are bugs in the server, not errors in your program. The "Stitchwort" output
-channel has the details.
+channel has the details. Each pop-up about an internal error is sent as a
+`window/showMessageRequest` with a **Restart Server** button: picking it runs
+the extension's "Stitchwort: Restart Server" command, which restarts the
+server without a window reload (the extension catches the reply and runs
+the command; the server can't restart itself). The whole window can still be
+reloaded as before.
 
 - **"Stitchwort hit an internal error and recovered. Details are in the
   Stitchwort output; please report it."** A checker or proof-search thread
@@ -244,22 +249,25 @@ channel has the details.
   once per session. Read the output channel and report the crash.
 - **"Stitchwort stopped checking after an internal error. Reload the
   window."** The checker ended and a replacement could not be started, so
-  diagnostics have stopped. Reload the window.
+  diagnostics have stopped. Restart the server (or reload the window).
 - **"Stitchwort stopped checking after repeated internal errors. Reload
   the window to start again."** Checking used up its session-wide restart
-  budget, so it has stopped for every project. Reload the window.
+  budget, so it has stopped for every project. Restart the server (or
+  reload the window).
 - **"Stitchwort stopped checking `<project>` after repeated internal
   errors. Reload the window to start again."** (or "... Edit one of its
   files to try again.") One project used up its own restart budget. Edit a
-  file of that project when the pop-up says so; otherwise reload the
-  window. Other projects keep checking.
+  file of that project when the pop-up says so; otherwise restart the
+  server or reload the window. Other projects keep checking.
 - **"Stitchwort stopped running proof searches after repeated internal
   errors. Reload the window to get them back."** The pool behind "Search
   for a proof" and the proof quick fixes has stopped; diagnostics keep
-  working. Reload the window to restart it.
+  working. Restart the server (or reload the window) to get them back.
 - **The standard library can't be found or read.** The server shows that
   error, naming the directory it tried and suggesting `--std-dir` or
   `STITCHWORT_STD_DIR`, and stops. Fix the location and reload the window.
+  This error is a plain message before the server starts, with no Restart
+  Server button.
 
 The "Rename anyway" question (see **Rename** above) is a normal refusal,
 not one of these.

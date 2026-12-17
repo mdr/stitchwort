@@ -189,8 +189,9 @@ pub struct Options {
     pub refresh_hints: bool,
     /// The client can show a message with buttons
     /// (`window/showMessageRequest`): a refused rename offers "Rename
-    /// anyway" that way. Set by `initialize`.
-    pub offer_rename_anyway: bool,
+    /// anyway" that way, and recovery notices offer "Restart Server". Set by
+    /// `initialize`.
+    pub offer_buttons: bool,
     /// The client applies edits the server asks it to
     /// (`workspace/applyEdit`): a lint's fix with a trial is applied that
     /// way once the trial passes. Set by `initialize`.
@@ -583,7 +584,7 @@ impl Options {
             refresh_tokens: false,
             work_done_progress: false,
             refresh_hints: false,
-            offer_rename_anyway: false,
+            offer_buttons: false,
             apply_edit: false,
             members: Arc::default(),
             faults: Arc::default(),
@@ -673,7 +674,7 @@ fn initialize(params: &serde_json::Value, options: &mut Options) -> (serde_json:
         supports("/capabilities/workspace/codeLens/refreshSupport"),
         Ordering::Relaxed,
     );
-    options.offer_rename_anyway = params.pointer("/capabilities/window/showMessage").is_some();
+    options.offer_buttons = params.pointer("/capabilities/window/showMessage").is_some();
     options.apply_edit = supports("/capabilities/workspace/applyEdit");
     let document_changes = params
         .pointer("/capabilities/workspace/workspaceEdit/documentChanges")
@@ -747,7 +748,10 @@ pub fn serve_from(
     let nav = Arc::new(RwLock::new(Nav::default()));
     let cancel = Arc::new(AtomicBool::new(false));
     let (to_checker, edits) = crossbeam_channel::unbounded();
-    let notices = Arc::new(Notices::new(connection.sender.clone()));
+    let notices = Arc::new(Notices::new(
+        connection.sender.clone(),
+        options.offer_buttons,
+    ));
     let checker = {
         let nav = nav.clone();
         let cancel = cancel.clone();
@@ -1435,7 +1439,7 @@ fn keep_search_worker(
         if !lock(&searches.budget).spend() {
             searches.stopped.store(true, Ordering::SeqCst);
             if !searches.told_stopped.swap(true, Ordering::SeqCst) {
-                notices.always(
+                notices.recovery(
                     lsp_types::MessageType::ERROR,
                     "Stitchwort stopped running proof searches after repeated internal errors. \
                      Reload the window to get them back.",
@@ -1496,19 +1500,38 @@ impl Budget {
     }
 }
 
-/// What the user is told about internal errors (`window/showMessage`).
+/// The button recovery notices offer when the client can show buttons: the
+/// client's own "Restart Server" command (`editors/vscode/extension.js`).
+const RESTART_SERVER: &str = "Restart Server";
+
+/// What the user is told about internal errors (`window/showMessage`, or
+/// `window/showMessageRequest` with a "Restart Server" button when the
+/// client can show buttons).
 struct Notices {
     sender: Sender<Message>,
     /// The first recovered panic of the session has been shown.
     told: AtomicBool,
+    /// The client shows messages with buttons (`window/showMessageRequest`):
+    /// recovery notices offer "Restart Server" that way.
+    buttons: AtomicBool,
+    /// Counts the button requests, so that each has its own id (distinct
+    /// from the rename and refresh request ids).
+    requests: AtomicU64,
 }
 
 impl Notices {
-    fn new(sender: Sender<Message>) -> Self {
+    fn new(sender: Sender<Message>, buttons: bool) -> Self {
         Notices {
             sender,
             told: AtomicBool::new(false),
+            buttons: AtomicBool::new(buttons),
+            requests: AtomicU64::new(0),
         }
+    }
+
+    /// Sets whether recovery notices offer the "Restart Server" button.
+    fn set_buttons(&self, buttons: bool) {
+        self.buttons.store(buttons, Ordering::SeqCst);
     }
 
     /// A panic the server recovered from: logged, and shown the first time
@@ -1522,7 +1545,7 @@ impl Notices {
     /// the panic itself.
     fn tell_recovered(&self) {
         if !self.told.swap(true, Ordering::SeqCst) {
-            self.always(
+            self.recovery(
                 lsp_types::MessageType::WARNING,
                 "Stitchwort hit an internal error and recovered. Details are in the \
                  Stitchwort output; please report it.",
@@ -1530,7 +1553,29 @@ impl Notices {
         }
     }
 
-    fn always(&self, kind: lsp_types::MessageType, message: &str) {
+    /// A notice about recovering from an internal error: a request with the
+    /// "Restart Server" button when the client can show it, else a plain
+    /// notification.
+    fn recovery(&self, kind: lsp_types::MessageType, message: &str) {
+        if self.buttons.load(Ordering::SeqCst) {
+            let n = self.requests.fetch_add(1, Ordering::SeqCst) + 1;
+            let request = Request::new(
+                lsp_server::RequestId::from(format!("stitchwort-notice-{n}")),
+                "window/showMessageRequest".to_string(),
+                serde_json::json!({
+                    "type": kind,
+                    "message": message,
+                    "actions": [{ "title": RESTART_SERVER }],
+                }),
+            );
+            let _ = self.sender.send(request.into());
+        } else {
+            self.plain(kind, message);
+        }
+    }
+
+    /// A plain `window/showMessage` notification, with no button.
+    fn plain(&self, kind: lsp_types::MessageType, message: &str) {
         let n = Notification::new(
             "window/showMessage".to_string(),
             serde_json::json!({ "type": kind, "message": message }),
@@ -3214,7 +3259,7 @@ impl Main {
             let version = lock(&self.searches.versions).get(uri).copied().unwrap_or(0);
             if self.formatter_bugs.borrow_mut().first_time(uri, version) {
                 self.notices
-                    .always(lsp_types::MessageType::WARNING, FORMATTER_BUG);
+                    .plain(lsp_types::MessageType::WARNING, FORMATTER_BUG);
             }
         }
         edits
@@ -4221,7 +4266,7 @@ fn keep_checker(
             Ok(Ok(exit)) => exit,
             Ok(Err(_)) | Err(_) => {
                 // Nothing to build a successor from.
-                notices.always(
+                notices.recovery(
                     lsp_types::MessageType::ERROR,
                     "Stitchwort stopped checking after an internal error. \
                      Reload the window.",
@@ -4260,7 +4305,7 @@ fn keep_checker(
                 quarantine(&notices, &mut kept, workspace, true, true, &panic.message);
             }
         } else if !session.spend() {
-            notices.always(
+            notices.recovery(
                 lsp_types::MessageType::ERROR,
                 "Stitchwort stopped checking after repeated internal errors. Reload \
                  the window to start again.",
@@ -4301,7 +4346,7 @@ fn quarantine(
     let name =
         (workspace.file_name()).map_or("a file".to_string(), |n| n.to_string_lossy().into_owned());
     if tell {
-        notices.always(
+        notices.recovery(
             lsp_types::MessageType::ERROR,
             &format!(
                 "Stitchwort stopped checking {name} after repeated internal errors. {}",
@@ -5617,7 +5662,7 @@ impl Inline {
             nav.clone(),
             cancel.clone(),
         );
-        let notices = Arc::new(Notices::new(server.sender.clone()));
+        let notices = Arc::new(Notices::new(server.sender.clone(), options.offer_buttons));
         let main = Main {
             connection: server,
             source,
@@ -5729,7 +5774,8 @@ impl Inline {
                     (self.main.refresh_hints).store(self.options.refresh_hints, Ordering::Relaxed);
                     self.checker.options.refresh_tokens = self.options.refresh_tokens;
                     self.checker.options.refresh_hints = self.options.refresh_hints;
-                    self.checker.options.offer_rename_anyway = self.options.offer_rename_anyway;
+                    self.checker.options.offer_buttons = self.options.offer_buttons;
+                    self.main.notices.set_buttons(self.options.offer_buttons);
                     self.checker.options.apply_edit = self.options.apply_edit;
                     self.checker.options.open_scope = self.options.open_scope;
                     let response = Response::new_ok(request.id, reply);
