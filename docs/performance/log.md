@@ -46,6 +46,31 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 17 Dec 2026
 
+### SW-1807: a proof search in a folder with a check cache uses the kept session; members, context and expansion don't
+
+Measured through the language server (a release build, a lone file importing
+`Nat` and again 14 modules, machine load about 100, median of the runs
+shown; warm shared cache):
+
+| Request | Fresh session (before) | Kept session (tried) |
+|---|---|---|
+| completion after a dot, first / next | 0.17 / 0.18 s | 1.08 / 1.0 s, and no items |
+| `stitchwort/contextAt`, first / next | 0.17 / 0.16 s | 0.95 / 0.98 s, and no context |
+| search in a folder with no cache, first / next | 2.8 / 0.96 s | 3.0 / 0.91 s (SW-1241) |
+| search in a folder with a cache, first / next | 35.8 / 1.1 s | 39.4 / 0.8 s |
+
+A fresh session loads only the library files the file uses (0.17 s, the
+imports made no difference), so members, context and expansion did not load
+the library per request. Routing them through the kept session (all of the
+library loaded) cost 1 s a request, and its answers were empty
+(`members_at_text` and `context_at_text` on a session whose library is
+loaded and rewound; not investigated): rejected, left as they were. What did
+load twice was a search in a folder with a check cache: the fresh library
+session and the fresh checking session each loaded through the cache. It now
+uses the kept session as the folder with no cache does: 1.1 s to 0.8 s a
+search (0.3 s less), the first search about the same (a cold cache fills in
+both).
+
 ### SW-7155: proof search reserves a tenth of its work budget for the induction-hypothesis stage
 
 `search --at`'s stages share one work cap, and the induction hypothesis's
