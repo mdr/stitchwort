@@ -4051,10 +4051,13 @@ fn unknown_head(cx: &Ctx, rule: &RewriteRule, place: Place, equation: &Equation)
 /// definition being checked), if that is what `goal` computes from: for
 /// messages, since `rewrite` searches the goal as it computes.
 fn goal_as_written(cx: &mut Ctx, written: Option<Term>, goal: &Value) -> Result<Option<Term>> {
-    let own = cx
-        .goal
-        .as_ref()
-        .and_then(|(level, term)| (*level == cx.level()).then(|| Term::clone(term)));
+    let own = match cx.arm_goal_as_written(goal) {
+        Some(term) => Some(term),
+        None => cx
+            .goal
+            .as_ref()
+            .and_then(|(level, term)| (*level == cx.level()).then(|| Term::clone(term))),
+    };
     for term in written.into_iter().chain(own) {
         let Ok(value) = cx.eval(&term) else { continue };
         if crate::undo::unify(cx, &value, goal)? {
