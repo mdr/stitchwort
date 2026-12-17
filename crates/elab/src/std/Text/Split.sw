@@ -69,9 +69,8 @@ test "splitOn at the ends" := Text.splitOn "-a-" "-" == ["", "a", ""]
 --| The finished pieces in `acc`, newest first, joined with `sep` and followed
 --| by one `sep`, ready for the piece still being read; empty when nothing has
 --| finished.
-def Text.splitOnFinished (sep: List Char): (acc: List Text) → List Char
-  | [] => []
-  | [piece, ..acc] => List.append (Text.splitOnFinished sep acc) (List.append (Text.toList piece) sep)
+def Text.splitOnFinished (sep: List Char) (acc: List Text): List Char :=
+  List.foldRight acc [] (piece folded => List.append folded (List.append (Text.toList piece) sep))
 
 --| A non-empty list of texts joined with `separator` starts with its first
 --| text, then the separator, then the rest joined.
@@ -101,30 +100,47 @@ theorem Text.joinWithReverseFinishedMore ∀ (sepChars: List Char) (acc more: Li
     | [piece, ..rest] =>
       let more': List Text := [piece, ..more]
       let moreNonEmpty: more' ≠ [] := List.consNotNil piece more
-      Eq.trans
-        (Eq.cong
-          (texts => Text.joinWith texts (MkText sepChars))
-          (Eq.trans
-            (Eq.cong (xs => List.append xs more) (List.reverseCons piece rest))
-            (List.appendAssoc (List.reverse rest) [piece] more)))
-        (Eq.trans
-          (Text.joinWithReverseFinishedMore sepChars rest more' moreNonEmpty)
-          (Eq.cong MkText
+      calc Text.joinWith (List.append (List.reverse [piece, ..rest]) more) (MkText sepChars)
+        _ = Text.joinWith (List.append (List.reverse rest) more') (MkText sepChars) :=
+          Eq.cong
+            (texts => Text.joinWith texts (MkText sepChars))
             (Eq.trans
-              (Eq.cong
-                (joined => List.append (Text.splitOnFinished sepChars rest) (Text.toList joined))
-                (Text.joinWithConsNonEmpty piece more (MkText sepChars) nonEmpty))
-              (Eq.trans
-                (Eq.cong
-                  (tails => List.append (Text.splitOnFinished sepChars rest) tails)
-                  (List.appendAssoc
-                    (Text.toList piece)
-                    sepChars
-                    (Text.toList (Text.joinWith more (MkText sepChars)))).flipped)
-                (List.appendAssoc
-                  (Text.splitOnFinished sepChars rest)
-                  (List.append (Text.toList piece) sepChars)
-                  (Text.toList (Text.joinWith more (MkText sepChars)))).flipped))))
+              (Eq.cong (xs => List.append xs more) (List.reverseCons piece rest))
+              (List.appendAssoc (List.reverse rest) [piece] more))
+        _ = MkText
+            (List.append (Text.splitOnFinished sepChars rest) (Text.toList (Text.joinWith more' (MkText sepChars)))) :=
+          Text.joinWithReverseFinishedMore sepChars rest more' moreNonEmpty
+        _ = MkText
+            (List.append
+              (Text.splitOnFinished sepChars rest)
+              (Text.toList
+                (Text.append piece (Text.append (MkText sepChars) (Text.joinWith more (MkText sepChars)))))) :=
+          Eq.cong MkText
+            (Eq.cong
+              (joined => List.append (Text.splitOnFinished sepChars rest) (Text.toList joined))
+              (Text.joinWithConsNonEmpty piece more (MkText sepChars) nonEmpty))
+        _ = MkText
+            (List.append
+              (Text.splitOnFinished sepChars rest)
+              (List.append
+                (List.append (Text.toList piece) sepChars)
+                (Text.toList (Text.joinWith more (MkText sepChars))))) :=
+          Eq.cong MkText
+            (Eq.cong
+              (tails => List.append (Text.splitOnFinished sepChars rest) tails)
+              (List.appendAssoc
+                (Text.toList piece)
+                sepChars
+                (Text.toList (Text.joinWith more (MkText sepChars)))).flipped)
+        _ = MkText
+            (List.append
+              (List.append (Text.splitOnFinished sepChars rest) (List.append (Text.toList piece) sepChars))
+              (Text.toList (Text.joinWith more (MkText sepChars)))) :=
+          Eq.cong MkText
+            (List.appendAssoc
+              (Text.splitOnFinished sepChars rest)
+              (List.append (Text.toList piece) sepChars)
+              (Text.toList (Text.joinWith more (MkText sepChars)))).flipped
 
 --| Joining the reversed accumulator of finished pieces and the current piece
 --| is `Text.splitOnFinished` followed by the current piece's characters.
@@ -171,23 +187,38 @@ theorem Text.splitOnLoopJoin ∀ (first: Char) (rest: List Char) (acc: List Text
                   char,
                   ..chars
                 ] :=
-                Eq.trans
-                  (Eq.cong
-                    (front => List.append front chars)
-                    (Eq.cong (piece => List.append (Text.splitOnFinished [first, ..rest] acc) piece) pSame))
-                  (Eq.trans
-                    (List.appendAssoc
+                calc List.append
+                  (List.append (Text.splitOnFinished [first, ..rest] acc) (List.reverseOnto [char, ..cur] []))
+                  chars
+                  _ = List.append
+                      (List.append
+                        (Text.splitOnFinished [first, ..rest] acc)
+                        (List.append (List.reverseOnto cur []) [char]))
+                      chars :=
+                    Eq.cong
+                      (front => List.append front chars)
+                      (Eq.cong (piece => List.append (Text.splitOnFinished [first, ..rest] acc) piece) pSame)
+                  _ = List.append
+                      (Text.splitOnFinished [first, ..rest] acc)
+                      (List.append (List.append (List.reverseOnto cur []) [char]) chars) :=
+                    List.appendAssoc
                       (Text.splitOnFinished [first, ..rest] acc)
                       (List.append (List.reverseOnto cur []) [char])
-                      chars)
-                    (Eq.trans
-                      (Eq.cong
-                        (tail => List.append (Text.splitOnFinished [first, ..rest] acc) tail)
-                        (List.appendAssoc (List.reverseOnto cur []) [char] chars))
-                      (List.appendAssoc (Text.splitOnFinished [first, ..rest] acc) (List.reverseOnto cur []) [
-                        char,
-                        ..chars
-                      ]).flipped))
+                      chars
+                  _ = List.append
+                      (Text.splitOnFinished [first, ..rest] acc)
+                      (List.append (List.reverseOnto cur []) [char, ..chars]) :=
+                    Eq.cong
+                      (tail => List.append (Text.splitOnFinished [first, ..rest] acc) tail)
+                      (List.appendAssoc (List.reverseOnto cur []) [char] chars)
+                  _ = List.append (List.append (Text.splitOnFinished [first, ..rest] acc) (List.reverseOnto cur [])) [
+                      char,
+                      ..chars
+                    ] :=
+                    (List.appendAssoc (Text.splitOnFinished [first, ..rest] acc) (List.reverseOnto cur []) [
+                      char,
+                      ..chars
+                    ]).flipped
               Eq.trans (Text.splitOnLoopJoin first rest acc [char, ..cur] chars Zero) (Eq.cong MkText listSame)
             | True =>
               match Text.startsWithCharsRest [first, ..rest] [char, ..chars] hit with
