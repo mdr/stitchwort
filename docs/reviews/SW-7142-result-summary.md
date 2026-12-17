@@ -110,6 +110,21 @@ warn again; `k4` warns (machine 0, an overcharge as before); `base` and
 copies warns. `r/`, `rb/` and `n/` are unchanged from the table above, and
 `Aoc.Common` (`--no-cache`) still has no warning.
 
+**B2 (the review's recheck).** A function read out of a record and
+applied (`cb.f c`, `s.f c`) is a call of the field accessor with more
+arguments than it takes. `judge` read it through the accessor's summary,
+which describes the function value (part of `cb`), not what applying it
+returns, so `h`'s summary said `.snd` relies on `cb` alone and the
+caller's `cells` passed as `c` was let go of (`r1`, `r7`: machine 1, no
+warning). Counting every argument as held, as the review suggested, isn't
+enough: the wrong summary is `h`'s own. Now a call given more arguments
+than its callee takes is never judged through the summary: it is
+`NotOwned`, unless its result type holds no array. That is no looser than
+before for any program (the summary was never right for such a call), so
+it can only add warnings. `r1`, `r7` warn again; they are cost_audit
+machine cases `resultField` and `resultBoth`, with verdict checks (no
+pairs: `.time` can't call a function from data).
+
 The remaining over-warnings: `n1`'s and `n5`'s are inside the helper (a
 recursive call passed `same` and `cells` together, judged at the `let` of
 `same`; SW-7131's `drops` exempts only a literal's field), `n6` (a read

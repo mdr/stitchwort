@@ -1173,7 +1173,9 @@ struct An<'a> {
     /// `Within` sources name: a callback's result ([`Source::Result`]) holds
     /// whatever the callee handed the callback, and a [`Source::Shared`]
     /// part anything, so a summary with either names every parameter. A
-    /// new [`Source`] must be checked against this.
+    /// call given more arguments than its callee takes (`cb.f c`) isn't
+    /// judged through the summary at all. A new [`Source`] must be checked
+    /// against this.
     results: std::cell::RefCell<Vec<(usize, Vec<usize>)>>,
     /// The value of each `let` whose judgement failed, whole or in part, by
     /// its key: judged again while a call's result is being judged
@@ -2813,6 +2815,14 @@ impl An<'_> {
                         // No array can be in the result (SW-6562).
                         if self.e.result_holds_nothing(*id, &args) {
                             return Ok(Vec::new());
+                        }
+                        // Given more arguments than it takes (`cb.f c`),
+                        // the callee returns a function that is applied:
+                        // its summary describes that function, not what
+                        // applying it returns, which may hold any of the
+                        // arguments or anything the function captured.
+                        if args.len() > def.arity() {
+                            return Err((Reason::NotOwned, None));
                         }
                         // A field read with a dot, `table.cells`, takes the
                         // field as a projection does: the runtime moves it

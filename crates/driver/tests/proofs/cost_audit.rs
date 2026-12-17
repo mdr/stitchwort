@@ -2165,6 +2165,30 @@ def resultHandsTwiceFresh (count: Nat): Nat :=
   let cells := Array.replicate count 0
   match resultHandsTwice cells cells (x => x) 2 with
     | (r, q) => (r.set 0 1).size + q.size
+
+type HandsCb = { f: Array Nat -> Array Nat, m: Nat }
+
+def resultField (c: Array Nat) (s: Array Nat) (cb: HandsCb) (k: Nat): (Array Nat, Array Nat) :=
+  match k with
+    | Succ j => resultField c s cb j
+    | 0 => (s, cb.f c)
+
+def resultFieldFresh (count: Nat): Nat :=
+  let cells := Array.replicate count 0
+  match resultField cells cells { f = x => x, m = 0 } 2 with
+    | (r, q) => (r.set 0 1).size + q.size
+
+type HandsBoth = { cells: Array Nat, f: Array Nat -> Array Nat }
+
+def resultBoth (c: Array Nat) (s: HandsBoth) (k: Nat): (Array Nat, Array Nat) :=
+  match k with
+    | Succ j => resultBoth c s j
+    | 0 => (s.cells, s.f c)
+
+def resultBothFresh (count: Nat): Nat :=
+  let cells := Array.replicate count 0
+  match resultBoth cells { cells, f = x => x } 2 with
+    | (r, q) => (r.set 0 1).size + q.size
 ";
 
 const LAST_USE: &[Pair] = &[
@@ -3332,6 +3356,9 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         // A callback's result may hold anything the callee handed it.
         check("resultHandsFresh", &[Reason::UsedLater]);
         check("resultHandsTwiceFresh", &[Reason::UsedLater]);
+        // So may a function read from a record and applied.
+        check("resultFieldFresh", &[Reason::UsedLater]);
+        check("resultBothFresh", &[Reason::UsedLater]);
         // Show every checked definition's verdict and reason when any
         // differs, so a lane sees all mismatches in one run.
         let mut wrong: Vec<String> = Vec::new();
@@ -3667,6 +3694,11 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         // it twice (SW-7142 review, B1).
         ("resultHandsFresh 50", true, "resultHands"),
         ("resultHandsTwiceFresh 50", true, "resultHandsTwice"),
+        // The same through a function read from a record and applied
+        // (`cb.f c`, `s.f c`); no pair: `.time` can't call a function
+        // from data (SW-7142 review, B2).
+        ("resultFieldFresh 50", true, "resultField"),
+        ("resultBothFresh 50", true, "resultBoth"),
     ];
     let cases = (cases.into_iter().map(|(call, copies)| (call, copies, None))).chain(
         recursive
