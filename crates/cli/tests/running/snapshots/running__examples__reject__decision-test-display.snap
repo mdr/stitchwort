@@ -75,3 +75,23 @@ expression: output
     │ 
     │ Note 3: (see the note above: "the goal isn't stuck…")
 ────╯
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits c.toNat.equal d.toNat = False, (c.code <= d.code) = True
+    ╭─[ reject/decision-test-display.sw:14:62 ]
+    │
+ 14 │ theorem closedCharDecision ∀ (c d: Char): (c < d) = False := cases
+    │                                                              ──┬──  
+    │                                                                ╰──── this `cases`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           c = 'a'
+    │           d = 'b'
+    │         `(c < d) = False` is false at those values:
+    │           left:  True
+    │           right: False
+    │ 
+    │ Note 2: goal: True = False
+    │ 
+    │ Note 3: (see the note above: "the goal isn't stuck…")
+    │ 
+    │ Note 4: 2 other cases were closed (2 by computation)
+────╯
