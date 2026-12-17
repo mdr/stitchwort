@@ -1296,7 +1296,7 @@ impl An<'_> {
         // The nodes that are a call's function part: only the whole call
         // is looked at, since the runtime drops an argument of a call with
         // all its arguments only.
-        let mut inner = std::collections::HashSet::new();
+        let mut inner = HashSet::default();
         for (t, binders) in body.subterms() {
             match t {
                 Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..)
