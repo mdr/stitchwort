@@ -509,6 +509,10 @@ times. A clean rebuild with `RUSTC_WRAPPER=` empty is the test of one run.
   scratch file.
 - Wait for a quiet machine with task load:wait -- 8 before timing.
 - Summarise a profile with dev/prof-summary.py.
+- **Reproducing editor behaviour without VS Code:** `nix develop -c python3
+  dev/lsp-probe.py FILE --open --wait-diagnostics --hover 10:5 --completion
+  11:8` drives `stitchwort lsp` over stdio, answers the server's requests,
+  and prints each step's time and result (SW-5106).
 
 ### Example sweeps, snapshots and std terms (SW-4682)
 
