@@ -160,6 +160,18 @@ fn a_quantifier_in_an_annotation_is_not_a_lambda_result_type() {
     ] {
         rhs_of(text).unwrap_or_else(|e| panic!("{text}: {e:?}"));
     }
+    // A quantifier's `=>` is its own, so a lambda whose result type is a
+    // quantifier, with one more `=>`, is still refused as one.
+    for text in [
+        "def f : Nat := (x: Nat): ∃ (y: Nat) => y = x => (x, byComputing)\n",
+        "def f : Nat := (x: Nat): ∃ (a: Nat) => ∀ (b: Nat) => a = b => x\n",
+    ] {
+        let message = error_text(text);
+        assert!(
+            message.contains("doesn't take a result type"),
+            "{text}: {message}"
+        );
+    }
 }
 
 #[test]

@@ -452,16 +452,24 @@ impl<'t> Parser<'t> {
         }
         let colon = i;
         i += 1;
+        // Quantifiers met so far whose `=>` hasn't come: each takes one, so
+        // `(e): ∃ (y: T) => P` is an annotation, and `(x: A): ∃ (y: T) => P
+        // => body` a lambda with a result type.
+        let mut quantifiers = 0;
         while i < self.tokens.len() && !self.is_stop(i) {
             match &self.tokens[i].tok {
+                Tok::KwExists | Tok::KwForall => {
+                    quantifiers += 1;
+                    i += 1;
+                }
+                Tok::FatArrow if quantifiers > 0 => {
+                    quantifiers -= 1;
+                    i += 1;
+                }
                 Tok::FatArrow => return Some(colon),
                 // A closer here ends the bracket the expression is in, so a
                 // `=>` after it belongs to an enclosing lambda.
                 Tok::ColonEq | Tok::RParen | Tok::RBracket | Tok::RBrace => return None,
-                // The `=>` of a quantifier (`(e): ∃ (y: T) => P`, a term
-                // annotated with a statement) is its own, and its body runs
-                // to the end of the expression.
-                Tok::KwExists | Tok::KwForall => return None,
                 Tok::LParen | Tok::LBracket | Tok::LBrace => match self.matching[i] {
                     NO_PARTNER => return None,
                     close => i = close as usize + 1,
