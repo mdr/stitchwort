@@ -1,5 +1,5 @@
 {
-  "next": 7153,
+  "next": 7154,
   "tickets": [
     {
       "id": 47,
@@ -1752,7 +1752,7 @@
     {
       "id": 1241,
       "title": "LSP code action in a folder with no .stitchwort/cache elaborates the whole standard library per request (~9 s)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -1762,10 +1762,13 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Editor latency in a folder without a cache. Size M. Evidence: ticket: ~9 s per code action without .stitchwort/cache; no commit since\n\nStarted 17 Dec 17:00, Sonnet, est. 45 min (reproduce + profile first).\n\n17 Dec 17:14: Sonnet (~14 min, est. 45): cost was the search command, not the code action. Lone file, no cache: second search 34 s → 0.19 s (kept library session); first search ~33 s unchanged. Review: isolation check between lone files requested.\n\n17 Dec 17:18: isolation check passed: searches_of_files_on_their_own_share_no_definitions (two lone files defining helper differently, then an edit; byComputing closes each only against its own). Reviewed: approved.",
+      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Editor latency in a folder without a cache. Size M. Evidence: ticket: ~9 s per code action without .stitchwort/cache; no commit since\n\nStarted 17 Dec 17:00, Sonnet, est. 45 min (reproduce + profile first).\n\n17 Dec 17:14: Sonnet (~14 min, est. 45): cost was the search command, not the code action. Lone file, no cache: second search 34 s → 0.19 s (kept library session); first search ~33 s unchanged. Review: isolation check between lone files requested.\n\n17 Dec 17:18: isolation check passed: searches_of_files_on_their_own_share_no_definitions (two lone files defining helper differently, then an edit; byComputing closes each only against its own). Reviewed: approved.\n\nModel result: Sonnet, worked, ~14+17 min (est. 45).",
       "created": "2026-11-04",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "7870a753f1",
+        "01f524ae3c"
+      ]
     },
     {
       "id": 1242,
@@ -63344,6 +63347,23 @@
       ],
       "epic": "diagnostics",
       "body": "Started 17 Dec 17:25, DeepSeek, est. 25 min.",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7153,
+      "title": "Two search tests fail on main: search_at_aoc::search_at_on_real_2021_goals (fixture expects Day12 Rules.sw lines SW-6862 rewrote, e.g. 'Inr later => arithmetic [visitsMember cave rest later]') and search_at_bench::stage_two_closes_std_goals_with_their_lemma ('the lemma was among the closers for too few goals'; maybe today's std lemmas or SW-2750's printing). Find when each broke; update the fixture; fix or explain the bench",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "proof-search",
+      "body": "",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
