@@ -2899,7 +2899,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Record types for unused pattern binders in hover and inlay hints. Size M. Evidence: audit 22 Nov: still open\n\nStarted 17 Dec 14:11, Sonnet, est. 40 min (reproduce first).",
+      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Record types for unused pattern binders in hover and inlay hints. Size M. Evidence: audit 22 Nov: still open\n\nStarted 17 Dec 14:11, Sonnet, est. 40 min (reproduce first).\n\n17 Dec 14:27: Sonnet (~16 min, est. 40): hover on unused binders (arms, clauses, destructuring let) shows the type; Row/Leaf carry binders only when navigation is on. Inlay part not done: D2244 keeps inlay type hints to lets. Case-split probe kept (needs constructors). Reviewed: approved; merges after SW-7142's check.",
       "created": "2026-11-06",
       "updated": "2026-12-17",
       "commits": []
