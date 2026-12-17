@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REWRITE-NOTHING] Error: `rewrite` found no `g a b` in the goal
+   ╭─[ reject/rewrite-nothing-nearest-call.sw:9:11 ]
+   │
+ 9 │   rewrite h
+   │           ┬  
+   │           ╰── looking for `g a b`
+   │ 
+   │ Note 1: goal: `g (g (g (g (g (g (g … a) a) a) a) a) a) (g (g (g (g (g (g … a) a) a) a) a) (g (g (g (g (g … a) a) a) a) a)) = g (g (g (g (g (g (g … a) a) a) a) a) a) (g (g (g (g (g (g … a) a) a) a) a) (g (g (g (g (g … a) a) a) a) c))`
+   │ 
+   │ Note 2: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+   │ 
+   │ Note 3: to replace the right side by the left, write `rewrite <- …`
+   │ 
+   │ Note 4: the goal is shortened above; the nearest call to `g a b` in it is `g a a`
+───╯
