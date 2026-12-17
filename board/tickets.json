@@ -2911,7 +2911,7 @@
     {
       "id": 1511,
       "title": "Message: when rewrite finds nothing, show the subterm where its left side was expected, not an elided …",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -2920,10 +2920,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Filed overnight 6 Nov 2026 from SW-1502 (day 14) or SW-1494.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; E-REWRITE-NOTHING is still raised in crates/elab/src/rewrite.rs:243 and 448. Not re-run for the elided subterm.\n\nTriage (D3799, 2026-11-29): Show the subterm, not an ellipsis; not re-run, so confirm the elision first. Size S. Evidence: E-REWRITE-NOTHING still raised at crates/elab/src/rewrite.rs:243,448; elision not rechecked\n\nStarted 17 Dec 15:29, Sonnet, est. 30 min (reproduce first).",
+      "body": "Filed overnight 6 Nov 2026 from SW-1502 (day 14) or SW-1494.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; E-REWRITE-NOTHING is still raised in crates/elab/src/rewrite.rs:243 and 448. Not re-run for the elided subterm.\n\nTriage (D3799, 2026-11-29): Show the subterm, not an ellipsis; not re-run, so confirm the elision first. Size S. Evidence: E-REWRITE-NOTHING still raised at crates/elab/src/rewrite.rs:243,448; elision not rechecked\n\nStarted 17 Dec 15:29, Sonnet, est. 30 min (reproduce first).\n\nDone 17 Dec: reproduced (a goal over 240 chars is shown with …, hiding the near miss). Note added: 'the goal is shortened above; the nearest call to `g a b` in it is `g a a`' (nearest_call in rewrite.rs). Example rewrite-nothing-nearest-call; no existing snapshots changed. Model result: Sonnet, worked, 25 min (est. 30).\n",
       "created": "2026-11-06",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "e779c9e37"
+      ]
     },
     {
       "id": 1512,
