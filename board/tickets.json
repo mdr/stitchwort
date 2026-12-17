@@ -63626,7 +63626,7 @@
     {
       "id": 7166,
       "title": "[DeepSeek] clippy on stitchwort-syntax fails on two lexer.rs lints (lines ~2469, ~2473: single-element array of Range); fix them (SW-7164 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63634,7 +63634,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Started 17 Dec 22:38, DeepSeek, est. 10 min; plus resources.rs:771 useless_vec and interfaces.rs:3255 items_after_test_module (SW-7165 finding).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
