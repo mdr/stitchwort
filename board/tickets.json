@@ -63515,7 +63515,7 @@
     {
       "id": 7161,
       "title": "Messages: rewrite quotes a lemma's left side as computed (Succ (acc + steps)) not as written (acc + Succ steps), because the rule is elaborated by evaluating its type; keep the folded form for messages (SW-1570 finding)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -63523,7 +63523,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 19:55, Sonnet (one lane, SW-7162 then SW-7161), est. 45 min.",
+      "body": "Started 17 Dec 19:55, Sonnet (one lane, SW-7162 then SW-7161), est. 45 min.\n\n17 Dec 20:16: Sonnet lane found the written form isn't kept: elaborate_rule applies the lemma's Pi closure, so acc + Succ steps is already Succ (acc + steps); quote_as_written_shown gives acc + steps + 1. Needs substituting the proof's arguments into the declared type term (metas, rewrite <-, partial application, local hypotheses). Back to backlog; low impact.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
@@ -63531,7 +63531,7 @@
     {
       "id": 7162,
       "title": "Messages: inside a match arm, 'this statement is false; a counterexample' prints the statement unsubstituted (walk steps f acc = x); use the arm's goal as written like SW-7160 (SW-7160 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63539,7 +63539,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 19:55, Sonnet (one lane, SW-7162 then SW-7161), est. 45 min.",
+      "body": "Started 17 Dec 19:55, Sonnet (one lane, SW-7162 then SW-7161), est. 45 min.\n\n17 Dec 20:16: closed as intended (orchestrator's call). The counterexample note (counterexample/mod.rs) searches the whole theorem and lists f's binding (f = 0 in one arm, f = 1 in another); printing the arm's form would contradict it. The arm's goal is shown by SW-7160's 'as written' note right after. Sonnet, ~7 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
