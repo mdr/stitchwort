@@ -229,7 +229,7 @@ impl SearchWorker {
     #[wasm_bindgen(constructor)]
     pub fn new() -> SearchWorker {
         let projects = Arc::new(Memory::default());
-        let options = search_options();
+        let options = options();
         let library = options.library.clone();
         SearchWorker {
             inner: stitchwort_lsp::Searcher::new(options, projects.clone()),
@@ -361,11 +361,6 @@ pub(crate) fn options() -> stitchwort_lsp::Options {
     // the rest of the project, which the key threw away (SW-4928).
     options.sweep_quiet = std::time::Duration::from_millis(300);
     options
-}
-
-/// Proof searches run in a worker of their own, with the same guard.
-fn search_options() -> stitchwort_lsp::Options {
-    options()
 }
 
 /// The stack to tell the server it has, so that the guard it derives from it
