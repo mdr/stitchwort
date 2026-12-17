@@ -2241,6 +2241,7 @@ impl Elaborator {
             Some(term) => self.zonk(&term, level)?,
             None => self.zonk(term, level)?,
         };
+        self.settle_lint_map_elements();
         // The zonk can solve an unknown with its fallback
         // (`zonk_reporting`), settling a motive the check above skipped.
         self.check_kept_motives()?;

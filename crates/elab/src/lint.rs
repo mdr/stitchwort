@@ -1284,6 +1284,13 @@ pub(crate) struct LintFacts {
     /// The spans of number groups whose type the `Nat` default chose, where a
     /// `/` of two whole numerals may have rounded down.
     nat_defaulted_groups: stitchwort_core::collections::HashSet<Span>,
+    /// The element type of the `List` each `map` field (its span) made, as
+    /// it stood then: still a metavariable where a numeral's type was not
+    /// yet chosen, so it is read when linting (`L-SUM-BY`).
+    map_elements: stitchwort_core::collections::HashMap<Span, stitchwort_core::Value>,
+    /// The `map` fields (their spans) whose element type turned out `Nat`
+    /// ([`Elaborator::settle_lint_map_elements`]).
+    nat_maps: stitchwort_core::collections::HashSet<Span>,
     /// The numerals at a `Mod n` at or past its size, which wrap, with the
     /// value each wraps to.
     numeral_wraps: stitchwort_core::collections::HashMap<Span, BigUint>,
@@ -1320,6 +1327,7 @@ enum Noted {
     BoolLiteralProp(Span),
     ArithmeticItem(Span, Option<bool>),
     NatDefaultedGroup(Span),
+    MapElement(Span, Option<stitchwort_core::Value>),
     NumeralWraps(Span, Option<BigUint>),
     Performed(Performed),
 }
@@ -1382,6 +1390,7 @@ impl LintFacts {
                 Noted::NatDefaultedGroup(s) => {
                     self.nat_defaulted_groups.remove(&s);
                 }
+                Noted::MapElement(s, old) => restore_entry(&mut self.map_elements, s, old),
                 Noted::NumeralWraps(s, old) => restore_entry(&mut self.numeral_wraps, s, old),
                 Noted::Performed(entry) => {
                     self.performed.remove(&entry);
@@ -1842,6 +1851,35 @@ impl Elaborator {
                 );
             }
         }
+    }
+
+    /// The `map` written at `field` made a list of `element`s.
+    pub(crate) fn note_lint_map_element(&self, field: Span, element: stitchwort_core::Value) {
+        if self.recording_facts() {
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            let old = facts.map_elements.insert(field, element);
+            facts.log.push(Noted::MapElement(field, old));
+        }
+    }
+
+    /// Reads the element types of the lists the `map`s made, while their
+    /// metavariables are still solved (the end of a declaration part): those
+    /// that are `Nat` are kept, the rest forgotten.
+    pub(crate) fn settle_lint_map_elements(&self) {
+        let elements = std::mem::take(&mut self.goals.borrow_mut().lint_facts.map_elements);
+        if elements.is_empty() {
+            return;
+        }
+        let Some(nat) = self.kernel.env.registry().data(Builtin::Nat) else {
+            return;
+        };
+        let ev = self.ev();
+        let nats: Vec<Span> = elements
+            .into_iter()
+            .filter(|(_, ty)| list_of_nats(&ev, nat, ty.clone()))
+            .map(|(field, _)| field)
+            .collect();
+        self.goals.borrow_mut().lint_facts.nat_maps.extend(nats);
     }
 
     /// The numeral written at `span` is at a `Mod n` and at or past its size,
@@ -3174,6 +3212,7 @@ impl Elaborator {
             sum,
             map,
             dotted,
+            map_dotted,
             receiver,
             ..
         } = sum_by_parts(expr)?;
@@ -3184,16 +3223,20 @@ impl Elaborator {
         ]
         .iter()
         .any(|(m, s)| {
-            self.field_is_library_def(map.span, m)
-                && if dotted {
-                    self.field_is_library_def(sum.span, s)
-                } else {
-                    self.names_library_def(&sum.text, s)
-                }
+            (if map_dotted {
+                self.field_is_library_def(map.span, m)
+            } else {
+                self.names_library_def(&map.text, m)
+            }) && if dotted {
+                self.field_is_library_def(sum.span, s)
+            } else {
+                self.names_library_def(&sum.text, s)
+            }
         });
         // The list of a `Set` or a `Map`: for a `Nat` sum they have a
-        // `sumBy` of their own. The summed type is not a fact the lint
-        // reads, so this is said, not fixed.
+        // `sumBy` of their own. The checker notes when the `map` made a list
+        // of `Nat`s; without that the fix keeps the list, which works for any
+        // number type.
         let container = dot_step(strip_brackets(receiver)).and_then(|(to_list, _)| {
             if to_list.text != "toList" {
                 None
@@ -3205,7 +3248,10 @@ impl Elaborator {
                 None
             }
         });
-        ok.then(|| sum_by_diagnostic(expr.span(), container))
+        let nat = map_dotted
+            && container.is_some()
+            && self.goals.borrow().lint_facts.nat_maps.contains(&map.span);
+        ok.then(|| sum_by_diagnostic(expr.span(), container, nat))
     }
 
     /// `xs.map f |> .product`, `(xs.map f).product`, `xs |> .map f |>
@@ -3220,6 +3266,7 @@ impl Elaborator {
             sum: product,
             map,
             dotted,
+            map_dotted,
             ..
         } = product_by_parts(expr)?;
         [
@@ -3228,12 +3275,15 @@ impl Elaborator {
         ]
         .iter()
         .find(|(m, p, _)| {
-            self.field_is_library_def(map.span, m)
-                && if dotted {
-                    self.field_is_library_def(product.span, p)
-                } else {
-                    self.names_library_def(&product.text, p)
-                }
+            (if map_dotted {
+                self.field_is_library_def(map.span, m)
+            } else {
+                self.names_library_def(&map.text, m)
+            }) && if dotted {
+                self.field_is_library_def(product.span, p)
+            } else {
+                self.names_library_def(&product.text, p)
+            }
         })
         .map(|(_, _, non_empty)| product_by_diagnostic(expr.span(), *non_empty))
     }
@@ -4426,6 +4476,17 @@ pub fn fix_data_of<'a>(code: &str, mut labels: impl Iterator<Item = &'a str>) ->
             .collect();
         return Some(items.join(" "));
     }
+    if code == SUM_BY {
+        // Which container's own `sumBy` the fix writes, from the label.
+        let first = labels.next()?;
+        return if first.starts_with("write `s.sumBy") {
+            Some("set".to_string())
+        } else if first.starts_with("write `m.sumBy") {
+            Some("map".to_string())
+        } else {
+            None
+        };
+    }
     if code == GUARD_REPEAT {
         // `a b`: the label reads "`b` is compared with `a` in the guard".
         let first = labels.next()?;
@@ -5523,16 +5584,27 @@ fn map_fold_parts<'a>(expr: &'a Expr, fold: &str) -> Option<SumByCall<'a>> {
         return None;
     }
     let (head, args) = call_parts(strip_brackets(mid));
-    let (Expr::Field(receiver, map, _), [function]) = (head, &args[..]) else {
-        return None;
-    };
-    (map.text == "map").then_some(SumByCall {
-        sum,
-        dotted,
-        map,
-        receiver,
-        function,
-    })
+    match (head, &args[..]) {
+        (Expr::Field(receiver, map, _), [function]) => (map.text == "map").then_some(SumByCall {
+            sum,
+            dotted,
+            map,
+            map_dotted: true,
+            receiver,
+            function,
+        }),
+        // `List.map xs f`: the prefix call.
+        (Expr::Var(map), [receiver, function]) => (map.text.rsplit('.').next() == Some("map"))
+            .then_some(SumByCall {
+                sum,
+                dotted,
+                map,
+                map_dotted: false,
+                receiver,
+                function,
+            }),
+        _ => None,
+    }
 }
 
 /// `expr` as a `get` followed by a `getOrElse`, by its syntax alone: the
@@ -5620,6 +5692,8 @@ pub struct SumByCall<'a> {
     pub dotted: bool,
     pub sum: &'a stitchwort_syntax::ast::Name,
     pub map: &'a stitchwort_syntax::ast::Name,
+    /// Written `xs.map f`, not `List.map xs f`.
+    pub map_dotted: bool,
     pub receiver: &'a Expr,
     pub function: &'a Expr,
 }
@@ -6338,31 +6412,84 @@ enum SumByContainer {
     Map,
 }
 
-fn sum_by_diagnostic(span: Span, container: Option<SumByContainer>) -> Diagnostic {
-    let own = match container {
-        None => "",
-        Some(SumByContainer::Set) => {
+fn sum_by_diagnostic(span: Span, container: Option<SumByContainer>, nat: bool) -> Diagnostic {
+    let (own, label) = match (container, nat) {
+        (None, _) => ("", "write `xs.sumBy f`"),
+        (Some(SumByContainer::Set), true) => (
+            ". The values added are `Nat`s, so the fix skips the list too: a `Set` has its own \
+             `s.sumBy f` (`Set.sumByToList` proves it equal to `s.toList.sumBy f`)",
+            "write `s.sumBy f`",
+        ),
+        (Some(SumByContainer::Map), true) => (
+            ". The values added are `Nat`s, so the fix skips the list of pairs too: a `Map` has \
+             its own `m.sumBy (key value => …)` (`Map.sumByToList` proves it equal to \
+             `m.toList.sumBy (entry => …)`); where the function isn't a lambda over the pair's \
+             `.fst` and `.snd`, the fix keeps the list",
+            "write `m.sumBy (key value => …)`",
+        ),
+        (Some(SumByContainer::Set), false) => (
             ". When the values added are `Nat`s, a `Set` has its own `s.sumBy f`, which skips \
              the list too (`Set.sumByToList` proves it equal to `s.toList.sumBy f`); the quick \
-             fix keeps the list, which works for any number type"
-        }
-        Some(SumByContainer::Map) => {
+             fix keeps the list, which works for any number type",
+            "write `xs.sumBy f`",
+        ),
+        (Some(SumByContainer::Map), false) => (
             ". When the values added are `Nat`s, a `Map` has its own `m.sumBy (key value => …)`, \
-             which skips the list of pairs too (`Map.sumByToList` proves it equal to `m.toList.sumBy \
-             (entry => …)`); the quick fix keeps the list, which works for any number type"
-        }
+             which skips the list of pairs too (`Map.sumByToList` proves it equal to \
+             `m.toList.sumBy (entry => …)`); the quick fix keeps the list, which works for any \
+             number type",
+            "write `xs.sumBy f`",
+        ),
     };
     Diagnostic::hint(
         SUM_BY,
         "a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list"
             .to_string(),
     )
-    .with_label(span, "write `xs.sumBy f`")
+    .with_label(span, label)
     .with_note(format!(
         "`List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix \"Write \
          `.sumBy`\" does it, and `stitchwort lint --fix=sum-by` applies it only where the \
          check afterwards is clean{own}"
     ))
+}
+
+/// Whether `ty`, the type of a `map` call, is `List Nat`: possibly under an
+/// ability row's binder or its computation type, which the list doesn't
+/// depend on.
+fn list_of_nats(ev: &stitchwort_core::Ev<'_>, nat: stitchwort_core::DataId, ty: Value) -> bool {
+    use stitchwort_core::Icit;
+    use stitchwort_core::value::{Elim, Head};
+    let list = ev.env.registry().loaded_data(Builtin::List);
+    let mut ty = ty;
+    for _ in 0..4 {
+        let Ok(forced) = force(ev, ty) else {
+            return false;
+        };
+        ty = match forced {
+            Value::Pi(_, Icit::Implicit | Icit::Auto, _, cod, _) => {
+                match cod.apply(ev, Value::Refl) {
+                    Ok(next) => next,
+                    Err(_) => return false,
+                }
+            }
+            Value::Neutral(Head::Def(_), spine) => match spine.iter().last() {
+                Some(Elim::App(last, _)) => last.clone(),
+                _ => return false,
+            },
+            Value::Data(d, args) if Some(d) == list => {
+                let Some(element) = args.first() else {
+                    return false;
+                };
+                return matches!(
+                    force(ev, element.clone()),
+                    Ok(Value::Data(e, args)) if e == nat && args.is_empty()
+                );
+            }
+            _ => return false,
+        };
+    }
+    false
 }
 
 /// How a `List` function is called on `xs.toList`.
