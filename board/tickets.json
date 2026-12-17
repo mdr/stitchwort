@@ -63073,7 +63073,7 @@
     {
       "id": 7140,
       "title": "[DeepSeek] Regression test: L-MATCH-SOME/L-MATCHES fixes keep f.eqN: extend match_some_leaves_a_definitions_equations_alone (crates/driver/tests/elaboration/lints.rs) with proofs using trailing.eq1 and trailing.eq2 n h, and a matches definition with isZ.eq2; assert the fixed text checks with no errors (from docs/reviews/SW-5344-match-some-equations.md). XS.",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63081,15 +63081,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 12:41, DeepSeek (batch sw-7140), est. 15 min.",
+      "body": "Started 17 Dec 12:41, DeepSeek (batch sw-7140), est. 15 min.\n\nModel result: DeepSeek, worked, batch of four ~30 min (est. 15 each).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "69148dc3c"
+      ]
     },
     {
       "id": 7141,
       "title": "[DeepSeek] L-MATCH-SOME fires with a fix that is always refused when the trailing _ => None arm is redundant (W-REDUNDANT), e.g. def withP (d: Nat): Nat -> Option Nat | 0 => Some d | Succ m => Some m | _ => None: refused 'it would cause W-MATCH-TOTAL'. definition_alts_kind should stay quiet then; test with an example pair. XS.",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63097,10 +63099,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 12:41, DeepSeek (batch sw-7140), est. 15 min.",
+      "body": "Started 17 Dec 12:41, DeepSeek (batch sw-7140), est. 15 min.\n\nModel result: DeepSeek, worked, batch of four ~30 min (est. 15 each).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "1156401bf"
+      ]
     },
     {
       "id": 7142,
@@ -63137,7 +63141,7 @@
     {
       "id": 7144,
       "title": "[DeepSeek] L-UNUSED-ABILITY's fix leaves spare brackets: def f (n: Nat): {Fail} (Nat → {Fail} Nat) becomes (Nat → {Fail} Nat); drop the brackets when the removed row was the only thing outside them (also the older f2 shape). From SW-6517. XS.",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63145,15 +63149,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 12:41, DeepSeek (batch sw-7140), est. 15 min.",
+      "body": "Started 17 Dec 12:41, DeepSeek (batch sw-7140), est. 15 min.\n\nModel result: DeepSeek, worked, batch of four ~30 min (est. 15 each).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "a6e3bfbb0"
+      ]
     },
     {
       "id": 7145,
       "title": "[DeepSeek] L-SUM-BY on a Nat Map sum whose function isn't a lambda (mapOpaque in examples/accept/lint-sum-by.sw): the label says write `m.sumBy (key value => …)` but the fix keeps the list; make the label match the fix (say the list form) there. Also: the piped `xs |> .map f |> .sum` form isn't recognised as a Set/Map container by map_fold_parts (lint.rs). From SW-6591. XS.",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63161,10 +63167,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 12:41, DeepSeek (batch sw-7140), est. 15 min.",
+      "body": "Started 17 Dec 12:41, DeepSeek (batch sw-7140), est. 15 min.\n\nModel result: DeepSeek, needed fixes (clone predated SW-6591's merge, so it squashed SW-6591 into its commit; label change applied by hand, one binding added).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "397107ec8 cc96d00e0"
+      ]
     },
     {
       "id": 7146,
