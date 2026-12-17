@@ -1,5 +1,5 @@
 {
-  "next": 7151,
+  "next": 7152,
   "tickets": [
     {
       "id": 47,
@@ -1762,7 +1762,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Editor latency in a folder without a cache. Size M. Evidence: ticket: ~9 s per code action without .stitchwort/cache; no commit since\n\nStarted 17 Dec 17:00, Sonnet, est. 45 min (reproduce + profile first).",
+      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Editor latency in a folder without a cache. Size M. Evidence: ticket: ~9 s per code action without .stitchwort/cache; no commit since\n\nStarted 17 Dec 17:00, Sonnet, est. 45 min (reproduce + profile first).\n\n17 Dec 17:14: Sonnet (~14 min, est. 45): cost was the search command, not the code action. Lone file, no cache: second search 34 s → 0.19 s (kept library session); first search ~33 s unchanged. Review: isolation check between lone files requested.",
       "created": "2026-11-04",
       "updated": "2026-12-17",
       "commits": []
@@ -63310,6 +63310,22 @@
       ],
       "epic": "audit-fuzzing",
       "body": "Started 17 Dec 16:42, DeepSeek, est. 25 min.\n\n17 Dec 16:44: duplicate of SW-2721 (42433a1350): audit already says 'audited 2 theorems and 1 generated lemma', JSON has a generated count; tests generated_lemmas_are_counted_apart_from_written_theorems etc. Filed without searching done tickets (orchestrator's slip). Closed.",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7151,
+      "title": "Editor: the first proof search in a folder with no check cache takes 32-39 s (cold library load); load or replay the library at server start, or keep a user-level cache (SW-1241 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
