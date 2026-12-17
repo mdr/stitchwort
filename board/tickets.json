@@ -63586,7 +63586,7 @@
     {
       "id": 7164,
       "title": "Proof search: Map.getIndexByOfMemExample's lemma is a hit with 2 plans but no plan's check closes the goal; find out why (SW-7157 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63595,7 +63595,7 @@
         "sev:minor"
       ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Started 17 Dec 21:54, Sonnet, est. 30 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
