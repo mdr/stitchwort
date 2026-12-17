@@ -925,6 +925,17 @@ In the `False` branch the goal is `kept (if False then None else Some n) = True`
 
 To split on an `if`, match on its condition. Matching on the comparison's decision (`match Nat.decLessThan n limit with | { holds = True, sound = s, complete = _ } => … | { holds = False, … } => …`) refines the `if` as well, and also gives you evidence: `s byComputing` proves `n < limit` in the first arm (`examples/accept/match-decision-refines-if.sw`).
 
+To follow a program's `if seen: xs.contains x = True`, match on the `Bool` test itself, naming it, rather than writing an `if` of the proof's own: a proof's `if` decides the proposition afresh, so the program's `if` does not compute in its branches, while matching on `xs.contains x` puts `True` or `False` in the goal for the program's own test to compute:
+
+<!-- snippet: proofs.sw#match-if -->
+```stitchwort
+def step (xs: List Nat) (x: Nat): Nat := if seen: xs.contains x = True then 0 else 1
+
+theorem stepLeOne ∀ (xs: List Nat) (x: Nat): step xs x ≤ 1 := match c: xs.contains x with
+  | True => byComputing
+  | False => byComputing
+```
+
 Matching on a decision's test, `match e: d.holds with`, works even where the goal or a hypothesis uses `d.sound x` or `d.complete h`, whose types mention `d.holds`: the match carries those proofs along `e`, so each arm still sees `d.sound x` (`examples/accept/match-decision-test-sound-hypotheses.sw`).
 
 The same goes for a proof written in the goal whose type is about what you match on. In `Some ((f n).get (h n)) = f n`, with `h: ∀ (k: Nat) => f k ≠ None`, `match returned: f n with` takes `h n` out as a proof about the pattern, so the `Some v` arm's goal computes and the `None` arm can still use `h n returned`. You don't have to restate a lemma with the proof as a parameter to match on it. This is for proofs only: data in such a place (a `Tagged 2` where the goal would need a `Tagged x`) is still `E-MATCH-MOTIVE`, and the message names it (`examples/accept/match-motive-proof-term.sw`, `examples/reject/match-motive-data-term.sw`). `rewrite` does the same: with `e: f n = Some m`, `rewrite e` proves that goal, carrying `h n` along `e` to a proof of `Some m ≠ None` (`examples/accept/rewrite-proof-term.sw`).
