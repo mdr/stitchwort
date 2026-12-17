@@ -6,7 +6,10 @@
 //! computation into a row with no variable (an operation, a call, a
 //! computation given as it is, what a handler passes on), it notes the
 //! abilities moved ([`Elaborator::note_lint_performed`]), and an attempt it
-//! undoes takes its notes back. A computation whose row still has a variable
+//! undoes takes its notes back. Each note says how many lambdas deep in the
+//! definition's computation the row is ([`crate::check::Ctx::fn_depth`]), so
+//! a lambda the definition returns, whose row has the same abilities, isn't
+//! taken for the definition's own. A computation whose row still has a variable
 //! there may perform any of the row's abilities. `Partial` is a mode, not an
 //! ability, and is never named. A row that ends in a variable, `main`, an
 //! instance and an interface's method are left alone (docs/syntax.md,
@@ -57,7 +60,9 @@ impl Elaborator {
             return Vec::new();
         }
         let own: Vec<usize> = checked.labels.iter().map(|l| l.ability).collect();
-        let performed = self.lint_performed(&own);
+        // What went into a lambda's row inside it, with the same abilities,
+        // runs only where the lambda is called (depth 1 and deeper).
+        let performed = self.lint_performed(&own, 0);
         let mut found = Vec::new();
         for ability in &row.abilities {
             let Some(index) = self.ability_index(ability) else {

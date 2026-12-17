@@ -2197,3 +2197,71 @@ def sizes (events: List Event): List Nat := events.map (event =>
         vec!["L-MATCH-SOME", "L-MATCH-LAMBDA"]
     );
 }
+
+/// The definitions of `text` (`def name` at the start of a line) that
+/// `L-UNUSED-ABILITY` names, in order.
+fn unused_ability_names(name: &str, text: &str) -> Vec<String> {
+    let session = checked(name, text);
+    (lints(&session).iter())
+        .filter(|d| d.code == "L-UNUSED-ABILITY")
+        .map(|d| {
+            let start = d.labels[0].span.start as usize;
+            let line = text[..start].rfind("\ndef ").expect("inside a def") + 5;
+            let rest = &text[line..];
+            rest[..rest.find([' ', ':', '(']).unwrap()].to_string()
+        })
+        .collect()
+}
+
+/// A lambda the definition returns has a row of its own: what it performs
+/// there runs where it is called, so a row with the same abilities around it
+/// is still the definition's to narrow (SW-6517). Where the definition's own
+/// level performs the ability, or calls the lambda, the hint stays quiet.
+#[test]
+fn unused_ability_tells_a_returned_lambdas_row_from_its_own() {
+    let text = r#"import Std (Fail, Nat, List)
+
+ability Log where
+  say: Nat → {Log} ()
+
+def nested (n: Nat): {Fail} (Nat → {Fail} Nat) := x => Fail.fail "no"
+
+def curried (n: Nat): {Fail} (Nat → Nat → {Fail} Nat) := x y => Fail.fail "no"
+
+def outerToo (n: Nat): {Fail} (Nat → {Fail} Nat) :=
+  if n == 0 then Fail.fail "zero" else x => Fail.fail "no"
+
+def add2 (a: Nat) (b: Nat): {Fail} Nat := if a == 0 then Fail.fail "zero" else a + b
+
+def partly (n: Nat): {Fail} (Nat → {Fail} Nat) := add2 n
+
+def called (n: Nat): {Fail} Nat := add2 n n
+
+def viaLet (n: Nat): {Fail} (Nat → {Fail} Nat) :=
+  let g := (x: Nat) => Fail.fail "no"
+  g
+
+def viaLetCalled (n: Nat): {Fail} Nat :=
+  let g := (x: Nat) => Fail.fail "no"
+  g n
+
+def calledAtOnce (n: Nat): {Fail} Nat := ((x: Nat) => Fail.fail "no") n
+
+def mapsFailing (xs: List Nat): {Fail} List Nat := xs.map (x => if x == 0 then Fail.fail "z" else x)
+
+def handledInside (n: Nat): {Fail} (Nat → {Fail} Nat) :=
+  x =>
+    handle Fail.fail "a" with
+      | return y => y
+      | Fail.stop _, _ => 0
+
+def handledOutside (n: Nat): {Log} (Nat → {Log} Nat) :=
+  handle (Log.say n; Fail.fail "x") with
+    | return y => y
+    | Fail.stop _, _ => x => x
+"#;
+    assert_eq!(
+        unused_ability_names("unused-ability-nested.sw", text),
+        ["nested", "curried", "partly", "viaLet", "handledInside"]
+    );
+}
