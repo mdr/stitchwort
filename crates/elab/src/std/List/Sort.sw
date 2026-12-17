@@ -9,7 +9,7 @@
 -- to several namespaces. It is checked when a program uses something in it.
 
 --| The sum of the numbers from `x` up to, not including, `y`: `x + (x + 1) + ... + (y - 1)`.
-def Nat.span (x y: Nat): Nat := List.sum (List.rangeFrom (y - x) x)
+def Nat.span (x y: Nat): Nat := List.sum (x ..< y)
 
 --| The sum of the numbers from `first` to `last`, both included, in one step
 --| ([`Nat.sumBetweenCorrect`]). It is `first + (first + 1) + ... + last`, an

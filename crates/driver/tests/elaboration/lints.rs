@@ -320,6 +320,10 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
             .as_slice(),
         ),
         (
+            "lint-range-from-count.sw",
+            ["List Nat := a ..< b\n", "List Nat := lo ..< xs.length\n"].as_slice(),
+        ),
+        (
             "lint-membership.sw",
             [
                 "(h: x ∈ xs): x ∈ xs := h",
@@ -662,6 +666,29 @@ fn range_stays_quiet_on_range_from() {
     let session = checked(&path, &text);
     let found = lints(&session);
     assert!(found.is_empty(), "{found:#?}");
+}
+
+/// `range` on `List.rangeFrom (b - a) a` writes `a ..< b`, which is
+/// convertible with it but a different term: the edited declaration's hash
+/// moves, and the fix's class says so (SW-6840).
+#[test]
+fn the_range_from_fix_moves_the_hash_and_is_convertible() {
+    let (path, text) = example("lint-range-from-count.sw");
+    let before = checked(&path, &text);
+    let found = lints(&before);
+    assert_eq!(found.len(), 2, "{found:#?}");
+    for d in &found {
+        let fixes = fixes_of(&before.sources, d);
+        assert_eq!(
+            stitchwort_driver::fixes::fix_class(d.code, &text, fixes[0].edits[0].range),
+            Some(stitchwort_elab::lint::FixClass::Convertible)
+        );
+    }
+    let fixed = with_fixes("lint-range-from-count.sw", &text, &before);
+    let after = checked(&path, &fixed);
+    assert!(lints(&after).is_empty(), "{fixed}");
+    let hash = |session: &Session, text: &str| hashes(session, text)["Main.below"].clone();
+    assert_ne!(hash(&before, &text), hash(&after, &fixed));
 }
 
 /// `compose`'s fix writes a different term, not another spelling: the edited

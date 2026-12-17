@@ -1,0 +1,24 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-RANGE] Hint: write `List.rangeFrom (b - a) a` as the range `a ..< b`
+   ╭─[ accept/lint-range-from-count.sw:8:35 ]
+   │
+ 8 │ def below (a b: Nat): List Nat := List.rangeFrom (b - a) a
+   │                                   ────────────┬───────────  
+   │                                               ╰───────────── write `a ..< b`
+   │ 
+   │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+───╯
+try: write a range
+[L-RANGE] Hint: write `List.rangeFrom (xs.length - lo) lo` as the range `lo ..< xs.length`
+    ╭─[ accept/lint-range-from-count.sw:10:49 ]
+    │
+ 10 │ def sized (xs: List Nat) (lo: Nat): List Nat := List.rangeFrom (xs.length - lo) lo
+    │                                                 ─────────────────┬────────────────  
+    │                                                                  ╰────────────────── write `lo ..< xs.length`
+    │ 
+    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+────╯
+try: write a range

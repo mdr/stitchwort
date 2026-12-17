@@ -539,7 +539,8 @@ pub const LINTS: &[Lint] = &[
         looks: "definitions' and theorems' bodies, and tests",
         fix: Some("Write a range"),
         doc: "a written `List.range a b` is the range `a ..< b`, and `List.range a (b + 1)` \
-              is `a ..= b`; not as the right side of `in`",
+              is `a ..= b`, and a `List.rangeFrom (b - a) a` in a definition's body is \
+              `a ..< b` (convertible); not as the right side of `in`",
     },
     Lint {
         name: "shadow",
@@ -1930,6 +1931,15 @@ impl Elaborator {
         };
         (n.text.ends_with("rangeFrom") && self.names_library_def(&n.text, "List.rangeFrom"))
             .then_some((&**count, &**start))
+    }
+
+    /// The start and end of `List.rangeFrom (b - a) a`, which is `a ..< b`
+    /// by unfolding `List.range` (the count is the end less the start, and
+    /// the start is the same expression): a convertible rewrite, not the
+    /// same term. Any other `List.rangeFrom` has no range.
+    fn range_from_range<'a>(&self, expr: &'a Expr) -> Option<(&'a Expr, &'a Expr)> {
+        let (count, start) = self.range_from_call(expr)?;
+        range_from_ends(count, start).filter(|_| self.range_syntax_loadable())
     }
 
     /// `a / b` of two whole numerals in a number group whose type the `Nat`
@@ -3631,9 +3641,13 @@ impl Elaborator {
                 && !not_ranges.contains(&(expr as *const Expr))
                 && self.range_from_call(expr).is_some()
             {
-                // No range hint: `start ..< start + count` is the same term only
-                // for literal numbers, so no fix could write it. The call still
+                // `List.rangeFrom (b - a) a` is `a ..< b`, convertible with it.
+                // Any other count has no range to write (`start ..< start + count`
+                // is the same term only for literal numbers), but the call still
                 // keeps `named-arguments` quiet, as a range does.
+                if let Some((start, end)) = self.range_from_range(expr) {
+                    found.push(range_diagnostic(expr.span(), start, end));
+                }
                 ranged = true;
             }
             // A receiver is checked after its type is found, but `[x]` written
@@ -5921,9 +5935,32 @@ pub fn range_args(expr: &Expr) -> Option<(&Expr, &Expr)> {
     let Expr::App(head, start) = &**f else {
         return None;
     };
-    // Not `List.rangeFrom count start`, whose arguments are the other way
-    // round and which no range is the same term as.
+    // `List.rangeFrom count start` has its arguments the other way round
+    // and no range is the same term as it; `range_from_args` is its case.
     matches!(&**head, Expr::Var(n) if n.text.ends_with("range")).then_some((&**start, &**end))
+}
+
+/// The start and end of a written `List.rangeFrom (b - a) a`, whatever the
+/// name: the range `a ..< b` it unfolds from.
+pub fn range_from_args(expr: &Expr) -> Option<(&Expr, &Expr)> {
+    let Expr::App(f, start) = expr else {
+        return None;
+    };
+    let Expr::App(head, count) = &**f else {
+        return None;
+    };
+    matches!(&**head, Expr::Var(n) if n.text.ends_with("rangeFrom"))
+        .then(|| range_from_ends(count, start))
+        .flatten()
+}
+
+/// The end `b` and start `a` of `rangeFrom count start`, if `count` is
+/// `b - a` and `start` is `a`.
+fn range_from_ends<'a>(count: &'a Expr, start: &'a Expr) -> Option<(&'a Expr, &'a Expr)> {
+    let Expr::Binary(BinOp::Sub, end, taken, _) = strip_brackets(count) else {
+        return None;
+    };
+    same_expr(taken, start).then_some((start, &**end))
 }
 
 /// Whether `end` is `b + 1`, and so `List.range a end` is `a ..= b`.

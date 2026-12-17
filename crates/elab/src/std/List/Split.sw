@@ -255,7 +255,7 @@ theorem List.splitGroupsOpen ∀ (p: a → Bool) (f: Nat → a) (sep: Nat → Bo
 --| The run of positions from `lo` up to the first separator, looking no
 --| further than `n`.
 def List.runAt (f: Nat → a) (sep: Nat → Bool) (n lo: Nat): List a :=
-  List.map (List.rangeFrom (Nat.firstFrom sep (Succ (n - lo)) lo - lo) lo) f
+  List.map (lo ..< Nat.firstFrom sep (Succ (n - lo)) lo) f
 
 --| Closing the open group adds its term, unless it is empty.
 theorem List.closeRunSum ∀ (g: List a → Nat) (done: List (NonEmptyList a)) (m s: Nat) (f: Nat → a) (sep: Nat → Bool):
@@ -338,18 +338,18 @@ theorem List.splitByStarts ∀ (p: a → Bool) (f: Nat → a) (sep: Nat → Bool
 --| none in it is a separator, and hi is one.
 @[noReceiver]
 def Nat.isRun (sep: Nat → Bool) (lo hi: Nat): Bool :=
-  (lo == 0 ∨ sep (lo - 1)) ∧ (lo < hi ∧ (List.all (List.rangeFrom (hi - lo) lo) (i => ¬(sep i)) ∧ sep hi))
+  (lo == 0 ∨ sep (lo - 1)) ∧ (lo < hi ∧ (List.all (lo ..< hi) (i => ¬(sep i)) ∧ sep hi))
 
 theorem List.isRunNoEdge ∀ (sep: Nat → Bool) (lo hi: Nat)
     (h: (lo == 0 ∨ sep (lo - 1)) = False):
     Nat.isRun sep lo hi = False :=
   calc Nat.isRun sep lo hi
-    _ = ((lo == 0 ∨ sep (lo - 1)) ∧ (lo < hi ∧ (List.all (List.rangeFrom (hi - lo) lo) (c => ¬(sep c)) ∧ sep hi)))
+    _ = ((lo == 0 ∨ sep (lo - 1)) ∧ (lo < hi ∧ (List.all (lo ..< hi) (c => ¬(sep c)) ∧ sep hi)))
     _ = False := rewrite h
 
 theorem List.isRunSepStart ∀ (sep: Nat → Bool) (lo hi: Nat) (h: sep lo = True): Nat.isRun sep lo hi = False :=
   calc Nat.isRun sep lo hi
-    _ = ((lo == 0 ∨ sep (lo - 1)) ∧ (lo < hi ∧ (List.all (List.rangeFrom (hi - lo) lo) (c => ¬(sep c)) ∧ sep hi)))
+    _ = ((lo == 0 ∨ sep (lo - 1)) ∧ (lo < hi ∧ (List.all (lo ..< hi) (c => ¬(sep c)) ∧ sep hi)))
     _ = ((lo == 0 ∨ sep (lo - 1)) ∧ False) := match e: Nat.leq (Succ lo) hi with
       | False => byComputing
       | True => rewrite Nat.subSuccRight lo hi e, h
