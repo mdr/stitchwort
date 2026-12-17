@@ -1050,7 +1050,7 @@
     {
       "id": 1034,
       "title": "Missing-case follow-ups: number/Char/Int/Fin misses listed as arms too; a later branch's error can now hide the missing case",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -1059,9 +1059,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-1027 (1 Nov 2026). (1) Literal misses (number, character, Int, exact Fin) keep the old 'other than …, add _' message with no missing member, and are reported before constructor splits, so they can hide constructor cases in other columns. (2) Possibly-missing indexed cases appear only after the certain ones are added. (3) A match with a missing arm and an unrelated error in a later branch may report the later error instead (still rejected).\n\nAudit note (22 Nov): Audit 22 Nov: still true: no commit names SW-1034; the cases.rs missing-case code has no literal-miss listing (grep 'other than' finds only the cases.rs docs). Not re-run.\n\nTriage (D3799, 2026-11-29): Literal misses still use the old message; no commit names SW-1034. Size M. Evidence: crates/cli/tests/running/snapshots/running__examples__reject__char-patterns-missing-case.snap still says \"characters other than 'a' and 'b'\"",
+      "body": "From SW-1027 (1 Nov 2026). (1) Literal misses (number, character, Int, exact Fin) keep the old 'other than …, add _' message with no missing member, and are reported before constructor splits, so they can hide constructor cases in other columns. (2) Possibly-missing indexed cases appear only after the certain ones are added. (3) A match with a missing arm and an unrelated error in a later branch may report the later error instead (still rejected).\n\nAudit note (22 Nov): Audit 22 Nov: still true: no commit names SW-1034; the cases.rs missing-case code has no literal-miss listing (grep 'other than' finds only the cases.rs docs). Not re-run.\n\nTriage (D3799, 2026-11-29): Literal misses still use the old message; no commit names SW-1034. Size M. Evidence: crates/cli/tests/running/snapshots/running__examples__reject__char-patterns-missing-case.snap still says \"characters other than 'a' and 'b'\"\n\nStarted 17 Dec 16:22, Sonnet, est. 45 min (reproduce first).",
       "created": "2026-11-01",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -11993,7 +11993,7 @@
     {
       "id": 2716,
       "title": "E-AMBIGUOUS when a constructor is named like its type: resolve to the type in type positions",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -12001,9 +12001,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-2707 (Software Foundations port, 10 Nov 2026); docs/reviews/SW-2707-software-foundations-port.md §11.\n\nAudit note (22 Nov): Audit 22 Nov: still open: E-AMBIGUOUS in crates/elab/src/dot.rs:1289 is for namespace clashes only; no type-position resolution.\n\nTriage (D3799, 2026-11-29): From the Software Foundations port; common naming pattern. Size M. Evidence: crates/elab/src/dot.rs:1289 E-AMBIGUOUS is namespace-only; no type-position resolution",
+      "body": "From SW-2707 (Software Foundations port, 10 Nov 2026); docs/reviews/SW-2707-software-foundations-port.md §11.\n\nAudit note (22 Nov): Audit 22 Nov: still open: E-AMBIGUOUS in crates/elab/src/dot.rs:1289 is for namespace clashes only; no type-position resolution.\n\nTriage (D3799, 2026-11-29): From the Software Foundations port; common naming pattern. Size M. Evidence: crates/elab/src/dot.rs:1289 E-AMBIGUOUS is namespace-only; no type-position resolution\n\nStarted 17 Dec 16:22, Opus (name resolution), est. 45 min (reproduce first).",
       "created": "2026-11-10",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
