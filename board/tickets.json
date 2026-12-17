@@ -1,5 +1,5 @@
 {
-  "next": 7149,
+  "next": 7150,
   "tickets": [
     {
       "id": 47,
@@ -63261,6 +63261,22 @@
       "commits": [
         "4699c909d"
       ]
+    },
+    {
+      "id": 7149,
+      "title": "Unknowns: origin note suppressed when the two sides' heads clash ([[]] against List (Option Nat) leaves _a unexplained); patlet fresh_telescope and effects operation-argument unknowns have no origin; origin notes could point at the span when two of the same type are involved (SW-3576 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
     }
   ]
 }
