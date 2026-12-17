@@ -7119,7 +7119,7 @@
     {
       "id": 2022,
       "title": "[DeepSeek] Guide section: keeping a derived value instead of rebuilding it per call",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -7128,10 +7128,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From docs/proposals/compute-once.md. Stage 0a; absorbs SW-1576's guide half. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: open; no guide section found.\n\nTriage (D3799, 2026-11-29): guide section on keeping a derived value not written Size S. Evidence: no guide section found\n\nStarted 17 Dec 14:41, DeepSeek, est. 25 min.",
+      "body": "From docs/proposals/compute-once.md. Stage 0a; absorbs SW-1576's guide half. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: open; no guide section found.\n\nTriage (D3799, 2026-11-29): guide section on keeping a derived value not written Size S. Evidence: no guide section found\n\nStarted 17 Dec 14:41, DeepSeek, est. 25 min.\n\nModel result: DeepSeek, worked, ~20 min (est. 25).",
       "created": "2026-11-07",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "640cadf77"
+      ]
     },
     {
       "id": 2023,
