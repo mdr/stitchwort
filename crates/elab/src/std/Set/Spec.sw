@@ -714,7 +714,7 @@ theorem Set.containsFoldInsertMap ∀ [auto ord: Ord j] (f: k → j) (keys: List
 --| `map` holds `f` of each key, and nothing else.
 theorem Set.containsFlatMap ∀ [auto ordKeys: Ord k] [auto ord: Ord j] (s: Set k) (f: k → List j) (key: j):
     (key ∈ Set.flatMap s f) ↔ (∃ (x ∈ s) => key ∈ f x) :=
-  let listed := List.memFlatMap f key (Set.toList s)
+  let listed := List.memFlatMap [f := f] [y := key] [xs := Set.toList s]
   let fromList := Set.containsFromListIff (List.flatMap (Set.toList s) f) key
   {
     forward = held =>

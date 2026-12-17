@@ -53,7 +53,7 @@ theorem ConstraintProblem.networkEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d]
   let (pair, inSorted, isEntry) := List.memMapElim Pair.snd entry problem.sortedEntries inRun
   let at: problem.entries.get pair.fst = Some entry := rewrite <- isEntry then problem.sortedAt pair inSorted
   let inEntries := List.memOfGet problem.entries pair.fst entry at
-  let ((place, constraint), inConstraints, inMap) := (List.memFlatMap _ entry _).forward inEntries
+  let ((place, constraint), inConstraints, inMap) := List.memFlatMap.forward inEntries
   let (propagator, inPropagators, made) := List.memMapElim _ entry constraint.propagators inMap
   let isPropagator: entry.propagator = propagator := (Eq.cong (.propagator) made).flipped
   let isScope: entry.scope = constraint.scope := (Eq.cong (.scope) made).flipped

@@ -26,10 +26,7 @@ theorem soundAll ∀ (rules: Rules) (fuel: Nat)
     | [], Inl same => Witness [] (Both same MatchesNothing)
     | [], Inr never => never.impossible
     | [number, ..later], found =>
-      match (List.memFlatMap
-            (left => rules.leftAfterAll fuel later left)
-            left
-            (rules.leftAfter fuel number message)).forward found with
+      match List.memFlatMap.forward found with
         | Witness middle (Both first rest) =>
           match leaves number message middle first with
             | Witness firstRead (Both split leads) =>
@@ -57,8 +54,7 @@ theorem sound ∀ (rules: Rules) (fuel number: Nat): LeavesAfter rules fuel numb
                         (Both (rewrite same.read, leftIsRest) (later restRead matched => MatchesLetter looked matched))
                     | Inr never => never.impossible
         | Some (Alternatives sequences) =>
-          match (List.memFlatMap (sequence => rules.leftAfterAll more sequence message) left sequences).forward
-              found with
+          match List.memFlatMap.forward found with
             | Witness sequence (Both chosen inner) =>
               match soundAll rules more (sound rules more) sequence message left inner with
                 | Witness read (Both split matched) =>

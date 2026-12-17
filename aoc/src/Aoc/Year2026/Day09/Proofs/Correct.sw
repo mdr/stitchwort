@@ -254,7 +254,7 @@ theorem constraintOf ∀ (grid: Grid Tile) (c: Constraint Position Shape)
       ∧ HoldsTrace grid neighbour
       ∧ c = makeConnectivityConstraint position neighbour direction :=
   let board := Board.ofGrid grid
-  let (position, listed, inLinks) := (List.memFlatMap (linksWithin board.isUnobstructed) c _).forward member
+  let (position, listed, inLinks) := List.memFlatMap.forward member
   let holds: HoldsTrace grid position :=
     (holdsTraceIff grid position).backward ((memGridPositionsWhere grid _ position).forward listed)
   let link := (direction: Direction) =>

@@ -15,7 +15,7 @@ def Rect.row (rect: Rect) (down: Nat): List Point :=
 --| A rectangle lists exactly the square inches it contains.
 theorem memPoints ∀ (rect: Rect) (point: Point): point ∈ rect.points ↔ rect.contains point := {
   forward = member =>
-    let (down, inDowns, inRow) := (List.memFlatMap rect.row point (0 ..< rect.size.height)).forward member
+    let (down, inDowns, inRow) := List.memFlatMap.forward member
     let (across, inAcross, made) :=
       List.memMapElim
         (across => { x = rect.corner.x + across, y = rect.corner.y + down })

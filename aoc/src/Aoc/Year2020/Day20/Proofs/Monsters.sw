@@ -11,7 +11,7 @@ theorem roughAtIff ∀ (image: Image) (at: List Nat):
       ↔ ∃ (row: Nat) => ∃ (column: Nat) => at = [row, column] ∧ Spec.pixelAt image row column = Some Rough :=
   {
     forward = member =>
-      match (List.memFlatMap _ at image.rows.withIndex).forward member with
+      match List.memFlatMap.forward member with
         | Witness (row, pixels) (Both inRows inRow) =>
           match (List.memFilterMap _ at pixels.withIndex).forward inRow with
             | Witness (column, pixel) (Both inPixels kept) =>
@@ -26,7 +26,7 @@ theorem roughAtIff ∀ (image: Image) (at: List Nat):
         match rowFound: image.rows.get row with
           | Some pixels =>
             let pixelFound: pixels.get column = Some Rough := rough
-            (List.memFlatMap _ at image.rows.withIndex).backward
+            List.memFlatMap.backward
               (Witness
                 (row, pixels)
                 (Both
@@ -82,7 +82,7 @@ theorem monsterStartsIff ∀ (image monster: Image) (start: List Nat):
     forward = member =>
       match List.memFilter starts isMonster member with
         | Both inStarts kept =>
-          match (List.memFlatMap _ start (0 ..< rows)).forward inStarts with
+          match List.memFlatMap.forward inStarts with
             | Witness row (Both inRows inRow) =>
               match List.memMapElim (column => [row, column]) start _ inRow with
                 | Witness column (Both inColumns same) =>
@@ -99,7 +99,7 @@ theorem monsterStartsIff ∀ (image monster: Image) (start: List Nat):
     backward = match
       | Witness row (Witness column (Both same (Both rowFits (Both columnFits monsterAt)))) =>
         let inStarts: [row, column] ∈ starts :=
-          (List.memFlatMap _ [row, column] (0 ..< rows)).backward
+          List.memFlatMap.backward
             (Witness row
               (Both
                 (List.memRangeOf row 0 rows (arithmetic))
@@ -116,7 +116,7 @@ theorem monsterPixelsIff ∀ (image monster: Image) (at: List Nat):
   let inPixels := Set.containsFromListIff ((image.monsterStarts monster).flatMap place) at
   {
     forward = contained =>
-      match (List.memFlatMap place at (image.monsterStarts monster)).forward (inPixels.forward contained) with
+      match List.memFlatMap.forward (inPixels.forward contained) with
         | Witness start (Both isStart inPlace) =>
           match (monsterStartsIff image monster start).forward isStart with
             | Witness row (Witness column (Both same (Both rowFits (Both columnFits monsterAt)))) =>
@@ -139,7 +139,7 @@ theorem monsterPixelsIff ∀ (image monster: Image) (at: List Nat):
             (Witness row (Witness column (Both byComputing (Both rowFits (Both columnFits monsterAt)))))
         let onMonster := (roughAtIff monster [r, c]).backward (Witness r (Witness c (Both byComputing rough)))
         inPixels.backward
-          ((List.memFlatMap place at (image.monsterStarts monster)).backward
+          (List.memFlatMap.backward
             (Witness
               [row, column]
               (Both isStart (rewrite same then List.memMap monster.roughAt [r, c] onMonster (shift [row, column])))))

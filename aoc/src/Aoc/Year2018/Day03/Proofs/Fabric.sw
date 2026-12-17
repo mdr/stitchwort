@@ -102,7 +102,7 @@ theorem fabricAt ∀ (claims: List Claim) (point: Point)
     rewrite Array.sizeReplicate (width * height) 0 then Nat.mulAddLtMul point.x point.y width height across down
   let sameCell: ∀ (other: Point) (member: other ∈ points) => (cell width other == place) = (other == point) :=
     other member =>
-      let (claim, inClaims, inPoints) := (List.memFlatMap .rect.points other claims).forward member
+      let (claim, inClaims, inPoints) := List.memFlatMap.forward member
       let inClaim := (memPoints claim.rect other).forward inPoints
       let (otherAcross, _) :=
         coveredInside claims other (List.countPositive claims (.rect.contains other) claim inClaims inClaim)

@@ -32,7 +32,7 @@ theorem neighbourFound ∀ (jigsaw: Jigsaw) (tile: Tile) (edge: Edge) (placed: T
   let candidates := jigsaw.tiles.filter (other => other.id != tile.id && other.image.edges.any edge.fits)
   match List.findSome (candidates.flatMap (.orientations)) placed next found with
     | Both fits member =>
-      match (List.memFlatMap (.orientations) next candidates).forward member with
+      match List.memFlatMap.forward member with
         | Witness original (Both candidate turned) =>
           match List.memFilter jigsaw.tiles
             (other => other.id != tile.id && other.image.edges.any edge.fits)
