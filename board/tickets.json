@@ -63646,7 +63646,7 @@
     {
       "id": 7167,
       "title": "[DeepSeek] Profiler compute-once hint fires on a recursive helper whose first argument is a fixed context (Main.walk: 1,201 calls on 1 value, while its other arguments vary); count distinct whole argument tuples (bounded, by pointer/value) instead of the first argument only (SW-2023 follow-up)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63654,7 +63654,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 17 Dec 23:06, DeepSeek, est. 20 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
