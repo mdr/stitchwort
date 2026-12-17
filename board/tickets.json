@@ -12926,7 +12926,7 @@
     {
       "id": 2816,
       "title": "omega as_if passes Refl to each branch without checking the branch ignores the proof: apply to a fresh variable and give up if it appears (docs/reviews/SW-2761-decidable-stage3-review.md)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -12936,9 +12936,9 @@
         "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: omega.rs:950 still calls carry::as_if; no check that the branch ignores the proof was found.\n\nTriage (D3799, 2026-11-29): omega as_if passes Refl without checking the branch ignores it; kernel still checks Size S. Evidence: omega.rs:950 as_if, no ignore-proof check\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: omega's as_if checks the branch ignores the proof Note: Source-level check; the kernel still checks, so no user-visible input.\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check probes/SW-2816.sw (t1 vs ctl)` Saw: t1: [E-REFL] byComputing can't prove this: n <= 4 and True aren't equal, at the arithmetic; control ctl (branch ignores the proof) checks Expected: arithmetic proves n < 5 from g: (if h: n < 5 then (Fin.ofNatLt 5 n h).toNat < 7 else False) = True Note: Branch that uses its proof makes arithmetic fail with a misleading E-REFL (likely as_if handing Refl to the branch); not a soundness issue; t2 in probe is my own error\n\nProbe (SW-2816.sw):\n\n```\nnamespace Probe\nimport Std (Fin)\n\ntheorem t1 ∀ (n: Nat) (g: (if h: n < 5 then (Fin.ofNatLt 5 n h).toNat < 7 else False) = True): n < 5 := arithmetic\n\ntheorem t2 ∀ (n: Nat) (g: (if h: n < 5 then True else (Fin.ofNatLt 5 n h).toNat < 7) = True): n < 5 := arithmetic\n\ntheorem ctl ∀ (n: Nat) (g: (if h: n < 5 then n + 1 < 7 else False) = True): n < 5 := arithmetic\n```",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: omega.rs:950 still calls carry::as_if; no check that the branch ignores the proof was found.\n\nTriage (D3799, 2026-11-29): omega as_if passes Refl without checking the branch ignores it; kernel still checks Size S. Evidence: omega.rs:950 as_if, no ignore-proof check\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: omega's as_if checks the branch ignores the proof Note: Source-level check; the kernel still checks, so no user-visible input.\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check probes/SW-2816.sw (t1 vs ctl)` Saw: t1: [E-REFL] byComputing can't prove this: n <= 4 and True aren't equal, at the arithmetic; control ctl (branch ignores the proof) checks Expected: arithmetic proves n < 5 from g: (if h: n < 5 then (Fin.ofNatLt 5 n h).toNat < 7 else False) = True Note: Branch that uses its proof makes arithmetic fail with a misleading E-REFL (likely as_if handing Refl to the branch); not a soundness issue; t2 in probe is my own error\n\nProbe (SW-2816.sw):\n\n```\nnamespace Probe\nimport Std (Fin)\n\ntheorem t1 ∀ (n: Nat) (g: (if h: n < 5 then (Fin.ofNatLt 5 n h).toNat < 7 else False) = True): n < 5 := arithmetic\n\ntheorem t2 ∀ (n: Nat) (g: (if h: n < 5 then True else (Fin.ofNatLt 5 n h).toNat < 7) = True): n < 5 := arithmetic\n\ntheorem ctl ∀ (n: Nat) (g: (if h: n < 5 then n + 1 < 7 else False) = True): n < 5 := arithmetic\n```\n\n17 Dec 18:57: t1 still fails (probe in lane scratch). Started on Opus, est. 35 min.",
       "created": "2026-11-11",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
