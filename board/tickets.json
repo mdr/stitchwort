@@ -5841,7 +5841,7 @@
     {
       "id": 1915,
       "title": "[Sonnet] stitchwort check on a day namespace doesn't check its Proofs, Spec and Tests namespaces: easy to mistake for a whole-day check; say so in --help and the output, or include them",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -5850,9 +5850,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-1829.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-4136 (goal NS… checks only those namespaces) merged, which is a related CLI change; --help text not re-read.\n\nTriage (D3799, 2026-11-29): check on a day namespace skips its Proofs/Spec/Tests; say so in --help or include them. Size S. Evidence: no commit; SW-4136 is related but different",
+      "body": "From SW-1829.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-4136 (goal NS… checks only those namespaces) merged, which is a related CLI change; --help text not re-read.\n\nTriage (D3799, 2026-11-29): check on a day namespace skips its Proofs/Spec/Tests; say so in --help or include them. Size S. Evidence: no commit; SW-4136 is related but different\n\nStarted 17 Dec 15:04, DeepSeek, est. 25 min (reproduce; say so in output and --help, don't change what's checked).",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
