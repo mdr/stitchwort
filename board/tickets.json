@@ -3231,7 +3231,7 @@
     {
       "id": 1570,
       "title": "rewrite after a match has computed the goal past the term: note so and suggest an Eq.trans/Eq.cong chain (day 18)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
