@@ -2750,7 +2750,7 @@
     {
       "id": 1481,
       "title": "String interpolation split over two lines reports an unclosed string: say an interpolation must close on its line",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
