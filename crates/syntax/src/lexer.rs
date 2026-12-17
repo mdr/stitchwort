@@ -614,6 +614,7 @@ fn lex_from(
         interps.push(Interp {
             depth: 0,
             start: dollar,
+            open: dollar,
             block: None,
             scanned: true,
         });
@@ -640,6 +641,7 @@ fn lex_from(
             b'\n' => {
                 if let Some(&Interp {
                     start: string_start,
+                    open,
                     scanned,
                     ..
                 }) = interps.last()
@@ -663,9 +665,14 @@ fn lex_from(
                     }
                     return Err(error(
                         file,
-                        string_start,
+                        open,
                         i,
-                        "this string isn't closed with `\"`",
+                        "this `${…}` isn't closed on its line: an interpolation in a `\"…\"` \
+                         string must end with its `}` before the end of the line",
+                    )
+                    .with_note(
+                        "bind the value with `let` on its own line first, then write \
+                         `${name}`",
                     ));
                 }
                 if line_blank {
@@ -861,6 +868,7 @@ fn lex_from(
                 interps.push(Interp {
                     depth: 0,
                     start,
+                    open: stop,
                     block: rest,
                     scanned: false,
                 });
@@ -1213,6 +1221,8 @@ struct Interp {
     depth: usize,
     /// Where the literal starts.
     start: usize,
+    /// Where the `${` that this entry stands for is.
+    open: usize,
     /// For a `"""` literal, the rest of its pieces, already de-indented
     /// (see `scan_block`).
     block: Option<VecDeque<Piece>>,
@@ -2620,6 +2630,21 @@ mod tests {
             d.message
         );
         assert!(d.notes[0].contains("32-bit"), "{d:?}");
+    }
+
+    #[test]
+    fn a_string_interpolation_split_over_lines_points_at_its_open_brace() {
+        let text = "\"total: ${x +\n  y}\"";
+        let d = failure(text);
+        assert!(
+            d.message
+                .starts_with("this `${…}` isn't closed on its line")
+        );
+        let span = d.primary_span().expect("a label");
+        assert_eq!(span.start as usize, text.find("${").unwrap());
+        // A string with no interpolation still just isn't closed.
+        let d = failure("\"total: ${x} and\n");
+        assert_eq!(d.message, "this string isn't closed with `\"`");
     }
 
     #[test]

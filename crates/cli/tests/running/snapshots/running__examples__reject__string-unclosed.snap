@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: this string isn't closed with `"`
+   ╭─[ reject/string-unclosed.sw:3:31 ]
+   │
+ 3 │ def example (x: Nat): Text := "total: ${x} and
+   │                               ────────┬───────  
+   │                                       ╰───────── here
+───╯
