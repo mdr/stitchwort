@@ -4007,7 +4007,7 @@
     {
       "id": 1677,
       "title": "Light bulb on a bare ? offers noisy suggestions (Std.Bool.notFalse (… <= total) cases); rank or filter them (SW-1666)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -4016,10 +4016,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1666, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Rank or filter noisy light-bulb suggestions on a bare ?. Size S. Evidence: audit 22 Nov: still open\n\nStarted 17 Dec 20:35, Sonnet, est. 40 min; reproduce first.",
+      "body": "From SW-1666, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Rank or filter noisy light-bulb suggestions on a bare ?. Size S. Evidence: audit 22 Nov: still open\n\nStarted 17 Dec 20:35, Sonnet, est. 40 min; reproduce first.\n\nModel result: Sonnet, worked, ~9 min (est. 40). Rule: when a tactic closes the goal alone, the light bulb leaves out closers that only end in that tactic after a lemma. CLI search --at still lists them.",
       "created": "2026-11-06",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "388c118dd8"
+      ]
     },
     {
       "id": 1678,
