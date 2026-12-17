@@ -63050,7 +63050,7 @@
     {
       "id": 7139,
       "title": "W-LAMBDA-SHADOW in std InfiniteGraph/AStar.sw:2016 said lambda parameter `next` hides `Parse.next`, though AStar.sw doesn't import Parse (found by warning_pins on 17 Dec; present before SW-7126/SW-6840, on SW-1223's and SW-7131's binaries; Overmind's quick tier on 11542959e didn't report it). Parameter renamed to `start` to clear the pin. Check: is Parse.next really in scope unqualified there (names_a_function's cx.e.named / Global::Pending path, check.rs ~13767)? If not, the warning is a false positive: fix names_a_function, with a test. Also why the pin test didn't catch it earlier.",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63058,7 +63058,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 17 Dec 12:41, Sonnet, est. 30 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
@@ -63066,7 +63066,7 @@
     {
       "id": 7140,
       "title": "[DeepSeek] Regression test: L-MATCH-SOME/L-MATCHES fixes keep f.eqN: extend match_some_leaves_a_definitions_equations_alone (crates/driver/tests/elaboration/lints.rs) with proofs using trailing.eq1 and trailing.eq2 n h, and a matches definition with isZ.eq2; assert the fixed text checks with no errors (from docs/reviews/SW-5344-match-some-equations.md). XS.",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63074,7 +63074,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 17 Dec 12:41, DeepSeek (batch sw-7140), est. 15 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
@@ -63082,7 +63082,7 @@
     {
       "id": 7141,
       "title": "[DeepSeek] L-MATCH-SOME fires with a fix that is always refused when the trailing _ => None arm is redundant (W-REDUNDANT), e.g. def withP (d: Nat): Nat -> Option Nat | 0 => Some d | Succ m => Some m | _ => None: refused 'it would cause W-MATCH-TOTAL'. definition_alts_kind should stay quiet then; test with an example pair. XS.",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63090,7 +63090,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 17 Dec 12:41, DeepSeek (batch sw-7140), est. 15 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
@@ -63130,7 +63130,7 @@
     {
       "id": 7144,
       "title": "[DeepSeek] L-UNUSED-ABILITY's fix leaves spare brackets: def f (n: Nat): {Fail} (Nat → {Fail} Nat) becomes (Nat → {Fail} Nat); drop the brackets when the removed row was the only thing outside them (also the older f2 shape). From SW-6517. XS.",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63138,7 +63138,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 17 Dec 12:41, DeepSeek (batch sw-7140), est. 15 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
@@ -63146,7 +63146,7 @@
     {
       "id": 7145,
       "title": "[DeepSeek] L-SUM-BY on a Nat Map sum whose function isn't a lambda (mapOpaque in examples/accept/lint-sum-by.sw): the label says write `m.sumBy (key value => …)` but the fix keeps the list; make the label match the fix (say the list form) there. Also: the piped `xs |> .map f |> .sum` form isn't recognised as a Set/Map container by map_fold_parts (lint.rs). From SW-6591. XS.",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63154,7 +63154,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 17 Dec 12:41, DeepSeek (batch sw-7140), est. 15 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
