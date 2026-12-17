@@ -452,8 +452,20 @@ impl<'t> Parser<'t> {
         }
         let colon = i;
         i += 1;
+        // Quantifiers met so far whose `=>` hasn't come: each takes one, so
+        // `(e): ∃ (y: T) => P` is an annotation, and `(x: A): ∃ (y: T) => P
+        // => body` a lambda with a result type.
+        let mut quantifiers = 0;
         while i < self.tokens.len() && !self.is_stop(i) {
             match &self.tokens[i].tok {
+                Tok::KwExists | Tok::KwForall => {
+                    quantifiers += 1;
+                    i += 1;
+                }
+                Tok::FatArrow if quantifiers > 0 => {
+                    quantifiers -= 1;
+                    i += 1;
+                }
                 Tok::FatArrow => return Some(colon),
                 // A closer here ends the bracket the expression is in, so a
                 // `=>` after it belongs to an enclosing lambda.
