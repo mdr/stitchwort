@@ -11245,7 +11245,7 @@
     {
       "id": 2632,
       "title": "[Sonnet] Language server recovery notices offer Stitchwort: Restart Server as an action (window/showMessageRequest or a client error handler); today they are plain text, and the command exists since SW-1980",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -11254,10 +11254,13 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1980's lane (10 Nov 2026). Est. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: window/showMessageRequest is used only for the rename refusal (crates/lsp/src/lib.rs:136); the Restart Server command exists (editors/vscode/extension.js:148) but the recovery notices don't offer it.\n\nTriage (D3799, 2026-11-29): Offer Restart Server on recovery notices. Size S. Evidence: showMessageRequest used only for rename refusal (crates/lsp/src/lib.rs:161); Restart command in editors/vscode/extension.js\n\nStarted 17 Dec 21:13, DeepSeek, est. 30 min.",
+      "body": "From SW-1980's lane (10 Nov 2026). Est. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: window/showMessageRequest is used only for the rename refusal (crates/lsp/src/lib.rs:136); the Restart Server command exists (editors/vscode/extension.js:148) but the recovery notices don't offer it.\n\nTriage (D3799, 2026-11-29): Offer Restart Server on recovery notices. Size S. Evidence: showMessageRequest used only for rename refusal (crates/lsp/src/lib.rs:161); Restart command in editors/vscode/extension.js\n\nStarted 17 Dec 21:13, DeepSeek, est. 30 min.\n\nModel result: DeepSeek, needed fixes (notices said 'Reload the window' beside the Restart Server button; reworded), ~25 min (est. 30). Extension handles window/showMessageRequest itself and runs stitchwort.restartServer on the button.",
       "created": "2026-11-10",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "f7668610f7",
+        "c6a09e7c37"
+      ]
     },
     {
       "id": 2633,
@@ -43628,9 +43631,10 @@
       "epic": "diagnostics",
       "body": "From SW-5989 (Opus). Likely what remains of AoC day 4's 'unfolded facts'. Changes many goals snapshots; user-visible display, so check with Matt before building. Opus, 45 min.\n\nD3954 yes (Matt, 21:46, decisions page): hypotheses print as written with a 'computes to' line, everywhere goals are shown. Next build slot after SW-6020 merges (shares the display/read-back code). Opus, est. 45 min.\n\n22:55 Opus lane started (est. 45 min).\n\n23:20 Lane done (74a085f0f, 23 min, est. 45). Orchestrator's calls: one 240-char cutoff rule for goals too (3 goal displays lose their cut line); distinct-names reads worse (SW-6057). Last batch tonight.\n\nVerified on main (48/48: goal examples, goal index, LSP goal view, hashes unchanged) and pushed. Model result: Opus, worked, 23 min (est. 45).",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-17",
       "commits": [
-        "74a085f0f"
+        "74a085f0f",
+        "ef1b729452"
       ]
     },
     {
