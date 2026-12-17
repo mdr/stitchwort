@@ -52,7 +52,11 @@
 //! result it sits, so a caller changing the array at a path into the result
 //! relies on the part of the argument that path reaches: `(wrap a).items`
 //! is `a` itself when `wrap a = { items = a, count = 0 }`, and nothing of
-//! `a` at `.count`.
+//! `a` at `.count`. An argument for a parameter the callee's result holds
+//! nothing of is let go of when the call returns, so it doesn't keep what
+//! the result holds shared: `f cells same`, whose result is `same` or new,
+//! returns `same` unshared although `same` holds `cells` (a lifted
+//! `match`, given both, SW-7142).
 //!
 //! **Where it stops** (each a copy, never an undercharge): a call whose
 //! position has no source span (generated code); a lambda applied in
@@ -205,6 +209,11 @@ enum Source {
     /// to a caller (the copy the runtime makes is of the part, not of the
     /// argument).
     Within(usize),
+    /// Only in a result: the value here may be shared with anything, so a
+    /// caller reaching it is charged a copy; one following a path to
+    /// another field isn't. `Store.step`'s trail holds a cell its pruning
+    /// also read, but its cells are unshared (SW-7142).
+    Shared,
 }
 
 /// What a definition's result may share: each source with where in the
@@ -560,6 +569,37 @@ impl Elaborator {
     /// `Set Nat` holds nothing (SW-6608); a data type's parameters that
     /// aren't types (an `Ord` instance) and its indices hold nothing.
     fn result_holds_nothing(&self, id: DefId, args: &[(&Rc<Term>, stitchwort_core::Icit)]) -> bool {
+        let mut ty = self.kernel.def(id).ty().strip_loc();
+        for _ in 0..args.len() {
+            let Term::Pi(_, _, _, cod, _) = ty else {
+                return false;
+            };
+            ty = cod.strip_loc();
+        }
+        self.holds_nothing(ty, args)
+    }
+
+    /// Whether `id`'s parameter `k` is of a type that holds no array, as
+    /// [`Self::result_holds_nothing`] reads one: a `Nat`, say. A type naming
+    /// an earlier parameter (a type variable) may hold one.
+    fn param_holds_nothing(&self, id: DefId, k: usize) -> bool {
+        let mut ty = self.kernel.def(id).ty().strip_loc();
+        for _ in 0..k {
+            let Term::Pi(_, _, _, cod, _) = ty else {
+                return false;
+            };
+            ty = cod.strip_loc();
+        }
+        let Term::Pi(_, _, dom, _, _) = ty else {
+            return false;
+        };
+        self.holds_nothing(dom, &[])
+    }
+
+    /// Whether a value of type `ty` holds no array, `ty` under parameters
+    /// given `args` ([`Self::result_holds_nothing`]); a variable past them
+    /// may stand for any type.
+    fn holds_nothing(&self, ty: &Term, args: &[(&Rc<Term>, stitchwort_core::Icit)]) -> bool {
         /// Where a type is read: `id`'s result type, under its parameters; a
         /// type passed for one, in the caller's context, where a variable is
         /// unknown; or a constructor's field `k`, whose context is the data
@@ -571,13 +611,6 @@ impl Elaborator {
             Field(usize),
         }
         let n = args.len();
-        let mut ty = self.kernel.def(id).ty().strip_loc();
-        for _ in 0..n {
-            let Term::Pi(_, _, _, cod, _) = ty else {
-                return false;
-            };
-            ty = cod.strip_loc();
-        }
         let registry = self.kernel.env.registry();
         let mut seen: HashSet<DataId> = HashSet::default();
         // In a field, a variable reaching past the fields is a parameter,
@@ -932,6 +965,8 @@ impl Elaborator {
                 Own::Function(f)
             } else if erased_k {
                 Own::No(Reason::NotOwned)
+            } else if self.param_holds_nothing(id, k) {
+                Own::Nothing
             } else {
                 Own::Roots(vec![whole(Root::Param(k, Vec::new()))])
             };
@@ -949,6 +984,8 @@ impl Elaborator {
             consumes: Vec::new(),
             drops: Vec::new(),
             judging: std::cell::Cell::new(None),
+            results: std::cell::RefCell::new(Vec::new()),
+            let_values: HashMap::default(),
             result: Res::Fresh,
             hands: self.optimistic(id).hands,
             verdicts: Vec::new(),
@@ -1008,6 +1045,9 @@ enum Own {
     /// that reach its field (`o.right`), not the others (`o.left`), as
     /// the call written in place of the variable would (SW-7095).
     Split(Vec<(Step, Judged)>),
+    /// A parameter of a type that holds no array (`Nat`): whatever else
+    /// holds it, it shares nothing a change could copy.
+    Nothing,
     No(Reason),
     /// Not unshared, for the reason and at the use a judgement gave.
     Fails(Reason, Option<Span>),
@@ -1120,6 +1160,16 @@ struct An<'a> {
     /// The call (its node) and the parameter `k` of it whose argument is
     /// being judged against the callee's summary ([`Summary::drops`]).
     judging: std::cell::Cell<Option<(usize, usize)>>,
+    /// The calls (their nodes) whose results are being judged through
+    /// their callees' summaries ([`Res::From`]), each with the parameters
+    /// its result may hold something of. An argument for any other
+    /// parameter is let go of when the call returns, so a use of a variable
+    /// there holds nothing of the result ([`Self::gone_with_call`]).
+    results: std::cell::RefCell<Vec<(usize, Vec<usize>)>>,
+    /// The value of each `let` whose judgement failed, whole or in part, by
+    /// its key: judged again while a call's result is being judged
+    /// ([`Self::rejudged`]).
+    let_values: HashMap<Key, Rc<Term>>,
     result: Res,
     hands: Hands,
     verdicts: Vec<Verdict>,
@@ -1758,9 +1808,11 @@ impl An<'_> {
                         Some(own) => own,
                         None => match self.judge(v, &[], self.end(v, lf), env, lf) {
                             Ok(roots) => Own::Roots(roots),
-                            Err((reason, _)) => self
-                                .split_result(v, env, lf)
-                                .map_or(Own::No(reason), Own::Split),
+                            Err((reason, _)) => {
+                                self.let_values.insert((ptr(t), 0), v.clone());
+                                self.split_result(v, env, lf)
+                                    .map_or(Own::No(reason), Own::Split)
+                            }
                         },
                     }
                 };
@@ -1867,38 +1919,111 @@ impl An<'_> {
             _ => {}
         }
         if tail && lam == 0 {
-            let r = match self.judge(t, &[], lf.last, env, lf) {
-                // A callback's result cut off ([`Placed`]) has no position
-                // a caller could follow a path past.
-                Ok(placed)
-                    if placed
-                        .iter()
-                        .any(|p| !p.exact && matches!(p.root, Root::Result(_))) =>
-                {
-                    Res::Unknown
-                }
-                Ok(placed) => {
-                    let mut from = Vec::new();
-                    for Placed { at, root, .. } in placed {
-                        let source = match root {
-                            Root::Param(i, path) if path.is_empty() => Source::Param(i),
-                            Root::Param(i, path) if through_ctor(&path) => Source::Within(i),
-                            Root::Param(i, path) => Source::Part(i, path),
-                            Root::Part(i) => Source::Within(i),
-                            Root::Result(k) => Source::Result(k),
-                        };
-                        from.push((at, source));
-                    }
-                    if from.is_empty() {
-                        Res::Fresh
-                    } else {
-                        Res::From(from)
-                    }
-                }
-                Err(_) => Res::Unknown,
-            };
+            let ty = self.result_type();
+            let r = self.tail_result(t, &mut Vec::new(), ty, env, lf);
             let old = std::mem::replace(&mut self.result, Res::Fresh);
             self.result = old.join(r);
+        }
+    }
+
+    /// The analysed definition's result type, under its parameters.
+    fn result_type(&self) -> Option<&Term> {
+        let def = self.e.kernel.def(self.id);
+        let mut ty = def.ty().strip_loc();
+        for _ in 0..def.arity() {
+            let Term::Pi(_, _, _, cod, _) = ty else {
+                return None;
+            };
+            ty = cod.strip_loc();
+        }
+        Some(ty)
+    }
+
+    /// What the leaf's result `t` shares at `path`, whose type is `ty` if
+    /// known. Where the whole isn't unshared, a record is judged field by
+    /// field, down to [`MAX_PLACE`]: a field that isn't is
+    /// [`Source::Shared`], so a caller changing another field's array
+    /// still relies only on what that field holds.
+    fn tail_result(
+        &self,
+        t: &Term,
+        path: &mut Vec<Step>,
+        ty: Option<&Term>,
+        env: &[Slot],
+        lf: &Leaf,
+    ) -> Res {
+        // Depth: one frame per field step, at most `MAX_PLACE`.
+        let shared = |path: &[Step]| {
+            if path.is_empty() {
+                Res::Unknown
+            } else {
+                Res::From(vec![(path.to_vec(), Source::Shared)])
+            }
+        };
+        let placed = match self.judge(t, path, lf.last, env, lf) {
+            Ok(placed) => placed,
+            Err(_) => {
+                let g = &self.e.kernel;
+                let fields = match ty.map(|ty| ty.strip_loc()) {
+                    Some(Term::Data(d, args))
+                        if path.len() < MAX_PLACE
+                            && record(g, *d)
+                            && !g.env.registry().is_data(Builtin::Array, *d) =>
+                    {
+                        let data = g.env.data(*d);
+                        let ctor = &data.ctors()[0];
+                        let params = data.params().len();
+                        (ctor.fields.iter().zip(&ctor.field_erased).enumerate())
+                            .filter(|(_, (_, erased))| !**erased)
+                            .map(|(k, ((_, f), _))| {
+                                // A field's type naming a data type's parameter
+                                // is the argument passed for it.
+                                let f = match f.strip_loc() {
+                                    Term::Var(ix) if *ix >= k && ix - k < params => {
+                                        args.get(params - 1 - (ix - k)).map(|a| &**a)
+                                    }
+                                    Term::Var(_) => None,
+                                    f => Some(f),
+                                };
+                                (k, f)
+                            })
+                            .collect::<Vec<_>>()
+                    }
+                    _ => return shared(path),
+                };
+                let mut out = Res::Fresh;
+                for (k, f) in fields {
+                    path.push(Step::Field(k));
+                    out = out.join(self.tail_result(t, path, f, env, lf));
+                    path.pop();
+                }
+                return out;
+            }
+        };
+        let placed = place(path, placed);
+        // A callback's result cut off ([`Placed`]) has no position a caller
+        // could follow a path past.
+        if placed
+            .iter()
+            .any(|p| !p.exact && matches!(p.root, Root::Result(_)))
+        {
+            return shared(path);
+        }
+        let mut from = Vec::new();
+        for Placed { at, root, .. } in placed {
+            let source = match root {
+                Root::Param(i, path) if path.is_empty() => Source::Param(i),
+                Root::Param(i, path) if through_ctor(&path) => Source::Within(i),
+                Root::Param(i, path) => Source::Part(i, path),
+                Root::Part(i) => Source::Within(i),
+                Root::Result(k) => Source::Result(k),
+            };
+            from.push((at, source));
+        }
+        if from.is_empty() {
+            Res::Fresh
+        } else {
+            Res::From(from)
         }
     }
 
@@ -2215,7 +2340,7 @@ impl An<'_> {
                     for (at, source) in sources {
                         let more = match source {
                             // Never in a hands list (`sources_of`).
-                            Source::Within(_) | Source::Part(..) => None,
+                            Source::Within(_) | Source::Part(..) | Source::Shared => None,
                             Source::Param(i) => match args.get(*i) {
                                 Some((a, _)) => sources_of(self.judge(a, &[], cut, env, lf))
                                     .and_then(|s| placed_sources(at, s)),
@@ -2296,7 +2421,7 @@ impl An<'_> {
         for (at, source) in sources {
             let here = match source {
                 // Never in a hands list (`sources_of`).
-                Source::Within(_) | Source::Part(..) => return Err(unknown),
+                Source::Within(_) | Source::Part(..) | Source::Shared => return Err(unknown),
                 Source::Param(i) => {
                     let (a, _) = args.get(*i).ok_or(unknown)?;
                     self.judge(a, &[], cut, env, lf)?
@@ -2355,7 +2480,7 @@ impl An<'_> {
             };
             let judged = match *source {
                 // Never in a hands list (`sources_of`).
-                Source::Within(_) | Source::Part(..) => {
+                Source::Within(_) | Source::Part(..) | Source::Shared => {
                     return Err((Reason::UnknownCallback, None));
                 }
                 Source::Param(i) => {
@@ -2565,6 +2690,9 @@ impl An<'_> {
                     .len()
                     .checked_sub(ix + 1)
                     .ok_or((Reason::NotOwned, None))?;
+                if matches!(env[level].own, Own::Nothing) {
+                    return Ok(Vec::new());
+                }
                 let owned = self.owned_at(level, path.first(), cut, env, lf);
                 let roots = match owned {
                     // A later use is the more direct reason: even a callback
@@ -2693,55 +2821,22 @@ impl An<'_> {
                         match &summary.result {
                             Res::Fresh => Ok(Vec::new()),
                             Res::From(from) => {
-                                let mut out = Vec::new();
-                                for (at, source) in from {
-                                    // The path past where the source sits
-                                    // (`rest`), or where it sits below the
-                                    // value at the path (`below`).
-                                    let (rest, below) = match meet(at, path) {
-                                        Meet::Into(rest) => (rest, &[][..]),
-                                        Meet::Holds(below) => (&[][..], below),
-                                        Meet::Apart => continue,
-                                    };
-                                    let judged = match *source {
-                                        Source::Param(i) => {
-                                            let a = args.get(i).ok_or((Reason::NotOwned, None))?;
-                                            self.judge(a.0, rest, cut, env, lf)?
-                                        }
-                                        Source::Part(i, ref p) => {
-                                            let a = args.get(i).ok_or((Reason::NotOwned, None))?;
-                                            let mut p = p.clone();
-                                            p.extend_from_slice(rest);
-                                            self.judge(a.0, &p, cut, env, lf)?
-                                        }
-                                        // Which part of the argument it is
-                                        // isn't known: whatever the argument
-                                        // relies on, as a part.
-                                        Source::Within(i) => {
-                                            let a = args.get(i).ok_or((Reason::NotOwned, None))?;
-                                            let mut parts = Vec::new();
-                                            for p in self.judge(a.0, &[], cut, env, lf)? {
-                                                parts.push(whole(match p.root {
-                                                    Root::Param(i, _) | Root::Part(i) => {
-                                                        Root::Part(i)
-                                                    }
-                                                    Root::Result(_) => {
-                                                        return Err((Reason::NotOwned, None));
-                                                    }
-                                                }));
-                                            }
-                                            parts
-                                        }
-                                        Source::Result(k) => {
-                                            let a = args.get(k).ok_or((Reason::NotOwned, None))?;
-                                            self.callback_result(
-                                                a.0, &summary, k, &args, cut, rest, env, lf,
-                                            )?
-                                        }
-                                    };
-                                    out.extend(place(below, judged));
-                                }
-                                Ok(out)
+                                // A shared part may hold any argument.
+                                let held = (from.iter())
+                                    .map(|(_, source)| match *source {
+                                        Source::Param(i)
+                                        | Source::Part(i, _)
+                                        | Source::Within(i)
+                                        | Source::Result(i) => Some(i),
+                                        Source::Shared => None,
+                                    })
+                                    .collect::<Option<Vec<usize>>>()
+                                    .unwrap_or_else(|| (0..args.len()).collect());
+                                self.results.borrow_mut().push((ptr(t), held));
+                                let out =
+                                    self.judge_sources(from, &summary, &args, path, cut, env, lf);
+                                self.results.borrow_mut().pop();
+                                out
                             }
                             Res::Unknown => Err((Reason::NotOwned, None)),
                         }
@@ -2757,6 +2852,68 @@ impl An<'_> {
             }
             _ => Err((Reason::NotOwned, None)),
         }
+    }
+
+    /// A call's result at `path`, from its callee's summary's sources
+    /// `from` ([`Res::From`]): each source the path reaches, judged in the
+    /// argument (of `args`) it names.
+    #[allow(clippy::too_many_arguments)]
+    fn judge_sources(
+        &self,
+        from: &[(Vec<Step>, Source)],
+        summary: &Summary,
+        args: &[(&Rc<Term>, stitchwort_core::Icit)],
+        path: &[Step],
+        cut: usize,
+        env: &[Slot],
+        lf: &Leaf,
+    ) -> Judged {
+        let mut out = Vec::new();
+        for (at, source) in from {
+            // The path past where the source sits
+            // (`rest`), or where it sits below the
+            // value at the path (`below`).
+            let (rest, below) = match meet(at, path) {
+                Meet::Into(rest) => (rest, &[][..]),
+                Meet::Holds(below) => (&[][..], below),
+                Meet::Apart => continue,
+            };
+            let judged = match *source {
+                Source::Shared => return Err((Reason::NotOwned, None)),
+                Source::Param(i) => {
+                    let a = args.get(i).ok_or((Reason::NotOwned, None))?;
+                    self.judge(a.0, rest, cut, env, lf)?
+                }
+                Source::Part(i, ref p) => {
+                    let a = args.get(i).ok_or((Reason::NotOwned, None))?;
+                    let mut p = p.clone();
+                    p.extend_from_slice(rest);
+                    self.judge(a.0, &p, cut, env, lf)?
+                }
+                // Which part of the argument it is
+                // isn't known: whatever the argument
+                // relies on, as a part.
+                Source::Within(i) => {
+                    let a = args.get(i).ok_or((Reason::NotOwned, None))?;
+                    let mut parts = Vec::new();
+                    for p in self.judge(a.0, &[], cut, env, lf)? {
+                        parts.push(whole(match p.root {
+                            Root::Param(i, _) | Root::Part(i) => Root::Part(i),
+                            Root::Result(_) => {
+                                return Err((Reason::NotOwned, None));
+                            }
+                        }));
+                    }
+                    parts
+                }
+                Source::Result(k) => {
+                    let a = args.get(k).ok_or((Reason::NotOwned, None))?;
+                    self.callback_result(a.0, summary, k, args, cut, rest, env, lf)?
+                }
+            };
+            out.extend(place(below, judged));
+        }
+        Ok(out)
     }
 
     /// A `let`'s value `v`, a direct call whose result places every source
@@ -2853,9 +3010,49 @@ impl An<'_> {
         lf: &Leaf,
     ) -> Judged {
         match (&env[level].own, step) {
-            (Own::Split(parts), Some(step)) if !self.nesting() => split_roots(parts, Some(step)),
+            (Own::Split(parts), Some(step)) if !self.nesting() => split_roots(parts, Some(step))
+                .or_else(|e| self.rejudged(level, Some(step), env, lf).unwrap_or(Err(e))),
             _ => self.owned(level, cut, env, lf),
         }
+    }
+
+    /// The `let` at `level`, whose judgement failed, judged again (its
+    /// part at `step`, as [`Own::Split`] judges it) while a call's result is
+    /// being judged: a use of a variable it relies on as an argument the
+    /// call lets go of ([`Self::gone_with_call`]) doesn't keep it shared in
+    /// that result. `None` with no such call, or for another variable.
+    fn rejudged(
+        &self,
+        level: usize,
+        step: Option<&Step>,
+        env: &[Slot],
+        lf: &Leaf,
+    ) -> Option<Judged> {
+        if self.results.borrow().is_empty() {
+            return None;
+        }
+        let v = self.let_values.get(&env[level].key)?;
+        let env = &env[..level];
+        let cut = self.end(v, lf);
+        Some(match step {
+            Some(step) => self
+                .judge(v, &[*step], cut, env, lf)
+                .map(|placed| place(&[*step], placed)),
+            None => self.judge(v, &[], cut, env, lf),
+        })
+    }
+
+    /// Whether `o` is a variable passed to a call whose result is being
+    /// judged ([`An::results`]), for a parameter the callee's result holds
+    /// nothing of ([`Res::From`]): the runtime lets go of that argument
+    /// when the call returns, before the result is taken. Bare or as a
+    /// field of a record literal written as the argument, which the callee
+    /// is given the only reference to.
+    fn gone_with_call(&self, o: &Occ) -> bool {
+        let Some((node, _, k)) = o.call else {
+            return false;
+        };
+        (self.results.borrow().iter()).any(|(n, held)| *n == node && !held.contains(&k))
     }
 
     /// What the variable at `level` relies on to be unshared, in this leaf.
@@ -2865,10 +3062,14 @@ impl An<'_> {
         }
         match &env[level].own {
             Own::Roots(r) => Ok(r.clone()),
-            Own::No(reason) => Err((*reason, None)),
+            Own::Nothing => Ok(Vec::new()),
+            Own::No(reason) => {
+                (self.rejudged(level, None, env, lf)).unwrap_or(Err((*reason, None)))
+            }
             Own::Fails(reason, at) => Err((*reason, *at)),
             Own::Function(_) => Err((Reason::NotOwned, None)),
-            Own::Split(parts) => split_roots(parts, None),
+            Own::Split(parts) => split_roots(parts, None)
+                .or_else(|e| self.rejudged(level, None, env, lf).unwrap_or(Err(e))),
             Own::Proj {
                 src,
                 src_lam,
@@ -2965,7 +3166,7 @@ impl An<'_> {
             if o.lam > bound_lam {
                 return Err((Reason::Captured, o.span));
             }
-            if o.ptr == at {
+            if o.ptr == at || self.gone_with_call(o) {
                 continue;
             }
             if here.is_some_and(|a| {
@@ -3078,7 +3279,7 @@ impl An<'_> {
                 j.as_ref()
                     .is_ok_and(|placed| placed.iter().any(|p| relies_on(&p.root, key)))
             }),
-            Own::Function(_) | Own::No(_) | Own::Fails(..) => false,
+            Own::Function(_) | Own::Nothing | Own::No(_) | Own::Fails(..) => false,
         };
         (0..n)
             .filter(|&j| {
