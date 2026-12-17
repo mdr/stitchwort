@@ -63577,7 +63577,7 @@
     {
       "id": 7163,
       "title": "[Opus] Proof search: candidates with [auto] instance arguments leave the dictionary as a plain unknown, so DecEq.decide ?eq … can't meet Option.decEq on Char (Option.someBeqSomeExample) and Field.inv [?field] can't meet Rat.inv (Rat.invMul); resolve instances after the type arguments are solved, as unifies_with_instances does (SW-7157 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63585,10 +63585,12 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "Started 17 Dec 22:26, Opus, est. 45 min.",
+      "body": "Started 17 Dec 22:26, Opus, est. 45 min.\n\nModel result: Opus, worked, ~43 min (est. 45). Search resolves a candidate's [auto] dictionaries by instance search after a failed comparison, guarded by an instance-table lookup (first version without it cost 0.3-6 M work per goal). Std bench 19 -> 21/27 (bar 77%); real 2021 goals 22/26, total work 1,408.7 -> 1,398.6 M. Ranking (Std.Add.addZero now offered before Int.addZero): left as is, orchestrator's call, both close. Not done: dictionaries the comparison doesn't fix; local [auto] hypotheses.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "c78387d519"
+      ]
     },
     {
       "id": 7164,
