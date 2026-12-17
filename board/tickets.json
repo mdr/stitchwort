@@ -11284,7 +11284,7 @@
     {
       "id": 2635,
       "title": "[Sonnet] Reference gaps left after SW-2627: named arguments to library callees and on method sections (.map (f := …)); a constructor field's uses inside the constructor's type; doc links in docs of fields, constructors and namespaces; an f.eq2 fixture",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -11294,10 +11294,12 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2627 (10 Nov 2026). The field case matters for R7 (field renames); the rest for find references. Est. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Reference gaps: named arguments, constructor fields in types, doc links; matters for field rename. Size M. Evidence: audit 22 Nov: still open\n\nStarted 17 Dec 21:39, Sonnet, est. 45 min; re-check each gap first.",
+      "body": "From SW-2627 (10 Nov 2026). The field case matters for R7 (field renames); the rest for find references. Est. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Reference gaps: named arguments, constructor fields in types, doc links; matters for field rename. Size M. Evidence: audit 22 Nov: still open\n\nStarted 17 Dec 21:39, Sonnet, est. 45 min; re-check each gap first.\n\nModel result: Sonnet, worked, ~14 min (est. 45). Fixed: a field in a later field's type, file-doc links, pred in pred.eq2; named args already worked (test added). Left: link to a namespace itself (no symbol); constructor parameters still link as locals (design call).",
       "created": "2026-11-10",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "46baa8d3c3"
+      ]
     },
     {
       "id": 2636,
