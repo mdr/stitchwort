@@ -470,15 +470,14 @@ impl State {
         }
         let depth = self.frames.len() - 1;
         let code = self.frames[depth].code;
-        let params = image.codes[code as usize].params as usize;
-        let args = if params > 0 {
+        let first_arg = if image.codes[code as usize].params > 0 {
             let base = self.frames[depth].base as usize;
-            &self.regs[base..base + params]
+            Some(&self.regs[base])
         } else {
-            &[]
+            None
         };
         if let Some(profiler) = &mut self.profile {
-            profiler.entered(code, depth, tail, args);
+            profiler.entered(code, depth, tail, first_arg);
         }
     }
 

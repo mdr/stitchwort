@@ -292,3 +292,37 @@ def main(): {IO} () := IO.print (fact 5).toText
     assert_eq!(callers, (vec![("(entry)".to_string(), 1)], 0));
     assert!(text.contains("called from: (entry) 100%\n"), "{text}");
 }
+
+/// SW-7167: a function's calls of itself are not counted for the
+/// compute-once hint, whether or not they are tail calls: a tail-recursive
+/// loop (`walk`) and a non-tail recursion (`deep`) each have one call from
+/// outside, though both are entered 1,201 times.
+#[test]
+fn a_function_s_own_calls_are_not_counted_for_the_hint() {
+    let (output, rows) = profiled(
+        r#"import Std (IO, Nat, Text)
+
+def walk (ctx: Nat) (n: Nat) (acc: Nat): Nat :=
+  match n with
+    | 0 => acc
+    | Succ k => walk ctx k (acc + ctx)
+
+def deep (ctx: Nat) (n: Nat): Nat :=
+  match n with
+    | 0 => 1
+    | Succ k => ctx * deep ctx k
+
+def main(): {IO} () := IO.print (walk 1 1200 0 + deep 1 1200).toText
+"#,
+    );
+    assert_eq!(output, "1201\n");
+    let find = |name: &str| rows.iter().find(|row| row.name == name).expect(name);
+    let walk = find("Main.walk");
+    assert_eq!(walk.calls, 1201);
+    assert_eq!(walk.external_calls, 1);
+    assert_eq!(walk.distinct_args, 1);
+    let deep = find("Main.deep");
+    assert_eq!(deep.calls, 1201);
+    assert_eq!(deep.external_calls, 1);
+    assert_eq!(deep.distinct_args, 1);
+}

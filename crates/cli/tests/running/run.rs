@@ -1196,13 +1196,13 @@ fn machine_profile_counts_array_copies() {
 }
 
 /// SW-2023: `run --profile` hints a function called many times on the same
-/// argument list: `Rules.lookup` rebuilds a `Map` from the same `Rules` on
-/// every call. `walk`'s first argument is also fixed, but its whole argument
-/// list varies, so it gets no hint. Without `samply`, `--profile` profiles
-/// on the machine, whose exact calls and distinct argument lists give the
-/// hint.
+/// first argument: `Rules.lookup` rebuilds a `Map` from the same `Rules` on
+/// every call. `walk`'s first argument is also fixed, but its calls are
+/// nearly all of itself, so it gets no hint. Without `samply`, `--profile`
+/// profiles on the machine, whose exact calls and distinct first arguments
+/// give the hint.
 #[test]
-fn profile_hints_a_function_called_on_few_distinct_argument_lists() {
+fn profile_hints_a_function_called_on_few_distinct_first_arguments() {
     let source = "import Std (IO, List, Map, Nat)\n\n\
         type Rules = { entries: List (Nat, Nat) }\n\n\
         def Rules.lookup (rules: Rules) (n: Nat): Nat :=\n  \
@@ -1211,7 +1211,7 @@ fn profile_hints_a_function_called_on_few_distinct_argument_lists() {
         def walk (rules: Rules) (n: Nat) (acc: Nat): Nat :=\n  \
         match n with\n    \
         | 0 => acc\n    \
-        | Succ k => walk rules k (acc + rules.lookup 1)\n\n\
+        | Succ k => walk rules k (acc + rules.lookup n)\n\n\
         def main(): {IO} () :=\n  \
         let rules := { entries = [(1, 10), (2, 20), (3, 30)] }\n  \
         IO.print \"${walk rules 1200 0}\"\n";
@@ -1227,16 +1227,14 @@ fn profile_hints_a_function_called_on_few_distinct_argument_lists() {
         .expect("run stitchwort");
     let err = stderr(&output);
     assert!(output.status.success(), "{err}");
-    assert_eq!(stdout(&output), "12000\n");
+    assert_eq!(stdout(&output), "60\n");
     assert!(
-        err.contains(
-            "compute once: `Main.Rules.lookup`: 1,200 calls on 1 argument list; compute it once"
-        ),
+        err.contains("compute once: `Main.Rules.lookup`: 1,200 calls on 1 value; compute it once"),
         "no compute-once hint for Main.Rules.lookup:\n{err}"
     );
     assert!(
         !err.contains("compute once: `Main.walk`"),
-        "recursive helper with varying arguments got a compute-once hint:\n{err}"
+        "recursive helper got a compute-once hint:\n{err}"
     );
     assert!(
         !err.contains("compute once: `Std."),
