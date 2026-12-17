@@ -63117,7 +63117,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 17 Dec 13:03, Opus, est. 45 min.\n\n17 Dec 13:44: lane done (Opus, ~40 min, est. 45, 8e02424a3): three causes (unnamed args let go; Own::Nothing for array-free types; field-by-field Shared). Aoc.Common clean. Independent Opus review started. Findings: n1-style overwarning; let/case bindings get no type-based nothing; HashSet clippy (in SW-7143).",
+      "body": "Started 17 Dec 13:03, Opus, est. 45 min.\n\n17 Dec 13:44: lane done (Opus, ~40 min, est. 45, 8e02424a3): three causes (unnamed args let go; Own::Nothing for array-free types; field-by-field Shared). Aoc.Common clean. Independent Opus review started. Findings: n1-style overwarning; let/case bindings get no type-based nothing; HashSet clippy (in SW-7143).\n\n17 Dec 13:50: independent Opus review (docs/reviews/SW-7142-review.md, uncommitted): B1 undercharge: a callback-result source (Source::Result) counts as holding only the callback, but the callee may pass any parameter to it (k1,k2,k3,k5,k6; machine copies, no warning). Parts (2) and (3) sound over ~25 probes. Sent back to the Opus lane.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
