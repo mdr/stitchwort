@@ -1,5 +1,5 @@
 {
-  "next": 7140,
+  "next": 7142,
   "tickets": [
     {
       "id": 47,
@@ -33100,7 +33100,7 @@
     {
       "id": 5344,
       "title": "L-MATCH-SOME/L-MATCHES: skip a definition whose per-arm equations (f.eqN) are used by name elsewhere, since the fix replaces them with one equation; then drop the @[allow match-some] on keyword in docs/guide/examples/proofs.sw",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -33108,7 +33108,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5336 (30 Nov 2026).\n\nSW-5258 (11 Dec): needs a unit-wide fact (which f.eqN are used by name), since lints run per declaration and the check cache keeps per-declaration results; possibly a --fix-time check instead. Needs design (Opus).\n\n17 Dec: still applies only for definitions written as arms whose eqN is used by name (probe kw3). guide proofs.sw's @[allow \"match-some\"] was unused and removed (17 Dec). Fix trial may already refuse; check lint --fix=match-some --dry-run first. Opus, M-L.",
+      "body": "From SW-5336 (30 Nov 2026).\n\nSW-5258 (11 Dec): needs a unit-wide fact (which f.eqN are used by name), since lints run per declaration and the check cache keeps per-declaration results; possibly a --fix-time check instead. Needs design (Opus).\n\n17 Dec: still applies only for definitions written as arms whose eqN is used by name (probe kw3). guide proofs.sw's @[allow \"match-some\"] was unused and removed (17 Dec). Fix trial may already refuse; check lint --fix=match-some --dry-run first. Opus, M-L.\n\n17 Dec 11:32: Opus design look (docs/reviews/SW-5344-match-some-equations.md): premise no longer holds: wherever the hint fires, its fix keeps f.eqN (SW-6810, SW-7042); fix trial refuses otherwise. Closed; regression test SW-7140, redundant-arm finding SW-7141.",
       "created": "2026-11-30",
       "updated": "2026-12-17",
       "commits": []
@@ -63045,6 +63045,38 @@
     {
       "id": 7139,
       "title": "W-LAMBDA-SHADOW in std InfiniteGraph/AStar.sw:2016 said lambda parameter `next` hides `Parse.next`, though AStar.sw doesn't import Parse (found by warning_pins on 17 Dec; present before SW-7126/SW-6840, on SW-1223's and SW-7131's binaries; Overmind's quick tier on 11542959e didn't report it). Parameter renamed to `start` to clear the pin. Check: is Parse.next really in scope unqualified there (names_a_function's cx.e.named / Global::Pending path, check.rs ~13767)? If not, the warning is a false positive: fix names_a_function, with a test. Also why the pin test didn't catch it earlier.",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7140,
+      "title": "[DeepSeek] Regression test: L-MATCH-SOME/L-MATCHES fixes keep f.eqN: extend match_some_leaves_a_definitions_equations_alone (crates/driver/tests/elaboration/lints.rs) with proofs using trailing.eq1 and trailing.eq2 n h, and a matches definition with isZ.eq2; assert the fixed text checks with no errors (from docs/reviews/SW-5344-match-some-equations.md). XS.",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7141,
+      "title": "[DeepSeek] L-MATCH-SOME fires with a fix that is always refused when the trailing _ => None arm is redundant (W-REDUNDANT), e.g. def withP (d: Nat): Nat -> Option Nat | 0 => Some d | Succ m => Some m | _ => None: refused 'it would cause W-MATCH-TOTAL'. definition_alts_kind should stay quiet then; test with an example pair. XS.",
       "status": "backlog",
       "agent": "",
       "where": "",
