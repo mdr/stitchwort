@@ -1750,7 +1750,7 @@
     {
       "id": 1241,
       "title": "LSP code action in a folder with no .stitchwort/cache elaborates the whole standard library per request (~9 s)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -1760,9 +1760,9 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Editor latency in a folder without a cache. Size M. Evidence: ticket: ~9 s per code action without .stitchwort/cache; no commit since",
+      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Editor latency in a folder without a cache. Size M. Evidence: ticket: ~9 s per code action without .stitchwort/cache; no commit since\n\nStarted 17 Dec 17:00, Sonnet, est. 45 min (reproduce + profile first).",
       "created": "2026-11-04",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
@@ -12209,7 +12209,7 @@
     {
       "id": 2750,
       "title": "Messages show (Nat.decEq 0 0).holds where they showed True after SW-2746: compute or fold a closed decision's test when printing",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -12217,9 +12217,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: examples such as examples/accept/decide-bool.sw print .holds; SW-2761 (f1216be8c) changed decision terms after this was filed, so recheck.\n\nTriage (D3799, 2026-11-29): Recheck first. Size S. Evidence: examples/accept/decide-bool.sw prints .holds; SW-2761 changed decision terms since",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: examples such as examples/accept/decide-bool.sw print .holds; SW-2761 (f1216be8c) changed decision terms after this was filed, so recheck.\n\nTriage (D3799, 2026-11-29): Recheck first. Size S. Evidence: examples/accept/decide-bool.sw prints .holds; SW-2761 changed decision terms since\n\nStarted 17 Dec 17:00, Sonnet, est. 35 min (precheck: cases-step-budget snapshot shows '(map.depth.decLessEq 2).holds').",
       "created": "2026-11-11",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
