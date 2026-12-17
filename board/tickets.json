@@ -4156,7 +4156,7 @@
     {
       "id": 1697,
       "title": "Stage 4: when an undone rewrite's body fails, the user loses W-REWRITE-UNCONFIRMED (the hint that a copy may be hidden); attach its text to the error as a note; and keep warnings consistent when the failure is fatal (SW-1630 re-review)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
