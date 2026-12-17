@@ -63574,7 +63574,7 @@
     {
       "id": 7163,
       "title": "[Opus] Proof search: candidates with [auto] instance arguments leave the dictionary as a plain unknown, so DecEq.decide ?eq … can't meet Option.decEq on Char (Option.someBeqSomeExample) and Field.inv [?field] can't meet Rat.inv (Rat.invMul); resolve instances after the type arguments are solved, as unifies_with_instances does (SW-7157 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63582,7 +63582,7 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Started 17 Dec 22:26, Opus, est. 45 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
