@@ -3242,6 +3242,19 @@ fn swap_search(client: &mut Client, uri: &str) -> RequestId {
     )
 }
 
+/// Runs one search to its end in a server of its own, so that the library's
+/// check cache for lone files is filled (a cold one makes a server's first
+/// search spend about 40 s loading, and a timing assertion would count
+/// it). The caller's server then loads the library from the cache.
+fn warm_library_cache(uri: &str, text: &str) {
+    let mut client = Client::start_with(first_proof_only());
+    client.open(uri, text);
+    client.diagnostics(uri, 1);
+    let search = swap_search(&mut client, uri);
+    let _ = client.response(&search);
+    client.shutdown();
+}
+
 /// Options for a test that reads one closing proof: the search stops at
 /// the first, rather than trying every candidate within a wall-clock budget
 /// (one candidate takes seconds to check, more under load).
@@ -3334,6 +3347,7 @@ fn a_cancelled_proof_search_frees_its_worker() {
     let file = dir.join("swap.sw");
     std::fs::write(&file, SWAP).unwrap();
     let uri = uri(&file);
+    warm_library_cache(&uri, SWAP);
     let mut options = options();
     options.search_workers = 1;
     options.search_wanted = 1000;
@@ -3374,6 +3388,7 @@ fn shutdown_during_a_proof_search_is_prompt() {
     let file = dir.join("swap.sw");
     std::fs::write(&file, SWAP).unwrap();
     let uri = uri(&file);
+    warm_library_cache(&uri, SWAP);
     let mut options = options();
     options.search_workers = 1;
     options.search_wanted = 1000;
