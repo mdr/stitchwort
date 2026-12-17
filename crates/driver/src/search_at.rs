@@ -27,7 +27,7 @@ use serde::Serialize;
 use stitchwort_core::DataId;
 use stitchwort_elab::Checked;
 use stitchwort_elab::closing::{Arg, Goal, Plan};
-use stitchwort_elab::search::{Candidate, Kind};
+use stitchwort_elab::search::{Candidate, Kind, explain_needle};
 use stitchwort_syntax::{Diagnostic, FileId, GoalData, Hypothesis, Severity, SourceMap};
 
 use crate::audit::Generated;
@@ -576,6 +576,9 @@ struct Checker<'s> {
     /// While trying the induction hypothesis: the name the proofs call
     /// the declaration being proved by, bound as a hypothesis (SW-993).
     recursive: Option<String>,
+    /// The code and first line of the last check's error, for
+    /// `STITCHWORT_SEARCH_EXPLAIN` (SW-7165).
+    last_error: Option<(String, String)>,
 }
 
 impl Checker<'_> {
@@ -593,6 +596,7 @@ impl Checker<'_> {
         };
         let began = Instant::now();
         self.checks += 1;
+        self.last_error = None;
         // A check may take its share of the time, and no more than is left.
         let limit = (began + self.per_check).min(self.deadline.max(began));
         let budget = &self.session.elab.kernel.machine.budget;
@@ -602,11 +606,16 @@ impl Checker<'_> {
         let checked = match &self.snapshot {
             Some(snapshot) => {
                 let Ok(expr) = self.session.parse_expression("<search --at>", &body) else {
+                    self.last_error = Some(("E-PARSE".into(), format!("could not parse `{body}`")));
                     return Outcome::Failed;
                 };
                 let mut hyps = Vec::new();
                 for (name, ty) in extra {
                     let Ok(ty) = self.session.parse_expression("<search --at>", ty) else {
+                        self.last_error = Some((
+                            "E-PARSE".into(),
+                            format!("could not parse hypothesis `{name}: {ty}`"),
+                        ));
                         return Outcome::Failed;
                     };
                     hyps.push((name.clone(), ty));
@@ -615,10 +624,17 @@ impl Checker<'_> {
                 (self.session.elab.kernel.machine.budget).set_deadline(Some(limit));
                 (self.session.elab).check_proof_at(snapshot, &hyps, recursive, &expr)
             }
-            None if self.recursive.is_some() => return Outcome::Failed,
+            None if self.recursive.is_some() => {
+                self.last_error = Some((
+                    "E-SEARCH-AT".into(),
+                    "the induction hypothesis needs the goal's snapshot".into(),
+                ));
+                return Outcome::Failed;
+            }
             None => {
                 let text = wrap(&self.goal, extra, &body);
                 let Ok(expr) = self.session.parse_expression("<search --at>", &text) else {
+                    self.last_error = Some(("E-PARSE".into(), format!("could not parse `{text}`")));
                     return Outcome::Failed;
                 };
                 (self.session.elab.kernel.machine.budget).set_deadline(Some(limit));
@@ -639,7 +655,13 @@ impl Checker<'_> {
                     .filter_map(|d| d.into_data().detail.and_then(|x| x.goal))
                     .collect(),
             ),
-            Err(_) => Outcome::Failed,
+            Err(d) => {
+                self.last_error = Some((
+                    d.code.to_string(),
+                    d.message.lines().next().unwrap_or("").to_string(),
+                ));
+                Outcome::Failed
+            }
         }
     }
 }
@@ -908,6 +930,7 @@ impl Session {
                 per_check: options.time,
                 gave_up: Vec::new(),
                 recursive: None,
+                last_error: None,
             };
             let climbed = climb(
                 &mut ladder,
@@ -1042,6 +1065,7 @@ impl Session {
             per_check: options.time.mul_f32(PER_CHECK_SHARE),
             gave_up: Vec::new(),
             recursive: None,
+            last_error: None,
         };
         // The closers on their own first: a goal `arithmetic` closes needs no
         // lemma.
@@ -1720,6 +1744,47 @@ fn try_plan(
 /// [`try_plan`]; with `witnesses` (`?`s that stand for data), the goals it
 /// leaves may mention an unknown.
 fn try_plan_with(
+    checker: &mut Checker,
+    plan: &Plan,
+    closers: &[(&'static str, String)],
+    rank: usize,
+    witness: &[bool],
+) -> Option<Suggestion> {
+    let result = try_plan_once(checker, plan, closers, rank, witness);
+    if let Some(needle) = explain_needle()
+        && plan.item_path.contains(needle)
+    {
+        let witness_note = if witness.is_empty() { "" } else { " (witness)" };
+        match &result {
+            Some(s) if s.class != "applicable" => eprintln!(
+                "search explain: {}: plan `{}`{witness_note} check closed the goal ({})",
+                plan.item_path, s.proof, s.class
+            ),
+            Some(s) => eprintln!(
+                "search explain: {}: plan `{}`{witness_note} check left {} goal(s)",
+                plan.item_path,
+                s.proof,
+                s.goals.len()
+            ),
+            None => match &checker.last_error {
+                Some((code, line)) => eprintln!(
+                    "search explain: {}: plan `{}`{witness_note} check failed: {code}: {line}",
+                    plan.item_path,
+                    render(plan, &[], false)
+                ),
+                None => eprintln!(
+                    "search explain: {}: plan `{}`{witness_note} check gave no suggestion",
+                    plan.item_path,
+                    render(plan, &[], false)
+                ),
+            },
+        }
+    }
+    result
+}
+
+/// [`try_plan_with`]'s checking, without the explain line.
+fn try_plan_once(
     checker: &mut Checker,
     plan: &Plan,
     closers: &[(&'static str, String)],

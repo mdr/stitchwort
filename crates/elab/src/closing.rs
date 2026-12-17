@@ -32,7 +32,8 @@ use crate::GoalSnapshot;
 use crate::check::{Ctx, infer, quote_folded};
 use crate::search::{
     ATTEMPT, Candidate, Found, HeadKey, Hit, Item, Mode, Opts, Pattern, Place, Relation, Restore,
-    Step, Ty, constants, data_types, head_key, size, type_of_target,
+    Step, Ty, constants, data_types, explain_candidate, explain_needle, head_key, size,
+    type_of_target,
 };
 
 type Res<T> = std::result::Result<T, stitchwort_core::ResourceError>;
@@ -411,13 +412,24 @@ impl Elaborator {
                 .map_or(0, |c| defs_named(conclusion_of(&c.ty)))
         };
         let closes = |h: &Hit| h.relation == Relation::Instance && h.place == Place::Conclusion;
+        let g = &self.ev();
+        if explain_needle().is_some() {
+            for h in found.hits.iter().filter(|h| !closes(h)) {
+                if let Some(path) = explain_candidate(h.item, g) {
+                    eprintln!(
+                        "search explain: {path}: matched as {} at {}, not an instance conclusion (no plans)",
+                        h.relation.name(),
+                        h.place.name()
+                    );
+                }
+            }
+        }
         let mut hits: Vec<(Hit, bool)> = (found.hits.iter())
             .filter(|h| closes(h))
             .map(|h| (h.clone(), false))
             .collect();
         // An equation, also the other way round: `Eq.flipped (L …)` (SW-971).
         // Not by a lemma whose conclusion names nothing (`x = y`).
-        let g = &self.ev();
         let swapped = match force(g, goal.pattern.value.clone()) {
             Ok(Value::Eq(ty, a, b)) => self.write_name("Std.Eq.flipped").map(|sym| {
                 let pattern = Pattern {
@@ -468,10 +480,20 @@ impl Elaborator {
                 std::cmp::Reverse(conclusion_defs(h.item)),
             )
         });
+        for (hit, _) in hits.iter().skip(max) {
+            if let Some(path) = explain_candidate(hit.item, g) {
+                eprintln!(
+                    "search explain: {path}: plans built: 0 (beyond the first {max} candidates)"
+                );
+            }
+        }
         let plans = (hits.into_iter())
             .take(max)
             .filter_map(|(hit, sym)| {
-                let candidate = candidates.iter().find(|c| c.item == hit.item)?;
+                let (ci, candidate) = candidates
+                    .iter()
+                    .enumerate()
+                    .find(|(_, c)| c.item == hit.item)?;
                 let mut plans = match (&swapped, sym) {
                     (Some((pattern, head)), true) => {
                         let mut plans = self.plans_for(goal, &pattern.value, candidate);
@@ -491,6 +513,12 @@ impl Elaborator {
                     }
                 };
                 plans.retain(|p| !(sym && p.general));
+                if let Some(path) = explain_candidate(hit.item, g) {
+                    eprintln!(
+                        "search explain: {path}: looked up candidates[{ci}], plans built: {}",
+                        plans.len()
+                    );
+                }
                 Some((hit, plans))
             })
             .collect();
