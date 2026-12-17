@@ -642,9 +642,10 @@ fn unused_import(text: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
     remove(start, end)
 }
 
-/// The edit for `L-UNUSED-ABILITY` on the ability at `from..to`: the ability
+/// The edits for `L-UNUSED-ABILITY` on the ability at `from..to`: the ability
 /// and one of its commas, or, when it is the row's only ability, the row's
-/// braces too (the empty row is the plain type).
+/// braces too (the empty row is the plain type), and the brackets round the
+/// rest of the type when the row was the only thing outside them.
 fn unused_ability(text: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
     let before = text.get(..from)?;
     let after = text.get(to..)?;
@@ -665,6 +666,53 @@ fn unused_ability(text: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
         let mut end = to + gap + 1;
         let tail = text.get(end..)?;
         end += tail.len() - tail.trim_start_matches([' ', '\t']).len();
+        // When the row was the only thing outside a bracketed type that
+        // ends the signature, its brackets go too: `{Fail} (Nat → Nat)` is
+        // `Nat → Nat`, not `(Nat → Nat)`. Tuples, units and anything with
+        // more type after the bracket keep theirs.
+        let close = text
+            .get(end..)
+            .and_then(|after| after.strip_prefix('('))
+            .and_then(|inside| {
+                let mut depth = 1usize;
+                let mut comma = false;
+                let mut nonzero = false;
+                for (i, c) in inside.char_indices() {
+                    match c {
+                        '(' => {
+                            depth += 1;
+                            nonzero = true;
+                        }
+                        ')' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                let after = inside[i + 1..].trim_start_matches([' ', '\t']);
+                                let ends = after.is_empty()
+                                    || after.starts_with(":=")
+                                    || after.starts_with('=')
+                                    || after.starts_with('\n');
+                                return (ends && nonzero && !comma).then_some(end + 1 + i);
+                            }
+                        }
+                        ',' if depth == 1 => comma = true,
+                        c if !c.is_whitespace() => nonzero = true,
+                        _ => {}
+                    }
+                }
+                None
+            });
+        if let Some(close) = close {
+            return Some(vec![
+                Edit {
+                    range: span(text, start - 1, end + 1),
+                    new_text: String::new(),
+                },
+                Edit {
+                    range: span(text, close, close + 1),
+                    new_text: String::new(),
+                },
+            ]);
+        }
         return Some(vec![Edit {
             range: span(text, start - 1, end),
             new_text: String::new(),

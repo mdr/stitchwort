@@ -788,6 +788,10 @@ def pure (n: Nat): {Fail} Nat := n + 1
 
 def firstOfTwo (n: Nat): {Fail, Log} Nat := n + 1
 
+def returns (n: Nat): {Fail} (Nat → {Fail} Nat) := x => Fail.fail \"no\"
+
+def plain (n: Nat): {Fail} (Nat → Nat) := x => x
+
 def used (t: Text): {Fail} Nat := Text.toNatOrFail t
 ";
     std::fs::write(dir.join("src/fixes.sw"), source).unwrap();
@@ -814,6 +818,15 @@ def used (t: Text): {Fail} Nat := Text.toNatOrFail t
     // Both of its abilities go, the second now the row's only one.
     assert!(
         fixed.contains("def firstOfTwo (n: Nat): Nat := n + 1"),
+        "{fixed}"
+    );
+    // The row was the only thing outside the brackets, so they go too.
+    assert!(
+        fixed.contains("def returns (n: Nat): Nat → {Fail} Nat := x => Fail.fail \"no\""),
+        "{fixed}"
+    );
+    assert!(
+        fixed.contains("def plain (n: Nat): Nat → Nat := x => x"),
         "{fixed}"
     );
     assert!(
