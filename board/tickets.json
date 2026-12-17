@@ -1,5 +1,5 @@
 {
-  "next": 7169,
+  "next": 7171,
   "tickets": [
     {
       "id": 47,
@@ -63677,6 +63677,38 @@
       ],
       "epic": "test-infra",
       "body": "17 Dec, Overmind per-test times: the growth is three NEW tests in crates/lsp/tests/it/features.rs, no old test slowed: a_second_search_of_a_file_on_its_own_reuses_the_library_session 198.6 s, searches_of_files_on_their_own_share_no_definitions 93.6 s, the_first_search_of_a_file_on_its_own_replays_the_library_from_the_shared_cache 6.0 s (SW-1241/SW-7151). Fix: make the two long ones cheap (likely a cold std load or full-library search per test; share a warm cache or search a tiny goal), keeping what they assert. Next free build slot, Sonnet. Overmind cap raised to 4200 meanwhile.",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7169,
+      "title": "Browser test 'F2 renames a function in every file of a project' (web/tests/browser.mjs ~2811) uses AoC 2025 day 2 and waits up to 420 s (stack restarts in Chrome); rewrite over a small two-file project, keeping F2, prompt, edits to unopened files and saved edits (SW-2645 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7170,
+      "title": "Playground: show a rename's $/progress message (checking N files…) in its busy panel; web/lsp-worker.js and the editor ignore $/progress today (SW-2645 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
