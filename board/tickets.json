@@ -63574,7 +63574,7 @@
     {
       "id": 7163,
       "title": "[Opus] Proof search: candidates with [auto] instance arguments leave the dictionary as a plain unknown, so DecEq.decide ?eq … can't meet Option.decEq on Char (Option.someBeqSomeExample) and Field.inv [?field] can't meet Rat.inv (Rat.invMul); resolve instances after the type arguments are solved, as unifies_with_instances does (SW-7157 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63582,7 +63582,7 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "Started 17 Dec 22:26, Opus, est. 45 min.",
+      "body": "Started 17 Dec 22:26, Opus, est. 45 min.\n\nDone (23:09): search finds a candidate's auto dictionaries after a failed comparison fixed their types, then compares again (search.rs unify_finding_instances, used by search_one and plans_for); skips the search when the instance table has no (interface, head) row. Std bench 19 -> 21/27 (someBeqSomeExample, invMul; bar 70% -> 77%), 46 s -> 43 s; real 2021 goals 22/26 both, work 1408.7 M -> 1398.6 M. Three real goals now offer a general lemma first (Std.Add.addZero for Int.addZero; DecEq.falseOfNe for Decidable.toBoolOfNot). New test search_at::a_lemma_with_an_instance_argument_closes_a_concrete_goal (fails without the fix).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
