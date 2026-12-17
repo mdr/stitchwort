@@ -372,7 +372,9 @@ pub(crate) struct Summary {
     /// For a parameter in `consumes`, the other parameters the runtime has
     /// dropped before every change that relies on it: each used, if at all,
     /// only in other arms of the `case`s the change is in ([`An::dropped`]).
-    /// A caller may pass a record holding the array as one of these.
+    /// Kept per root: a change relying on two parameters narrows the
+    /// entries of both. A caller may pass a record holding the array,
+    /// by name or as a literal, as one of these.
     drops: Vec<(usize, Vec<usize>)>,
     result: Res,
     /// For function parameter `k` and its argument `j`: handed over at its
@@ -852,7 +854,9 @@ impl Elaborator {
     /// parameter, not of the variable it came from (`let { cells, .. } :=
     /// s`, re-created as `s.cells`). Its calls are the kernel body's, at the
     /// same sites, where `f.time` and the reference counter look the
-    /// verdicts up, less the re-creations. Only a body whose re-creations
+    /// verdicts up, less the re-creations: a re-created call has no
+    /// verdict, so `f.time` charges it as written (a native change as a
+    /// copy), never less. Only a body whose re-creations
     /// are field reads and reading natives is taken: one that re-creates a
     /// call that may change an array (`match store.step p with`) would move
     /// that change to the caller's argument, judged there as a call's
@@ -1068,6 +1072,8 @@ struct Occ {
     /// arguments, itself or as a field of a record literal written as the
     /// argument: the call's node, the callee and the argument's position.
     call: Option<(usize, DefId, usize)>,
+    /// Whether that is as a field of a record literal.
+    in_literal: bool,
 }
 
 /// A leaf's uses, in strict evaluation order, and where each node's
@@ -1091,6 +1097,12 @@ struct Leaf {
     /// Set for an argument of a call that is a record literal, taken by
     /// that literal for its fields: [`Occ::call`].
     literal_call: Option<(usize, DefId, usize)>,
+    /// Set with `arg_call` for a field of that literal: [`Occ::in_literal`].
+    in_literal: bool,
+    /// Variables passed bare to a call (its node) as a parameter the
+    /// callee never reads. A record passed so isn't passed at run time,
+    /// but the caller holds it, and the arrays in it, through the call.
+    held: Vec<(Key, usize)>,
 }
 
 type Judged = Result<Vec<Placed>, (Reason, Option<Span>)>;
@@ -1476,10 +1488,12 @@ impl An<'_> {
                         arms: lf.arms.clone(),
                         holder: lf.field_holder.take(),
                         call: lf.arg_call.take(),
+                        in_literal: std::mem::take(&mut lf.in_literal),
                     });
                 }
                 lf.field_holder = None;
                 lf.arg_call = None;
+                lf.in_literal = false;
                 lf.last += 1;
             }
             Term::App(..) if self.if_parts(t).is_some() => {
@@ -1531,6 +1545,12 @@ impl An<'_> {
                                         && self.is_variable_or_field(a)
                                         && self.run_unread(*id, k))
                                 {
+                                    if !erased[k]
+                                        && let Term::Var(ix) = a.strip_loc()
+                                        && let Some(level) = keys.len().checked_sub(ix + 1)
+                                    {
+                                        lf.held.push((keys[level].0, ptr(t)));
+                                    }
                                     continue;
                                 }
                                 let kind = if Some(k) == borrow {
@@ -1617,6 +1637,7 @@ impl An<'_> {
                         if matches!(peel(a), Term::Var(_)) {
                             lf.field_holder = holder;
                             lf.arg_call = call;
+                            lf.in_literal = call.is_some();
                         }
                         self.order(a, lam, Kind::Plain, span, keys, lf);
                         lf.field_holder = None;
@@ -1658,6 +1679,7 @@ impl An<'_> {
                         arms: lf.arms.clone(),
                         holder: None,
                         call: None,
+                        in_literal: false,
                     });
                 }
                 lf.last += 1;
@@ -1685,6 +1707,7 @@ impl An<'_> {
                         arms: lf.arms.clone(),
                         holder: None,
                         call: None,
+                        in_literal: false,
                     });
                 }
                 lf.last += 1;
@@ -2967,9 +2990,12 @@ impl An<'_> {
             }
             match o.kind {
                 Kind::Borrow | Kind::Change | Kind::Read(_) => {}
-                // Passed to the call being judged, bare or in a record
-                // literal, as a parameter the callee drops before the change.
-                _ if change.is_some_and(|c| self.dropped_by_call(c, o)) => {}
+                // A field of a record literal passed to the call being
+                // judged, as a parameter the callee drops before the change:
+                // the literal holds its own reference. The variable passed
+                // bare a second time doesn't count: the first isn't its last
+                // use, so the callee is given it shared.
+                _ if o.in_literal && change.is_some_and(|c| self.dropped_by_call(c, o)) => {}
                 _ if o
                     .holder
                     .is_some_and(|h| self.holder_gone(h, o.lam, change, lf)) => {}
@@ -2986,12 +3012,16 @@ impl An<'_> {
     /// nothing there. So does passing it, bare, to the call whose argument
     /// `change` is, as a parameter the callee drops before every change of
     /// that argument ([`Summary::drops`]). Any other use of it beside the
-    /// change, in a closure, or after the arms join keeps it held.
+    /// change, in a closure, or after the arms join keeps it held, and so
+    /// does passing it to a call as a parameter the callee never reads
+    /// ([`Leaf::held`]): the caller holds it through that call.
     fn holder_gone(&self, holder: Key, lam: usize, change: Option<&Occ>, lf: &Leaf) -> bool {
         let Some(change) = change else { return false };
-        lf.occs.iter().filter(|u| u.key == holder).all(|u| {
-            u.lam == lam && (other_arm(&change.arms, &u.arms) || self.dropped_by_call(change, u))
-        })
+        !lf.held.iter().any(|(k, _)| *k == holder)
+            && (lf.occs.iter().filter(|u| u.key == holder)).all(|u| {
+                u.lam == lam
+                    && (other_arm(&change.arms, &u.arms) || self.dropped_by_call(change, u))
+            })
     }
 
     /// [`Self::callee_drops`], for the call whose argument `change` is being
@@ -3025,7 +3055,9 @@ impl An<'_> {
     /// in, outside any lambda, or passed bare to the call that makes the
     /// change as a parameter its callee drops in turn; and nothing bound in
     /// scope taken from it (a field matched out of it, say). The runtime
-    /// drops a variable a branch doesn't use as the branch starts.
+    /// drops a variable a branch doesn't use as the branch starts, but only
+    /// one the body reads somewhere: a parameter it never reads, or only
+    /// hands on to itself ([`Self::run_unread`]), is held through the call.
     fn dropped(&self, a: &Term, env: &[Slot], lf: &Leaf) -> Vec<usize> {
         let a = peel(a);
         if !matches!(a, Term::Var(_)) {
@@ -3051,6 +3083,8 @@ impl An<'_> {
             .filter(|&j| {
                 let key = (0, j);
                 env.get(j).is_some_and(|s| s.key == key)
+                    && !self.run_unread(self.id, j)
+                    && !lf.held.iter().any(|(k, _)| *k == key)
                     && !env.iter().skip(n).any(|s| from(&s.own, key))
                     && (lf.occs.iter().filter(|u| u.key == key)).all(|u| {
                         u.lam == 0

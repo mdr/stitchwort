@@ -120,3 +120,36 @@ machine makes no copy there. Probe `a1` (`applyAll`/`stepS`) reproduces
 it: main warns in `stepS`, this branch in `applyAll`, the machine copies
 nothing. Fixing it means giving a function whose result is built in a
 lifted `match` a result summary (`Res::From`), a separate change.
+
+## After the independent review (SW-7131-review.md)
+
+The independent review found two undercharges in `Summary::drops`. My
+probes hadn't caught them because the machine inlined every callee in
+them, so no real call was made. Both are fixed, along with a third case
+of the same kind in `holder_gone`:
+
+- **B1.** A parameter the callee never reads, or only hands on to itself,
+  is not passed at run time, and the caller holds the record through the
+  call. `dropped` now keeps a parameter only if the callee reads it
+  (`!run_unread`). Phase 1 now records a variable it skips as an unread
+  argument (`Leaf::held`). Neither `holder_gone` nor `dropped` treats a
+  record recorded that way as dropped (`x1`, `p4`, `p4c`, `u2`). An
+  earlier attempt instead required a record to have at least one
+  recorded use. That overcharged Solver.sw:257 (apparently the lifted helper
+  re-creates `same` and never takes it) and `unused`, so it was
+  replaced. A bare array passed unread a second time is not held: the
+  machine makes no copy (`k3`), so `last_use` doesn't treat it as
+  held.
+- **B2.** The array passed twice, as the changed parameter and as a
+  dropped one, is shared at the call. The exemption for a use passed to
+  the same call now applies only to a field of a record literal, which
+  holds its own reference (`q3`, `q3b`).
+
+The cost audit gets recursive machine cases, each of which checks that
+its callee is a function of the lowered program (not inlined): `recDrops`
+by name and as a literal, the mutual `recPing`/`recPong`, and the copies
+`recIgnores`, `recHandsOn` (by name and as a literal) and `recTwice`.
+After the fixes, every probe in `r7131b/` and `r/` where the machine
+copies warns. `Aoc.Common` has one warning, the known 303:7 overcharge
+(`Store.step`'s result summary is `Unknown`; filed separately), and
+no other.

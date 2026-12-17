@@ -2013,6 +2013,86 @@ def holdLiteralKept (s: Held) (o: Option Nat): (Held, Nat) :=
   keepsHeld cells { cells, n } o
 
 def holdLiteralKeptFresh (count: Nat): Nat := (holdLiteralKept { cells = Array.replicate count 0, n = 0 } (Some 3)).snd
+
+def recDrops (cells: Array Nat) (same: Held) (o: Option Nat) (k: Nat): Held :=
+  match o with
+    | Some v => { cells = cells.set 0 v, n = 1 }
+    | None =>
+      match k with
+        | 0 => same
+        | Succ j => recDrops cells same None j
+
+def recNamedFresh (count: Nat): Nat :=
+  let start: Held := { cells = Array.replicate count 0, n = 0 }
+  let { cells, n } := start
+  let same: Held := { cells, n }
+  (recDrops cells same (Some 3) 3).n
+
+def recLiteralFresh (count: Nat): Nat :=
+  let start: Held := { cells = Array.replicate count 0, n = 0 }
+  let { cells, n } := start
+  (recDrops cells { cells, n } (Some 3) 3).n
+
+def recPing (cells: Array Nat) (same: Held) (k: Nat) (o: Option Nat): Held :=
+  match o with
+    | None => same
+    | Some _ =>
+      match k with
+        | 0 => { cells = cells.set 0 1, n = 0 }
+        | Succ j => recPong cells same j o
+
+def recPong (cells: Array Nat) (same: Held) (k: Nat) (o: Option Nat): Held :=
+  match o with
+    | None => same
+    | Some _ =>
+      match k with
+        | 0 => { cells = cells.set 0 2, n = 0 }
+        | Succ j => recPing cells same j o
+
+def recMutualFresh (count: Nat): Nat :=
+  let start: Held := { cells = Array.replicate count 0, n = 0 }
+  let { cells, n } := start
+  let same: Held := { cells, n }
+  (recPing cells same 3 (Some 1)).n
+
+def recIgnores (cells: Array Nat) (same: Held) (k: Nat): Held :=
+  match k with
+    | 0 => { cells = cells.set 0 1, n = 0 }
+    | Succ j => recIgnores cells { cells = Array.replicate 1 0, n = j } j
+
+def recIgnoredFresh (count: Nat): Nat :=
+  let start: Held := { cells = Array.replicate count 0, n = 0 }
+  let { cells, n } := start
+  let same: Held := { cells, n }
+  (recIgnores cells same 0).n
+
+def recHandsOn (cells: Array Nat) (same: Held) (k: Nat): Held :=
+  match k with
+    | 0 => { cells = cells.set 0 1, n = 0 }
+    | Succ j => recHandsOn cells same j
+
+def recHandedFresh (count: Nat): Nat :=
+  let start: Held := { cells = Array.replicate count 0, n = 0 }
+  let { cells, n } := start
+  let same: Held := { cells, n }
+  (recHandsOn cells same 0).n
+
+def recHandedLiteralFresh (count: Nat): Nat :=
+  let start: Held := { cells = Array.replicate count 0, n = 0 }
+  let { cells, n } := start
+  (recHandsOn cells { cells, n } 0).n
+
+def recTwice (a: Array Nat) (b: Array Nat) (o: Option Nat) (k: Nat): Array Nat :=
+  match o with
+    | Some v => a.set 0 v
+    | None =>
+      match k with
+        | 0 => b
+        | Succ j => recTwice a a None j
+
+def recTwiceFresh (count: Nat): Nat :=
+  let cells := Array.replicate count 0
+  (recTwice cells cells (Some 3) 3).size
 ";
 
 const LAST_USE: &[Pair] = &[
@@ -2902,6 +2982,36 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec![n.to_string()],
         audited: true,
     },
+    Pair {
+        f: "CostAuditLastUse.recNamedFresh",
+        time: "CostAuditLastUse.recNamedFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.recLiteralFresh",
+        time: "CostAuditLastUse.recLiteralFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.recIgnoredFresh",
+        time: "CostAuditLastUse.recIgnoredFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.recHandedFresh",
+        time: "CostAuditLastUse.recHandedFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.recTwiceFresh",
+        time: "CostAuditLastUse.recTwiceFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
 ];
 
 /// The definition named `name`.
@@ -3407,8 +3517,28 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("holdLiteralFresh 50", false),
         ("holdLiteralKeptFresh 50", true),
     ];
+    // The same through a recursive callee, which the optimiser doesn't
+    // inline, so the call whose parameter it drops is really made (the
+    // callee named must be in the lowered program). It lets go of the
+    // record only if it reads it somewhere: one it never reads, or only
+    // hands on to itself, holds it through the call. The array passed
+    // twice is shared at the call, whatever the callee drops.
+    let recursive = [
+        ("recNamedFresh 50", false, "recDrops"),
+        ("recLiteralFresh 50", false, "recDrops"),
+        ("recMutualFresh 50", false, "recPing"),
+        ("recIgnoredFresh 50", true, "recIgnores"),
+        ("recHandedFresh 50", true, "recHandsOn"),
+        ("recHandedLiteralFresh 50", true, "recHandsOn"),
+        ("recTwiceFresh 50", true, "recTwice"),
+    ];
+    let cases = (cases.into_iter().map(|(call, copies)| (call, copies, None))).chain(
+        recursive
+            .into_iter()
+            .map(|(call, copies, callee)| (call, copies, Some(callee))),
+    );
     let mut made_all = Vec::new();
-    for (call, copies) in cases {
+    for (call, copies, callee) in cases {
         let source = format!(
             "{}\ndef main (): {{IO}} () := IO.print (Show.toText ({call}))\n",
             LAST_USE_SOURCE.replace(
@@ -3430,6 +3560,13 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
                 main.row,
             )
             .expect("lowers");
+            if let Some(callee) = callee {
+                let name = format!("CostAuditLastUse.{callee}");
+                assert!(
+                    program.globals.iter().any(|g| *g.name == *name),
+                    "`{callee}` isn't a function of the lowered program: it was inlined"
+                );
+            }
             stitchwort_rt::reset_array_copies();
             let mut output = Vec::new();
             stitchwort_rt::run_main(
