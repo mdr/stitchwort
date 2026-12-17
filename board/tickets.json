@@ -11399,7 +11399,7 @@
     {
       "id": 2645,
       "title": "[Sonnet] Rename progress in the editor: a work-done progress report while the trial checks, and rename's browser test (426 s, mostly the trial in wasm) made cheaper or kept out of the regular browser run",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -11409,9 +11409,9 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2629 (10 Nov 2026): a rename in AoC Day 2 in the playground took ~130 s. SW-2634 (rewind only dependants) is the main speed fix. Est. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/lsp/src/lib.rs has workDoneProgress only for the proof search (:131, :1974), not rename.\n\nTriage (D3799, 2026-11-29): Rename progress; make rename's browser test cheaper. Size M. Evidence: workDoneProgress only for proof search (lsp/lib.rs:131,1974)",
+      "body": "From SW-2629 (10 Nov 2026): a rename in AoC Day 2 in the playground took ~130 s. SW-2634 (rewind only dependants) is the main speed fix. Est. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/lsp/src/lib.rs has workDoneProgress only for the proof search (:131, :1974), not rename.\n\nTriage (D3799, 2026-11-29): Rename progress; make rename's browser test cheaper. Size M. Evidence: workDoneProgress only for proof search (lsp/lib.rs:131,1974)\n\nStarted 17 Dec 23:10, Sonnet, est. 40 min; progress part first; browser test only reported on, not run.",
       "created": "2026-11-10",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
