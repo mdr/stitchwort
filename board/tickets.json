@@ -63718,7 +63718,7 @@
     {
       "id": 7171,
       "title": "A lone file's first proof search with no cache folder (the playground's case) took 36.3 s making std's put-off equations in SW-7168's measurement (bundle read 21 ms, decode 27 ms, session 0.6 s, first search 36.3 s, second 0.25 s), against ~2.4 s cold measured in SW-4976/SW-4980; find whether equation generation regressed or the bundle path makes many more, and what the playground's first search pays (SW-7168 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63727,7 +63727,7 @@
         "sev:minor"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 17 Dec 23:28, Sonnet, est. 40 min; measure and profile first.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
