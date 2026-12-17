@@ -90,7 +90,7 @@ impl Arm {
                 format!("{message}, in the case `{row}`")
             }
         });
-        match &message {
+        let mut d = match &message {
             Some(message) if let Some(what) = self.texts => {
                 Diagnostic::error("E-NONEXHAUSTIVE", message.clone())
                     .with_label(span, message.clone())
@@ -100,8 +100,16 @@ impl Arm {
                     ))
             }
             Some(message) => number_diagnostic(span, message.clone()),
-            None => diagnostic(span, vec![(self.order.clone(), self.pattern.clone())]),
-        }
+            None => return diagnostic(span, vec![(self.order.clone(), self.pattern.clone())]),
+        };
+        // The case as an arm, so that [`fold`] lists it with the constructors
+        // a `match` leaves out beside it; alone, the message above stays.
+        d.detail_mut().missing = Some(MissingCases {
+            order: vec![self.order.clone()],
+            patterns: vec![unmarked(&self.pattern)],
+            fills: vec![self.pattern.clone()],
+        });
+        d
     }
 
     /// `message`, which lists the characters no arm matches, said of a
@@ -527,12 +535,20 @@ impl Elaborator {
                 default,
                 ..
             } => {
-                for (n, subtree) in arms.iter_mut() {
+                // The numbers' arms come in order and the default last, so
+                // that the row for the numbers no arm lists is listed after
+                // the rows it would otherwise cover.
+                let defaulted = arms.len();
+                for (i, (n, subtree)) in arms.iter_mut().enumerate() {
                     shapes.insert(*level, Shape::Num(n.clone()));
+                    path.push(i);
                     self.annotate_in(subtree, root, shapes, path);
+                    path.pop();
                 }
                 shapes.remove(level);
+                path.push(defaulted);
                 self.annotate_in(default, root, shapes, path);
+                path.pop();
             }
             // A number is shown as one, as for a `Nat`.
             Tree::FinNumbers { numbers, .. } => {
@@ -847,34 +863,47 @@ pub(crate) fn definite(tree: &Tree, span: Span) -> Option<Diagnostic> {
             Tree::FinNumbers { numbers: fin, .. } => fin.subtrees().find_map(numbers),
         }
     }
-    if let Some(arm) = numbers(tree) {
-        return Some(arm.diagnostic(span));
-    }
-    fn collect(tree: &Tree, out: &mut Vec<(Vec<usize>, String)>, guards: &mut Vec<GuardAt>) {
+    /// The certainly missing cases, with whether any is not a gap among
+    /// numbers.
+    fn collect(
+        tree: &Tree,
+        out: &mut Vec<(Vec<usize>, String)>,
+        guards: &mut Vec<GuardAt>,
+        other: &mut bool,
+    ) {
         match tree {
             Tree::Leaf { .. } | Tree::Absurd { .. } => {}
-            Tree::Guard { otherwise, .. } => collect(otherwise, out, guards),
+            Tree::Guard { otherwise, .. } => collect(otherwise, out, guards, other),
             Tree::Missing { arm, .. } => {
                 if arm.definite {
                     out.push((arm.order.clone(), arm.pattern.clone()));
                     guards.extend(arm.guard.clone());
+                    *other |= arm.other_numbers.is_none();
                 }
             }
-            Tree::Case { branches, .. } => {
-                branches.iter().for_each(|(_, t)| collect(t, out, guards))
-            }
+            Tree::Case { branches, .. } => branches
+                .iter()
+                .for_each(|(_, t)| collect(t, out, guards, other)),
             Tree::NumCase { arms, default, .. } => {
-                arms.iter().for_each(|(_, t)| collect(t, out, guards));
-                collect(default, out, guards);
+                arms.iter()
+                    .for_each(|(_, t)| collect(t, out, guards, other));
+                collect(default, out, guards, other);
             }
-            Tree::FinNumbers { numbers, .. } => {
-                numbers.subtrees().for_each(|t| collect(t, out, guards))
-            }
+            Tree::FinNumbers { numbers, .. } => numbers
+                .subtrees()
+                .for_each(|t| collect(t, out, guards, other)),
         }
     }
     let mut cases = Vec::new();
     let mut guards = Vec::new();
-    collect(tree, &mut cases, &mut guards);
+    let mut other = false;
+    collect(tree, &mut cases, &mut guards, &mut other);
+    // Gaps among numbers alone are reported in their own words; beside a
+    // constructor left out they are listed with it, so neither hides the
+    // other.
+    if !other && let Some(arm) = numbers(tree) {
+        return Some(arm.diagnostic(span));
+    }
     if cases.is_empty() {
         return None;
     }

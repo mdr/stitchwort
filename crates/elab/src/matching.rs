@@ -349,7 +349,12 @@ fn refutable(
 ) -> Diagnostic {
     // The message's first line, which for several cases is a count: the
     // cases themselves, as patterns, when it lists them.
-    let listed = missing.missing_data().map(|m| {
+    // A literal miss ("numbers other than 0 and 1") says more in its own
+    // words than as the arm `_` that covers it.
+    let own_words = (missing.message.lines().next().unwrap_or_default())
+        .split_once("no arm matches ")
+        .is_some_and(|(_, what)| !what.starts_with('`') && !what.contains(" patterns"));
+    let listed = missing.missing_data().filter(|_| !own_words).map(|m| {
         let mut shown: Vec<String> = m.shown().iter().map(|p| format!("`{p}`")).collect();
         if m.more() > 0 {
             shown.push(format!("{} more", m.more()));

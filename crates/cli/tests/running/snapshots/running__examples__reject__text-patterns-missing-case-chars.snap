@@ -12,3 +12,4 @@ expression: output
    │     
    │     Note: text patterns can't list every character list: add an arm with a variable or `_` in that position, such as a last arm `| _ => …`
 ───╯
+try: add `| x => ?`

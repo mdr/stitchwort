@@ -832,7 +832,10 @@ impl FinMissing {
             error(
                 "E-NONEXHAUSTIVE",
                 span,
-                format!("missing case: no arm matches numbers other than {listed}"),
+                format!(
+                    "missing case: no arm matches numbers other than {listed}, such as {}",
+                    k + 1
+                ),
             )
             .with_note("add an arm with a variable or `_` in that position")
         }

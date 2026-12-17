@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-LET-REFUTABLE] Error: this pattern doesn't match every `Nat`: it doesn't match numbers other than 0
+[E-LET-REFUTABLE] Error: this pattern doesn't match every `Nat`: it doesn't match numbers other than 0, such as 1
    ╭─[ reject/let-refutable-number.sw:4:7 ]
    │
  4 │   let 0 := n
    │       ┬  
-   │       ╰── doesn't match numbers other than 0
+   │       ╰── doesn't match numbers other than 0, such as 1
    │ 
    │ Note: add `else` and the value for the other cases, `let p := e else x` on a line of a block, or use `match` to say what happens otherwise
 ───╯

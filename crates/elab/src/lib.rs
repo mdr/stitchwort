@@ -6335,12 +6335,32 @@ impl Elaborator {
             let (what, listed) = match as_chars {
                 Some(items) => {
                     let n = items.len();
-                    ("characters", list_numbers(items.into_iter(), n))
+                    let example = (u32::from('a')..)
+                        .filter_map(char::from_u32)
+                        .find(|c| !by_key.contains_key(&&BigUint::from(u32::from(*c))))
+                        .expect("some character is left");
+                    (
+                        "characters",
+                        format!(
+                            "{}, such as '{}'",
+                            list_numbers(items.into_iter(), n),
+                            escape_char(example)
+                        ),
+                    )
                 }
-                None => (
-                    "numbers",
-                    list_numbers(by_key.keys().map(|k| k.to_string()), by_key.len()),
-                ),
+                None => {
+                    let example = (0u32..)
+                        .map(BigUint::from)
+                        .find(|k| !by_key.contains_key(&k))
+                        .expect("some number is left");
+                    (
+                        "numbers",
+                        format!(
+                            "{}, such as {example}",
+                            list_numbers(by_key.keys().map(|k| k.to_string()), by_key.len())
+                        ),
+                    )
+                }
             };
             let mut arm = missing::Arm::other_numbers(
                 format!("missing case: no arm matches {what} other than {listed}"),
@@ -7210,8 +7230,23 @@ impl Elaborator {
             format!("missing case: no arm matches {which}")
         } else {
             let n = listed.len();
+            let example = if covered[0] {
+                format!(
+                    "-{}",
+                    (1u32..)
+                        .map(BigUint::from)
+                        .find(|k| !keys[1].contains(&(k - 1u32)))
+                        .expect("some number is left")
+                )
+            } else {
+                (0u32..)
+                    .map(BigUint::from)
+                    .find(|k| !keys[0].contains(k))
+                    .expect("some number is left")
+                    .to_string()
+            };
             format!(
-                "missing case: no arm matches {which} other than {}",
+                "missing case: no arm matches {which} other than {}, such as {example}",
                 list_numbers(listed.into_iter(), n)
             )
         };

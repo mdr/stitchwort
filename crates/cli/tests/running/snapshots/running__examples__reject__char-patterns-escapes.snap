@@ -2,14 +2,15 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NONEXHAUSTIVE] Error: missing case: no arm matches characters other than '\n', '\'' and 'x'
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches characters other than '\n', '\'' and 'x', such as 'a'
    ╭─[ reject/char-patterns-escapes.sw:4:3 ]
    │
  4 │ ╭─▶   | '\n' => True
    ┆ ┆   
  6 │ ├─▶   | 'x' => True
    │ │                     
-   │ ╰───────────────────── missing case: no arm matches characters other than '\n', '\'' and 'x'
+   │ ╰───────────────────── missing case: no arm matches characters other than '\n', '\'' and 'x', such as 'a'
    │     
    │     Note: add an arm with a variable or `_` in that position
 ───╯
+try: add `| x => ?`
