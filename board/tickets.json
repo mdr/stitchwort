@@ -1,5 +1,5 @@
 {
-  "next": 7155,
+  "next": 7157,
   "tickets": [
     {
       "id": 47,
@@ -63369,7 +63369,7 @@
         "sev:minor"
       ],
       "epic": "proof-search",
-      "body": "Started 17 Dec 17:40, Sonnet, est. 35 min.",
+      "body": "Started 17 Dec 17:40, Sonnet, est. 35 min.\n\n17 Dec 18:05: Sonnet: fixture updated for SW-6862's Rules.sw; bars lowered (84→76 real goals: IH stage starved of budget; 74→60 std bench: sample drift, possible 11-12 Dec regression). Accepted as the orchestrator's call with follow-ups SW-7155, SW-7156 to restore them.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
@@ -63385,6 +63385,38 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7155,
+      "title": "Proof search: reserve a share of the work budget for the induction-hypothesis stage (search_at.rs breaks out once the checker is out of budget), so goals needing the IH plus facts (2021 day 12 Rules.sw 'Inr later') are found; then restore search_at_on_real_2021_goals' bar from 76% to 84% (SW-7153 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-search",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7156,
+      "title": "Proof search bench: pin a stable sample for search_at_bench::stage_two_closes_std_goals_with_their_lemma (every-4th std theorem drifts as std grows); bisect 11-12 Dec 2026 (a66bb9cfdf passes ~74% → 8501af46d1 69%) for a real search regression; restore the bar from 60% (SW-7153 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "proof-search",
       "body": "",
       "created": "2026-12-17",
       "updated": "2026-12-17",
