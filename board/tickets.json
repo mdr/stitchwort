@@ -53524,7 +53524,7 @@
     {
       "id": 6591,
       "title": "Lint facts: record the zonked result type of a dot call's function argument (dot.rs note_dot), so L-SUM-BY can suggest and fix s.sumBy f / m.sumBy (k v => …) on Nat sums of Set/Map.toList; also cover List.sum (List.map xs f)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -53532,7 +53532,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6573 (11 Dec 2026).\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 11:23, Sonnet, est. 40 min (hint day).\n\n17 Dec 12:17 (Sonnet lane, stopped at ~54 min, not finished): part (b) prefix form done on branch lane/SW-6591 (34eafe597). Part (a): fix/label/driver code and a `map_elements` lint fact (dot.rs note_nat_map, settled in Elaborator::finish) are in, but the fact never reaches the lint: notes made at the dot call are rolled back by an undone attempt and the surviving elaboration path does not note. Not tested (no test runs), snapshot lint-sum-by.snap not re-recorded, sweep not done.\n",
+      "body": "From SW-6573 (11 Dec 2026).\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 11:23, Sonnet, est. 40 min (hint day).\n\n17 Dec 12:17 (Sonnet lane, stopped at ~54 min, not finished): part (b) prefix form done on branch lane/SW-6591 (34eafe597). Part (a): fix/label/driver code and a `map_elements` lint fact (dot.rs note_nat_map, settled in Elaborator::finish) are in, but the fact never reaches the lint: notes made at the dot call are rolled back by an undone attempt and the surviving elaboration path does not note. Not tested (no test runs), snapshot lint-sum-by.snap not re-recorded, sweep not done.\n\n\n17 Dec 12:41 (Opus, resumed 12:22): part (a) fires. Cause: a `map` checked against an expected type is elaborated through the prefix form (check.rs propagation_plan), which the dot.rs hooks never reach. Now `check`/`infer`/`infer_unrun` note every `xs.map f` call's type (check.rs note_map_call), undone with their attempt as before; dot.rs hooks removed. `list_of_nats` accepts only `List Nat` or a pure, total computation of one (`CompIn Empty`, `CompD Total Empty`). Tests: lints::sum_by_* (3), the_hint_lints_fire_where_they_should, the_value_lints_fix_to_what_they_say_and_check_again pass; test:example NAME=lint-sum-by passes; snap:hashes NAME=lint-sum-by re-recorded. Sweep: no Set/Map candidates in std/aoc/rogue/tools; Aoc.Year2021.Day07 (a list candidate) lints quiet (spec only). Commit 52ded5f95.\n",
       "created": "2026-12-11",
       "updated": "2026-12-17",
       "commits": []
