@@ -63760,7 +63760,7 @@
     {
       "id": 7173,
       "title": "Playground first proof search: after SW-7171 it still makes ~1014 std equations (~2-3 s, 6 s under load) because the library bundle holds no eqs. entries; put them in the bundle (SW-4976 declined it as a one-off gain, but it is now the main cost of the playground's first search) (SW-7171 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63768,7 +63768,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Started 17 Dec 23:44, Sonnet, est. 40 min; measure bundle size and first-search time; implement only if the bundle grows little (report either way).",
+      "body": "Started 17 Dec 23:44, Sonnet, est. 40 min; measure bundle size and first-search time; implement only if the bundle grows little (report either way).\n\n17 Dec 23:55, orchestrator's call: not merged. Equations in the bundle cut the first playground search 6.4 → 3.4 s but grow std.cache.gz 7.6 → 39.3 MB (+415%; each of 1014 eqs entries carries its own ~95 KB dependency header). A 32 MB bigger download for 3 s once is a bad trade. If revisited: entries sharing one dependency header, or cheaper equation making. Branch dropped (commit 99d821d9b2 for reference). Model result: Sonnet, worked (stopped at the size bar as briefed), ~10 min (est. 40).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
