@@ -62923,9 +62923,9 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 20:39, Sonnet, est. 40 min; Opus review after if it lowers a charge.",
+      "body": "Started 16 Dec 20:39, Sonnet, est. 40 min; Opus review after if it lowers a charge.\n\n17 Dec 10:50: Sonnet stopped at 60 min, partly done (977e8e9dc: holder_gone fixes 267:23; 260:5 remains). Model result: Sonnet, partly done (hard diagnosis; heavy load). Escalated to Opus from the branch: review own partial fix for undercharge, then 260:5.",
       "created": "2026-12-16",
-      "updated": "2026-12-16",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
