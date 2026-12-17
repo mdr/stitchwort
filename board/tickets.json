@@ -63201,7 +63201,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 17 Dec 13:34, Opus, est. 40 min.",
+      "body": "Started 17 Dec 13:34, Opus, est. 40 min.\n\n17 Dec 13:47: Overmind confirmed: its rolling loop inherited STITCHWORT_SHADOW_MEMO=1 (and MEM_REPORT, MEM_CAP_GB) from the shadow-memo job script; cycles e08122c1f and c8962b356 tainted; loop restarts clean ~14:30 with env -u. No code regression. Guard 21ec5f8f3 makes the bench refuse the variable.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
