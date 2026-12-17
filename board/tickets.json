@@ -63247,7 +63247,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 15:28, DeepSeek, est. 20 min.",
+      "body": "Started 17 Dec 15:28, DeepSeek, est. 20 min.\n\n17 Dec 15:38: DeepSeek 4699c909d: near-miss skips scope members (fields, constructors) of an abstract type outside its home; functions still suggested (yess → yeses). Reviewed: approved; merges after SW-1593's check.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
