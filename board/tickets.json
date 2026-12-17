@@ -63273,7 +63273,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 16:03, Sonnet, est. 35 min.",
+      "body": "Started 17 Dec 16:03, Sonnet, est. 35 min.\n\n17 Dec 16:22: Sonnet (~18 min, est. 35) af34ed778: suppressed-note unknowns print as bare _ (SW-7043's suppression kept); patlet/effects: no message can show them, no change; two same-origin unknowns get 'made here' labels. section-minus-is-negation now 'Int → {_} _'. Reviewed: approved.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
