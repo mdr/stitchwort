@@ -57739,7 +57739,7 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 10:28, Sonnet, est. 45 min (hint day).",
+      "body": "17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 10:28, Sonnet, est. 45 min (hint day).\n\n17 Dec 10:29: held: two build lanes running (SW-1223, SW-7131) and load 28; worktree made, starts at the next free slot.",
       "created": "2026-12-13",
       "updated": "2026-12-17",
       "commits": []
