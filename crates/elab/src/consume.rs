@@ -1151,6 +1151,7 @@ impl An<'_> {
     /// Past eight levels of hand-overs it answers "read", so a longer
     /// chain than the runtime's greatest fixpoint is charged the copy.
     fn unread_param(&self, id: DefId, k: usize, assumed: &mut Vec<(DefId, usize)>) -> bool {
+        // Depth: one frame per hand-over along a call chain; `DEPTH` stops it at 8.
         const DEPTH: usize = 8;
         if assumed.contains(&(id, k)) {
             return true;
