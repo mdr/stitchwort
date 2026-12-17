@@ -12700,7 +12700,7 @@
     {
       "id": 2794,
       "title": "Under open-goals: warn, stitchwort index / --index records goals as warnings, not goals: check what code navigation does with that (SW-2762)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -12710,9 +12710,9 @@
         "state:confirmed"
       ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-4136 (goal NS…) is the nearest later change.\n\nTriage (D3799, 2026-11-29): Check what index does with goals under open-goals warn. Size S. Evidence: no commit; SW-4136 nearest\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check --index - --project repro/probes/SW-2794-proj` Saw: index diagnostics: {\"severity\":\"warning\",\"code\":\"GOAL\",...} with no top-level goals Expected: under check: open-goals: warn, an open goal should be recorded as a goal (severity goal) so navigation treats it as one Note: Tiny one-file project used to get the project-level open-goals: warn setting.\n\nProbe (Demo.sw):\n\n```\nnamespace Demo\n\ntheorem unfinished (n: Nat): n = n := ?\n```",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-4136 (goal NS…) is the nearest later change.\n\nTriage (D3799, 2026-11-29): Check what index does with goals under open-goals warn. Size S. Evidence: no commit; SW-4136 nearest\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check --index - --project repro/probes/SW-2794-proj` Saw: index diagnostics: {\"severity\":\"warning\",\"code\":\"GOAL\",...} with no top-level goals Expected: under check: open-goals: warn, an open goal should be recorded as a goal (severity goal) so navigation treats it as one Note: Tiny one-file project used to get the project-level open-goals: warn setting.\n\nProbe (Demo.sw):\n\n```\nnamespace Demo\n\ntheorem unfinished (n: Nat): n = n := ?\n```\n\nStarted 17 Dec 18:46, DeepSeek, est. 25 min.",
       "created": "2026-11-11",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
