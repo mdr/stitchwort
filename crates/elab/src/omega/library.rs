@@ -45,6 +45,10 @@ pub(super) struct Lib {
     pub(super) refute: DefId,
     pub(super) decidable_not: DefId,
     pub(super) not_not_of: DefId,
+    /// `Decidable.ifAndTest`, `ifAndBranch` and `ifAndIntro`.
+    if_and: [DefId; 3],
+    /// `Decidable.ifNotAndTest`, `ifNotAndBranch` and `ifNotAndIntro`.
+    if_not_and: [DefId; 3],
     pub(super) to_bool_of_not: DefId,
     pub(super) and_fst: DefId,
     pub(super) and_snd: DefId,
@@ -470,6 +474,16 @@ impl Lib {
                 .ok_or_else(|| missing("Std.Decidable.refute"))?,
             decidable_not: def("Std.Decidable.not")?,
             not_not_of: def("Std.Decidable.notNotOf")?,
+            if_and: [
+                def("Std.Decidable.ifAndTest")?,
+                def("Std.Decidable.ifAndBranch")?,
+                def("Std.Decidable.ifAndIntro")?,
+            ],
+            if_not_and: [
+                def("Std.Decidable.ifNotAndTest")?,
+                def("Std.Decidable.ifNotAndBranch")?,
+                def("Std.Decidable.ifNotAndIntro")?,
+            ],
             to_bool_of_not: cx
                 .g()
                 .env
@@ -586,6 +600,12 @@ impl Lib {
             limits: search::LIMITS,
             ranges: Ranges::new(cx),
         })
+    }
+
+    /// The test, branch and intro lemmas of [`BoolForm::IfAnd`]: for the
+    /// then branch, or the else branch.
+    pub(super) fn if_and_lemmas(&self, then: bool) -> [DefId; 3] {
+        if then { self.if_and } else { self.if_not_and }
     }
 
     pub(super) fn ctor(&self, which: (DataId, usize), fields: Vec<Term>) -> Term {

@@ -63,6 +63,23 @@ pub(super) enum BoolForm {
     Or(Value, Value),
     Not(Value),
     ToBool(Value, Value),
+    /// `if h: p then yes h else False` whose branch uses its proof (`true`),
+    /// or `if h: p then False else no h` (`false`): `p`, the decision, and
+    /// the other branch.
+    IfAnd(bool, Value, Value, Value),
+}
+
+/// `branch`, a function of a proof of `ty`, applied, if its body as written
+/// doesn't use the proof; otherwise `None`. The stand-in proof it is applied
+/// to (`Refl`) isn't one of `ty`, so it must not reach the term; a call
+/// that only drops it once unfolded (`f n h`) counts as using it.
+fn proof_free(cx: &Ctx, branch: &Value, ty: &Value) -> Result<Option<Value>> {
+    let g = cx.g();
+    let body = apply(&g, branch.clone(), cx.fresh_var(ty))?;
+    if crate::check::quote_folded(&g, cx.level() + 1, &body)?.mentions(0) {
+        return Ok(None);
+    }
+    Ok(Some(apply(&g, branch.clone(), Value::Refl)?))
 }
 
 pub(super) fn bool_form(cx: &Ctx, lib: &Lib, l: &Value) -> Result<Option<BoolForm>> {
@@ -133,13 +150,35 @@ pub(super) fn bool_form(cx: &Ctx, lib: &Lib, l: &Value) -> Result<Option<BoolFor
         }
     }
     // The same on a decided proposition, `Decidable.elim d (_ => q) (_ =>
-    // False)` computed: the test, `d.holds`, for `p`.
-    if let Some((p, then, otherwise)) = crate::carry::as_if(&cx.g(), lib.elim_helper, &l)? {
-        if is_ctor(cx, &otherwise, lib.fls)? {
-            return Ok(Some(BoolForm::And(p, then)));
+    // False)` computed: the test, `d.holds`, for `p`. A branch that uses its
+    // proof is read with the `Decidable.ifAnd…` lemmas instead, which give
+    // it the proof from the test.
+    if let Some(dite) = crate::carry::as_if(lib.elim_helper, &l) {
+        let not_p = cx.eval(&Term::app(Term::Def(lib.not), cx.quote_folded(&dite.prop)?))?;
+        let then = proof_free(cx, &dite.yes, &dite.prop)?;
+        let otherwise = proof_free(cx, &dite.no, &not_p)?;
+        let is = |cx: &Ctx, branch: &Option<Value>, which| match branch {
+            Some(v) => is_ctor(cx, v, which),
+            None => Ok(false),
+        };
+        if is(cx, &otherwise, lib.fls)? {
+            return Ok(Some(match then {
+                Some(then) => BoolForm::And(dite.test, then),
+                None => BoolForm::IfAnd(true, dite.prop, dite.decision, dite.yes),
+            }));
         }
-        if is_ctor(cx, &then, lib.tru)? {
-            return Ok(Some(BoolForm::Or(p, otherwise)));
+        if is(cx, &then, lib.tru)?
+            && let Some(otherwise) = otherwise
+        {
+            return Ok(Some(BoolForm::Or(dite.test, otherwise)));
+        }
+        if is(cx, &then, lib.fls)? {
+            return Ok(Some(BoolForm::IfAnd(
+                false,
+                dite.prop,
+                dite.decision,
+                dite.no,
+            )));
         }
     }
     Ok(None)
@@ -321,6 +360,25 @@ pub(super) fn prove_goal(
                     let hq = prove_goal(cx, lib, &q_true, extra, span)?;
                     let args = [both(cx, &p)?, both(cx, &q)?, (hp, p_true), (hq, q_true)];
                     return Ok(lemma(cx, lib.and_intro, &args)?.0);
+                }
+                // The test, then the branch given the proof (or refutation)
+                // the test gives it.
+                (Some(true), Some(BoolForm::IfAnd(then, p, d, branch))) => {
+                    let [_, _, intro] = lib.if_and_lemmas(then);
+                    let mut args = vec![both(cx, &p)?, both(cx, &d)?, both(cx, &branch)?];
+                    for _ in 0..2 {
+                        let (_, ty) = lemma(cx, intro, &args)?;
+                        let Value::Pi(_, _, premise, _, _) = force(&cx.g(), ty)? else {
+                            return Err(internal(
+                                span,
+                                "an `if` lemma has too few premises".into(),
+                            ));
+                        };
+                        let proof = prove_goal(cx, lib, &premise, extra, span)?;
+                        let value = cx.eval(&proof)?;
+                        args.push((proof, value));
+                    }
+                    return Ok(lemma(cx, intro, &args)?.0);
                 }
                 // By cases on `p`: `True` is done, `False` leaves `q`.
                 (Some(true), Some(BoolForm::Or(p, q))) => {

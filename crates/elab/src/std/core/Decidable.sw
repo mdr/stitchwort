@@ -97,6 +97,51 @@ theorem Decidable.elimEq ∀ [p: Prop] [a: Type] (d: Decidable p) (y: p → a) (
     | { holds = True, sound = s, complete = c } => yesEq (s byComputing)
     | { holds = False, sound = s, complete = c } => noEq _
 
+-- `if h: p then yes h else False` as `p && yes h`, and `if h: p then False
+-- else no h` as `!p && no h`, with the branch given the proof the `if` gives
+-- it: `arithmetic` reads and proves these `if`s with them.
+
+--| `if h: p then yes h else False` holds only if the test does.
+theorem Decidable.ifAndTest ∀ [p: Prop] (d: Decidable p) (yes: p → Bool)
+    (h: Decidable.elim d yes (r => False) = True):
+    d.holds = True :=
+  match d with | { holds = True, sound = s, complete = c } => byComputing
+
+--| `if h: p then yes h else False` holds only if its branch does, given the
+--| proof of `p` from the test.
+theorem Decidable.ifAndBranch ∀ [p: Prop] (d: Decidable p) (yes: p → Bool)
+    (h: Decidable.elim d yes (r => False) = True):
+    yes (d.sound (Decidable.ifAndTest d yes h)) = True :=
+  match d with | { holds = True, sound = s, complete = c } => h
+
+--| `if h: p then yes h else False` holds when the test and the branch do.
+theorem Decidable.ifAndIntro ∀ [p: Prop] (d: Decidable p) (yes: p → Bool)
+    (t: d.holds = True)
+    (b: yes (d.sound t) = True):
+    Decidable.elim d yes (r => False) = True :=
+  match d with | { holds = True, sound = s, complete = c } => b
+
+--| `if h: p then False else no h` holds only if the test is `False`.
+theorem Decidable.ifNotAndTest ∀ [p: Prop] (d: Decidable p) (no: ¬p → Bool)
+    (h: Decidable.elim d (x => False) no = True):
+    d.holds = False :=
+  match d with | { holds = False, sound = s, complete = c } => byComputing
+
+--| `if h: p then False else no h` holds only if its branch does, given the
+--| refutation of `p` from the test.
+theorem Decidable.ifNotAndBranch ∀ [p: Prop] (d: Decidable p) (no: ¬p → Bool)
+    (h: Decidable.elim d (x => False) no = True):
+    no (Decidable.refute d (Decidable.ifNotAndTest d no h)) = True :=
+  match d with | { holds = False, sound = s, complete = c } => h
+
+--| `if h: p then False else no h` holds when the test is `False` and the
+--| branch holds.
+theorem Decidable.ifNotAndIntro ∀ [p: Prop] (d: Decidable p) (no: ¬p → Bool)
+    (t: d.holds = False)
+    (b: no (Decidable.refute d t) = True):
+    Decidable.elim d (x => False) no = True :=
+  match d with | { holds = False, sound = s, complete = c } => b
+
 theorem Bool.ifThenElseCong ∀ [a: Type] (c: Bool) (t1 t2 e1 e2: Unit → a)
     (sameThen: ∀ (u: Unit) => t1 u = t2 u)
     (sameElse: ∀ (u: Unit) => e1 u = e2 u):
