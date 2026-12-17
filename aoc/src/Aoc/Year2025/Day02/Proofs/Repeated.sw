@@ -35,12 +35,8 @@ def writeTimes (k b: Nat): Nat → Nat
 --| range, and add them up. It walks the blocks rather than the ids, but it
 --| counts the same ids: each id that is a block written n times is so for just
 --| one block (its first k digits).
--- Allowed: the proofs about the spec rewrite and unfold the written `List.rangeFrom`.
 def repeatedSpec (r: Range) (k n: Nat): Nat :=
-  List.rangeFrom (Nat.pow 10 k - Nat.pow 10 (k - 1)) (Nat.pow 10 (k - 1))
-    |> .map (b => writeTimes k b n)
-    |> .filter (x => r.from ≤ x ≤ r.to)
-    |> .sum
+  (Nat.pow 10 (k - 1) ..< Nat.pow 10 k) |> .map (b => writeTimes k b n) |> .filter (x => r.from ≤ x ≤ r.to) |> .sum
 
 --| `RepetitionTemplate.sumIn` with its parts as parameters: the multiplier `m`, the
 --| smallest block `low` and the first number too long to be a block `p`.

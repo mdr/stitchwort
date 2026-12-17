@@ -266,17 +266,17 @@ mod tests {
         assert_eq!(l, "write `1 ..= n`");
         let (m, l) = hint(
             RANGE,
-            "def a := List.rangeFrom 3 s\n",
-            "List.rangeFrom 3 s",
+            "def a := List.rangeFrom (e - s) s\n",
+            "List.rangeFrom (e - s) s",
             "t",
         );
-        assert_eq!(m, "write `List.rangeFrom 3 s` as the range `s ..< s + 3`");
-        assert_eq!(l, "write `s ..< s + 3`");
-        let text = "def a := List.rangeFrom (n - 1) (s + 2)\n";
-        let (m, _) = hint(RANGE, text, "List.rangeFrom (n - 1) (s + 2)", "t");
+        assert_eq!(m, "write `List.rangeFrom (e - s) s` as the range `s ..< e`");
+        assert_eq!(l, "write `s ..< e`");
+        let text = "def a := List.rangeFrom (n - (s + 2)) (s + 2)\n";
+        let (m, _) = hint(RANGE, text, "List.rangeFrom (n - (s + 2)) (s + 2)", "t");
         assert_eq!(
             m,
-            "write `List.rangeFrom (n - 1) (s + 2)` as the range `s + 2 ..< s + 2 + (n - 1)`"
+            "write `List.rangeFrom (n - (s + 2)) (s + 2)` as the range `s + 2 ..< n`"
         );
     }
 

@@ -1353,8 +1353,8 @@ def weights (operators: List Op): List Nat := operators.map (op =>
 
 /// SW-6833: `set-operator` stays quiet where the library's `∪`/`∩` instances
 /// aren't declared yet: the laws in `Set/Operators.sw` that make them, and
-/// `Set/Spec.sw`, which the instances build on. `List/Sort.sw`'s
-/// `List.rangeFrom` call is no `range` hint either, since no fix writes it.
+/// `Set/Spec.sw`, which the instances build on. `List/Sort.sw` is no `range`
+/// hint either (SW-6833; it now writes `x ..< y`, SW-6840).
 #[test]
 fn lint_std_is_quiet_before_the_set_operators_exist_and_on_range_from() {
     let out = stitchwort(

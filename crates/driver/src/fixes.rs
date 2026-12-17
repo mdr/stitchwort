@@ -1020,7 +1020,8 @@ fn range_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     let mut sources = SourceMap::new();
     let file = sources.add("fix", written.to_string());
     let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
-    let (start, end) = stitchwort_elab::lint::range_args(&expr)?;
+    let (start, end) = stitchwort_elab::lint::range_args(&expr)
+        .or_else(|| stitchwort_elab::lint::range_from_args(&expr))?;
     let (end, symbol) = match end {
         Expr::Binary(BinOp::Add, left, one, _) if matches!(&**one, Expr::Num(n, _) if n.bits() == 1) => {
             (&**left, "..=")
@@ -1033,6 +1034,21 @@ fn range_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
         range: span(text, from, to),
         new_text: bracket_in_arithmetic(text, from, to, range),
     })
+}
+
+/// Whether the call at `from..to` is a `List.rangeFrom (b - a) a`, not a
+/// `List.range a b`.
+fn range_from_written(text: &str, from: usize, to: usize) -> bool {
+    let Some((from, to)) = bracket_range(text, from, to) else {
+        return false;
+    };
+    let Some(written) = text.get(from..to) else {
+        return false;
+    };
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.to_string());
+    stitchwort_syntax::parse_expression(file, written)
+        .is_ok_and(|expr| stitchwort_elab::lint::range_from_args(&expr).is_some())
 }
 
 /// The operand `e` of a range written in `written`, in brackets if it
@@ -2173,6 +2189,10 @@ pub fn fix_class(code: &str, text: &str, at: Range) -> Option<stitchwort_elab::l
             .get(to..)
             .is_some_and(|rest| rest.trim_start_matches([' ', ')', '\n']).starts_with("++"))
     {
+        return Some(FixClass::Convertible);
+    }
+    // `List.rangeFrom (b - a) a` is what `a ..< b` unfolds to: convertible.
+    if code == stitchwort_elab::lint::RANGE && range_from_written(text, from, to) {
         return Some(FixClass::Convertible);
     }
     if code == MATCH_SOME {
