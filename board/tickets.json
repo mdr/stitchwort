@@ -1631,9 +1631,9 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "D2315 (Matt, 4 Nov 2026): yes, after the @[tailrec] lane.\n\nAudit note (22 Nov): Audit 22 Nov: no hint exists (nothing in crates/lsp or crates/driver says 'runs as a loop'); D2315 was answered yes by Matt and @[tailrec] has landed (crates/elab/src/attributes.rs), so this is ready to schedule.\n\nTriage (D3799, 2026-11-29): D2315 answered yes and @[tailrec] has landed, so ready to schedule. Size M. Evidence: grep 'runs as a loop' finds no editor hint (only attributes.rs:100 docs, tests)",
+      "body": "D2315 (Matt, 4 Nov 2026): yes, after the @[tailrec] lane.\n\nAudit note (22 Nov): Audit 22 Nov: no hint exists (nothing in crates/lsp or crates/driver says 'runs as a loop'); D2315 was answered yes by Matt and @[tailrec] has landed (crates/elab/src/attributes.rs), so this is ready to schedule.\n\nTriage (D3799, 2026-11-29): D2315 answered yes and @[tailrec] has landed, so ready to schedule. Size M. Evidence: grep 'runs as a loop' finds no editor hint (only attributes.rs:100 docs, tests)\n\n17 Dec 10:13: design look started (Opus paper lane), hint day.",
       "created": "2026-11-04",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
