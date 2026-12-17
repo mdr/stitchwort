@@ -2,13 +2,14 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NONEXHAUSTIVE] Error: missing case: no arm matches numbers other than 0, in the case `Circle _ _ _`
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches numbers other than 0, such as 1, in the case `Circle _ _ _`
     ╭─[ reject/ctor-fields-nonexhaustive.sw:10:3 ]
     │
  10 │ ╭─▶   | Dot { .. }               => "dot"
  11 │ ├─▶   | Circle { start = 0, .. } => "at zero"
     │ │                                               
-    │ ╰─────────────────────────────────────────────── missing case: no arm matches numbers other than 0, in the case `Circle _ _ _`
+    │ ╰─────────────────────────────────────────────── missing case: no arm matches numbers other than 0, such as 1, in the case `Circle _ _ _`
     │     
     │     Note: add an arm with a variable or `_` in that position
 ────╯
+try: add `| Circle ref start1 text => ?`

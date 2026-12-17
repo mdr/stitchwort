@@ -2,13 +2,13 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NONEXHAUSTIVE] Error: missing case: no arm matches numbers other than -1 and 0
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches numbers other than -1 and 0, such as 1
    ╭─[ reject/int-pattern-missing.sw:5:3 ]
    │
  5 │ ╭─▶   | 0 => 1
  6 │ ├─▶   | (-1) => 2
    │ │                   
-   │ ╰─────────────────── missing case: no arm matches numbers other than -1 and 0
+   │ ╰─────────────────── missing case: no arm matches numbers other than -1 and 0, such as 1
    │     
    │     Note: add an arm with a variable or `_` in that position
 ───╯

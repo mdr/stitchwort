@@ -368,7 +368,8 @@ fn a_number_case_that_can_happen_is_still_missing() {
     let e = error(text);
     assert_eq!(e.code, "E-NONEXHAUSTIVE");
     assert!(
-        e.message.ends_with("matches numbers other than 0 and 1"),
+        e.message
+            .ends_with("matches numbers other than 0 and 1, such as 2"),
         "{}",
         e.message
     );
@@ -382,7 +383,7 @@ fn a_nested_number_column_reports_the_numbers_the_outer_arms_leave_out() {
     assert_eq!(e.code, "E-NONEXHAUSTIVE");
     assert!(
         e.message
-            .contains("matches numbers other than 0 and 1, in the case `_, _`"),
+            .contains("matches numbers other than 0 and 1, such as 2, in the case `_, _`"),
         "{}",
         e.message
     );

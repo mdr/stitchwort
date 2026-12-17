@@ -2,13 +2,14 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NONEXHAUSTIVE] Error: missing case: no arm matches numbers other than 200 and 404
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches numbers other than 200 and 404, such as 0
    ╭─[ reject/number-patterns-missing-case.sw:4:3 ]
    │
  4 │ ╭─▶   | 200 => "OK"
  5 │ ├─▶   | 404 => "Not Found"
    │ │                            
-   │ ╰──────────────────────────── missing case: no arm matches numbers other than 200 and 404
+   │ ╰──────────────────────────── missing case: no arm matches numbers other than 200 and 404, such as 0
    │     
    │     Note: add an arm with a variable or `_` in that position
 ───╯
+try: add `| x => ?`
