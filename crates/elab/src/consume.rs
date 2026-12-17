@@ -56,7 +56,10 @@
 //! nothing of is let go of when the call returns, so it doesn't keep what
 //! the result holds shared: `f cells same`, whose result is `same` or new,
 //! returns `same` unshared although `same` holds `cells` (a lifted
-//! `match`, given both, SW-7142).
+//! `match`, given both, SW-7142). That holds only where the summary's
+//! sources name every parameter the result may hold: a callback's result
+//! may hold anything the callee handed it, and a shared part anything, so
+//! with either every argument counts as held (SW-7142 review, B1).
 //!
 //! **Where it stops** (each a copy, never an undercharge): a call whose
 //! position has no source span (generated code); a lambda applied in
@@ -581,7 +584,8 @@ impl Elaborator {
 
     /// Whether `id`'s parameter `k` is of a type that holds no array, as
     /// [`Self::result_holds_nothing`] reads one: a `Nat`, say. A type naming
-    /// an earlier parameter (a type variable) may hold one.
+    /// an earlier parameter (a type variable) may hold one; a parameter
+    /// that is itself a type (of a `Sort`) holds nothing, being erased.
     fn param_holds_nothing(&self, id: DefId, k: usize) -> bool {
         let mut ty = self.kernel.def(id).ty().strip_loc();
         for _ in 0..k {
@@ -1164,7 +1168,12 @@ struct An<'a> {
     /// their callees' summaries ([`Res::From`]), each with the parameters
     /// its result may hold something of. An argument for any other
     /// parameter is let go of when the call returns, so a use of a variable
-    /// there holds nothing of the result ([`Self::gone_with_call`]).
+    /// there holds nothing of the result ([`Self::gone_with_call`]). This
+    /// rests on a callee's result holding only what its `Param`, `Part` and
+    /// `Within` sources name: a callback's result ([`Source::Result`]) holds
+    /// whatever the callee handed the callback, and a [`Source::Shared`]
+    /// part anything, so a summary with either names every parameter. A
+    /// new [`Source`] must be checked against this.
     results: std::cell::RefCell<Vec<(usize, Vec<usize>)>>,
     /// The value of each `let` whose judgement failed, whole or in part, by
     /// its key: judged again while a call's result is being judged
@@ -1977,7 +1986,11 @@ impl An<'_> {
                             .filter(|(_, (_, erased))| !**erased)
                             .map(|(k, ((_, f), _))| {
                                 // A field's type naming a data type's parameter
-                                // is the argument passed for it.
+                                // is the argument passed for it. Any other is
+                                // read as it stands, though it is in the data
+                                // declaration's context: a variable in it is
+                                // never a `Data`, so that field can only end
+                                // `Shared`, a loss of precision.
                                 let f = match f.strip_loc() {
                                     Term::Var(ix) if *ix >= k && ix - k < params => {
                                         args.get(params - 1 - (ix - k)).map(|a| &**a)
@@ -2821,14 +2834,15 @@ impl An<'_> {
                         match &summary.result {
                             Res::Fresh => Ok(Vec::new()),
                             Res::From(from) => {
-                                // A shared part may hold any argument.
+                                // A shared part may hold any argument, and
+                                // so may a callback's result: the callee
+                                // may hand the callback any of them.
                                 let held = (from.iter())
                                     .map(|(_, source)| match *source {
                                         Source::Param(i)
                                         | Source::Part(i, _)
-                                        | Source::Within(i)
-                                        | Source::Result(i) => Some(i),
-                                        Source::Shared => None,
+                                        | Source::Within(i) => Some(i),
+                                        Source::Result(_) | Source::Shared => None,
                                     })
                                     .collect::<Option<Vec<usize>>>()
                                     .unwrap_or_else(|| (0..args.len()).collect());

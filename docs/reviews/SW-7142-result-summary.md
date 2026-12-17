@@ -43,9 +43,15 @@ With the three, `Aoc.Common` (`check --no-cache`) has no warning; before,
 
 ## Why it doesn't undercharge
 
-- **(1)** A callee's `Res::From` lists every parameter its result may hold
-  part of; the analysis already relies on this when a caller judges only
-  the named arguments. An argument for an unnamed parameter is therefore
+- **(1)** A callee's `Res::From` names, through its `Param`, `Part` and
+  `Within` sources, every parameter its result may hold part of, except
+  through a callback: a `Result(k)` source holds whatever the callee handed
+  callback `k`, which may be any parameter. So a summary with a `Result`
+  (or `Shared`) source counts every parameter as held. (The first version
+  counted `Result(k)` as holding only `k`; the independent review,
+  `SW-7142-review.md` B1, found it undercharged `h cells same (x => x)`
+  returning `(s, mk c)`, probes `k1`–`k6`; fixed, and in cost_audit as
+  `resultHands` and `resultHandsTwice`.) An argument for an unheld parameter is therefore
   unreachable from the result once the call returns, and the result is
   taken only after it returns (strict evaluation; the cut is never before
   the call's end). Only uses that are that call's own arguments are
@@ -96,6 +102,13 @@ are in the profile, so not inlined:
 | `s1` | `Store.step`'s shape, concrete types | 1 → 0 | 0 |
 | `s1k` | `s1`, the caller reading `store.cells` after the call | 1 → 1 | 3 (one site) |
 | `s2`, `s3`, `s4`, `s9` | `s1` with the trail, the tuple or `number` varied | 1 → 0 | 0 |
+
+After the B1 fix, all of the independent review's probes (`r7142/`, 26)
+were rerun on the rebuilt binary: `k1`, `k2`, `k3`, `k5`, `k6` (machine 1)
+warn again; `k4` warns (machine 0, an overcharge as before); `base` and
+`o2` keep the gain (1 → 0, machine 0); every other probe where the machine
+copies warns. `r/`, `rb/` and `n/` are unchanged from the table above, and
+`Aoc.Common` (`--no-cache`) still has no warning.
 
 The remaining over-warnings: `n1`'s and `n5`'s are inside the helper (a
 recursive call passed `same` and `cells` together, judged at the `let` of

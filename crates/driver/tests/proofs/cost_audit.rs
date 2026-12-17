@@ -2143,6 +2143,28 @@ def resultSplitKept (s: Held) (k: Nat): (Held, List (Array Nat)) :=
 def resultSplitKeptFresh (count: Nat): Nat :=
   match resultSplitKept { cells = Array.replicate count 0, n = 0 } 2 with
     | (next, other) => (next.cells.set 0 1).size + other.length
+
+def resultHands (c: Array Nat) (s: Held) (mk: Array Nat -> Array Nat) (k: Nat): (Held, Array Nat) :=
+  match k with
+    | Succ j => resultHands c s mk j
+    | 0 => (s, mk c)
+
+def resultHandsFresh (count: Nat): Nat :=
+  let cells := Array.replicate count 0
+  let same: Held := { cells, n = 0 }
+  match resultHands cells same (x => x) 2 with
+    | (r, q) => (r.cells.set 0 1).size + q.size
+
+def resultHandsTwice (c: Array Nat) (s: Array Nat) (mk: Array Nat -> Array Nat) (k: Nat):
+    (Array Nat, Array Nat) :=
+  match k with
+    | Succ j => resultHandsTwice c s mk j
+    | 0 => (s, mk c)
+
+def resultHandsTwiceFresh (count: Nat): Nat :=
+  let cells := Array.replicate count 0
+  match resultHandsTwice cells cells (x => x) 2 with
+    | (r, q) => (r.set 0 1).size + q.size
 ";
 
 const LAST_USE: &[Pair] = &[
@@ -3086,6 +3108,18 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec![n.to_string()],
         audited: true,
     },
+    Pair {
+        f: "CostAuditLastUse.resultHandsFresh",
+        time: "CostAuditLastUse.resultHandsFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.resultHandsTwiceFresh",
+        time: "CostAuditLastUse.resultHandsTwiceFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
 ];
 
 /// The definition named `name`.
@@ -3295,6 +3329,9 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         // A field that may be shared doesn't make the other one so.
         check("resultSplitFresh", &[Reason::Fresh]);
         check("resultSplitKeptFresh", &[Reason::NotOwned]);
+        // A callback's result may hold anything the callee handed it.
+        check("resultHandsFresh", &[Reason::UsedLater]);
+        check("resultHandsTwiceFresh", &[Reason::UsedLater]);
         // Show every checked definition's verdict and reason when any
         // differs, so a lane sees all mismatches in one run.
         let mut wrong: Vec<String> = Vec::new();
@@ -3625,6 +3662,11 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         // control's shared field holds that array.
         ("resultSplitFresh 50", false, "resultSplit"),
         ("resultSplitKeptFresh 50", true, "resultSplitKept"),
+        // The array handed to a callback whose result is returned beside
+        // the record holding it (or the array itself): the result holds
+        // it twice (SW-7142 review, B1).
+        ("resultHandsFresh 50", true, "resultHands"),
+        ("resultHandsTwiceFresh 50", true, "resultHandsTwice"),
     ];
     let cases = (cases.into_iter().map(|(call, copies)| (call, copies, None))).chain(
         recursive
