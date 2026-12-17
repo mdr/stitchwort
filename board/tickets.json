@@ -1,5 +1,5 @@
 {
-  "next": 7150,
+  "next": 7151,
   "tickets": [
     {
       "id": 47,
@@ -63289,6 +63289,22 @@
       "commits": [
         "af34ed778"
       ]
+    },
+    {
+      "id": 7150,
+      "title": "stitchwort audit's theorem count includes generated lemmas (record update lemmas): say e.g. '38 theorems (and 123 generated)' (SW-2707 review §6 item 11)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "Started 17 Dec 16:42, DeepSeek, est. 25 min.",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
     }
   ]
 }
