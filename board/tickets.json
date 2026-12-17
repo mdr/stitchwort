@@ -8429,9 +8429,9 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From docs/proposals/interpreter-speed.md. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: open; no commit found.\n\nTriage (D3799, 2026-11-29): bench still built with trace hooks Size S. Evidence: crates/bench/Cargo.toml:21 depends on dev-features, which turns alloc-trace on (crates/dev-features/Cargo.toml:28)",
+      "body": "From docs/proposals/interpreter-speed.md. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: open; no commit found.\n\nTriage (D3799, 2026-11-29): bench still built with trace hooks Size S. Evidence: crates/bench/Cargo.toml:21 depends on dev-features, which turns alloc-trace on (crates/dev-features/Cargo.toml:28)\n\n17 Dec precheck (orchestrator): not a DeepSeek task. The bench gets alloc-trace through stitchwort-dev-features, which exists to unify workspace features (crates/dev-features/Cargo.toml); dropping it changes every -p build's feature set. Needs a design look (Sonnet/Opus): e.g. a runtime switch instead of the feature, or measure the hooks' cost first.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
