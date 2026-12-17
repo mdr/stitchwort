@@ -12,8 +12,10 @@ fn position(text: &str, at: usize) -> String {
     format!("{line}:{column}")
 }
 
-/// The same tokens, in the same order, each with the same text (a `"""`
-/// text block, whose lines move, with the same value). This catches tokens
+/// The same tokens, in the same order, each with the same text. Any two
+/// multi-line tokens of the same kind (a `"""` text block, whose lines may
+/// move) are taken as the same text here: the tree check
+/// ([`crate::same_program`]) compares their values. This catches tokens
 /// glued together or split apart, and a bracket dropped where it matters.
 pub(crate) fn same_tokens(
     before: &str,
