@@ -1,5 +1,5 @@
 {
-  "next": 7142,
+  "next": 7144,
   "tickets": [
     {
       "id": 47,
@@ -52206,7 +52206,7 @@
     {
       "id": 6517,
       "title": "L-UNUSED-ABILITY: tag the definition's own row in the performed record instead of matching rows by their abilities, so a nested lambda whose row lists the same abilities no longer hides a hint (def f (n: Nat): {Fail} (Nat → {Fail} Nat) := x => Fail.fail \"no\")",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -52214,7 +52214,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6072 (11 Dec 2026).\n\nSW-6516 lane (11 Dec): repro confirmed; not contained. Plan: Ctx fields fn_depth and in_comp carried in SavedContext (affects save_sharing identity), set in check() for computation types, lambdas deepen only inside a computation, Performed gains depth, note_passed adds 1 per function type inside a computation; lint keeps depth 0. Est. 1-2 h Opus. Local defs with the same row are the same root cause and not fixed by it. Low impact (hides a hint only): orchestrator's call, deferred.\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).",
+      "body": "From SW-6072 (11 Dec 2026).\n\nSW-6516 lane (11 Dec): repro confirmed; not contained. Plan: Ctx fields fn_depth and in_comp carried in SavedContext (affects save_sharing identity), set in check() for computation types, lambdas deepen only inside a computation, Performed gains depth, note_passed adds 1 per function type inside a computation; lint keeps depth 0. Est. 1-2 h Opus. Local defs with the same row are the same root cause and not fixed by it. Low impact (hides a hint only): orchestrator's call, deferred.\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 11:49, Opus, est. 45 min (hint day).",
       "created": "2026-12-11",
       "updated": "2026-12-17",
       "commits": []
@@ -62927,7 +62927,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 20:39, Sonnet, est. 40 min; Opus review after if it lowers a charge.\n\n17 Dec 10:50: Sonnet stopped at 60 min, partly done (977e8e9dc: holder_gone fixes 267:23; 260:5 remains). Model result: Sonnet, partly done (hard diagnosis; heavy load). Escalated to Opus from the branch: review own partial fix for undercharge, then 260:5.",
+      "body": "Started 16 Dec 20:39, Sonnet, est. 40 min; Opus review after if it lowers a charge.\n\n17 Dec 10:50: Sonnet stopped at 60 min, partly done (977e8e9dc: holder_gone fixes 267:23; 260:5 remains). Model result: Sonnet, partly done (hard diagnosis; heavy load). Escalated to Opus from the branch: review own partial fix for undercharge, then 260:5.\n\n17 Dec 11:49: Opus finished (c386f4d21, ~58 min): both Store.step warnings gone; 47 probes, no undercharge; a false warning moved to Solver.sw:303 (SW-7142). Overcharges filed SW-7143. Independent Opus review started.",
       "created": "2026-12-16",
       "updated": "2026-12-17",
       "commits": []
@@ -63087,6 +63087,38 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7142,
+      "title": "W-ARRAY-COPY: result summary for functions whose result is built in a lifted match (Res::From through the helper's result), so a caller can place the scrutinee's .fst.cells: false warning at aoc Aoc/Common/Solver.sw:303 Store.applyAllKeeping (machine: no copy), probe a1 in SW-7131's scratch r/. From SW-7131 (docs/reviews/SW-7131-held-record.md). Opus (consume analysis); Opus review.",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7143,
+      "title": "W-ARRAY-COPY precision: overcharges where the machine makes no copy (the optimiser removes or moves the use): nest3 (record read after an inner join), before (set before the branch), h6 (record matched apart in the arm), h9/lam (record read in a lambda), d8-d11 (alias, read in an argument, passed twice); probes in SW-7131's scratch r/ (copy them to the ticket's lane). Also clippy disallowed_types HashSet in consume.rs unread_param. Low priority.",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-17",
       "updated": "2026-12-17",
