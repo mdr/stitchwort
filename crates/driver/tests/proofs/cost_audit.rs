@@ -2093,6 +2093,102 @@ def recTwice (a: Array Nat) (b: Array Nat) (o: Option Nat) (k: Nat): Array Nat :
 def recTwiceFresh (count: Nat): Nat :=
   let cells := Array.replicate count 0
   (recTwice cells cells (Some 3) 3).size
+
+def resultStep (s: Held) (o: Option Nat) (k: Nat): (Held, Bool) :=
+  match k with
+    | Succ j => resultStep s o j
+    | 0 =>
+      let { cells, n } := s
+      let same: Held := { cells, n }
+      match o with
+        | Some v => ({ cells = cells.set 0 v, n = n + 1 }, True)
+        | None => (same, False)
+
+def resultStepFresh (count: Nat): Nat :=
+  match resultStep { cells = Array.replicate count 0, n = 0 } None 2 with
+    | (next, _) => (next.cells.set 0 1).size
+
+def resultKept (s: Held) (o: Option Nat) (k: Nat): (Held, Held) :=
+  match k with
+    | Succ j => resultKept s o j
+    | 0 =>
+      let { cells, n } := s
+      let same: Held := { cells, n }
+      match o with
+        | Some v => ({ cells = cells.set 0 v, n }, { cells = Array.replicate 1 0, n })
+        | None => (same, { cells, n })
+
+def resultKeptFresh (count: Nat): Nat :=
+  match resultKept { cells = Array.replicate count 0, n = 0 } None 2 with
+    | (next, other) => (next.cells.set 0 1).size + other.n
+
+def resultSplit (s: Held) (k: Nat): (Held, List (Array Nat)) :=
+  match k with
+    | Succ j => resultSplit s j
+    | 0 =>
+      let { cells, n } := s
+      ({ cells, n }, [Array.replicate 1 n].map (x => x))
+
+def resultSplitFresh (count: Nat): Nat :=
+  match resultSplit { cells = Array.replicate count 0, n = 0 } 2 with
+    | (next, other) => (next.cells.set 0 1).size + other.length
+
+def resultSplitKept (s: Held) (k: Nat): (Held, List (Array Nat)) :=
+  match k with
+    | Succ j => resultSplitKept s j
+    | 0 =>
+      let { cells, n } := s
+      ({ cells, n }, [cells].map (x => x))
+
+def resultSplitKeptFresh (count: Nat): Nat :=
+  match resultSplitKept { cells = Array.replicate count 0, n = 0 } 2 with
+    | (next, other) => (next.cells.set 0 1).size + other.length
+
+def resultHands (c: Array Nat) (s: Held) (mk: Array Nat -> Array Nat) (k: Nat): (Held, Array Nat) :=
+  match k with
+    | Succ j => resultHands c s mk j
+    | 0 => (s, mk c)
+
+def resultHandsFresh (count: Nat): Nat :=
+  let cells := Array.replicate count 0
+  let same: Held := { cells, n = 0 }
+  match resultHands cells same (x => x) 2 with
+    | (r, q) => (r.cells.set 0 1).size + q.size
+
+def resultHandsTwice (c: Array Nat) (s: Array Nat) (mk: Array Nat -> Array Nat) (k: Nat):
+    (Array Nat, Array Nat) :=
+  match k with
+    | Succ j => resultHandsTwice c s mk j
+    | 0 => (s, mk c)
+
+def resultHandsTwiceFresh (count: Nat): Nat :=
+  let cells := Array.replicate count 0
+  match resultHandsTwice cells cells (x => x) 2 with
+    | (r, q) => (r.set 0 1).size + q.size
+
+type HandsCb = { f: Array Nat -> Array Nat, m: Nat }
+
+def resultField (c: Array Nat) (s: Array Nat) (cb: HandsCb) (k: Nat): (Array Nat, Array Nat) :=
+  match k with
+    | Succ j => resultField c s cb j
+    | 0 => (s, cb.f c)
+
+def resultFieldFresh (count: Nat): Nat :=
+  let cells := Array.replicate count 0
+  match resultField cells cells { f = x => x, m = 0 } 2 with
+    | (r, q) => (r.set 0 1).size + q.size
+
+type HandsBoth = { cells: Array Nat, f: Array Nat -> Array Nat }
+
+def resultBoth (c: Array Nat) (s: HandsBoth) (k: Nat): (Array Nat, Array Nat) :=
+  match k with
+    | Succ j => resultBoth c s j
+    | 0 => (s.cells, s.f c)
+
+def resultBothFresh (count: Nat): Nat :=
+  let cells := Array.replicate count 0
+  match resultBoth cells { cells, f = x => x } 2 with
+    | (r, q) => (r.set 0 1).size + q.size
 ";
 
 const LAST_USE: &[Pair] = &[
@@ -3012,6 +3108,42 @@ const LAST_USE: &[Pair] = &[
         args: |n| vec![n.to_string()],
         audited: true,
     },
+    Pair {
+        f: "CostAuditLastUse.resultStepFresh",
+        time: "CostAuditLastUse.resultStepFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.resultKeptFresh",
+        time: "CostAuditLastUse.resultKeptFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.resultSplitFresh",
+        time: "CostAuditLastUse.resultSplitFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.resultSplitKeptFresh",
+        time: "CostAuditLastUse.resultSplitKeptFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.resultHandsFresh",
+        time: "CostAuditLastUse.resultHandsFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.resultHandsTwiceFresh",
+        time: "CostAuditLastUse.resultHandsTwiceFresh.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
 ];
 
 /// The definition named `name`.
@@ -3212,6 +3344,21 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         // A named function passed to one that keeps the array: read as
         // `x => bumpFirst x`, each call charged the copy.
         check("bumpKept", &[Reason::UnknownCallback]);
+        // A record returned from a lifted `match` given both it and the
+        // array it holds: unshared once the call lets go of the array, so
+        // the caller's change is in place; the control returns the array
+        // twice (SW-7142).
+        check("resultStepFresh", &[Reason::Fresh, Reason::Fresh]);
+        check("resultKeptFresh", &[Reason::NotOwned, Reason::Fresh]);
+        // A field that may be shared doesn't make the other one so.
+        check("resultSplitFresh", &[Reason::Fresh]);
+        check("resultSplitKeptFresh", &[Reason::NotOwned]);
+        // A callback's result may hold anything the callee handed it.
+        check("resultHandsFresh", &[Reason::UsedLater]);
+        check("resultHandsTwiceFresh", &[Reason::UsedLater]);
+        // So may a function read from a record and applied.
+        check("resultFieldFresh", &[Reason::UsedLater]);
+        check("resultBothFresh", &[Reason::UsedLater]);
         // Show every checked definition's verdict and reason when any
         // differs, so a lane sees all mismatches in one run.
         let mut wrong: Vec<String> = Vec::new();
@@ -3531,6 +3678,27 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("recHandedFresh 50", true, "recHandsOn"),
         ("recHandedLiteralFresh 50", true, "recHandsOn"),
         ("recTwiceFresh 50", true, "recTwice"),
+        // A result built in a lifted `match` given both the array and a
+        // record holding it: the record it returns is unshared once the
+        // call has let go of the array; the control returns the array
+        // twice.
+        ("resultStepFresh 50", false, "resultStep"),
+        ("resultKeptFresh 50", true, "resultKept"),
+        // A result one field of which may be shared (a list built by an
+        // unknown callee): the other field's array is unshared; the
+        // control's shared field holds that array.
+        ("resultSplitFresh 50", false, "resultSplit"),
+        ("resultSplitKeptFresh 50", true, "resultSplitKept"),
+        // The array handed to a callback whose result is returned beside
+        // the record holding it (or the array itself): the result holds
+        // it twice (SW-7142 review, B1).
+        ("resultHandsFresh 50", true, "resultHands"),
+        ("resultHandsTwiceFresh 50", true, "resultHandsTwice"),
+        // The same through a function read from a record and applied
+        // (`cb.f c`, `s.f c`); no pair: `.time` can't call a function
+        // from data (SW-7142 review, B2).
+        ("resultFieldFresh 50", true, "resultField"),
+        ("resultBothFresh 50", true, "resultBoth"),
     ];
     let cases = (cases.into_iter().map(|(call, copies)| (call, copies, None))).chain(
         recursive
