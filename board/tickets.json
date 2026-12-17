@@ -63293,7 +63293,7 @@
     {
       "id": 7150,
       "title": "stitchwort audit's theorem count includes generated lemmas (record update lemmas): say e.g. '38 theorems (and 123 generated)' (SW-2707 review §6 item 11)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63301,7 +63301,7 @@
         "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "Started 17 Dec 16:42, DeepSeek, est. 25 min.",
+      "body": "Started 17 Dec 16:42, DeepSeek, est. 25 min.\n\n17 Dec 16:44: duplicate of SW-2721 (42433a1350): audit already says 'audited 2 theorems and 1 generated lemma', JSON has a generated count; tests generated_lemmas_are_counted_apart_from_written_theorems etc. Filed without searching done tickets (orchestrator's slip). Closed.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []

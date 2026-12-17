@@ -357,7 +357,8 @@ blocked. What I noticed, without the solutions:
 11. **Exercise-only items, small.** `stitchwort audit` reports "161
     theorems" for a project with 38, because it counts generated lemmas
     (the record update lemmas of `Grade`, `….Grade.l.update.l`); a reader
-    checking "how many did I prove" is misled. `search --at` took 18 s
+    checking "how many did I prove" is misled (done by SW-2721: "audited
+    38 theorems and 123 generated lemmas"). `search --at` took 18 s
     here.
 
 ## 7. Two gaps found probing later chapters
