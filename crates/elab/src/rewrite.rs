@@ -1567,6 +1567,12 @@ fn rewrite_once(
         (0, Place::Goal, Some(body)) => checks_without_rewrite(cx, body, &goal_value, remaining)?,
         _ => false,
     };
+    let computed_past = match place {
+        Place::Goal if !open && !other_direction => {
+            equal_in_folded_goal(cx, &equation.lhs, &goal_value, remaining)?
+        }
+        _ => None,
+    };
     let error = nothing_found(
         cx,
         rule,
@@ -1578,6 +1584,7 @@ fn rewrite_once(
             open,
             other_direction,
             without_rewrite,
+            computed_past,
         },
         &equation.lhs,
         &goal_value,
@@ -4074,7 +4081,61 @@ struct Searched<'a> {
     other_direction: bool,
     /// The term after `then` proves the goal as it is, without this rule.
     without_rewrite: bool,
+    /// A part of the goal as it is shown (calls as calls) that computes to
+    /// the rule's left side, though the goal as it computes holds no copy of
+    /// it: see [`equal_in_folded_goal`].
+    computed_past: Option<Term>,
 }
+
+/// The smallest part of `goal`, read back with calls as calls, that is equal
+/// to `lhs` by computing, for a search that found no copy of `lhs` in the
+/// goal as it computes. Such a part is the left side seen before the calls
+/// around it were computed (`pred2 (acc + Succ steps) 0` computes to `acc +
+/// steps`, which has no `Succ (acc + steps)` in it, though its argument is
+/// one), so the note that says so is a fact about this goal and rule, not a
+/// guess. Only parts outside any binder, and at most [`FOLDED_CANDIDATES`] of
+/// them, are compared; the comparison is within the search budget, and a
+/// comparison that fails or runs out is a part that isn't it.
+fn equal_in_folded_goal(
+    cx: &Ctx,
+    lhs: &Value,
+    goal: &Value,
+    remaining: &mut u64,
+) -> Result<Option<Term>> {
+    let g = cx.g();
+    let Ok(shown) = stitchwort_core::value::quote_shown(&g, cx.level(), goal) else {
+        return Ok(None);
+    };
+    let found = g
+        .machine
+        .budget
+        .limited(remaining, || -> Result<Option<Term>> {
+            let mut best: Option<(usize, Term)> = None;
+            for (part, _) in shown
+                .subterms()
+                .filter(|&(t, under)| under == 0 && !t.spine().1.is_empty())
+                .take(FOLDED_CANDIDATES)
+            {
+                let size = part.subterms().count();
+                if best.as_ref().is_some_and(|(s, _)| *s <= size) {
+                    continue;
+                }
+                let Ok(value) = cx.eval(part) else { continue };
+                if stitchwort_core::value::conv(&g, cx.level(), &value, lhs).unwrap_or(false) {
+                    best = Some((size, part.clone()));
+                }
+            }
+            Ok(best.map(|(_, t)| t))
+        });
+    match found {
+        Ok(found) => Ok(found.flatten()),
+        Err(e) if fatal(&e) => Err(e),
+        Err(_) => Ok(None),
+    }
+}
+
+/// How many parts of a shown goal [`equal_in_folded_goal`] compares.
+const FOLDED_CANDIDATES: usize = 400;
 
 /// Whether `body`, the term after `then`, already checks against `goal` as it
 /// stands: the goal may already have computed past the rule (`depth + Succ
@@ -4208,6 +4269,7 @@ fn nothing_found(
         open,
         other_direction,
         without_rewrite,
+        computed_past,
     } = searched;
     let shown_lhs = shown(cx, lhs);
     let computed_lhs = shown_computed(cx, lhs);
@@ -4243,6 +4305,14 @@ fn nothing_found(
             "the proof checks without this rewrite: the goal already computed past it; drop the \
              `rewrite`",
         );
+    }
+    if let Some(part) = computed_past {
+        error = error.with_note(format!(
+            "the goal has `{}`, which computes to the rule's left side, but the goal as it \
+             computes has gone past it, so the search can't see it: state the step as a chain \
+             (`calc`, or `Eq.trans` with `Eq.cong`), which works from the goal as written",
+            written(cx, &part)
+        ));
     }
     if matches!(place, Place::Goal)
         && let Some(name) = hypothesis_holding(cx, rule, lhs)
