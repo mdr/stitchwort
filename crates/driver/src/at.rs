@@ -1280,11 +1280,17 @@ impl Session {
     /// probes of a project's file need; false if the library doesn't load.
     /// A session marked ([`Session::mark`]) after this and rewound to the
     /// mark keeps the library, so the probes that follow don't do it again.
+    /// A session that records navigation already (the editor's, which also
+    /// records expression types) is left as it is: starting the recording
+    /// again drops the types, and the library's cache entries, keyed by
+    /// those modes, would then all miss (35 s from source, SW-7171).
     pub fn load_libraries_for_probes(&mut self) -> bool {
         if self.elab.all_libraries_loaded() {
             return true;
         }
-        self.elab.enable_navigation();
+        if !self.elab.navigation_enabled() {
+            self.elab.enable_navigation();
+        }
         self.elab.load_all_libraries().is_ok()
     }
 

@@ -46,6 +46,24 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 17 Dec 2026
 
+### SW-7171: a search session started in the editor's modes keeps them, so the library bundle serves it
+
+Measured natively (release test profile, `lsp` test
+`the_first_search_of_a_file_on_its_own_replays_the_library_from_the_bundle`,
+a lone file, library bundle, no cache folder, machine load about 9): the
+first search took 35.2-39.4 s, of which the library was checked from
+source (0 hits, 178 misses). Not a regression of put-off equation
+generation (SW-4976/4980's 2.4 s is still the equations: 1014 made, the
+rest of the 6 s): `load_libraries_for_probes` called `enable_navigation`,
+which replaces the recorder and so dropped the expression-type recording
+the editor session had switched on. The session then asked the bundle for
+`+nav` entries, which hold only `+nav+ty`; all 178 library files missed.
+It now starts navigation only when it isn't on: 6.2 s first search, 178
+hits, 0 misses. A native server with a cache folder reads the editor's
+`+nav+ty` entries the same way instead of a separate `+nav` set. Left: the
+1014 equations the first search makes (about 2-3 s unloaded); the bundle
+holds none (SW-4976).
+
 ### SW-1807: a proof search in a folder with a check cache uses the kept session; members, context and expansion don't
 
 Measured through the language server (a release build, a lone file importing

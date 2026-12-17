@@ -573,6 +573,11 @@ impl Elaborator {
         self.present.nav = Some(RefCell::new(Recorder::default()));
     }
 
+    /// Whether navigation is being recorded ([`Elaborator::enable_navigation`]).
+    pub fn navigation_enabled(&self) -> bool {
+        self.present.nav.is_some()
+    }
+
     /// Records navigation for the program's files only, not for the
     /// library files loaded meanwhile: for a caller that never asks about
     /// the library's own files (the command line's `rename`). A library
