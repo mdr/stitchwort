@@ -28798,7 +28798,7 @@
     {
       "id": 5106,
       "title": "Add dev/lsp-probe.py: a small stdio LSP client (open, edit, hover, collect diagnostics) for reproducing editor bugs without a GUI",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -28806,10 +28806,12 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "SW-5099 retry lane (29 Nov 2026) wrote one from scratch (seed copy: scratchpad lsp-probe-seed.py; check it in from there or rewrite) and used it to settle 4 editor tickets. Traps: bufsize=0 for unbuffered stdout; cold std needs ~10 s before first diagnostics. Add a line in docs/workflow.md's repro section.\n\nStarted 17 Dec 23:32, DeepSeek, est. 30 min; with request timing (SW-1807 friction: lanes write their own LSP timing clients).",
+      "body": "SW-5099 retry lane (29 Nov 2026) wrote one from scratch (seed copy: scratchpad lsp-probe-seed.py; check it in from there or rewrite) and used it to settle 4 editor tickets. Traps: bufsize=0 for unbuffered stdout; cold std needs ~10 s before first diagnostics. Add a line in docs/workflow.md's repro section.\n\nStarted 17 Dec 23:32, DeepSeek, est. 30 min; with request timing (SW-1807 friction: lanes write their own LSP timing clients).\n\nModel result: DeepSeek, worked, ~15 min (est. 30). dev/lsp-probe.py: open/wait-diagnostics/hover/completion/definition/request/edit/repeat, timed, --json; 12 unit tests; checked by hand.",
       "created": "2026-11-29",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "ce1dd0b498"
+      ]
     },
     {
       "id": 5107,
@@ -63723,7 +63725,7 @@
     {
       "id": 7171,
       "title": "A lone file's first proof search with no cache folder (the playground's case) took 36.3 s making std's put-off equations in SW-7168's measurement (bundle read 21 ms, decode 27 ms, session 0.6 s, first search 36.3 s, second 0.25 s), against ~2.4 s cold measured in SW-4976/SW-4980; find whether equation generation regressed or the bundle path makes many more, and what the playground's first search pays (SW-7168 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63732,10 +63734,12 @@
         "sev:minor"
       ],
       "epic": "performance",
-      "body": "Started 17 Dec 23:28, Sonnet, est. 40 min; measure and profile first.\n\n17 Dec verifier b69: a_second_search_without_a_cache_folder_makes_no_equations took 91 s and a_second_search_with_a_cache_folder_replays_no_equations 54 s (load ~6-9): same cost; once fixed these should drop too.",
+      "body": "Started 17 Dec 23:28, Sonnet, est. 40 min; measure and profile first.\n\n17 Dec verifier b69: a_second_search_without_a_cache_folder_makes_no_equations took 91 s and a_second_search_with_a_cache_folder_replays_no_equations 54 s (load ~6-9): same cost; once fixed these should drop too.\n\nModel result: Sonnet, worked, ~15 min (est. 40). Cause: load_libraries_for_probes re-enabled navigation, dropping expression-type recording, so the search asked the bundle for +nav keys it doesn't hold: all 178 std files checked from source. First bundle-only search 35-39 s → 6.2 s (load ~9). Remaining cost: 1014 equations → SW-7173; stale +nav helpers → SW-7172.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "bff67e9810"
+      ]
     },
     {
       "id": 7172,
