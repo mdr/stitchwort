@@ -2190,6 +2190,9 @@ impl<'e> Ctx<'e> {
     /// compared node by node, and that must not run out the declaration's
     /// budget and turn the mismatch into E-RESOURCE (SW-3660).
     fn goal_as_written(&self, expected: &Value) -> Option<Rc<Term>> {
+        if let Some(term) = self.arm_goal_as_written(expected) {
+            return Some(Rc::new(term));
+        }
         let (level, goal) = self.goal.as_ref()?;
         let g = self.g();
         let same = *level == self.level()
@@ -2199,6 +2202,35 @@ impl<'e> Ctx<'e> {
                 })
             });
         same.then(|| goal.clone())
+    }
+
+    /// [`Ctx::goal_as_written`] inside a `match` arm: the statement's own
+    /// term is read at the arm's variables (`f` is `0` or `Succ g` there, and
+    /// `g` is a variable the statement never had), so it is evaluated in the
+    /// context as it was where the statement was written, which the arm's
+    /// context extends, and read back at the arm's level with calls kept
+    /// (SW-7160). `None` where the context is the statement's own (no
+    /// variable bound since, none of its variables given a value), or where
+    /// `expected` isn't that goal.
+    pub(crate) fn arm_goal_as_written(&self, expected: &Value) -> Option<Term> {
+        let (level, goal) = self.goal.as_ref()?;
+        let prefix = self.env.get(..*level)?;
+        let refined = prefix.iter().enumerate().any(|(l, v)| {
+            !matches!(v, Value::Neutral(stitchwort_core::value::Head::Var(m, ..), sp)
+                if *m == l && sp.is_empty())
+        });
+        if *level == self.level() && !refined {
+            return None;
+        }
+        let g = self.g();
+        let value = eval(&g, prefix, goal).ok()?;
+        let same = g.machine.budget.aside(crate::assume::side_limits(), || {
+            stitchwort_core::value::conv(&g, self.level(), &value, expected).unwrap_or(false)
+        });
+        if !same {
+            return None;
+        }
+        stitchwort_core::value::quote_as_written_shown(&g, self.level(), &value).ok()
     }
 
     /// Whether the declaration body being checked is a proof (its type is a
@@ -2562,7 +2594,9 @@ impl<'e> Ctx<'e> {
         // Not where the sides differ only in what is hidden: the written
         // form hides it as well.
         let d = if rows.is_none() && !hidden {
-            let own_goal = self.goal_as_written(expected).is_some();
+            // In an arm the statement's text is not the arm's goal.
+            let own_goal = self.arm_goal_as_written(expected).is_none()
+                && self.goal_as_written(expected).is_some();
             let d = if own_goal {
                 d
             } else {

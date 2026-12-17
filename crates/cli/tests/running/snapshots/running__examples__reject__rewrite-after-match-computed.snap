@@ -9,11 +9,13 @@ expression: output
     │                       ────────┬────────  
     │                               ╰────────── looking for `Succ (acc + steps)`
     │ 
-    │ Note 1: goal: `pred2 (acc + steps + 1) 0 = x`
+    │ Note 1: goal as written: `walk steps (Succ g) acc = x`
     │ 
-    │ Note 2: the goal has `acc + steps + 1`, which computes to the rule's left side, but the goal as it computes has gone past it, so the search can't see it: state the step as a chain (`calc`, or `Eq.trans` with `Eq.cong`), which works from the goal as written
+    │ Note 2: goal as it computes: `pred2 (acc + steps + 1) 0 = x`
     │ 
-    │ Note 3: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+    │ Note 3: the goal has `acc + steps + 1`, which computes to the rule's left side, but the goal as it computes has gone past it, so the search can't see it: state the step as a chain (`calc`, or `Eq.trans` with `Eq.cong`), which works from the goal as written
     │ 
-    │ Note 4: to replace the right side by the left, write `rewrite <- …`
+    │ Note 4: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+    │ 
+    │ Note 5: to replace the right side by the left, write `rewrite <- …`
 ────╯
