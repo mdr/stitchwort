@@ -657,6 +657,72 @@ fn every_kind_of_declaration() {
     );
 }
 
+/// SW-1487: a record's generated `T.ext` is one of its members, and `doc`
+/// finds it by name.
+#[test]
+fn a_records_generated_ext_is_listed_with_its_members_and_found() {
+    let dir = folder("record-ext");
+    std::fs::write(dir.join("a.sw"), "type Point = { x: Nat, y: Nat }\n").unwrap();
+    let (code, out, err) = doc_in(&dir, &shared_cache(), &["Point", "a.sw"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(out.contains("Point.ext"), "{out}");
+    assert!(out.contains("x.x = y.x"), "{out}");
+    assert!(out.contains("x.y = y.y"), "{out}");
+    assert!(out.contains("(generated)"), "{out}");
+    let (code, report, err) = doc_in(&dir, &shared_cache(), &["Point", "a.sw", "--json"]);
+    assert_eq!(code, 0, "{report}\n{err}");
+    let report: Value = serde_json::from_str(&report).unwrap();
+    let ext = (report["members"].as_array().unwrap().iter())
+        .find(|m| m["name"] == "Main.Point.ext")
+        .unwrap_or_else(|| panic!("no Point.ext member: {report}"));
+    assert_eq!(ext["kind"], "theorem");
+    assert_eq!(ext["generated"], true);
+    assert!(
+        ext["header"]
+            .as_str()
+            .unwrap()
+            .contains("∀ (x y: Point) => x.x = y.x → x.y = y.y → x = y"),
+        "{ext}"
+    );
+    // `--theorems 0` still lists the generated member.
+    let (code, out, _) = doc_in(&dir, &shared_cache(), &["Point", "a.sw", "--theorems", "0"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("Point.ext"), "{out}");
+    // Found by name, as a theorem with its statement and generated note.
+    let (code, out, err) = doc_in(&dir, &shared_cache(), &["Point.ext", "a.sw"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(
+        out.contains("Main.Point.ext  theorem  (generated)"),
+        "{out}"
+    );
+    assert!(
+        out.contains("∀ (x y: Point) => x.x = y.x → x.y = y.y → x = y"),
+        "{out}"
+    );
+    let (code, report, err) = doc_in(&dir, &shared_cache(), &["Point.ext", "a.sw", "--json"]);
+    assert_eq!(code, 0, "{report}\n{err}");
+    let report: Value = serde_json::from_str(&report).unwrap();
+    assert_eq!(report["name"], "Main.Point.ext");
+    assert_eq!(report["kind"], "theorem");
+    assert_eq!(report["generated"], true);
+    assert!(
+        report["type"]
+            .as_str()
+            .unwrap()
+            .contains("∀ (x y: Point) => x.x = y.x → x.y = y.y → x = y"),
+        "{report}"
+    );
+    // `--theorems 0` still checks for a generated equation's sibling.
+    let (code, out, _) = doc_in(
+        &dir,
+        &shared_cache(),
+        &["Point.ext", "a.sw", "--theorems", "0"],
+    );
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("Point.ext  theorem  (generated)"), "{out}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_file_is_documented_with_the_library() {
     let dir = folder("file");

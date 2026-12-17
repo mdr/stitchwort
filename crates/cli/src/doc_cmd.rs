@@ -14,7 +14,7 @@ use std::process::ExitCode;
 use serde::Serialize;
 use stitchwort_cli::project::{self, Analysis, DiskFiles, Target, analyse, project_sources};
 use stitchwort_driver::doc::{
-    Decls, Input, Kind, Matches, Resolution, Within, equation_owner, render_coverage,
+    Decls, Input, Kind, Matches, Resolution, Within, equation_owner, ext_owner, render_coverage,
     render_equation, render_matches, render_namespace, render_text,
 };
 use stitchwort_driver::driver::Session;
@@ -205,21 +205,31 @@ fn answer(
     program: Option<Program>,
 ) -> ExitCode {
     // A generated equation (`f.eq2`) has no entry of its own: it is looked
-    // for through the definition it is made for.
+    // for through the definition it is made for. A record's generated
+    // `T.ext` is looked for through its record the same way.
     let owner_resolution;
     let mut equation = None;
+    let mut record_ext = false;
     let mut resolution = resolution;
-    if resolution.entries.is_empty()
-        && resolution.namespaces.is_empty()
-        && let Some(owner) = equation_owner(args.name)
-    {
-        let found = decls.resolve(owner);
-        if let [i] = found.entries[..]
-            && decls.entry(i).kind == Kind::Definition
-        {
-            equation = Some(args.name[owner.len()..].to_string());
-            owner_resolution = found;
-            resolution = &owner_resolution;
+    if resolution.entries.is_empty() && resolution.namespaces.is_empty() {
+        if let Some(owner) = equation_owner(args.name) {
+            let found = decls.resolve(owner);
+            if let [i] = found.entries[..]
+                && decls.entry(i).kind == Kind::Definition
+            {
+                equation = Some(args.name[owner.len()..].to_string());
+                owner_resolution = found;
+                resolution = &owner_resolution;
+            }
+        } else if let Some(owner) = ext_owner(args.name) {
+            let found = decls.resolve(owner);
+            if let [i] = found.entries[..]
+                && decls.is_record(i)
+            {
+                record_ext = true;
+                owner_resolution = found;
+                resolution = &owner_resolution;
+            }
         }
     }
     let (entries, namespaces) = (&resolution.entries, &resolution.namespaces);
@@ -284,12 +294,18 @@ fn answer(
     };
     let mut result = decls.report(index, &within);
 
-    // The elaborated type and the theorems need the check (D2152).
+    // The elaborated type and the theorems need the check (D2152). A
+    // project record's members include its generated `T.ext`, which the
+    // check says whether the record has.
     let checkable = !matches!(
         entry.kind,
         Kind::Type | Kind::Interface | Kind::Ability | Kind::Rules
     );
-    if (args.theorems > 0 || equation.is_some()) && checkable {
+    let record = decls.is_record(index);
+    let list_ext = record && !decls.is_std(index);
+    if (args.theorems > 0 || equation.is_some() || record_ext || list_ext)
+        && (checkable || record_ext || list_ext)
+    {
         let mut extra = String::new();
         if let Some(names) = &dependents {
             for ns in names {
@@ -313,50 +329,84 @@ fn answer(
             Ok(scope) => scope,
             Err(code) => return code,
         };
-        if let Some(suffix) = &equation {
-            let name = format!("{}{suffix}", entry.path);
-            return match session.equation_named(&name) {
-                Ok(Some(found)) => {
-                    emit(args, || render_equation(&found), &found, true);
-                    ExitCode::SUCCESS
-                }
-                Ok(None) => {
-                    eprintln!(
-                        "error: `{}` has no generated equation `{suffix}`",
-                        args.name
-                    );
-                    ExitCode::FAILURE
-                }
-                Err(d) => {
-                    eprintln!("error: the equations couldn't be listed: {}", d.message);
-                    ExitCode::FAILURE
-                }
+        if record_ext {
+            let Some(ext) = session.generated_ext(&entry.path) else {
+                let matches = Matches {
+                    version: 1,
+                    matches: Vec::new(),
+                    namespaces: Vec::new(),
+                    closest: (decls.closest(args.name).into_iter())
+                        .map(|i| decls.found(i))
+                        .collect(),
+                };
+                emit(
+                    args,
+                    || render_matches(args.name, &matches),
+                    &matches,
+                    false,
+                );
+                return ExitCode::FAILURE;
             };
+            let ext_report = decls.ext_report(index, &ext);
+            emit(args, || render_text(&ext_report, true), &ext_report, true);
+            return ExitCode::SUCCESS;
         }
-        result.ty = session.declared_type(&entry.path);
-        if entry.kind == Kind::Definition {
-            let names = dependents.clone().unwrap_or_default();
-            let bare = (decls.namespace_of(index))
-                .and_then(|ns| entry.path.strip_prefix(ns)?.strip_prefix('.'));
-            let found =
-                session.theorems_about(&entry.path, bare, &names, &scope, args.theorems, &extra);
-            match found {
-                Ok((theorems, warnings)) => {
-                    result.theorems = Some(theorems);
-                    result.warnings.extend(warnings);
-                }
-                Err(d) => result
-                    .warnings
-                    .push(format!("the theorems couldn't be searched: {}", d.message)),
+        if list_ext && let Some(ext) = session.generated_ext(&entry.path) {
+            result.members.push(decls.ext_member(index, &ext));
+        }
+        if checkable {
+            if let Some(suffix) = &equation {
+                let name = format!("{}{suffix}", entry.path);
+                return match session.equation_named(&name) {
+                    Ok(Some(found)) => {
+                        emit(args, || render_equation(&found), &found, true);
+                        ExitCode::SUCCESS
+                    }
+                    Ok(None) => {
+                        eprintln!(
+                            "error: `{}` has no generated equation `{suffix}`",
+                            args.name
+                        );
+                        ExitCode::FAILURE
+                    }
+                    Err(d) => {
+                        eprintln!("error: the equations couldn't be listed: {}", d.message);
+                        ExitCode::FAILURE
+                    }
+                };
             }
-            result.time_bounds = stitchwort_driver::cost_bounds::time_bounds(&session.elab.ev())
-                .remove(&entry.path)
-                .unwrap_or_default();
-            match session.equations_of(&entry.path, &extra) {
-                Ok(equations) => result.equations = equations,
-                Err(d) => result
-                    .warnings
-                    .push(format!("the equations couldn't be listed: {}", d.message)),
+            result.ty = session.declared_type(&entry.path);
+            if entry.kind == Kind::Definition {
+                let names = dependents.clone().unwrap_or_default();
+                let bare = (decls.namespace_of(index))
+                    .and_then(|ns| entry.path.strip_prefix(ns)?.strip_prefix('.'));
+                let found = session.theorems_about(
+                    &entry.path,
+                    bare,
+                    &names,
+                    &scope,
+                    args.theorems,
+                    &extra,
+                );
+                match found {
+                    Ok((theorems, warnings)) => {
+                        result.theorems = Some(theorems);
+                        result.warnings.extend(warnings);
+                    }
+                    Err(d) => result
+                        .warnings
+                        .push(format!("the theorems couldn't be searched: {}", d.message)),
+                }
+                result.time_bounds =
+                    stitchwort_driver::cost_bounds::time_bounds(&session.elab.ev())
+                        .remove(&entry.path)
+                        .unwrap_or_default();
+                match session.equations_of(&entry.path, &extra) {
+                    Ok(equations) => result.equations = equations,
+                    Err(d) => result
+                        .warnings
+                        .push(format!("the equations couldn't be listed: {}", d.message)),
+                }
             }
         }
     }

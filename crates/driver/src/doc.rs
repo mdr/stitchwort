@@ -110,6 +110,17 @@ pub struct Entry {
     /// A definition whose type is a function's: a test named after it
     /// without a qualifier is about it (D2144).
     function: bool,
+    /// A declared record: a record gets a generated `T.ext` when it can.
+    record: bool,
+}
+
+/// A record's generated extensionality theorem (`T.ext`), from the checked
+/// program: its full name and elaborated type.
+#[derive(Debug)]
+pub struct GeneratedExt {
+    pub name: String,
+    /// The statement, as `doc` shows a theorem's type.
+    pub ty: String,
 }
 
 /// A `test "…"` declaration.
@@ -290,6 +301,7 @@ impl Decls {
                         header: header(text, tokens, &group, first, kind),
                         container: None,
                         function,
+                        record: false,
                     });
                 }
                 Decl::Data {
@@ -315,6 +327,7 @@ impl Decls {
                         header: header(text, tokens, &group, first, kind),
                         container: None,
                         function: false,
+                        record: *record && !*interface,
                     });
                     for ctor in ctors {
                         let members: Vec<(&str, u32, Kind)> = if *record {
@@ -345,6 +358,7 @@ impl Decls {
                         header: header(text, tokens, &group, first, Kind::Ability),
                         container: None,
                         function: false,
+                        record: false,
                     });
                     for (op, _) in ops {
                         let (name, at) = (op.text.as_str(), op.span.start);
@@ -366,6 +380,7 @@ impl Decls {
                     header: header(text, tokens, &group, first, Kind::Rules),
                     container: None,
                     function: false,
+                    record: false,
                 }),
                 Decl::Equation { .. } => {}
             }
@@ -408,11 +423,81 @@ impl Decls {
             header,
             container: Some(container),
             function: false,
+            record: false,
         });
     }
 
     pub fn entry(&self, i: usize) -> &Entry {
         &self.entries[i]
+    }
+
+    /// Whether entry `i` is a declared record (not an interface).
+    pub fn is_record(&self, i: usize) -> bool {
+        self.entries[i].record
+    }
+
+    /// A declaration's name as written in its file, without its namespace:
+    /// `Point` for `Main.Point`, `List.filterMap` for `Std.List.filterMap`.
+    fn written_name(&self, i: usize) -> String {
+        let e = &self.entries[i];
+        if let Some(ns) = &self.files[e.file].namespace
+            && let Some(rest) = e.path.strip_prefix(ns).and_then(|r| r.strip_prefix('.'))
+        {
+            return rest.to_string();
+        }
+        if let Some(rest) = e.path.strip_prefix("Std.") {
+            return rest.to_string();
+        }
+        e.path.clone()
+    }
+
+    /// The synthetic header of generated `T.ext` for record `i`.
+    fn ext_header(&self, i: usize, ext: &GeneratedExt) -> String {
+        format!("theorem {}.ext {}", self.written_name(i), ext.ty)
+    }
+
+    /// The report for a generated `T.ext` of record `i`.
+    pub fn ext_report(&self, i: usize, ext: &GeneratedExt) -> Report {
+        let e = &self.entries[i];
+        let (file, line) = self.location(i);
+        Report {
+            version: 1,
+            name: ext.name.clone(),
+            kind: "theorem",
+            header: Some(self.ext_header(i, ext)),
+            ty: Some(ext.ty.clone()),
+            file,
+            line,
+            import: import_line(&ext.name, self.files[e.file].namespace.as_deref()),
+            container: None,
+            doc: None,
+            summary: None,
+            doc_marker: None,
+            links: Vec::new(),
+            members: Vec::new(),
+            examples: Vec::new(),
+            time_bounds: Vec::new(),
+            theorems: None,
+            equations: None,
+            namespace: None,
+            warnings: Vec::new(),
+            generated: true,
+        }
+    }
+
+    /// A generated `T.ext` as one of record `i`'s members.
+    pub fn ext_member(&self, i: usize, ext: &GeneratedExt) -> Member {
+        let (file, line) = self.location(i);
+        Member {
+            name: ext.name.clone(),
+            kind: "theorem",
+            header: Some(self.ext_header(i, ext)),
+            file,
+            line,
+            summary: None,
+            statement: Some(ext.ty.clone()),
+            generated: true,
+        }
     }
 
     /// The line of `at` in file `file`, from 1.
@@ -621,6 +706,8 @@ impl Decls {
             file,
             line,
             summary: doc.map(|d| d.summary),
+            statement: None,
+            generated: false,
         }
     }
 
@@ -758,6 +845,7 @@ impl Decls {
             equations: None,
             namespace: None,
             warnings: Vec::new(),
+            generated: false,
         }
     }
 
@@ -967,6 +1055,10 @@ pub struct Report {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub namespace: Option<NamespaceReport>,
     pub warnings: Vec<String>,
+    /// Whether the compiler made the declaration rather than the source
+    /// (a record's `T.ext`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub generated: bool,
 }
 
 /// A doc link and what it names (§7).
@@ -1018,6 +1110,12 @@ pub struct Member {
     pub file: String,
     pub line: usize,
     pub summary: Option<String>,
+    /// A generated member's statement (its title and `header` include it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub statement: Option<String>,
+    /// Whether the compiler made it rather than the source.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub generated: bool,
 }
 
 #[derive(Serialize, Debug)]
@@ -1140,6 +1238,23 @@ pub struct TheoremJson {
 // ---- Theorems and the elaborated type ----------------------------------
 
 impl Session {
+    /// The generated extensionality theorem `T.ext` of the record with full
+    /// name `record_path`, if the checked program has one: the compiler made
+    /// it for that record, not the source.
+    pub fn generated_ext(&self, record_path: &str) -> Option<GeneratedExt> {
+        let g = &self.elab.ev();
+        let _data = (0..g.env.datas().len())
+            .map(DataId)
+            .find(|d| &**g.data(*d).path() == record_path)?;
+        let name = format!("{record_path}.ext");
+        let id = def_named(g, &name)?;
+        if !crate::audit::Generated::new(g).contains(g, id) {
+            return None;
+        }
+        let ty = stitchwort_core::pretty::term(g, &[], g.def(id).ty());
+        Some(GeneratedExt { name, ty })
+    }
+
     /// The full name's elaborated type, if the session has it: a
     /// definition's or theorem's, a constructor's.
     pub fn declared_type(&self, path: &str) -> Option<String> {
@@ -1549,6 +1664,12 @@ fn shown(path: &str) -> &str {
     path.strip_prefix("Std.").unwrap_or(path)
 }
 
+/// The owner of a record's generated extensionality lemma name
+/// (`Point.ext` -> `Point`), if it has that suffix.
+pub fn ext_owner(name: &str) -> Option<&str> {
+    name.strip_suffix(".ext").filter(|owner| !owner.is_empty())
+}
+
 /// The definition a generated equation's name (`f.eq2.or1`, `f.eq.ifTrue`)
 /// is made for: what precedes its `eq` segment. Such a name has no entry in
 /// the index.
@@ -1589,7 +1710,8 @@ pub fn render_equation(x: &EquationJson) -> String {
 /// A declaration's text: the first lines, as `doc` prints them.
 pub fn render_text(r: &Report, show_theorems: bool) -> String {
     let mut out = String::new();
-    out.push_str(&format!("{}  {}\n", r.name, r.kind));
+    let generated = if r.generated { "  (generated)" } else { "" };
+    out.push_str(&format!("{}  {}{generated}\n", r.name, r.kind));
     if let Some(container) = &r.container {
         out.push_str(&format!("  in {container}\n"));
     }
@@ -1622,9 +1744,10 @@ pub fn render_text(r: &Report, show_theorems: bool) -> String {
         out.push_str("\nMembers:\n");
         for m in &r.members {
             let header = m.header.as_deref().unwrap_or(&m.name);
+            let generated = if m.generated { "  (generated)" } else { "" };
             match &m.summary {
-                Some(s) => out.push_str(&format!("  {header}\n      {s}\n")),
-                None => out.push_str(&format!("  {header}\n")),
+                Some(s) => out.push_str(&format!("  {header}{generated}\n      {s}\n")),
+                None => out.push_str(&format!("  {header}{generated}\n")),
             }
         }
     }

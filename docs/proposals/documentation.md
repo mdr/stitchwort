@@ -332,7 +332,8 @@ stitchwort doc NAME [--project DIR | FILE] [--json] [--theorems N]
 - **What it checks.** The doc, summary, header and examples need only parsing. The elaborated
   type and the theorems need the check, through the check cache; cold, that is about 18 s for std
   alone [review: 17.7 s with a fresh `--cache-dir`; warm, about 1 s, run]. With `--theorems 0`,
-  `doc` doesn't check, and the JSON has no `type` (D2152).
+  `doc` doesn't check, and the JSON has no `type` (D2152), except that a project record is
+  checked to find its generated `T.ext` (and `doc T.ext` checks for it, as `doc f.eq2` does).
 - **What it prints**, for a definition:
   1. name, kind, the **header as written** (the declaration's source up to `:=` or its first
      equation; it keeps parameter names that the elaborated type drops), location and import line;
@@ -340,10 +341,12 @@ stitchwort doc NAME [--project DIR | FILE] [--json] [--theorems N]
   3. examples (§5.4), each with its source text, not run;
   4. theorems (§5.5), at most 8 by default (`--theorems N`, `0` for none).
 - **By kind:** a type adds its constructors or fields, each with its summary; an interface its
-  fields (laws included); an ability its operations; a constructor, field or operation shows its
-  container's name; a theorem shows its statement, its examples (`X.yExample` of a theorem, §5.4)
-  and no theorem list; an instance shows its header and doc only. The JSON has the same fields
-  for every kind, plus `members` for types, interfaces and abilities.
+  fields (laws included); an ability its operations; a project record also adds its generated
+  `T.ext` (marked `(generated)`, with its statement; `doc T.ext` finds it by name); a constructor,
+  field or operation shows its container's name; a theorem shows its statement, its examples
+  (`X.yExample` of a theorem, §5.4) and no theorem list; an instance shows its header and doc only.
+  The JSON has the same fields for every kind, plus `members` for types, interfaces and
+  abilities, and `generated: true` on a generated `T.ext` member or report.
 - Exit 0 when the name is found, documented or not.
 
 Worked example (the output is designed, not run; the theorem order is computed by hand from the
