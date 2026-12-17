@@ -373,6 +373,13 @@ pub struct Totals {
 /// The share of the search's time one check may take (SW-1017).
 const PER_CHECK_SHARE: f32 = 0.5;
 
+/// The induction hypothesis's stage has the last 1/`INDUCTION_RESERVE` of
+/// the work budget to itself: the earlier stages spend whatever they are
+/// given, and a goal that needs the hypothesis with a std lemma
+/// (`arithmetic [IH, L]`) would otherwise find the checker out of budget
+/// before the stage's first check (SW-7155).
+const INDUCTION_RESERVE: u64 = 10;
+
 #[derive(Serialize, Debug, Default)]
 pub struct AtBudget {
     /// The declarations searched.
@@ -1014,7 +1021,12 @@ impl Session {
             (true, Some(w)) => Some(checking.elab.kernel.machine.budget.clock() + w),
             _ => work_cap,
         };
-        checking.elab.kernel.machine.budget.set_work_cap(check_cap);
+        // The stages before the induction hypothesis's stop short of the
+        // last [`INDUCTION_RESERVE`] of the work, which that stage then has.
+        let clock_now = checking.elab.kernel.machine.budget.clock();
+        let early_cap =
+            check_cap.map(|cap| cap - (cap.saturating_sub(clock_now) / INDUCTION_RESERVE));
+        checking.elab.kernel.machine.budget.set_work_cap(early_cap);
         let mut checker = Checker {
             snapshot: check_snapshot,
             session: checking,
@@ -1023,7 +1035,7 @@ impl Session {
             target_now: target_now.clone(),
             checks: 0,
             deadline: started + options.time,
-            work_cap: check_cap,
+            work_cap: early_cap,
             per_check_work: options
                 .work
                 .map_or(u64::MAX, |w| (w as f64 * PER_CHECK_SHARE as f64) as u64),
@@ -1164,6 +1176,8 @@ impl Session {
         // proved, on smaller arguments, checked with it bound as a
         // hypothesis. Alone, in `arithmetic [IH]`, or as a rewrite.
         let mut induction: Vec<String> = Vec::new();
+        checker.work_cap = check_cap;
+        (checker.session.elab.kernel.machine.budget).set_work_cap(check_cap);
         if let Some(place) = owner_place.as_ref().filter(|_| checker.snapshot.is_some()) {
             let mut used = false;
             for rp in &recursive_plans {

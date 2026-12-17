@@ -765,10 +765,11 @@ fn search_at_on_real_2021_goals() {
     // 17 December 2026 (SW-7153): 20 of 26 (76.9%) after SW-6862 rewrote
     // `visitsMember`'s arms (its `Inr later` arm now needs two facts, and the
     // search spends its whole work budget before it tries the induction
-    // hypothesis, so that goal is a miss); the bar is 76% until the
-    // induction hypothesis is tried within a reserved share of the budget.
+    // hypothesis, so that goal was a miss). SW-7155: the induction
+    // hypothesis's stage has a tenth of the budget reserved, and that goal is
+    // found again: 22 of 26, as before.
     if only.is_none() {
         assert_eq!(count(&|o| o.refused.is_some()), 0, "a goal was refused");
-        assert!(hits * 100 >= n * 76, "the hit rate fell below 76%");
+        assert!(hits * 100 >= n * 84, "the hit rate fell below 84%");
     }
 }

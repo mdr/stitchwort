@@ -46,6 +46,24 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 17 Dec 2026
 
+### SW-7155: proof search reserves a tenth of its work budget for the induction-hypothesis stage
+
+`search --at`'s stages share one work cap, and the induction hypothesis's
+stage (`arithmetic [IH]`, rewrites by it) comes last and breaks out as soon
+as the checker is out of budget. Goals where the earlier stages run to the
+cap (clock 119M of 140M before that stage in several of the 26 real 2021
+goals; 22M in others) never got to try it: after SW-6862, 2021 day 12's
+`visitsMember` `Inr later` arm was such a goal (SW-7153).
+
+Change: the earlier stages' cap is the total's minus `INDUCTION_RESERVE` (a
+tenth of what is left when they start); the induction stage lifts it to the
+full cap. The total is unchanged. Measured with the work budget, so exact:
+`search_at_on_real_2021_goals` 20 of 26 (76.9%) before, 22 of 26 (84.6%)
+with a fifth reserved and also with a tenth (chosen: it takes least from the
+other stages); `visitsMember`'s `Inr later` goal is offered a step again
+(127M). `stage_two_closes_std_goals_with_their_lemma` unchanged: 17 of 27
+(63.0%) lemma found, 74.1% closed. The bar is back at 84%.
+
 ### SW-1241: a proof search for a file on its own, in a folder with no check cache, reuses the search thread's library session
 
 Reported 4 Nov: a code action in a folder with no `.stitchwort/cache`
