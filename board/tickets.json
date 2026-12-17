@@ -17314,7 +17314,8 @@
       "updated": "2026-12-17",
       "commits": [
         "f81e30e62",
-        "d032cc4826"
+        "d032cc4826",
+        "5cfa82f257"
       ]
     },
     {
@@ -63322,7 +63323,7 @@
     {
       "id": 7151,
       "title": "Editor: the first proof search in a folder with no check cache takes 32-39 s (cold library load); load or replay the library at server start, or keep a user-level cache (SW-1241 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63330,10 +63331,13 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Started 17 Dec 17:25, Sonnet, est. 45 min (profile first).\n\n17 Dec 17:41: Sonnet (~15 min, est. 45): cause = no cache reachable for a lone file, so search checks std from source (35 s). Fix: shared user-level cache $XDG_CACHE_HOME/stitchwort/lone; folder B's first search 1.9 s. Review: restrict to library units, document the location (orchestrator's call: conventional user cache dir, reversible).",
+      "body": "Started 17 Dec 17:25, Sonnet, est. 45 min (profile first).\n\n17 Dec 17:41: Sonnet (~15 min, est. 45): cause = no cache reachable for a lone file, so search checks std from source (35 s). Fix: shared user-level cache $XDG_CACHE_HOME/stitchwort/lone; folder B's first search 1.9 s. Review: restrict to library units, document the location (orchestrator's call: conventional user cache dir, reversible).\n\nModel result: Sonnet, worked (review asked for library-only cache + docs), ~15+19 min (est. 45).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "202bedf220",
+        "0e0da6f8c2"
+      ]
     },
     {
       "id": 7152,
