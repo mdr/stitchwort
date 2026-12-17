@@ -109,7 +109,9 @@ fn a_repeated_pattern_name_refers_to_the_first() {
     let json = std::fs::read_to_string(dir.join("out.json")).unwrap();
     let first = r#""binder":{"name":"a","file":0,"range":[1,5,1,6]}"#;
     assert!(
-        json.contains(&format!(r#"{{"file":0,"range":[1,5,1,6],{first}}}"#)),
+        json.contains(&format!(
+            r#"{{"file":0,"range":[1,5,1,6],{first},"type":"Nat"}}"#
+        )),
         "{json}"
     );
     assert!(
