@@ -9,6 +9,8 @@ expression: output
    │                                              ──┬──  
    │                                                ╰──── looked in `Scanner.Barcode`
    │ 
-   │ Note: `Tags` adds `Barcode.extra`; import just it with `import Tags (Barcode.extra)`, or all of `Tags` with `import Tags (..)`
+   │ Note 1: its fields are `digits`
+   │ 
+   │ Note 2: `Tags` adds `Barcode.extra`; import just it with `import Tags (Barcode.extra)`, or all of `Tags` with `import Tags (..)`
 ───╯
 try: add `import Tags (Barcode.extra)`
