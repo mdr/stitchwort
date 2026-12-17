@@ -13,14 +13,12 @@ test "too many" := !{ low = 1, high = 2, letter = 'a' }.allows "banana"
 def Policy.strict (policy: Policy) (password: Text): Bool :=
   policy.high > password.toList.count (c => c == policy.letter) >= policy.low
 
--- `at` asks for proof that the index is in range. `if h:` gives that proof
--- the whole chain; its two facts are `h.left` and `h.right`, and `auto`
+-- `getLt` asks for proof that the index is in range. `if h:` gives that
+-- proof the whole chain; its two facts are `h.left` and `h.right`, and `auto`
 -- finds them for a call that needs one.
-def at (xs: List Nat) (i: Nat) [auto ok: i < xs.length]: Nat := (xs.get i).getOrElse 0
+def pick (xs: List Nat) (i: Nat): Nat := if h: 0 <= i < xs.length then xs.getLt i [ok := h.right] else 0
 
-def pick (xs: List Nat) (i: Nat): Nat := if h: 0 <= i < xs.length then at xs i [ok := h.right] else 0
-
-def pickAuto (xs: List Nat) (i: Nat): Nat := if h: 0 <= i < xs.length then at xs i else 0
+def pickAuto (xs: List Nat) (i: Nat): Nat := if h: 0 <= i < xs.length then xs.getLt i else 0
 
 theorem pickRight ∀ (xs: List Nat) (i: Nat) (h: 0 <= i < xs.length): i < xs.length := h.right
 

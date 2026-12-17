@@ -2173,7 +2173,7 @@
     {
       "id": 1351,
       "title": "Tour page web/guide/28-chained-comparisons.sw:19 defines its own `at` over List.get: use List.getLt (Index.sw:65)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -2184,7 +2184,7 @@
       "epic": "std-library",
       "body": "From SW-1348: the tour page had to define its own at. Name to pick (get exists and returns Option): e.g. List.at. Then use it in examples/accept/decisions.sw, examples/soundness/absurd-without-proof.sw, examples/extract/numbers.sw, web/guide/28-chained-comparisons.sw.\n\nAudit note (22 Nov): 22 Nov: partly done. List.getLt (List/Index.sw:65, 13548e4e1, SW-1637) is the proof-indexed get; web/guide/28-chained-comparisons.sw:19 still defines its own `at` and could use it. Reword to 'use List.getLt in the tour page and examples'.\n\nBacklog grooming 27 Nov 2026: As the audit says: List.getLt (List/Index.sw:65) is the proof-indexed get. Reword: \"use List.getLt in web/guide/28-chained-comparisons.sw and the three examples that define their own at.\"\n\nTriage (D3799, 2026-11-29): Part done: left is replacing the hand-written copies in the examples and tour page with getLt (not rechecked) Size S. Evidence: List/Index.sw:65 List.getLt exists with [auto ok: index < length]\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Std: a proof-indexed List.get (xs.get i [auto ok: i < xs.length]: a), redefined by hand in three examples and the chained-comparisons tour page). only the tour page copy is left Evidence: grep: examples/accept/decisions.sw, soundness/absurd-without-proof.sw, extract/numbers.sw no longer define their own at; the tour page does",
       "created": "2026-11-05",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
