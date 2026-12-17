@@ -1474,3 +1474,37 @@ fn lint_std_fix_vec_brackets_is_not_refused_by_the_definition_of_append() {
         "{text}"
     );
 }
+
+/// SW-5959: `guard-repeat`'s fix renames the dropped name where the arm
+/// still uses it, and turns a `b = a` guard round; both are proved equal,
+/// so a bare `--fix` leaves them. A use under a binder of the kept name
+/// is not renamed, so that arm gets no hint.
+#[test]
+fn guard_repeat_renames_later_uses_and_flips_a_reversed_guard() {
+    let dir = one_file(
+        "guard-repeat",
+        "namespace A\n\nimport Std (Nat, Pair)\n\n\
+         def used (p: Pair Nat Nat): Nat := match p with\n  | (a, b) if a = b => a + b\n  | _ => 0\n\n\
+         def reversed (p: Pair Nat Nat): Nat := match p with\n  | (a, b) if b = a && b > 1 => 1\n  | _ => 0\n\n\
+         def captured (p: Pair Nat Nat): Nat := match p with\n  | (a, b) if a = b => ((a: Nat) => a + b) 1\n  | _ => 0\n",
+    );
+    let out = stitchwort(&dir, &["lint", "--fix"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("--fix=guard-repeat (2)"), "{stdout}");
+    assert!(read(&dir, "src/a.sw").contains("| (a, b) if a = b => a + b"));
+
+    let out = stitchwort(&dir, &["lint", "--fix=guard-repeat"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(
+        stdout.matches("fixed guard-repeat (proved equal)").count(),
+        2,
+        "{stdout}"
+    );
+    let text = read(&dir, "src/a.sw");
+    assert!(text.contains("| (a, a) => a + a"), "{text}");
+    assert!(text.contains("| (a, a) if a > 1 => 1"), "{text}");
+    assert!(
+        text.contains("| (a, b) if a = b => ((a: Nat) => a + b) 1"),
+        "{text}"
+    );
+}

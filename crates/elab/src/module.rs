@@ -5286,6 +5286,31 @@ pub(crate) fn free_names_of(e: &Expr) -> Vec<Ref<'_>> {
 /// argument is. A work list rather than recursion, since expressions can
 /// nest more deeply than recursion could follow.
 fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
+    names_watching(work, None).0
+}
+
+/// The free uses of the name `from` in `e` (as the name or the head of a
+/// dotted one), if writing `to` in their place would capture none of them:
+/// `None` where a use sits under a binder of `to`.
+pub(crate) fn uses_renamable<'a>(e: &'a Expr, from: &str, to: &str) -> Option<Vec<&'a ast::Name>> {
+    let (refs, captured) = names_watching(vec![Work::Expr(e)], Some((from, to)));
+    if captured {
+        return None;
+    }
+    Some(
+        refs.into_iter()
+            .filter_map(|r| match r {
+                Ref::Name(n) if n.text.split('.').next() == Some(from) => Some(n),
+                _ => None,
+            })
+            .collect(),
+    )
+}
+
+/// [`names_and_proofs`], and with `watch = Some((from, to))` whether a free
+/// use of `from` sits under a binder of `to`.
+fn names_watching<'a>(work: Vec<Work<'a>>, watch: Option<(&str, &str)>) -> (Vec<Ref<'a>>, bool) {
+    let mut captured = false;
     let mut stack: Vec<Work> = work;
     stack.reverse();
     // Each variable's bindings in scope, innermost last, with what is
@@ -5323,6 +5348,12 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 let binding = |x: &str| bound.get(x).and_then(|bindings| bindings.last().copied());
                 if binding(&n.text).is_some() {
                     continue;
+                }
+                if let Some((from, to)) = watch
+                    && n.text.split('.').next() == Some(from)
+                    && bound.get(to).is_some_and(|bindings| !bindings.is_empty())
+                {
+                    captured = true;
                 }
                 // `p.name`, with `p` local: dot notation. Only the first
                 // field's receiver has a written type.
@@ -5811,7 +5842,7 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
             }
         }
     }
-    out
+    (out, captured)
 }
 
 /// A local definition's name.

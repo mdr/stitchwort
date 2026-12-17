@@ -1,29 +1,46 @@
 -- Guards the lint `guard-repeat` leaves alone: a `==` (a `Bool`, another
--- term), `b = a` with `b` bound first, a comparison that is not the first
--- conjunct, a name used after the fix would remove it, a name bound outside
--- the arm, a named guard, two names that are not both plain variables, and
--- an or-pattern's names.
+-- term), a comparison that is not the first conjunct, a use of the dropped
+-- name that renaming would capture, a name bound outside the arm, a named
+-- guard, two names that are not both plain variables, and an or-pattern's
+-- names.
 import Std (Nat, Option, Pair)
 
 def boolEq (p: Pair Nat Nat): Nat := match p with
   | (a, b) if a == b => a
   | _ => 0
 
-def reversed (p: Pair Nat Nat): Nat := match p with
-  | (a, b) if b = a => a
-  | _ => 0
-
 def second (p: Pair Nat Nat): Nat := match p with
   | (a, b) if a > 0 && a = b => a
   | _ => 0
 
-def used (p: Pair Nat Nat): Nat := match p with
-  | (a, b) if a = b => b
+-- A use of `b` an inner binder of `a` surrounds would be captured by the
+-- rename (`fun a => a + b` would read the lambda's `a`), so it stays quiet;
+-- so does a punned field, whose name the rename would change.
+@[allow "shadow"]
+def captured (p: Pair Nat Nat): Nat := match p with
+  | (a, b) if a = b => ((a: Nat) => a + b) 1
   | _ => 0
 
-def usedInGuard (p: Pair Nat Nat): Nat := match p with
-  | (a, b) if a = b && b > 1 => a
+@[allow "shadow"]
+def capturedByLet (p: Pair Nat Nat): Nat := match p with
+  | (a, b) if a = b =>
+    let a := 2
+    a + b
   | _ => 0
+
+@[allow "shadow"]
+def capturedByArm (p: Pair Nat Nat) (o: Option Nat): Nat := match p with
+  | (a, b) if a = b =>
+    match o with
+      | Some a => a + b
+      | None => 0
+  | _ => 0
+
+type Both = { a: Nat, b: Nat }
+
+def punnedUse (p: Pair Nat Nat): Both := match p with
+  | (a, b) if a = b => { a, b }
+  | _ => { a = 0, b = 0 }
 
 def outside (n: Nat) (p: Pair Nat Nat): Nat := match p with
   | (a, b) if n = b => a

@@ -52,10 +52,55 @@ try: write the name twice in the pattern
     │ Note: a name written twice in an arm's patterns means "these parts are equal" (docs/guide/03-data.md, "A name written twice"): write `n` in place of `m` in the pattern and leave `n = m` out of the guard; the quick fix does it, and the term is the same
 ────╯
 try: write the name twice in the pattern
-[L-GUARD-REPEAT] Hint: a body that tests two names the patterns bind for equality
-    ╭─[ accept/lint-guard-repeat.sw:30:53 ]
+[L-GUARD-REPEAT] Hint: a guard that compares two names the patterns bind
+    ╭─[ accept/lint-guard-repeat.sw:31:3 ]
     │
- 30 │ def bodyTest (p: Pair Nat Nat): Nat := match p with | (a, b) => if a == b then a else b + 1
+ 31 │   | (a, b) if a = b => a + b
+    │   ─────────────┬────────────  
+    │                ╰────────────── `b` is compared with `a` in the guard
+    │ 
+    │ Note: a name written twice in an arm's patterns means "these parts are equal" (docs/guide/03-data.md, "A name written twice"): write `a` in place of `b` in the pattern and where the arm uses `b`, and leave the comparison out of the guard. The arm then uses `a` where it used `b`: the same function, but not the same term, so the quick fix is for you to check, and `lint --fix=guard-repeat` applies it
+────╯
+[L-GUARD-REPEAT] Hint: a guard that compares two names the patterns bind
+    ╭─[ accept/lint-guard-repeat.sw:35:3 ]
+    │
+ 35 │   | (a, b) if a = b && b > 1 => a
+    │   ───────────────┬───────────────  
+    │                  ╰───────────────── `b` is compared with `a` in the guard
+    │ 
+    │ Note: a name written twice in an arm's patterns means "these parts are equal" (docs/guide/03-data.md, "A name written twice"): write `a` in place of `b` in the pattern and where the arm uses `b`, and leave the comparison out of the guard. The arm then uses `a` where it used `b`: the same function, but not the same term, so the quick fix is for you to check, and `lint --fix=guard-repeat` applies it
+────╯
+[L-GUARD-REPEAT] Hint: a guard that compares two names the patterns bind
+    ╭─[ accept/lint-guard-repeat.sw:39:3 ]
+    │
+ 39 │   | (a, b) if a = b => ((c: Nat) => c + b) a
+    │   ─────────────────────┬────────────────────  
+    │                        ╰────────────────────── `b` is compared with `a` in the guard
+    │ 
+    │ Note: a name written twice in an arm's patterns means "these parts are equal" (docs/guide/03-data.md, "A name written twice"): write `a` in place of `b` in the pattern and where the arm uses `b`, and leave the comparison out of the guard. The arm then uses `a` where it used `b`: the same function, but not the same term, so the quick fix is for you to check, and `lint --fix=guard-repeat` applies it
+────╯
+[L-GUARD-REPEAT] Hint: a guard that compares two names the patterns bind
+    ╭─[ accept/lint-guard-repeat.sw:43:3 ]
+    │
+ 43 │   | (a, b) if b = a => a
+    │   ────────┬────────  
+    │           ╰────────── `b` is compared with `a` in the guard
+    │ 
+    │ Note: a name written twice in an arm's patterns means "these parts are equal" (docs/guide/03-data.md, "A name written twice"): write `a` in place of `b` in the pattern and leave `b = a` out of the guard. The comparison is `a = b` turned round, so the same function but not the same term: the quick fix is for you to check, and `lint --fix=guard-repeat` applies it
+────╯
+[L-GUARD-REPEAT] Hint: a guard that compares two names the patterns bind
+    ╭─[ accept/lint-guard-repeat.sw:47:3 ]
+    │
+ 47 │   | (a, b) if b = a && b > 1 => a + b
+    │   ─────────────────┬─────────────────  
+    │                    ╰─────────────────── `b` is compared with `a` in the guard
+    │ 
+    │ Note: a name written twice in an arm's patterns means "these parts are equal" (docs/guide/03-data.md, "A name written twice"): write `a` in place of `b` in the pattern and where the arm uses `b`, and leave the comparison out of the guard. The arm then uses `a` where it used `b`: the same function, but not the same term, so the quick fix is for you to check, and `lint --fix=guard-repeat` applies it
+────╯
+[L-GUARD-REPEAT] Hint: a body that tests two names the patterns bind for equality
+    ╭─[ accept/lint-guard-repeat.sw:53:53 ]
+    │
+ 53 │ def bodyTest (p: Pair Nat Nat): Nat := match p with | (a, b) => if a == b then a else b + 1
     │                                                     ──────────┬──────────  
     │                                                               ╰──────────── `a == b` is tested in the body
     │ 

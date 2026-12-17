@@ -4,29 +4,40 @@
 //! (docs/proposals/equality-patterns.md). The lowering of a repeated name
 //! is that guard, with the equation first, so the fix is the same term.
 //!
+//! Two shapes fire with a fix that is the same function but another term
+//! (class proved equal, applied when the lint is named):
+//! - a `b` the rest of the guard or the body still uses: the fix writes
+//!   `a` for those uses as well. The arm's range then runs to the end of
+//!   its body, which the fix reads.
+//! - a guard written `b = a`, `b` bound second: the repeat's own guard is
+//!   `a = b`, so the equation turns round (equal by symmetry, not
+//!   convertible).
+//!
 //! It stays quiet where the rewrite would not read the same: a guard that
 //! is named, one on an arm with repeats of its own, a `==` (a `Bool`
-//! test, another term), `b = a` with `b` bound first (the equation would
-//! turn round), a name bound outside the arm or inside an or-pattern, a
-//! name the pattern binds twice, a field punned (`{ b }`), a constructor
-//! named alone, and a `b` the rest of the guard or the body still uses
-//! (it would be unbound once the pattern has no `b`).
+//! test, another term), a name bound outside the arm or inside an
+//! or-pattern, a name the pattern binds twice, a field punned (`{ b }`),
+//! a constructor named alone, and a use of `b` that writing `a` would
+//! capture (an inner binder of `a` round it: a lambda, a `let`, a `match`
+//! arm) or that is a punned field.
 
 use stitchwort_syntax::ast::{Alt, BinOp, Decl, Expr, Guard, Name, Pattern};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::lint::GUARD_REPEAT;
-use crate::module::{Ref, free_names_of};
+use crate::module::{Ref, free_names_of, uses_renamable};
 use crate::proof_chain::sub_expressions;
 use crate::scope::Resolved;
 use crate::{Elaborator, Global};
 
 /// What the lint and its fix need of one arm.
 pub struct Shape<'a> {
-    /// The name written in the guard's left side, bound first.
+    /// The name the patterns bind first, which stays.
     pub a: &'a Name,
-    /// The name written in the guard's right side, whose binder goes.
+    /// The name the patterns bind second, whose binder goes.
     pub b: &'a Name,
+    /// The guard writes `b = a`, the later name on the left.
+    pub reversed: bool,
     /// The conjunct `a = b`.
     pub conjunct: Span,
     /// What follows it (`∧ rest`), if anything.
@@ -94,6 +105,40 @@ fn two_binders<'a>(
     Some((all, i, j))
 }
 
+/// Whether `e` writes `{ name }` for a record field punned on `name`: its
+/// uses can't be renamed, since the field's name would change with them.
+fn puns(e: &Expr, name: &str) -> bool {
+    let mut stack = vec![e];
+    let mut subs = Vec::new();
+    while let Some(expr) = stack.pop() {
+        if let Expr::Record { fields, .. } | Expr::CtorFields { fields, .. } = expr
+            && fields.iter().any(|(field, value)| {
+                matches!(value, Expr::Var(v) if v.text == name && v.span == field.span)
+            })
+        {
+            return true;
+        }
+        subs.clear();
+        sub_expressions(expr, &mut subs);
+        stack.append(&mut subs);
+    }
+    false
+}
+
+/// The uses of `b` in `exprs` that writing `a` for them (`b`'s binder
+/// becoming `a`) renames, or `None` if one can't be renamed: a binder of
+/// `a` round it would capture it, or it is a punned field.
+pub fn renamed_uses<'a>(exprs: &[&'a Expr], b: &str, a: &str) -> Option<Vec<&'a Name>> {
+    let mut uses = Vec::new();
+    for e in exprs {
+        if puns(e, b) {
+            return None;
+        }
+        uses.extend(uses_renamable(e, b, a)?);
+    }
+    Some(uses)
+}
+
 /// For an arm with no guard whose body is `if x == y then A else B`, `x`
 /// and `y` variables its own patterns bind: the two names in the order they
 /// are bound, with `A`. The later one must be writable as the earlier (not
@@ -154,7 +199,9 @@ pub fn shape<'a>(
         return None;
     }
     let (all, i, j) = two_binders(patterns, a, b)?;
-    (i < j && !all[j].fixed).then_some(Shape {
+    let (i, j) = (i.min(j), i.max(j));
+    (!all[j].fixed).then_some(Shape {
+        reversed: a.text == all[j].name.text,
         a: all[i].name,
         b: all[j].name,
         conjunct: Span {
@@ -249,34 +296,53 @@ impl Elaborator {
             self.body_repeat_in(patterns, guard, body, arm, found);
             return;
         };
-        let b = shape.b.text.as_str();
-        let uses_b = |e: &Expr| {
-            free_names_of(e).iter().any(|r| {
-                let (Ref::Name(n) | Ref::Dot(n, ..)) = r;
-                n.text.split('.').next() == Some(b)
-            })
-        };
-        if shape.rest.is_some_and(uses_b) || body.is_some_and(uses_b) {
-            return;
-        }
-        // The fix reads the arm from its `|` to the end of its guard.
-        let span = Span {
-            end: shape.guard.end,
-            ..arm
-        };
         let (a, b) = (&shape.a.text, &shape.b.text);
+        let still: Vec<&Expr> = shape.rest.into_iter().chain(body).collect();
+        let Some(uses) = renamed_uses(&still, b, a) else {
+            return;
+        };
+        // The fix reads the arm from its `|` to the end of its guard, or to
+        // the end of its body when it renames `b` there.
+        let span = if uses.is_empty() {
+            Span {
+                end: shape.guard.end,
+                ..arm
+            }
+        } else {
+            arm
+        };
+        let note = if !uses.is_empty() {
+            format!(
+                "a name written twice in an arm's patterns means \"these parts are equal\" \
+                 (docs/guide/03-data.md, \"A name written twice\"): write `{a}` in place of `{b}` \
+                 in the pattern and where the arm uses `{b}`, and leave the comparison out of \
+                 the guard. The arm then uses `{a}` where it used `{b}`: the same function, \
+                 but not the same term, so the quick fix is for you to check, and \
+                 `lint --fix=guard-repeat` applies it"
+            )
+        } else if shape.reversed {
+            format!(
+                "a name written twice in an arm's patterns means \"these parts are equal\" \
+                 (docs/guide/03-data.md, \"A name written twice\"): write `{a}` in place of `{b}` \
+                 in the pattern and leave `{b} = {a}` out of the guard. The comparison is \
+                 `{a} = {b}` turned round, so the same function but not the same term: the \
+                 quick fix is for you to check, and `lint --fix=guard-repeat` applies it"
+            )
+        } else {
+            format!(
+                "a name written twice in an arm's patterns means \"these parts are equal\" \
+                 (docs/guide/03-data.md, \"A name written twice\"): write `{a}` in place of `{b}` \
+                 in the pattern and leave `{a} = {b}` out of the guard; the quick fix does it, \
+                 and the term is the same"
+            )
+        };
         found.push(
             Diagnostic::hint(
                 GUARD_REPEAT,
                 "a guard that compares two names the patterns bind",
             )
             .with_label(span, format!("`{b}` is compared with `{a}` in the guard"))
-            .with_note(format!(
-                "a name written twice in an arm's patterns means \"these parts are equal\" \
-                 (docs/guide/03-data.md, \"A name written twice\"): write `{a}` in place of `{b}` \
-                 in the pattern and leave `{a} = {b}` out of the guard; the quick fix does it, \
-                 and the term is the same"
-            )),
+            .with_note(note),
         );
     }
 

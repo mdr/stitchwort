@@ -614,9 +614,11 @@ pub const LINTS: &[Lint] = &[
         looks: "definitions' and theorems' bodies, and tests",
         fix: Some("Write the name twice in the pattern"),
         doc: "an arm's guard that begins with `a = b` for two names the arm's own patterns bind, \
-              `a` first, is a name written twice in the pattern, `(a, a)`; not a `==`, a named \
-              guard, a `b` still used elsewhere in the arm, or a name bound outside the arm or \
-              inside an or-pattern. Also an arm with no guard whose body is `if a == b then A else B` for two \
+              is a name written twice in the pattern, `(a, a)` for the first-bound `a`; a `b` \
+              the rest of the guard or the body uses is written `a` there too, and a guard \
+              written `b = a` is the same turned round (both proved equal, not the same term); \
+              not a `==`, a named guard, a `b` whose rename an inner binder of `a` or a punned \
+              field would spoil, or a name bound outside the arm or inside an or-pattern. Also an arm with no guard whose body is `if a == b then A else B` for two \
               such names, `A` not using the later one: a hint with no fix (the repeated name is \
               the type's `=`, not a `Bool` test, so the term would change)",
     },
