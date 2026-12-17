@@ -753,7 +753,9 @@
       "updated": "2026-12-17",
       "commits": [
         "c84fcb0b9",
-        "ed5af94cc"
+        "ed5af94cc",
+        "07c70e779",
+        "750f9ee94"
       ]
     },
     {
@@ -2914,7 +2916,7 @@
     {
       "id": 1511,
       "title": "Message: when rewrite finds nothing, show the subterm where its left side was expected, not an elided …",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -2923,10 +2925,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Filed overnight 6 Nov 2026 from SW-1502 (day 14) or SW-1494.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; E-REWRITE-NOTHING is still raised in crates/elab/src/rewrite.rs:243 and 448. Not re-run for the elided subterm.\n\nTriage (D3799, 2026-11-29): Show the subterm, not an ellipsis; not re-run, so confirm the elision first. Size S. Evidence: E-REWRITE-NOTHING still raised at crates/elab/src/rewrite.rs:243,448; elision not rechecked\n\nStarted 17 Dec 15:29, Sonnet, est. 30 min (reproduce first).\n\n17 Dec 15:41: Sonnet (~11 min, est. 30): reproduced (goal over 240 chars elides the near miss); new note 'the goal is shortened above; the nearest call to `g a b` in it is `g a a`' (nearest_call, only when the goal printout elides; computed form). Wording: orchestrator's call. Reviewed: approved; merges with SW-7148 after SW-1593's check.",
+      "body": "Filed overnight 6 Nov 2026 from SW-1502 (day 14) or SW-1494.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; E-REWRITE-NOTHING is still raised in crates/elab/src/rewrite.rs:243 and 448. Not re-run for the elided subterm.\n\nTriage (D3799, 2026-11-29): Show the subterm, not an ellipsis; not re-run, so confirm the elision first. Size S. Evidence: E-REWRITE-NOTHING still raised at crates/elab/src/rewrite.rs:243,448; elision not rechecked\n\nStarted 17 Dec 15:29, Sonnet, est. 30 min (reproduce first).\n\n17 Dec 15:41: Sonnet (~11 min, est. 30): reproduced (goal over 240 chars elides the near miss); new note 'the goal is shortened above; the nearest call to `g a b` in it is `g a a`' (nearest_call, only when the goal printout elides; computed form). Wording: orchestrator's call. Reviewed: approved; merges with SW-7148 after SW-1593's check.\n\nModel result: Sonnet, worked, ~11 min (est. 30).",
       "created": "2026-11-06",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "e779c9e37"
+      ]
     },
     {
       "id": 1512,
@@ -3392,7 +3396,7 @@
     {
       "id": 1593,
       "title": "Messages: list And's fields (left/right) when one is misnamed; suggest Succ n for an n + 1 pattern (day 20)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -3401,10 +3405,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Filed overnight 6 Nov 2026 from SW-1580 (2020 day 20).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Small message additions (And fields, Succ n for n + 1). Size S. Evidence: no commit; not re-run\n\nFrom Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Hit again: a proof of a ∧ b used as h.fst gave 'And has no field fst', and the session took every conjunction apart with a pattern let instead of h.left/h.right. The message should name left and right (and suggest them for fst/snd, as tuples use).\n\nStarted 17 Dec 15:08, Sonnet, est. 30 min (reproduce first).\n\n17 Dec 15:28: recheck: positional fields can't exist (no syntax); no-field type says 'it has no fields' (as records). Found and fixed an older leak: abstract types listed hidden fields outside their home (5bbe3eca6, example projects/reject/abstract-type-unknown-field). Reviewed: approved; merges after SW-887's check.",
+      "body": "Filed overnight 6 Nov 2026 from SW-1580 (2020 day 20).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Small message additions (And fields, Succ n for n + 1). Size S. Evidence: no commit; not re-run\n\nFrom Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Hit again: a proof of a ∧ b used as h.fst gave 'And has no field fst', and the session took every conjunction apart with a pattern let instead of h.left/h.right. The message should name left and right (and suggest them for fst/snd, as tuples use).\n\nStarted 17 Dec 15:08, Sonnet, est. 30 min (reproduce first).\n\n17 Dec 15:28: recheck: positional fields can't exist (no syntax); no-field type says 'it has no fields' (as records). Found and fixed an older leak: abstract types listed hidden fields outside their home (5bbe3eca6, example projects/reject/abstract-type-unknown-field). Reviewed: approved; merges after SW-887's check.\n\nModel result: Sonnet, worked (recheck found and fixed an abstract-type field leak), ~13+19 min (est. 30).",
       "created": "2026-11-06",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "2628027f6",
+        "5bbe3eca6"
+      ]
     },
     {
       "id": 1595,
@@ -63238,7 +63245,7 @@
     {
       "id": 7148,
       "title": "Near-miss 'did you mean' on an abstract type outside its home names a hidden field (tally.yess → 'did you mean `yes`?'): skip hidden fields in the suggestion (SW-1593 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63247,10 +63254,12 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 15:28, DeepSeek, est. 20 min.\n\n17 Dec 15:38: DeepSeek 4699c909d: near-miss skips scope members (fields, constructors) of an abstract type outside its home; functions still suggested (yess → yeses). Reviewed: approved; merges after SW-1593's check.",
+      "body": "Started 17 Dec 15:28, DeepSeek, est. 20 min.\n\n17 Dec 15:38: DeepSeek 4699c909d: near-miss skips scope members (fields, constructors) of an abstract type outside its home; functions still suggested (yess → yeses). Reviewed: approved; merges after SW-1593's check.\n\nModel result: DeepSeek, worked, ~15 min (est. 20).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "4699c909d"
+      ]
     }
   ]
 }
