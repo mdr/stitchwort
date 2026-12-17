@@ -63674,7 +63674,7 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "17 Dec, Overmind per-test times: the growth is three NEW tests in crates/lsp/tests/it/features.rs, no old test slowed: a_second_search_of_a_file_on_its_own_reuses_the_library_session 198.6 s, searches_of_files_on_their_own_share_no_definitions 93.6 s, the_first_search_of_a_file_on_its_own_replays_the_library_from_the_shared_cache 6.0 s (SW-1241/SW-7151). Fix: make the two long ones cheap (likely a cold std load or full-library search per test; share a warm cache or search a tiny goal), keeping what they assert. Next free build slot, Sonnet. Overmind cap raised to 4200 meanwhile.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
