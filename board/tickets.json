@@ -1631,7 +1631,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "D2315 (Matt, 4 Nov 2026): yes, after the @[tailrec] lane.\n\nAudit note (22 Nov): Audit 22 Nov: no hint exists (nothing in crates/lsp or crates/driver says 'runs as a loop'); D2315 was answered yes by Matt and @[tailrec] has landed (crates/elab/src/attributes.rs), so this is ready to schedule.\n\nTriage (D3799, 2026-11-29): D2315 answered yes and @[tailrec] has landed, so ready to schedule. Size M. Evidence: grep 'runs as a loop' finds no editor hint (only attributes.rs:100 docs, tests)\n\n17 Dec 10:13: design look started (Opus paper lane), hint day.\n\nStarted 17 Dec 10:16, Sonnet, est. 50 min.",
+      "body": "D2315 (Matt, 4 Nov 2026): yes, after the @[tailrec] lane.\n\nAudit note (22 Nov): Audit 22 Nov: no hint exists (nothing in crates/lsp or crates/driver says 'runs as a loop'); D2315 was answered yes by Matt and @[tailrec] has landed (crates/elab/src/attributes.rs), so this is ready to schedule.\n\nTriage (D3799, 2026-11-29): D2315 answered yes and @[tailrec] has landed, so ready to schedule. Size M. Evidence: grep 'runs as a loop' finds no editor hint (only attributes.rs:100 docs, tests)\n\n17 Dec 10:13: design look started (Opus paper lane), hint day.\n\nStarted 17 Dec 10:16, Sonnet, est. 50 min.\n\n17 Dec 10:40: lane done (Sonnet, ~22 min, est. 50): inlay hint via tailrec.rs with_walk/recursion_of; quiet for TRMC/sum/effect shapes. Opus review started; wording D4101.",
       "created": "2026-11-04",
       "updated": "2026-12-17",
       "commits": []
@@ -57739,7 +57739,7 @@
         "impact:user"
       ],
       "epic": "diagnostics",
-      "body": "17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 10:28, Sonnet, est. 45 min (hint day).\n\n17 Dec 10:29: held: two build lanes running (SW-1223, SW-7131) and load 28; worktree made, starts at the next free slot.",
+      "body": "17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 10:28, Sonnet, est. 45 min (hint day).\n\n17 Dec 10:29: held: two build lanes running (SW-1223, SW-7131) and load 28; worktree made, starts at the next free slot.\n\n17 Dec 10:40: lane started.",
       "created": "2026-12-13",
       "updated": "2026-12-17",
       "commits": []
