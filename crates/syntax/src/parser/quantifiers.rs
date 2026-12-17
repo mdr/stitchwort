@@ -458,6 +458,10 @@ impl<'t> Parser<'t> {
                 // A closer here ends the bracket the expression is in, so a
                 // `=>` after it belongs to an enclosing lambda.
                 Tok::ColonEq | Tok::RParen | Tok::RBracket | Tok::RBrace => return None,
+                // The `=>` of a quantifier (`(e): ∃ (y: T) => P`, a term
+                // annotated with a statement) is its own, and its body runs
+                // to the end of the expression.
+                Tok::KwExists | Tok::KwForall => return None,
                 Tok::LParen | Tok::LBracket | Tok::LBrace => match self.matching[i] {
                     NO_PARTNER => return None,
                     close => i = close as usize + 1,

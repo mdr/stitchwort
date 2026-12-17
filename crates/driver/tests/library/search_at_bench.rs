@@ -316,16 +316,17 @@ fn stage_two_closes_std_goals_with_their_lemma() {
     {
         assert_eq!(r.goals, pinned.len(), "a pinned goal couldn't be written");
     }
-    // The pinned sample's hit rate on 17 December 2026 is 18 of 27 (66.7%;
-    // 17, 63.0%, before the goal's folded call was searched too, SW-7157),
-    // the same on every run (the work budget makes it deterministic). The
-    // bar is 65%, which for 27 goals means those 18: a theorem the search
+    // The pinned sample's hit rate on 17 December 2026 is 19 of 27 (70.4%;
+    // 18, 66.7%, before a proof's `((…): T)` with an `∃` in T parsed,
+    // SW-7164; 17, 63.0%, before the goal's folded call was searched too,
+    // SW-7157), the same on every run (the work budget makes it
+    // deterministic). The bar is 70%, which for 27 goals means those 19: a theorem the search
     // stops closing fails the test. (The earlier bar of 74% was the rate of
     // an every-4th sample of 11 December, SW-2049, and the sample moved with
     // std; checked at that day's commit a66bb9cfdf, the pinned goals give
     // the same ten misses, 16 of 26, so the search did not regress, SW-7156.)
     assert!(
-        r.lemma_found * 100 >= r.with_lemma * 65,
+        r.lemma_found * 100 >= r.with_lemma * 70,
         "the lemma was among the closers for too few goals"
     );
 }

@@ -96,6 +96,24 @@ literal; `toBitsFromBits`, `compareNatsTimeAtMost`, `runsExactlyExample`,
 (`runsOnSatisfy`, `runsNoteWords`); and `getIndexByOfMemExample`, found as a
 hit with plans but not closing.
 
+### SW-7164: a proof checked as text no longer fails to parse when the goal is an `∃`
+
+`getIndexByOfMemExample` was a hit with plans, but no check closed it, nor did
+any closer (`byComputing` and the rest): every check of the goal failed
+before the kernel saw it. `search --at` on a goal without an elaborator
+snapshot (the bench, or a file whose goal can't be kept) checks `((x => p):
+(x: A) → T)` as text, and T here was `∃ (y: Text) => … ∧ …`. The parser's
+"a lambda doesn't take a result type" lookahead (`(x: A): B => body`) took the
+`=>` of the `∃` for a lambda's, so `E-PARSE` on every proof of the goal. Any
+goal whose statement has an `∃` or `∀` with a hypothesis in scope hit it.
+Change: the lookahead stops at a quantifier (its `=>` and body are its own).
+Measured with the work budget, so exact: `stage_two_closes_std_goals_with_their_lemma`
+18 of 27 (66.7%) before, 19 of 27 (70.4%) after (`Map.getIndexByOfMemExample`;
+bar 65% raised to 70%); closed by something 77.8% (74.1% before).
+`search_at_on_real_2021_goals` 22 of 26 both. The two plans were
+`Map.getIndexByOfMem words Text.length word m` and the same with `_`s; the
+first closes the goal once it parses.
+
 ### SW-7155: proof search reserves a tenth of its work budget for the induction-hypothesis stage
 
 `search --at`'s stages share one work cap, and the induction hypothesis's

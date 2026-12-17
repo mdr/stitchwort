@@ -149,6 +149,19 @@ fn a_lambda_takes_no_result_type() {
     ));
 }
 
+/// The `=>` of an `∃` or `∀` in an annotation's type is the quantifier's,
+/// not a lambda's: `search --at` writes a proof as `((x: A) => p): T`, and
+/// T may be `∃ (y: B) => P` (SW-7164).
+#[test]
+fn a_quantifier_in_an_annotation_is_not_a_lambda_result_type() {
+    for text in [
+        "def f : Nat := (((x: Nat) => g x): (x: Nat) → ∃ (y: Nat) => y = x)\n",
+        "def f : Nat := (((x: Nat) => g x): (x: Nat) → ∀ (y: Nat) => y = x)\n",
+    ] {
+        rhs_of(text).unwrap_or_else(|e| panic!("{text}: {e:?}"));
+    }
+}
+
 #[test]
 fn the_backslash_is_gone() {
     assert!(rhs_of("def f : Nat := \\x => x\n").is_err());
