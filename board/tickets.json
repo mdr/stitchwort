@@ -1,5 +1,5 @@
 {
-  "next": 7146,
+  "next": 7147,
   "tickets": [
     {
       "id": 47,
@@ -63054,7 +63054,7 @@
     {
       "id": 7139,
       "title": "W-LAMBDA-SHADOW in std InfiniteGraph/AStar.sw:2016 said lambda parameter `next` hides `Parse.next`, though AStar.sw doesn't import Parse (found by warning_pins on 17 Dec; present before SW-7126/SW-6840, on SW-1223's and SW-7131's binaries; Overmind's quick tier on 11542959e didn't report it). Parameter renamed to `start` to clear the pin. Check: is Parse.next really in scope unqualified there (names_a_function's cx.e.named / Global::Pending path, check.rs ~13767)? If not, the warning is a false positive: fix names_a_function, with a test. Also why the pin test didn't catch it earlier.",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63062,7 +63062,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 12:41, Sonnet, est. 30 min.",
+      "body": "Started 17 Dec 12:41, Sonnet, est. 30 min.\n\n17 Dec 12:50: Sonnet (~7 min): warning correct: in std, bare next resolves to Parse.next (scope.rs module-root rule); in programs it doesn't and no warning. No code change. Scoping question filed as SW-7146. Pin test not in verifier selections until today; now included in lint/std verifiers. Model result: Sonnet, worked, ~7 min (est. 30).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
@@ -63159,6 +63159,22 @@
       ],
       "epic": "diagnostics",
       "body": "Started 17 Dec 12:41, DeepSeek (batch sw-7140), est. 15 min.",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7146,
+      "title": "Std scoping: every std file sees the operations and constructors of types/abilities declared at the std root unqualified (scope.rs candidates(Level::Module) treats a std file's root as Std.), so bare `next` in any std file is Parse.next, `mark`/`span` likewise. Found by SW-7139 (W-LAMBDA-SHADOW in AStar.sw was correct). Question: is that intended? Options: restrict the module-root rule for library files, or leave it (std authors rename). Needs a design look before any change; may become a D question.",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:question",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
