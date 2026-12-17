@@ -60,6 +60,15 @@ pub trait Source: Send + Sync {
     /// is there already.
     fn file_cache(&self, dir: &Path) -> Option<PathBuf>;
 
+    /// The check cache a proof search of a file on its own in folder `dir`
+    /// reads the library from: the folder's own ([`Source::file_cache`]),
+    /// or failing that one shared by every such folder, made if needed
+    /// (SW-7151). Without one, each folder's first search checks the whole
+    /// library from source (about 35 s cold).
+    fn lone_cache(&self, dir: &Path) -> Option<PathBuf> {
+        self.file_cache(dir)
+    }
+
     /// Whether a project's check cache may give entries another build of
     /// Stitchwort wrote (carried over, with the editor's one-off message). On
     /// for a cache that lives across updates, the one on disk; off for one
@@ -157,6 +166,25 @@ impl Source for Disk {
     fn file_cache(&self, dir: &Path) -> Option<PathBuf> {
         Some(dir.join(".stitchwort").join("cache")).filter(|dir| dir.is_dir())
     }
+
+    /// With no cache in the folder, the user's: `stitchwort/lone` under
+    /// `$XDG_CACHE_HOME` (or `~/.cache`). Library entries are keyed by the
+    /// file's text and its needs, so a folder's entries serve every other
+    /// folder, and a folder of the user's isn't written to.
+    fn lone_cache(&self, dir: &Path) -> Option<PathBuf> {
+        self.file_cache(dir).or_else(user_lone_cache)
+    }
+}
+
+/// [`Disk::lone_cache`]'s folder, `None` if the environment names no home.
+fn user_lone_cache() -> Option<PathBuf> {
+    let base = match std::env::var_os("XDG_CACHE_HOME").filter(|v| !v.is_empty()) {
+        Some(base) => PathBuf::from(base),
+        None => PathBuf::from(std::env::var_os("HOME").filter(|v| !v.is_empty())?).join(".cache"),
+    };
+    let dir = base.join("stitchwort").join("lone");
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir)
 }
 
 /// Projects held in memory: the playground's (the AoC project, the
@@ -169,6 +197,9 @@ pub struct Memory {
     /// A check cache folder shared by every project and file, if any: for
     /// tests, which replay the library from a cache of their own.
     cache: Option<PathBuf>,
+    /// What [`Source::lone_cache`] gives when `cache` is none: for tests of
+    /// a folder with no cache of its own.
+    lone_cache: Option<PathBuf>,
 }
 
 /// One project of a [`Memory`].
@@ -190,6 +221,19 @@ impl Memory {
         Memory {
             projects: RwLock::default(),
             cache: Some(cache),
+            lone_cache: None,
+        }
+    }
+
+    /// For tests: a source with no cache folder of its own whose files on
+    /// their own search with the library from `cache`
+    /// ([`Source::lone_cache`]).
+    #[doc(hidden)]
+    pub fn with_lone_cache(cache: PathBuf) -> Self {
+        Memory {
+            projects: RwLock::default(),
+            cache: None,
+            lone_cache: Some(cache),
         }
     }
 
@@ -300,6 +344,10 @@ impl Source for Memory {
 
     fn file_cache(&self, _: &Path) -> Option<PathBuf> {
         self.cache.clone()
+    }
+
+    fn lone_cache(&self, _: &Path) -> Option<PathBuf> {
+        self.cache.clone().or_else(|| self.lone_cache.clone())
     }
 
     /// A test's cache folder is shared by its processes and builds: once one

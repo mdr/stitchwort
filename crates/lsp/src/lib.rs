@@ -6082,6 +6082,19 @@ pub fn warm_search_equation_counts() -> Option<(usize, usize)> {
     })
 }
 
+/// How many files the calling thread's search session replayed from its
+/// check cache and how many it checked, as `(hits, misses)`, once it has
+/// searched. For tests of where a search gets the library.
+#[doc(hidden)]
+pub fn warm_search_file_counts() -> Option<(usize, usize)> {
+    WARM.with(|w| {
+        (w.borrow().as_ref()).map(|warm| {
+            let stats = warm.session.elab.check_cache_stats();
+            (stats.hits, stats.misses)
+        })
+    })
+}
+
 /// Makes the library's put-off equations in the warm session, with the cache
 /// a search would read them from, and moves the session's mark after them:
 /// the rewind after each search then keeps them, where it forgot them and the
@@ -6374,7 +6387,11 @@ fn closing_actions(
         // No check cache in the folder: the search thread's kept session
         // already has the library loaded, which a fresh one would load again
         // for every search (about 30 s cold, SW-1241).
-        return with_project_session(server, None, true, cancel.clone(), |session| {
+        // The kept session's first load reads the library from the shared
+        // cache for files on their own, if there is one: the same entries
+        // `check` and `search` replay from a folder's cache (SW-7151).
+        let shared = path.parent().and_then(|dir| source.lone_cache(dir));
+        return with_project_session(server, shared.as_deref(), true, cancel.clone(), |session| {
             pos::actions_at_text_in(session, &new_session, name, text, ranged(range), options)
         })
         .flatten();

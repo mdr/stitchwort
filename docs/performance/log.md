@@ -67,6 +67,28 @@ the same file: 34 s to 0.19 s, the same proof offered. Not changed: the
 first search of a cache-less folder (32 to 39 s, the library's cold load);
 a file with a cache folder keeps its own path.
 
+### SW-7151: the first proof search of a file on its own reads the library from a user-level cache
+
+Measured 17 Dec (release, load about 25; a one-theorem file, goal `?`, no
+`.stitchwort`): server start to first diagnostics 1.4 s; first search 34.9 s;
+second 0.20 s. `stitchwort search --at FILE:3` from the same cold folder took
+34.7 s (it writes the folder's `.stitchwort/cache`, 25 MB) and 1.7 s after: so
+the 35 s is the library checked from source (the search loads all of it, which
+a plain `check` of the file, 0.55 s, doesn't), and a cache replays it. The
+editor made no cache for such a folder (it only reads one that is there) and
+a dev binary has no installed bundle, so every folder's first search paid it.
+
+Change: a file on its own with no cache of its own now has its kept session
+load the library through `Source::lone_cache`: for the disk, `stitchwort/lone`
+under `$XDG_CACHE_HOME` (or `~/.cache`), shared by every such folder (entries
+are keyed by file text and needs), so nothing is written into the user's
+folder and an installed binary's bundle seeds it. Measured with a fresh cache
+home: first folder 41.4 s (it fills the cache), a second folder 1.87 s, then
+0.21 s. Server start is unchanged (the cache is read on the first search).
+Not done: loading the library at server start, which would add the 35 s
+cold fill to a machine's load while the user edits; with the shared cache it
+is only the very first search ever (per build).
+
 ### SW-7147: the bench regression at e08122c1f was the shadow memo mode, not a commit; the bench now refuses to run with it set
 
 Overmind's bench at e08122c1f reported, against `bench/baseline.toml`:
