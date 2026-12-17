@@ -467,7 +467,9 @@ tiers nothing.
    Matt's decision on the port's direction.
 3. Goals at any point of a proof in the language server (§6, item 4).
 4. `E-AMBIGUOUS` for a constructor named like its type, in type positions
-   (§6, item 8): small elaborator fix.
+   (§6, item 8): small elaborator fix. Done by SW-3732 (17 Nov): type
+   positions resolve to the type; a bare use in a value stays
+   `E-AMBIGUOUS` (D3615; checked in SW-2716).
 5. `match h with | ()` without a right side in a `match` expression, and
    `cases` inverting inductive-family hypotheses (§7).
 6. The REPL's `:t` prints `e: T` (§6, item 5): small.

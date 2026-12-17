@@ -11993,7 +11993,7 @@
     {
       "id": 2716,
       "title": "E-AMBIGUOUS when a constructor is named like its type: resolve to the type in type positions",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -12001,7 +12001,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-2707 (Software Foundations port, 10 Nov 2026); docs/reviews/SW-2707-software-foundations-port.md §11.\n\nAudit note (22 Nov): Audit 22 Nov: still open: E-AMBIGUOUS in crates/elab/src/dot.rs:1289 is for namespace clashes only; no type-position resolution.\n\nTriage (D3799, 2026-11-29): From the Software Foundations port; common naming pattern. Size M. Evidence: crates/elab/src/dot.rs:1289 E-AMBIGUOUS is namespace-only; no type-position resolution\n\nStarted 17 Dec 16:22, Opus (name resolution), est. 45 min (reproduce first).",
+      "body": "From SW-2707 (Software Foundations port, 10 Nov 2026); docs/reviews/SW-2707-software-foundations-port.md §11.\n\nAudit note (22 Nov): Audit 22 Nov: still open: E-AMBIGUOUS in crates/elab/src/dot.rs:1289 is for namespace clashes only; no type-position resolution.\n\nTriage (D3799, 2026-11-29): From the Software Foundations port; common naming pattern. Size M. Evidence: crates/elab/src/dot.rs:1289 E-AMBIGUOUS is namespace-only; no type-position resolution\n\nStarted 17 Dec 16:22, Opus (name resolution), est. 45 min (reproduce first).\n\n17 Dec 16:26: already done by SW-3732 (dd933e525, D3671): type positions give the type; bare value/pattern use stays E-AMBIGUOUS per D3615. Closed. Model result: Opus, worked (no change needed), ~3 min (est. 45).",
       "created": "2026-11-10",
       "updated": "2026-12-17",
       "commits": []
