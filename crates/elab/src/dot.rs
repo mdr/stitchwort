@@ -2139,12 +2139,18 @@ fn unknown_member_worded(
     )
     .with_label(field.span, format!("looked in {}", tried_list(cx, tried)));
     let prefix = format!("{ns}.");
+    let abstract_outside = matches!(last, TyHead::Data(dd) if cx.e.abstract_outside(dd).is_some());
     let mut near: Vec<(usize, String)> =
         cx.e.scope
             .keys()
             .filter_map(|k| {
                 let member = k.strip_prefix(&prefix)?;
                 if member.contains('.') || member.starts_with('%') {
+                    return None;
+                }
+                // An abstract type's fields are hidden outside its home, so
+                // suggesting one would name something the reader can't use.
+                if abstract_outside && cx.e.scope.is_member(k) {
                     return None;
                 }
                 let distance = scope::edit_distance(member, &field.text);
