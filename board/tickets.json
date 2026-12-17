@@ -1,5 +1,5 @@
 {
-  "next": 7159,
+  "next": 7160,
   "tickets": [
     {
       "id": 47,
@@ -63466,6 +63466,22 @@
         "impact:low"
       ],
       "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7159,
+      "title": "arithmetic: no bound for Fin.toNat ((Fin.ofNatLt k n h).toNat < k, x.toNat < k for x: Fin k), so goals about a Fin built in a dependent if's branch aren't provable (SW-2816 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-17",
       "updated": "2026-12-17",
