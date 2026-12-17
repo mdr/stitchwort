@@ -63041,7 +63041,7 @@
     {
       "id": 7138,
       "title": "[DeepSeek] SW-7126 review follow-ups: design note step 4 (docs/proposals/effects-memo-across-lets.md ~119) says a walk with any hit records nothing; code reuses entries after the last hit: update; comment at inert_binding_type (effects.rs ~3134) why equality types and types stuck on a rigid variable are safe (and that other stuck types are not); comment at performs_memo::read (~601) that callers mustn't hold the memo; debug_assert on known's unreachable (0, false); add review probe p3 (record with a function field, r.go b) as a reject example",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63049,10 +63049,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 17 Dec 13:48, DeepSeek, est. 20 min; with the consume.rs HashSet clippy fix (SW-7143's note).",
+      "body": "Started 17 Dec 13:48, DeepSeek, est. 20 min; with the consume.rs HashSet clippy fix (SW-7143's note).\n\nModel result: DeepSeek, worked, ~15 min (est. 20). Also cf0eee781 (SW-7143's clippy HashSet).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "fb1b253fb"
+      ]
     },
     {
       "id": 7139,
@@ -63133,10 +63135,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "17 Dec: add probe m2 from SW-7131 review (scratch r7131b): match_run_body charges the copy at the helper's call on every path (run.time 54 vs 3 at k=0); s1 loop .time 336 → 387. Machine-referee probes need a non-inlined (recursive) callee.\n\n17 Dec: also z1 (record passed to an unread parameter in another arm only: Leaf::held ignores arms) and z5 (literal nested in a literal), from SW-7131's recheck (scratch keep/r7131b).",
+      "body": "17 Dec: add probe m2 from SW-7131 review (scratch r7131b): match_run_body charges the copy at the helper's call on every path (run.time 54 vs 3 at k=0); s1 loop .time 336 → 387. Machine-referee probes need a non-inlined (recursive) callee.\n\n17 Dec: also z1 (record passed to an unread parameter in another arm only: Leaf::held ignores arms) and z5 (literal nested in a literal), from SW-7131's recheck (scratch keep/r7131b).\n\n17 Dec: clippy HashSet fixed (cf0eee781); the overcharges remain open.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "cf0eee781"
+      ]
     },
     {
       "id": 7144,
