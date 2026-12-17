@@ -3240,10 +3240,12 @@
         "impact:low"
       ],
       "epic": "goal-as-written",
-      "body": "Filed overnight 6 Nov 2026 from SW-1557 (2020 day 18).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it (suggestion text not searched for in crates/elab).\n\nTriage (D3799, 2026-11-29): Note and Eq.trans/Eq.cong suggestion for a rewrite after a match not seen; no commit. Size S. Evidence: no commit names SW-1570\n\nStarted 17 Dec 19:09, Sonnet, est. 35 min; reproduce first.",
+      "body": "Filed overnight 6 Nov 2026 from SW-1557 (2020 day 18).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it (suggestion text not searched for in crates/elab).\n\nTriage (D3799, 2026-11-29): Note and Eq.trans/Eq.cong suggestion for a rewrite after a match not seen; no commit. Size S. Evidence: no commit names SW-1570\n\nStarted 17 Dec 19:09, Sonnet, est. 35 min; reproduce first.\n\nReproduced 17 Dec: the match-arm goal is shown folded (pred2 (acc + steps + 1) 0) but searched computed (acc + steps), so the lemma's Succ (acc + steps) is absent. Added a note (rewrite.rs equal_in_folded_goal) naming the shown part equal to the left side and suggesting calc / Eq.trans with Eq.cong; fires only when such a part exists. Example rewrite-after-match-computed; the 26 other E-REWRITE-NOTHING reject examples unchanged. Not done: as-written goal missing in match arms (the arm's goal as written isn't kept, so the note can't show the unreduced call).\n",
       "created": "2026-11-06",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "f69c676b37afb8d96bc34d545403eeb447907477"
+      ]
     },
     {
       "id": 1574,
