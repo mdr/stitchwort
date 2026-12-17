@@ -3231,7 +3231,7 @@
     {
       "id": 1570,
       "title": "rewrite after a match has computed the goal past the term: note so and suggest an Eq.trans/Eq.cong chain (day 18)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -3240,9 +3240,9 @@
         "impact:low"
       ],
       "epic": "goal-as-written",
-      "body": "Filed overnight 6 Nov 2026 from SW-1557 (2020 day 18).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it (suggestion text not searched for in crates/elab).\n\nTriage (D3799, 2026-11-29): Note and Eq.trans/Eq.cong suggestion for a rewrite after a match not seen; no commit. Size S. Evidence: no commit names SW-1570",
+      "body": "Filed overnight 6 Nov 2026 from SW-1557 (2020 day 18).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it (suggestion text not searched for in crates/elab).\n\nTriage (D3799, 2026-11-29): Note and Eq.trans/Eq.cong suggestion for a rewrite after a match not seen; no commit. Size S. Evidence: no commit names SW-1570\n\nStarted 17 Dec 19:09, Sonnet, est. 35 min; reproduce first.",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-17",
       "commits": []
     },
     {
