@@ -1,5 +1,5 @@
 {
-  "next": 7154,
+  "next": 7155,
   "tickets": [
     {
       "id": 47,
@@ -63346,7 +63346,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 17 Dec 17:25, DeepSeek, est. 25 min.",
+      "body": "Started 17 Dec 17:25, DeepSeek, est. 25 min.\n\n17 Dec 17:40: DeepSeek 4e58128e1e: only Float still printed .holds (Char, derived Ord already fine); Float.decLessThan/decLessEq added to comparison(). Reviewed: approved.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
@@ -63354,7 +63354,7 @@
     {
       "id": 7153,
       "title": "Two search tests fail on main: search_at_aoc::search_at_on_real_2021_goals (fixture expects Day12 Rules.sw lines SW-6862 rewrote, e.g. 'Inr later => arithmetic [visitsMember cave rest later]') and search_at_bench::stage_two_closes_std_goals_with_their_lemma ('the lemma was among the closers for too few goals'; maybe today's std lemmas or SW-2750's printing). Find when each broke; update the fixture; fix or explain the bench",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63363,6 +63363,22 @@
         "sev:minor"
       ],
       "epic": "proof-search",
+      "body": "Started 17 Dec 17:40, Sonnet, est. 35 min.",
+      "created": "2026-12-17",
+      "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7154,
+      "title": "Messages: after cases splits a comparison, a residual goal prints '(Std.Decidable.yes byComputing).holds = False'; print a closed decision's holds as True/False (SW-7152 finding; SW-2750 left closed decisions as comparisons)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-17",
       "updated": "2026-12-17",
