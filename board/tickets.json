@@ -63607,7 +63607,7 @@
     {
       "id": 7165,
       "title": "Proof search: a permanent explain switch (e.g. STITCHWORT_SEARCH_EXPLAIN=thm:lemma) printing each candidate's unification and why it failed; lanes add temporary eprintlns today (SW-7157 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63615,7 +63615,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Started 17 Dec 22:12, DeepSeek, est. 30 min.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
