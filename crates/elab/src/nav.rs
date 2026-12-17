@@ -946,6 +946,24 @@ impl Elaborator {
         }
     }
 
+    /// The types of an arm's pattern variables, at their binders, so that a
+    /// variable the arm never uses has a type on hover too: `binders` are
+    /// the levels of its variables, with where each is written.
+    #[inline(never)]
+    pub(crate) fn note_pattern_binders(&self, cx: &Ctx, binders: &[(usize, Span)]) {
+        let Some(nav) = &self.present.nav else {
+            return;
+        };
+        let mut nav = nav.borrow_mut();
+        if nav.generated != 0 {
+            return;
+        }
+        for &(level, at) in binders {
+            nav.pending
+                .push((at, cx.types[level].clone(), cx.names.clone(), false));
+        }
+    }
+
     /// The type of the variable a `let` binds, at its binder, so that one
     /// nothing uses has a type too (for its inlay hint).
     pub(crate) fn note_let_binder(&self, cx: &Ctx, name: &ast::Name, ty: &Value) {

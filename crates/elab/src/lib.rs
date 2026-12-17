@@ -835,6 +835,10 @@ struct Row<'a> {
     texts: Vec<(&'a str, usize)>,
     /// The variables the equation's patterns bind, in the order written.
     written: Vec<&'a str>,
+    /// Where each variable in `aliases` is written, with its level: only
+    /// while navigation is on, for the types hover shows at binders
+    /// the arm doesn't use.
+    binders: Vec<(usize, Span)>,
     /// `None` for an equation with an absurd pattern `()`.
     rhs: Option<&'a Expr>,
     span: Span,
@@ -860,6 +864,8 @@ enum Tree<'a> {
         texts: Vec<(&'a str, usize)>,
         /// The variables the arm binds, in the order written.
         written: Vec<&'a str>,
+        /// [`Row::binders`], for the row that chose the arm.
+        binders: Vec<(usize, Span)>,
         rhs: Option<&'a Expr>,
         span: Span,
         /// The or-pattern alternatives that chose the arm, outermost first.
@@ -1042,6 +1048,7 @@ impl<'a> Tree<'a> {
                 aliases,
                 texts,
                 written,
+                binders,
                 rhs,
                 span,
                 alternatives,
@@ -1053,6 +1060,7 @@ impl<'a> Tree<'a> {
                 aliases: aliases.iter().map(|&(x, level)| (x, at(level))).collect(),
                 texts: texts.iter().map(|&(x, level)| (x, at(level))).collect(),
                 written: written.clone(),
+                binders: binders.iter().map(|&(level, s)| (at(level), s)).collect(),
                 rhs: *rhs,
                 span: *span,
                 alternatives: alternatives.clone(),
@@ -5591,6 +5599,7 @@ impl Elaborator {
                 aliases: Vec::new(),
                 texts: Vec::new(),
                 written: Vec::new(),
+                binders: Vec::new(),
                 rhs: first_rhs,
                 span: first_span,
                 alternatives: Vec::new(),
@@ -5608,6 +5617,7 @@ impl Elaborator {
                     aliases: Vec::new(),
                     texts: Vec::new(),
                     written: written_names(patterns),
+                    binders: Vec::new(),
                     rhs,
                     span,
                     alternatives: Vec::new(),
@@ -5959,9 +5969,14 @@ impl Elaborator {
             // The first row matches whatever is left: it's the result.
             let mut aliases = first.aliases.clone();
             let mut texts = first.texts.clone();
+            let mut binders = first.binders.clone();
+            let navigating = self.present.nav.is_some();
             for (pattern, level) in first.pats.iter().zip(columns) {
                 if let Some(x) = pattern_var(pattern) {
                     aliases.push((&x.text, *level));
+                    if navigating {
+                        binders.push((*level, x.span));
+                    }
                 } else if let Some(x) = pattern_text_rest(pattern) {
                     texts.push((&x.text, *level));
                 }
@@ -5970,6 +5985,7 @@ impl Elaborator {
                 aliases,
                 texts,
                 written: first.written.clone(),
+                binders,
                 rhs: first.rhs,
                 span: first.span,
                 alternatives: first.alternatives.clone(),
@@ -6032,6 +6048,7 @@ impl Elaborator {
             for row in rows {
                 let pattern = &row.pats[j];
                 let mut aliases = row.aliases.clone();
+                let mut binders = row.binders.clone();
                 let mut texts = row.texts.clone();
                 let mut unsplit = row.unsplit.clone();
                 let fields: Vec<Pat> = match self.pattern_ctor(pattern, types[j].as_ref())? {
@@ -6093,6 +6110,9 @@ impl Elaborator {
                     None => {
                         if let Some(x) = pattern_var(pattern) {
                             aliases.push((&x.text, level));
+                            if self.present.nav.is_some() {
+                                binders.push((level, x.span));
+                            }
                         } else if let Some(x) = pattern_text_rest(pattern) {
                             texts.push((&x.text, level));
                         }
@@ -6111,6 +6131,7 @@ impl Elaborator {
                     pats,
                     aliases,
                     texts,
+                    binders,
                     written: row.written.clone(),
                     rhs: row.rhs,
                     span: row.span,
@@ -6448,8 +6469,12 @@ impl Elaborator {
                     let row = &rows[i];
                     let pattern = &row.pats[j];
                     let mut aliases = row.aliases.clone();
+                    let mut binders = row.binders.clone();
                     if let Some(x) = pattern_var(pattern) {
                         aliases.push((&x.text, level));
+                        if self.present.nav.is_some() {
+                            binders.push((level, x.span));
+                        }
                     }
                     let wildcard = Cow::Owned(Pattern::Wildcard(pattern.span()));
                     Row {
@@ -6458,6 +6483,7 @@ impl Elaborator {
                             .chain(row.pats[j + 1..].iter().cloned())
                             .collect(),
                         aliases,
+                        binders,
                         ..row.clone()
                     }
                 })
@@ -7485,6 +7511,7 @@ fn enter_leaf(
         aliases,
         texts,
         written,
+        binders,
         rhs,
         span,
         alternatives,
@@ -7521,6 +7548,9 @@ fn enter_leaf(
     let mark = cx.mark();
     for (x, level) in aliases {
         cx.alias(x, *level);
+    }
+    if !binders.is_empty() {
+        cx.e.note_pattern_binders(cx, binders);
     }
     let saved_names = cx.names.clone();
     hide_unnamed_variables(cx);
