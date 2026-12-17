@@ -5,12 +5,13 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use lsp_server::{Connection, Message, Notification, Request, RequestId};
 use serde_json::{Value, json};
-use stitchwort_cli::lsp::{Options, serve};
+use stitchwort_cli::lsp::{Disk, Options, serve_from};
 
 const STACK: usize = 64 * 1024 * 1024;
 
@@ -50,10 +51,15 @@ impl Client {
     }
 
     fn start_with_capabilities(options: Options, capabilities: Value) -> Client {
+        Client::start_on(options, capabilities, Disk::default())
+    }
+
+    /// A server reading the disk as `disk` says.
+    fn start_on(options: Options, capabilities: Value, disk: Disk) -> Client {
         let (server, conn) = Connection::memory();
         let handle = std::thread::Builder::new()
             .stack_size(8 * 1024 * 1024)
-            .spawn(move || serve(server, options))
+            .spawn(move || serve_from(server, options, Arc::new(disk)))
             .unwrap();
         let mut client = Client {
             conn,
@@ -3409,6 +3415,85 @@ fn shutdown_during_a_proof_search_is_prompt() {
     let took = started.elapsed();
     let _ = std::fs::remove_dir_all(&dir);
     assert!(took < Duration::from_secs(10), "shutdown took {took:?}");
+}
+
+/// Opens `SWAP` in a lone file whose shared library cache (the user-level
+/// one, here a new empty folder) is cold, starts the search, and waits
+/// until it is running (loading the library).
+fn start_search_in_cold_load(name: &str) -> (Client, String, RequestId, PathBuf, PathBuf) {
+    let cache = temp_dir(&format!("{name}-cache"));
+    let dir = temp_dir(name);
+    let file = dir.join("swap.sw");
+    std::fs::write(&file, SWAP).unwrap();
+    let uri = uri(&file);
+    let mut options = options();
+    options.search_workers = 1;
+    options.search_wanted = 1;
+    options.search_time = Duration::from_secs(120);
+    let peak = options.search_peak.clone();
+    let disk = Disk::with_lone_cache(cache.clone());
+    let mut client = Client::start_on(options, json!({}), disk);
+    client.open(&uri, SWAP);
+    client.diagnostics(&uri, 1);
+    let search = swap_search(&mut client, &uri);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while peak.load(Ordering::SeqCst) < 1 {
+        assert!(Instant::now() < deadline, "the search never ran");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    // Into the load: it takes about 40 s.
+    std::thread::sleep(Duration::from_secs(3));
+    (client, uri, search, dir, cache)
+}
+
+/// A search cancelled during the first, cold library load gives its worker
+/// back at once, rather than after the load: the server, which waits for
+/// its workers when it stops, shuts down promptly after the cancel
+/// (SW-7158).
+#[test]
+fn a_search_cancelled_during_a_cold_library_load_frees_its_worker() {
+    let (client, _uri, search, dir, cache) = start_search_in_cold_load("cold-cancel");
+    let mut client = client;
+    let started = Instant::now();
+    client.notify("$/cancelRequest", json!({"id": search}));
+    assert_eq!(client.response(&search), Err(-32800));
+    client.shutdown();
+    let took = started.elapsed();
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+    assert!(
+        took < Duration::from_secs(10),
+        "the cancel and shutdown took {took:?}"
+    );
+}
+
+/// Shutting down during the first, cold library load of a search doesn't
+/// wait for the load (SW-7158).
+#[test]
+fn shutdown_during_a_search_s_cold_library_load_is_prompt() {
+    let (client, _uri, _search, dir, cache) = start_search_in_cold_load("cold-shutdown");
+    let started = Instant::now();
+    client.shutdown();
+    let took = started.elapsed();
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+    assert!(took < Duration::from_secs(10), "shutdown took {took:?}");
+}
+
+/// A search after one cancelled during a cold load works: the cancelled
+/// load left no half-built session, and no entry the next load trusts
+/// wrongly (SW-7158).
+#[test]
+fn a_search_after_one_cancelled_in_a_cold_load_finds_the_proof() {
+    let (mut client, uri, search, dir, cache) = start_search_in_cold_load("cold-then-search");
+    client.notify("$/cancelRequest", json!({"id": search}));
+    assert_eq!(client.response(&search), Err(-32800));
+    let again = swap_search(&mut client, &uri);
+    let found = client.response(&again).expect("a result");
+    client.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+    assert!(!found.is_null(), "the search found nothing");
 }
 
 /// Searches for several documents run at most `search_workers` at a time.

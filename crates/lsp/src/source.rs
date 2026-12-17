@@ -89,7 +89,22 @@ pub fn sources_hold(sources: &[String], relative: &str) -> bool {
 }
 
 /// The disk, as `stitchwort lsp` reads it.
-pub struct Disk;
+#[derive(Default)]
+pub struct Disk {
+    /// The shared check cache for files on their own, in place of the
+    /// user's (`$XDG_CACHE_HOME/stitchwort/lone`): for tests that need a
+    /// cold or a private one.
+    lone_cache: Option<PathBuf>,
+}
+
+impl Disk {
+    /// The disk, with `cache` as the shared cache for files on their own.
+    pub fn with_lone_cache(cache: PathBuf) -> Self {
+        Disk {
+            lone_cache: Some(cache),
+        }
+    }
+}
 
 impl Source for Disk {
     fn read(&self, path: &Path) -> Option<String> {
@@ -172,7 +187,9 @@ impl Source for Disk {
     /// file's text and its needs, so a folder's entries serve every other
     /// folder, and a folder of the user's isn't written to.
     fn lone_cache(&self, dir: &Path) -> Option<PathBuf> {
-        self.file_cache(dir).or_else(user_lone_cache)
+        (self.file_cache(dir))
+            .or_else(|| self.lone_cache.clone())
+            .or_else(user_lone_cache)
     }
 }
 

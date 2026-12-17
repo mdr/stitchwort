@@ -689,7 +689,7 @@ fn initialize(params: &serde_json::Value, options: &mut Options) -> (serde_json:
 /// Serves LSP on `connection`, from `initialize` to `exit`, reading files
 /// from the disk.
 pub fn serve(connection: Connection, options: Options) -> Result<(), String> {
-    serve_from(connection, options, Arc::new(Disk))
+    serve_from(connection, options, Arc::new(Disk::default()))
 }
 
 /// How often the checker, waiting for a start-up fill to write the
@@ -802,6 +802,11 @@ pub fn serve_from(
     // Stops the check in progress; the checker then sees the channel closed.
     main.cancel.store(true, Ordering::Relaxed);
     options.stop.store(true, Ordering::Relaxed);
+    // Searches running or queued stop, so the workers joined below aren't
+    // waited for until a search's time limit, or a cold library load, ends.
+    for pending in lock(&main.searches.pending).values() {
+        pending.cancel.store(true, Ordering::Relaxed);
+    }
     options.fills.stop();
     drop(main);
     for worker in workers {
@@ -6189,9 +6194,17 @@ fn with_cached_session<T>(
                 if let Some(dir) = cache {
                     use_cache(&mut session, dir, library_only);
                 }
+                // The request's cancellation (a cancel, a newer request or
+                // the server stopping) ends a cold load between files,
+                // rather than the search waiting it out. The session is
+                // then dropped, not kept: what was loaded is only in it,
+                // and the files' cache entries are each written whole.
+                session.elab.set_stop_flag(cancel.clone());
                 // A failed load isn't repeated by `f` in the same request:
                 // its probe or search would load the library again.
-                if !session.load_libraries_for_probes() {
+                let loaded = session.load_libraries_for_probes();
+                session.elab.clear_stop_flag();
+                if !loaded {
                     return None;
                 }
                 let mark = session.mark();
@@ -6649,7 +6662,7 @@ mod tests {
             options
                 .settings
                 .apply(&serde_json::json!({ "startupWorkers": "off" }));
-            let source: Arc<dyn Source> = Arc::new(Disk);
+            let source: Arc<dyn Source> = Arc::new(Disk::default());
             let cache = source.project_cache(&dir).unwrap();
             let project = source.project(&dir).unwrap();
             let check = |live: &mut LiveProject| {
@@ -6728,7 +6741,7 @@ mod tests {
             let (to_checker, edits) = crossbeam_channel::unbounded();
             let mut checker = Checker::new(
                 options,
-                Arc::new(Disk),
+                Arc::new(Disk::default()),
                 sender,
                 Arc::default(),
                 Arc::default(),

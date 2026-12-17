@@ -686,6 +686,13 @@ impl Elaborator {
         self.options.stop = Some(flag);
     }
 
+    /// Forgets the flag [`Elaborator::set_stop_flag`] set, for a flag that
+    /// belongs to one request: a session kept for later ones mustn't stop
+    /// their loads because of an earlier request's cancellation.
+    pub fn clear_stop_flag(&mut self) {
+        self.options.stop = None;
+    }
+
     /// Whether every entry the check cache loads goes through the kernel's
     /// checks again instead of its trusted admission (`check --recheck`;
     /// off by default): Lean's `lake check`, for a cache. Plain `check`
