@@ -265,3 +265,114 @@ fn live_references_carry_the_flags() {
     assert_eq!(puns.len(), 6, "{puns:#?}");
     assert!(puns.iter().all(|r| !r.alias && r.name_range == r.range));
 }
+
+const GAPS: &str = "--| The [`Gaps`] namespace, with [`base`].
+namespace Gaps
+
+import Std (List)
+
+--| A constant.
+def base: Nat := 0
+
+--| A box with a size and its items.
+type Box = {
+  --| The size; see [`base`].
+  size: Nat,
+  --| With [`size`] and [`Box.size`] again.
+  items: Ix size
+}
+
+type Ix (n: Nat) = | Mk
+
+type Wrapped = | Wrap [m: Nat] (ys: Ix m)
+
+type Shape =
+  --| A circle, like [`base`].
+  | Circle (r: Nat)
+  | Rect (w: Nat) (h: Ix w)
+
+def scale (x: Nat) (k: Nat): Nat := x * k
+
+def a (xs: List Nat): List Nat := xs.map (f := y => y + 1)
+
+def b (xs: List Nat): List Nat := List.map xs (f := y => y)
+
+def c: Nat := scale (x := 1) (k := 2)
+
+def d (xs: List Nat): List Nat := xs |> .map (f := y => y)
+
+def pred: Nat -> Nat
+  | 0 => 0
+  | Succ n => n
+
+theorem predZero: pred 0 = 0 := pred.eq1
+
+theorem predSucc (n: Nat): pred (Succ n) = n := pred.eq2 n
+";
+
+fn gaps_file() -> Vec<String> {
+    let (_, index) = load(&[("Gaps/Gaps.sw", GAPS)]);
+    describe(&index, "Gaps.sw", GAPS)
+}
+
+/// The name in a named argument to a library function, written as a call,
+/// through a method, or after a pipe, is a use of the library's parameter
+/// (whose position in the library is not the test's business).
+#[test]
+fn named_arguments_to_library_callees() {
+    let all = gaps_file();
+    for at in [
+        "28:43 f -> local f ",
+        "30:48 f -> local f ",
+        "34:47 f -> local f ",
+    ] {
+        assert!(
+            all.iter().any(|l| l.starts_with(at)),
+            "missing `{at}` in\n{}",
+            all.join("\n")
+        );
+    }
+    expect(
+        &all,
+        &["32:22 x -> local x 26:12", "32:31 k -> local k 26:21"],
+    );
+}
+
+/// An earlier field named in a later field's type is a use of the field.
+#[test]
+fn field_used_in_a_later_fields_type() {
+    let all = gaps_file();
+    expect(&all, &["14:13 size -> Gaps.Box.size [field] 12:3"]);
+    assert!(!all.iter().any(|l| l.starts_with("14:13 size -> local")));
+}
+
+/// Doc links in a file's own doc (above `namespace`) and in the docs of
+/// fields and constructors are references.
+#[test]
+fn doc_links_in_every_kind_of_doc() {
+    let all = gaps_file();
+    expect(
+        &all,
+        &[
+            "1:36 base -> Gaps.base [def] 7:5",
+            "11:23 base -> Gaps.base [def] 7:5",
+            "13:27 Box.size -> Gaps.Box.size [field] 12:3 [name size]",
+            "22:24 base -> Gaps.base [def] 7:5",
+        ],
+    );
+}
+
+/// The `pred` of `pred.eq2` is a use of `pred`, besides the lemma `eq2`.
+#[test]
+fn definition_in_its_equation_lemma_name() {
+    let all = gaps_file();
+    expect(
+        &all,
+        &[
+            "40:33 pred -> Gaps.pred [def] 36:5",
+            "40:38 eq1 -> Gaps.pred.eq1 [theorem] 37:3",
+            "42:49 pred -> Gaps.pred [def] 36:5",
+            "42:54 eq2 -> Gaps.pred.eq2 [theorem] 38:3",
+        ],
+    );
+}

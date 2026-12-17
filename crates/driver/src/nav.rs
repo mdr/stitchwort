@@ -540,9 +540,39 @@ pub fn index_data_within(
     // The links in the docs of the program's declarations that name a
     // declaration: file, range of the name, and the declaration's full name.
     let mut doc_links: Vec<(usize, Range, String, String)> = Vec::new();
+    let mut file_docs_read: stitchwort_core::collections::HashSet<FileId> =
+        stitchwort_core::collections::HashSet::default();
     for (i, symbol) in index.symbols.iter().enumerate() {
         let file = file_of(symbol.span, &mut files);
         let at = range(&mut lines, sources, symbol.span, last_component(symbol));
+        // The doc above a file's `namespace` line belongs to no symbol:
+        // its links are read once per file.
+        if user(symbol.span.file)
+            && in_within(symbol.span.file)
+            && file_docs_read.insert(symbol.span.file)
+        {
+            let text = &sources.get(symbol.span.file).text;
+            if let Some(doc) = stitchwort_syntax::docs::file_doc(symbol.span.file, text) {
+                let file_imports = stitchwort_syntax::docs::file_imports(
+                    symbol.span.file,
+                    text,
+                    session.elab.options.limits.stack,
+                );
+                for link in &doc.links {
+                    let namespace = namespaces.get(&symbol.span.file).and_then(|n| n.as_deref());
+                    if let Some(target) =
+                        session
+                            .elab
+                            .doc_link_target(&link.name, namespace, &file_imports)
+                    {
+                        let name =
+                            Span::new(link.span.file, link.span.start + 2, link.span.end - 2);
+                        let at = range(&mut lines, sources, name, None);
+                        doc_links.push((file, at, link.name.clone(), target));
+                    }
+                }
+            }
+        }
         if !needed[i] {
             symbols.push(Symbol {
                 name: symbol.name.clone(),
