@@ -136,7 +136,9 @@ pub fn fixes_for(
                     kind: FixKind::Lint,
                     // A fix that is proved, not a rewording, is for the
                     // person to check.
-                    applicability: if lint.class == stitchwort_elab::lint::FixClass::ProvedEqual {
+                    applicability: if fix_class(code, text, at).unwrap_or(lint.class)
+                        == stitchwort_elab::lint::FixClass::ProvedEqual
+                    {
                         Applicability::Check
                     } else {
                         Applicability::Certain
@@ -676,21 +678,40 @@ fn unused_ability(text: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
     None
 }
 
-/// The edits for `L-GUARD-REPEAT` on the arm at `from..to` (its `|` to the
-/// end of its guard), `data` being `a b`: `b`'s binder written `a`, and
-/// `a = b` out of the guard, with the `if` when it was all of it. `None` if
-/// the text there no longer reads as that arm.
+/// The edits for `L-GUARD-REPEAT` on the arm at `from..to`, `data` being
+/// `a b`: `b`'s binder written `a`, `a = b` out of the guard (with the `if`
+/// when it was all of it), and, when the range runs to the end of the
+/// arm's body, each use of `b` there and in the rest of the guard written
+/// `a`. `None` if the text there no longer reads as that arm.
 fn guard_repeat(text: &str, from: usize, to: usize, data: &str) -> Option<Vec<Edit>> {
+    guard_repeat_plan(text, from, to, Some(data)).map(|(edits, _)| edits)
+}
+
+/// [`guard_repeat`]'s edits, and whether they leave the same term: not
+/// where `b` is renamed in the arm's uses, or the guard was `b = a`
+/// (`data` of `None` accepts any names).
+fn guard_repeat_plan(
+    text: &str,
+    from: usize,
+    to: usize,
+    data: Option<&str>,
+) -> Option<(Vec<Edit>, bool)> {
     use stitchwort_syntax::ast::Expr;
-    let (a, b) = data.split_once(' ')?;
     let written = text.get(from..to)?;
     // The arm sits at its own column, as a layout-reading parse needs.
     let column = text[..from].rfind('\n').map_or(from, |i| from - i - 1);
     let head = format!("match\n{}", " ".repeat(column.max(1)));
-    let source = format!("{head}{written} => 0");
-    let mut sources = SourceMap::new();
-    let file = sources.add("fix", source.clone());
-    let parsed = stitchwort_syntax::parse_expression(file, &source).ok()?;
+    // A range that reaches the body parses as it is; one that stops at the
+    // guard needs a body.
+    let parse = |source: String| {
+        let mut sources = SourceMap::new();
+        let file = sources.add("fix", source.clone());
+        stitchwort_syntax::parse_expression(file, &source).ok()
+    };
+    let (parsed, whole) = match parse(format!("{head}{written}")) {
+        Some(parsed) => (parsed, true),
+        None => (parse(format!("{head}{written} => 0"))?, false),
+    };
     // A clause lambda, `match | …`, is a lambda of a `match` on its parameters.
     let Expr::Lam(_, body, _) = &parsed else {
         return None;
@@ -703,9 +724,10 @@ fn guard_repeat(text: &str, from: usize, to: usize, data: &str) -> Option<Vec<Ed
     };
     let shape =
         stitchwort_elab::lint_guard_repeat::shape(&alt.patterns, alt.guard.as_ref(), &|_| false)?;
-    if (shape.a.text.as_str(), shape.b.text.as_str()) != (a, b) {
+    if data.is_some_and(|data| data != format!("{} {}", shape.a.text, shape.b.text)) {
         return None;
     }
+    let (a, b) = (shape.a.text.as_str(), shape.b.text.as_str());
     let at = |offset: u32| (offset as usize).checked_sub(head.len()).map(|o| from + o);
     let edit = |start: usize, end: usize, new_text: &str| Edit {
         range: span(text, start, end),
@@ -719,23 +741,35 @@ fn guard_repeat(text: &str, from: usize, to: usize, data: &str) -> Option<Vec<Ed
         return None;
     }
     let after = text.get(conjunct_end..guard_end)?;
-    let rename = edit(binder.0, binder.1, a);
-    let dropped = if shape.rest.is_some() {
+    let mut edits = vec![edit(binder.0, binder.1, a)];
+    if shape.rest.is_some() {
         // `a = b ∧ rest`: the conjunct and its operator go.
         let tail = after.trim_start();
         let tail = tail.strip_prefix("&&").or_else(|| tail.strip_prefix('∧'))?;
         let end = guard_end - tail.trim_start().len();
-        edit(conjunct_start, end, "")
+        edits.push(edit(conjunct_start, end, ""));
     } else if after.trim().is_empty()
         && text.get(guard_start + 2..conjunct_start)?.trim().is_empty()
     {
         // The whole guard: the `if` and the space before it.
         let start = text.get(..guard_start)?.trim_end().len();
-        edit(start, guard_end, "")
+        edits.push(edit(start, guard_end, ""));
     } else {
         return None;
-    };
-    Some(vec![rename, dropped])
+    }
+    let mut renamed = false;
+    if whole {
+        let still: Vec<&Expr> = shape.rest.into_iter().chain(alt.body.as_ref()).collect();
+        for n in stitchwort_elab::lint_guard_repeat::renamed_uses(&still, b, a)? {
+            let (start, end) = (at(n.span.start)?, at(n.span.start)? + b.len());
+            if text.get(start..end)? != b {
+                return None;
+            }
+            edits.push(edit(start, end, a));
+            renamed = true;
+        }
+    }
+    Some((edits, !renamed && !shape.reversed))
 }
 
 /// `data` (`_`, or `name = _` for a record field written by its name alone)
@@ -2194,6 +2228,13 @@ pub fn fix_class(code: &str, text: &str, at: Range) -> Option<stitchwort_elab::l
     // `List.rangeFrom (b - a) a` is what `a ..< b` unfolds to: convertible.
     if code == stitchwort_elab::lint::RANGE && range_from_written(text, from, to) {
         return Some(FixClass::Convertible);
+    }
+    // Renaming uses of the dropped name, or a guard written `b = a`, gives
+    // the same function (the guard says the names are equal), not the term.
+    if code == stitchwort_elab::lint::GUARD_REPEAT
+        && guard_repeat_plan(text, from, to, None).is_some_and(|(_, same)| !same)
+    {
+        return Some(FixClass::ProvedEqual);
     }
     if code == MATCH_SOME {
         let same_term = clause_lambda_edit(text, code, from, to)
