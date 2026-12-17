@@ -2006,6 +2006,30 @@ pub fn search_at_text(
     options: &AtOptions,
     cache: Option<&std::path::Path>,
 ) -> Result<AtReport, String> {
+    search_at_text_in(
+        &mut new_session(),
+        new_session,
+        name,
+        text,
+        at,
+        options,
+        cache,
+    )
+}
+
+/// [`search_at_text`] with `session` given, for the search: a host keeps one
+/// with the library loaded and rewinds it after, so that a file on its own
+/// doesn't load the library for each search (SW-1241). `new_session` still
+/// makes the checking session.
+pub fn search_at_text_in(
+    session: &mut Session,
+    new_session: &dyn Fn() -> Session,
+    name: &str,
+    text: &str,
+    at: GoalAt,
+    options: &AtOptions,
+    cache: Option<&std::path::Path>,
+) -> Result<AtReport, String> {
     let load = |session: &mut Session| -> Vec<Diagnostic> {
         if let Some(dir) = cache {
             session.use_check_cache(dir);
@@ -2014,8 +2038,7 @@ pub fn search_at_text(
         diagnostics.append(&mut session.warnings);
         diagnostics
     };
-    let mut session = new_session();
-    let diagnostics = load(&mut session);
+    let diagnostics = load(session);
     let file = (session.sources.iter())
         .filter(|(_, f)| f.name == name)
         .map(|(id, _)| id)
