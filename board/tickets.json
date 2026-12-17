@@ -53534,7 +53534,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6573 (11 Dec 2026).\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 11:23, Sonnet, est. 40 min (hint day).",
+      "body": "From SW-6573 (11 Dec 2026).\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nStarted 17 Dec 11:23, Sonnet, est. 40 min (hint day).\n\n17 Dec 12:18: Sonnet stopped at ~54 min (est. 40): (b) prefix form works (34eafe597); (a) Nat fact recorded in an undone attempt, lost; no tests run; docs describe (a). Model result: Sonnet, partly done (elaborator undo/queue plumbing). Escalate to Opus from the branch at the next free slot.",
       "created": "2026-12-11",
       "updated": "2026-12-17",
       "commits": []
