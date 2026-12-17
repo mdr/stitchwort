@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-CASES] Error: `cases` couldn't close the case it reached by the splits (n <= 2) = True
-   ╭─[ reject/decision-test-display.sw:5:73 ]
+   ╭─[ reject/decision-test-display.sw:6:75 ]
    │
- 5 │ theorem openDecision (n: Nat): (Std.Nat.decLessEq n 2).holds = False := cases
-   │                                                                         ──┬──  
-   │                                                                           ╰──── this `cases`
+ 6 │ theorem openDecision ∀ (n: Nat): (Std.Nat.decLessEq n 2).holds = False := cases
+   │                                                                           ──┬──  
+   │                                                                             ╰──── this `cases`
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           n = 0
@@ -22,11 +22,11 @@ expression: output
    │ Note 4: 1 other case was closed (1 by computation)
 ───╯
 [E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
-   ╭─[ reject/decision-test-display.sw:7:74 ]
+   ╭─[ reject/decision-test-display.sw:8:76 ]
    │
- 7 │ theorem closedDecision (n: Nat): (Std.Nat.decLessEq 3 2).holds = True := cases
-   │                                                                          ──┬──  
-   │                                                                            ╰──── this `cases`
+ 8 │ theorem closedDecision ∀ (n: Nat): (Std.Nat.decLessEq 3 2).holds = True := cases
+   │                                                                            ──┬──  
+   │                                                                              ╰──── this `cases`
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           n = 0
@@ -38,3 +38,40 @@ expression: output
    │ 
    │ Note 3: (see the note above: "the goal isn't stuck…")
 ───╯
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits (9223372036854775808 <= x.bits) = False, (x.bits <= 4607182418800017408) = True
+    ╭─[ reject/decision-test-display.sw:10:86 ]
+    │
+ 10 │ theorem openFloatDecision ∀ (x: Float): (Std.Float.decLessEq x 1.0).holds = False := cases
+    │                                                                                      ──┬──  
+    │                                                                                        ╰──── this `cases`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           x = 0.0
+    │         `(x ≤ 1.0) = False` is false at those values:
+    │           left:  True
+    │           right: False
+    │ 
+    │ Note 2: goal: True = False
+    │ 
+    │ Note 3: (see the note above: "the goal isn't stuck…")
+    │ 
+    │ Note 4: 1 other case couldn't be closed either
+    │ 
+    │ Note 5: 1 other case was closed (1 by computation)
+────╯
+[E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
+    ╭─[ reject/decision-test-display.sw:12:78 ]
+    │
+ 12 │ theorem closedFloatDecision: (Std.Float.decLessThan 2.0 1.0).holds = True := cases
+    │                                                                              ──┬──  
+    │                                                                                ╰──── this `cases`
+    │ 
+    │ Note 1: this statement is false:
+    │         `2.0 < 1.0` is false:
+    │           left:  False
+    │           right: True
+    │ 
+    │ Note 2: goal: 2.0 < 1.0
+    │ 
+    │ Note 3: (see the note above: "the goal isn't stuck…")
+────╯
