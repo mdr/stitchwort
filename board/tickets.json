@@ -7868,7 +7868,7 @@
     {
       "id": 2066,
       "title": "[Sonnet] Wire cancellation into the editor's project searches (nothing calls Session::cancellable, so a cancelled search runs to its end): six search paths handle Err(Cancelled); set cancel on every pending search at shutdown",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -7877,10 +7877,13 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1820 (SW-1808 review finding 6). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: Session::cancellable (crates/driver/src/rewind.rs:87) is called only from driver tests, never from crates/lsp/src.\n\nTriage (D3799, 2026-11-29): A cancelled search runs to its end; wire cancellation. Size M. Evidence: Session::cancellable (crates/driver/src/rewind.rs:87) is called only from driver tests; crates/lsp/src has only a 'cancellable': false literal\n\nStarted 17 Dec 19:01, Sonnet, est. 40 min; reproduce first (SW-5591 made checks cancellable; searches may still not be).\n\n17 Dec 19:05: already done by SW-4948 (0602b77516); lane added a shutdown test; asked to make both timing tests pass on a cold cache. Finding SW-7158.",
+      "body": "From SW-1820 (SW-1808 review finding 6). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: Session::cancellable (crates/driver/src/rewind.rs:87) is called only from driver tests, never from crates/lsp/src.\n\nTriage (D3799, 2026-11-29): A cancelled search runs to its end; wire cancellation. Size M. Evidence: Session::cancellable (crates/driver/src/rewind.rs:87) is called only from driver tests; crates/lsp/src has only a 'cancellable': false literal\n\nStarted 17 Dec 19:01, Sonnet, est. 40 min; reproduce first (SW-5591 made checks cancellable; searches may still not be).\n\n17 Dec 19:05: already done by SW-4948 (0602b77516); lane added a shutdown test; asked to make both timing tests pass on a cold cache. Finding SW-7158.\n\nModel result: Sonnet, worked (already done by SW-4948; tests added and made cold-cache proof), ~3+7 min (est. 40).",
       "created": "2026-11-07",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "ac65ea234d",
+        "c0848c36d6"
+      ]
     },
     {
       "id": 2070,
