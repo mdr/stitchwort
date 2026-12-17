@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/unknown-note-two-lists.sw:7:40 ]
+   │
+ 7 │ def pairs (n: Nat): (Nat, List Nat) := twice ([], [[]]) ([], [])
+   │                                        ────────┬───┬┬───────────  
+   │                                                ╰────────────────── `_a` is made here
+   │                                                    ││             
+   │                                                    ╰────────────── expected `(Nat, List Nat)`, but this has type `(List _a, List (List _a₂))`
+   │                                                     │             
+   │                                                     ╰───────────── `_a₂` is made here
+   │ 
+   │ Note 1: `_a` is `List`'s type parameter `a`, not worked out
+   │ 
+   │ Note 2: `_a₂` is `List`'s type parameter `a`, not worked out
+───╯

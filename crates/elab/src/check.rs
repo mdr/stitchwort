@@ -2740,6 +2740,8 @@ impl<'e> Ctx<'e> {
         let mut present: Vec<(usize, String)> = Vec::new();
         let mut clashes = None;
         let mut heads = None;
+        let mut plain: Vec<(String, String)> = Vec::new();
+        let mut noted: Vec<(usize, String, String)> = Vec::new();
         for value in values {
             let Ok(term) = crate::interfaces::scanned(self, value) else {
                 continue;
@@ -2776,9 +2778,13 @@ impl<'e> Ctx<'e> {
                     // Where the types are built from different type formers,
                     // no solution of the unknown would mend the mismatch, so
                     // saying it is not worked out only distracts from it.
+                    // The name would then stand unexplained, so it is
+                    // printed as the bare `_`.
                     if *heads.get_or_insert_with(|| {
                         values.len() == 2 && self.heads_clash(values[0], values[1])
                     }) {
+                        present.retain(|(o, _)| o != m);
+                        plain.push((name.clone(), "_".to_string()));
                         continue;
                     }
                     // Where they clash elsewhere, giving it isn't the fix,
@@ -2796,11 +2802,21 @@ impl<'e> Ctx<'e> {
                         _ => origin,
                     };
                     d = d.with_note(format!("`{name}` is {origin}"));
+                    noted.push((*m, name.clone(), origin.to_string()));
                 }
             }
         }
+        // Two unknowns with the same origin (the `a` of two `List`s) have
+        // the same note, so a label says where each was made.
+        for (m, name, origin) in &noted {
+            let twins = noted.iter().filter(|(_, _, o)| o == origin).count();
+            let span = self.metas().metas.borrow()[*m].span;
+            if twins > 1 && span != self.span {
+                d = d.with_label(span, format!("`{name}` is made here"));
+            }
+        }
         // Subscripts only tell apart the unknowns that are in this message.
-        let mut relabels = Vec::new();
+        let mut relabels = plain;
         for (i, (m, label)) in present.iter().enumerate() {
             let param = self.metas().metas.borrow()[*m].param.clone();
             let earlier = present[..i]
