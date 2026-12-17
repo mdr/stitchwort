@@ -4158,7 +4158,7 @@
     {
       "id": 1697,
       "title": "Stage 4: when an undone rewrite's body fails, the user loses W-REWRITE-UNCONFIRMED (the hint that a copy may be hidden); attach its text to the error as a note; and keep warnings consistent when the failure is fatal (SW-1630 re-review)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -4167,10 +4167,13 @@
         "impact:low"
       ],
       "epic": "goal-as-written",
-      "body": "From the SW-1630 reviews, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; the stage 4 W-REWRITE-UNCONFIRMED note is unchanged.\n\nTriage (D3799, 2026-11-29): W-REWRITE-UNCONFIRMED hint lost when an undone rewrite's body fails; retired by stage 6a per SW-1839's title. Size S. Evidence: no commit names SW-1697\n\nStarted 17 Dec 14:28, Sonnet, est. 30 min (reproduce first; may be moot per SW-1839).\n\n17 Dec 14:39: reproduced on main (SW-1839 retirement not yet done); fixed 1566b0810: failed plain rewrite carries W-REWRITE-UNCONFIRMED's own text as a note (no new wording); existing reject examples as-written-unconfirmed-* show it. Reviewed: approved; docs line + clippy requested. rewrite … at / repeatedly not covered.",
+      "body": "From the SW-1630 reviews, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; the stage 4 W-REWRITE-UNCONFIRMED note is unchanged.\n\nTriage (D3799, 2026-11-29): W-REWRITE-UNCONFIRMED hint lost when an undone rewrite's body fails; retired by stage 6a per SW-1839's title. Size S. Evidence: no commit names SW-1697\n\nStarted 17 Dec 14:28, Sonnet, est. 30 min (reproduce first; may be moot per SW-1839).\n\n17 Dec 14:39: reproduced on main (SW-1839 retirement not yet done); fixed 1566b0810: failed plain rewrite carries W-REWRITE-UNCONFIRMED's own text as a note (no new wording); existing reject examples as-written-unconfirmed-* show it. Reviewed: approved; docs line + clippy requested. rewrite … at / repeatedly not covered.\n\nModel result: Sonnet, worked, ~10 min (est. 30).",
       "created": "2026-11-06",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "1566b0810",
+        "a0321e723"
+      ]
     },
     {
       "id": 1699,
