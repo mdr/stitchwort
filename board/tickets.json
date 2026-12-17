@@ -62927,7 +62927,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Started 16 Dec 20:39, Sonnet, est. 40 min; Opus review after if it lowers a charge.\n\n17 Dec 10:50: Sonnet stopped at 60 min, partly done (977e8e9dc: holder_gone fixes 267:23; 260:5 remains). Model result: Sonnet, partly done (hard diagnosis; heavy load). Escalated to Opus from the branch: review own partial fix for undercharge, then 260:5.\n\n17 Dec 11:49: Opus finished (c386f4d21, ~58 min): both Store.step warnings gone; 47 probes, no undercharge; a false warning moved to Solver.sw:303 (SW-7142). Overcharges filed SW-7143. Independent Opus review started.",
+      "body": "Started 16 Dec 20:39, Sonnet, est. 40 min; Opus review after if it lowers a charge.\n\n17 Dec 10:50: Sonnet stopped at 60 min, partly done (977e8e9dc: holder_gone fixes 267:23; 260:5 remains). Model result: Sonnet, partly done (hard diagnosis; heavy load). Escalated to Opus from the branch: review own partial fix for undercharge, then 260:5.\n\n17 Dec 11:49: Opus finished (c386f4d21, ~58 min): both Store.step warnings gone; 47 probes, no undercharge; a false warning moved to Solver.sw:303 (SW-7142). Overcharges filed SW-7143. Independent Opus review started.\n\n17 Dec 12:00: independent Opus review (docs/reviews/SW-7131-review.md, uncommitted): B1 dropped params with no uses/self-only undercharge; B2 same array passed twice undercharges; probes r7131b used recursive callees (lane's were inlined). Sent back to the Opus lane.",
       "created": "2026-12-16",
       "updated": "2026-12-17",
       "commits": []
@@ -63119,7 +63119,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "17 Dec: add probe m2 from SW-7131 review (scratch r7131b): match_run_body charges the copy at the helper's call on every path (run.time 54 vs 3 at k=0); s1 loop .time 336 → 387. Machine-referee probes need a non-inlined (recursive) callee.",
       "created": "2026-12-17",
       "updated": "2026-12-17",
       "commits": []
