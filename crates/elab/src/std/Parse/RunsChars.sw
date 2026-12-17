@@ -711,9 +711,7 @@ theorem Parse.runsNatDigits ∀ (atLeast atMost: Nat) (digits rest: List Char)
         if 0 < count ∧ atLeast ≤ count ≤ atMost then digits2.map (.digitValue.getOrElse 0) |> Nat.fromDigits
         else
           Parse.reset start
-          let fewest := if atLeast == 0 then 1 else atLeast
-          Parse.expected
-            (if fewest == atMost then "a ${atMost}-digit number" else "a number of ${fewest} to ${atMost} digits"))
+          Parse.natDigitsFailure atLeast atMost count)
       digits
       rest
       (Parse.digitsValue digits)
@@ -724,9 +722,7 @@ theorem Parse.runsNatDigits ∀ (atLeast atMost: Nat) (digits rest: List Char)
           if 0 < count ∧ atLeast ≤ count ≤ atMost then digits2.map (.digitValue.getOrElse 0) |> Nat.fromDigits
           else
             Parse.reset state.at
-            let fewest := if atLeast == 0 then 1 else atLeast
-            Parse.expected
-              (if fewest == atMost then "a ${atMost}-digit number" else "a number of ${fewest} to ${atMost} digits"))
+            Parse.natDigitsFailure atLeast atMost count)
         digits
         []
         digits

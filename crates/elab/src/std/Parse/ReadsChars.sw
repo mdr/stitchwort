@@ -966,9 +966,7 @@ theorem Parse.readsNatDigits ∀ [inv: Parse.Invariant Char] (atLeast atMost: Na
             if 0 < count ∧ atLeast ≤ count ≤ atMost then digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits
             else
               Parse.reset start
-              let fewest := if atLeast == 0 then 1 else atLeast
-              Parse.expected
-                (if fewest == atMost then "a ${atMost}-digit number" else "a number of ${fewest} to ${atMost} digits"))
+              Parse.natDigitsFailure atLeast atMost count)
           (read taken => read = taken ∧ taken.all Parse.isDigit = True)
           (digits read n =>
             read = [] ∧ 0 < digits.length ∧ atLeast ≤ digits.length ≤ atMost ∧ n = Parse.digitsValue digits)
@@ -980,7 +978,10 @@ theorem Parse.readsNatDigits ∀ [inv: Parse.Invariant Char] (atLeast atMost: Na
                   [p := (() => Parse.digitsValue digits)]
                   (Parse.readsPure (Parse.digitsValue digits))
                   (read n both => Both both.left (Both (arithmetic) (Both (Both (arithmetic) (arithmetic)) both.right)))
-              | False => from fine total state value after here honest h => (Result.errNotOk h).impossible))
+              | False =>
+                match long: ((atMost < digits.length): Bool) with
+                  | True => from fine total state value after here honest h => (Result.errNotOk h).impossible
+                  | False => from fine total state value after here honest h => (Result.errNotOk h).impossible))
         (read n h =>
           match h with
             | Witness firstRead
