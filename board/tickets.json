@@ -63468,7 +63468,7 @@
     {
       "id": 7158,
       "title": "Editor: a search cancelled (or shutdown) during the first, cold library load waits the load out (~40 s); make the library load in a search's session cancellable (SW-2066 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63476,10 +63476,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Started 17 Dec 20:16, Sonnet, est. 40 min.",
+      "body": "Started 17 Dec 20:16, Sonnet, est. 40 min.\n\nModel result: Sonnet, worked, ~26 min (est. 40). Cancel/shutdown during a cold load 45-48 s → ~4 s; shutdown now cancels pending searches (SW-2066's test claimed it but it wasn't true).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
-      "commits": []
+      "commits": [
+        "12f00c97fd"
+      ]
     },
     {
       "id": 7159,
