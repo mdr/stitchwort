@@ -2,6 +2,15 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-GUARD-REPEAT] Hint: a guard that compares two names the patterns bind
+   ╭─[ reject/pattern-repeat-induct.sw:7:3 ]
+   │
+ 7 │   | [a, b, ..rest] if a = b => 1 + repeats [b, ..rest]
+   │   ──────────────────────────┬─────────────────────────  
+   │                             ╰─────────────────────────── `b` is compared with `a` in the guard
+   │ 
+   │ Note: a name written twice in an arm's patterns means "these parts are equal" (docs/guide/03-data.md, "A name written twice"): write `a` in place of `b` in the pattern and where the arm uses `b`, and leave the comparison out of the guard. The arm then uses `a` where it used `b`: the same function, but not the same term, so the quick fix is for you to check, and `lint --fix=guard-repeat` applies it
+───╯
 [E-PATTERN-REPEAT] Error: `a` is written twice in this case's binders
     ╭─[ reject/pattern-repeat-induct.sw:13:13 ]
     │
