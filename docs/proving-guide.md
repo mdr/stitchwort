@@ -1653,6 +1653,29 @@ equation, or a `stitchwort search` pattern on the unfolded form). Since stage
 used, or offers that as a step, for 27 (search.md, "As built (SW-993, stage 3
 follow-ups)").
 
+**When search doesn't offer a lemma you expected, ask why with
+`STITCHWORT_SEARCH_EXPLAIN=NAME`.** Set it to any non-empty part of the
+lemma's full name (`Nat.leTrans` or `leTrans`): each candidate whose full
+path contains it prints `search explain: …` lines to stderr, one per stage
+it passes or fails — considered, filtered out by the type index or skipped
+in the relaxed pass; its conclusion unified with the goal or not (with the
+goal and conclusion, each cut to 240 characters); plans built (count); and
+for `search --at`, each plan's check (closed the goal, left goals, or the
+error's code and first line). It covers pattern searches (`stitchwort
+search`) and `search --at`; the value is read once per process and unset or
+empty costs nothing ([testing.md](testing.md#debugging-environment-variables)).
+For example, on a goal `a ≤ b + 1` from `h: a ≤ b`,
+`STITCHWORT_SEARCH_EXPLAIN=Nat.leTrans stitchwort search --at probe.sw:3`
+prints (trimmed):
+
+```
+search explain: Std.Nat.leTrans: considered as a candidate (candidates[108], pattern 1/1, tier unfiltered)
+search explain: Std.Nat.leTrans: conclusion unification with the goal succeeded
+...
+search explain: Std.Nat.leTrans: looked up candidates[108], plans built: 2
+search explain: Std.Nat.leTrans: plan `Std.Nat.leTrans a b (Succ b) h arithmetic` check closed the goal (afterObligations)
+```
+
 Paste a goal as it is printed (its lowercase variables become named holes).
 Read `relation` first: an `instance` result's statement fits the pattern as
 it stands; a `generalisation` or `commonInstance` one only fits once your
