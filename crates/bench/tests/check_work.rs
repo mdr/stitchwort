@@ -801,6 +801,36 @@ fn by_facts_tells_a_proposition_without_computing_a_variables_type() {
     );
 }
 
+/// Computing through `xs.map f` in a proof costs a small multiple of a
+/// hand-written recursion's steps (SW-6505). `List.map`'s pure use goes
+/// through two `Effect.bindDv` (six arguments) and two `Effect.bindIn` an
+/// element; applied one argument at a time, those arguments made a pass
+/// over 400 elements cost 5.4 times the hand recursion's (178k steps against
+/// 33k); taken as one call, 2.7 times.
+#[test]
+fn a_pass_of_list_map_costs_about_what_hand_recursion_does() {
+    let program = |pass: &str| {
+        format!(
+            "import Std (Int, List)\n\n\
+             def scaleHand (k: Int): (xs: List Int) → List Int\n  \
+             | [] => []\n  \
+             | [a, ..rest] => [k * a, ..scaleHand k rest]\n\n\
+             def scaleMap (k: Int) (xs: List Int): List Int := xs.map (a => k * a)\n\n\
+             def big: List Int := List.replicate 400 (OfNat 1)\n\n\
+             theorem t: List.length ({pass}) = 400 := byComputing\n"
+        )
+    };
+    let steps = |pass: &str| probe_steps(&program(pass)).expect("the probe checks");
+    let base = steps("big");
+    let hand = steps("scaleHand 3 big") - base;
+    let map = steps("scaleMap 3 big") - base;
+    println!("a pass over 400 elements: hand {hand} steps, map {map}");
+    assert!(
+        map < 4 * hand,
+        "a `List.map` pass took {map} steps, a hand-written one {hand}"
+    );
+}
+
 /// The probes' shared definitions on their own, so each probe's count can be
 /// read against what its setup costs.
 #[test]

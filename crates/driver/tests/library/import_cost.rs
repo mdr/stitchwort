@@ -51,36 +51,40 @@ const TOLERANCE_PERCENT: u64 = 10;
 // within the tolerance and not re-recorded: Text/Slice.sw's `[..].slice` now links List/Slice.sw.
 // Float re-recorded 18 Dec 2026 (SW-7195): a list pattern's tail (`[x, ..zs]`) links only List's and
 // Vec's methods of a dot call's name, 30.76M -> 30.76M (-0.006%); Map 67.02M, the others unchanged.
+// All re-recorded 18 Dec 2026 (SW-6505): the evaluator applies a definition to all its arguments
+// at once rather than one at a time, so every evaluation takes fewer steps (List -19%, Nat -25%,
+// Int -24%, Text -24%, Map -31%, Float -31%). Float's 30.76M had included 3.8M for SW-6444's
+// `xs.map` in Omega.toInts/scaleC/divC (SW-6504); that cost is now 1.1M.
 const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "List",
         "import Std (List, Nat)\ndef n : Nat := List.length (List.range 0 20)\n",
-        1842427,
+        1495795,
     ),
     (
         "Nat",
         "import Std (Nat)\ndef n : Nat := Nat.gcd (Nat.pow 3 4) (Nat.max 6 9)\n",
-        11402550,
+        8580804,
     ),
     (
         "Int",
         "import Std (Int, Nat)\ndef n : Int := Int.neg 5 + Nat.toInt (Nat.digitCount 12345)\n",
-        11287676,
+        8540831,
     ),
     (
         "Text",
         "import Std (Text, Nat)\ndef t : Text := Text.trim (Nat.toText (Text.length \"x\"))\n",
-        9282227,
+        7031889,
     ),
     (
         "Map",
         "import Std (Map, Nat)\ndef m : Map Nat Nat := Map.insert Map.empty 1 2\n",
-        66924267,
+        46418279,
     ),
     (
         "Float",
         "import Std (Float)\ndef x : Float := Float.ofNat 3 * 0.5 + Float.ofInt (-2)\n",
-        30759895,
+        21116778,
     ),
 ];
 

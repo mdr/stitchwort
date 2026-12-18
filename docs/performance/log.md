@@ -46,6 +46,68 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 18 Dec 2026
 
+### SW-6505: a definition applied to several arguments is one call to the evaluator; `xs.map f` in a proof costs about what hand recursion does
+
+- **Status:** merged (kernel evaluator, `crates/core/src/value.rs`, `def_call`).
+- **Problem.** SW-6444 wrote `Omega.toInts`, `scaleC` and `divC` as `xs.map …`
+  and importing `Std (Float)` went from 21.3M to 24.9M steps (SW-6504):
+  every Omega proof computing through them paid more as a `List.map`.
+- **Profiled** (budget steps, release binary, a probe of `List.length`
+  over a 400-element `scale` pass, checked afresh; counts of the machine's
+  transitions by kind, from a throwaway counter in `run_on`). A hand
+  recursion's pass cost 33k steps, `xs.map (a => k * a)` 178k, and a hand
+  recursion taking the function as a parameter 35k: the closure costs
+  nothing. `List.map`'s term is effect-polymorphic: each element goes
+  through two `Effect.bindDv div e … (x => …)` (six arguments, four the
+  row's), each a `bindIn` (five), and a `doneD`/`doneIn`. Applying a
+  definition one argument at a time cost about four steps an argument (the
+  application, the argument's frame, its evaluation, an `Unfold` of the
+  still-partial call), and the per-argument plumbing was 120k of the 145k
+  difference; a user-written copy of the chain with plain `Bool`s cost the
+  same, so nothing was specific to effects.
+- **Change.** `eval_step` evaluates a definition applied to 2 to 8
+  arguments, no more than its arity, as one call: quick arguments are
+  taken at once, others evaluated in order with one frame, then one
+  `Unfold` with the whole spine. An application short of the arity only
+  lengthened a neutral call (no case tree, native or float operation runs
+  on fewer arguments than the arity; an opaque, frozen or proof-erased
+  definition gives the same at any length), so values, read-backs and
+  hashes are unchanged; while erasing, an argument for an erased parameter
+  is erased as before. `docs/core.md`, "A call is one application".
+- **Measured** (steps, `check --std --no-cache --timings=all FILE`, total
+  over the file and what it loads; "hand" is std with 408ea1147's
+  conversions put back as hand recursion, in a scratch copy):
+
+  | file | before: L-FOLD / hand | after: L-FOLD / hand |
+  |---|---|---|
+  | Float program (`import_cost`'s) | 31.93M / 28.10M (+13.6%) | 22.16M / 21.05M (+5.2%) |
+  | `Omega/Omega.sw` | 6.93M / 5.70M (+21.6%) | 5.62M / 4.61M (+21.8%) |
+  | `Map/Spec.sw` (`countOnto`, `lastOr`) | 45.87M / 39.55M (+16.0%) | 31.09M / 29.26M (+6.3%) |
+  | `Doc/Ends.sw` (`spacedComments`) | 54.59M / 51.32M (+6.4%) | 41.15M / 39.89M (+3.2%) |
+  | `Doc/Lays.sw` (`laidOf`, `printedOf`) | 52.67M / 49.57M (+6.3%) | 39.57M / 38.41M (+3.0%) |
+  | `Doc/Print.sw` (`lowerMarks`) | 21.37M / 20.44M (+4.6%) | 16.21M / 15.94M (+1.7%) |
+  | `NonEmptyList/NonEmptyList.sw` (`lastFrom`) | 28.82M / 27.57M (+4.5%) | 21.59M / 21.23M (+1.7%) |
+  | `Text/Basics.sw` (`wordsFrom`) | 10.52M / 10.22M (+2.9%) | 8.14M / 8.05M (+1.1%) |
+
+  Every check also got cheaper with the hand versions: 25-35% fewer steps
+  on these files, and `import_cost`'s six programs 19-31% (all re-recorded).
+  On the probe, the `map` pass went from 178k to 49k steps and the hand
+  pass from 33k to 18k; frames per element from two to one. Time, much
+  noisier: `check --std --no-cache Map/Spec.sw`, user time 3.66-3.87 s
+  before and 3.39-3.65 s after (3 runs each, load about 10; an interim
+  build that allocated a frame record for every call). Guard:
+  `check_work::a_pass_of_list_map_costs_about_what_hand_recursion_does`
+  (map under 4 times hand; 2.7 now, 5.4 before on the same probe from the
+  CLI). `timings::the_largest_read_back_and_deepest_frames_are_reported`'s
+  deepest frames went from 5 to 3.
+- **Not done.** What is left of the gap (about 1.1M on Float, and
+  `Omega.sw`'s own proofs still +22% relative) is the row eliminators'
+  own calls: five definitions unfolded per element (`map`, two `bindDv`,
+  two `bindIn`, `doneD`, `doneIn`), against one. Unfolding `bindDv Total
+  Empty c k` straight to `k c` would close most of it, but while gluing
+  those calls are kept folded and read back as calls, so it would change
+  read-backs and hashes; not tried.
+
 ### SW-6572: `auto` proves a membership in a written list with `List.decMem`, one call; work linear in the list's length (400 items from 11.9 M to 256 k)
 
 `n ∈ [1, …, k]` by `auto` cost about 74·k² on the budget clock (test

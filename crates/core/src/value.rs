@@ -1924,6 +1924,9 @@ enum Frame {
     ReplayElim { spine: Spine, next: usize },
     /// The forced function of an application of a call to `arg`.
     AppTo(Value, Icit),
+    /// The next argument of a definition applied to several at once
+    /// ([`def_call`]). (Boxed: it's large.)
+    DefCallArg(Box<DefCall>),
     /// The unfolding of a call, to force and then keep.
     Unfolded(Rc<Unfolding>, DefId),
     /// The unfolding of a native's call, itself the unfolding of a call of
@@ -2135,6 +2138,24 @@ pub struct CallField {
     spine: Spine,
     /// Whether the call has been unfolded already, if it was a folded call.
     unfolded: bool,
+}
+
+/// What a [`Frame::DefCallArg`] waits for: argument `spine.len()` of a call
+/// of definition `id` in `env` ([`def_call`]), the ones before it evaluated
+/// into `spine`. `args` are the arguments from `first` on.
+struct DefCall {
+    id: DefId,
+    args: Vec<(Rc<Term>, Icit)>,
+    first: usize,
+    env: Env,
+    spine: Spine,
+}
+
+impl DefCall {
+    /// The argument `spine` takes next, if any is left.
+    fn next(&self) -> Option<&(Rc<Term>, Icit)> {
+        self.args.get(self.spine.len() - self.first)
+    }
 }
 
 /// What a [`Frame::FieldOf`] waits for: the call `id call` of stuck field
@@ -2611,8 +2632,117 @@ fn quick(g: &Ev, term: &Rc<Term>, env: &Env) -> Option<Value> {
     }
 }
 
+/// Evaluating `term`, a definition applied to two or more arguments but no
+/// more than its arity (through locations and annotations), as one call:
+/// the arguments are evaluated in order, as the nested applications would
+/// evaluate them, then the definition is unfolded once with all of them.
+/// `None` for any other term. Applied one at a time, each application short
+/// of the arity costs steps and frames to give only what this gives: with
+/// too few arguments [`unfold_now`] runs no case tree, native or float
+/// operation, and an opaque, frozen or proof-erased definition gives the
+/// same at any length. So a call of `List.map`, whose pure use goes through
+/// six-argument `Effect.bindDv`s, costs about what a hand-written recursion
+/// does (SW-6505). A definition the head itself evaluates specially (an
+/// erased proof, an assumption) is left to the general path.
+fn def_call(g: &Ev, term: &Term, env: &Env, stack: &mut Stack) -> Result<Option<Control>> {
+    let mut count = 0;
+    let mut f = term;
+    let id = loop {
+        match f {
+            Term::App(h, _, _) => {
+                count += 1;
+                f = h;
+            }
+            Term::Loc(_, t) | Term::Ann(t, _) => f = t,
+            Term::Def(id) => break *id,
+            _ => return Ok(None),
+        }
+    };
+    let def = g.def(id);
+    if count < 2
+        || count > def.arity
+        || count > DEF_CALL_MAX
+        || erases_proof(g, id)
+        || (def.assumption.is_some() && body_seen(g, id).is_none())
+    {
+        return Ok(None);
+    }
+    // The arguments, last first, without allocating: most calls' arguments
+    // are all quick ([`quick`]), and need no frame.
+    let mut written: [Option<(&Rc<Term>, Icit)>; DEF_CALL_MAX] = [None; DEF_CALL_MAX];
+    let mut f = term;
+    let mut k = count;
+    while !matches!(f, Term::Def(_)) {
+        match f {
+            Term::App(h, a, i) => {
+                k -= 1;
+                written[k] = Some((a, *i));
+                f = h;
+            }
+            Term::Loc(_, t) | Term::Ann(t, _) => f = t,
+            _ => unreachable!("walked above"),
+        }
+    }
+    let mut spine = Spine::new();
+    for (index, (arg, icit)) in written[..count].iter().flatten().enumerate() {
+        match quick(g, arg, env) {
+            Some(value) => spine.push(Elim::App(value, *icit)),
+            None => {
+                let call = Box::new(DefCall {
+                    id,
+                    args: written[index..count]
+                        .iter()
+                        .flatten()
+                        .map(|(a, i)| (Rc::clone(a), *i))
+                        .collect(),
+                    env: env.clone(),
+                    spine,
+                    first: index,
+                });
+                return def_call_args(g, call, stack).map(Some);
+            }
+        }
+    }
+    Ok(Some(Control::Unfold(id, spine)))
+}
+
+/// The most arguments [`def_call`] takes a call with; one with more is
+/// applied one at a time.
+const DEF_CALL_MAX: usize = 8;
+
+/// [`def_call`] from argument `call.spine.len()` on: each argument quick
+/// to evaluate is taken at once, and the first that isn't is evaluated
+/// with a frame waiting for it; once all are in, the definition unfolds.
+/// While erasing, an argument for an erased parameter that isn't quick is
+/// erased, not evaluated, as [`erased_arg`] has it for one application.
+fn def_call_args(g: &Ev, mut call: Box<DefCall>, stack: &mut Stack) -> Result<Control> {
+    while let Some((arg, icit)) = call.args.get(call.spine.len() - call.first) {
+        let icit = *icit;
+        match quick(g, arg, &call.env) {
+            Some(value) => call.spine.push(Elim::App(value, icit)),
+            None if g.machine.erasure.active()
+                && erase::of_def(g, call.id)
+                    .is_some_and(|e| e.params.get(call.spine.len()) == Some(&true)) =>
+            {
+                call.spine.push(Elim::App(erased(), icit))
+            }
+            None => {
+                let (arg, env) = (arg.clone(), call.env.clone());
+                push(g, stack, Frame::DefCallArg(call))?;
+                return Ok(Control::Eval(arg, env));
+            }
+        }
+    }
+    Ok(Control::Unfold(call.id, call.spine))
+}
+
 /// The first step of evaluating `term`.
 fn eval_step(g: &Ev, term: Rc<Term>, env: Env, stack: &mut Stack) -> Result<Control> {
+    if let Term::App(..) = &*term
+        && let Some(control) = def_call(g, &term, &env, stack)?
+    {
+        return Ok(control);
+    }
     Ok(match &*term {
         Term::Var(ix) => Control::Return(env.var(*ix).clone()),
         Term::Def(id) => {
@@ -2917,6 +3047,11 @@ fn resume(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<Contr
             Control::Eval(arg, env)
         }
         Frame::AppFun(f, icit) => apply_step(g, f, value, icit)?,
+        Frame::DefCallArg(mut call) => {
+            let icit = call.next().expect("a frame waits for an argument").1;
+            call.spine.push(Elim::App(value, icit));
+            def_call_args(g, call, stack)?
+        }
         Frame::AppErased(icit) => apply_step(g, value, erased(), icit)?,
         Frame::NativeArg { id, spine, next } => {
             // Forcing an argument whose head is no number, `native::run`
@@ -3527,6 +3662,7 @@ fn resume_rare(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<
         }
         Frame::AppArg(..)
         | Frame::AppFun(..)
+        | Frame::DefCallArg(..)
         | Frame::AppErased(..)
         | Frame::NativeArg { .. }
         | Frame::NativeFolded { .. }
