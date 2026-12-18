@@ -52194,7 +52194,7 @@
     {
       "id": 6505,
       "title": "Computing through List.map costs far more than through hand recursion: SW-6444 turned Omega.toInts, scaleC and divC into xs.map and the Omega proofs every Std Float import loads went from 21.3M to 24.9M steps (+3.6M; SW-6504 measured: hand recursion back gives 21.47M). Keep .map (readable) and make the checker compute it as cheaply (map's unfolding via foldRight? SW-6449's structural foldRight?); then lower import_cost's Float bound. Also measure other L-FOLD conversions in 408ea1147 (Doc, Map/Spec, NonEmptyList, Text/Basics, wordsFrom)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -52202,10 +52202,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 16:01, Opus, est. 45 min; profile first.\n\nLane done 18 Dec (Opus, ~34 min, est. 45): def_call evaluates a definition applied to 2-8 args as one call; Float import 30.76M → 21.12M steps; all import_cost bounds re-recorded (-19..31%); no hash moved; timings deepest-frames 5 → 3. Not run by the lane: examples::soundness (kernel change). Fable review started 16:36 before merge. Follow-ups to file at merge: row-eliminator shortcut (bindDv Total Empty c k → k c; moves hashes), bench baseline re-record.",
+      "body": "Started 18 Dec 16:01, Opus, est. 45 min; profile first.\n\nLane done 18 Dec (Opus, ~34 min, est. 45): def_call evaluates a definition applied to 2-8 args as one call; Float import 30.76M → 21.12M steps; all import_cost bounds re-recorded (-19..31%); no hash moved; timings deepest-frames 5 → 3. Not run by the lane: examples::soundness (kernel change). Fable review started 16:36 before merge. Follow-ups to file at merge: row-eliminator shortcut (bindDv Total Empty c k → k c; moves hashes), bench baseline re-record.\n\nModel result: Opus, worked, ~34 min (est. 45). Cause: List.map is structural but effect-polymorphic (two bindDv, two bindIn, doneD, doneIn per element), and the evaluator applied a definition one argument at a time (~4 steps each). def_call/def_call_args: a definition applied to 2-8 args (≤ arity) is one call. Float import 30.76M → 21.12M; all import_cost bounds re-recorded; timings deepest frames 5 → 3; guard check_work::a_pass_of_list_map_costs_about_what_hand_recursion_does (2.7x, bar 4x). Fable review: merge, no findings (docs/reviews/SW-6505-kernel-review.md). Verifier: 603 tests incl. soundness, core it, import_cost, timings, check_work; tools/fmt and whereabouts --no-cache: pass. Follow-ups SW-7228..7231.",
       "created": "2026-12-11",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "15ea879a7a"
+      ]
     },
     {
       "id": 6506,
