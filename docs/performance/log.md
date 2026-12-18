@@ -46,6 +46,44 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 18 Dec 2026
 
+### SW-7236: SW-6505's one-call evaluation without its allocations and peak heap
+
+- **Status:** in review (kernel evaluator, `crates/core/src/value.rs`,
+  `def_call`, `Frame::DefCallArg`, `Frame::DefCallLast`).
+- **Problem.** After SW-6505 the benchmark baseline failed on allocations
+  (run-prints +14.0%, run-proof-fields +15.2%, text-literal-walk +31.6%,
+  text-nat-to-text +14.0%, text-split-join +10.9%) and text-split-join's
+  peak heap (+66%, 5.4 → 9.0 MB), while steps fell 40-57%.
+- **Cause, measured** (`stitchwort-bench --no-time` on the five, before
+  and after each step). A call with an argument that isn't quick boxed a
+  record and copied the remaining arguments into a `Vec`: two allocations
+  a call, and the whole allocation excess. Keeping the record in the frame
+  and finding each argument in the term again (at most eight
+  applications deep) brought allocations back to the baseline, but
+  text-split-join's peak heap was still +42% (7.7 MB). The rest was
+  liveness, not size: the waiting frame held the call's environment while
+  the last argument was evaluated, where the nested applications' frame
+  for it (`AppFun`) held only the partial call, so whatever that
+  environment kept stayed alive through a deep last argument.
+- **Change.** `Frame::DefCallArg` holds the pending call inline (term,
+  environment, spine so far, argument count; no allocation), and the last
+  argument is waited for by `Frame::DefCallLast`, which holds only the
+  definition and spine.
+- **Measured** (counts are deterministic; steps unchanged by construction,
+  the machine takes the same transitions):
+
+  | benchmark | allocations: baseline / SW-6505 / now | peak heap: baseline / SW-6505 / now | steps: baseline / now |
+  |---|---|---|---|
+  | text-split-join | 586,605 / 650,630 / 586,616 | 5.4 / 9.0 / 5.4 MB | 1,392,370 / 832,312 |
+  | text-literal-walk | 633,612 / 833,618 / 633,612 | 5 / 5 / 5 kB | 1,400,141 / 700,124 |
+  | text-nat-to-text | 5,775,381 / 6,586,459 / 5,775,387 | 8.5 / 9 / 8 kB | 14,979,306 / 6,706,392 |
+  | run-prints | 4,953,713 / 5,644,835 / 4,913,711 | 13 / 13 / 13 kB | 12,171,649 / 5,180,423 |
+  | run-proof-fields | 52,834 / 60,874 / 52,426 | 388 / 380 / 387 kB | 112,533 / 62,961 |
+
+  All of SW-6505's step saving is kept (the steps column is the same with
+  and without this change). The baseline's steps are now stale
+  (improvements); re-recording them is SW-7231's.
+
 ### SW-7234: `auto`'s `size` counts without copying; `lift` reads a draft's body and goal back once per batch
 
 - **Status:** merged (`crates/elab/src/auto.rs` `size`; `crates/elab/src/lift.rs`
