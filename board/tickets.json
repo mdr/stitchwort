@@ -1,5 +1,5 @@
 {
-  "next": 7227,
+  "next": 7228,
   "tickets": [
     {
       "id": 47,
@@ -64827,6 +64827,23 @@
         "impact:low"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7227,
+      "title": "stitchwort fmt (Rust formatter) turns examples/reject/auto-reading-failed.sw into source that doesn't parse: 'theorem belowReads ∀ (x: Nat): … := { forward = h => ?, … }' printed with the colon dropped (SW-7223 lane); reproduce on that file, find the construct (a record of ? holes in a theorem body?), fix the printer, and check the self-hosted formatter does the same (formatters behave the same)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:major"
+      ],
+      "epic": "syntax-language",
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
