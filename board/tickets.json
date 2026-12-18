@@ -1,5 +1,5 @@
 {
-  "next": 7194,
+  "next": 7195,
   "tickets": [
     {
       "id": 47,
@@ -64170,6 +64170,22 @@
       ],
       "epic": "test-infra",
       "body": "Started 18 Dec 05:15, Sonnet, together (both touch import_cost BOUNDS), est. 30 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7194,
+      "title": "[Sonnet] Loader soft edges: dot calls on list literals ([x, ..acc].all), a ++ b, pattern-bound variables of library constructors, library call results and sections (.drop 1) have unknown receivers, so the pre-pass links every same-named method (Text.take etc., core so always reachable). Give the pre-pass those receiver kinds (or require a core target's namespace be mentioned); then restore List/Zip.sw's 17 calls SW-7192 wrote as List.f xs … to dot form, and add a test that Float's closure (ns_graph --std) has no Text.sw/Membership.sw. Import steps must not rise (SW-7192, SW-7193 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
