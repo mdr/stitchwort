@@ -1,5 +1,5 @@
 {
-  "next": 7179,
+  "next": 7181,
   "tickets": [
     {
       "id": 47,
@@ -63877,6 +63877,38 @@
       ],
       "epic": "diagnostics",
       "body": "Started 18 Dec 01:40, Sonnet, est. 30 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7179,
+      "title": "[DeepSeek] Bool-as-proposition printed differently on the two sides of a mismatch: 'expected `f c`, but this has type `True = True`' (expected f c = True shown as f c, found keeps = True); print both sides the same way. Repro: theorem u in examples/reject/match-equation-transport-shown.sw with the match's equation unnamed (SW-1940 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7180,
+      "title": "[DeepSeek] crates/cli/tests/running/examples.rs: assert_no_compiler_names and writes_j are two hand-written word scanners; share one helper (SW-1940 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
