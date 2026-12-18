@@ -64951,7 +64951,7 @@
     {
       "id": 7233,
       "title": "[Opus] Share type values' arguments: Value::Data's DataArgs as Rc<[Value]>, with a pointer test in identical and push_all (docs/proposals/shared-term-walks.md stage 1): copying p ∨ (q ∨ …) copies the whole chain today, so long ∨/∧ goals take k³ time (6.3 s at 400 atoms; est. ~0.75 s after). No kernel rule changes; results unchanged (D3447: orchestrator's call); Fable review before merge. After SW-7230 (same file).",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -64959,7 +64959,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 19:44, Opus, est. 50 min.",
+      "body": "Started 18 Dec 19:44, Opus, est. 50 min.\n\n18 Dec 20:13, Opus: done in 79c6acff0b. DataArgs is Rc<[Value]> (Values' bounded drop, shared empty); identical and conv_step's Data arm short-cut on the same allocation. Probe (base 4fd4244bf4, already 3.7 s at 400 after SW-7230/7236): auto 400 atoms 3,734 → 388 ms, 200 534 → 105, 100 92 → 30; Inr chain 400 3,983 → 131, 600 13,731 → 290 ms; steps/nodes identical. Bench --no-time: SW-7236's five steps/peak identical, allocations equal or fewer; check-closed-indexed allocations -2.6%. Tests: core unit (new a_copied_type_value_is_compared_by_its_shared_arguments + 4), core it 521/521, soundness examples, driver hash_stability|import_cost|pinned 27/27, bench check_work 23/23. Perf log entry added.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
