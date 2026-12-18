@@ -1,5 +1,5 @@
 {
-  "next": 7174,
+  "next": 7175,
   "tickets": [
     {
       "id": 47,
@@ -63744,7 +63744,7 @@
     {
       "id": 7172,
       "title": "[DeepSeek] Since SW-7171 searches share the editor's +nav+ty cache keys, the separate +nav search entries and crates/lsp/tests/it/common/mod.rs's fill_for_searches helper (and its comment) look stale; confirm no path still reads +nav without +ty and remove them (SW-7171 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63752,9 +63752,9 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Started 17 Dec 23:44, DeepSeek, est. 20 min.",
+      "body": "Started 17 Dec 23:44, DeepSeek, est. 20 min.\n\n17 Dec: closed, nothing to remove (DeepSeek, ~25 min, est. 20, worked: stopped correctly). +nav entries are still made by no-bundle search sessions (Session::for_stack → load_libraries_for_probes), CLI navigable sessions (check --index, rename trials), and context_at_text/members_at_text, which call enable_navigation unconditionally (same bug as SW-7171) → new ticket.",
       "created": "2026-12-17",
-      "updated": "2026-12-17",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
@@ -63771,6 +63771,23 @@
       "body": "Started 17 Dec 23:44, Sonnet, est. 40 min; measure bundle size and first-search time; implement only if the bundle grows little (report either way).\n\n17 Dec 23:55, orchestrator's call: not merged. Equations in the bundle cut the first playground search 6.4 → 3.4 s but grow std.cache.gz 7.6 → 39.3 MB (+415%; each of 1014 eqs entries carries its own ~95 KB dependency header). A 32 MB bigger download for 3 s once is a bad trade. If revisited: entries sharing one dependency header, or cheaper equation making. Branch dropped (commit 99d821d9b2 for reference). Model result: Sonnet, worked (stopped at the size bar as briefed), ~10 min (est. 40).",
       "created": "2026-12-17",
       "updated": "2026-12-17",
+      "commits": []
+    },
+    {
+      "id": 7174,
+      "title": "[DeepSeek] context_at_text and members_at_text (crates/driver/src/at.rs ~1179, ~1220) call enable_navigation() unconditionally, dropping expression-type recording like SW-7171's bug: on a bundle/editor session they read +nav instead of +nav+ty and check std from source. Guard them as SW-7171 did (navigation_enabled); likely also why SW-1807 found members/context on a kept session empty and slow; test with file hits/misses (SW-7172 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
       "commits": []
     }
   ]
