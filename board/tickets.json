@@ -64259,7 +64259,7 @@
     {
       "id": 7198,
       "title": "[Sonnet] Search: a premise a = b is also searched with b replaced by a (finds SW-2182's eqTrue, equalOf, absDiffFixed); logic like SW-2186's ∧ split, after an empty first pass (SW-7196 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -64267,7 +64267,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 07:01, Sonnet, est. 30 min.",
+      "body": "Started 18 Dec 07:01, Sonnet, est. 30 min.\n\nDone: substituted_alternatives (elab) + with_substituted (driver); eqTrue/equalOf/absDiffFixed now hit, 8 other queries unchanged; 3 search_match tests; guide updated.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
