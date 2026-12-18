@@ -64959,7 +64959,7 @@
     {
       "id": 7234,
       "title": "auto.rs size (~2666) clones the value at every node it counts (quadratic per call); lift reads auto's solution back four times per declaration (parts, captures, parts again, proof_in_spine; ~half of elaboration at 700 atoms): count without cloning, read back once (shared-term-walks.md findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64967,10 +64967,13 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 17:36, Sonnet, est. 35 min.",
+      "body": "Started 18 Dec 17:36, Sonnet, est. 35 min.\n\nModel result: Sonnet, needed fixes (read-back memo keyed on trail length only; orchestrator added meta_epoch to the key), ~17 min (est. 35). auto size walks by reference; lift's unrefine_before memoised per batch for read-backs that never consulted keep. Probe elaboration: k=200 633 → 391 ms, k=400 4,852 → 2,665 ms; hashes unchanged. Verifier: 44 tests (examples accept/reject, hash_stability, elab scan/undo/auto/lift, auto_membership_speed), tools/fmt --no-cache: pass. Remaining cost SW-7235.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "25264a0b5e",
+        "e951c2fd05"
+      ]
     },
     {
       "id": 7235,
