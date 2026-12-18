@@ -54,6 +54,13 @@ impl Session {
         }
     }
 
+    /// The warnings made since `mark`, taken out of the session; those
+    /// from before it stay, so a rewind to `mark` finds what it left.
+    pub fn warnings_since(&mut self, mark: &Mark) -> Vec<stitchwort_syntax::Diagnostic> {
+        self.warnings
+            .split_off(mark.warnings.min(self.warnings.len()))
+    }
+
     /// Puts the session back as it was at `mark`: the files, declarations,
     /// names, warnings, library files loaded and everything recorded about
     /// them since are forgotten (`stitchwort_elab::rewind`), so checking the
@@ -158,7 +165,15 @@ impl Session {
         f: impl FnOnce(&mut Session) -> T,
     ) -> Result<T, Cancelled> {
         self.elab.kernel.machine.budget.watch_cancel(true);
-        let result = f(self);
+        // A check that panics mustn't leave the flag watched: a server that
+        // catches the panic goes on to checks that aren't cancellable.
+        let result = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self))) {
+            Ok(result) => result,
+            Err(panic) => {
+                self.elab.kernel.machine.budget.watch_cancel(false);
+                std::panic::resume_unwind(panic);
+            }
+        };
         // Read once more at the end: a check replayed from the cache, say,
         // may run no operation that would have seen the flag.
         let cancelled = self.elab.kernel.machine.budget.cancel_requested();

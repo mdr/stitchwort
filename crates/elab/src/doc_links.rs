@@ -175,6 +175,29 @@ impl Elaborator {
             .find(|key| self.is_known_key(key, None))
     }
 
+    /// A digest of every project namespace's pre-pass names: what a doc
+    /// link may resolve to besides what is loaded. A namespace kept as it
+    /// was has the same doc-link warnings while this digest is the same.
+    pub fn doc_link_names_digest(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let view = self.session.project.for_doc_links();
+        let mut all: Vec<(&String, Vec<String>)> = view
+            .all_declared()
+            .map(|(ns, keys)| {
+                let mut keys: Vec<String> = keys
+                    .iter()
+                    .map(|(k, kind)| format!("{k}:{kind:?}"))
+                    .collect();
+                keys.sort();
+                (ns, keys)
+            })
+            .collect();
+        all.sort();
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        all.hash(&mut hasher);
+        hasher.finish()
+    }
+
     /// Where the doc links being worked out are: the namespace being
     /// checked, if it is a project's, and what it uses.
     fn link_home(&self) -> Option<Home<'_>> {

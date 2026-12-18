@@ -16,6 +16,7 @@ mod hover_scope;
 mod include;
 mod interface_pass;
 mod lint_fix;
+mod live_freshness;
 mod multi_file;
 mod namespaces;
 mod navigation;
