@@ -64149,7 +64149,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Started 18 Dec 05:15, Sonnet, together (both touch import_cost BOUNDS), est. 30 min.",
+      "body": "Started 18 Dec 05:15, Sonnet, together (both touch import_cost BOUNDS), est. 30 min.\n\nCause: Zip.sw has dot calls .take/.drop/.count/.all whose receiver the pre-pass can't type (list literals, (a ++ b), pattern-bound vars, library Call results, (.drop 1) sections), so they link to Text.take etc. (Text is core ns, always reachable); the soft edge was dropped before only because Text reached Zip via Result and SortLemmas. Fix: those calls written List.f xs (17 lines). Float 38.17M -> 33.92M; List/Nat/Int/Text/Map unchanged. A loader fix would need receiver kinds for list literals, ++, pattern-bound library ctor vars, library calls: not small.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -64165,7 +64165,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Started 18 Dec 05:15, Sonnet, together (both touch import_cost BOUNDS), est. 30 min.",
+      "body": "Started 18 Dec 05:15, Sonnet, together (both touch import_cost BOUNDS), est. 30 min.\n\nBounds were last recorded 11 Dec (6b1f1ddbdc/4100ed94e2); stale for all six already at SW-2004's parent (std growth; per-commit attribution not done, an old-std/new-checker bisect doesn't load). Re-recorded on lane/SW-7192 after SW-7192. import_cost is in no Taskfile or docs/testing.md set (only the library binary of stitchwort-driver, so broad/all tiers).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
