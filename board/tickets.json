@@ -8921,7 +8921,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "From docs/research/std-lemma-libraries.md, T4, after SW-2183. 90 min.\n\nAudit note (22 Nov): 22 Nov: still true; no search --duplicates option in crates/cli.\n\nTriage (D3799, 2026-11-29): search --duplicates NAMESPACE (solve_direct). Size M. Evidence: no duplicates option in crates/cli/src\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. still true Evidence: no duplicates option in crates/cli/src\n\nStarted 18 Dec 08:45, Sonnet, est. 40 min.",
+      "body": "From docs/research/std-lemma-libraries.md, T4, after SW-2183. 90 min.\n\nAudit note (22 Nov): 22 Nov: still true; no search --duplicates option in crates/cli.\n\nTriage (D3799, 2026-11-29): search --duplicates NAMESPACE (solve_direct). Size M. Evidence: no duplicates option in crates/cli/src\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. still true Evidence: no duplicates option in crates/cli/src\n\nStarted 18 Dec 08:45, Sonnet, est. 40 min.\n\n18 Dec: search --duplicates NAMESPACE built: statement_pattern (whole_only) per theorem against std + other project lemmas, instance relation at Whole place only. Test duplicates_lists_the_theorems_a_library_lemma_already_states passes; search:: group 26/26. AoC: Day01 0/11 (34 s cold std cache), Day07 0/27 (1.2 s), Day03 1/21 (getAfterPrefix restates Aoc.Common.Proofs.Bits.getAppendWidth, 15 s).",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
