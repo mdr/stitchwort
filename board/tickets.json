@@ -63957,7 +63957,7 @@
     {
       "id": 7183,
       "title": "[Opus] An operand of = with computation type (Effect.Comp …) is silently run: a.inner = b.inner on Comp fields means Done (runPure a.inner) = Done (runPure b.inner), a statement about results, not computations (SW-7178 found it in derived ext and hand-written theorems). Find where the effects pass does this and whether it is intended; if intended, document it in the guide and consider a hint where a statement compares computations; if not, a design note (SW-7178 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63965,7 +63965,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 18 Dec 02:37, Opus, est. 30 min (investigation + note; no code change without a decision).",
+      "body": "Started 18 Dec 02:37, Opus, est. 30 min (investigation + note; no code change without a decision).\n\nFinding in docs/reviews/SW-7183-equality-of-computations.md: unintended, a gap in D1140 (a) (passed_operand misses dot-form operands); fix recommended as orchestrator's call; also (e : Comp …) refused for every e (bug), ∧ via Bool if in def Prop bodies (low).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
