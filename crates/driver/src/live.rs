@@ -673,6 +673,9 @@ pub struct LiveProject {
     /// `importable_from_project` filters for each file. Made from the
     /// syntax on the first answers after the files are read again.
     declared: Option<BTreeMap<String, Vec<Declared>>>,
+    /// The digest of the project's namespaces' names when the steps kept
+    /// were planned ([`stitchwort_elab::Elaborator::doc_link_names_digest`]).
+    doc_names: Option<u64>,
     /// The names in scope in each file of the namespaces checked as the
     /// focus's, by path: what the session knows only while it is still in
     /// that namespace.
@@ -985,6 +988,7 @@ impl LiveProject {
             outlines: BTreeMap::new(),
             outlines_stale: true,
             declared: None,
+            doc_names: None,
             names: BTreeMap::new(),
             planned_ahead: false,
             answered: 0,
@@ -2003,11 +2007,26 @@ impl LiveProject {
                         .all(|e| self.steps[..k].iter().any(|p| p.name == e.target))
                 })
             });
-            if valid {
+            // Doc links add no dependency, so a kept step's `W-DOC-LINK`
+            // warnings were worked out against the names of the other
+            // namespaces as they were: once those change, a step with a
+            // doc link is checked again, and what comes before it stays.
+            let digest = self.session.elab.doc_link_names_digest();
+            let stale_links = if self.doc_names == Some(digest) {
+                None
+            } else {
+                self.steps.iter().position(|s| {
+                    analysis
+                        .namespace(&s.name)
+                        .is_some_and(|ns| ns.modules().iter().any(|m| !m.doc_links.is_empty()))
+                })
+            };
+            if valid && stale_links.is_none() {
+                self.doc_names = Some(digest);
                 break analysis;
             }
             // Rewinding puts back the project's tables, so read it again.
-            self.rewind_to(0);
+            self.rewind_to(if valid { stale_links.unwrap_or(0) } else { 0 });
         };
         let mut all: BTreeSet<String> = self.namespace_files.keys().cloned().collect();
         if let Some(scope) = &self.scope {
@@ -2378,7 +2397,7 @@ impl LiveFile {
             Err(Cancelled) => Err(Cancelled),
             Ok(loaded) => {
                 self.diagnostics = match loaded {
-                    Ok(_) => std::mem::take(&mut self.session.warnings),
+                    Ok(_) => self.session.warnings_since(&self.base),
                     Err(diagnostics) => diagnostics,
                 };
                 self.names = self.session.elab.names_in_scope();
