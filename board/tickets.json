@@ -5951,7 +5951,7 @@
     {
       "id": 1922,
       "title": "[Sonnet] Editor freshness and panic safety: stale doc-link warnings on namespaces not rechecked, the single-file check takes warnings from before its mark, a panic in a check leaves cancel-watching on",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -5962,9 +5962,9 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From docs/reviews/code-review-driver.md (lane D). L5-L7. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Stale doc-link warnings and cancel-watching left on after a panic; no repro written. Size M. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Driver/LSP freshness and panic-safety paths need the editor session environment.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `python3 lsp2.py probes/SW-1922 probes/SW-1922.script.py (stdio LSP: open A,B; edit B's foo->bar and back)` Saw: A's W-DOC-LINK 'doc link B.foo names nothing' appears after B renames foo and clears when foo returns; no stale warning Expected: stale doc-link warning on a namespace not rechecked (L5) Note: Only L5 probed: A is rechecked here. L6 (warnings before a mark) and L7 (panic leaves cancel-watching on; needs a panic) not reachable through the protocol; lsp2.py is a reusable stdio client",
+      "body": "From docs/reviews/code-review-driver.md (lane D). L5-L7. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Stale doc-link warnings and cancel-watching left on after a panic; no repro written. Size M. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Driver/LSP freshness and panic-safety paths need the editor session environment.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `python3 lsp2.py probes/SW-1922 probes/SW-1922.script.py (stdio LSP: open A,B; edit B's foo->bar and back)` Saw: A's W-DOC-LINK 'doc link B.foo names nothing' appears after B renames foo and clears when foo returns; no stale warning Expected: stale doc-link warning on a namespace not rechecked (L5) Note: Only L5 probed: A is rechecked here. L6 (warnings before a mark) and L7 (panic leaves cancel-watching on; needs a panic) not reachable through the protocol; lsp2.py is a reusable stdio client\n\nStarted 18 Dec 13:31, Sonnet, est. 45 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
