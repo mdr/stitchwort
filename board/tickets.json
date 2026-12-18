@@ -18184,7 +18184,7 @@
     {
       "id": 3706,
       "title": "[Sonnet] Proof search suggests Shop.Spec.totalAppend _ _ with _ where arguments are fixed by unification; name them (xs ys) as for library lemmas (SW-3701)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -18192,10 +18192,12 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Triage (D3799, 2026-11-29): Name arguments fixed by unification (xs ys) for project lemmas as for library lemmas. Size S. Evidence: no commit cites SW-3706\n\nStarted 18 Dec 09:51, DeepSeek, est. 25 min.",
+      "body": "Triage (D3799, 2026-11-29): Name arguments fixed by unification (xs ys) for project lemmas as for library lemmas. Size S. Evidence: no commit cites SW-3706\n\nStarted 18 Dec 09:51, DeepSeek, est. 25 min.\n\nModel result: DeepSeek, worked, ~18 min (est. 25). Cause: the simplest-first ladder's checks clear the elaborator's metavariables, goal variables included, so later plans printed _; the goal is reopened after the ladder. Std and project lemmas both now print xs ys in --simplest-first and the editor code action; new test simplest_first_names_a_project_lemmas_arguments.",
       "created": "2026-11-17",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "6b9d80473d"
+      ]
     },
     {
       "id": 3714,
