@@ -64951,7 +64951,7 @@
     {
       "id": 7233,
       "title": "[Opus] Share type values' arguments: Value::Data's DataArgs as Rc<[Value]>, with a pointer test in identical and push_all (docs/proposals/shared-term-walks.md stage 1): copying p ∨ (q ∨ …) copies the whole chain today, so long ∨/∧ goals take k³ time (6.3 s at 400 atoms; est. ~0.75 s after). No kernel rule changes; results unchanged (D3447: orchestrator's call); Fable review before merge. After SW-7230 (same file).",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64959,7 +64959,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 18 Dec 19:44, Opus, est. 50 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -65298,7 +65298,7 @@
     {
       "id": 7253,
       "title": "[Sonnet] def_call kernel tests (SW-7236 review N1): crates/core/tests/it/def_call.rs uses only quick number literals with symmetric sums, so DefCallArg/DefCallLast/def_call_arg never run; add position-sensitive results with non-quick arguments in each pattern at arities 2, 3, 8; through Loc/Ann wrappers; read-back of a stuck call with mixed icities; nine non-quick arguments; two erasure cases while running",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65306,7 +65306,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 18 Dec 19:44, Sonnet (SW-7253 with SW-7255 in one lane), est. 35 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -65330,7 +65330,7 @@
     {
       "id": 7255,
       "title": "[Sonnet] Row-shortcut tests left from SW-7230's Fable review F4: refusal of a changed bindIn with E-BUILTIN and the stale_pins_fall_back route binding no shortcut; a pure List.map program compared across run, run --reference and run --machine; a core it test of the shortcut without the elaborator",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65338,7 +65338,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 18 Dec 19:44, Sonnet (SW-7253 with SW-7255 in one lane), est. 35 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
