@@ -497,16 +497,10 @@ impl Mutation {
     }
 }
 
-/// The shared closers, in the order this fuzzer tries them (`cases` before
-/// `algebra`), with `byDecision` fully qualified because a mutated file need
-/// not import it.
-const CLOSERS: &[&str] = &[
-    SEARCH_CLOSERS[0],
-    SEARCH_CLOSERS[1],
-    SEARCH_CLOSERS[3],
-    SEARCH_CLOSERS[2],
-    SEARCH_CLOSERS[4],
-];
+/// The closers `search --at` tries, in its order; `Std.byDecision` is
+/// written in full there, which a mutated file needs since it need not
+/// import it.
+const CLOSERS: &[&str] = SEARCH_CLOSERS;
 
 /// Relations and connectives, and what each may become.
 const OPERATORS: &[(&str, &[&str])] = &[
