@@ -64419,7 +64419,7 @@
     {
       "id": 7206,
       "title": "[DeepSeek] std: general Nat lemmas live in Std.Float.Theory (atLeastOf: Nat.leq a b = True → a ≤ b; leOfLeqFalse: Nat.leq v u = False → u ≤ v; others): move to Nat (or point at the existing Nat lemma if one states the same and drop the copy), update the Float proofs that use them (SW-7202 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
