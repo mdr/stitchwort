@@ -1782,12 +1782,29 @@ fn refutes(cx: &Ctx, h: &Term, test: &Value) -> Result<(Term, Value)> {
 enum PropHead {
     Def(DefId),
     Data(DataId),
+    /// An equation `a = b` at a data type, with neither side a constructor
+    /// or number: what a type's `DecEq` decides, and what a reading of its
+    /// `==` reads as. `a = False` is not one: it is a fact about one
+    /// value, which `DecEq` doesn't decide.
+    EqAt(DataId),
 }
 
 fn prop_head(prop: &Value) -> Option<PropHead> {
     match prop {
         Value::Call(f, ..) | Value::Neutral(Head::Def(f), _) => Some(PropHead::Def(*f)),
         Value::Data(d, _) => Some(PropHead::Data(*d)),
+        Value::Eq(ty, a, b) => {
+            let open = |v: &Value| {
+                !matches!(
+                    v,
+                    Value::Ctor(..) | Value::Nat(_) | Value::NatAdd(..) | Value::Chars(_)
+                )
+            };
+            match &**ty {
+                Value::Data(d, _) if open(a) && open(b) => Some(PropHead::EqAt(*d)),
+                _ => None,
+            }
+        }
         _ => None,
     }
 }
@@ -1842,6 +1859,7 @@ fn reading_sides(g: &Ev, reading: DefId) -> Result<Option<(Opened, Value, Value)
 fn own_proposition(g: &Ev, prop: &Value) -> Result<bool> {
     let args: Vec<Value> = match prop {
         Value::Data(_, args) => args.to_vec(),
+        Value::Eq(_, a, b) => vec![(**a).clone(), (**b).clone()],
         Value::Call(_, spine, _) | Value::Neutral(Head::Def(_), spine) => {
             let mut args = Vec::new();
             for e in spine.iter() {
@@ -2054,6 +2072,11 @@ impl Elaborator {
     pub(crate) fn check_reading_decisions(&mut self, reading: DefId, at: Span) {
         let found = (|| -> Result<Vec<(DefId, Mismatch)>> {
             let g = &self.ev();
+            // A derived reading (`T.%sameReads`) is no one's to follow: its
+            // author can't write it another way.
+            if generated(g, reading) {
+                return Ok(Vec::new());
+            }
             let Some((_, _, prop)) = reading_sides(g, reading)? else {
                 return Ok(Vec::new());
             };
@@ -2104,7 +2127,9 @@ impl Elaborator {
                 return Ok(Vec::new());
             };
             let mut readings: Vec<DefId> = (self.tables.readings.iter())
-                .filter(|(id, r)| r.polarity && crate::auto::visible(self, **id))
+                .filter(|(id, r)| {
+                    r.polarity && !generated(g, **id) && crate::auto::visible(self, **id)
+                })
                 .map(|(id, _)| *id)
                 .collect();
             readings.sort_by(|a, b| g.def(*a).path().cmp(g.def(*b).path()));
