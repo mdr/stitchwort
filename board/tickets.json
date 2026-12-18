@@ -63875,7 +63875,7 @@
     {
       "id": 7178,
       "title": "[Sonnet] Holder.ext fails silently: record Holder = { inner: Effect.Comp Effect.NoOp Effect.NoRes Nat } (examples/reject/effect-pass-record.sw) derives T.ext, whose proof fails with E-REFL 'byComputing can't prove this'; derive_ext drops it. Fix the ext derivation for such fields or exclude them in the plan, then route derive_ext through Elaborator::generated_failure like the other derivers (SW-1930 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63883,10 +63883,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 01:40, Sonnet, est. 30 min.",
+      "body": "Started 18 Dec 01:40, Sonnet, est. 30 min.\n\nModel result: Sonnet, needed fixes (missed re-recording effect-pass-computations' hash snapshot, which lost its 'Holder.ext <none>' line; orchestrator fixed), ~21 min (est. 30). Cause: = on a Comp operand runs it, so the ext hypothesis compared results; records with a Comp/CompIn/CompD-headed field now get no T.ext; other ext failures E-INTERNAL. Follow-ups SW-7182 (nested), SW-7183 (= on computations).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "3b428f1120"
+      ]
     },
     {
       "id": 7179,
