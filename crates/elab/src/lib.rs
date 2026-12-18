@@ -158,6 +158,8 @@ mod ring;
 mod rows;
 mod run_lets;
 mod saturate;
+#[cfg(test)]
+mod scan_tests;
 mod scope;
 pub mod search;
 mod set_operators;
