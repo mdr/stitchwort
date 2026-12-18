@@ -1,5 +1,5 @@
 {
-  "next": 7175,
+  "next": 7176,
   "tickets": [
     {
       "id": 47,
@@ -63788,6 +63788,23 @@
       ],
       "epic": "editor-playground",
       "body": "Started 18 Dec 00:00, DeepSeek, est. 25 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7175,
+      "title": "stitchwort-fmt fuzz::the_formatter_never_panics_and_is_idempotent fails on main (18 Dec 00:25): case 7975 (seed 0x9e3779b97f4a7c15), internal error: a \"\"\" text-block token with ${…} interpolations (and an emoji) changes between passes. Suspects from 17 Dec: SW-1481 (5857a0ffe3, lexer: ${…} in a string must close on its line), SW-1954 (7e52e6b7f7, how multi-line tokens are compared). Found by SW-3981's lane; the fuzz test is in no verifier filter",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:major"
+      ],
+      "epic": "syntax-language",
+      "body": "Started 18 Dec 00:15, Sonnet, est. 30 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
