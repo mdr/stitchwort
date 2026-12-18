@@ -152,6 +152,19 @@ fn the_step_budget_stops_resolution() {
     assert_eq!(load(Some(5), DEEP).0, vec!["E-INSTANCE-BUDGET"]);
 }
 
+/// Deriving `==` looks for an instance for each field's type: running out of
+/// the budget there is reported, not read as "no instance" (which would
+/// leave the type without `==` for a reason that is only a limit; SW-1933).
+#[test]
+fn the_budget_running_out_in_a_derive_is_reported() {
+    let source = "\
+type Wrap =
+  | MkWrap (xs: List (List (List (List Nat))))
+";
+    assert_eq!(load(None, source).0, Vec::<&str>::new());
+    assert_eq!(load(Some(2), source).0, vec!["E-INSTANCE-BUDGET"]);
+}
+
 /// The budget is for the whole tree of an obligation, across the rounds it
 /// waits: retrying doesn't refill it.
 #[test]

@@ -2523,7 +2523,9 @@ impl Elaborator {
             let goal = interface_goal(self, &ob.goal)?;
             let mut failed = None;
             if let Some((i, arg)) = goal {
-                crate::undo::transaction(&mut ob_cx, |cx| match attempt(cx, &ob, i, &arg) {
+                // A failure that isn't strict is thrown away, so its hints
+                // (a scan of the environment) aren't built.
+                let run = |cx: &mut Ctx| match attempt(cx, &ob, i, &arg) {
                     Ok(Attempt::Solved) => Ok(Some(())),
                     Ok(Attempt::Wait(_)) => Ok(None),
                     Err(e) if crate::undo::fatal(&e) => Err(e),
@@ -2531,7 +2533,12 @@ impl Elaborator {
                         failed = Some(e);
                         Ok(None)
                     }
-                })?;
+                };
+                if strict {
+                    crate::undo::transaction(&mut ob_cx, run)?;
+                } else {
+                    crate::check::only_tested(&mut ob_cx, |cx| crate::undo::transaction(cx, run))?;
+                }
             }
             if strict && let Some(e) = failed {
                 return Err(e);
@@ -2639,6 +2646,10 @@ pub(crate) fn findable(cx: &mut Ctx, goal: &Value) -> Result<Option<Diagnostic>>
             match cx.e.solve_tree(&meta, true) {
                 Ok(()) => {}
                 Err(e) if crate::undo::fatal(&e) => return Err(e),
+                // Running out of the search's budget says nothing about
+                // whether an instance exists: it's reported, not read as
+                // "no instance" (D2543; SW-1933).
+                Err(e) if e.code == "E-INSTANCE-BUDGET" => return Err(e),
                 Err(e) => why = Some(e),
             }
             Ok(None::<()>)
