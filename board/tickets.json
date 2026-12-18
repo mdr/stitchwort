@@ -64266,7 +64266,7 @@
     {
       "id": 7198,
       "title": "[Sonnet] Search: a premise a = b is also searched with b replaced by a (finds SW-2182's eqTrue, equalOf, absDiffFixed); logic like SW-2186's ∧ split, after an empty first pass (SW-7196 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64274,10 +64274,12 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 07:01, Sonnet, est. 30 min.",
+      "body": "Started 18 Dec 07:01, Sonnet, est. 30 min.\n\nModel result: Sonnet, worked, ~35 min (est. 30). Premise a = b with a bare hole on one side and a closed other side: search also the statement with the premise dropped and the hole replaced; whole-statement only; hits after the direct ones. Orchestrator's call: runs even when the first pass found something (eqTrue/equalOf's first pass returns the loose Nat.equalReads), unlike SW-2186's alternatives. eqTrue/equalOf now find DecEq.refl, absDiffFixed finds Nat.absDiffSelf; 6 other queries unchanged.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "5b7c76e725"
+      ]
     },
     {
       "id": 7199,
