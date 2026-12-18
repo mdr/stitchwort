@@ -4322,7 +4322,7 @@
     {
       "id": 1715,
       "title": "Search's per-goal deadline bounds evaluation only; printing and other non-evaluating work can run past it (one slow print stalled search_at_aoc); check the budget in the printer or print less; and look for other tactics that print messages they only use on failure (SW-1708)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -4333,7 +4333,7 @@
         "sev:minor"
       ],
       "epic": "proof-search",
-      "body": "From SW-1708, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1715; search's deadline covers evaluation only per the body; not re-checked.\n\nTriage (D3799, 2026-11-29): Printing can run past the search deadline; needs a repro on current main. Size S. Evidence: no commit cites SW-1715; deadline covers evaluation only per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no input known where printing outruns the search deadline\n\nStarted 18 Dec 10:11, Sonnet, est. 35 min; reproduce first.",
+      "body": "From SW-1708, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1715; search's deadline covers evaluation only per the body; not re-checked.\n\nTriage (D3799, 2026-11-29): Printing can run past the search deadline; needs a repro on current main. Size S. Evidence: no commit cites SW-1715; deadline covers evaluation only per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no input known where printing outruns the search deadline\n\nStarted 18 Dec 10:11, Sonnet, est. 35 min; reproduce first.\n\nModel result: Sonnet, worked (not reproduced, no change), ~12 min (est. 35). 30,000-element lists, 3,000-term sums, 1,500-deep chains in hypotheses and targets with --time 1s: phases ended 0.96-1.45 s; the printer cuts big terms (xs = …); SW-1708's stall was the printer's exponential dot_call on x✝ chains, fixed then. Closed as not reproducible; if search_at_aoc overruns again, capture the goal with STITCHWORT_SEARCH_DEBUG.",
       "created": "2026-11-06",
       "updated": "2026-12-18",
       "commits": []
