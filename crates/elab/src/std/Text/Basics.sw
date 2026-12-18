@@ -1,5 +1,15 @@
 --| Text functions that were in the core: the text natives no compiler path
 --| names, and the helpers they need.
+--|
+--| **Cost.** To proofs a text is its list of characters and each function is
+--| defined on that list, so `Text.length text = text.toList.length` reads as
+--| O(n) list work. When a program runs (`stitchwort run`, `--native`, a built
+--| executable) these definitions are replaced by natives, bound to them by
+--| content hash (crates/rt/src/natives.rs): `length`, `isEmpty`, `uncons`, `take`
+--| and `drop` (with `get`, `getOr`, `getLt` and `slice`: see `Text/Slice.sw`)
+--| take O(1), and `append`, `concat`, `fold`, `trim`, `contains`, `split`, `join`,
+--| `repeat`, comparison, `toList` and `fromList` are linear in the characters
+--| they read or write.
 -- (docs/proposals/prelude-slim.md stage 3)
 -- This file depends on the core alone (and `Option.map`), so a program that
 -- splits or trims text doesn't also load the lemmas in `Text.sw`.
