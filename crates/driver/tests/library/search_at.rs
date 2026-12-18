@@ -89,6 +89,16 @@ fn at(text: &str, line: usize) -> AtReport {
 
 /// [`at`], with the given options.
 fn at_with(text: &str, line: usize, options: &AtOptions) -> AtReport {
+    at_with_elapsed(text, line, options).0
+}
+
+/// [`at_with`], and how long `search_at` itself took (not loading the
+/// library or the file).
+fn at_with_elapsed(
+    text: &str,
+    line: usize,
+    options: &AtOptions,
+) -> (AtReport, std::time::Duration) {
     with_session(STACK, Session::for_stack, |session| {
         let (file, diagnostics) = load(session, text);
         assert!(
@@ -109,7 +119,8 @@ fn at_with(text: &str, line: usize, options: &AtOptions) -> AtReport {
             .budget
             .start(checking.elab.options.limits);
         load(&mut checking, text);
-        session
+        let started = std::time::Instant::now();
+        let report = session
             .search_at(
                 &found,
                 "goals.sw",
@@ -117,7 +128,8 @@ fn at_with(text: &str, line: usize, options: &AtOptions) -> AtReport {
                 &Scope::File,
                 Some(&mut checking),
             )
-            .unwrap_or_else(|d| panic!("{}: {}", d.code, d.message))
+            .unwrap_or_else(|d| panic!("{}: {}", d.code, d.message));
+        (report, started.elapsed())
     })
 }
 
@@ -759,6 +771,31 @@ def fib: Nat → Nat
         assert!(session.elab.check_proof(&quick).is_ok());
         assert!(!session.elab.kernel.machine.budget.take_timed_out());
     });
+}
+
+/// SW-1240: every phase of the search stops at the deadline, not only the
+/// checks. A large term in the goal made rewrite planning print it for each
+/// call it saw, running past `--time` by seconds; the search returns within
+/// a second of its time even when there is far more planning to do.
+#[test]
+fn planning_respects_the_deadline() {
+    let items: Vec<String> = (0..30000).map(|i| (i % 10).to_string()).collect();
+    let text = format!(
+        "import Std (Nat, List)\n\ntheorem bigList (xs: List Nat): \
+         List.length (xs ++ [{}]) = List.length xs + 30000 := ?\n",
+        items.join(", ")
+    );
+    let options = AtOptions {
+        time: std::time::Duration::from_secs(2),
+        ..AtOptions::default()
+    };
+    let (report, took) = at_with_elapsed(&text, 3, &options);
+    assert!(!report.budget.exhausted, "{report:#?}");
+    assert!(
+        took < options.time * 2,
+        "search_at took {took:?} with --time {:?}",
+        options.time
+    );
 }
 
 /// [`options`] answering with the simplest closer alone (SW-2966).

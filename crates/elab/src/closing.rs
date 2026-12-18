@@ -38,6 +38,14 @@ use crate::search::{
 
 type Res<T> = std::result::Result<T, stitchwort_core::ResourceError>;
 
+/// Whether the goal's deadline has passed: for the planning loops that do
+/// work (printing, evaluation) without taking steps, which the budget's own
+/// deadline cannot stop (SW-1240).
+fn deadline_passed(goal: &Goal) -> bool {
+    goal.deadline
+        .is_some_and(|d| stitchwort_core::budget::Instant::now() >= d)
+}
+
 /// How many ways of filling one candidate's premises are kept.
 const MAX_PLANS: usize = 3;
 /// How many choices the premise search may make for one candidate.
@@ -724,6 +732,9 @@ impl Elaborator {
         max: usize,
     ) -> Vec<RewritePlan> {
         let g = &self.ev();
+        if deadline_passed(goal) {
+            return Vec::new();
+        }
         // Reading the target back can compute it too (a goal about a closed
         // list of 130,000 sequences, AoC 2024 day 22, ran for over an hour):
         // under a comparison's budget, and no plans if it runs out.
@@ -734,8 +745,14 @@ impl Elaborator {
         let Ok(target) = target else {
             return Vec::new();
         };
+        if deadline_passed(goal) {
+            return Vec::new();
+        }
         let mut calls: Vec<Term> = Vec::new();
         for (sub, binders) in target.subterms() {
+            if deadline_passed(goal) {
+                return Vec::new();
+            }
             if binders > 0 || matches!(sub, Term::Loc(..)) || size(sub) < 2 {
                 continue;
             }
@@ -752,8 +769,8 @@ impl Elaborator {
         };
         let mut out = Vec::new();
         let mut seen: Vec<String> = Vec::new();
-        for call in calls {
-            if out.len() >= max {
+        'calls: for call in calls {
+            if out.len() >= max || deadline_passed(goal) {
                 break;
             }
             let HeadKey::Def(head) = head_key(&call) else {
@@ -762,20 +779,16 @@ impl Elaborator {
             // Reading the call's type and printing it evaluate it, which can
             // compute it (a closed list of 130,000 sequences in AoC 2024 day
             // 22 took minutes and gigabytes): under a comparison's budget.
-            let opened = {
+            let pattern = {
                 let _op = g.machine.budget.attempt(ATTEMPT);
-                self.call_pattern(&call).map(|p| {
-                    let shown = eval(g, &[], &call).map(|v| self.show_with_vars(&goal.vars, &v));
-                    (p, shown)
-                })
+                self.call_pattern(&call)
             };
-            let Some((pattern, Ok(Ok(subterm)))) = opened else {
+            let Some(pattern) = pattern else {
                 continue;
             };
-            if seen.contains(&subterm) {
-                continue;
+            if deadline_passed(goal) {
+                break;
             }
-            seen.push(subterm.clone());
             let keep_call = |c: &Candidate| keep(c) && c.index.ty.contains(&head);
             let found = self.search(
                 std::slice::from_ref(&pattern),
@@ -783,10 +796,36 @@ impl Elaborator {
                 &opts,
                 &keep_call,
             );
-            let hits = (found.hits.into_iter())
+            if deadline_passed(goal) {
+                break;
+            }
+            let hits: Vec<Hit> = (found.hits.into_iter())
                 .filter(|h| h.relation == Relation::Instance && !h.absorbs)
-                .take(per_call);
+                .take(per_call)
+                .collect();
+            if hits.is_empty() {
+                continue;
+            }
+            // Printing the call's value is only needed for a plan, and can be
+            // slow on a large term (SW-1240).
+            if deadline_passed(goal) {
+                break;
+            }
+            let shown = {
+                let _op = g.machine.budget.attempt(ATTEMPT);
+                eval(g, &[], &call).map(|v| self.show_with_vars(&goal.vars, &v))
+            };
+            let Ok(Ok(subterm)) = shown else {
+                continue;
+            };
+            if seen.contains(&subterm) {
+                continue;
+            }
+            seen.push(subterm.clone());
             for hit in hits {
+                if deadline_passed(goal) {
+                    break 'calls;
+                }
                 let Some(candidate) = candidates.iter().find(|c| c.item == hit.item) else {
                     continue;
                 };
@@ -907,6 +946,9 @@ impl Elaborator {
         max: usize,
     ) -> Vec<RecursivePlan> {
         let g = &self.unifier();
+        if deadline_passed(goal) {
+            return Vec::new();
+        }
         let item = Item::Def(owner);
         let ty = g.def(owner).ty().clone();
         let span = item.span(g);
@@ -1027,20 +1069,28 @@ impl Elaborator {
             };
             let calls = if equation {
                 let target = quote_folded(g, 0, &goal.pattern.value)?;
-                (target.subterms())
-                    .filter(|(sub, binders)| {
-                        *binders == 0
-                            && !matches!(sub, Term::Loc(..))
-                            && size(sub) >= 2
-                            && matches!(head_key(sub), HeadKey::Def(_))
-                    })
-                    .map(|(sub, _)| sub.clone())
-                    .collect()
+                let mut calls: Vec<Term> = Vec::new();
+                for (sub, binders) in target.subterms() {
+                    if deadline_passed(goal) {
+                        return Ok(Vec::new());
+                    }
+                    if binders == 0
+                        && !matches!(sub, Term::Loc(..))
+                        && size(sub) >= 2
+                        && matches!(head_key(sub), HeadKey::Def(_))
+                    {
+                        calls.push(sub.clone());
+                    }
+                }
+                calls
             } else {
                 Vec::new()
             };
             let mut out: Vec<RecursivePlan> = Vec::new();
             for choice in &choices {
+                if deadline_passed(goal) {
+                    break;
+                }
                 // The other arguments as at the goal.
                 let mark = g.store.meta_trail.borrow().len();
                 let fresh = open_binders(g, &ty, span)?;
@@ -1063,6 +1113,10 @@ impl Elaborator {
                 // A side matched against a call of the target.
                 for call in &calls {
                     for backwards in [false, true] {
+                        if deadline_passed(goal) {
+                            out.truncate(max);
+                            return Ok(out);
+                        }
                         let mark = g.store.meta_trail.borrow().len();
                         let fresh = open_binders(g, &ty, span)?;
                         for (i, (_, _, m)) in fresh.binders.iter().enumerate() {
