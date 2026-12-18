@@ -10504,7 +10504,7 @@
     {
       "id": 2451,
       "title": "Elaborator: other numeric or comparison sites that unify a waiting leaf's type with a hard cx.unify (SW-2445 fixed the three in numbers.rs); find and route them through the postponement queue",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -10515,9 +10515,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-2445. 45 min. Also: SW-2445 made DotCall::settles_type always true; check with an elaborator fuzz run on a fresh seed.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Other hard cx.unify sites; run elab fuzz on fresh seed Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Ticket asks for an elaborator fuzz run on a fresh seed; fuzz batch.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `task fuzz:elab SEED=0x51002451 CASES=2500` Saw: 8/8 passed; 2500 cases, 367s, peak 0.81 GB Expected: no failure on a fresh seed Note: Overmind, at f120a5369. Search for other hard cx.unify sites not probed",
+      "body": "From SW-2445. 45 min. Also: SW-2445 made DotCall::settles_type always true; check with an elaborator fuzz run on a fresh seed.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Other hard cx.unify sites; run elab fuzz on fresh seed Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Ticket asks for an elaborator fuzz run on a fresh seed; fuzz batch.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `task fuzz:elab SEED=0x51002451 CASES=2500` Saw: 8/8 passed; 2500 cases, 367s, peak 0.81 GB Expected: no failure on a fresh seed Note: Overmind, at f120a5369. Search for other hard cx.unify sites not probed\n\nStarted 18 Dec 12:52, Sonnet, est. 40 min.",
       "created": "2026-11-08",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
