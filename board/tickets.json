@@ -4478,7 +4478,7 @@
     {
       "id": 1788,
       "title": "[Sonnet] Proving guide: drop the 'a statement with no parameters is computed when it is declared' workaround (proving-guide.md ~1530), now that glued kept types are built (D3680, SW-3930)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -4487,7 +4487,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-1787.\n\nSW-1791: one input outside the unfolding modes key: a group's definitions gain their bodies at admission; a glued Def::ty_value (step 2) must handle it.\n\nAudit note (22 Nov): Audit 22 Nov: the kernel and elaborator half of this ticket is done by D3680/SW-3930 (docs/proposals/glued-kept-types.md: built); only the proving-guide text is left, and docs/proposals/closed-type-values.md should say it's superseded.\n\nTriage (D3799, 2026-11-29): Only the guide text left (and mark closed-type-values.md superseded) Size S. Evidence: docs/proving-guide.md:1592 still has the no-parameters workaround; glued kept types built (D3680 SW-3930)\n\nPrecheck 18 Dec 00:54 (orchestrator): the guide's workaround is still true on main. theorem t: countdown 0 N = countdown 0 N := byComputing checks in 1.0 s at N=1,000,000 and 10 s at N=10,000,000 (baseline 0.03 s): the closed statement is still computed in full. Not handed out; the guide text stays until that cost goes.",
+      "body": "From SW-1787.\n\nSW-1791: one input outside the unfolding modes key: a group's definitions gain their bodies at admission; a glued Def::ty_value (step 2) must handle it.\n\nAudit note (22 Nov): Audit 22 Nov: the kernel and elaborator half of this ticket is done by D3680/SW-3930 (docs/proposals/glued-kept-types.md: built); only the proving-guide text is left, and docs/proposals/closed-type-values.md should say it's superseded.\n\nTriage (D3799, 2026-11-29): Only the guide text left (and mark closed-type-values.md superseded) Size S. Evidence: docs/proving-guide.md:1592 still has the no-parameters workaround; glued kept types built (D3680 SW-3930)\n\nPrecheck 18 Dec 00:54 (orchestrator): the guide's workaround is still true on main. theorem t: countdown 0 N = countdown 0 N := byComputing checks in 1.0 s at N=1,000,000 and 10 s at N=10,000,000 (baseline 0.03 s): the closed statement is still computed in full. Not handed out; the guide text stays until that cost goes.\n\nStarted 18 Dec 14:09, Sonnet paper lane, est. 15 min.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
