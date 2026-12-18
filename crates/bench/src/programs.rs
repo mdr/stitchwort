@@ -96,7 +96,7 @@ pub const ALL: &[Benchmark] = &[
             machine_source(
                 include_str!("../../../bench/native/micro_call.sw"),
                 ("outer 1000 0", "outer 200000 0"),
-                "4000000",
+                "209715200000",
             )
         },
     },

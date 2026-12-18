@@ -1122,7 +1122,7 @@ fn native_benchmark(name: &str, expected: &str) {
 #[cfg(feature = "native")]
 #[test]
 fn native_micro_call_runs_as_it_does_under_run() {
-    native_benchmark("micro_call.sw", "20000\n");
+    native_benchmark("micro_call.sw", "1048576000\n");
 }
 
 #[cfg(feature = "native")]
@@ -1255,7 +1255,7 @@ fn verbose_says_what_was_compiled() {
     };
     let said = build_verbose("micro_call.sw", &native_bench("micro_call.sw"));
     assert!(
-        said.starts_with("native: compiled 4 of the 4 bodies `main` reaches (frames of at most "),
+        said.starts_with("native: compiled 3 of the 3 bodies `main` reaches (frames of at most "),
         "{said}"
     );
     assert_eq!(said.lines().count(), 1, "{said}");

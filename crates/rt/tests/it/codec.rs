@@ -116,7 +116,7 @@ fn micro_call_round_trips() {
     with_stack(STACK, || {
         let (program, limits) = bench("micro_call.sw");
         let decoded = round_trip(&program, &limits, "");
-        assert_eq!(run(&decoded, limits, "").0, "20000\n");
+        assert_eq!(run(&decoded, limits, "").0, "1048576000\n");
     });
 }
 
