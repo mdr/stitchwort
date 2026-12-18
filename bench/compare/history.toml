@@ -155,3 +155,19 @@ native_over_lean = 7.57
 wide_native_over_cpython = 0.31
 wide_native_over_lean = 2.61
 wide_programs = ["spectral-norm", "const-fold", "rbmap", "rbmap-ck", "mapops"]
+
+# 18 Dec 2026, run on main at 9c86d8f01 (rolling loop stopped; hyperfine
+# warned of outliers). Times-Lean by program: pidigits 0.65, binary-trees
+# 2.30, memory-game 2.97, matcher 3.54, octopus 4.86, disk 8.22, dijkstra
+# 8.75, bridge 8.91, expressions 34.2, scan 40.1. Twins (native, s):
+# expressions plain 1.81 / mechanical 6.03, scan plain 2.45 / mechanical 5.56.
+[[run]]
+date = "2026-12-18"
+host = "overmind"
+commit = "9c86d8f01"
+report = "docs/proposals/native-performance-rethink.md"
+native_over_cpython = 1.44
+native_over_lean = 6.06
+wide_native_over_cpython = 0.30
+wide_native_over_lean = 2.57
+wide_programs = ["spectral-norm", "const-fold", "rbmap", "rbmap-ck", "mapops"]
