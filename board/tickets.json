@@ -65120,7 +65120,7 @@
     {
       "id": 7243,
       "title": "bench/compare/history.toml stops at 10 Nov: add the 12 Dec comparison run (core ten 1.80x CPython, 7.57x Lean); performance log lacks an SW-2135 entry and its SW-6201 entry says 'not kept' though the merge exists; move sample_cuts.py to dev/ with a line in docs/testing.md on profiling run --native with sample (program off the main thread) (SW-7238 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65128,7 +65128,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 18 Dec 19:31, DeepSeek (with SW-7243/7249 together), est. 20 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -65221,7 +65221,7 @@
     {
       "id": 7249,
       "title": "findAll's doc in Std.Parse (Parse.sw) should point to findAllStarting for noisy input where the start characters are known (SW-7248 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65229,7 +65229,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Started 18 Dec 19:31, DeepSeek (with SW-7243/7249 together), est. 20 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
