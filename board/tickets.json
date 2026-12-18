@@ -64350,7 +64350,7 @@
     {
       "id": 7203,
       "title": "[Sonnet] search --at: misses lemmas that apply only after unfolding the goal's definition; slow re-checks (SW-952 parts 2 and 3)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
