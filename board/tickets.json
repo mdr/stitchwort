@@ -42134,14 +42134,14 @@
     {
       "id": 5882,
       "title": "check hides the L-SHADOW hint that would catch a pattern hiding its own earlier binding; consider showing it by default",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Finding 5; moot if D3945 is yes. Sonnet, 15 min.\n\n17 Dec 10:22: original case moot ((a, a) now compares; E-NONEXHAUSTIVE). Remaining question, whether check shows hints, is D4099 (rec: keep, close).",
+      "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Finding 5; moot if D3945 is yes. Sonnet, 15 min.\n\n17 Dec 10:22: original case moot ((a, a) now compares; E-NONEXHAUSTIVE). Remaining question, whether check shows hints, is D4099 (rec: keep, close).\n\nD4099 answered 18 Dec 18:29 (Matt, decisions page): accept the recommendation: keep; check keeps printing 'N lint hints, not shown'; hints stay in lint and the editor. Closed, no change.",
       "created": "2026-12-04",
-      "updated": "2026-12-17",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
