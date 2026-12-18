@@ -61,7 +61,7 @@ and its Layout section still says "interim".
 | F5 | low | medium | `equivalence.rs:15-26`, `fmt/lib.rs:118` | `shape` pretty-prints with derived `Debug`: output and stack grow with tree depth (quadratic output for a long `+` chain or a block of thousands of lines); the span-hiding flag isn't restored on panic | Non-pretty or iterative shape; RAII guard (S-M, Sonnet) |
 | F6 | low | high | `parser.rs:1589,5247`, `lexer.rs:1150`, `lexer.rs:1125` | Messages: label repeats message; stale "a pattern or `=`"; invisible characters and BOM shown raw | Sweep (S-M, DeepSeek) |
 | F7 | low | medium | `lexer.rs:797-950` | Two scanners decide where a `${…}` in a `"""` text ends (`scan_block` pass 1, and the main lexer); they can disagree, and one `expect` relies on agreement | One scanner, or shared skip helper; fuzz cases (M, Sonnet) |
-| F8 | low | medium | `parser.rs:140-160` | A failed `import` line isn't recorded like a failed declaration, so its names show as unknown downstream | Record failed imports (M, Sonnet) |
+| F8 | low | medium | `parser.rs:140-160` | A failed `import` line isn't recorded like a failed declaration, so its names show as unknown downstream | **Fixed** (SW-1986): `Module::failed_imports` records it, and the elaborator notes it on unknown names (M, Sonnet) |
 | F9 | low | high | `source.rs`, `lexer.rs` (`as u32`) | No input size limit: spans and columns are `u32` and are cast with `as`; > 4 GiB wraps silently | Fail with `E-RESOURCE` at lex entry (S, DeepSeek) |
 | F10 | low | high | `docs.rs:165,174`, `parser.rs:290` | `file_imports`, `docs` and `parse_namespace_line` use `DEFAULT_STACK`, not the session's limit | Take a `stack` argument (S, DeepSeek) |
 | F11 | low | high | `parser.rs` (whole file) | 8,876 lines in one `impl`; nine ambient state fields whose invariants are in comments; ~15 separate lookahead scans; 3,600 lines of tests inline | Split by responsibility; tests to `tests/` (M, Sonnet) |
@@ -275,7 +275,11 @@ de-indent the text pieces afterwards, or move "where does this `${…}` end"
 into a function both use. Add the cases above and `"""` generators to the fuzz
 test (F3).
 
-### F8. A failed import isn't recorded (low, confidence low)
+### F8. A failed import isn't recorded (low, confidence low; fixed, SW-1986)
+
+**Fixed (SW-1986):** `Module::failed_imports` records each `import` that
+failed to parse, with its line, and the elaborator adds a note to every
+`E-UNKNOWN-NAME` in that file naming the first one.
 
 A declaration that fails to parse puts its names in `Module::failed`, so uses of
 them don't cascade into "unknown name". An `import` that fails
