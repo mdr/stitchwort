@@ -333,7 +333,9 @@ theorem gapHeadText ∀ (text: Text) (filled: text.isEmpty = False): (gapOr text
   match spaces: text.all (char => char == ' ') with
     | True =>
       match text, filled with
-        | MkText [first, ..rest], _ => rewrite DecEq.sound (Bool.andLeft spaces)
+        | MkText [first, ..rest], _ =>
+          let same: first = ' ' := DecEq.sound (Bool.andLeft spaces)
+          rewrite same
     | False => byComputing
 
 theorem gapHead ∀ (kinds: Text → Tok) (text: Text)
