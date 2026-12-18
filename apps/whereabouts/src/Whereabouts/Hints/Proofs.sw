@@ -4,7 +4,7 @@
 
 namespace Whereabouts.Hints.Proofs
 import Whereabouts.Hints (..)
-import Std (Bool, Eq, Float, Int, List, Nat, Ord, Void)
+import Std (Bool, Eq, Float, Int, List, Nat, Or, Ord, Void)
 
 --| mulberry32's last word is a word.
 theorem finalWordBelow ∀ (parts: List Float): finalWord parts < 4294967296 :=
@@ -250,9 +250,9 @@ def tenth (r: Int): Float := Float.ofInt r / 10.0
 theorem tenthsKeepTheirLabel ∀ (r: Int) (h: Int.natAbs r ≤ 3601): Float.round (tenth r * 10.0) / 10.0 = tenth r :=
   let k: Float := wholeAt r False
   let f := wholeAtFacts r False (tenthsSizeSmall r h)
-  Float.Theory.orCase
+  Or.elim
     [goal := Float.round (k / 10.0 * 10.0) / 10.0 = k / 10.0]
-    (Float.Theory.intZeroCases r)
+    (Int.zeroCases r)
     (r0 =>
       J (y w => Float.round (wholeAt y False / 10.0 * 10.0) / 10.0 = wholeAt y False / 10.0) byComputing r0.flipped)
     (nz => Eq.cong (y => y / 10.0) (labelRound k r f.left f.right nz h))
@@ -464,7 +464,7 @@ theorem tripMagnitudes ∀ (k: Float) (b v: Nat)
       (x w => x < p * Nat.pow 2 2097)
       (J
         (x w => b * 3602879701896397 * p < x)
-        (Float.Theory.mulLtRight (b * 3602879701896397) (Nat.pow 2 2097) p (belowTopY b v (Nat.pow 2 2097) bv topY) pp)
+        (Nat.ltMulRight (b * 3602879701896397) (Nat.pow 2 2097) p (belowTopY b v (Nat.pow 2 2097) bv topY) pp)
         (Nat.mulComm (Nat.pow 2 2097) p))
       n1.flipped
   let e1 := Float.mulRelError k 0.1 fk byComputing fy s1
@@ -486,7 +486,7 @@ theorem tripMagnitudes ∀ (k: Float) (b v: Nat)
       (x w => x < p * Nat.pow 2 2097)
       (J
         (x w => yy * 10 * p < x)
-        (Float.Theory.mulLtRight (yy * 10) (Nat.pow 2 2097) p (belowTopZ yy b v (Nat.pow 2 2097) yu bv topZ) pp)
+        (Nat.ltMulRight (yy * 10) (Nat.pow 2 2097) p (belowTopZ yy b v (Nat.pow 2 2097) yu bv topZ) pp)
         (Nat.mulComm (Nat.pow 2 2097) p))
       n2.flipped
   let e2 := Float.mulRelError y 10.0 fy byComputing fz s2
@@ -602,7 +602,7 @@ theorem tripNonzero ∀ (k: Float) (n: Int)
     _ = b * 36028797018963968 := algebra
   let top := kBelowTop (Float.Theory.units k) b v ku bv v1
   let z: Float := k * 0.1 * 10.0
-  Float.Theory.orCase
+  Or.elim
     [goal := Float.round (k * 0.1 * 10.0) = k]
     (Float.Theory.boolCases (Int.leq (OfNat 0) (Float.Theory.units k)))
     (nonneg =>
@@ -612,7 +612,7 @@ theorem tripNonzero ∀ (k: Float) (n: Int)
           (posOfNonzero
             (Float.Theory.units k)
             nonneg
-            (J (y w => y ≠ OfNat 0) (Float.Theory.mulNonzero n p byComputing nz) whole.flipped))
+            (J (y w => y ≠ OfNat 0) (Int.mulNonzero n p byComputing nz) whole.flipped))
           (byComputing: OfNat 0 = Float.Theory.units 0.0)
       let lo: 0.0 <= k := floatLeOfLt 0.0 k (Float.Theory.lessOfUnits 0.0 k pos)
       let hi: k <= 3602.0 :=
@@ -644,7 +644,7 @@ theorem tripNonzero ∀ (k: Float) (n: Int)
       tripFinish k n b fk whole nz bv ku s1.left s2.left (Inl (Both nonneg (Float.Theory.unitsNonneg z z0))))
     (notNonneg =>
       let neg: Int.less (Float.Theory.units k) (OfNat 0) = True :=
-        Float.Theory.intLessZeroOfNotNonneg (Float.Theory.units k) notNonneg
+        Int.lessZeroOfNotNonneg (Float.Theory.units k) notNonneg
       let hi: k <= -0.0 :=
         floatLeOfLt k
           (-0.0)
@@ -824,7 +824,7 @@ theorem tenthCoarse ∀ (k: Float) (b: Nat)
   let kk: Nat := Int.natAbs (Float.Theory.units k)
   let top: kk ≤ Float.Model.pow2 1019 * 129739698065289248768 := scaledTop kk b (Float.Model.pow2 1019) ku bv
   let small: kk * Float.Model.pow2 1074 < Int.natAbs (Float.Theory.units 10.0) * Nat.pow 2 2097 :=
-    Float.Theory.leLessTrans
+    Nat.leLessTrans
       (kk * Float.Model.pow2 1074)
       (Float.Model.pow2 1019 * 129739698065289248768 * Float.Model.pow2 1074)
       (Int.natAbs (Float.Theory.units 10.0) * Nat.pow 2 2097)
@@ -873,7 +873,7 @@ theorem quotientCoarse ∀ (c: Float)
       (Float.Theory.unitsMonoKey (-362.0: Float).bits c.bits lo)
       (Float.Theory.unitsMonoKey c.bits (362.0: Float).bits hi)
   let small: cc * Float.Model.pow2 1074 < Int.natAbs (Float.Theory.units 0.1) * Nat.pow 2 2097 :=
-    Float.Theory.leLessTrans
+    Nat.leLessTrans
       (cc * Float.Model.pow2 1074)
       (Float.Model.pow2 1019 * 13042424520864956416 * Float.Model.pow2 1074)
       (Int.natAbs (Float.Theory.units 0.1) * Nat.pow 2 2097)
@@ -1054,7 +1054,7 @@ theorem slackBelow ∀ (k: Float) (i: Int)
   let qc := quotientCoarse c cs.right.left cs.right.right cs.left
   let tt: Nat := Int.natAbs (Float.Theory.units t)
   let lt: Int.less (Float.Theory.units (c / 0.1)) (Float.Theory.units k) = True :=
-    Float.Theory.orCase
+    Or.elim
       [goal := Int.less (Float.Theory.units (c / 0.1)) (Float.Theory.units k) = True]
       (Float.Theory.boolCases (Int.leq (OfNat 0) (Float.Theory.units k)))
       (nonneg =>
@@ -1062,7 +1062,7 @@ theorem slackBelow ∀ (k: Float) (i: Int)
           posOfNonzero
             (Float.Theory.units k)
             nonneg
-            (J (y w => y ≠ OfNat 0) (Float.Theory.mulNonzero i (Float.Model.pow2 1074) byComputing nz) whole.flipped)
+            (J (y w => y ≠ OfNat 0) (Int.mulNonzero i (Float.Model.pow2 1074) byComputing nz) whole.flipped)
         let tPos := divNonnegUnits k 10.0 byComputing byComputing byComputing kPos
         let cPos :=
           shiftPositive
@@ -1101,7 +1101,7 @@ theorem slackBelow ∀ (k: Float) (i: Int)
           byComputing
           kPos
           tPos
-          (Float.Theory.intLeOfLess (OfNat 0) (Float.Theory.units c) cPos)
+          (Int.leqOfLess (OfNat 0) (Float.Theory.units c) cPos)
           qPos
           byComputing
           byComputing
@@ -1113,7 +1113,7 @@ theorem slackBelow ∀ (k: Float) (i: Int)
           qc.left)
       (notNonneg =>
         let kNeg: Int.less (Float.Theory.units k) (OfNat 0) = True :=
-          Float.Theory.intLessZeroOfNotNonneg (Float.Theory.units k) notNonneg
+          Int.lessZeroOfNotNonneg (Float.Theory.units k) notNonneg
         let tNeg := divNonposUnits k 10.0 byComputing byComputing byComputing kNeg
         let cNeg :=
           shiftNegative
@@ -1152,7 +1152,7 @@ theorem slackBelow ∀ (k: Float) (i: Int)
           byComputing
           kNeg
           tNeg
-          (Float.Theory.intLeOfLess (Float.Theory.units c) (OfNat 0) cNeg)
+          (Int.leqOfLess (Float.Theory.units c) (OfNat 0) cNeg)
           qNeg
           byComputing
           byComputing
@@ -1188,7 +1188,7 @@ theorem slackAbove ∀ (k: Float) (i: Int)
   let qc := quotientCoarse c cs.right.left cs.right.right cs.left
   let tt: Nat := Int.natAbs (Float.Theory.units t)
   let lt: Int.less (Float.Theory.units k) (Float.Theory.units (c / 0.1)) = True :=
-    Float.Theory.orCase
+    Or.elim
       [goal := Int.less (Float.Theory.units k) (Float.Theory.units (c / 0.1)) = True]
       (Float.Theory.boolCases (Int.leq (OfNat 0) (Float.Theory.units k)))
       (nonneg =>
@@ -1196,7 +1196,7 @@ theorem slackAbove ∀ (k: Float) (i: Int)
           posOfNonzero
             (Float.Theory.units k)
             nonneg
-            (J (y w => y ≠ OfNat 0) (Float.Theory.mulNonzero i (Float.Model.pow2 1074) byComputing nz) whole.flipped)
+            (J (y w => y ≠ OfNat 0) (Int.mulNonzero i (Float.Model.pow2 1074) byComputing nz) whole.flipped)
         let tPos := divNonnegUnits k 10.0 byComputing byComputing byComputing kPos
         let cPos :=
           shiftPositive
@@ -1235,7 +1235,7 @@ theorem slackAbove ∀ (k: Float) (i: Int)
           byComputing
           kPos
           tPos
-          (Float.Theory.intLeOfLess (OfNat 0) (Float.Theory.units c) cPos)
+          (Int.leqOfLess (OfNat 0) (Float.Theory.units c) cPos)
           qPos
           byComputing
           byComputing
@@ -1247,7 +1247,7 @@ theorem slackAbove ∀ (k: Float) (i: Int)
           qc.right)
       (notNonneg =>
         let kNeg: Int.less (Float.Theory.units k) (OfNat 0) = True :=
-          Float.Theory.intLessZeroOfNotNonneg (Float.Theory.units k) notNonneg
+          Int.lessZeroOfNotNonneg (Float.Theory.units k) notNonneg
         let tNeg := divNonposUnits k 10.0 byComputing byComputing byComputing kNeg
         let cNeg :=
           shiftNegative
@@ -1286,7 +1286,7 @@ theorem slackAbove ∀ (k: Float) (i: Int)
           byComputing
           kNeg
           tNeg
-          (Float.Theory.intLeOfLess (Float.Theory.units c) (OfNat 0) cNeg)
+          (Int.leqOfLess (Float.Theory.units c) (OfNat 0) cNeg)
           qNeg
           byComputing
           byComputing
@@ -1308,9 +1308,9 @@ theorem tenthsSizeSmall ∀ (i: Int) (h: Int.natAbs i ≤ 3601): Int.natAbs i �
 --| passes `tenthsCheck`: zero by computing, the rest by `tripNonzero`,
 --| `slackBelow`, `slackAbove` and `tenthSetup`.
 theorem tenthsAt ∀ (i: Int) (s: Bool) (h: Int.natAbs i ≤ 3601): tenthsCheck (wholeAt i s) = True :=
-  Float.Theory.orCase
+  Or.elim
     [goal := tenthsCheck (wholeAt i s) = True]
-    (Float.Theory.intZeroCases i)
+    (Int.zeroCases i)
     (i0 => J (y w => tenthsCheck (wholeAt y s) = True) (zeroTenthsChecked s) i0.flipped)
     (nz =>
       let k: Float := wholeAt i s
@@ -1428,7 +1428,7 @@ theorem labelRound ∀ (k: Float) (i: Int)
     < Float.Model.pow2 1074 * Nat.pow 2 2097 :=
     J
       (x w => x < Float.Model.pow2 1074 * Nat.pow 2 2097)
-      (Float.Theory.leLessTrans
+      (Nat.leLessTrans
         (tt * 10 * Float.Model.pow2 1074)
         (v * 129775726862308212736 * Float.Model.pow2 1074)
         (Float.Model.pow2 1074 * Nat.pow 2 2097)
@@ -1459,7 +1459,7 @@ theorem labelRound ∀ (k: Float) (i: Int)
   let zc := tenfoldCoarse zz (tt * 10) v two.left two.right ttop
   let sign: ((Int.leq (OfNat 0) (Float.Theory.units k) = True) ∧ (Int.leq (OfNat 0) (Float.Theory.units z) = True))
     ∨ ((Int.less (Float.Theory.units k) (OfNat 0) = True) ∧ (Int.leq (Float.Theory.units z) (OfNat 0) = True)) :=
-    Float.Theory.orCase
+    Or.elim
       [goal := ((Int.leq (OfNat 0) (Float.Theory.units k) = True) ∧ (Int.leq (OfNat 0) (Float.Theory.units z) = True))
         ∨ ((Int.less (Float.Theory.units k) (OfNat 0) = True) ∧ (Int.leq (Float.Theory.units z) (OfNat 0) = True))]
       (Float.Theory.boolCases (Int.leq (OfNat 0) (Float.Theory.units k)))
@@ -1468,7 +1468,7 @@ theorem labelRound ∀ (k: Float) (i: Int)
           posOfNonzero
             (Float.Theory.units k)
             nonneg
-            (J (y w => y ≠ OfNat 0) (Float.Theory.mulNonzero i (Float.Model.pow2 1074) byComputing nz) whole.flipped)
+            (J (y w => y ≠ OfNat 0) (Int.mulNonzero i (Float.Model.pow2 1074) byComputing nz) whole.flipped)
         let k0: 0.0 <= k :=
           floatLeOfLt 0.0 k
             (Float.Theory.lessOfUnits 0.0 k
@@ -1489,7 +1489,7 @@ theorem labelRound ∀ (k: Float) (i: Int)
         Inl (Both nonneg (Float.Theory.unitsNonneg z z0)))
       (notNonneg =>
         let kNeg: Int.less (Float.Theory.units k) (OfNat 0) = True :=
-          Float.Theory.intLessZeroOfNotNonneg (Float.Theory.units k) notNonneg
+          Int.lessZeroOfNotNonneg (Float.Theory.units k) notNonneg
         let k0: k <= -0.0 :=
           floatLeOfLt k
             (-0.0)
@@ -1672,7 +1672,7 @@ theorem floatLeOfLt ∀ (x y: Float) (h: x < y): x <= y :=
   (arithmetic: Int.leq (Float.orderKey x) (Float.orderKey y) = True)
 
 theorem floatLtIrrefl ∀ (x: Float) (h: x < x): Void :=
-  Float.Theory.intLeLessAbsurd (Float.orderKey x) (Float.orderKey x) (arithmetic) h
+  Int.leqLessAbsurd (Float.orderKey x) (Float.orderKey x) (arithmetic) h
 
 --| If a double `c` below `x`'s tenth divides by 0.1 to below `floor (x / 0.1)`,
 --| `x` is at least `c`, so anything at most `E` units above `c` is at most
@@ -1682,7 +1682,7 @@ theorem floorTenthBelow ∀ (x c: Float) (g: Int) (e: Nat)
     (close: Int.leq g (Int.add (Float.Theory.units c) (OfNat e)) = True):
     Int.leq g (Int.add (Float.Theory.units x) (OfNat e)) = True :=
   let k: Float := Float.floor (x / 0.1)
-  Float.Theory.orCase
+  Or.elim
     [goal := Int.leq g (Int.add (Float.Theory.units x) (OfNat e)) = True]
     (Float.Theory.boolCases (Int.less (Float.Theory.units x) (Float.Theory.units c)))
     (below =>
@@ -1698,7 +1698,7 @@ theorem ceilTenthAbove ∀ (x c: Float) (g: Int) (e: Nat)
     (close: Int.leq (Float.Theory.units c) (Int.add g (OfNat e)) = True):
     Int.leq (Float.Theory.units x) (Int.add g (OfNat e)) = True :=
   let k: Float := Float.ceil (x / 0.1)
-  Float.Theory.orCase
+  Or.elim
     [goal := Int.leq (Float.Theory.units x) (Int.add g (OfNat e)) = True]
     (Float.Theory.boolCases (Int.less (Float.Theory.units c) (Float.Theory.units x)))
     (above =>
@@ -1788,7 +1788,7 @@ theorem slackSum ∀ (g d: Float)
   let negZero: Float.Theory.units (-0.0) = OfNat 0 := byComputing
   let sign: ((Int.leq (OfNat 0) sum = True) ∧ (Int.leq (OfNat 0) s = True))
     ∨ ((Int.less sum (OfNat 0) = True) ∧ (Int.leq s (OfNat 0) = True)) :=
-    Float.Theory.orCase
+    Or.elim
       [goal := ((Int.leq (OfNat 0) sum = True) ∧ (Int.leq (OfNat 0) s = True))
         ∨ ((Int.less sum (OfNat 0) = True) ∧ (Int.leq s (OfNat 0) = True))]
       (Float.Theory.boolCases (Int.leq (OfNat 0) sum))
@@ -1808,10 +1808,10 @@ theorem slackSum ∀ (g d: Float)
               (Float.Theory.unitsMonoKey (-0.0: Float).bits (g + d).bits atLeast)
               negZero)))
       (neg =>
-        let below: Int.less sum (OfNat 0) = True := Float.Theory.intLessZeroOfNotNonneg sum neg
+        let below: Int.less sum (OfNat 0) = True := Int.lessZeroOfNotNonneg sum neg
         let atMost: g + d <= 0.0 :=
           Float.Theory.addAtMost g d 0.0 fg fd byComputing
-            (J (y z => Int.leq sum y = True) (Float.Theory.intLeOfLess sum (OfNat 0) below) zero.flipped)
+            (J (y z => Int.leq sum y = True) (Int.leqOfLess sum (OfNat 0) below) zero.flipped)
             (b => byComputing)
         Inr
           (Both below
@@ -2076,7 +2076,7 @@ theorem shareAboveAt ∀ (width: Float) (v e: Nat)
   let ru: Float.Theory.units r = OfNat rn :=
     intOfNonneg (Float.Theory.units r) (Float.Theory.unitsNonneg r sr.right.left)
   let prod: Int.mul (Float.Theory.units 0.85) (Float.Theory.units width) = OfNat (v * 7656119366529843 * wd) :=
-    Eq.trans (Eq.cong2 Int.mul u85 wu) (Float.Theory.intMulOfNat (v * 7656119366529843) wd)
+    Eq.trans (Eq.cong2 Int.mul u85 wu) (Int.mul.eq1 (v * 7656119366529843) wd)
   let nAbs: Int.natAbs (Int.mul (Float.Theory.units 0.85) (Float.Theory.units width)) = v * 7656119366529843 * wd :=
     Eq.cong Int.natAbs prod
   let wdTop: wd ≤ v * 1621295865853378560 :=
@@ -2098,7 +2098,7 @@ theorem shareAboveAt ∀ (width: Float) (v e: Nat)
     < Float.Model.pow2 1074 * Nat.pow 2 2097 :=
     J
       (y z => y < Float.Model.pow2 1074 * Nat.pow 2 2097)
-      (Float.Theory.leLessTrans
+      (Nat.leLessTrans
         (v * 7656119366529843 * wd)
         (v * 1621295865853378560 * (v * 7656119366529843))
         (Float.Model.pow2 1074 * Nat.pow 2 2097)
@@ -2303,7 +2303,7 @@ theorem stepArith ∀ (s: Bool) (f: Int) (a q r: Nat)
 
 theorem zeroOfMulZero ∀ (a p: Nat) (pp: 0 < p) (e: a * p = 0): a = 0 := match a with
   | Zero => byComputing
-  | Succ k => (arithmetic [e, Float.Theory.mulPos (Succ k) p byComputing pp]: Void).impossible
+  | Succ k => (arithmetic [e, Nat.mulPos (Succ k) p byComputing pp]: Void).impossible
 
 --| A whole number of units has the sign its double's sign bit says.
 theorem signOfScaled ∀ (f: Int) (s: Bool) (p: Nat)
@@ -2313,8 +2313,8 @@ theorem signOfScaled ∀ (f: Int) (s: Bool) (p: Nat)
   match s, f with
     | False, OfNat a => byComputing
     | False, NegSucc a =>
-      let pos: 0 < Succ a * p := Float.Theory.mulPos (Succ a) p byComputing pp
-      let e2: Int.neg (OfNat (Succ a * p)) = OfNat (Succ a * p) := Eq.trans (Float.Theory.negSuccMul a p).flipped e
+      let pos: 0 < Succ a * p := Nat.mulPos (Succ a) p byComputing pp
+      let e2: Int.neg (OfNat (Succ a * p)) = OfNat (Succ a * p) := Eq.trans (Int.mul.eq3 a p).flipped e
       (arithmetic [e2, pos]: Void).impossible
     | True, OfNat a =>
       let e2: OfNat (a * p) = Int.neg (OfNat (a * p)) :=
@@ -2344,14 +2344,9 @@ theorem remCore ∀ (m d a p: Nat)
   let low0: q * d ≤ m := Nat.divFuelLe m m d
   let high0: m < Succ q * d := Nat.divFuelBound m m d (Nat.nonzeroOfPos d dpos) (Nat.leRefl m)
   let low: q * 360 ≤ a :=
-    Float.Theory.cancelLe
-      (q * 360)
-      a
-      p
-      pp
-      (rewrite (algebra: q * 360 * p = q * (p * 360)), ed.flipped, em.flipped then low0)
+    Nat.cancelLe (q * 360) a p pp (rewrite (algebra: q * 360 * p = q * (p * 360)), ed.flipped, em.flipped then low0)
   let high: a < q * 360 + 360 :=
-    Float.Theory.cancelLess a
+    Nat.cancelLess a
       (q * 360 + 360)
       p
       (rewrite em.flipped, (algebra: (q * 360 + 360) * p = Succ q * (p * 360)), ed.flipped then high0)
@@ -2393,8 +2388,7 @@ theorem remWholeStep ∀ (x: Float) (f: Int)
     (calc Float.Theory.units (x % 360.0)
       _ = Int.signed s (m - q * d) := Float.Theory.remUnitsExact x 360.0 fx byComputing byComputing
       _ = Int.signed s (r * Float.Model.pow2 1074) := Eq.cong (y => Int.signed s y) core.right.right
-      _ = Int.mul (Int.signed s r) (OfNat (Float.Model.pow2 1074)) :=
-        Float.Theory.signedScaled s r (Float.Model.pow2 1074))
+      _ = Int.mul (Int.signed s r) (OfNat (Float.Model.pow2 1074)) := Int.signedScaled s r (Float.Model.pow2 1074))
     sa.left
     sa.right.left
     sa.right.right
@@ -2729,13 +2723,13 @@ theorem quotientNear ∀ (c: Float)
       (Float.Theory.unitsMonoKey c.bits (362.0: Float).bits hi)
   let sign: ((Int.less (OfNat 0) uc = True) ∧ (Int.leq (OfNat 0) uq = True))
     ∨ (((Int.less uc (OfNat 0) = True) ∧ (Int.leq uq (OfNat 0) = True)) ∨ (uc = OfNat 0)) :=
-    Float.Theory.orCase
+    Or.elim
       [goal := ((Int.less (OfNat 0) uc = True) ∧ (Int.leq (OfNat 0) uq = True))
         ∨ (((Int.less uc (OfNat 0) = True) ∧ (Int.leq uq (OfNat 0) = True)) ∨ (uc = OfNat 0))]
       (Float.Theory.boolCases (Int.less (OfNat 0) uc))
       (pos => Inl (Both pos (divNonnegUnits c 0.1 byComputing byComputing byComputing pos)))
       (npos =>
-        Float.Theory.orCase
+        Or.elim
           [goal := ((Int.less (OfNat 0) uc = True) ∧ (Int.leq (OfNat 0) uq = True))
             ∨ (((Int.less uc (OfNat 0) = True) ∧ (Int.leq uq (OfNat 0) = True)) ∨ (uc = OfNat 0))]
           (Float.Theory.boolCases (Int.less uc (OfNat 0)))
@@ -3077,7 +3071,7 @@ theorem latitudeFromBelow ∀ (lat width unit: Float)
       (Float.Theory.leTrans from 90.0 360.0 fromHi byComputing)
   let nf: Float.isNaN (floorTo from step) = False := notNaNOfFinite (floorTo from step) fs.left
   let below: floorTo from step <= lat :=
-    Float.Theory.orCase
+    Or.elim
       (Float.maxEither unc (-90.0) nu byComputing)
       (e =>
         let fu: from <= unc := J (y z => from <= y) fromM e
@@ -3287,7 +3281,7 @@ theorem ceilStepAtLeastNinety ∀ (x width: Float)
     (near: 89.95 < x):
     90.0 <= ceilTo x (stepFor width) :=
   let near2: 89.95 <= x := floatLeOfLt 89.95 x near
-  Float.Theory.orCase
+  Or.elim
     (stepEither width)
     (e =>
       let y: Float := x / 0.1
@@ -3394,7 +3388,7 @@ theorem latitudeToAbove ∀ (lat width unit: Float)
   let unc: Float := lat - placeAt unit * width
   let nu: Float.isNaN unc = False :=
     notNaNOfFinite unc (unclampedFacts lat width unit latLo latHi wLo wHi low high).left
-  Float.Theory.orCase
+  Or.elim
     (Float.minEither
       (Float.max unc (-90.0))
       (90.0 - width)
@@ -3478,7 +3472,7 @@ theorem longitudeWidthRange ∀ (tolerance cosLatitude: Float)
   let span: Float := kmToDegrees (hintWidthTolerances * tolerance)
   let sr := spanRange tolerance tolLo tolHi
   let cpos: 0.0 < cosLatitude :=
-    Float.Theory.ltLeTrans (Float.orderKey 0.0) (Float.orderKey 1e-17) (Float.orderKey cosLatitude) byComputing cosLo
+    Int.lessLeqTrans (Float.orderKey 0.0) (Float.orderKey 1e-17) (Float.orderKey cosLatitude) byComputing cosLo
   let fc: Float.isFinite cosLatitude = True :=
     Float.finiteBetween 1e-17 cosLatitude 1.0 byComputing byComputing cosLo cosHi
   let grow: span / 1.0 <= span / cosLatitude :=
@@ -3542,9 +3536,8 @@ theorem within361OfUnits ∀ (x: Float)
       (-361.0)
       x
       byComputing
-      (Float.Theory.intLeOfLess (Float.Theory.units (-361.0)) (Float.Theory.units x) lo))
-    (Float.Theory.leOfUnitsPos x 361.0 byComputing
-      (Float.Theory.intLeOfLess (Float.Theory.units x) (Float.Theory.units 361.0) hi))
+      (Int.leqOfLess (Float.Theory.units (-361.0)) (Float.Theory.units x) lo))
+    (Float.Theory.leOfUnitsPos x 361.0 byComputing (Int.leqOfLess (Float.Theory.units x) (Float.Theory.units 361.0) hi))
 
 theorem remainderWithin ∀ (u lo hi a: Int) (d p: Nat)
     (el: lo = Int.neg (OfNat (p * 361)))
@@ -3695,15 +3688,14 @@ theorem turnTimes ∀ (c: Int) (d: Nat)
         | Zero => Inr (Inl algebra)
         | Succ Zero => Inr (Inr algebra)
         | Succ (Succ n) =>
-          let e: Int.mul (OfNat (Succ (Succ n))) (OfNat d) = OfNat (Succ (Succ n) * d) :=
-            Float.Theory.intMulOfNat (Succ (Succ n)) d
+          let e: Int.mul (OfNat (Succ (Succ n))) (OfNat d) = OfNat (Succ (Succ n) * d) := Int.mul.eq1 (Succ (Succ n)) d
           let big: 2 * d ≤ Succ (Succ n) * d := Nat.leMulRight 2 (Succ (Succ n)) d (arithmetic)
           Void.impossible (arithmetic [hi, e, big])
     | NegSucc j =>
       match j with
         | Zero => Inl algebra
         | Succ n =>
-          let e := Float.Theory.intMulNegSucc (Succ n) d
+          let e: Int.mul (NegSucc (Succ n)) (OfNat d) = Int.neg (OfNat ((Succ n + 1) * d)) := Int.mul.eq3 (Succ n) d
           let big: 2 * d ≤ (Succ n + 1) * d := Nat.leMulRight 2 (Succ n + 1) d (arithmetic)
           Void.impossible (arithmetic [lo, e, big])
 
@@ -3735,12 +3727,12 @@ theorem longitudeCases ∀ (ua ub ul uF uT mA mB h u: Int) (w: Nat)
     (tB: (mB = Int.neg u) ∨ ((mB = OfNat 0) ∨ (mB = u))):
     ((Int.less uF ul = True) ∧ (Int.less ul uT = True))
       ∨ (((Int.less uT uF = True) ∧ (Int.less ul uT = True)) ∨ ((Int.less uT uF = True) ∧ (Int.less uF ul = True))) :=
-  Float.Theory.orCase tA
+  Or.elim tA
     (a1 =>
-      Float.Theory.orCase tB
+      Or.elim tB
         (b1 => Void.impossible (arithmetic [hu, small, fA, gA, fB, gB, fHi, tLo, tHi, lLo, aBelow, bAbove, a1, b1]))
         (rest =>
-          Float.Theory.orCase rest
+          Or.elim rest
             (b0 =>
               Inr
                 (Inl
@@ -3749,10 +3741,10 @@ theorem longitudeCases ∀ (ua ub ul uF uT mA mB h u: Int) (w: Nat)
                     (arithmetic [hu, small, fB, gB, bAbove, b0]))))
             (b2 => Void.impossible (arithmetic [hu, small, fA, gA, fB, gB, fHi, tLo, narrow, a1, b2]))))
     (rest =>
-      Float.Theory.orCase rest
+      Or.elim rest
         (a0 =>
-          Float.Theory.orCase tB (b1 => Void.impossible (arithmetic [hu, small, gB, tHi, lLo, bAbove, b1])) (rest2 =>
-            Float.Theory.orCase rest2
+          Or.elim tB (b1 => Void.impossible (arithmetic [hu, small, gB, tHi, lLo, bAbove, b1])) (rest2 =>
+            Or.elim rest2
               (b0 => Inl (Both (arithmetic [hu, small, fA, aBelow, a0]) (arithmetic [hu, small, gB, bAbove, b0])))
               (b2 =>
                 Inr
@@ -3863,10 +3855,8 @@ theorem notIeeeLeOfUnits ∀ (x y: Float)
     | False => byComputing
     | True =>
       Void.impossible
-        (Float.Theory.orCase
-          (Float.leOfIeeeLe x y e)
-          (le => arithmetic [Float.Theory.unitsMonoKey x.bits y.bits le, h])
-          (zz => arithmetic [Float.Theory.unitsZero x zz.left, Float.Theory.unitsZero y zz.right, h]))
+        (Or.elim (Float.leOfIeeeLe x y e) (le => arithmetic [Float.Theory.unitsMonoKey x.bits y.bits le, h]) (zz =>
+          arithmetic [Float.Theory.unitsZero x zz.left, Float.Theory.unitsZero y zz.right, h]))
 
 --| `inHintBand`'s reading of a longitude band, from `longitudeCases`: a
 --| band that doesn't cross ±180° contains the answer between its edges, and
@@ -3884,7 +3874,7 @@ theorem inLongitudeOfCases ∀ (from to lon: Float)
     (if Float.ieeeLe from to then Float.ieeeLe from lon ∧ Float.ieeeLe lon to
      else Float.ieeeLe from lon ∨ Float.ieeeLe lon to)
       = True :=
-  Float.Theory.orCase sides
+  Or.elim sides
     (c =>
       let below := ieeeLeOfUnitsLess from lon nf nl c.left
       let above := ieeeLeOfUnitsLess lon to nl nt c.right
@@ -3892,7 +3882,7 @@ theorem inLongitudeOfCases ∀ (from to lon: Float)
         | True => Bool.andIntro below above
         | False => Bool.orLeft below)
     (rest =>
-      Float.Theory.orCase rest
+      Or.elim rest
         (c => rewrite notIeeeLeOfUnits from to c.left then Bool.orRight (ieeeLeOfUnitsLess lon to nl nt c.right))
         (c => rewrite notIeeeLeOfUnits from to c.left then Bool.orLeft (ieeeLeOfUnitsLess from lon nf nl c.right)))
 
