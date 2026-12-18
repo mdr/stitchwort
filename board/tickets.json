@@ -3947,7 +3947,7 @@
     {
       "id": 1664,
       "title": "Test reporter shows the wrong conjunct of a failing ∧ test, with equal sides ('left 7, right 7') (SW-1640)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -3958,9 +3958,9 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "From SW-1640, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nBacklog grooming 27 Nov 2026 (unsure): Could not reproduce \"wrong conjunct\": `test \"x\" := (3 + 4 == 8) ∧ (3 + 4 == 7)` reports left 7, right 8, in `3 + 4 == 8` (correct), and a three-way ∧ with the middle false reports `2 + 2 == 5` (correct). The original SW-1640 shape (equal sides) may be more specific; ask for it or close.\n\nTriage (D3799, 2026-11-29): Need SW-1640's equal-sides shape to reproduce. Size S. Evidence: grooming 27 Nov could not reproduce wrong conjunct for 3+4==8 / 3-way forms\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `test repro/probes/SW-1664.sw` Saw: ✗ equal sides (`==` is False) left: 7 right: 8 in: 3 + 4 == 8 (correct false conjunct, both orders and 3-way) Expected: reporter should name the actually-failing conjunct, not an equal-sided `3 + 4 == 7` one Note: Reporter is correct for these shapes; SW-1640's exact equal-sides shape still unknown.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `test probes/SW-1664.sw` Saw: 5 conjunction shapes (division, nested, 3-way) each name the genuinely false conjunct Expected: reporter names the failing conjunct, not an equal-sided one Note: Original SW-1640 shape was total division / Bool tests; reporter correct in all; close as not-reproducible",
+      "body": "From SW-1640, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nBacklog grooming 27 Nov 2026 (unsure): Could not reproduce \"wrong conjunct\": `test \"x\" := (3 + 4 == 8) ∧ (3 + 4 == 7)` reports left 7, right 8, in `3 + 4 == 8` (correct), and a three-way ∧ with the middle false reports `2 + 2 == 5` (correct). The original SW-1640 shape (equal sides) may be more specific; ask for it or close.\n\nTriage (D3799, 2026-11-29): Need SW-1640's equal-sides shape to reproduce. Size S. Evidence: grooming 27 Nov could not reproduce wrong conjunct for 3+4==8 / 3-way forms\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `test repro/probes/SW-1664.sw` Saw: ✗ equal sides (`==` is False) left: 7 right: 8 in: 3 + 4 == 8 (correct false conjunct, both orders and 3-way) Expected: reporter should name the actually-failing conjunct, not an equal-sided `3 + 4 == 7` one Note: Reporter is correct for these shapes; SW-1640's exact equal-sides shape still unknown.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `test probes/SW-1664.sw` Saw: 5 conjunction shapes (division, nested, 3-way) each name the genuinely false conjunct Expected: reporter names the failing conjunct, not an equal-sided one Note: Original SW-1640 shape was total division / Bool tests; reporter correct in all; close as not-reproducible\n\nStarted 18 Dec 12:50, Sonnet, est. 30 min; rerun first.",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
