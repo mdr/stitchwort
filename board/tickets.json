@@ -65013,7 +65013,7 @@
     {
       "id": 7237,
       "title": "Settled-call notes (SW-5202): a restore straight through cx.e.attempt.restore (reading.rs and any other caller outside undo::Snapshot::restore) doesn't mark Decl::settled entries undone, so settled_call_failed could still print dropped metavariables; route those restores through the marking or mark in attempt.restore's callers",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65022,10 +65022,12 @@
         "state:needs-repro"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 18 Dec 18:11, DeepSeek, est. 25 min.",
+      "body": "Started 18 Dec 18:11, DeepSeek, est. 25 min.\n\nModel result: DeepSeek, worked, ~20 min (est. 25). Elaborator::restore_attempt marks settled entries undone on every attempt restore; Snapshot::restore and four direct sites (reading.rs, dot.rs, apply.rs, messages.rs) use it. None of the direct sites can note a settled call today, so the test is a unit test of the helper (fails with the old direct restore). Verifier: accepted/rejected examples, elab scan/undo: pass.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "0259e4ff67"
+      ]
     },
     {
       "id": 7238,
