@@ -64141,7 +64141,7 @@
     {
       "id": 7192,
       "title": "[Sonnet] Float import 4.3M steps dearer after SW-2004 (33.9M → 38.2M): List/Zip.sw's soft method-name edge to Text/Text.sw, dropped before as a cycle, now loads Text.sw and List/Membership.sw. Remove or reshape that edge (ns_graph --std; STITCHWORT_STD_DIR for before/after), then re-record import_cost BOUNDS",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64149,7 +64149,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 18 Dec 05:15, Sonnet, together (both touch import_cost BOUNDS), est. 30 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -64157,7 +64157,7 @@
     {
       "id": 7193,
       "title": "[DeepSeek] import_cost::importing_std_namespaces_stays_within_recorded_step_counts fails on main for all six programs (bounds stale; SW-2004 measured List 1.84M, Nat 11.4M, Int 11.29M, Text 9.28M, Map 66.9M, Float 38.2M): find which commit moved them (git log -S BOUNDS), re-record, and say why it slipped (is import_cost in any verifier set?)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64165,7 +64165,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Started 18 Dec 05:15, Sonnet, together (both touch import_cost BOUNDS), est. 30 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
