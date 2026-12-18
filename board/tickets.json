@@ -14552,7 +14552,7 @@
     {
       "id": 3081,
       "title": "[Sonnet] Proof search: a direct proof for any h: C1 … = C2 … with different constructors (Some a = None, Cons = Nil), not only Bool's False = True (SW-2912 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -14560,10 +14560,12 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Triage (D3799, 2026-11-29): Direct proof for h: C1 = C2 with different constructors, beyond Bool's False = True. Size M. Evidence: no commit cites SW-3081\n\nStarted 18 Dec 09:51, Sonnet, est. 30 min.",
+      "body": "Triage (D3799, 2026-11-29): Direct proof for h: C1 = C2 with different constructors, beyond Bool's False = True. Size M. Evidence: no commit cites SW-3081\n\nStarted 18 Dec 09:51, Sonnet, est. 30 min.\n\nAbsurd rung now offers Std.Void.impossible (match h with | ()) for any h: C1 .. = C2 .. with different head constructors (textual guess, kernel-checked); same-head nested case stays with cases. Tests pass.",
       "created": "2026-11-13",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "dc747538dd"
+      ]
     },
     {
       "id": 3082,
