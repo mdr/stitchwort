@@ -46,6 +46,58 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 18 Dec 2026
 
+### SW-7233: a type value's arguments are shared, so long `∨` and `∧` goals check in time that follows their steps
+
+- **Status:** in review (`crates/core/src/value.rs`: `DataArgs`, `identical`'s
+  and `conv_step`'s `Data` arms; stage 1 of
+  [../proposals/shared-term-walks.md](../proposals/shared-term-walks.md)).
+- **Problem.** `auto` on `n = 1 ∨ … ∨ n = k` took time growing as `k³` over
+  `k²` steps, and a hand-written `Inr (Inr (… h))` against the written-out
+  goal the same. The note's profile: 96-99% of the time cloning, freeing
+  and allocating values, because `Value::Data`'s arguments were an owned
+  `Vec`, so copying the value of `p ∨ (q ∨ …)` copied the whole chain, and
+  conversion and read-back copy at every level.
+- **Change.** `DataArgs` holds an `Rc<[Value]>` (as `Values`, constructor
+  fields, does), freed by `Values`' bounded drop; no arguments is one
+  shared empty sequence, with no allocation. `identical` skips two `Data`
+  values' arguments when they are the same allocation, and conversion
+  answers "equal" for them (reflexivity; off under `set_shortcuts_disabled`,
+  like the other shortcuts). The few places that changed arguments in
+  place (projection field types in the kernel and the elaborator) take a
+  `Vec` copy first. No kernel rule changes; no term or hash changes.
+- **Measured** (release, `check --no-cache --timings=all`, one run each,
+  `nice -n 15`, the declaration's elab + kernel ms; base is `4fd4244bf4`,
+  after SW-7230 and SW-7236, which had already brought 400 atoms from the
+  note's 6.3 s to 3.7 s):
+
+  | probe | steps | before ms | after ms |
+  |---|---|---|---|
+  | `auto`, 100 atoms | 514,704 | 91.9 | 30.2 |
+  | `auto`, 200 atoms | 1,799,754 | 534.4 | 104.9 |
+  | `auto`, 400 atoms | 6,679,854 | 3,733.7 | 388.3 |
+  | `Inr` chain, 400 | 826,232 | 3,982.9 | 130.6 |
+  | `Inr` chain, 600 | 1,839,232 | 13,731.4 | 290.1 |
+
+  Steps, term nodes and read-back sizes identical before and after. Time now
+  goes up about 3.7× per doubling, as the steps do (`k²`). Prediction was
+  about 0.75 s at 400 atoms; measured 0.39 s.
+- **Counts** (`stitchwort-bench --no-time`, deterministic): on SW-7236's five
+  (text-split-join, text-literal-walk, text-nat-to-text, run-prints,
+  run-proof-fields) steps and peak heap identical, allocations identical or
+  a few dozen fewer (586,616 → 586,593; 633,612 → 633,594; 5,775,387 =;
+  4,913,711 → 4,913,704; 52,426 → 52,385). On five checking benchmarks
+  (check-number-dependent, -columns, -list-sym-rfl, -nested-apps,
+  -closed-indexed) steps identical, allocations identical but for
+  check-closed-indexed (2,529,331 → 2,462,816, -2.6%) and
+  check-list-sym-rfl (-62); peak heap identical but for check-list-sym-rfl
+  (137.7 → 138.0 MB, +0.2%). Building a `Data` value from a `Vec` now
+  allocates the shared sequence and frees the `Vec`, as building a
+  constructor does; the copies it saves outweigh that on every program
+  measured. The benchmark's times and a std check are left to Overmind.
+- **Not done.** The proof term is still `k²` nodes (stage 2: `auto`'s long
+  `∨`/`∧` through `List.Any`/`List.All`); `auto`'s `size` and `lift`'s four
+  read-backs (the note's §9 findings) are cheaper now but unchanged.
+
 ### SW-7236: SW-6505's one-call evaluation without its allocations and peak heap
 
 - **Status:** in review (kernel evaluator, `crates/core/src/value.rs`,

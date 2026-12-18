@@ -1447,7 +1447,7 @@ fn type_of_stuck(cx: &mut Ctx, head: &Head, spine: &Spine) -> Result<Option<Valu
                 let Some(field) = g.data(*d).ctors.first().and_then(|c| c.fields.get(*i)) else {
                     return Ok(None);
                 };
-                let mut env = params.clone();
+                let mut env = params.to_vec();
                 for j in 0..*i {
                     let Value::Neutral(head, mut spine) = prefix(k) else {
                         unreachable!("a neutral value")
@@ -1612,7 +1612,7 @@ fn infer_proj(cx: &mut Ctx, d: DataId, i: usize, t: &Term) -> Result<(Term, Valu
         }
     };
     let t = Rc::new(t);
-    let mut env = params;
+    let mut env = params.into_vec();
     env.truncate(data.params.len());
     for j in 0..i {
         env.push(cx.eval(&Term::Proj(d, j, t.clone()))?);

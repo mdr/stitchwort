@@ -4713,7 +4713,7 @@ fn comp_ctor_app(
         },
         None => None,
     };
-    let slots = ctor_slots(cx, d, c, params.as_deref().map(Vec::as_slice))?;
+    let slots = ctor_slots(cx, d, c, params.as_deref())?;
     if args.iter().any(|a| matches!(a, Expr::NamedArg(..)))
         || slots.iter().filter(|s| s.explicit).count() != args.len()
     {

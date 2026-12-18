@@ -137,53 +137,89 @@ impl Shared {
     }
 }
 
-/// The arguments of a [`Value::Data`]. Like [`Values`] and [`Shared`], freeing
-/// them is bounded the same way as a [`Shared`] (SW-2482): `List (List (List
-/// …))` a million deep is a chain of these.
-#[derive(Clone, Debug, Default)]
-pub struct DataArgs(Vec<Value>);
+/// The arguments of a [`Value::Data`], shared as a constructor's fields are
+/// ([`Values`]): copying the value of `p ∨ (q ∨ …)` is then a count
+/// increment, not a copy of the whole chain, which made long `∨` and `∧`
+/// goals take time cubic in their length (docs/proposals/shared-term-walks.md).
+/// A value is never changed once built, so two values holding the same
+/// arguments are equal, and [`identical`] and [`conv`] say so by address.
+/// Freeing is [`Values`]' bounded free (SW-2482): `List (List (List …))` a
+/// million deep is a chain of these. No arguments is one shared empty
+/// sequence, which costs no allocation.
+#[derive(Clone, Debug)]
+pub struct DataArgs(Values);
 
 impl DataArgs {
-    /// The arguments, leaving none behind.
+    /// The arguments, leaving none behind: moved out if no other value
+    /// holds them, copied otherwise.
     pub fn take(&mut self) -> Vec<Value> {
-        std::mem::take(&mut self.0)
+        let empty = DataArgs::default();
+        let mut args = std::mem::replace(&mut (self.0).0, (empty.0).0.clone());
+        match Rc::get_mut(&mut args) {
+            Some(slots) => slots
+                .iter_mut()
+                .map(|slot| std::mem::replace(slot, Value::Refl))
+                .collect(),
+            None => args.to_vec(),
+        }
     }
 
     pub fn into_vec(mut self) -> Vec<Value> {
         self.take()
     }
-}
 
-impl std::ops::Deref for DataArgs {
-    type Target = Vec<Value>;
-    fn deref(&self) -> &Vec<Value> {
-        &self.0
+    /// Whether both are the same allocation, so certainly equal.
+    pub fn ptr_eq(&self, other: &DataArgs) -> bool {
+        Rc::ptr_eq(&(self.0).0, &(other.0).0)
     }
 }
 
-impl std::ops::DerefMut for DataArgs {
-    fn deref_mut(&mut self) -> &mut Vec<Value> {
-        &mut self.0
+impl Default for DataArgs {
+    fn default() -> DataArgs {
+        DataArgs(Values(
+            EMPTY.try_with(Rc::clone).unwrap_or_else(|_| Rc::new([])),
+        ))
+    }
+}
+
+impl std::ops::Deref for DataArgs {
+    type Target = [Value];
+    fn deref(&self) -> &[Value] {
+        &self.0
     }
 }
 
 impl From<Vec<Value>> for DataArgs {
     fn from(args: Vec<Value>) -> DataArgs {
-        DataArgs(args)
+        if args.is_empty() {
+            DataArgs::default()
+        } else {
+            DataArgs(args.into())
+        }
+    }
+}
+
+impl From<&[Value]> for DataArgs {
+    fn from(args: &[Value]) -> DataArgs {
+        if args.is_empty() {
+            DataArgs::default()
+        } else {
+            DataArgs(args.into())
+        }
     }
 }
 
 impl FromIterator<Value> for DataArgs {
     fn from_iter<I: IntoIterator<Item = Value>>(args: I) -> DataArgs {
-        DataArgs(args.into_iter().collect())
+        DataArgs::from(args.into_iter().collect::<Vec<_>>())
     }
 }
 
 impl IntoIterator for DataArgs {
     type Item = Value;
     type IntoIter = std::vec::IntoIter<Value>;
-    fn into_iter(mut self) -> Self::IntoIter {
-        self.take().into_iter()
+    fn into_iter(self) -> Self::IntoIter {
+        self.into_vec().into_iter()
     }
 }
 
@@ -195,16 +231,7 @@ impl<'a> IntoIterator for &'a DataArgs {
     }
 }
 
-impl Drop for DataArgs {
-    #[inline]
-    fn drop(&mut self) {
-        if self.0.iter().any(|arg| !arg.is_atom()) {
-            drop_nested(self.take(), |args, pending| pending.extend(args));
-        }
-    }
-}
-
-/// How many [`Shared`], [`DataArgs`], [`Values`] and [`Spine`] drops are
+/// How many [`Shared`], [`Values`] (and so [`DataArgs`]) and [`Spine`] drops are
 /// running inside one another on this thread. A level takes between 256 and
 /// 512 bytes of stack natively and about ten times its wasm stack in a
 /// browser's first tier (SW-4863: 120 levels were the peak of one proof), so
@@ -721,7 +748,11 @@ pub mod check_levels {
                     closure(b, &mut work, &mut seen);
                 }
                 Value::Lam(_, _, b, _) => closure(b, &mut work, &mut seen),
-                Value::Data(_, args) => work.extend(args.iter().cloned()),
+                Value::Data(_, args) => {
+                    if seen.insert(args.as_ptr() as usize) {
+                        work.extend(args.iter().cloned());
+                    }
+                }
                 Value::Ctor(_, _, fields) => {
                     if seen.insert(fields.as_ptr() as usize) {
                         work.extend(fields.iter().cloned());
@@ -1159,7 +1190,9 @@ fn detach(value: Value, empty: &Rc<[Value]>, pending: &mut Vec<Value>) {
             unwrap(dom);
             take_apart(closure.env.take_values(empty), pending);
         }
-        Value::Data(_, args) => pending.extend(args),
+        Value::Data(_, mut args) => {
+            take_apart(std::mem::replace(&mut (args.0).0, empty.clone()), pending);
+        }
         Value::NatAdd(_, base) => unwrap(base),
         Value::Eq(ty, a, b) => {
             unwrap(ty);
@@ -7116,6 +7149,11 @@ fn conv_step(
             if d1 != d2 || a1.len() != a2.len() {
                 return Ok(Step::Answer(false));
             }
+            // The same arguments: equal by reflexivity, without comparing
+            // a long proposition with itself part by part.
+            if a1.ptr_eq(a2) && !shortcuts_disabled() {
+                return Ok(Step::Answer(true));
+            }
             for (k, (x, y)) in a1.iter().zip(a2.iter()).enumerate().rev() {
                 if !proof_param(g, *d1, k) {
                     work.push(ConvTask::Values(level, x.clone(), y.clone()));
@@ -9233,7 +9271,8 @@ thread_local! {
 /// Turns the identical-closure shortcut of [`conv`] (and of the elaborator's
 /// unification), and the record of pairs of calls found equal
 /// ([`same_stuck_trees`]), and the kernel's comparison of two glued calls
-/// by their arguments first ([`CallMemo`]), and the records of a
+/// by their arguments first ([`CallMemo`]), and its finding two type values
+/// equal by their shared arguments ([`DataArgs::ptr_eq`]), and the records of a
 /// [`ShapeMemo`] (the elaborator's pairs of calls found different), off,
 /// or back on, on this thread: for tests comparing the verdicts with and
 /// without them.
@@ -9612,7 +9651,9 @@ fn same_layer<'v>(a: &'v Value, b: &'v Value, work: &mut Vec<Same<'v>>) -> bool 
             i1 == i2 && marks_agree(*m1, *m2)
         }
         (Value::Data(d1, a1), Value::Data(d2, a2)) => {
-            all(work, a1, a2);
+            if !a1.ptr_eq(a2) {
+                all(work, a1, a2);
+            }
             d1 == d2 && a1.len() == a2.len()
         }
         (Value::Ctor(d1, c1, f1), Value::Ctor(d2, c2, f2)) => {
@@ -10039,6 +10080,59 @@ mod tests {
         let applied = Term::App(rc(pair_type.clone()), rc(Term::Var(0)), Icit::Explicit);
         let eta_expanded = lam(closure(vec![], applied));
         conv_everywhere(&g, &eta_expanded, &call(half), true);
+    }
+
+    /// A copy of a type value shares its arguments, so comparing a long
+    /// proposition with a copy of itself takes a step, not one per level:
+    /// before SW-7233 each copy of `p ∨ (q ∨ …)` copied the whole chain and
+    /// each comparison walked it, which made long `∨` goals cubic
+    /// (docs/proposals/shared-term-walks.md). Chains built apart, or differing
+    /// at the bottom, are still compared level by level.
+    #[test]
+    fn a_copied_type_value_is_compared_by_its_shared_arguments() {
+        let mut kernel = crate::globals::Kernel::default();
+        let span = stitchwort_syntax::Span::NOWHERE;
+        let wrap = crate::check::declare_data(
+            &mut kernel,
+            "Wrap".into(),
+            "Wrap".into(),
+            vec![("a".into(), Term::Sort(Sort::Type(0)))],
+            Sort::Type(0),
+            span,
+        )
+        .unwrap();
+        crate::check::define_ctors(&mut kernel, wrap, vec![]).unwrap();
+        let g = kernel.ev();
+        const DEPTH: usize = 5000;
+        let chain = |leaf: usize| {
+            let mut value = Value::var(leaf);
+            for _ in 0..DEPTH {
+                value = Value::Data(wrap, vec![value].into());
+            }
+            value
+        };
+        let x = chain(0);
+        let copy = x.clone();
+        let (Value::Data(_, a), Value::Data(_, b)) = (&x, &copy) else {
+            unreachable!("built as a type value")
+        };
+        assert!(a.ptr_eq(b));
+        let (equal, with, without) = conv_both(&g, &x, &copy);
+        assert!(equal);
+        assert!(with < 10, "{with} steps to compare a copy");
+        assert!(
+            without > DEPTH as u64,
+            "{without} steps without the shortcut"
+        );
+        assert!(same_value(&x, &copy));
+        let apart = chain(0);
+        let (equal, with, _) = conv_both(&g, &x, &apart);
+        assert!(equal);
+        assert!(with > DEPTH as u64);
+        assert!(same_value(&x, &apart));
+        let different = chain(1);
+        assert!(!conv_both(&g, &x, &different).0);
+        assert!(!same_value(&x, &different));
     }
 
     /// A kernel with `pair : Type → Type → Type := x y => x → y`, whose
