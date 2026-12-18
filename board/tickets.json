@@ -1,5 +1,5 @@
 {
-  "next": 7209,
+  "next": 7211,
   "tickets": [
     {
       "id": 47,
@@ -64456,7 +64456,7 @@
     {
       "id": 7208,
       "title": "[Opus] Design: effectful callbacks for Map's and Set's own map/filter/foldLeft/any/all/count/sumBy. They're Quot.lift over tree-recursive Map.Raw functions, and Quot.lift needs a pure function; options: define them through toList (loses the short-circuiting tree walk, re-proves Map.Raw.anyToList, Map.foldLeftToList, Set/Spec.sw), or an effect-aware Quot.lift. A short note with a recommendation (SW-2002 stage 2 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64464,7 +64464,41 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Started 18 Dec 09:25, Opus paper lane, est. 30 min.",
+      "body": "Started 18 Dec 09:25, Opus paper lane, est. 30 min.\n\nOpus paper, ~7 min (est. 30). docs/proposals/map-set-effectful-callbacks.md: recommends (c) choose the body by the row (pure: today's tree walk; effectful: walk toList in key order, rebuild with fromListFast); no kernel change, no new proofs. D4106 (do it, List's promises) [rec yes], D4107 (option c) [rec c]. Findings SW-7209, SW-7210. Stages after D4106/7: Map ~20 min, Set ~10 min, optional lemma restatement.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": [
+        "f3bfa29070"
+      ]
+    },
+    {
+      "id": 7209,
+      "title": "[Sonnet] Elaborator: in a match on an effect row's Ops op res branch, a call to an effect-generic function needs [e := Ops op res] written out, else the row defaults to empty (E-TYPE-MISMATCH) (SW-7208 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7210,
+      "title": "[Opus] Elaborator: Quot.lift whose result is a computation is treated as a pure value in computation mode, even with [b := Effect.CompIn e Nat] (SW-7208 finding; matters only for option (b))",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
