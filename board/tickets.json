@@ -64856,7 +64856,7 @@
     {
       "id": 7228,
       "title": "stitchwort run --reference panics printing a Float: IO.print \"${Float.ofNat 3 + 0.5}\" gives E-INTERNAL 'entered unreachable code: a Text value' at crates/driver/src/run.rs:1141 (--machine prints 3.5); found by SW-6505's Fable review, repro in docs/reviews/SW-6505-kernel-review.md",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64865,15 +64865,17 @@
         "sev:major"
       ],
       "epic": "floats",
-      "body": "Started 18 Dec 16:51, DeepSeek, est. 20 min.",
+      "body": "Started 18 Dec 16:51, DeepSeek, est. 20 min.\n\nModel result: DeepSeek, worked, ~20 min (est. 20). float.rs: the ToText primitive computes (js_to_string) only while a program runs, float natives on; checking leaves it stuck. chars::text_value builds the Text value; run.rs text_to_string accepts compact Chars, Nil/Cons and MkText, returns errors instead of unreachable!. Test run_reference::float_text_runs_on_the_reference_evaluator (interpolation, toText, List Float). core.md and syntax.md updated. Verifier: run_reference, soundness, accepted examples, float tests (driver, core, cli float_paths), hashes: pass.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "015f7693ee"
+      ]
     },
     {
       "id": 7229,
       "title": "def_call (SW-6505): docs/core.md's 'A call is one application' bullet should name the cap of eight (DEF_CALL_MAX); def_call's doc should name the native-arity checks it relies on (native.rs:463, float.rs:685); a crates/core it test for the 8/9-argument boundary and an erased parameter's non-quick argument (Fable review N1, N2)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64881,10 +64883,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 18 Dec 17:12, DeepSeek, est. 20 min.",
+      "body": "Started 18 Dec 17:12, DeepSeek, est. 20 min.\n\nModel result: DeepSeek, worked, ~10 min (est. 20). core.md names DEF_CALL_MAX (8); def_call's doc names register_shaped and register_def; crates/core/tests/it/def_call.rs: arity 8/9, partial then completed, erased non-quick argument while running. core it 521 → 524 pass.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "15a8ac4f6c"
+      ]
     },
     {
       "id": 7230,
