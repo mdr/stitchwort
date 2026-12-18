@@ -11248,7 +11248,7 @@
     {
       "id": 2623,
       "title": "Goal display after match n with | Zero => ?: a hypothesis small: n < 3 shows as 0 < 3 (fine) but the conclusion shows computed down to True = True instead of as written (0 < 4); check whether that's intended",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -11257,9 +11257,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-2621, 10 Nov.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; the goal printer has had many changes since (SW-2746, SW-2761); not re-run.\n\nTriage (D3799, 2026-11-29): Decision: is a conclusion computing to True = True instead of 0 < 4 intended? Rerun first. Size S. Evidence: not re-run; printer changed since (SW-2746, SW-2761)",
+      "body": "From SW-2621, 10 Nov.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; the goal printer has had many changes since (SW-2746, SW-2761); not re-run.\n\nTriage (D3799, 2026-11-29): Decision: is a conclusion computing to True = True instead of 0 < 4 intended? Rerun first. Size S. Evidence: not re-run; printer changed since (SW-2746, SW-2761)\n\nStarted 18 Dec 10:06, Sonnet, est. 30 min; rerun first.",
       "created": "2026-11-10",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
