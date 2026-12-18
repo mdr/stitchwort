@@ -4077,9 +4077,9 @@
         "sev:minor"
       ],
       "epic": "goal-as-written",
-      "body": "From the SW-1629 Opus review, 6 Nov 2026.\n\nFrom docs/reviews/code-review-elab-tactics.md (F10): the printer shows every J alike; see SW-1940.\n\nAudit note (22 Nov): Audit 22 Nov: still open; the J printing note is also in SW-1940's review (code-review-elab-tactics F10).\n\nTriage (D3799, 2026-11-29): Error shows an internal J term; no repro case on the ticket; the printer shows every J alike (code-review-elab-tactics F10). Size M. Evidence: docs/reviews/code-review-elab-tactics.md F10; no probe\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no case given for the internal J term",
+      "body": "From the SW-1629 Opus review, 6 Nov 2026.\n\nFrom docs/reviews/code-review-elab-tactics.md (F10): the printer shows every J alike; see SW-1940.\n\nAudit note (22 Nov): Audit 22 Nov: still open; the J printing note is also in SW-1940's review (code-review-elab-tactics F10).\n\nTriage (D3799, 2026-11-29): Error shows an internal J term; no repro case on the ticket; the printer shows every J alike (code-review-elab-tactics F10). Size M. Evidence: docs/reviews/code-review-elab-tactics.md F10; no probe\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no case given for the internal J term\n\nFixed with SW-1940 (8f43f5e9b6): repro examples/reject/match-equation-transport-shown.sw; message now shows 'h transported along e'.",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
@@ -6204,7 +6204,7 @@
     {
       "id": 1940,
       "title": "[Sonnet] Compiler-made J terms shown as such in messages (the printer shows every J alike)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -6213,7 +6213,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F10). With SW-1680. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1940; SW-1680 (the ticket it goes with) is not in the open list. Printer still shows every J alike as far as grep shows.\n\nTriage (D3799, 2026-11-29): Compiler-made J terms print alike Size M. Evidence: no commit mentions SW-1940\n\nStarted 18 Dec 01:33, Opus (core printer, possible term marker), est. 45 min. Precheck: J ( appears in 10 reject/soundness snapshots today.",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F10). With SW-1680. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1940; SW-1680 (the ticket it goes with) is not in the open list. Printer still shows every J alike as far as grep shows.\n\nTriage (D3799, 2026-11-29): Compiler-made J terms print alike Size M. Evidence: no commit mentions SW-1940\n\nStarted 18 Dec 01:33, Opus (core printer, possible term marker), est. 45 min. Precheck: J ( appears in 10 reject/soundness snapshots today.\n\nLane (Opus, 18 Dec): compiler-made J's motive binder named %y.transport (Term::transport; names aren't evaluated, compared or hashed, so no kernel or hash change); printer shows it as 'b transported along p' (identity-based applied form as 'h transported along e'). SW-1680's case is new example reject/match-equation-transport-shown. Sweep test examples::only_source_written_j_is_shown_as_j. The ten listed snapshots all come from source J and are unchanged. Commit 8f43f5e9b6.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
