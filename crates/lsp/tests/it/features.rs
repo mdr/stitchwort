@@ -3588,6 +3588,56 @@ fn the_first_search_of_a_file_on_its_own_replays_the_library_from_the_bundle() {
     });
 }
 
+/// The playground's situation for context and member completion: a lone file
+/// with the library bundle and no cache folder. Their fresh search session
+/// must keep the editor's expression-type recording, or it asks the bundle for
+/// `+nav` entries it lacks and checks the library from source (SW-7174).
+#[test]
+fn context_and_members_of_a_file_on_its_own_replay_the_library_from_the_bundle() {
+    big_stack(|| {
+        let text = "namespace Demo\nimport Std (Map)\n\n\
+            def f (m: Map Nat Nat): Nat := m.size\n\n\
+            theorem g (p: Map Nat Nat): p = p := ?\n";
+        let options = Options::new(STACK);
+        let bytes = common::cached_bundle(&options, STACK);
+        let bundle = stitchwort_driver::check_cache::LibraryBundle::decode(&bytes).unwrap();
+        options.library.set(Arc::new(bundle)).ok().unwrap();
+        let mut s = Session::open_loose(text, options.clone());
+        s.searcher = Arc::new(stitchwort_lsp::Searcher::new(options, s.memory.clone()));
+        let line = text.lines().nth(5).unwrap();
+        let character = line.find("p = p").unwrap() as u32;
+        let t = std::time::Instant::now();
+        let found = s.request_searched(
+            "stitchwort/contextAt",
+            json!({"textDocument": {"uri": URI},
+                   "position": {"line": 5, "character": character}}),
+        );
+        let elapsed = t.elapsed();
+        assert!(!found.is_null(), "no context found");
+        let (context_hits, context_misses) = stitchwort_lsp::lone_file_search_counts().unwrap();
+        eprintln!(
+            "contextAt of a lone file with a bundle: {elapsed:?}, {context_hits} hits, {context_misses} misses"
+        );
+
+        let t = std::time::Instant::now();
+        let items = s.complete_at_end(text, 3, Some("."));
+        let elapsed = t.elapsed();
+        assert!(labels(&items).contains(&"size"), "{:?}", labels(&items));
+        let (member_hits, member_misses) = stitchwort_lsp::lone_file_search_counts().unwrap();
+        eprintln!(
+            "members after a dot of a lone file with a bundle: {elapsed:?}, {member_hits} hits, {member_misses} misses"
+        );
+        assert!(
+            context_hits > 0 && context_misses == 0,
+            "contextAt: {context_hits} hits, {context_misses} misses"
+        );
+        assert!(
+            member_hits > 0 && member_misses == 0,
+            "members: {member_hits} hits, {member_misses} misses"
+        );
+    });
+}
+
 /// The kept session a file on its own is searched in doesn't carry one
 /// file's definitions into the next search: two files that define `helper`
 /// differently, one with a lemma the other lacks, each searched in turn and
