@@ -13640,7 +13640,7 @@
     {
       "id": 2916,
       "title": "[DeepSeek] Browser tests: many do open(); pick(...) without waiting for the first check (the race that broke two tests in SW-2914); make pick wait for the page to be ready",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -13648,9 +13648,9 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): pick() waits for the first check. Size S. Evidence: audit 22 Nov: still open",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): pick() waits for the first check. Size S. Evidence: audit 22 Nov: still open\n\nStarted 18 Dec 10:10, DeepSeek, est. 25 min.",
       "created": "2026-11-11",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
