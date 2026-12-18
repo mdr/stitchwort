@@ -219,6 +219,39 @@ def geomean_lines(ratios, sets):
     return "\n".join(lines)
 
 
+def twin_lines(timings, startup):
+    """Markdown rows of the twin ratios (native, net of startup), or None.
+
+    A program `X` with a `X-plain` or `X-mechanical` twin gets a row:
+      backend gap      X-plain / Lean's X: the same plain algorithm, ours against Lean's compiler;
+      abstraction tax  X / X-plain: the idiomatic program against the plain one, both ours;
+      handlers' share  X / X-mechanical: what removing the handlers by hand buys;
+      left over        X-mechanical / X-plain: the tax that is not the handlers.
+    A cell is `-` where a timing is missing."""
+    def net(name, runner="native"):
+        result = timings.get(name, {}).get(runner)
+        if result is None:
+            return None
+        value = result["median"] - startup.get(runner, 0.0)
+        return value if value > 0 else None
+
+    def ratio(a, b):
+        return f"{a / b:.2f}x" if a is not None and b is not None else "-"
+
+    head = ["Twins (native)", "backend gap: plain / Lean", "abstraction tax: original / plain",
+            "handlers' share: original / mechanical", "left over: mechanical / plain"]
+    rows = []
+    for name in timings:
+        if not (f"{name}-plain" in timings or f"{name}-mechanical" in timings):
+            continue
+        original, plain, mechanical = net(name), net(f"{name}-plain"), net(f"{name}-mechanical")
+        rows.append("| " + " | ".join([name, ratio(plain, net(name, "lean")), ratio(original, plain),
+                                       ratio(original, mechanical), ratio(mechanical, plain)]) + " |")
+    if not rows:
+        return None
+    return "\n".join(["| " + " | ".join(head) + " |", "|---|" + "---:|" * (len(head) - 1)] + rows)
+
+
 def fmt_count(n):
     if n is None:
         return "n/a"
@@ -532,6 +565,9 @@ def main():
     sets = {p.name: p.set for p in programs}
     md, time_ratios = table(timings, startup, order, shown)
     md += "\n\n" + geomean_lines(time_ratios, sets)
+    twins = twin_lines(timings, startup)
+    if twins:
+        md += "\n\n" + twins
     if opts.instructions:
         for name in order:
             counts.setdefault(name, {})

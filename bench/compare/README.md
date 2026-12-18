@@ -114,6 +114,7 @@ AoC programs run as functions of the `aoc/` project, which loads the project
 first. The AoC rows' startup is therefore a little more than the null row's.
 
 ## Sets and geometric means
+(For the twin programs' own ratios, see "Twins" below.)
 
 `programs.toml` gives each program a `set`: `core` (the default) is the
 original ten, and `wide` is the programs added to catch over-fitting to them
@@ -179,6 +180,39 @@ benchmark does. The other ports' generated C (`lean/.lake/build/ir/Compare/*.c`)
 was read for removed or hoisted work: only small closed constants (numerals,
 an empty `Array`) are hoisted to start-up, and no function makes the same call
 twice.
+
+## Twins (SW-7242)
+
+`expressions` and `scan` each have two Stitchwort-only twins that read the
+same scaled input and print the same answers (the same `expected.txt`), so a
+run can split their gap to Lean in two (docs/proposals/native-performance-rethink.md
+§4 step 2; sources from docs/reviews/SW-7238-probes and SW-7241-twins):
+
+| Entry | What it is |
+|---|---|
+| `expressions-plain`, `scan-plain` | plain functions over a list of characters, fuel for termination, no abilities: the algorithm of the Lean programs |
+| `expressions-mechanical`, `scan-mechanical` | the original's `Std.Parse` code with its handlers removed by hand, as a copying pass would (SW-7241, docs/reviews/SW-7241-mechanical-twins.md) |
+
+They have no `main.py` or Lean file, so those runners show SKIP and the
+geometric means leave them out; they are in the `wide` set only because every
+entry needs one. Nothing else marks a Stitchwort-only entry: a program with no
+port is simply skipped.
+
+Run a twin with its original, `task bench:compare -- expressions
+expressions-plain expressions-mechanical`, and `compare.py` adds a table after
+the geometric means, from native times net of startup (a cell is `-` where a
+timing is missing, so the original must be run too):
+
+| Column | Ratio | Reads as |
+|---|---|---|
+| backend gap | `X-plain` / Lean's `X` | the same plain algorithm, Stitchwort's compiler against Lean's: what the backend costs |
+| abstraction tax | `X` / `X-plain` | idiomatic against plain, both Stitchwort: what `Std.Parse` and its handlers cost |
+| handlers' share | `X` / `X-mechanical` | what removing the handlers alone buys |
+| left over | `X-mechanical` / `X-plain` | the tax that handler removal does not touch (the library's own structure: marks, closures, state) |
+
+The abstraction tax is the handlers' share times what is left over. The
+original runs as a function of the `aoc/` project and the twins as files, so
+their startup differs a little; it is small beside these programs' times.
 
 ## Lean's programs (wide set)
 

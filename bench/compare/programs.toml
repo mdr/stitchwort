@@ -120,3 +120,39 @@ stitchwort = "bench/compare/rbmap-ck/main.sw"
 set = "wide"
 args = ["1000000"]
 stitchwort = "bench/compare/mapops/main.sw"
+
+# Twins of `expressions` and `scan` (SW-7242; native-performance-rethink §4
+# step 2): the same source, repeat and scale and the same answers, written
+# two other ways, Stitchwort only (no main.py or Lean file, so those runners
+# are SKIP, and the geometric means leave them out). `*-plain` is plain
+# functions over a list of characters with no abilities, the Lean programs'
+# algorithm; `*-mechanical` is the original's Std.Parse code with its
+# handlers removed by hand. compare.py's "Twin ratios" table reads them
+# against the original and Lean.
+[expressions-plain]
+set = "wide"
+source = "aoc/inputs/2020/day18.txt"
+repeat = 180
+scale = "lines"
+stitchwort = "bench/compare/expressions-plain/main.sw"
+
+[expressions-mechanical]
+set = "wide"
+source = "aoc/inputs/2020/day18.txt"
+repeat = 180
+scale = "lines"
+stitchwort = "bench/compare/expressions-mechanical/main.sw"
+
+[scan-plain]
+set = "wide"
+source = "aoc/inputs/2024/day03.txt"
+repeat = 200
+scale = "lines"
+stitchwort = "bench/compare/scan-plain/main.sw"
+
+[scan-mechanical]
+set = "wide"
+source = "aoc/inputs/2024/day03.txt"
+repeat = 200
+scale = "lines"
+stitchwort = "bench/compare/scan-mechanical/main.sw"
