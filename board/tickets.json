@@ -64786,7 +64786,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 15:32, Sonnet, est. 35 min.",
+      "body": "Started 18 Dec 15:32, Sonnet, est. 35 min.\n\nDone 18 Dec: certain-error flag (Detail.certain, counted by undo::fatal) raised in explicit_arg_checked for a proof `_` whose parameter the callee's later types do not mention, outside a rewrite rule (hole_log premises). U4 ~24 s -> 0.3 s; step-left-as-hole message unchanged; match-equation-unknown-motive2 (+unnamed) now E-UNSOLVED first instead of E-TYPE-MISMATCH.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
