@@ -1565,6 +1565,93 @@ fn split_iff_premises(g: &Ev, t: &Term, iff: DataId) -> Res<Option<Term>> {
     Ok(split.then_some(body))
 }
 
+/// Whether `term` has no variable bound outside it, and whether it mentions
+/// the unknown `meta`. A loop, not a recursion: a term may be deep.
+fn closed_and_mentions(term: &Term, meta: usize) -> (bool, bool) {
+    let (mut closed, mut mentions) = (true, false);
+    let mut pending = vec![(term, 0usize)];
+    while let Some((t, binders)) = pending.pop() {
+        match t {
+            Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) if *i >= binders => {
+                closed = false;
+            }
+            Term::Meta(m) if *m == meta => mentions = true,
+            _ => {}
+        }
+        t.for_each_child(|child, under| pending.push((child, binders + under)));
+    }
+    (closed, mentions)
+}
+
+/// For each explicit premise `a = b` of the chain `term` where one side is
+/// an unknown (a hole of the pattern) and the other a term that is closed
+/// and doesn't mention it: that hole and `term` with the premise dropped and
+/// the hole replaced by the other side everywhere (SW-7198). A lemma applied
+/// after substituting (`rewrite h`, or `subst`) has the shape: `x = y → (x
+/// == y) = True` is `(x == x) = True` once `y` is `x`. Sound as a search
+/// shape because a hole stands for any term, so the lemma `P x x` proves
+/// `x = y → P x y` for every `y` it is applied to; a general term on either
+/// side is not substituted, since a lemma about `f a` needn't prove one
+/// about `b` without the premise's rewriting being found.
+fn equation_premises_substituted(g: &Ev, term: &Term) -> Vec<(usize, Term)> {
+    let mut binders = Vec::new();
+    let mut t = term.strip_loc();
+    while let Term::Pi(name, icit, dom, cod, _) = t {
+        binders.push((name, *icit, dom, cod));
+        t = cod.strip_loc();
+    }
+    let mut out = Vec::new();
+    for (k, (_, icit, dom, _)) in binders.iter().enumerate() {
+        let Term::Eq(_, left, right) = dom.strip_loc() else {
+            continue;
+        };
+        if *icit != Icit::Explicit {
+            continue;
+        }
+        for (hole, other) in [(left, right), (right, left)] {
+            let Term::Meta(m) = hole.strip_loc() else {
+                continue;
+            };
+            let (closed, mentions) = closed_and_mentions(other, *m);
+            if !closed || mentions {
+                continue;
+            }
+            let replaced =
+                crate::lift::replace_with(g, term, 0, &|l| Ok(Term::Var(l)), &|t, _| match t
+                    .strip_loc()
+                {
+                    Term::Meta(x) if x == m => Some((**other).clone()),
+                    _ => None,
+                });
+            let Ok(replaced) = replaced else { continue };
+            // The same chain again, now with the premise `a = a`.
+            let mut again = Vec::new();
+            let mut r = replaced.strip_loc();
+            while let Term::Pi(name, icit, dom, cod, _) = r {
+                again.push((name, *icit, dom, cod));
+                r = cod.strip_loc();
+            }
+            let Some((_, _, _, tail)) = again.get(k) else {
+                continue;
+            };
+            let Ok(Some(rest)) = tail.drop_vars(g, 0, 1) else {
+                continue;
+            };
+            let rebuilt = (again[..k].iter().rev()).fold(rest, |body, (name, icit, dom, _)| {
+                Term::Pi(
+                    (*name).clone(),
+                    *icit,
+                    (*dom).clone(),
+                    Rc::new(body),
+                    ProofMark::Unknown,
+                )
+            });
+            out.push((*m, rebuilt));
+        }
+    }
+    out
+}
+
 /// `term` (closed but for unknowns) with each field taken out of a call of
 /// a definition computed, where the call unfolds to a record so that the
 /// field is a term of its own: `(Nat.decEq m n).holds` is `Nat.equal m n`.
@@ -1948,9 +2035,34 @@ impl Elaborator {
             let flipped = Term::Eq(ty.clone(), right.clone(), left.clone());
             conclusions.push((flipped, pattern.written.clone()));
         }
-        (conclusions.into_iter())
+        let mut out: Vec<Pattern> = (conclusions.into_iter())
             .filter_map(|(conclusion, written)| self.reshaped(pattern, under(conclusion), written))
-            .collect()
+            .collect();
+        out.extend(self.substituted_alternatives(pattern));
+        out
+    }
+
+    /// `pattern` with each explicit equation premise `a = b` on a hole
+    /// dropped and the hole replaced by the other side (SW-7198). Unlike
+    /// the others, these are searched even where the pattern itself found
+    /// something: a premise that only a rewrite uses matches loosely
+    /// (`Nat.equalReads` for `x = y → (x == y) = True`), and the lemma that
+    /// proves it once `y` is `x` (`DecEq.refl`) ranks after those.
+    pub fn substituted_alternatives(&self, pattern: &Pattern) -> Vec<Pattern> {
+        let g = &self.ev();
+        let Some(term) = self.pattern_term(pattern) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for (hole, term) in equation_premises_substituted(g, &term) {
+            if let Some(mut alt) = self.reshaped(pattern, term, pattern.written.clone()) {
+                // The hole is gone from the statement: nothing to bind.
+                alt.free.retain(|m| *m != hole);
+                alt.decisive.retain(|m| *m != hole);
+                out.push(alt);
+            }
+        }
+        out
     }
 
     /// `pattern` with each premise that is an `Iff` read as the two
