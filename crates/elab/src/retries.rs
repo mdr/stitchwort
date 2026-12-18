@@ -2,7 +2,7 @@
 //! fires, and what it comes to (SW-6293, stage 0 of
 //! docs/proposals/error-retry-cost.md).
 //!
-//! A retry is elaborating something again after it failed. Ten sites do:
+//! A retry is elaborating something again after it failed. Sixteen sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -16,6 +16,10 @@
 //! | `local_retries` | the whole body again, after a helper or test fact was admitted (`local_retries`'s loop) |
 //! | `cost_times` | the whole body again, once the time functions a `M.cost` waited for are made (`make_wanted_cost_times`, in a definition group's member loop) |
 //! | `retype_total` | the whole body again, with the computation of a bare row `{e}` typed total, after a rigid divergence (`retype_total`, same loop) |
+//! | `held_whole`, `held_first`, `held_lambda` | a call whose lambdas were held for its goal (`fallback_holding_lambdas`), elaborated the ordinary way after the held order failed; split by where the held error was: about the whole call, anywhere else outside a lambda (the first lemma), inside a lambda argument (docs/proposals/retry-cost.md §4 (5), SW-7225) |
+//! | `propagate_failed` | an application elaborated without the propagation that failed (`propagate_failed`) |
+//! | `after_arguments` | an application inferred and then compared, after propagation matched its type only by the arguments of two calls (`after_arguments_failed`) |
+//! | `by_variables` | an application propagated again with variable propagation off (`propagate`'s `by_variables` arm) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -54,9 +58,15 @@ pub(crate) enum Site {
     LocalRetries,
     CostTimes,
     RetypeTotal,
+    HeldWhole,
+    HeldFirst,
+    HeldLambda,
+    PropagateFailed,
+    AfterArguments,
+    ByVariables,
 }
 
-const N: usize = 10;
+const N: usize = 16;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -69,6 +79,12 @@ const NAMES: [&str; N] = [
     "local_retries",
     "cost_times",
     "retype_total",
+    "held_whole",
+    "held_first",
+    "held_lambda",
+    "propagate_failed",
+    "after_arguments",
+    "by_variables",
 ];
 
 #[derive(Clone, Copy, Default)]

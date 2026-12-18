@@ -1416,9 +1416,11 @@ pub(super) fn propagate(
         // `propagate_failed`, which turns off propagation by `_`s inside,
         // which the ordinary order uses: AoC 2020 day 16's `Parse.runsBind
         // range _ secondRead [] _ after …`.)
-        Err(_) if plan.by_variables => {
+        Err(first) if plan.by_variables => {
             let Propagation { snapshot, .. } = *plan;
             snapshot.restore(cx);
+            let fired =
+                crate::retries::fire(crate::retries::Site::ByVariables, Some(expr.span()), &first);
             let off = &cx.e.decl.no_variable_propagation;
             off.set(off.get() + 1);
             // Depth: one level, as `no_variable_propagation` keeps the call
@@ -1430,12 +1432,20 @@ pub(super) fn propagate(
             };
             let off = &cx.e.decl.no_variable_propagation;
             off.set(off.get() - 1);
+            fired.outcome(&result);
             Ok(Some(result))
         }
-        Err(_) if plan.by_arguments => {
+        Err(first) if plan.by_arguments => {
             let Propagation { snapshot, .. } = *plan;
             snapshot.restore(cx);
-            Ok(Some(after_arguments_failed(cx, expr, expected, named)))
+            let fired = crate::retries::fire(
+                crate::retries::Site::AfterArguments,
+                Some(expr.span()),
+                &first,
+            );
+            let result = after_arguments_failed(cx, expr, expected, named);
+            fired.outcome(&result);
+            Ok(Some(result))
         }
         Err(propagated) => {
             let Propagation {
@@ -1491,6 +1501,12 @@ pub(super) fn fallback_holding_lambdas(
         Err(e) => e,
     };
     snapshot.restore(cx);
+    let site = if crate::retries::enabled() {
+        held_site(expr, &held_error)
+    } else {
+        crate::retries::Site::HeldWhole
+    };
+    let fired = crate::retries::fire(site, Some(expr.span()), &held_error);
     let off = &cx.e.decl.no_holding;
     off.set(off.get() + 1);
     let ordinary = match propagate(cx, expr, expected, named) {
@@ -1500,9 +1516,36 @@ pub(super) fn fallback_holding_lambdas(
     };
     let off = &cx.e.decl.no_holding;
     off.set(off.get() - 1);
+    fired.outcome(&ordinary);
     match ordinary {
         Err(e) if !crate::undo::fatal(&e) && !about_whole(expr, &held_error) => Err(held_error),
         ordinary => ordinary,
+    }
+}
+
+/// Where the held order of [`fallback_holding_lambdas`] failed, for the
+/// retry counts: about the whole call, inside one of its lambda arguments,
+/// or elsewhere (the first lemma, which is the call's other argument).
+fn held_site(expr: &Expr, held_error: &Diagnostic) -> crate::retries::Site {
+    use crate::retries::Site;
+    if about_whole(expr, held_error) {
+        return Site::HeldWhole;
+    }
+    let Some(at) = held_error.labels.first().map(|l| l.span) else {
+        return Site::HeldWhole;
+    };
+    let in_lambda = spine(expr).1.iter().any(|arg| match arg {
+        Arg::Explicit(lambda @ (Expr::Lam(..) | Expr::TypedLam(..)))
+        | Arg::NamedExplicit(_, lambda @ (Expr::Lam(..) | Expr::TypedLam(..))) => {
+            let whole = lambda.span();
+            whole.file == at.file && whole.start <= at.start && at.end <= whole.end
+        }
+        _ => false,
+    });
+    if in_lambda {
+        Site::HeldLambda
+    } else {
+        Site::HeldFirst
     }
 }
 
@@ -1640,6 +1683,11 @@ pub(super) fn propagate_failed(
     // use their expected types, all but those by `_`s, so what was
     // accepted before still is, and a failure isn't tried twice at
     // every level.
+    let fired = crate::retries::fire(
+        crate::retries::Site::PropagateFailed,
+        Some(expr.span()),
+        &propagated,
+    );
     let off = if by_holes {
         &cx.e.decl.no_hole_propagation
     } else {
@@ -1657,6 +1705,7 @@ pub(super) fn propagate_failed(
         &cx.e.decl.no_propagation
     };
     off.set(off.get() - 1);
+    fired.outcome(&old);
     // Both fail inside the same argument: the first knew what the
     // argument must prove, where the second only had unknowns (a
     // `rewrite` in `Eq.trans (List.filterSkip _ _ _ (rewrite …)) e`
