@@ -6526,6 +6526,7 @@ fn explicit_arg_checked<'a>(
         ..
     } = *ready;
     if let Some(x) = &hole_of {
+        note_proof_hole_origin(cx, &value, x, &term, &dom);
         note_origin(cx, &value, x, &term, None);
     }
     let mut function_name = None;
@@ -6637,7 +6638,13 @@ fn by_arguments_first(
 ) -> Result<Option<(Term, Value)>> {
     let waiting = held.hold_lambdas && ready.snapshot.is_some();
     let after_holes = held.holes_by_arguments && ready.hole_of.is_none();
-    if !(waiting || after_holes) || !crate::interfaces::has_unsolved(cx, &ready.dom)? {
+    // A `_` inferred has an unknown type, which the comparison just sets
+    // to `dom`: what checking it against `dom` makes, without the notes
+    // [`hole_against`] keeps for its report (a proof left as `_`).
+    if matches!(value, Expr::Hole(_))
+        || !(waiting || after_holes)
+        || !crate::interfaces::has_unsolved(cx, &ready.dom)?
+    {
         return Ok(None);
     }
     by_arguments_in_place(cx, &ready.term, &ready.cod, value, &ready.dom)
@@ -7992,6 +7999,39 @@ pub(crate) fn note_origin(
         param.to_string().into(),
         origin.into(),
         meta.spine().1.len(),
+    );
+}
+
+/// For a proof written `_` as the argument for `param` of the call
+/// `callee`, whose type is `dom`: which parameter it is, and what it
+/// proves, for the report if nothing fills it in (`Parse.readsThen`'s
+/// `readsFirst`, a `Parse.ReadsIn …`). Unlike [`note_origin`], it looks
+/// through the place (`Loc`) a written `_` arrives in: other `_`s so
+/// wrapped keep the report's own note on how to give one.
+fn note_proof_hole_origin(cx: &Ctx, hole: &Term, param: &Name, callee: &Term, dom: &Value) {
+    let hole = hole.strip_loc();
+    let Term::Meta(m) = hole.spine().0 else {
+        return;
+    };
+    if !cx.e.attempt.proof_holes.borrow().contains(m) || cx.metas().meta_origin(*m).is_some() {
+        return;
+    }
+    let owner = match callee.spine().0 {
+        Term::Def(id) => format!("`{}`'s", cx.g().def(*id).name()),
+        _ => "this call's".to_string(),
+    };
+    // A statement too long for a note's line is left to `?`.
+    let shown = cx.show(dom);
+    let origin = if shown.chars().count() <= 80 {
+        format!("{owner} `_` for `{param}`, a proof of `{shown}`, not worked out")
+    } else {
+        format!("{owner} `_` for `{param}`, a proof, not worked out")
+    };
+    cx.metas().set_meta_origin(
+        *m,
+        param.to_string().into(),
+        origin.into(),
+        hole.spine().1.len(),
     );
 }
 

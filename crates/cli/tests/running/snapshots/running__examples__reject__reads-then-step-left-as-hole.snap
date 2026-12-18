@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out the proof written `_`
+    ╭─[ reject/reads-then-step-left-as-hole.sw:14:19 ]
+    │
+ 14 │   Parse.readsThen _ (r x h => Parse.readsThen Parse.readsNat (r2 y h2 => Parse.readsDone (x + y) byComputing))
+    │                   ┬  
+    │                   ╰── a proof isn't worked out from the goal: write it here
+    │ 
+    │ Note 1: it is `Parse.readsThen`'s `_` for `readsFirst`, a proof of `Parse.ReadsIn _inv _p _first`, not worked out
+    │ 
+    │ Note 2: write `?` here to see what's needed
+────╯
