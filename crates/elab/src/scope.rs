@@ -2544,18 +2544,38 @@ impl Elaborator {
         }
     }
 
-    /// Drops proof candidates from `candidates` when a non-proof candidate is
-    /// present: an unknown name used as a value or function more likely means
-    /// one of those (SW-7213). With only proofs close, they are kept.
-    pub(crate) fn prefer_non_proofs<T>(
+    /// Filters suggestion candidates by the kind of name wanted: a value
+    /// (`Some(false)`) drops proofs, a proof (`Some(true)`) prefers proofs
+    /// when any candidate is one, and an unknown kind (`None`) leaves the
+    /// candidates as they were (SW-7213).
+    pub(crate) fn filter_by_wanted<T>(
         &self,
         candidates: Vec<T>,
         key: impl Fn(&T) -> String,
+        wanted: Option<bool>,
     ) -> Vec<T> {
-        if candidates.iter().any(|c| !self.is_proof_name(&key(c))) {
-            self.without_proofs(candidates, key)
-        } else {
-            candidates
+        match wanted {
+            Some(false) => self.without_proofs(candidates, key),
+            Some(true) => self.prefer_proofs(candidates, key),
+            None => candidates,
+        }
+    }
+
+    fn select_by_wanted<T>(
+        candidates: Vec<T>,
+        is_proof: impl Fn(&T) -> bool,
+        wanted: Option<bool>,
+    ) -> Vec<T> {
+        match wanted {
+            Some(false) => candidates.into_iter().filter(|c| !is_proof(c)).collect(),
+            Some(true) => {
+                if candidates.iter().any(&is_proof) {
+                    candidates.into_iter().filter(|c| is_proof(c)).collect()
+                } else {
+                    candidates
+                }
+            }
+            None => candidates,
         }
     }
 
@@ -2566,10 +2586,19 @@ impl Elaborator {
         candidates: Vec<T>,
         key: impl Fn(&T) -> String,
     ) -> Vec<T> {
-        candidates
-            .into_iter()
-            .filter(|c| !self.is_proof_name(&key(c)))
-            .collect()
+        Self::select_by_wanted(candidates, |c| self.is_proof_name(&key(c)), Some(false))
+    }
+
+    /// Drops non-proof candidates from `candidates` when a proof candidate is
+    /// present: the suggestions for an unknown name in a proof body more
+    /// likely mean a lemma (SW-7213). With only non-proofs close, they are
+    /// kept.
+    pub(crate) fn prefer_proofs<T>(
+        &self,
+        candidates: Vec<T>,
+        key: impl Fn(&T) -> String,
+    ) -> Vec<T> {
+        Self::select_by_wanted(candidates, |c| self.is_proof_name(&key(c)), Some(true))
     }
 
     /// `E-UNKNOWN-NAME` for `T.member` where the type (or namespace) `key`
@@ -2592,9 +2621,7 @@ impl Elaborator {
             .collect();
         near.sort_unstable();
         near.dedup();
-        let near = self.prefer_non_proofs(near, |(_, m)| format!("{prefix}{m}"));
         let meant = meaning_suggestions(key, member, |full| self.scope.get(full).is_some());
-        let meant = self.prefer_non_proofs(meant, |m| format!("{key}.{m}"));
         let mut suggestions: Vec<String> = self.conversion_suggestions(key, member);
         if !meant.is_empty() {
             suggestions.extend(meant.iter().map(|m| format!("`{shown}.{m}`")));
@@ -2809,7 +2836,7 @@ impl Elaborator {
         if d.code != "E-UNKNOWN-NAME" || name.text.contains('.') || !d.notes.is_empty() {
             return d;
         }
-        let Some(best) = self.nearest_visible_name(&name.text, locals) else {
+        let Some(best) = self.nearest_visible_name(&name.text, locals, call.proof) else {
             return d;
         };
         d.with_note(format!("did you mean `{best}`?"))
@@ -2818,9 +2845,15 @@ impl Elaborator {
     /// The nearest in-scope name `written` may be a misspelling of: a local
     /// in `locals`, or a short name this file can write (imports included),
     /// within the distance [`near_miss`] allows, the same rule as the field
-    /// suggestion. The closest, then alphabetically, when several. Only
-    /// called on the error path.
-    fn nearest_visible_name(&self, written: &str, locals: &[String]) -> Option<String> {
+    /// suggestion. The closest, then alphabetically, when several, and only
+    /// of the kind `wanted` asks for when it is known. Only called on the
+    /// error path.
+    fn nearest_visible_name(
+        &self,
+        written: &str,
+        locals: &[String],
+        wanted: Option<bool>,
+    ) -> Option<String> {
         let visible = reads::for_diagnostic(|| self.short_names_visible());
         let mut near: Vec<(usize, &str, bool)> = locals
             .iter()
@@ -2836,10 +2869,8 @@ impl Elaborator {
             .collect();
         near.sort_unstable();
         near.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
-        near.iter()
-            .find(|(_, _, proof)| !*proof)
-            .or_else(|| near.first())
-            .map(|&(_, name, _)| name.to_string())
+        let near = Self::select_by_wanted(near, |(_, _, is_proof)| *is_proof, wanted);
+        near.first().map(|&(_, name, _)| name.to_string())
     }
 
     /// The meaning of `name`, which must name a declaration exactly: an
@@ -3273,7 +3304,7 @@ impl Elaborator {
                 }
                 near.sort_unstable();
                 near.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
-                let near = self.prefer_non_proofs(near, |(_, _, full)| full.clone());
+                let near = self.filter_by_wanted(near, |(_, _, full)| full.clone(), proof);
                 let meant: Vec<(String, String)> = imported
                     .iter()
                     .flat_map(|key| {
@@ -3282,7 +3313,7 @@ impl Elaborator {
                             .map(move |m| (format!("{first}.{m}"), format!("{key}.{m}")))
                     })
                     .collect();
-                let meant = self.prefer_non_proofs(meant, |(_, full)| full.clone());
+                let meant = self.filter_by_wanted(meant, |(_, full)| full.clone(), proof);
                 let near: Vec<String> = if meant.is_empty() {
                     near.iter()
                         .take(3)

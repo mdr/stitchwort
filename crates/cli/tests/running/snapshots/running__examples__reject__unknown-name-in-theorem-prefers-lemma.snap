@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `sizeLw`
+   ╭─[ reject/unknown-name-in-theorem-prefers-lemma.sw:9:49 ]
+   │
+ 9 │ theorem check ∀ (a b: Nat) (h: a ≤ b): a ≤ b := sizeLw a b h
+   │                                                 ───┬──  
+   │                                                    ╰──── not in scope
+   │ 
+   │ Note: did you mean `sizeLe`?
+───╯
