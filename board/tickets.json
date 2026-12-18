@@ -1,5 +1,5 @@
 {
-  "next": 7252,
+  "next": 7253,
   "tickets": [
     {
       "id": 47,
@@ -65261,6 +65261,22 @@
         "impact:medium"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7252,
+      "title": "[Opus] Elaborator: inside the Ops op res arm of a row match, effectful calls in a tuple component or as an argument aren't sequenced (f x is taken as a plain Comp value); SW-7239 worked round it with Map.mapEntries/filterEntries/filterMapEntries/partitionEntries helpers, which duplicate mapWithKey/filter/filterMap/partition: fix the elaborator, then inline and remove the helpers",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
