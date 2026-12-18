@@ -1021,8 +1021,8 @@ fn no_library_file_declares_a_decision_procedure() {
                 "Std.Map.decEq",
                 "Std.Set.decEq",
                 "Std.Set.decSubset",
-                "Std.BiMap.decEq",
-                "Std.Bag.decEq"
+                "Std.Bag.decEq",
+                "Std.BiMap.decEq"
             ],
             "every `Decidable` procedure stays in the core (D58), so `auto` never \
          depends on what is loaded"
