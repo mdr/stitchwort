@@ -64537,7 +64537,7 @@
     {
       "id": 7212,
       "title": "[Sonnet] Overmind RED ad4617075: tools/fmt Fmt.PrintLexProofs.gapHeadText (PrintLexProofs.sw:336) rewrite DecEq.sound (Bool.andLeft spaces) finds no first.toNat.equal 32 after SW-2002 changed Text.all's unfolding; fix the proof step (no narrowing)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -64545,7 +64545,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Started 18 Dec 10:20, Sonnet, est. 20 min. Overmind: last pass 0391c2e6e; 46 declarations depend on it.",
+      "body": "Started 18 Dec 10:20, Sonnet, est. 20 min. Overmind: last pass 0391c2e6e; 46 declarations depend on it.\n\nFixed: typed let first = ' ' before the rewrite in gapHeadText; fmt check --no-cache passes (150 namespaces).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
