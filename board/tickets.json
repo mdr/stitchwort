@@ -64594,7 +64594,7 @@
     {
       "id": 7215,
       "title": "[Sonnet] Overmind RED b4d6bc88e: apps/whereabouts Hints/Proofs.sw uses 29 Float.Theory lemmas SW-7206 renamed or folded into Nat/Int (orCase, intZeroCases, leLessTrans, mulPos, intMulOfNat, signedScaled, …); point them at the new names",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64602,10 +64602,12 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Started 18 Dec 11:11, Sonnet, est. 20 min.",
+      "body": "Started 18 Dec 11:11, Sonnet, est. 20 min.\n\nModel result: Sonnet, worked, ~10 min (est. 20). 17 names in apps/whereabouts Hints/Proofs.sw onto current std (orCase → Or.elim, mulPos → Nat.mulPos, intZeroCases → Int.zeroCases, ltLeTrans → Int.lessLeqTrans, intMulOfNat → Int.mul.eq1, …); whole app check --no-cache clean on main. No other users of moved names outside aoc/.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "b7406b8881"
+      ]
     },
     {
       "id": 7216,
