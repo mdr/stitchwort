@@ -1,5 +1,5 @@
 {
-  "next": 7268,
+  "next": 7269,
   "tickets": [
     {
       "id": 47,
@@ -65530,7 +65530,7 @@
     {
       "id": 7266,
       "title": "Bench red (Overmind cycle b9a71eca0): peak heap run-machine-aoc-2021-15-part1 +14.8% (8.3 → 9.5 MB), run-machine-aoc-2024-09 +13.2% (18.3 → 20.7 MB); last green 19485ac10. Range holds SW-7254, SW-7257, SW-7245. Find the commit by measurement, then fix (if SW-7257's bind-into-branches closure, see SW-7260) or explain",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65538,10 +65538,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 22:56, Sonnet, est. 35 min.",
+      "body": "Started 18 Dec 22:56, Sonnet, est. 35 min.\n\nModel result: Sonnet, worked (diagnosis), ~30 min (est. 35). SW-7257 alone; reassociation of main's top-level bind (closure-literal continuation); not bind-into-branches (SW-7260 wouldn't help); +120 B/input char. No small fix: → SW-7268 (Opus, census + fix) rather than re-recording the baseline (input-sized, would hide a real cost).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "81efbb246a"
+      ]
     },
     {
       "id": 7267,
@@ -65555,6 +65557,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7268,
+      "title": "[Opus] Fix SW-7257's input-sized peak-heap rise (SW-7266 found the rewrite): reassociating main's bind (bind (bind (IO.readAll ()) λ) k → bind (IO.readAll ()) (x => bind λbody k')) keeps ~120 B per input character alive longer (aoc-2021-15 peak 8.3 → 9.5 MB, 2024-09 18.3 → 20.7 MB on the machine); only when the outer continuation is a closure literal. Find what stays alive (a live census at the peak), then fix result-preservingly (e.g. don't capture what the old shape freed; drop x from k''s captures), keeping SW-7257's gains (probe −22%, bridge −6%). Also: parseCave's IR grows 555 → 5,449 lines with all reassociations (code size).",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Started 18 Dec 23:28, Opus, est. 45 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
