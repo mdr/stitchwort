@@ -959,6 +959,32 @@ fn a_library_file_that_doesnt_check_is_reported_as_a_broken_library() {
     assert!(errors.len() > 1);
 }
 
+/// A reading declared in the core before the built-in its proof needs
+/// (`Bool.decTrue`, for the `if`) fails the core's load; the error names the
+/// reading and says to move it (SW-3089).
+#[test]
+fn a_core_reading_loaded_before_what_it_needs_is_named() {
+    let early = "@[reading]\n\
+        theorem Nat.leqSelfEarly ∀ (m: Nat): Nat.leq m m ↔ Nat.LessEq m m := match m with\n  \
+        | Zero => { forward = h => h, backward = h => h }\n  \
+        | Succ k => { forward = h => h, backward = h => if Nat.leq k k then h else h }\n\n";
+    let anchor = "--| The built-in names:";
+    assert!(prelude().contains(anchor), "the core's first file moved");
+    let broken = prelude().replacen(anchor, &format!("{early}{anchor}"), 1);
+    let error = Session::try_with_prelude(&broken)
+        .err()
+        .expect("a reading before its builtin fails the core");
+    assert!(
+        error.contains("this needs the prelude's `Bool.decTrue`"),
+        "{error}"
+    );
+    assert!(
+        error.contains("the reading `Nat.leqSelfEarly` is loaded before the built-in it needs"),
+        "{error}"
+    );
+    assert!(error.contains("order.txt"), "{error}");
+}
+
 // --------------------------------------------------------------------- D58
 
 #[test]
