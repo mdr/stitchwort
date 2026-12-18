@@ -64778,7 +64778,7 @@
     {
       "id": 7224,
       "title": "Report a readsThen step whose first lemma is written `_` at once (E-UNSOLVED at the `_`, naming readsFirst): no later parameter or the result mentions it, so it can never be worked out; rejects nothing accepted; U4 21 s → ms (docs/proposals/retry-cost.md option 4)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64786,7 +64786,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 18 Dec 15:32, Sonnet, est. 35 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
