@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-DECISION-TEST] Warning: `decLevel` decides `a = b` by a test other than the one that reads as it
+    ╭─[ accept/reading-decision-test-equality.sw:32:1 ]
+    │
+ 32 │ instance decLevel (a b: Level): Decidable (a = b) := {
+    │ ────────────────────────┬───────────────────────  
+    │                         ╰───────────────────────── `if a = b` tests `levelOther a b`, but `levelSameReads` reads `levelSame a b` as `a = b`
+    │ 
+    │ Note: write the decision with that test, `holds = levelSame a b`, its proofs from `levelSameReads`: then `if a = b` and `if levelSame a b` are one test, and `rewrite` and `match h:` treat them alike
+────╯
