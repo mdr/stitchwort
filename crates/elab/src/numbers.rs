@@ -3311,7 +3311,9 @@ mod tests {
     #[test]
     fn long_chain_note_is_added_once() {
         let expr = chain("+", 1_001);
-        let d = Diagnostic::error("E-RESOURCE", "ran out of resources");
+        let d = Diagnostic::error("E-RESOURCE", "ran out of resources").with_kind(
+            stitchwort_syntax::Kind::Resource(stitchwort_syntax::Limit::Depth),
+        );
         let d = long_chain_note(&expr, d);
         let d = long_chain_note(&expr, d);
         let note = "this sum has 1,001 terms; write long sums as a list, `[…].sum`";
