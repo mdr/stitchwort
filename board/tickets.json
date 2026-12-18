@@ -53337,7 +53337,7 @@
     {
       "id": 6569,
       "title": "Pattern-let blocks are far slower than plain lets: 'let (v, w) := (1, i)' x 1,000 lines takes 1.76 GB and 29 s, time ~6x per doubling; profile and fix",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -53345,7 +53345,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From SW-6557 (11 Dec 2026).\n\nStarted 18 Dec 15:05, Sonnet, est. 40 min; profile first.",
+      "body": "From SW-6557 (11 Dec 2026).\n\nStarted 18 Dec 15:05, Sonnet, est. 40 min; profile first.\n\nCause: zonk_let evaluated every enclosing let's value per let (pattern lets' projections mention the tuple let): n^2 evals. Fixed to the transitive reads only; 1,000 lines 27.5 s to 2.8 s; memory square remains (SW-6568). Test nesting::a_long_pattern_block_does_work_linear_in_its_length.",
       "created": "2026-12-11",
       "updated": "2026-12-18",
       "commits": []
