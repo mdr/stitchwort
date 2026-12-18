@@ -54,7 +54,7 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
       "line": "(the library's line)",
       "name": "Std.Nat.leTrans",
       "proof": "Nat.leTrans a b c h1 h2",
-      "searchRank": 18,
+      "searchRank": 16,
       "type": "∀ (a b c: Nat) => a ≤ b → b ≤ c → a ≤ c"
     },
     {
