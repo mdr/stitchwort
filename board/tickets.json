@@ -63884,7 +63884,7 @@
     {
       "id": 7179,
       "title": "[DeepSeek] Bool-as-proposition printed differently on the two sides of a mismatch: 'expected `f c`, but this has type `True = True`' (expected f c = True shown as f c, found keeps = True); print both sides the same way. Repro: theorem u in examples/reject/match-equation-transport-shown.sw with the match's equation unnamed (SW-1940 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63892,7 +63892,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 18 Dec 01:52, DeepSeek, est. 25 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
