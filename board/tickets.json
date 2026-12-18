@@ -65319,7 +65319,7 @@
     {
       "id": 7254,
       "title": "[Opus] def_call liveness (SW-7236 review N2, N3): while running, a non-quick argument followed only by erased arguments is evaluated under DefCallArg holding the environment (worse than before SW-6505); use DefCallLast when every later argument is quick or erased; fix docs/core.md's 'freed when the nested applications would have' sentence and the perf log's 'in review'",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65327,7 +65327,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 18 Dec 20:19, Opus, est. 30 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
