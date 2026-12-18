@@ -1104,7 +1104,8 @@ impl Elaborator {
     /// `fatal` says (resource errors, ill-typed terms), then returns this
     /// for the rest.
     ///
-    /// The exception is `E-INSTANCE-BUDGET`: a limit the plan can't rule
+    /// The exceptions are `E-INSTANCE-NONE` (below) and
+    /// `E-INSTANCE-BUDGET`: a limit the plan can't rule
     /// out (the user's `--instance-budget` can be tiny), not a bug. That
     /// comes back as `Ok(reason)`, for the caller to store as the
     /// derivation's "deriving it failed" note, as it does for a plan that
@@ -1119,9 +1120,14 @@ impl Elaborator {
     ) -> std::result::Result<String, Diagnostic> {
         self.trace_derive_failure(what, d, source, e);
         let data = self.kernel.data(d);
-        if e.code == "E-INSTANCE-BUDGET" {
+        // Also `E-INSTANCE-NONE`: a type in a group still being defined can
+        // need an instance of another member that isn't declared yet, which
+        // the plan doesn't see. `accept/new-type-in-group.sw`: `Rose = new
+        // (List Wrap2)` and `Wrap2` holding a `Rose`, so `Show Wrap2` needs
+        // `Show Rose`, which needs `Show Wrap2`. Left as the note it was.
+        if matches!(e.code, "E-INSTANCE-BUDGET" | "E-INSTANCE-NONE") {
             return Ok(format!(
-                "deriving {what} for `{}` stopped at a limit: {}",
+                "deriving {what} for `{}` stopped: {}",
                 data.name(),
                 e.message
             ));
