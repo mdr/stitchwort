@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/settled-call-undone-then-fails.sw:13:6 ]
+    │
+ 13 │     (List.permSym _ _ (List.sortOnPerm xs (x => x.fst)))
+    │      ────────────────────────┬───────────────────────  
+    │                              ╰───────────────────────── expected `List (Nat, Nat)`, but this has type `xs.Perm (xs.sortOn (x => x.fst))`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           xs = []
+    │           a = 0
+    │           b = 0
+    │         `(a, b) ∈ xs.sortOn (x => x.fst)` is false
+    │ 
+    │ Note 2: this expression is a function still waiting for `p`
+────╯
