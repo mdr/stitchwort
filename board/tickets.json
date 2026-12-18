@@ -22307,7 +22307,7 @@
     {
       "id": 4584,
       "title": "[Sonnet] search_bench: 753 proof uses get no pattern (many out of budget, mostly Float.Theory) and silently drop out of recall; report the count in the bench summary and pin it; and note whether use_pattern (only the bench uses it) should build queries the way stitchwort search does",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -22315,9 +22315,9 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Triage (D3799, 2026-11-29): search_bench: report and pin the 753 proof uses with no pattern. Size S. Evidence: no commit cites SW-4584",
+      "body": "Triage (D3799, 2026-11-29): search_bench: report and pin the 753 proof uses with no pattern. Size S. Evidence: no commit cites SW-4584\n\nStarted 18 Dec 12:02, Sonnet, est. 30 min.",
       "created": "2026-11-22",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
