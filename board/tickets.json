@@ -64704,8 +64704,8 @@
     },
     {
       "id": 7220,
-      "title": "[Opus] Every readsThen step written `_` runs 250M steps (~48 s) comparing the goal with readsThen's type before any `_` is looked at; stop before unfolding when the first argument is an unknown proof deciding ?p (unifier; SW-7214)",
-      "status": "doing",
+      "title": "[Opus] Error-path retries cost O(k³) in nested calls that hold lambdas: an error in the innermost step of a k-step readsThen proof re-elaborates it ~k²/2 times (fallback_holding_lambdas → propagate_failed → infer at every level); 17 s for one type error in a 7-step proof (SW-7214 follow-up)",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -64714,7 +64714,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 14:37, Opus, est. 45 min.",
+      "body": "Started 18 Dec 14:37, Opus, est. 45 min.\n\nOpus lane 18 Dec (~12 min, stopped as briefed; no code): not the unifier. check.rs's held-lambda fallback retries the whole call the ordinary way at every nesting level, so the innermost body is checked k²/2 times (6,10,15,21,28 for k=2..6), each comparing a ~k-step parser: steps O(k³). U4 (all _) 21 s/397M steps; E1 (Good.sw with one type error innermost) 16.8 s/190M; good chains linear (k=7: 186k steps). Options (all check.rs): (1) one ordinary retry from the outermost level only: may reject programs needing outer held + inner ordinary (D3688 risk; needs an equivalence argument); (2) remember failures keyed on span, mode, zonked expected type: keeps acceptance only if elaboration is a function of those, misses ordinary-mode cases; (3) cheaper per-level comparison: ~7x for U4, keeps k²; (4) fail early on a written readsFirst _: narrow, E1 unchanged. Next: an Opus paper lane writing docs/proposals/retry-cost.md after SW-1904's check.rs split lands. Probes in the SW-7220 scratch (copy before cleanup). Possible hint: readsThen _ leaves the step's spec unconstrained.\n\nProbes kept at /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/probes-SW-7220/p (project; src/Probe/U4.sw, E1.sw, CG*/CB* chains).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
