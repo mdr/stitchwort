@@ -64221,7 +64221,7 @@
     {
       "id": 7196,
       "title": "[Opus] Design note (docs/proposals/): search equivalences from std, e.g. an attribute on bridging lemmas (Nat.nonzeroOfPos: x ≠ 0 ↔ 0 < x; nonempty vs member; List.Any vs ∃; Bool = True vs ↔; Nat.min vs Ord.min) that search reads to try both forms, instead of hand-picked rules; ~13 of SW-2182's remaining misses (SW-2186 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64229,10 +64229,12 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 06:41, Opus paper lane, est. 40 min.\n\nD4103-D4105 asked on the decisions page 06:51 (adopt std-marked equivalences; @[search.equivalent]; leave commutativity out). Stages wait on D4103.",
+      "body": "Started 18 Dec 06:41, Opus paper lane, est. 40 min.\n\nD4103-D4105 asked on the decisions page 06:51 (adopt std-marked equivalences; @[search.equivalent]; leave commutativity out). Stages wait on D4103.\n\nModel result: Opus, worked, ~9 min (est. 40). docs/proposals/search-equivalences.md: 18 misses left after SW-2186, 8 equivalent forms; 5/5 hand-rewritten found at #1. Rec: @[search.equivalent] on premise-free ↔/= lemmas, tried after an empty first pass. Stages (Opus 50, Sonnet 25, Sonnet 25) wait on D4103.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "c2e6e691f9"
+      ]
     },
     {
       "id": 7197,
