@@ -65410,7 +65410,7 @@
     {
       "id": 7259,
       "title": "[Sonnet] Shared DataArgs tests (SW-7233 review F1): two different types over one shared argument sequence stay unequal (type before address); conv_everywhere agreement with the reference conversion on shared chains; DataArgs::take on shared arguments leaves the other holder intact; freeing a deep chain that has a second holder",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65418,10 +65418,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 18 Dec 22:09, Sonnet (SW-7259 with SW-7262), est. 30 min.",
+      "body": "Started 18 Dec 22:09, Sonnet (SW-7259 with SW-7262), est. 30 min.\n\nModel result: Sonnet, worked, ~13 min (est. 30). Merged; check b178 pass.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "b34302be20"
+      ]
     },
     {
       "id": 7260,
@@ -65458,7 +65460,7 @@
     {
       "id": 7262,
       "title": "[Sonnet] def_call tests from SW-7254's review N2: unit test is_quick(t) == quick(t).is_some() over every term form, plain and while running; a trailing quick lambda that uses the environment; trailing quick argument under Loc and Loc/Ann around inner applications; eight arguments, first non-quick and seven distinct quick after; a neutral call through DefCallLast with mixed icity read back with quote. Can join SW-7259 (shared DataArgs tests) in one lane.",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65466,10 +65468,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 18 Dec 22:09, Sonnet (SW-7259 with SW-7262), est. 30 min.",
+      "body": "Started 18 Dec 22:09, Sonnet (SW-7259 with SW-7262), est. 30 min.\n\nModel result: Sonnet, worked, ~13 min (est. 30). Merged; check b178 pass.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "b34302be20"
+      ]
     },
     {
       "id": 7263,
